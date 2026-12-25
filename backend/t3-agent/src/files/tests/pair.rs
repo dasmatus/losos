@@ -8,10 +8,12 @@ use losos_t3_core::{FilePath, Frame, Head, Root, Side, Sort};
 use crate::files::{Sync, Todo};
 use crate::home::Home;
 
+#[derive(losos_fields::Fields)]
+#[fields(get(edge, worker), edit(edge, worker))]
 pub(super) struct Pair {
     folder: PathBuf,
-    pub(super) edge: Sync,
-    pub(super) worker: Sync,
+    edge: Sync,
+    worker: Sync,
 }
 
 impl Pair {
@@ -83,6 +85,11 @@ impl Pair {
             .iter()
             .map(|path| Self::send(from, to, path, false))
             .sum()
+    }
+
+    /// The worker sends one path to the edge.
+    pub(super) fn worker_sends(&mut self, path: &FilePath) {
+        Self::send(&mut self.worker, &mut self.edge, path, false);
     }
 
     /// Send one path as it is, with every frame through its bytes.

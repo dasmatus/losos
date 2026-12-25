@@ -10,9 +10,11 @@ use sha2::{Digest, Sha256};
 use super::{Base58, EvmDecision, Hex};
 
 /// The box's two signing keys.
+#[derive(losos_fields::Fields)]
+#[fields(get(solana))]
 pub struct Keys {
-    pub(super) evm: SigningKey,
-    pub(super) solana: Ed25519Key,
+    evm: SigningKey,
+    solana: Ed25519Key,
 }
 
 impl core::fmt::Debug for Keys {

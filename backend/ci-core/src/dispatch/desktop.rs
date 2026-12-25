@@ -5,9 +5,10 @@ use alloc::string::String;
 use core::time::Duration;
 
 /// The box's patience with one computer.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct DesktopWait<'a> {
-    pub computer: &'a str,
+    computer: &'a str,
 }
 
 impl DesktopWait<'_> {

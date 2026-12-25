@@ -75,10 +75,7 @@ impl Windows {
     }
 
     fn groups() -> Groups<'static> {
-        Groups {
-            owner: OWNER,
-            marks: &MARKS,
-        }
+        Groups::new(OWNER, &MARKS)
     }
 
     fn learned_file(&self) -> PathBuf {
@@ -99,11 +96,11 @@ impl Windows {
     pub(crate) fn status(&self, account: &Account) -> Status {
         let _guard = self.held();
         let groups = Self::groups();
-        Status {
-            ready: groups.may_use(account) && self.read_learned().knows(account),
-            held: groups.held(account),
-            share: Account::share_name(&account.name),
-        }
+        Status::build()
+            .ready(groups.may_use(account) && self.read_learned().knows(account))
+            .held(groups.held(account))
+            .share(Account::share_name(account.name()))
+            .done()
     }
 
     /// `secret` is `account`'s password now: make its NT hash, unless the
@@ -152,19 +149,20 @@ impl Windows {
         // The cloud's own user, who owns its store and every file in it.
         let store = std::fs::metadata(&self.cloud)?;
         for person in ready {
-            Home::of(&self.cloud, person.login).ensure(store.uid(), store.gid())?;
+            Home::of(&self.cloud, person.login()).ensure(store.uid(), store.gid())?;
         }
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
         let samba = Samba::of(ready, now, |person| {
-            let home = Home::of(&self.cloud, person.login);
+            let home = Home::of(&self.cloud, person.login());
             home.files().display().to_string()
         });
         let mut changed = false;
-        changed |= File::Private.replace(&self.dir.join("smbpasswd"), samba.passwd.as_bytes())?;
-        changed |= File::Public.replace(&self.dir.join("users.map"), samba.users.as_bytes())?;
-        changed |= File::Public.replace(&self.dir.join("shares.conf"), samba.shares.as_bytes())?;
+        changed |= File::Private.replace(&self.dir.join("smbpasswd"), samba.passwd().as_bytes())?;
+        changed |= File::Public.replace(&self.dir.join("users.map"), samba.users().as_bytes())?;
+        changed |=
+            File::Public.replace(&self.dir.join("shares.conf"), samba.shares().as_bytes())?;
         changed |= self.write_userdb(ready)?;
         if changed {
             self.smbd().reload();

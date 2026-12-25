@@ -19,13 +19,13 @@ impl Board {
         let views: Vec<CategoryView> = cats.iter().map(Views::category_view).collect();
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
-        let main = page::Views::index(&c.m, &cx, &views);
+        cx.set_closed(closed.as_deref());
+        let main = page::Views::index(c.m(), &cx, &views);
         Frames::render(
             &f,
             &req,
             &c,
-            &c.m.t("forum.title"),
+            &c.m().t("forum.title"),
             "forum",
             StatusCode::OK,
             main,
@@ -50,13 +50,13 @@ impl Board {
             .collect();
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
-        let main = page::Views::latest(&c.m, &cx, &views, page_n, more);
+        cx.set_closed(closed.as_deref());
+        let main = page::Views::latest(c.m(), &cx, &views, page_n, more);
         Frames::render(
             &f,
             &req,
             &c,
-            &c.m.t("forum.latest"),
+            &c.m().t("forum.latest"),
             "forum",
             StatusCode::OK,
             main,
@@ -87,11 +87,11 @@ impl Board {
         };
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
+        cx.set_closed(closed.as_deref());
         let view = Views::category_view(&cat);
         let main = if cat.is_channel() {
             let msgs: Vec<PostView> = messages.iter().map(|p| Views::post_view(&f, p)).collect();
-            page::Views::channel(&c.m, &cx, &view, &msgs)
+            page::Views::channel(c.m(), &cx, &view, &msgs)
         } else {
             let all = [cat.clone()];
             let ts: Vec<TopicView> = topics
@@ -99,7 +99,7 @@ impl Board {
                 .map(|t| Views::topic_view(&f, t, &all))
                 .collect();
             page::Views::category(
-                &c.m,
+                c.m(),
                 &cx,
                 &view,
                 &ts,
@@ -107,7 +107,7 @@ impl Board {
                 store::Limit::fills_page(topics.len()),
             )
         };
-        Frames::render(&f, &req, &c, &cat.name, "forum", StatusCode::OK, main).await
+        Frames::render(&f, &req, &c, cat.name(), "forum", StatusCode::OK, main).await
     }
 
     /// `GET /forum/c/<slug>/messages?after=<id>`: the newer messages of a
@@ -126,7 +126,7 @@ impl Board {
         };
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
+        cx.set_closed(closed.as_deref());
         let mut out = Html::new();
         for p in &msgs {
             out.push(page::Views::message(&cx, &Views::post_view(&f, p), &slug));
@@ -146,7 +146,7 @@ impl Board {
         let page_n = Views::page_number(&req);
         let found = Forms::blocking(&f, move |f| {
             let t = f.store.topic(id)?;
-            if Reference::is_channel(t.reference.as_deref()) {
+            if Reference::is_channel(t.reference().as_deref()) {
                 return Err(Error::NotFound);
             }
             Ok((f.store.categories()?, t, f.store.posts(id, page_n)?))
@@ -157,17 +157,17 @@ impl Board {
         };
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
+        cx.set_closed(closed.as_deref());
         let more = store::Limit::fills_page(posts.len());
         let views: Vec<PostView> = posts.iter().map(|p| Views::post_view(&f, p)).collect();
         let main = page::Views::topic(
-            &c.m,
+            c.m(),
             &cx,
             &Views::topic_view(&f, &t, &cats),
             &views,
             page_n,
             more,
         );
-        Frames::render(&f, &req, &c, &t.title, "forum", StatusCode::OK, main).await
+        Frames::render(&f, &req, &c, t.title(), "forum", StatusCode::OK, main).await
     }
 }

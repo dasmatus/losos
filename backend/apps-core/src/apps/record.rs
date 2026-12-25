@@ -40,26 +40,27 @@ impl Phase {
 
 /// One installed app, as `<apps dir>/<release>/app.json`. The install job
 /// reads it and writes the outcome back.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(release, front_port, app_port), copy(kind, phase), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Record {
-    pub release: String,
+    release: String,
     #[serde(default)]
-    pub kind: AppKind,
+    kind: AppKind,
     /// The name the page shows for a [`AppKind::Compose`] app.
     #[serde(default)]
-    pub title: Option<String>,
-    pub run_as: RunAs,
+    title: Option<String>,
+    run_as: RunAs,
     /// The port Traefik forwards to the app, from `losos.apps.ports`.
-    pub front_port: u16,
+    front_port: u16,
     /// The port the app listens on, once the job has shaped its file.
     #[serde(default)]
-    pub app_port: Option<u16>,
-    pub phase: Phase,
+    app_port: Option<u16>,
+    phase: Phase,
     #[serde(default)]
-    pub message: Option<String>,
+    message: Option<String>,
     #[serde(default)]
-    pub updated_at: u64,
+    updated_at: u64,
 }
 
 impl Record {
@@ -72,7 +73,7 @@ impl Record {
         if losos_names::release(name) {
             return Ok(());
         }
-        Err(Invalid(format!(
+        Err(Invalid::new(format!(
             "Name the app with small letters, digits and dashes, starting with a letter, \
              at most {} characters.",
             losos_names::MAX_RELEASE_CHARS
@@ -124,16 +125,4 @@ impl Record {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Record;
-
-    #[test]
-    fn release_names_are_dns_labels() {
-        assert!(Record::check_release("jellyfin").is_ok());
-        assert!(Record::check_release("my-app-2").is_ok());
-        let long = "a".repeat(losos_names::MAX_RELEASE_CHARS + 1);
-        for bad in ["", "2app", "App", "app-", "a_b", &long] {
-            assert!(Record::check_release(bad).is_err(), "{bad}");
-        }
-    }
-}
+mod tests;

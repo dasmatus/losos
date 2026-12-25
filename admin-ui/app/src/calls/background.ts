@@ -49,7 +49,8 @@ function segmenter(): Promise<ImageSegmenter> {
 }
 
 export class BlackBackground {
-  readonly track: MediaStreamTrack;
+  readonly #track: MediaStreamTrack;
+  get track() { return this.#track; }
   private running = true;
   private video: HTMLVideoElement;
 
@@ -65,8 +66,8 @@ export class BlackBackground {
     if (ctx === null) throw new Error("no 2d canvas");
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, width, height);
-    this.track = out.captureStream(FPS).getVideoTracks()[0] as MediaStreamTrack;
-    this.track.contentHint = "motion";
+    this.#track = out.captureStream(FPS).getVideoTracks()[0] as MediaStreamTrack;
+    this.#track.contentHint = "motion";
 
     const mask = document.createElement("canvas");
     const maskCtx = mask.getContext("2d");
@@ -147,7 +148,7 @@ export class BlackBackground {
   /* Stop drawing. The camera track is the caller's and keeps running. */
   stop(): void {
     this.running = false;
-    this.track.stop();
+    this.#track.stop();
     this.video.srcObject = null;
   }
 

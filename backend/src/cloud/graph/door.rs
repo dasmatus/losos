@@ -57,7 +57,7 @@ impl Door {
         let method = if method == "HEAD" { "GET" } else { method };
         self.kept
             .iter()
-            .any(|route| route.method == method && Self::fits(&route.pattern, path))
+            .any(|route| *route.method() == method && Self::fits(route.pattern(), path))
     }
 
     /// Whether `path` is one of `pattern`'s, a `{name}` standing for any one

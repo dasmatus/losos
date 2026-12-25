@@ -38,7 +38,7 @@ fn a_compose_request_refuses_what_it_cannot_write() {
             body[key] = value.clone();
         }
         let refused = ComposeRequest::parse(&body).unwrap_err();
-        assert!(refused.0.contains(why), "{why}: {refused}");
+        assert!(refused.reason().contains(why), "{why}: {refused}");
     }
     let mut body = compose_body();
     body["compose"] = json!({ "services": { "web": { "image": "x" } } });

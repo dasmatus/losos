@@ -4,9 +4,11 @@ use alloc::{format, string::String, vec::Vec};
 use serde_json::{json, Value};
 
 /// The addresses of one person's actor on `origin` (`https://name.example`).
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Actor<'a> {
-    pub origin: &'a str,
-    pub name: &'a str,
+    origin: &'a str,
+    name: &'a str,
 }
 
 impl Actor<'_> {
@@ -63,19 +65,19 @@ impl Actor<'_> {
     #[must_use]
     pub fn article(&self, article: &Article) -> Value {
         let mut object = json!({
-            "id": self.post(&article.slug),
+            "id": self.post(article.slug()),
             "type": "Article",
             "attributedTo": self.id(),
-            "name": article.title,
-            "summary": article.summary,
-            "content": article.html,
+            "name": article.title(),
+            "summary": article.summary(),
+            "content": article.html(),
             "mediaType": "text/html",
-            "url": self.post(&article.slug),
-            "published": Times::rfc3339(article.published),
+            "url": self.post(article.slug()),
+            "published": Times::rfc3339(article.published()),
             "to": [Vocabulary::Public.text()],
             "cc": [self.followers()],
         });
-        if let Some(updated) = article.updated {
+        if let Some(updated) = article.updated() {
             object["updated"] = json!(Times::rfc3339(updated));
         }
         object
@@ -92,10 +94,10 @@ impl Actor<'_> {
     /// `kind` (Create, Update) of a post, from this actor to the public.
     #[must_use]
     pub fn activity(&self, kind: &str, article: &Article) -> Value {
-        let at = article.updated.unwrap_or(article.published);
+        let at = article.updated().unwrap_or(article.published());
         json!({
             "@context": "https://www.w3.org/ns/activitystreams",
-            "id": format!("{}#{}-{at}", self.post(&article.slug), kind.to_ascii_lowercase()),
+            "id": format!("{}#{}-{at}", self.post(article.slug()), kind.to_ascii_lowercase()),
             "type": kind,
             "actor": self.id(),
             "published": Times::rfc3339(at),

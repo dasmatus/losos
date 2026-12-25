@@ -8,8 +8,9 @@ use alloc::string::String;
 use core::fmt::Display;
 
 /// The file, by the name it is reported under.
-#[derive(Debug, Clone, Copy)]
-pub struct GpgFile<Name>(pub Name);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct GpgFile<Name>(Name);
 
 impl<Name: Display> GpgFile<Name> {
     /// The words for a file that cannot be read.

@@ -8,13 +8,15 @@ use crate::reviewer::checks::Checks;
 use crate::reviewer::patch::{File, FileKind, Hunk, Piece};
 
 /// A file to review.
+#[derive(losos_fields::Fields)]
+#[fields(get(row, path, pieces))]
 pub(super) struct Todo {
     /// Its row in the review's table.
-    pub(super) row: usize,
-    pub(super) path: String,
-    pub(super) pieces: Vec<Piece>,
+    row: usize,
+    path: String,
+    pieces: Vec<Piece>,
     /// The whole file in the head, when the caller read it.
-    pub(super) head: Option<String>,
+    head: Option<String>,
 }
 
 impl Todo {
@@ -45,45 +47,57 @@ impl Plan {
         let mut todo: Vec<Todo> = Vec::new();
         let mut budget = Limit::Pieces.value();
         for f in files {
-            let Some(path) = f.path.clone() else { continue };
-            if let Some(why) = Self::left_out(&path, f.binary) {
-                rows.push(FileRow {
-                    path,
-                    description: why.to_string(),
-                    reviewed: false,
-                });
+            let Some(path) = f.path().clone() else {
+                continue;
+            };
+            if let Some(why) = Self::left_out(&path, f.binary()) {
+                rows.push(
+                    FileRow::build()
+                        .path(path)
+                        .description(why.to_string())
+                        .reviewed(false)
+                        .done(),
+                );
                 continue;
             }
-            let pieces = Piece::cut(&Hunk::parse(&f.patch), Limit::PieceLines.value());
+            let pieces = Piece::cut(&Hunk::parse(f.patch()), Limit::PieceLines.value());
             if pieces.is_empty() {
-                rows.push(FileRow {
-                    path,
-                    description: "Only removes lines.".to_string(),
-                    reviewed: false,
-                });
+                rows.push(
+                    FileRow::build()
+                        .path(path)
+                        .description("Only removes lines.".to_string())
+                        .reviewed(false)
+                        .done(),
+                );
                 continue;
             }
             if pieces.len() > budget {
-                rows.push(FileRow {
-                    path,
-                    description: "Not reviewed: the pull request is larger than one review covers."
-                        .to_string(),
-                    reviewed: false,
-                });
+                rows.push(
+                    FileRow::build()
+                        .path(path)
+                        .description(
+                            "Not reviewed: the pull request is larger than one review covers."
+                                .to_string(),
+                        )
+                        .reviewed(false)
+                        .done(),
+                );
                 budget = 0;
                 continue;
             }
             budget -= pieces.len();
-            rows.push(FileRow {
-                path: path.clone(),
-                description: String::new(),
-                reviewed: true,
-            });
+            rows.push(
+                FileRow::build()
+                    .path(path.clone())
+                    .description(String::new())
+                    .reviewed(true)
+                    .done(),
+            );
             todo.push(Todo {
                 row: rows.len() - 1,
                 path,
                 pieces,
-                head: f.head.clone(),
+                head: f.head().clone(),
             });
         }
         (rows, todo)
@@ -99,12 +113,14 @@ impl Plan {
         for piece in &file.pieces {
             let leads = Checks::leads(&file.path, piece, file.head.as_deref());
             for lead in &leads {
-                here.push(Comment {
-                    path: file.path.clone(),
-                    line: lead.line,
-                    body: lead.body(),
-                    from_check: true,
-                });
+                here.push(
+                    Comment::build()
+                        .path(file.path.clone())
+                        .line(lead.line())
+                        .body(lead.body())
+                        .from_check(true)
+                        .done(),
+                );
             }
             let answer = ask.ask(
                 Question::Find.system(),
@@ -112,20 +128,22 @@ impl Plan {
                 Question::Find.max_tokens(),
             )?;
             for f in Finding::checked(Finding::parse(&answer), piece) {
-                if here.iter().any(|c| c.line == f.line) {
+                if here.iter().any(|c| c.line() == f.line()) {
                     continue;
                 }
-                here.push(Comment {
-                    path: file.path.clone(),
-                    line: f.line,
-                    body: f.text,
-                    from_check: false,
-                });
+                here.push(
+                    Comment::build()
+                        .path(file.path.clone())
+                        .line(f.line())
+                        .body(f.into_text())
+                        .from_check(false)
+                        .done(),
+                );
             }
         }
-        here.sort_by_key(|c| (!c.from_check, c.line));
+        here.sort_by_key(|c| (!c.from_check(), c.line()));
         here.truncate(Limit::FileComments.value());
-        here.sort_by_key(|c| c.line);
+        here.sort_by_key(Comment::line);
         Ok(here)
     }
 }

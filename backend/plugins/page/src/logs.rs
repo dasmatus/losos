@@ -7,12 +7,15 @@
 //! down, which is when an owner needs it most; this module only draws.
 //! Every line it gets has been through the reader's redaction already.
 
+mod sign_in;
+
 use crate::html::{el, El, Html};
 use crate::i18n::Messages;
 use crate::icons;
 use crate::ui::{self, Size, Variant};
 use alloc::string::{String, ToString};
 use alloc::{format, vec::Vec};
+pub use sign_in::SignIn;
 
 /// The address of the page under /basic/.
 pub const PATH: &str = "/basic/settings/logs";
@@ -25,31 +28,33 @@ pub const PRIORITIES: [u8; 5] = [3, 4, 5, 6, 7];
 pub const SPANS: [&str; 5] = ["boot", "previous", "hour", "day", "week"];
 
 /// One line of the journal, ready to draw.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Line {
     /// `2026-10-29`, in the box's own time zone.
-    pub date: String,
+    date: String,
     /// `12:00:01`.
-    pub time: String,
+    time: String,
     /// RFC 3339, for `<time datetime>`.
-    pub stamp: String,
+    stamp: String,
     /// The unit that wrote it, or the program for one outside any unit.
-    pub unit: String,
-    pub pid: Option<u32>,
+    unit: String,
+    pid: Option<u32>,
     /// journald's priority, 0 (emergency) to 7 (debug).
-    pub priority: u8,
-    pub message: String,
+    priority: u8,
+    message: String,
 }
 
 /// What the filter shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(follow), build)]
 pub struct Filter {
     /// A source's id ([`Source::id`]) or a unit's name.
-    pub unit: String,
-    pub priority: u8,
-    pub span: String,
-    pub text: String,
-    pub follow: bool,
+    unit: String,
+    priority: u8,
+    span: String,
+    text: String,
+    follow: bool,
 }
 
 impl Filter {
@@ -71,26 +76,29 @@ impl Filter {
 }
 
 /// One choice of the Service list: a group of the box's units.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Source {
-    pub id: String,
+    id: String,
     /// Its name on the list (`logs.source.<id>`, else its units).
-    pub label: String,
+    label: String,
 }
 
 /// Everything the pane draws.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Pane<'a> {
-    pub m: &'a Messages,
-    pub filter: &'a Filter,
-    pub sources: &'a [Source],
+    m: &'a Messages,
+    filter: &'a Filter,
+    sources: &'a [Source],
     /// Oldest first, as a terminal shows them.
-    pub lines: &'a [Line],
+    lines: &'a [Line],
     /// The cursor of the oldest line, when there are older ones.
-    pub older: Option<&'a str>,
+    older: Option<&'a str>,
     /// lososd does not answer: say so, and offer its own log.
-    pub lososd_down: bool,
+    lososd_down: bool,
     /// The journal could not be read.
-    pub error: Option<&'a str>,
+    error: Option<&'a str>,
 }
 
 /// The tone of a severity's badge (components/ui/badge.tsx).
@@ -355,82 +363,6 @@ fn following(m: &Messages) -> Html {
         .child(ui::dot("pending"))
         .child(el("span").text(&m.t("logs.following")))
         .into()
-}
-
-/// The page a visitor who is not an administrator gets: sign in with
-/// LosOS Login (lososd's page, when it answers) or the spare key, which
-/// this page checks itself, so it works while lososd is down.
-#[must_use]
-pub fn sign_in(m: &Messages, next: &str, wrong: bool, login: bool) -> Html {
-    let card = ui::card().class("mx-auto mt-6 w-full max-w-md").child(
-        el("div")
-            .class("flex flex-col gap-1.5 px-5 pt-5 pb-3")
-            .child(
-                el("h1")
-                    .class("text-[17px] leading-tight font-semibold tracking-tight")
-                    .text(&m.t("logs.signIn.title")),
-            )
-            .child(
-                el("p")
-                    .class("text-[13px] leading-snug text-ink")
-                    .text(&m.t("logs.signIn.body")),
-            ),
-    );
-    let login_link = login.then(|| {
-        Html::from(
-            el("div").class("px-5 pb-3").child(
-                ui::link_button(
-                    &format!("/basic/sign-in?next={}", encode(next)),
-                    Variant::Primary,
-                    Size::Md,
-                )
-                .class("w-full")
-                .text(&m.t("logs.signIn.login")),
-            ),
-        )
-    });
-    let key = el("form")
-        .attr("method", "post")
-        .attr("action", &format!("{PATH}/key"))
-        .class("flex flex-col gap-3 border-t border-hair px-5 py-4")
-        .child(ui::hidden("next", next))
-        .child(
-            ui::field()
-                .child(ui::field_label("logs-key", &m.t("logs.signIn.key")))
-                .child(
-                    ui::input("logs-key", "key", "")
-                        .attr("type", "password")
-                        .attr("autocomplete", "off")
-                        .attr("spellcheck", "false")
-                        .flag("required", true)
-                        .attr("aria-invalid", if wrong { "true" } else { "false" })
-                        .class("w-full font-mono"),
-                )
-                .child(wrong.then(|| ui::field_error("logs-key-error", &m.t("logs.signIn.wrong")))),
-        )
-        .child(
-            ui::button(
-                if login {
-                    Variant::Secondary
-                } else {
-                    Variant::Primary
-                },
-                Size::Md,
-            )
-            .text(&m.t("logs.signIn.keySubmit")),
-        );
-    card.child(login_link).child(key).into()
-}
-
-/// The page a signed-in person who is not an administrator gets.
-#[must_use]
-pub fn denied(m: &Messages) -> Html {
-    ui::empty(
-        icons::SQUARE_LOCK_01,
-        &m.t("logs.denied.title"),
-        &m.t("logs.denied.body"),
-    )
-    .into()
 }
 
 /// Letters, digits and `-._~` as they are, everything else as `%XX`.

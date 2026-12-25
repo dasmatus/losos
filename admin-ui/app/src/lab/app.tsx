@@ -54,20 +54,23 @@ async function bootOnce(): Promise<void> {
 
 /* Boot's progress, shared by every mount of the screen. */
 class Boot {
-  static state: { ready: boolean; error?: string } = { ready: false };
-  static started: Promise<void> | null = null;
-  static readonly watchers = new Set<() => void>();
+  static #state: { ready: boolean; error?: string } = { ready: false };
+  static get state() { return Boot.#state; }
+  static #started: Promise<void> | null = null;
+  static get started() { return Boot.#started; }
+  static readonly #watchers = new Set<() => void>();
+  static get watchers() { return Boot.#watchers; }
 
   static start(): void {
-    Boot.started ??= bootOnce().then(
+    Boot.#started ??= bootOnce().then(
       () => Boot.set({ ready: true }),
       (e: unknown) => Boot.set({ ready: false, error: t("dg.failed", { detail: e instanceof Error ? e.message : String(e) }) }),
     );
   }
 
   static set(next: { ready: boolean; error?: string }): void {
-    Boot.state = next;
-    for (const fn of Boot.watchers) fn();
+    Boot.#state = next;
+    for (const fn of Boot.#watchers) fn();
   }
 }
 

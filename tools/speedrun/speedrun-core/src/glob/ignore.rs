@@ -16,12 +16,12 @@ pub(crate) enum Component {
 /// `*.ext` and `name*` byte compares, and only the rest go through the glob
 /// (pattern by component was most of a no-op status with a long .gitignore).
 pub struct IgnoreSet {
-    pub(crate) literal: alloc::collections::BTreeSet<alloc::string::String>,
-    pub(crate) components: alloc::vec::Vec<Component>,
+    literal: alloc::collections::BTreeSet<alloc::string::String>,
+    components: alloc::vec::Vec<Component>,
     /// `**/name`: `name` as any component but the first (the glob
     /// needs a `/` before it).
-    pub(crate) deep: alloc::collections::BTreeSet<alloc::string::String>,
-    pub(crate) anchored: alloc::vec::Vec<Anchored>,
+    deep: alloc::collections::BTreeSet<alloc::string::String>,
+    anchored: alloc::vec::Vec<Anchored>,
 }
 
 /// A pattern with a `/`, matched against the path and each of its

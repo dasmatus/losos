@@ -13,18 +13,21 @@ use crate::forge::server::{self, Listener, State};
 use crate::forge::test_box::{admin_token, state_at};
 
 /// A box in a folder of the test's own.
+#[derive(losos_fields::Fields)]
+#[fields(get(state), edit(state))]
 pub(super) struct TestBox {
-    pub(super) state: web::Data<State>,
+    state: web::Data<State>,
     /// Whether requests come in on the socket only nginx opens.
     trusted: bool,
 }
 
 /// An answer as it left the listener.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(headers, body), copy(status), build)]
 pub(super) struct Reply {
-    pub(super) status: StatusCode,
-    pub(super) headers: HeaderMap,
-    pub(super) body: Value,
+    status: StatusCode,
+    headers: HeaderMap,
+    body: Value,
 }
 
 impl TestBox {
@@ -54,9 +57,7 @@ impl TestBox {
     pub(super) async fn send(&self, request: TestRequest) -> Reply {
         let app = App::new()
             .app_data(self.state.clone())
-            .app_data(web::Data::new(Listener {
-                trusted: self.trusted,
-            }))
+            .app_data(web::Data::new(Listener::new(self.trusted)))
             .configure(server::routes);
         let app = init_service(app).await;
         let answer = app.call(request.to_request()).await.unwrap();
@@ -83,7 +84,7 @@ impl TestBox {
             .insert_header(("authorization", format!("token {}", admin_token())))
             .insert_header(("x-losos-as", person));
         if !person.is_empty() {
-            self.state.store.ensure_user(person, "", "").unwrap();
+            self.state.store().ensure_user(person, "", "").unwrap();
         }
         let reply = self.send(request).await;
         assert_eq!(reply.status, StatusCode::OK, "{reply:?}");

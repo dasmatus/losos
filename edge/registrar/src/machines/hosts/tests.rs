@@ -6,14 +6,16 @@ use super::Hosts;
 use crate::window::ComputeWindow;
 
 fn enrolled(boxes: &[(&str, Option<&str>)]) -> BTreeMap<String, ComputeWindow> {
-    let window = |node_id: Option<&str>| ComputeWindow {
-        share_compute: true,
-        window_start: "23:00".into(),
-        window_end: "07:00".into(),
-        tz: "UTC".into(),
-        host_vms: true,
-        host_storage: true,
-        node_id: node_id.map(str::to_string),
+    let window = |node_id: Option<&str>| {
+        ComputeWindow::build()
+            .share_compute(true)
+            .window_start("23:00".into())
+            .window_end("07:00".into())
+            .tz("UTC".into())
+            .host_vms(true)
+            .host_storage(true)
+            .node_id(node_id.map(str::to_string))
+            .done()
     };
     let rows = boxes.iter();
     rows.map(|(name, id)| ((*name).to_string(), window(*id)))

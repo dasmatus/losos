@@ -89,10 +89,10 @@ impl CloudCopy {
                 if !self.is_stopped() {
                     tracing::error!(?error, "copying an image to the edge failed");
                 }
-                Err(Refused {
-                    status: 502,
-                    message: "the image did not reach the edge".to_string(),
-                })
+                Err(Refused::new(
+                    502,
+                    "the image did not reach the edge".to_string(),
+                ))
             }
         })
     }
@@ -111,10 +111,10 @@ impl CloudCopies {
     pub(crate) fn begin(&self, name: &str, size: u64) -> Result<Arc<CloudCopy>, Refused> {
         let mut slot = self.slot();
         if slot.as_ref().is_some_and(|copy| copy.is_running()) {
-            return Err(Refused {
-                status: 409,
-                message: "another image is being copied; wait for it or stop it".to_string(),
-            });
+            return Err(Refused::new(
+                409,
+                "another image is being copied; wait for it or stop it".to_string(),
+            ));
         }
         let copy = Arc::new(CloudCopy {
             id: crate::cloud::util::random_token(16),

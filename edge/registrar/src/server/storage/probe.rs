@@ -14,14 +14,15 @@ use crate::market::Watched;
 use crate::storage::{Links, StoreServer};
 
 /// What one round of asking found.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get)]
 pub(super) struct Answers {
     /// By order: did it answer.
-    pub(super) by_order: BTreeMap<String, bool>,
+    by_order: BTreeMap<String, bool>,
     /// A server that answered before has no port on this edge. The tunnel
     /// opens one only while the box's link holds it, so the box is gone, or
     /// the tunnel itself is ([`Door::can_look`]).
-    pub(super) shut: bool,
+    shut: bool,
 }
 
 /// What one server said.
@@ -40,9 +41,9 @@ impl Door {
         let said = futures_util::future::join_all(asked).await;
         let mut answers = Answers::default();
         for (server, said) in watched.iter().zip(said) {
-            answers.shut |= server.answered && matches!(said, Said::Shut);
+            answers.shut |= server.answered() && matches!(said, Said::Shut);
             let up = matches!(said, Said::Something);
-            answers.by_order.insert(server.order_id.clone(), up);
+            answers.by_order.insert(server.order_id().clone(), up);
         }
         answers
     }
@@ -51,14 +52,14 @@ impl Door {
     /// takes connections, and some box, any box, was heard of late. One box
     /// that drops its tunnel cannot make this false for the rest.
     pub(super) async fn can_look(st: &AppState, links: Links) -> bool {
-        links.is_tunnel_up().await && !st.reg.alive(st.opts.heartbeat_ttl).await.is_empty()
+        links.is_tunnel_up().await && !st.reg.alive(st.opts.heartbeat_ttl()).await.is_empty()
     }
 
     async fn ask(&self, server: &Watched) -> Said {
         let request = self
             .probe
-            .head(format!("{}/config", server.berth.url()))
-            .basic_auth(StoreServer::user(), Some(&server.password));
+            .head(format!("{}/config", server.berth().url()))
+            .basic_auth(StoreServer::user(), Some(server.password()));
         match request.send().await {
             // The repository's one file is there, or not made yet. Whoever
             // refuses the password is not the order's server, and one that
@@ -67,11 +68,11 @@ impl Door {
             Ok(answer) if answer.status() == StatusCode::NOT_FOUND => Said::Something,
             Ok(_) => Said::Nothing,
             Err(why) => {
-                if server.answered {
+                if server.answered() {
                     tracing::warn!(
                         target: Action::Market.target(),
                         "order {}: the bought volume did not answer: {why}",
-                        server.order_id,
+                        server.order_id(),
                     );
                 }
                 if why.is_connect() {

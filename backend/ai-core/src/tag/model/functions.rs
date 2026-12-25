@@ -85,12 +85,13 @@ impl Function {
 }
 
 /// One tool of a registered MCP server.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(slug), parts, new)]
 pub struct McpTool {
     /// The server's slug, which cannot contain `_`: the first `__` after
     /// the prefix is the only boundary between server and tool.
-    pub slug: String,
-    pub tool: String,
+    slug: String,
+    tool: String,
 }
 
 impl McpTool {
@@ -107,15 +108,11 @@ impl McpTool {
     #[must_use]
     pub fn named(name: &str) -> Option<McpTool> {
         let (slug, tool) = name.strip_prefix(Self::prefix())?.split_once("__")?;
-        let slug_checked = Slug {
-            name: slug,
-            what: "an MCP's slug",
-        }
-        .check();
+        let slug_checked = Slug::new(slug, "an MCP's slug").check();
         if slug_checked.is_err()
             || tool.is_empty()
             || tool.chars().count() > 128
-            || PlainText(tool).has_control()
+            || PlainText::new(tool).has_control()
         {
             return None;
         }
@@ -134,7 +131,7 @@ impl McpTool {
             return None;
         }
         let told = listed.get("description").and_then(Value::as_str);
-        let description = PlainText(told.unwrap_or("")).bounded(1_000);
+        let description = PlainText::new(told.unwrap_or("")).bounded(1_000);
         let description = if description.trim().is_empty() {
             format!("A tool from the {slug} MCP server.")
         } else {

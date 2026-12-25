@@ -10,14 +10,15 @@ use alloc::vec::Vec;
 use serde_json::Value;
 
 /// One node as the count of managers sees it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(id, hostname, fit))]
 pub struct Voter {
-    pub id: String,
-    pub hostname: String,
+    id: String,
+    hostname: String,
     /// In Raft, up or not, or on its way in after a promotion.
     counts: bool,
     /// Up, and free to take work.
-    pub fit: bool,
+    fit: bool,
     /// The one manager Raft follows.
     leads: bool,
 }
@@ -65,7 +66,7 @@ impl Voter {
         let offered = |node: &&Self| {
             wishes
                 .iter()
-                .any(|wish| wish.node == node.id && wish.availability == "active")
+                .any(|wish| *wish.node() == node.id && wish.availability() == "active")
         };
         let mut spare: Vec<Self> = nodes
             .iter()

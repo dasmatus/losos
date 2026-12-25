@@ -13,23 +13,23 @@ fn mode_round_trips_and_rejects_junk() {
 #[test]
 fn default_state_is_local_not_sharing_no_rebuild() {
     let s = State::default();
-    assert_eq!(s.mode, Mode::Local);
-    assert!(!s.sharing);
-    assert!(s.rebuild.is_none());
+    assert_eq!(s.mode(), Mode::Local);
+    assert!(!s.sharing());
+    assert!(s.rebuild().is_none());
 }
 
 #[test]
 fn state_decode_falls_back_to_local_on_unknown_mode() {
     let s: State = serde_json::from_str(r#"{"mode":"wat","sharing":true}"#).unwrap();
-    assert_eq!(s.mode, Mode::Local);
-    assert!(s.sharing);
+    assert_eq!(s.mode(), Mode::Local);
+    assert!(s.sharing());
 }
 
 #[test]
 fn rebuild_decode_defaults_progress_and_message() {
     let r: Rebuild = serde_json::from_str(r#"{"job":"j","state":"building"}"#).unwrap();
-    assert_eq!(r.progress, 0);
-    assert_eq!(r.message, "");
+    assert_eq!(r.progress(), 0);
+    assert_eq!(*r.message(), "");
 }
 
 #[test]

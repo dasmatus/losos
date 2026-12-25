@@ -22,13 +22,19 @@ export type OpenResponse = OpenImport | OpenAsIs;
 export type OfficeError = "notFound" | "unsupported" | "starting" | "signedOut" | "tooLarge" | "badFile" | "other";
 
 export class OfficeFailure extends Error {
+  readonly #reason: OfficeError;
+  get reason() { return this.#reason; }
+  readonly #extension: string;
+  get extension() { return this.#extension; }
   constructor(
-    readonly reason: OfficeError,
-    readonly extension = "",
+    reason: OfficeError,
+    extension = "",
     /** What the box said, for the details a person can open. */
     readonly detail = "",
   ) {
     super(reason);
+    this.#reason = reason;
+    this.#extension = extension;
   }
 }
 

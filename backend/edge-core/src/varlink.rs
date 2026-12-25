@@ -28,13 +28,14 @@ impl Varlink {
 }
 
 /// One Varlink reply that was not an error.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, take(parameters))]
 pub struct VarlinkReply {
     /// `Null` when the reply carried none: sd-varlink leaves an empty
     /// parameters object out of the message altogether.
-    pub parameters: Value,
+    parameters: Value,
     /// More replies follow on this call.
-    pub continues: bool,
+    continues: bool,
 }
 
 impl VarlinkReply {

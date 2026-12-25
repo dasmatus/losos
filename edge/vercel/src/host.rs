@@ -59,7 +59,7 @@ impl Host {
     /// # Errors
     /// When the store's URL does not parse or the registrar cannot be built.
     pub async fn new(settings: &Settings) -> Result<Self> {
-        let store: Option<Box<dyn Store>> = match &settings.store {
+        let store: Option<Box<dyn Store>> = match settings.store() {
             Some(s) => Some(Box::new(PgStore::new(s).into_diagnostic_store()?)),
             None => None,
         };
@@ -75,11 +75,11 @@ impl Host {
         let opts = settings
             .materialise()
             .wrap_err("write whitelist and token files")?;
-        let ttl = opts.heartbeat_ttl;
+        let ttl = opts.heartbeat_ttl();
         let app = build(opts).await.wrap_err("build registrar")?;
         tracing::info!(
             "edge host ready: {} tenant(s) whitelisted, ttl {}s, store {}",
-            settings.tenants.len(),
+            settings.tenants().len(),
             ttl.as_secs(),
             store.as_ref().map_or("none", |s| s.kind()),
         );

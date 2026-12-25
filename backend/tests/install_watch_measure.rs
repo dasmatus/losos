@@ -5,6 +5,7 @@ use losos_ctl::install_screen::Step;
 use losos_ctl::install_watch::log_tail::LogTailer;
 use losos_ctl::install_watch::measure::{Measure, Unit};
 use losos_ctl::install_watch::state::WatchState;
+use losos_ctl::install_watch::state::WatchStep;
 use std::io::Write;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -20,17 +21,13 @@ impl Lines {
     }
 
     fn mib(done: u64, total: u64) -> Measure {
-        Measure {
-            unit: Unit::Bytes,
-            done: done << 20,
-            total: total << 20,
-        }
+        Measure::new(Unit::Bytes, done << 20, total << 20)
     }
 }
 
 fn fixture() -> Arc<WatchState> {
     let state = Arc::new(WatchState::new("box".to_owned(), Vec::new()));
-    let step = |todo, doing| Step { todo, doing };
+    let step = |todo, doing| Step::new(todo, doing);
     state.set_plan(
         &[
             step("Download", "Downloading"),
@@ -48,22 +45,26 @@ fn a_step_keeps_its_largest_total_and_the_next_starts_afresh() {
     state.set_measure(Lines::mib(1, 5));
     state.set_measure(Lines::mib(2, 400));
     state.set_measure(Lines::mib(3, 3));
-    assert_eq!(state.snapshot().measure, Some(Lines::mib(2, 400)));
+    assert_eq!(state.snapshot().measure(), Some(Lines::mib(2, 400)));
 
     state.update_progress(1, None, None);
-    assert_eq!(state.snapshot().measure, None);
+    assert_eq!(state.snapshot().measure(), None);
     state.set_measure(Lines::mib(400, 400));
-    assert_eq!(state.snapshot().measure, None, "the last step's, read late");
+    assert_eq!(
+        state.snapshot().measure(),
+        None,
+        "the last step's, read late"
+    );
 }
 
 #[test]
 fn only_steps_that_started_have_a_time() {
     let state = fixture();
     let times = |state: &WatchState| {
-        let steps = state.snapshot().steps;
+        let steps = state.snapshot().into_steps();
         steps
             .iter()
-            .map(|step| step.elapsed_secs)
+            .map(WatchStep::elapsed_secs)
             .collect::<Vec<_>>()
     };
     assert_eq!(times(&state), [Some(0), None]);
@@ -88,15 +89,15 @@ fn the_log_keeps_lines_and_the_redraws_become_the_measure() {
     )
     .unwrap();
     let deadline = Instant::now() + Duration::from_secs(5);
-    while state.snapshot().logs.len() < 2 && Instant::now() < deadline {
+    while state.snapshot().logs().len() < 2 && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(50));
     }
     let snapshot = state.snapshot();
     let lines: Vec<_> = snapshot
-        .logs
+        .logs()
         .iter()
-        .map(|entry| entry.line.as_str())
+        .map(|entry| entry.line().as_str())
         .collect();
     assert_eq!(lines, ["plain", "warning: kept"]);
-    assert_eq!(snapshot.measure, Some(Lines::mib(45, 418)));
+    assert_eq!(snapshot.measure(), Some(Lines::mib(45, 418)));
 }

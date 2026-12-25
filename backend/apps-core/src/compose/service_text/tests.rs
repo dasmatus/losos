@@ -8,7 +8,7 @@ fn check(services: &Value) -> Result<(), String> {
     let Value::Object(m) = services else {
         panic!("services is a map")
     };
-    ServiceText::new(m).check().map_err(|r| r.0)
+    ServiceText::new(m).check().map_err(|r| r.value().clone())
 }
 
 #[test]

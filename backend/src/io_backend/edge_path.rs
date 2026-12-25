@@ -14,9 +14,11 @@ enum Exit {
 }
 
 /// The two files the tunnel units are driven by.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(super) struct EdgePathFiles {
-    pub(super) path_file: PathBuf,
-    pub(super) none_file: PathBuf,
+    path_file: PathBuf,
+    none_file: PathBuf,
 }
 
 impl EdgePathFiles {

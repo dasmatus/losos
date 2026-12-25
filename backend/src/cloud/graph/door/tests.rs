@@ -8,12 +8,12 @@ fn every_door_opens_and_no_kept_route_is_a_field_too() {
         let door = api.door();
         assert!(door.schema.routes().len() > 2);
         for (field, route) in door.schema.routes() {
-            let below = route.pattern.strip_prefix(door.prefix);
+            let below = route.pattern().strip_prefix(door.prefix);
             assert!(below.is_some_and(|rest| rest.starts_with('/')), "{field}");
             assert!(!door.kept.contains(route), "{field} is kept as well");
         }
         for route in door.kept.iter() {
-            assert!(route.pattern.starts_with(door.prefix), "{route:?}");
+            assert!(route.pattern().starts_with(door.prefix), "{route:?}");
         }
     }
 }

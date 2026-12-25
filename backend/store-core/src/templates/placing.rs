@@ -11,19 +11,21 @@ use alloc::{
 use super::{DavWrite, Template};
 
 /// Where one template goes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(folders))]
 pub struct Placing {
     /// The folders to make, the outermost first.
-    pub folders: Vec<String>,
+    folders: Vec<String>,
     path: String,
     body: &'static str,
 }
 
 /// Where the copy landed, for the answer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Placed {
-    pub path: String,
-    pub kept_existing: bool,
+    path: String,
+    kept_existing: bool,
 }
 
 /// LosOS Cloud answered with a status that is neither done nor there already.

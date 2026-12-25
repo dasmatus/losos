@@ -2,10 +2,11 @@
 
 /// Someone or something with an account: its sign-in name, and the display
 /// name it has, which may be empty.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name), new)]
 pub struct Named<'a> {
-    pub name: &'a str,
-    pub display_name: &'a str,
+    name: &'a str,
+    display_name: &'a str,
 }
 
 impl<'a> Named<'a> {
@@ -48,17 +49,4 @@ impl Bot {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Bot, Named};
-
-    #[test]
-    fn an_empty_display_name_falls_back_to_the_name() {
-        let shown = |display_name| {
-            let name = "eva";
-            Named { name, display_name }.shown()
-        };
-        assert_eq!(shown("  Eva "), "Eva");
-        assert_eq!(shown("  "), "eva");
-        assert_eq!(Bot::Repos.named().shown(), "LosOS Repos");
-    }
-}
+mod tests;

@@ -28,7 +28,7 @@ impl<'a> Site<'a> {
     /// wiki/ page, served by nginx to whoever may read it.
     #[must_use]
     pub fn html_url(&self) -> String {
-        format!("/wiki/{}/{}", self.0.owner, self.0.name)
+        format!("/wiki/{}/{}", self.0.owner(), self.0.name())
     }
 
     /// Where the wiki is cloned from, next to its repository's `code`.
@@ -57,7 +57,7 @@ impl<'a> Site<'a> {
     /// whatever their case.
     #[must_use]
     pub fn order(&self) -> (String, String) {
-        (self.0.owner.to_lowercase(), self.0.name.to_lowercase())
+        (self.0.owner().to_lowercase(), self.0.name().to_lowercase())
     }
 
     /// The wiki in the directory.
@@ -65,11 +65,11 @@ impl<'a> Site<'a> {
     pub fn row(&self, permission: Permission, pages: &Pages, last: Option<&Commit>) -> Value {
         let repo = self.0;
         json!({
-            "owner": repo.owner,
-            "repo": repo.name,
-            "full_name": format!("{}/{}", repo.owner, repo.name),
-            "description": repo.description,
-            "visibility": repo.visibility,
+            "owner": repo.owner(),
+            "repo": repo.name(),
+            "full_name": format!("{}/{}", repo.owner(), repo.name()),
+            "description": repo.description(),
+            "visibility": repo.visibility(),
             "writable": permission >= Permission::Write,
             "pages": pages.listed().count(),
             "home": pages.home(),
@@ -83,8 +83,8 @@ impl<'a> Site<'a> {
     #[must_use]
     pub fn hit(&self, name: &str, line: Option<(usize, String)>) -> Value {
         json!({
-            "owner": self.0.owner,
-            "repo": self.0.name,
+            "owner": self.0.owner(),
+            "repo": self.0.name(),
             "page": name,
             "title": PageName::title(name),
             "line": line.as_ref().map(|found| found.0),

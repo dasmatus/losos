@@ -17,14 +17,16 @@ async fn start(tag: &str, onion: bool) -> Edge {
         std::fs::create_dir_all(dir.join("exit")).expect("the exit's folder");
         std::fs::write(dir.join("server.pub"), key()).expect("the server's key");
         std::fs::write(dir.join("hostname"), "abcdef.onion\n").expect("the onion name");
-        opts.exit = Some(ExitOpts {
-            dir: dir.path_str("exit"),
-            subnet: ("10.99.0.0".parse().expect("an address"), 24),
-            endpoint: "edge.example.test:51820".to_string(),
-            public_key_file: dir.path_str("server.pub"),
-            onion_file: onion.then(|| dir.path_str("hostname")),
-            onion_port: 1080,
-        });
+        opts.set_exit(Some(
+            ExitOpts::build()
+                .dir(dir.path_str("exit"))
+                .subnet(("10.99.0.0".parse().expect("an address"), 24))
+                .endpoint("edge.example.test:51820".to_string())
+                .public_key_file(dir.path_str("server.pub"))
+                .onion_file(onion.then(|| dir.path_str("hostname")))
+                .onion_port(1080)
+                .done(),
+        ));
     })
     .await;
     // The operator lets the laptop out.

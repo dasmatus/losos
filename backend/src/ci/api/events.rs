@@ -27,7 +27,7 @@ impl Events {
         let ci = ci.get_ref().clone();
         std::thread::spawn(move || {
             if let Err(error) = ci.on_event(&event) {
-                tracing::warn!(target: "ci", "{}/{}: {error:#}", event.owner, event.repo);
+                tracing::warn!(target: "ci", "{}/{}: {error:#}", event.owner(), event.repo());
             }
         });
         HttpResponse::Accepted().finish()

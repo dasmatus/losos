@@ -9,12 +9,14 @@ use tokio::io::AsyncReadExt as _;
 use tokio::process::Command;
 
 /// One program of [`losos_machine_core`]'s, to run.
-pub(crate) struct Run(pub Program);
+#[derive(losos_fields::Fields)]
+#[fields(names(program), new)]
+pub(crate) struct Run(Program);
 
 impl Run {
     pub(crate) fn command(&self) -> Command {
-        let mut command = Command::new(self.0.name);
-        command.args(&self.0.words);
+        let mut command = Command::new(self.0.name());
+        command.args(self.0.words());
         command
     }
 

@@ -22,7 +22,7 @@ pub use step::Step;
 /// This person's tour on this box.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tour {
-    pub steps: Vec<Step>,
+    steps: Vec<Step>,
 }
 
 impl Tour {
@@ -37,13 +37,13 @@ impl Tour {
 
     /// `GET /basic/tour`: the page for whoever is signed in.
     pub fn page(host: &mut dyn Host, ctx: &Ctx) -> Html {
-        Tour::new(Audience::of(&ctx.me), &Facts::read(host, &ctx.me)).render(ctx)
+        Tour::new(Audience::of(ctx.me()), &Facts::read(host, ctx.me())).render(ctx)
     }
 
     /// The page: a heading, then a card per step.
     #[must_use]
     pub fn render(&self, ctx: &Ctx) -> Html {
-        let m = &ctx.m;
+        let m = ctx.m();
         let total = self.steps.len();
         let cards = self.steps.iter().enumerate().map(|(i, step)| {
             let key = step.key();

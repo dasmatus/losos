@@ -6,12 +6,13 @@ use alloc::string::{String, ToString};
 
 /// An in-memory [`CodeStore`], public so the daemon's own tests can reach it.
 /// A clone is an independent store: two of them are two boxes.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, losos_fields::Fields)]
+#[fields(get(writes))]
 pub struct MemoryStore {
     /// The "file". `None` is a missing file.
-    pub file: Option<String>,
+    file: Option<String>,
     /// How many times [`CodeStore::write_code`] ran. The mint-once assertion.
-    pub writes: usize,
+    writes: usize,
     /// Counter the fake randomness is derived from, so two mints differ.
     seed: u64,
 }

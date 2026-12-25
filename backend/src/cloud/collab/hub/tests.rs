@@ -1,6 +1,6 @@
 use super::*;
 use crate::cloud::collab::room::{Access, MAX_TEXT};
-use crate::cloud::collab::store::MemStore;
+use crate::cloud::collab::store::memory::MemStore;
 
 mod copies;
 

@@ -9,14 +9,15 @@ use actix_web::HttpRequest;
 use losos_sign_in_core::page::page_rules::PageRules;
 
 /// The parts of a request the service needs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(host, address))]
 pub struct Asked {
-    pub host: String,
-    pub address: String,
-    pub path: String,
-    pub token: Option<Token>,
+    host: String,
+    address: String,
+    path: String,
+    token: Option<Token>,
     /// The cookie of a browser that may be known.
-    pub browser: Option<Token>,
+    browser: Option<Token>,
 }
 
 impl Asked {

@@ -21,8 +21,10 @@
 //! and none of `/api/access` (a token cannot mint, list or revoke tokens)
 //! or `/api/setup`.
 
+pub(crate) use forward::Forward;
 use std::path::PathBuf;
 
+mod forward;
 mod hop;
 mod hop_answer;
 pub(crate) use hop::{Hop, RawCall};
@@ -50,15 +52,17 @@ pub enum Access {
     Broken(String),
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub struct Ready {
-    pub host: HostKey,
-    pub ring: Keyring,
-    pub tokens: Tokens,
-    pub replay: Replay,
+    host: HostKey,
+    ring: Keyring,
+    tokens: Tokens,
+    replay: Replay,
     /// Where the client reaches the box away from its LAN, through the
     /// edge, when the tunnel lets the terminal's routes through
     /// (`LOSOS_ACCESS_EDGE_URL`, losos.access.throughEdge).
-    pub edge_url: Option<String>,
+    edge_url: Option<String>,
 }
 
 impl Access {
@@ -110,64 +114,26 @@ pub fn authorize(
     opened: &Opened,
     now: i64,
 ) -> Result<losos_access::TokenView, Refusal> {
-    let r = &opened.request;
-    let token = ready
-        .tokens
-        .authenticate(&r.token, &opened.signer.fingerprint, &r.method, now)?;
-    if !losos_access::path_allowed(&r.path, &ALLOWED, &FORBIDDEN) {
+    let r = opened.request();
+    let token =
+        ready
+            .tokens
+            .authenticate(r.token(), opened.signer().fingerprint(), r.method(), now)?;
+    if !losos_access::path_allowed(r.path(), &ALLOWED, &FORBIDDEN) {
         return Err(Refusal::Path);
     }
-    if !matches!(r.method.as_str(), "GET" | "POST" | "PUT" | "DELETE") {
-        return Err(Refusal::Malformed(format!("method {}", r.method)));
+    if !matches!(r.method().as_str(), "GET" | "POST" | "PUT" | "DELETE") {
+        return Err(Refusal::Malformed(format!("method {}", r.method())));
     }
     Ok(token)
 }
 
 /// What the inner call answered.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit(body), take(body))]
 pub struct Inner {
-    pub status: u16,
-    pub body: serde_json::Value,
-}
-
-/// Run one call against this daemon's own API on `port`, as the web UI
-/// would: the admin token in the header, `remote` as the address the
-/// throttle and the audit log see, and `person`, when the token has an
-/// owner, as the one the call runs as.
-pub(crate) fn forward(
-    port: u16,
-    admin_token: &str,
-    remote: &str,
-    person: Option<&str>,
-    method: &str,
-    path: &str,
-    body: &serde_json::Value,
-) -> std::io::Result<Inner> {
-    // A string body goes as raw text: `/api/apply` takes Nix, not JSON, and
-    // the web UI sends it as text/plain. Everything else is JSON.
-    let (payload, content_type) = match body {
-        serde_json::Value::Null => (Vec::new(), None),
-        serde_json::Value::String(text) => (text.as_bytes().to_vec(), Some("text/plain")),
-        other => (serde_json::to_vec(other)?, Some("application/json")),
-    };
-    let hop = Hop {
-        port,
-        admin_token: Some(admin_token),
-        remote,
-        person,
-        passed: &[],
-        terminal: true,
-    };
-    let call = RawCall {
-        method,
-        path,
-        content_type,
-        payload: &payload,
-    };
-    let raw = hop.send(&call)?;
-    Ok(Inner {
-        status: raw.status,
-        body: raw.json_or_text(),
-    })
+    status: u16,
+    body: serde_json::Value,
 }
 
 /// `GET /api/access` for the web UI.
@@ -180,9 +146,9 @@ pub fn overview(ready: &Ready) -> anyhow::Result<serde_json::Value> {
         .iter()
         .map(|k| {
             serde_json::json!({
-                "fingerprint": k.fingerprint,
-                "userIds": k.user_ids,
-                "created": k.created,
+                "fingerprint": k.fingerprint(),
+                "userIds": k.user_ids(),
+                "created": k.created(),
             })
         })
         .collect();

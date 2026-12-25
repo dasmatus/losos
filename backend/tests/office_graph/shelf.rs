@@ -7,9 +7,11 @@ use serde_json::{json, Value};
 use std::io::{Cursor, Write};
 
 /// A host over a folder with one file of every kind.
+#[derive(losos_fields::Fields)]
+#[fields(set(person))]
 pub(crate) struct Shelf {
     folder: tempfile::TempDir,
-    pub(crate) person: Option<&'static str>,
+    person: Option<&'static str>,
 }
 
 impl Shelf {

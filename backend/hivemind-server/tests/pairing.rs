@@ -12,14 +12,8 @@ enum Side {
 impl Side {
     fn claim(self) -> Claim<'static> {
         match self {
-            Side::A => Claim {
-                name: "a.local",
-                url: "ws://a.local:2334",
-            },
-            Side::B => Claim {
-                name: "b.local",
-                url: "ws://b.local:2334",
-            },
+            Side::A => Claim::new("a.local", "ws://a.local:2334"),
+            Side::B => Claim::new("b.local", "ws://b.local:2334"),
         }
     }
 }
@@ -27,13 +21,13 @@ impl Side {
 #[test]
 fn both_boxes_learn_each_others_key() {
     let code = Code::from_random(&[7; 13]);
-    assert_eq!(code.0.len(), 20);
+    assert_eq!(code.value().len(), 20);
     let (a, b) = (
         Signer::generate().expect("a"),
         Signer::generate().expect("b"),
     );
     let shown = code.shown_offer(Side::A.claim(), a.public());
-    let typed = Code(code.0.to_uppercase()).typed_offer(Side::B.claim(), b.public());
+    let typed = Code::new(code.value().to_uppercase()).typed_offer(Side::B.claim(), b.public());
     let shown = Offer::decode(&shown.encode()).expect("decode");
     assert_eq!(code.accept(Side::B.claim(), &typed, false), Ok(b.public()));
     assert_eq!(code.accept(Side::A.claim(), &shown, true), Ok(a.public()));
@@ -71,14 +65,8 @@ fn a_changed_name_or_address_is_refused() {
     let code = Code::from_random(&[7; 13]);
     let b = Signer::generate().expect("b");
     let typed = code.typed_offer(Side::B.claim(), b.public());
-    let moved = Claim {
-        url: "ws://evil.local:2334",
-        ..Side::B.claim()
-    };
-    let renamed = Claim {
-        name: "a.local",
-        ..Side::B.claim()
-    };
+    let moved = Side::B.claim().with_url("ws://evil.local:2334");
+    let renamed = Side::B.claim().with_name("a.local");
     assert!(code.accept(moved, &typed, false).is_err());
     assert!(code.accept(renamed, &typed, false).is_err());
 }

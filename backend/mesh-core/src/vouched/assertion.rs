@@ -22,11 +22,12 @@ pub struct Assertion {
 }
 
 /// The group and sequence a receiving box already holds for a person.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Existing {
-    pub groups: Vec<String>,
-    pub sequence: u64,
-    pub disabled: bool,
+    groups: Vec<String>,
+    sequence: u64,
+    disabled: bool,
 }
 
 impl Existing {
@@ -40,10 +41,11 @@ impl Existing {
 }
 
 /// An assertion whose signature and claims have both been checked.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Checked {
-    pub name: String,
-    pub claims: Claims,
+    name: String,
+    claims: Claims,
 }
 
 /// The issuer keys an admin has opted into, by issuer.
@@ -86,7 +88,7 @@ impl Assertion {
     /// # Errors
     /// [`Refusal::Format`] when it is not an envelope.
     pub fn issuer(wire: &str) -> Result<String, Refusal> {
-        Self::read(wire).map(|envelope| envelope.claims.issuer)
+        Self::read(wire).map(|envelope| envelope.claims.issuer().clone())
     }
 
     /// Verify one signed assertion against the issuer's Ed25519 public key.
@@ -122,7 +124,7 @@ impl Assertion {
     ) -> Result<Checked, Refusal> {
         let checked = Self::verify(wire, public_key, now)?;
         let held = existing.get(&checked.name);
-        if held.is_some_and(|person| person.sequence > checked.claims.sequence) {
+        if held.is_some_and(|person| person.sequence > checked.claims.sequence()) {
             return Err(Refusal::Stale);
         }
         let another_admin = existing

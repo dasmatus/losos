@@ -3,9 +3,7 @@
 use super::super::form::{SettingKey, Settings};
 use super::super::model::{Control, EditTarget, PaneModel, Row, Section, Span, Tone};
 use super::super::resources::Read;
-use super::{
-    describe_window, edge_status_section, form_loading, hour_strip, settings_base, Ctx, PaneId,
-};
+use super::{edge_status_section, form_loading, settings_base, Ctx, Hours, PaneId};
 use crate::graph::Ask;
 use crate::i18n::t;
 use crate::theme::C;
@@ -41,15 +39,15 @@ impl Ctx<'_> {
             sections.extend(waiting);
             return base.with(sections);
         }
-        let draft = self.form.draft.as_ref().expect("form is ready");
+        let draft = self.form.draft().as_ref().expect("form is ready");
         let blocked = reachable == Some(false);
         let join_refused = blocked
             && !self
                 .form
-                .saved
+                .saved()
                 .as_ref()
-                .is_some_and(|s| s.cluster_enable.on());
-        let joined = draft.cluster_enable.on();
+                .is_some_and(|s| s.cluster_enable().on());
+        let joined = draft.cluster_enable().on();
 
         let mut join = Row::new("join", t("panes.mesh.join")).control(Control::Toggle {
             on: joined,
@@ -79,18 +77,21 @@ impl Ctx<'_> {
         let window_off = !joined;
         let mut lend = Row::new("lend", t("panes.mesh.lend"))
             .control(Control::Toggle {
-                on: draft.share_compute.on(),
+                on: draft.share_compute().on(),
                 disabled: window_off,
                 key: SettingKey::ShareCompute,
             })
             .extra({
-                let mut extra = hour_strip(
-                    &draft.compute_window_start,
-                    &draft.compute_window_end,
-                    !draft.share_compute.on() || window_off,
+                let mut extra = Hours::hour_strip(
+                    draft.compute_window_start(),
+                    draft.compute_window_end(),
+                    !draft.share_compute().on() || window_off,
                 );
                 extra.push(vec![Span::new(
-                    describe_window(&draft.compute_window_start, &draft.compute_window_end),
+                    Hours::describe_window(
+                        draft.compute_window_start(),
+                        draft.compute_window_end(),
+                    ),
                     C::Muted,
                 )]);
                 extra
@@ -98,9 +99,9 @@ impl Ctx<'_> {
         if window_off {
             lend = lend.detail(t("panes.mesh.joinFirst"));
         }
-        let problem = self.form.problems().compute_window;
+        let problem = self.form.problems().into_compute_window();
         let mut until = Row::new("until", t("panes.mesh.lendUntil")).control(Control::Edit {
-            value: draft.compute_window_end.clone(),
+            value: draft.compute_window_end().clone(),
             prompt: t("panes.mesh.lendUntil"),
             masked: false,
             disabled: window_off,
@@ -114,7 +115,7 @@ impl Ctx<'_> {
             .rows(vec![
                 lend,
                 Row::new("from", t("panes.mesh.lendFrom")).control(Control::Edit {
-                    value: draft.compute_window_start.clone(),
+                    value: draft.compute_window_start().clone(),
                     prompt: t("panes.mesh.lendFrom"),
                     masked: false,
                     disabled: window_off,

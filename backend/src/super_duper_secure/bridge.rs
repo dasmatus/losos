@@ -20,7 +20,7 @@ impl<Wire: Transport> Bridge<Wire> {
     #[must_use]
     pub fn new(transport: Wire, users_file: PathBuf) -> Bridge<Wire> {
         Bridge {
-            core: Mutex::new(Core::new(transport, UsersFile(users_file))),
+            core: Mutex::new(Core::new(transport, UsersFile::new(users_file))),
         }
     }
 
@@ -46,7 +46,7 @@ impl<Wire: Transport> Bridge<Wire> {
         shown_name: &str,
         name: &str,
     ) -> Result<(i64, String), Error> {
-        let name = Typed(name).group_name()?;
+        let name = Typed::new(name).group_name()?;
         self.held().create_group(person, shown_name, name)
     }
 
@@ -58,7 +58,7 @@ impl<Wire: Transport> Bridge<Wire> {
     /// Connect the person's profile to `link`: a one-time invitation,
     /// contact address or group link.
     pub(crate) fn connect(&self, person: &str, shown_name: &str, link: &str) -> Result<(), Error> {
-        let link = Typed(link).link()?;
+        let link = Typed::new(link).link()?;
         self.held().connect(person, shown_name, link)
     }
 

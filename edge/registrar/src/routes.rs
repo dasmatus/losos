@@ -38,16 +38,14 @@
 //! local edge gets its own rows back in the `/relay` answer
 //! ([`crate::relay::RelayResp::routes`]).
 
+mod pass;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use ring::hmac;
 
-use crate::identity::{from_hex, to_hex};
-use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
-
-use crate::fsutil::atomic_write;
 
 /// One relay pass covers the hour it was issued in.
 pub const PASS_EPOCH_SECS: u64 = 3600;
@@ -69,84 +67,6 @@ pub struct PassKey(hmac::Key);
 impl std::fmt::Debug for PassKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("PassKey(..)")
-    }
-}
-
-impl PassKey {
-    /// A key from 32 raw bytes.
-    #[must_use]
-    pub fn from_bytes(bytes: &[u8]) -> Self {
-        Self(hmac::Key::new(hmac::HMAC_SHA256, bytes))
-    }
-
-    /// Read the key file (64 hex characters), making it on first start.
-    ///
-    /// # Errors
-    /// The file exists but is not 64 hex characters, or cannot be read or
-    /// written.
-    pub async fn load_or_create(path: &Path) -> std::io::Result<Self> {
-        match tokio::fs::read_to_string(path).await {
-            Ok(text) => {
-                let text = text.trim();
-                match from_hex(text) {
-                    Some(bytes) if bytes.len() == 32 => Ok(Self::from_bytes(&bytes)),
-                    _ => Err(std::io::Error::new(
-                        std::io::ErrorKind::InvalidData,
-                        format!("{} is not 64 hex characters", path.display()),
-                    )),
-                }
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                let mut bytes = [0u8; 32];
-                SystemRandom::new()
-                    .fill(&mut bytes)
-                    .map_err(|_| std::io::Error::other("the system RNG failed"))?;
-                atomic_write(path, to_hex(&bytes).as_bytes(), PASS_KEY_FILE_MODE).await?;
-                Ok(Self::from_bytes(&bytes))
-            }
-            Err(e) => Err(e),
-        }
-    }
-
-    fn mac(&self, box_id: &str, epoch: u64) -> hmac::Tag {
-        hmac::sign(
-            &self.0,
-            format!("losos-relay-pass-v1\n{box_id}\n{epoch}\n").as_bytes(),
-        )
-    }
-
-    /// The pass for `box_id` at `now` (Unix seconds).
-    #[must_use]
-    pub fn issue(&self, box_id: &str, now: u64) -> String {
-        let epoch = now / PASS_EPOCH_SECS;
-        format!(
-            "{PASS_PREFIX}.{epoch}.{}",
-            to_hex(self.mac(box_id, epoch).as_ref())
-        )
-    }
-
-    /// The pass's epoch when it is this key's pass for `box_id` and still
-    /// good at `now`; `None` for anything else.
-    #[must_use]
-    pub fn verify(&self, box_id: &str, pass: &str, now: u64) -> Option<u64> {
-        if !well_formed_pass(pass) {
-            return None;
-        }
-        let mut parts = pass.splitn(3, '.');
-        let (_, epoch, tag) = (parts.next()?, parts.next()?, parts.next()?);
-        let epoch: u64 = epoch.parse().ok()?;
-        let current = now / PASS_EPOCH_SECS;
-        if epoch > current || current - epoch >= PASS_EPOCHS_VALID {
-            return None;
-        }
-        let tag = from_hex(tag)?;
-        hmac::verify(
-            &self.0,
-            format!("losos-relay-pass-v1\n{box_id}\n{epoch}\n").as_bytes(),
-            &tag,
-        )
-        .ok()
-        .map(|()| epoch)
     }
 }
 
@@ -175,8 +95,8 @@ pub fn well_formed_pass(s: &str) -> bool {
 /// Which local edge vouched for a box, and with a pass from which hour.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Binding {
-    pub spoke: String,
-    pub epoch: u64,
+    spoke: String,
+    epoch: u64,
 }
 
 /// The bindings `/relay` has verified, keyed by box id. Kept in
@@ -225,12 +145,13 @@ impl Bindings {
 
 /// One route: `domain` is served by the relayed tenant `service`
 /// (`<spoke>.<tenant>`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, take(domain, service))]
 pub struct RouteRow {
-    pub domain: String,
-    pub tenant: String,
-    pub spoke: String,
-    pub service: String,
+    domain: String,
+    tenant: String,
+    spoke: String,
+    service: String,
 }
 
 /// The table's key of a route: `<spoke>/<box>/<domain>`.
@@ -240,19 +161,20 @@ pub fn row_key(row: &RouteRow) -> String {
 }
 
 /// What the reconciler knows when it plans the table.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(build)]
 pub struct PlanInput<'a> {
     /// Every host name a tenant should answer on: its name in the edge's
     /// zone and its live custom domains, keyed by tenant id.
-    pub hosts: &'a BTreeMap<String, Vec<String>>,
+    hosts: &'a BTreeMap<String, Vec<String>>,
     /// Ids of tenants that registered here themselves and are live.
-    pub direct_live: &'a HashSet<String>,
+    direct_live: &'a HashSet<String>,
     /// Keys (`<spoke>.<box>`) of relayed tenants that are live.
-    pub relayed_live: &'a HashSet<String>,
+    relayed_live: &'a HashSet<String>,
     /// Ids of boxes in this edge's mesh.
-    pub mesh: &'a HashSet<String>,
-    pub bindings: &'a Bindings,
-    pub now: u64,
+    mesh: &'a HashSet<String>,
+    bindings: &'a Bindings,
+    now: u64,
 }
 
 /// The route table, keyed by [`row_key`]. Pure.
@@ -293,8 +215,8 @@ pub fn plan(input: &PlanInput<'_>) -> BTreeMap<String, RouteRow> {
 /// reads back.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct TableFile {
-    pub bindings: Bindings,
-    pub routes: Vec<RouteRow>,
+    bindings: Bindings,
+    routes: Vec<RouteRow>,
 }
 
 impl TableFile {

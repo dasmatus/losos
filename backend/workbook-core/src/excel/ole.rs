@@ -31,18 +31,18 @@ impl<'a> Ole<'a> {
         if bytes.len() < 512 || bytes[..8] != [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1] {
             return Err("not an OLE2 spreadsheet".to_string());
         }
-        let shift = Le(bytes).u16(0x1E)?;
-        let mini_shift = Le(bytes).u16(0x20)?;
+        let shift = Le::new(bytes).u16(0x1E)?;
+        let mini_shift = Le::new(bytes).u16(0x20)?;
         if !(7..=12).contains(&shift) || !(6..=10).contains(&mini_shift) {
             return Err("unsupported OLE sector size".to_string());
         }
         let sector = 1usize << shift;
         let mini = 1usize << mini_shift;
-        let fat_count = Le(bytes).u32(0x2C)? as usize;
-        let dir_start = Le(bytes).u32(0x30)?;
-        let cutoff = Le(bytes).u32(0x38)? as usize;
-        let mini_fat_start = Le(bytes).u32(0x3C)?;
-        let mini_fat_count = Le(bytes).u32(0x40)? as usize;
+        let fat_count = Le::new(bytes).u32(0x2C)? as usize;
+        let dir_start = Le::new(bytes).u32(0x30)?;
+        let cutoff = Le::new(bytes).u32(0x38)? as usize;
+        let mini_fat_start = Le::new(bytes).u32(0x3C)?;
+        let mini_fat_count = Le::new(bytes).u32(0x40)? as usize;
         if fat_count > 4096 || mini_fat_count > 4096 {
             return Err("too many OLE FAT sectors".to_string());
         }
@@ -88,7 +88,7 @@ impl<'a> Ole<'a> {
         let mut found: Option<Stream> = None;
         let mut root: Option<Stream> = None;
         for entry in dir.as_chunks::<128>().0 {
-            let len = Le(entry).u16(64)? as usize;
+            let len = Le::new(entry).u16(64)? as usize;
             if !(2..=64).contains(&len) {
                 continue;
             }
@@ -96,8 +96,8 @@ impl<'a> Ole<'a> {
                 .get(..len - 2)
                 .ok_or_else(|| "bad directory name".to_string())?;
             let name = BiffText::utf16(utf16);
-            let start = Le(entry).u32(116)?;
-            let size = Le(entry).u64(120)?;
+            let start = Le::new(entry).u32(116)?;
+            let size = Le::new(entry).u64(120)?;
             let kind = entry.get(66).copied().unwrap_or(0);
             if kind == 5 && name == "Root Entry" {
                 root = Some((start, size));
@@ -121,7 +121,7 @@ impl<'a> Ole<'a> {
                 .get(begin..begin + sector)
                 .ok_or_else(|| "mini FAT sector is out of range".to_string())?;
             for i in 0..sector / 4 {
-                mini_fat.push(Le(block).u32(i * 4)?);
+                mini_fat.push(Le::new(block).u32(i * 4)?);
             }
             at = *fat
                 .get(at as usize)

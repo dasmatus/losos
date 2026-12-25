@@ -15,6 +15,7 @@ serde_json = "1"
 # CLI. The surface is user-facing (losos-ctl is root's login shell on the
 # installer ISO), so it earns real --help and parse-time validation.
 clap = { version = "4", features = ["derive"] }
+losos-fields = { path = "fields" }
 # Wire formats: JSON in schema.json's field order.
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -42,8 +43,7 @@ rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
 # signs with, so the two sides cannot disagree on the primitive.
 ring = "0.17"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-# The `Stream` trait, to read an uploaded disk image off the request a chunk
-# at a time (`vm_upload.rs`) rather than holding gigabytes in memory.
+# The `Stream` trait, to read an uploaded disk image in chunks (`vm_upload.rs`).
 futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).

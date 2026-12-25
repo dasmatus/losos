@@ -8,8 +8,8 @@ mod clash;
 #[test]
 fn every_listed_word_makes_a_valid_short_name() {
     let words = Adjectives::listed();
-    assert!(words.0.len() >= 100, "{} words", words.0.len());
-    for word in &words.0 {
+    assert!(words.value().len() >= 100, "{} words", words.value().len());
+    for word in words.value() {
         assert!(word.bytes().all(|byte| byte.is_ascii_lowercase()), "{word}");
         assert!(word.len() <= 12, "{word}");
         let name = HostName::from_word(word);
@@ -18,8 +18,12 @@ fn every_listed_word_makes_a_valid_short_name() {
             "{name:?}"
         );
     }
-    let distinct: BTreeSet<_> = words.0.iter().collect();
-    assert_eq!(distinct.len(), words.0.len(), "a word is listed twice");
+    let distinct: BTreeSet<_> = words.value().iter().collect();
+    assert_eq!(
+        distinct.len(),
+        words.value().len(),
+        "a word is listed twice"
+    );
 }
 
 #[test]
@@ -38,7 +42,7 @@ fn a_pick_is_an_adjective_and_losos_and_never_the_name_given_up() {
 
 #[test]
 fn every_word_but_the_one_given_up_can_be_drawn() {
-    let listed = Adjectives::listed().0.len();
+    let listed = Adjectives::listed().value().len();
     let drawn = |from: &HostName| {
         let names: BTreeSet<_> = (0..500).map(|draw| from.pick_besides(draw).0).collect();
         names.len()

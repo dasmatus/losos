@@ -114,7 +114,7 @@ fn logs_in_on_the_screen_opens_the_view_and_takes_a_hidden_value() {
     let me = owner();
     let edge = mock(
         true,
-        me.key.armored_public(),
+        me.key().armored_public(),
         Box::new(|method, path, body| match (method, path) {
             ("GET", "/overview") => (200, json!({ "health": true, "tenants": [] })),
             ("POST", "/secrets") => (200, json!({ "sealed": true, "name": body["name"] })),
@@ -122,18 +122,18 @@ fn logs_in_on_the_screen_opens_the_view_and_takes_a_hidden_value() {
         }),
     );
     let term = Term::new();
-    let (code, out) = term.plain(&["key", "import", me.file.path().to_str().unwrap()], "");
+    let (code, out) = term.plain(&["key", "import", me.file().path().to_str().unwrap()], "");
     assert_eq!(code, 0, "{out}");
 
     // Refusing the fingerprint changes nothing.
-    let (code, screen) = term.run(&format!("login {}", edge.url), &["n"]);
+    let (code, screen) = term.run(&format!("login {}", edge.url()), &["n"]);
     assert_eq!(code, 130, "{screen}");
     let (_, hosts) = term.plain(&["hosts"], "");
-    assert!(!hosts.contains(&edge.url), "{hosts}");
+    assert!(!hosts.contains(edge.url()), "{hosts}");
 
     // y, then the token pasted with its newline; one key, so no picker.
     let (code, screen) = term.run(
-        &format!("login {}", edge.url),
+        &format!("login {}", edge.url()),
         &["y", &format!("{TOKEN}\r")],
     );
     assert_eq!(code, 0, "{screen}");
@@ -144,7 +144,7 @@ fn logs_in_on_the_screen_opens_the_view_and_takes_a_hidden_value() {
     );
     assert!(!screen.contains(TOKEN), "the token was echoed");
     let (_, hosts) = term.plain(&["hosts"], "");
-    assert!(hosts.contains(&edge.url), "{hosts}");
+    assert!(hosts.contains(edge.url()), "{hosts}");
 
     // The full-screen view: in the alternate screen, out again on q.
     let (code, screen) = term.run("", &["q"]);
@@ -159,7 +159,7 @@ fn logs_in_on_the_screen_opens_the_view_and_takes_a_hidden_value() {
     let (code, screen) = term.run("edge secret set ens-rpc", &["hidden42rpckey\r"]);
     assert_eq!(code, 0, "{screen}");
     assert!(!screen.contains("hidden42rpckey"), "{screen}");
-    let calls = edge.calls.lock().unwrap().clone();
+    let calls = edge.calls().lock().unwrap().clone();
     assert_eq!(
         calls.last().unwrap().2,
         json!({ "name": "ens-rpc", "value": "hidden42rpckey" })

@@ -67,13 +67,14 @@ impl Swarm {
 }
 
 /// What an engine needs to join a Swarm: a manager and a token.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 #[serde(rename_all = "camelCase")]
 pub struct SwarmJoin {
     /// Managers' addresses, `host:2377`.
-    pub managers: Vec<String>,
-    pub worker_token: String,
-    pub manager_token: String,
+    managers: Vec<String>,
+    worker_token: String,
+    manager_token: String,
 }
 
 impl SwarmJoin {
@@ -105,16 +106,4 @@ pub enum JoinError {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::SwarmJoin;
-
-    #[test]
-    fn a_join_needs_a_host_port_manager_and_a_token() {
-        let joined = SwarmJoin::check(" 192.168.1.2:2377 ", " tok ").unwrap();
-        assert_eq!(joined, ("192.168.1.2:2377".into(), "tok".into()));
-        for bad in ["", "192.168.1.2", "host:port", ":2377"] {
-            assert!(SwarmJoin::check(bad, "tok").is_err(), "{bad}");
-        }
-        assert!(SwarmJoin::check("192.168.1.2:2377", "  ").is_err());
-    }
-}
+mod tests;

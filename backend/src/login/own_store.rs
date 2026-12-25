@@ -32,10 +32,7 @@ impl OwnStore {
             OwnStore::Rqlite(db) => Rows::new(db).summary(name)?,
             OwnStore::Unusable(why) => anyhow::bail!("{why}"),
         };
-        Ok(Factors {
-            app: summary.app,
-            passkeys: summary.passkeys,
-        })
+        Ok(Factors::new(summary.app(), summary.into_passkeys()))
     }
 
     /// Remove every factor of `name`.

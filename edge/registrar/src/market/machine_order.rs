@@ -14,7 +14,7 @@ impl Market {
     /// The domain machines are published under, when it is set.
     #[must_use]
     pub fn vm_domain(&self) -> Option<&str> {
-        self.opts.vms.as_ref().and_then(|v| v.domain.as_deref())
+        self.opts.vms.as_ref().and_then(|v| v.domain().as_deref())
     }
 
     /// The image catalogue, read per call like the hardware catalogue.
@@ -24,7 +24,7 @@ impl Market {
     /// catalogue file does not load.
     pub fn vm_catalogue(&self) -> Result<vms::Catalogue, MarketError> {
         let opts = self.opts.vms.as_ref().ok_or(MarketError::Unconfigured)?;
-        vms::Catalogue::load(opts.catalogue.as_deref()).map_err(|e| {
+        vms::Catalogue::load(opts.catalogue().as_deref()).map_err(|e| {
             tracing::error!(target: Action::Market.target(), "virtual machine catalogue: {e}");
             MarketError::Unconfigured
         })
@@ -74,18 +74,18 @@ impl Market {
             state
                 .uploads
                 .get(image)
-                .is_some_and(|u| u.owner == buyer && u.stored())
+                .is_some_and(|u| *u.owner() == buyer && u.stored())
         } else {
             self.vm_catalogue()?.image(image).is_some()
         };
         if !known {
             return Err(MarketError::Invalid("no such image"));
         }
-        Ok(Some(VmOrder {
-            image: image.to_string(),
-            name: name.to_string(),
-            user_data: new.user_data.clone(),
-            ..VmOrder::default()
-        }))
+        Ok(Some(
+            VmOrder::default()
+                .with_image(image.to_string())
+                .with_name(name.to_string())
+                .with_user_data(new.user_data.clone()),
+        ))
     }
 }

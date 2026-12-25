@@ -68,7 +68,7 @@ fn the_second_video_line_is_the_screen() {
     let sent = Seven::sends();
     let screens: Vec<bool> = sent
         .shared()
-        .map(|track| track.upgrade().unwrap().screen)
+        .map(|track| track.upgrade().unwrap().screen())
         .collect();
     assert_eq!(screens, [false, false, true]);
     assert_eq!(sent.kind(0), Kind::Audio);

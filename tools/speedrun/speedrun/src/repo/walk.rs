@@ -7,14 +7,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(get(rel), copy(stat), take(rel), new)]
 pub(crate) struct WalkEntry {
-    pub(crate) rel: String,
+    rel: String,
     /// size, mtime, mode and is-link from the walk's own lstat, taken
     /// relative to the open directory: a stat by the full path
     /// resolved every component again, and that lookup was most of
     /// the kernel time of a no-op status.
-    pub(crate) stat: Option<(u64, i128, Mode, bool)>,
+    stat: Option<(u64, i128, Mode, bool)>,
 }
 
 /// Folders the walk never enters, at any depth.
@@ -146,23 +147,28 @@ impl WorkTree for std::path::Path {
 /// is set aside rather than lost, because a path the head tracks stays
 /// in (git semantics), and which paths the head tracks is known only
 /// after the stat cache is read, which happens beside the walk.
+#[derive(losos_fields::Fields)]
+#[fields(get(rel, abs, dir), copy(stat), take(rel), build)]
 pub(crate) struct Held {
-    pub(crate) rel: String,
-    pub(crate) abs: PathBuf,
-    pub(crate) dir: bool,
-    pub(crate) stat: Option<(u64, i128, Mode, bool)>,
+    rel: String,
+    abs: PathBuf,
+    dir: bool,
+    stat: Option<(u64, i128, Mode, bool)>,
 }
 
 /// What a walk found: files, gitlink dirs, and the held-back paths.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get, edit, parts)]
 pub(crate) struct Walked {
-    pub(crate) files: Vec<WalkEntry>,
-    pub(crate) gitlinks: Vec<String>,
-    pub(crate) held: Vec<Held>,
+    files: Vec<WalkEntry>,
+    gitlinks: Vec<String>,
+    held: Vec<Held>,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get, build)]
 pub(crate) struct WalkCtx<'a> {
-    pub(crate) root: &'a Path,
-    pub(crate) patterns: &'a IgnoreSet,
-    pub(crate) track_gitlinks: bool,
+    root: &'a Path,
+    patterns: &'a IgnoreSet,
+    track_gitlinks: bool,
 }

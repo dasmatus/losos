@@ -62,8 +62,10 @@ impl<Line: Copy + Eq> Heard<Line> {
 
     /// Someone else in the call opened `track`.
     pub fn open(&mut self, track: Weak<Track<Line>>) {
-        let video =
-            |one: &Weak<Track<Line>>| one.upgrade().is_some_and(|track| track.kind == Kind::Video);
+        let video = |one: &Weak<Track<Line>>| {
+            one.upgrade()
+                .is_some_and(|track| track.kind() == Kind::Video)
+        };
         if self.audio_only && video(&track) {
             return;
         }
@@ -80,8 +82,8 @@ impl<Line: Copy + Eq> Heard<Line> {
         for entry in &mut self.entries {
             match (entry.way, entry.track.upgrade()) {
                 (Way::New, Some(track)) => {
-                    let stream = StreamId::of(track.origin, track.screen);
-                    entry.way = Way::Opening(lines.add(track.kind, stream));
+                    let stream = StreamId::of(*track.origin(), track.screen());
+                    entry.way = Way::Opening(lines.add(track.kind(), stream));
                 }
                 (Way::Open(line), None) => {
                     lines.stop(line);
@@ -109,7 +111,7 @@ impl<Line: Copy + Eq> Heard<Line> {
     pub fn line_for(&self, origin: ParticipantId, theirs: Line) -> Option<Line> {
         let entry = self.entries.iter().find(|entry| {
             let track = entry.track.upgrade();
-            track.is_some_and(|track| track.origin == origin && track.line == theirs)
+            track.is_some_and(|track| *track.origin() == origin && *track.line() == theirs)
         })?;
         match entry.way {
             Way::Open(line) => Some(line),
@@ -126,6 +128,6 @@ impl<Line: Copy + Eq> Heard<Line> {
             .iter()
             .find(|entry| entry.way.line() == Some(line))?;
         let track = entry.track.upgrade()?;
-        Some((track.origin, track.line))
+        Some((*track.origin(), *track.line()))
     }
 }

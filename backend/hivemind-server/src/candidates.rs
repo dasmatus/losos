@@ -13,7 +13,7 @@ impl Index {
     /// Turso's.
     pub async fn add_candidate(&self, person: &str, candidate: &str) -> Result<(), IndexError> {
         let sql = "INSERT INTO candidates (person, box) VALUES (?1, ?2) ON CONFLICT DO NOTHING";
-        self.conn
+        self.conn()
             .lock()
             .await
             .execute(sql, (person, candidate))
@@ -26,7 +26,7 @@ impl Index {
     /// # Errors
     /// Turso's.
     pub async fn candidates(&self, person: &str) -> Result<Vec<String>, IndexError> {
-        let conn = self.conn.lock().await;
+        let conn = self.conn().lock().await;
         let mut rows = conn
             .query("SELECT box FROM candidates WHERE person = ?1", (person,))
             .await?;
@@ -44,7 +44,7 @@ impl Index {
     /// # Errors
     /// Turso's.
     pub async fn drop_candidate(&self, person: &str, candidate: &str) -> Result<(), IndexError> {
-        self.conn
+        self.conn()
             .lock()
             .await
             .execute(

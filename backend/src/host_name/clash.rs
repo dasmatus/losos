@@ -8,7 +8,9 @@ use super::{HostName, Rename, Sighting, Verdict};
 use crate::losos::Losos;
 
 /// The box's name as last seen, to be settled if another box holds it.
-pub struct Clash<'a>(pub &'a Sighting);
+#[derive(losos_fields::Fields)]
+#[fields(names(sight), new)]
+pub struct Clash<'a>(&'a Sighting);
 
 impl Clash<'_> {
     /// Draw a new name and rebuild when [`Verdict::decide`] says so. `None`
@@ -23,20 +25,20 @@ impl Clash<'_> {
         let current = match Verdict::decide(self.0, &state, &before, now) {
             Verdict::Keep => return Ok(None),
             Verdict::TooSoon(current) => {
-                tracing::debug!(name = %current.0, "another box holds this name; redrawn less than a day ago, so kept");
+                tracing::debug!(name = %current.value(), "another box holds this name; redrawn less than a day ago, so kept");
                 return Ok(None);
             }
             Verdict::Redraw(current) => current,
         };
         let rename = Rename::draw(current, rand::random());
-        let body = rename.to.write_into(&before);
+        let body = rename.to().write_into(&before);
         l.write_overrides(&body)?;
         crate::losos::commit_settings(l, "Rename", &before, &body);
         let mut state = l.load_state()?;
-        state.host_name_redrawn_at = Some(now);
+        state.set_host_name_redrawn_at(Some(now));
         l.save_state(&state)?;
         crate::losos::queue_rebuild(l, &rename.message())?;
-        Ok(Some(rename.to))
+        Ok(Some(rename.to().clone()))
     }
 }
 

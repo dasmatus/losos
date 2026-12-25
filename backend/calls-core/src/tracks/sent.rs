@@ -7,18 +7,20 @@ use crate::ids::ParticipantId;
 use crate::tap::Kind;
 
 /// One track a member sends.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(origin, line, screen), copy(kind))]
 pub struct Track<Line> {
-    pub origin: ParticipantId,
+    origin: ParticipantId,
     /// The line it comes in on.
-    pub line: Line,
-    pub kind: Kind,
+    line: Line,
+    kind: Kind,
     /// The member's screen, which reaches the others as `p<pid>-screen`.
-    pub screen: bool,
+    screen: bool,
 }
 
 /// Every track of one member, alive as long as they are in the call.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(names(value), get)]
 pub struct Sent<Line>(Vec<Arc<Track<Line>>>);
 
 impl<Line> Default for Sent<Line> {

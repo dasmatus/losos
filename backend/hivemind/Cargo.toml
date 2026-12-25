@@ -18,6 +18,7 @@ default = ["aws"]
 aws = ["dep:aws-lc-rs"]
 
 [dependencies]
+losos-fields = { path = "../fields" }
 # The chunker: the same gear-hash cut points speedrun uses, so a small
 # edit moves one or two chunks.
 speedrun-core = { path = "../../tools/speedrun/speedrun-core" }

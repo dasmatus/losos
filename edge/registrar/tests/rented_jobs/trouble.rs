@@ -9,7 +9,7 @@ async fn output_too_long_to_read_whole_keeps_its_end() {
     let rig = Rig::start("jobs-long").await;
     let mut lines = vec!["x".repeat(4000); 1500];
     lines.push("the last word".into());
-    rig.docker.wrote(lines).await;
+    rig.docker().wrote(lines).await;
     let (_, job) = rig.rent(json!({})).await;
     let id = json!({ "job": job["id"] });
     let (_, live) = rig.call("/market/compute/jobs/logs", id).await;
@@ -51,10 +51,10 @@ async fn a_buyer_who_loops_keeps_only_the_newest_records() {
 async fn a_job_stopped_before_a_pass_saw_it_run_is_not_free() {
     let rig = Rig::start("jobs-quick-stop").await;
     let (_, job) = rig.rent(json!({})).await;
-    rig.docker.all_are("running", 0).await;
+    rig.docker().all_are("running", 0).await;
     let id = json!({ "job": job["id"] });
     let (status, stopped) = rig.call("/market/compute/jobs/stop", id).await;
     assert_eq!((status, &stopped["outcome"]), (200, &json!("stopped")));
     assert_eq!(stopped["vcpuHoursCharged"], 1, "{stopped}");
-    assert_eq!(rig.docker.specs().await, Vec::<serde_json::Value>::new());
+    assert_eq!(rig.docker().specs().await, Vec::<serde_json::Value>::new());
 }

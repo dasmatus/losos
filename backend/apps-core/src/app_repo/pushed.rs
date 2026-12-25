@@ -6,12 +6,13 @@ use alloc::{
     string::{String, ToString},
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Pushed {
-    pub name: String,
-    pub summary: Option<String>,
-    pub prompt: Option<String>,
-    pub source: String,
+    name: String,
+    summary: Option<String>,
+    prompt: Option<String>,
+    source: String,
 }
 
 impl Pushed {
@@ -33,9 +34,9 @@ impl Pushed {
         };
         let Some(text) = meta else {
             return Ok(Self {
-                name: current.name.to_string(),
-                summary: current.summary.map(str::to_string),
-                prompt: current.prompt.map(str::to_string),
+                name: current.name().to_string(),
+                summary: current.summary().map(str::to_string),
+                prompt: current.prompt().map(str::to_string),
                 source,
             });
         };
@@ -46,9 +47,9 @@ impl Pushed {
             )
         })?;
         Ok(Self {
-            name: meta.name,
-            summary: meta.summary,
-            prompt: meta.prompt,
+            name: meta.name().clone(),
+            summary: meta.summary().clone(),
+            prompt: meta.prompt().clone(),
             source,
         })
     }

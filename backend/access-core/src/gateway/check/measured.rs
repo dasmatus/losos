@@ -10,10 +10,12 @@ use crate::gateway::eventlog::EventLog;
 use crate::gateway::tpm::{Algorithm, Attest, Pcr};
 
 /// What the quoted PCRs hold: 4, 11 and 15.
+#[derive(losos_fields::Fields)]
+#[fields(copy(settings))]
 pub struct Measured {
     boot: [u8; 32],
     kernel: [u8; 32],
-    pub(super) settings: [u8; 32],
+    settings: [u8; 32],
 }
 
 impl Measured {
@@ -36,12 +38,12 @@ impl Measured {
     pub fn expected_pcr15(settings: &str) -> [u8; 32] {
         Pcr::default()
             .extend(&Sha256::digest(settings.as_bytes()))
-            .0
+            .value()
     }
 
     /// The values the gateway sent, once they prove to be the quoted ones.
     pub(super) fn read(attest: &Attest, answer: &AttestAnswer) -> Result<Measured, Refusal> {
-        if attest.selection != vec![(Algorithm::Sha256.id(), Self::pcrs().to_vec())] {
+        if *attest.selection() != vec![(Algorithm::Sha256.id(), Self::pcrs().to_vec())] {
             return Err(Refusal::malformed(
                 "the quote is not over SHA-256 PCRs 4, 11 and 15",
             ));
@@ -49,15 +51,15 @@ impl Measured {
         let mut values = [[0u8; 32]; 3];
         for (slot, index) in values.iter_mut().zip(Self::pcrs()) {
             let text = answer
-                .pcrs
+                .pcrs()
                 .get(&index.to_string())
                 .ok_or_else(|| Refusal::malformed(format!("PCR {index} is missing")))?;
-            *slot = Field("a PCR", text)
+            *slot = Field::new("a PCR", text)
                 .hex()?
                 .try_into()
                 .map_err(|_| Refusal::malformed("a PCR is not 32 bytes"))?;
         }
-        if attest.pcr_digest != Pcr::quoted(&values) {
+        if *attest.pcr_digest() != Pcr::quoted(&values) {
             return Err(Refusal::Forged("the PCR values are not the ones quoted"));
         }
         let [boot, kernel, settings] = values;
@@ -75,22 +77,22 @@ impl Measured {
         answer: &AttestAnswer,
         anchors: &'a Anchors,
     ) -> Result<&'a Image, Refusal> {
-        let events = EventLog::parse(&Field("the event log", &answer.event_log).base64()?)
+        let events = EventLog::parse(&Field::new("the event log", answer.event_log()).base64()?)
             .map_err(Refusal::malformed)?;
-        let log = EventLog(&events);
+        let log = EventLog::new(&events);
         if log.replay(4) != self.boot {
             return Err(Refusal::Forged("the event log is not the history of PCR 4"));
         }
         let apps = log.boot_applications().map_err(Refusal::UnknownBootEvent)?;
         let kernel = hex::encode(self.kernel);
         let image = anchors
-            .images
+            .images()
             .iter()
-            .find(|image| image.pcr11.eq_ignore_ascii_case(&kernel))
+            .find(|image| image.pcr11().eq_ignore_ascii_case(&kernel))
             .ok_or(Refusal::UnknownImage)?;
         let known = |app: &[u8; 32]| {
             let app = hex::encode(app);
-            image.apps.iter().any(|ok| ok.eq_ignore_ascii_case(&app))
+            image.apps().iter().any(|ok| ok.eq_ignore_ascii_case(&app))
         };
         if apps.is_empty() || !apps.iter().all(known) {
             return Err(Refusal::BootPath);

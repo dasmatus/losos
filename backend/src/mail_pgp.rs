@@ -45,18 +45,12 @@ use losos_mail_core::{Address, Limit, Refused};
 pub type Mine = losos_mail_core::keys::Mine<crate::credentials::Key>;
 
 fn refuse<T>(status: u16, message: impl Into<String>) -> Result<T, Refused> {
-    Err(Refused {
-        status,
-        message: message.into(),
-    })
+    Err(Refused::new(status, message.into()))
 }
 
 fn broken(what: &str, e: impl std::fmt::Display) -> Refused {
     tracing::warn!(what, error = %e, "the mail key store failed");
-    Refused {
-        status: 500,
-        message: format!("the box could not {what}"),
-    }
+    Refused::new(500, format!("the box could not {what}"))
 }
 
 // ── Reading keys ───────────────────────────────────────────────────────────
@@ -64,7 +58,7 @@ fn broken(what: &str, e: impl std::fmt::Display) -> Refused {
 /// A public key the box has checked.
 #[derive(Debug, Clone)]
 pub struct PublicKey {
-    pub facts: KeyFacts,
+    facts: KeyFacts,
     key: SignedPublicKey,
 }
 
@@ -118,11 +112,11 @@ fn checked(key: SignedPublicKey) -> Option<PublicKey> {
         .map(|u| String::from_utf8_lossy(u.id.id()).into_owned())
         .collect();
     Some(PublicKey {
-        facts: KeyFacts {
-            fingerprint: format!("{:X}", key.fingerprint()),
-            user_ids,
-            created: i64::from(key.created_at().as_secs()),
-        },
+        facts: KeyFacts::build()
+            .fingerprint(format!("{:X}", key.fingerprint()))
+            .user_ids(user_ids)
+            .created(i64::from(key.created_at().as_secs()))
+            .done(),
         key,
     })
 }
@@ -144,9 +138,9 @@ pub fn read_public(bytes: &[u8]) -> Vec<PublicKey> {
 /// half locked with their passphrase.
 #[derive(Debug, Clone)]
 pub struct Own {
-    pub public: PublicKey,
+    public: PublicKey,
     /// The locked key as the browser armoured it, kept byte for byte.
-    pub locked: String,
+    locked: String,
 }
 
 /// Check a person's key before the box keeps it: the public key is whole
@@ -176,7 +170,7 @@ pub(crate) fn check_own(public: &str, locked: &str, address: &str) -> Result<Own
     let Ok((secret, _)) = SignedSecretKey::from_string(locked) else {
         return refuse(400, "that is not a private key");
     };
-    if format!("{:X}", secret.fingerprint()) != public.facts.fingerprint {
+    if format!("{:X}", secret.fingerprint()) != *public.facts.fingerprint() {
         return refuse(
             400,
             "the private key and the public key are not the same key",
@@ -337,15 +331,17 @@ impl Keys {
                 None,
             ),
         };
-        Ok(Some(Mine {
-            public_key: public.armored(),
-            fingerprint: public.facts.fingerprint,
-            user_ids: public.facts.user_ids,
-            created: public.facts.created,
-            locked_key: locked,
-            sealed,
-            wkd: Wkd::url(&self.domain, person),
-        }))
+        Ok(Some(
+            Mine::build()
+                .public_key(public.armored())
+                .fingerprint(public.facts.fingerprint().clone())
+                .user_ids(public.facts.user_ids().clone())
+                .created(public.facts.created())
+                .locked_key(locked)
+                .sealed(sealed)
+                .wkd(Wkd::url(&self.domain, person))
+                .done(),
+        ))
     }
 
     /// Keep `person`'s key: the locked private key sealed with `sealed_to`
@@ -472,19 +468,19 @@ impl Keys {
         let Some(taught) = Autocrypt::taught(header, from, own_address) else {
             return;
         };
-        let Some(key) = read_public(&taught.key).into_iter().next() else {
+        let Some(key) = read_public(taught.key()).into_iter().next() else {
             return;
         };
         let mut peers = self.peers(person);
-        if !peers.takes(&taught.addr, sent) {
+        if !peers.takes(taught.addr(), sent) {
             return;
         }
-        let peer = Peer {
-            key: key.armored(),
-            fingerprint: key.facts.fingerprint,
-            seen: sent.to_string(),
-        };
-        peers.put(&taught.addr, peer);
+        let peer = Peer::build()
+            .key(key.armored())
+            .fingerprint(key.facts.fingerprint().clone())
+            .seen(sent.to_string())
+            .done();
+        peers.put(taught.addr(), peer);
         let Ok(home) = self.home(person) else { return };
         let bytes = serde_json::to_vec(&peers).unwrap_or_default();
         if let Err(e) = write_file(&home.join("peers.json"), &bytes, 0o600) {
@@ -522,7 +518,7 @@ impl Keys {
             }
         }
         if let Some(peer) = self.peers(person).get(&email) {
-            if let Some(key) = read_public(peer.key.as_bytes()).first() {
+            if let Some(key) = read_public(peer.key().as_bytes()).first() {
                 found.add(Source::Autocrypt, &key.facts, || key.armored());
             }
         }
@@ -546,240 +542,4 @@ impl Keys {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use base64::Engine as _;
-    use pgp::composed::{EncryptionCaps, KeyType, SecretKeyParamsBuilder, SubkeyParamsBuilder};
-    use pgp::crypto::ecc_curve::ECCCurve;
-    use std::collections::BTreeMap;
-    use std::sync::{Arc, Mutex};
-    #[cfg(test)]
-    mod outside_keys;
-
-    fn key(uid: &str, password: Option<&str>) -> SignedSecretKey {
-        let mut rng = rand::rng();
-        let sub = SubkeyParamsBuilder::default()
-            .key_type(KeyType::ECDH(ECCCurve::Curve25519Legacy))
-            .can_encrypt(EncryptionCaps::All)
-            .build()
-            .unwrap();
-        let mut params = SecretKeyParamsBuilder::default();
-        params
-            .key_type(KeyType::Ed25519Legacy)
-            .can_certify(true)
-            .can_sign(true)
-            .primary_user_id(uid.into())
-            .subkeys(vec![sub]);
-        let mut key = params.build().unwrap().generate(&mut rng).unwrap();
-        if let Some(p) = password {
-            let pw = pgp::types::Password::from(p);
-            key.primary_key.set_password(&mut rng, &pw).unwrap();
-            for sub in &mut key.secret_subkeys {
-                sub.key.set_password(&mut rng, &pw).unwrap();
-            }
-        }
-        key
-    }
-
-    fn armored_public(k: &SignedSecretKey) -> String {
-        k.to_public_key()
-            .to_armored_string(ArmorOptions::default())
-            .unwrap()
-    }
-
-    #[test]
-    fn a_locked_key_for_ones_own_address_is_taken() {
-        let k = key("Eva <eva@mattbox.home.arpa>", Some("long passphrase"));
-        let locked = k.to_armored_string(ArmorOptions::default()).unwrap();
-        let own = check_own(&armored_public(&k), &locked, "eva@mattbox.home.arpa").unwrap();
-        assert_eq!(
-            own.public.facts.emails(),
-            vec!["eva@mattbox.home.arpa".to_string()]
-        );
-        // The binary is the public key alone.
-        let again = read_public(&own.public.binary());
-        assert_eq!(again.len(), 1);
-        assert_eq!(again[0].facts.fingerprint, own.public.facts.fingerprint);
-        assert!(SignedSecretKey::from_bytes(&own.public.binary()[..]).is_err());
-    }
-
-    #[test]
-    fn an_unlocked_or_foreign_or_mismatched_key_is_refused() {
-        let open = key("Eva <eva@mattbox.home.arpa>", None);
-        let r = check_own(
-            &armored_public(&open),
-            &open.to_armored_string(ArmorOptions::default()).unwrap(),
-            "eva@mattbox.home.arpa",
-        );
-        assert!(r.unwrap_err().message.contains("passphrase"));
-
-        let other = key("Adam <adam@mattbox.home.arpa>", Some("pw pw pw pw"));
-        let r = check_own(
-            &armored_public(&other),
-            &other.to_armored_string(ArmorOptions::default()).unwrap(),
-            "eva@mattbox.home.arpa",
-        );
-        assert!(r.unwrap_err().message.contains("not for eva@"));
-
-        let eva = key("Eva <eva@mattbox.home.arpa>", Some("pw pw pw pw"));
-        let r = check_own(
-            &armored_public(&eva),
-            &other.to_armored_string(ArmorOptions::default()).unwrap(),
-            "eva@mattbox.home.arpa",
-        );
-        assert!(r.unwrap_err().message.contains("not the same key"));
-
-        // A private key handed in as the public half is not a public key.
-        let r = check_own(
-            &eva.to_armored_string(ArmorOptions::default()).unwrap(),
-            &eva.to_armored_string(ArmorOptions::default()).unwrap(),
-            "eva@mattbox.home.arpa",
-        );
-        assert!(r.is_err());
-    }
-
-    #[test]
-    fn autocrypt_headers_go_out_folded_and_come_back_whole() {
-        let k = key("Eva <eva@mattbox.home.arpa>", None);
-        let bin = k.to_public_key().to_bytes().unwrap();
-        let header = Autocrypt::header("eva@mattbox.home.arpa", &bin);
-        assert!(header.lines().all(|l| l.len() <= 78), "{header}");
-        let Autocrypt { addr, key: back } = Autocrypt::parse(&header).unwrap();
-        assert_eq!(addr, "eva@mattbox.home.arpa");
-        assert_eq!(back, bin);
-        // An attribute Level 1 does not know makes the header unusable,
-        // unless it starts with an underscore.
-        assert!(Autocrypt::parse("addr=a@b.org; keydata=AAAA; future=1").is_none());
-        assert!(Autocrypt::parse("addr=a@b.org; _x=1; keydata=AAAA").is_some());
-        assert!(Autocrypt::parse("keydata=AAAA").is_none());
-    }
-
-    #[test]
-    fn a_vcard_hands_over_its_key_only_for_its_own_address() {
-        let k = key("Friend <friend@example.org>", None);
-        let b64 =
-            base64::engine::general_purpose::STANDARD.encode(k.to_public_key().to_bytes().unwrap());
-        let v4 = format!(
-            "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Friend\r\nEMAIL;TYPE=work:friend@example.org\r\nKEY:data:application/pgp-keys;base64,{}\r\n {}\r\nEND:VCARD\r\n",
-            &b64[..40],
-            &b64[40..]
-        );
-        let keys = Vcard::read(&v4).keys("Friend@Example.org");
-        assert_eq!(keys.len(), 1);
-        assert_eq!(read_public(&keys[0]).len(), 1);
-        assert_eq!(Vcard::read(&v4).keys("someone@example.org").len(), 0);
-        let v3 = format!(
-            "BEGIN:VCARD\nVERSION:3.0\nitem1.EMAIL:friend@example.org\nKEY;TYPE=PGP;ENCODING=b:{b64}\nEND:VCARD\n"
-        );
-        assert_eq!(Vcard::read(&v3).keys("friend@example.org").len(), 1);
-        let url = "BEGIN:VCARD\nEMAIL:friend@example.org\nKEY;MEDIATYPE=application/pgp-keys:https://example.org/k.asc\nEND:VCARD\n";
-        assert_eq!(Vcard::read(url).keys("friend@example.org").len(), 0);
-    }
-
-    /// Seals by keeping the bytes, so the store's bookkeeping runs without
-    /// systemd-creds.
-    #[derive(Default)]
-    struct Jar(Mutex<BTreeMap<PathBuf, Vec<u8>>>);
-
-    impl crate::credentials::Seal for Jar {
-        fn seal(
-            &self,
-            _name: &str,
-            _key: crate::credentials::Key,
-            value: &[u8],
-            out: &Path,
-        ) -> std::io::Result<()> {
-            std::fs::write(out, b"sealed")?;
-            self.0
-                .lock()
-                .unwrap()
-                .insert(out.to_path_buf(), value.to_vec());
-            Ok(())
-        }
-        fn open(&self, _name: &str, path: &Path) -> std::io::Result<Vec<u8>> {
-            self.0
-                .lock()
-                .unwrap()
-                .get(path)
-                .cloned()
-                .ok_or_else(|| std::io::Error::other("not sealed"))
-        }
-        fn restart(&self, _units: &[String]) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
-    #[derive(Default)]
-    struct Web(Mutex<BTreeMap<String, Vec<u8>>>, Mutex<Vec<String>>);
-
-    struct Shared(Arc<Web>);
-
-    impl Fetch for Shared {
-        fn get(&self, url: &str) -> Option<Vec<u8>> {
-            self.0 .1.lock().unwrap().push(url.to_string());
-            self.0 .0.lock().unwrap().get(url).cloned()
-        }
-    }
-
-    fn store(name: &str) -> (Keys, Arc<Jar>, Arc<Web>, PathBuf) {
-        let dir =
-            std::env::temp_dir().join(format!("losos-mail-pgp-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let jar = Arc::new(Jar::default());
-        let web = Arc::new(Web::default());
-        let keys = Keys::new(
-            dir.join("keys"),
-            dir.join("wkd"),
-            "mattbox.home.arpa".into(),
-            Some("https://keys.example.net"),
-            Box::new(jar.clone()),
-            Box::new(Shared(web.clone())),
-        );
-        (keys, jar, web, dir)
-    }
-
-    #[test]
-    fn a_kept_key_is_sealed_published_and_taken_back() {
-        let (keys, jar, _, dir) = store("keep");
-        let k = key("Eva <eva@mattbox.home.arpa>", Some("long passphrase"));
-        let locked = k.to_armored_string(ArmorOptions::default()).unwrap();
-        let own = check_own(&armored_public(&k), &locked, "eva@mattbox.home.arpa").unwrap();
-        keys.set("eva", &own, Some(crate::credentials::Key::Tpm2))
-            .unwrap();
-
-        // Sealed, not left as it came.
-        let on_disk = std::fs::read(dir.join("keys/eva/locked.cred")).unwrap();
-        assert_eq!(on_disk, b"sealed");
-        assert!(!dir.join("keys/eva/locked.asc").exists());
-        assert_eq!(jar.0.lock().unwrap().len(), 1);
-        let mine = keys.mine("eva").unwrap().unwrap();
-        assert_eq!(mine.locked_key, locked);
-        assert_eq!(mine.sealed, Some(crate::credentials::Key::Tpm2));
-        assert_eq!(mine.fingerprint, own.public.facts.fingerprint);
-
-        // In both WKD layouts, readable by nginx, with a policy file.
-        let hash = Wkd::hash("eva");
-        for root in ["wkd", "wkd/mattbox.home.arpa"] {
-            let file = dir.join(root).join("hu").join(&hash);
-            assert_eq!(std::fs::read(&file).unwrap(), own.public.binary());
-            let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
-            assert_eq!(mode, 0o644);
-            assert!(dir.join(root).join("policy").exists());
-        }
-
-        // Another person on the box finds it, and only the box is asked.
-        let found = keys
-            .find("adam", "EVA@mattbox.home.arpa", Vec::new)
-            .unwrap();
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].source, Source::Box);
-
-        keys.remove("eva").unwrap();
-        assert!(keys.mine("eva").unwrap().is_none());
-        assert!(!dir.join("wkd/hu").join(&hash).exists());
-        assert!(keys
-            .find("adam", "eva@mattbox.home.arpa", Vec::new)
-            .unwrap()
-            .is_empty());
-    }
-}
+mod tests;

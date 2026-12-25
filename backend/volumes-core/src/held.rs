@@ -9,25 +9,27 @@ use futures_util::{stream, StreamExt as _};
 
 use crate::clock::Late;
 use crate::link::Link as _;
-use crate::message::{Reply, Request};
+use crate::message::{Message, Reply, Request};
 use crate::placing::{Places, Reach};
 use crate::record::Record;
 use crate::state::State;
 
 /// One volume's copies, by box.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get)]
 pub struct Held {
-    pub copies: BTreeMap<String, State>,
+    copies: BTreeMap<String, State>,
     /// Boxes that have a copy and could not read it out.
-    pub unread: BTreeSet<String>,
+    unread: BTreeSet<String>,
 }
 
 /// Every volume the boxes told of.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(get)]
 pub struct Heard {
-    pub volumes: BTreeMap<Record, Held>,
+    volumes: BTreeMap<Record, Held>,
     /// Whether a box could not list its volumes, so one may be missing.
-    pub partial: bool,
+    partial: bool,
 }
 
 impl Heard {
@@ -40,7 +42,7 @@ impl Heard {
 
 impl Held {
     fn is_level(&self) -> bool {
-        let mut versions = self.copies.values().map(|copy| copy.version);
+        let mut versions = self.copies.values().map(super::state::State::version);
         let first = versions.next();
         self.unread.is_empty() && versions.all(|version| Some(version) == first)
     }
@@ -73,16 +75,16 @@ impl<Way: Reach> Places<Way> {
     /// so the names come from whichever box has them. A paired box speaks
     /// only for volumes it has a copy of; this one's are all told.
     pub async fn hear(&self) -> Heard {
-        let names = self.reached().map(|about| about.name.clone());
+        let names = self.reached().map(|about| about.name().clone());
         let silent = Silent(names.map(|name| (name, AtomicBool::default())).collect());
         let silent = &silent;
         let lists = self.reached().map(|about| async {
-            let mine = about.name == self.me.name;
-            let answer = self.link(&about.name).ask_soon(Request::List).await;
-            match silent.note(&about.name, answer).map(|answer| answer.head) {
+            let mine = *about.name() == *self.me().name();
+            let answer = self.link(about.name()).ask_soon(Request::List).await;
+            match silent.note(about.name(), answer).map(Message::into_head) {
                 Ok(Reply::Volumes { mut records }) => {
                     let theirs = |record: &Record| {
-                        record.boxes.contains(&about.name) && self.can_judge(record)
+                        record.boxes().contains(about.name()) && self.can_judge(record)
                     };
                     records.retain(|record| record.valid() && (mine || theirs(record)));
                     Some(records)
@@ -111,24 +113,24 @@ impl<Way: Reach> Places<Way> {
     /// is fine looks like one that is lost.
     fn can_judge(&self, record: &Record) -> bool {
         let known = |name: &String| {
-            self.away.contains(name) || self.reached().any(|about| about.name == *name)
+            self.away().contains(name) || self.reached().any(|about| *about.name() == *name)
         };
-        record.boxes.contains(&self.me.name) || record.boxes.iter().all(known)
+        record.boxes().contains(self.me().name()) || record.boxes().iter().all(known)
     }
 
     async fn copies_of(&self, record: &Record, silent: &Silent) -> Held {
-        let on = |name: &&String| self.reached().any(|about| about.name == **name);
-        let asks = record.boxes.iter().filter(on).map(|name| async {
+        let on = |name: &&String| self.reached().any(|about| *about.name() == **name);
+        let asks = record.boxes().iter().filter(on).map(|name| async {
             if silent.has(name) {
                 return (name.clone(), Err(()));
             }
-            let copy = self.state(name, &record.name).await;
+            let copy = self.state(name, record.name()).await;
             (name.clone(), silent.note(name, copy))
         });
         let (mut copies, mut unread) = (BTreeMap::new(), BTreeSet::new());
         for (name, copy) in join_all(asks).await {
             match copy {
-                Ok(Some(copy)) if copy.record == *record => {
+                Ok(Some(copy)) if *copy.record() == *record => {
                     copies.insert(name, copy);
                 }
                 Ok(_) => {}

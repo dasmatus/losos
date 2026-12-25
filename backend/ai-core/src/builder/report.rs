@@ -10,21 +10,22 @@ use super::{Limit, Refused};
 
 /// What the page's try of an app found
 /// (`admin-ui/app/src/app-frame/runtime.tsx`).
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get(shown, pressed, errors), with)]
 pub struct TryReport {
     /// What it showed, a line per element.
-    pub shown: Vec<String>,
+    shown: Vec<String>,
     /// The first button's words.
-    pub pressed: String,
+    pressed: String,
     /// The collections that changed when it was pressed.
-    pub kept: Vec<String>,
+    kept: Vec<String>,
     /// When none did, the choices changed before pressing again.
-    pub chose: Vec<String>,
+    chose: Vec<String>,
     /// The collections that changed then.
-    pub kept_after_choosing: Vec<String>,
+    kept_after_choosing: Vec<String>,
     /// What it threw on start.
-    pub errors: Vec<String>,
-    pub threw_on_press: Vec<String>,
+    errors: Vec<String>,
+    threw_on_press: Vec<String>,
 }
 
 impl TryReport {

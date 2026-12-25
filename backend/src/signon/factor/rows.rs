@@ -6,35 +6,40 @@
 use crate::signon::sql::{SqlDb, SqlValue};
 
 /// A person's authenticator app.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct AppRow {
-    pub sealed: Vec<u8>,
-    pub created: u64,
-    pub used_step: Option<u64>,
+    sealed: Vec<u8>,
+    created: u64,
+    used_step: Option<u64>,
 }
 
 /// One passkey or security key.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(id, label), build)]
 pub struct PasskeyRow {
-    pub id: Vec<u8>,
-    pub name: String,
-    pub label: String,
-    pub cose: Vec<u8>,
-    pub sign_count: u32,
-    pub created: u64,
-    pub used: Option<u64>,
+    id: Vec<u8>,
+    name: String,
+    label: String,
+    cose: Vec<u8>,
+    sign_count: u32,
+    created: u64,
+    used: Option<u64>,
 }
 
 /// What a person has, without any secret.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(passkeys), new)]
 pub struct Summary {
-    pub app: bool,
-    pub passkeys: Vec<String>,
+    app: bool,
+    passkeys: Vec<String>,
 }
 
 /// The factor tables through one database.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit)]
 pub struct Rows<'c> {
-    pub(super) db: &'c SqlDb,
+    db: &'c SqlDb,
 }
 
 impl<'c> Rows<'c> {

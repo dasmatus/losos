@@ -39,10 +39,7 @@ impl Tool {
 
     async fn anyone(recorder: &Recorder, query: String) -> Value {
         let schema = Schema::parse(include_str!("box.graphql")).unwrap();
-        let asked = Asked {
-            query,
-            ..Asked::default()
-        };
+        let asked = Asked::default().with_query(query);
         let carrier = Box::new(recorder.clone());
         let response = schema.run_within(Allowance::anyone(), asked, carrier);
         serde_json::to_value(response.await).unwrap()

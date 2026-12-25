@@ -26,12 +26,13 @@ pub use check::{Check, Class};
 use limits::Limit;
 
 /// Who the password is for and when it is set: two checks look at these.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(get(now), new)]
 pub struct Setting<'a> {
     /// The person's sign-in name.
-    pub name: &'a str,
+    name: &'a str,
     /// Seconds since the epoch.
-    pub now: u64,
+    now: u64,
 }
 
 /// One rule.
@@ -40,8 +41,8 @@ pub struct Setting<'a> {
 pub struct Rule {
     /// The administrator's own words for it, shown in place of ours.
     #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub label: String,
-    pub check: Check,
+    label: String,
+    check: Check,
 }
 
 impl Rule {
@@ -69,11 +70,12 @@ impl Rule {
 }
 
 /// The rules of one box, in the order they are shown.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(deny_unknown_fields)]
 pub struct PasswordRules {
     #[serde(default)]
-    pub rules: Vec<Rule>,
+    rules: Vec<Rule>,
 }
 
 impl PasswordRules {

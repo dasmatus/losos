@@ -50,26 +50,28 @@ fn spikes_section(spikes: &[Spike], budget: usize) -> String {
     for spike in spikes {
         let mut lines = vec![format!(
             "{} over {}% for {} s, peak {}%, during: {}",
-            spike.resource.word(),
-            spike.threshold,
-            spike.seconds,
-            spike.peak,
-            spike.step
+            spike.resource().word(),
+            spike.threshold(),
+            spike.seconds(),
+            spike.peak(),
+            spike.step()
         )];
         lines.push(String::new());
         lines.push(format!(
             "{:<24} {:>8} {:>6}",
             "process at the peak", "MiB", "cpu %"
         ));
-        for p in &spike.top {
+        for p in spike.top() {
             lines.push(format!(
                 "{:<24} {:>8} {:>6}",
-                p.name, p.rss_mib, p.cpu_percent
+                p.name(),
+                p.rss_mib(),
+                p.cpu_percent()
             ));
         }
         lines.push(String::new());
         lines.push("use each second, in percent:".to_owned());
-        for chunk in spike.samples.chunks(20) {
+        for chunk in spike.samples().chunks(20) {
             lines.push(
                 chunk
                     .iter()
@@ -79,7 +81,7 @@ fn spikes_section(spikes: &[Spike], budget: usize) -> String {
             );
         }
         out.push_str(&lines.details(
-            &format!("{} spike {}", spike.resource.word(), spike.during()),
+            &format!("{} spike {}", spike.resource().word(), spike.during()),
             budget / spikes.len().max(1),
         ));
     }
@@ -108,8 +110,8 @@ pub fn spike_report(spikes: &[Spike], system: &System, finished: bool) -> Option
     let fingerprint = first.fingerprint();
     let title = format!(
         "Installer: {} use reached {}% {} [{fingerprint}]",
-        first.resource.word(),
-        first.peak,
+        first.resource().word(),
+        first.peak(),
         first.during()
     );
     let mut body = format!(

@@ -5,12 +5,12 @@ use crate::docker::NodeWish;
 use serde_json::{json, Value};
 
 fn wish(name: &str, availability: &'static str) -> NodeWish {
-    NodeWish {
-        owner: name.into(),
-        node: format!("id-{name}"),
-        labels: std::collections::BTreeMap::default(),
-        availability,
-    }
+    NodeWish::build()
+        .owner(name.into())
+        .node(format!("id-{name}"))
+        .labels(std::collections::BTreeMap::default())
+        .availability(availability)
+        .done()
 }
 
 /// `/nodes` with alpha leading, beta beside it and gamma a spare worker.

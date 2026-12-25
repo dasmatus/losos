@@ -6,10 +6,7 @@ use crate::{
 use serde_json::Value;
 
 fn read(activity: &Value) -> Incoming {
-    let me = Actor {
-        origin: "https://box.example",
-        name: "eva",
-    };
+    let me = Actor::new("https://box.example", "eva");
     Incoming::read(&me, activity, &zoe()).unwrap()
 }
 
@@ -65,9 +62,9 @@ fn a_reply_names_the_post_and_its_own_writer() {
     let actor = zoe();
     assert_eq!(Incoming::from_signer(&create, &actor), Ok(()));
     let reply = Reply::read(&create, &actor).unwrap();
-    assert_eq!(reply.who.name, "@zoe@social.example");
-    assert_eq!(reply.text, "Nice");
-    assert_eq!(reply.note.note, "https://social.example/n/7");
+    assert_eq!(*reply.who().name(), "@zoe@social.example");
+    assert_eq!(*reply.text(), "Nice");
+    assert_eq!(reply.note().note(), "https://social.example/n/7");
     create["object"]["attributedTo"] = json!("https://social.example/users/eve");
     assert!(Reply::read(&create, &actor).is_err());
     create["object"]["inReplyTo"] = json!("https://box.example/blog/jan/hello");

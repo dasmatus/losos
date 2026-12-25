@@ -1,7 +1,9 @@
 //! Counting: characters, digits, years and primes.
 
 /// A password being counted.
-pub(super) struct Tally<'a>(pub(super) &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct Tally<'a>(&'a str);
 
 impl Tally<'_> {
     pub(super) fn characters(&self) -> u32 {

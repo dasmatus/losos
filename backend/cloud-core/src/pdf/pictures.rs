@@ -11,10 +11,12 @@ use base64::Engine;
 
 /// The pictures of one page, read through `read` by the name the document
 /// gives each, and how many bytes of them are in so far.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Pictures<'a> {
     /// Reads a picture by its name, or `None` when there is none.
-    pub read: &'a mut dyn FnMut(&str) -> Option<Vec<u8>>,
-    pub used: usize,
+    read: &'a mut dyn FnMut(&str) -> Option<Vec<u8>>,
+    used: usize,
 }
 
 impl Pictures<'_> {

@@ -93,9 +93,9 @@ impl Check {
             }
             Check::Contains { any, times } => {
                 Limit::Characters.holds(*times, "how many times a rule asks for a word")?;
-                Words(any).validate()
+                Words::new(any).validate()
             }
-            Check::Avoids { any } => Words(any).validate(),
+            Check::Avoids { any } => Words::new(any).validate(),
             Check::DigitSum { total }
             | Check::RomanProduct { total }
             | Check::ElementSum { total } => Limit::Total.holds(*total, "a rule's total"),
@@ -121,14 +121,14 @@ impl Check {
     }
 
     pub(super) fn met(&self, password: &str, setting: Setting<'_>) -> bool {
-        let tally = Tally(password);
+        let tally = Tally::new(password);
         match self {
             Check::Length { min } => tally.characters() >= *min,
             Check::Count { of, min } => tally.count(|letter| of.holds(letter)) >= *min,
-            Check::Contains { any, times } => Words(any).found(password) >= *times as usize,
-            Check::Avoids { any } => Words(any).found(password) == 0,
+            Check::Contains { any, times } => Words::new(any).found(password) >= *times as usize,
+            Check::Avoids { any } => Words::new(any).found(password) == 0,
             Check::AvoidsName {} => {
-                setting.name.is_empty() || Words(&[setting.name]).found(password) == 0
+                setting.name.is_empty() || Words::new(&[setting.name]).found(password) == 0
             }
             Check::DigitSum { total } => tally.digit_sum() == *total,
             Check::Month {} => Calendar::names_a_month(password),

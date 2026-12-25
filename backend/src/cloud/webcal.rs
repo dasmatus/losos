@@ -27,7 +27,7 @@ pub(crate) fn normalize(raw: &str) -> Result<String, String> {
 
 /// Read a feed with curl. `curl` is its path (tests point it elsewhere).
 pub(crate) fn curl(curl: &str, req: &Request) -> Answer {
-    let url = match normalize(&req.url) {
+    let url = match normalize(req.url()) {
         Ok(u) => u,
         Err(e) => return Answer::failed(e),
     };
@@ -62,7 +62,7 @@ pub fn serve_one(curl_path: &str, input: impl Read, mut output: impl Write) -> s
     );
     output.write_all(answer.head().as_bytes())?;
     output.write_all(b"\n")?;
-    output.write_all(&answer.body)?;
+    output.write_all(answer.body())?;
     output.flush()
 }
 

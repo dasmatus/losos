@@ -12,6 +12,7 @@ license.workspace = true
 [dependencies]
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+losos-fields = { path = "../fields" }
 # rsa-sha256 signatures; 0.10, as 0.9's private-key operations leak timing
 # (RUSTSEC-2023-0071).
 rsa = { version = "0.10", default-features = false, features = ["encoding", "pkcs1v15"] }

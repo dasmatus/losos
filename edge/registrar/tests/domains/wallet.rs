@@ -82,7 +82,7 @@ async fn bound(edge: &Edge, address: &str, signature: &str, label: &str) -> Stri
         let shown = edge.wait_for(|| zone(edge).contains(&line)).await;
         assert!(shown, "{line}\n{}", zone(edge));
     }
-    let stored = std::fs::read_to_string(edge.dir.join("domains.json")).unwrap();
+    let stored = std::fs::read_to_string(edge.dir().join("domains.json")).unwrap();
     let kept = stored.contains(address) && stored.contains(&signature[2..20]);
     assert!(kept, "{stored}");
     // Only this box's names.
@@ -159,7 +159,7 @@ async fn unbound(edge: &Edge, address: &str) {
     assert_eq!(v["domains"][0]["wallet"], Value::Null);
     let gone = edge.wait_for(|| !zone(edge).contains(" TXT ")).await;
     assert!(gone, "{}", zone(edge));
-    let stored = std::fs::read_to_string(edge.dir.join("domains.json")).unwrap();
+    let stored = std::fs::read_to_string(edge.dir().join("domains.json")).unwrap();
     assert!(!stored.contains(address), "{stored}");
     assert!(!stored.contains("published"), "{stored}");
 }

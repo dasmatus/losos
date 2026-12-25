@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use losos_secure_chat_core::{Error, Users};
 
 /// One JSON file, mode 0600.
-pub(super) struct UsersFile(pub(super) PathBuf);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct UsersFile(PathBuf);
 
 impl Users for UsersFile {
     fn load(&self) -> Result<Option<String>, Error> {

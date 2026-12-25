@@ -8,21 +8,22 @@ use super::text::Text;
 use super::Contact;
 
 /// One content line: `group.NAME;PARAM=a,b;BARE:value`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(group, name, raw))]
 pub(super) struct Line {
-    pub(super) group: String,
-    pub(super) name: String,
+    group: String,
+    name: String,
     /// Parameters, names upper case, values as written.
     params: Vec<(String, String)>,
     /// The value, still escaped, already quoted-printable decoded.
-    pub(super) raw: String,
+    raw: String,
 }
 
 impl Line {
     pub(super) fn read(line: &str) -> Option<Line> {
         let at = Self::colon(line)?;
         let (head, value) = (&line[..at], &line[at + 1..]);
-        let mut parts = Text(head).split_unquoted(';').into_iter();
+        let mut parts = Text::new(head).split_unquoted(';').into_iter();
         let full = parts.next()?.trim();
         let (group, name) = full.rsplit_once('.').unwrap_or(("", full));
         if name.is_empty() {
@@ -35,7 +36,7 @@ impl Line {
             raw: value.to_string(),
         };
         if line.is_quoted_printable() {
-            line.raw = QuotedPrintable(&line.raw).text(line.param("CHARSET"));
+            line.raw = QuotedPrintable::new(&line.raw).text(line.param("CHARSET"));
         }
         Some(line)
     }
@@ -94,15 +95,15 @@ impl Line {
     }
 
     pub(super) fn text(&self) -> String {
-        Text(&self.raw).unescape()
+        Text::new(&self.raw).unescape()
     }
 
     /// The value's parts, split on `at` and unescaped.
     pub(super) fn parts(&self, at: char) -> Vec<String> {
-        Text(&self.raw)
+        Text::new(&self.raw)
             .split_escaped(at)
             .iter()
-            .map(|part| Text(part).unescape())
+            .map(|part| Text::new(part).unescape())
             .collect()
     }
 

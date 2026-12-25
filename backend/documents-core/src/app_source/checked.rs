@@ -12,12 +12,13 @@ use super::{Names, Problem};
 
 /// A checked app: the script the frame runs, or the problems that stop it
 /// from being made, and the problems that would stop it from running.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Checked {
     /// The compiled script, when the source parses.
-    pub code: Option<String>,
+    code: Option<String>,
     /// Each one a sentence, for the owner and for the model's second turn.
-    pub problems: Vec<String>,
+    problems: Vec<String>,
 }
 
 impl Checked {

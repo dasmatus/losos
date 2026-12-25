@@ -40,11 +40,11 @@ impl Two {
     }
 
     fn reply(body: Option<Value>) -> Reply {
-        Reply {
-            status: if body.is_some() { 200 } else { 404 },
-            headers: vec![],
-            body: body.unwrap_or(json!({ "errcode": "M_NOT_FOUND" })),
-        }
+        Reply::build()
+            .status(if body.is_some() { 200 } else { 404 })
+            .headers(vec![])
+            .body(body.unwrap_or(json!({ "errcode": "M_NOT_FOUND" })))
+            .done()
     }
 }
 

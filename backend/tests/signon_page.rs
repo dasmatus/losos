@@ -34,19 +34,19 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
     let field_file = dir.path().join("field.js");
     std::fs::write(&field_file, "(()=>{})();").expect("field");
     let eva = Eva::on(&dir, &[]);
-    let s = eva.service;
+    let s = eva.service().clone();
     let app = init_service(
         App::new()
             .configure(|c| Route::register(c, s.clone()))
             .configure(|c| {
                 SignInPage::register(
                     c,
-                    Assets {
-                        tokens: Some(tokens_file.clone()),
-                        logo: None,
-                        field: Some(field_file.clone()),
-                        still: None,
-                    },
+                    Assets::build()
+                        .tokens(Some(tokens_file.clone()))
+                        .logo(None)
+                        .field(Some(field_file.clone()))
+                        .still(None)
+                        .done(),
                 );
             }),
     )
@@ -99,7 +99,7 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
         &app,
         post(&format!(
             "username=eva&password={}&remember=1&rd=%2Fcloud%2F",
-            eva.password
+            eva.password()
         ))
         .insert_header(("sec-fetch-site", "same-origin"))
         .to_request(),
@@ -126,7 +126,7 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
 async fn a_refusal_and_a_foreign_form_show_the_page_again() {
     let dir = tempfile::tempdir().expect("dir");
     let eva = Eva::on(&dir, &[]);
-    let s = eva.service;
+    let s = eva.service().clone();
     let app = init_service(
         App::new()
             .configure(|c| SignInPage::register(c, Assets::default()))
@@ -150,13 +150,13 @@ async fn a_refusal_and_a_foreign_form_show_the_page_again() {
         "a target off the box is dropped"
     );
 
-    let foreign = post(&format!("username=eva&password={}", eva.password))
+    let foreign = post(&format!("username=eva&password={}", eva.password()))
         .insert_header(("origin", "https://evil.example"));
     let foreign = call_service(&app, foreign.to_request()).await;
     assert_eq!(foreign.status(), StatusCode::FORBIDDEN);
     assert!(!header(&foreign, "set-cookie").contains("losos_session"));
 
-    let cross = post(&format!("username=eva&password={}", eva.password))
+    let cross = post(&format!("username=eva&password={}", eva.password()))
         .insert_header(("sec-fetch-site", "cross-site"));
     assert_eq!(
         call_service(&app, cross.to_request()).await.status(),

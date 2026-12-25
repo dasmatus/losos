@@ -61,30 +61,30 @@ impl Screen {
     /// `sources`, by the names the person reads.
     fn sources(&self, ids: Vec<String>) -> Vec<Source> {
         ids.into_iter()
-            .map(|id| Source {
-                label: self.messages.t(&format!("logs.source.{id}")),
-                id,
+            .map(|id| {
+                let name = self.messages.t(&format!("logs.source.{id}"));
+                Source::new(id, name)
             })
             .collect()
     }
 
     /// The box's frame around a page nobody is signed in to.
     fn frame<'a>(&'a self, title: &'a str) -> Frame<'a> {
-        Frame {
-            m: &self.messages,
-            assets: &self.assets,
-            prefs: &self.prefs,
-            here: &self.here,
-            title,
-            person: None,
-            nav: &[],
-            tabs: nav::TABS,
-            rail_moved: false,
-            refresh: None,
-            pins: None,
-            page: None,
-            box_name: None,
-        }
+        Frame::build()
+            .m(&self.messages)
+            .assets(&self.assets)
+            .prefs(&self.prefs)
+            .here(&self.here)
+            .title(title)
+            .person(None)
+            .nav(&[])
+            .tabs(nav::TABS)
+            .rail_moved(false)
+            .refresh(None)
+            .pins(None)
+            .page(None)
+            .box_name(None)
+            .done()
     }
 
     /// The spare key's form. `login` offers LosOS Login too, and `wrong`
@@ -92,7 +92,7 @@ impl Screen {
     #[must_use]
     pub fn sign_in(&self, login: bool, wrong: bool) -> Html {
         let title = self.messages.t("logs.signIn.title");
-        let form = pane::sign_in(&self.messages, &self.here, wrong, login);
+        let form = pane::SignIn::sign_in(&self.messages, &self.here, wrong, login);
         shell::page(&self.frame(&title), form)
     }
 
@@ -103,23 +103,23 @@ impl Screen {
         let person = asked.me().person(&self.messages);
         let mut assets = self.assets.clone();
         if asked.up() {
-            let lang = self.messages.locale.code();
-            assets.styles.push(format!("/basic/counts.css?lang={lang}"));
+            let lang = self.messages.locale().code();
+            assets
+                .styles_mut()
+                .push(format!("/basic/counts.css?lang={lang}"));
         }
-        let frame = Frame {
-            assets: &assets,
-            person: Some(&person),
-            nav,
-            pins: asked.pins(),
-            refresh,
-            ..self.frame(&title)
-        };
+        let frame = (self.frame(&title))
+            .with_assets(&assets)
+            .with_person(Some(&person))
+            .with_nav(nav)
+            .with_pins(asked.pins())
+            .with_refresh(refresh);
         shell::page(&frame, main)
     }
 
     fn nav(&self, asked: &Asked, office: bool) -> Vec<NavEntry> {
         let me = asked.me();
-        nav::nav(me, &self.messages, "/settings/logs", office && !me.locked)
+        nav::nav(me, &self.messages, "/settings/logs", office && !me.locked())
     }
 
     fn header(&self) -> Html {
@@ -132,7 +132,7 @@ impl Screen {
     /// What someone who is no administrator gets.
     #[must_use]
     pub fn denied(&self, asked: &Asked, office: bool) -> Html {
-        let main = self.header().with(pane::denied(&self.messages));
+        let main = self.header().with(pane::SignIn::denied(&self.messages));
         self.signed_in(asked, &self.nav(asked, office), main, None)
     }
 
@@ -146,20 +146,22 @@ impl Screen {
         ids: Vec<String>,
         shown: &Shown,
     ) -> Html {
-        let body = pane::pane(&Pane {
-            m: &self.messages,
-            filter,
-            sources: &self.sources(ids),
-            lines: shown.lines(),
-            older: shown.older(),
-            lososd_down: !asked.up(),
-            error: shown.error(),
-        });
+        let body = pane::pane(
+            &Pane::build()
+                .m(&self.messages)
+                .filter(filter)
+                .sources(&self.sources(ids))
+                .lines(shown.lines())
+                .older(shown.older())
+                .lososd_down(!asked.up())
+                .error(shown.error())
+                .done(),
+        );
         let main = el("div")
             .attr("data-pane", "logs")
             .child(self.header())
             .child(body);
-        let refresh = filter.follow.then_some(5);
+        let refresh = filter.follow().then_some(5);
         self.signed_in(asked, &self.nav(asked, office), Html::from(main), refresh)
     }
 }

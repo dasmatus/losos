@@ -2,6 +2,8 @@
 //! schema: the document that asks for everything the field answers, and
 //! its arguments as a JSON schema.
 
+mod shape;
+
 use std::collections::BTreeMap;
 
 use async_graphql::parser::parse_schema;
@@ -14,14 +16,15 @@ use serde_json::{json, Map, Value};
 use crate::BadSchema;
 
 /// One root field, ready to be asked.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Operation {
     /// Whether it is a field of `Query`.
-    pub reads: bool,
+    reads: bool,
     /// The document; its variables are the field's arguments by name.
-    pub document: String,
+    document: String,
     /// The JSON schema of the variables.
-    pub arguments: Value,
+    arguments: Value,
 }
 
 /// Every root field's [`Operation`], by the field's name.
@@ -173,26 +176,6 @@ impl Operations {
             "required": required,
             "additionalProperties": false,
         })
-    }
-
-    fn shape(&self, ty: &Type) -> Value {
-        let name = match &ty.base {
-            BaseType::List(item) => return json!({ "type": "array", "items": self.shape(item) }),
-            BaseType::Named(name) => name.as_str(),
-        };
-        if let Some(TypeKind::InputObject(input)) = self.types.get(name) {
-            let members = input.fields.iter().map(|field| &field.node);
-            return self.object(
-                members.map(|field| (field.name.node.as_str(), &field.ty.node, &field.description)),
-            );
-        }
-        match name {
-            "String" | "ID" => json!({ "type": "string" }),
-            "Int" => json!({ "type": "integer" }),
-            "Float" => json!({ "type": "number" }),
-            "Boolean" => json!({ "type": "boolean" }),
-            _ => json!({}),
-        }
     }
 }
 

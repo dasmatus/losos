@@ -12,12 +12,13 @@ use crate::fields::Fields;
 use crate::{Answers, Id, Refused};
 
 /// What a message may be changed to.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, losos_fields::Fields)]
+#[fields(with(seen), build)]
 pub struct Change {
-    pub seen: Option<bool>,
-    pub flagged: Option<bool>,
+    seen: Option<bool>,
+    flagged: Option<bool>,
     /// Move to this mailbox.
-    pub mailbox: Option<String>,
+    mailbox: Option<String>,
 }
 
 impl Change {
@@ -25,7 +26,7 @@ impl Change {
     /// # Errors
     /// When it changes nothing, or names no mailbox there could be.
     pub fn parse(doc: &Value) -> Result<Change, Refused> {
-        let fields = Fields(doc);
+        let fields = Fields::new(doc);
         let change = Change {
             seen: fields.flag("seen"),
             flagged: fields.flag("flagged"),
@@ -70,7 +71,7 @@ impl Change {
     /// # Errors
     /// When the server would not make it.
     pub fn made(resp: &Value) -> Result<(), Refused> {
-        let args = Answers(resp).of("Email/set", "s")?;
+        let args = Answers::new(resp).of("Email/set", "s")?;
         match Answers::set_failure(args) {
             Some(why) if why.contains("not found") || why == "notFound" => {
                 Err(Refused::no_message(404))

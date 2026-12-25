@@ -41,26 +41,45 @@ export function nothingPicked(): Picked {
 }
 
 export class DiagramStore {
-  snap: Snap;
-  ui: Ui = { tool: "select", arm: null, sel: nothingPicked(), editing: null, layers: true, props: true };
-  readonly camera = new Camera(() => this.emit("cam"));
+  #snap: Snap;
+  get snap() { return this.#snap; }
+  #ui: Ui = { tool: "select", arm: null, sel: nothingPicked(), editing: null, layers: true, props: true };
+  get ui() { return this.#ui; }
+  set ui(value: Ui) { this.#ui = value; }
+  readonly #camera = new Camera(() => this.emit("cam"));
+  get camera() { return this.#camera; }
   /** LosOS Cloud answers for the person on this page. */
-  cloud = false;
+  #cloud = false;
+  get cloud() { return this.#cloud; }
+  set cloud(value: boolean) { this.#cloud = value; }
   /** The file in LosOS Cloud this diagram was opened from or saved to. */
-  cloudFile: { path: string; etag: string; id?: number } | null = null;
-  live: LiveView | null = null;
-  machines: MachinesView = { state: "off" };
-  ordering: Ordering | null = null;
-  onToast: (text: string, action?: ToastAction) => void = () => {};
+  #cloudFile: { path: string; etag: string; id?: number } | null = null;
+  get cloudFile() { return this.#cloudFile; }
+  set cloudFile(value: { path: string; etag: string; id?: number } | null) { this.#cloudFile = value; }
+  #live: LiveView | null = null;
+  get live() { return this.#live; }
+  set live(value: LiveView | null) { this.#live = value; }
+  #machines: MachinesView = { state: "off" };
+  get machines() { return this.#machines; }
+  set machines(value: MachinesView) { this.#machines = value; }
+  #ordering: Ordering | null = null;
+  get ordering() { return this.#ordering; }
+  set ordering(value: Ordering | null) { this.#ordering = value; }
+  #onToast: (text: string, action?: ToastAction) => void = () => {};
+  get onToast() { return this.#onToast; }
+  set onToast(value: (text: string, action?: ToastAction) => void) { this.#onToast = value; }
   private version: Record<Channel, number> = { model: 0, cam: 0, people: 0 };
   private listeners: Record<Channel, Set<() => void>> = { model: new Set(), cam: new Set(), people: new Set() };
 
-  constructor(readonly core: Core) {
-    this.snap = core.snapshot();
+  readonly #core: Core;
+  get core() { return this.#core; }
+  constructor(core: Core) {
+    this.#core = core;
+    this.#snap = core.snapshot();
   }
 
   get cam(): Cam {
-    return this.camera.cam;
+    return this.#camera.cam;
   }
 
   on(channel: Channel, fn: () => void): () => void {
@@ -79,36 +98,36 @@ export class DiagramStore {
 
   /** Re-reads the core and drops what the selection names that is gone. */
   refresh(): void {
-    this.snap = this.core.snapshot();
-    const n = new Set(this.snap.nodes.map((x) => x.id));
-    const e = new Set(this.snap.edges.map((x) => x.id));
-    const sel = this.ui.sel;
+    this.#snap = this.#core.snapshot();
+    const n = new Set(this.#snap.nodes.map((x) => x.id));
+    const e = new Set(this.#snap.edges.map((x) => x.id));
+    const sel = this.#ui.sel;
     const nodes = sel.nodes.filter((id) => n.has(id));
     const edges = sel.edges.filter((id) => e.has(id));
-    if (nodes.length !== sel.nodes.length || edges.length !== sel.edges.length) this.ui = { ...this.ui, sel: { nodes, edges } };
+    if (nodes.length !== sel.nodes.length || edges.length !== sel.edges.length) this.#ui = { ...this.#ui, sel: { nodes, edges } };
     this.emit("model");
   }
 
   setUi(patch: Partial<Ui>): void {
-    this.ui = { ...this.ui, ...patch };
+    this.#ui = { ...this.#ui, ...patch };
     this.emit("model");
   }
 
   node(id: string | undefined) {
-    return id === undefined ? undefined : this.snap.nodes.find((n) => n.id === id);
+    return id === undefined ? undefined : this.#snap.nodes.find((n) => n.id === id);
   }
 
   edge(id: string | undefined) {
-    return id === undefined ? undefined : this.snap.edges.find((e) => e.id === id);
+    return id === undefined ? undefined : this.#snap.edges.find((e) => e.id === id);
   }
 
   toast(text: string, action?: ToastAction): void {
-    this.onToast(text, action);
+    this.#onToast(text, action);
   }
 
   fit(only?: string[]): void {
-    const nodes = only ? this.snap.nodes.filter((n) => only.includes(n.id)) : this.snap.nodes;
-    this.camera.fit(nodes);
+    const nodes = only ? this.#snap.nodes.filter((n) => only.includes(n.id)) : this.#snap.nodes;
+    this.#camera.fit(nodes);
   }
 }
 

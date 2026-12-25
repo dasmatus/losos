@@ -25,7 +25,8 @@ interface Rock {
 }
 
 class Upstream implements Game {
-  phase: Phase = "idle";
+  #phase: Phase = "idle";
+  get phase() { return this.#phase; }
   private y = SURFACE;
   private vy = 0;
   private holding = false;
@@ -52,12 +53,12 @@ class Upstream implements Game {
 
   restart() {
     this.reset();
-    this.phase = "playing";
+    this.#phase = "playing";
   }
 
   private jump() {
-    if (this.phase === "idle") this.phase = "playing";
-    if (this.phase !== "playing") return;
+    if (this.#phase === "idle") this.#phase = "playing";
+    if (this.#phase !== "playing") return;
     this.holding = true;
     if (this.y >= SURFACE - 0.5) this.vy = LEAP;
   }
@@ -84,7 +85,7 @@ class Upstream implements Game {
   }
 
   step(dt: number) {
-    if (this.phase !== "playing") return;
+    if (this.#phase !== "playing") return;
     this.speed = Math.min(TOP_SPEED, this.speed + SPEED_UP * dt);
     const dx = this.speed * dt;
     this.distance += dx;
@@ -118,7 +119,7 @@ class Upstream implements Game {
     for (const rock of this.rocks) {
       const top = SURFACE + 6 - rock.h;
       if (right > rock.x + 3 && left < rock.x + rock.w - 3 && bottom > top + 3) {
-        this.phase = "over";
+        this.#phase = "over";
         this.host.over(score);
         return;
       }

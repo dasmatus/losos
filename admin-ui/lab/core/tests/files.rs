@@ -41,7 +41,7 @@ fn obsidian_files_round_trip_whole() {
     assert_eq!(doc["metadata"], want["metadata"]);
     assert_eq!(doc["losos"]["name"], json!("Plan"));
     assert_eq!(
-        Page::read(&page.core.export())["filename"],
+        Page::read(&page.core().export())["filename"],
         json!("Plan.canvas")
     );
     let mut again = Page::new();
@@ -78,7 +78,7 @@ fn hostile_canvases() {
     let mut page = Page::new();
     for text in ["[]", "\"x\"", "{\"nodes\": 3}", "{\"edges\": {}}", "nope"] {
         assert_eq!(
-            Page::read(&page.core.open(text, "x.canvas"))["error"],
+            Page::read(&page.core_mut().open(text, "x.canvas"))["error"],
             json!("notACanvas"),
             "{text}"
         );
@@ -127,7 +127,7 @@ fn hostile_canvases() {
     assert_eq!(page.node("n0")["x"], json!(0));
     let huge = "x".repeat(9 << 20);
     assert_eq!(
-        Page::read(&page.core.open(&huge, "x"))["error"],
+        Page::read(&page.core_mut().open(&huge, "x"))["error"],
         json!("tooBig")
     );
 }
@@ -135,26 +135,29 @@ fn hostile_canvases() {
 #[test]
 fn the_last_diagram_is_kept_only_after_a_change() {
     let mut page = Page::new();
-    assert!(page.core.take_last().is_none());
+    assert!(page.core_mut().take_last().is_none());
     page.text_card(0, 0, "hello");
-    let kept = page.core.take_last().unwrap_or_default();
+    let kept = page.core_mut().take_last().unwrap_or_default();
     assert!(kept.contains("hello"));
-    assert!(page.core.take_last().is_none(), "nothing changed since");
+    assert!(
+        page.core_mut().take_last().is_none(),
+        "nothing changed since"
+    );
     assert_eq!(
-        Page::read(&page.core.rename("Launch plan"))["name"],
+        Page::read(&page.core_mut().rename("Launch plan"))["name"],
         json!("Launch plan")
     );
-    let kept = page.core.take_last().unwrap_or_default();
+    let kept = page.core_mut().take_last().unwrap_or_default();
     assert_eq!(
-        Page::read(&page.core.peek(&kept)),
+        Page::read(&page.core().peek(&kept)),
         json!({ "name": "Launch plan" })
     );
     assert_eq!(
-        Page::read(&page.core.rename("  "))["error"],
+        Page::read(&page.core_mut().rename("  "))["error"],
         json!("needsName")
     );
     assert_eq!(
-        Page::read(&page.core.rename(&"x".repeat(61)))["error"],
+        Page::read(&page.core_mut().rename(&"x".repeat(61)))["error"],
         json!("nameTooLong")
     );
 }
@@ -165,22 +168,25 @@ fn a_shared_text_reads_back_and_its_commas_are_mended() {
     let one = page.text_card(0, 0, "one");
     let two = page.text_card(400, 0, "two");
     page.arrow(&one, &two);
-    let text = Page::read(&page.core.export())["text"]
+    let text = Page::read(&page.core().export())["text"]
         .as_str()
         .unwrap_or("")
         .to_string();
     let mut other = Page::new();
-    assert_eq!(Page::read(&other.core.sync(&text)), json!({ "skipped": 0 }));
+    assert_eq!(
+        Page::read(&other.core_mut().sync(&text)),
+        json!({ "skipped": 0 })
+    );
     assert_eq!(other.file()["nodes"], page.file()["nodes"]);
     // Two people's merged edits lost one comma between two cards.
     let broken = text.replacen("},\n    {", "}\n    {", 1);
     assert_ne!(broken, text);
     assert_eq!(
-        Page::read(&other.core.sync(&broken)),
+        Page::read(&other.core_mut().sync(&broken)),
         json!({ "skipped": 0 })
     );
     assert_eq!(
-        Page::read(&other.core.undo())["error"],
+        Page::read(&other.core_mut().undo())["error"],
         json!("nothingToUndo"),
         "undo is the room's"
     );

@@ -23,19 +23,19 @@ impl Options {
 
     /// The screen once it has read this box.
     fn opened(self) -> App {
-        let host = HostRecord {
-            url: "https://mattbox.local".into(),
-            kind: HostKind::Box,
-            fingerprint: String::new(),
-            public_key: String::new(),
-            token: String::new(),
-            key_fingerprint: String::new(),
-            tls_pin: None,
-            edge_url: None,
-            access_token: None,
-            refresh_token: None,
-            expires_at: None,
-        };
+        let host = HostRecord::build()
+            .url("https://mattbox.local".into())
+            .kind(HostKind::Box)
+            .fingerprint(String::new())
+            .public_key(String::new())
+            .token(String::new())
+            .key_fingerprint(String::new())
+            .tls_pin(None)
+            .edge_url(None)
+            .access_token(None)
+            .refresh_token(None)
+            .expires_at(None)
+            .done();
         let mut app = App::new(host, Arc::new(self));
         app.boot();
         app.settle();
@@ -58,11 +58,7 @@ impl Transport for Options {
         } else {
             json!({ "data": { "other": {} } })
         };
-        Ok(Answer {
-            status: 200,
-            body,
-            sealed: true,
-        })
+        Ok(Answer::build().status(200).body(body).sealed(true).done())
     }
 }
 
@@ -77,7 +73,7 @@ fn a_form_without_the_boxs_other_lines_never_applies() {
         ),
     ] {
         let mut app = Options(answer).opened();
-        let why = app.form.load_error.clone().unwrap_or_default();
+        let why = app.form.load_error().clone().unwrap_or_default();
         assert!(why.contains(said), "{why}");
         assert!(!app.form.ready());
         app.form
@@ -91,7 +87,7 @@ fn the_other_lines_stay_in_what_apply_writes() {
     let options = json!({ "available": true, "options": [],
         "stray": [{ "key": "old.name", "value": "3" }] });
     let app = Options(Options::listed(&options)).opened();
-    assert_eq!(app.form.load_error, None);
+    assert_eq!(*app.form.load_error(), None);
     let body = app.form.apply_body().unwrap();
     assert!(body.contains("losos.old.name = 3;"), "{body}");
 }
@@ -99,14 +95,14 @@ fn the_other_lines_stay_in_what_apply_writes() {
 #[test]
 fn a_box_that_keeps_no_option_document_still_opens_the_form() {
     let app = Options(Options::listed(&json!({ "available": false }))).opened();
-    assert_eq!(app.form.load_error, None);
+    assert_eq!(*app.form.load_error(), None);
     assert!(app.form.ready());
 }
 
 #[test]
 fn someone_who_may_not_read_the_options_still_sees_the_settings() {
     let app = Options(Options::refused(403, "your account cannot use this")).opened();
-    assert_eq!(app.form.load_error, None);
-    let saved = app.form.saved.as_ref().unwrap();
-    assert_eq!(saved.host_name, "mattbox");
+    assert_eq!(*app.form.load_error(), None);
+    let saved = app.form.saved().as_ref().unwrap();
+    assert_eq!(*saved.host_name(), "mattbox");
 }

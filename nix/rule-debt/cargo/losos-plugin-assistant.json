@@ -1,8 +1,0 @@
-{
-  "backend/plugins/assistant/src/model.rs": {
-    "open-field": 8
-  },
-  "backend/plugins/assistant/src/model/state.rs": {
-    "open-field": 9
-  }
-}

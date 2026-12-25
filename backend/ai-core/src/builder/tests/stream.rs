@@ -20,26 +20,23 @@ fn an_answer_going_round_in_circles_is_seen() {
 fn a_whole_answer_is_its_pieces_and_what_it_took() {
     let mut reading = Reading::default();
     assert_eq!(reading.take("  "), Heard::default());
-    assert!(reading.take(&Given::piece("```html\n")).wrote);
-    assert!(reading.take(&Given::piece("<p>")).wrote);
+    assert!(reading.take(&Given::piece("```html\n")).wrote());
+    assert!(reading.take(&Given::piece("<p>")).wrote());
     assert_eq!(reading.lines(), 2);
     assert!(!reading.settled());
     let end = r#"{"message":{"content":""},"done":true,"done_reason":"length","prompt_eval_count":7,"eval_count":3}"#;
     assert_eq!(
         reading.take(end),
-        Heard {
-            wrote: true,
-            cut: false,
-            finished: Some(Tokens {
-                prompt: Some(7),
-                answer: Some(3)
-            }),
-        }
+        Heard::build()
+            .wrote(true)
+            .cut(false)
+            .finished(Some(Tokens::new(Some(7), Some(3))))
+            .done()
     );
     assert!(reading.settled());
     let answer = reading.finish().unwrap();
-    assert_eq!(answer.text, "```html\n<p>");
-    assert!(answer.at_limit && !answer.looped);
+    assert_eq!(*answer.text(), "```html\n<p>");
+    assert!(answer.at_limit() && !answer.looped());
 }
 
 #[test]
@@ -47,11 +44,11 @@ fn an_answer_that_repeats_itself_is_cut_off_there() {
     let mut reading = Reading::default();
     let line = Given::piece("<i></i>\n");
     for _ in 1..Limit::LoopLines.value() {
-        assert!(!reading.take(&line).cut);
+        assert!(!reading.take(&line).cut());
     }
-    assert!(reading.take(&line).cut);
+    assert!(reading.take(&line).cut());
     assert!(reading.settled());
-    assert!(reading.finish().unwrap().looped);
+    assert!(reading.finish().unwrap().looped());
 }
 
 #[test]

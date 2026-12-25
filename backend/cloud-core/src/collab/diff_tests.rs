@@ -12,9 +12,9 @@ fn edits(old: &str, new: &str) -> Vec<Edit> {
 fn apply(old: &str, edits: &[Edit]) -> String {
     let mut units: Vec<u16> = old.encode_utf16().collect();
     for e in edits.iter().rev() {
-        let at = e.at as usize;
-        let end = at + e.delete as usize;
-        units.splice(at..end, e.insert.encode_utf16());
+        let at = e.at() as usize;
+        let end = at + e.delete() as usize;
+        units.splice(at..end, e.insert().encode_utf16());
     }
     String::from_utf16_lossy(&units)
 }
@@ -31,11 +31,7 @@ fn only_the_changed_line_is_touched() {
     let e = edits(old, new);
     assert_eq!(
         e,
-        vec![Edit {
-            at: 4,
-            delete: 4,
-            insert: "2\n".into()
-        }]
+        vec![Edit::build().at(4).delete(4).insert("2\n".into()).done()]
     );
     assert_eq!(apply(old, &e), new);
 }
@@ -55,7 +51,7 @@ fn positions_count_utf16_units() {
     let old = "🐟 fish\nline\n";
     let new = "🐟 fish\nnew line\n";
     let e = edits(old, new);
-    assert_eq!(e[0].at, 8);
+    assert_eq!(e[0].at(), 8);
     assert_eq!(apply(old, &e), new);
 }
 

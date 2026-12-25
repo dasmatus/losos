@@ -1,4 +1,5 @@
 use super::*;
+use losos_forge_core::git::Commit;
 
 #[test]
 fn a_new_repository_takes_a_readme_commit() {
@@ -8,19 +9,10 @@ fn a_new_repository_takes_a_readme_commit() {
     let repo = dir.join("o/r.git");
     git.init_bare(&repo, "main").unwrap();
     assert_eq!(git.refs(&repo).unwrap().len(), 0);
-    let who = Signature {
-        name: "Jana".into(),
-        email: "jana@localhost".into(),
-    };
+    let who = Signature::new("Jana".into(), "jana@localhost".into());
     let sha = git.initial_commit(&repo, "main", "# r\n", &who).unwrap();
     let refs = git.refs(&repo).unwrap();
-    assert_eq!(
-        refs,
-        vec![Ref {
-            name: "refs/heads/main".into(),
-            sha: sha.clone(),
-        }]
-    );
+    assert_eq!(refs, vec![Ref::new("refs/heads/main".into(), sha.clone())]);
     assert_eq!(
         git.run(&repo, &["show", "main:README.md"]).unwrap(),
         "# r\n"
@@ -34,16 +26,13 @@ fn a_wiki_is_written_file_by_file() {
     let git = Git::new("git", &dir);
     let repo = dir.join("o/r.wiki.git");
     git.init_bare(&repo, "main").unwrap();
-    let who = Signature {
-        name: "Jana".into(),
-        email: "jana@localhost".into(),
-    };
+    let who = Signature::new("Jana".into(), "jana@localhost".into());
     let save = |parent: Option<&str>, path: &str, bytes: Option<&[u8]>, message: &str| {
-        let change = FileChange {
-            path,
-            bytes,
-            message,
-        };
+        let change = FileChange::build()
+            .path(path)
+            .bytes(bytes)
+            .message(message)
+            .done();
         git.write_file(&repo, "main", parent, &change, &who)
     };
     let first = save(
@@ -98,7 +87,7 @@ fn a_wiki_is_written_file_by_file() {
         .changes(&repo, &third, "Home.md", 10)
         .unwrap()
         .into_iter()
-        .map(|c| c.subject)
+        .map(Commit::into_subject)
         .collect();
     assert_eq!(changes, ["Delete Home", "Add Home"]);
     std::fs::remove_dir_all(&dir).unwrap();

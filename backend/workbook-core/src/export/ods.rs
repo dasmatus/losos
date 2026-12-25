@@ -22,7 +22,7 @@ impl Ods {
     #[must_use]
     pub fn members(tables: &[Table]) -> Vec<Member> {
         Vec::from([
-            Member::stored("mimetype", Self::mimetype().to_string()),
+            Member::unpacked("mimetype", Self::mimetype().to_string()),
             Member::packed("META-INF/manifest.xml", Self::manifest()),
             Member::packed("content.xml", Self::content(tables)),
             Member::packed("styles.xml", Self::styles()),
@@ -57,9 +57,9 @@ impl Ods {
             let _ = writeln!(
                 s,
                 "<table:table table:name=\"{}\">",
-                XmlEscape::text(&t.name)
+                XmlEscape::text(t.name())
             );
-            for row in &t.rows {
+            for row in t.rows() {
                 s.push_str("<table:table-row>");
                 for cell in row {
                     s.push_str(&Self::cell(cell));
@@ -120,33 +120,4 @@ impl Ods {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Ods, Table, Val};
-    use alloc::vec;
-
-    #[test]
-    fn every_kind_of_cell_is_written() {
-        let rows = vec![vec![
-            Val::Text("a\n<b>".into()),
-            Val::Num(2.5),
-            Val::Bool(true),
-            Val::Empty,
-        ]];
-        let members = Ods::members(&[Table {
-            name: "R&D".into(),
-            rows,
-        }]);
-        assert_eq!(members[0].name, "mimetype");
-        assert!(members[0].stored && !members[1].stored);
-        let content = &members[2].contents;
-        for part in [
-            "table:name=\"R&amp;D\"",
-            "<text:p>a</text:p><text:p>&lt;b&gt;</text:p>",
-            "office:value=\"2.5\"",
-            "office:boolean-value=\"true\"",
-            "<table:table-cell/></table:table-row>",
-        ] {
-            assert!(content.contains(part), "{part}");
-        }
-    }
-}
+mod tests;

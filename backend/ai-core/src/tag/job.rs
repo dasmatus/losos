@@ -22,49 +22,61 @@ pub enum Origin {
 }
 
 /// One ask, in the file while it lives.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id, person, assistant, room, question, answer, error, handoffs, created_ms, material, rooms
+    ),
+    copy(origin, state, question_from),
+    set(
+        id, origin, assistant, room, state, answer, error, handoffs, created_ms, material, rooms
+    ),
+    edit(state),
+    with(id, room, handoffs, material, rooms, question_from)
+)]
 pub struct Job {
-    pub id: String,
-    pub origin: Origin,
-    pub person: String,
+    id: String,
+    origin: Origin,
+    person: String,
     /// The assistant's Matrix localpart (`tag-losos-tag`, …).
-    pub assistant: String,
+    assistant: String,
     /// The room the answer posts into, when it came from one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub room: Option<String>,
-    pub question: String,
+    room: Option<String>,
+    question: String,
     /// `queued`, `running`, `paused`, `done`, `failed` or `stopped`.
-    pub state: Progress,
+    state: Progress,
     #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub answer: String,
+    answer: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
+    error: Option<String>,
     /// How many assistant handoffs brought this job about: the reply of
     /// `@gardener` to an ask for `@losos` carries one.
     #[serde(default)]
-    pub handoffs: u8,
+    handoffs: u8,
     /// When the ask took its place, in unix ms; the handoff throttle
     /// counts a room's handoffs per minute against this.
     #[serde(default)]
-    pub created_ms: u64,
+    created_ms: u64,
     /// The material the ask's search gathered, JSON, ready for the turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub material: Option<Value>,
+    material: Option<Value>,
     /// The rooms the asker had joined when they asked: the only rooms a
     /// search the turn makes may read.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub rooms: Vec<String>,
+    rooms: Vec<String>,
     /// What the question was made from, when it is another assistant's answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub question_from: Option<MadeFrom>,
+    question_from: Option<MadeFrom>,
 }
 
 /// A new ask's id and time, which the caller draws.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(id), take(id), new)]
 pub struct Stamp {
-    pub id: String,
+    id: String,
     /// Unix ms.
-    pub created_ms: u64,
+    created_ms: u64,
 }
 
 impl Stamp {
@@ -119,23 +131,4 @@ impl Job {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::fixtures::Garden;
-    use super::*;
-
-    #[test]
-    fn an_ask_id_is_checked() {
-        let id = Stamp::id_of([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 255]);
-        assert_eq!(id, "000102030405060708090aff");
-        assert!(Job::valid_id(&id));
-        assert!(!Job::valid_id("../../../etc"));
-    }
-
-    #[test]
-    fn a_job_knows_where_it_came_from() {
-        let mention = Garden::ask(1, "tag-losos-tag", "hi");
-        assert_eq!(mention.origin, Origin::Mention);
-        assert_eq!(mention.state, Progress::Queued);
-        assert_eq!(mention.handoffs, 0);
-    }
-}
+mod tests;

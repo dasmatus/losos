@@ -16,12 +16,14 @@ use losos_page::icons;
 use losos_page::ui::{self, Size, Variant};
 
 /// The box cannot take a password yet.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Waiting {
     /// What it waits for, in lososd's own words.
-    pub(crate) reason: Option<String>,
-    pub(crate) seconds: u64,
+    reason: Option<String>,
+    seconds: u64,
     /// The last check got no answer at all.
-    pub(crate) unreachable: bool,
+    unreachable: bool,
 }
 
 /// What was wrong with the form that was sent.
@@ -30,18 +32,20 @@ pub(crate) enum Fault {
     Password(String),
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Choose<'a> {
-    pub(crate) messages: &'a Messages,
-    pub(crate) progress: &'a Progress,
-    pub(crate) waiting: Option<Waiting>,
-    pub(crate) fault: Option<Fault>,
+    messages: &'a Messages,
+    progress: &'a Progress,
+    waiting: Option<Waiting>,
+    fault: Option<Fault>,
     /// The name as it was typed, to not ask for it twice.
-    pub(crate) name: &'a str,
-    pub(crate) back: Option<Step>,
-    pub(crate) forward: Step,
+    name: &'a str,
+    back: Option<Step>,
+    forward: Step,
     /// Setting a password again takes the spare key, which this browser
     /// gives up once it is signed in as the person.
-    pub(crate) keyed: bool,
+    keyed: bool,
 }
 
 impl Choose<'_> {
@@ -81,7 +85,7 @@ impl Choose<'_> {
 
     /// Whether there is a password to send from here.
     fn asks(&self) -> bool {
-        self.progress.account.is_none() || self.keyed
+        self.progress.account().is_none() || self.keyed
     }
 
     /// A field of the form: `placeholder` is a space, which is how the
@@ -100,7 +104,7 @@ impl Choose<'_> {
 
     fn name(&self) -> Option<Html> {
         // Asked for once, at the claim.
-        if self.progress.account.is_some() {
+        if self.progress.account().is_some() {
             return None;
         }
         let messages = self.messages;
@@ -153,13 +157,13 @@ impl Choose<'_> {
 
     /// What was set, for someone who came back to this step.
     fn done(&self) -> Option<Html> {
-        let account = self.progress.account.as_ref()?;
+        let account = self.progress.account().as_ref()?;
         let messages = self.messages;
         let row = |key: &str, value: &str| {
             Parts::readout(&messages.t(key), Parts::value("text-[15px]", value)).class("mt-2")
         };
         let mut rows = Html::new();
-        if let Some(login) = &self.progress.login {
+        if let Some(login) = self.progress.login() {
             rows.push(row("wizard.signin.done.login", login));
         }
         rows.push(row("wizard.signin.done.name", account));
@@ -169,7 +173,7 @@ impl Choose<'_> {
 
     fn actions(&self) -> El {
         let messages = self.messages;
-        let again = self.progress.account.is_some();
+        let again = self.progress.account().is_some();
         let (look, words) = if again {
             (Variant::Outline, "wizard.signin.setDifferent")
         } else {

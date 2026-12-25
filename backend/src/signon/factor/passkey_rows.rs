@@ -6,15 +6,15 @@ use crate::signon::sql::{SqlRow, SqlValue};
 
 impl Rows<'_> {
     fn passkey_of(row: &SqlRow) -> anyhow::Result<PasskeyRow> {
-        Ok(PasskeyRow {
-            id: row.blob(0)?,
-            name: row.text(1)?,
-            label: row.text(2)?,
-            cose: row.blob(3)?,
-            sign_count: u32::try_from(row.int(4)?).unwrap_or(u32::MAX),
-            created: Self::seconds(row.int(5)?),
-            used: row.opt_int(6)?.map(Self::seconds),
-        })
+        Ok(PasskeyRow::build()
+            .id(row.blob(0)?)
+            .name(row.text(1)?)
+            .label(row.text(2)?)
+            .cose(row.blob(3)?)
+            .sign_count(u32::try_from(row.int(4)?).unwrap_or(u32::MAX))
+            .created(Self::seconds(row.int(5)?))
+            .used(row.opt_int(6)?.map(Self::seconds))
+            .done())
     }
 
     /// `name`'s passkeys, oldest first.
@@ -22,7 +22,7 @@ impl Rows<'_> {
     /// # Errors
     /// When the database fails.
     pub fn passkeys(&self, name: &str) -> anyhow::Result<Vec<PasskeyRow>> {
-        let rows = self.db.query(
+        let rows = self.db().query(
             "SELECT id, name, label, cose, sign_count, created, used FROM passkeys
              WHERE name = ?1 ORDER BY created, rowid",
             &[SqlValue::text(name)],
@@ -35,7 +35,7 @@ impl Rows<'_> {
     /// # Errors
     /// When the database fails.
     pub fn passkey(&self, id: &[u8]) -> anyhow::Result<Option<PasskeyRow>> {
-        let row = self.db.query_opt(
+        let row = self.db().query_opt(
             "SELECT id, name, label, cose, sign_count, created, used
              FROM passkeys WHERE id = ?1",
             &[SqlValue::blob(id)],
@@ -48,16 +48,16 @@ impl Rows<'_> {
     /// # Errors
     /// When the database fails, as for an id that is already kept.
     pub fn add_passkey(&self, key: &PasskeyRow) -> anyhow::Result<()> {
-        self.db.execute(
+        self.db().execute(
             "INSERT INTO passkeys (id, name, label, cose, sign_count, created, used)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)",
             &[
-                SqlValue::blob(&key.id),
-                SqlValue::text(&key.name),
-                SqlValue::text(&key.label),
-                SqlValue::blob(&key.cose),
-                SqlValue::Int(i64::from(key.sign_count)),
-                SqlValue::Int(Self::stamp(key.created)),
+                SqlValue::blob(key.id()),
+                SqlValue::text(key.name()),
+                SqlValue::text(key.label()),
+                SqlValue::blob(key.cose()),
+                SqlValue::Int(i64::from(key.sign_count())),
+                SqlValue::Int(Self::stamp(key.created())),
             ],
         )?;
         Ok(())
@@ -68,7 +68,7 @@ impl Rows<'_> {
     /// # Errors
     /// When the database fails.
     pub fn touch_passkey(&self, id: &[u8], sign_count: u32, now: u64) -> anyhow::Result<()> {
-        self.db.execute(
+        self.db().execute(
             "UPDATE passkeys SET sign_count = ?2, used = ?3 WHERE id = ?1",
             &[
                 SqlValue::blob(id),
@@ -84,7 +84,7 @@ impl Rows<'_> {
     /// # Errors
     /// When the database fails.
     pub fn remove_passkey(&self, name: &str, id: &[u8]) -> anyhow::Result<bool> {
-        Ok(self.db.execute(
+        Ok(self.db().execute(
             "DELETE FROM passkeys WHERE name = ?1 AND id = ?2",
             &[SqlValue::text(name), SqlValue::blob(id)],
         )? > 0)
@@ -95,7 +95,7 @@ impl Rows<'_> {
     /// # Errors
     /// When the database fails.
     pub fn handle(&self, name: &str) -> anyhow::Result<Option<Vec<u8>>> {
-        let row = self.db.query_opt(
+        let row = self.db().query_opt(
             "SELECT handle FROM passkey_people WHERE name = ?1",
             &[SqlValue::text(name)],
         )?;
@@ -107,7 +107,7 @@ impl Rows<'_> {
     /// # Errors
     /// When the database fails.
     pub fn handle_or(&self, name: &str, fresh: &[u8]) -> anyhow::Result<Vec<u8>> {
-        self.db.execute(
+        self.db().execute(
             "INSERT OR IGNORE INTO passkey_people (name, handle) VALUES (?1, ?2)",
             &[SqlValue::text(name), SqlValue::blob(fresh)],
         )?;

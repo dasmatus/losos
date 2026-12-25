@@ -11,15 +11,16 @@ use crate::sync::names::Name;
 use crate::sync::tree::{There, Tree};
 
 /// The whole of the box's side, as one look found it.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, losos_fields::Fields)]
+#[fields(get, edit(etag), take(etag, cloud))]
 pub(in crate::sync) struct Seen {
-    pub(in crate::sync) tree: Tree<There>,
+    tree: Tree<There>,
     /// The top folder's `ETag`.
-    pub(in crate::sync) etag: String,
+    etag: String,
     /// Which cloud this is.
-    pub(in crate::sync) cloud: String,
+    cloud: String,
     /// Names this computer cannot hold.
-    pub(in crate::sync) unfit: Vec<String>,
+    unfit: Vec<String>,
 }
 
 impl Remote {
@@ -33,10 +34,11 @@ impl Remote {
             let mut listed = self.list(&folder, "1")?.into_iter();
             if folder.is_empty() {
                 let top = listed.next().unwrap_or_default();
-                seen.etag = top.there.etag;
+                seen.etag.clone_from(top.there().etag());
                 // The number of the folder, then the name of the cloud.
-                seen.cloud = top.id;
-                if !seen.etag.is_empty() && seen.etag == base.etag && seen.cloud == base.cloud {
+                seen.cloud = top.into_id();
+                if !seen.etag.is_empty() && seen.etag == *base.etag() && seen.cloud == *base.cloud()
+                {
                     base.under("", &mut seen.tree);
                     return Ok(seen);
                 }
@@ -45,7 +47,7 @@ impl Remote {
             }
             let mut taken = BTreeSet::new();
             for entry in listed {
-                let Some(name) = Remote::name(&entry.href) else {
+                let Some(name) = Remote::name(entry.href()) else {
                     continue;
                 };
                 let path = if folder.is_empty() {
@@ -59,18 +61,18 @@ impl Remote {
                     seen.unfit.push(path);
                     continue;
                 }
-                let known = base.agreed.get(&path).filter(|agreed| agreed.folder);
-                if entry.there.folder {
+                let known = base.agreed().get(&path).filter(|agreed| agreed.folder());
+                if entry.there().folder() {
                     let same = known.is_some_and(|agreed| {
-                        !agreed.etag.is_empty() && agreed.etag == entry.there.etag
+                        !agreed.etag().is_empty() && *agreed.etag() == *entry.there().etag()
                     });
-                    if same && seen.cloud == base.cloud {
+                    if same && seen.cloud == *base.cloud() {
                         base.under(&path, &mut seen.tree);
                     } else {
                         waiting.push(path.clone());
                     }
                 }
-                seen.tree.insert(path, entry.there);
+                seen.tree.insert(path, entry.into_there());
             }
         }
         Ok(seen)

@@ -21,16 +21,20 @@ impl<Port: Link> Quorum<Port> {
     }
 
     async fn send(&self, asked: &Message<Request>) -> Vec<bool> {
-        let asks = self.slots.iter().map(|slot| async {
-            if !slot.in_step.get() {
+        let asks = self.slots().iter().map(|slot| async {
+            if !slot.in_step().get() {
                 return false;
             }
-            let answer = slot.port.ask_soon(asked.clone()).await;
-            let done = matches!(&answer, Ok(answer) if matches!(answer.head, Reply::Done { .. }));
+            let answer = slot.port().ask_soon(asked.clone()).await;
+            let done =
+                matches!(&answer, Ok(answer) if matches!(*answer.head(), Reply::Done { .. }));
             if !done {
-                let said = answer.map(|answer| answer.head);
-                let name = slot.port.box_name();
-                tracing::warn!("{}: the copy on {name} is out: {said:?}", self.record.name);
+                let said = answer.map(Message::into_head);
+                let name = slot.port().box_name();
+                tracing::warn!(
+                    "{}: the copy on {name} is out: {said:?}",
+                    self.record().name()
+                );
             }
             done
         });
@@ -38,8 +42,8 @@ impl<Port: Link> Quorum<Port> {
     }
 
     fn keep(&self, done: &[bool]) {
-        for (slot, done) in self.slots.iter().zip(done) {
-            slot.in_step.set(*done);
+        for (slot, done) in self.slots().iter().zip(done) {
+            slot.in_step().set(*done);
         }
     }
 
@@ -49,27 +53,27 @@ impl<Port: Link> Quorum<Port> {
     /// # Errors
     /// Another box took the volume over, so this writer is done.
     pub async fn commit(&mut self) -> Result<(), Lost> {
-        let from = self.version;
-        let to = from.next(self.claim.get().epoch);
-        self.pending = Some(to);
-        let blocks: Vec<Block> = core::mem::take(&mut self.dirty)
+        let from = self.version();
+        let to = from.next(self.claim().get().epoch());
+        self.set_pending(Some(to));
+        let blocks: Vec<Block> = core::mem::take(self.dirty_mut())
             .into_iter()
             .map(|(index, data)| Block::new(index, to, data))
             .collect();
         loop {
-            let commit = Message {
-                head: Request::Commit {
-                    volume: self.claim.get(),
+            let commit = Message::new(
+                Request::Commit {
+                    volume: self.claim().get(),
                     from,
                     to,
                 },
-                blocks: blocks.clone(),
-            };
+                blocks.clone(),
+            );
             let done = self.send(&commit).await;
             self.keep(&done);
-            if self.in_step() >= self.record.majority() {
-                self.version = to;
-                self.pending = None;
+            if self.in_step() >= self.record().majority() {
+                self.set_version(to);
+                self.set_pending(None);
                 return Ok(());
             }
             if self.is_over() {
@@ -83,17 +87,17 @@ impl<Port: Link> Quorum<Port> {
     /// The place, link and volume name of each copy out of step.
     #[must_use]
     pub fn out_of_step(&self) -> Vec<(usize, Arc<Port>, String)> {
-        let slots = self.slots.iter().enumerate();
+        let slots = self.slots().iter().enumerate();
         slots
-            .filter(|(_, slot)| !slot.in_step.get())
-            .map(|(place, slot)| (place, slot.port.clone(), self.record.name.clone()))
+            .filter(|(_, slot)| !slot.in_step().get())
+            .map(|(place, slot)| (place, slot.port().clone(), self.record().name().clone()))
             .collect()
     }
 
     /// Mark the volume lost: a majority promised itself to another box.
     pub fn lose(&self) {
-        if !self.over.swap(true, Ordering::AcqRel) {
-            tracing::error!("{}: another box writes it now", self.record.name);
+        if !self.over().swap(true, Ordering::AcqRel) {
+            tracing::error!("{}: another box writes it now", self.record().name());
         }
     }
 }

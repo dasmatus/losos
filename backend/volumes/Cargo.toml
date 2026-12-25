@@ -23,6 +23,7 @@ path = "src/main.rs"
 std = "Docker's plugin on a Unix socket, NBD to the kernel, mount commands and the copies' files of tables"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 losos-volumes-core = { path = "../volumes-core" }
 # One file of tables per copy: a commit is one transaction, so a copy is
 # never half written after a power cut.

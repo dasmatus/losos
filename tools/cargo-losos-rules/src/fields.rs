@@ -39,19 +39,19 @@ impl OpenFieldCheck {
 
 impl<'ast> Visit<'ast> for OpenFieldCheck {
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
-        if !Attributes(&node.attrs).is_cfg_test() {
+        if !Attributes::new(&node.attrs).is_cfg_test() {
             visit::visit_item_mod(self, node);
         }
     }
 
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
-        if !Attributes(&node.attrs).is_test_function() {
+        if !Attributes::new(&node.attrs).is_test_function() {
             visit::visit_item_fn(self, node);
         }
     }
 
     fn visit_item_struct(&mut self, node: &'ast syn::ItemStruct) {
-        if Attributes(&node.attrs).is_cfg_test() {
+        if Attributes::new(&node.attrs).is_cfg_test() {
             return;
         }
         for (index, field) in node.fields.iter().enumerate() {

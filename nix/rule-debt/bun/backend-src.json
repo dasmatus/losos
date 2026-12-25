@@ -63,7 +63,13 @@
     "em-dash": 2
   },
   "backend/src/losos.rs": {
-    "em-dash": 24
+    "em-dash": 22
+  },
+  "backend/src/losos/tests/disks.rs": {
+    "em-dash": 1
+  },
+  "backend/src/losos/tests/options.rs": {
+    "em-dash": 1
   },
   "backend/src/sheets/archive.rs": {
     "em-dash": 1

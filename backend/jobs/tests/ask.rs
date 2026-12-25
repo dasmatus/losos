@@ -14,10 +14,7 @@ impl Case {
     }
 
     fn rules() -> Rules {
-        Rules {
-            images: vec!["busybox@sha256:aa".into()],
-            memory_mib_per_vcpu: Some(2048),
-        }
+        Rules::new(vec!["busybox@sha256:aa".into()], Some(2048))
     }
 
     fn refused(change: impl FnOnce(&mut Ask)) -> Option<Refusal> {
@@ -34,26 +31,23 @@ fn a_job_within_the_rules_is_taken() {
 
 #[test]
 fn a_job_outside_the_rules_is_refused_with_the_reason() {
-    let other = Case::refused(|ask| ask.image = "busybox".into());
+    let other = Case::refused(|ask| ask.set_image("busybox".into()));
     assert_eq!(other, Some(Refusal::Image));
-    assert_eq!(Case::refused(|ask| ask.vcpu = 0), Some(Refusal::Vcpu));
-    assert_eq!(Case::refused(|ask| ask.vcpu = 65), Some(Refusal::Vcpu));
-    let wide = Case::refused(|ask| ask.memory_mib = 4097);
+    assert_eq!(Case::refused(|ask| ask.set_vcpu(0)), Some(Refusal::Vcpu));
+    assert_eq!(Case::refused(|ask| ask.set_vcpu(65)), Some(Refusal::Vcpu));
+    let wide = Case::refused(|ask| ask.set_memory_mib(4097));
     assert_eq!(wide, Some(Refusal::MemoryPerVcpu));
-    let long = Case::refused(|ask| ask.max_seconds = 86_401);
+    let long = Case::refused(|ask| ask.set_max_seconds(86_401));
     assert_eq!(long, Some(Refusal::Seconds));
-    let words = Case::refused(|ask| ask.command = vec!["x".into(); 65]);
+    let words = Case::refused(|ask| ask.set_command(vec!["x".into(); 65]));
     assert_eq!(words, Some(Refusal::Command));
-    let zero = Case::refused(|ask| ask.command = vec!["a\0b".into()]);
+    let zero = Case::refused(|ask| ask.set_command(vec!["a\0b".into()]));
     assert_eq!(zero, Some(Refusal::Command));
 }
 
 #[test]
 fn no_allowed_image_means_no_jobs() {
-    let none = Rules {
-        images: vec![],
-        memory_mib_per_vcpu: Some(2048),
-    };
+    let none = Rules::new(vec![], Some(2048));
     assert_eq!(Case::ask().check(&none), Err(Refusal::NoImages));
 }
 
@@ -66,12 +60,12 @@ fn hours_are_whole_and_rounded_up() {
 
 #[test]
 fn the_service_runs_once_fenced_on_one_box() {
-    let place = Place {
-        name: "job-1",
-        node: "box-7",
-        windowed: true,
-        labels: &[("losos.owner", "ada")],
-    };
+    let place = Place::build()
+        .name("job-1")
+        .node("box-7")
+        .windowed(true)
+        .labels(&[("losos.owner", "ada")])
+        .done();
     let spec = place.spec(&Case::ask());
     assert_eq!(spec["Mode"]["ReplicatedJob"]["TotalCompletions"], 1);
     assert_eq!(spec["Labels"]["losos.owner"], "ada");
@@ -100,14 +94,14 @@ fn the_service_runs_once_fenced_on_one_box() {
 
 #[test]
 fn a_box_without_a_window_and_an_image_with_its_own_command() {
-    let place = Place {
-        name: "job-1",
-        node: "box-7",
-        windowed: false,
-        labels: &[],
-    };
+    let place = Place::build()
+        .name("job-1")
+        .node("box-7")
+        .windowed(false)
+        .labels(&[])
+        .done();
     let mut ask = Case::ask();
-    ask.command.clear();
+    ask.command_mut().clear();
     let task = place.spec(&ask)["TaskTemplate"].clone();
     let rules = task["Placement"]["Constraints"].as_array().map(Vec::len);
     assert_eq!(rules, Some(1));

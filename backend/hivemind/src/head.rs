@@ -11,10 +11,11 @@ use crate::error::Error;
 use crate::id::ObjectId;
 
 /// A person's root as one box last saw it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(clock), copy(root), new)]
 pub struct Head {
-    pub root: ObjectId,
-    pub clock: VersionVector,
+    root: ObjectId,
+    clock: VersionVector,
 }
 
 impl Head {
@@ -24,13 +25,13 @@ impl Head {
         let mut w = Writer::default();
         w.id(&self.root);
         w.clock(&self.clock);
-        w.0
+        w.into_value()
     }
 
     /// # Errors
     /// [`Error::Malformed`] when `bytes` is not one head.
     pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        let mut r = Reader(bytes);
+        let mut r = Reader::new(bytes);
         let head = Self {
             root: r.id()?,
             clock: r.clock()?,

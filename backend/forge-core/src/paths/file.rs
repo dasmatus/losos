@@ -6,24 +6,25 @@ use base64::Engine;
 use serde_json::{json, Value};
 
 /// One entry of a commit's tree, as git listed it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(oid))]
 pub struct TreeRow<'a> {
-    pub name: &'a str,
-    pub path: &'a str,
+    name: &'a str,
+    path: &'a str,
     /// `tree`, `blob`, `link` or `commit` (a submodule).
-    pub kind: &'a str,
-    pub oid: &'a str,
-    pub size: Option<i64>,
+    kind: &'a str,
+    oid: &'a str,
+    size: Option<i64>,
 }
 
 impl<'a> From<&'a TreeEntry> for TreeRow<'a> {
     fn from(entry: &'a TreeEntry) -> TreeRow<'a> {
         TreeRow {
-            name: &entry.name,
-            path: &entry.path,
-            kind: entry.kind,
-            oid: &entry.oid,
-            size: entry.size,
+            name: entry.name(),
+            path: entry.path(),
+            kind: entry.kind(),
+            oid: entry.oid(),
+            size: entry.size(),
         }
     }
 }
@@ -94,59 +95,4 @@ impl TreeRow<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn row(kind: &'static str) -> TreeRow<'static> {
-        TreeRow {
-            name: "a",
-            path: "src/a",
-            kind,
-            oid: "abc",
-            size: Some(3),
-        }
-    }
-
-    #[test]
-    fn one_entry_at_its_own_path_is_a_file() {
-        assert!(TreeRow::is_file_at(&[row("blob")], "src/a"));
-        assert!(!TreeRow::is_file_at(&[row("tree")], "src/a"));
-        assert!(!TreeRow::is_file_at(&[row("blob")], "src"));
-        assert!(!TreeRow::is_file_at(&[row("blob"), row("blob")], "src/a"));
-        assert!(!TreeRow::is_file_at(&[], ""));
-    }
-
-    #[test]
-    fn a_folder_lists_what_each_entry_is() {
-        let rows = ["tree", "blob", "link", "commit"].map(row);
-        let shown = TreeRow::folder(&rows, Some("c1"), "src");
-        let kinds: alloc::vec::Vec<_> = (0..4)
-            .map(|i| shown["entries"][i]["type"].clone())
-            .collect();
-        assert_eq!(kinds, ["dir", "file", "symlink", "submodule"]);
-        assert_eq!(
-            TreeRow::folder(&[], None, ""),
-            json!({ "type": "dir", "path": "", "commit": null, "entries": [] })
-        );
-    }
-
-    #[test]
-    fn a_file_is_text_or_a_whole_small_binary() {
-        let text = row("blob").file("c1", b"hey", 3);
-        assert_eq!(
-            (&text["text"], &text["content"]),
-            (&json!("hey"), &Value::Null)
-        );
-        assert_eq!(text["truncated"], false);
-        let binary = row("blob").file("c1", &[0, 1], 2);
-        assert_eq!(binary["text"], Value::Null);
-        assert_eq!(binary["content"], "AAE=");
-        let cut = row("link").file("c1", &[0, 1], 9);
-        assert_eq!(
-            (&cut["type"], &cut["truncated"]),
-            (&json!("symlink"), &json!(true))
-        );
-        assert_eq!(cut["content"], Value::Null);
-        assert_eq!(row("blob").file("c1", &[0xff], 1)["binary"], true);
-    }
-}
+mod tests;

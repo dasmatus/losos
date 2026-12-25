@@ -6,10 +6,11 @@ use alloc::vec::Vec;
 use super::{Attempt, Repair, Request};
 
 /// An answer worth keeping, and what was found wrong with it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, parts, new)]
 pub struct Kept {
-    pub attempt: Attempt,
-    pub findings: Vec<String>,
+    attempt: Attempt,
+    findings: Vec<String>,
 }
 
 /// The best answer of a build so far.
@@ -44,20 +45,20 @@ impl Best {
         let better = self.kept.as_ref().is_none_or(|kept| {
             attempt.rank(findings.len()) >= kept.attempt.rank(kept.findings.len())
         });
-        let note = if attempt.answer.looped {
-            Some(req.kind.loop_note())
+        let note = if attempt.answer().looped() {
+            Some(req.kind().loop_note())
         } else if findings.is_empty() {
             None
         } else {
-            Some(req.kind.repair_note(&findings, &req.prompt))
+            Some(req.kind().repair_note(&findings, req.prompt()))
         };
-        let answer = attempt.answer.text.clone();
+        let answer = attempt.answer().text().clone();
         if better {
             self.kept = Some(Kept { attempt, findings });
         }
         // A widget answer that made no widget at all rarely does better a
         // second time; nothing found wrong needs no fix.
-        note.filter(|_| round != req.kind.fixes())
-            .map(|note| Repair { answer, note })
+        note.filter(|_| round != req.kind().fixes())
+            .map(|note| Repair::new(answer, note))
     }
 }

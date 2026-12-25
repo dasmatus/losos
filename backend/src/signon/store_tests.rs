@@ -13,7 +13,7 @@ fn a_session_is_found_by_its_token_only() {
         .expect("begin");
     let found = store.find(&token, 1_001).expect("find").expect("live");
     assert_eq!(
-        (found.name.as_str(), found.level),
+        (found.name().as_str(), found.level()),
         ("eva", Level::OneFactor)
     );
     let stranger = Token::fresh(&crate::ring_crypto::RingCrypto).expect("random");

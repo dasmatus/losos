@@ -31,16 +31,24 @@ impl RebuildState {
 }
 
 /// One tracked rebuild. Persisted inside [`State`](super::State); never returned on its own.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(job, progress, message),
+    copy(state),
+    set(state, progress, message),
+    edit(state),
+    take(job),
+    build
+)]
 pub struct Rebuild {
     /// Its id, unique on the box.
-    pub job: String,
+    job: String,
     /// Where it is.
-    pub state: RebuildState,
+    state: RebuildState,
     /// Absent in an older state file; decodes as 0.
     #[serde(default)]
-    pub progress: i64,
+    progress: i64,
     /// Absent in an older state file; decodes as "".
     #[serde(default)]
-    pub message: String,
+    message: String,
 }

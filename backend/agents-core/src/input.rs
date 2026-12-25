@@ -33,10 +33,10 @@ impl<'a> Input<'a> {
     #[must_use]
     pub fn of(tool: &'a Tool) -> Value {
         let none = || json!({ "type": "object", "properties": {}, "required": [] });
-        let field = tool.operation.as_ref();
+        let field = tool.operation().as_ref();
         let mut input = Input {
             tool,
-            schema: field.map_or_else(none, |field| field.arguments.clone()),
+            schema: field.map_or_else(none, |field| field.arguments().clone()),
         };
         input.path();
         input.body();
@@ -63,7 +63,7 @@ impl<'a> Input<'a> {
     }
 
     fn body(&mut self) {
-        let words = match (&self.tool.documented, &self.tool.entry.body) {
+        let words = match (self.tool.documented(), self.tool.entry().body()) {
             (Some(Documented::Schema(schema)), _) => {
                 if let Some(input) = self.argument("input") {
                     *input = schema.clone();
@@ -84,7 +84,7 @@ impl<'a> Input<'a> {
         }
         self.schema["properties"]["confirm"] = json!({
             "type": "string",
-            "const": self.tool.name,
+            "const": self.tool.name(),
             "description": "This tool's own name, passed once the person agreed to the call.",
         });
         if let Some(required) = self.schema["required"].as_array_mut() {

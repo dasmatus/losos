@@ -16,13 +16,13 @@ impl Daemon {
             return Ok(());
         }
         for worker in Voter::to_promote(&nodes, wishes) {
-            let current = self.ask(&Request::node(&worker.id))?;
+            let current = self.ask(&Request::node(worker.id()))?;
             // Paused, drained or gone since the list was read.
-            if !Voter::read(&current).fit {
+            if !Voter::read(&current).fit() {
                 continue;
             }
-            self.ask(&Request::set_role(&worker.id, &current, "manager")?)?;
-            tracing::info!("swarm: promoted {} to a manager", worker.hostname);
+            self.ask(&Request::set_role(worker.id(), &current, "manager")?)?;
+            tracing::info!("swarm: promoted {} to a manager", worker.hostname());
         }
         Ok(())
     }

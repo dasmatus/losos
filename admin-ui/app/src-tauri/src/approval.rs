@@ -18,7 +18,7 @@ impl Work {
         std::thread::spawn(move || {
             for _ in 0..1200 {
                 std::thread::sleep(Duration::from_millis(500));
-                if !work.desk().change(work.visit, |_| {}) || work.approved(&code) {
+                if !work.desk().change(work.visit(), |_| {}) || work.approved(&code) {
                     return;
                 }
             }
@@ -26,12 +26,12 @@ impl Work {
     }
 
     fn approved(&self, code: &str) -> bool {
-        let Some(session) = Session::of(&self.window, &self.place.url) else {
+        let Some(session) = Session::of(self.window(), self.place().url()) else {
             return false;
         };
-        let pin = self.place.pin.as_deref();
+        let pin = self.place().pin().as_deref();
         // A box that cannot be reached now is asked again.
-        Client::approve(&self.place.url, pin, &session, code).unwrap_or(false)
+        Client::approve(self.place().url(), pin, &session, code).unwrap_or(false)
     }
 }
 

@@ -9,20 +9,26 @@ use crate::group::Group;
 use crate::person::{Listed, Person};
 
 /// An entry of the people file, under the person's sign-in name.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get,
+    set(displayname, password, email, groups, vouched_sequence),
+    edit(groups),
+    build
+)]
 pub struct Record {
     #[serde(default)]
-    pub disabled: bool,
-    pub displayname: String,
-    pub password: String,
+    disabled: bool,
+    displayname: String,
+    password: String,
     #[serde(default)]
-    pub email: String,
+    email: String,
     #[serde(default)]
-    pub groups: Vec<String>,
+    groups: Vec<String>,
     /// Sequence of the last signed assertion applied to this account. Zero
     /// for everyone who signed up on this box.
     #[serde(default, rename = "vouchedSequence")]
-    pub vouched_sequence: u64,
+    vouched_sequence: u64,
     /// Sign-ins from before this second (Unix time) are over, whether or
     /// not they were used since: when the account was last taken away.
     #[serde(
@@ -30,7 +36,7 @@ pub struct Record {
         rename = "signInsFrom",
         skip_serializing_if = "Option::is_none"
     )]
-    pub sign_ins_from: Option<u64>,
+    sign_ins_from: Option<u64>,
 }
 
 impl Record {
@@ -69,21 +75,21 @@ impl Record {
     /// The person, signed in as `name`.
     #[must_use]
     pub fn person(&self, name: &str) -> Person {
-        Person {
-            name: name.into(),
-            display_name: self.displayname.clone(),
-            groups: self.groups.clone(),
-        }
+        Person::build()
+            .name(name.into())
+            .display_name(self.displayname.clone())
+            .groups(self.groups.clone())
+            .done()
     }
 
     /// The row of the Users pane for the person called `name`.
     pub(crate) fn listed(&self, name: &str) -> Listed {
-        Listed {
-            name: name.into(),
-            display_name: self.displayname.clone(),
-            email: self.email.clone(),
-            groups: self.groups.clone(),
-            disabled: self.disabled,
-        }
+        Listed::build()
+            .name(name.into())
+            .display_name(self.displayname.clone())
+            .email(self.email.clone())
+            .groups(self.groups.clone())
+            .disabled(self.disabled)
+            .done()
     }
 }

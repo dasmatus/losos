@@ -4,18 +4,21 @@
 //! asked to stay signed in, and when it began and was last used. A session
 //! past either limit ([`super::lifetime::Lifetime`]) is deleted when read.
 
+mod begin;
+
 use super::lifetime::Lifetime;
 use super::rules::Level;
 use super::sql::{RqliteAt, SqlDb, SqlValue};
 use super::token::Token;
 
 /// A live session.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name, created), copy(level))]
 pub struct Session {
-    pub name: String,
-    pub level: Level,
-    pub remember: bool,
-    pub created: u64,
+    name: String,
+    level: Level,
+    remember: bool,
+    created: u64,
 }
 
 /// The session store.
@@ -65,32 +68,6 @@ impl Store {
     /// Seconds read back; a negative value reads as 0.
     fn seconds(stamp: i64) -> u64 {
         u64::try_from(stamp).unwrap_or(0)
-    }
-
-    /// Begin a session for `name` and hand back its token.
-    ///
-    /// # Errors
-    /// When there are no random bytes or the row cannot be written.
-    pub fn begin(
-        &self,
-        name: &str,
-        level: Level,
-        remember: bool,
-        now: u64,
-    ) -> anyhow::Result<Token> {
-        let token = Token::fresh(&crate::ring_crypto::RingCrypto)?;
-        self.db.execute(
-            "INSERT INTO sessions (digest, name, level, remember, created, seen)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
-            &[
-                SqlValue::text(token.digest()),
-                SqlValue::text(name),
-                SqlValue::Int(i64::from(level.number())),
-                SqlValue::from(remember),
-                SqlValue::Int(Self::stamp(now)),
-            ],
-        )?;
-        Ok(token)
     }
 
     /// The session behind `token` at `now`, marked as used; nothing if it

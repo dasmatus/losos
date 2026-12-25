@@ -136,6 +136,12 @@
       "why": "The rules of LosOS Forum and the blogs, no_std: records, checks, ActivityPub documents and HTTP signatures. backend's losos-forum is the server around them."
     },
     {
+      "path": "backend/fields",
+      "fmt": true,
+      "test": true,
+      "why": "`#[derive(Fields)]`, the getters, setters and builders of a struct whose fields are private. Every other crate uses it."
+    },
+    {
       "path": "backend/graph",
       "fmt": true,
       "test": true,

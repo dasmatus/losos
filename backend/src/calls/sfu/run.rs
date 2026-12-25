@@ -4,6 +4,7 @@
 use super::super::admit::Book;
 use super::super::rings::Rings;
 use super::listen::Listener;
+use super::socket::Socket;
 use super::{Command, Config, Sfu};
 use std::time::Instant;
 use str0m::Input;
@@ -13,20 +14,21 @@ impl Config {
     /// Run the loop until every command sender is dropped.
     pub async fn run(self, mut commands: mpsc::Receiver<Command>) {
         let mut listener = Listener::new();
-        for media in self.sockets {
+        let (server_name, media, relay, tap) = self.into_parts();
+        for media in media {
             listener.udp(media);
         }
-        if let Some((link, incoming)) = self.relay {
+        if let Some((link, incoming)) = relay {
             listener.relay(&link, incoming);
         }
-        let mut datagrams = listener.datagrams;
-        let addrs = listener.sockets.iter().map(|one| one.offered).collect();
+        let (sockets, mut datagrams, _queue) = listener.into_parts();
+        let addrs = sockets.iter().map(Socket::offered).collect();
         let mut sfu = Sfu {
-            calls: Book::on(&self.server_name),
+            calls: Book::on(&server_name),
             clients: Vec::new(),
-            sockets: listener.sockets,
+            sockets,
             addrs,
-            tap: self.tap,
+            tap,
             next_pid: 1,
             rings: Rings::default(),
         };

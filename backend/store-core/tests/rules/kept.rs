@@ -8,11 +8,7 @@ use losos_store_core::{Kept, Look, Shelf};
 #[test]
 fn a_shelf_is_read_again_by_its_age() {
     let ended = Duration::from_secs(90);
-    let read = |failed| Kept {
-        failed,
-        ended: Some(ended),
-        ..Kept::default()
-    };
+    let read = |failed| Kept::default().with_failed(failed).with_ended(Some(ended));
     let after = |minutes| ended + Duration::from_mins(minutes);
     assert!(!read(false).is_due(after(5 * 60), Look::Now));
     assert!(read(false).is_due(after(6 * 60), Look::Now));
@@ -21,12 +17,9 @@ fn a_shelf_is_read_again_by_its_age() {
     assert!(read(true).is_due(after(10), Look::Now));
     assert!(read(true).is_due(ended, Look::Again));
 
-    let lost = Kept {
-        reading: Some(ended),
-        ..Kept::default()
-    };
+    let lost = Kept::default().with_reading(Some(ended));
     assert!(!lost.is_due(after(4), Look::Now));
-    assert!(lost.shown(after(4)).slow);
+    assert!(lost.shown(after(4)).slow());
     assert!(lost.is_due(after(5), Look::Now));
 }
 
@@ -48,6 +41,6 @@ fn a_failed_read_keeps_the_rows_of_the_one_before() {
     kept.end(Duration::from_secs(1), Some(Vec::new()));
     kept.end(Duration::from_secs(2), None);
     let shown = kept.shown(Duration::from_secs(3));
-    assert!(shown.failed && !shown.reading);
-    assert_eq!(shown.items, Some(Vec::new()));
+    assert!(shown.failed() && !shown.reading());
+    assert_eq!(*shown.items(), Some(Vec::new()));
 }

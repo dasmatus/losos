@@ -20,7 +20,7 @@ struct Shared {
 impl Claim {
     #[must_use]
     pub fn new(holder: Holder) -> Self {
-        let epoch = AtomicU32::new(holder.epoch);
+        let epoch = AtomicU32::new(holder.epoch());
         Self(Arc::new(Shared {
             first: holder,
             epoch,
@@ -30,7 +30,7 @@ impl Claim {
     #[must_use]
     pub fn get(&self) -> Holder {
         let mut holder = self.0.first.clone();
-        holder.epoch = self.0.epoch.load(Ordering::Acquire);
+        holder.set_epoch(self.0.epoch.load(Ordering::Acquire));
         holder
     }
 

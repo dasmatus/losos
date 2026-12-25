@@ -28,8 +28,8 @@ impl Op {
                 let id = order_id.strip_prefix("hw_").unwrap_or("");
                 if id.len() != 24 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
                     Err("order_id is not valid")
-                } else if !Network(network.as_deref()).is_well_formed()
-                    || Network(network.as_deref()).is_solana()
+                } else if !Network::new(network.as_deref()).is_well_formed()
+                    || Network::new(network.as_deref()).is_solana()
                 {
                     Err("hardware is paid in USDC on an EVM network")
                 } else if !Wallet::is_evm_hash(tx) {

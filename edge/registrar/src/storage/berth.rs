@@ -14,9 +14,10 @@ enum Slots {
 }
 
 /// One order's place on its box and on the edge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(names(value), copy, new)]
 #[serde(transparent)]
-pub struct Berth(pub Place);
+pub struct Berth(Place);
 
 impl Berth {
     /// How many orders one box can hold: Docker mounts 16 `losos` volumes
@@ -37,22 +38,20 @@ impl Berth {
     #[must_use]
     pub fn free(taken: Vec<(String, Self)>, host: &str, ports: (u16, u16)) -> Option<Self> {
         let taken = taken.into_iter().map(|(name, Self(place))| (name, place));
-        let places = Places {
-            taken: taken.collect(),
-        };
+        let places = Places::new(taken.collect());
         places.free(host, 1, ports)?.pop().map(Self)
     }
 
     /// The port the server takes on its box.
     #[must_use]
     pub fn box_port(self) -> u16 {
-        Slots::FirstPort as u16 + self.0.slot
+        Slots::FirstPort as u16 + self.0.slot()
     }
 
     /// The tunnel service of this slot on box `host`.
     #[must_use]
     pub fn tunnel_service(self, host: &str) -> String {
-        format!("{host}:store-{}", self.0.slot)
+        format!("{host}:store-{}", self.0.slot())
     }
 
     /// Where the edge reaches the server.

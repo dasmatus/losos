@@ -17,12 +17,13 @@
 
 use crate::cloud::auth::Who;
 use crate::cloud::convert::Signed;
-use crate::cloud::store::{clean_path, is_within, parent_of, Commit, Entry, StoreError, Written};
+use crate::cloud::store::{clean_path, is_within, parent_of, Commit, Entry, StoreError};
 use crate::cloud::util::{decode_path, encode_path, http_date, iso_date, random_token, xml_escape};
 use crate::cloud::xml::{self, Name, PropChange, PropRequest, Response, DAV, NC, OC, SABRE};
 use crate::cloud::Cloud;
 use actix_web::http::{header, StatusCode};
 use actix_web::{web, HttpRequest, HttpResponse};
+use checksum::Checksum;
 use futures_util::StreamExt;
 use losos_db::{params, OptionalExtension};
 use std::collections::HashMap;
@@ -30,6 +31,7 @@ use std::io::Write;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+mod checksum;
 mod versions;
 use versions::Versions;
 
@@ -65,12 +67,12 @@ pub enum Space {
 /// Where a request path points.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
-    pub space: Space,
-    pub owner: String,
+    space: Space,
+    owner: String,
     /// Decoded and cleaned, relative to the space's root for the owner.
-    pub rest: String,
+    rest: String,
     /// The href of the space's root for the owner, encoded, no trailing slash.
-    pub base: String,
+    base: String,
 }
 
 impl Target {
@@ -299,7 +301,7 @@ fn dead_prop(cloud: &Cloud, file: i64, n: &Name) -> Option<String> {
             Ok(db
                 .query_row(
                     "SELECT value FROM props WHERE file = ?1 AND ns = ?2 AND name = ?3",
-                    params![file, n.ns, n.local],
+                    params![file, n.ns(), n.local()],
                     |r| r.get(0),
                 )
                 .optional()?)
@@ -382,9 +384,9 @@ pub(super) fn quoted(etag: &str) -> String {
 /// The headers every successful write carries.
 fn written(status: StatusCode, cloud: &Cloud, e: &Entry, mtime_accepted: bool) -> HttpResponse {
     let mut r = HttpResponse::build(status);
-    r.insert_header(("OC-ETag", quoted(&e.etag)))
-        .insert_header((header::ETAG, quoted(&e.etag)))
-        .insert_header(("OC-FileId", cloud.store.oc_id(e.id)));
+    r.insert_header(("OC-ETag", quoted(e.etag())))
+        .insert_header((header::ETAG, quoted(e.etag())))
+        .insert_header(("OC-FileId", cloud.store.oc_id(e.id())));
     if mtime_accepted {
         r.insert_header(("X-OC-MTime", "accepted"));
     }
@@ -398,26 +400,13 @@ fn client_mtime(req: &HttpRequest) -> Option<i64> {
         .map(super::convert::Whole::whole)
 }
 
-/// `SHA1:<hex>` from `OC-Checksum`, the only kind checked; other kinds are
-/// kept as sent.
-fn client_checksum(req: &HttpRequest) -> Option<String> {
-    let v = header_str(req, "oc-checksum")?.trim();
-    let (kind, value) = v.split_once(':')?;
-    if value.is_empty() {
-        return None;
-    }
-    Some(format!(
-        "{}:{}",
-        kind.to_ascii_uppercase(),
-        value.to_ascii_lowercase()
-    ))
-}
-
 /// Everything about one request the handlers need.
+#[derive(losos_fields::Fields)]
+#[fields(get(cloud, who), build)]
 pub struct Ctx<'a> {
-    pub cloud: &'a Cloud,
-    pub who: &'a Who,
-    pub req: &'a HttpRequest,
+    cloud: &'a Cloud,
+    who: &'a Who,
+    req: &'a HttpRequest,
 }
 
 impl Ctx<'_> {
@@ -439,11 +428,11 @@ impl Ctx<'_> {
 
     fn permissions(e: &Entry) -> String {
         let mut p = String::from("RGDNV");
-        if e.path.is_empty() {
+        if e.path().is_empty() {
             // The home itself cannot be deleted, renamed or moved.
             p = "RG".into();
         }
-        if e.dir {
+        if e.dir() {
             p.push_str("CK");
         } else {
             p.push('W');
@@ -455,24 +444,24 @@ impl Ctx<'_> {
     /// entry has no such property.
     fn prop(&self, e: &Entry, n: &Name) -> Option<String> {
         let store = &self.cloud.store;
-        match (n.ns.as_str(), n.local.as_str()) {
-            (DAV, "resourcetype") => Some(if e.dir {
+        match (n.ns().as_str(), n.local().as_str()) {
+            (DAV, "resourcetype") => Some(if e.dir() {
                 "<d:collection/>".into()
             } else {
                 String::new()
             }),
-            (DAV, "getcontentlength") if !e.dir => Some(e.size.to_string()),
-            (DAV, "getcontenttype") if !e.dir => Some(xml_escape(&e.mime)),
-            (DAV, "getetag") => Some(xml_escape(&quoted(&e.etag))),
-            (DAV, "getlastmodified") => Some(http_date(e.mtime)),
-            (DAV, "creationdate") => Some(iso_date(e.mtime)),
-            (DAV, "displayname") => Some(xml_escape(if e.path.is_empty() {
-                &e.owner
+            (DAV, "getcontentlength") if !e.dir() => Some(e.size().to_string()),
+            (DAV, "getcontenttype") if !e.dir() => Some(xml_escape(e.mime())),
+            (DAV, "getetag") => Some(xml_escape(&quoted(e.etag()))),
+            (DAV, "getlastmodified") => Some(http_date(e.mtime())),
+            (DAV, "creationdate") => Some(iso_date(e.mtime())),
+            (DAV, "displayname") => Some(xml_escape(if e.path().is_empty() {
+                e.owner()
             } else {
-                &e.name
+                e.name()
             })),
-            (DAV, "quota-used-bytes") if e.dir => Some(e.size.to_string()),
-            (DAV, "quota-available-bytes") if e.dir => Some(store.free().to_string()),
+            (DAV, "quota-used-bytes") if e.dir() => Some(e.size().to_string()),
+            (DAV, "quota-available-bytes") if e.dir() => Some(store.free().to_string()),
             (DAV, "supportedlock") => Some(
                 "<d:lockentry><d:lockscope><d:exclusive/></d:lockscope><d:locktype><d:write/></d:locktype></d:lockentry>\
                  <d:lockentry><d:lockscope><d:shared/></d:lockscope><d:locktype><d:write/></d:locktype></d:lockentry>"
@@ -481,20 +470,20 @@ impl Ctx<'_> {
             (DAV, "lockdiscovery") => Some(
                 self.cloud
                     .locks
-                    .active(&e.owner, &e.path)
+                    .active(e.owner(), e.path())
                     .iter()
                     .map(|(p, l)| active_lock(l, &self.files_href(p)))
                     .collect(),
             ),
-            (OC, "id") => Some(store.oc_id(e.id)),
-            (OC, "fileid") => Some(e.id.to_string()),
+            (OC, "id") => Some(store.oc_id(e.id())),
+            (OC, "fileid") => Some(e.id().to_string()),
             (OC, "permissions") => Some(Self::permissions(e)),
-            (OC, "size") => Some(e.size.to_string()),
-            (OC, "favorite") => Some(if e.favorite { "1" } else { "0" }.into()),
-            (OC, "owner-id") => Some(xml_escape(&e.owner)),
-            (OC, "owner-display-name") => Some(xml_escape(&self.who.name)),
+            (OC, "size") => Some(e.size().to_string()),
+            (OC, "favorite") => Some(if e.favorite() { "1" } else { "0" }.into()),
+            (OC, "owner-id") => Some(xml_escape(e.owner())),
+            (OC, "owner-display-name") => Some(xml_escape(self.who.name())),
             (OC, "checksums") => e
-                .checksum
+                .checksum()
                 .as_ref()
                 .map(|c| format!("<oc:checksum>{}</oc:checksum>", xml_escape(c))),
             (OC, "share-types" | "tags" | "data-fingerprint") |
@@ -502,29 +491,29 @@ impl Ctx<'_> {
             (OC, "comments-count" | "comments-unread") |
 (NC, "is-encrypted" | "creation_time" | "upload_time") => Some("0".into()),
             (NC, "has-preview") => Some(
-                crate::cloud::preview::can_preview(&e.mime)
+                crate::cloud::preview::can_preview(e.mime())
                     .to_string(),
             ),
             (NC, "hidden") => Some("false".into()),
             (NC, "rich-workspace" | "rich-workspace-file" | "note") => {
                 Some(String::new())
             }
-            (NC, "contained-folder-count") if e.dir => {
-                self.cloud.store.list(&e.owner, &e.path).ok().map(|c| {
-                    c.iter().filter(|c| c.dir).count().to_string()
+            (NC, "contained-folder-count") if e.dir() => {
+                self.cloud.store.list(e.owner(), e.path()).ok().map(|c| {
+                    c.iter().filter(|c| c.dir()).count().to_string()
                 })
             }
-            (NC, "contained-file-count") if e.dir => {
-                self.cloud.store.list(&e.owner, &e.path).ok().map(|c| {
-                    c.iter().filter(|c| !c.dir).count().to_string()
+            (NC, "contained-file-count") if e.dir() => {
+                self.cloud.store.list(e.owner(), e.path()).ok().map(|c| {
+                    c.iter().filter(|c| !c.dir()).count().to_string()
                 })
             }
-            _ => dead_prop(self.cloud, e.id, n),
+            _ => dead_prop(self.cloud, e.id(), n),
         }
     }
 
     fn files_href(&self, path: &str) -> String {
-        let mut h = format!("/remote.php/dav/files/{}", encode_path(&self.who.login));
+        let mut h = format!("/remote.php/dav/files/{}", encode_path(self.who.login()));
         if !path.is_empty() {
             h.push('/');
             h.push_str(&encode_path(path));
@@ -547,26 +536,26 @@ impl Ctx<'_> {
             Name::new(OC, "size"),
             Name::new(OC, "favorite"),
         ];
-        if e.dir {
+        if e.dir() {
             names.push(Name::new(DAV, "quota-used-bytes"));
             names.push(Name::new(DAV, "quota-available-bytes"));
         } else {
             names.push(Name::new(DAV, "getcontentlength"));
             names.push(Name::new(DAV, "getcontenttype"));
         }
-        if e.checksum.is_some() {
+        if e.checksum().is_some() {
             names.push(Name::new(OC, "checksums"));
         }
-        names.extend(dead_props(self.cloud, e.id).into_iter().map(|(n, _)| n));
+        names.extend(dead_props(self.cloud, e.id()).into_iter().map(|(n, _)| n));
         names
     }
 
     pub(crate) fn entry_response(&self, t: &Target, e: &Entry, req: &PropRequest) -> Response {
-        let mut r = Response::new(t.href(&e.path, e.dir));
+        let mut r = Response::new(t.href(e.path(), e.dir()));
         match req {
             PropRequest::PropName => {
                 for n in self.allprop_names(e) {
-                    r.found.push((n, String::new()));
+                    r.found_mut().push((n, String::new()));
                 }
             }
             PropRequest::AllProp(include) => {
@@ -578,16 +567,16 @@ impl Ctx<'_> {
                 }
                 for n in names {
                     match self.prop(e, &n) {
-                        Some(v) => r.found.push((n, v)),
-                        None => r.missing.push(n),
+                        Some(v) => r.found_mut().push((n, v)),
+                        None => r.missing_mut().push(n),
                     }
                 }
             }
             PropRequest::Props(names) => {
                 for n in names {
                     match self.prop(e, n) {
-                        Some(v) => r.found.push((n.clone(), v)),
-                        None => r.missing.push(n.clone()),
+                        Some(v) => r.found_mut().push((n.clone(), v)),
+                        None => r.missing_mut().push(n.clone()),
                     }
                 }
             }
@@ -622,7 +611,7 @@ pub async fn handle(ctx: Ctx<'_>, body: web::Payload) -> HttpResponse {
         }
         return HttpResponse::NotFound().finish();
     }
-    let t = match resolve(ctx.req.path(), &ctx.who.login) {
+    let t = match resolve(ctx.req.path(), ctx.who.login()) {
         Resolve::Ok(t) => t,
         Resolve::NotFound => {
             return dav_error(
@@ -726,7 +715,7 @@ async fn propfind(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse
         Err(e) => return store_error(&e),
     };
     let mut responses = vec![ctx.entry_response(t, &entry, &req)];
-    if entry.dir {
+    if entry.dir() {
         let children = match depth(ctx.req) {
             Some(0) => Ok(Vec::new()),
             Some(_) => ctx.cloud.store.list(&t.owner, &t.rest),
@@ -749,20 +738,20 @@ async fn root_propfind(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpRes
         Ok(p) => p,
         Err(r) => return *r,
     };
-    let login = encode_path(&ctx.who.login);
+    let login = encode_path(ctx.who.login());
     // Calendar and contacts apps start here and ask who they are.
     let principal = format!(
         "<d:href>{}</d:href>",
-        crate::cloud::caldav::principal_href(&ctx.who.login)
+        crate::cloud::caldav::principal_href(ctx.who.login())
     );
     let collection = |href: String| {
         let mut r = Response::collection(href);
         if let PropRequest::Props(names) = &preq {
             for name in names {
                 if name.is(DAV, "current-user-principal") || name.is(DAV, "principal-URL") {
-                    r.found.push((name.clone(), principal.clone()));
+                    r.found_mut().push((name.clone(), principal.clone()));
                 } else if !name.is(DAV, "resourcetype") {
-                    r.missing.push(name.clone());
+                    r.missing_mut().push(name.clone());
                 }
             }
         }
@@ -819,13 +808,13 @@ async fn proppatch(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpRespons
     if ctx.locked(&t.owner, &t.rest) {
         return Ctx::locked_response();
     }
-    let mut r = Response::new(t.href(&entry.path, entry.dir));
+    let mut r = Response::new(t.href(entry.path(), entry.dir()));
     for change in changes {
         let (name, value) = match &change {
-            PropChange::Set(el) => (el.name.clone(), Some(el)),
+            PropChange::Set(el) => (el.name().clone(), Some(el)),
             PropChange::Remove(n) => (n.clone(), None),
         };
-        let result: Result<(), &'static str> = match (name.ns.as_str(), name.local.as_str()) {
+        let result: Result<(), &'static str> = match (name.ns().as_str(), name.local().as_str()) {
             (OC, "favorite") => {
                 let on = value.is_some_and(|v| v.deep_text() == "1" || v.deep_text() == "true");
                 match store.set_favorite(&t.owner, &t.rest, on) {
@@ -858,7 +847,7 @@ async fn proppatch(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpRespons
             }
             (DAV | OC | NC | SABRE, _) => Err("403 Forbidden"),
             _ => {
-                let id = entry.id;
+                let id = entry.id();
                 let res = store.with_db(|db| {
                     match value {
                         Some(v) => db.execute(
@@ -866,14 +855,14 @@ async fn proppatch(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpRespons
                              ON CONFLICT (file, ns, name) DO UPDATE SET value = excluded.value",
                             params![
                                 id,
-                                name.ns,
-                                name.local,
-                                v.inner_xml.chars().take(65536).collect::<String>()
+                                name.ns(),
+                                name.local(),
+                                v.inner_xml().chars().take(65536).collect::<String>()
                             ],
                         )?,
                         None => db.execute(
                             "DELETE FROM props WHERE file = ?1 AND ns = ?2 AND name = ?3",
-                            params![id, name.ns, name.local],
+                            params![id, name.ns(), name.local()],
                         )?,
                     };
                     Ok(())
@@ -882,15 +871,15 @@ async fn proppatch(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpRespons
             }
         };
         match result {
-            Ok(()) => r.found.push((name, String::new())),
-            Err(status) => r.other.push((name, status)),
+            Ok(()) => r.found_mut().push((name, String::new())),
+            Err(status) => r.other_mut().push((name, status)),
         }
     }
     // One failure fails the lot (RFC 4918 9.2): the rest are reported as
     // not done. The writes above are each harmless to keep, so they are.
-    if !r.other.is_empty() && !r.found.is_empty() {
-        for (n, _) in std::mem::take(&mut r.found) {
-            r.other.push((n, "424 Failed Dependency"));
+    if !r.other().is_empty() && !r.found().is_empty() {
+        for (n, _) in std::mem::take(r.found_mut()) {
+            r.other_mut().push((n, "424 Failed Dependency"));
         }
     }
     multistatus(&[r])
@@ -901,23 +890,21 @@ fn get(ctx: &Ctx<'_>, t: &Target) -> HttpResponse {
         Ok(e) => e,
         Err(e) => return store_error(&e),
     };
-    if e.dir {
+    if e.dir() {
         return HttpResponse::Ok()
             .content_type("text/plain; charset=utf-8")
-            .insert_header((header::ETAG, quoted(&e.etag)))
+            .insert_header((header::ETAG, quoted(e.etag())))
             .body("This is a folder of LosOS Cloud. Open it with a WebDAV client.\n");
     }
     serve_file(
         ctx.req,
         &ctx.cloud.store.disk_path(&t.owner, &t.rest),
-        Served {
-            name: &e.name,
-            content_type: &e.mime,
-            etag: Some(&e.etag),
-            mtime: e.mtime,
-            file_id: Some(ctx.cloud.store.oc_id(e.id)),
-            ..Served::default()
-        },
+        Served::default()
+            .with_name(e.name())
+            .with_content_type(e.mime())
+            .with_etag(Some(e.etag()))
+            .with_mtime(e.mtime())
+            .with_file_id(Some(ctx.cloud.store.oc_id(e.id()))),
     )
 }
 
@@ -929,14 +916,7 @@ pub(crate) fn serve_file(
     disk: &std::path::Path,
     file: Served<'_>,
 ) -> HttpResponse {
-    let Served {
-        name,
-        content_type,
-        etag,
-        mtime,
-        file_id,
-        download,
-    } = file;
+    let (name, content_type, etag, mtime, file_id, download) = file.into_parts();
     if let (Some(tag), Some(inm)) = (etag, header_str(req, "if-none-match")) {
         if inm
             .split(',')
@@ -1121,7 +1101,7 @@ async fn put(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
         .store
         .stat(&t.owner, parent_of(&t.rest).unwrap_or(""))
     {
-        Ok(p) if p.dir => {}
+        Ok(p) if p.dir() => {}
         _ => return store_error(&StoreError::Conflict),
     }
     let expected = header_str(ctx.req, "oc-total-length")
@@ -1144,7 +1124,7 @@ pub(super) fn commit_upload(
     sha: &str,
 ) -> HttpResponse {
     let ours = format!("SHA1:{sha}");
-    let checksum = match client_checksum(ctx.req) {
+    let checksum = match Checksum::client_checksum(ctx.req) {
         Some(c) if c.starts_with("SHA1:") && c != ours => {
             return dav_error(
                 StatusCode::BAD_REQUEST,
@@ -1161,14 +1141,15 @@ pub(super) fn commit_upload(
         &t.owner,
         path,
         temp,
-        Commit {
-            mtime,
-            if_match,
-            if_none_match_any: none_match,
-            checksum: Some(&checksum),
-        },
+        Commit::build()
+            .mtime(mtime)
+            .if_match(if_match)
+            .if_none_match_any(none_match)
+            .checksum(Some(&checksum))
+            .done(),
     ) {
-        Ok(Written { entry, created }) => {
+        Ok(done) => {
+            let (entry, created) = done.into_parts();
             ctx.cloud.changed(&t.owner, &entry);
             written(
                 if created {
@@ -1239,7 +1220,7 @@ pub(super) fn destination(ctx: &Ctx<'_>, space: Space) -> Result<Target, Box<Htt
     };
     let dest = header_str(ctx.req, "destination").ok_or_else(|| bad("no Destination"))?;
     let path = destination_path(dest).ok_or_else(|| bad("a Destination that is not a URL"))?;
-    match resolve(path, &ctx.who.login) {
+    match resolve(path, ctx.who.login()) {
         Resolve::Ok(d) if d.space == space => Ok(d),
         Resolve::Ok(_) | Resolve::NotFound => Err(Box::new(dav_error(
             StatusCode::BAD_GATEWAY,
@@ -1281,13 +1262,14 @@ fn move_or_copy(ctx: &Ctx<'_>, t: &Target, is_move: bool) -> HttpResponse {
         store.copy(&t.owner, &t.rest, &d.rest, overwrite(ctx.req))
     };
     match r {
-        Ok(Written { entry, created }) => {
+        Ok(done) => {
+            let (entry, created) = done.into_parts();
             if is_move {
                 ctx.cloud.locks.forget(&t.owner, &t.rest);
             }
             let mtime = client_mtime(ctx.req);
             let entry = match mtime {
-                Some(m) if !entry.dir => {
+                Some(m) if !entry.dir() => {
                     crate::cloud::set_mtime(ctx.cloud, &d.owner, &d.rest, m).unwrap_or(entry)
                 }
                 _ => entry,
@@ -1363,7 +1345,7 @@ async fn lock(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
         .is_some();
     let owner_xml = info
         .child(DAV, "owner")
-        .map_or_default(|o| o.inner_xml.chars().take(4096).collect());
+        .map_or_default(|o| o.inner_xml().chars().take(4096).collect());
     let existing = ctx.cloud.locks.active(&t.owner, &t.rest);
     if existing.iter().any(|(_, l)| l.exclusive || exclusive) {
         return Ctx::locked_response();
@@ -1376,7 +1358,7 @@ async fn lock(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
         Err(StoreError::NotFound) if !t.rest.is_empty() => {
             match ctx.cloud.store.write_bytes(&t.owner, &t.rest, b"") {
                 Ok(w) => {
-                    ctx.cloud.changed(&t.owner, &w.entry);
+                    ctx.cloud.changed(&t.owner, w.entry());
                     status = StatusCode::CREATED;
                 }
                 Err(e) => return store_error(&e),
@@ -1452,7 +1434,7 @@ async fn report(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
     let props = root
         .child(DAV, "prop")
         .map_or(PropRequest::AllProp(Vec::new()), |p| {
-            PropRequest::Props(p.children.iter().map(|c| c.name.clone()).collect())
+            PropRequest::Props(p.children().iter().map(|c| c.name().clone()).collect())
         });
     let favorites_only = root
         .find(&[(OC, "filter-rules"), (OC, "favorite")])
@@ -1466,7 +1448,7 @@ async fn report(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
         Ok(es) => {
             let responses: Vec<Response> = es
                 .iter()
-                .filter(|e| is_within(&e.path, &t.rest))
+                .filter(|e| is_within(e.path(), &t.rest))
                 .map(|e| ctx.entry_response(t, e, &props))
                 .collect();
             multistatus(&responses)

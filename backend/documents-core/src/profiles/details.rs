@@ -5,15 +5,16 @@ use alloc::string::String;
 
 use serde_json::Value;
 
-use super::{Accent, Limit, Line, Profile};
+use super::{Accent, AccentChange, Limit, Line, Profile};
 
-/// What to change. Absent fields stay as they are; `accent: Some(None)`
+/// What to change. Absent fields stay as they are; `accent: null`
 /// goes back to the colour of the name.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(with(pronouns, about))]
 pub struct Details {
-    pub pronouns: Option<String>,
-    pub about: Option<String>,
-    pub accent: Option<Option<Accent>>,
+    pronouns: Option<String>,
+    about: Option<String>,
+    accent: AccentChange,
 }
 
 impl Details {
@@ -30,10 +31,10 @@ impl Details {
             Some(_) => Err(Details::shape()),
         };
         let accent = match record.get("accent") {
-            None => None,
-            Some(Value::Null) => Some(None),
+            None => AccentChange::Keep,
+            Some(Value::Null) => AccentChange::OfTheName,
             Some(Value::String(said)) => match Accent::parse(said) {
-                Some(accent) => Some(Some(accent)),
+                Some(accent) => AccentChange::Chosen(accent),
                 None => {
                     return Err(format!(
                         "{said} is not one of the colours a profile can have"
@@ -71,13 +72,15 @@ impl Details {
 
     pub(super) fn apply(self, profile: &mut Profile) {
         if let Some(pronouns) = self.pronouns {
-            profile.pronouns = pronouns;
+            profile.set_pronouns(pronouns);
         }
         if let Some(about) = self.about {
-            profile.about = about;
+            profile.set_about(about);
         }
-        if let Some(accent) = self.accent {
-            profile.accent = accent;
+        match self.accent {
+            AccentChange::Keep => {}
+            AccentChange::OfTheName => profile.set_accent(None),
+            AccentChange::Chosen(accent) => profile.set_accent(Some(accent)),
         }
     }
 }

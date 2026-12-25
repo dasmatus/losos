@@ -16,6 +16,17 @@ pub enum Accent {
     Green,
 }
 
+/// What a request does to the colour a person picked.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AccentChange {
+    /// It said nothing of it.
+    #[default]
+    Keep,
+    /// Back to the colour of the name.
+    OfTheName,
+    Chosen(Accent),
+}
+
 impl Accent {
     #[must_use]
     pub fn all() -> [Accent; 6] {

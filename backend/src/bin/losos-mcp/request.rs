@@ -5,15 +5,21 @@ use losos_ctl::patience::Patience;
 use serde_json::{Map, Value};
 
 /// One request a tool's arguments make.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(
+    get(document, variables, confirm),
+    copy(patience),
+    set(patience),
+    build
+)]
 pub(crate) struct Request {
-    pub(crate) document: String,
+    document: String,
     /// The arguments without `confirm`.
-    pub(crate) variables: Value,
+    variables: Value,
     /// The tool's own name, once the person agreed to a destructive call.
-    pub(crate) confirm: Option<String>,
+    confirm: Option<String>,
     /// How long the box itself waits for the answer.
-    pub(crate) patience: Patience,
+    patience: Patience,
 }
 
 impl Request {
@@ -40,8 +46,8 @@ impl Request {
         Ok(Request {
             document: document.ok_or("the listing has no document")?.to_string(),
             variables: given.into(),
-            confirm: Request::confirm(name, destructive, said.as_ref())?,
-            patience: Request::patience(name),
+            confirm: Request::confirmed(name, destructive, said.as_ref())?,
+            patience: Request::patience_for(name),
         })
     }
 
@@ -66,16 +72,16 @@ impl Request {
     }
 
     /// The patience of the box with the route of the tool called `name`.
-    fn patience(name: &str) -> Patience {
+    fn patience_for(name: &str) -> Patience {
         let catalogue = Catalogue::bare();
         let tool = catalogue.named(name);
-        tool.map_or(Patience::Usual, |tool| Patience::of(&tool.path))
+        tool.map_or(Patience::Usual, |tool| Patience::of(tool.path()))
     }
 
     /// The name a destructive tool's call was confirmed with.
     /// # Errors
     /// When it was not, in words for the agent.
-    pub(crate) fn confirm(
+    pub(crate) fn confirmed(
         name: &str,
         destructive: bool,
         said: Option<&Value>,

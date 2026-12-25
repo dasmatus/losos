@@ -38,8 +38,8 @@ async fn open(
 ) -> Result<(Arc<Doc>, Access, serde_json::Value), MeshError> {
     match &w.share {
         None => {
-            let store = mesh.hub.store().clone();
-            let (file, login) = (w.file, who.login.clone());
+            let store = mesh.hub().store().clone();
+            let (file, login) = (w.file, who.login().clone());
             let (info, perm) = web::block(move || (store.stat(file), store.access(&login, file)))
                 .await
                 .map_err(|_| MeshError::Store)?;
@@ -49,12 +49,12 @@ async fn open(
             if perm == Perm::None {
                 return Err(MeshError::NotFound);
             }
-            let doc = mesh.hub.open(DocKey::File(w.file)).await?;
+            let doc = mesh.hub().open(DocKey::File(w.file)).await?;
             let access = Access::from(perm);
             let meta = json!({
-                "name": info.name,
-                "owner": info.owner,
-                "box": mesh.name,
+                "name": info.name(),
+                "owner": info.owner(),
+                "box": mesh.name(),
                 "perm": perm,
                 "remote": false,
                 "me": me(mesh, who),
@@ -63,30 +63,30 @@ async fn open(
         }
         Some(share) => {
             let s = mesh
-                .incoming(&who.public)
+                .incoming(who.public())
                 .into_iter()
-                .find(|s| &s.id == share)
+                .find(|s| s.id() == share)
                 .ok_or(MeshError::NotFound)?;
-            let (doc, access) = mesh.open_copy(&who.public, share, w.file).await?;
+            let (doc, access) = mesh.open_copy(who.public(), share, w.file).await?;
             // In a shared folder the name is the file's own, read through
             // the link; a single shared file is named by the share.
-            let name = if s.folder {
-                mesh.list_name(&who.public, share, w.file)
+            let name = if s.folder() {
+                mesh.list_name(who.public(), share, w.file)
                     .await
-                    .unwrap_or_else(|| s.name.clone())
+                    .unwrap_or_else(|| s.name().clone())
             } else {
-                s.name.clone()
+                s.name().clone()
             };
             let meta = json!({
                 "name": name,
-                "owner": s.owner_name,
-                "ownerAddress": s.owner_remote,
-                "box": s.remote,
-                "perm": s.perm,
+                "owner": s.owner_name(),
+                "ownerAddress": s.owner_remote(),
+                "box": s.remote(),
+                "perm": s.perm(),
                 "remote": true,
                 // Edits made here while the owner's box is out of reach
                 // stay here and merge when it is back.
-                "linked": mesh.reaches(&s.remote),
+                "linked": mesh.reaches(s.remote()),
                 "me": me(mesh, who),
             });
             Ok((doc, access, meta))
@@ -97,7 +97,7 @@ async fn open(
 /// Who the page is, for the others in the document: the name beside their
 /// cursor, and the address that says which box they are on.
 fn me(mesh: &Mesh, who: &Person) -> serde_json::Value {
-    json!({ "name": who.name, "address": format!("{}@{}", who.public, mesh.name) })
+    json!({ "name": who.name(), "address": format!("{}@{}", who.public(), mesh.name()) })
 }
 
 async fn doc(mesh: web::Data<Arc<Mesh>>, who: Person, w: web::Query<Which>) -> HttpResponse {
@@ -123,7 +123,7 @@ async fn ws(
         Err(e) => return e.error_response(),
     };
     let mut stream = stream.max_frame_size(MAX_MESSAGE).aggregate_continuations();
-    let (peer, mut rx) = doc.room.join(access);
+    let (peer, mut rx) = doc.room().join(access);
     actix_web::rt::spawn(async move {
         loop {
             tokio::select! {
@@ -133,7 +133,7 @@ async fn ws(
                 },
                 msg = stream.recv() => match msg {
                     Some(Ok(AggregatedMessage::Binary(b))) => {
-                        if doc.room.receive(peer, &b).is_err() {
+                        if doc.room().receive(peer, &b).is_err() {
                             break;
                         }
                     }
@@ -145,7 +145,7 @@ async fn ws(
                 },
             }
         }
-        doc.room.leave(peer);
+        doc.room().leave(peer);
         let _ = session.close(None).await;
     });
     res

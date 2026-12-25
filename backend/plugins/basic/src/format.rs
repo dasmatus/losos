@@ -65,7 +65,7 @@ pub fn bytes_1000(m: &Messages, bytes: u64) -> String {
         return m.tv("apps.format.bytes", &[("count", bytes.into())]);
     }
     let places = usize::from(value < 10.0);
-    format!("{} {}", decimal(m.locale, value, places), UNITS[unit])
+    format!("{} {}", decimal(m.locale(), value, places), UNITS[unit])
 }
 
 /// A share of a whole as a whole percent, for the `w-[N%]` classes.

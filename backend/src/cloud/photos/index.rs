@@ -8,6 +8,9 @@
 //! come close ([`MERGE`]) become one. Two people with different names are
 //! never joined: the owner told them apart.
 
+mod person;
+use person::Person;
+
 use super::exif;
 use super::faces::{self, Models};
 use crate::cloud::convert::{Signed, Single};
@@ -21,12 +24,13 @@ pub const MERGE: f32 = 0.55;
 /// detector sees 640 pixels anyway, and it bounds the pass's memory.
 const MAX_SIDE: u32 = 2048;
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Report {
-    pub photos: usize,
-    pub faces: usize,
-    pub broken: usize,
-    pub people: usize,
+    photos: usize,
+    faces: usize,
+    broken: usize,
+    people: usize,
 }
 
 /// Where the face models are, loaded the first time a picture needs them:
@@ -177,10 +181,10 @@ fn todo(store: &Store, owner: &str, faces: bool) -> Result<Vec<(i64, String, Str
 
 /// What one picture holds.
 pub struct Seen {
-    pub summary: exif::Summary,
-    pub fields: Vec<exif::Field>,
+    summary: exif::Summary,
+    fields: Vec<exif::Field>,
     /// Where each face is, as fractions, its score and its embedding.
-    pub faces: Vec<([f32; 4], f32, Vec<f32>)>,
+    faces: Vec<([f32; 4], f32, Vec<f32>)>,
 }
 
 /// Open a picture and read it. The slow part, done with no lock held.
@@ -198,7 +202,7 @@ pub(crate) fn look(src: &std::path::Path, models: Option<&Models>) -> Result<See
         let (w, h) = (rgb.width().single(), rgb.height().single());
         for face in models.detect(&rgb).map_err(|e| e.to_string())? {
             let embedding = models.embed(&rgb, &face).map_err(|e| e.to_string())?;
-            let [x, y, fw, fh] = face.rect;
+            let [x, y, fw, fh] = face.rect();
             let (x0, y0) = (x.max(0.0), y.max(0.0));
             let rect = [
                 x0 / w,
@@ -206,7 +210,7 @@ pub(crate) fn look(src: &std::path::Path, models: Option<&Models>) -> Result<See
                 ((x + fw).min(w) - x0).max(0.0) / w,
                 ((y + fh).min(h) - y0).max(0.0) / h,
             ];
-            found.push((rect, face.score, embedding));
+            found.push((rect, face.score(), embedding));
         }
     }
     Ok(Seen {
@@ -255,8 +259,8 @@ fn save(
                 id,
                 owner,
                 etag,
-                seen.and_then(|s| s.summary.taken.clone()),
-                seen.and_then(|s| s.summary.camera.clone()),
+                seen.and_then(|s| s.summary.taken().clone()),
+                seen.and_then(|s| s.summary.camera().clone()),
                 summary,
                 fields,
                 faces,
@@ -282,19 +286,6 @@ fn save(
         tx.commit()?;
         Ok(())
     })
-}
-
-struct Person {
-    id: i64,
-    named: bool,
-    /// The sum of its faces' embeddings; its direction is the average face.
-    sum: Vec<f32>,
-}
-
-impl Person {
-    fn centre(&self) -> Vec<f32> {
-        faces::normalised(self.sum.clone())
-    }
 }
 
 fn add(sum: &mut [f32], v: &[f32]) {
@@ -336,13 +327,7 @@ pub(crate) fn group(tx: &Transaction, owner: &str) -> Result<usize, StoreError> 
         rows.collect::<Result<Vec<_>, _>>()?
     }
     .into_iter()
-    .map(|(id, name)| {
-        Ok(Person {
-            id,
-            named: !name.is_empty(),
-            sum: sum_of(tx, id)?,
-        })
-    })
+    .map(|(id, name)| Ok(Person::new(id, !name.is_empty(), sum_of(tx, id)?)))
     .collect::<Result<_, StoreError>>()?;
 
     let loose: Vec<(i64, Vec<f32>)> = {
@@ -360,13 +345,13 @@ pub(crate) fn group(tx: &Transaction, owner: &str) -> Result<usize, StoreError> 
     for (face, v) in loose {
         let best = people
             .iter_mut()
-            .filter(|p| p.sum.len() == v.len())
+            .filter(|p| p.sum().len() == v.len())
             .map(|p| (faces::cosine(&p.centre(), &v), p))
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let person = match best {
             Some((c, p)) if c >= faces::SAME_PERSON => {
-                add(&mut p.sum, &v);
-                p.id
+                add(p.sum_mut(), &v);
+                p.id()
             }
             _ => {
                 tx.execute(
@@ -374,11 +359,7 @@ pub(crate) fn group(tx: &Transaction, owner: &str) -> Result<usize, StoreError> 
                     params![owner, faces::to_blob(&v)],
                 )?;
                 let id = tx.last_insert_rowid();
-                people.push(Person {
-                    id,
-                    named: false,
-                    sum: v,
-                });
+                people.push(Person::new(id, false, v));
                 id
             }
         };
@@ -394,7 +375,7 @@ pub(crate) fn group(tx: &Transaction, owner: &str) -> Result<usize, StoreError> 
         let mut best: Option<(f32, usize, usize)> = None;
         for i in 0..people.len() {
             for j in i + 1..people.len() {
-                if people[i].named && people[j].named {
+                if people[i].named() && people[j].named() {
                     continue;
                 }
                 let c = faces::cosine(&centres[i], &centres[j]);
@@ -405,24 +386,24 @@ pub(crate) fn group(tx: &Transaction, owner: &str) -> Result<usize, StoreError> 
         }
         let Some((_, i, j)) = best else { break };
         // The named one stays; else the older.
-        let (keep, gone) = if people[j].named { (j, i) } else { (i, j) };
-        let keep_id = people[keep].id;
+        let (keep, gone) = if people[j].named() { (j, i) } else { (i, j) };
+        let keep_id = people[keep].id();
         let gone = people.remove(gone);
-        let Some(keep) = people.iter().position(|p| p.id == keep_id) else {
+        let Some(keep) = people.iter().position(|p| p.id() == keep_id) else {
             break;
         };
-        add(&mut people[keep].sum, &gone.sum);
+        add(people[keep].sum_mut(), gone.sum());
         tx.execute(
             "UPDATE photo_faces SET person = ?1 WHERE person = ?2",
-            params![people[keep].id, gone.id],
+            params![people[keep].id(), gone.id()],
         )?;
-        tx.execute("DELETE FROM photo_people WHERE id = ?1", params![gone.id])?;
+        tx.execute("DELETE FROM photo_people WHERE id = ?1", params![gone.id()])?;
     }
 
     for p in &people {
         tx.execute(
             "UPDATE photo_people SET centroid = ?1 WHERE id = ?2",
-            params![faces::to_blob(&p.centre()), p.id],
+            params![faces::to_blob(&p.centre()), p.id()],
         )?;
     }
     Ok(people.len())

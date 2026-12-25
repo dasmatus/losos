@@ -152,7 +152,7 @@ async fn put_propfind_get_and_the_root_etag() {
     assert_eq!(h(&r, "x-oc-mtime"), "accepted");
     let etag = h(&r, "oc-etag");
     let fileid = h(&r, "oc-fileid");
-    assert!(fileid.ends_with(c.store.instance()));
+    assert!(fileid.ends_with(c.store().instance()));
 
     let r = call_service(
         &app,
@@ -247,7 +247,7 @@ async fn a_bad_checksum_or_a_short_body_is_refused() {
     )
     .await;
     assert_eq!(r.status(), 400);
-    assert!(c.store.stat("alice", "x.txt").is_err());
+    assert!(c.store().stat("alice", "x.txt").is_err());
     let r = call_service(
         &app,
         as_alice(method("PUT", "/remote.php/webdav/missing/x.txt"))
@@ -307,12 +307,12 @@ async fn a_body_of_many_batches_lands_whole() {
     )
     .await;
     assert_eq!(r.status(), 201);
-    assert_eq!(c.store.read_bytes("alice", "big.bin").unwrap(), body);
+    assert_eq!(c.store().read_bytes("alice", "big.bin").unwrap(), body);
     assert_eq!(
-        c.store
+        c.store()
             .stat("alice", "big.bin")
             .unwrap()
-            .checksum
+            .checksum()
             .as_deref(),
         Some(format!("SHA1:{sum}").as_str())
     );
@@ -331,7 +331,7 @@ async fn a_body_of_many_batches_lands_whole() {
     )
     .await;
     assert_eq!(r.status(), 400);
-    assert!(c.store.stat("alice", "cut.bin").is_err());
+    assert!(c.store().stat("alice", "cut.bin").is_err());
     let uploads = d.path().join("alice/uploads");
     for _ in 0..50 {
         if std::fs::read_dir(&uploads).unwrap().next().is_none() {
@@ -396,7 +396,7 @@ async fn move_copy_delete_and_the_trash_bin() {
             .to_request(),
     )
     .await;
-    let id = c.store.stat("alice", "A/f.txt").unwrap().id;
+    let id = c.store().stat("alice", "A/f.txt").unwrap().id();
     let r = call_service(
         &app,
         as_alice(method("MOVE", "/remote.php/webdav/A/f.txt"))
@@ -405,7 +405,7 @@ async fn move_copy_delete_and_the_trash_bin() {
     )
     .await;
     assert_eq!(r.status(), 201);
-    assert_eq!(c.store.stat("alice", "B/g.txt").unwrap().id, id);
+    assert_eq!(c.store().stat("alice", "B/g.txt").unwrap().id(), id);
 
     let r = call_service(
         &app,
@@ -451,7 +451,7 @@ async fn move_copy_delete_and_the_trash_bin() {
         body.contains("<nc:trashbin-original-location>A</nc:trashbin-original-location>"),
         "{body}"
     );
-    let stored = c.store.trash("alice").unwrap()[0].stored.clone();
+    let stored = c.store().trash("alice").unwrap()[0].stored().clone();
     let r = call_service(
         &app,
         as_alice(method(
@@ -469,7 +469,7 @@ async fn move_copy_delete_and_the_trash_bin() {
     )
     .await;
     assert_eq!(r.status(), 201);
-    assert!(c.store.stat("alice", "A/f.txt").is_ok());
+    assert!(c.store().stat("alice", "A/f.txt").is_ok());
 }
 
 #[actix_web::test]
@@ -522,11 +522,11 @@ async fn chunked_upload_v2_joins_in_order() {
     assert_eq!(r.status(), 201, "{:?}", r.headers());
     assert!(r.headers().contains_key("oc-fileid"));
     assert_eq!(
-        c.store.read_bytes("alice", "big.bin").unwrap(),
+        c.store().read_bytes("alice", "big.bin").unwrap(),
         b"hello world!"
     );
     assert_eq!(
-        c.store.stat("alice", "big.bin").unwrap().mtime,
+        c.store().stat("alice", "big.bin").unwrap().mtime(),
         1_600_000_000
     );
 }
@@ -733,7 +733,7 @@ async fn locks_create_and_guard_a_file() {
     .await;
     assert_eq!(r.status(), 201);
     let token = h(&r, "lock-token");
-    assert!(c.store.stat("alice", "new.txt").is_ok());
+    assert!(c.store().stat("alice", "new.txt").is_ok());
     let r = call_service(
         &app,
         as_alice(method("PUT", "/remote.php/webdav/new.txt"))
@@ -765,9 +765,9 @@ async fn locks_create_and_guard_a_file() {
 async fn search_finds_photos_for_the_phone_app() {
     let (_d, c) = cloud();
     let app = app!(c);
-    c.store.ensure_home("alice").unwrap();
-    c.store.write_bytes("alice", "a.jpg", b"1").unwrap();
-    c.store.write_bytes("alice", "b.txt", b"1").unwrap();
+    c.store().ensure_home("alice").unwrap();
+    c.store().write_bytes("alice", "a.jpg", b"1").unwrap();
+    c.store().write_bytes("alice", "b.txt", b"1").unwrap();
     let q = r#"<?xml version="1.0"?>
 <d:searchrequest xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
  <d:basicsearch>
@@ -860,7 +860,7 @@ async fn an_extension_route_gets_the_same_person_or_the_same_401() {
             .route(
                 "/cloud/api/x/whoami",
                 actix_web::web::get()
-                    .to(|who: Who| async move { HttpResponse::Ok().body(who.login) }),
+                    .to(|who: Who| async move { HttpResponse::Ok().body(who.login().clone()) }),
             ),
     )
     .await;

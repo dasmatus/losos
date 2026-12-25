@@ -12,12 +12,12 @@ async fn a_copy_opened_while_its_share_is_taken_back_is_dropped() {
         .share(&p("matus"), file, "eva@kitchenbox", Perm::Edit)
         .unwrap();
     eventually("offer", || kitchen.incoming("eva").len() == 1).await;
-    kitchen.answer("eva", &share.id, true).await.unwrap();
-    let from = kitchen.db.incoming(&share.id).unwrap().remote;
-    assert!(kitchen.db.remove_incoming(&from, &share.id).unwrap());
-    let opened = kitchen.open_kept(&share.id, file).await;
+    kitchen.answer("eva", share.id(), true).await.unwrap();
+    let from = kitchen.db.incoming(share.id()).unwrap().into_remote();
+    assert!(kitchen.db.remove_incoming(&from, share.id()).unwrap());
+    let opened = kitchen.open_kept(share.id(), file).await;
     assert!(matches!(opened, Err(MeshError::NotFound)));
-    let key = DocKey::Copy(share.id.clone(), file);
+    let key = DocKey::Copy(share.id().clone(), file);
     assert!(kitchen.hub.get(&key).is_none());
-    assert_eq!(kitchen.hub.copies_of(&share.id), [0_i64; 0]);
+    assert_eq!(kitchen.hub.copies_of(share.id()), [0_i64; 0]);
 }

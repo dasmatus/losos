@@ -6,10 +6,11 @@ use alloc::vec::Vec;
 use serde_json::Value;
 
 /// What the box knows of its own trades, from `/market/account`.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Mine {
-    pub purchases: Vec<String>,
-    pub sales: Vec<String>,
+    purchases: Vec<String>,
+    sales: Vec<String>,
 }
 
 impl Mine {

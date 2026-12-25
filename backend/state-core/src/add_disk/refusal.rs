@@ -68,10 +68,10 @@ impl System {
     /// blank. The order puts the sentence that best explains it first.
     #[must_use]
     pub fn refusal(&self, disk: &Probe, signatures: &[String]) -> Option<Refusal> {
-        if disk.kind != "disk" {
+        if *disk.kind() != "disk" {
             return Some(Refusal::NotADisk);
         }
-        if self.disks.contains(&disk.path) {
+        if self.disks().contains(disk.path()) {
             return Some(Refusal::SystemDisk);
         }
         self.contents(disk, signatures)
@@ -83,16 +83,16 @@ impl System {
         if let Some(at) = disk.mounted() {
             return Some(Refusal::Mounted { at: at.to_string() });
         }
-        if !disk.children.is_empty() {
+        if !disk.children().is_empty() {
             return Some(Refusal::Partitions);
         }
-        if let Some(table) = disk.pttype.clone().filter(|table| !table.is_empty()) {
+        if let Some(table) = disk.pttype().clone().filter(|table| !table.is_empty()) {
             return Some(Refusal::PartitionTable { table });
         }
-        disk.fstype
+        disk.fstype()
             .iter()
             .chain(signatures)
-            .find(|found| !found.is_empty() && !self.unfinished(&disk.path, found))
+            .find(|found| !found.is_empty() && !self.unfinished(disk.path(), found))
             .map(|found| Refusal::Signature {
                 found: found.clone(),
             })
@@ -101,15 +101,15 @@ impl System {
     /// What about the disk itself could stop the box from starting: the
     /// volume group would span it. 1 GiB is the smallest worth adding.
     fn connection(&self, disk: &Probe) -> Option<Refusal> {
-        if disk.ro {
+        if disk.ro() {
             Some(Refusal::ReadOnly)
-        } else if disk.tran.as_deref() == Some("usb") {
+        } else if disk.tran().as_deref() == Some("usb") {
             Some(Refusal::Usb)
-        } else if disk.rm {
+        } else if disk.rm() {
             Some(Refusal::Removable)
-        } else if disk.size < 1 << 30 {
+        } else if disk.size() < 1 << 30 {
             Some(Refusal::TooSmall)
-        } else if !self.transports.is_empty() && !self.transports.contains(&disk.tran) {
+        } else if !self.transports().is_empty() && !self.transports().contains(disk.tran()) {
             Some(Refusal::OtherTransport)
         } else {
             None

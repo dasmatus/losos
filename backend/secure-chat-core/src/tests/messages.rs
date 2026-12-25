@@ -23,13 +23,13 @@ fn send_builds_exact_send_with_json_escaping() {
 
     assert_eq!(
         message,
-        Message {
-            id: 8,
-            at: "2026-12-11T10:10:13Z".to_string(),
-            mine: true,
-            from: String::new(),
-            text: "hello bob".to_string(),
-        }
+        Message::build()
+            .id(8)
+            .at("2026-12-11T10:10:13Z".to_string())
+            .mine(true)
+            .from(String::new())
+            .text("hello bob".to_string())
+            .done()
     );
 
     let decoded: Vec<Value> = serde_json::from_str(
@@ -77,21 +77,23 @@ fn group_name_validation() {
         "a\u{85}b",
     ];
     for name in invalid {
-        let result = Typed(name).group_name();
+        let result = Typed::new(name).group_name();
         assert!(
             matches!(result, Err(Error::Invalid(_))),
             "name {name:?} was not refused"
         );
     }
 
-    Typed("x").group_name().unwrap();
-    Typed(&"x".repeat(Limit::GroupNameChars.most()))
+    Typed::new("x").group_name().unwrap();
+    Typed::new(&"x".repeat(Limit::GroupNameChars.most()))
         .group_name()
         .unwrap();
-    Typed(&long).group_name().unwrap_err();
-    Typed("Alice \"The\" \\ Bob").group_name().unwrap();
-    Typed("Super duper secure messaging").group_name().unwrap();
-    Typed("Žltý kôň ✓").group_name().unwrap();
+    Typed::new(&long).group_name().unwrap_err();
+    Typed::new("Alice \"The\" \\ Bob").group_name().unwrap();
+    Typed::new("Super duper secure messaging")
+        .group_name()
+        .unwrap();
+    Typed::new("Žltý kôň ✓").group_name().unwrap();
 }
 
 #[test]
@@ -107,7 +109,7 @@ fn create_group_creates_and_links_with_json_escaped_name() {
 
     let name = "Alice \"The\" \\ Bob";
     let (id, link) = bridge
-        .create_group("alice", "Alice", Typed(name).group_name().unwrap())
+        .create_group("alice", "Alice", Typed::new(name).group_name().unwrap())
         .unwrap();
 
     let fixture = Fixture::GroupCreated.resp();
@@ -158,7 +160,11 @@ fn create_group_falls_back_to_conn_full_link() {
     ]);
     let mut bridge = Bridge::new(transport, file);
     let (_id, link) = bridge
-        .create_group("alice", "Alice", Typed("tax talk").group_name().unwrap())
+        .create_group(
+            "alice",
+            "Alice",
+            Typed::new("tax talk").group_name().unwrap(),
+        )
         .unwrap();
     assert_eq!(link, full);
 }

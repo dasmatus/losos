@@ -24,14 +24,15 @@ impl Signed {
 /// What both sides of a handshake sign: both nonces and both names, so
 /// neither signature can be replayed on another connection or toward
 /// another box.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Proof<'a> {
-    pub client_nonce: &'a str,
-    pub server_nonce: &'a str,
+    client_nonce: &'a str,
+    server_nonce: &'a str,
     /// The dialler's name.
-    pub client: &'a str,
+    client: &'a str,
     /// The answerer's name.
-    pub server: &'a str,
+    server: &'a str,
 }
 
 impl<'a> Proof<'a> {

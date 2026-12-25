@@ -19,7 +19,7 @@ fn requests_at_once_share_one_question_and_none_is_kept() {
     let gate = Slow(std::sync::atomic::AtomicUsize::new(0));
     let flights = Flights::default();
     let mut cookie = asked();
-    cookie.cookie = Some("authelia_session=a".into());
+    cookie.set_cookie(Some("authelia_session=a".into()));
     std::thread::scope(|s| {
         let answers: Vec<_> = (0..8)
             .map(|_| s.spawn(|| flights.ask(&gate, &cookie).unwrap()))
@@ -34,7 +34,7 @@ fn requests_at_once_share_one_question_and_none_is_kept() {
     assert_eq!(gate.0.load(std::sync::atomic::Ordering::SeqCst), 2);
     // Another cookie is another question.
     let mut other = cookie.clone();
-    other.cookie = Some("authelia_session=b".into());
+    other.set_cookie(Some("authelia_session=b".into()));
     flights.ask(&gate, &other).unwrap();
     assert_eq!(gate.0.load(std::sync::atomic::Ordering::SeqCst), 3);
 }

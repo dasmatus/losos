@@ -5,43 +5,51 @@ use losos_states::State;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get, set(state, started), edit(state), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Job {
-    pub id: i64,
-    pub run_id: i64,
-    pub job_key: String,
-    pub name: String,
-    pub matrix: Map<String, Value>,
-    pub state: State,
+    id: i64,
+    run_id: i64,
+    #[serde(rename = "jobKey")]
+    key: String,
+    name: String,
+    matrix: Map<String, Value>,
+    state: State,
     /// `box`: this box's own runner. `mesh`: the edge's queue, any box.
     /// `desktop:<computer>`: a LosOS Desktop computer joined to this box.
-    pub placement: String,
+    placement: String,
     #[serde(skip)]
-    pub edge_id: Option<String>,
+    edge_id: Option<String>,
     /// The box that ran it, as the edge said; this box's id for `box`.
-    pub runner: String,
-    pub exit_code: Option<i64>,
-    pub outputs: Map<String, Value>,
+    runner: String,
+    exit_code: Option<i64>,
+    outputs: Map<String, Value>,
     #[serde(skip)]
-    pub payload: Value,
-    pub continue_on_error: bool,
-    pub log_len: i64,
-    pub created: i64,
-    pub started: Option<i64>,
-    pub finished: Option<i64>,
+    payload: Value,
+    continue_on_error: bool,
+    log_len: i64,
+    created: i64,
+    started: Option<i64>,
+    finished: Option<i64>,
 }
 
 /// A job as it is made, in the state it starts in.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(
+    get(key, name, matrix, placement, payload, continue_on_error),
+    copy(state),
+    with(placement),
+    build
+)]
 pub struct NewJob<'a> {
-    pub key: &'a str,
-    pub name: &'a str,
-    pub matrix: &'a Map<String, Value>,
-    pub state: State,
-    pub placement: &'a str,
-    pub payload: &'a Value,
-    pub continue_on_error: bool,
+    key: &'a str,
+    name: &'a str,
+    matrix: &'a Map<String, Value>,
+    state: State,
+    placement: &'a str,
+    payload: &'a Value,
+    continue_on_error: bool,
 }
 
 impl<'a> NewJob<'a> {

@@ -67,14 +67,15 @@ impl Family {
 }
 
 /// One catalogue row, as plain data.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(slug, body))]
 pub struct Entry {
-    pub slug: &'static str,
-    pub name: &'static str,
-    pub summary: &'static str,
-    pub region: &'static str,
-    pub family: Family,
-    pub body: &'static str,
+    slug: &'static str,
+    name: &'static str,
+    summary: &'static str,
+    region: &'static str,
+    family: Family,
+    body: &'static str,
 }
 
 impl Template {
@@ -136,18 +137,18 @@ impl Template {
     #[must_use]
     pub fn item(self) -> StoreItem {
         let entry = self.entry();
-        StoreItem {
-            id: format!("template:losos:{}", entry.slug),
-            kind: StoreKind::Template,
-            name: entry.name.into(),
-            summary: entry.summary.into(),
-            source: "LosOS community templates".into(),
-            publisher: entry.region.into(),
-            verified: Some(true),
-            category: Some(entry.family.as_str().into()),
-            install_ref: format!("templates/{}.tmplt", entry.slug),
-            icon_url: None,
-        }
+        StoreItem::build()
+            .id(format!("template:losos:{}", entry.slug))
+            .kind(StoreKind::Template)
+            .name(entry.name.into())
+            .summary(entry.summary.into())
+            .source("LosOS community templates".into())
+            .publisher(entry.region.into())
+            .verified(Some(true))
+            .category(Some(entry.family.as_str().into()))
+            .install_ref(format!("templates/{}.tmplt", entry.slug))
+            .icon_url(None)
+            .done()
     }
 
     /// The folder and file name an install writes in LosOS Cloud.
@@ -164,13 +165,13 @@ impl Template {
     #[must_use]
     pub fn catalogue<Gate>() -> StoreList<Gate> {
         let items: Vec<StoreItem> = Template::all().into_iter().map(Template::item).collect();
-        StoreList {
-            kind: Some(StoreKind::Template),
-            total: items.len(),
-            gate: None,
-            refreshing: false,
-            unread: Vec::new(),
-            items,
-        }
+        StoreList::build()
+            .kind(Some(StoreKind::Template))
+            .total(items.len())
+            .gate(None)
+            .refreshing(false)
+            .unread(Vec::new())
+            .items(items)
+            .done()
     }
 }

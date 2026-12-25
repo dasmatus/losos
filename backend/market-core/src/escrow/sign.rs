@@ -34,8 +34,8 @@ impl Keys {
         let order = field("orderId");
         // Who the decision pays, by the money, not by what the edge says.
         let allowed = match order {
-            Some(id) if refund == 0 => mine.sales.iter().any(|s| s == id),
-            Some(id) => mine.purchases.iter().any(|p| p == id),
+            Some(id) if refund == 0 => mine.sales().iter().any(|s| s == id),
+            Some(id) => mine.purchases().iter().any(|p| p == id),
             // A payment no order took only ever goes back whole.
             None => refund == gross,
         };
@@ -50,7 +50,7 @@ impl Keys {
                 .ok_or_else(|| anyhow::anyhow!("the decision names no deposit account"))?;
             let key = Base58::key(account)
                 .ok_or_else(|| anyhow::anyhow!("the deposit account is not a Solana key"))?;
-            let signature = self.solana.sign(&Decision::solana(&key, refund));
+            let signature = self.solana().sign(&Decision::solana(&key, refund));
             Ok(json!({
                 "network": network,
                 "account": account,
@@ -69,13 +69,13 @@ impl Keys {
                 .as_u64()
                 .ok_or_else(|| anyhow::anyhow!("the decision names no deposit"))?;
             let signature = self.sign_evm(
-                &EvmDecision {
-                    chain_id,
-                    escrow,
-                    deposit,
-                    refund,
-                }
-                .digest(),
+                &EvmDecision::build()
+                    .chain_id(chain_id)
+                    .escrow(escrow)
+                    .deposit(deposit)
+                    .refund(refund)
+                    .done()
+                    .digest(),
             );
             Ok(json!({
                 "network": network,

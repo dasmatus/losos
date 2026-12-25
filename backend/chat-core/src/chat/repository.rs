@@ -9,14 +9,15 @@ use serde_json::{json, Value};
 use super::{ChatError, Encoded as _, Service};
 
 /// A repository a room is made for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct RepoRoom {
     /// The room's name.
-    pub name: String,
+    name: String,
     /// The repository's page, for the topic.
-    pub url: String,
+    url: String,
     /// Anyone may join, from any box.
-    pub public: bool,
+    public: bool,
 }
 
 impl RepoRoom {
@@ -78,29 +79,4 @@ impl Service<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::scripted::Scripted;
-    use super::{json, RepoRoom};
-
-    #[test]
-    fn a_private_repository_s_room_is_by_invitation() {
-        let hs = Scripted::always(json!({ "room_id": "!r:mattbox.local" }));
-        let repo = RepoRoom {
-            name: "site".into(),
-            url: "https://mattbox.local/repos/eva/site".into(),
-            public: false,
-        };
-        let room = hs.service().repo_room("@eva:b", "@losos-repos:b", &repo);
-        assert_eq!(room.unwrap(), "!r:mattbox.local");
-        let wanted = repo.wanted("@losos-repos:b");
-        assert_eq!(wanted["preset"], "private_chat");
-        assert_eq!(
-            wanted["topic"],
-            "LosOS Repos: https://mattbox.local/repos/eva/site"
-        );
-        assert_eq!(
-            hs.last().path,
-            "/_matrix/client/v3/rooms/%21r%3Amattbox.local/join?user_id=%40losos-repos%3Ab"
-        );
-    }
-}
+mod tests;

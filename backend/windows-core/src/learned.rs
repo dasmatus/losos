@@ -52,10 +52,10 @@ impl Learned {
             return false;
         }
         let entry = Entry {
-            argon: account.hash.clone(),
+            argon: account.hash().clone(),
             nt: NtHash::of(password).hex(),
         };
-        self.0.insert(account.name.clone(), entry);
+        self.0.insert(account.name().clone(), entry);
         true
     }
 
@@ -66,15 +66,15 @@ impl Learned {
         let before = self.0.len();
         self.0.retain(|name, entry| {
             let mut people = everyone.iter();
-            people.any(|account| account.name == *name && account.hash == entry.argon)
+            people.any(|account| *account.name() == *name && *account.hash() == entry.argon)
         });
         self.0.len() != before
     }
 
     /// The NT hash of the password `account` has now, if it is kept.
     pub(crate) fn nt(&self, account: &Account) -> Option<&str> {
-        let entry = self.0.get(&account.name);
-        let entry = entry.filter(|entry| entry.argon == account.hash);
+        let entry = self.0.get(account.name());
+        let entry = entry.filter(|entry| entry.argon == *account.hash());
         entry.map(|entry| entry.nt.as_str())
     }
 }

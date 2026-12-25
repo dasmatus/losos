@@ -8,15 +8,16 @@ use losos_db::{params, OptionalExtension};
 impl Apply<'_, '_> {
     /// A cycle of the same project, or none.
     pub(super) fn cycle(&mut self, change: &Change) -> anyhow::Result<()> {
-        let (tx, id, actor, at, old) = (self.tx, self.id, self.actor, &self.at, &self.old);
-        if let Some(cy) = change.cycle_id {
-            if cy != old.cycle_id {
+        let (tx, id, actor, at, old) = (self.tx(), self.id(), self.actor(), self.at(), self.old());
+        if !change.cycle_id().is_kept() {
+            let cy = change.cycle_id().value().copied();
+            if cy != old.cycle_id() {
                 if let Some(cy) = cy {
                     let p: i64 =
                         tx.query_row("SELECT project_id FROM cycles WHERE id = ?1", [cy], |r| {
                             r.get(0)
                         })?;
-                    if p != old.project_id {
+                    if p != old.project_id() {
                         return Err(Refused::Cycle.into());
                     }
                 }
@@ -39,10 +40,10 @@ impl Apply<'_, '_> {
                     id,
                     actor,
                     "cycle",
-                    &Detail::moved(name(old.cycle_id)?, name(cy)?),
+                    &Detail::moved(name(old.cycle_id())?, name(cy)?),
                     at,
                 )?;
-                self.changed.push("cycle".to_string());
+                self.changed_mut().push("cycle".to_string());
             }
         }
         Ok(())
@@ -50,9 +51,10 @@ impl Apply<'_, '_> {
 
     /// A parent issue, never one below this one.
     pub(super) fn parent(&mut self, change: &Change) -> anyhow::Result<()> {
-        let (tx, id, actor, at, old) = (self.tx, self.id, self.actor, &self.at, &self.old);
-        if let Some(p) = change.parent_id {
-            if p != old.parent_id {
+        let (tx, id, actor, at, old) = (self.tx(), self.id(), self.actor(), self.at(), self.old());
+        if !change.parent_id().is_kept() {
+            let p = change.parent_id().value().copied();
+            if p != old.parent_id() {
                 if let Some(p) = p {
                     // No issue may end up its own ancestor.
                     let mut at_id = Some(p);
@@ -88,10 +90,10 @@ impl Apply<'_, '_> {
                     id,
                     actor,
                     "parent",
-                    &Detail::moved(key(old.parent_id)?, key(p)?),
+                    &Detail::moved(key(old.parent_id())?, key(p)?),
                     at,
                 )?;
-                self.changed.push("parent".to_string());
+                self.changed_mut().push("parent".to_string());
             }
         }
         Ok(())
@@ -99,7 +101,7 @@ impl Apply<'_, '_> {
 
     /// Labels set, added and taken off, each one recorded.
     pub(super) fn labels(&mut self, change: &Change) -> anyhow::Result<()> {
-        let (tx, id, actor, at, old) = (self.tx, self.id, self.actor, &self.at, &self.old);
+        let (tx, id, actor, at, old) = (self.tx(), self.id(), self.actor(), self.at(), self.old());
         let current: Vec<i64> = {
             let mut stmt = tx.prepare("SELECT label_id FROM ticket_labels WHERE ticket_id = ?1")?;
             let rows = stmt.query_map([id], |r| r.get(0))?;
@@ -113,13 +115,14 @@ impl Apply<'_, '_> {
                 |r| r.get(0),
             )
         };
-        for l in &steps.added {
+        let mut news = Vec::new();
+        for l in steps.added() {
             let p: i64 = tx.query_row(
                 "SELECT project_id FROM project_labels WHERE id = ?1",
                 [l],
                 |r| r.get(0),
             )?;
-            if p != old.project_id {
+            if p != old.project_id() {
                 return Err(Refused::Label.into());
             }
             tx.execute(
@@ -134,9 +137,9 @@ impl Apply<'_, '_> {
                 &Detail::label(&label_name(*l)?),
                 at,
             )?;
-            self.changed.push("labels".to_string());
+            news.push("labels".to_string());
         }
-        for l in &steps.removed {
+        for l in steps.removed() {
             record(
                 tx,
                 id,
@@ -149,18 +152,19 @@ impl Apply<'_, '_> {
                 "DELETE FROM ticket_labels WHERE ticket_id = ?1 AND label_id = ?2",
                 params![id, l],
             )?;
-            self.changed.push("labels".to_string());
+            news.push("labels".to_string());
         }
+        self.changed_mut().append(&mut news);
         Ok(())
     }
 
     /// The change's end: `updated` moves only for news.
     pub(super) fn finish(mut self) -> anyhow::Result<Vec<String>> {
-        let (tx, id, at) = (self.tx, self.id, &self.at);
-        self.changed.dedup();
-        if !self.changed.is_empty() || self.touch {
+        self.changed_mut().dedup();
+        let (tx, id, at) = (self.tx(), self.id(), self.at());
+        if !self.changed().is_empty() || self.touch() {
             // A reorder alone is not news; it does not move `updated`.
-            if !self.changed.is_empty() {
+            if !self.changed().is_empty() {
                 tx.execute(
                     "UPDATE tickets SET updated = ?2 WHERE id = ?1",
                     params![id, at],
@@ -168,6 +172,6 @@ impl Apply<'_, '_> {
             }
             sync_issue_row(tx, id)?;
         }
-        Ok(self.changed)
+        Ok(self.changed().clone())
     }
 }

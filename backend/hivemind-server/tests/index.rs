@@ -10,11 +10,11 @@ async fn tasks_that_ask_at_the_same_moment_all_get_an_answer() {
     let dir = tempfile::tempdir().expect("dir");
     let index = Index::open(&dir.path().join("index.db")).await;
     let index = Arc::new(index.expect("index"));
-    let peer = Peer {
-        name: "b.local".to_string(),
-        public: vec![1; 32],
-        url: "ws://b.local:2334".to_string(),
-    };
+    let peer = Peer::build()
+        .name("b.local".to_string())
+        .public(vec![1; 32])
+        .url("ws://b.local:2334".to_string())
+        .done();
     index.pair(&peer).await.expect("paired");
     let tasks: Vec<_> = (0..8)
         .map(|task| {

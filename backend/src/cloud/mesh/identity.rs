@@ -45,15 +45,6 @@ impl Identity {
         Ok(Identity { key })
     }
 
-    /// A key that lives only in memory, for tests.
-    #[cfg(test)]
-    pub(crate) fn ephemeral() -> Self {
-        let doc = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).expect("rng");
-        Identity {
-            key: Ed25519KeyPair::from_pkcs8(doc.as_ref()).expect("fresh key parses"),
-        }
-    }
-
     /// The public key, base64.
     pub(crate) fn public(&self) -> String {
         B64.encode(self.key.public_key().as_ref())
@@ -112,5 +103,7 @@ pub(crate) fn random_id() -> String {
     ShareId::from_random(&b)
 }
 
+#[cfg(test)]
+mod ephemeral;
 #[cfg(test)]
 mod tests;

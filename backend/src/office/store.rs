@@ -8,6 +8,8 @@
 //! may sign in shares; the standalone `losos-office` binary and the tests use
 //! it.
 
+mod listing;
+
 pub use losos_office_core::folder::CreateMode;
 
 use losos_office_core::file_name::FileName;
@@ -17,19 +19,26 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// What the Office host needs to know about a file.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(name, size, owner, writable),
+    copy(modified),
+    set(size, owner),
+    take(name),
+    build
+)]
 pub struct FileInfo {
     /// The file's name, extension included, no folder.
-    pub name: String,
-    pub size: u64,
+    name: String,
+    size: u64,
     /// Changes on every write. An open editor compares it to tell whether the
     /// file changed underneath the document.
-    pub version: String,
-    pub modified: SystemTime,
+    version: String,
+    modified: SystemTime,
     /// The owner's login.
-    pub owner: String,
+    owner: String,
     /// Whether this person may change the file.
-    pub writable: bool,
+    writable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -196,52 +205,6 @@ impl DirStore {
         })
     }
 
-    /// Every file under the folder, with its id and its folder (`/`-separated,
-    /// empty at the top), sorted by folder and name. Dot files, symlinks and
-    /// names that could not be ids are left out, as [`Self::path`] would
-    /// refuse them; so is anything more than eight folders down.
-    pub(crate) fn list(&self) -> Result<Vec<Listed>, StoreError> {
-        let mut out = Vec::new();
-        self.walk(&self.root, "", 0, &mut out)?;
-        out.sort_by(|a, b| (&a.folder, &a.info.name).cmp(&(&b.folder, &b.info.name)));
-        Ok(out)
-    }
-
-    fn walk(
-        &self,
-        dir: &Path,
-        folder: &str,
-        depth: u32,
-        out: &mut Vec<Listed>,
-    ) -> Result<(), StoreError> {
-        for entry in std::fs::read_dir(dir)? {
-            let entry = entry?;
-            let Some(name) = entry.file_name().to_str().map(str::to_string) else {
-                continue;
-            };
-            if !valid_name(&name) {
-                continue;
-            }
-            let kind = entry.file_type()?;
-            let path = entry.path();
-            if kind.is_dir() && depth < 8 {
-                let inner = if folder.is_empty() {
-                    name
-                } else {
-                    format!("{folder}/{name}")
-                };
-                self.walk(&path, &inner, depth + 1, out)?;
-            } else if kind.is_file() {
-                out.push(Listed {
-                    id: self.id_of(&path),
-                    folder: folder.to_string(),
-                    info: self.info(&path)?,
-                });
-            }
-        }
-        Ok(())
-    }
-
     fn id_of(&self, path: &Path) -> String {
         let rel = path.strip_prefix(&self.root).unwrap_or(path);
         Self::id_for(&rel.to_string_lossy())
@@ -249,11 +212,12 @@ impl DirStore {
 }
 
 /// One file in [`DirStore::list`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get)]
 pub struct Listed {
-    pub id: String,
-    pub folder: String,
-    pub info: FileInfo,
+    id: String,
+    folder: String,
+    info: FileInfo,
 }
 
 /// Write `bytes` to `path` all at once: a temporary file beside it, then a

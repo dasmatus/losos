@@ -37,7 +37,7 @@ impl GrantFile {
     /// `person` as their AI tools act: no administrator unless granted.
     #[must_use]
     pub fn shape(&self, mut person: Person) -> Person {
-        self.of(&person.name).shape(&mut person.groups, ADMINS);
+        self.of(person.name()).shape(person.groups_mut(), ADMINS);
         person
     }
 

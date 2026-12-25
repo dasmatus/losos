@@ -21,13 +21,14 @@ use serde::{Deserialize, Serialize};
 use crate::stablecoin::{address_of, decode_hex, keccak256};
 
 /// A box's escrow keys as it registered them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct BoxKeys {
     /// `0x` + 40 lowercase hex.
-    pub evm: String,
+    evm: String,
     /// Base58, 32 bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub solana: Option<String>,
+    solana: Option<String>,
 }
 
 impl BoxKeys {
@@ -39,7 +40,7 @@ impl BoxKeys {
         let solana = match solana {
             Some(raw) => Some(
                 crate::solana_escrow::key(raw)
-                    .filter(crate::solana_escrow::on_curve)
+                    .filter(crate::solana_escrow::Addresses::on_curve)
                     .map(|k| crate::solana::base58_encode(&k))
                     .ok_or("solana is not a key")?,
             ),
@@ -62,20 +63,22 @@ impl BoxKeys {
 }
 
 /// The two box keys an order was invoiced with, one pair per family.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct OrderBoxes {
-    pub buyer: BoxKeys,
-    pub seller: BoxKeys,
+    buyer: BoxKeys,
+    seller: BoxKeys,
 }
 
 /// What a held deposit names, as the chain wrote it: the keys that may
 /// agree with the edge, and the gross a full refund gives back.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct DepositKeys {
-    pub buyer_box: String,
-    pub seller_box: String,
+    buyer_box: String,
+    seller_box: String,
     /// USDC base units.
-    pub gross: u64,
+    gross: u64,
 }
 
 /// Whose box signs a decision.
@@ -87,14 +90,15 @@ pub enum Side {
 }
 
 /// One box's signature over one decision.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(refund, signature), copy(by), build)]
 pub struct Approval {
     /// The refund the signature agrees to, USDC base units: 0 a release,
     /// the gross a refund, anything between a split.
-    pub refund: u64,
-    pub by: Side,
+    refund: u64,
+    by: Side,
     /// EVM: `0x` + 65 bytes `r ‖ s ‖ v`. Solana: base58, 64 bytes.
-    pub signature: String,
+    signature: String,
 }
 
 /// The EIP-712 digest `LososEscrow.decisionDigest` computes.

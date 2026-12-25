@@ -45,8 +45,8 @@ impl Service {
 
     async fn run_command(&self, command: Command) -> Result<String, Error> {
         match command {
-            Command::PairShow => Ok(self.pairing.show().await?.0),
-            Command::PairType { url, code } => self.pair_typed(&url, &Code(code)).await,
+            Command::PairShow => Ok(self.pairing().show().await?.into_value()),
+            Command::PairType { url, code } => self.pair_typed(&url, &Code::new(code)).await,
             Command::Write { session, body } => {
                 Ok(Hex::encode(&self.write(&session, &body).await?))
             }
@@ -64,30 +64,33 @@ impl Service {
         let (ws, _) = tokio_tungstenite::connect_async(format!("{url}/pair"))
             .await
             .map_err(|_| Error::Malformed)?;
-        let public = self.signer.public();
-        let card = Card {
-            name: &self.name,
-            url: &self.url,
-            public: &public,
-        };
+        let public = self.signer().public();
+        let card = Card::build()
+            .name(self.name())
+            .url(self.url())
+            .public(&public)
+            .done();
         let peer = Pairing::typed(ws, &card, code).await?;
-        self.index.pair(&peer).await.map_err(|_| Error::Storage)?;
-        Ok(peer.name)
+        self.index().pair(&peer).await.map_err(|_| Error::Storage)?;
+        Ok(peer.into_name())
     }
 
     /// The person's session on this candidate ended: drop their copy.
     async fn end(&self, person: &str) -> Result<(), Error> {
         let here = self
-            .index
+            .index()
             .person(person)
             .await
             .map_err(|_| Error::Storage)?;
         if !matches!(here, Some((crate::index::Role::Candidate, _))) {
             return Err(Error::Missing);
         }
-        crate::files::FileStore::new(&self.objects, person)
+        crate::files::FileStore::new(self.objects(), person)
             .drop_all()
             .map_err(|_| Error::Storage)?;
-        self.index.forget(person).await.map_err(|_| Error::Storage)
+        self.index()
+            .forget(person)
+            .await
+            .map_err(|_| Error::Storage)
     }
 }

@@ -18,13 +18,13 @@ const PAYLOAD_BYTES: usize = 256 * 1024;
 const ROUNDS: usize = 24;
 
 fn paths_in(dir: &TempDir) -> Paths {
-    Paths {
-        state_dir: dir.path().join("state"),
-        overrides_file: dir.path().join("overrides.nix"),
-        flake_ref: "/etc/nixos#install".to_string(),
-        config_dir: "/etc/nixos".into(),
-        options_file: "/etc/losos/options.json".into(),
-    }
+    Paths::build()
+        .state_dir(dir.path().join("state"))
+        .overrides_file(dir.path().join("overrides.nix"))
+        .flake_ref("/etc/nixos#install".to_string())
+        .config_dir("/etc/nixos".into())
+        .options_file("/etc/losos/options.json".into())
+        .done()
 }
 
 /// Names in `dir` other than the ones passed as `expected`.
@@ -139,11 +139,11 @@ fn change_patches_overrides_nix_in_place_and_leaves_nothing_behind() {
     let dir = TempDir::new().unwrap();
     let paths = paths_in(&dir);
     std::fs::write(
-        &paths.overrides_file,
+        paths.overrides_file(),
         "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.hostName = \"kept\";\n}\n",
     )
     .unwrap();
-    std::fs::create_dir_all(&paths.state_dir).unwrap();
+    std::fs::create_dir_all(paths.state_dir()).unwrap();
     let mut backend = IoLosos::new(paths.clone());
 
     let lines: Vec<String> = backend
@@ -157,7 +157,7 @@ fn change_patches_overrides_nix_in_place_and_leaves_nothing_behind() {
     body.push('\n');
     backend.write_overrides(&body).unwrap();
 
-    let out = std::fs::read_to_string(&paths.overrides_file).unwrap();
+    let out = std::fs::read_to_string(paths.overrides_file()).unwrap();
     assert!(out.contains("losos.sharingMyStorage = false;"), "{out}");
     assert!(out.contains("losos.hostName = \"kept\";"), "{out}");
     let left = strays(&dir, &["overrides.nix", "state"]);
@@ -178,7 +178,7 @@ fn a_missing_overrides_nix_reads_as_the_defaults_but_an_unreadable_one_is_an_err
     // "absent". Reporting a mode change that never reached the disk is worse
     // than failing.
     let paths = paths_in(&dir);
-    std::fs::create_dir(&paths.overrides_file).unwrap();
+    std::fs::create_dir(paths.overrides_file()).unwrap();
     let mut backend = IoLosos::new(paths);
     assert!(backend.read_overrides().is_err());
 }
@@ -198,7 +198,7 @@ fn settings_never_paper_over_an_unreadable_overrides_file() {
     // A read error must not look like "absent". If it did, the settings page
     // would paint defaults the box is not running and the next Apply would
     // write them over the real config.
-    std::fs::create_dir(&paths.overrides_file).unwrap();
+    std::fs::create_dir(paths.overrides_file()).unwrap();
     let mut backend = IoLosos::new(paths);
     assert!(backend.read_overrides().is_err());
 }

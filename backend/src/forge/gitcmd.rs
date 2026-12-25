@@ -23,12 +23,12 @@ use losos_forge_core::git::{Environment, Repository};
 
 #[derive(Debug, Clone)]
 pub struct Git {
-    pub bin: PathBuf,
+    bin: PathBuf,
     /// `HOME` for git: the state directory.
-    pub home: PathBuf,
+    home: PathBuf,
     /// `core.hooksPath` for every git run here: the speedrun mirror's
     /// hook ([`super::store`]).
-    pub hooks: Option<PathBuf>,
+    hooks: Option<PathBuf>,
 }
 
 impl Git {
@@ -66,11 +66,11 @@ impl Git {
     }
 
     fn environment(&self, hooks: Option<&Path>) -> Environment {
-        Environment {
-            home: self.home.display().to_string(),
-            path: std::env::var("PATH").unwrap_or_default(),
-            hooks: hooks.map(|hooks| hooks.display().to_string()),
-        }
+        Environment::build()
+            .home(self.home.display().to_string())
+            .path(std::env::var("PATH").unwrap_or_default())
+            .hooks(hooks.map(|hooks| hooks.display().to_string()))
+            .done()
     }
 
     /// `git --git-dir=<repo> <args…>`, not yet started.

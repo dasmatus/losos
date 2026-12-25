@@ -3,12 +3,12 @@
 use crate::{OutageClock, RebuildNow, SharingNow, SharingStep};
 
 fn sharing(on: bool, paused: bool) -> SharingNow {
-    SharingNow {
-        on,
-        paused,
-        edge_seen: true,
-        rebuild: RebuildNow::Idle,
-    }
+    SharingNow::build()
+        .on(on)
+        .paused(paused)
+        .edge_seen(true)
+        .rebuild(RebuildNow::Idle)
+        .done()
 }
 
 fn clock(reachable: bool, since: u64) -> OutageClock {
@@ -65,10 +65,10 @@ fn a_paused_box_resumes_after_a_minute_of_answers() {
 #[test]
 fn a_rebuild_in_flight_is_never_written_over() {
     let mut now = sharing(true, false);
-    now.rebuild = RebuildNow::Running;
+    now.set_rebuild(RebuildNow::Running);
     assert_eq!(clock(false, 0).step(now, 10_000, 600), SharingStep::Nothing);
     let mut paused = sharing(false, true);
-    paused.rebuild = RebuildNow::Running;
+    paused.set_rebuild(RebuildNow::Running);
     assert_eq!(
         clock(true, 0).step(paused, 10_000, 600),
         SharingStep::Nothing
@@ -82,7 +82,7 @@ fn the_owners_switch_ends_a_pause_and_unseen_edges_never_start_one() {
         SharingStep::Forget
     );
     let mut unseen = sharing(true, false);
-    unseen.edge_seen = false;
+    unseen.set_edge_seen(false);
     assert_eq!(
         clock(false, 0).step(unseen, 10_000, 600),
         SharingStep::Nothing

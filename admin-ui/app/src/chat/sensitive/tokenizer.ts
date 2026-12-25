@@ -47,22 +47,24 @@ export class UnigramTokenizer {
   private root: TrieNode = trieNode();
   private minScore = 0;
   private unkScore: number;
-  readonly unkId: number;
-  readonly bosId: number;
-  readonly eosId: number;
-  readonly padId: number;
-  readonly size: number;
+  readonly #unkId: number;
+  readonly #bosId: number;
+  readonly #eosId: number;
+  readonly #padId: number;
+  get padId() { return this.#padId; }
+  readonly #size: number;
+  get size() { return this.#size; }
 
   constructor(
     vocab: UnigramVocab,
     unkId: number = TokenId.Unk,
     opts: { bosId?: number; eosId?: number; padId?: number } = {},
   ) {
-    this.unkId = unkId;
-    this.bosId = opts.bosId ?? TokenId.Bos;
-    this.eosId = opts.eosId ?? TokenId.Eos;
-    this.padId = opts.padId ?? TokenId.Pad;
-    this.size = vocab.length;
+    this.#unkId = unkId;
+    this.#bosId = opts.bosId ?? TokenId.Bos;
+    this.#eosId = opts.eosId ?? TokenId.Eos;
+    this.#padId = opts.padId ?? TokenId.Pad;
+    this.#size = vocab.length;
     let minScore = 0;
     let sawPiece = false;
     vocab.forEach(([piece, score], id) => {
@@ -92,7 +94,7 @@ export class UnigramTokenizer {
     const ids = this.pieces(text).map((p) => p.id);
     const room = Math.max(0, maxLength - 2);
     const truncated = ids.slice(0, room);
-    return [this.bosId, ...truncated, this.eosId];
+    return [this.#bosId, ...truncated, this.#eosId];
   }
 
   pieces(text: string): { id: number; piece: string; score: number }[] {
@@ -113,7 +115,7 @@ export class UnigramTokenizer {
       if (unkCandidate > (bestScore[i + 1] ?? Tuning.Unreachable)) {
         bestScore[i + 1] = unkCandidate;
         bestPrev[i + 1] = i;
-        bestId[i + 1] = this.unkId;
+        bestId[i + 1] = this.#unkId;
         bestPiece[i + 1] = chars[i] ?? "";
       }
       let node = this.root;
@@ -142,12 +144,12 @@ export class UnigramTokenizer {
     while (at > 0) {
       const from = bestPrev[at] ?? -1;
       if (from < 0) {
-        out.push({ id: this.unkId, piece: chars[at - 1] ?? "", score: this.unkScore });
+        out.push({ id: this.#unkId, piece: chars[at - 1] ?? "", score: this.unkScore });
         at -= 1;
         continue;
       }
-      const id = bestId[at] ?? this.unkId;
-      out.push({ id, piece: bestPiece[at] ?? "", score: id === this.unkId ? this.unkScore : 0 });
+      const id = bestId[at] ?? this.#unkId;
+      out.push({ id, piece: bestPiece[at] ?? "", score: id === this.#unkId ? this.unkScore : 0 });
       at = from;
     }
     out.reverse();

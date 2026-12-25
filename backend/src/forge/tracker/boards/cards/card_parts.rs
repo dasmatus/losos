@@ -35,10 +35,10 @@ impl CardParts {
 
     /// The issue a card was linked to, if it is still there.
     pub(super) fn linked_ticket(store: &Store, card: &Card) -> anyhow::Result<Option<Ticket>> {
-        Ok(match &card.link {
+        Ok(match card.link() {
             Some((repo, number)) => match repo.split_once('/') {
                 Some((o, n)) => match store.repo(o, n)? {
-                    Some(r) => store.ticket_of_repo(r.id, *number)?,
+                    Some(r) => store.ticket_of_repo(r.id(), *number)?,
                     None => None,
                 },
                 None => None,
@@ -64,7 +64,7 @@ impl CardParts {
                 .query_row(
                     "SELECT id FROM workflow_states WHERE project_id = ?1 AND category = 'canceled'
                      ORDER BY position LIMIT 1",
-                    [project.id],
+                    [project.id()],
                     |r| r.get::<_, i64>(0),
                 )
                 .optional()?
@@ -84,7 +84,7 @@ impl CardParts {
         comments: Vec<(String, String, i64)>,
         report: &mut Report,
     ) -> anyhow::Result<()> {
-        let created = Day::time(card.created);
+        let created = Day::time(card.created());
         tx.execute(
             "UPDATE tickets SET sort = ?2, created = ?3, updated = ?4,
                  completed_at = CASE WHEN completed_at IS NOT NULL THEN COALESCE(?5, ?4) END,
@@ -94,8 +94,8 @@ impl CardParts {
                 id,
                 card.sort(),
                 created,
-                Day::time(card.updated),
-                card.done_at.map(Day::time)
+                Day::time(card.updated()),
+                card.done_at().map(Day::time)
             ],
         )?;
         tx.execute(
@@ -121,7 +121,7 @@ impl CardParts {
                  VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
                 params![id, author_id, author, body, Day::time(at)],
             )?;
-            report.comments += 1;
+            *report.comments_mut() += 1;
         }
         Ok(())
     }

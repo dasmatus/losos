@@ -49,18 +49,18 @@ impl PathEnv {
     /// itself, so none needs quoting under systemd's rules.
     #[must_use]
     pub fn render(path: &EdgePath, tunnel_pin: Option<&str>) -> String {
-        let source = match path.source {
+        let source = match path.source() {
             Source::Lan => "lan",
             Source::Configured => "configured",
         };
         let mut out = String::new();
         for (variable, value) in [
-            (PathEnv::Url, Some(path.url.as_str())),
-            (PathEnv::Tunnel, Some(path.tunnel.as_str())),
+            (PathEnv::Url, Some(path.url().as_str())),
+            (PathEnv::Tunnel, Some(path.tunnel().as_str())),
             (PathEnv::Source, Some(source)),
-            (PathEnv::Tier, Some(path.tier.as_str())),
-            (PathEnv::Cluster, path.cluster.as_deref()),
-            (PathEnv::OfficialCluster, path.official_cluster.as_deref()),
+            (PathEnv::Tier, Some(path.tier().as_str())),
+            (PathEnv::Cluster, path.cluster().as_deref()),
+            (PathEnv::OfficialCluster, path.official_cluster().as_deref()),
             (PathEnv::TunnelPin, tunnel_pin),
         ] {
             if let Some(value) = value {
@@ -90,22 +90,28 @@ impl PathEnv {
             _ if source == Source::Configured => Tier::Tertiary,
             _ => Tier::Secondary,
         };
-        Some(EdgePath {
-            name: bracketed_host(&url),
-            cluster: PathEnv::Cluster
-                .value_in(env)
-                .filter(|cluster| cluster_name(cluster))
-                .map(str::to_string),
-            member: None,
-            official_cluster: PathEnv::OfficialCluster
-                .value_in(env)
-                .filter(|cluster| dns_label(cluster))
-                .map(str::to_string),
-            url,
-            source,
-            tunnel,
-            tier,
-        })
+        Some(
+            EdgePath::build()
+                .name(bracketed_host(&url))
+                .cluster(
+                    PathEnv::Cluster
+                        .value_in(env)
+                        .filter(|cluster| cluster_name(cluster))
+                        .map(str::to_string),
+                )
+                .member(None)
+                .official_cluster(
+                    PathEnv::OfficialCluster
+                        .value_in(env)
+                        .filter(|cluster| dns_label(cluster))
+                        .map(str::to_string),
+                )
+                .url(url)
+                .source(source)
+                .tunnel(tunnel)
+                .tier(tier)
+                .done(),
+        )
     }
 
     /// Whether a new path moves the box to another secondary cluster, which

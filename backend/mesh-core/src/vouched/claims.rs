@@ -10,17 +10,22 @@ use super::{Refusal, Word};
 
 /// What an issuer says about one person. Unknown fields are refused, so a
 /// signer cannot slip a password past the wire format.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(issuer, subject, display_name, email, groups, sequence, preferences),
+    set(subject, groups, sequence),
+    build
+)]
 #[serde(deny_unknown_fields)]
 pub struct Claims {
-    pub issuer: String,
-    pub subject: String,
-    pub display_name: String,
-    pub email: String,
-    pub groups: Vec<String>,
-    pub sequence: u64,
-    pub expires_at: u64,
-    pub preferences: BTreeMap<String, String>,
+    issuer: String,
+    subject: String,
+    display_name: String,
+    email: String,
+    groups: Vec<String>,
+    sequence: u64,
+    expires_at: u64,
+    preferences: BTreeMap<String, String>,
 }
 
 impl Claims {

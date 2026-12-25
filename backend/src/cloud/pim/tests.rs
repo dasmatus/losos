@@ -67,7 +67,7 @@ fn puts_deletes_and_sync_tokens() {
     assert_eq!(etag, etag2, "same text, same etag");
     let cal = collection(&store, "eva", Kind::Calendar, "personal").unwrap();
     let mid = cal.sync;
-    let ch = changes_since(&store, &cal, t0).unwrap().unwrap();
+    let ch = Changed::changes_since(&store, &cal, t0).unwrap().unwrap();
     assert_eq!(ch.changed, vec!["a.ics".to_owned()]);
     assert!(matches!(
         delete_object(&store, &cal, "a.ics", Some("\"nope\"")),
@@ -75,10 +75,13 @@ fn puts_deletes_and_sync_tokens() {
     ));
     delete_object(&store, &cal, "a.ics", None).unwrap();
     let cal = collection(&store, "eva", Kind::Calendar, "personal").unwrap();
-    let ch = changes_since(&store, &cal, mid).unwrap().unwrap();
+    let ch = Changed::changes_since(&store, &cal, mid).unwrap().unwrap();
     assert_eq!(ch.deleted, vec!["a.ics".to_owned()]);
     assert_eq!(ch.changed, [] as [std::string::String; 0]);
-    assert_eq!(changes_since(&store, &cal, cal.sync + 5).unwrap(), None);
+    assert_eq!(
+        Changed::changes_since(&store, &cal, cal.sync + 5).unwrap(),
+        None
+    );
 
     let tasks = create(
         &store,

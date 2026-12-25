@@ -51,7 +51,7 @@ fn program_addresses_match_the_runtime() {
         base58_encode(&vault_address(&program, &owner)),
         "92UMAvkSCU1ATw3VWw8b1kXV16DHQS7G3hxjeCSzyjHL"
     );
-    assert!(on_curve(&owner));
+    assert!(Addresses::on_curve(&owner));
 }
 
 #[test]
@@ -71,5 +71,5 @@ fn the_releaser_is_a_key_of_its_own_and_never_prints() {
         format!("{r:?}"),
         format!("SolanaReleaser {{ address: {:?} }}", r.address_base58())
     );
-    assert!(on_curve(&r.address()));
+    assert!(Addresses::on_curve(&r.address()));
 }

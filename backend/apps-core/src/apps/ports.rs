@@ -21,12 +21,13 @@ impl LowestPort {
 }
 
 /// What lososd needs to know about this box to offer installs at all.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(set(builtin), new)]
 pub struct Config {
     /// The range Traefik forwards from, inclusive.
-    pub ports: (u16, u16),
+    ports: (u16, u16),
     /// Names the box's own apps already have (`losos.apps.builtin`).
-    pub builtin: Vec<String>,
+    builtin: Vec<String>,
 }
 
 impl Config {
@@ -44,7 +45,7 @@ impl Config {
     /// The conflict, with the name in it.
     pub fn check_name(&self, release: &str) -> Result<(), Conflict> {
         if self.is_builtin(release) {
-            return Err(Conflict(format!(
+            return Err(Conflict::new(format!(
                 "{release} is the name of one of the box's own apps. Choose a different name."
             )));
         }
@@ -57,7 +58,7 @@ impl Config {
     /// The conflict, with the name in it.
     pub fn check_removable(&self, release: &str) -> Result<(), Conflict> {
         if self.is_builtin(release) {
-            return Err(Conflict(format!(
+            return Err(Conflict::new(format!(
                 "{release} is one of the box's own apps and stays."
             )));
         }
@@ -79,32 +80,32 @@ impl Config {
         records: &[Record],
         now: u64,
     ) -> Result<Record, Conflict> {
-        let Some(front_port) = self.allocate_port(records, &request.release) else {
-            return Err(Conflict(
+        let Some(front_port) = self.allocate_port(records, request.release()) else {
+            return Err(Conflict::new(
                 "This box has no room for another app. Remove one first.".into(),
             ));
         };
-        Ok(Record {
-            release: request.release.clone(),
-            kind: AppKind::Compose,
-            title: request.title.clone(),
-            run_as: RunAs::Notshared,
-            front_port,
-            app_port: Record::of(records, &request.release).and_then(|old| old.app_port),
-            phase: Phase::Installing,
-            message: None,
-            updated_at: now,
-        })
+        Ok(Record::build()
+            .release(request.release().clone())
+            .kind(AppKind::Compose)
+            .title(request.title().clone())
+            .run_as(RunAs::Notshared)
+            .front_port(front_port)
+            .app_port(Record::of(records, request.release()).and_then(Record::app_port))
+            .phase(Phase::Installing)
+            .message(None)
+            .updated_at(now)
+            .done())
     }
 
     /// The front port for `release`: the one it already has, else the lowest
     /// the other apps leave free. `None` when the range is used up.
     fn allocate_port(&self, records: &[Record], release: &str) -> Option<u16> {
         if let Some(own) = Record::of(records, release) {
-            return Some(own.front_port);
+            return Some(own.front_port());
         }
         (self.ports.0..=self.ports.1)
-            .find(|port| records.iter().all(|other| other.front_port != *port))
+            .find(|port| records.iter().all(|other| other.front_port() != *port))
     }
 }
 

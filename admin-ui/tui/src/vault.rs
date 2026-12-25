@@ -1,6 +1,8 @@
 //! The two kinds of item this client keeps, over the [`Keychain`]
 //! interface. docs/terminal-access.md, "What the client keeps, and where".
 
+mod hosts;
+
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -29,39 +31,58 @@ impl HostKind {
 }
 
 /// The secret of a `kind=host` item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(
+        url,
+        fingerprint,
+        public_key,
+        token,
+        key_fingerprint,
+        tls_pin,
+        edge_url,
+        access_token,
+        refresh_token,
+        expires_at
+    ),
+    copy(kind),
+    set(url, edge_url, access_token, refresh_token, expires_at),
+    edit(kind),
+    take(url, tls_pin),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct HostRecord {
-    pub url: String,
-    pub kind: HostKind,
+    url: String,
+    kind: HostKind,
     /// The host key's fingerprint, 40 hex, upper case. Pinned on first login.
-    pub fingerprint: String,
+    fingerprint: String,
     /// The host key's armoured public half, as served at login.
-    pub public_key: String,
-    pub token: String,
+    public_key: String,
+    token: String,
     /// Which of the user's keys (`kind=gpg-key`) signs for this host.
-    pub key_fingerprint: String,
+    key_fingerprint: String,
     /// The SHA-256 of the TLS certificate the host showed at login, hex,
     /// when no public authority vouched for it: a box's own self-signed
     /// certificate. Absent for a host with a certificate the web trusts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tls_pin: Option<String>,
+    tls_pin: Option<String>,
     /// Where a box is reached away from its LAN, through its edge, when it
     /// named one at login (`edgeUrl`, losos.access.throughEdge): an
     /// `https://` address with a certificate the web trusts. The host key
     /// pinned above is what every call through it is sealed to, so the
     /// edge carries calls without reading them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub edge_url: Option<String>,
+    edge_url: Option<String>,
     /// `LosOS` Login's access token, when this box was signed in that way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub access_token: Option<String>,
+    access_token: Option<String>,
     /// The refresh token that goes with it. `LosOS` Login rotates it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub refresh_token: Option<String>,
+    refresh_token: Option<String>,
     /// When the access token runs out, Unix seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expires_at: Option<i64>,
+    expires_at: Option<i64>,
 }
 
 impl HostRecord {
@@ -164,7 +185,7 @@ impl Vault {
             .keychain
             .search(&[("service", SERVICE), ("kind", "gpg-key")])?
             .into_iter()
-            .map(|i| i.secret)
+            .map(crate::keychain::Item::into_secret)
             .filter(|s| s.contains("BEGIN PGP PRIVATE KEY BLOCK"))
             .collect())
     }
@@ -177,53 +198,6 @@ impl Vault {
             ("kind", "gpg-key"),
             ("fingerprint", fingerprint),
         ])
-    }
-
-    /// # Errors
-    /// When the keychain refuses the item.
-    /// # Panics
-    /// Never: a host record always serialises.
-    pub fn put_host(&self, record: &HostRecord) -> Result<()> {
-        let kind = match record.kind {
-            HostKind::Box => "box",
-            HostKind::Edge => "edge",
-        };
-        let json = serde_json::to_string(record).expect("a host record serialises");
-        self.keychain.store(
-            &[("service", SERVICE), ("kind", "host"), ("url", &record.url)],
-            &format!("losos {kind} {}", record.url),
-            &json,
-        )
-    }
-
-    /// # Errors
-    /// When the keychain cannot be read.
-    pub fn get_host(&self, url: &str) -> Result<Option<HostRecord>> {
-        Ok(self
-            .keychain
-            .lookup(&[("service", SERVICE), ("kind", "host"), ("url", url)])?
-            .and_then(|s| serde_json::from_str(&s).ok()))
-    }
-
-    /// Every pinned host, by URL. An item this client cannot read is skipped.
-    /// # Errors
-    /// When the keychain cannot be read.
-    pub fn list_hosts(&self) -> Result<Vec<HostRecord>> {
-        let mut hosts: Vec<HostRecord> = self
-            .keychain
-            .search(&[("service", SERVICE), ("kind", "host")])?
-            .into_iter()
-            .filter_map(|i| serde_json::from_str(&i.secret).ok())
-            .collect();
-        hosts.sort_by(|a, b| a.url.cmp(&b.url));
-        Ok(hosts)
-    }
-
-    /// # Errors
-    /// When the keychain refuses to clear the item.
-    pub fn remove_host(&self, url: &str) -> Result<()> {
-        self.keychain
-            .clear(&[("service", SERVICE), ("kind", "host"), ("url", url)])
     }
 }
 

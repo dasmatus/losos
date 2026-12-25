@@ -33,13 +33,11 @@ impl Store {
             tx.pragma_update("user_version", i64::try_from(n + 1).unwrap_or(0))?;
             tx.commit()?;
         }
-        Ok(Store {
-            conn: Mutex::new(conn),
-        })
+        Ok(Store::new(Mutex::new(conn)))
     }
 
     pub(super) fn db(&self) -> MutexGuard<'_, Connection> {
-        self.conn.lock().unwrap_or_else(PoisonError::into_inner)
+        self.conn().lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     // ── people ───────────────────────────────────────────────────────────

@@ -1,5 +1,7 @@
 //! The per-workspace stat cache: which files are known not to have changed.
 
+mod as_text;
+
 use super::byte_cursor::ByteCursor;
 use crate::error::Result;
 use crate::prelude::*;
@@ -8,12 +10,13 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(size, mtime_ns), copy(mode, blob), with(mode), build)]
 pub(crate) struct StatEntry {
-    pub(crate) size: u64,
-    pub(crate) mtime_ns: i128,
-    pub(crate) mode: Mode,
-    pub(crate) blob: ObjectId,
+    size: u64,
+    mtime_ns: i128,
+    mode: Mode,
+    blob: ObjectId,
 }
 
 /// The stat cache: per path, the stat and blob of the last scan, and
@@ -21,16 +24,17 @@ pub(crate) struct StatEntry {
 /// The tree lets a scan where every file hit skip rebuilding and
 /// rehashing the whole tree, and its file set stands in for the head's
 /// (no tree reads) when it equals the head's tree.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get(written_ns, entries), copy(tree), edit(entries), take(entries))]
 pub(crate) struct StatCache {
-    pub(crate) tree: Option<ObjectId>,
+    tree: Option<ObjectId>,
     /// When the file was written (ns since the epoch). An entry whose
     /// mtime is this close to it is "racily clean" (git's term): the
     /// file could have changed again within the same timestamp tick
     /// after it was read, so its stat proves nothing and it is read
     /// again.
-    pub(crate) written_ns: i128,
-    pub(crate) entries: BTreeMap<String, StatEntry>,
+    written_ns: i128,
+    entries: BTreeMap<String, StatEntry>,
 }
 
 /// How close to the cache's writing an mtime makes an entry racy: file
@@ -103,7 +107,7 @@ impl StatCacheFile for std::path::Path {
         match tree {
             Some(t) => {
                 out.push(1);
-                out.extend_from_slice(&t.0);
+                out.extend_from_slice(&t.bytes());
             }
             None => out.push(0),
         }
@@ -113,7 +117,7 @@ impl StatCacheFile for std::path::Path {
             out.extend_from_slice(&e.size.to_le_bytes());
             out.extend_from_slice(&e.mtime_ns.to_le_bytes());
             out.extend_from_slice(&e.mode.bits().to_le_bytes());
-            out.extend_from_slice(&e.blob.0);
+            out.extend_from_slice(&e.blob.bytes());
         }
         let tmp = self.with_extension("tmp");
         fs::write(&tmp, out)?;
@@ -132,7 +136,7 @@ impl StatCacheBytes for [u8] {
         let written_ns = i128::from_le_bytes(b.take_array::<16>()?);
         let tree = match b.take_array::<1>()?[0] {
             0 => None,
-            _ => Some(ObjectId(b.take_array::<32>()?)),
+            _ => Some(ObjectId::new(b.take_array::<32>()?)),
         };
         let mut entries = Vec::new();
         while !b.is_empty() {
@@ -141,7 +145,7 @@ impl StatCacheBytes for [u8] {
             let size = u64::from_le_bytes(b.take_array::<8>()?);
             let mtime_ns = i128::from_le_bytes(b.take_array::<16>()?);
             let mode = Mode::from_bits(u32::from_le_bytes(b.take_array::<4>()?)).ok()?;
-            let blob = ObjectId(b.take_array::<32>()?);
+            let blob = ObjectId::new(b.take_array::<32>()?);
             entries.push((
                 rel,
                 StatEntry {
@@ -164,36 +168,4 @@ impl StatCacheBytes for [u8] {
 
 pub(crate) trait StatCacheText {
     fn parse_stat_text(&self) -> StatCache;
-}
-
-impl StatCacheText for str {
-    fn parse_stat_text(&self) -> StatCache {
-        let mut out = StatCache::default();
-        for line in self.lines() {
-            let f: Vec<&str> = line.split('\t').collect();
-            if f.len() != 5 {
-                continue;
-            }
-            let (Ok(size), Ok(mtime), Ok(mode), Ok(blob)) = (
-                f[1].parse::<u64>(),
-                f[2].parse::<i128>(),
-                u32::from_str_radix(f[3], 8)
-                    .map_err(|_| ())
-                    .and_then(|b| Mode::from_bits(b).map_err(|_| ())),
-                ObjectId::from_hex(f[4]),
-            ) else {
-                continue;
-            };
-            out.entries.insert(
-                f[0].to_string(),
-                StatEntry {
-                    size,
-                    mtime_ns: mtime,
-                    mode,
-                    blob,
-                },
-            );
-        }
-        out
-    }
 }

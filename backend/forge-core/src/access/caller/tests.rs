@@ -3,52 +3,49 @@ use alloc::string::ToString;
 use alloc::vec;
 
 fn user(id: i64, login: &str) -> User {
-    User {
-        id,
-        login: login.to_string(),
-        full_name: String::new(),
-        email: String::new(),
-        is_admin: false,
-        created: String::new(),
-        is_bot: false,
-        matrix_id: None,
-    }
+    User::build()
+        .id(id)
+        .login(login.to_string())
+        .full_name(String::new())
+        .email(String::new())
+        .is_admin(false)
+        .created(String::new())
+        .is_bot(false)
+        .matrix_id(None)
+        .done()
 }
 
 fn remote(id: i64, login: &str) -> User {
-    User {
-        matrix_id: Some("@eva:kitchenbox.local".to_string()),
-        ..user(id, login)
-    }
+    user(id, login).with_matrix_id(Some("@eva:kitchenbox.local".to_string()))
 }
 
 fn repo(visibility: Visibility) -> Repo {
-    Repo {
-        id: 7,
-        owner_id: 1,
-        owner: "notshared".to_string(),
-        name: "r".to_string(),
-        description: String::new(),
-        private: visibility != Visibility::Public,
-        visibility,
-        default_branch: "main".to_string(),
-        fork_of: None,
-        created: String::new(),
-        updated: String::new(),
-        chat_room: None,
-    }
+    Repo::build()
+        .id(7)
+        .owner_id(1)
+        .owner("notshared".to_string())
+        .name("r".to_string())
+        .description(String::new())
+        .private(visibility != Visibility::Public)
+        .visibility(visibility)
+        .default_branch("main".to_string())
+        .fork_of(None)
+        .created(String::new())
+        .updated(String::new())
+        .chat_room(None)
+        .done()
 }
 
 fn token(scope: &str) -> Token {
-    Token {
-        id: 1,
-        user_id: 1,
-        name: "t".to_string(),
-        last_eight: String::new(),
-        scopes: vec![scope.to_string()],
-        created: String::new(),
-        last_used: None,
-    }
+    Token::build()
+        .id(1)
+        .user_id(1)
+        .name("t".to_string())
+        .last_eight(String::new())
+        .scopes(vec![scope.to_string()])
+        .created(String::new())
+        .last_used(None)
+        .done()
 }
 
 #[test]
@@ -80,10 +77,7 @@ fn permission_follows_ownership_shares_and_visibility() {
 #[test]
 fn a_share_is_looked_up_only_where_it_decides() {
     let repo = repo(Visibility::Private);
-    let boss = User {
-        is_admin: true,
-        ..user(3, "boss")
-    };
+    let boss = user(3, "boss").with_is_admin(true);
     assert_eq!(Caller::person(user(1, "notshared")).share_of(&repo), None);
     assert_eq!(Caller::person(boss).share_of(&repo), None);
     assert_eq!(Caller::nobody().share_of(&repo), None);
@@ -136,10 +130,10 @@ fn only_the_owner_of_a_namespace_makes_a_repository_by_pushing() {
 #[test]
 fn nobody_is_asked_who_they_are_and_a_person_is_told() {
     let jana = Caller::person(user(2, "jana"));
-    assert_eq!(Caller::nobody().finds_nothing().status, 401);
+    assert_eq!(Caller::nobody().finds_nothing().status(), 401);
     assert_eq!(jana.finds_nothing(), Refusal::missing("repository"));
-    assert_eq!(Caller::admin().finds_nothing().status, 404);
-    assert_eq!(Caller::nobody().falls_short(Permission::Read).status, 401);
-    assert_eq!(jana.falls_short(Permission::None).status, 404);
-    assert_eq!(jana.falls_short(Permission::Read).status, 403);
+    assert_eq!(Caller::admin().finds_nothing().status(), 404);
+    assert_eq!(Caller::nobody().falls_short(Permission::Read).status(), 401);
+    assert_eq!(jana.falls_short(Permission::None).status(), 404);
+    assert_eq!(jana.falls_short(Permission::Read).status(), 403);
 }

@@ -7,17 +7,18 @@ use serde_json::{json, Value};
 use crate::record::Record;
 
 /// A volume mounted on this box, which alone knows how its copies are.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(new)]
 pub struct Mounted<'a> {
-    pub at: String,
+    at: String,
     /// The boxes whose copies have every write.
-    pub current: &'a [String],
+    current: &'a [String],
 }
 
 impl Mounted<'_> {
     fn state(&self, record: &Record) -> &'static str {
         match self.current.len() {
-            all if all == record.boxes.len() => "ready",
+            all if all == record.boxes().len() => "ready",
             some if some >= record.majority() => "degraded",
             _ => "stalled",
         }
@@ -30,8 +31,8 @@ impl Record {
     pub fn shown(&self, name: &str, here: Option<&Mounted<'_>>) -> Value {
         let mut status = json!({
             "size": self.bytes(),
-            "copies": self.boxes.len(),
-            "boxes": self.boxes,
+            "copies": self.boxes().len(),
+            "boxes": self.boxes(),
             "state": here.map_or("ready", |here| here.state(self)),
         });
         if let Some(here) = here {

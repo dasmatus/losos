@@ -16,10 +16,11 @@ export enum PasskeyFailure {
 }
 
 export class PasskeyError extends Error {
-  readonly why: PasskeyFailure;
+  readonly #why: PasskeyFailure;
+  get why() { return this.#why; }
   constructor(why: PasskeyFailure, message: string = why) {
     super(message);
-    this.why = why;
+    this.#why = why;
   }
 }
 
@@ -31,7 +32,8 @@ export interface PasskeyPerson {
 
 export class ChatPasskey {
   /** How long a prompt waits for the person, in milliseconds. */
-  static readonly timeout = 120_000;
+  static readonly #timeout = 120_000;
+  static get timeout() { return ChatPasskey.#timeout; }
 
   /** Whether this page can ask for a passkey at all. */
   static available(): boolean {
@@ -84,7 +86,7 @@ export class ChatPasskey {
             { type: "public-key", alg: -257 },
           ],
           authenticatorSelection: { residentKey: "required", userVerification: "required" },
-          timeout: ChatPasskey.timeout,
+          timeout: ChatPasskey.#timeout,
           extensions: { prf: { eval: { first: salt } } },
         },
       });
@@ -109,7 +111,7 @@ export class ChatPasskey {
           challenge: crypto.getRandomValues(new Uint8Array(32)),
           allowCredentials: ids.map((id) => ({ type: "public-key" as const, id: id as Bytes })),
           userVerification: "required",
-          timeout: ChatPasskey.timeout,
+          timeout: ChatPasskey.#timeout,
           extensions: { prf: { evalByCredential: Object.fromEntries(choices.map((c) => [c.credentialId, { first: c.salt }])) } },
         },
       });

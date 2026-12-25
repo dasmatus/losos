@@ -12,26 +12,40 @@ import assert from './assert.ts';
 mock.module('react', () => ({ useEffect: () => undefined }));
 
 class FakeAudio {
-  static last: FakeAudio | undefined;
-  static nextPlay: Promise<void> = Promise.resolve();
-  static plays = 0;
-  loop = false;
-  currentTime = 1;
-  src: string;
-  paused = false;
+  static #last: FakeAudio | undefined;
+  static get last() { return FakeAudio.#last; }
+  static set last(value: FakeAudio | undefined) { FakeAudio.#last = value; }
+  static #nextPlay: Promise<void> = Promise.resolve();
+  static get nextPlay() { return FakeAudio.#nextPlay; }
+  static set nextPlay(value: Promise<void>) { FakeAudio.#nextPlay = value; }
+  static #plays = 0;
+  static get plays() { return FakeAudio.#plays; }
+  static set plays(value: number) { FakeAudio.#plays = value; }
+  #loop = false;
+  get loop() { return this.#loop; }
+  set loop(value: boolean) { this.#loop = value; }
+  #currentTime = 1;
+  get currentTime() { return this.#currentTime; }
+  set currentTime(value: number) { this.#currentTime = value; }
+  #src: string;
+  get src() { return this.#src; }
+  set src(value: string) { this.#src = value; }
+  #paused = false;
+  get paused() { return this.#paused; }
+  set paused(value: boolean) { this.#paused = value; }
 
   constructor(src: string) {
-    this.src = src;
-    FakeAudio.last = this;
+    this.#src = src;
+    FakeAudio.#last = this;
   }
 
   play(): Promise<void> {
-    FakeAudio.plays++;
-    return FakeAudio.nextPlay;
+    FakeAudio.#plays++;
+    return FakeAudio.#nextPlay;
   }
 
   pause(): void {
-    this.paused = true;
+    this.#paused = true;
   }
 }
 

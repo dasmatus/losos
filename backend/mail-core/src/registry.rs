@@ -28,9 +28,9 @@ impl<'wire> Registry<'wire> {
         let resp = self
             .transport
             .send(&Request::jmap(&login, &Calls::envelope(calls)))?;
-        if resp.status != 200 {
+        if resp.status() != 200 {
             tracing::warn!(
-                status = resp.status,
+                status = resp.status(),
                 "the mail server refused an account request"
             );
             return Err(Refused::odd("registry status"));
@@ -67,7 +67,7 @@ impl<'wire> Registry<'wire> {
     pub fn account_id(&self, name: &str, domain: &str) -> Result<String, Refused> {
         let login = Login::person(name, domain, self.secret.clone());
         let resp = self.transport.send(&Request::session(&login))?;
-        if resp.status != 200 {
+        if resp.status() != 200 {
             return Err(Refused::odd("/jmap/session"));
         }
         let session = resp.json("session JSON")?;

@@ -17,29 +17,26 @@ impl Fixture {
     fn new() -> Fixture {
         Fixture {
             name: Names::of_job("job-1"),
-            mounts: Mounts {
-                workspace: "/work/workspace".into(),
-                temp: "/work/temp".into(),
-                actions: "/work/actions".into(),
-                home: "/work/home".into(),
-                agent: "/work/agent".into(),
-            },
+            mounts: Mounts::build()
+                .workspace("/work/workspace".into())
+                .temp("/work/temp".into())
+                .actions("/work/actions".into())
+                .home("/work/home".into())
+                .agent("/work/agent".into())
+                .done(),
             inside: Inside::container(),
-            limits: Limits {
-                memory: "2g".into(),
-                cpus: "1.5".into(),
-            },
+            limits: Limits::new("2g".into(), "1.5".into()),
         }
     }
 
     fn project(&self, store: bool) -> Project<'_> {
-        Project {
-            name: &self.name,
-            mounts: &self.mounts,
-            inside: &self.inside,
-            limits: &self.limits,
-            store,
-        }
+        Project::build()
+            .name(&self.name)
+            .mounts(&self.mounts)
+            .inside(&self.inside)
+            .limits(&self.limits)
+            .store(store)
+            .done()
     }
 }
 
@@ -77,11 +74,12 @@ fn the_job_and_its_services_share_a_network() {
         },
         "nothing": { "image": "" }
     });
-    let spec = JobSpec {
-        image: "localhost/losos-ci-base:abc",
-        container: &json!({ "env": { "CI": true } }),
-        services: &services,
-    };
+    let container = json!({ "env": { "CI": true } });
+    let spec = JobSpec::build()
+        .image("localhost/losos-ci-base:abc")
+        .container(&container)
+        .services(&services)
+        .done();
     let compose = fixture.project(false).job(&spec, &mut |_| {});
     let name = &fixture.name;
     assert_eq!(compose["name"], json!(name));
@@ -121,23 +119,26 @@ fn an_action_runs_in_the_job_s_network_without_its_path() {
     ]
     .into_iter()
     .collect();
-    let exec = Exec {
-        argv: &["hi".into()],
-        env: &env,
-        cwd: "/github/workspace",
-        timeout: Duration::from_secs(1),
-    };
-    let build = Build {
-        tag: "localhost/a1".into(),
-        context: "/work/actions/x".into(),
-        dockerfile: "Dockerfile".into(),
-    };
-    let run = |image| ActionRun {
-        container: "lci-1-a1",
-        image,
-        entrypoint: Some(""),
-        build: Some(&build),
-        log_file: "/work/lci/a1.log",
+    let argv = ["hi".into()];
+    let exec = Exec::build()
+        .argv(&argv)
+        .env(&env)
+        .cwd("/github/workspace")
+        .timeout(Duration::from_secs(1))
+        .done();
+    let build = Build::build()
+        .tag("localhost/a1".into())
+        .context("/work/actions/x".into())
+        .dockerfile("Dockerfile".into())
+        .done();
+    let run = |image| {
+        ActionRun::build()
+            .container("lci-1-a1")
+            .image(image)
+            .entrypoint(Some(""))
+            .build(Some(&build))
+            .log_file("/work/lci/a1.log")
+            .done()
     };
     let compose = fixture.project(true).action(&run("localhost/a1"), &exec);
     let action = &compose["services"]["action"];

@@ -25,11 +25,11 @@ impl Oauth {
             .token(&digest)
             .map_err(|e| Problem::logged(&e))?;
         let Some(row) = row else { return Ok(()) };
-        if row.client != client_id {
+        if *row.client() != client_id {
             return Err(Problem::UnauthorizedClient);
         }
-        let ended = match row.kind {
-            Opaque::Refresh => self.grants.end_grant(&row.grant_id),
+        let ended = match row.kind() {
+            Opaque::Refresh => self.grants.end_grant(row.grant_id()),
             Opaque::Access | Opaque::Device => self.grants.end_token(&digest),
         };
         ended.map(|_| ()).map_err(|e| Problem::logged(&e))
@@ -57,9 +57,9 @@ impl Oauth {
             return false;
         };
         self.clients.get(&id).is_some_and(|client| {
-            client.introspect
+            client.introspect()
                 && client
-                    .secret
+                    .secret()
                     .as_ref()
                     .is_some_and(|digest| digest.matches(&secret, &crate::ring_crypto::RingCrypto))
         })
@@ -84,32 +84,34 @@ impl Oauth {
             .token(&Opaque::digest(token))
             .map_err(|e| Problem::logged(&e))?;
         let live = row.filter(|row| {
-            row.kind == Opaque::Access && now < row.expires && row.host.eq_ignore_ascii_case(host)
+            row.kind() == Opaque::Access
+                && now < row.expires()
+                && row.host().eq_ignore_ascii_case(host)
         });
         let Some(row) = live else {
             return Ok(json!({ "active": false }));
         };
-        if self.holder(&row.name).is_none() {
-            if let Err(e) = self.grants.end_person(&row.name) {
+        if self.holder(row.name()).is_none() {
+            if let Err(e) = self.grants.end_person(row.name()) {
                 tracing::error!(error = %e, "ending a held person's tokens");
             }
             return Ok(json!({ "active": false }));
         }
         if !self.still_held(&row) {
-            if let Err(e) = self.grants.end_grant(&row.grant_id) {
+            if let Err(e) = self.grants.end_grant(row.grant_id()) {
                 tracing::error!(error = %e, "ending an old grant");
             }
             return Ok(json!({ "active": false }));
         }
         Ok(json!({
             "active": true,
-            "client_id": row.client,
-            "username": row.name,
-            "scope": row.scope,
+            "client_id": row.client(),
+            "username": row.name(),
+            "scope": row.scope(),
             "token_type": "Bearer",
-            "exp": row.expires,
-            "iat": row.issued,
-            "aud": [row.client],
+            "exp": row.expires(),
+            "iat": row.issued(),
+            "aud": [row.client()],
         }))
     }
 }

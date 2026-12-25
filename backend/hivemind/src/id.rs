@@ -21,8 +21,9 @@ impl Purpose {
 }
 
 /// The id of one object: 32 bytes of keyed BLAKE3 over its plaintext.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ObjectId(pub [u8; 32]);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, losos_fields::Fields)]
+#[fields(names(bytes), copy, new)]
+pub struct ObjectId([u8; 32]);
 
 /// A person's master key, made on their home box. Never stored on a
 /// standby: it arrives there only for the length of a session.

@@ -25,25 +25,26 @@ impl<Port: Link> Quorum<Port> {
     /// Another box has it mounted, or no majority is in reach. The copies
     /// that gave their promise by then are free for the next one.
     pub async fn open(record: Record, me: &str, ports: Vec<Arc<Port>>) -> anyhow::Result<Self> {
-        let slots = ports.into_iter().map(|port| Slot {
-            port,
-            in_step: Step::default(),
-        });
-        let mut quorum = Self {
-            claim: Claim::new(Holder {
-                name: record.name.clone(),
-                id: record.id.clone(),
-                writer: me.to_string(),
-                epoch: 0,
-            }),
-            slots: slots.collect(),
-            version: crate::block::Version::default(),
-            pending: None,
-            dirty: alloc::collections::BTreeMap::new(),
-            over: Arc::new(AtomicBool::new(false)),
-            turns: AtomicU64::new(1),
-            record,
-        };
+        let slots = ports
+            .into_iter()
+            .map(|port| Slot::new(port, Step::default()));
+        let mut quorum = Self::build()
+            .claim(Claim::new(
+                Holder::build()
+                    .name(record.name().clone())
+                    .id(record.id().clone())
+                    .writer(me.to_string())
+                    .epoch(0)
+                    .done(),
+            ))
+            .slots(slots.collect())
+            .version(crate::block::Version::default())
+            .pending(None)
+            .dirty(alloc::collections::BTreeMap::new())
+            .over(Arc::new(AtomicBool::new(false)))
+            .turns(AtomicU64::new(1))
+            .record(record)
+            .done();
         if let Err(error) = quorum.take_over().await {
             quorum.withdraw().await;
             return Err(error);
@@ -52,26 +53,27 @@ impl<Port: Link> Quorum<Port> {
     }
 
     async fn take_over(&mut self) -> anyhow::Result<()> {
-        let (majority, all) = (self.record.majority(), self.slots.len());
-        let me = self.claim.get().writer;
-        let states = join_all(self.slots.iter().map(|slot| self.look(&slot.port))).await;
+        let (majority, all) = (self.record().majority(), self.slots().len());
+        let holder = self.claim().get();
+        let me = holder.writer();
+        let states = join_all(self.slots().iter().map(|slot| self.look(slot.port()))).await;
         let there: Vec<&State> = states.iter().flatten().collect();
         let answered = there.len();
         ensure!(
             answered >= majority,
             "{answered} of {all} copies are in reach, {majority} are needed"
         );
-        let writers = there.iter().filter_map(|state| state.writer.as_ref());
-        if let Some(writer) = writers.into_iter().find(|name| **name != me) {
+        let writers = there.iter().filter_map(|state| state.writer().as_ref());
+        if let Some(writer) = writers.into_iter().find(|name| *name != me) {
             bail!("{writer} has it mounted");
         }
-        let newest = there.iter().map(|state| state.epoch).max();
-        self.claim.raise(newest.unwrap_or_default() + 1);
+        let newest = there.iter().map(|state| state.epoch()).max();
+        self.claim().raise(newest.unwrap_or_default() + 1);
 
-        let volume = &self.claim.get();
-        let promises = self.slots.iter().zip(&states).map(|(slot, state)| async {
-            let over = state.as_ref()?.epoch;
-            Self::promise(&slot.port, volume, over).await
+        let volume = &self.claim().get();
+        let promises = self.slots().iter().zip(&states).map(|(slot, state)| async {
+            let over = state.as_ref()?.epoch();
+            Self::promise(slot.port(), volume, over).await
         });
         let versions = join_all(promises).await;
         let given = versions.iter().flatten().count();
@@ -79,9 +81,9 @@ impl<Port: Link> Quorum<Port> {
             given >= majority,
             "{given} of {all} copies gave their promise, {majority} are needed"
         );
-        self.version = versions.iter().flatten().max().copied().unwrap_or_default();
-        for (slot, version) in self.slots.iter().zip(versions) {
-            slot.in_step.set(version == Some(self.version));
+        self.set_version(versions.iter().flatten().max().copied().unwrap_or_default());
+        for (slot, version) in self.slots().iter().zip(versions) {
+            slot.in_step().set(version == Some(self.version()));
         }
         if self.in_step() < majority {
             self.rejoin_all().await;
@@ -99,10 +101,10 @@ impl<Port: Link> Quorum<Port> {
 
     /// Give back every promise: no copy waits for a writer that never was.
     async fn withdraw(&self) {
-        let volume = &self.claim.get();
-        join_all(self.slots.iter().map(|slot| async {
+        let volume = &self.claim().get();
+        join_all(self.slots().iter().map(|slot| async {
             let volume = volume.clone();
-            let _ = slot.port.ask_soon(Request::Release { volume }).await;
+            let _ = slot.port().ask_soon(Request::Release { volume }).await;
         }))
         .await;
     }
@@ -114,7 +116,7 @@ impl<Port: Link> Quorum<Port> {
             .ask_soon(Request::Promise { volume, over })
             .await
             .ok()?
-            .head
+            .into_head()
         {
             Reply::Done { version } => Some(version),
             _ => None,

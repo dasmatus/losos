@@ -11,8 +11,11 @@
 //! start, when lososd makes the owner, or when they first sign in — moves
 //! it under their name and records them as owner and administrator.
 
+mod kept_state;
+
 use super::db::Visibility;
 use super::server::State;
+use kept_state::KeptState;
 use losos_forge_core::seed::{Record, Stamp, Status, Upstream};
 use on_disk::OnDisk;
 use std::path::{Path, PathBuf};
@@ -44,43 +47,45 @@ fn address() -> Option<String> {
 fn ensure_from(state: &State, url: &str) {
     if let Err(e) = ensure_inner(state, url) {
         tracing::warn!(error = %e, "could not seed dasmatus/losos");
-        let mut rec = load(state).unwrap_or_else(|| Record::fresh(url));
-        rec.error = Some(e.to_string());
-        let _ = save(state, &rec);
+        let mut rec = KeptState::load(state).unwrap_or_else(|| Record::fresh(url));
+        rec.set_error(Some(e.to_string()));
+        let _ = KeptState::save(state, &rec);
     }
 }
 
 fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
     let name = Upstream::repo_name();
-    let mut rec = load(state).unwrap_or_else(|| Record::fresh(url));
+    let mut rec = KeptState::load(state).unwrap_or_else(|| Record::fresh(url));
     rec.aim(url);
 
     if let Some(owner) = rec.given_to() {
-        if state.store.repo(owner, name)?.is_some() {
+        if state.store().repo(owner, name)?.is_some() {
             rec.landed();
-            return save(state, &rec);
+            return KeptState::save(state, &rec);
         }
     }
-    rec.assigned = false;
+    rec.set_assigned(false);
 
-    let owner = state.store.first_local_user()?;
-    let place = OnDisk {
-        state,
-        pending: pending_path(state),
-        dest: owner
-            .as_ref()
-            .map(|user| state.config.repo_path(&user.login, name)),
-    };
+    let owner = state.store().first_local_user()?;
+    let place = OnDisk::build()
+        .state(state)
+        .pending(pending_path(state))
+        .dest(
+            owner
+                .as_ref()
+                .map(|user| state.config().repo_path(user.login(), name)),
+        )
+        .done();
     if let Some(missing) = place.copies().missing() {
         place.fetch(url, missing)?;
         rec.landed();
-        save(state, &rec)?;
+        KeptState::save(state, &rec)?;
     }
-    rec.cloned = true;
+    rec.set_cloned(true);
 
-    let (Some(user), Some(dest)) = (owner, place.dest.as_deref()) else {
+    let (Some(user), Some(dest)) = (owner, place.dest().as_deref()) else {
         rec.wait();
-        return save(state, &rec);
+        return KeptState::save(state, &rec);
     };
 
     if place.copies().moves_in() {
@@ -90,11 +95,11 @@ fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
         anyhow::bail!("the seed clone is missing");
     }
 
-    let repo = if let Some(repo) = state.store.repo(&user.login, name)? {
+    let repo = if let Some(repo) = state.store().repo(user.login(), name)? {
         repo
     } else {
-        let repo = state.store.create_repo(
-            user.id,
+        let repo = state.store().create_repo(
+            user.id(),
             name,
             Upstream::description(),
             Visibility::Private,
@@ -102,15 +107,15 @@ fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
             None,
         )?;
         let _ = super::server::clear_hooks(dest);
-        let _ = state.git.configure(dest);
+        let _ = state.git().configure(dest);
         repo
     };
-    let _ = state.git.set_origin(dest, url);
-    rec.give(&user.login);
-    save(state, &rec)?;
+    let _ = state.git().set_origin(dest, url);
+    rec.give(user.login());
+    KeptState::save(state, &rec)?;
     tracing::info!(
-        owner = user.login.as_str(),
-        repo = repo.name.as_str(),
+        owner = user.login().as_str(),
+        repo = repo.name().as_str(),
         "dasmatus/losos is on LosOS Repos"
     );
     Ok(())
@@ -118,36 +123,22 @@ fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
 
 /// The seed as the pages show it, including a missing clone.
 pub fn status(state: &State) -> Status {
-    let rec = load(state).unwrap_or_else(|| Record::fresh(&upstream()));
+    let rec = KeptState::load(state).unwrap_or_else(|| Record::fresh(&upstream()));
     let dir = rec
-        .owner
+        .owner()
         .as_deref()
-        .map(|o| state.config.repo_path(o, &rec.name))
+        .map(|o| state.config().repo_path(o, rec.name()))
         .filter(|p| cloned(p))
         .unwrap_or_else(|| pending_path(state));
     let origin = if cloned(&dir) {
-        state.git.origin_url(&dir).or_else(|| Some(rec.url.clone()))
+        state
+            .git()
+            .origin_url(&dir)
+            .or_else(|| Some(rec.url().clone()))
     } else {
         None
     };
     Status::of(rec, origin, fetched_at(&dir))
-}
-
-/// The seed repository, when it has been given to someone.
-#[cfg(test)]
-pub(crate) fn assigned_repo(
-    state: &State,
-) -> anyhow::Result<Option<(super::db::User, super::db::Repo)>> {
-    let Some(rec) = load(state) else {
-        return Ok(None);
-    };
-    let Some(login) = rec.owner else {
-        return Ok(None);
-    };
-    let Some(user) = state.store.user(&login)? else {
-        return Ok(None);
-    };
-    Ok(state.store.repo(&login, &rec.name)?.map(|r| (user, r)))
 }
 
 fn upstream() -> String {
@@ -155,11 +146,11 @@ fn upstream() -> String {
 }
 
 fn pending_path(state: &State) -> PathBuf {
-    state.config.state_dir.join("seed").join("losos.git")
+    state.config().state_dir.join("seed").join("losos.git")
 }
 
 fn record_path(state: &State) -> PathBuf {
-    state.config.state_dir.join("seed.json")
+    state.config().state_dir.join("seed.json")
 }
 
 fn cloned(path: &Path) -> bool {
@@ -167,7 +158,7 @@ fn cloned(path: &Path) -> bool {
 }
 
 fn default_branch(state: &State, repo: &Path) -> String {
-    let head = state.git.run(repo, &["symbolic-ref", "--short", "HEAD"]);
+    let head = state.git().run(repo, &["symbolic-ref", "--short", "HEAD"]);
     Upstream::default_branch(head.ok().as_deref())
 }
 
@@ -180,19 +171,6 @@ fn fetched_at(repo: &Path) -> Option<String> {
         .ok()?
         .as_secs();
     Some(Stamp::from_unix(secs))
-}
-
-fn load(state: &State) -> Option<Record> {
-    let text = std::fs::read_to_string(record_path(state)).ok()?;
-    serde_json::from_str(&text).ok()
-}
-
-fn save(state: &State, rec: &Record) -> anyhow::Result<()> {
-    if let Some(parent) = record_path(state).parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(record_path(state), serde_json::to_vec_pretty(rec)?)?;
-    Ok(())
 }
 
 #[cfg(test)]

@@ -68,7 +68,7 @@ async fn main() -> ExitCode {
     let index = match Index::open(&state.join("index.db")).await {
         Ok(i) => i,
         Err(e) => {
-            eprintln!("<2>hivemind: the index does not open: {}", e.0);
+            eprintln!("<2>hivemind: the index does not open: {}", e.value());
             return ExitCode::FAILURE;
         }
     };
@@ -94,18 +94,20 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let service = Arc::new(Service {
-        me: Service::writer_id(&signer.public()),
-        name,
-        url,
-        signer,
-        index,
-        objects: state.join("objects"),
-        pairing: Pairing::default(),
-        standby: Config::var("LOSOS_HIVEMIND_STANDBY", "0") == "1",
-        shelf,
-    });
-    if let Some(shelf) = service.shelf.clone() {
+    let service = Arc::new(
+        Service::build()
+            .me(Service::writer_id(&signer.public()))
+            .name(name)
+            .url(url)
+            .signer(signer)
+            .index(index)
+            .objects(state.join("objects"))
+            .pairing(Pairing::default())
+            .standby(Config::var("LOSOS_HIVEMIND_STANDBY", "0") == "1")
+            .shelf(shelf)
+            .done(),
+    );
+    if let Some(shelf) = service.shelf().clone() {
         tokio::spawn(Service::move_volumes(shelf));
     }
     if let Some(volumes) = volumes {

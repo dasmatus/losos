@@ -11,28 +11,31 @@ use super::{Answer, Fault, Kind, Mistakes, Request, Streamed};
 
 /// An app's source through the JSX compiler: the script, when it compiles,
 /// and what was found wrong.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(new)]
 pub struct Compiled {
-    pub code: Option<String>,
-    pub problems: Vec<String>,
+    code: Option<String>,
+    problems: Vec<String>,
 }
 
 /// What an answer makes: its files, the app compiled when it is one, and
 /// what the checks found wrong with it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(files, code), take(files, code))]
 pub struct Work {
-    pub files: Vec<WidgetFile>,
-    pub code: Option<String>,
-    pub problems: Vec<String>,
+    files: Vec<WidgetFile>,
+    code: Option<String>,
+    problems: Vec<String>,
 }
 
 /// One answer, read and checked.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(made))]
 pub struct Attempt {
-    pub answer: Streamed,
-    pub parsed: Answer,
+    answer: Streamed,
+    parsed: Answer,
     /// What it makes, or why it makes nothing.
-    pub made: Result<Work, Fault>,
+    made: Result<Work, Fault>,
 }
 
 impl Attempt {
@@ -44,7 +47,7 @@ impl Attempt {
         name_chars: usize,
         compile: impl FnOnce(&str) -> Compiled,
     ) -> Attempt {
-        let parsed = Answer::parse(&answer.text, kind, name_chars);
+        let parsed = Answer::parse(answer.text(), kind, name_chars);
         let made = match kind {
             Kind::Widget => parsed.widget().map(|files| {
                 let problems = Mistakes::of(&files);
@@ -55,7 +58,7 @@ impl Attempt {
                 }
             }),
             Kind::App => parsed.app().map(|file| {
-                let checked = compile(&file.content);
+                let checked = compile(file.content());
                 Work {
                     files: vec![file],
                     code: checked.code,
@@ -75,17 +78,17 @@ impl Attempt {
     #[must_use]
     pub fn findings(&self, req: &Request) -> Vec<String> {
         match &self.made {
-            _ if self.answer.looped => Vec::new(),
+            _ if self.answer.looped() => Vec::new(),
             Ok(work) => {
                 let mut found = work.problems.clone();
                 let text: String = work
                     .files
                     .iter()
-                    .map(|file| file.content.as_str())
+                    .map(|file| file.content().as_str())
                     .collect::<Vec<_>>()
                     .join("\n");
-                if let Some(example) = req.kind.copied_example(&text, &req.prompt) {
-                    found.push(req.kind.example_note(&example));
+                if let Some(example) = req.kind().copied_example(&text, req.prompt()) {
+                    found.push(req.kind().example_note(&example));
                 }
                 found
             }
@@ -97,7 +100,7 @@ impl Attempt {
     /// The compiled app the page is asked to try: one that passed the check.
     #[must_use]
     pub fn to_try(&self, findings: &[String]) -> Option<&str> {
-        let passed = findings.is_empty() && !self.answer.looped;
+        let passed = findings.is_empty() && !self.answer.looped();
         self.made
             .as_ref()
             .ok()
@@ -113,7 +116,7 @@ impl Attempt {
                 let is_app = work
                     .files
                     .iter()
-                    .any(|file| file.name == Kind::App.source_file());
+                    .any(|file| *file.name() == Kind::App.source_file());
                 (true, work.code.is_some() || !is_app)
             }
             Err(_) => (false, false),

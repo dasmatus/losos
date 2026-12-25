@@ -17,6 +17,7 @@ use alloc::{format, vec::Vec};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+mod counters;
 mod ring;
 pub use ring::Ring;
 
@@ -27,12 +28,12 @@ pub const KEEP: usize = 61;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Counters {
     /// Answers by class, 1xx to 5xx.
-    pub codes: [f64; 5],
-    pub bytes_in: f64,
-    pub bytes_out: f64,
+    codes: [f64; 5],
+    bytes_in: f64,
+    bytes_out: f64,
     /// Answer times as Prometheus keeps them: requests at or under each
     /// bound, the bound as Traefik wrote it (`0.1`, `+Inf`).
-    pub buckets: BTreeMap<String, f64>,
+    buckets: BTreeMap<String, f64>,
 }
 
 fn grown(now: f64, before: f64) -> f64 {
@@ -43,102 +44,18 @@ fn grown(now: f64, before: f64) -> f64 {
     }
 }
 
-impl Counters {
-    /// A whole, non-negative `value` as `u64`, as `as` would: NaN is 0, and
-    /// anything past `u64::MAX` (infinity too) is `u64::MAX`.
-    fn integer(value: f64) -> u64 {
-        if value.is_nan() || value <= 0.0 {
-            return 0;
-        }
-        format!("{:.0}", value.trunc()).parse().unwrap_or(u64::MAX)
-    }
-
-    #[must_use]
-    pub fn requests(&self) -> f64 {
-        self.codes.iter().sum()
-    }
-
-    /// What was added since `before`.
-    #[must_use]
-    pub fn since(&self, before: &Counters) -> Counters {
-        let mut codes = [0.0; 5];
-        for (i, c) in codes.iter_mut().enumerate() {
-            *c = grown(self.codes[i], before.codes[i]);
-        }
-        Counters {
-            codes,
-            bytes_in: grown(self.bytes_in, before.bytes_in),
-            bytes_out: grown(self.bytes_out, before.bytes_out),
-            buckets: self
-                .buckets
-                .iter()
-                .map(|(le, n)| {
-                    (
-                        le.clone(),
-                        grown(*n, before.buckets.get(le).copied().unwrap_or(0.0)),
-                    )
-                })
-                .collect(),
-        }
-    }
-
-    /// The 95th percentile answer time in milliseconds, read off the
-    /// buckets the way Prometheus' `histogram_quantile` does: linearly
-    /// inside the bucket the rank falls in. None with no requests.
-    #[must_use]
-    pub fn p95_ms(&self) -> Option<f64> {
-        let mut bounds: Vec<(f64, f64)> = self
-            .buckets
-            .iter()
-            .filter_map(|(le, n)| {
-                let le = if le == "+Inf" {
-                    f64::INFINITY
-                } else {
-                    le.parse().ok()?
-                };
-                Some((le, *n))
-            })
-            .collect();
-        bounds.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let total = bounds.last()?.1;
-        if total <= 0.0 {
-            return None;
-        }
-        let rank = 0.95 * total;
-        let (mut lower, mut below) = (0.0_f64, 0.0_f64);
-        for (le, count) in bounds {
-            if count >= rank {
-                if le.is_infinite() {
-                    // Slower than every bound: the last bound is all that is known.
-                    return Some((lower * 1000.0).round());
-                }
-                let inside = count - below;
-                let share = if inside > 0.0 {
-                    (rank - below) / inside
-                } else {
-                    1.0
-                };
-                return Some(((lower + (le - lower) * share) * 1000.0).round());
-            }
-            lower = le;
-            below = count;
-        }
-        None
-    }
-}
-
 /// Every counter at one moment.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Snapshot {
     /// Seconds since the epoch.
-    pub at: u64,
+    at: u64,
     /// When Traefik started, seconds since the epoch.
-    pub started: Option<u64>,
+    started: Option<u64>,
     /// Every app port together.
-    pub total: Counters,
+    total: Counters,
     /// By app, its name without `app-` and the provider.
-    pub apps: BTreeMap<String, Counters>,
-    pub open_connections: f64,
+    apps: BTreeMap<String, Counters>,
+    open_connections: f64,
 }
 
 /// The app a router serves: `app-notes@file` is `notes`.
@@ -157,13 +74,13 @@ fn add(c: &mut Counters, s: &Sample, kind: &str) {
     match kind {
         "requests_total" => {
             if let Some(i) = class(s.label("code")) {
-                c.codes[i] += s.value;
+                c.codes[i] += s.value();
             }
         }
-        "requests_bytes_total" => c.bytes_in += s.value,
-        "responses_bytes_total" => c.bytes_out += s.value,
+        "requests_bytes_total" => c.bytes_in += s.value(),
+        "responses_bytes_total" => c.bytes_out += s.value(),
         "request_duration_seconds_bucket" => {
-            *c.buckets.entry(s.label("le").to_string()).or_insert(0.0) += s.value;
+            *c.buckets.entry(s.label("le").to_string()).or_insert(0.0) += s.value();
         }
         _ => {}
     }
@@ -177,19 +94,20 @@ pub fn snapshot(samples: &[Sample], at: u64) -> Snapshot {
         ..Snapshot::default()
     };
     for s in samples {
-        if s.name == "process_start_time_seconds" && s.value.is_finite() && s.value > 0.0 {
-            snap.started = Some(Counters::integer(s.value));
-        } else if let Some(kind) = s.name.strip_prefix("traefik_entrypoint_") {
+        if *s.name() == "process_start_time_seconds" && s.value().is_finite() && s.value() > 0.0 {
+            snap.started = Some(Counters::integer(s.value()));
+        } else if let Some(kind) = s.name().strip_prefix("traefik_entrypoint_") {
             if s.label("entrypoint").starts_with("port-") {
                 add(&mut snap.total, s, kind);
             }
-        } else if let Some(kind) = s.name.strip_prefix("traefik_router_") {
+        } else if let Some(kind) = s.name().strip_prefix("traefik_router_") {
             if let Some(app) = app_of(s.label("router")) {
                 add(snap.apps.entry(app.to_string()).or_default(), s, kind);
             }
-        } else if s.name == "traefik_open_connections" && s.label("entrypoint").starts_with("port-")
+        } else if *s.name() == "traefik_open_connections"
+            && s.label("entrypoint").starts_with("port-")
         {
-            snap.open_connections += s.value;
+            snap.open_connections += s.value();
         }
     }
     snap
@@ -244,7 +162,7 @@ pub fn report(live: &Snapshot, ring: &Ring, ports: &BTreeMap<String, u16>) -> Va
     let t = &live.total;
     let mut per_minute = Vec::new();
     // The live sample closes the newest minute when it is a minute on.
-    let mut samples: Vec<&Snapshot> = ring.samples.iter().collect();
+    let mut samples: Vec<&Snapshot> = ring.samples().iter().collect();
     if samples.last().is_none_or(|last| live.at >= last.at + 60) {
         samples.push(live);
     }

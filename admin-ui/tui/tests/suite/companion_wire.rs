@@ -14,10 +14,12 @@ use crate::common::Client;
 type Asked = (String, Option<String>);
 
 /// A box that answers each question with `answers`' next, then the last one.
+#[derive(losos_fields::Fields)]
+#[fields(get(client))]
 pub(crate) struct Bare {
     url: String,
     asked: Arc<Mutex<Vec<Asked>>>,
-    pub(crate) client: Client,
+    client: Client,
     keychain: Arc<MemoryKeychain>,
     home: tempfile::TempDir,
 }
@@ -75,30 +77,30 @@ impl Bare {
 
     /// The companion's sign-in as an earlier install left it.
     fn companion(&self) -> Companion {
-        Companion {
-            url: self.url.clone(),
-            tls_pin: None,
-            access_token: "kept".into(),
-            expires_at: 9_999_999_999,
-            refresh_token: "kept too".into(),
-        }
+        Companion::build()
+            .url(self.url.clone())
+            .tls_pin(None)
+            .access_token("kept".into())
+            .expires_at(9_999_999_999)
+            .refresh_token("kept too".into())
+            .done()
     }
 
     /// The terminal's own record of the box, so an install does not ask.
     fn known(&self) {
-        let record = HostRecord {
-            url: self.url.clone(),
-            kind: HostKind::Box,
-            fingerprint: String::new(),
-            public_key: String::new(),
-            token: String::new(),
-            key_fingerprint: String::new(),
-            tls_pin: None,
-            edge_url: None,
-            access_token: None,
-            refresh_token: None,
-            expires_at: None,
-        };
+        let record = HostRecord::build()
+            .url(self.url.clone())
+            .kind(HostKind::Box)
+            .fingerprint(String::new())
+            .public_key(String::new())
+            .token(String::new())
+            .key_fingerprint(String::new())
+            .tls_pin(None)
+            .edge_url(None)
+            .access_token(None)
+            .refresh_token(None)
+            .expires_at(None)
+            .done();
         Vault::new(self.keychain.clone()).put_host(&record).unwrap();
     }
 }
@@ -123,8 +125,8 @@ fn a_destructive_tool_carries_its_confirmation_to_the_box() {
     let run = bare
         .client
         .run(&["mcp", "--host", &bare.url], &format!("{call}\n"));
-    assert_eq!(run.code, 0, "{}", run.err);
-    assert!(run.out.contains(r#""isError":false"#), "{}", run.out);
+    assert_eq!(run.code(), 0, "{}", *run.err());
+    assert!(run.out().contains(r#""isError":false"#), "{}", run.out());
 
     let asked = bare.asked.lock().unwrap();
     assert_eq!(asked.len(), 2);
@@ -139,8 +141,8 @@ fn an_older_box_does_not_cost_the_companion_its_sign_in() {
     let bare = Bare::new(vec![(404, json!({ "error": "not found" }))]);
     bare.known();
     let run = bare.client.run(&["agents", "install", "zed", "--yes"], "");
-    assert_eq!(run.code, 1, "{}", run.out);
-    assert!(run.err.contains("older than this losos"), "{}", run.err);
+    assert_eq!(run.code(), 1, "{}", *run.out());
+    assert!(run.err().contains("older than this losos"), "{}", run.err());
     let kept = companion::get(bare.keychain.as_ref(), &bare.url).unwrap();
     assert_eq!(kept, Some(bare.companion()));
     assert_eq!(bare.asked.lock().unwrap().len(), 1, "no sign-in was begun");

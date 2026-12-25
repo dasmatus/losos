@@ -39,9 +39,9 @@ pub(crate) struct Mirror<'a> {
 /// What a run did, for the caller's log line.
 #[derive(Debug, Default)]
 pub(crate) struct Report {
-    pub refs: usize,
-    pub objects: usize,
-    pub refs_changed: usize,
+    refs: usize,
+    objects: usize,
+    refs_changed: usize,
 }
 
 impl Report {

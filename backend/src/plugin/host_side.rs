@@ -5,9 +5,11 @@
 /// What the plugin host asks of this daemon: the section check a
 /// dispatched call goes through, and this daemon's own routes for one no
 /// plugin answers.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(crate) struct PluginHost {
-    pub(crate) port: u16,
-    pub(crate) token: String,
+    port: u16,
+    token: String,
 }
 
 impl crate::plugin::Host for PluginHost {
@@ -42,12 +44,12 @@ impl PluginHost {
             P::Edge if crate::sections::edge_allows(method, section) => Ok(()),
             P::Edge => Err("the edge may not use this part of the box".to_string()),
             P::Person(p) => {
-                let person = crate::people::Person {
-                    name: p.name.clone(),
-                    display_name: p.display_name.clone(),
-                    groups: p.groups.clone(),
-                };
-                let locked = person.groups.iter().any(|g| g == crate::people::LOCKED);
+                let person = crate::people::Person::build()
+                    .name(p.name.clone())
+                    .display_name(p.display_name.clone())
+                    .groups(p.groups.clone())
+                    .done();
+                let locked = person.groups().iter().any(|g| g == crate::people::LOCKED);
                 if locked && !matches!(section, "account" | "signed-in" | "public") {
                     return Err("finish what LosOS Login asks of your account first".to_string());
                 }
@@ -90,26 +92,29 @@ impl PluginHost {
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
             .map(|(_, v)| v.as_str());
-        let hop = crate::access::Hop {
-            port,
-            admin_token: credential,
-            remote: &request.caller.remote,
-            person,
-            passed: &[],
-            terminal: false,
-        };
-        match hop.send(&crate::access::RawCall {
-            method: &request.method,
-            path: &path,
-            content_type,
-            payload: &request.body,
-        }) {
+        let hop = crate::access::Hop::build()
+            .port(port)
+            .admin_token(credential)
+            .remote(&request.caller.remote)
+            .person(person)
+            .passed(&[])
+            .terminal(false)
+            .done();
+        match hop.send(
+            &crate::access::RawCall::build()
+                .method(&request.method)
+                .path(&path)
+                .content_type(content_type)
+                .payload(&request.body)
+                .done(),
+        ) {
             Ok(answer) => Response {
-                status: answer.status,
+                status: answer.status(),
                 headers: answer
-                    .content_type
+                    .content_type()
+                    .clone()
                     .map_or_default(|v| vec![("content-type".to_string(), v)]),
-                body: answer.body,
+                body: answer.into_body(),
             },
             Err(e) => {
                 tracing::error!(error = %e, path = %request.path, "a plugin's call to the host failed");

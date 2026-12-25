@@ -47,7 +47,7 @@ impl Open {
             let turn = Beside::of(path).folder()?;
             turn.lock()?;
             Beside::of(path).give_back()?;
-            let tables = Idle(path).hold(self.patience())?;
+            let tables = Idle::new(path).hold(self.patience())?;
             Kept::keep(&tables, path)?;
             drop((tables, turn));
             let look = Self::new().read_only().wait(self.patience());
@@ -65,7 +65,7 @@ impl Open {
     fn refuse_kinds(path: &Path) -> Result<()> {
         let turn = Beside::of(path).folder()?;
         turn.lock()?;
-        Idle(path).refuse_kept_here()?;
+        Idle::new(path).refuse_kept_here()?;
         if path.exists() {
             Self::refuse_shrinking(&File::open(path)?, path)?;
         }

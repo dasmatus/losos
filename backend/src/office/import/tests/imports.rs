@@ -50,11 +50,11 @@ fn an_import_packs_its_pictures_and_leaves_no_sibling_files() {
     let packed = store.read("u", &second.0).unwrap();
     let package = crate::office::archive::unpack(&packed).unwrap();
     assert_eq!(
-        package.media,
+        *package.media(),
         vec![("image1.png".to_string(), b"hello".to_vec())],
         "{package:?}"
     );
-    assert_eq!(package.document, body);
+    assert_eq!(*package.document(), body);
 }
 
 #[test]
@@ -73,8 +73,8 @@ fn a_real_powerpoint_deck_is_prepared_with_every_slide_and_picture() {
     let bytes = include_bytes!("../../fixtures/deck.pptx");
     let prepared = prepare_office_import("Udalosti zo zivota itakov IV_OST.pptx", bytes)
         .expect("a real python-pptx deck must prepare");
-    assert_eq!(prepared.target, "slides");
-    let html = &prepared.html;
+    assert_eq!(*prepared.target(), "slides");
+    let html = prepared.html();
     let mut last = 0usize;
     for n in 1..=4 {
         let needle = format!("data-losos-slide=\"{n}\"");

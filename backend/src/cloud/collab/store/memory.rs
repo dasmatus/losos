@@ -40,15 +40,15 @@ impl MemStore {
         s.next += 1;
         s.writes += 1;
         let id = s.next;
-        let info = FileInfo {
-            id,
-            owner: owner.into(),
-            name: name.into(),
-            parent,
-            folder: content.is_none(),
-            size: content.map_or(0, |c| c.len() as u64),
-            etag: format!("e{}", s.writes),
-        };
+        let info = FileInfo::build()
+            .id(id)
+            .owner(owner.into())
+            .name(name.into())
+            .parent(parent)
+            .folder(content.is_none())
+            .size(content.map_or(0, |c| c.len() as u64))
+            .etag(format!("e{}", s.writes))
+            .done();
         s.files
             .insert(id, (info, content.unwrap_or_default().to_vec(), parent));
         s.grants.insert((owner.into(), id), Perm::Edit);
@@ -62,8 +62,8 @@ impl MemStore {
         let etag = format!("e{}", s.writes);
         if let Some((info, content, _)) = s.files.get_mut(&file) {
             *content = bytes.to_vec();
-            info.size = bytes.len() as u64;
-            info.etag.clone_from(&etag);
+            info.set_size(bytes.len() as u64);
+            info.etag_mut().clone_from(&etag);
         }
         etag
     }
@@ -72,7 +72,7 @@ impl MemStore {
     /// archive does: its pictures count, its text is what opens.
     pub(crate) fn report_size(&self, file: FileId, size: u64) {
         if let Some((info, _, _)) = self.lock().files.get_mut(&file) {
-            info.size = size;
+            info.set_size(size);
         }
     }
 
@@ -122,12 +122,12 @@ impl CollabStore for MemStore {
             .files
             .get_mut(&file)
             .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
-        if entry.0.etag != if_match {
-            return Err(WriteError::Conflict(entry.0.etag.clone()));
+        if *entry.0.etag() != if_match {
+            return Err(WriteError::Conflict(entry.0.etag().clone()));
         }
         entry.1 = bytes.to_vec();
-        entry.0.size = bytes.len() as u64;
-        entry.0.etag.clone_from(&etag);
+        entry.0.set_size(bytes.len() as u64);
+        entry.0.etag_mut().clone_from(&etag);
         Ok(etag)
     }
 
@@ -139,7 +139,7 @@ impl CollabStore for MemStore {
             .filter(|f| f.2 == Some(folder))
             .map(|f| f.0.clone())
             .collect();
-        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out.sort_by(|a, b| a.name().cmp(b.name()));
         Ok(out)
     }
 }

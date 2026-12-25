@@ -9,7 +9,7 @@ fn someone_from_another_box_is_named_by_address_or_login() {
         assert_eq!(address(who).unwrap(), "@eva:kitchenbox.local");
     }
     for who in ["eva", "@eva", "Eva@kitchenbox.local", "eva@bad_host"] {
-        assert_eq!(address(who).unwrap_err().message, "No such account.");
+        assert_eq!(*address(who).unwrap_err().message(), "No such account.");
     }
 }
 
@@ -26,13 +26,13 @@ fn a_level_is_write_unless_asked_and_never_admin_for_another_box() {
         Ok(Permission::Admin)
     );
     assert_eq!(
-        ask(Some("none"))
+        *ask(Some("none"))
             .level_for(&eva, &repo)
             .unwrap_err()
-            .message,
+            .message(),
         "permission is read, write or admin"
     );
-    eva.matrix_id = Some("@eva:kitchenbox.local".into());
+    eva.set_matrix_id(Some("@eva:kitchenbox.local".into()));
     assert!(ask(Some("admin")).level_for(&eva, &repo).is_err());
     assert_eq!(
         ask(Some("read")).level_for(&eva, &repo),
@@ -40,10 +40,10 @@ fn a_level_is_write_unless_asked_and_never_admin_for_another_box() {
     );
     let owner = Account::user(1, "matus");
     assert_eq!(
-        ask(Some("none"))
+        *ask(Some("none"))
             .level_for(&owner, &repo)
             .unwrap_err()
-            .message,
+            .message(),
         "The owner already has every right."
     );
 }

@@ -15,10 +15,7 @@ fn holding(file: &str, count: usize) -> BTreeMap<String, Counts> {
 fn followed(held: &[&str], recorded: usize, found: usize) -> anyhow::Result<Baseline> {
     let was = holding("old.rs", recorded);
     let now = holding("new.rs", found);
-    let mut baseline = Baseline {
-        exclude: Vec::new(),
-        baseline: was.clone(),
-    };
+    let mut baseline = Baseline::new(Vec::new(), was.clone());
     baseline.lower(&now);
     let held: Vec<String> = held.iter().map(|name| (*name).to_owned()).collect();
     Debt::follow(&mut baseline, &held, &was, &now)?;
@@ -29,7 +26,7 @@ fn followed(held: &[&str], recorded: usize, found: usize) -> anyhow::Result<Base
 fn moved_code_takes_its_debt_along_but_no_other_rule() {
     let baseline = followed(&["open-field"], 3, 3).expect("the total is the same");
     assert_eq!(
-        baseline.baseline,
+        *baseline.baseline(),
         BTreeMap::from([(
             "new.rs".to_owned(),
             Counts::from([("open-field".to_owned(), 3)])

@@ -72,8 +72,8 @@ impl Mail {
 
     pub(crate) fn from_env() -> Mail {
         let config = Config::from_env();
-        let addr = config.as_ref().map_or_default(|c| c.addr.clone());
-        Mail::new(config, Box::new(Loopback { addr }))
+        let addr = config.as_ref().map_or_default(|c| c.addr().clone());
+        Mail::new(config, Box::new(Loopback::new(addr)))
     }
 
     /// The configuration, if mail is live on this box
@@ -88,7 +88,9 @@ impl Mail {
 
     /// `name`'s address.
     pub fn address(&self, name: &str) -> Option<String> {
-        self.config.as_ref().map(|c| format!("{name}@{}", c.domain))
+        self.config
+            .as_ref()
+            .map(|c| format!("{name}@{}", c.domain()))
     }
 
     fn lock<Held>(slot: &Mutex<Held>) -> std::sync::MutexGuard<'_, Held> {
@@ -101,7 +103,7 @@ impl Mail {
         if let Some(s) = slot.as_ref() {
             return Ok(s.clone());
         }
-        let s = std::fs::read_to_string(&config.secret_file)
+        let s = std::fs::read_to_string(config.secret_file())
             .map(|s| s.trim().to_string())
             .ok()
             .filter(|s| !s.is_empty())
@@ -112,7 +114,7 @@ impl Mail {
 
     /// Make sure `person` has a mailbox, and return their JMAP account id.
     fn account(&self, config: &Config, person: &Person) -> Result<String, Refused> {
-        if let Some(id) = Self::lock(&self.accounts).get(&person.name) {
+        if let Some(id) = Self::lock(&self.accounts).get(person.name()) {
             return Ok(id.clone());
         }
         let registry = Registry::new(&*self.transport, self.secret(config)?);
@@ -121,14 +123,14 @@ impl Mail {
             if let Some(id) = slot.as_ref() {
                 id.clone()
             } else {
-                let id = registry.domain_id(&config.domain)?;
+                let id = registry.domain_id(config.domain())?;
                 *slot = Some(id.clone());
                 id
             }
         };
-        registry.make_account(&domain_id, &person.name, &person.display_name)?;
-        let id = registry.account_id(&person.name, &config.domain)?;
-        Self::lock(&self.accounts).insert(person.name.clone(), id.clone());
+        registry.make_account(&domain_id, person.name(), person.display_name())?;
+        let id = registry.account_id(person.name(), config.domain())?;
+        Self::lock(&self.accounts).insert(person.name().clone(), id.clone());
         Ok(id)
     }
 
@@ -136,7 +138,7 @@ impl Mail {
     fn session(&self, person: &Person) -> Result<Session<'_>, Refused> {
         let config = self.live()?;
         let account = self.account(config, person)?;
-        let login = Login::person(&person.name, &config.domain, self.secret(config)?);
+        let login = Login::person(person.name(), config.domain(), self.secret(config)?);
         Ok(Session::new(&*self.transport, login, account))
     }
 
@@ -144,11 +146,11 @@ impl Mail {
     pub fn neighbours(&self, people: &[Listed]) -> Vec<Neighbour> {
         let can_sign_in = people
             .iter()
-            .filter(|p| !p.disabled)
-            .map(|p| (p.name.as_str(), p.display_name.as_str()));
+            .filter(|p| !p.disabled())
+            .map(|p| (p.name().as_str(), p.display_name().as_str()));
         self.config
             .as_ref()
-            .map_or_default(|c| Neighbour::list(can_sign_in, &c.domain))
+            .map_or_default(|c| Neighbour::list(can_sign_in, c.domain()))
     }
 }
 

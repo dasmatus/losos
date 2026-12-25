@@ -11,15 +11,18 @@ use serde::{Deserialize, Serialize};
 use super::tool::{Kind, Tool};
 
 /// One person's grants.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields,
+)]
+#[fields(get(write, admin), edit, with)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Grants {
     /// Calls that change something; a destructive one is still confirmed.
-    pub write: bool,
+    write: bool,
     /// The person's administrator rights, when they have them.
-    pub admin: bool,
+    admin: bool,
     /// Super duper secure messaging.
-    pub secure: bool,
+    secure: bool,
 }
 
 /// Why the companion may not make a call.
@@ -66,8 +69,8 @@ impl Grants {
         match tool.kind() {
             Kind::Read => Ok(()),
             _ if !self.write => Err(Refusal::ReadOnly),
-            Kind::Destructive if confirm != Some(tool.name.as_str()) => {
-                Err(Refusal::Unconfirmed(tool.name.clone()))
+            Kind::Destructive if confirm != Some(tool.name().as_str()) => {
+                Err(Refusal::Unconfirmed(tool.name().clone()))
             }
             Kind::Write | Kind::Destructive => Ok(()),
         }

@@ -48,7 +48,7 @@ impl Market {
         };
         let state = self.state.lock().await;
         pending_vms(&state, now_secs(), |order, vm| {
-            opts.resolve(&catalogue, &state.uploads, &order.buyer, &vm.image)
+            opts.resolve(&catalogue, &state.uploads, &order.buyer, vm.image())
         })
     }
 
@@ -76,19 +76,22 @@ impl Market {
             let Some(vm) = held.vm.as_ref().filter(|vm| vm.occupies()) else {
                 continue;
             };
-            if held.id == order.order_id {
-                return Ok(Some(vm.places.clone()));
+            if held.id == *order.order_id() {
+                return Ok(Some(vm.places().clone()));
             }
-            let here = vm.places.iter().map(|place| (held.seller.clone(), *place));
-            taken.taken.extend(here);
+            let here = vm
+                .places()
+                .iter()
+                .map(|place| (held.seller.clone(), *place));
+            taken.taken_mut().extend(here);
         }
-        let Some(places) = taken.free(&order.host, order.replicas, opts.edge_ports) else {
+        let Some(places) = taken.free(order.host(), order.replicas(), opts.edge_ports()) else {
             return Ok(None);
         };
         let mut next = state.clone();
-        if let Some(vm) = Self::machine_of(&mut next.orders, &order.order_id) {
-            vm.created = vm.made();
-            vm.places.clone_from(&places);
+        if let Some(vm) = Self::machine_of(&mut next.orders, order.order_id()) {
+            vm.set_created(vm.made());
+            vm.places_mut().clone_from(&places);
         }
         self.commit(&mut state, next).await?;
         Ok(Some(places))
@@ -103,13 +106,13 @@ impl Market {
 
     /// Record that every replica of `order_id` exists.
     pub(crate) async fn mark_vm_created(&self, order_id: &str) -> Result<(), MarketError> {
-        self.mark_machine(order_id, |vm| vm.created = true).await
+        self.mark_machine(order_id, |vm| vm.set_created(true)).await
     }
 
     /// Record that every replica of a lapsed `order_id` is switched off,
     /// which returns them to the listing and frees their places.
     pub(crate) async fn mark_vm_halted(&self, order_id: &str) -> Result<(), MarketError> {
-        self.mark_machine(order_id, |vm| vm.halted = true).await
+        self.mark_machine(order_id, |vm| vm.set_halted(true)).await
     }
 
     async fn mark_machine(
@@ -138,7 +141,7 @@ impl Market {
         let mut routes: Vec<(String, Vec<String>)> = live
             .filter_map(|order| {
                 let vm = order.vm.as_ref().filter(|vm| vm.running())?;
-                let urls = vm.places.iter().map(|place| place.url()).collect();
+                let urls = vm.places().iter().map(|place| place.url()).collect();
                 Some((format!("{}.{domain}", vms::stem(&order.id)), urls))
             })
             .collect();
@@ -152,7 +155,11 @@ impl Market {
         let state = self.state.lock().await;
         let hosted = state.orders.values().filter_map(|order| {
             let vm = order.vm.as_ref().filter(|vm| vm.running())?;
-            Some(vm.places.iter().map(|place| (order.seller.clone(), *place)))
+            Some(
+                vm.places()
+                    .iter()
+                    .map(|place| (order.seller.clone(), *place)),
+            )
         });
         hosted.flatten().collect()
     }

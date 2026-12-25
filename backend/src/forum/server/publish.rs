@@ -3,10 +3,10 @@ use super::{json, page, Articles, Caller, Deserialize, Forum, Given, Reply};
 /// A document published as a post on the writer's own blog.
 #[derive(Deserialize)]
 pub(super) struct ApiArticle {
-    pub(super) title: String,
-    pub(super) slug: Option<String>,
-    pub(super) summary: Option<String>,
-    pub(super) body: String,
+    title: String,
+    slug: Option<String>,
+    summary: Option<String>,
+    body: String,
 }
 
 /// Publishing from LosOS Office.
@@ -25,11 +25,11 @@ impl Publishing {
             .store
             .publish(who, slug, &new.title, &summary, &new.body)?;
         let kind = if fresh { "Create" } else { "Update" };
-        let sent = Articles::announce(forum, &who.name, |actor| actor.activity(kind, &article));
+        let sent = Articles::announce(forum, who.name(), |actor| actor.activity(kind, &article));
         if let Err(e) = sent {
             tracing::warn!(error = %e, "the post was saved but not sent to followers");
         }
-        let url = page::Links::article(&who.name, &article.slug);
+        let url = page::Links::article(who.name(), article.slug());
         Ok(json!({ "article": article, "url": url }))
     }
 }

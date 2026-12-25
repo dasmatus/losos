@@ -17,7 +17,7 @@ pub use losos_access_core::gateway::pe::{PeError, Section};
 /// # Errors
 /// Why the image does not read.
 pub fn sections(pe: &[u8]) -> Result<Vec<Section>, PeError> {
-    PeImage(pe).sections()
+    PeImage::new(pe).sections()
 }
 
 /// The contents of the section called `name` ([`PeImage::section`]).
@@ -25,7 +25,7 @@ pub fn sections(pe: &[u8]) -> Result<Vec<Section>, PeError> {
 /// # Errors
 /// Why the image does not read.
 pub fn section<'a>(pe: &'a [u8], name: &str) -> Result<Option<&'a [u8]>, PeError> {
-    PeImage(pe).section(name)
+    PeImage::new(pe).section(name)
 }
 
 /// The Authenticode SHA-256 of `pe`.
@@ -33,5 +33,5 @@ pub fn section<'a>(pe: &'a [u8], name: &str) -> Result<Option<&'a [u8]>, PeError
 /// # Errors
 /// Why the image does not read.
 pub fn authenticode_sha256(pe: &[u8]) -> Result<[u8; 32], PeError> {
-    PeImage(pe).authenticode_sha256()
+    PeImage::new(pe).authenticode_sha256()
 }

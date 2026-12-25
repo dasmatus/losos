@@ -29,7 +29,7 @@ impl Repo {
         let head_files = if let Some(m) = head_files {
             m
         } else {
-            let tree = store.commit_of(&head)?.tree;
+            let tree = store.commit_of(&head)?.tree();
             flattened = store.flatten_root(&tree)?;
             &flattened
         };
@@ -37,7 +37,7 @@ impl Repo {
             if entry.0 != Mode::Gitlink {
                 continue;
             }
-            let dest = self.root.join(path);
+            let dest = self.root().join(path);
             let scanned_under = files
                 .keys()
                 .any(|k| k == path || k.starts_with(&format!("{path}/")));
@@ -56,16 +56,16 @@ impl Repo {
         pending: Option<&PendingMerge>,
     ) -> String {
         if let Some(p) = pending {
-            format!("speedrun: merge {}", p.label)
+            format!("speedrun: merge {}", p.label())
         } else if parents.is_empty() {
             format!(
                 "speedrun: initial snapshot of workspace '{}'",
-                self.workspace
+                self.workspace()
             )
         } else {
             format!(
                 "speedrun: auto-snapshot of workspace '{}' at {}",
-                self.workspace,
+                self.workspace(),
                 crate::repo::UnixSecs::now().format()
             )
         }
@@ -101,10 +101,10 @@ impl FsStore {
     /// The changes of this snapshot vs its first parent, computed on
     /// demand (status/diff/check only).
     pub(crate) fn snapshot_changes(&mut self, snap: &Snapshot) -> Result<Vec<PathChange>> {
-        if snap.head.is_none() {
+        if snap.head().is_none() {
             return Ok(Vec::new());
         }
-        Ok(self.changed_paths(snap.parent_tree, Some(snap.tree))?)
+        Ok(self.changed_paths(snap.parent_tree(), Some(snap.tree()))?)
     }
 }
 
@@ -140,15 +140,18 @@ impl Repo {
         vouched: Option<&FileMap>,
         tree_objects: &[(ObjectId, Object)],
     ) -> Result<ObjectId> {
-        let parents: Vec<ObjectId> = head.into_iter().chain(pending.map(|p| p.other)).collect();
-        let commit = Commit {
-            tree,
-            message: self.snapshot_message(&parents, pending),
-            parents,
-            author: self.author(),
-            time: crate::repo::UnixSecs::now().0,
-            git: None,
-        };
+        let parents: Vec<ObjectId> = head
+            .into_iter()
+            .chain(pending.map(PendingMerge::other))
+            .collect();
+        let commit = Commit::build()
+            .tree(tree)
+            .message(self.snapshot_message(&parents, pending))
+            .parents(parents)
+            .author(self.author())
+            .time(crate::repo::UnixSecs::now().value())
+            .git(None)
+            .done();
         store.store_trees(vouched, tree_objects)?;
         let id = store.put(&Object::Commit(commit))?;
         self.set_head(id)?;

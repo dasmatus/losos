@@ -31,8 +31,8 @@ fn the_list_leaves_out_what_an_item_was_set_up_with() {
         "shares": [],
     });
     let state: State = serde_json::from_value(kept).unwrap();
-    assert!(state.installed[0].values.is_some());
+    assert!(state.installed()[0].values().is_some());
     let listed = state.shown_to("eva");
-    assert_eq!(listed.items[0].name, "Redis");
-    assert_eq!(listed.items[0].values, None);
+    assert_eq!(*listed.items()[0].name(), "Redis");
+    assert_eq!(*listed.items()[0].values(), None);
 }

@@ -47,11 +47,11 @@ fn fresh_password() -> String {
 /// handle Authelia gave Eva there.
 fn made_on_authelia(key: &mut SoftKey) -> NewKey {
     let party = Party::of("box.local").expect("a name");
-    let holder = Holder {
-        handle: b"authelia-made-this-handle-for-eva",
-        name: "eva",
-        display_name: "Eva",
-    };
+    let holder = Holder::build()
+        .handle(b"authelia-made-this-handle-for-eva")
+        .name("eva")
+        .display_name("Eva")
+        .done();
     let options = Options::create(&party, &holder, b"made-on-authelia", &[]);
     let reply: Credential<_> =
         serde_json::from_value(key.create(&options, "https://box.local")).expect("shape");
@@ -59,18 +59,20 @@ fn made_on_authelia(key: &mut SoftKey) -> NewKey {
 }
 
 fn files(dir: &tempfile::TempDir) -> ImportFiles {
-    ImportFiles {
-        authelia_db: dir.path().join("db.sqlite3"),
-        authelia_key: dir.path().join("authelia-storage"),
+    ImportFiles::build()
+        .authelia_db(dir.path().join("db.sqlite3"))
+        .authelia_key(dir.path().join("authelia-storage"))
         // Not asked: the test hands `run_into` a store.
-        rqlite: RqliteAt {
-            url: String::new(),
-            password_file: dir.path().join("none"),
-            certificate: dir.path().join("none"),
-        },
-        factor_key: dir.path().join("factor-key"),
-        report: dir.path().join("import.json"),
-    }
+        .rqlite(
+            RqliteAt::build()
+                .url(String::new())
+                .password_file(dir.path().join("none"))
+                .certificate(dir.path().join("none"))
+                .done(),
+        )
+        .factor_key(dir.path().join("factor-key"))
+        .report(dir.path().join("import.json"))
+        .done()
 }
 
 #[actix_web::test]
@@ -78,36 +80,44 @@ async fn carried_factors_sign_in_and_a_second_run_changes_nothing() {
     let dir = tempfile::tempdir().expect("dir");
     let paths = files(&dir);
     let material = "9e8d7c6b5a493827161504f3e2d1c0b9a8978675645342312f1e0d0c0b0a0908";
-    std::fs::write(&paths.authelia_key, format!("{material}\n")).expect("key");
-    let db = AutheliaDb::make(&paths.authelia_db, 29, material);
+    std::fs::write(paths.authelia_key(), format!("{material}\n")).expect("key");
+    let db = AutheliaDb::make(paths.authelia_db(), 29, material);
     db.add_app("eva", ("SHA1", 6, 30), "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
     let mut key = SoftKey::new();
     let made = made_on_authelia(&mut key);
-    key.counter = 41;
-    db.add_passkey(&AutheliaPasskey {
-        rp_id: "box.local",
-        name: "eva",
-        label: "Laptop",
-        id: &made.id,
-        cose: &made.cose,
-        sign_count: 41,
-        handle: Some("authelia-made-this-handle-for-eva"),
-        legacy: false,
-    });
+    key.set_counter(41);
+    db.add_passkey(
+        &AutheliaPasskey::build()
+            .rp_id("box.local")
+            .name("eva")
+            .label("Laptop")
+            .id(made.id())
+            .cose(made.cose())
+            .sign_count(41)
+            .handle(Some("authelia-made-this-handle-for-eva"))
+            .legacy(false)
+            .done(),
+    );
     drop(db);
-    let authelia_before = std::fs::read(&paths.authelia_db).expect("read");
+    let authelia_before = std::fs::read(paths.authelia_db()).expect("read");
     let store = Store::memory().expect("store");
     let now = Asked::now() - 120;
     let report = paths.run_into(&store, now).expect("import");
-    assert_eq!((report.apps.carried, report.passkeys.carried), (1, 1));
+    assert_eq!(
+        (report.apps().carried(), report.passkeys().carried()),
+        (1, 1)
+    );
     let written: Value =
-        serde_json::from_slice(&std::fs::read(&paths.report).expect("report")).expect("json");
+        serde_json::from_slice(&std::fs::read(paths.report()).expect("report")).expect("json");
     assert_eq!(written["passkeys"]["carried"], 1);
     let again = paths.run_into(&store, now + 60).expect("again");
-    assert_eq!((again.apps.carried, again.apps.present), (0, 1));
-    assert_eq!((again.passkeys.carried, again.passkeys.present), (0, 1));
+    assert_eq!((again.apps().carried(), again.apps().present()), (0, 1));
     assert_eq!(
-        std::fs::read(&paths.authelia_db).expect("read"),
+        (again.passkeys().carried(), again.passkeys().present()),
+        (0, 1)
+    );
+    assert_eq!(
+        std::fs::read(paths.authelia_db()).expect("read"),
         authelia_before
     );
 
@@ -118,7 +128,7 @@ async fn carried_factors_sign_in_and_a_second_run_changes_nothing() {
         .add("eva", "Eva Nová", "eva@example.org", &secret, &[])
         .expect("add");
     let service =
-        Service::new(people, store).with_seal(SealKey::load(&paths.factor_key).expect("seal"));
+        Service::new(people, store).with_seal(SealKey::load(paths.factor_key()).expect("seal"));
     let app =
         init_service(App::new().configure(|c| Route::register(c, web::Data::new(service)))).await;
 

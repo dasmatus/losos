@@ -58,12 +58,11 @@ impl Save {
     /// What someone is told whose page changed under them.
     #[must_use]
     pub fn changed_meanwhile() -> Refusal {
-        Refusal {
-            status: 409,
-            message:
-                "Someone else saved this page since you opened it. Open it again to see their change."
-                    .to_string(),
-        }
+        Refusal::new(
+            409,
+            "Someone else saved this page since you opened it. Open it again to see their change."
+                .to_string(),
+        )
     }
 }
 

@@ -58,11 +58,11 @@ struct Rig {
 /// The box's own settings, over the files in `dir`.
 fn config(dir: &assert_fs::TempDir) -> Config {
     let server = Known::Server.text();
-    Config {
-        settings: Settings::from_values("127.0.0.1:8008", server, None, None),
-        as_token_file: dir.path().join("as_token"),
-        page_devices: Some(dir.path().join("page-devices.json")),
-    }
+    Config::build()
+        .settings(Settings::from_values("127.0.0.1:8008", server, None, None))
+        .as_token_file(dir.path().join("as_token"))
+        .page_devices(Some(dir.path().join("page-devices.json")))
+        .done()
 }
 
 fn rig() -> Rig {
@@ -91,14 +91,16 @@ fn rig() -> Rig {
 }
 
 fn person(name: &str, display: &str, groups: &[&str]) -> crate::people::Person {
-    crate::people::Person {
-        name: name.into(),
-        display_name: display.into(),
-        groups: groups
-            .iter()
-            .map(std::string::ToString::to_string)
-            .collect(),
-    }
+    crate::people::Person::build()
+        .name(name.into())
+        .display_name(display.into())
+        .groups(
+            groups
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect(),
+        )
+        .done()
 }
 
 fn add(people: &crate::people::People, name: &str) {
@@ -120,10 +122,10 @@ fn add(people: &crate::people::People, name: &str) {
 }
 
 fn asked() -> Asked {
-    Asked {
-        cookie: Some("losos_session=abc".into()),
-        original_url: "https://mattbox.local/_matrix/client/v3/sync".into(),
-        original_method: "GET".into(),
-        forwarded_for: "192.168.1.2".into(),
-    }
+    Asked::build()
+        .cookie(Some("losos_session=abc".into()))
+        .original_url("https://mattbox.local/_matrix/client/v3/sync".into())
+        .original_method("GET".into())
+        .forwarded_for("192.168.1.2".into())
+        .done()
 }

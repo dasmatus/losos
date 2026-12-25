@@ -82,7 +82,7 @@ impl Server {
     /// The tools list, as MCP answers it: this server's own, and what the
     /// box lists when it answers.
     pub(crate) fn list(&self) -> Value {
-        let own: Vec<&str> = self.tools.iter().map(|tool| tool.name).collect();
+        let own: Vec<&str> = self.tools.iter().map(Tool::name).collect();
         let ready = self.graph.ready().is_ok();
         let who = ready.then(|| self.graph.briefly("whoami"));
         let person = matches!(&who, Some(Ok(me)) if me["companion"] != true);
@@ -92,8 +92,8 @@ impl Server {
             .filter(|tool| person || !tool.never_for_agents())
             .map(|tool| {
                 json!({
-                    "name": tool.name, "description": tool.description,
-                    "inputSchema": tool.schema,
+                    "name": tool.name(), "description": tool.description(),
+                    "inputSchema": tool.schema(),
                 })
             })
             .collect();
@@ -124,7 +124,7 @@ impl Server {
     /// Calls one tool by name, its answer and validation in one envelope.
     pub(crate) fn call(&self, name: &str, args: &Value) -> Result<Value, String> {
         self.graph.ready()?;
-        let Some(tool) = self.tools.iter().find(|tool| tool.name == name) else {
+        let Some(tool) = self.tools.iter().find(|tool| tool.name() == name) else {
             let listed = Listed::fetch(&self.graph).map_err(|why| why.sentence())?;
             return Listed::call(listed.named(name)?, args, &self.graph);
         };
@@ -138,20 +138,22 @@ impl Server {
     /// Calls one of this server's own tools. After a write the box is asked
     /// for LosOS Tag's state again, to tell what it carries now.
     fn own(tool: &Tool, args: &Value, graph: &Graph) -> Result<Outcome, Trouble> {
-        let answer = match tool.reach {
+        let answer = match tool.reach() {
             Reach::Local(_) => return Local::call(tool, args, graph),
             Reach::Field(field) => graph.field(field, args)?,
         };
-        if tool.kind == Kind::Read {
+        if tool.kind() == Kind::Read {
             return Ok(Outcome::read(answer));
         }
-        let state = graph.field("tagView", &json!({}));
-        let written = Written {
-            tool,
-            args,
-            answer,
-            state: &state.unwrap_or_else(|_| json!({})),
-        };
+        let state = graph
+            .field("tagView", &json!({}))
+            .unwrap_or_else(|_| json!({}));
+        let written = Written::build()
+            .tool(tool)
+            .args(args)
+            .answer(answer)
+            .state(&state)
+            .done();
         Ok(written.outcome())
     }
 }

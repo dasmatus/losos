@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 
 /// Each file's patch from its first `@@`; `None` for a file with no hunks:
 /// a rename without changes, a mode change, a binary file.
-pub(super) struct Patches(pub(super) Vec<Option<String>>);
+pub(super) struct Patches(Vec<Option<String>>);
 
 impl Patches {
     pub(super) fn split(patch: &str) -> Patches {

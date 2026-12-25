@@ -10,10 +10,14 @@ use std::process::{Command, Output, Stdio};
 pub(super) struct Sandbox(TempDir);
 
 /// git run in a directory.
-pub(super) struct Git<'a>(pub &'a Path);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct Git<'a>(&'a Path);
 
 /// The speedrun binary under test, run in a directory.
-pub(super) struct Speedrun<'a>(pub &'a Path);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct Speedrun<'a>(&'a Path);
 
 impl Sandbox {
     pub(super) fn new(tag: &str) -> Sandbox {
@@ -22,7 +26,7 @@ impl Sandbox {
 
     /// The directory itself.
     pub(super) fn path(&self) -> &Path {
-        &self.0 .0
+        self.0.value()
     }
 }
 

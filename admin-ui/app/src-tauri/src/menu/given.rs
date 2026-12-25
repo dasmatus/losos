@@ -5,35 +5,39 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(default)]
 pub(super) struct Given {
-    pub(super) pages: Vec<Page>,
-    pub(super) app: Open,
+    pages: Vec<Page>,
+    app: Open,
 }
 
 /// A place, and the ones it folds away.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(default)]
 pub(super) struct Page {
-    pub(super) label: String,
-    pub(super) to: String,
-    pub(super) children: Vec<Page>,
+    label: String,
+    to: String,
+    children: Vec<Page>,
 }
 
 /// The app open in the page.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(default)]
 pub(super) struct Open {
-    pub(super) name: String,
-    pub(super) actions: Vec<Choice>,
+    name: String,
+    actions: Vec<Choice>,
 }
 
-#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(default)]
 pub(super) struct Choice {
-    pub(super) id: String,
-    pub(super) title: String,
+    id: String,
+    title: String,
 }
 
 impl Given {

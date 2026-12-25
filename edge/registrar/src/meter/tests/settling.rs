@@ -9,7 +9,7 @@ fn settles_wait_for_a_dollar_or_a_day_and_never_exceed_the_cap() {
     let at = now + hour;
     bill(&mut state, &id, 900_000 * E6, 1, 1);
     assert_eq!(
-        due(
+        MeterDue::due(
             &state,
             at,
             "base",
@@ -22,7 +22,7 @@ fn settles_wait_for_a_dollar_or_a_day_and_never_exceed_the_cap() {
     );
     bill(&mut state, &id, 300_000 * E6, 1, 1);
     // The first tap has half of 1.2 dollars; the others a quarter each.
-    let d = due(
+    let d = MeterDue::due(
         &state,
         at,
         "base",
@@ -31,7 +31,7 @@ fn settles_wait_for_a_dollar_or_a_day_and_never_exceed_the_cap() {
         &views,
     );
     assert!(d.is_empty(), "{d:?}");
-    let d = due(
+    let d = MeterDue::due(
         &state,
         now + EVM_SETTLE_EVERY_SECS,
         "base",
@@ -42,11 +42,11 @@ fn settles_wait_for_a_dollar_or_a_day_and_never_exceed_the_cap() {
     assert_eq!(d.iter().map(|d| d.amount).sum::<u64>(), 1_200_000);
     // Another network's cadence does not touch it.
     assert_eq!(
-        due(&state, now + 30 * hour, "solana", 1, 0, &views).len(),
+        MeterDue::due(&state, now + 30 * hour, "solana", 1, 0, &views).len(),
         0
     );
     // Over the cap (one second after the tap opened), only the cap.
-    let d = due(&state, now + 1, "base", 0, 0, &views);
+    let d = MeterDue::due(&state, now + 1, "base", 0, 0, &views);
     assert!(d.iter().all(|d| d.amount <= 10_000_000 / 3600 + 1), "{d:?}");
 }
 
@@ -64,7 +64,7 @@ fn settles_never_bill_past_the_balance() {
             not_before: 0,
         },
     )]);
-    let d = due(&state, now + 2 * hour, "base", 0, 0, &views);
+    let d = MeterDue::due(&state, now + 2 * hour, "base", 0, 0, &views);
     assert_eq!(d.iter().map(|d| d.amount).sum::<u64>(), 2_000_000);
 }
 
@@ -77,7 +77,7 @@ fn an_ask_to_withdraw_or_a_close_settles_at_once() {
     let quiet = BTreeMap::from([("0xwallet".to_string(), rich())]);
     let at = now + hour;
     assert_eq!(
-        due(
+        MeterDue::due(
             &state,
             at,
             "base",
@@ -90,7 +90,7 @@ fn an_ask_to_withdraw_or_a_close_settles_at_once() {
     );
     let asking = BTreeMap::from([("0xwallet".to_string(), WalletView { asked: 1, ..rich() })]);
     assert_ne!(
-        due(
+        MeterDue::due(
             &state,
             at,
             "base",
@@ -103,7 +103,7 @@ fn an_ask_to_withdraw_or_a_close_settles_at_once() {
     );
     end(&mut state, &id, EndReason::Buyer);
     assert_ne!(
-        due(
+        MeterDue::due(
             &state,
             at,
             "base",
@@ -126,14 +126,14 @@ fn a_closed_tap_is_billed_only_up_to_its_close() {
     bill(&mut state, &id, 10_000_000 * E6, 1, 1);
     closed(&mut state, &first, now + 100);
     let views = BTreeMap::from([("0xwallet".to_string(), rich())]);
-    let d = due(&state, now + 10 * hour, "base", 0, 0, &views);
+    let d = MeterDue::due(&state, now + 10 * hour, "base", 0, 0, &views);
     let mine = d.iter().find(|d| d.tap == first).unwrap();
     // Half the dollar-per-second rate (its share), for 100 seconds.
     assert_eq!(mine.amount, state.taps[&first].rate * 100 / 3600);
     settled(&mut state, &first, mine.amount, now + 100);
     assert!(state.taps[&first].done);
     // What it could not bill is not billed later.
-    assert!(due(&state, now + 20 * hour, "base", 0, 0, &views)
+    assert!(MeterDue::due(&state, now + 20 * hour, "base", 0, 0, &views)
         .iter()
         .all(|d| d.tap != first));
 }
@@ -149,7 +149,7 @@ fn a_settle_in_flight_counts_as_landed_for_the_cap() {
     state.taps.get_mut(&first).unwrap().settle = Some(Sent {
         amount: 1_000_000,
         tx: "0x1".into(),
-        sent_at: now + hour,
+        at: now + hour,
     });
     // Billing time restarts at the send, and the sent part is not owed.
     let after = tap_room(&state.taps[&first], now + hour + 600);

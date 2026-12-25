@@ -1,6 +1,8 @@
 //! The four accounts this program writes, and the two token-program accounts
 //! it reads, as fixed byte layouts. Every integer is little-endian.
 
+mod tap;
+
 use pinocchio::error::ProgramError;
 use pinocchio::{AccountView, Address};
 
@@ -20,12 +22,13 @@ const TAP_TAG: u8 = 4;
 /// | 2      | mint     |
 /// | 34     | treasury |
 /// | 66     | releaser |
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(mint, treasury, releaser), set(releaser), build)]
 pub struct Config {
-    pub bump: u8,
-    pub mint: Address,
-    pub treasury: Address,
-    pub releaser: Address,
+    bump: u8,
+    mint: Address,
+    treasury: Address,
+    releaser: Address,
 }
 
 impl Config {
@@ -83,26 +86,36 @@ impl Config {
 /// | 188    | paid at    |
 /// | 196    | buyer box  |
 /// | 228    | seller box |
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(
+        bump, vault_bump, config, payer, seller, gross, fee, deadline, paid_at, buyer_box,
+        seller_box
+    ),
+    copy(order, nonce),
+    edit(config),
+    take(nonce),
+    build
+)]
 pub struct Deposit {
-    pub bump: u8,
-    pub vault_bump: u8,
-    pub config: Address,
-    pub payer: Address,
-    pub seller: Address,
+    bump: u8,
+    vault_bump: u8,
+    config: Address,
+    payer: Address,
+    seller: Address,
     /// keccak-256 of the edge's order id: the invoice's `order_id_hash`.
-    pub order: [u8; 32],
-    pub nonce: [u8; 32],
-    pub gross: u64,
-    pub fee: u64,
+    order: [u8; 32],
+    nonce: [u8; 32],
+    gross: u64,
+    fee: u64,
     /// Unix seconds; after it the payer may refund alone.
-    pub deadline: i64,
-    pub paid_at: i64,
+    deadline: i64,
+    paid_at: i64,
     /// The buyer's box's escrow key: with the releaser and `seller_box`,
     /// one of the three keys any two of which decide the deposit.
-    pub buyer_box: Address,
+    buyer_box: Address,
     /// The seller's box's escrow key.
-    pub seller_box: Address,
+    seller_box: Address,
 }
 
 impl Deposit {
@@ -174,16 +187,17 @@ impl Deposit {
 /// | 36     | buyer      |
 /// | 68     | asked      |
 /// | 76     | not before |
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(asked, not_before), edit(config), build)]
 pub struct Balance {
-    pub bump: u8,
-    pub vault_bump: u8,
-    pub config: Address,
-    pub buyer: Address,
+    bump: u8,
+    vault_bump: u8,
+    config: Address,
+    buyer: Address,
     /// What the buyer asked to withdraw, 0 when nothing is asked.
-    pub asked: u64,
+    asked: u64,
     /// Unix seconds; the ask can be withdrawn from then on. 0 with no ask.
-    pub not_before: i64,
+    not_before: i64,
 }
 
 impl Balance {
@@ -244,77 +258,39 @@ impl Balance {
 /// | 140    | settled at                    |
 /// | 148    | closed at (0 while open)      |
 /// | 156    | fee bps (u16)                 |
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(config, buyer, seller, rate, settled_at, closed_at, fee_bps),
+    copy(id),
+    set(settled_at, closed_at),
+    edit(config),
+    with(closed_at),
+    build
+)]
 pub struct Tap {
-    pub bump: u8,
-    pub config: Address,
-    pub buyer: Address,
-    pub seller: Address,
+    bump: u8,
+    config: Address,
+    buyer: Address,
+    seller: Address,
     /// keccak-256 of the edge's tap id.
-    pub id: [u8; 32],
+    id: [u8; 32],
     /// Base units of the mint per hour, at most.
-    pub rate: u64,
+    rate: u64,
     /// Unix seconds billed up to: one hour (`HEADSTART`) before the tap
     /// opened, then the end of the last settle.
-    pub settled_at: i64,
+    settled_at: i64,
     /// Unix seconds the tap closed at, `None` while it is open.
-    pub closed_at: Option<i64>,
-    pub fee_bps: u16,
-}
-
-impl Tap {
-    pub const LEN: usize = 158;
-
-    /// # Errors
-    /// The account is not a tap of this program.
-    pub fn load(program_id: &Address, account: &AccountView) -> Result<Self, ProgramError> {
-        if !account.owned_by(program_id) {
-            return Err(EscrowError::NoTap.into());
-        }
-        let data = account.try_borrow()?;
-        Self::read(&data).ok_or(EscrowError::NoTap.into())
-    }
-
-    #[must_use]
-    pub fn read(data: &[u8]) -> Option<Self> {
-        if data.len() != Self::LEN || data[0] != TAP_TAG || data[2] > 1 {
-            return None;
-        }
-        Some(Self {
-            bump: data[1],
-            config: address(data, 4),
-            buyer: address(data, 36),
-            seller: address(data, 68),
-            id: bytes(data, 100),
-            rate: u64_le(data, 132),
-            settled_at: u64_le(data, 140).cast_signed(),
-            closed_at: (data[2] == 1).then(|| u64_le(data, 148).cast_signed()),
-            fee_bps: u16::from_le_bytes([data[156], data[157]]),
-        })
-    }
-
-    pub fn write(&self, data: &mut [u8]) {
-        data[0] = TAP_TAG;
-        data[1] = self.bump;
-        data[2] = u8::from(self.closed_at.is_some());
-        data[3] = 0;
-        data[4..36].copy_from_slice(self.config.as_ref());
-        data[36..68].copy_from_slice(self.buyer.as_ref());
-        data[68..100].copy_from_slice(self.seller.as_ref());
-        data[100..132].copy_from_slice(&self.id);
-        data[132..140].copy_from_slice(&self.rate.to_le_bytes());
-        data[140..148].copy_from_slice(&self.settled_at.to_le_bytes());
-        data[148..156].copy_from_slice(&self.closed_at.unwrap_or(0).to_le_bytes());
-        data[156..158].copy_from_slice(&self.fee_bps.to_le_bytes());
-    }
+    closed_at: Option<i64>,
+    fee_bps: u16,
 }
 
 /// The parts of an SPL token account this program reads.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct TokenAccount {
-    pub mint: Address,
-    pub owner: Address,
-    pub amount: u64,
+    mint: Address,
+    owner: Address,
+    amount: u64,
 }
 
 impl TokenAccount {

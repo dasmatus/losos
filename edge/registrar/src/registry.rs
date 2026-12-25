@@ -32,6 +32,8 @@
 //! the one lock so a single persist covers both and neither can be written
 //! from a stale snapshot of the other.
 
+mod windows;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -49,9 +51,9 @@ use crate::window::{valid_hhmm, ComputeWindow};
 /// stripped before reaching [`TenantView`] / config generation.
 #[derive(Debug, Clone)]
 pub struct Tenant {
-    pub hostname: String,
-    pub tunnel_port: u16,
-    pub last_seen: Instant,
+    hostname: String,
+    tunnel_port: u16,
+    last_seen: Instant,
     /// The last thing this appliance said about whether it was busy, and when
     /// it said it.
     ///
@@ -61,29 +63,29 @@ pub struct Tenant {
     /// restart — the box may have been woken up in between. Every appliance
     /// re-asserts on its next heartbeat, which is at most `heartbeat_interval`
     /// away, and until then it counts as busy.
-    pub idle: Option<(bool, Instant)>,
+    idle: Option<(bool, Instant)>,
     /// The memory this box last said it lends to AI models (`crate::inference`),
     /// in MiB, and when. Live state like `idle`: an edge that restarts counts
     /// nobody as lending until they say so again.
-    pub llm: Option<(u64, Instant)>,
+    llm: Option<(u64, Instant)>,
     /// The spoke that relayed this tenant (`crate::relay`), or `None` for a
     /// box that registered here itself. A relayed tenant's key is
     /// `<spoke>.<box>`; its hostname authority is the spoke's `relay_zone`
     /// rather than a whitelist row, and it is kept alive by the spoke's
     /// `/relay` calls rather than its own heartbeats.
-    pub via: Option<String>,
+    via: Option<String>,
     /// Which of the spoke's gateways relays it (`crate::relay::RelayReq::gateway`).
     /// Live state, not written to `registry.json`: after a restart every
     /// gateway's next `/relay` claims its boxes again, and an entry nobody
     /// claims expires with the heartbeat TTL.
-    pub gateway: Option<String>,
+    gateway: Option<String>,
     /// The names this box ends TLS for itself, from its last heartbeat
     /// (`crate::passthrough`), or `None` for a box that leaves TLS to the
     /// edge. Written to `registry.json`, unlike `idle`: an edge that
     /// restarted and forgot it would route the box's names with a
     /// certificate of its own until the next heartbeat, which is exactly
     /// what the box asked it never to hold.
-    pub tls: Option<Vec<String>>,
+    tls: Option<Vec<String>>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Default)]
@@ -112,53 +114,69 @@ struct RegistryFileTenant {
 
 /// The wire form of [`Registry::export`] / [`Registry::import`]. Ages, not
 /// instants, and no secrets — see `export` for why.
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, losos_fields::Fields,
+)]
+#[fields(get, edit, take)]
 pub struct Snapshot {
     /// Keyed by appliance id. `BTreeMap` so the serialised form is stable and
     /// a store can compare two snapshots bytewise.
     #[serde(default)]
-    pub tenants: BTreeMap<String, SnapshotTenant>,
+    tenants: BTreeMap<String, SnapshotTenant>,
     #[serde(default)]
-    pub compute_windows: BTreeMap<String, ComputeWindow>,
+    compute_windows: BTreeMap<String, ComputeWindow>,
 }
 
 /// One tenant in a [`Snapshot`].
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, losos_fields::Fields,
+)]
+#[fields(
+    get(hostname, tunnel_port, seen_ago_secs, via),
+    copy(idle),
+    set(seen_ago_secs),
+    take(hostname),
+    build
+)]
 pub struct SnapshotTenant {
-    pub hostname: String,
+    hostname: String,
     #[serde(alias = "rathole_port")]
-    pub tunnel_port: u16,
+    tunnel_port: u16,
     /// Seconds between the last register/heartbeat and the export.
-    pub seen_ago_secs: u64,
+    seen_ago_secs: u64,
     /// The last idle report, as `(idle, seconds between the report and the
     /// export)`. `None` when the box has not reported since it registered.
     #[serde(default)]
-    pub idle: Option<(bool, u64)>,
+    idle: Option<(bool, u64)>,
     /// The relaying spoke, for a tenant that reached this edge through one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub via: Option<String>,
+    via: Option<String>,
 }
 
 /// What `/relay` tells the spoke about each box it listed.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, losos_fields::Fields,
+)]
+#[fields(get(id), take(id))]
 pub struct Relayed {
-    pub id: String,
-    pub hostname: String,
+    id: String,
+    hostname: String,
     #[serde(alias = "rathole_port")]
-    pub tunnel_port: u16,
+    tunnel_port: u16,
 }
 
 /// A relayed tenant as the reconciler sees it: who relayed it, and the
 /// registry key it lives under.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(key, hostname, tls))]
 pub struct RelayedView {
     /// The registry key, `<spoke>.<box>`.
-    pub key: String,
-    pub via: String,
-    pub hostname: String,
-    pub tunnel_port: u16,
+    key: String,
+    via: String,
+    hostname: String,
+    tunnel_port: u16,
     /// What the box said through its spoke about ending TLS itself.
-    pub tls: Option<Vec<String>>,
+    tls: Option<Vec<String>>,
 }
 
 /// Everything the registry mutates, under one lock. Two `Mutex`es would need a
@@ -264,12 +282,12 @@ impl Registry {
                 );
                 continue;
             }
-            if !valid_hhmm(&window.window_start) || !valid_hhmm(&window.window_end) {
+            if !valid_hhmm(window.window_start()) || !valid_hhmm(window.window_end()) {
                 tracing::warn!(
                     target: Action::LoadRegistry.target(),
                     "dropping compute window for {node}: {:?}-{:?} is not HH:MM",
-                    window.window_start,
-                    window.window_end,
+                    window.window_start(),
+                    window.window_end(),
                 );
                 continue;
             }
@@ -451,55 +469,6 @@ impl Registry {
         Ok(true)
     }
 
-    /// Record what an appliance told `/cluster/join` about sharing its compute.
-    /// Returns `true` if anything changed, so the handler knows whether to kick
-    /// the reconciler.
-    ///
-    /// Deliberately independent of whether the id has a tenant record: see the
-    /// module header. A box may join the mesh before — or without — registering
-    /// for a master-proxy tunnel, and losing its window in that case would be
-    /// silent, because `losos-mesh-join.service` is a `RemainAfterExit` oneshot
-    /// that never runs again until the next boot.
-    pub(crate) async fn set_compute_window(
-        &self,
-        node_name: &str,
-        window: ComputeWindow,
-    ) -> Result<bool, RegistryError> {
-        let mut st = self.inner.lock().await;
-        if st.windows.get(node_name) == Some(&window) {
-            return Ok(false);
-        }
-        st.windows.insert(node_name.to_string(), window);
-        self.persist_locked(&st).await?;
-        Ok(true)
-    }
-
-    /// Snapshot the compute windows for the reconciler to publish.
-    #[must_use]
-    pub async fn compute_windows(&self) -> BTreeMap<String, ComputeWindow> {
-        self.inner.lock().await.windows.clone()
-    }
-
-    /// Drop every compute window whose node name is not in `keep`, and
-    /// persist if that removed anything.
-    ///
-    /// The operator whitelist is the authority for hostnames and for tunnels,
-    /// and it is the authority here too: a tenant the operator has deleted from
-    /// `losos.edgeGateway.tenants` must not keep steering the taint on a node it owns.
-    /// Without this the map only ever grows, since nothing else ages a window
-    /// out — a window has no `last_seen` and outlives the heartbeat TTL by
-    /// design.
-    pub(crate) async fn retain_windows(&self, keep: &HashSet<&str>) -> Result<bool, RegistryError> {
-        let mut st = self.inner.lock().await;
-        let before = st.windows.len();
-        st.windows.retain(|node, _| keep.contains(node.as_str()));
-        if st.windows.len() == before {
-            return Ok(false);
-        }
-        self.persist_locked(&st).await?;
-        Ok(true)
-    }
-
     /// Refresh `last_seen` for a known tenant. Returns `false` if the id is
     /// unknown — the appliance should re-register. Performs no IO, so it
     /// cannot fail.
@@ -650,18 +619,21 @@ impl Registry {
         let st = self.inner.lock().await;
         let direct = st.tenants.iter().filter(|(_, t)| t.via.is_none());
         let mut v: Vec<TenantView> = direct
-            .map(|(id, t)| TenantView {
-                id: id.clone(),
-                hostname: t.hostname.clone(),
-                tunnel_port: t.tunnel_port,
-                token: String::new(), // the reconciler fills it in
-                llm_port: None,
-                tls: t.tls.clone(),
-                serve_port: None,
-                rented: Vec::new(),
+            .map(|(id, t)| {
+                TenantView::build()
+                    .id(id.clone())
+                    .hostname(t.hostname.clone())
+                    .tunnel_port(t.tunnel_port)
+                    .token(String::new())
+                    // the reconciler fills it in
+                    .llm_port(None)
+                    .tls(t.tls.clone())
+                    .serve_port(None)
+                    .rented(Vec::new())
+                    .done()
             })
             .collect();
-        v.sort_by(|a, b| a.id.cmp(&b.id));
+        v.sort_by(|a, b| a.id().cmp(b.id()));
         v
     }
 
@@ -789,8 +761,8 @@ impl Registry {
         }
         for (node, window) in snap.compute_windows {
             if node.trim().is_empty()
-                || !valid_hhmm(&window.window_start)
-                || !valid_hhmm(&window.window_end)
+                || !valid_hhmm(window.window_start())
+                || !valid_hhmm(window.window_end())
             {
                 tracing::warn!(
                     target: Action::LoadRegistry.target(),

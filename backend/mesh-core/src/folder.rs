@@ -8,11 +8,12 @@ use alloc::vec::Vec;
 use crate::digest::Hex;
 
 /// One box's copy in the folder: its name, its text and its signature file.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(text), build)]
 pub struct MeshCopy {
-    pub box_name: String,
-    pub text: String,
-    pub seal: Option<String>,
+    box_name: String,
+    text: String,
+    seal: Option<String>,
 }
 
 impl MeshCopy {

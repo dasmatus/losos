@@ -26,8 +26,10 @@ pub(super) enum Worker {
     Gone,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get(code))]
 pub(super) struct Edge {
-    pub(super) code: Arc<T3Code>,
+    code: Arc<T3Code>,
     socket: PathBuf,
 }
 

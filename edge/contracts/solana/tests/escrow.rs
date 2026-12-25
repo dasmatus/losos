@@ -12,6 +12,7 @@
 //! cargo build-sbf && cargo test
 //! ```
 
+use ed25519::ed25519_ix;
 use litesvm::LiteSVM;
 use losos_escrow::state::{Balance, Config, Deposit, Tap};
 use losos_escrow::{
@@ -286,7 +287,7 @@ impl Edge {
     fn decided(&self, tag: u8, nonce: &[u8; 32], refund: u64) -> u64 {
         match tag {
             ix::RELEASE => 0,
-            ix::REFUND => self.held(nonce).map_or(GROSS, |d| d.gross),
+            ix::REFUND => self.held(nonce).map_or(GROSS, |d| d.gross()),
             _ => refund,
         }
     }
@@ -437,34 +438,6 @@ struct Finish {
     config: Option<Address>,
 }
 
-/// An Ed25519 signature-check instruction for `message` signed by `key`,
-/// with the signature, key and message all named by `index` (`u16::MAX` is
-/// the instruction's own data).
-fn ed25519_ix(key: &Keypair, message: &[u8], index: u16) -> Instruction {
-    let signature = key.sign_message(message);
-    let (key_at, sig_at, message_at) = (16u16, 48u16, 112u16);
-    let mut data = vec![1u8, 0];
-    for v in [
-        sig_at,
-        index,
-        key_at,
-        index,
-        message_at,
-        u16::try_from(message.len()).unwrap(),
-        index,
-    ] {
-        data.extend_from_slice(&v.to_le_bytes());
-    }
-    data.extend_from_slice(key.pubkey().as_ref());
-    data.extend_from_slice(signature.as_ref());
-    data.extend_from_slice(message);
-    Instruction {
-        program_id: ED25519,
-        accounts: vec![],
-        data,
-    }
-}
-
 fn account(lamports: u64, data: Vec<u8>, owner: Address) -> Account {
     Account {
         lamports,
@@ -508,13 +481,13 @@ fn a_payment_is_held_and_released_to_the_seller_and_the_treasury() {
     assert_eq!(e.balance(&ata(&e.payer.pubkey())), 100_000_000 - GROSS);
     assert_eq!(e.balance(&vault), GROSS);
     let d = e.held(&nonce).unwrap();
-    assert_eq!(d.payer.as_ref(), e.payer.pubkey().as_ref());
-    assert_eq!(d.seller.as_ref(), e.seller.pubkey().as_ref());
-    assert_eq!(d.config.as_ref(), e.config.as_ref());
-    assert_eq!((d.gross, d.fee, d.order), (GROSS, FEE, [7u8; 32]));
-    assert_eq!((d.deadline, d.paid_at), (NOW + 33 * DAY, NOW));
-    assert_eq!(d.buyer_box.as_ref(), e.buyer_box.pubkey().as_ref());
-    assert_eq!(d.seller_box.as_ref(), e.seller_box.pubkey().as_ref());
+    assert_eq!(d.payer().as_ref(), e.payer.pubkey().as_ref());
+    assert_eq!(d.seller().as_ref(), e.seller.pubkey().as_ref());
+    assert_eq!(d.config().as_ref(), e.config.as_ref());
+    assert_eq!((d.gross(), d.fee(), d.order()), (GROSS, FEE, [7u8; 32]));
+    assert_eq!((d.deadline(), d.paid_at()), (NOW + 33 * DAY, NOW));
+    assert_eq!(d.buyer_box().as_ref(), e.buyer_box.pubkey().as_ref());
+    assert_eq!(d.seller_box().as_ref(), e.seller_box.pubkey().as_ref());
     let rent = e.lamports(&deposit) + e.lamports(&vault);
     assert!(rent > 0);
 
@@ -1150,7 +1123,7 @@ fn a_config_is_made_once_by_its_treasury() {
         code(EscrowError::WrongAccount)
     );
     let cfg = Config::read(&e.svm.get_account(&e.config).unwrap().data).unwrap();
-    assert_eq!(cfg.releaser.as_ref(), e.releaser.pubkey().as_ref());
+    assert_eq!(cfg.releaser().as_ref(), e.releaser.pubkey().as_ref());
 }
 
 #[test]
@@ -1236,6 +1209,8 @@ fn a_payment_fits_one_transaction_with_room_to_spare() {
 
 #[path = "escrow_support/balances.rs"]
 mod balances;
+#[path = "escrow/ed25519.rs"]
+mod ed25519;
 #[path = "escrow_support/taps.rs"]
 mod taps;
 
@@ -1298,9 +1273,9 @@ fn a_top_up_opens_the_balance_once_and_adds_to_it() {
     let payer = e.payer();
     e.top_up(&payer, 30_000_000).unwrap();
     let b = e.balance_account(&payer.pubkey()).unwrap();
-    assert_eq!(b.buyer.as_ref(), payer.pubkey().as_ref());
-    assert_eq!(b.config.as_ref(), e.config.as_ref());
-    assert_eq!((b.asked, b.not_before), (0, 0));
+    assert_eq!(b.buyer().as_ref(), payer.pubkey().as_ref());
+    assert_eq!(b.config().as_ref(), e.config.as_ref());
+    assert_eq!((b.asked(), b.not_before()), (0, 0));
     assert_eq!(e.prepaid(&payer.pubkey()), 30_000_000);
     e.top_up(&payer, 10_000_000).unwrap();
     assert_eq!(e.prepaid(&payer.pubkey()), 40_000_000);
@@ -1409,12 +1384,12 @@ fn a_tap_bills_at_most_its_rate_and_pays_the_seller_and_the_treasury() {
     let mut e = Edge::new();
     let id = e.tapped(1, 30_000_000);
     let t = e.tap(&id).unwrap();
-    assert_eq!(t.buyer.as_ref(), e.payer.pubkey().as_ref());
-    assert_eq!(t.seller.as_ref(), e.seller.pubkey().as_ref());
-    assert_eq!(t.config.as_ref(), e.config.as_ref());
-    assert_eq!((t.id, t.rate, t.fee_bps), (id, RATE, FEE_BPS));
+    assert_eq!(t.buyer().as_ref(), e.payer.pubkey().as_ref());
+    assert_eq!(t.seller().as_ref(), e.seller.pubkey().as_ref());
+    assert_eq!(t.config().as_ref(), e.config.as_ref());
+    assert_eq!((t.id(), t.rate(), t.fee_bps()), (id, RATE, FEE_BPS));
     // Billing counts from an hour before the tap opened.
-    assert_eq!((t.settled_at, t.closed_at), (NOW - HEADSTART, None));
+    assert_eq!((t.settled_at(), t.closed_at()), (NOW - HEADSTART, None));
 
     // An hour and a half at 1.00 an hour, plus the hour of headstart, is
     // 2.50, not a base unit more.
@@ -1427,7 +1402,7 @@ fn a_tap_bills_at_most_its_rate_and_pays_the_seller_and_the_treasury() {
     assert_eq!(e.balance(&ata(&e.treasury.pubkey())), 100_000);
     assert_eq!(e.balance(&ata(&e.seller.pubkey())), 2_400_000);
     assert_eq!(e.prepaid(&e.payer.pubkey()), 30_000_000 - 2_500_000);
-    assert_eq!(e.tap(&id).unwrap().settled_at, NOW + 90 * 60);
+    assert_eq!(e.tap(&id).unwrap().settled_at(), NOW + 90 * 60);
     // The same second again bills nothing more, not even a unit.
     assert_eq!(custom(e.settle_tap(&id, 1)), code(EscrowError::TooEarly));
     // Nor for time that has not passed.
@@ -1489,7 +1464,7 @@ fn a_settle_counts_at_most_a_week() {
     );
     e.settle_tap(&slow.id, week / 2).unwrap();
     // The thirty days are spent: the next settle starts from now.
-    assert_eq!(e.tap(&slow.id).unwrap().settled_at, NOW + 30 * 24 * HOUR);
+    assert_eq!(e.tap(&slow.id).unwrap().settled_at(), NOW + 30 * 24 * HOUR);
     e.at(NOW + 30 * 24 * HOUR + HOUR);
     assert_eq!(
         custom(e.settle_tap(&slow.id, RATE / 2 + 1)),
@@ -1535,7 +1510,7 @@ fn a_closed_tap_bills_only_up_to_its_close_and_returns_its_rent() {
     assert!(rent > 0);
     e.at(NOW + HOUR);
     e.close_tap(&payer, &id).unwrap();
-    assert_eq!(e.tap(&id).unwrap().closed_at, Some(NOW + HOUR));
+    assert_eq!(e.tap(&id).unwrap().closed_at(), Some(NOW + HOUR));
     assert_eq!(
         custom(e.close_tap(&payer, &id)),
         code(EscrowError::TapClosed)
@@ -1619,7 +1594,7 @@ fn the_first_hour_can_be_billed_right_after_open() {
         code(EscrowError::OverCap)
     );
     e.settle_tap(&id, RATE).unwrap();
-    assert_eq!(e.tap(&id).unwrap().settled_at, NOW);
+    assert_eq!(e.tap(&id).unwrap().settled_at(), NOW);
     assert_eq!(e.balance(&ata(&e.seller.pubkey())), 960_000);
     assert_eq!(e.balance(&ata(&e.treasury.pubkey())), 40_000);
     assert_eq!(custom(e.settle_tap(&id, 1)), code(EscrowError::TooEarly));
@@ -1629,7 +1604,10 @@ fn the_first_hour_can_be_billed_right_after_open() {
     e.open_tap(&payer, &closed).unwrap();
     e.close_tap(&payer, &closed.id).unwrap();
     let t = e.tap(&closed.id).unwrap();
-    assert_eq!((t.settled_at, t.closed_at), (NOW - HEADSTART, Some(NOW)));
+    assert_eq!(
+        (t.settled_at(), t.closed_at()),
+        (NOW - HEADSTART, Some(NOW))
+    );
     let rent = e.lamports(&e.tap_of(&closed.id));
     e.at(NOW + 24 * HOUR);
     assert_eq!(
@@ -1646,7 +1624,7 @@ fn the_first_hour_can_be_billed_right_after_open() {
     e.at(100);
     let early = Open::new(3);
     e.open_tap(&payer, &early).unwrap();
-    assert_eq!(e.tap(&early.id).unwrap().settled_at, 0);
+    assert_eq!(e.tap(&early.id).unwrap().settled_at(), 0);
 }
 
 #[test]
@@ -1669,7 +1647,7 @@ fn only_the_buyer_or_the_releaser_closes_a_tap() {
         custom(e.send(&[ix], &[&releaser])),
         code(EscrowError::WrongAccount)
     );
-    assert_eq!(e.tap(&id).unwrap().closed_at, None);
+    assert_eq!(e.tap(&id).unwrap().closed_at(), None);
     e.close_tap(&releaser, &id).unwrap();
 }
 
@@ -1951,14 +1929,14 @@ fn a_tap_must_fit_the_rules() {
     )
     .unwrap();
     assert_eq!(custom(e.open_tap(&payer, &o)), code(EscrowError::TapExists));
-    assert_eq!(e.tap(&o.id).unwrap().fee_bps, 5000);
+    assert_eq!(e.tap(&o.id).unwrap().fee_bps(), 5000);
     // The same id from another wallet is that wallet's own tap.
     e.open_tap(&other, &o).unwrap();
     assert_eq!(
-        e.tap_for(&other.pubkey(), &o.id).unwrap().buyer,
+        *e.tap_for(&other.pubkey(), &o.id).unwrap().buyer(),
         other.pubkey()
     );
-    assert_eq!(e.tap(&o.id).unwrap().buyer, payer.pubkey());
+    assert_eq!(*e.tap(&o.id).unwrap().buyer(), payer.pubkey());
     // Several taps open in one transaction, for a group.
     let group: Vec<Instruction> = (2..5)
         .map(|n| e.open_tap_ix(&payer.pubkey(), &Open::new(n)))
@@ -1978,7 +1956,7 @@ fn a_withdrawal_waits_out_the_notice_and_pays_once() {
     assert_eq!(custom(e.ask(&payer, 0)), code(EscrowError::ZeroAmount));
     e.ask(&payer, 10_000_000).unwrap();
     let b = e.balance_account(&payer.pubkey()).unwrap();
-    assert_eq!((b.asked, b.not_before), (10_000_000, NOW + NOTICE));
+    assert_eq!((b.asked(), b.not_before()), (10_000_000, NOW + NOTICE));
     assert_eq!(custom(e.withdraw(&payer)), code(EscrowError::TooEarly));
     e.at(NOW + NOTICE - 1);
     assert_eq!(custom(e.withdraw(&payer)), code(EscrowError::TooEarly));
@@ -1987,7 +1965,7 @@ fn a_withdrawal_waits_out_the_notice_and_pays_once() {
     assert_eq!(e.balance(&ata(&payer.pubkey())), 80_000_000);
     assert_eq!(e.prepaid(&payer.pubkey()), 20_000_000);
     let b = e.balance_account(&payer.pubkey()).unwrap();
-    assert_eq!((b.asked, b.not_before), (0, 0));
+    assert_eq!((b.asked(), b.not_before()), (0, 0));
     // The ask is spent.
     assert_eq!(custom(e.withdraw(&payer)), code(EscrowError::NoWithdrawal));
     assert_eq!(e.balance(&ata(&payer.pubkey())), 80_000_000);
@@ -2149,8 +2127,8 @@ fn a_wallet_that_copies_a_quoted_id_first_blocks_nothing() {
     e.top_up(&payer, 30_000_000).unwrap();
     e.open_tap(&payer, &o).unwrap();
     let t = e.tap(&o.id).unwrap();
-    assert_eq!(t.buyer, payer.pubkey());
-    assert_eq!(t.seller, e.seller.pubkey());
+    assert_eq!(*t.buyer(), payer.pubkey());
+    assert_eq!(*t.seller(), e.seller.pubkey());
     e.at(NOW + HOUR);
     e.settle_tap(&o.id, RATE).unwrap();
     assert_eq!(e.prepaid(&payer.pubkey()), 30_000_000 - RATE);

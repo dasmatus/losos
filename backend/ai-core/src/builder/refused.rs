@@ -4,10 +4,11 @@ use alloc::string::String;
 use core::fmt;
 
 /// A request the builder turns down, with the sentence for the owner.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get, take(message))]
 pub struct Refused {
-    pub status: u16,
-    pub message: String,
+    status: u16,
+    message: String,
 }
 
 impl Refused {

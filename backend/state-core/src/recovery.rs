@@ -77,12 +77,13 @@ pub trait CodeStore {
 
 /// The code, and whether this call created it, so the wizard can say "write
 /// this down now" once and "here it is again" afterwards.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, take(code))]
 pub struct Recovery {
     /// The code itself.
-    pub code: String,
+    code: String,
     /// Whether this call minted it. Not persisted.
-    pub minted: bool,
+    minted: bool,
 }
 
 impl fmt::Debug for Recovery {

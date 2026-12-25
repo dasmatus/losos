@@ -10,18 +10,19 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// What a calendar file holds.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(method, name, refresh, events), take(name, events))]
 pub struct Calendar {
     /// iTIP's `METHOD` (`REQUEST`, `REPLY`, `CANCEL`), upper case.
-    pub method: String,
+    method: String,
     /// `X-WR-CALNAME`, what a feed calls itself.
-    pub name: String,
+    name: String,
     /// `COLOR` (RFC 7986) or `X-APPLE-CALENDAR-COLOR`.
-    pub color: String,
+    color: String,
     /// How often the feed asks to be read again (`REFRESH-INTERVAL`,
     /// `X-PUBLISHED-TTL`), in seconds.
-    pub refresh: Option<i64>,
-    pub events: Vec<Event>,
+    refresh: Option<i64>,
+    events: Vec<Event>,
 }
 
 impl Calendar {
@@ -39,21 +40,21 @@ impl Calendar {
         }
         calendar.events = components
             .iter()
-            .filter(|component| component.name == "VEVENT")
-            .filter_map(|component| Event::read(&component.lines))
+            .filter(|component| *component.name() == "VEVENT")
+            .filter_map(|component| Event::read(component.lines()))
             .collect();
         calendar
     }
 
     fn read_line(&mut self, line: &Line) {
-        match line.name.as_str() {
-            "METHOD" => self.method = Text::bounded(&line.value, 20).to_ascii_uppercase(),
+        match line.name().as_str() {
+            "METHOD" => self.method = Text::bounded(line.value(), 20).to_ascii_uppercase(),
             "X-WR-CALNAME" | "NAME" => {
-                self.name = Text::bounded(&Text::unescape(&line.value), 200);
+                self.name = Text::bounded(&Text::unescape(line.value()), 200);
             }
-            "COLOR" | "X-APPLE-CALENDAR-COLOR" => self.color = Text::bounded(&line.value, 40),
+            "COLOR" | "X-APPLE-CALENDAR-COLOR" => self.color = Text::bounded(line.value(), 40),
             "REFRESH-INTERVAL" | "X-PUBLISHED-TTL" => {
-                self.refresh = Duration::seconds(&line.value);
+                self.refresh = Duration::seconds(line.value());
             }
             _ => {}
         }

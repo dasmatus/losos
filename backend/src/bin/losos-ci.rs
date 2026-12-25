@@ -114,22 +114,22 @@ fn main() -> anyhow::Result<()> {
             let edge = net::EdgeConfig::from_env().ok_or_else(|| {
                 anyhow::anyhow!("LOSOS_CI_APPLIANCE_ID and the edge token are not set")
             })?;
-            let box_id = edge.appliance_id.clone();
+            let box_id = edge.appliance_id().clone();
             let window = window.and_then(|w| {
                 let (s, e) = w.split_once('-')?;
                 Some((s.to_string(), e.to_string()))
             });
             let ci = Ci::new(
                 store,
-                Box::new(net::Edge { config: edge }),
-                Box::new(net::Git { socket: git_socket }),
-                dispatch::Place {
-                    dir: state_dir,
-                    box_id,
-                    server_url,
-                    private_on_mesh,
-                    window,
-                },
+                Box::new(net::Edge::new(edge)),
+                Box::new(net::Git::new(git_socket)),
+                dispatch::Place::build()
+                    .dir(state_dir)
+                    .box_id(box_id)
+                    .server_url(server_url)
+                    .private_on_mesh(private_on_mesh)
+                    .window(window)
+                    .done(),
             );
             api::Sockets::new(events_socket, runner_socket, page_socket).serve(Arc::new(ci))
         }
@@ -151,17 +151,19 @@ fn main() -> anyhow::Result<()> {
                 .filter_map(|i| i.split_once('='))
                 .map(|(l, i)| (l.trim().to_ascii_lowercase(), i.trim().to_string()))
                 .collect();
-            runner::run(&runner::Config {
-                socket,
-                work: work_dir,
-                name,
-                sandbox,
-                default_image,
-                pm: pm_config.map(|config| runner::pm::Tool { bin: pm, config }),
-                images,
-                limits: runner::sandbox::Limits { memory, cpus },
-                node,
-            })
+            runner::run(
+                &runner::Config::build()
+                    .socket(socket)
+                    .work(work_dir)
+                    .name(name)
+                    .sandbox(sandbox)
+                    .default_image(default_image)
+                    .pm(pm_config.map(|config| runner::pm::Tool::new(pm, config)))
+                    .images(images)
+                    .limits(runner::sandbox::Limits::new(memory, cpus))
+                    .node(node)
+                    .done(),
+            )
         }
     }
 }

@@ -39,27 +39,29 @@ impl UsdcOpts {
         }
         // The table's order, not the flags': Nix passes an attribute set in
         // name order, and the first network is the one a page offers first.
-        chains.sort_by_key(|c| NETWORKS.iter().position(|n| n.key == c.network.key));
+        chains.sort_by_key(|c| NETWORKS.iter().position(|n| n.key() == c.network().key()));
         let ens_rpc_file = ens
             .map(|path| Self::credential("--market-ens-rpc-file", path))
             .transpose()?;
-        let price_sources = Self::price_sources(args)?;
+        let price_sources = Self::read_price_sources(args)?;
         let releaser_file = releaser
             .map(|path| Self::credential("--market-usdc-releaser-file", path))
             .transpose()?;
         // An escrow holds each payment until the edge releases it, so an edge
         // without the key would take payments it can never pay out.
-        if releaser_file.is_none() && chains.iter().any(|c| c.pay.is_some()) {
+        if releaser_file.is_none() && chains.iter().any(|c| c.pay().is_some()) {
             return Err(miette!(
                 "a --market-usdc with an escrow needs --market-usdc-releaser-file: the escrow's releaser key"
             ));
         }
-        Ok(Some(Self {
-            chains,
-            ens_rpc_file,
-            price_sources,
-            releaser_file,
-        }))
+        Ok(Some(
+            Self::build()
+                .chains(chains)
+                .ens_rpc_file(ens_rpc_file)
+                .price_sources(price_sources)
+                .releaser_file(releaser_file)
+                .done(),
+        ))
     }
 
     /// A credential file's path, refused when it looks like the URL itself.
@@ -78,7 +80,7 @@ impl UsdcOpts {
 
     /// `--market-price-sources <kraken base URL>,<CoinGecko base URL>`, or
     /// the public ones.
-    fn price_sources(args: &[String]) -> Result<[PriceSource; 2]> {
+    fn read_price_sources(args: &[String]) -> Result<[PriceSource; 2]> {
         let Some(spec) = arg(args, "--market-price-sources") else {
             return Ok([PriceSource::kraken(), PriceSource::coingecko()]);
         };

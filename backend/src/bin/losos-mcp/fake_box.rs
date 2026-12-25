@@ -10,15 +10,19 @@ use serde_json::{json, Value};
 use crate::graph::Graph;
 
 /// One request, as it came.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit(body))]
 pub(crate) struct Asked {
     /// The request line and the headers.
-    pub(crate) head: String,
-    pub(crate) body: Value,
+    head: String,
+    body: Value,
 }
 
 /// The stand-in, while it still answers.
+#[derive(losos_fields::Fields)]
+#[fields(get(graph), take(graph))]
 pub(crate) struct FakeBox {
-    pub(crate) graph: Graph,
+    graph: Graph,
     asked: JoinHandle<Vec<Asked>>,
 }
 

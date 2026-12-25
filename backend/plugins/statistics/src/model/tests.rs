@@ -79,7 +79,7 @@ fn a_minute_is_the_difference_and_a_restart_a_new_baseline() {
         &parse(&metrics(3, 0, 1_760_000_500)),
         1_760_000_560,
     ));
-    assert_eq!(ring.samples.len(), 1);
+    assert_eq!(ring.samples().len(), 1);
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn the_ring_keeps_an_hour() {
             1_760_000_000 + 60 * u64::from(i),
         ));
     }
-    assert_eq!(ring.samples.len(), KEEP);
+    assert_eq!(ring.samples().len(), KEEP);
     let live = snapshot(
         &parse(&metrics(100, 0, 1_760_000_000)),
         1_760_000_000 + 6000,

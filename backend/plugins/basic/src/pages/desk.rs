@@ -32,8 +32,8 @@ pub struct Desk {
 impl Desk {
     /// Who the quick message can go to (`GET /api/chat/people`).
     pub fn read(host: &mut dyn Host, ctx: &Ctx) -> Desk {
-        let mine = ctx.me.name.as_deref().map(|n| format!("@{n}:"));
-        let people = if ctx.me.shared.iter().any(|s| s == "chat") {
+        let mine = ctx.me().name().as_deref().map(|n| format!("@{n}:"));
+        let people = if ctx.me().shared().iter().any(|s| s == "chat") {
             host.get("/api/chat/people")
                 .and_then(|v| v["people"].as_array().cloned())
                 .unwrap_or_default()
@@ -60,13 +60,13 @@ impl Desk {
     /// sidebar's. The box does not know the reader's clock, so it says hello.
     #[must_use]
     pub fn greeting(ctx: &Ctx) -> Html {
-        let m = &ctx.m;
+        let m = ctx.m();
         let name = ctx
-            .me
-            .display_name
+            .me()
+            .display_name()
             .as_deref()
             .filter(|n| !n.trim().is_empty())
-            .or(ctx.me.name.as_deref());
+            .or(ctx.me().name().as_deref());
         let hello = name.map_or_else(
             || m.t("home.greeting.hello"),
             |n| m.tv("home.greeting.hello.named", &[("name", Var::from(n))]),
@@ -97,14 +97,16 @@ impl Desk {
     /// A desk card by its block name, or nothing for another name.
     #[must_use]
     pub fn card(&self, ctx: &Ctx, block: &str) -> Html {
-        let m = &ctx.m;
+        let m = ctx.m();
         let (id, glyph, key, more) = match block {
             "RecentFiles" => ("files", icons::CLOCK_01, "files", "/cloud/recent"),
             "QuickMessage" if !self.people.is_empty() => {
                 ("message", icons::BUBBLE_CHAT, "message", "/chat/")
             }
-            "Repos" if ctx.me.name.is_some() => ("repos", icons::GIT_BRANCH, "repos", "/repos/"),
-            "Boards" if ctx.me.name.is_some() => {
+            "Repos" if ctx.me().name().is_some() => {
+                ("repos", icons::GIT_BRANCH, "repos", "/repos/")
+            }
+            "Boards" if ctx.me().name().is_some() => {
                 ("boards", icons::TASK_DONE_01, "boards", "/repos/issues")
             }
             _ => return Html::new(),
@@ -160,14 +162,14 @@ impl Desk {
                 el("a")
                     .attr("href", card.more)
                     .class("text-[13px] font-medium text-accent underline-offset-4 hover:underline")
-                    .text(&ctx.m.t("home.desk.seeAll")),
+                    .text(&ctx.m().t("home.desk.seeAll")),
             )
             .into()
     }
 
     /// The quick message: to whom, the text, and Send, which opens Chat.
     fn message(&self, ctx: &Ctx) -> Html {
-        let m = &ctx.m;
+        let m = ctx.m();
         el("form")
             .attr("method", "get")
             .attr("action", "/chat/")

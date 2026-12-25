@@ -32,9 +32,11 @@ impl Kind {
 }
 
 /// A tarball being written, and how many bytes it may still read in.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Packing<'a, W: io::Write> {
-    pub tar: &'a mut tar::Builder<W>,
-    pub budget: u64,
+    tar: &'a mut tar::Builder<W>,
+    budget: u64,
 }
 
 impl Beneath {

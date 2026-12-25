@@ -10,9 +10,11 @@ use crate::docker::Docker;
 
 /// An edge with one paid compute order of 10 vCPU-hours, buyer-box's on
 /// seller-box, and a job's way through it.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit(edge))]
 pub(super) struct Rig {
-    pub(super) edge: Edge,
-    pub(super) docker: Docker,
+    edge: Edge,
+    docker: Docker,
 }
 
 impl Rig {
@@ -33,7 +35,7 @@ impl Rig {
             ),
         ];
         for tenant in &mut tenants {
-            tenant.market = true;
+            tenant.set_market(true);
         }
         let ledger = json!({
             "mode": "test",
@@ -56,8 +58,8 @@ impl Rig {
                 served.serve(&socket);
                 let rules = json!({ "images": ["busybox@sha256:aa"], "memoryMibPerVcpu": 2048 });
                 std::fs::write(dir.join("jobs.json"), rules.to_string()).expect("write the rules");
-                opts.engine_socket = Some(socket);
-                opts.jobs_file = Some(dir.join("jobs.json"));
+                opts.set_engine_socket(Some(socket));
+                opts.set_jobs_file(Some(dir.join("jobs.json")));
             },
         )
         .await;
@@ -98,7 +100,7 @@ impl Rig {
 
     /// A file where the folder of kept output goes: nothing can be kept.
     pub(super) fn block_the_shelf(&self) {
-        std::fs::write(self.edge.dir.join("job-logs"), "").expect("block the shelf");
+        std::fs::write(self.edge.dir().join("job-logs"), "").expect("block the shelf");
     }
 
     pub(super) async fn wait_for_an_empty_swarm(&self) {

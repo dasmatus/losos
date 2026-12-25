@@ -26,14 +26,15 @@ pub enum Source {
 }
 
 /// A key the composer or the reader may use, and where it came from.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, losos_fields::Fields)]
+#[fields(get(fingerprint), copy(source))]
 #[serde(rename_all = "camelCase")]
 pub struct Found {
-    pub source: Source,
-    pub fingerprint: String,
-    pub user_ids: Vec<String>,
-    pub created: i64,
-    pub public_key: String,
+    source: Source,
+    fingerprint: String,
+    user_ids: Vec<String>,
+    created: i64,
+    public_key: String,
 }
 
 impl Found {
@@ -42,9 +43,9 @@ impl Found {
     pub fn new(source: Source, facts: &KeyFacts, armored: String) -> Found {
         Found {
             source,
-            fingerprint: facts.fingerprint.clone(),
-            user_ids: facts.user_ids.clone(),
-            created: facts.created,
+            fingerprint: facts.fingerprint().clone(),
+            user_ids: facts.user_ids().clone(),
+            created: facts.created(),
             public_key: armored,
         }
     }
@@ -70,7 +71,7 @@ impl Matches {
     /// key need not name it: the header said whose it is.
     pub fn add(&mut self, source: Source, facts: &KeyFacts, armored: impl FnOnce() -> String) {
         let named = source == Source::Autocrypt || facts.names(&self.email);
-        let known = |f: &Found| f.fingerprint == facts.fingerprint;
+        let known = |f: &Found| f.fingerprint == *facts.fingerprint();
         if named && !self.found.iter().any(known) {
             self.found.push(Found::new(source, facts, armored()));
         }

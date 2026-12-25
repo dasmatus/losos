@@ -48,16 +48,29 @@ export class Fixture {
 
 /** The box: what its copy is doing, and what it was asked. */
 export class Box {
-  copy: Copy | null = null;
-  uploads: object[] = [];
-  refusal: string | null = null;
+  #copy: Copy | null = null;
+  get copy() { return this.#copy; }
+  set copy(value: Copy | null) { this.#copy = value; }
+  #uploads: object[] = [];
+  get uploads() { return this.#uploads; }
+  set uploads(value: object[]) { this.#uploads = value; }
+  #refusal: string | null = null;
+  get refusal() { return this.#refusal; }
+  set refusal(value: string | null) { this.#refusal = value; }
   /** Holds a write's answer back. */
-  slow: Promise<void> | null = null;
+  #slow: Promise<void> | null = null;
+  get slow() { return this.#slow; }
+  set slow(value: Promise<void> | null) { this.#slow = value; }
   /** Whether the person may only look. */
-  viewer = false;
+  #viewer = false;
+  get viewer() { return this.#viewer; }
+  set viewer(value: boolean) { this.#viewer = value; }
   /** How many reads fail first. */
-  down = 0;
-  readonly asked: [string, unknown][] = [];
+  #down = 0;
+  get down() { return this.#down; }
+  set down(value: number) { this.#down = value; }
+  readonly #asked: [string, unknown][] = [];
+  get asked() { return this.#asked; }
 
   constructor(
     private readonly browser: Browser,
@@ -67,23 +80,23 @@ export class Box {
 
   private async copies(route: Route) {
     const request = route.request();
-    if (request.method() === 'GET' && this.down > 0) {
-      this.down -= 1;
+    if (request.method() === 'GET' && this.#down > 0) {
+      this.#down -= 1;
       return json(route, 503, { error: 'restarting' });
     }
-    if (request.method() === 'GET') return json(route, 200, { copy: this.copy });
+    if (request.method() === 'GET') return json(route, 200, { copy: this.#copy });
     const stopped = new URL(request.url()).searchParams.get('id');
-    this.asked.push([request.method(), stopped ?? request.postDataJSON()]);
-    if (this.refusal !== null) return json(route, 415, { error: this.refusal });
-    if (this.slow !== null) await this.slow;
-    if (request.method() === 'POST') this.copy = Fixture.copy();
-    else if (this.copy?.state === 'copying') this.copy = { ...this.copy, state: 'stopping' };
-    else if (!this.viewer) {
-      const ended = this.copy;
-      this.copy = null;
+    this.#asked.push([request.method(), stopped ?? request.postDataJSON()]);
+    if (this.#refusal !== null) return json(route, 415, { error: this.#refusal });
+    if (this.#slow !== null) await this.#slow;
+    if (request.method() === 'POST') this.#copy = Fixture.copy();
+    else if (this.#copy?.state === 'copying') this.#copy = { ...this.#copy, state: 'stopping' };
+    else if (!this.#viewer) {
+      const ended = this.#copy;
+      this.#copy = null;
       return json(route, 200, { copy: ended });
     } else return json(route, 403, { error: 'viewers may only look' });
-    return json(route, 202, { copy: this.copy });
+    return json(route, 202, { copy: this.#copy });
   }
 
   async open(): Promise<{ page: Page; errors: string[] }> {
@@ -98,7 +111,7 @@ export class Box {
     );
     await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
     await page.route('**/api/settings', (route) => json(route, 200, { hostName: 'kitchen', sharingMyStorage: true }));
-    await page.route('**/api/vms', (route) => json(route, 200, Fixture.vms(this.uploads)));
+    await page.route('**/api/vms', (route) => json(route, 200, Fixture.vms(this.#uploads)));
     await page.route('**/api/vms/images/cloud*', (route) => this.copies(route));
     await page.route('**/cloud/api/me', (route) => json(route, this.cloud ? 200 : 404, { login: 'eva' }));
     await page.route('**/cloud/api/files?*', (route) =>

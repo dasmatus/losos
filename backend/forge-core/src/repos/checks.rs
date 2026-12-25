@@ -39,7 +39,7 @@ impl Checks {
     /// admin token.
     #[must_use]
     pub fn creator(caller: &Caller) -> &str {
-        caller.user().map_or("admin", |user| user.login.as_str())
+        caller.user().map_or("admin", |user| user.login().as_str())
     }
 
     /// Every check on a commit and the state they add up to.

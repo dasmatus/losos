@@ -3,11 +3,13 @@
 use crate::error::{Error, Result};
 use alloc::vec::Vec;
 
+#[derive(losos_fields::Fields)]
+#[fields(get(buf, pos, incomplete), set(pos), edit(buf, pos), build)]
 pub(crate) struct Cursor<'a> {
-    pub(crate) buf: &'a [u8],
-    pub(crate) pos: usize,
-    pub(crate) eof: bool,
-    pub(crate) incomplete: bool,
+    buf: &'a [u8],
+    pos: usize,
+    eof: bool,
+    incomplete: bool,
 }
 
 pub(crate) trait FindNewline {

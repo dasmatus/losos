@@ -10,14 +10,16 @@
  * AssertionError whose message names both sides. */
 
 export class AssertionError extends Error {
-  readonly actual: unknown;
-  readonly expected: unknown;
+  readonly #actual: unknown;
+  get actual() { return this.#actual; }
+  readonly #expected: unknown;
+  get expected() { return this.#expected; }
 
   constructor(message: string, actual: unknown, expected: unknown) {
     super(message);
     this.name = 'AssertionError';
-    this.actual = actual;
-    this.expected = expected;
+    this.#actual = actual;
+    this.#expected = expected;
   }
 }
 

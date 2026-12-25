@@ -8,26 +8,31 @@ use crate::model::{Edge, Node};
 use crate::style::Side;
 use alloc::{format, string::String, vec::Vec};
 
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Head {
-    pub x: f64,
-    pub y: f64,
+    x: f64,
+    y: f64,
     /// Degrees, the direction the arrow points in (0 is +x, 90 is +y).
-    pub angle: f64,
-    pub end: &'static str,
+    angle: f64,
+    end: &'static str,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get(path, heads, from_side, to_side), copy(label))]
 pub(crate) struct Route {
     /// SVG path data.
-    pub path: String,
-    pub label: (f64, f64),
-    pub heads: Vec<Head>,
-    pub from_side: &'static str,
-    pub to_side: &'static str,
+    path: String,
+    label: (f64, f64),
+    heads: Vec<Head>,
+    from_side: &'static str,
+    to_side: &'static str,
 }
 
 /// A point on the canvas.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) struct Pt(pub f64, pub f64);
+#[derive(Clone, Copy, PartialEq, Debug, losos_fields::Fields)]
+#[fields(names(x, y), get, new)]
+pub(crate) struct Pt(f64, f64);
 
 impl Pt {
     /// One decimal, as the path data writes it.
@@ -91,8 +96,8 @@ impl Node {
         let (ax, ay) = self.center();
         let (bx, by) = other.center();
         let (dx, dy) = (bx - ax, by - ay);
-        let sx = dx.abs() / f64::midpoint(self.width, other.width).max(1.0);
-        let sy = dy.abs() / f64::midpoint(self.height, other.height).max(1.0);
+        let sx = dx.abs() / f64::midpoint(self.width(), other.width()).max(1.0);
+        let sy = dy.abs() / f64::midpoint(self.height(), other.height()).max(1.0);
         match (sx >= sy, dx >= 0.0, dy >= 0.0) {
             (true, true, _) => Side::Right,
             (true, false, _) => Side::Left,
@@ -104,9 +109,9 @@ impl Node {
     pub(crate) fn side_point(&self, side: Side) -> Pt {
         let (cx, cy) = self.center();
         match side {
-            Side::Top => Pt(cx, self.y),
+            Side::Top => Pt(cx, self.y()),
             Side::Bottom => Pt(cx, self.bottom()),
-            Side::Left => Pt(self.x, cy),
+            Side::Left => Pt(self.x(), cy),
             Side::Right => Pt(self.right(), cy),
         }
     }
@@ -116,18 +121,18 @@ impl Edge {
     /// The route of this arrow from `from` to `to`.
     pub(crate) fn route(&self, from: &Node, to: &Node) -> Route {
         let fs = self
-            .from_side
+            .from_side()
             .as_deref()
             .and_then(Side::parse)
             .unwrap_or_else(|| from.facing(to));
         let ts = self
-            .to_side
+            .to_side()
             .as_deref()
             .and_then(Side::parse)
             .unwrap_or_else(|| to.facing(from));
         let (a, b) = (from.side_point(fs), to.side_point(ts));
         let method = self
-            .style
+            .style()
             .get("pathfindingMethod")
             .and_then(|v| v.as_str())
             .unwrap_or("");
@@ -135,13 +140,13 @@ impl Edge {
         let (path, label, into_a, into_b) = match method {
             "direct" => (format!("M{} L{}", a.svg(), b.svg()), a.mid(b), b, a),
             "square" | "a-star" => {
-                let pts = Elbows {
-                    a,
-                    out_a: fs,
-                    b,
-                    out_b: ts,
-                }
-                .points();
+                let pts = Elbows::build()
+                    .a(a)
+                    .out_a(fs)
+                    .b(b)
+                    .out_b(ts)
+                    .done()
+                    .points();
                 let d: String = pts
                     .iter()
                     .enumerate()
@@ -164,7 +169,7 @@ impl Edge {
         };
         let mut heads = Vec::new();
         // JSON Canvas: fromEnd defaults to none, toEnd to arrow.
-        if self.from_end.as_deref() == Some("arrow") {
+        if self.from_end().as_deref() == Some("arrow") {
             let p = a.rounded();
             heads.push(Head {
                 x: p.0,
@@ -173,7 +178,7 @@ impl Edge {
                 end: "from",
             });
         }
-        if self.to_end.as_deref() != Some("none") {
+        if self.to_end().as_deref() != Some("none") {
             let p = b.rounded();
             heads.push(Head {
                 x: p.0,

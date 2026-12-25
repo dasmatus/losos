@@ -18,17 +18,17 @@ impl Chat {
         who: Named<'_>,
     ) -> Result<String, ChatError> {
         let inner = self.inner()?;
-        let known = Inner::lock(&inner.accounts).get(who.name).cloned();
+        let known = Inner::lock(&inner.accounts).get(who.name()).cloned();
         if known.as_deref() == Some(who.shown()) {
-            return Ok(service.user_id(who.name));
+            return Ok(service.user_id(who.name()));
         }
         let made = service.account(who)?;
-        if let Some(status) = made.name_refused {
-            tracing::warn!(status, user = %made.user_id, "chat display name not set");
-            return Ok(made.user_id);
+        if let Some(status) = made.name_refused() {
+            tracing::warn!(status, user = %made.user_id(), "chat display name not set");
+            return Ok(made.user_id().clone());
         }
-        Inner::lock(&inner.accounts).insert(who.name.to_string(), who.shown().to_string());
-        Ok(made.user_id)
+        Inner::lock(&inner.accounts).insert(who.name().to_string(), who.shown().to_string());
+        Ok(made.user_id().clone())
     }
 
     /// Mint (or refresh the display name of) a LosOS Tag assistant's
@@ -36,7 +36,7 @@ impl Chat {
     /// shows the friendly name before the first reply.
     pub(crate) fn ensure_agent(&self, name: &str, display_name: &str) -> Result<String, ChatError> {
         let service = self.inner()?.service()?;
-        self.account(&service, Named { name, display_name })
+        self.account(&service, Named::new(name, display_name))
     }
 
     /// `GET /api/chat/people`: everyone on the box who can use chat, each
@@ -47,13 +47,10 @@ impl Chat {
         let service = self.inner()?.service()?;
         let mut out = Vec::new();
         for person in everyone {
-            if person.disabled || Self::is_held(&person.groups) {
+            if person.disabled() || Self::is_held(person.groups()) {
                 continue;
             }
-            let who = Named {
-                name: &person.name,
-                display_name: &person.display_name,
-            };
+            let who = Named::new(person.name(), person.display_name());
             let user_id = self.account(&service, who)?;
             out.push(json!({ "userId": user_id, "displayName": who.shown() }));
         }
@@ -70,14 +67,14 @@ impl Chat {
         device_name: Option<&str>,
     ) -> Result<Session, ChatError> {
         let inner = self.inner()?;
-        if Self::is_held(&person.groups) {
+        if Self::is_held(person.groups()) {
             return Err(ChatError::held());
         }
         let service = inner.service()?;
         let user_id = self.account(&service, Self::named(person))?;
-        let session = service.session(&person.name, &user_id, device, device_name)?;
+        let session = service.session(person.name(), &user_id, device, device_name)?;
         let owner = session.owner();
-        inner.remember(&session.access_token, owner.clone());
+        inner.remember(session.access_token(), owner.clone());
         inner.keep_page_device(&owner)?;
         Ok(session)
     }
@@ -88,7 +85,7 @@ impl Chat {
     /// that way (`crate::forge::matrix`). It lasts as long as Synapse says.
     pub(crate) fn openid(&self, person: &Person) -> Result<Value, ChatError> {
         let inner = self.inner()?;
-        if Self::is_held(&person.groups) {
+        if Self::is_held(person.groups()) {
             return Err(ChatError::held());
         }
         let service = inner.service()?;
@@ -110,10 +107,7 @@ impl Chat {
 
     /// The person as the homeserver is told of them.
     pub(super) fn named(person: &Person) -> Named<'_> {
-        Named {
-            name: &person.name,
-            display_name: &person.display_name,
-        }
+        Named::new(person.name(), person.display_name())
     }
 
     /// Whether a rule of LosOS Login holds someone in these groups to their

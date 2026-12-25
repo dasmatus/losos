@@ -17,10 +17,7 @@ fn the_checks_name_the_mistakes_a_small_model_makes_most() {
 
     let wrong = vec![
         WidgetFile::entry("<span id=\"up\"></span><script src=\"app.js\"></script>"),
-        WidgetFile {
-            name: "app.js".into(),
-            content: "document.getElementById(\"apps\").textContent = 1;\ndocument.getElementById(\"apps\");\nlosos.theme.on('x'); losos.data(); document.resize();".into(),
-        },
+        WidgetFile::new("app.js".into(), "document.getElementById(\"apps\").textContent = 1;\ndocument.getElementById(\"apps\");\nlosos.theme.on('x'); losos.data(); document.resize();".into()),
     ];
     let found = Mistakes::of(&wrong);
     assert_eq!(found.len(), 3, "{found:?}");

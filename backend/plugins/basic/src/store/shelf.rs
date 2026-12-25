@@ -8,27 +8,29 @@ use losos_page::store_view::StoreView;
 use serde_json::Value;
 
 /// The box's answers, each `Null` or empty when this page needs none.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(super) struct Shelf {
     /// The catalogue of this page; `None` when the box did not answer.
-    pub(super) list: Option<Value>,
-    pub(super) installed: Vec<Value>,
+    list: Option<Value>,
+    installed: Vec<Value>,
     /// The apps that run on the box (`GET /api/apps`).
-    pub(super) apps: Vec<Value>,
+    apps: Vec<Value>,
     /// The box's Tag settings: its assistants and what can be shared.
-    pub(super) tag: Value,
+    tag: Value,
     /// The configs this box shares; `None` when it did not answer.
-    pub(super) shares: Option<Vec<Value>>,
+    shares: Option<Vec<Value>>,
     /// The share that was opened.
-    pub(super) opened: Option<Value>,
+    opened: Option<Value>,
 }
 
 impl Shelf {
     pub(super) fn read(host: &mut dyn Host, asked: &Asked, admin: bool) -> Self {
-        let sharing = asked.view == StoreView::Sharing;
+        let sharing = asked.view() == StoreView::Sharing;
         let rows = |answer: Option<Value>, key: &str| {
             answer.and_then(|value| value[key].as_array().cloned())
         };
-        let list = Self::route(asked.view, admin).and_then(|route| host.get(route));
+        let list = Self::route(asked.view(), admin).and_then(|route| host.get(route));
         let token = asked.token().filter(|_| sharing);
         Self {
             list,
@@ -37,7 +39,7 @@ impl Shelf {
             } else {
                 rows(host.get("/api/store/installed"), "items").unwrap_or_default()
             },
-            apps: if asked.view == StoreView::All {
+            apps: if asked.view() == StoreView::All {
                 rows(host.get("/api/apps"), "apps").unwrap_or_default()
             } else {
                 Vec::new()
@@ -54,7 +56,7 @@ impl Shelf {
 
     /// Has the box read the sources that failed once more.
     pub(super) fn reread(host: &mut dyn Host, asked: &Asked, admin: bool) {
-        if let Some(route) = Self::route(asked.view, admin) {
+        if let Some(route) = Self::route(asked.view(), admin) {
             host.get(&format!("{route}?again=1"));
         }
     }

@@ -13,32 +13,38 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 /// One box's word about its Swarm, as it rides the folder.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(cluster, manager_count, nodes, services, node, labels, drain),
+    set(drain),
+    edit(labels),
+    with
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Offer {
     /// The Swarm's id, `None` for a box in no Swarm.
-    pub cluster: Option<String>,
+    cluster: Option<String>,
     /// The managers' `host:2377` addresses.
-    pub managers: Vec<String>,
-    pub worker_token: Option<String>,
-    pub manager_token: Option<String>,
+    managers: Vec<String>,
+    worker_token: Option<String>,
+    manager_token: Option<String>,
     /// How many managers of the Swarm are ready.
-    pub manager_count: usize,
+    manager_count: usize,
     /// How many boxes the Swarm has, as its manager counts them.
     #[serde(default)]
-    pub nodes: usize,
+    nodes: usize,
     /// How many services run in it.
     #[serde(default)]
-    pub services: usize,
+    services: usize,
     /// This box's node id in its Swarm, so a manager can find it.
     #[serde(default)]
-    pub node: Option<String>,
+    node: Option<String>,
     /// The `losos.*` labels this box's node should carry.
     #[serde(default)]
-    pub labels: BTreeMap<String, String>,
+    labels: BTreeMap<String, String>,
     /// This box is about to go down: its tasks should move off first.
     #[serde(default)]
-    pub drain: bool,
+    drain: bool,
 }
 
 impl Offer {
@@ -73,12 +79,14 @@ impl Offer {
         };
         Self {
             cluster: Some(cluster.clone()),
-            managers: join.managers.clone(),
-            worker_token: Some(join.worker_token.clone()),
-            manager_token: Some(join.manager_token.clone()),
+            managers: join.managers().clone(),
+            worker_token: Some(join.worker_token().clone()),
+            manager_token: Some(join.manager_token().clone()),
             manager_count: nodes
                 .iter()
-                .filter(|node| node.role == "manager" && node.status == losos_states::State::Ready)
+                .filter(|node| {
+                    *node.role() == "manager" && *node.status() == losos_states::State::Ready
+                })
                 .count()
                 .max(1),
             nodes: nodes.len().max(1),
@@ -88,10 +96,10 @@ impl Offer {
     }
 
     /// Name this box's node, and say of it what places work there.
-    pub fn describe(&mut self, facts: NodeFacts, sharing: bool) {
-        self.node = facts.node;
+    pub fn describe(&mut self, facts: &NodeFacts, sharing: bool) {
+        self.node.clone_from(facts.node());
         self.labels = [
-            ("losos.kvm", facts.kvm.to_string()),
+            ("losos.kvm", facts.kvm().to_string()),
             ("losos.sharing", sharing.to_string()),
         ]
         .into_iter()

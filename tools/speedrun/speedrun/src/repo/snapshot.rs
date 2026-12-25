@@ -1,10 +1,11 @@
 //! The auto-commit: snapshot the workspace when its tree moved.
 
-use super::{FsStore, Objects, Prepared, Repo, Scan, Snapshot, StatCacheFile, StatEntry};
+use super::{FsStore, Objects, Repo, Snapshot, StatCacheFile, StatEntry};
 use crate::error::Result;
 use crate::watch::Token;
 use speedrun_core::hash::ObjectId;
 use speedrun_core::tree::FileMap;
+use speedrun_core::Commit;
 use std::collections::BTreeMap;
 use tracing::{info, warn};
 
@@ -32,34 +33,23 @@ impl Repo {
             Some(h) => Some(store.commit_of(&h)?),
             None => None,
         };
-        let head_tree = head_commit.as_ref().map(|c| c.tree);
-        let Prepared {
-            cache_path,
-            cache,
-            cache_is_head,
-            has_gitmodules,
-            head_files,
-            scan,
-            watch_token,
-        } = self.prepare_scan(store, jobs, head_tree, cache_state)?;
-        let Scan {
-            mut files,
-            stats,
-            gitlink_dirs,
-            unchanged,
-        } = scan;
+        let head_tree = head_commit.as_ref().map(Commit::tree);
+        let (cache_path, cache, cache_is_head, has_gitmodules, head_files, scan, watch_token) =
+            self.prepare_scan(store, jobs, head_tree, cache_state)?
+                .into_parts();
+        let (mut files, stats, gitlink_dirs, unchanged) = scan.into_parts();
         if let (Some(h), true) = (head, has_gitmodules) {
             self.reattach_gitlinks(store, h, head_files.as_ref(), &mut files, &gitlink_dirs)?;
         }
-        let parent_tree = match head_commit.as_ref().and_then(|c| c.parents.first()) {
-            Some(p) => Some(store.commit_of(p)?.tree),
+        let parent_tree = match head_commit.as_ref().and_then(|c| c.parents().first()) {
+            Some(p) => Some(store.commit_of(p)?.tree()),
             None => None,
         };
         // Every file hit the cache and the set is the cache's: the tree is
         // the one recorded with it, and nothing needs rebuilding or hashing.
-        let cached = cache.tree.filter(|_| unchanged && !has_gitmodules);
+        let cached = cache.tree().filter(|_| unchanged && !has_gitmodules);
         if let (Some(t), Some(h)) = (cached, head_tree) {
-            if t == h && self.pending_merge(&self.workspace)?.is_none() {
+            if t == h && self.pending_merge(self.workspace())?.is_none() {
                 return Ok((
                     Snapshot::kept(head, t, files, parent_tree, stats),
                     watch_token,
@@ -67,7 +57,7 @@ impl Repo {
             }
         }
         let cached_head = head_tree.filter(|_| cache_is_head && !has_gitmodules);
-        let (tree, tree_objects) = store.next_tree(cached_head, &cache.entries, &files)?;
+        let (tree, tree_objects) = store.next_tree(cached_head, cache.entries(), &files)?;
         // The tree is recorded with the stats only once it is in the store:
         // the head's, or the snapshot made below.
         // A file read again (too new for its stat to vouch for it) saves the
@@ -75,7 +65,7 @@ impl Repo {
         // it would be read on every run until another edit.
         let save_cache = |stats: &BTreeMap<String, StatEntry>, stored: Option<ObjectId>| {
             let stored = stored.filter(|_| !has_gitmodules);
-            if !unchanged || *stats != cache.entries || stored != cache.tree {
+            if !unchanged || *stats != *cache.entries() || stored != cache.tree() {
                 cache_path.save_stat_cache(stats, stored)
             } else {
                 Ok(())
@@ -93,7 +83,7 @@ impl Repo {
         // A stopped merge: wait while any marker is left, then record it
         // with both parents, even when the resolution equals our tree.
         let pending = match head {
-            Some(_) => self.pending_merge(&self.workspace)?,
+            Some(_) => self.pending_merge(self.workspace())?,
             None => None,
         };
         if let Some(p) = &pending {
@@ -101,7 +91,7 @@ impl Repo {
             if !unresolved.is_empty() {
                 warn!(
                     files = %unresolved.join(", "),
-                    "merge from {} waits: conflict markers left", p.label
+                    "merge from {} waits: conflict markers left", p.label()
                 );
                 save_cache(&stats, None)?;
                 return Ok((
@@ -123,15 +113,15 @@ impl Repo {
         let id =
             self.write_snapshot(store, head, tree, pending.as_ref(), vouched, &tree_objects)?;
         save_cache(&stats, Some(tree))?;
-        info!(workspace = %self.workspace, snapshot = %id.short(), "auto-snapshot");
-        let snap = Snapshot {
-            head: Some(id),
-            created: true,
-            tree,
-            files,
-            parent_tree: head_tree,
-            stats,
-        };
+        info!(workspace = %self.workspace(), snapshot = %id.short(), "auto-snapshot");
+        let snap = Snapshot::build()
+            .head(Some(id))
+            .created(true)
+            .tree(tree)
+            .files(files)
+            .parent_tree(head_tree)
+            .stats(stats)
+            .done();
         Ok((snap, watch_token))
     }
 }
@@ -145,13 +135,13 @@ impl Snapshot {
         parent_tree: Option<ObjectId>,
         stats: BTreeMap<String, StatEntry>,
     ) -> Self {
-        Snapshot {
-            head,
-            created: false,
-            tree,
-            files,
-            parent_tree,
-            stats,
-        }
+        Snapshot::build()
+            .head(head)
+            .created(false)
+            .tree(tree)
+            .files(files)
+            .parent_tree(parent_tree)
+            .stats(stats)
+            .done()
     }
 }

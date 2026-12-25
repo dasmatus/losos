@@ -43,10 +43,10 @@ fn a_pgp_body_is_armour_or_a_7bit_part_and_nothing_else() {
     .is_err());
     assert!(PgpBody::parse(&json!({ "mime": "other" })).is_err());
     let draft = Draft::parse(&json!({ "to": "eva@x.org", "text": "", "pgp": { "mime": "encrypted", "armored": armored } })).unwrap();
-    assert!(draft.pgp.is_some());
+    assert!(draft.pgp().is_some());
     assert!(Draft::parse(&json!({ "to": "eva@x.org", "text": "" }))
         .unwrap()
-        .pgp
+        .pgp()
         .is_none());
 }
 
@@ -71,22 +71,23 @@ fn names_and_subjects_outside_ascii_are_encoded_words() {
 
 #[test]
 fn an_encrypted_message_is_rfc_3156_with_the_armour_untouched() {
-    let from = Address {
-        name: Some("Matúš".into()),
-        email: "matus@mattbox.home.arpa".into(),
-    };
+    let from = Address::new(Some("Matúš".into()), "matus@mattbox.home.arpa".into());
     let to = vec!["eva@mattbox.home.arpa".to_string()];
-    let env = Envelope {
-        from: &from,
-        to: &to,
-        cc: &[],
-        subject: "Plan",
-        date: "Thu, 22 Oct 2026 10:00:00 +0000",
-        message_id: "<abc@mattbox.home.arpa>",
-        in_reply_to: &["m1@x".to_string()],
-        references: &["m0@x".to_string(), "m1@x".to_string()],
-        autocrypt: Some(" addr=matus@mattbox.home.arpa; prefer-encrypt=mutual; keydata=\r\n AAAA"),
-    };
+    let answers = ["m1@x".to_string()];
+    let thread = ["m0@x".to_string(), "m1@x".to_string()];
+    let env = Envelope::build()
+        .from(&from)
+        .to(&to)
+        .cc(&[])
+        .subject("Plan")
+        .date("Thu, 22 Oct 2026 10:00:00 +0000")
+        .message_id("<abc@mattbox.home.arpa>")
+        .in_reply_to(&answers)
+        .references(&thread)
+        .autocrypt(Some(
+            " addr=matus@mattbox.home.arpa; prefer-encrypt=mutual; keydata=\r\n AAAA",
+        ))
+        .done();
     let armored = "-----BEGIN PGP MESSAGE-----\r\n\r\nwV4D\r\n-----END PGP MESSAGE-----";
     let raw = String::from_utf8(env.to_bytes(
         &PgpBody::Encrypted {
@@ -126,13 +127,13 @@ fn an_encrypted_message_is_rfc_3156_with_the_armour_untouched() {
 
 #[test]
 fn an_imported_message_is_submitted_and_moved_to_sent() {
-    let prep = Prepared {
-        identity: Some("i7".into()),
-        drafts: "d".into(),
-        sent: "s".into(),
-        message_id: vec![],
-        references: vec![],
-    };
+    let prep = Prepared::build()
+        .identity(Some("i7".into()))
+        .drafts("d".into())
+        .sent("s".into())
+        .message_id(vec![])
+        .references(vec![])
+        .done();
     let calls = Submission::import_calls("c", "blob1", "d");
     assert_eq!(calls[0][1]["emails"]["m"]["blobId"], "blob1");
     assert_eq!(
@@ -142,7 +143,7 @@ fn an_imported_message_is_submitted_and_moved_to_sent() {
     let resp = json!({ "methodResponses": [["Email/import", { "created": { "m": { "id": "e9" } } }, "e"]] });
     assert_eq!(Submission::imported(&resp).unwrap(), "e9");
     let resp = json!({ "methodResponses": [["Email/import", { "notCreated": { "m": { "type": "invalidEmail" } } }, "e"]] });
-    assert_eq!(Submission::imported(&resp).unwrap_err().status, 422);
+    assert_eq!(Submission::imported(&resp).unwrap_err().status(), 422);
     let calls = Submission::calls("c", "i7", "e9", &prep);
     assert_eq!(calls[0][1]["create"]["send"]["emailId"], "e9");
     assert_eq!(
@@ -153,23 +154,20 @@ fn an_imported_message_is_submitted_and_moved_to_sent() {
 
 #[test]
 fn a_plain_message_carries_the_autocrypt_header() {
-    let prep = Prepared {
-        identity: Some("i7".into()),
-        drafts: "d".into(),
-        sent: "s".into(),
-        message_id: vec![],
-        references: vec![],
-    };
-    let from = Address {
-        name: None,
-        email: "matus@mattbox.home.arpa".into(),
-    };
+    let prep = Prepared::build()
+        .identity(Some("i7".into()))
+        .drafts("d".into())
+        .sent("s".into())
+        .message_id(vec![])
+        .references(vec![])
+        .done();
+    let from = Address::new(None, "matus@mattbox.home.arpa".into());
     let draft = Draft::parse(&json!({ "to": "eva@mattbox.home.arpa", "text": "hi" })).unwrap();
-    let written = Written {
-        from: &from,
-        draft: &draft,
-        autocrypt: Some(" addr=x"),
-    };
+    let written = Written::build()
+        .from(&from)
+        .draft(&draft)
+        .autocrypt(Some(" addr=x"))
+        .done();
     let calls = written.calls("c", &prep);
     assert_eq!(
         calls[0][1]["create"]["draft"]["header:Autocrypt:asRaw"],

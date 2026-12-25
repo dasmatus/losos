@@ -88,8 +88,8 @@ pub fn introduce(
     anchors: &Anchors,
     now: i64,
 ) -> Result<Introduced, Refusal> {
-    Introduced::check(Asked { url, nonce }, hello, anchors, |named| {
-        passport::verify(&named.statement, &named.signature, &named.key, now)
+    Introduced::check(Asked::new(url, nonce), hello, anchors, |named| {
+        passport::verify(named.statement(), named.signature(), named.key(), now)
     })
 }
 

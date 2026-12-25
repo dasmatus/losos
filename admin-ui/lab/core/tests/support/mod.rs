@@ -3,8 +3,10 @@
 use losos_lab_core::DiagramCore;
 use serde_json::{json, Value};
 
+#[derive(losos_fields::Fields)]
+#[fields(get, edit)]
 pub(crate) struct Page {
-    pub core: DiagramCore,
+    core: DiagramCore,
 }
 
 impl Page {

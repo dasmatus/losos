@@ -1,17 +1,17 @@
 use super::*;
-use crate::{open, seal, HostKey, Keyring, Replay};
+use crate::{open, HostKey, Keyring, Replay, Seal};
 
 fn request(host: &str, now: i64) -> Request {
-    Request {
-        v: 1,
-        host: host.to_string(),
-        token: "losos_pat_00000000_0000000000000000000000000000000000000000".into(),
-        method: "GET".into(),
-        path: "/api/state".into(),
-        ts: now,
-        nonce: "0123456789abcdef0123456789abcdef".into(),
-        body: serde_json::Value::Null,
-    }
+    Request::build()
+        .v(1)
+        .host(host.to_string())
+        .token("losos_pat_00000000_0000000000000000000000000000000000000000".into())
+        .method("GET".into())
+        .path("/api/state".into())
+        .ts(now)
+        .nonce("0123456789abcdef0123456789abcdef".into())
+        .body(serde_json::Value::Null)
+        .done()
 }
 
 #[test]
@@ -29,20 +29,20 @@ fn a_call_goes_both_ways() {
     let sealed = seal_call(&unlocked, &server, &request(host.fingerprint(), now)).unwrap();
     let ring = Keyring::parse(owner.armored_public()).unwrap();
     let opened = open(&host, &ring, sealed.as_bytes(), &Replay::default(), now).unwrap();
-    assert_eq!(opened.signer.fingerprint, owner.fingerprint());
+    assert_eq!(*opened.signer().fingerprint(), owner.fingerprint());
 
-    let answer = seal(
+    let answer = Seal::seal(
         &host,
-        &opened.signer,
-        &opened.request.nonce,
+        opened.signer(),
+        opened.request().nonce(),
         200,
         serde_json::json!({"ok": true}),
     )
     .unwrap();
     let back = open_call(&unlocked, &server, answer.as_bytes()).unwrap();
-    assert_eq!(back.status, 200);
-    assert_eq!(back.nonce, opened.request.nonce);
-    assert_eq!(back.body, serde_json::json!({"ok": true}));
+    assert_eq!(back.status(), 200);
+    assert_eq!(*back.nonce(), *opened.request().nonce());
+    assert_eq!(*back.body(), serde_json::json!({"ok": true}));
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn an_answer_signed_by_another_key_is_refused() {
     let unlocked = user.unlock("").unwrap();
     let server = SeededKey::from_armored(host.armored_public()).unwrap();
     let recipient = owner.as_seeded().unwrap();
-    let forged = seal(&impostor, &recipient, "n", 200, serde_json::Value::Null).unwrap();
+    let forged = Seal::seal(&impostor, &recipient, "n", 200, serde_json::Value::Null).unwrap();
     assert_eq!(
         open_call(&unlocked, &server, forged.as_bytes()).unwrap_err(),
         AnswerError::BadSignature
@@ -100,11 +100,11 @@ fn a_key_under_a_passphrase_opens_only_with_it() {
     let sealed = seal_call(&unlocked, &server, &request(host.fingerprint(), now)).unwrap();
     let ring = Keyring::parse(&user.armored_public().unwrap()).unwrap();
     let opened = open(&host, &ring, sealed.as_bytes(), &Replay::default(), now).unwrap();
-    let answer = seal(&host, &opened.signer, "n", 204, serde_json::Value::Null).unwrap();
+    let answer = Seal::seal(&host, opened.signer(), "n", 204, serde_json::Value::Null).unwrap();
     assert_eq!(
         open_call(&unlocked, &server, answer.as_bytes())
             .unwrap()
-            .status,
+            .status(),
         204
     );
 }

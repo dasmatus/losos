@@ -32,29 +32,47 @@ impl VmOpts {
         }
         let upload_dir = arg(args, "--vm-upload-dir");
         let upload_gib = Self::number(args, "--vm-upload-max-gib", 32, 1..=MAX_DISK_GIB)?;
-        Ok(Some(Self {
-            catalogue,
-            shape: Self::shape(args)?,
-            edge_ports: parse_range(arg(args, "--vm-port-range").unwrap_or("24000-24999"))?,
-            emulate: args.iter().any(|word| word == "--vm-emulate"),
-            upload_dir: upload_dir
-                .unwrap_or("/var/lib/losos-registrar/vm-images")
-                .to_string(),
-            max_upload_bytes: upload_gib << 30,
-            fetch_base: fetch_base.to_string(),
-            domain,
-        }))
+        Ok(Some(
+            Self::build()
+                .catalogue(catalogue)
+                .shape(Self::read_shape(args)?)
+                .edge_ports(parse_range(
+                    arg(args, "--vm-port-range").unwrap_or("24000-24999"),
+                )?)
+                .emulate(args.iter().any(|word| word == "--vm-emulate"))
+                .upload_dir(
+                    upload_dir
+                        .unwrap_or("/var/lib/losos-registrar/vm-images")
+                        .to_string(),
+                )
+                .max_upload_bytes(upload_gib << 30)
+                .fetch_base(fetch_base.to_string())
+                .domain(domain)
+                .done(),
+        ))
     }
 
-    fn shape(args: &[String]) -> Result<Shape> {
+    fn read_shape(args: &[String]) -> Result<Shape> {
         let usual = Shape::default();
         let memory = 512..=MAX_MEMORY_MIB;
-        Ok(Shape {
-            cpu: u32::try_from(Self::number(args, "--vm-cpu", usual.cpu.into(), 1..=16)?)
-                .map_err(|_| miette!("bad --vm-cpu"))?,
-            memory_mib: Self::number(args, "--vm-memory-mib", usual.memory_mib, memory)?,
-            disk_gib: Self::number(args, "--vm-disk-gib", usual.disk_gib, 1..=MAX_DISK_GIB)?,
-        })
+        Ok(Shape::build()
+            .cpu(
+                u32::try_from(Self::number(args, "--vm-cpu", usual.cpu().into(), 1..=16)?)
+                    .map_err(|_| miette!("bad --vm-cpu"))?,
+            )
+            .memory_mib(Self::number(
+                args,
+                "--vm-memory-mib",
+                usual.memory_mib(),
+                memory,
+            )?)
+            .disk_gib(Self::number(
+                args,
+                "--vm-disk-gib",
+                usual.disk_gib(),
+                1..=MAX_DISK_GIB,
+            )?)
+            .done())
     }
 
     fn number(args: &[String], flag: &str, usual: u64, range: RangeInclusive<u64>) -> Result<u64> {

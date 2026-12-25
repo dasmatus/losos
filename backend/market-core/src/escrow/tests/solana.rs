@@ -39,10 +39,7 @@ fn a_solana_decision_signs_the_programs_message() {
         "gross": "40",
         "orderId": "ord_bought",
     });
-    let mine = Mine {
-        purchases: vec!["ord_bought".into()],
-        sales: vec![],
-    };
+    let mine = Mine::new(vec!["ord_bought".into()], vec![]);
     let body = k.sign(&d, &mine).unwrap();
     assert_eq!(body["account"], account.as_str());
     let sig = signature(body["signature"].as_str().unwrap());
@@ -62,12 +59,12 @@ fn the_solana_key_and_signature_are_the_ones_ring_makes() {
         let old = Ed25519KeyPair::from_seed_unchecked(hash.finish().as_ref()).unwrap();
         let new = Keys::from_seed(&seed).unwrap();
         assert_eq!(
-            new.solana.verifying_key().as_bytes(),
+            new.solana().verifying_key().as_bytes(),
             old.public_key().as_ref()
         );
         let message = Decision::solana(&seed, 40);
         assert_eq!(
-            new.solana.sign(&message).to_bytes(),
+            new.solana().sign(&message).to_bytes(),
             old.sign(&message).as_ref()
         );
     }

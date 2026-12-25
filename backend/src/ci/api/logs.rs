@@ -29,21 +29,21 @@ impl Page {
     }
 
     fn log_from(ci: &Ci, who: &Asker, id: i64, from: u64) -> Asked {
-        let Some(job) = ci.store.job(id)? else {
+        let Some(job) = ci.store().job(id)? else {
             return Ok(Err(Denied::NoJob));
         };
-        let Some(run) = ci.store.run(job.run_id)? else {
+        let Some(run) = ci.store().run(job.run_id())? else {
             return Ok(Err(Denied::NoJob));
         };
-        let rights = Self::rights(ci, who, &run.owner, &run.repo);
+        let rights = Self::rights(ci, who, run.owner(), run.repo());
         if let Err(why) = rights.to_read(Denied::NoJob) {
             return Ok(Err(why));
         }
         // The stored job's id, not the one in the address: the log's path
         // is built only from what the database holds.
-        let text = ci.read_log(job.id, from);
+        let text = ci.read_log(job.id(), from);
         Ok(Ok(json!({
-            "state": job.state,
+            "state": job.state(),
             "from": from,
             "next": from + text.len() as u64,
             "text": text,

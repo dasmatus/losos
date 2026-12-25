@@ -21,12 +21,13 @@ pub trait Wire {
 }
 
 /// What a read of a skills repository needs from the box.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(new)]
 pub struct SkillRules {
     /// The names that are not offered, the box's own skills among them.
-    pub taken: Taken,
+    taken: Taken,
     /// Percent-encodes one path segment of an address.
-    pub encode: fn(&str) -> String,
+    encode: fn(&str) -> String,
 }
 
 /// One source of catalogue rows, read and kept on its own so that a source
@@ -120,29 +121,37 @@ impl Shelf {
                 .get(&source.raw_url(&path, rules.encode), 64 * 1024, 10)
                 .ok()
                 .and_then(|body| Frontmatter::read(&body));
-            if let Some(front) = front.filter(|front| !rules.taken.holds(&front.name)) {
-                items.push(Self::skill(&source, &path, front));
+            if let Some(front) = front.filter(|front| !rules.taken.holds(front.name())) {
+                items.push(Self::skill(&source, &path, &front));
             }
         }
         Ok(items)
     }
 
-    fn skill(source: &SkillSource, path: &str, front: Frontmatter) -> StoreItem {
+    fn skill(source: &SkillSource, path: &str, front: &Frontmatter) -> StoreItem {
         let repository = source.repository();
-        StoreItem {
-            id: StoreItem::id_for("skill", &alloc::format!("{repository}:{path}")),
-            kind: StoreKind::Skill,
-            name: front.name,
-            summary: front.description,
-            source: source.label(),
-            publisher: source.owner.clone(),
-            verified: None,
-            category: path
-                .split('/')
-                .next()
-                .and_then(|part| Text::clean(part, 60)),
-            install_ref: SkillSource::install_ref(&repository, &source.reference, path),
-            icon_url: None,
-        }
+        StoreItem::build()
+            .id(StoreItem::id_for(
+                "skill",
+                &alloc::format!("{repository}:{path}"),
+            ))
+            .kind(StoreKind::Skill)
+            .name(front.name().clone())
+            .summary(front.description().clone())
+            .source(source.label())
+            .publisher(source.owner().clone())
+            .verified(None)
+            .category(
+                path.split('/')
+                    .next()
+                    .and_then(|part| Text::clean(part, 60)),
+            )
+            .install_ref(SkillSource::install_ref(
+                &repository,
+                source.reference(),
+                path,
+            ))
+            .icon_url(None)
+            .done()
     }
 }

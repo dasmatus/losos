@@ -10,6 +10,9 @@
 //! The node is reached over JSON-RPC with its cookie, read on every call
 //! because `bitcoind` writes a new one each time it starts.
 
+mod descriptor;
+
+pub(crate) use descriptor::Descriptor;
 use std::path::Path;
 use std::time::Duration;
 
@@ -19,15 +22,16 @@ use crate::coins::Received;
 use crate::market::MarketError;
 
 /// Where the edge's node listens and how it signs in.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct BtcOpts {
     /// `http://127.0.0.1:8332`, or https. Same rule as a USDC endpoint.
-    pub rpc: String,
+    rpc: String,
     /// The node's `.cookie`, `__cookie__:<password>`.
-    pub cookie_file: String,
+    cookie_file: String,
     /// The watch-only wallet the order addresses are imported into. Made on
     /// first use, with private keys disabled.
-    pub wallet: String,
+    wallet: String,
 }
 
 /// The wallet name when none is given.
@@ -83,36 +87,6 @@ fn base58check_encode(body: &[u8]) -> String {
     let mut raw = body.to_vec();
     raw.extend_from_slice(&sha256d(body)[..4]);
     crate::solana::base58_encode(&raw)
-}
-
-/// The ranged descriptor for what the seller pasted, before the node checks
-/// it: a descriptor as given (without its checksum), or the receive chain of
-/// an extended public key. `None` for anything else, a private key included.
-pub(crate) fn descriptor_for(key: &str) -> Option<String> {
-    let key = key.trim();
-    if key.is_empty() || key.len() > 1024 || key.chars().any(char::is_whitespace) {
-        return None;
-    }
-    if names_a_private_key(key) {
-        return None;
-    }
-    if FUNCTIONS.iter().any(|f| key.starts_with(f)) {
-        let body = key.split('#').next()?;
-        return body.contains("/*").then(|| body.to_string());
-    }
-    let raw = base58check_decode(key)?;
-    // version 4, depth 1, fingerprint 4, child 4, chain code 32, key 33.
-    if raw.len() != 78 {
-        return None;
-    }
-    let (_, as_read, script) = PREFIXES.iter().find(|(v, _, _)| raw[..4] == *v)?;
-    let mut body = raw;
-    body[..4].copy_from_slice(as_read);
-    let xpub = base58check_encode(&body);
-    Some(match *script {
-        "sh-wpkh" => format!("sh(wpkh({xpub}/0/*))"),
-        _ => format!("wpkh({xpub}/0/*)"),
-    })
 }
 
 /// Whether an extended private key (`xprv`, `tprv`, `zprv`, ...) starts the
@@ -271,7 +245,7 @@ impl<'a> Node<'a> {
     /// checksum. Refused when it is not ranged, carries a private key, or
     /// names another network's keys (the node will not parse those).
     pub(crate) async fn check_key(&self, key: &str) -> Result<String, MarketError> {
-        let desc = descriptor_for(key).ok_or(MarketError::Invalid(
+        let desc = Descriptor::descriptor_for(key).ok_or(MarketError::Invalid(
             "that is not an extended public key or a ranged descriptor",
         ))?;
         let Ok(info) = self
@@ -387,12 +361,14 @@ impl<'a> Node<'a> {
             if amount == 0 {
                 continue;
             }
-            out.push(Received {
-                tx: txid,
-                amount,
-                confirmations: confirmations.unsigned_abs(),
-                first_seen: tx.get("timereceived").and_then(Value::as_u64).unwrap_or(0),
-            });
+            out.push(
+                Received::build()
+                    .tx(txid)
+                    .amount(amount)
+                    .confirmations(confirmations.unsigned_abs())
+                    .first_seen(tx.get("timereceived").and_then(Value::as_u64).unwrap_or(0))
+                    .done(),
+            );
         }
         Ok(out)
     }

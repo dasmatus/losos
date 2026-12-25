@@ -56,14 +56,14 @@ fn parses_lsblk_in_both_boolean_spellings_and_wipefs() {
     let disks = Probe::parse_all(json).unwrap();
     assert_eq!(disks.len(), 2);
     assert_eq!(
-        disks[0].children[0].mountpoints,
+        *disks[0].children()[0].mountpoints(),
         vec![Some("/boot".to_string())]
     );
-    assert_eq!(disks[1].size, 1_000_204_886_016);
-    assert!(!disks[1].rm);
+    assert_eq!(disks[1].size(), 1_000_204_886_016);
+    assert!(!disks[1].rm());
     assert_eq!(system().refusal(&disks[1], &[]), None);
     assert_eq!(
-        Candidate::of(&disks[1], None).model.as_deref(),
+        Candidate::of(&disks[1], None).model().as_deref(),
         Some("WD Blue")
     );
 

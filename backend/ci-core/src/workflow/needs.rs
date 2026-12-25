@@ -7,8 +7,10 @@ use alloc::vec::Vec;
 use serde_json::{Map, Value};
 
 /// What the jobs of a workflow need. Every name in it is one of `jobs`.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(super) struct Needs<'a> {
-    pub(super) jobs: &'a Map<String, Value>,
+    jobs: &'a Map<String, Value>,
 }
 
 impl Needs<'_> {

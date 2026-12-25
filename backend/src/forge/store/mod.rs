@@ -13,7 +13,9 @@ use super::Config;
 use losos_forge_core::store::{Direction, Mirror};
 
 /// The speedrun stores of a server's repositories.
-pub(crate) struct Stores<'a>(pub &'a Config);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct Stores<'a>(&'a Config);
 
 impl Stores<'_> {
     /// `<name>.git` → `<name>.speedrun`.
@@ -87,7 +89,7 @@ impl Stores<'_> {
         let config = self.0.clone();
         let git_dir = git_dir.to_path_buf();
         std::thread::spawn(move || {
-            if let Err(e) = Stores(&config).import(&git_dir) {
+            if let Err(e) = Stores::new(&config).import(&git_dir) {
                 tracing::error!(repo = %git_dir.display(), error = %e, "a push did not reach the speedrun store; the next start retries");
             }
         });
@@ -100,18 +102,4 @@ impl Stores<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_store_sits_beside_its_repository() {
-        assert_eq!(
-            Stores::beside(Path::new("/r/matus/notes.git")),
-            Path::new("/r/matus/notes.speedrun")
-        );
-        assert_eq!(
-            Stores::beside(Path::new("/r/matus/notes.wiki.git")),
-            Path::new("/r/matus/notes.wiki.speedrun")
-        );
-    }
-}
+mod tests;

@@ -13,7 +13,7 @@ impl Service {
     /// # Errors
     /// [`Error::Storage`] when the index does not answer.
     pub async fn roster(&self) -> Result<String, Error> {
-        let peers = self.index.peers().await.map_err(|_| Error::Storage)?;
+        let peers = self.index().peers().await.map_err(|_| Error::Storage)?;
         Ok(Roster::words(peers))
     }
 }

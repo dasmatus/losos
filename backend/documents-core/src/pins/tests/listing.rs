@@ -22,13 +22,13 @@ fn multistatus() -> &'static str {
 #[test]
 fn a_folder_reads_as_its_entries_folders_first() {
     let rows = Entry::read(multistatus(), "notshared", "/Documents");
-    let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
+    let names: Vec<&str> = rows.iter().map(|r| r.name().as_str()).collect();
     assert_eq!(names, ["Tax & bills", "alpha.md", "zeta.pdf"]);
-    assert_eq!(rows[0].path, "/Documents/Tax & bills");
-    assert!(rows[0].folder);
-    assert_eq!(rows[0].id, 11);
-    assert_eq!(rows[1].size, None);
-    assert_eq!(rows[2].size, Some(100));
+    assert_eq!(*rows[0].path(), "/Documents/Tax & bills");
+    assert!(rows[0].folder());
+    assert_eq!(rows[0].id(), 11);
+    assert_eq!(rows[1].size(), None);
+    assert_eq!(rows[2].size(), Some(100));
 }
 
 #[test]
@@ -36,8 +36,8 @@ fn a_percent_with_no_hex_after_it_stays() {
     let xml =
         "<response><href>/remote.php/dav/files/eve/50%25%zz%4</href><fileid>7</fileid></response>";
     let rows = Entry::read(xml, "eve", "/");
-    assert_eq!(rows[0].name, "50%%zz%4");
-    assert!(!rows[0].folder);
+    assert_eq!(*rows[0].name(), "50%%zz%4");
+    assert!(!rows[0].folder());
 }
 
 #[test]

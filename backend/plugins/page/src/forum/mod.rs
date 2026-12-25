@@ -27,10 +27,11 @@ impl core::fmt::Display for Site {
 }
 
 /// Who is looking: a name when LosOS Login knows them.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Viewer {
-    pub name: Option<String>,
-    pub admin: bool,
+    name: Option<String>,
+    admin: bool,
 }
 
 impl Viewer {
@@ -45,84 +46,90 @@ impl Viewer {
 }
 
 /// What the page around the forum needs to say.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(set(closed), build)]
 pub struct Context<'a> {
-    pub viewer: Viewer,
+    viewer: Viewer,
     /// Why nobody can write now (the gate is closed), as a sentence.
-    pub closed: Option<&'a str>,
+    closed: Option<&'a str>,
     /// Where LosOS Login signs a visitor in and returns them here.
-    pub sign_in: Option<String>,
+    sign_in: Option<String>,
     /// A message to show once: what the last form did, or why it did not.
-    pub flash: Option<(&'a str, String)>,
+    flash: Option<(&'a str, String)>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(build)]
 pub struct CategoryView {
-    pub slug: String,
-    pub name: String,
-    pub description: String,
+    slug: String,
+    name: String,
+    description: String,
     /// `topics` or `channel`.
-    pub kind: String,
-    pub topics: i64,
-    pub posts: i64,
+    kind: String,
+    topics: i64,
+    posts: i64,
     /// The newest post: (topic id, its title, who, when).
-    pub last: Option<(i64, String, String, String)>,
+    last: Option<(i64, String, String, String)>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(build)]
 pub struct TopicView {
-    pub id: i64,
-    pub category: String,
-    pub category_name: String,
-    pub title: String,
-    pub author: String,
-    pub when: String,
-    pub replies: i64,
-    pub pinned: bool,
-    pub locked: bool,
+    id: i64,
+    category: String,
+    category_name: String,
+    title: String,
+    author: String,
+    when: String,
+    replies: i64,
+    pinned: bool,
+    locked: bool,
     /// Where the thing it is the conversation under lives (a blog post).
-    pub url: Option<String>,
+    url: Option<String>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(build)]
 pub struct PostView {
-    pub id: i64,
-    pub author: String,
-    pub author_label: String,
+    id: i64,
+    author: String,
+    author_label: String,
     /// Sanitized HTML.
-    pub html: String,
+    html: String,
     /// The words as written, for the edit form.
-    pub body: String,
-    pub when: String,
-    pub edited: bool,
+    body: String,
+    when: String,
+    edited: bool,
     /// From another server: shown with its handle, never editable here.
-    pub remote: bool,
+    remote: bool,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(build)]
 pub struct ArticleView {
-    pub author: String,
-    pub author_label: String,
-    pub slug: String,
-    pub title: String,
-    pub summary: String,
-    pub html: String,
-    pub body: String,
-    pub when: String,
-    pub updated: Option<String>,
+    author: String,
+    author_label: String,
+    slug: String,
+    title: String,
+    summary: String,
+    html: String,
+    body: String,
+    when: String,
+    updated: Option<String>,
 }
 
 /// One person's blog as [`Views::blog`] draws it: `handle` is how the
 /// fediverse follows it, when the box has a public name; `more` says a
 /// page after `page` has posts.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(build)]
 pub struct BlogPage<'a> {
-    pub name: &'a str,
-    pub label: &'a str,
-    pub articles: &'a [ArticleView],
-    pub handle: Option<&'a str>,
-    pub page: usize,
-    pub more: bool,
+    name: &'a str,
+    label: &'a str,
+    articles: &'a [ArticleView],
+    handle: Option<&'a str>,
+    page: usize,
+    more: bool,
 }
 
 /// Every Forum and blog page, one method each.

@@ -18,19 +18,19 @@ impl Repo {
             )
             .help("push there first, or pass a bare speedrun directory"));
         };
-        let Some(remote_head) = common.ref_in(&self.workspace) else {
+        let Some(remote_head) = common.ref_in(self.workspace()) else {
             return Err(Fail::new(
                 "speedrun::no-remote-workspace",
-                format!("remote has no workspace '{}'", self.workspace),
+                format!("remote has no workspace '{}'", self.workspace()),
             ));
         };
         let mut remote = FsStore::new(&common);
         // The mirror of push: when the remote moved on from our head, fetch
         // the tree delta instead of scanning our store and walking theirs.
-        let (plan, dst_present) = remote.plan_copy(store, remote_head, snap.head)?;
+        let (plan, dst_present) = remote.plan_copy(store, remote_head, snap.head())?;
         let count = plan.len();
         let bytes = remote.copy_plan(store, &plan, jobs, dst_present.as_ref())?;
-        info!(workspace = %self.workspace, objects = count, bytes, "fetch");
+        info!(workspace = %self.workspace(), objects = count, bytes, "fetch");
         out!("fetched {count} object(s), {bytes} byte(s)");
         match self.merge_into(store, &snap, remote_head, "the remote", jobs)? {
             MergeKind::AlreadyUpToDate => out!("already up to date"),

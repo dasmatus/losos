@@ -16,14 +16,15 @@ impl Ci {
         wf: &Workflow,
         github: &Value,
     ) -> anyhow::Result<bool> {
-        let jobs = self.store.jobs(run.id)?;
-        let round = Round {
-            workflow: wf,
-            github,
-            jobs: &RunJobs::new(&wf.jobs, &jobs),
-        };
+        let jobs = self.store.jobs(run.id())?;
+        let runs = RunJobs::new(wf.jobs(), &jobs);
+        let round = Round::build()
+            .workflow(wf)
+            .github(github)
+            .jobs(&runs)
+            .done();
         let mut planned_any = false;
-        for key in &wf.jobs {
+        for key in wf.jobs() {
             let Some(plan) = round.plan(key) else {
                 continue;
             };
@@ -32,12 +33,12 @@ impl Ci {
             match plan {
                 Ok(None) => {
                     self.store
-                        .add_job(run.id, &NewJob::bare(key, State::Skipped, &none))?;
+                        .add_job(run.id(), &NewJob::bare(key, State::Skipped, &none))?;
                 }
                 Err(why) => {
                     let job = self
                         .store
-                        .add_job(run.id, &NewJob::bare(key, State::Error, &none))?;
+                        .add_job(run.id(), &NewJob::bare(key, State::Error, &none))?;
                     self.append_log(job, &format!("{why}\n"));
                 }
                 Ok(Some(list)) => self.place(run, key, &list)?,
@@ -52,18 +53,18 @@ impl Ci {
         for planned in list {
             let placement = self.placement(run, planned);
             let job = self.store.add_job(
-                run.id,
-                &NewJob {
-                    key,
-                    name: &planned.name,
-                    matrix: &planned.matrix,
-                    state: State::Queued,
-                    placement: &placement.word(),
-                    payload: &planned.payload,
-                    continue_on_error: planned.continue_on_error,
-                },
+                run.id(),
+                &NewJob::build()
+                    .key(key)
+                    .name(planned.name())
+                    .matrix(planned.matrix())
+                    .state(State::Queued)
+                    .placement(&placement.word())
+                    .payload(planned.payload())
+                    .continue_on_error(planned.continue_on_error())
+                    .done(),
             )?;
-            match placement.waiting(planned.self_hosted) {
+            match placement.waiting(planned.self_hosted()) {
                 Some(line) => self.append_log(job, &line),
                 None => self.submit(run, job, planned),
             }
@@ -73,7 +74,7 @@ impl Ci {
 
     /// Where a planned job runs: with no edge in reach, on this box.
     fn placement<'a>(&self, run: &Run, planned: &'a Planned) -> Placement<'a> {
-        let keep_home = run.private && !self.private_on_mesh;
+        let keep_home = run.private() && !self.private_on_mesh;
         Placement::fixed(planned, keep_home).unwrap_or_else(|| {
             if self.mesh.reachable() {
                 Placement::Mesh

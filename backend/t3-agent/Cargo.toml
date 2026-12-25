@@ -12,6 +12,7 @@ license.workspace = true
 description = "Runs T3 Code's agents on LosOS boxes: the stand-in on the edge, the worker in the machine, and the files between them"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 losos-t3-core = { path = "../t3-core" }
 anyhow = "1"
 serde = { workspace = true }

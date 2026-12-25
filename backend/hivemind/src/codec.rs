@@ -9,8 +9,9 @@ use crate::error::Error;
 use crate::id::ObjectId;
 
 /// Appends values to a buffer.
-#[derive(Debug, Default)]
-pub struct Writer(pub Vec<u8>);
+#[derive(Debug, Default, losos_fields::Fields)]
+#[fields(names(value), get, edit, take)]
+pub struct Writer(Vec<u8>);
 
 impl Writer {
     pub fn byte(&mut self, b: u8) {
@@ -27,12 +28,12 @@ impl Writer {
     }
 
     pub fn id(&mut self, id: &ObjectId) {
-        self.0.extend_from_slice(&id.0);
+        self.0.extend_from_slice(&id.bytes());
     }
 
     pub fn clock(&mut self, vv: &VersionVector) {
-        self.number(vv.0.len() as u64);
-        for (writer, n) in &vv.0 {
+        self.number(vv.value().len() as u64);
+        for (writer, n) in vv.value() {
             self.number(*writer);
             self.number(*n);
         }
@@ -40,8 +41,9 @@ impl Writer {
 }
 
 /// Reads values back, refusing anything short or trailing.
-#[derive(Debug)]
-pub struct Reader<'a>(pub &'a [u8]);
+#[derive(Debug, losos_fields::Fields)]
+#[fields(names(value), get, edit, new)]
+pub struct Reader<'a>(&'a [u8]);
 
 impl<'a> Reader<'a> {
     /// # Errors
@@ -82,7 +84,7 @@ impl<'a> Reader<'a> {
     pub fn id(&mut self) -> Result<ObjectId, Error> {
         let mut id = [0u8; 32];
         id.copy_from_slice(self.take(32)?);
-        Ok(ObjectId(id))
+        Ok(ObjectId::new(id))
     }
 
     /// # Errors
@@ -91,7 +93,7 @@ impl<'a> Reader<'a> {
         let mut vv = VersionVector::default();
         for _ in 0..self.number()? {
             let writer = self.number()?;
-            vv.0.insert(writer, self.number()?);
+            vv.value_mut().insert(writer, self.number()?);
         }
         Ok(vv)
     }

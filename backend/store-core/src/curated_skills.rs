@@ -79,18 +79,18 @@ impl CuratedSkill {
     }
 
     fn item(self) -> StoreItem {
-        StoreItem {
-            id: StoreItem::id_for("skill:curated", self.name()),
-            kind: StoreKind::Skill,
-            name: self.name().into(),
-            summary: self.summary().into(),
-            source: self.source().into(),
-            publisher: self.publisher().into(),
-            verified: None,
-            category: Some("skills".into()),
-            install_ref: SkillSource::install_ref(self.source(), "main", self.path()),
-            icon_url: None,
-        }
+        StoreItem::build()
+            .id(StoreItem::id_for("skill:curated", self.name()))
+            .kind(StoreKind::Skill)
+            .name(self.name().into())
+            .summary(self.summary().into())
+            .source(self.source().into())
+            .publisher(self.publisher().into())
+            .verified(None)
+            .category(Some("skills".into()))
+            .install_ref(SkillSource::install_ref(self.source(), "main", self.path()))
+            .icon_url(None)
+            .done()
     }
 
     /// Every checked-in skill as a store entry, but for one whose name the

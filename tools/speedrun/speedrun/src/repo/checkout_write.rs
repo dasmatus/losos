@@ -22,7 +22,7 @@ impl Repo {
         reflink: Option<&BTreeMap<ObjectId, PathBuf>>,
     ) -> Result<()> {
         use std::io::Write as _;
-        let dest = self.root.join(path);
+        let dest = self.root().join(path);
         match fs::symlink_metadata(&dest) {
             Ok(md) if md.is_dir() && !md.file_type().is_symlink() => {
                 // A directory where a file belongs (type change): only
@@ -93,17 +93,17 @@ impl Repo {
         blob: ObjectId,
         cache: &mut BTreeMap<String, StatEntry>,
     ) {
-        let dest = self.root.join(path);
+        let dest = self.root().join(path);
         if let Ok(md) = fs::symlink_metadata(&dest) {
             if let Ok((size, mtime_ns, _)) = md.stat_of(mode == Mode::Symlink) {
                 cache.insert(
                     path.to_string(),
-                    StatEntry {
-                        size,
-                        mtime_ns,
-                        mode,
-                        blob,
-                    },
+                    StatEntry::build()
+                        .size(size)
+                        .mtime_ns(mtime_ns)
+                        .mode(mode)
+                        .blob(blob)
+                        .done(),
                 );
             }
         }
@@ -137,7 +137,7 @@ impl Repo {
             std::thread::scope(|s| {
                 for _ in 0..jobs.min(todo.len()) {
                     s.spawn(|| {
-                        let mut mine = FsStore::new(&self.common);
+                        let mut mine = FsStore::new(self.common());
                         loop {
                             if failed.load(Ordering::SeqCst) {
                                 break;

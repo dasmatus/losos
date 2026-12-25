@@ -30,14 +30,14 @@ fn find_item<L: Losos + ?Sized>(losos: &mut L, id: &str) -> Result<StoreItem, In
     }
     let named = Named::of(id)?;
     let listed = match named {
-        Named::Mcp => Catalogue::mcps(losos, Look::Wait).items,
-        Named::Service => Catalogue::services(losos, Look::Wait).items,
-        Named::Skill => Catalogue::skills(losos, "", Look::Wait).items,
+        Named::Mcp => Catalogue::mcps(losos, Look::Wait).into_items(),
+        Named::Service => Catalogue::services(losos, Look::Wait).into_items(),
+        Named::Skill => Catalogue::skills(losos, "", Look::Wait).into_items(),
         Named::Template | Named::Config => Vec::new(),
     };
     listed
         .into_iter()
-        .find(|item| item.id == id)
+        .find(|item| *item.id() == id)
         .map_or_else(|| named.checked_in(id, &OnBox::taken()), Ok)
 }
 
@@ -62,18 +62,18 @@ pub(crate) fn cmd_install_for<L: Losos + ?Sized>(
     cloud_user: Option<&str>,
 ) -> anyhow::Result<StoreInstalled> {
     request.allow(admin)?;
-    let item = find_item(losos, &request.item_id)?;
+    let item = find_item(losos, request.item_id())?;
     request.fits(&item)?;
     // An MCP is an agent add-on: community code, run only while the box
     // reaches an accountable edge. Services and skills stay open.
-    if item.kind == StoreKind::Mcp {
+    if item.kind() == StoreKind::Mcp {
         let gate = losos.connection_gate();
-        if !gate.open {
+        if !gate.open() {
             return Err(Closed::Gate(gate).into());
         }
     }
     let run_as = OnBox::accounts(losos)?
-        .decide(item.kind, request.run_as)
+        .decide(item.kind(), request.run_as())
         .map_err(Closed::declined)?;
     let launch = Launch::needed(&item)?;
     let mut state = losos.load_store()?;
@@ -82,17 +82,17 @@ pub(crate) fn cmd_install_for<L: Losos + ?Sized>(
             break id;
         }
     };
-    let record = NewInstall {
-        id,
-        item,
-        request,
-        launch,
-        run_as,
-        cloud_user,
-        installed_at: OnBox::iso_time(losos.now()),
-    }
-    .record();
-    state.installed.push(record.clone());
+    let record = NewInstall::build()
+        .id(id)
+        .item(item)
+        .request(request)
+        .launch(launch)
+        .run_as(run_as)
+        .cloud_user(cloud_user)
+        .installed_at(OnBox::iso_time(losos.now()))
+        .done()
+        .record();
+    state.installed_mut().push(record.clone());
     losos.save_store(&state)?;
     losos.save_installed(&record)?;
     Ok(record)
@@ -124,7 +124,7 @@ pub(crate) fn cmd_remove_as<L: Losos + ?Sized>(
     state.remove(at, admin)?;
     losos.save_store(&state)?;
     losos.remove_installed(&id)?;
-    Ok(StoreRemoval { id, deleted: true })
+    Ok(StoreRemoval::new(id, true))
 }
 
 /// `GET /api/store/installed` for the person whose LosOS Cloud is
@@ -146,13 +146,13 @@ pub fn cmd_share<L: Losos + ?Sized>(
     admin: bool,
 ) -> anyhow::Result<StoreShare> {
     AdminAct::Share.allow(admin)?;
-    let share = NewShare {
-        item: find_item(losos, &request.item_id)?,
-        token: losos.store_token()?,
-        request,
-        created_at: OnBox::iso_time(losos.now()),
-    }
-    .record();
+    let share = NewShare::build()
+        .item(find_item(losos, request.item_id())?)
+        .token(losos.store_token()?)
+        .request(request)
+        .created_at(OnBox::iso_time(losos.now()))
+        .done()
+        .record();
     let mut state = losos.load_store()?;
     state.keep_share(share.clone());
     losos.save_store(&state)?;
@@ -191,8 +191,5 @@ pub fn remove_share<L: Losos + ?Sized>(
     let mut state = losos.load_store()?;
     state.take_share(&token)?;
     losos.save_store(&state)?;
-    Ok(StoreRemoval {
-        id: token,
-        deleted: true,
-    })
+    Ok(StoreRemoval::new(token, true))
 }

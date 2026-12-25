@@ -9,15 +9,6 @@ use serde_json::{Map, Value};
 impl Store {
     /// A job of `run`, in the state it starts in.
     pub(crate) fn add_job(&self, run: i64, job: &NewJob<'_>) -> anyhow::Result<i64> {
-        let NewJob {
-            key,
-            name,
-            matrix,
-            state,
-            placement,
-            payload,
-            continue_on_error,
-        } = *job;
         let conn = self.conn();
         let now = Self::now();
         conn.execute(
@@ -26,15 +17,15 @@ impl Store {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 run,
-                key,
-                name,
-                serde_json::to_string(matrix)?,
-                state.as_str(),
-                placement,
-                serde_json::to_string(payload)?,
-                continue_on_error,
+                job.key(),
+                job.name(),
+                serde_json::to_string(job.matrix())?,
+                job.state().as_str(),
+                job.placement(),
+                serde_json::to_string(job.payload())?,
+                job.continue_on_error(),
                 now,
-                state.is_over().then_some(now)
+                job.state().is_over().then_some(now)
             ],
         )?;
         Ok(conn.last_insert_rowid())

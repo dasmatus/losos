@@ -18,16 +18,16 @@ async fn the_page_holds_each_person_to_their_marks() {
     let box_ = Fixture::on(
         &dir,
         &[
-            Someone("ada", &["losos-locked"], Level::OneFactor),
-            Someone("ben", &["losos-two-factor"], Level::OneFactor),
-            Someone("cy", &["losos-two-factor"], Level::TwoFactor),
+            Someone::new("ada", &["losos-locked"], Level::OneFactor),
+            Someone::new("ben", &["losos-two-factor"], Level::OneFactor),
+            Someone::new("cy", &["losos-two-factor"], Level::TwoFactor),
         ],
     );
     let app = app!(box_);
     let page = "/auth/device?user_code=BCDFGHJK";
     let open = |at: usize| {
         from_box(TestRequest::get().uri(page))
-            .insert_header(("cookie", cookie(&box_.sessions[at])))
+            .insert_header(("cookie", cookie(&box_.sessions()[at])))
             .to_request()
     };
     let locked = call_service(&app, open(0)).await;
@@ -47,7 +47,7 @@ async fn the_page_holds_each_person_to_their_marks() {
 #[actix_web::test]
 async fn a_denial_reaches_the_device() {
     let dir = tempfile::tempdir().expect("dir");
-    let box_ = Fixture::on(&dir, &[Someone("eva", &[], Level::OneFactor)]);
+    let box_ = Fixture::on(&dir, &[Someone::new("eva", &[], Level::OneFactor)]);
     let app = app!(box_);
     let started: Value = read_body_json(
         call_service(
@@ -66,7 +66,7 @@ async fn a_denial_reaches_the_device() {
         "/auth/device",
         &[("user_code", user_code), ("verdict", "deny")],
     )
-    .insert_header(("cookie", cookie(&box_.sessions[0])));
+    .insert_header(("cookie", cookie(&box_.sessions()[0])));
     assert_eq!(
         call_service(&app, deny.to_request()).await.status(),
         StatusCode::OK

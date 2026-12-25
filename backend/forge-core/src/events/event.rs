@@ -58,18 +58,19 @@ pub enum Event {
 }
 
 /// What an event says about a pull request.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct PullRequest {
-    pub number: i64,
-    pub title: String,
+    number: i64,
+    title: String,
     /// `refs/heads/fix`.
-    pub head_ref: String,
-    pub head_sha: String,
+    head_ref: String,
+    head_sha: String,
     /// `refs/heads/main`.
-    pub base_ref: String,
-    pub author: String,
+    base_ref: String,
+    author: String,
     /// Who did what the event says, when a person did (not a push).
-    pub actor: String,
+    actor: String,
 }
 
 impl Event {
@@ -78,14 +79,14 @@ impl Event {
     #[must_use]
     pub fn push(repo: &Repo, pusher: &str, name: &str, before: &str, after: &str) -> Option<Event> {
         (after != CommitId::none()).then(|| Event::Push {
-            owner: repo.owner.clone(),
-            repo: repo.name.clone(),
-            private: repo.private,
+            owner: repo.owner().clone(),
+            repo: repo.name().clone(),
+            private: repo.private(),
             r#ref: name.to_string(),
             before: before.to_string(),
             after: after.to_string(),
             pusher: pusher.to_string(),
-            chat_room: repo.chat_room.clone(),
+            chat_room: repo.chat_room().clone(),
         })
     }
 
@@ -95,11 +96,11 @@ impl Event {
     pub fn pull_request(action: &str, repo: &Repo, pr: PullRequest) -> Event {
         Event::PullRequest {
             action: action.to_string(),
-            owner: repo.owner.clone(),
-            repo: repo.name.clone(),
-            private: repo.private,
+            owner: repo.owner().clone(),
+            repo: repo.name().clone(),
+            private: repo.private(),
             pr,
-            chat_room: repo.chat_room.clone(),
+            chat_room: repo.chat_room().clone(),
         }
     }
 
@@ -115,14 +116,14 @@ impl Event {
     ) -> Event {
         Event::Issue {
             action: action.to_string(),
-            owner: repo.owner.clone(),
-            repo: repo.name.clone(),
-            private: repo.private,
+            owner: repo.owner().clone(),
+            repo: repo.name().clone(),
+            private: repo.private(),
             number,
             key: key.map(str::to_string),
             title: title.to_string(),
             author: author.to_string(),
-            chat_room: repo.chat_room.clone(),
+            chat_room: repo.chat_room().clone(),
         }
     }
 
@@ -137,14 +138,14 @@ impl Event {
         description: &str,
     ) -> Option<Event> {
         matches!(state, State::Success | State::Failure | State::Error).then(|| Event::Status {
-            owner: repo.owner.clone(),
-            repo: repo.name.clone(),
-            private: repo.private,
+            owner: repo.owner().clone(),
+            repo: repo.name().clone(),
+            private: repo.private(),
             sha: sha.to_string(),
             context: context.to_string(),
             state,
             description: description.to_string(),
-            chat_room: repo.chat_room.clone(),
+            chat_room: repo.chat_room().clone(),
         })
     }
 }

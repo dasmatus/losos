@@ -5,8 +5,9 @@ use crate::records::Issue;
 use alloc::string::String;
 
 /// How the refs moved, as `(name, old, new)`.
-#[derive(Debug, Clone, Copy)]
-pub struct Pushed<'a>(pub &'a [(String, String, String)]);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Pushed<'a>(&'a [(String, String, String)]);
 
 impl Pushed<'_> {
     /// Whether the push moved `branch`.
@@ -20,7 +21,7 @@ impl Pushed<'_> {
     /// Whether the push moved either of the pull request's branches.
     #[must_use]
     pub fn touches(&self, pull: &Issue) -> bool {
-        match (pull.head_branch.as_deref(), pull.base_branch.as_deref()) {
+        match (pull.head_branch().as_deref(), pull.base_branch().as_deref()) {
             (Some(head), Some(base)) => self.moved(head) || self.moved(base),
             _ => false,
         }
@@ -30,7 +31,7 @@ impl Pushed<'_> {
     /// base moved, and it did if the base contains the head now.
     #[must_use]
     pub fn may_have_merged<'e>(&self, pull: &Issue, ends: &'e Ends) -> Option<(&'e str, &'e str)> {
-        let base_moved = pull.base_branch.as_deref().is_some_and(|b| self.moved(b));
+        let base_moved = pull.base_branch().as_deref().is_some_and(|b| self.moved(b));
         ends.both()
             .filter(|(head, base)| base_moved && head != base)
     }
@@ -38,6 +39,6 @@ impl Pushed<'_> {
     /// Whether the pull request has new commits.
     #[must_use]
     pub fn synchronises(&self, pull: &Issue) -> bool {
-        pull.head_branch.as_deref().is_some_and(|b| self.moved(b))
+        pull.head_branch().as_deref().is_some_and(|b| self.moved(b))
     }
 }

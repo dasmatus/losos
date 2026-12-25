@@ -3,8 +3,10 @@ use crate::envelope::{Answer, Call};
 use std::sync::{Arc, Mutex};
 
 /// A box that answers from a table and remembers what it was asked.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(super) struct Table {
-    pub(super) asked: Arc<Mutex<Vec<String>>>,
+    asked: Arc<Mutex<Vec<String>>>,
 }
 
 /// Three tools as the box lists them: a read, a write and a destructive one.
@@ -25,23 +27,25 @@ pub(super) fn listing() -> Value {
 
 impl Transport for Table {
     fn request(&self, method: &str, path: &str, body: Value) -> Result<Answer> {
-        self.call(&Call {
-            method: method.into(),
-            path: path.into(),
-            body,
-            raw: false,
-            confirm: None,
-        })
+        self.call(
+            &Call::build()
+                .method(method.into())
+                .path(path.into())
+                .body(body)
+                .raw(false)
+                .confirm(None)
+                .done(),
+        )
     }
 
     fn call(&self, call: &Call) -> Result<Answer> {
         let confirm = call
-            .confirm
+            .confirm()
             .as_ref()
             .map_or_default(|c| format!(" confirm={c}"));
-        assert_eq!((&*call.method, &*call.path), ("POST", "/api/graphql"));
-        let document = call.body["query"].as_str().unwrap().trim();
-        let given = &call.body["variables"];
+        assert_eq!((&**call.method(), &**call.path()), ("POST", "/api/graphql"));
+        let document = call.body()["query"].as_str().unwrap().trim();
+        let given = &call.body()["variables"];
         self.asked
             .lock()
             .unwrap()
@@ -54,11 +58,7 @@ impl Transport for Table {
             "mutation { remove }" => json!({ "data": { "remove": { "ok": true } } }),
             _ => json!({ "data": { "agentTools": listing() } }),
         };
-        Ok(Answer {
-            status: 200,
-            body,
-            sealed: false,
-        })
+        Ok(Answer::build().status(200).body(body).sealed(false).done())
     }
 }
 

@@ -42,9 +42,9 @@ async fn a_new_office_document_is_packed_by_the_box() {
     .await;
     let bytes = read_body(r).await;
     let package = losos_ctl::office::archive::unpack(&bytes).unwrap();
-    assert_eq!(package.kind, losos_ctl::office::archive::Kind::Paper);
-    assert_eq!(package.name, "Untitled document");
-    assert_eq!(package.document, "# Untitled document\n");
+    assert_eq!(package.kind(), losos_ctl::office::archive::Kind::Paper);
+    assert_eq!(*package.name(), "Untitled document");
+    assert_eq!(*package.document(), "# Untitled document\n");
 
     // Taken: the page numbers the next name, as for any upload.
     let r = call_service(&app, put("Untitled document.paperx", "# Again\n")).await;

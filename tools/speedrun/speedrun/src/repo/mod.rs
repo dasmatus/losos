@@ -46,6 +46,7 @@ pub(crate) use read_hint::*;
 pub(crate) use scan::*;
 pub(crate) use scan_hash::*;
 pub(crate) use snapshot_parts::*;
+pub(crate) use stat_cache::StatEntry;
 pub(crate) use stat_cache::*;
 pub(crate) use store::*;
 pub(crate) use store_read::*;

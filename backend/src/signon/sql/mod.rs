@@ -60,7 +60,7 @@ impl SqlDb {
     }
 
     fn values(params: &[SqlValue]) -> ParamsFromIter<impl Iterator<Item = Value> + '_> {
-        ParamsFromIter(params.iter().map(Value::from))
+        ParamsFromIter::new(params.iter().map(Value::from))
     }
 
     /// Run several statements in order (atomically on rqlite).

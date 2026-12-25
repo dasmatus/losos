@@ -13,26 +13,25 @@ use crate::peer::Peer;
 use crate::public::PublicBytes;
 
 /// This box as the other side of a pairing learns it.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Card<'a> {
-    pub name: &'a str,
-    pub url: &'a str,
-    pub public: &'a SignPublic,
+    name: &'a str,
+    url: &'a str,
+    public: &'a SignPublic,
 }
 
 /// The other box's message, not yet believed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Introduction {
-    pub name: String,
-    pub url: String,
-    pub offer: Offer,
+    name: String,
+    url: String,
+    offer: Offer,
 }
 
 impl Card<'_> {
     fn claim(&self) -> Claim<'_> {
-        Claim {
-            name: self.name,
-            url: self.url,
-        }
+        Claim::new(self.name, self.url)
     }
 
     fn sent(&self, offer: Offer) -> Introduction {
@@ -63,13 +62,13 @@ impl Introduction {
         out.bytes(self.name.as_bytes());
         out.bytes(self.url.as_bytes());
         out.bytes(&self.offer.encode());
-        out.0
+        out.value().clone()
     }
 
     /// # Errors
     /// [`Error::Malformed`] when `bytes` is not one introduction.
     pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        let mut read = Reader(bytes);
+        let mut read = Reader::new(bytes);
         let text = |raw: &[u8]| String::from_utf8(raw.to_vec()).map_err(|_| Error::Malformed);
         let name = text(read.bytes()?)?;
         let url = text(read.bytes()?)?;
@@ -84,16 +83,13 @@ impl Introduction {
     /// # Errors
     /// [`Error::WrongId`] when the proof does not match.
     pub fn accept(self, code: &Code, from_shown_side: bool) -> Result<Peer, Error> {
-        let claim = Claim {
-            name: &self.name,
-            url: &self.url,
-        };
+        let claim = Claim::new(&self.name, &self.url);
         let public = code.accept(claim, &self.offer, from_shown_side)?;
-        Ok(Peer {
-            name: self.name,
-            public: PublicBytes::encode(&public),
-            url: self.url,
-        })
+        Ok(Peer::build()
+            .name(self.name)
+            .public(PublicBytes::encode(&public))
+            .url(self.url)
+            .done())
     }
 }
 

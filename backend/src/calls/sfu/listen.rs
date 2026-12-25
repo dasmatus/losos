@@ -9,28 +9,34 @@ use std::sync::Arc;
 use tokio::net::UdpSocket;
 use tokio::sync::mpsc;
 
+#[derive(losos_fields::Fields)]
+#[fields(get, take(tap), parts, build)]
 pub struct Config {
-    pub server_name: String,
+    server_name: String,
     /// The UDP sockets media arrives on.
-    pub sockets: Vec<Media>,
+    sockets: Vec<Media>,
     /// Media through the edge instead (`relay`), with what the edge hands
     /// down.
-    pub relay: Option<(relay::Link, mpsc::Receiver<relay::Incoming>)>,
-    pub tap: Option<Tap>,
+    relay: Option<(relay::Link, mpsc::Receiver<relay::Incoming>)>,
+    tap: Option<Tap>,
 }
 
 /// One UDP socket and the address browsers are told to send to. The two
 /// are the same unless something in front forwards the port to the box (a
 /// router, or the edge), and then the offered address is that forwarder's.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Media {
-    pub socket: UdpSocket,
-    pub offered: SocketAddr,
+    socket: UdpSocket,
+    offered: SocketAddr,
 }
 
 /// The sockets as the loop writes to them, and the queue they are read into.
+#[derive(losos_fields::Fields)]
+#[fields(get(sockets, datagrams), take(sockets), parts)]
 pub(super) struct Listener {
-    pub(super) sockets: Vec<Socket>,
-    pub(super) datagrams: mpsc::Receiver<Datagram>,
+    sockets: Vec<Socket>,
+    datagrams: mpsc::Receiver<Datagram>,
     queue: mpsc::Sender<Datagram>,
 }
 
@@ -50,21 +56,19 @@ impl Listener {
         // str0m knows the offered address only, so that is where every
         // datagram on this socket says it arrived.
         let destination = media.offered;
-        self.sockets.push(Socket {
-            out: Out::Udp(socket.clone()),
-            offered: destination,
-        });
+        self.sockets
+            .push(Socket::new(Out::Udp(socket.clone()), destination));
         let queue = self.queue.clone();
         tokio::spawn(async move {
             let mut buf = vec![0u8; 2000];
             loop {
                 match socket.recv_from(&mut buf).await {
                     Ok((len, source)) => {
-                        let datagram = Datagram {
-                            data: buf[..len].to_vec(),
-                            source,
-                            destination,
-                        };
+                        let datagram = Datagram::build()
+                            .data(buf[..len].to_vec())
+                            .source(source)
+                            .destination(destination)
+                            .done();
                         if queue.send(datagram).await.is_err() {
                             return;
                         }
@@ -83,22 +87,22 @@ impl Listener {
     ) {
         let offered = link.addresses().to_vec();
         for (index, addr) in offered.iter().enumerate() {
-            self.sockets.push(Socket {
-                out: Out::Relay(link.clone(), u8::try_from(index).unwrap_or(u8::MAX)),
-                offered: *addr,
-            });
+            self.sockets.push(Socket::new(
+                Out::Relay(link.clone(), u8::try_from(index).unwrap_or(u8::MAX)),
+                *addr,
+            ));
         }
         let queue = self.queue.clone();
         tokio::spawn(async move {
             while let Some(taken) = incoming.recv().await {
-                let Some(&destination) = offered.get(usize::from(taken.index)) else {
+                let Some(&destination) = offered.get(usize::from(taken.index())) else {
                     continue;
                 };
-                let datagram = Datagram {
-                    data: taken.packet,
-                    source: taken.peer,
-                    destination,
-                };
+                let datagram = Datagram::build()
+                    .data(taken.packet().clone())
+                    .source(taken.peer())
+                    .destination(destination)
+                    .done();
                 if queue.send(datagram).await.is_err() {
                     return;
                 }

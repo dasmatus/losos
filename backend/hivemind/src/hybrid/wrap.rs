@@ -13,8 +13,8 @@ use crate::seal::Seal;
 /// The KEM ciphertext and the sealed key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyWrap {
-    pub ct: KemCiphertext,
-    pub sealed: Vec<u8>,
+    ct: KemCiphertext,
+    sealed: Vec<u8>,
 }
 
 impl KeyWrap {
@@ -39,8 +39,8 @@ impl KeyWrap {
     }
 
     pub fn encode_into(&self, w: &mut Writer) {
-        w.bytes(&self.ct.ecdh);
-        w.bytes(&self.ct.mlkem);
+        w.bytes(self.ct.ecdh());
+        w.bytes(self.ct.mlkem());
         w.bytes(&self.sealed);
     }
 
@@ -50,7 +50,7 @@ impl KeyWrap {
         let ecdh = r.bytes()?.to_vec();
         let mlkem = r.bytes()?.to_vec();
         Ok(Self {
-            ct: KemCiphertext { ecdh, mlkem },
+            ct: KemCiphertext::new(ecdh, mlkem),
             sealed: r.bytes()?.to_vec(),
         })
     }

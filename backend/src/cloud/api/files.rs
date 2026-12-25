@@ -28,7 +28,7 @@ impl Call<'_> {
                     Ok(f) => f,
                     Err(e) => return Ok(store_error(&e)),
                 };
-                if !folder.dir {
+                if !folder.dir() {
                     return Ok(ok(json!({ "folder": folder, "entries": [] })));
                 }
                 match store.list(login, &path) {
@@ -48,7 +48,7 @@ impl Call<'_> {
                     Ok(b) => b,
                     Err(r) => return Ok(*r),
                 };
-                match clean_path(&b.path).and_then(|p| store.mkdir(login, &p)) {
+                match clean_path(b.path()).and_then(|p| store.mkdir(login, &p)) {
                     Ok(e) => ok(e),
                     Err(e) => store_error(&e),
                 }
@@ -58,7 +58,7 @@ impl Call<'_> {
                     Ok(b) => b,
                     Err(r) => return Ok(*r),
                 };
-                let (Ok(from), Ok(to)) = (clean_path(&b.from), clean_path(&b.to)) else {
+                let (Ok(from), Ok(to)) = (clean_path(b.from()), clean_path(b.to())) else {
                     return Ok(store_error(&StoreError::BadName));
                 };
                 let touched: &[&str] = if *op == "move" { &[&from, &to] } else { &[&to] };
@@ -66,12 +66,12 @@ impl Call<'_> {
                     return Ok(r);
                 }
                 let r = if *op == "move" {
-                    store.rename(login, &from, &to, b.overwrite)
+                    store.rename(login, &from, &to, b.overwrite())
                 } else {
-                    store.copy(login, &from, &to, b.overwrite)
+                    store.copy(login, &from, &to, b.overwrite())
                 };
                 match r {
-                    Ok(w) => ok(w.entry),
+                    Ok(w) => ok(w.entry()),
                     Err(e) => store_error(&e),
                 }
             }
@@ -95,14 +95,17 @@ impl Call<'_> {
                     Ok(b) => b,
                     Err(r) => return Ok(*r),
                 };
-                let cleaned: Vec<String> =
-                    b.paths.iter().filter_map(|p| clean_path(p).ok()).collect();
+                let cleaned: Vec<String> = b
+                    .paths()
+                    .iter()
+                    .filter_map(|p| clean_path(p).ok())
+                    .collect();
                 let refs: Vec<&str> = cleaned.iter().map(String::as_str).collect();
                 if let Some(r) = locked(cloud, login, &refs) {
                     return Ok(r);
                 }
                 let mut trashed: Vec<crate::cloud::store::Trashed> = Vec::new();
-                for p in &b.paths {
+                for p in b.paths() {
                     let p = match clean_path(p) {
                         Ok(p) => p,
                         Err(e) => return Ok(store_error(&e)),
@@ -111,7 +114,7 @@ impl Call<'_> {
                     // took the file along, so the file is done, not missing.
                     if trashed
                         .iter()
-                        .any(|t| crate::cloud::store::is_within(&p, &t.original))
+                        .any(|t| crate::cloud::store::is_within(&p, t.original()))
                     {
                         continue;
                     }
@@ -127,7 +130,8 @@ impl Call<'_> {
                     Ok(b) => b,
                     Err(r) => return Ok(*r),
                 };
-                match clean_path(&b.path).and_then(|p| store.set_favorite(login, &p, b.favorite)) {
+                match clean_path(b.path()).and_then(|p| store.set_favorite(login, &p, b.favorite()))
+                {
                     Ok(e) => ok(e),
                     Err(e) => store_error(&e),
                 }

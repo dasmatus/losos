@@ -73,7 +73,7 @@ impl Program {
         }
         Err(Problem::new(
             "losos::app::too_old",
-            tr!("tui.app.tooOld", version = &release.tag_name),
+            tr!("tui.app.tooOld", version = release.tag_name()),
         ))
     }
 

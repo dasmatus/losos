@@ -11,7 +11,7 @@ use super::Kind;
 /// The files read so far, in the order the answer gives them.
 #[derive(Debug, Default)]
 pub(crate) struct Blocks {
-    pub(crate) files: Vec<WidgetFile>,
+    files: Vec<WidgetFile>,
 }
 
 impl Blocks {
@@ -27,13 +27,12 @@ impl Blocks {
     }
 
     fn put(&mut self, name: &str, content: &str) {
-        match self.files.iter_mut().find(|file| file.name == name) {
+        match self.files.iter_mut().find(|file| *file.name() == name) {
             // A name given twice: the later one is the model's correction.
-            Some(same) => same.content = content.to_string(),
-            None => self.files.push(WidgetFile {
-                name: name.to_string(),
-                content: content.to_string(),
-            }),
+            Some(same) => same.set_content(content.to_string()),
+            None => self
+                .files
+                .push(WidgetFile::new(name.to_string(), content.to_string())),
         }
     }
 

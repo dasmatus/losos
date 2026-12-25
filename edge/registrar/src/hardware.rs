@@ -32,36 +32,37 @@ const MAX_COUNTRIES: usize = 64;
 #[serde(deny_unknown_fields)]
 pub struct Item {
     /// `box` and `gateway` are what the Lab counts in a setup.
-    pub sku: String,
-    pub name: String,
+    sku: String,
+    name: String,
     #[serde(default)]
-    pub detail: String,
+    detail: String,
     /// Minor units of the catalogue's currency.
-    pub unit_amount: u64,
+    unit_amount: u64,
 }
 
 /// What the edge sells, in which currency, shipped where.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(currency, countries), take(currency))]
 #[serde(deny_unknown_fields)]
 pub struct Catalogue {
-    pub currency: String,
-    pub countries: Vec<String>,
-    pub items: Vec<Item>,
+    currency: String,
+    countries: Vec<String>,
+    items: Vec<Item>,
 }
 
 /// One line of a cart, as a box sends it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Line {
-    pub sku: String,
-    pub quantity: u64,
+    sku: String,
+    quantity: u64,
 }
 
 /// A cart line with the catalogue's own name and price.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Priced<'a> {
-    pub item: &'a Item,
-    pub quantity: u64,
+    item: &'a Item,
+    quantity: u64,
 }
 
 fn sku_ok(s: &str) -> bool {

@@ -68,10 +68,10 @@ impl LogTailer {
             return;
         }
         let news = follow.take(&read);
-        if let Some(measure) = news.measure {
+        if let Some(measure) = news.measure() {
             state.set_measure(measure);
         }
-        for line in &news.lines {
+        for line in news.lines() {
             state.push_log(line);
         }
     }

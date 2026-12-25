@@ -42,7 +42,7 @@ impl Screen for App {
         App::paste(self, text);
     }
     fn done(&self) -> bool {
-        self.quit
+        self.quit()
     }
     fn tick(&mut self) {
         self.drain();
@@ -61,7 +61,7 @@ impl Screen for Login {
         Login::paste(self, text);
     }
     fn done(&self) -> bool {
-        self.outcome.is_some()
+        self.outcome().is_some()
     }
 }
 
@@ -90,7 +90,7 @@ impl Screen for Picker {
     }
     fn paste(&mut self, _text: &str) {}
     fn done(&self) -> bool {
-        self.outcome.is_some()
+        self.outcome().is_some()
     }
 }
 

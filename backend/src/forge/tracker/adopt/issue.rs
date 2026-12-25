@@ -108,21 +108,16 @@ impl WaitingIssue {
         } else {
             self.number
         };
-        let actor = Actor {
-            id: self.poster_id,
-            name: self.poster.clone(),
-        };
+        let actor = Actor::new(self.poster_id, self.poster.clone());
         let id = insert_ticket(
             tx,
             project_id,
-            &NewTicket {
-                title: self.title.clone(),
-                body: self.body.clone(),
-                state_id: Some(if self.closed { done } else { todo }),
-                assignee_id: assignees.first().copied(),
-                labels: label_ids,
-                ..NewTicket::default()
-            },
+            &NewTicket::default()
+                .with_title(self.title.clone())
+                .with_body(self.body.clone())
+                .with_state_id(Some(if self.closed { done } else { todo }))
+                .with_assignee_id(assignees.first().copied())
+                .with_labels(label_ids),
             &actor,
             Some((number, self.id, &self.created)),
         )?;

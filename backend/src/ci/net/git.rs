@@ -1,21 +1,23 @@
 //! LosOS Repos as Mesh CI reads it: a repository's facts and a commit's
 //! files, over the forge's internal socket.
 
-use super::{unix_http, Forge, RepoInfo};
+use super::{Forge, RepoInfo, Unix};
 use losos_ci_core::dispatch::Cap;
 use losos_ci_core::edge::ForgePath;
 use std::path::PathBuf;
 use std::time::Duration;
 
 /// LosOS Repos at its internal socket.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Git {
-    pub socket: PathBuf,
+    socket: PathBuf,
 }
 
 impl Forge for Git {
     fn info(&self, owner: &str, repo: &str, user: &str, git_ref: &str) -> anyhow::Result<RepoInfo> {
         let path = ForgePath::info(owner, repo, user, git_ref);
-        let (code, body) = unix_http(
+        let (code, body) = Unix::unix_http(
             &self.socket,
             "GET",
             &path,
@@ -35,7 +37,7 @@ impl Forge for Git {
 
     fn archive(&self, owner: &str, repo: &str, sha: &str) -> anyhow::Result<Vec<u8>> {
         let path = ForgePath::archive(owner, repo, sha);
-        let (code, body) = unix_http(
+        let (code, body) = Unix::unix_http(
             &self.socket,
             "GET",
             &path,

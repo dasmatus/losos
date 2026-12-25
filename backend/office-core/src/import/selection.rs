@@ -10,11 +10,12 @@ use alloc::vec::Vec;
 use base64::Engine;
 
 /// One consolidated HTML document, for the browser to convert.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(html))]
 pub struct PreparedOffice {
-    pub name: String,
-    pub target: String,
-    pub html: String,
+    name: String,
+    target: String,
+    html: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,11 +64,11 @@ impl Selection {
     /// One sheet or slide of the document.
     pub fn page(&mut self, page: Page, content: String) {
         self.parts.push(Part {
-            path: page.path,
+            path: page.path().clone(),
             content,
             main: true,
-            sheet: page.sheet,
-            slide: page.slide,
+            sheet: page.sheet().clone(),
+            slide: page.into_slide(),
         });
     }
 

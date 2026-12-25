@@ -44,22 +44,25 @@ const MAX_ANSWER: u64 = 8 * 1024 * 1024;
 const ACCOUNT_SECS: u32 = 3600;
 
 fn not_up() -> Refused {
-    Refused {
-        status: 503,
-        message: "the mail server is starting; try again in a minute".into(),
-        code: None,
-        detail: None,
-    }
+    Refused::build()
+        .status(503)
+        .message("the mail server is starting; try again in a minute".into())
+        .code(None)
+        .detail(None)
+        .done()
 }
 
 fn answer(r: Result<Value, Refused>) -> Response {
     match r {
         Ok(v) => Response::ok(&v),
         Err(e) => {
-            if let Some(d) = &e.detail {
+            if let Some(d) = e.detail() {
                 losos_plugin::Log::warn(d);
             }
-            Response::json(e.status, &json!({ "error": e.message, "code": e.code }))
+            Response::json(
+                e.status(),
+                &json!({ "error": e.message(), "code": e.code() }),
+            )
         }
     }
 }
@@ -74,10 +77,8 @@ fn folder_id(req: &Request) -> Result<String, Refused> {
 
 /// Anything that changes the script or empties a folder, one at a time.
 fn locked(work: impl FnOnce() -> Result<Value, Refused>) -> Result<Value, Refused> {
-    let _guard = Lock::acquire("mail").map_err(|e| Refused {
-        detail: Some(format!("the mail lock: {e}")),
-        ..not_up()
-    })?;
+    let _guard = Lock::acquire("mail")
+        .map_err(|e| not_up().with_detail(Some(format!("the mail lock: {e}"))))?;
     work()
 }
 

@@ -6,14 +6,15 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// One option whose assignment differs between two bodies.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(key), build)]
 pub struct Change {
     /// The option, without `losos.`.
-    pub key: String,
+    key: String,
     /// `None` is "not assigned", which the module reads as the default.
-    pub before: Option<String>,
+    before: Option<String>,
     /// The value now, `None` when the line is gone.
-    pub after: Option<String>,
+    after: Option<String>,
 }
 
 impl Overrides<'_> {
@@ -53,12 +54,13 @@ impl Overrides<'_> {
 }
 
 /// The commit a change gets in the box's configuration repository.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(subject), parts)]
 pub struct Commit {
     /// `Change hostName, cluster.enable`: at most three settings by name.
-    pub subject: String,
+    subject: String,
     /// One `losos.<key>: before -> after` line per change.
-    pub body: String,
+    body: String,
 }
 
 impl Commit {

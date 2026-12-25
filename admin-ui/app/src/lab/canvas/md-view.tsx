@@ -13,7 +13,8 @@ import type { Inline } from "./inline";
 import { type Block, parse } from "./markdown";
 
 class Shelf {
-  static readonly people = React.createContext<ReadonlyMap<string, { name: string; displayName: string; picture: string | null }>>(new Map());
+  static readonly #people = React.createContext<ReadonlyMap<string, { name: string; displayName: string; picture: string | null }>>(new Map());
+  static get people() { return Shelf.#people; }
 }
 
 function Person({ name }: { name: string }) {

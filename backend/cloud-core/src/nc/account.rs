@@ -3,17 +3,18 @@
 use serde_json::{json, Value};
 
 /// A person and how much room they have.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(get(name), build)]
 pub struct Account<'a> {
-    pub login: &'a str,
-    pub name: &'a str,
-    pub email: &'a str,
+    login: &'a str,
+    name: &'a str,
+    email: &'a str,
     /// When they were last here, in milliseconds since the epoch.
-    pub last_login: i64,
-    pub free: u64,
-    pub used: u64,
+    last_login: i64,
+    free: u64,
+    used: u64,
     /// How much of the room is used, in percent with two decimals.
-    pub relative: f64,
+    relative: f64,
 }
 
 impl Account<'_> {
@@ -61,24 +62,4 @@ impl Account<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_missing_address_is_null_and_the_room_adds_up() {
-        let account = Account {
-            login: "eva",
-            name: "Eva",
-            email: "",
-            last_login: 5000,
-            free: 3,
-            used: 1,
-            relative: 25.0,
-        };
-        let document = account.document();
-        assert_eq!(document["email"], Value::Null);
-        assert_eq!(document["quota"]["total"], 4);
-        assert_eq!(document["quota"]["relative"], 25.0);
-        assert_eq!(Account::total(u64::MAX, 1), u64::MAX);
-    }
-}
+mod tests;

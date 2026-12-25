@@ -21,7 +21,7 @@ impl<'a> MountedFiles<'a> {
 
     /// The mounted files, each service's in a folder named by what it holds.
     pub(super) fn lay_out(&self, stack: &Stack, source: Option<&Path>) -> std::io::Result<()> {
-        let Some(source) = source.filter(|_| !stack.folders.is_empty()) else {
+        let Some(source) = source.filter(|_| !stack.folders().is_empty()) else {
             return Ok(());
         };
         let home = PathBuf::from(StackPlace::of(self.release).mounted(self.run_as));
@@ -32,7 +32,7 @@ impl<'a> MountedFiles<'a> {
             .mode(0o711)
             .create(&home)?;
         stack
-            .folders
+            .folders()
             .iter()
             .try_for_each(|(folder, mounted)| self.lay_folder(&home, folder, mounted, source))
     }
@@ -55,7 +55,7 @@ impl<'a> MountedFiles<'a> {
             std::fs::remove_dir_all(&staged)?;
         }
         std::fs::create_dir(&staged)?;
-        for file in Shipped::new(Some(&SourceFolder(source))).under(mounted)? {
+        for file in Shipped::new(Some(&SourceFolder::new(source))).under(mounted)? {
             let to = staged.join(&file);
             if let Some(parent) = to.parent() {
                 std::fs::create_dir_all(parent)?;

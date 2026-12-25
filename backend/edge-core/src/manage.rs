@@ -31,14 +31,14 @@ impl Manager {
     /// What stands in the way.
     pub fn candidate(status: &EdgeStatus) -> Result<&EdgePath, NotManageable> {
         let path = status
-            .path
+            .path()
             .as_ref()
-            .filter(|path| path.source == Source::Lan)
+            .filter(|path| path.source() == Source::Lan)
             .ok_or(NotManageable::NoLocalEdge)?;
         if status
-            .edges
+            .edges()
             .iter()
-            .any(|edge| edge.url == path.url && edge.on_network)
+            .any(|edge| *edge.url() == *path.url() && edge.on_network())
         {
             Ok(path)
         } else {
@@ -52,7 +52,7 @@ impl Manager {
     #[must_use]
     pub fn active(managed_by: Option<&str>, status: &EdgeStatus) -> bool {
         match (managed_by, Self::candidate(status)) {
-            (Some(url), Ok(path)) => path.url == url,
+            (Some(url), Ok(path)) => *path.url() == url,
             _ => false,
         }
     }

@@ -1,7 +1,7 @@
 //! The terminal's tokens through `/api/access/call`: a read-only one reads
 //! with GET, and none reaches the token routes by way of a field.
 
-use losos_access::{open_answer, seal_request, HostKey, Keyring, Request, SeededKey};
+use losos_access::{open_answer, HostKey, Keyring, Request, Seal, SeededKey};
 use serde_json::{json, Value};
 
 use super::daemon::Daemon;
@@ -19,7 +19,9 @@ impl Terminal {
     fn start(scope: &str, person: Option<&str>) -> Terminal {
         let owner = HostKey::generate("Owner <owner@example.com>").unwrap();
         let daemon = Daemon::start("127.0.0.1:1", owner.armored_public());
-        let host = daemon.send("GET", "/api/access/host-key", &[], "").body;
+        let host = daemon
+            .send("GET", "/api/access/host-key", &[], "")
+            .into_body();
         let ring = Keyring::parse(host["publicKey"].as_str().unwrap()).unwrap();
         let server = ring.keys()[0].clone();
         let input = json!({ "name": "laptop", "fingerprint": owner.fingerprint(), "scope": scope, "expiresInDays": 9 });
@@ -27,7 +29,7 @@ impl Terminal {
         let mut headers = vec![("Authorization", &*spare)];
         headers.extend(person.map(|name| ("X-Losos-As", name)));
         let made = daemon.send("POST", "/api/access/tokens", &headers, &input.to_string());
-        let token = made.body["token"].as_str().unwrap().to_string();
+        let token = made.body()["token"].as_str().unwrap().to_string();
         Terminal {
             daemon,
             owner,
@@ -40,24 +42,24 @@ impl Terminal {
     /// The status and the body of one sealed call.
     fn call(&mut self, method: &str, path: &str, body: Value) -> (u16, Value) {
         self.sent += 1;
-        let request = Request {
-            v: 1,
-            host: self.server.fingerprint.clone(),
-            token: self.token.clone(),
-            method: method.into(),
-            path: path.into(),
-            ts: losos_access::now_secs(),
-            nonce: format!("{:032x}", self.sent),
-            body,
-        };
-        let sealed = seal_request(&self.owner, &self.server, &request).unwrap();
+        let request = Request::build()
+            .v(1)
+            .host(self.server.fingerprint().clone())
+            .token(self.token.clone())
+            .method(method.into())
+            .path(path.into())
+            .ts(losos_access::now_secs())
+            .nonce(format!("{:032x}", self.sent))
+            .body(body)
+            .done();
+        let sealed = Seal::seal_request(&self.owner, &self.server, &request).unwrap();
         let kind = [("Content-Type", "application/pgp-encrypted")];
         let reply = self.daemon.send("POST", "/api/access/call", &kind, &sealed);
-        let Some(armored) = reply.body.as_str() else {
-            return (reply.status, reply.body);
+        let Some(armored) = reply.body().as_str() else {
+            return (reply.status(), reply.into_body());
         };
         let answer = open_answer(&self.owner, &self.server, armored.as_bytes()).unwrap();
-        (answer.status, answer.body)
+        (answer.status(), answer.into_body())
     }
 }
 
@@ -105,6 +107,6 @@ fn no_token_reaches_the_token_routes_through_a_field() {
     let spare = terminal.daemon.spare();
     let view = "{ accessTokens { tokens { name } } }";
     let view = terminal.daemon.ask(&[("Authorization", &spare)], view);
-    let tokens = &view.body["data"]["accessTokens"]["tokens"];
+    let tokens = &view.body()["data"]["accessTokens"]["tokens"];
     assert_eq!(tokens, &json!([{ "name": "laptop" }]), "{view:?}");
 }

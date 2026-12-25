@@ -10,6 +10,8 @@
 //! terminal-sensitive output and prompts working on tty1 while tty2 remains a
 //! readable command log. Outside the installer ISO, stdio is inherited normally.
 
+mod shown;
+
 use crate::install_console::Console;
 use crate::install_screen::{PlanSteps, Progress, Row};
 use crate::installer::{plan_install, BlockDev, Options, Tang};
@@ -131,7 +133,7 @@ pub fn log_line(message: &str) {
 /// forwards the PTY to tty1 while recording the same stream on tty2. Outside
 /// the installer ISO (where tty2 may not exist), use ordinary inherited stdio.
 pub(crate) fn run_live(exe: &str, args: &[&str]) -> anyhow::Result<()> {
-    let line = CommandLine { exe, args };
+    let line = CommandLine::new(exe, args);
     let status =
         if std::env::var_os("LOSOS_INSTALLER_ISO").is_some() && Path::new("/dev/tty2").exists() {
             // Two copies of the output: the live one on tty2, and one kept
@@ -172,7 +174,7 @@ pub(crate) fn run_quiet(exe: &str, args: &[&str]) -> anyhow::Result<()> {
         .with_context(|| format!("could not start {exe}"))?;
     if !out.status.success() {
         let stderr = String::from_utf8_lossy(&out.stderr);
-        let line = CommandLine { exe, args };
+        let line = CommandLine::new(exe, args);
         return Err(anyhow::Error::msg(line.failed_quiet(out.status, &stderr)));
     }
     Ok(())
@@ -184,7 +186,7 @@ impl Console {
         let file = work.join(crate::autoprovision::MirrorPath::Overrides.as_str());
         let text = std::fs::read_to_string(&file)
             .with_context(|| format!("reading {}", file.display()))?;
-        let named = crate::host_name::HostName(name.to_string()).write_into(&text);
+        let named = crate::host_name::HostName::new(name.to_string()).write_into(&text);
         atomic_write(&file, named.as_bytes())
     }
 
@@ -232,13 +234,16 @@ impl Console {
     /// run yet. A channel the remote lacks falls back to its default branch.
     pub(crate) fn clone_flake(&mut self, argv: &[String]) -> anyhow::Result<()> {
         let mut job = CloneJob::parse(argv).map_err(anyhow::Error::msg)?;
-        let work = Path::new(job.work);
+        let work = Path::new(job.work());
         self.set_activity(Some("Checking network connection"));
-        if let Some(host) = FlakeUrl(job.url).host() {
+        if let Some(host) = FlakeUrl::new(job.url()).host() {
             self.wait_for_network(&host)?;
         }
         self.set_activity(Some("Downloading repository"));
-        job.branch = job.branch.filter(|name| !channel_missing(job.url, name));
+        job.set_branch(
+            job.branch()
+                .filter(|name| !channel_missing(job.url(), name)),
+        );
         let clone = job.args();
         let mut attempt = 1;
         loop {
@@ -271,25 +276,6 @@ impl Console {
         self.set_network_wait(None);
         waited
     }
-
-    /// Move the splash's mark to plan step `step`, noting it for a problem
-    /// report the first time.
-    fn show_step(&mut self, step: usize, noted: &mut Option<usize>) {
-        self.set_current(step);
-        let Some((splash, p)) = self.screen.as_mut() else {
-            return;
-        };
-        if *noted != Some(step) {
-            *noted = Some(step);
-            if let Some(s) = p.steps.get(step) {
-                crate::install_report::note_step(s.doing, step + 1, p.steps.len());
-            }
-        }
-        if p.current != step {
-            p.current = step;
-            splash.show_progress(p);
-        }
-    }
 }
 
 /// Build and push the registration commit (see
@@ -299,7 +285,7 @@ fn register_box(stage: &Path, work: &Path, mirror: &str, name: &str) -> anyhow::
     use crate::config_repo::Identity;
 
     let mirror = Mirror::new(mirror, MirrorPath::Branch.as_str());
-    let record = Record { name };
+    let record = Record::new(name);
     let (subject, body) = record.message();
     // A throwaway work tree: the clone of the flake dropped its .git on
     // purpose, and nothing of the installer repository may depend on this push.
@@ -453,16 +439,17 @@ pub fn tpm_present() -> bool {
 
 /// The installer's parsed CLI flags, before [`Flags::into_options`] fills in
 /// the environment-overridable defaults around them.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(build)]
 pub struct Flags {
-    pub tpm: bool,
-    pub tang: Vec<Tang>,
-    pub bios: Option<bool>,
-    pub drives: Option<Vec<String>>,
-    pub no_install: bool,
-    pub disko_script: Option<PathBuf>,
-    pub emit_target: Option<PathBuf>,
-    pub gpg_keys: Vec<String>,
+    tpm: bool,
+    tang: Vec<Tang>,
+    bios: Option<bool>,
+    drives: Option<Vec<String>>,
+    no_install: bool,
+    disko_script: Option<PathBuf>,
+    emit_target: Option<PathBuf>,
+    gpg_keys: Vec<String>,
 }
 
 impl Flags {
@@ -480,42 +467,44 @@ impl Flags {
             emit_target,
             gpg_keys,
         } = self;
-        Options {
-            tpm,
-            tang,
-            firmware: if bios.unwrap_or_else(booted_in_bios) {
+        Options::build()
+            .tpm(tpm)
+            .tang(tang)
+            .firmware(if bios.unwrap_or_else(booted_in_bios) {
                 crate::installer::Firmware::Bios
             } else {
                 crate::installer::Firmware::Uefi
-            },
-            drives,
-            no_install,
-            disko_script,
-            emit_target,
-            flake_url: env_or("LOSOS_FLAKE_URL", MediumDefault::FlakeUrl.as_str()),
+            })
+            .drives(drives)
+            .no_install(no_install)
+            .disko_script(disko_script)
+            .emit_target(emit_target)
+            .flake_url(env_or("LOSOS_FLAKE_URL", MediumDefault::FlakeUrl.as_str()))
             // modules/installer.nix sets it to the channel the box will follow.
-            flake_branch: Setting::verbatim(std::env::var("LOSOS_FLAKE_BRANCH").ok()),
-            flake_work: env_or("LOSOS_FLAKE_WORK", MediumDefault::FlakeWork.as_str()).into(),
-            keyfile: env_or("LOSOS_KEYFILE", MediumDefault::Keyfile.as_str()).into(),
-            target_rel: PathBuf::from(MediumDefault::TargetRel.as_str()),
-            emit_file: PathBuf::from(MediumDefault::EmitFile.as_str()),
-            gpg_keys,
-            report_client_id: crate::install_report::client_id(),
+            .flake_branch(Setting::verbatim(std::env::var("LOSOS_FLAKE_BRANCH").ok()))
+            .flake_work(env_or("LOSOS_FLAKE_WORK", MediumDefault::FlakeWork.as_str()).into())
+            .keyfile(env_or("LOSOS_KEYFILE", MediumDefault::Keyfile.as_str()).into())
+            .target_rel(PathBuf::from(MediumDefault::TargetRel.as_str()))
+            .emit_file(PathBuf::from(MediumDefault::EmitFile.as_str()))
+            .gpg_keys(gpg_keys)
+            .report_client_id(crate::install_report::client_id())
             // The provision driver writes these three before the install half
             // takes over; a plain install sees them unset (the medium's mirror
             // variable alone changes nothing: a plan without a stage is an
             // ordinary install).
-            provision_stage: MeshVar::Stage
-                .value()
-                .map(PathBuf::from)
-                .filter(|p| !p.as_os_str().is_empty()),
-            mirror: Setting::trimmed(MeshVar::MirrorUrl.value()),
-            box_name: Setting::trimmed(MeshVar::BoxName.value()),
-            official_edge: crate::install_edge::MediumEdge::url(),
+            .provision_stage(
+                MeshVar::Stage
+                    .value()
+                    .map(PathBuf::from)
+                    .filter(|p| !p.as_os_str().is_empty()),
+            )
+            .mirror(Setting::trimmed(MeshVar::MirrorUrl.value()))
+            .box_name(Setting::trimmed(MeshVar::BoxName.value()))
+            .official_edge(crate::install_edge::MediumEdge::url())
             // Set by the CLI from --edgeless and --host-name (or drawn there).
-            edgeless: false,
-            host_name: String::new(),
-        }
+            .edgeless(false)
+            .host_name(String::new())
+            .done()
     }
 }
 
@@ -531,7 +520,7 @@ impl Flags {
 pub fn request_edge_tang(base: &str, claim: &Path) -> anyhow::Result<Tang> {
     use std::os::unix::fs::OpenOptionsExt;
     let base = crate::installer::EdgeKey::address(base).map_err(anyhow::Error::msg)?;
-    let request = EdgeRequest(&base);
+    let request = EdgeRequest::new(&base);
     let mut bytes = [0u8; 32];
     rand::fill(&mut bytes[..]);
     let secret: String = crate::io_backend::hex(&bytes);
@@ -595,15 +584,15 @@ pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
     let mut keys = Vec::new();
     for file in all {
         let text = std::fs::read_to_string(&file);
-        let file = GpgFile(file.display());
+        let file = GpgFile::new(file.display());
         let text = text.map_err(|e| file.unreadable(e))?;
         let Some(armored) = file.key(&text)? else {
             continue;
         };
         let ring = losos_access::Keyring::parse(&text).map_err(|e| file.refused(e))?;
         for key in ring.keys() {
-            let user_id = key.user_ids.first().map(String::as_str);
-            println!("{}", GpgFile::<&str>::seeding(&key.fingerprint, user_id));
+            let user_id = key.user_ids().first().map(String::as_str);
+            println!("{}", GpgFile::<&str>::seeding(key.fingerprint(), user_id));
         }
         keys.push(armored.to_string());
     }
@@ -672,8 +661,8 @@ pub fn stage_provision(
     let seal = git_in(&scratch, &["show", &seal_file], None).ok();
     let signed = crate::mesh_sign::Seal::verify(seal.as_deref(), &text, trusted)
         .map_err(|fault| refused(&Refusal::BadSeal(&fault.to_string())))?;
-    let (author, key) = (signed.box_name.as_str(), signed.key.as_str());
-    let set = crate::overrides::Overrides(&text).assignments();
+    let (author, key) = (signed.box_name().as_str(), signed.key().as_str());
+    let set = crate::overrides::Overrides::new(&text).assignments();
     if !Refusal::lists_signer(&set, key) {
         return Err(refused(&Refusal::SignerNotListed {
             signer: author,
@@ -687,7 +676,7 @@ pub fn stage_provision(
         }
         .to_string(),
     );
-    if let Err(why) = crate::overrides::Overrides(&text).check_apply() {
+    if let Err(why) = crate::overrides::Overrides::new(&text).check_apply() {
         return Err(refused(&Refusal::FailsApply(why)));
     }
     atomic_write(
@@ -711,7 +700,7 @@ pub fn stage_provision(
 /// # Errors
 /// Planning or any step of the plan failed.
 pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()> {
-    let devs = match opts.drives {
+    let devs = match opts.drives() {
         Some(_) => Vec::new(),
         None => read_block_devices()?,
     };
@@ -725,28 +714,30 @@ pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()>
             _ => None,
         })
         .unwrap_or_default();
-    crate::install_watch::Watch::set_plan(&steps, drives.clone(), opts.tpm);
+    crate::install_watch::Watch::set_plan(&steps, drives.clone(), opts.tpm());
     crate::install_watch::Watch::update_progress(0, Some("Preparing installer".into()), None);
-    let screen = splash.filter(|_| opts.emit_target.is_none()).map(|splash| {
-        let progress = Progress {
-            steps,
-            current: 0,
-            drives,
-            tpm: opts.tpm,
-            network_wait: None,
-            activity: Some("Preparing installer".into()),
-        };
-        splash.show_progress(&progress);
-        (splash, progress)
-    });
+    let screen = splash
+        .filter(|_| opts.emit_target().is_none())
+        .map(|splash| {
+            let progress = Progress::build()
+                .steps(steps)
+                .current(0)
+                .drives(drives)
+                .tpm(opts.tpm())
+                .network_wait(None)
+                .activity(Some("Preparing installer".into()))
+                .done();
+            splash.show_progress(&progress);
+            (splash, progress)
+        });
     let mut machine = Machine {
-        runner: Console {
-            opts: opts.clone(),
-            screen,
-            current: 0,
-            activity: Some("Preparing installer".into()),
-            network_wait: None,
-        },
+        runner: Console::build()
+            .opts(opts.clone())
+            .screen(screen)
+            .current(0)
+            .activity(Some("Preparing installer".into()))
+            .network_wait(None)
+            .done(),
         entropy: PathBuf::from("/dev/urandom"),
         committer: Options::committer(),
     };

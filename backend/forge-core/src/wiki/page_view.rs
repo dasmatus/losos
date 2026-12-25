@@ -62,10 +62,10 @@ impl<'a> PageView<'a> {
     #[must_use]
     pub fn change(commit: &Commit) -> Value {
         json!({
-            "sha": commit.sha,
-            "date": commit.date,
-            "author": commit.author_name,
-            "subject": commit.subject,
+            "sha": commit.sha(),
+            "date": commit.date(),
+            "author": commit.author_name(),
+            "subject": commit.subject(),
         })
     }
 

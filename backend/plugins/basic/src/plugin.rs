@@ -9,9 +9,7 @@ pub struct Basic;
 
 impl Plugin for Basic {
     fn handle(req: Request) -> Response {
-        let mut host = Real {
-            caller: req.caller.clone(),
-        };
+        let mut host = Real::new(req.caller.clone());
         handle_with(&mut host, &req, losos_plugin::Clock::now())
     }
 }

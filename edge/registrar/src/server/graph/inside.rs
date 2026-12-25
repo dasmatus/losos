@@ -79,12 +79,12 @@ impl Inside {
         (status, headers, said)
     }
 
-    fn request(&self, call: Call) -> Option<Request<Body>> {
-        let method = Method::from_bytes(call.method.as_bytes()).ok()?;
-        let mut request = Request::builder().method(&method).uri(call.target);
-        let mut body = match call.payload {
+    fn request(&self, call: &Call) -> Option<Request<Body>> {
+        let method = Method::from_bytes(call.method().as_bytes()).ok()?;
+        let mut request = Request::builder().method(&method).uri(call.target());
+        let mut body = match call.payload() {
             Payload::None => json!({}),
-            Payload::Json(value) => value,
+            Payload::Json(value) => value.clone(),
             Payload::Text(_) => return None,
         };
         match &self.sign {
@@ -107,7 +107,7 @@ impl Inside {
         let Ok(_turn) = self.turn.acquire().await else {
             return Self::failed(StatusCode::SERVICE_UNAVAILABLE, "the edge is stopping");
         };
-        let Some(request) = self.request(call) else {
+        let Some(request) = self.request(&call) else {
             return Self::failed(StatusCode::BAD_REQUEST, "that does not fit in a request");
         };
         let Ok(response) = self.routes.oneshot(request).await;
@@ -121,25 +121,16 @@ impl Inside {
             } else {
                 serde_json::from_slice(&body).unwrap_or(Value::Null)
             };
-            return Answer {
-                status: status.as_u16(),
-                body,
-            };
+            return Answer::new(status.as_u16(), body);
         }
         match serde_json::from_slice(&body) {
-            Ok(Value::Object(said)) => Answer {
-                status: status.as_u16(),
-                body: Value::Object(said),
-            },
+            Ok(Value::Object(said)) => Answer::new(status.as_u16(), Value::Object(said)),
             _ => Self::failed(status, &String::from_utf8_lossy(&body)),
         }
     }
 
     fn failed(status: StatusCode, words: &str) -> Answer {
-        Answer {
-            status: status.as_u16(),
-            body: json!({ "error": words }),
-        }
+        Answer::new(status.as_u16(), json!({ "error": words }))
     }
 }
 

@@ -4,8 +4,10 @@ use anyhow::Context as _;
 use losos_machine_core::{Count, Paths};
 
 /// The count, kept on the machine's volume until its disk is made.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(crate) struct Tries<'a> {
-    pub paths: &'a Paths,
+    paths: &'a Paths,
 }
 
 impl Tries<'_> {

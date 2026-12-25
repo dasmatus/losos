@@ -33,7 +33,7 @@ impl Sfu {
             }
             Who::Guest { invite, name } => self.calls.admit_guest(call, pid, &invite, &name, now),
         };
-        let video = admitted?.video;
+        let video = admitted?.video();
         self.next_pid += 1;
         let mut rtc = Rtc::builder()
             .set_ice_lite(true)
@@ -49,25 +49,22 @@ impl Sfu {
                 Err(err) => tracing::warn!("no candidate for {addr}: {err}"),
             }
         }
-        let client = Client {
-            seat: Seat {
-                pid,
-                call: call.clone(),
-            },
-            out,
-            rtc,
-            ready: false,
-            pending: None,
-            sent: Sent::default(),
-            heard: Heard::new(agent_join),
-            screen: false,
-            lost: Lost::default(),
-        };
+        let client = Client::build()
+            .seat(Seat::new(pid, call.clone()))
+            .out(out)
+            .rtc(rtc)
+            .ready(false)
+            .pending(None)
+            .sent(Sent::default())
+            .heard(Heard::new(agent_join))
+            .screen(false)
+            .lost(Lost::default())
+            .done();
         if agent_join {
             self.calls.mark_agent(call, pid);
         }
         let members = self.members(call);
-        let _ = client.out.send(ServerMsg::Joined {
+        let _ = client.out().send(ServerMsg::Joined {
             you: pid,
             video,
             members,

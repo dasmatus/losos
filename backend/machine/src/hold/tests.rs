@@ -6,7 +6,7 @@ async fn what_is_held_goes_down_as_the_work_writes() {
     let folder = std::env::temp_dir().join(format!("losos-hold-{}", std::process::id()));
     std::fs::create_dir_all(folder.join("layers")).expect("a folder");
     let paths = Paths::on(&folder.display().to_string());
-    let room = |spare| Room { whole: 5000, spare };
+    let room = |spare| Room::new(5000, spare);
     let held = || std::fs::metadata(paths.held()).map(|file| file.len()).ok();
 
     std::fs::write(paths.fetching(), [0; 100]).expect("an earlier start's part");

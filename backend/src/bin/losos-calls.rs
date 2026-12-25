@@ -113,39 +113,41 @@ fn main() -> anyhow::Result<()> {
         let socket = rt.block_on(tokio::net::UdpSocket::bind(addr))?;
         let offered = SocketAddr::new(*offered, cli.udp_port);
         tracing::info!("media on udp {addr}, offered as {offered}");
-        sockets.push(sfu::Media { socket, offered });
+        sockets.push(sfu::Media::new(socket, offered));
     }
     let relay = cli.relay(&rt)?;
-    let config = sfu::Config {
-        server_name: cli.server_name.clone(),
-        sockets,
-        relay,
-        tap,
-    };
+    let config = sfu::Config::build()
+        .server_name(cli.server_name.clone())
+        .sockets(sockets)
+        .relay(relay)
+        .tap(tap)
+        .done();
     std::thread::Builder::new()
         .name("sfu".into())
         .spawn(move || rt.block_on(config.run(rx)))?;
 
-    let state = server::State {
-        commands,
-        resolve: Arc::new(person::Login {
-            server_name: cli.server_name.clone(),
-        }),
-        rooms: Arc::new(rooms::Synapse {
-            homeserver: Box::new(losos_ctl::chat::Loopback(cli.homeserver.clone())),
-        }),
-        ffmpeg: cli.ffmpeg.clone(),
-        edge: match (&cli.registrar, &cli.relay_id, &cli.relay_token_file) {
-            (Some(registrar), Some(id), Some(token_file)) => Some(Arc::new(guests::Edge {
-                registrar: registrar.clone(),
-                id: id.clone(),
-                token_file: token_file.clone(),
-                curl: cli.curl.clone(),
-            })),
-            _ => None,
-        },
-        graph: server::graph::Caller::schema()?,
-    };
+    let state = server::State::build()
+        .commands(commands)
+        .resolve(Arc::new(person::Login::new(cli.server_name.clone())))
+        .rooms(Arc::new(rooms::Synapse::new(Box::new(
+            losos_ctl::chat::Loopback::new(cli.homeserver.clone()),
+        ))))
+        .ffmpeg(cli.ffmpeg.clone())
+        .edge(
+            match (&cli.registrar, &cli.relay_id, &cli.relay_token_file) {
+                (Some(registrar), Some(id), Some(token_file)) => Some(Arc::new(
+                    guests::Edge::build()
+                        .registrar(registrar.clone())
+                        .id(id.clone())
+                        .token_file(token_file.clone())
+                        .curl(cli.curl.clone())
+                        .done(),
+                )),
+                _ => None,
+            },
+        )
+        .graph(server::graph::Caller::schema()?)
+        .done();
     actix_web::rt::System::new().block_on(async move {
         let app = move || {
             actix_web::App::new()

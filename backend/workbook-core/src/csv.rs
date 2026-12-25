@@ -60,7 +60,7 @@ impl Csv {
     pub fn of(fields: &[ShownField<'_>], rows: &[Value]) -> String {
         let mut out = fields
             .iter()
-            .map(|field| CsvText(field.name).cell())
+            .map(|field| CsvText(field.name()).cell())
             .collect::<Vec<_>>()
             .join(",");
         out.push('\n');

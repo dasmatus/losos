@@ -4,9 +4,10 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// A paired box as the index keeps it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(name), build)]
 pub struct Peer {
-    pub name: String,
-    pub public: Vec<u8>,
-    pub url: String,
+    name: String,
+    public: Vec<u8>,
+    url: String,
 }

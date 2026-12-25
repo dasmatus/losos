@@ -65,7 +65,7 @@ async fn the_routes_and_graphql_refuse_in_the_same_words() {
 #[tokio::test]
 async fn open_enrolment_takes_a_new_box_and_no_second_one_of_its_name() {
     let edge = Edge::start_custom("graph-enrol", &boxes(), |opts, dir| {
-        opts.enrol_dir = Some(dir.path_str("enrolled"));
+        opts.set_enrol_dir(Some(dir.path_str("enrolled")));
     })
     .await;
     let named = json!({ "hostname": "newbox.local" });

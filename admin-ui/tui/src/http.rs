@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use rustls::{client::WebPkiServerVerifier, crypto::CryptoProvider, RootCertStore};
 
 mod agent;
+mod certificate;
 pub mod files;
 mod session;
 mod verifier;
@@ -31,13 +32,14 @@ pub enum Trust {
     FirstUse,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, edit(body), take(authenticate, body))]
 pub struct Response {
-    pub status: u16,
-    pub content_type: String,
+    status: u16,
+    content_type: String,
     /// `WWW-Authenticate`, when the answer asks for credentials.
-    pub authenticate: Option<String>,
-    pub body: String,
+    authenticate: Option<String>,
+    body: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,14 +89,16 @@ impl Http {
         let web = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
             .build()
             .expect("the bundled roots are valid");
-        let verifier = Arc::new(Verifier {
-            web,
-            provider: provider.clone(),
-            trust,
-            seen: Mutex::new(None),
-            seen_der: Mutex::new(None),
-            changed: Mutex::new(false),
-        });
+        let verifier = Arc::new(
+            Verifier::build()
+                .web(web)
+                .provider(provider.clone())
+                .trust(trust)
+                .seen(Mutex::new(None))
+                .seen_der(Mutex::new(None))
+                .changed(Mutex::new(false))
+                .done(),
+        );
         let config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .expect("the provider supports the default versions")
@@ -108,24 +112,6 @@ impl Http {
             streams,
             verifier,
         }
-    }
-
-    /// The SHA-256 of a certificate that was taken only because of the
-    /// trust this client was made with: what login pins.
-    /// # Panics
-    /// When the verifier's lock is poisoned.
-    #[must_use]
-    pub fn taken_certificate(&self) -> Option<String> {
-        self.verifier.seen.lock().unwrap().clone()
-    }
-
-    /// The certificate itself, DER, when it passed only by the trust this
-    /// client was made with (the box's own, pinned at login).
-    /// # Panics
-    /// When the verifier's lock is poisoned.
-    #[must_use]
-    pub fn taken_certificate_der(&self) -> Option<Vec<u8>> {
-        self.verifier.seen_der.lock().unwrap().clone()
     }
 
     /// # Errors
@@ -186,7 +172,7 @@ impl Http {
         let response = match result {
             Ok(r) | Err(ureq::Error::Status(_, r)) => r,
             Err(ureq::Error::Transport(t)) => {
-                if *self.verifier.changed.lock().unwrap() {
+                if *self.verifier.changed().lock().unwrap() {
                     return Err(HttpError::CertificateChanged);
                 }
                 let mut detail = t.to_string();

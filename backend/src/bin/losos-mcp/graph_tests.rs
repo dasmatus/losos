@@ -51,16 +51,16 @@ fn a_body_goes_in_whole_and_other_arguments_by_name() {
     let graph = Graph::with("token");
     let body = json!({ "level": "private" });
     let request = graph.operation("tagClearanceSet", &body).unwrap();
-    assert!(request.writes(), "{}", request.document);
+    assert!(request.writes(), "{}", request.document());
     assert_eq!(
-        request.variables,
+        *request.variables(),
         json!({ "input": { "level": "private" } })
     );
     let request = graph
         .operation("search", &json!({ "q": "tax", "x": 1 }))
         .unwrap();
     assert!(!request.writes());
-    assert_eq!(request.variables, json!({ "q": "tax" }));
+    assert_eq!(*request.variables(), json!({ "q": "tax" }));
     assert!(graph.operation("noSuchField", &json!({})).is_none());
 }
 

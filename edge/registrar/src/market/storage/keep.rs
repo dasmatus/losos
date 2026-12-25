@@ -15,19 +15,21 @@ impl Market {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         let order = next.orders.get_mut(order_id).ok_or(MarketError::NotFound)?;
-        let kept = order.stored().map(|stored| stored.berth);
+        let kept = order.stored().map(StorageOrder::berth);
         let berth = kept.or_else(|| {
             let taken = state.storage_berths();
-            Berth::free(taken, &order.seller, self.opts.storage.ports)
+            Berth::free(taken, &order.seller, self.opts.storage.ports())
         });
         let Some(berth) = berth else {
             return Ok(None);
         };
-        order.storage.get_or_insert(StorageOrder {
-            berth,
-            stage: Stage::Placed,
-            answered: false,
-        });
+        order.storage.get_or_insert(
+            StorageOrder::build()
+                .berth(berth)
+                .stage(Stage::Placed)
+                .answered(false)
+                .done(),
+        );
         let password = match next.doors.get(order_id) {
             Some(door) => door.upstream.clone(),
             None => crate::identity::random_hex(32)
@@ -54,7 +56,7 @@ impl Market {
         let Some(stored) = Self::storage_of(&mut next, order_id) else {
             return Ok(());
         };
-        stored.stage = reached;
+        stored.set_stage(reached);
         if !stored.occupies() {
             next.doors.remove(order_id);
         }
@@ -69,7 +71,7 @@ impl Market {
         let Some(stored) = Self::storage_of(&mut next, order_id) else {
             return Ok(());
         };
-        stored.answered = true;
+        stored.set_answered(true);
         self.commit(&mut state, next).await
     }
 

@@ -130,7 +130,7 @@ fn http(
 
 /// Asks LosOS Repos for one field over GraphQL; status and value.
 fn ask(port: u16, field: &str, auth: Option<&str>, given: Value) -> (u16, Value) {
-    let question = Question { field, given };
+    let question = Question::new(field, given);
     let (status, text) = http(port, "POST", "/api/graphql", auth, Some(&question.body()));
     question.answer(status, &text)
 }
@@ -171,14 +171,14 @@ fn without_a_code_model_the_setting_cannot_be_turned_on() {
     let s = Server::start(&dir, None);
     let owner = format!("token {}", account(&s, "notshared", true));
     let (status, _) = ask(
-        s.port,
+        s.port(),
         "repoCreate",
         Some(&owner),
         json!({ "input": { "name": "app", "private": true, "auto_init": true } }),
     );
     assert_eq!(status, 200);
     let (status, body) = ask(
-        s.port,
+        s.port(),
         "aiReviewSetting",
         Some(&owner),
         json!({ "owner": "notshared", "repo": "app" }),
@@ -186,7 +186,7 @@ fn without_a_code_model_the_setting_cannot_be_turned_on() {
     assert_eq!(status, 200);
     assert_eq!(body["available"], false);
     let (status, body) = ask(
-        s.port,
+        s.port(),
         "aiReviewSet",
         Some(&owner),
         json!({ "owner": "notshared", "repo": "app", "input": { "enabled": true } }),

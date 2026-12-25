@@ -12,11 +12,12 @@ use pgp::composed::{
     SignedPublicSubKey, SignedSecretKey, SubkeyParamsBuilder,
 };
 use pgp::crypto::ecc_curve::ECCCurve;
-use pgp::types::{KeyDetails, VerifyingKey};
+use pgp::types::KeyDetails;
 
 use crate::{fingerprint_hex, post_quantum::HybridSubkey};
 
 mod ring;
+mod seeded;
 pub use ring::Keyring;
 
 #[derive(Debug, thiserror::Error)]
@@ -39,9 +40,11 @@ fn pgp_err(what: &str) -> impl Fn(pgp::errors::Error) -> KeyError + '_ {
 
 /// This server's own `OpenPGP` key: an Ed25519 primary that signs every
 /// answer, a Curve25519 subkey and an ML-KEM-768+X25519 one (RFC 9980).
+#[derive(losos_fields::Fields)]
+#[fields(get(secret), take(secret))]
 pub struct HostKey {
-    pub(crate) secret: SignedSecretKey,
-    pub(crate) public: SignedPublicKey,
+    secret: SignedSecretKey,
+    public: SignedPublicKey,
     fingerprint: String,
     armored_public: String,
 }
@@ -182,13 +185,14 @@ pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /// One of the owner's seeded public keys.
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(get, take(fingerprint))]
 pub struct SeededKey {
-    pub fingerprint: String,
-    pub user_ids: Vec<String>,
+    fingerprint: String,
+    user_ids: Vec<String>,
     /// When the key was made, Unix seconds.
-    pub created: i64,
-    pub(crate) key: SignedPublicKey,
+    created: i64,
+    key: SignedPublicKey,
 }
 
 impl std::fmt::Debug for SeededKey {
@@ -197,45 +201,6 @@ impl std::fmt::Debug for SeededKey {
             .field("fingerprint", &self.fingerprint)
             .field("user_ids", &self.user_ids)
             .finish_non_exhaustive()
-    }
-}
-
-impl SeededKey {
-    pub(crate) fn from_key(key: SignedPublicKey) -> Result<SeededKey, KeyError> {
-        let fingerprint = fingerprint_hex(&key.fingerprint());
-        key.verify_bindings()
-            .map_err(|e| KeyError::Unusable(format!("{fingerprint}: {e}")))?;
-        if encryption_subkeys(&key).is_empty() {
-            return Err(KeyError::Unusable(format!(
-                "{fingerprint} has no encryption subkey, so no answer could be sealed to it"
-            )));
-        }
-        let user_ids = key
-            .details
-            .users
-            .iter()
-            .map(|u| String::from_utf8_lossy(u.id.id()).into_owned())
-            .collect();
-        let created = i64::from(key.created_at().as_secs());
-        Ok(SeededKey {
-            fingerprint,
-            user_ids,
-            created,
-            key,
-        })
-    }
-
-    /// The primary key and every subkey bound for signing: what may have made
-    /// a request's signature. gpg signs with the primary unless the key has a
-    /// signing subkey.
-    pub(crate) fn verifiers(&self) -> Vec<&dyn VerifyingKey> {
-        let mut out: Vec<&dyn VerifyingKey> = vec![&self.key.primary_key];
-        for sub in &self.key.public_subkeys {
-            if sub.signatures.iter().any(|s| s.key_flags().sign()) {
-                out.push(&sub.key);
-            }
-        }
-        out
     }
 }
 

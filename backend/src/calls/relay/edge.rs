@@ -9,14 +9,16 @@ use std::sync::Arc;
 use tokio::sync::mpsc;
 
 /// The edge's relay port as `GET /calls/relay` gives it.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Edge<'a> {
     /// `host:port` of the relay.
-    pub addr: &'a str,
+    addr: &'a str,
     /// SHA-256 of the relay's certificate.
-    pub cert_sha256: [u8; 32],
+    cert_sha256: [u8; 32],
     /// The box's appliance id and edge token, the pair it registers with.
-    pub id: &'a str,
-    pub token: &'a str,
+    id: &'a str,
+    token: &'a str,
 }
 
 impl Edge<'_> {
@@ -36,10 +38,7 @@ impl Edge<'_> {
         let mut tls = rustls::ClientConfig::builder_with_provider(provider.clone())
             .with_protocol_versions(&[&rustls::version::TLS13])?
             .dangerous()
-            .with_custom_certificate_verifier(Arc::new(Pinned {
-                sha256: self.cert_sha256,
-                provider,
-            }))
+            .with_custom_certificate_verifier(Arc::new(Pinned::new(self.cert_sha256, provider)))
             .with_no_client_auth();
         tls.alpn_protocols = vec![Relay::alpn().to_vec()];
         let mut client = quinn::ClientConfig::new(Arc::new(
@@ -60,11 +59,8 @@ impl Edge<'_> {
             .with_context(|| format!("QUIC to the edge at {target}"))?;
 
         let (mut send, mut recv) = conn.open_bi().await?;
-        send.write_all(&serde_json::to_vec(&Hello {
-            id: self.id,
-            token: self.token,
-        })?)
-        .await?;
+        send.write_all(&serde_json::to_vec(&Hello::new(self.id, self.token))?)
+            .await?;
         send.finish()?;
         let answer = tokio::time::timeout(
             Relay::answer_within(),

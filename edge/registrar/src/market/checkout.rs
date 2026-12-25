@@ -35,24 +35,23 @@ impl Market {
         let mut invoice = crate::stablecoin::invoice(
             &opts,
             &order.id,
-            crate::stablecoin::PayTo {
-                evm: order.pay_to.as_deref(),
-                solana: order.pay_to_solana.as_deref(),
-            },
+            crate::stablecoin::PayTo::new(order.pay_to.as_deref(), order.pay_to_solana.as_deref()),
             order.boxes.as_ref(),
             order.amount,
             order.fee + order.fee_offset,
             order.created_at.saturating_add(USDC_HOLD_SECS),
         );
-        invoice.fee_offset = (order.fee_offset > 0)
-            .then(|| crate::stablecoin::cents_to_usdc(order.fee_offset).to_string());
-        if invoice.chains.is_empty() && coins.is_empty() {
+        invoice.set_fee_offset(
+            (order.fee_offset > 0)
+                .then(|| crate::stablecoin::cents_to_usdc(order.fee_offset).to_string()),
+        );
+        if invoice.chains().is_empty() && coins.is_empty() {
             if order.boxes.is_none() && (order.pay_to.is_some() || order.pay_to_solana.is_some()) {
                 return Err(MarketError::Conflict(NO_ESCROW_KEYS));
             }
             return Err(MarketError::Conflict("the seller has no payout address"));
         }
-        invoice.coins = coins.iter().map(|c| c.key()).collect();
+        invoice.set_coins(coins.iter().map(|c| c.key()).collect());
         Ok(CheckoutView {
             mode: self.mode,
             order_id: order.id.clone(),
@@ -133,10 +132,7 @@ impl Market {
             state.escrow_keys.get(buyer),
             state.escrow_keys.get(&listing.seller),
         ) {
-            (Some(b), Some(s)) => Some(crate::escrow_boxes::OrderBoxes {
-                buyer: b.clone(),
-                seller: s.clone(),
-            }),
+            (Some(b), Some(s)) => Some(crate::escrow_boxes::OrderBoxes::new(b.clone(), s.clone())),
             _ => None,
         };
         let order = Order {

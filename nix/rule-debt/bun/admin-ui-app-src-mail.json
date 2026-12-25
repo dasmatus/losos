@@ -1,8 +1,5 @@
 {
   "admin-ui/app/src/mail/app.tsx": {
     "lint-silencer": 2
-  },
-  "admin-ui/app/src/mail/pgp.ts": {
-    "open-field": 3
   }
 }

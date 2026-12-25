@@ -7,21 +7,22 @@ const { flagRoom, flaggedKey, readFlagged, readSwitched, setSwitched, switchedKe
 const { parseSuperDuperHash, superDuperConversationHash, superDuperJoinHash, superDuperJoinUrl } = route;
 
 class MemoryStorage implements storageModule.SuperDuperStorage {
-  values = new Map<string, string>();
+  #values = new Map<string, string>();
+  get values() { return this.#values; }
   getItem(key: string): string | null {
-    return this.values.get(key) ?? null;
+    return this.#values.get(key) ?? null;
   }
   setItem(key: string, value: string): void {
-    this.values.set(key, value);
+    this.#values.set(key, value);
   }
   removeItem(key: string): void {
-    this.values.delete(key);
+    this.#values.delete(key);
   }
   key(index: number): string | null {
-    return [...this.values.keys()][index] ?? null;
+    return [...this.#values.keys()][index] ?? null;
   }
   get length(): number {
-    return this.values.size;
+    return this.#values.size;
   }
 }
 

@@ -5,13 +5,13 @@ use super::Room;
 use crate::state::About;
 
 fn about(name: &str, peers: &[&str], free: u64) -> About {
-    About {
-        name: name.into(),
-        peers: peers.iter().map(|peer| (*peer).to_string()).collect(),
-        shares: true,
-        free,
-        used: 0,
-    }
+    About::build()
+        .name(name.into())
+        .peers(peers.iter().map(|peer| (*peer).to_string()).collect())
+        .shares(true)
+        .free(free)
+        .used(0)
+        .done()
 }
 
 #[test]
@@ -29,10 +29,7 @@ fn boxes_not_paired_with_each_other_do_not_add_up() {
     let all = Room::together(&alpha, [&gamma, &beta].into_iter());
     assert_eq!(all.0, [50, 90, 70]);
 
-    let keeps = About {
-        shares: false,
-        ..gamma
-    };
+    let keeps = gamma.with_shares(false);
     assert_eq!(
         Room::together(&alpha, [&beta, &keeps].into_iter()).0,
         [50, 90]

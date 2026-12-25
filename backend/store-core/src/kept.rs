@@ -18,25 +18,27 @@ pub enum Look {
 }
 
 /// What a shelf has to show at this moment.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, with(items, failed), take(items))]
 pub struct Shown {
     /// The rows of the last read that worked, or nothing before the first.
-    pub items: Option<Vec<StoreItem>>,
+    items: Option<Vec<StoreItem>>,
     /// The last read failed.
-    pub failed: bool,
+    failed: bool,
     /// A read is under way.
-    pub reading: bool,
+    reading: bool,
     /// The read has run long enough that a page should show something else.
-    pub slow: bool,
+    slow: bool,
 }
 
 /// The state of one shelf between requests.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(get(items), set(ended, reading), with(failed, ended, reading))]
 pub struct Kept {
-    pub items: Option<Vec<StoreItem>>,
-    pub failed: bool,
-    pub ended: Option<Duration>,
-    pub reading: Option<Duration>,
+    items: Option<Vec<StoreItem>>,
+    failed: bool,
+    ended: Option<Duration>,
+    reading: Option<Duration>,
 }
 
 impl Kept {

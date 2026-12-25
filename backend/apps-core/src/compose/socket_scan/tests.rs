@@ -4,7 +4,7 @@ use serde_json::json;
 
 fn refused(doc: &serde_json::Value) -> String {
     match SocketScan(doc).check() {
-        Err(r) => r.0,
+        Err(r) => r.value().clone(),
         Ok(()) => panic!("not refused: {doc}"),
     }
 }

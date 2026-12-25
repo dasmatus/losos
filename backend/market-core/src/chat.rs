@@ -10,15 +10,16 @@ use crate::{Amount, Name, Size};
 /// A buyer's request to a model, as it leaves the box. The edge checks it
 /// again against the model's context length (`inference::chat_ask`
 /// there); these are its limits that do not depend on the model.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, set(max_tokens, temperature, top_p, stop), build)]
 pub struct ChatAsk {
-    pub meter: String,
+    meter: String,
     /// `(role, content)`.
-    pub messages: Vec<(String, String)>,
-    pub max_tokens: Option<u64>,
-    pub temperature: Option<f64>,
-    pub top_p: Option<f64>,
-    pub stop: Vec<String>,
+    messages: Vec<(String, String)>,
+    max_tokens: Option<u64>,
+    temperature: Option<f64>,
+    top_p: Option<f64>,
+    stop: Vec<String>,
 }
 
 impl ChatAsk {

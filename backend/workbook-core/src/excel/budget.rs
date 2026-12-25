@@ -15,10 +15,12 @@ enum ImportLimit {
 }
 
 /// How much more the import may hold; each thing is charged before it is kept.
+#[derive(losos_fields::Fields)]
+#[fields(get, with)]
 pub struct Budget {
-    pub cells: usize,
-    pub text: usize,
-    pub unpacked: u64,
+    cells: usize,
+    text: usize,
+    unpacked: u64,
 }
 
 impl Default for Budget {
@@ -73,7 +75,7 @@ impl Budget {
     /// Charges what a member unpacked to.
     /// # Errors
     /// When it is more than [`Budget::most_unpacked`].
-    pub fn unpacked(&mut self, size: u64) -> Result<(), String> {
+    pub fn charge_unpacked(&mut self, size: u64) -> Result<(), String> {
         if size > self.most_unpacked() {
             return Err("the spreadsheet unpacks to too much".to_string());
         }

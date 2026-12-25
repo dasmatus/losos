@@ -11,6 +11,9 @@
 //! opens one runs under [`WALLET`]. It signs in with HTTP digest, from a
 //! `user:password` file the unit writes on its first start.
 
+mod address;
+
+pub(crate) use address::MoneroAddress;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -19,16 +22,17 @@ use crate::coins::Received;
 use crate::market::MarketError;
 
 /// Where the edge's wallet service and node listen.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct XmrOpts {
     /// `monero-wallet-rpc`, `http://127.0.0.1:18083`. Same rule as a USDC
     /// endpoint.
-    pub wallet_rpc: String,
+    wallet_rpc: String,
     /// The wallet service's `user:password`.
-    pub login_file: String,
+    login_file: String,
     /// `monerod`'s restricted RPC, `http://127.0.0.1:18081`, asked which
     /// network it follows and how tall the chain is.
-    pub daemon_rpc: String,
+    daemon_rpc: String,
 }
 
 /// The networks a test edge may watch, and the one a live edge must, as
@@ -71,70 +75,17 @@ const SUBADDRESS: [u8; 3] = [42, 63, 36];
 const INTEGRATED: [u8; 3] = [19, 54, 25];
 
 /// A primary address, decoded and checksummed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(net))]
 pub struct Address {
-    pub net: Net,
-    pub spend: [u8; 32],
-    pub view: [u8; 32],
+    net: Net,
+    spend: [u8; 32],
+    view: [u8; 32],
 }
 
 /// Characters a full block of 8 bytes takes in Monero's base58, and what a
 /// shorter tail block of each length takes.
 const BLOCK_CHARS: [usize; 9] = [0, 2, 3, 5, 6, 7, 9, 10, 11];
-
-/// Monero's base58: the bitcoin alphabet over 8-byte blocks, each written in
-/// 11 characters (the tail in fewer), so leading zero bytes keep their place.
-fn base58_decode(text: &str) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(text.len() * 8 / 11 + 8);
-    for chunk in text.as_bytes().chunks(11) {
-        let size = BLOCK_CHARS.iter().position(|n| *n == chunk.len())?;
-        let digits = std::str::from_utf8(chunk).ok()?;
-        let mut value: u128 = 0;
-        for c in digits.bytes() {
-            let d = crate::solana::ALPHABET.iter().position(|a| *a == c)? as u128;
-            value = value.checked_mul(58)?.checked_add(d)?;
-        }
-        if size < 8 && value >> (8 * size) != 0 {
-            return None;
-        }
-        let value = u64::try_from(value).ok()?;
-        out.extend_from_slice(&value.to_be_bytes()[8 - size..]);
-    }
-    Some(out)
-}
-
-/// The primary address in `text`, or why it is not one.
-pub(crate) fn parse_address(text: &str) -> Result<Address, &'static str> {
-    let text = text.trim();
-    let raw = (text.len() == 95)
-        .then(|| base58_decode(text))
-        .flatten()
-        .filter(|raw| raw.len() == 69)
-        .ok_or("that is not a Monero address")?;
-    if crate::stablecoin::keccak256(&raw[..65])[..4] != raw[65..] {
-        return Err("that Monero address has a typo in it");
-    }
-    let prefix = raw[0];
-    if SUBADDRESS.contains(&prefix) {
-        return Err("send the wallet's primary address, the one starting with 4, not a subaddress");
-    }
-    if INTEGRATED.contains(&prefix) {
-        return Err("send the wallet's primary address, not an integrated one");
-    }
-    let (_, net) = PRIMARY
-        .iter()
-        .find(|(p, _)| *p == prefix)
-        .ok_or("that is not a Monero address")?;
-    let mut spend = [0u8; 32];
-    let mut view = [0u8; 32];
-    spend.copy_from_slice(&raw[1..33]);
-    view.copy_from_slice(&raw[33..65]);
-    Ok(Address {
-        net: *net,
-        spend,
-        view,
-    })
-}
 
 fn hex32(text: &str) -> Option<[u8; 32]> {
     let text = text.trim();
@@ -180,12 +131,13 @@ pub(crate) fn wallet_name(address: &str) -> String {
 static WALLET: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// A seller's view-only wallet, as the market keeps it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(address), build)]
 pub struct WatchKey<'a> {
-    pub address: &'a str,
-    pub view_key: &'a str,
+    address: &'a str,
+    view_key: &'a str,
     /// The chain height the wallet scans from when it has to be made again.
-    pub from_height: u64,
+    from_height: u64,
 }
 
 /// A JSON-RPC error from the wallet service.
@@ -543,17 +495,19 @@ fn transfers_to(reply: &Value, index: u32, since: u64) -> Vec<Received> {
                 t.get("confirmations").and_then(Value::as_u64).unwrap_or(0)
             };
             let first_seen = t.get("timestamp").and_then(Value::as_u64).unwrap_or(0);
-            match out.iter_mut().find(|r| r.tx == tx) {
+            match out.iter_mut().find(|r| *r.tx() == tx) {
                 // A transaction already counted from the chain is not
                 // counted again from the pool.
                 Some(_) if pooled => {}
-                Some(r) => r.amount += amount,
-                None => out.push(Received {
-                    tx: tx.to_string(),
-                    amount,
-                    confirmations,
-                    first_seen,
-                }),
+                Some(r) => *r.amount_mut() += amount,
+                None => out.push(
+                    Received::build()
+                        .tx(tx.to_string())
+                        .amount(amount)
+                        .confirmations(confirmations)
+                        .first_seen(first_seen)
+                        .done(),
+                ),
             }
         }
     }

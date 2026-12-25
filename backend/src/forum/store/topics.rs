@@ -112,12 +112,12 @@ impl Store {
             tx.execute(
                 "INSERT INTO topics (category_id, title, author, created, bumped, ref, url)
                  VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6)",
-                params![category_id, title, who.name, at, reference, url],
+                params![category_id, title, who.name(), at, reference, url],
             )?;
             let id = tx.last_insert_rowid();
             tx.execute(
                 "INSERT INTO posts (topic_id, author, body, html, created) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![id, who.name, body, html, at],
+                params![id, who.name(), body, html, at],
             )?;
             tx.commit()?;
             id
@@ -159,7 +159,7 @@ impl Store {
         Rights::remove_topic(who, &t)?;
         self.db()
             .execute("DELETE FROM topics WHERE id = ?1", [topic])?;
-        Ok(t.category)
+        Ok(t.category().clone())
     }
 
     // ── posts ────────────────────────────────────────────────────────────

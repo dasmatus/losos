@@ -32,12 +32,13 @@ impl TicketLimit {
 
 /// A ticket: it opens one sign-in, for `name`, back to `redirect`, within
 /// a minute of `made`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Ticket {
-    pub name: String,
-    pub display_name: String,
-    pub redirect: String,
-    pub made: Duration,
+    name: String,
+    display_name: String,
+    redirect: String,
+    made: Duration,
 }
 
 impl Ticket {

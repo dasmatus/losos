@@ -86,10 +86,10 @@ impl CloudFile {
         match status {
             200 => {}
             400 | 404 | 409 => {
-                return Err(Refused {
-                    status: 400,
-                    message: "that file is not in LosOS Cloud any more".to_string(),
-                }
+                return Err(Refused::new(
+                    400,
+                    "that file is not in LosOS Cloud any more".to_string(),
+                )
                 .into())
             }
             other => anyhow::bail!("LosOS Cloud answered {other} for the image"),
@@ -113,11 +113,7 @@ impl CloudFile {
     }
 
     fn not_an_image() -> anyhow::Error {
-        Refused {
-            status: 415,
-            message: "that file is not a QCOW2 disk image".to_string(),
-        }
-        .into()
+        Refused::new(415, "that file is not a QCOW2 disk image".to_string()).into()
     }
 
     /// The image's length in bytes.

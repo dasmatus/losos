@@ -10,13 +10,14 @@ use alloc::vec::Vec;
 use serde_json::Value;
 
 /// One trigger of `on:` with its filters.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, losos_fields::Fields)]
+#[fields(get(event))]
 pub struct Trigger {
-    pub event: String,
-    pub branches: Option<Vec<String>>,
-    pub branches_ignore: Option<Vec<String>>,
-    pub tags: Option<Vec<String>>,
-    pub tags_ignore: Option<Vec<String>>,
+    event: String,
+    branches: Option<Vec<String>>,
+    branches_ignore: Option<Vec<String>>,
+    tags: Option<Vec<String>>,
+    tags_ignore: Option<Vec<String>>,
 }
 
 impl Trigger {

@@ -23,11 +23,12 @@ impl Timeout {
 }
 
 /// Who a new passkey is for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Holder<'a> {
-    pub handle: &'a [u8],
-    pub name: &'a str,
-    pub display_name: &'a str,
+    handle: &'a [u8],
+    name: &'a str,
+    display_name: &'a str,
 }
 
 /// The two option documents.
@@ -54,7 +55,7 @@ impl Options {
             .map(|alg| json!({ "type": "public-key", "alg": alg.number() }))
             .collect();
         json!({ "publicKey": {
-            "rp": { "id": party.id, "name": Party::display_name() },
+            "rp": { "id": party.id(), "name": Party::display_name() },
             "user": {
                 "id": Base64Url::encode(holder.handle),
                 "name": holder.name,
@@ -85,7 +86,7 @@ impl Options {
         };
         json!({ "publicKey": {
             "challenge": Base64Url::encode(challenge),
-            "rpId": party.id,
+            "rpId": party.id(),
             "timeout": Timeout::Ceremony.millis(),
             "userVerification": verification,
             "allowCredentials": Self::descriptors(allowed),

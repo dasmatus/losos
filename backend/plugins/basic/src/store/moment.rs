@@ -46,7 +46,7 @@ impl Expiry {
 }
 
 /// Seconds since 1970, in UTC.
-pub(super) struct Moment(pub(super) u64);
+pub(super) struct Moment(u64);
 
 impl Moment {
     /// `2026-12-21T14:03:00Z`; the days are counted in the civil calendar

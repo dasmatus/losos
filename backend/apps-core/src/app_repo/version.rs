@@ -9,13 +9,14 @@ use alloc::{
 };
 
 /// The parts of an app its repository holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Version<'a> {
-    pub name: &'a str,
-    pub summary: Option<&'a str>,
+    name: &'a str,
+    summary: Option<&'a str>,
     /// What the builder was asked for.
-    pub prompt: Option<&'a str>,
-    pub source: &'a str,
+    prompt: Option<&'a str>,
+    source: &'a str,
 }
 
 impl Version<'_> {

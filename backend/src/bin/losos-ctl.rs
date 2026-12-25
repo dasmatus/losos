@@ -441,7 +441,7 @@ fn main() -> ExitCode {
         let check = losos_ctl::io_backend::check_domain(&name);
         println!(
             "{}",
-            serde_json::json!({ "name": name, "signed": check.signed, "ech": check.ech })
+            serde_json::json!({ "name": name, "signed": check.signed(), "ech": check.ech() })
         );
         return if check.passed() {
             ExitCode::SUCCESS
@@ -504,9 +504,8 @@ fn splash_firmware(splash: Splash) -> Option<bool> {
     mode.and_then(FirmwareMode::bios_override)
 }
 
-/// Report a stopped install: on stderr always, and under the splash on its
-/// panel too, which waits for a key before the login wrapper takes the
-/// splash down and opens a shell under the log.
+/// Report a stopped install on stderr, and on the splash's panel too, which waits
+/// for a key before the login wrapper opens a shell under the log.
 fn install_failed(splash: Option<Splash>, error: &str) -> ExitCode {
     install_failed_with(splash, error, "", &[])
 }
@@ -549,7 +548,7 @@ fn install_failed_with(
             (_, Some(_)) => Offer::Report,
             (Some(known), None) => Offer::Documented {
                 title: known.title_in("en").to_owned(),
-                url: losos_installer_core::report::Stop::handbook_url(&known.page),
+                url: losos_installer_core::report::Stop::handbook_url(known.page()),
             },
             (None, None) => Offer::None,
         };
@@ -651,20 +650,20 @@ fn run(cli: Cli) -> Result<(), BackendFailure> {
         Command::Config { .. } => call_backend("Config", &())?,
         Command::Apply => {
             let mut input = String::new();
-            std::io::stdin()
-                .read_to_string(&mut input)
-                .map_err(|e| BackendFailure(format!("losos-ctl apply: cannot read stdin — {e}")))?;
+            std::io::stdin().read_to_string(&mut input).map_err(|e| {
+                BackendFailure::new(format!("losos-ctl apply: cannot read stdin — {e}"))
+            })?;
             // Validated here only so a bad payload fails without a round trip;
             // lososd validates again, and that is the boundary.
-            let code = Overrides(&input)
+            let code = Overrides::new(&input)
                 .check_apply()
-                .map_err(|e| BackendFailure(format!("losos-ctl apply: {e}")))?;
+                .map_err(|e| BackendFailure::new(format!("losos-ctl apply: {e}")))?;
             call_backend("Apply", &(code,))?
         }
         Command::SetPassword { user } => {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).map_err(|e| {
-                BackendFailure(format!("losos-ctl set-password: cannot read stdin — {e}"))
+                BackendFailure::new(format!("losos-ctl set-password: cannot read stdin — {e}"))
             })?;
             // Exactly one trailing newline, not `trim`: `echo` and every heredoc
             // add one, and a password is allowed to end in a space. Trimming
@@ -675,7 +674,7 @@ fn run(cli: Cli) -> Result<(), BackendFailure> {
             // Checked locally so an obviously bad password fails without a round
             // trip; lososd validates again, and that is the boundary.
             losos_ctl::setup::validate_password(password)
-                .map_err(|e| BackendFailure(format!("losos-ctl set-password: {e}")))?;
+                .map_err(|e| BackendFailure::new(format!("losos-ctl set-password: {e}")))?;
             call_backend("SetPassword", &(user.as_str(), password))?
         }
         // Handled before the bus is ever touched.
@@ -734,32 +733,33 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         Ok(keys) => keys,
         Err(e) => return install_failed(splash, &e),
     };
-    let mut opts = Flags {
-        tpm,
-        tang: choice.tang,
-        bios,
-        drives: args.drives.clone().map(|d| d.0),
-        no_install: args.no_install,
-        disko_script: args.disko_script.clone(),
-        emit_target: args.emit_target.clone(),
-        gpg_keys,
-    }
-    .into_options();
-    opts.edgeless = args.edgeless;
-    opts.host_name = args
-        .host_name
-        .clone()
-        .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(rand::random()).0);
-    if let Some(edge) = &choice.tang_edge {
-        match InstallArgs::tang_edge(edge, &opts.keyfile, opts.tpm) {
-            Ok(tang) => opts.tang.push(tang),
+    let mut opts = Flags::build()
+        .tpm(tpm)
+        .tang(choice.tang().clone())
+        .bios(bios)
+        .drives(args.drives.clone().map(|d| d.0))
+        .no_install(args.no_install)
+        .disko_script(args.disko_script.clone())
+        .emit_target(args.emit_target.clone())
+        .gpg_keys(gpg_keys)
+        .done()
+        .into_options();
+    opts.set_edgeless(args.edgeless);
+    opts.set_host_name(args.host_name.clone().unwrap_or_else(|| {
+        losos_ctl::host_name::HostName::pick(rand::random())
+            .value()
+            .clone()
+    }));
+    if let Some(edge) = choice.tang_edge() {
+        match InstallArgs::tang_edge(edge, opts.keyfile(), opts.tpm()) {
+            Ok(tang) => opts.tang_mut().push(tang),
             Err(e) => return install_failed(splash, &e),
         }
     }
     // Sample memory and processor while the install runs from memory.
     let watch = on_installer_iso.then(install_report::Watch::start);
-    let watcher = (on_installer_iso && opts.emit_target.is_none())
-        .then(|| losos_ctl::install_watch::Watch::start_from_env(&opts.host_name))
+    let watcher = (on_installer_iso && opts.emit_target().is_none())
+        .then(|| losos_ctl::install_watch::Watch::start_from_env(opts.host_name()))
         .flatten();
     for url in watcher.iter().flat_map(ActiveWatch::urls) {
         losos_ctl::installer_io::log_line(&format!("losos-install: watch this install at {url}"));
@@ -768,20 +768,20 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         .inspect_err(|e| losos_ctl::install_watch::Watch::mark_failed(&format!("{e:#}")));
     let spikes = watch.map_or_default(install_report::Watch::finish);
     let disks = opts
-        .drives
+        .drives()
         .as_ref()
         .map_or_else(|| "picked by the installer".to_owned(), |d| d.join(", "));
     match result {
         Ok(()) => {
-            let installed = !opts.no_install && opts.disko_script.is_none();
+            let installed = !opts.no_install() && opts.disko_script().is_none();
             losos_ctl::install_watch::Watch::mark_succeeded(installed);
             if let Some(splash) = splash {
-                finished::Finished {
-                    splash,
-                    installed,
-                    tpm: opts.tpm,
-                }
-                .show(&spikes);
+                finished::Finished::build()
+                    .splash(splash)
+                    .installed(installed)
+                    .tpm(opts.tpm())
+                    .done()
+                    .show(&spikes);
             }
             ExitCode::SUCCESS
         }

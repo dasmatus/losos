@@ -34,13 +34,13 @@ impl Random for Dry {
 }
 
 fn account<'a>(name: &'a str, groups: &'a [&'a str]) -> NewAccount<'a> {
-    NewAccount {
-        name,
-        display_name: " ",
-        email: "",
-        hash: "",
-        groups,
-    }
+    NewAccount::build()
+        .name(name)
+        .display_name(" ")
+        .email("")
+        .hash("")
+        .groups(groups)
+        .done()
 }
 
 #[test]
@@ -109,8 +109,8 @@ fn an_assertion_makes_an_account_and_an_older_one_changes_nothing() {
         Vouched::checked("oma", "Oma", "oma@kitchen", &groups, sequence, Some("ada")).unwrap()
     };
     doc.vouch(says(3), &Counted).unwrap();
-    assert_eq!(doc.users["oma"].groups, ["losos-mail"]);
-    assert_eq!(doc.users["oma"].displayname, "Oma");
+    assert_eq!(*doc.users()["oma"].groups(), ["losos-mail"]);
+    assert_eq!(*doc.users()["oma"].displayname(), "Oma");
     assert!(doc.vouch(says(2), &Counted).is_err());
     assert!(doc.vouch(says(3), &Counted).is_ok());
     let reach = [Group::Admins.name().to_string()];

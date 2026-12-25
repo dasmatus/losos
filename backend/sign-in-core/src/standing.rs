@@ -30,15 +30,18 @@ impl PasswordLimit {
 }
 
 /// What an administrator sets on the Users pane.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields,
+)]
+#[fields(get, new)]
 #[serde(rename_all = "camelCase")]
 pub struct Rules {
     /// Everyone needs an authenticator app or a passkey.
     #[serde(default)]
-    pub two_factor: bool,
+    two_factor: bool,
     /// A password runs out this many days after it was set; 0 never.
     #[serde(default)]
-    pub password_days: u32,
+    password_days: u32,
 }
 
 /// Why a person is held to their own account.
@@ -52,13 +55,14 @@ pub enum Reason {
 }
 
 /// A person's second factors, as `losos-login` stores them.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(with, new)]
 #[serde(rename_all = "camelCase")]
 pub struct Factors {
     /// An authenticator app (TOTP).
-    pub app: bool,
+    app: bool,
     /// The names of their passkeys and security keys.
-    pub passkeys: Vec<String>,
+    passkeys: Vec<String>,
 }
 
 impl Factors {

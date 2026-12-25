@@ -69,7 +69,7 @@ impl<'bytes> OpenPackage<'bytes> {
             self.template(&relations)?;
         }
         for page in pages {
-            let content = self.required(&page.path)?;
+            let content = self.required(page.path())?;
             self.out.page(page, content);
         }
         early.map_or_else(|| self.names(), Ok)

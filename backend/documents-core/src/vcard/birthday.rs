@@ -9,7 +9,7 @@ impl Contact {
     /// A birthday as `YYYY-MM-DD` or `--MM-DD`, from what cards write:
     /// `1990-01-02`, `19900102`, `--0102`, `--01-02`, with or without a time.
     #[must_use]
-    pub fn birthday(said: &str) -> Option<String> {
+    pub fn birthday_of(said: &str) -> Option<String> {
         let date = said.trim().split('T').next().unwrap_or("");
         let digits: String = date.chars().filter(char::is_ascii_digit).collect();
         if date.starts_with("--") && digits.len() == 4 {

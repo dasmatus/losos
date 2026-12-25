@@ -4,20 +4,23 @@ use losos_store_core::{Launch, StoreItem, StoreKind};
 
 #[test]
 fn install_references_translate_to_the_sync_workers_runtimes() {
-    let item = |kind, install_ref: &str| StoreItem {
-        id: "x".into(),
-        kind,
-        name: "x".into(),
-        summary: String::new(),
-        source: "LosOS".into(),
-        publisher: "x".into(),
-        verified: None,
-        category: None,
-        install_ref: install_ref.into(),
-        icon_url: None,
+    let item = |kind, install_ref: &str| {
+        StoreItem::build()
+            .id("x".into())
+            .kind(kind)
+            .name("x".into())
+            .summary(String::new())
+            .source("LosOS".into())
+            .publisher("x".into())
+            .verified(None)
+            .category(None)
+            .install_ref(install_ref.into())
+            .icon_url(None)
+            .done()
     };
     let runs = |kind, raw: &str| {
-        Launch::of(&item(kind, raw)).map(|launch| (launch.runtime.as_str(), launch.package))
+        Launch::of(&item(kind, raw))
+            .map(|launch| (launch.runtime().as_str(), launch.package().clone()))
     };
     assert_eq!(
         runs(StoreKind::Mcp, "npm:@scope/pkg@1.2.3"),
@@ -56,9 +59,9 @@ fn install_references_translate_to_the_sync_workers_runtimes() {
 /// The package a reference becomes, or nothing when it is refused.
 fn package(kind: StoreKind, install_ref: &str) -> Option<String> {
     let mut item = StoreItem::config("x:x");
-    item.kind = kind;
-    item.install_ref = install_ref.into();
-    Launch::of(&item).map(|launch| launch.package)
+    item.set_kind(kind);
+    item.set_install_ref(install_ref.into());
+    Launch::of(&item).map(|launch| launch.package().clone())
 }
 
 #[test]

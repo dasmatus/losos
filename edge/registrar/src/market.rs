@@ -29,6 +29,7 @@
 //! A *paid* order is the entitlement. Fulfilment reads paid orders and is a
 //! separate step, so the money path can be audited on its own.
 
+use super::slots::Presence;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -41,7 +42,7 @@ use tokio::sync::Mutex;
 use crate::action::Action;
 use crate::fsutil::atomic_write;
 use crate::hardware::Catalogue;
-use crate::storage::{Bought, StorageOrder};
+use crate::storage::StorageOrder;
 use crate::vms::{Upload, UploadView, VmOrder, VmProvision, VM_FEE_BPS};
 
 mod arriving;
@@ -49,6 +50,7 @@ mod checkout;
 mod coin_address;
 mod coin_paid;
 mod coin_record;
+mod coin_seller;
 mod coin_settle;
 mod compute_use;
 mod escrow_record;
@@ -62,6 +64,7 @@ mod storage;
 mod taps;
 mod usdc_check;
 mod usdc_expect;
+mod views;
 
 pub use compute_use::ComputeDraw;
 pub use hardware_orders::{
@@ -161,41 +164,42 @@ impl Kind {
     /// The unit a listing of this kind is priced and sized in.
     #[must_use]
     pub const fn unit(self) -> &'static str {
-        crate::plans::plan(self).unit
+        crate::plans::plan(self).unit()
     }
 }
 
 /// Where a seller is paid.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(box_uuid), build)]
 pub struct Seller {
     /// The box's public UUID (`backend/src/boxid.rs`), sent with its payout
     /// address or coin key. [`crate::domains`] names the box after it.
     #[serde(default)]
-    pub box_uuid: Option<String>,
+    box_uuid: Option<String>,
     /// Where USDC is paid on an EVM chain, `0x` + 40 hex. Set when the
     /// wallet that controls it signs [`crate::stablecoin::payout_message`].
     #[serde(default)]
-    pub payout: Option<String>,
+    payout: Option<String>,
     /// Where USDC is paid on Solana, a base58 owner. Set the same way, with
     /// an ed25519 signature.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub payout_solana: Option<String>,
+    payout_solana: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Listing {
-    pub id: String,
+    id: String,
     /// The appliance id of the seller. Never put on the wire to anyone else:
     /// the browse view is anonymous so it cannot be used to enumerate which
     /// appliance ids exist.
-    pub seller: String,
-    pub kind: Kind,
+    seller: String,
+    kind: Kind,
     /// Price per unit in the currency's minor unit (cents).
-    pub unit_price: u64,
+    unit_price: u64,
     /// Units offered in total.
-    pub capacity: u64,
-    pub active: bool,
-    pub created_at: u64,
+    capacity: u64,
+    active: bool,
+    created_at: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -209,114 +213,143 @@ pub enum OrderStatus {
     Expired,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        listing_id,
+        seller,
+        amount,
+        fee,
+        created_at,
+        paid_at,
+        expires_at,
+        escrow,
+        fee_offset,
+        offline_base
+    ),
+    copy(status, storage),
+    set(
+        kind,
+        status,
+        created_at,
+        paid_at,
+        expires_at,
+        storage,
+        escrow,
+        offline_base
+    ),
+    edit(storage, escrow),
+    build
+)]
 pub struct Order {
-    pub id: String,
-    pub listing_id: String,
-    pub buyer: String,
-    pub seller: String,
-    pub kind: Kind,
-    pub quantity: u64,
-    pub unit_price: u64,
+    id: String,
+    listing_id: String,
+    buyer: String,
+    seller: String,
+    kind: Kind,
+    quantity: u64,
+    unit_price: u64,
     /// Gross amount charged, minor units.
-    pub amount: u64,
+    amount: u64,
     /// Platform's share of `amount`.
-    pub fee: u64,
-    pub currency: String,
-    pub status: OrderStatus,
-    pub created_at: u64,
-    pub paid_at: Option<u64>,
+    fee: u64,
+    currency: String,
+    status: OrderStatus,
+    created_at: u64,
+    paid_at: Option<u64>,
     /// When the entitlement lapses: `paid_at` plus [`ENTITLEMENT_SECS`].
     /// `None` on an order that is not paid, or was paid before fulfilment
     /// existed (which therefore never lapses).
     #[serde(default)]
-    pub expires_at: Option<u64>,
+    expires_at: Option<u64>,
     /// Where a storage order is kept and how far the edge has got with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub storage: Option<StorageOrder>,
+    storage: Option<StorageOrder>,
     /// What a machine order runs and how far the edge has got with it.
     /// `None` on every other kind.
     #[serde(default)]
-    pub vm: Option<VmOrder>,
+    vm: Option<VmOrder>,
     /// The transaction that paid a USDC order. Unique across the ledger.
     #[serde(default)]
-    pub tx_hash: Option<String>,
+    tx_hash: Option<String>,
     /// The seller's payout address when the order was made, which is the
     /// address the buyer's invoice names. A later change of payout address
     /// must not turn a payment made to the invoice into a refused one.
     /// `None` on orders made before it was kept.
     #[serde(default)]
-    pub pay_to: Option<String>,
+    pay_to: Option<String>,
     /// The seller's Solana payout owner when the order was made, for the
     /// same reason. `None` when the seller had none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pay_to_solana: Option<String>,
+    pay_to_solana: Option<String>,
     /// The network `tx_hash` is on. `None` on an order paid before the edge
     /// settled on more than one, which was its only network.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub paid_network: Option<String>,
+    paid_network: Option<String>,
     /// Set once the buyer chose to pay in a coin other than USDC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub coin: Option<CoinPayment>,
+    coin: Option<CoinPayment>,
     /// Where an EVM payment held in `LososEscrow` is going. `None` on coin
     /// and Solana orders, and on orders paid before the escrow.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub escrow: Option<Escrow>,
+    escrow: Option<Escrow>,
     /// What a USDC order's invoice takes for the treasury on top of `fee`,
     /// toward platform fees the seller owes on earlier coin sales. The buyer
     /// pays `amount` either way; the seller receives this much less. Taken
     /// off what the seller owes only once the payment reaches the treasury
     /// ([`collect_offset`]), never at quote time.
     #[serde(default, skip_serializing_if = "is_zero")]
-    pub fee_offset: u64,
+    fee_offset: u64,
     /// Whether `fee_offset` has been taken off what the seller owes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub offset_collected: bool,
+    offset_collected: bool,
     /// The seller's [`crate::slots::Presence::offline`] when the order was
     /// paid, so the offline time that counts against it is only its own.
     #[serde(default, skip_serializing_if = "is_zero")]
-    pub offline_base: u64,
+    offline_base: u64,
     /// The buyer's and the seller's box keys the invoice named
     /// (`crate::escrow_boxes`). An escrowed payment must name the same.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub boxes: Option<crate::escrow_boxes::OrderBoxes>,
+    boxes: Option<crate::escrow_boxes::OrderBoxes>,
 }
 
 /// What the edge does with one deposit in `LososEscrow` or `losos-escrow`,
 /// and how far it got.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(refund), copy(step, reason), set(step, reason, refund), build)]
 pub struct Escrow {
-    pub network: String,
+    network: String,
     /// The escrow's deposit id, from the `Held` log. Zero on Solana, where
     /// a deposit is an account: [`Escrow::account`].
-    pub deposit: u64,
+    deposit: u64,
     /// Solana: the deposit account. It exists while the payment is held.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub account: Option<String>,
+    account: Option<String>,
     /// Solana: when the payer may take the deposit back alone, from the
     /// deposit itself. A deposit gone before then was finished by the edge.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub deadline: Option<u64>,
-    pub step: EscrowStep,
+    deadline: Option<u64>,
+    step: EscrowStep,
     /// Why the deposit goes back to the payer. `None` on a release.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<RefundReason>,
+    reason: Option<RefundReason>,
     /// The edge's last release or refund transaction, until it is mined.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tx: Option<String>,
+    tx: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sent_at: Option<u64>,
+    sent_at: Option<u64>,
     /// On [`EscrowStep::Split`], what goes back to the payer, in the
     /// market's minor unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub refund: Option<u64>,
+    refund: Option<u64>,
     /// The deposit's two box keys and gross, as the chain wrote them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub keys: Option<crate::escrow_boxes::DepositKeys>,
+    keys: Option<crate::escrow_boxes::DepositKeys>,
     /// The box signature the edge's next call carries. Kept only while it
     /// agrees to the refund that call asks for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub approval: Option<crate::escrow_boxes::Approval>,
+    approval: Option<crate::escrow_boxes::Approval>,
 }
 
 impl Escrow {
@@ -328,14 +361,14 @@ impl Escrow {
         let split = self
             .refund
             .and_then(|r| u64::try_from(crate::stablecoin::cents_to_usdc(r)).ok());
-        crate::escrow_boxes::refund_of(self.step, keys.gross, split)
+        crate::escrow_boxes::refund_of(self.step, keys.gross(), split)
     }
 
     /// The box signature for the pending call, if one agreed to it.
     #[must_use]
     pub fn agreed(&self) -> Option<&crate::escrow_boxes::Approval> {
         let refund = self.decided_refund()?;
-        self.approval.as_ref().filter(|a| a.refund == refund)
+        self.approval.as_ref().filter(|a| a.refund() == refund)
     }
 
     /// Whether the edge still has a transaction to send or follow.
@@ -376,42 +409,42 @@ impl EscrowStep {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EscrowDecision {
-    pub network: String,
-    pub family: crate::stablecoin::Family,
+    network: String,
+    family: crate::stablecoin::Family,
     /// EVM: the chain the EIP-712 domain names.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub chain_id: Option<u64>,
+    chain_id: Option<u64>,
     /// `LososEscrow` on EVM, the `losos-escrow` program on Solana.
-    pub escrow: String,
+    escrow: String,
     /// EVM: the deposit id.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub deposit: Option<u64>,
+    deposit: Option<u64>,
     /// Solana: the deposit account.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub account: Option<String>,
+    account: Option<String>,
     /// Which of the two boxes this decision pays, and so which one signs.
-    pub side: crate::escrow_boxes::Side,
-    pub step: EscrowStep,
+    side: crate::escrow_boxes::Side,
+    step: EscrowStep,
     /// USDC base units back to the payer, decimal: 0 a release, the gross a
     /// refund.
-    pub refund: String,
-    pub gross: String,
+    refund: String,
+    gross: String,
     /// `None` on a payment no order took.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub order_id: Option<String>,
+    order_id: Option<String>,
 }
 
 /// A box's signature over one [`EscrowDecision`] (`POST /market/escrow/sign`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct EscrowSignature {
-    pub network: String,
+    network: String,
     #[serde(default)]
-    pub deposit: Option<u64>,
+    deposit: Option<u64>,
     #[serde(default)]
-    pub account: Option<String>,
-    pub refund: u64,
+    account: Option<String>,
+    refund: u64,
     /// EVM: `0x` + 65 bytes. Solana: base58.
-    pub signature: String,
+    signature: String,
 }
 
 /// `GET /escrow/releaser` from the terminal (`crate::operator`).
@@ -419,34 +452,34 @@ pub struct EscrowSignature {
 #[serde(rename_all = "camelCase")]
 pub struct ReleaserReport {
     /// `None` until a key is sealed.
-    pub address: Option<String>,
+    address: Option<String>,
     /// The same key's Solana address, when a Solana network has the escrow
     /// program.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub solana_address: Option<String>,
+    solana_address: Option<String>,
     /// One row per network with an escrow, in the order they are
     /// configured.
-    pub networks: Vec<ReleaserNetwork>,
+    networks: Vec<ReleaserNetwork>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleaserNetwork {
-    pub network: &'static str,
+    network: &'static str,
     /// The `LososEscrow` this network's payments go to.
-    pub escrow: String,
+    escrow: String,
     /// The gas the key holds there, in wei as a decimal string. EVM only.
-    pub balance_wei: Option<String>,
+    balance_wei: Option<String>,
     /// The SOL the key holds there, in lamports as a decimal string. Solana
     /// only.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub balance_lamports: Option<String>,
+    balance_lamports: Option<String>,
     /// Whether that escrow's `releaser()` is this key. `false` until the
     /// treasury calls `setReleaser` with the address. On Solana `None` until
     /// the treasury has made its config with `initialize`.
-    pub escrow_agrees: Option<bool>,
+    escrow_agrees: Option<bool>,
     /// Why the other two are missing, when the key exists.
-    pub error: Option<&'static str>,
+    error: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -505,76 +538,81 @@ impl RefundReason {
 /// that came after the units were sold. Keyed by the paying transaction.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StrayPayment {
-    pub order_id: String,
-    pub buyer: String,
-    pub received_at: u64,
-    pub escrow: Escrow,
+    order_id: String,
+    buyer: String,
+    received_at: u64,
+    escrow: Escrow,
 }
 
 /// Everything the market persists for one mode: `market.json` for
 /// live, `market-test.json` for test (see [`ledger_path`]).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(orders, presence, presence_tick, volume_presence, volume_tick),
+    set(presence_tick, volume_tick),
+    edit(orders, presence, volume_presence)
+)]
 pub struct MarketState {
     /// The mode this ledger was written in. Absent on a file written before
     /// the edge kept the two apart; such a file is taken as the ledger of
     /// the mode it is opened for, and stamped on its next write.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mode: Option<Mode>,
+    mode: Option<Mode>,
     #[serde(default)]
-    pub sellers: BTreeMap<String, Seller>,
+    sellers: BTreeMap<String, Seller>,
     #[serde(default)]
-    pub listings: BTreeMap<String, Listing>,
+    listings: BTreeMap<String, Listing>,
     #[serde(default)]
-    pub orders: BTreeMap<String, Order>,
+    orders: BTreeMap<String, Order>,
     /// Buyers' own machine images, kept on the edge (`crate::vms`).
     #[serde(default)]
-    pub uploads: BTreeMap<String, Upload>,
+    uploads: BTreeMap<String, Upload>,
     /// Escrowed payments the edge is sending back, by paying transaction.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub strays: BTreeMap<String, StrayPayment>,
+    strays: BTreeMap<String, StrayPayment>,
     /// What each seller takes in coins other than USDC, by appliance id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub coin_sellers: BTreeMap<String, CoinSeller>,
+    coin_sellers: BTreeMap<String, CoinSeller>,
     /// USDC transfers sellers sent the treasury to settle coin fees, by
     /// transaction, so each one is counted once.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub fee_payments: BTreeMap<String, FeePayment>,
+    fee_payments: BTreeMap<String, FeePayment>,
     /// How long each seller with a running slot has been offline
     /// (`crate::slots`), by appliance id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub presence: BTreeMap<String, crate::slots::Presence>,
+    presence: BTreeMap<String, crate::slots::Presence>,
     /// When the edge last looked, so time it was not looking (down, or too
     /// busy to hear heartbeats) is never counted against a seller.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub presence_tick: Option<u64>,
+    presence_tick: Option<u64>,
     /// How long each bought volume has not answered the edge's probe
     /// (`crate::slots`), by order id. The buyer's side of a storage order:
     /// the seller's box may be `Ready` while the volume the buyer reaches is
     /// not.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub volume_presence: BTreeMap<String, crate::slots::Presence>,
+    volume_presence: BTreeMap<String, crate::slots::Presence>,
     /// When the edge last probed, so time it was not probing counts nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub volume_tick: Option<u64>,
+    volume_tick: Option<u64>,
     /// Pay as you go: meters and their taps (`crate::meter`).
     #[serde(default, skip_serializing_if = "crate::meter::Taps::is_empty")]
-    pub taps: crate::meter::Taps,
+    taps: crate::meter::Taps,
     /// Each box's escrow keys, by appliance id (`crate::escrow_boxes`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub escrow_keys: BTreeMap<String, crate::escrow_boxes::BoxKeys>,
+    escrow_keys: BTreeMap<String, crate::escrow_boxes::BoxKeys>,
     /// The backup door of each bought volume a box keeps its backups on
     /// (`server/storage`), by order id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub doors: BTreeMap<String, Door>,
+    doors: BTreeMap<String, Door>,
     /// Hardware orders (`hardware_orders`), by order id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub hardware_orders: BTreeMap<String, hardware_orders::HardwareOrder>,
+    hardware_orders: BTreeMap<String, hardware_orders::HardwareOrder>,
     /// vCPU-hours rented jobs drew from each paid compute order (`compute_use`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub compute_used: BTreeMap<String, u64>,
+    compute_used: BTreeMap<String, u64>,
     /// Rented jobs (`jobs`), by id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub rented: BTreeMap<String, jobs::RentedJob>,
+    rented: BTreeMap<String, jobs::RentedJob>,
 }
 
 /// One bought volume's backup door.
@@ -584,19 +622,20 @@ pub struct Door {
     /// recovery code and the order id. The secret itself is never sent here.
     /// Only the buyer sets it; whoever knows the recovery code (the buyer's
     /// box, or a new box the owner restores onto) can then open the door.
-    pub key: String,
+    key: String,
     /// The password the edge alone uses to reach the order's server, made
     /// here once and kept for the life of the order. Anything on the
     /// seller's box can reach the server's port; without this it could read
     /// or delete the backups there.
-    pub upstream: String,
+    upstream: String,
 }
 
 /// What is behind an opened door: the server, and the edge's password for it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(upstream), copy(berth))]
 pub struct OpenDoor {
-    pub berth: crate::storage::Berth,
-    pub upstream: String,
+    berth: crate::storage::Berth,
+    upstream: String,
 }
 
 /// A seller's watch-only keys for coin orders (`crate::coins`), and the
@@ -610,76 +649,33 @@ pub struct OpenDoor {
 pub struct CoinSeller {
     /// By coin key (`btc`).
     #[serde(default)]
-    pub keys: BTreeMap<String, CoinKey>,
+    keys: BTreeMap<String, CoinKey>,
     /// Platform fees of paid coin orders not yet collected, in the
     /// currency's minor unit.
     #[serde(default)]
-    pub fees_owed: u64,
+    fees_owed: u64,
     /// When `fees_owed` last rose from nothing. `None` while nothing is owed.
     /// A ledger written before it was kept gets the time it is first read
     /// ([`stamp_debts`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owed_since: Option<u64>,
+    owed_since: Option<u64>,
     /// Collected from USDC sales beyond what was owed by the time the
     /// payment landed (another payment settled the same debt meanwhile).
     /// Pays for the next coin fees before anything is owed again.
     #[serde(default, skip_serializing_if = "is_zero")]
-    pub fee_credit: u64,
-}
-
-impl CoinSeller {
-    /// Add the platform fee of a paid coin order. Credit pays for it first.
-    pub fn charge(&mut self, fee: u64, now: u64) {
-        let from_credit = fee.min(self.fee_credit);
-        self.fee_credit -= from_credit;
-        let rest = fee - from_credit;
-        if rest == 0 {
-            return;
-        }
-        if self.fees_owed == 0 {
-            self.owed_since = Some(now);
-        }
-        self.fees_owed = self.fees_owed.saturating_add(rest);
-    }
-
-    /// Take `paid` off what is owed and return how much of it counted. What
-    /// is left over becomes credit when `keep_surplus`, and is not counted
-    /// otherwise.
-    pub fn settle(&mut self, paid: u64, keep_surplus: bool) -> u64 {
-        let credited = paid.min(self.fees_owed);
-        self.fees_owed -= credited;
-        if self.fees_owed == 0 {
-            self.owed_since = None;
-        }
-        if keep_surplus {
-            self.fee_credit = self.fee_credit.saturating_add(paid - credited);
-        }
-        credited
-    }
-
-    /// Whether buyers may not pay this seller in coins now: more than
-    /// `limit` is owed, or anything has been owed for
-    /// [`COIN_FEE_GRACE_SECS`].
-    #[must_use]
-    pub fn coins_paused(&self, limit: u64, now: u64) -> bool {
-        self.fees_owed > limit
-            || (self.fees_owed > 0
-                && self
-                    .owed_since
-                    .is_some_and(|since| now >= since.saturating_add(COIN_FEE_GRACE_SECS)))
-    }
+    fee_credit: u64,
 }
 
 /// A USDC transfer a seller sent the treasury to settle coin fees.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeePayment {
-    pub seller: String,
-    pub network: String,
+    seller: String,
+    network: String,
     /// What reached the treasury, in the currency's minor unit.
-    pub paid: u64,
+    paid: u64,
     /// What of it counted: no more than was owed.
-    pub credited: u64,
-    pub received_at: u64,
+    credited: u64,
+    received_at: u64,
 }
 
 /// A seller's key for one coin, as the edge's node checked it, and the next
@@ -689,26 +685,28 @@ pub struct FeePayment {
 /// with the incoming viewing key beside it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CoinKey {
-    pub descriptor: String,
-    pub next: u32,
+    descriptor: String,
+    next: u32,
     /// Monero: the private view key the edge's view-only wallet is made from.
     /// Zcash: the Orchard incoming viewing key (`uivk…`) the edge decrypts
     /// with. Either sees what arrives and cannot spend. Never shown back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub view_key: Option<String>,
+    view_key: Option<String>,
     /// Monero: the chain height the wallet scans from, so a wallet made
     /// again later still finds the payments of orders in flight.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from_height: Option<u64>,
+    from_height: Option<u64>,
 }
 
 impl CoinKey {
     fn watch(&self) -> Option<crate::monero::WatchKey<'_>> {
-        Some(crate::monero::WatchKey {
-            address: &self.descriptor,
-            view_key: self.view_key.as_deref()?,
-            from_height: self.from_height.unwrap_or(0),
-        })
+        Some(
+            crate::monero::WatchKey::build()
+                .address(&self.descriptor)
+                .view_key(self.view_key.as_deref()?)
+                .from_height(self.from_height.unwrap_or(0))
+                .done(),
+        )
     }
 
     /// Zcash: the viewing key the edge decrypts this seller's orders with.
@@ -721,31 +719,31 @@ impl CoinKey {
 /// the seller's key, and what the edge's node last saw arrive there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CoinPayment {
-    pub quote: crate::coins::Quote,
-    pub address: String,
-    pub index: u32,
+    quote: crate::coins::Quote,
+    address: String,
+    index: u32,
     /// When the address was given to this order. Only payments the node saw
     /// from then on count: anything older reached the address before it was
     /// this order's.
     #[serde(default)]
-    pub issued: u64,
+    issued: u64,
     /// Monero: the chain height when the address was given to this order.
     /// The wallet reports a payment's block, not when it first saw it, so
     /// only payments in blocks from here on (or still in the pool) count.
     /// Zcash: the first block after the best one when the address was
     /// given, with the same meaning.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub issued_height: Option<u64>,
+    issued_height: Option<u64>,
     /// Zcash: when the edge first saw each paying transaction, mempool
     /// included. The servers say only which block a payment is in, so a
     /// payment sent in time keeps its time once it is mined.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub first_seen: BTreeMap<String, u64>,
+    first_seen: BTreeMap<String, u64>,
     #[serde(default)]
-    pub settlement: Option<crate::coins::Settlement>,
+    settlement: Option<crate::coins::Settlement>,
     /// Transactions that paid to the address.
     #[serde(default)]
-    pub txs: Vec<String>,
+    txs: Vec<String>,
 }
 
 /// Market failures, mapped onto HTTP statuses by
@@ -816,11 +814,12 @@ pub const fn fee_bps_for(kind: Kind, operator_bps: u32) -> u32 {
 }
 
 /// What one order costs and how it splits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(amount))]
 pub struct Quote {
-    pub amount: u64,
-    pub fee: u64,
-    pub seller_net: u64,
+    amount: u64,
+    fee: u64,
+    seller_net: u64,
 }
 
 /// Price `quantity` units at `unit_price`, enforcing every bound.
@@ -867,7 +866,7 @@ fn pending_window(order: &Order) -> u64 {
     if let Some(coin) = &order.coin {
         return coin
             .quote
-            .pay_before
+            .pay_before()
             .saturating_sub(order.created_at)
             .saturating_add(COIN_CONFIRM_SECS);
     }
@@ -1002,7 +1001,7 @@ fn history<'a>(
         .map(|o| {
             let volume_ok = o
                 .is_stored()
-                .then(|| state.volume_presence.get(&o.id).map(|p| p.streak == 0))
+                .then(|| state.volume_presence.get(&o.id).map(|p| p.streak() == 0))
                 .flatten();
             OrderView::of(o, now, vm_domain, volume_ok)
         })
@@ -1096,14 +1095,14 @@ pub(crate) fn paid_live(order: &Order, now: u64) -> bool {
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
 pub struct Entitlements {
     /// GiB of storage it bought on other boxes.
-    pub storage_gib: u64,
+    storage_gib: u64,
     /// vCPU-hours of compute credit. This is a ledger entry only: nothing
     /// meters or schedules against it yet.
-    pub compute_vcpu_hours: u64,
+    compute_vcpu_hours: u64,
     /// Virtual machine replicas it is paying for.
-    pub vm_replicas: u64,
+    vm_replicas: u64,
     /// The soonest `expires_at` among the live orders, if any lapses.
-    pub next_expiry: Option<u64>,
+    next_expiry: Option<u64>,
 }
 
 #[must_use]
@@ -1146,16 +1145,18 @@ pub fn pending_vms(
         .filter_map(|o| {
             let vm = o.vm.as_ref().filter(|vm| !vm.running())?;
             let image = resolve(o, vm)?;
-            Some(VmProvision {
-                order_id: o.id.clone(),
-                host: o.seller.clone(),
-                replicas: o.quantity,
-                source: image.source,
-                disk_gib: image.disk_gib,
-                memory_mib: image.memory_mib,
-                efi: image.efi,
-                user_data: vm.user_data.clone(),
-            })
+            Some(
+                VmProvision::build()
+                    .order_id(o.id.clone())
+                    .host(o.seller.clone())
+                    .replicas(o.quantity)
+                    .source(image.source().clone())
+                    .disk_gib(image.disk_gib())
+                    .memory_mib(image.memory_mib())
+                    .efi(image.efi())
+                    .user_data(vm.user_data().clone())
+                    .done(),
+            )
         })
         .collect()
 }
@@ -1188,260 +1189,183 @@ pub fn available(state: &MarketState, listing: &Listing, now: u64) -> u64 {
 pub struct PublicListing {
     /// `test` while the edge settles on test networks: ordering pays test
     /// USDC and buys nothing real.
-    pub mode: Mode,
-    pub id: String,
-    pub kind: Kind,
-    pub unit: &'static str,
-    pub unit_price: u64,
-    pub currency: String,
-    pub available: u64,
+    mode: Mode,
+    id: String,
+    kind: Kind,
+    unit: &'static str,
+    unit_price: u64,
+    currency: String,
+    available: u64,
 }
 
 /// A listing as its own seller sees it.
 #[derive(Debug, Serialize)]
 pub struct OwnListing {
-    pub id: String,
-    pub kind: Kind,
-    pub unit: &'static str,
-    pub unit_price: u64,
-    pub capacity: u64,
-    pub available: u64,
-    pub active: bool,
+    id: String,
+    kind: Kind,
+    unit: &'static str,
+    unit_price: u64,
+    capacity: u64,
+    available: u64,
+    active: bool,
     /// While a slot someone paid for runs on it, the seller cannot stop
     /// selling it before this time (`crate::slots::locked_until`).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub locked_until: Option<u64>,
+    locked_until: Option<u64>,
 }
 
 /// An order as either party sees it: the counterparty is not named.
 #[derive(Debug, Serialize)]
 pub struct OrderView {
-    pub id: String,
-    pub listing_id: String,
-    pub kind: Kind,
-    pub unit: &'static str,
-    pub quantity: u64,
-    pub amount: u64,
-    pub fee: u64,
+    id: String,
+    listing_id: String,
+    kind: Kind,
+    unit: &'static str,
+    quantity: u64,
+    amount: u64,
+    fee: u64,
     /// What the treasury takes on top of `fee` toward the seller's platform
     /// fees owed on coin sales. Absent when none.
     #[serde(skip_serializing_if = "is_zero")]
-    pub fee_offset: u64,
+    fee_offset: u64,
     /// `amount` less `fee` and `fee_offset`.
-    pub seller_net: u64,
-    pub currency: String,
-    pub status: OrderStatus,
-    pub created_at: u64,
-    pub paid_at: Option<u64>,
-    pub expires_at: Option<u64>,
+    seller_net: u64,
+    currency: String,
+    status: OrderStatus,
+    created_at: u64,
+    paid_at: Option<u64>,
+    expires_at: Option<u64>,
     /// Whether the entitlement has run out.
-    pub expired: bool,
+    expired: bool,
     /// The volume's name once a storage order's server has answered.
-    pub volume: Option<String>,
+    volume: Option<String>,
     /// Whether the volume answered the edge's last probe. Absent until one
     /// ran, and on everything but storage that has answered.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub volume_ok: Option<bool>,
+    volume_ok: Option<bool>,
     /// A machine order's image, name and address. Absent on other kinds.
-    pub vm: Option<VmView>,
+    vm: Option<VmView>,
     /// The transaction that paid a USDC order, for a link to an explorer.
-    pub tx: Option<String>,
+    tx: Option<String>,
     /// The network it was paid on. Absent on an order paid before the edge
     /// named networks, which was paid on its first EVM network.
-    pub network: Option<String>,
+    network: Option<String>,
     /// Where the escrowed payment is going, on an EVM USDC order.
-    pub escrow: Option<Escrow>,
+    escrow: Option<Escrow>,
     /// The coin payment, when the buyer chose one.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub coin: Option<CoinView>,
+    coin: Option<CoinView>,
     /// While the payment is held: when the edge pays the seller by itself if
     /// the seller has not asked sooner.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub payout_at: Option<u64>,
+    payout_at: Option<u64>,
 }
 
 /// A coin payment as the buyer's wallet shows it. Amounts are in whole coins
 /// as decimal text, so no precision is lost on the way to the page.
 #[derive(Debug, Serialize)]
 pub struct CoinView {
-    pub coin: &'static str,
-    pub address: String,
-    pub amount: String,
+    coin: &'static str,
+    address: String,
+    amount: String,
     /// The payment link with the exact amount: BIP 21, `monero:` or ZIP 321.
-    pub uri: String,
-    pub pay_before: u64,
+    uri: String,
+    pay_before: u64,
     /// Which [`crate::coins::Settlement`] it is.
-    pub state: losos_states::State,
-    pub paid: String,
+    state: losos_states::State,
+    paid: String,
     /// What is owed when it is short: the quote, or the price now when late.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub due: Option<String>,
+    due: Option<String>,
     /// Paid over the quote, recorded for a person to refund.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub extra: Option<String>,
+    extra: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub confirmations: Option<u64>,
-    pub required: u64,
-    pub txs: Vec<String>,
-}
-
-impl CoinView {
-    pub(crate) fn of(order_id: &str, c: &CoinPayment) -> Self {
-        use crate::coins::{format_amount, Settlement};
-        use losos_states::State;
-        let coin = c.quote.coin;
-        let fmt = |a: u128| format_amount(coin, a);
-        let waiting = Settlement::Waiting;
-        let settlement = c.settlement.as_ref().unwrap_or(&waiting);
-        let (state, paid, due, extra, confirmations) = match *settlement {
-            Settlement::Waiting => (State::Waiting, 0, None, None, None),
-            Settlement::Seen { paid } => (State::Seen, paid, None, None, Some(0)),
-            Settlement::Underpaid { paid, due } => (State::Underpaid, paid, Some(due), None, None),
-            Settlement::Confirming {
-                paid,
-                confirmations,
-                ..
-            } => (State::Confirming, paid, None, None, Some(confirmations)),
-            Settlement::Paid { paid, extra } => {
-                (State::Paid, paid, None, (extra > 0).then_some(extra), None)
-            }
-            Settlement::Late { paid, due_now } => (State::Late, paid, Some(due_now), None, None),
-            Settlement::Repricing { paid } => (State::Repricing, paid, None, None, None),
-        };
-        Self {
-            coin: coin.key(),
-            address: c.address.clone(),
-            amount: fmt(c.quote.amount),
-            uri: crate::coins::payment_uri(coin, &c.address, c.quote.amount, order_id),
-            pay_before: c.quote.pay_before,
-            state,
-            paid: fmt(paid),
-            due: due.map(fmt),
-            extra: extra.map(fmt),
-            confirmations,
-            required: crate::coins::confirmations_for(coin, c.quote.usd_cents),
-            txs: c.txs.clone(),
-        }
-    }
+    confirmations: Option<u64>,
+    required: u64,
+    txs: Vec<String>,
 }
 
 /// A machine order as either party sees it. The cloud-init is not echoed: it
 /// may carry a password.
 #[derive(Debug, Serialize)]
 pub struct VmView {
-    pub image: String,
-    pub name: String,
+    image: String,
+    name: String,
     /// `https://<order>.<vm-domain>`, when the edge publishes machines.
-    pub address: Option<String>,
+    address: Option<String>,
     /// The replicas exist on the host.
-    pub created: bool,
+    created: bool,
     /// The order lapsed and every replica was stopped.
-    pub halted: bool,
+    halted: bool,
 }
 
-impl OrderView {
-    fn of(o: &Order, now: u64, vm_domain: Option<&str>, volume_ok: Option<bool>) -> Self {
-        Self {
-            id: o.id.clone(),
-            listing_id: o.listing_id.clone(),
-            kind: o.kind,
-            unit: o.kind.unit(),
-            quantity: o.quantity,
-            amount: o.amount,
-            fee: o.fee,
-            fee_offset: o.fee_offset,
-            seller_net: o.amount.saturating_sub(o.fee).saturating_sub(o.fee_offset),
-            currency: o.currency.clone(),
-            status: o.status,
-            created_at: o.created_at,
-            paid_at: o.paid_at,
-            expires_at: o.expires_at,
-            expired: o.status == OrderStatus::Paid && !paid_live(o, now),
-            volume: o.is_stored().then(|| Bought::volume(&o.id)),
-            volume_ok,
-            vm: o.vm.as_ref().map(|vm| VmView {
-                image: vm.image.clone(),
-                name: vm.name.clone(),
-                address: vm_domain
-                    .filter(|_| vm.running())
-                    .map(|d| format!("https://{}.{d}", crate::vms::stem(&o.id))),
-                created: vm.made(),
-                halted: vm.halted,
-            }),
-            tx: o.tx_hash.clone(),
-            network: o.paid_network.clone(),
-            coin: o.coin.as_ref().map(|c| CoinView::of(&o.id, c)),
-            escrow: o.escrow.clone(),
-            payout_at: crate::slots::payout_at(o),
-        }
-    }
-}
-
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, losos_fields::Fields)]
+#[fields(edit(usdc))]
 pub struct AccountView {
     /// The mode the edge's market runs in, and so which ledger this view was
     /// read from.
-    pub mode: Mode,
-    pub fee_bps: u32,
-    pub currency: String,
+    mode: Mode,
+    fee_bps: u32,
+    currency: String,
     /// Whether buyers can pay this seller: a payout address or a coin key.
-    pub seller_ready: bool,
+    seller_ready: bool,
     /// What the seller's node may list, flattened into the view.
     #[serde(flatten)]
-    pub selling: Selling,
+    selling: Selling,
     /// The platform's share of a machine sale, when the edge sells machines.
-    pub vm_fee_bps: Option<u32>,
+    vm_fee_bps: Option<u32>,
     /// The buyer's own machine images on the edge.
-    pub uploads: Vec<UploadView>,
-    pub listings: Vec<OwnListing>,
-    pub entitlements: Entitlements,
-    pub purchases: Vec<OrderView>,
-    pub sales: Vec<OrderView>,
+    uploads: Vec<UploadView>,
+    listings: Vec<OwnListing>,
+    entitlements: Entitlements,
+    purchases: Vec<OrderView>,
+    sales: Vec<OrderView>,
     /// The seller's money held for running slots and ready to pay out.
-    pub payouts: crate::slots::PayoutView,
+    payouts: crate::slots::PayoutView,
     /// Whether buyers may pay in ways that cannot be refunded
     /// ([`MarketOpts::direct_pay`]). Off, a Solana payout address is not
     /// offered to buyers.
-    pub direct_pay: bool,
+    direct_pay: bool,
     /// How long a seller's box may be offline in a row during a slot before
     /// its buyer is refunded the share not delivered.
-    pub offline_refund_secs: u64,
+    offline_refund_secs: u64,
     /// The seller's USDC address, when they have set one.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub payout: Option<String>,
+    payout: Option<String>,
     /// The seller's Solana USDC owner, when they have set one.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub payout_solana: Option<String>,
+    payout_solana: Option<String>,
     /// Present when this edge settles the market in USDC. No RPC URL.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub usdc: Option<crate::stablecoin::UsdcPublic>,
+    usdc: Option<crate::stablecoin::UsdcPublic>,
     /// Coins other than USDC this edge takes for orders (`btc`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub coins: Vec<&'static str>,
+    coins: Vec<&'static str>,
     /// This seller's keys for them, by coin, as the edge's node read them.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub coin_keys: BTreeMap<String, String>,
+    coin_keys: BTreeMap<String, String>,
     /// Platform fees owed on this seller's coin sales, in the currency's
     /// minor unit.
     #[serde(skip_serializing_if = "is_zero")]
-    pub coin_fees_owed: u64,
+    coin_fees_owed: u64,
     /// When this seller started to owe them, unix seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub coin_fees_since: Option<u64>,
+    coin_fees_since: Option<u64>,
     /// Credit toward the next coin fees, from USDC sales that collected
     /// more than was owed by the time they landed.
     #[serde(skip_serializing_if = "is_zero")]
-    pub coin_fee_credit: u64,
+    coin_fee_credit: u64,
     /// What a seller may owe before buyers can no longer pay them in coins,
     /// when this edge takes coins.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub coin_fee_limit: Option<u64>,
+    coin_fee_limit: Option<u64>,
     /// How long a seller may owe anything before the same, in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub coin_fee_grace_secs: Option<u64>,
+    coin_fee_grace_secs: Option<u64>,
     /// Buyers cannot pay this seller in coins until the fees are settled.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub coin_sales_paused: bool,
+    coin_sales_paused: bool,
 }
 
 /// What a seller's node may list, read from what it shares with the mesh.
@@ -1449,13 +1373,13 @@ pub struct AccountView {
 pub struct Selling {
     /// Whether the seller's node is enrolled in the mesh, which is what lets
     /// it list storage.
-    pub can_sell_storage: bool,
+    can_sell_storage: bool,
     /// Whether it is enrolled and sharing compute, which is what lets it list
     /// compute.
-    pub can_sell_compute: bool,
+    can_sell_compute: bool,
     /// Whether it is enrolled and hosting machines, which is what lets it list
     /// them. Always false on an edge that sells no machines.
-    pub can_host_vms: bool,
+    can_host_vms: bool,
 }
 
 fn is_zero<T: Default + PartialEq>(n: &T) -> bool {
@@ -1466,88 +1390,107 @@ fn is_zero<T: Default + PartialEq>(n: &T) -> bool {
 #[derive(Debug, Serialize)]
 pub struct FeePaymentView {
     /// What reached the treasury, in the currency's minor unit.
-    pub paid: u64,
+    paid: u64,
     /// What of it counted toward the fees owed.
-    pub credited: u64,
+    credited: u64,
     /// What is still owed.
-    pub owed: u64,
+    owed: u64,
 }
 
 #[derive(Debug, Serialize)]
 pub struct CheckoutView {
-    pub mode: Mode,
-    pub order_id: String,
-    pub amount: u64,
-    pub fee: u64,
-    pub currency: String,
+    mode: Mode,
+    order_id: String,
+    amount: u64,
+    fee: u64,
+    currency: String,
     /// The invoice. The wallet approves `usdc` for `pay` and calls
     /// `pay(order_id_hash, seller, gross, fee)`, or pays one of `coins`.
-    pub stablecoin: crate::stablecoin::StablecoinInvoice,
+    stablecoin: crate::stablecoin::StablecoinInvoice,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct NewListing {
-    pub kind: Kind,
-    pub unit_price: u64,
-    pub capacity: u64,
+    kind: Kind,
+    unit_price: u64,
+    capacity: u64,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct NewOrder {
-    pub listing_id: String,
-    pub quantity: u64,
+    listing_id: String,
+    quantity: u64,
     /// A machine order's image: a catalogue id or one of the buyer's uploads.
     #[serde(default)]
-    pub image: Option<String>,
+    image: Option<String>,
     /// A machine order's display name.
     #[serde(default)]
-    pub name: Option<String>,
+    name: Option<String>,
     /// A machine order's cloud-init, optional.
     #[serde(default)]
-    pub user_data: Option<String>,
+    user_data: Option<String>,
 }
 
 // ── the market ───────────────────────────────────────────────────────────
 
 /// `--market-*` settings. Present only when the operator enabled the market.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(
+    get(
+        state_file,
+        currency,
+        fee_bps,
+        vms,
+        usdc,
+        xmr,
+        zec,
+        coin_fee_limit,
+        offline_refund_secs,
+        direct_pay
+    ),
+    copy(storage),
+    set(storage, vms, btc, xmr, zec, offline_refund_secs, direct_pay),
+    edit(usdc),
+    take(usdc, zec),
+    build
+)]
 pub struct MarketOpts {
     /// `market.json`: sellers, listings and orders. 0600.
-    pub state_file: String,
+    state_file: String,
     /// ISO 4217, lowercase. One currency per edge: mixed-currency listings
     /// cannot be compared.
-    pub currency: String,
-    pub fee_bps: u32,
+    currency: String,
+    fee_bps: u32,
     /// How the edge reaches bought storage.
-    pub storage: crate::storage::Links,
+    storage: crate::storage::Links,
     /// The hardware catalogue (`crate::hardware`), when the edge sells boxes
     /// and gateways. Unset, `/market/hardware*` answers 503.
-    pub hardware_catalogue: Option<String>,
+    hardware_catalogue: Option<String>,
     /// Virtual machines (`crate::vms`), when the edge sells them.
     /// Unset, nobody can list or order a machine.
-    pub vms: Option<crate::vms::VmOpts>,
+    vms: Option<crate::vms::VmOpts>,
     /// USDC settlement: the networks, the escrows and the treasury. Every
     /// order is invoiced in USDC, and the networks decide the [`Mode`].
-    pub usdc: crate::stablecoin::UsdcOpts,
+    usdc: crate::stablecoin::UsdcOpts,
     /// The edge's Bitcoin node, for orders paid in BTC.
-    pub btc: Option<crate::bitcoin::BtcOpts>,
+    btc: Option<crate::bitcoin::BtcOpts>,
     /// Monero orders, through the edge's own wallet service and node.
-    pub xmr: Option<crate::monero::XmrOpts>,
+    xmr: Option<crate::monero::XmrOpts>,
     /// Shielded Zcash orders, watched through public lightwalletd servers.
-    pub zec: Option<crate::zcash::ZecOpts>,
+    zec: Option<crate::zcash::ZecOpts>,
     /// What a seller may owe in platform fees on coin sales, in the minor
     /// unit, before buyers can no longer pay them in coins
     /// (`--market-coin-fee-limit`, [`DEFAULT_COIN_FEE_LIMIT`]).
-    pub coin_fee_limit: u64,
+    coin_fee_limit: u64,
     /// How long a seller's box may be offline in a row before its buyers are
     /// refunded (`--market-offline-refund-after`,
     /// [`crate::slots::DEFAULT_OFFLINE_SECS`]).
-    pub offline_refund_secs: u64,
+    offline_refund_secs: u64,
     /// Whether buyers may also pay in ways that reach the seller's wallet at
     /// once: Bitcoin, Monero, Zcash and Solana USDC (`--market-direct-pay`).
     /// Nothing paid that way can be held for the slot or refunded, so it is
     /// off unless the operator turns it on.
-    pub direct_pay: bool,
+    direct_pay: bool,
 }
 
 /// How long an escrow call may sit unmined before the edge checks the
@@ -1744,7 +1687,7 @@ impl Market {
         let path = ledger_path(Path::new(&opts.state_file), mode);
         let state = read_ledger(&path, mode).await?;
         let prices = Arc::new(crate::coins::PriceBook::new(
-            opts.usdc.price_sources.clone(),
+            opts.usdc.price_sources().clone(),
         ));
         let zec = opts.zec.clone().map(crate::zcash::Scanner::new);
         let tap_chain = Arc::new(EscrowChain::new(Some(opts.usdc.clone())));
@@ -1843,7 +1786,7 @@ impl Market {
             uploads: state
                 .uploads
                 .values()
-                .filter(|u| u.owner == id)
+                .filter(|u| *u.owner() == id)
                 .map(UploadView::of)
                 .collect(),
             listings: state
@@ -1885,19 +1828,19 @@ impl Market {
                 // so without direct pay it is neither a way to pay nor a
                 // payout to set up.
                 if !self.opts.direct_pay {
-                    public.chains.retain(|c| c.pay.is_some());
+                    public.chains_mut().retain(|c| c.pay().is_some());
                     if !public
-                        .chains
+                        .chains()
                         .iter()
-                        .any(|c| c.family == crate::stablecoin::Family::Solana)
+                        .any(|c| c.family() == crate::stablecoin::Family::Solana)
                     {
-                        public.solana = None;
+                        public.set_solana(None);
                     }
-                    if public.chains.is_empty() {
+                    if public.chains().is_empty() {
                         return None;
                     }
                 }
-                public.prices = self.prices.snapshot(&crate::coins::Coin::FEES, now);
+                public.set_prices(self.prices.snapshot(&crate::coins::Coin::FEES, now));
                 self.prices
                     .refresh_in_background(&crate::coins::Coin::FEES, now);
                 Some(public)
@@ -2126,11 +2069,11 @@ impl Market {
             tracing::error!(target: Action::Market.target(), "hardware catalogue: {e}");
             MarketError::Unconfigured
         })?;
-        if catalogue.currency != self.opts.currency {
+        if *catalogue.currency() != self.opts.currency {
             tracing::error!(
                 target: Action::Market.target(),
                 "hardware catalogue is in {}, the market in {}",
-                catalogue.currency,
+                catalogue.currency(),
                 self.opts.currency,
             );
             return Err(MarketError::Unconfigured);
@@ -2174,7 +2117,11 @@ impl Market {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         self.arriving.sweep(&mut next, now);
-        let held = next.uploads.values().filter(|u| u.owner == owner).count();
+        let held = next
+            .uploads
+            .values()
+            .filter(|u| *u.owner() == owner)
+            .count();
         if held >= crate::vms::MAX_UPLOADS_PER_BUYER {
             return Err(MarketError::Conflict(
                 "you already keep three images; remove one first",
@@ -2184,17 +2131,17 @@ impl Market {
         let ticket = random_capability()?;
         next.uploads.insert(
             id.clone(),
-            Upload {
-                id: id.clone(),
-                owner: owner.to_string(),
-                name: name.to_string(),
-                ticket: Some(ticket.clone()),
-                token: random_capability()?,
-                created_at: now,
-                size: None,
-                virtual_size: None,
-                efi,
-            },
+            Upload::build()
+                .id(id.clone())
+                .owner(owner.to_string())
+                .name(name.to_string())
+                .ticket(Some(ticket.clone()))
+                .token(random_capability()?)
+                .created_at(now)
+                .size(None)
+                .virtual_size(None)
+                .efi(efi)
+                .done(),
         );
         self.commit(&mut state, next).await?;
         Ok((id, ticket))
@@ -2210,9 +2157,9 @@ impl Market {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         let upload = next.uploads.get_mut(id).ok_or(MarketError::NotFound)?;
-        upload.ticket = None;
-        upload.size = Some(size);
-        upload.virtual_size = Some(virtual_size);
+        upload.set_ticket(None);
+        upload.set_size(Some(size));
+        upload.set_virtual_size(Some(virtual_size));
         self.commit(&mut state, next).await
     }
 
@@ -2223,7 +2170,7 @@ impl Market {
         state
             .uploads
             .values()
-            .find(|u| u.token == token && u.stored())
+            .find(|u| *u.token() == token && u.stored())
             .cloned()
     }
 
@@ -2234,10 +2181,10 @@ impl Market {
     pub async fn remove_upload(&self, owner: &str, id: &str) -> Result<(), MarketError> {
         let now = now_secs();
         let mut state = self.state.lock().await;
-        if state.uploads.get(id).is_none_or(|u| u.owner != owner) {
+        if state.uploads.get(id).is_none_or(|u| *u.owner() != owner) {
             return Err(MarketError::NotFound);
         }
-        let copying = |vm: &VmOrder| vm.image == id && !vm.delivered();
+        let copying = |vm: &VmOrder| *vm.image() == id && !vm.delivered();
         let needed = state.orders.values().any(|o| {
             o.vm.as_ref().is_some_and(copying) && (pending_live(o, now) || paid_live(o, now))
         });
@@ -2346,7 +2293,8 @@ impl Market {
                 let xmr = self.opts.xmr.as_ref().ok_or(MarketError::Unconfigured)?;
                 let node = crate::monero::Node::new(xmr);
                 let address = key.trim();
-                let parsed = crate::monero::parse_address(address).map_err(MarketError::Invalid)?;
+                let parsed = crate::monero::MoneroAddress::parse_address(address)
+                    .map_err(MarketError::Invalid)?;
                 let view_key = view_key
                     .map(str::trim)
                     .filter(|v| !v.is_empty())
@@ -2371,11 +2319,13 @@ impl Market {
                         .and_then(|k| k.from_height)
                 }
                 .unwrap_or(height.saturating_sub(10));
-                node.prepare(&crate::monero::WatchKey {
-                    address,
-                    view_key: &view_key,
-                    from_height: from,
-                })
+                node.prepare(
+                    &crate::monero::WatchKey::build()
+                        .address(address)
+                        .view_key(&view_key)
+                        .from_height(from)
+                        .done(),
+                )
                 .await?;
                 (address.to_string(), Some(view_key), Some(from))
             }
@@ -2456,7 +2406,7 @@ impl Market {
                 "the edge's Monero node is on the wrong network",
             ));
         }
-        if !address.net.fits(&nettype) {
+        if !address.net().fits(&nettype) {
             return Err(MarketError::Invalid(
                 "that Monero address is for another network than this edge's",
             ));
@@ -2472,8 +2422,8 @@ impl Market {
         key: &crate::zcash::ViewingKey,
         test: bool,
     ) -> Result<u64, MarketError> {
-        let network = zec.opts().network;
-        if !crate::zcash::network_fits(network, test) {
+        let network = zec.opts().network();
+        if !crate::zcash::network_fits(*network, test) {
             tracing::error!(
                 target: Action::Market.target(),
                 "the edge's Zcash servers are set to {}, which a {} edge does not settle on",
@@ -2484,7 +2434,7 @@ impl Market {
                 "the edge's Zcash servers are on the wrong network",
             ));
         }
-        if key.network != network.network_type() {
+        if *key.network() != network.network_type() {
             return Err(MarketError::Invalid(
                 "that viewing key is for another network than this edge's",
             ));
@@ -2533,7 +2483,7 @@ impl Market {
         };
         if let Some(existing) = &order.coin {
             let received = !matches!(existing.settlement, None | Some(Settlement::Waiting));
-            if existing.quote.coin == coin && (received || now < existing.quote.pay_before) {
+            if existing.quote.coin() == coin && (received || now < existing.quote.pay_before()) {
                 self.settle_coins_of(std::slice::from_ref(&order.id)).await;
                 let state = self.state.lock().await;
                 let c = state
@@ -2577,7 +2527,7 @@ impl Market {
         // The same coin with nothing paid keeps its address; otherwise derive
         // the next one nobody else was given.
         let (address, index, issued, issued_height) = match &order.coin {
-            Some(c) if c.quote.coin == coin => {
+            Some(c) if c.quote.coin() == coin => {
                 (c.address.clone(), c.index, c.issued, c.issued_height)
             }
             _ if coin == crate::coins::Coin::Xmr => self.xmr_address(&key, now).await?,
@@ -2609,7 +2559,7 @@ impl Market {
             let Some(c) = o.coin.as_ref() else {
                 continue;
             };
-            if c.quote.coin != crate::coins::Coin::Zec || o.status == OrderStatus::Paid {
+            if c.quote.coin() != crate::coins::Coin::Zec || o.status == OrderStatus::Paid {
                 continue;
             }
             let Some(since) = c.issued_height else {
@@ -2623,12 +2573,14 @@ impl Market {
                     .and_then(CoinKey::zec_key)
             });
             if let Some(key) = key {
-                out.push(crate::zcash::Watch {
-                    order: o.id.clone(),
-                    key: key.clone(),
-                    index: c.index,
-                    since,
-                });
+                out.push(
+                    crate::zcash::Watch::build()
+                        .order(o.id.clone())
+                        .key(key.clone())
+                        .index(c.index)
+                        .since(since)
+                        .done(),
+                );
             }
         }
         out
@@ -2673,7 +2625,7 @@ impl Market {
                 "this edge does not settle on that network",
             )),
             None => usdc
-                .chains
+                .chains()
                 .first()
                 .cloned()
                 .ok_or(MarketError::Unconfigured),
@@ -2702,7 +2654,7 @@ impl Market {
         use crate::stablecoin::Family;
         let usdc = self.opts.usdc.clone();
         let chain = Self::usdc_chain(&usdc, network)?;
-        let tx = match chain.network.family {
+        let tx = match chain.network().family() {
             Family::Evm => crate::stablecoin::normalize_tx(tx),
             Family::Solana => crate::solana::normalize_signature(tx),
         }
@@ -2714,7 +2666,7 @@ impl Market {
             }
             Self::usdc_expected(&state, buyer, order_id, &tx, &chain)?.0
         };
-        let url = crate::stablecoin::read_rpc_url(std::path::Path::new(&chain.rpc_file)).await?;
+        let url = crate::stablecoin::read_rpc_url(std::path::Path::new(chain.rpc_file())).await?;
         let held = match &expected {
             Expected::Evm(expected) => {
                 Some(Self::evm_held(&url, &chain, &usdc, &tx, expected, order_id).await?)
@@ -2737,7 +2689,7 @@ impl Market {
         let offline_base = next
             .presence
             .get(&seller_of(&next, order_id))
-            .map_or(0, |p| p.offline);
+            .map_or(0, Presence::offline);
         if let (Some(reason), Some(at)) = (stray, &held) {
             tracing::warn!(
                 target: Action::Market.target(),
@@ -2749,7 +2701,7 @@ impl Market {
                     order_id: order_id.to_string(),
                     buyer: buyer.to_string(),
                     received_at: now,
-                    escrow: at.escrow(chain.network.key, Some(reason)),
+                    escrow: at.escrow(chain.network().key(), Some(reason)),
                 },
             );
             self.commit(&mut state, next).await?;
@@ -2757,11 +2709,11 @@ impl Market {
         }
         let order = next.orders.get_mut(order_id).ok_or(MarketError::NotFound)?;
         order.tx_hash = Some(tx);
-        order.paid_network = Some(chain.network.key.to_string());
+        order.paid_network = Some(chain.network().key().to_string());
         if let Some(at) = held.as_ref().filter(|at| !at.seller_ok) {
             let reason = RefundReason::SellerCannotReceive;
             order.status = OrderStatus::Expired;
-            order.escrow = Some(at.escrow(chain.network.key, Some(reason)));
+            order.escrow = Some(at.escrow(chain.network().key(), Some(reason)));
             self.commit(&mut state, next).await?;
             return Err(MarketError::Conflict(reason.message()));
         }
@@ -2774,7 +2726,9 @@ impl Market {
         order.status = OrderStatus::Paid;
         order.paid_at = Some(now);
         order.expires_at = Some(now + ENTITLEMENT_SECS);
-        order.escrow = held.as_ref().map(|at| at.escrow(chain.network.key, None));
+        order.escrow = held
+            .as_ref()
+            .map(|at| at.escrow(chain.network().key(), None));
         order.offline_base = offline_base;
         // A Solana transfer paid the treasury its share as it was confirmed;
         // an escrowed one does so when the edge releases it.
@@ -2829,7 +2783,7 @@ impl Market {
         use crate::stablecoin::{address_bytes, Family};
         let usdc = self.opts.usdc.clone();
         let chain = Self::usdc_chain(&usdc, network)?;
-        if chain.network.family != Family::Evm {
+        if chain.network().family() != Family::Evm {
             return Err(MarketError::Invalid(
                 "coin fees are paid in USDC on an EVM network",
             ));
@@ -2865,7 +2819,7 @@ impl Market {
             tx.clone(),
             FeePayment {
                 seller: seller.to_string(),
-                network: chain.network.key.to_string(),
+                network: chain.network().key().to_string(),
                 paid,
                 credited,
                 received_at: now_secs(),
@@ -2875,7 +2829,7 @@ impl Market {
         tracing::info!(
             target: Action::Market.target(),
             "{seller} paid {credited} of its coin fees in {tx} on {}; {owed} still owed",
-            chain.network.key,
+            chain.network().key(),
         );
         Ok(FeePaymentView {
             paid,
@@ -2900,7 +2854,7 @@ impl Market {
             || state
                 .hardware_orders
                 .values()
-                .any(|o| o.paid.as_ref().is_some_and(|p| p.tx == tx))
+                .any(|o| o.paid().as_ref().is_some_and(|p| *p.tx() == tx))
         {
             return Err(MarketError::Conflict("that transaction paid an order"));
         }
@@ -2910,7 +2864,7 @@ impl Market {
     /// Whether this edge settles on an EVM network, so it needs a releaser.
     #[must_use]
     pub fn wants_releaser(&self) -> bool {
-        self.opts.usdc.releaser_file.is_some()
+        self.opts.usdc.releaser_file().is_some()
     }
 
     /// Whether a Solana network holds payments in the escrow program, so the
@@ -2925,7 +2879,7 @@ impl Market {
     pub(crate) async fn releaser_report(&self) -> Result<ReleaserReport, MarketError> {
         let usdc = &self.opts.usdc;
         let file = usdc
-            .releaser_file
+            .releaser_file()
             .as_deref()
             .ok_or(MarketError::Unconfigured)?;
         let releaser = crate::evm_tx::Releaser::read(Path::new(file)).await.ok();
@@ -2933,24 +2887,24 @@ impl Market {
             .as_ref()
             .map(crate::solana_escrow::SolanaReleaser::from_releaser);
         let mut networks = Vec::new();
-        for chain in usdc.chains.iter().filter(|c| c.pay.is_some()) {
+        for chain in usdc.chains().iter().filter(|c| c.pay().is_some()) {
             let mut row = ReleaserNetwork {
-                network: chain.network.key,
-                escrow: chain.pay.clone().unwrap_or_default(),
+                network: chain.network().key(),
+                escrow: chain.pay().clone().unwrap_or_default(),
                 balance_wei: None,
                 balance_lamports: None,
                 escrow_agrees: None,
                 error: None,
             };
-            match crate::stablecoin::read_rpc_url(Path::new(&chain.rpc_file)).await {
+            match crate::stablecoin::read_rpc_url(Path::new(chain.rpc_file())).await {
                 Err(_) => row.error = Some("the network's endpoint is not sealed yet"),
-                Ok(url) if chain.network.family == crate::stablecoin::Family::Solana => {
+                Ok(url) if chain.network().family() == crate::stablecoin::Family::Solana => {
                     if let Some(r) = &solana {
                         match crate::solana_escrow::releaser_on_chain(
                             &url,
                             &row.escrow,
-                            &chain.treasury,
-                            chain.network.usdc,
+                            chain.treasury(),
+                            chain.network().usdc(),
                             &r.address(),
                         )
                         .await
@@ -2958,7 +2912,7 @@ impl Market {
                             Ok((lamports, agrees)) => {
                                 row.balance_lamports = Some(lamports.to_string());
                                 row.escrow_agrees = agrees;
-                                if !chain.network.test {
+                                if !chain.network().test() {
                                     if let Err(MarketError::Conflict(why)) =
                                         crate::solana_escrow::check_final(&url, &row.escrow).await
                                     {
@@ -3031,23 +2985,23 @@ impl Market {
                 let refund = e.decided_refund()?;
                 let side = crate::escrow_boxes::favoured(refund);
                 let wanted = match side {
-                    crate::escrow_boxes::Side::Buyer => &deposit_keys.buyer_box,
-                    crate::escrow_boxes::Side::Seller => &deposit_keys.seller_box,
+                    crate::escrow_boxes::Side::Buyer => deposit_keys.buyer_box(),
+                    crate::escrow_boxes::Side::Seller => deposit_keys.seller_box(),
                 };
-                if keys.of(chain.network.family) != Some(wanted.as_str()) {
+                if keys.of(chain.network().family()) != Some(wanted.as_str()) {
                     return None;
                 }
                 Some(EscrowDecision {
                     network: e.network.clone(),
-                    family: chain.network.family,
-                    chain_id: chain.network.chain_id,
-                    escrow: chain.pay.clone()?,
+                    family: chain.network().family(),
+                    chain_id: chain.network().chain_id(),
+                    escrow: chain.pay().clone()?,
                     deposit: e.account.is_none().then_some(e.deposit),
                     account: e.account.clone(),
                     side,
                     step: e.step,
                     refund: refund.to_string(),
-                    gross: deposit_keys.gross.to_string(),
+                    gross: deposit_keys.gross().to_string(),
                     order_id,
                 })
             })
@@ -3070,7 +3024,7 @@ impl Market {
         let mine = state
             .escrow_keys
             .get(appliance)
-            .and_then(|k| k.of(chain.network.family))
+            .and_then(|k| k.of(chain.network().family()))
             .map(str::to_string)
             .ok_or(MarketError::Conflict(
                 "this box has registered no escrow key",
@@ -3098,21 +3052,24 @@ impl Market {
                 "the edge has decided otherwise since",
             ))?;
         let keys = escrow.keys.clone().ok_or(MarketError::NotFound)?;
-        let by = if mine == keys.buyer_box {
+        let by = if mine == *keys.buyer_box() {
             Side::Buyer
-        } else if mine == keys.seller_box {
+        } else if mine == *keys.seller_box() {
             Side::Seller
         } else {
             return Err(MarketError::NotFound);
         };
-        let good = match chain.network.family {
+        let good = match chain.network().family() {
             Family::Evm => {
                 let contract = chain
-                    .pay
+                    .pay()
                     .as_deref()
                     .and_then(crate::stablecoin::address_bytes)
                     .ok_or(MarketError::Unconfigured)?;
-                let chain_id = chain.network.chain_id.ok_or(MarketError::Unconfigured)?;
+                let chain_id = chain
+                    .network()
+                    .chain_id()
+                    .ok_or(MarketError::Unconfigured)?;
                 let digest = crate::escrow_boxes::evm_digest(
                     chain_id,
                     contract,
@@ -3137,11 +3094,13 @@ impl Market {
                 "the signature is not this box's over that decision",
             ));
         }
-        escrow.approval = Some(crate::escrow_boxes::Approval {
-            refund,
-            by,
-            signature: signed.signature.clone(),
-        });
+        escrow.approval = Some(
+            crate::escrow_boxes::Approval::build()
+                .refund(refund)
+                .by(by)
+                .signature(signed.signature.clone())
+                .done(),
+        );
         self.commit(&mut state, next).await
     }
 
@@ -3175,7 +3134,7 @@ impl Market {
             return;
         }
         let _one_pass = self.escrow_lock.lock().await;
-        let releaser = match usdc.releaser_file.as_deref() {
+        let releaser = match usdc.releaser_file().as_deref() {
             Some(file) => crate::evm_tx::Releaser::read(std::path::Path::new(file)).await,
             None => Err(MarketError::Unconfigured),
         };
@@ -3233,7 +3192,8 @@ impl Market {
         }
         let mut next = state.clone();
         let observed = crate::slots::observe(&mut next, online, now, can_tell, max_gap);
-        let offline = crate::slots::refund_offline(&mut next, now, self.opts.offline_refund_secs);
+        let offline =
+            crate::slots::Refunds::refund_offline(&mut next, now, self.opts.offline_refund_secs);
         let undelivered = crate::slots::refund_undelivered(&mut next, now);
         let released = crate::slots::release_due(&mut next, now);
         for (id, refund) in &offline {
@@ -3257,7 +3217,7 @@ impl Market {
                 .presence_saved
                 .load(Ordering::Relaxed)
                 .saturating_add(PRESENCE_SAVE_SECS);
-        if !(moved || observed.turned || due) {
+        if !(moved || observed.turned() || due) {
             // Only the watch moved on: keep it in memory until the next write.
             state.presence = next.presence;
             state.presence_tick = next.presence_tick;
@@ -3291,8 +3251,11 @@ impl Market {
         }
         let mut next = state.clone();
         let observed = crate::slots::observe_volumes(&mut next, answers, now, can_tell, max_gap);
-        let refunded =
-            crate::slots::refund_volume_down(&mut next, now, self.opts.offline_refund_secs);
+        let refunded = crate::slots::Refunds::refund_volume_down(
+            &mut next,
+            now,
+            self.opts.offline_refund_secs,
+        );
         for (id, refund) in &refunded {
             tracing::warn!(
                 target: Action::Market.target(),
@@ -3305,7 +3268,7 @@ impl Market {
                 .volume_saved
                 .load(Ordering::Relaxed)
                 .saturating_add(PRESENCE_SAVE_SECS);
-        if !(moved || observed.turned || due) {
+        if !(moved || observed.turned() || due) {
             // Only the watch moved on: keep it in memory until the next write.
             state.volume_presence = next.volume_presence;
             state.volume_tick = next.volume_tick;
@@ -3351,14 +3314,17 @@ impl Market {
     ) -> Result<Option<Escrow>, MarketError> {
         use crate::stablecoin::DepositState;
         let chain = Self::usdc_chain(usdc, Some(&escrow.network))?;
-        if chain.network.family == crate::stablecoin::Family::Solana {
+        if chain.network().family() == crate::stablecoin::Family::Solana {
             let releaser = crate::solana_escrow::SolanaReleaser::from_releaser(releaser);
             return self.solana_escrow_step(&chain, &releaser, escrow).await;
         }
-        let chain_id = chain.network.chain_id.ok_or(MarketError::Unconfigured)?;
-        let pay = chain.pay.as_deref().ok_or(MarketError::Unconfigured)?;
+        let chain_id = chain
+            .network()
+            .chain_id()
+            .ok_or(MarketError::Unconfigured)?;
+        let pay = chain.pay().as_deref().ok_or(MarketError::Unconfigured)?;
         let to = crate::stablecoin::address_bytes(pay).ok_or(MarketError::Unconfigured)?;
-        let url = crate::stablecoin::read_rpc_url(std::path::Path::new(&chain.rpc_file)).await?;
+        let url = crate::stablecoin::read_rpc_url(std::path::Path::new(chain.rpc_file())).await?;
         let now = now_secs();
         let done = |step| Escrow {
             step,
@@ -3397,7 +3363,7 @@ impl Market {
                 let Some(agreed) = escrow.agreed() else {
                     return Ok(None);
                 };
-                let sigs = [crate::stablecoin::decode_hex(&agreed.signature)
+                let sigs = [crate::stablecoin::decode_hex(agreed.signature())
                     .ok_or(MarketError::Conflict("the box signature does not parse"))?];
                 let data = match escrow.step {
                     EscrowStep::Release => crate::evm_tx::release_data(escrow.deposit, &sigs),
@@ -3445,12 +3411,12 @@ impl Market {
         escrow: &Escrow,
     ) -> Result<Option<Escrow>, MarketError> {
         use crate::solana_escrow::{Landed, Move};
-        let program = chain.pay.as_deref().ok_or(MarketError::Unconfigured)?;
+        let program = chain.pay().as_deref().ok_or(MarketError::Unconfigured)?;
         let account = escrow
             .account
             .as_deref()
             .ok_or(MarketError::Conflict("the escrow record names no deposit"))?;
-        let url = crate::stablecoin::read_rpc_url(std::path::Path::new(&chain.rpc_file)).await?;
+        let url = crate::stablecoin::read_rpc_url(std::path::Path::new(chain.rpc_file())).await?;
         let now = now_secs();
         let done = |step| Escrow {
             step,
@@ -3495,23 +3461,27 @@ impl Market {
         let Some(agreed) = escrow.agreed() else {
             return Ok(None);
         };
-        let by = match agreed.by {
-            crate::escrow_boxes::Side::Buyer => held.buyer_box,
-            crate::escrow_boxes::Side::Seller => held.seller_box,
+        let by = match agreed.by() {
+            crate::escrow_boxes::Side::Buyer => held.buyer_box(),
+            crate::escrow_boxes::Side::Seller => held.seller_box(),
         };
-        let signature: [u8; 64] = crate::solana::base58_decode(&agreed.signature)
+        let signature: [u8; 64] = crate::solana::base58_decode(agreed.signature())
             .and_then(|s| s.try_into().ok())
             .ok_or(MarketError::Conflict("the box signature does not parse"))?;
-        let parties = crate::solana_escrow::Parties {
-            agreed: Some((by, signature)),
-            program: crate::solana_escrow::key(program).ok_or(MarketError::Unconfigured)?,
-            mint: crate::solana_escrow::key(chain.network.usdc).ok_or(MarketError::Unconfigured)?,
-            treasury: crate::solana_escrow::key(&chain.treasury)
-                .ok_or(MarketError::Unconfigured)?,
-            deposit: crate::solana_escrow::key(account)
-                .ok_or(MarketError::Conflict("the escrow record names no deposit"))?,
-            held,
-        };
+        let parties = crate::solana_escrow::Parties::build()
+            .agreed(Some((by, signature)))
+            .program(crate::solana_escrow::key(program).ok_or(MarketError::Unconfigured)?)
+            .mint(
+                crate::solana_escrow::key(chain.network().usdc())
+                    .ok_or(MarketError::Unconfigured)?,
+            )
+            .treasury(crate::solana_escrow::key(chain.treasury()).ok_or(MarketError::Unconfigured)?)
+            .deposit(
+                crate::solana_escrow::key(account)
+                    .ok_or(MarketError::Conflict("the escrow record names no deposit"))?,
+            )
+            .held(held)
+            .done();
         let signature = crate::solana_escrow::send(&url, releaser, &parties, step).await?;
         tracing::info!(
             target: Action::Market.target(),
@@ -3541,7 +3511,7 @@ impl Market {
         let usdc = &self.opts.usdc;
         if network == Some("ens") {
             let file = usdc
-                .ens_rpc_file
+                .ens_rpc_file()
                 .as_deref()
                 .ok_or(MarketError::Unconfigured)?;
             if method == crate::stablecoin::ENS_CCIP_METHOD {
@@ -3559,8 +3529,8 @@ impl Market {
             return crate::stablecoin::forward_rpc(&url, Relay::Ens, method, params, id).await;
         }
         let chain = Self::usdc_chain(usdc, network)?;
-        let url = crate::stablecoin::read_rpc_url(std::path::Path::new(&chain.rpc_file)).await?;
-        let relay = match chain.network.family {
+        let url = crate::stablecoin::read_rpc_url(std::path::Path::new(chain.rpc_file())).await?;
+        let relay = match chain.network().family() {
             Family::Evm => Relay::Evm,
             Family::Solana => Relay::Solana,
         };
@@ -3614,7 +3584,7 @@ impl Market {
             .get(order_id)
             .filter(|o| o.buyer == buyer)
             .ok_or(MarketError::NotFound)?;
-        let escrowed = chain.pay.is_some();
+        let escrowed = chain.pay().is_some();
         let now = now_secs();
         let mut stray = None;
         match order.status {
@@ -3649,7 +3619,7 @@ impl Market {
             }
         }
         let seller_now = state.sellers.get(&order.seller);
-        let expected = match chain.network.family {
+        let expected = match chain.network().family() {
             Family::Evm => Expected::evm(order, order_id, chain, seller_now)?,
             Family::Solana => Expected::solana(order, order_id, chain)?,
         };
@@ -3658,599 +3628,4 @@ impl Market {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn order(id: &str, status: OrderStatus, qty: u64, created_at: u64) -> Order {
-        Order {
-            id: id.to_string(),
-            listing_id: "lst_1".to_string(),
-            buyer: "b".to_string(),
-            seller: "s".to_string(),
-            kind: Kind::Storage,
-            quantity: qty,
-            unit_price: 100,
-            amount: qty * 100,
-            fee: fee_for(qty * 100, DEFAULT_FEE_BPS),
-            currency: "eur".to_string(),
-            status,
-            created_at,
-            paid_at: None,
-            expires_at: None,
-            storage: None,
-            vm: None,
-            tx_hash: None,
-            pay_to: None,
-            pay_to_solana: None,
-            paid_network: None,
-            coin: None,
-            escrow: None,
-            fee_offset: 0,
-            offset_collected: false,
-            offline_base: 0,
-            boxes: None,
-        }
-    }
-
-    pub(super) fn paid(
-        id: &str,
-        kind: Kind,
-        qty: u64,
-        buyer: &str,
-        expires_at: Option<u64>,
-    ) -> Order {
-        let mut o = order(id, OrderStatus::Paid, qty, 0);
-        o.kind = kind;
-        o.buyer = buyer.to_string();
-        o.paid_at = Some(0);
-        o.expires_at = expires_at;
-        o
-    }
-
-    pub(super) fn state_of(orders: Vec<Order>) -> MarketState {
-        let mut st = MarketState::default();
-        for o in orders {
-            st.orders.insert(o.id.clone(), o);
-        }
-        st
-    }
-
-    #[test]
-    fn entitlements_sum_live_paid_orders_per_buyer() {
-        let st = state_of(vec![
-            paid("ord_a", Kind::Storage, 5, "b", Some(100)),
-            paid("ord_b", Kind::Storage, 7, "b", Some(50)),
-            paid("ord_c", Kind::Compute, 3, "b", None),
-            paid("ord_d", Kind::Storage, 99, "other", Some(100)),
-            order("ord_e", OrderStatus::Pending, 99, 0),
-        ]);
-        let e = entitlements(&st, "b", 10);
-        assert_eq!(e.storage_gib, 12);
-        assert_eq!(e.compute_vcpu_hours, 3);
-        assert_eq!(e.next_expiry, Some(50));
-    }
-
-    #[test]
-    fn a_lapsed_order_stops_counting_and_frees_its_units() {
-        let st = state_of(vec![paid("ord_a", Kind::Storage, 5, "b", Some(100))]);
-        assert_eq!(entitlements(&st, "b", 99).storage_gib, 5);
-        assert_eq!(reserved(&st, "lst_1", 99), 5);
-        assert_eq!(entitlements(&st, "b", 100), Entitlements::default());
-        assert_eq!(reserved(&st, "lst_1", 100), 0);
-    }
-
-    #[test]
-    fn selling_needs_the_matching_mesh_contribution() {
-        use crate::window::ComputeWindow;
-        let w = |share| ComputeWindow {
-            share_compute: share,
-            window_start: "23:00".to_string(),
-            window_end: "07:00".to_string(),
-            tz: "UTC".to_string(),
-            host_vms: share,
-            host_storage: !share,
-            node_id: None,
-        };
-        let sharing = Sharing::from_windows(&BTreeMap::from([
-            ("on".to_string(), w(true)),
-            ("off".to_string(), w(false)),
-        ]));
-        assert!(!sharing.allows("on", Kind::Storage) && sharing.allows("on", Kind::Compute));
-        assert!(sharing.allows("off", Kind::Storage) && !sharing.allows("off", Kind::Compute));
-        // Holding storage and hosting machines are said by the box, and only
-        // while its shared storage is on.
-        assert!(sharing.allows("on", Kind::Vm) && !sharing.allows("off", Kind::Vm));
-
-        // The operator's opt-in narrows it: a revoked seller sells nothing.
-        let sharing = sharing.only_sellers(|seller| seller == "off");
-        assert!(!sharing.allows("on", Kind::Storage) && !sharing.allows("on", Kind::Compute));
-        assert!(!sharing.allows("on", Kind::Vm));
-        assert!(sharing.allows("off", Kind::Storage));
-    }
-
-    fn vm_order(id: &str, qty: u64, buyer: &str, expires_at: Option<u64>) -> Order {
-        let mut o = paid(id, Kind::Vm, qty, buyer, expires_at);
-        o.fee = fee_for(o.amount, VM_FEE_BPS);
-        o.vm = Some(VmOrder {
-            image: "debian-13".to_string(),
-            name: "web".to_string(),
-            ..VmOrder::default()
-        });
-        o
-    }
-
-    fn vm_opts() -> crate::vms::VmOpts {
-        crate::vms::VmOpts {
-            catalogue: None,
-            shape: crate::vms::Shape::default(),
-            edge_ports: (24000, 24999),
-            emulate: false,
-            upload_dir: "/nonexistent".to_string(),
-            max_upload_bytes: 1 << 30,
-            fetch_base: "https://register.example".to_string(),
-            domain: Some("vm.example".to_string()),
-        }
-    }
-
-    #[test]
-    fn a_machine_is_split_half_and_half_whatever_the_operator_set() {
-        assert_eq!(fee_bps_for(Kind::Vm, 400), 5_000);
-        assert_eq!(fee_bps_for(Kind::Storage, 400), 400);
-        let q = quote(799, 3, fee_bps_for(Kind::Vm, DEFAULT_FEE_BPS)).unwrap();
-        assert_eq!((q.amount, q.fee, q.seller_net), (2397, 1199, 1198));
-    }
-
-    #[test]
-    fn a_paid_machine_order_is_created_once_and_its_replicas_hold_the_host() {
-        let catalogue = crate::vms::Catalogue::load(None).unwrap();
-        let opts = vm_opts();
-        let mut st = state_of(vec![vm_order(
-            "ord_0123456789abcdef",
-            3,
-            "buyer-box",
-            Some(100),
-        )]);
-        st.listings
-            .insert("lst_1".to_string(), listing("lst_1", true));
-        let resolve =
-            |o: &Order, vm: &VmOrder| opts.resolve(&catalogue, &st.uploads, &o.buyer, &vm.image);
-        let todo = pending_vms(&st, 10, resolve);
-        assert_eq!(todo.len(), 1);
-        assert_eq!(todo[0].host, "s");
-        assert_eq!(todo[0].replicas, 3);
-        assert!(matches!(todo[0].source, crate::vms::Source::Http(_)));
-        // While paid it holds three of the listing's units.
-        assert_eq!(reserved(&st, "lst_1", 10), 3);
-
-        let vm = st
-            .orders
-            .get_mut("ord_0123456789abcdef")
-            .unwrap()
-            .vm
-            .as_mut()
-            .unwrap();
-        vm.created = true;
-        vm.places = vec![crate::machines::Place {
-            slot: 0,
-            edge_port: 24000,
-        }];
-        assert_eq!(pending_vms(&st, 10, |_, _| None).len(), 0);
-        // Lapsed but still running: held, and due to be halted.
-        assert_eq!(reserved(&st, "lst_1", 200), 3);
-        assert_eq!(
-            lapsed_vms(&st, 200),
-            vec![("ord_0123456789abcdef".to_string(), 3)]
-        );
-        // Halted: the host gets its replicas back.
-        st.orders
-            .get_mut("ord_0123456789abcdef")
-            .unwrap()
-            .vm
-            .as_mut()
-            .unwrap()
-            .halted = true;
-        assert_eq!(reserved(&st, "lst_1", 200), 0);
-        assert_eq!(lapsed_vms(&st, 200).len(), 0);
-        assert_eq!(entitlements(&st, "buyer-box", 10).vm_replicas, 3);
-        assert_eq!(entitlements(&st, "buyer-box", 200).vm_replicas, 0);
-    }
-
-    #[test]
-    fn an_order_for_an_upload_imports_it_from_the_edge() {
-        let catalogue = crate::vms::Catalogue::load(None).unwrap();
-        let opts = vm_opts();
-        let mut st = state_of(vec![]);
-        let upload = |owner: &str, stored: bool| Upload {
-            id: "upl_1".to_string(),
-            owner: owner.to_string(),
-            name: "mine".to_string(),
-            ticket: None,
-            token: "ab".repeat(32),
-            created_at: 0,
-            size: stored.then_some(1),
-            virtual_size: stored.then_some(40 * 1024 * 1024 * 1024),
-            efi: true,
-        };
-        st.uploads
-            .insert("upl_1".to_string(), upload("buyer-box", true));
-        let r = opts
-            .resolve(&catalogue, &st.uploads, "buyer-box", "upl_1")
-            .unwrap();
-        assert_eq!(
-            r.source,
-            crate::vms::Source::Http(format!(
-                "https://register.example/market/vm-images/fetch/{}",
-                "ab".repeat(32)
-            ))
-        );
-        assert_eq!(r.disk_gib, 40);
-        assert!(r.efi);
-        // Nobody else's upload, and nothing not yet stored.
-        assert!(opts
-            .resolve(&catalogue, &st.uploads, "other", "upl_1")
-            .is_none());
-        st.uploads
-            .insert("upl_1".to_string(), upload("buyer-box", false));
-        assert!(opts
-            .resolve(&catalogue, &st.uploads, "buyer-box", "upl_1")
-            .is_none());
-    }
-
-    #[test]
-    fn four_percent_cut_rounds_half_up() {
-        assert_eq!(fee_for(1000, 400), 40);
-        assert_eq!(fee_for(50, 400), 2);
-        assert_eq!(fee_for(112, 400), 4); // 4.48
-        assert_eq!(fee_for(113, 400), 5); // 4.52
-        assert_eq!(fee_for(0, 400), 0);
-    }
-
-    #[test]
-    fn fee_never_exceeds_the_charge_and_never_overflows() {
-        assert!(fee_for(u64::MAX, 400) < u64::MAX / 20);
-        assert!(fee_for(100, 50_000) <= 100);
-    }
-
-    #[test]
-    fn quote_splits_the_amount_exactly() {
-        let q = quote(250, 8, DEFAULT_FEE_BPS).unwrap();
-        assert_eq!(q.amount, 2000);
-        assert_eq!(q.fee, 80);
-        assert_eq!(q.seller_net, 1920);
-        assert_eq!(q.fee + q.seller_net, q.amount);
-    }
-
-    #[test]
-    fn quote_enforces_every_bound() {
-        assert!(quote(0, 1, 400).is_err());
-        assert!(quote(MAX_UNIT_PRICE_MINOR + 1, 1, 400).is_err());
-        assert!(quote(100, 0, 400).is_err());
-        assert!(quote(100, MAX_QUANTITY + 1, 400).is_err());
-        assert!(quote(10, 4, 400).is_err(), "below the minimum charge");
-        assert!(quote(10, 5, 400).is_ok(), "exactly the minimum");
-    }
-
-    #[test]
-    fn capacity_counts_paid_and_pending_until_the_hold_runs_out() {
-        let mut state = MarketState::default();
-        let now = 1_000_000;
-        for o in [
-            order("paid", OrderStatus::Paid, 3, 0),
-            order("live", OrderStatus::Pending, 2, now - 60),
-            order("late", OrderStatus::Pending, 7, now - USDC_HOLD_SECS + 1),
-            order("lapsed", OrderStatus::Pending, 4, now - USDC_HOLD_SECS),
-            order("expired", OrderStatus::Expired, 5, now - 60),
-        ] {
-            state.orders.insert(o.id.clone(), o);
-        }
-        assert_eq!(reserved(&state, "lst_1", now), 12);
-        assert_eq!(reserved(&state, "other", now), 0);
-    }
-
-    #[test]
-    fn a_stale_pending_order_is_recorded_as_expired_and_old_ones_are_dropped() {
-        let hold = USDC_HOLD_SECS;
-        let now = EXPIRED_RETENTION_SECS + hold + 10;
-        let mut st = state_of(vec![
-            order("fresh", OrderStatus::Pending, 1, now - 60),
-            order("stale", OrderStatus::Pending, 2, now - hold),
-            order("paid", OrderStatus::Paid, 3, 0),
-            order("ancient", OrderStatus::Expired, 4, 0),
-        ]);
-        let (expired, pruned) = expire_stale(&mut st, now);
-        assert_eq!(expired, vec!["stale".to_string()]);
-        assert_eq!(pruned, 1);
-        assert_eq!(st.orders["stale"].status, OrderStatus::Expired);
-        assert_eq!(st.orders["fresh"].status, OrderStatus::Pending);
-        assert_eq!(st.orders["paid"].status, OrderStatus::Paid);
-        assert!(!st.orders.contains_key("ancient"));
-        // A second pass has nothing left to do, so nothing is rewritten.
-        assert_eq!(expire_stale(&mut st, now), (vec![], 0));
-    }
-
-    fn listing(id: &str, active: bool) -> Listing {
-        Listing {
-            id: id.to_string(),
-            seller: "s".to_string(),
-            kind: Kind::Storage,
-            unit_price: 100,
-            capacity: 10,
-            active,
-            created_at: 0,
-        }
-    }
-
-    /// A write that fails leaves the live state as it was, so nothing the
-    /// caller was told failed is acted on, or committed by a later write.
-    #[tokio::test]
-    async fn a_failed_write_changes_nothing_in_memory() {
-        let dir = std::env::temp_dir().join(format!("market-commit-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let mut st = state_of(vec![order("p", OrderStatus::Pending, 1, 0)]);
-        st.listings.insert("lst_1".into(), listing("lst_1", true));
-        st.sellers.insert(
-            "s".into(),
-            Seller {
-                box_uuid: None,
-                payout: None,
-                payout_solana: None,
-            },
-        );
-        st.mode = Some(Mode::Test);
-        let file = dir.join("market.json");
-        std::fs::write(
-            ledger_path(&file, Mode::Test),
-            serde_json::to_vec(&st).unwrap(),
-        )
-        .unwrap();
-        let market = Market::open(opts_at(&file)).await.unwrap();
-        // Every write now fails: the directory it renames into is gone.
-        std::fs::remove_dir_all(&dir).unwrap();
-
-        assert!(market.close_listing("s", "lst_1").await.is_err());
-        assert!(market.place_storage("p").await.is_err());
-        assert_eq!(market.state.lock().await.state, st);
-    }
-
-    pub(super) fn opts_at(file: &Path) -> MarketOpts {
-        MarketOpts {
-            state_file: file.to_string_lossy().into_owned(),
-            currency: "eur".into(),
-            fee_bps: DEFAULT_FEE_BPS,
-            storage: crate::storage::Links::default(),
-            hardware_catalogue: None,
-            vms: None,
-            usdc: crate::stablecoin::testing::sepolia_opts(),
-            btc: None,
-            xmr: None,
-            zec: None,
-            coin_fee_limit: DEFAULT_COIN_FEE_LIMIT,
-            offline_refund_secs: crate::slots::DEFAULT_OFFLINE_SECS,
-            direct_pay: true,
-        }
-    }
-
-    #[test]
-    fn each_mode_has_its_own_ledger_file() {
-        let file = Path::new("/var/lib/losos-registrar/market.json");
-        assert_eq!(ledger_path(file, Mode::Live), file);
-        assert_eq!(
-            ledger_path(file, Mode::Test),
-            Path::new("/var/lib/losos-registrar/market-test.json")
-        );
-        assert_eq!(
-            ledger_path(Path::new("/m/market"), Mode::Test),
-            Path::new("/m/market-test")
-        );
-    }
-
-    /// A ledger stamped with the other mode is a mix-up, not an empty market.
-    #[tokio::test]
-    async fn a_ledger_of_the_other_mode_is_refused() {
-        let dir = std::env::temp_dir().join(format!("market-stamp-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("market.json");
-        let live = MarketState {
-            mode: Some(Mode::Live),
-            ..MarketState::default()
-        };
-        std::fs::write(
-            ledger_path(&file, Mode::Test),
-            serde_json::to_vec(&live).unwrap(),
-        )
-        .unwrap();
-        assert!(matches!(
-            Market::open(opts_at(&file)).await,
-            Err(MarketError::Store(_))
-        ));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn a_closed_listing_is_kept_only_while_an_order_names_it() {
-        let mut st = state_of(vec![order("o", OrderStatus::Paid, 1, 0)]);
-        for l in [
-            listing("lst_1", false),
-            listing("lst_open", true),
-            listing("lst_gone", false),
-        ] {
-            st.listings.insert(l.id.clone(), l);
-        }
-        assert_eq!(expire_stale(&mut st, 10), (vec![], 1));
-        let left: Vec<&str> = st.listings.keys().map(String::as_str).collect();
-        assert_eq!(left, ["lst_1", "lst_open"]);
-    }
-
-    #[test]
-    fn the_account_history_is_bounded_and_keeps_live_orders() {
-        let now = 10 * ENTITLEMENT_SECS;
-        let mut orders: Vec<Order> = (0..ACCOUNT_HISTORY as u64 + 50)
-            .map(|i| order(&format!("old{i:03}"), OrderStatus::Expired, 1, i))
-            .collect();
-        orders.push(paid("live", Kind::Storage, 1, "b", Some(now + 1)));
-        let st = state_of(orders);
-        let view = history(st.orders.values(), &st, now, None);
-        assert_eq!(view.len(), ACCOUNT_HISTORY);
-        assert_eq!(view[0].id, "live");
-        // Then newest first.
-        assert_eq!(view[1].id, format!("old{:03}", ACCOUNT_HISTORY + 49));
-    }
-
-    fn owing(fees_owed: u64, owed_since: Option<u64>) -> CoinSeller {
-        CoinSeller {
-            fees_owed,
-            owed_since,
-            ..CoinSeller::default()
-        }
-    }
-
-    fn usdc_order(id: &str, amount: u64, fee_offset: u64, created_at: u64) -> Order {
-        let mut o = order(id, OrderStatus::Pending, 1, created_at);
-        o.amount = amount;
-        o.fee = fee_for(amount, DEFAULT_FEE_BPS);
-        o.fee_offset = fee_offset;
-        o
-    }
-
-    #[test]
-    fn a_usdc_sale_takes_what_is_owed_up_to_half_the_gross() {
-        let now = 1_000;
-        let mut state = MarketState::default();
-        assert_eq!(fee_offset_for(&state, "s", 200, 8, now), 0);
-        state.coin_sellers.insert("s".into(), owing(50, Some(now)));
-        assert_eq!(fee_offset_for(&state, "s", 200, 8, now), 50);
-        // The escrow refuses a fee over half the gross: 100 - 8.
-        state
-            .coin_sellers
-            .insert("s".into(), owing(5_000, Some(now)));
-        assert_eq!(fee_offset_for(&state, "s", 200, 8, now), 92);
-        // A machine's fee is already half: nothing on top.
-        assert_eq!(fee_offset_for(&state, "s", 200, 100, now), 0);
-        // What rides on another order in flight is not taken twice.
-        state.coin_sellers.insert("s".into(), owing(120, Some(now)));
-        state
-            .orders
-            .insert("ord_a".into(), usdc_order("ord_a", 200, 92, now));
-        assert_eq!(fee_offset_for(&state, "s", 200, 8, now), 28);
-        // A lapsed order holds nothing back; a paid one awaiting release does.
-        let late = now + USDC_HOLD_SECS + 1;
-        assert_eq!(fee_offset_for(&state, "s", 200, 8, late), 92);
-        let a = state.orders.get_mut("ord_a").unwrap();
-        a.status = OrderStatus::Paid;
-        a.escrow = Some(Escrow {
-            network: "base".into(),
-            deposit: 1,
-            account: None,
-            deadline: None,
-            step: EscrowStep::Held,
-            reason: None,
-            refund: None,
-            tx: None,
-            sent_at: None,
-            keys: None,
-            approval: None,
-        });
-        // Held for its slot, then on its way: still riding on that order.
-        for step in [EscrowStep::Held, EscrowStep::Release, EscrowStep::Split] {
-            let a = state.orders.get_mut("ord_a").unwrap();
-            a.escrow.as_mut().unwrap().step = step;
-            assert_eq!(fee_offset_for(&state, "s", 200, 8, late), 28, "{step:?}");
-        }
-        // Refunded whole, nothing of it reached the treasury.
-        let a = state.orders.get_mut("ord_a").unwrap();
-        a.escrow.as_mut().unwrap().step = EscrowStep::Refunded;
-        assert_eq!(fee_offset_for(&state, "s", 200, 8, late), 92);
-    }
-
-    #[test]
-    fn a_split_collects_the_offset_share_the_seller_kept() {
-        let mut state = MarketState::default();
-        state.coin_sellers.insert("s".into(), owing(90, Some(7)));
-        state
-            .orders
-            .insert("ord_a".into(), usdc_order("ord_a", 300, 90, 1));
-        // A third went back to the buyer: two thirds of the offset arrived.
-        assert_eq!(collect_offset_share(&mut state, "ord_a", 100), 60);
-        assert_eq!(state.coin_sellers["s"].fees_owed, 30);
-        // Once only, and a whole refund collects nothing.
-        assert_eq!(collect_offset_share(&mut state, "ord_a", 100), 0);
-        state
-            .orders
-            .insert("ord_b".into(), usdc_order("ord_b", 300, 30, 1));
-        assert_eq!(collect_offset_share(&mut state, "ord_b", 300), 0);
-        assert_eq!(state.coin_sellers["s"].fees_owed, 30);
-    }
-
-    #[test]
-    fn an_offset_is_collected_once_and_what_is_left_over_is_credit() {
-        let mut state = MarketState::default();
-        state.coin_sellers.insert("s".into(), owing(50, Some(7)));
-        state
-            .orders
-            .insert("ord_a".into(), usdc_order("ord_a", 200, 50, 0));
-        state
-            .orders
-            .insert("ord_b".into(), usdc_order("ord_b", 200, 30, 0));
-        assert_eq!(collect_offset(&mut state, "ord_a"), 50);
-        assert_eq!(collect_offset(&mut state, "ord_a"), 0);
-        let s = &state.coin_sellers["s"];
-        assert_eq!((s.fees_owed, s.owed_since, s.fee_credit), (0, None, 0));
-        // Settled meanwhile: the second offset becomes credit, and pays the
-        // next coin fee before anything is owed again.
-        assert_eq!(collect_offset(&mut state, "ord_b"), 30);
-        let s = state.coin_sellers.get_mut("s").unwrap();
-        assert_eq!((s.fees_owed, s.fee_credit), (0, 30));
-        s.charge(20, 100);
-        assert_eq!((s.fees_owed, s.owed_since, s.fee_credit), (0, None, 10));
-        s.charge(25, 200);
-        assert_eq!(
-            (s.fees_owed, s.owed_since, s.fee_credit),
-            (15, Some(200), 0)
-        );
-        // A later fee does not restart the clock.
-        s.charge(5, 300);
-        assert_eq!((s.fees_owed, s.owed_since), (20, Some(200)));
-    }
-
-    #[test]
-    fn coins_stop_over_the_limit_or_after_thirty_days_owed() {
-        let now = 100 * 24 * 3600;
-        assert!(!owing(0, None).coins_paused(1_000, now));
-        assert!(!owing(1_000, Some(now)).coins_paused(1_000, now));
-        assert!(owing(1_001, Some(now)).coins_paused(1_000, now));
-        let month = Some(now - COIN_FEE_GRACE_SECS);
-        assert!(owing(1, month).coins_paused(1_000, now));
-        assert!(!owing(1, Some(now - COIN_FEE_GRACE_SECS + 1)).coins_paused(1_000, now));
-        // Paid off, the clock stops; a direct payment counts no surplus.
-        let mut s = owing(300, month);
-        assert_eq!(s.settle(500, false), 300);
-        assert_eq!((s.fees_owed, s.owed_since, s.fee_credit), (0, None, 0));
-        assert!(!s.coins_paused(1_000, now));
-    }
-
-    #[test]
-    fn an_old_ledger_loads_and_its_debts_start_counting_when_read() {
-        let old = serde_json::json!({
-            "coin_sellers": { "s": { "keys": {}, "fees_owed": 40 }, "t": { "fees_owed": 0 } },
-            "orders": { "ord_1": {
-                "id": "ord_1", "listing_id": "lst_1", "buyer": "b", "seller": "s",
-                "kind": "storage", "quantity": 1, "unit_price": 100, "amount": 100,
-                "fee": 4, "currency": "usd", "status": "paid", "session_id": null,
-                "created_at": 1, "paid_at": 2,
-            }},
-        });
-        let mut state: MarketState = serde_json::from_value(old).unwrap();
-        assert_eq!(state.orders["ord_1"].fee_offset, 0);
-        assert!(state.fee_payments.is_empty());
-        stamp_debts(&mut state, 500);
-        assert_eq!(state.coin_sellers["s"].owed_since, Some(500));
-        assert_eq!(state.coin_sellers["t"].owed_since, None);
-        stamp_debts(&mut state, 900);
-        assert_eq!(state.coin_sellers["s"].owed_since, Some(500));
-        // The view's share for the seller is net of both.
-        let mut o = usdc_order("ord_2", 200, 50, 0);
-        o.status = OrderStatus::Paid;
-        let view = OrderView::of(&o, 0, None, None);
-        assert_eq!((view.fee, view.fee_offset, view.seller_net), (8, 50, 142));
-    }
-}
+mod tests;

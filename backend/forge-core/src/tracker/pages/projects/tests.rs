@@ -2,11 +2,11 @@ use super::*;
 use crate::tracker::sample::Sample;
 
 fn tickets() -> Vec<Ticket> {
-    let ticket = |id, project_id, category| Ticket {
-        project_id,
-        state: Sample::state(1, category),
-        assignee: Some("eva".into()),
-        ..Sample::ticket(id)
+    let ticket = |id, project_id, category| {
+        Sample::ticket(id)
+            .with_project_id(project_id)
+            .with_state(Sample::state(1, category))
+            .with_assignee(Some("eva".into()))
     };
     [
         ticket(1, 1, Category::Started),
@@ -29,15 +29,17 @@ fn a_project_counts_its_own_issues() {
 
 #[test]
 fn a_bot_is_given_nothing() {
-    let user = |login: &str, is_bot| User {
-        id: 1,
-        login: login.into(),
-        full_name: "Eva N.".into(),
-        email: String::new(),
-        is_admin: false,
-        created: String::new(),
-        is_bot,
-        matrix_id: None,
+    let user = |login: &str, is_bot| {
+        User::build()
+            .id(1)
+            .login(login.into())
+            .full_name("Eva N.".into())
+            .email(String::new())
+            .is_admin(false)
+            .created(String::new())
+            .is_bot(is_bot)
+            .matrix_id(None)
+            .done()
     };
     assert_eq!(
         Projects::people(&[user("eva", false), user("reviewer", true)]),

@@ -11,15 +11,16 @@ struct Asker {
 
 impl Asker {
     fn asks(&self, op: &Op) -> anyhow::Result<Outcome> {
-        let config = Config {
-            registrar_url: "https://register.example".into(),
-            appliance_id: "mattbox".into(),
-            token_file: self
-                .curl
-                .holding("token", "secret-token\n")
-                .display()
-                .to_string(),
-        };
+        let config = Config::build()
+            .registrar_url("https://register.example".into())
+            .appliance_id("mattbox".into())
+            .token_file(
+                self.curl
+                    .holding("token", "secret-token\n")
+                    .display()
+                    .to_string(),
+            )
+            .done();
         let curl = self.curl.path();
         let call = MarketCall::new(&curl, &config, op, "cGlu");
         let (status, body) = call.run()?;
@@ -99,7 +100,10 @@ fn an_answer_reads_the_same_from_an_old_edge_and_a_new_one() {
         for edge in [new(&refused(status, "sold out")), old(status, "sold out")] {
             let why = edge.asks(&order).unwrap_err();
             let refusal = why.downcast_ref::<Refused>().unwrap();
-            assert_eq!((refusal.status, &*refusal.message), (shown, "sold out"));
+            assert_eq!(
+                (refusal.status(), &**refusal.message()),
+                (shown, "sold out")
+            );
         }
     }
 }

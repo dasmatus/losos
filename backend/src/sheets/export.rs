@@ -15,11 +15,11 @@ use zip::CompressionMethod;
 impl Field {
     /// The field as CSV and the exports show it.
     pub(super) fn shown(&self) -> ShownField<'_> {
-        ShownField {
-            name: &self.name,
-            column: &self.column,
-            number: self.kind == FieldKind::Number,
-        }
+        ShownField::build()
+            .name(self.name())
+            .column(self.column())
+            .number(self.kind() == FieldKind::Number)
+            .done()
     }
 }
 
@@ -27,10 +27,10 @@ pub(crate) fn tables(root: &Path, id: &str) -> Result<Vec<Table>, String> {
     let store = Store::open(root, id)?;
     let mut tables = Tables::default();
     for sheet in &store.list_sheets()? {
-        let fields = store.fields(&sheet.id)?;
-        let rows = store.rows(&sheet.id)?;
+        let fields = store.fields(sheet.id())?;
+        let rows = store.rows(sheet.id())?;
         let shown: Vec<_> = fields.iter().map(Field::shown).collect();
-        tables.add(&sheet.name, &shown, &rows);
+        tables.add(sheet.name(), &shown, &rows);
     }
     tables.finish()
 }
@@ -50,17 +50,17 @@ pub fn workbook_to_ods(root: &Path, id: &str) -> Result<Vec<u8>, String> {
 fn pack(members: &[Member]) -> Result<Vec<u8>, String> {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::<u8>::new()));
     for member in members {
-        let compression = if member.stored {
+        let compression = if member.stored() {
             CompressionMethod::Stored
         } else {
             CompressionMethod::Deflated
         };
         let options = SimpleFileOptions::default().compression_method(compression);
         writer
-            .start_file(&member.name, options)
+            .start_file(member.name(), options)
             .map_err(|e| e.to_string())?;
         writer
-            .write_all(member.contents.as_bytes())
+            .write_all(member.contents().as_bytes())
             .map_err(|e| e.to_string())?;
     }
     let cursor = writer.finish().map_err(|e| e.to_string())?;

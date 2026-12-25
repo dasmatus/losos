@@ -38,8 +38,8 @@ fn every_format_offered_for_import_is_one_the_importer_reads() {
     }
     for kind in types
         .extensions()
-        .filter(|kind| kind.mode == OfficeMode::Import)
+        .filter(|kind| kind.mode() == OfficeMode::Import)
     {
-        assert!(!Offered::refused(&kind.extension), "{}", kind.extension);
+        assert!(!Offered::refused(kind.extension()), "{}", kind.extension());
     }
 }

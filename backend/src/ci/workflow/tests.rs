@@ -9,8 +9,8 @@ fn yaml_is_read_and_its_errors_name_the_file() {
         "on: push\nenv:\n  1: 2.0\n  true: x\njobs:\n  a:\n    runs-on: x\n    steps: [{run: x}]\n",
     )
     .unwrap();
-    assert_eq!(wf.name, "ci.yml");
-    assert_eq!(wf.doc["env"], json!({ "1": 2.0, "true": "x" }));
+    assert_eq!(*wf.name(), "ci.yml");
+    assert_eq!(wf.doc()["env"], json!({ "1": 2.0, "true": "x" }));
     assert!(parse("a.yml", "on: [push\n")
         .unwrap_err()
         .starts_with("a.yml: "));

@@ -4,89 +4,105 @@
 use alloc::string::String;
 use serde::Serialize;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(id, slug, name, description, kind, topics, posts, last),
+    set(last),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Category {
-    pub id: i64,
-    pub slug: String,
-    pub name: String,
-    pub description: String,
+    id: i64,
+    slug: String,
+    name: String,
+    description: String,
     /// `topics` (a board of threads) or `channel` (one live conversation).
-    pub kind: String,
-    pub position: i64,
-    pub topics: i64,
-    pub posts: i64,
+    kind: String,
+    position: i64,
+    topics: i64,
+    posts: i64,
     /// The newest post: its topic, author and time.
-    pub last: Option<Last>,
+    last: Option<Last>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, build)]
 #[serde(rename_all = "camelCase")]
 pub struct Last {
-    pub topic: i64,
-    pub title: String,
-    pub author: String,
-    pub at: i64,
+    topic: i64,
+    title: String,
+    author: String,
+    at: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id, category, title, author, bumped, pinned, locked, replies, reference, url
+    ),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Topic {
-    pub id: i64,
-    pub category: String,
-    pub title: String,
-    pub author: String,
-    pub created: i64,
-    pub bumped: i64,
-    pub pinned: bool,
-    pub locked: bool,
-    pub replies: i64,
+    id: i64,
+    category: String,
+    title: String,
+    author: String,
+    created: i64,
+    bumped: i64,
+    pinned: bool,
+    locked: bool,
+    replies: i64,
     #[serde(rename = "ref")]
-    pub reference: Option<String>,
-    pub url: Option<String>,
+    reference: Option<String>,
+    url: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, build)]
 #[serde(rename_all = "camelCase")]
 pub struct Post {
-    pub id: i64,
-    pub topic: i64,
-    pub author: String,
-    pub body: String,
-    pub html: String,
-    pub created: i64,
-    pub edited: Option<i64>,
+    id: i64,
+    topic: i64,
+    author: String,
+    body: String,
+    html: String,
+    created: i64,
+    edited: Option<i64>,
     /// For a reply from another server: the address of the note it was.
-    pub remote: Option<String>,
+    remote: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, build)]
 #[serde(rename_all = "camelCase")]
 pub struct Article {
-    pub id: i64,
-    pub author: String,
-    pub slug: String,
-    pub title: String,
-    pub summary: String,
-    pub body: String,
-    pub html: String,
-    pub published: i64,
-    pub updated: Option<i64>,
+    id: i64,
+    author: String,
+    slug: String,
+    title: String,
+    summary: String,
+    body: String,
+    html: String,
+    published: i64,
+    updated: Option<i64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(inbox), take(inbox), new)]
 pub struct Follower {
-    pub actor: String,
-    pub inbox: String,
+    actor: String,
+    inbox: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Delivery {
-    pub id: i64,
-    pub author: String,
-    pub inbox: String,
-    pub body: String,
-    pub attempts: i64,
+    id: i64,
+    author: String,
+    inbox: String,
+    body: String,
+    attempts: i64,
 }
 
 impl Category {
@@ -110,11 +126,12 @@ impl Topic {
 }
 
 /// The person on the other end of a request.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new, build)]
 pub struct Person {
-    pub name: String,
+    name: String,
     /// In LosOS Login's `losos-admins`: may pin, lock and remove anything.
-    pub admin: bool,
+    admin: bool,
 }
 
 impl Person {
@@ -128,36 +145,12 @@ impl Person {
 
 /// A reply that came from another server: its note's id and the actor
 /// whose signature brought it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Federated<'a> {
-    pub note: &'a str,
-    pub actor: &'a str,
+    note: &'a str,
+    actor: &'a str,
 }
 
-#[test]
-fn only_a_channel_is_a_channel() {
-    let mut category = Category {
-        id: 1,
-        slug: "lounge".into(),
-        name: "Lounge".into(),
-        description: String::new(),
-        kind: "channel".into(),
-        position: 0,
-        topics: 0,
-        posts: 0,
-        last: None,
-    };
-    assert!(category.is_channel());
-    category.kind = "topics".into();
-    assert!(!category.is_channel());
-}
-
-#[test]
-fn a_blog_is_its_writers_alone() {
-    let admin = Person {
-        name: "matus".into(),
-        admin: true,
-    };
-    assert!(admin.owns_blog("matus"));
-    assert!(!admin.owns_blog("eva"));
-}
+#[cfg(test)]
+mod tests;

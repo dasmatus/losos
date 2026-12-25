@@ -15,23 +15,24 @@ use crate::tag::{Assistant, Reader, Visibility};
 
 /// The rights a tool call runs with. The assistant is the allowlist of
 /// MCP slugs; the clearance grades what a search may read.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(build)]
 pub struct Dispatch<'a> {
-    pub tag: &'a crate::tag::Tag,
-    pub assistant: Option<&'a Assistant>,
-    pub person: &'a str,
+    tag: &'a crate::tag::Tag,
+    assistant: Option<&'a Assistant>,
+    person: &'a str,
     /// The rooms the asker had joined ([`super::queue::Job::rooms`]).
-    pub rooms: &'a [String],
-    pub clearance: Visibility,
+    rooms: &'a [String],
+    clearance: Visibility,
 }
 
 impl<'a> Dispatch<'a> {
     fn rights(&self, registry: &'a Registry) -> Rights<'a> {
-        Rights {
-            assistant: self.assistant,
-            clearance: self.clearance,
-            registry,
-        }
+        Rights::build()
+            .assistant(self.assistant)
+            .clearance(self.clearance)
+            .registry(registry)
+            .done()
     }
 
     /// One tool call, under the assistant's rights.
@@ -61,11 +62,9 @@ impl<'a> Dispatch<'a> {
     fn search(&self, arguments: &Value) -> Result<String, String> {
         let terms = Rights::search_terms(arguments)?;
         let hits = self.tag.events().find(&terms, crate::textsearch::MAX_HITS);
-        let reader = Reader {
-            name: self.person.to_string(),
-            rooms: self.rooms.iter().cloned().collect(),
-            ..Reader::default()
-        };
+        let reader = Reader::default()
+            .with_name(self.person.to_string())
+            .with_rooms(self.rooms.iter().cloned().collect());
         let found = self
             .tag
             .search(&reader, self.clearance, &[], &[], vec![], hits);
@@ -122,10 +121,10 @@ pub fn tool_loop<F>(
 where
     F: FnMut(&[Value], &[Value], &dyn Fn(&str)) -> Result<Reply, String>,
 {
-    ToolLoop {
-        most_rounds: max_rounds,
-        tools,
-        say,
-    }
-    .run(messages, |call| ctx.run(call, registry), chat)
+    ToolLoop::build()
+        .most_rounds(max_rounds)
+        .tools(tools)
+        .say(say)
+        .done()
+        .run(messages, |call| ctx.run(call, registry), chat)
 }

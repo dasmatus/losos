@@ -8,10 +8,11 @@ use std::sync::Arc;
 
 /// Accepts exactly the certificate whose SHA-256 the registrar published,
 /// and checks the handshake signature against it as any client would.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(new)]
 pub(super) struct Pinned {
-    pub(super) sha256: [u8; 32],
-    pub(super) provider: Arc<CryptoProvider>,
+    sha256: [u8; 32],
+    provider: Arc<CryptoProvider>,
 }
 
 impl ServerCertVerifier for Pinned {

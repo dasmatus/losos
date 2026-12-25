@@ -36,19 +36,21 @@ impl Oauth {
             Some((grant_id, _)) => grant_id.to_owned(),
             None => Opaque::digest(&fresh(Opaque::Device)?),
         };
-        let pair = Pair {
-            grant_id: grant_id.clone(),
-            client: client.id.clone(),
-            name: holding.name.to_owned(),
-            scope: holding.scope.to_owned(),
-            host: holding.host.to_owned(),
-            level: holding.level,
-            issued: now,
-            access: (Opaque::digest(&access), now + client.access_seconds),
-            refresh: refresh
-                .as_deref()
-                .map(|token| (Opaque::digest(token), now + client.refresh_seconds)),
-        };
+        let pair = Pair::build()
+            .grant_id(grant_id.clone())
+            .client(client.id().clone())
+            .name(holding.name.to_owned())
+            .scope(holding.scope.to_owned())
+            .host(holding.host.to_owned())
+            .level(holding.level)
+            .issued(now)
+            .access((Opaque::digest(&access), now + client.access_seconds()))
+            .refresh(
+                refresh
+                    .as_deref()
+                    .map(|token| (Opaque::digest(token), now + client.refresh_seconds())),
+            )
+            .done();
         let kept = self
             .grants
             .issue(&pair, rotating.map(|(_, old)| old))
@@ -60,7 +62,7 @@ impl Oauth {
         Ok(Issued {
             access_token: access,
             refresh_token: refresh,
-            expires_in: client.access_seconds,
+            expires_in: client.access_seconds(),
             scope: holding.scope.to_owned(),
         })
     }
@@ -89,26 +91,27 @@ impl Oauth {
             .grants
             .token(&digest)
             .map_err(|e| Problem::logged(&e))?;
-        let Some(row) = row.filter(|row| row.kind == Opaque::Refresh && row.client == client.id)
+        let Some(row) =
+            row.filter(|row| row.kind() == Opaque::Refresh && *row.client() == *client.id())
         else {
             return Err(Problem::InvalidGrant);
         };
-        if row.used {
-            self.end_reused(&row.grant_id, &row.name);
+        if row.used() {
+            self.end_reused(row.grant_id(), row.name());
             return Err(Problem::InvalidGrant);
         }
-        if now >= row.expires || !self.still_held(&row) {
+        if now >= row.expires() || !self.still_held(&row) {
             self.grants
-                .end_grant(&row.grant_id)
+                .end_grant(row.grant_id())
                 .map_err(|e| Problem::logged(&e))?;
             return Err(Problem::InvalidGrant);
         }
         let holding = Holding {
-            name: &row.name,
-            level: row.level,
-            scope: &row.scope,
-            host: &row.host,
+            name: row.name(),
+            level: row.level(),
+            scope: row.scope(),
+            host: row.host(),
         };
-        self.mint(client, &holding, now, Some((&row.grant_id, &digest)))
+        self.mint(client, &holding, now, Some((row.grant_id(), &digest)))
     }
 }

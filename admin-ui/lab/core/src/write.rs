@@ -8,28 +8,28 @@ impl Node {
     /// The card as JSON Canvas writes it, unknown keys included.
     pub(crate) fn json(&self) -> Value {
         let mut m = Map::new();
-        m.insert("id".into(), self.id.clone().into());
-        m.insert("type".into(), self.kind.name().into());
+        m.insert("id".into(), self.id().clone().into());
+        m.insert("type".into(), self.kind().name().into());
         for (k, v) in [
-            ("x", self.x),
-            ("y", self.y),
-            ("width", self.width),
-            ("height", self.height),
+            ("x", self.x()),
+            ("y", self.y()),
+            ("width", self.width()),
+            ("height", self.height()),
         ] {
             m.insert(k.into(), Out::int(v));
         }
         let texts = [
-            ("color", &self.color),
-            ("text", &self.text),
-            ("file", &self.file),
-            ("subpath", &self.subpath),
-            ("url", &self.url),
-            ("label", &self.label),
-            ("background", &self.background),
-            ("backgroundStyle", &self.background_style),
+            ("color", self.color()),
+            ("text", self.text()),
+            ("file", self.file()),
+            ("subpath", self.subpath()),
+            ("url", self.url()),
+            ("label", self.label()),
+            ("background", self.background()),
+            ("backgroundStyle", self.background_style()),
         ];
         Out::texts(&mut m, &texts);
-        Out::objects(&mut m, &self.style, &self.losos, &self.extra);
+        Out::objects(&mut m, self.style(), self.losos(), self.extra());
         Value::Object(m)
     }
 }
@@ -37,21 +37,21 @@ impl Node {
 impl Edge {
     pub(crate) fn json(&self) -> Value {
         let mut m = Map::new();
-        m.insert("id".into(), self.id.clone().into());
-        m.insert("fromNode".into(), self.from_node.clone().into());
+        m.insert("id".into(), self.id().clone().into());
+        m.insert("fromNode".into(), self.from_node().clone().into());
         Out::texts(
             &mut m,
-            &[("fromSide", &self.from_side), ("fromEnd", &self.from_end)],
+            &[("fromSide", self.from_side()), ("fromEnd", self.from_end())],
         );
-        m.insert("toNode".into(), self.to_node.clone().into());
+        m.insert("toNode".into(), self.to_node().clone().into());
         let rest = [
-            ("toSide", &self.to_side),
-            ("toEnd", &self.to_end),
-            ("color", &self.color),
-            ("label", &self.label),
+            ("toSide", self.to_side()),
+            ("toEnd", self.to_end()),
+            ("color", self.color()),
+            ("label", self.label()),
         ];
         Out::texts(&mut m, &rest);
-        Out::objects(&mut m, &self.style, &self.losos, &self.extra);
+        Out::objects(&mut m, self.style(), self.losos(), self.extra());
         Value::Object(m)
     }
 }

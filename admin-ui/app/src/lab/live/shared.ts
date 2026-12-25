@@ -41,14 +41,15 @@ export class LiveDiagram {
   private settle = 0;
   private pointerAt = 0;
   private readonly off: () => void;
-  readonly file: number;
+  readonly #file: number;
+  get file() { return this.#file; }
 
   constructor(
     private readonly s: DiagramStore,
     private readonly room: Room,
     me: PresenceUser,
   ) {
-    this.file = room.file;
+    this.#file = room.file;
     const params: Record<string, string> = { file: String(room.file), ...(room.share === undefined ? {} : { share: room.share }) };
     // One room name for every file: tabs must not pass updates by its name.
     this.provider = new WebsocketProvider(roomServer(), "ws", this.doc, { params, disableBc: true });

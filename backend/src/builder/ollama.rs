@@ -8,7 +8,9 @@ use serde_json::Value;
 use super::{Config, Reading, Repair, Request, Slot, Streamed};
 
 /// The model's server, as the configuration names it.
-pub(super) struct Ollama<'a>(pub(super) &'a Config);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct Ollama<'a>(&'a Config);
 
 impl Ollama<'_> {
     /// The models Ollama has: `GET /api/tags`.
@@ -16,7 +18,7 @@ impl Ollama<'_> {
         let out = Command::new("curl")
             .args(["--silent", "--show-error", "--fail"])
             .args(["--max-time", "3"])
-            .arg(format!("{}/api/tags", self.0.url))
+            .arg(format!("{}/api/tags", self.0.url()))
             .stdin(Stdio::null())
             .output()?;
         if !out.status.success() {
@@ -44,7 +46,7 @@ impl Ollama<'_> {
             .args(["--max-time", "1800"])
             .args(["--header", "Content-Type: application/json"])
             .args(["--data-binary", "@-"])
-            .arg(format!("{}/api/chat", self.0.url))
+            .arg(format!("{}/api/chat", self.0.url()))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -63,17 +65,17 @@ impl Ollama<'_> {
         let mut reading = Reading::default();
         for line in BufReader::new(stdout).lines() {
             let heard = reading.take(&line?);
-            if heard.wrote {
+            if heard.wrote() {
                 progress(reading.lines());
             }
-            if heard.cut {
+            if heard.cut() {
                 slot.kill();
                 break;
             }
-            if let Some(tokens) = heard.finished {
+            if let Some(tokens) = heard.finished() {
                 tracing::info!(
-                    prompt_tokens = tokens.prompt,
-                    answer_tokens = tokens.answer,
+                    prompt_tokens = tokens.prompt(),
+                    answer_tokens = tokens.answer(),
                     "a build finished"
                 );
             }

@@ -8,20 +8,20 @@ use std::string::ToString;
 fn only_a_move_between_clusters_runs_the_mesh_join_again() {
     let env = |cluster: Option<&str>, url: &str| {
         PathEnv::render(
-            &EdgePath {
-                name: "gw".into(),
-                url: url.into(),
-                source: Source::Lan,
-                tunnel: "gw.local:2333".into(),
-                tier: if cluster.is_some() {
+            &EdgePath::build()
+                .name("gw".into())
+                .url(url.into())
+                .source(Source::Lan)
+                .tunnel("gw.local:2333".into())
+                .tier(if cluster.is_some() {
                     Tier::Secondary
                 } else {
                     Tier::Tertiary
-                },
-                cluster: cluster.map(str::to_string),
-                member: None,
-                official_cluster: None,
-            },
+                })
+                .cluster(cluster.map(str::to_string))
+                .member(None)
+                .official_cluster(None)
+                .done(),
             None,
         )
     };
@@ -56,16 +56,16 @@ fn only_a_move_between_clusters_runs_the_mesh_join_again() {
 
 #[test]
 fn the_env_file_and_the_drive_decision() {
-    let path = EdgePath {
-        name: "gateway".into(),
-        url: "http://gw.local:8443".into(),
-        source: Source::Lan,
-        tunnel: "gw.local:2333".into(),
-        tier: Tier::Secondary,
-        cluster: None,
-        member: None,
-        official_cluster: None,
-    };
+    let path = EdgePath::build()
+        .name("gateway".into())
+        .url("http://gw.local:8443".into())
+        .source(Source::Lan)
+        .tunnel("gw.local:2333".into())
+        .tier(Tier::Secondary)
+        .cluster(None)
+        .member(None)
+        .official_cluster(None)
+        .done();
     let env = PathEnv::render(
         &path,
         Some("/var/secrets/losos-edge-pins/gw.local_8443.pin"),

@@ -9,21 +9,23 @@ use serde::{Deserialize, Serialize};
 use super::{Details, Kind, Page, PageChange, Profile, Stored};
 
 /// A new picture's place in the document.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Replaced {
     /// The version the new picture got, which names its file.
-    pub version: u64,
+    version: u64,
     /// The version of the picture it replaces, whose file goes last.
-    pub old: Option<u64>,
-    pub profile: Profile,
+    old: Option<u64>,
+    profile: Profile,
 }
 
 /// A picture taken off a profile.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Taken {
     /// The version that was there; `None` when nothing changed.
-    pub old: Option<u64>,
-    pub profile: Profile,
+    old: Option<u64>,
+    profile: Profile,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -68,7 +70,7 @@ impl Document {
         self.people
             .get(name)?
             .stored(kind)
-            .filter(|stored| stored.version == version)
+            .filter(|stored| stored.version() == version)
     }
 
     /// Change the words and colour of `name`'s profile, with a change
@@ -82,7 +84,7 @@ impl Document {
     /// Change `name`'s page, with a change [`PageChange::checked`] returned.
     pub fn change_page(&mut self, name: &str, change: PageChange) -> Profile {
         let profile = self.people.entry(name.to_owned()).or_default();
-        change.apply(&mut profile.page);
+        change.apply(profile.page_mut());
         profile.clone()
     }
 
@@ -90,7 +92,7 @@ impl Document {
     /// profile, so there is nothing to write.
     pub fn clear_page(&mut self, name: &str) -> Option<Profile> {
         let profile = self.people.get_mut(name)?;
-        profile.page = Page::default();
+        profile.set_page(Page::default());
         Some(profile.clone())
     }
 
@@ -99,13 +101,12 @@ impl Document {
         let version = self.next_version.max(Document::first_version());
         self.next_version = version + 1;
         let profile = self.people.entry(name.to_owned()).or_default();
-        let old = profile.slot(kind).replace(Stored {
-            version,
-            content_type: content_type.to_owned(),
-        });
+        let old = profile
+            .slot(kind)
+            .replace(Stored::new(version, content_type.to_owned()));
         Replaced {
             version,
-            old: old.map(|stored| stored.version),
+            old: old.map(|stored| stored.version()),
             profile: profile.clone(),
         }
     }
@@ -118,7 +119,7 @@ impl Document {
         };
         let old = profile.slot(kind).take();
         Taken {
-            old: old.map(|stored| stored.version),
+            old: old.map(|stored| stored.version()),
             profile: profile.clone(),
         }
     }

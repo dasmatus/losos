@@ -4,11 +4,12 @@ use alloc::string::String;
 use core::{error::Error, fmt};
 
 /// A request the Mail page cannot have, in words it shows as they are.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, take(message))]
 pub struct Refused {
     /// The HTTP status lososd answers with.
-    pub status: u16,
-    pub message: String,
+    status: u16,
+    message: String,
 }
 
 impl fmt::Display for Refused {

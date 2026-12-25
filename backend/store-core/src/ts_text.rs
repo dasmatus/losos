@@ -6,8 +6,9 @@ use alloc::string::String;
 use crate::Text;
 
 /// A piece of TypeScript source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Script<'a>(pub(crate) &'a str);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), get, new)]
+pub(crate) struct Script<'a>(&'a str);
 
 impl<'a> Script<'a> {
     /// The single-quoted literal whose opening quote ends `needle`.

@@ -3,16 +3,18 @@
 use alloc::string::{String, ToString};
 
 /// A member's name and text, and whether the ZIP may compress it.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub struct Member {
-    pub name: String,
-    pub contents: String,
-    pub stored: bool,
+    name: String,
+    contents: String,
+    stored: bool,
 }
 
 impl Member {
     /// A member kept as it is, so its bytes can be read without unpacking.
     #[must_use]
-    pub fn stored(name: &str, contents: String) -> Self {
+    pub fn unpacked(name: &str, contents: String) -> Self {
         Self {
             name: name.to_string(),
             contents,

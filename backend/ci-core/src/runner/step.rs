@@ -10,14 +10,16 @@ use losos_states::State;
 use serde_json::{json, Map, Value};
 
 /// A step of a job or of a composite action.
-#[derive(Clone, Copy)]
-pub struct Step<'a>(pub &'a Value);
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), get, new)]
+pub struct Step<'a>(&'a Value);
 
 /// A step's result, as `steps.<id>` holds it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get(outcome), edit(outputs), new)]
 pub struct StepResult {
-    pub outcome: State,
-    pub outputs: Map<String, Value>,
+    outcome: State,
+    outputs: Map<String, Value>,
 }
 
 impl StepResult {
@@ -71,12 +73,9 @@ impl Step<'_> {
                 .map(|(name, value)| (name.clone(), value.clone())),
         );
         if let Some(Value::Object(own)) = self.0.get("env") {
-            let mut contexts = scope.contexts.clone();
+            let mut contexts = scope.contexts().clone();
             contexts.insert("env".into(), json!(env));
-            let scope = Scope {
-                contexts: &contexts,
-                ..*scope
-            };
+            let scope = (*scope).with_contexts(&contexts);
             for (name, value) in own {
                 let value = scope
                     .interpolate_value(value)

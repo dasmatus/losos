@@ -17,17 +17,18 @@ pub enum ChangeKind {
     Modified,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(path, kind), copy(old, new, new_mode), build)]
 pub struct PathChange {
-    pub path: String,
-    pub kind: ChangeKind,
-    pub old: Option<ObjectId>,
-    pub new: Option<ObjectId>,
+    path: String,
+    kind: ChangeKind,
+    old: Option<ObjectId>,
+    new: Option<ObjectId>,
     /// Mode of the new entry, when there is one. `export-git` needs
     /// it for every changed path; carrying it here saves re-reading
     /// the whole new tree just for modes (the diff already read the
     /// entries that name them).
-    pub new_mode: Option<Mode>,
+    new_mode: Option<Mode>,
 }
 
 pub trait ChangedPaths: Store + Sized {

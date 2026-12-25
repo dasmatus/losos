@@ -22,18 +22,20 @@ impl Uid {
 
 /// A person whose NT hash was made from the password they have now, and whom
 /// a password alone lets in.
+#[derive(losos_fields::Fields)]
+#[fields(get, parts)]
 pub struct Ready<'people> {
-    pub(crate) account: &'people Account,
+    account: &'people Account,
     /// The Unix account Samba knows them as.
-    pub(crate) user: String,
-    pub(crate) nt: &'people str,
+    user: String,
+    nt: &'people str,
     /// Its uid and gid, no two people's the same. Samba turns a file owner's
     /// uid into a Windows SID through its password file, so on a shared one
     /// a person was refused their own folder. Files stay the cloud's (`force
     /// user`), whose uid is in no Samba account.
-    pub(crate) uid: u32,
+    uid: u32,
     /// Their login in LosOS Cloud, which names their folder there.
-    pub login: &'people str,
+    login: &'people str,
 }
 
 impl<'people> Ready<'people> {

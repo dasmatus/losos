@@ -9,30 +9,29 @@ use serde_json::json;
 /// Eva's own ask, with what a search found for it.
 fn ask(assistant: &str) -> Job {
     let mut job = Garden::ask(1, assistant, "What do I owe?");
-    job.room = Some("!room:box.local".into());
-    job.material = Some(json!({ "hits": [
+    job.set_room(Some("!room:box.local".into()));
+    job.set_material(Some(json!({ "hits": [
         { "path": "tax.md", "snippet": ["412 euro"], "source": "cloud" },
         { "path": "!room:box.local", "snippet": ["a quoted answer"], "source": "chat" },
-    ] }));
+    ] })));
     job
 }
 
 fn said(heard: &mut Ring, sender: &str, text: &str) {
-    heard.remember(CacheEvent {
-        id: format!("{sender}{text}"),
-        room: "!room:box.local".into(),
-        sender: sender.into(),
-        sender_name: "someone".into(),
-        text: text.into(),
-    });
+    heard.remember(
+        CacheEvent::build()
+            .id(format!("{sender}{text}"))
+            .room("!room:box.local".into())
+            .sender(sender.into())
+            .sender_name("someone".into())
+            .text(text.into())
+            .done(),
+    );
 }
 
 fn read(heard: &Ring, ask: &Job, clearance: Visibility) -> Prompts {
     let state = State::seeded();
-    let talk = RoomTalk {
-        state: &state,
-        heard,
-    };
+    let talk = RoomTalk::new(&state, heard);
     Prompts::of(&talk, ask, "you are tag", clearance)
 }
 
@@ -41,7 +40,7 @@ fn an_unclassified_answer_stays_on_the_box() {
     let mut old = ask("tag-gardener");
     assert!(old.may_leave_the_box(), "a person's own question");
     // A handoff an earlier version queued says nothing of its source.
-    old.handoffs = 1;
+    old.set_handoffs(1);
     let kept = serde_json::to_value(&old).unwrap();
     assert!(kept.get("question_from").is_none());
     let read: Job = serde_json::from_value(kept).unwrap();
@@ -53,7 +52,7 @@ fn a_public_prompt_leaves_without_what_assistants_said() {
     let mut heard = Ring::default();
     said(&mut heard, "@eva:box.local", "the ferry is late");
     let mut asked = ask("tag-gardener");
-    asked.material = None;
+    asked.set_material(None);
     let alone = read(&heard, &asked, Visibility::Public);
     assert_eq!(alone.made_from(false), MadeFrom::Public);
     assert_eq!(alone.made_from(true), MadeFrom::Guarded, "a tool answered");

@@ -33,6 +33,7 @@ use tokio::sync::Mutex;
 use crate::market::MarketError;
 use crate::meter::{EndReason, MAX_TAPS};
 
+mod systemd;
 mod upkeep;
 
 /// How long a box in a group may be gone before the group breaks. Long
@@ -55,23 +56,24 @@ pub const ANSWER_SECS: u64 = 15 * 60;
 const MAX_REPLY: usize = 4 << 20;
 
 /// One model in the operator's catalogue.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(context, price_in, price_out))]
 #[serde(rename_all = "camelCase")]
 pub struct Model {
-    pub id: String,
-    pub name: String,
+    id: String,
+    name: String,
     /// The GGUF file the head loads, on this edge.
-    pub file: String,
+    file: String,
     /// Memory the boxes of a group must lend together, MiB.
     #[serde(rename = "needMiB")]
-    pub need_mib: u64,
+    need_mib: u64,
     /// Context length, tokens.
-    pub context: u32,
+    context: u32,
     /// USDC base units per million prompt tokens.
-    pub price_in: u64,
+    price_in: u64,
     /// USDC base units per million answer tokens.
-    pub price_out: u64,
-    pub licence: String,
+    price_out: u64,
+    licence: String,
 }
 
 /// Read and check the catalogue.
@@ -105,24 +107,26 @@ pub fn parse_models(bytes: &[u8]) -> Result<Vec<Model>, String> {
 }
 
 /// Where the edge keeps what it needs to run heads.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(copy(port_range), build)]
 pub struct InferenceOpts {
-    pub models_file: String,
+    models_file: String,
     /// The edge ports of the boxes' `:llm` services, one per tunnel port.
-    pub port_range: (u16, u16),
+    port_range: (u16, u16),
     /// Where the head units' environment files are written.
-    pub env_dir: String,
+    env_dir: String,
     /// Where the heads' sockets are.
-    pub socket_dir: String,
+    socket_dir: String,
 }
 
 /// A box in a group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(tenant, mib))]
 pub struct Member {
-    pub tenant: String,
-    pub mib: u64,
+    tenant: String,
+    mib: u64,
     /// The edge port of its `:llm` service.
-    pub port: u16,
+    port: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,25 +142,26 @@ pub enum GroupState {
 }
 
 /// Boxes running one model together.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(id, model, members), copy(state), edit(state))]
 pub struct Group {
-    pub id: String,
-    pub model: String,
+    id: String,
+    model: String,
     /// The family of USDC networks every member has a payout address on.
-    pub family: String,
-    pub members: Vec<Member>,
-    pub state: GroupState,
-    pub created_at: u64,
+    family: String,
+    members: Vec<Member>,
+    state: GroupState,
+    created_at: u64,
     /// When the head was last started.
-    pub started_at: u64,
+    started_at: u64,
     /// Members not lending now, and since when.
     #[serde(default)]
-    pub missing: BTreeMap<String, u64>,
+    missing: BTreeMap<String, u64>,
     #[serde(default)]
-    pub idle_since: Option<u64>,
+    idle_since: Option<u64>,
     /// Times the head was started again since it last answered.
     #[serde(default)]
-    pub restarts: u32,
+    restarts: u32,
 }
 
 /// What a head's `/health` says.
@@ -180,13 +185,14 @@ struct Saved {
 }
 
 /// What a head is started with.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(split))]
 pub struct HeadSpec {
-    pub model_file: String,
-    pub ports: Vec<u16>,
+    model_file: String,
+    ports: Vec<u16>,
     /// Each member's share of the layers, in the order of `ports`.
-    pub split: Vec<u64>,
-    pub context: u32,
+    split: Vec<u64>,
+    context: u32,
 }
 
 impl HeadSpec {
@@ -232,74 +238,6 @@ pub trait Heads: Send + Sync {
 pub struct SystemdHeads {
     env_dir: PathBuf,
     socket_dir: PathBuf,
-}
-
-impl SystemdHeads {
-    #[must_use]
-    pub fn new(opts: &InferenceOpts) -> Self {
-        Self {
-            env_dir: PathBuf::from(&opts.env_dir),
-            socket_dir: PathBuf::from(&opts.socket_dir),
-        }
-    }
-
-    async fn systemctl(verb: &str, group: &str) -> Result<(), String> {
-        let unit = format!("losos-llm-head@{group}.service");
-        let out = tokio::process::Command::new("systemctl")
-            .args([verb, "--no-block", &unit])
-            .output()
-            .await
-            .map_err(|e| format!("systemctl: {e}"))?;
-        if out.status.success() {
-            Ok(())
-        } else {
-            Err(format!(
-                "systemctl {verb} {unit}: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            ))
-        }
-    }
-}
-
-impl Heads for SystemdHeads {
-    fn start<'a>(&'a self, group: &'a str, spec: &'a HeadSpec) -> HeadFuture<'a, ()> {
-        Box::pin(async move {
-            let path = self.env_dir.join(format!("{group}.env"));
-            let tmp = self.env_dir.join(format!(".{group}.env.tmp"));
-            tokio::fs::write(&tmp, spec.env())
-                .await
-                .map_err(|e| format!("{}: {e}", tmp.display()))?;
-            tokio::fs::rename(&tmp, &path)
-                .await
-                .map_err(|e| format!("{}: {e}", path.display()))?;
-            // A restart, so a head that is still up picks up the new members.
-            Self::systemctl("restart", group).await
-        })
-    }
-
-    fn stop<'a>(&'a self, group: &'a str) -> HeadFuture<'a, ()> {
-        Box::pin(async move {
-            Self::systemctl("stop", group).await?;
-            let _ = tokio::fs::remove_file(self.env_dir.join(format!("{group}.env"))).await;
-            Ok(())
-        })
-    }
-
-    fn request<'a>(
-        &'a self,
-        group: &'a str,
-        method: &'a str,
-        path: &'a str,
-        body: Option<Vec<u8>>,
-        timeout: Duration,
-    ) -> HeadFuture<'a, (u16, Vec<u8>)> {
-        Box::pin(async move {
-            let socket = self.socket_dir.join(format!("{group}.sock"));
-            tokio::time::timeout(timeout, Box::pin(unix_http(&socket, method, path, body)))
-                .await
-                .map_err(|_| "the model took too long to answer".to_string())?
-        })
-    }
 }
 
 /// One HTTP/1.1 request over a Unix socket, `Connection: close`.
@@ -413,37 +351,39 @@ pub fn pick(
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelView {
-    pub id: String,
-    pub name: String,
-    pub need_mib: u64,
-    pub context: u32,
+    id: String,
+    name: String,
+    need_mib: u64,
+    context: u32,
     /// Base units per million tokens, as decimal text.
-    pub price_in: String,
-    pub price_out: String,
-    pub licence: String,
+    price_in: String,
+    price_out: String,
+    licence: String,
     /// Memory the boxes lending now offer together, MiB.
-    pub lent_mib: u64,
+    lent_mib: u64,
     /// The running group's state for this family, if one runs.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub group: Option<GroupState>,
+    group: Option<GroupState>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub boxes: Option<usize>,
+    boxes: Option<usize>,
 }
 
 /// A group that stopped for good, and why its meters end.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(group), copy(reason))]
 pub struct Broken {
-    pub group: String,
-    pub reason: EndReason,
+    group: String,
+    reason: EndReason,
 }
 
 /// What one served request used.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Answer {
-    pub content: String,
-    pub finish_reason: String,
-    pub tokens_in: u64,
-    pub tokens_out: u64,
+    content: String,
+    finish_reason: String,
+    tokens_in: u64,
+    tokens_out: u64,
 }
 
 pub struct Inference {
@@ -769,13 +709,14 @@ impl Inference {
 pub const MAX_PROMPT_BYTES: usize = 256 * 1024;
 
 /// What a buyer asked of a model, checked. Only these fields reach the head.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get(messages, max_tokens))]
 pub struct ChatAsk {
-    pub messages: Value,
-    pub max_tokens: u64,
-    pub temperature: Option<f64>,
-    pub top_p: Option<f64>,
-    pub stop: Vec<String>,
+    messages: Value,
+    max_tokens: u64,
+    temperature: Option<f64>,
+    top_p: Option<f64>,
+    stop: Vec<String>,
 }
 
 /// Check a buyer's request: messages with a known role and text content,

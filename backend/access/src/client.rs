@@ -56,7 +56,7 @@ impl UserKey {
     /// # Errors
     /// Why the key or the call was refused.
     pub fn from_armored(text: &str) -> Result<UserKey, UserKeyError> {
-        let armoured = ArmouredKey(text).secret()?;
+        let armoured = ArmouredKey::new(text).secret()?;
         let (secret, _) =
             SignedSecretKey::from_string(armoured).map_err(|_| UserKeyError::NotArmoured)?;
         let public = secret.to_public_key();
@@ -233,7 +233,7 @@ pub fn seal_call(
     for sub in server.sealing_subkeys() {
         builder
             .encrypt_to_key(&mut rng, sub)
-            .map_err(|e| KeyError::Pgp(format!("encrypting to {}: {e}", server.fingerprint)))?;
+            .map_err(|e| KeyError::Pgp(format!("encrypting to {}: {e}", server.fingerprint())))?;
     }
     builder.sign(
         user.key.signing_key(),
@@ -274,7 +274,7 @@ pub fn open_call(
         return Err(AnswerError::BadSignature);
     }
     let answer: Answer = serde_json::from_slice(&plaintext).map_err(|_| AnswerError::NotAnswer)?;
-    if answer.v != Claims::current_version() {
+    if answer.v() != Claims::current_version() {
         return Err(AnswerError::NotAnswer);
     }
     Ok(answer)

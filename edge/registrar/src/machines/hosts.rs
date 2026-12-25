@@ -10,7 +10,9 @@ use serde_json::Value;
 use crate::window::ComputeWindow;
 
 /// The enrolled boxes, by name.
-pub struct Hosts<'a>(pub &'a BTreeMap<String, ComputeWindow>);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Hosts<'a>(&'a BTreeMap<String, ComputeWindow>);
 
 impl Hosts<'_> {
     /// The node label that names the box. A machine is pinned to it.
@@ -32,7 +34,7 @@ impl Hosts<'_> {
     #[must_use]
     pub fn owner<'n>(&self, node: &'n Value) -> Option<&'n str> {
         let name = node["Description"]["Engine"]["Labels"]["losos.node"].as_str()?;
-        let said = self.0.get(name)?.node_id.as_deref()?;
+        let said = self.0.get(name)?.node_id().as_deref()?;
         (node["ID"].as_str() == Some(said)).then_some(name)
     }
 

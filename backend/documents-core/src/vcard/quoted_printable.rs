@@ -4,7 +4,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// A value still encoded.
-pub(super) struct QuotedPrintable<'a>(pub(super) &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct QuotedPrintable<'a>(&'a str);
 
 impl QuotedPrintable<'_> {
     /// The value as text: UTF-8 unless the line named another charset,

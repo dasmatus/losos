@@ -39,15 +39,16 @@ use shell_words::ShellWords;
 use sql::Sql;
 
 /// One line a check flagged, with what to tell the author.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(line))]
 pub(crate) struct Lead {
-    pub(crate) line: u32,
+    line: u32,
     /// Which check, for the logs and the tests.
-    pub(crate) check: &'static str,
+    check: &'static str,
     /// The comment, written for the author.
-    pub(crate) message: String,
+    message: String,
     /// The line as it should read, when the fix is that one line.
-    pub(crate) suggestion: Option<String>,
+    suggestion: Option<String>,
 }
 
 impl Lead {
@@ -86,13 +87,13 @@ impl Checks {
             }
         };
         let added: Vec<&Line> = piece
-            .lines
+            .lines()
             .iter()
-            .filter(|l| l.kind == Kind::Added && l.new.is_some())
+            .filter(|l| l.kind() == Kind::Added && l.number().is_some())
             .collect();
         for line in &added {
-            let number = line.new.unwrap_or(0);
-            let text = line.text.as_str();
+            let number = line.number().unwrap_or(0);
+            let text = line.text().as_str();
             if let Some(lead) = Secret::check(number, text) {
                 push(lead);
                 continue;

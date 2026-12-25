@@ -8,15 +8,14 @@ use crate::storage::{Berth, Stage, StorageOrder};
 /// A storage order whose month ends at `until`, its server at `stage`.
 fn sold(id: &str, until: u64, stage: Stage, answered: bool) -> Order {
     let mut order = paid(id, Kind::Storage, 3, "b", Some(until));
-    let place = Place {
-        slot: 0,
-        edge_port: 25000,
-    };
-    order.storage = Some(StorageOrder {
-        berth: Berth(place),
-        stage,
-        answered,
-    });
+    let place = Place::new(0, 25000);
+    order.storage = Some(
+        StorageOrder::build()
+            .berth(Berth::new(place))
+            .stage(stage)
+            .answered(answered)
+            .done(),
+    );
     order
 }
 
@@ -61,7 +60,7 @@ fn only_paid_and_running_storage_is_made() {
         waiting,
     ]);
     let todo = state.pending_storage(60);
-    let todo = todo.iter().map(|order| (&*order.order_id, order.gib));
+    let todo = todo.iter().map(|order| (&**order.order_id(), order.gib()));
     assert_eq!(
         todo.collect::<Vec<_>>(),
         [("ord_new", 5), ("ord_placed", 3)]
@@ -84,7 +83,7 @@ fn a_lapsed_volume_holds_its_units_until_its_service_is_gone() {
 
     for order in state.orders.values_mut() {
         if let Some(stored) = order.storage.as_mut() {
-            stored.stage = Stage::Removed;
+            stored.set_stage(Stage::Removed);
         }
     }
     assert_eq!(crate::market::reserved(&state, "lst_1", 60), 3);

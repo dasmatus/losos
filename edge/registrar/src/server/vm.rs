@@ -86,25 +86,25 @@ pub(super) async fn catalogue(State(st): State<AppState>) -> Result<Json<Catalog
     let catalogue = market.vm_catalogue()?;
     Ok(Json(CatalogueView {
         images: catalogue
-            .images
+            .images()
             .iter()
             .map(|i| ImageView {
-                id: i.id.clone(),
-                name: i.name.clone(),
-                family: i.family.clone(),
-                cloud_init: i.cloud_init,
-                efi: i.efi,
-                disk_gib: opts.shape.disk_gib.max(i.min_disk_gib),
-                memory_mib: opts.shape.memory_mib.max(i.min_memory_mib),
+                id: i.id().clone(),
+                name: i.name().clone(),
+                family: i.family().clone(),
+                cloud_init: i.cloud_init(),
+                efi: i.efi(),
+                disk_gib: opts.shape().disk_gib().max(i.min_disk_gib()),
+                memory_mib: opts.shape().memory_mib().max(i.min_memory_mib()),
             })
             .collect(),
-        installer_only: catalogue.installer_only,
-        not_offered: catalogue.not_offered,
-        shape: opts.shape,
+        installer_only: catalogue.installer_only().clone(),
+        not_offered: catalogue.into_not_offered(),
+        shape: opts.shape(),
         fee_bps: vms::VM_FEE_BPS,
         max_replicas: vms::MAX_REPLICAS,
-        max_upload_bytes: opts.max_upload_bytes,
-        published: opts.domain.is_some(),
+        max_upload_bytes: opts.max_upload_bytes(),
+        published: opts.domain().is_some(),
     }))
 }
 
@@ -163,7 +163,7 @@ pub(super) async fn ticket(
     let max_bytes = market
         .vm_opts()
         .ok_or(MarketError::Unconfigured)?
-        .max_upload_bytes;
+        .max_upload_bytes();
     let (upload_id, ticket) = market
         .upload_ticket(&req.auth.appliance_id, req.name.trim(), req.efi)
         .await?;
@@ -280,7 +280,7 @@ async fn upload(
         .get(header::CONTENT_LENGTH)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<u64>().ok());
-    if declared.is_some_and(|n| n > opts.max_upload_bytes) {
+    if declared.is_some_and(|n| n > opts.max_upload_bytes()) {
         return refuse(
             StatusCode::PAYLOAD_TOO_LARGE,
             "the image is larger than this edge takes",
@@ -293,7 +293,7 @@ async fn upload(
         );
     };
 
-    let dir = Path::new(&opts.upload_dir);
+    let dir = Path::new(opts.upload_dir());
     if let Err(e) = ensure_private_dir(dir).await {
         tracing::error!(target: Action::Market.target(), "upload dir {}: {e}", dir.display());
         return refuse(
@@ -301,7 +301,7 @@ async fn upload(
             "the edge cannot store images",
         );
     }
-    let part_path = dir.join(format!("{}.part", pending.id));
+    let part_path = dir.join(format!("{}.part", pending.id()));
     let file = match open_part(&part_path).await {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -319,12 +319,12 @@ async fn upload(
         path: part_path.clone(),
         armed: true,
     };
-    let (size, virtual_size) = match receive(body, file, opts.max_upload_bytes).await {
+    let (size, virtual_size) = match receive(body, file, opts.max_upload_bytes()).await {
         Ok(got) => got,
         Err((status, why)) => return refuse(status, why),
     };
 
-    let final_path = opts.upload_path(&pending.id);
+    let final_path = opts.upload_path(pending.id());
     if let Err(e) = tokio::fs::rename(&part_path, &final_path).await {
         tracing::error!(
             target: Action::Market.target(),
@@ -338,21 +338,21 @@ async fn upload(
         );
     }
     part.keep();
-    if let Err(e) = market.upload_stored(&pending.id, size, virtual_size).await {
+    if let Err(e) = market.upload_stored(pending.id(), size, virtual_size).await {
         let _ = tokio::fs::remove_file(&final_path).await;
         return ApiError::from(e).into_response();
     }
     tracing::info!(
         target: Action::Market.target(),
         "stored image {} for {} ({size} bytes, {virtual_size} virtual)",
-        pending.id,
-        pending.owner,
+        pending.id(),
+        pending.owner(),
     );
     let min_disk_gib = virtual_size.div_ceil(1024 * 1024 * 1024);
     (
         StatusCode::CREATED,
         Json(serde_json::json!({
-            "upload_id": pending.id,
+            "upload_id": pending.id(),
             "size": size,
             "min_disk_gib": min_disk_gib,
         })),
@@ -490,7 +490,7 @@ async fn fetch(
             "busy with other images; retry later",
         );
     };
-    let path = opts.upload_path(&upload.id);
+    let path = opts.upload_path(upload.id());
     let mut file = match tokio::fs::File::open(&path).await {
         Ok(f) => f,
         Err(e) => {
@@ -634,7 +634,7 @@ pub(super) async fn sweep(market: &Market, opts: &vms::VmOpts) {
 async fn delete_upload_files(opts: &vms::VmOpts, id: &str) {
     for path in [
         opts.upload_path(id),
-        Path::new(&opts.upload_dir).join(format!("{id}.part")),
+        Path::new(opts.upload_dir()).join(format!("{id}.part")),
     ] {
         match tokio::fs::remove_file(&path).await {
             Ok(()) => {}

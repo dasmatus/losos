@@ -6,19 +6,21 @@ use losos_db::{params, OptionalExtension};
 impl Store {
     fn token_row(row: &losos_db::Row<'_>) -> losos_db::Result<Token> {
         let scopes: String = row.get(5)?;
-        Ok(Token {
-            id: row.get(0)?,
-            user_id: row.get(1)?,
-            name: row.get(2)?,
-            last_eight: row.get(3)?,
-            created: row.get(4)?,
-            scopes: scopes
-                .split(',')
-                .filter(|s| !s.is_empty())
-                .map(str::to_string)
-                .collect(),
-            last_used: row.get(6)?,
-        })
+        Ok(Token::build()
+            .id(row.get(0)?)
+            .user_id(row.get(1)?)
+            .name(row.get(2)?)
+            .last_eight(row.get(3)?)
+            .created(row.get(4)?)
+            .scopes(
+                scopes
+                    .split(',')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect(),
+            )
+            .last_used(row.get(6)?)
+            .done())
     }
 
     /// A new token for `user_id`, and its value, which is never stored and
@@ -46,7 +48,7 @@ impl Store {
         );
         match inserted {
             Err(e) if e.is_unique() => {
-                return Err(Exists(format!("a token named \"{name}\"")).into())
+                return Err(Exists::new(format!("a token named \"{name}\"")).into())
             }
             other => other?,
         };
@@ -75,14 +77,14 @@ impl Store {
         // Being busy, with a backup taking its copy, refuses nobody.
         match conn.execute(
             "UPDATE tokens SET last_used = ?2 WHERE id = ?1",
-            params![token.id, super::super::now()],
+            params![token.id(), super::super::now()],
         ) {
             Err(losos_db::Error::Busy(why)) => tracing::info!(why, "a token's last use not noted"),
             noted => drop(noted?),
         }
         let user = conn.query_row(
             &format!("SELECT {USER_COLS} FROM users WHERE id = ?1"),
-            [token.user_id],
+            [token.user_id()],
             user_row,
         )?;
         Ok(Some((user, token)))

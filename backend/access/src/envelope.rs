@@ -2,21 +2,19 @@
 //! encrypted to the server's, the answer signed by the server and encrypted
 //! back to the owner. `docs/terminal-access.md` is the contract.
 
+mod seal;
+
+pub use seal::Seal;
 use std::io::Read;
 use std::sync::{Mutex, PoisonError};
 
 pub use losos_access_core::envelope::Refusal;
 use losos_access_core::envelope::{Claims, NonceWindow, Span};
-use pgp::composed::{ArmorOptions, Message, MessageBuilder};
-use pgp::crypto::hash::HashAlgorithm;
-use pgp::crypto::sym::SymmetricKeyAlgorithm;
+use pgp::composed::Message;
 use pgp::types::Password;
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    keys::{HostKey, KeyError, Keyring, SeededKey},
-    post_quantum::SealingSubkeys,
-};
+use crate::keys::{HostKey, KeyError, Keyring, SeededKey};
 
 /// How far a request's `ts` may be from the server's clock.
 pub const MAX_SKEW_SECS: i64 = Span::Skew.secs();
@@ -28,37 +26,39 @@ pub const REPLAY_SECS: i64 = Span::Replay.secs();
 const MAX_PLAINTEXT: u64 = 1 << 20;
 
 /// What the client asked for, inside the envelope.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(host, token, method, path, nonce, body), edit(body), build)]
 pub struct Request {
-    pub v: u32,
+    v: u32,
     /// The fingerprint of the server's key the client pinned.
-    pub host: String,
-    pub token: String,
-    pub method: String,
-    pub path: String,
-    pub ts: i64,
-    pub nonce: String,
+    host: String,
+    token: String,
+    method: String,
+    path: String,
+    ts: i64,
+    nonce: String,
     #[serde(default)]
-    pub body: serde_json::Value,
+    body: serde_json::Value,
 }
 
 impl Request {
     fn claims(&self) -> Claims<'_> {
-        Claims {
-            version: self.v,
-            host: &self.host,
-            sent: self.ts,
-            nonce: &self.nonce,
-        }
+        Claims::build()
+            .version(self.v)
+            .host(&self.host)
+            .sent(self.ts)
+            .nonce(&self.nonce)
+            .done()
     }
 }
 
 /// A request that decrypted, verified and is fresh.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Opened {
     /// The seeded key that signed it.
-    pub signer: SeededKey,
-    pub request: Request,
+    signer: SeededKey,
+    request: Request,
 }
 
 /// Nonces seen in the last [`REPLAY_SECS`].
@@ -103,7 +103,7 @@ pub fn open(
         return Err(Refusal::NotForThisHost);
     }
     let mut msg = msg
-        .decrypt(&Password::empty(), &host.secret)
+        .decrypt(&Password::empty(), host.secret())
         .map_err(|_| Refusal::NotForThisHost)?;
     if msg.is_compressed() {
         msg = msg.decompress().map_err(|_| Refusal::NotForThisHost)?;
@@ -128,70 +128,13 @@ pub fn open(
 }
 
 /// The answer's plaintext.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit(body), take(body))]
 pub struct Answer {
-    pub v: u32,
-    pub nonce: String,
-    pub status: u16,
-    pub body: serde_json::Value,
-}
-
-fn sign_and_encrypt(
-    signer: &HostKey,
-    recipient: &SeededKey,
-    plaintext: Vec<u8>,
-) -> Result<String, KeyError> {
-    let mut rng = rand::rng();
-    let mut builder =
-        MessageBuilder::from_bytes("", plaintext).seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
-    for sub in recipient.sealing_subkeys() {
-        builder
-            .encrypt_to_key(&mut rng, sub)
-            .map_err(|e| KeyError::Pgp(format!("encrypting to {}: {e}", recipient.fingerprint)))?;
-    }
-    builder.sign(
-        &signer.secret.primary_key,
-        Password::empty(),
-        HashAlgorithm::Sha256,
-    );
-    builder
-        .to_armored_string(&mut rng, ArmorOptions::default())
-        .map_err(|e| KeyError::Pgp(format!("sealing: {e}")))
-}
-
-/// Seal an answer to the key that signed the request.
-///
-/// # Errors
-/// Why the call was refused.
-pub fn seal(
-    host: &HostKey,
-    recipient: &SeededKey,
-    nonce: &str,
+    v: u32,
+    nonce: String,
     status: u16,
     body: serde_json::Value,
-) -> Result<String, KeyError> {
-    let answer = Answer {
-        v: Claims::current_version(),
-        nonce: nonce.to_string(),
-        status,
-        body,
-    };
-    let bytes = serde_json::to_vec(&answer).map_err(|e| KeyError::Pgp(e.to_string()))?;
-    sign_and_encrypt(host, recipient, bytes)
-}
-
-/// The client's half, for tests and for Rust callers: seal `request` from
-/// `client` to the server whose public key is `server`.
-///
-/// # Errors
-/// Why the call was refused.
-pub fn seal_request(
-    client: &HostKey,
-    server: &SeededKey,
-    request: &Request,
-) -> Result<String, KeyError> {
-    let bytes = serde_json::to_vec(request).map_err(|e| KeyError::Pgp(e.to_string()))?;
-    sign_and_encrypt(client, server, bytes)
 }
 
 /// The client's half: open an answer, which must be signed by `server`.
@@ -206,7 +149,7 @@ pub fn open_answer(
     let bad = |what: &str| KeyError::Unusable(format!("the answer {what}"));
     let (msg, _) = Message::from_armor(armored).map_err(|_| bad("is not an OpenPGP message"))?;
     let mut msg = msg
-        .decrypt(&Password::empty(), &client.secret)
+        .decrypt(&Password::empty(), client.secret())
         .map_err(|_| bad("is not for this key"))?;
     if msg.is_compressed() {
         msg = msg.decompress().map_err(|_| bad("does not decompress"))?;

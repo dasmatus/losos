@@ -6,44 +6,49 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 /// One block device as `lsblk --json --bytes --paths` reports it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(
+    get,
+    set(kind, size, rm, ro, tran, fstype, pttype, mountpoints, children),
+    with(path, kind, size, tran, fstype, mountpoints)
+)]
 pub struct Probe {
     /// `/dev/sda`.
     #[serde(rename = "name")]
-    pub path: String,
+    path: String,
     /// `disk`, `part`, `loop` and so on.
     #[serde(rename = "type", default)]
-    pub kind: String,
+    kind: String,
     /// In bytes.
     #[serde(default, deserialize_with = "Probe::number")]
-    pub size: u64,
+    size: u64,
     /// Removable.
     #[serde(default, deserialize_with = "Probe::flag")]
-    pub rm: bool,
+    rm: bool,
     /// Read-only.
     #[serde(default, deserialize_with = "Probe::flag")]
-    pub ro: bool,
+    ro: bool,
     /// How it is connected, `None` where lsblk names nothing (virtio).
     #[serde(default)]
-    pub tran: Option<String>,
+    tran: Option<String>,
     /// The filesystem or other signature on it.
     #[serde(default)]
-    pub fstype: Option<String>,
+    fstype: Option<String>,
     /// The kind of its partition table.
     #[serde(default)]
-    pub pttype: Option<String>,
+    pttype: Option<String>,
     /// Where it is mounted.
     #[serde(default)]
-    pub mountpoints: Vec<Option<String>>,
+    mountpoints: Vec<Option<String>>,
     /// The maker's name for it.
     #[serde(default)]
-    pub model: Option<String>,
+    model: Option<String>,
     /// Its serial number.
     #[serde(default)]
-    pub serial: Option<String>,
+    serial: Option<String>,
     /// Its partitions and what is on them.
     #[serde(default)]
-    pub children: Vec<Probe>,
+    children: Vec<Probe>,
 }
 
 #[derive(Deserialize)]

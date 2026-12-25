@@ -7,24 +7,26 @@ use losos_edge_path::{Bans, EdgePath, Gateway};
 use serde::{Deserialize, Serialize};
 
 /// One gateway this box will not use again.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(ek_id, fingerprint), build)]
 #[serde(rename_all = "camelCase")]
 pub struct DisabledGateway {
-    pub url: String,
+    url: String,
     /// The TPM's endorsement key name (losos-access's `Introduced::ek_id`).
-    pub ek_id: String,
+    ek_id: String,
     /// The owner's `OpenPGP` fingerprint.
-    pub fingerprint: String,
-    pub code: String,
-    pub reason: String,
-    pub since: u64,
+    fingerprint: String,
+    code: String,
+    reason: String,
+    since: u64,
 }
 
 /// The disabled gateways, as `/var/lib/losos/gateways.json` keeps them.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit, new)]
 pub struct Ledger {
     #[serde(default)]
-    pub disabled: Vec<DisabledGateway>,
+    disabled: Vec<DisabledGateway>,
 }
 
 impl Ledger {
@@ -55,10 +57,10 @@ impl Ledger {
             let gateways = self.disabled.iter();
             gateways
                 .map(|entry| plain(&entry.url))
-                .any(|url| url == plain(&held.url))
+                .any(|url| url == plain(held.url()))
         };
-        bans.edges
-            .extend(hold.filter(disabled).map(|held| held.url.clone()));
+        bans.edges_mut()
+            .extend(hold.filter(disabled).map(|held| held.url().clone()));
         bans
     }
 }

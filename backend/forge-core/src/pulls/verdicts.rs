@@ -8,9 +8,9 @@ use serde_json::{json, Value};
 /// One reviewer's latest verdict that counts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verdict {
-    pub login: String,
-    pub state: ReviewState,
-    pub commit_id: String,
+    login: String,
+    state: ReviewState,
+    commit_id: String,
 }
 
 /// Each reviewer's latest verdict, in the order they first answered.
@@ -24,9 +24,9 @@ impl Verdicts {
         let mut latest: Vec<Verdict> = Vec::new();
         for review in reviews {
             let new = Verdict {
-                login: review.reviewer.clone(),
-                state: review.state,
-                commit_id: review.commit_id.clone(),
+                login: review.reviewer().clone(),
+                state: review.state(),
+                commit_id: review.commit_id().clone(),
             };
             match latest.iter_mut().find(|had| had.login == new.login) {
                 Some(_) if new.state == ReviewState::Commented => {}
@@ -49,7 +49,7 @@ impl Verdicts {
     ) -> Result<Value, Failure> {
         let mut list = Vec::new();
         for verdict in &self.0 {
-            if requested.iter().any(|user| user.login == verdict.login) {
+            if requested.iter().any(|user| *user.login() == verdict.login) {
                 continue;
             }
             list.push(json!({
@@ -61,10 +61,10 @@ impl Verdicts {
             }));
         }
         for user in requested {
-            let before = self.0.iter().find(|verdict| verdict.login == user.login);
+            let before = self.0.iter().find(|verdict| verdict.login == *user.login());
             list.push(json!({
-                "login": user.login,
-                "is_bot": user.is_bot,
+                "login": user.login(),
+                "is_bot": user.is_bot(),
                 "state": "requested",
                 "previous": before.map(|verdict| verdict.state),
                 "requested": true,

@@ -89,8 +89,9 @@ impl Spoken {
 }
 
 /// A line's visible text.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Line<'a>(pub(super) &'a str);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct Line<'a>(&'a str);
 
 impl<'a> Line<'a> {
     /// The line after a heading's own `#`s, which are not tags.
@@ -142,10 +143,7 @@ impl<'a> Line<'a> {
             let target = target.split('|').next().unwrap_or_default();
             let target = target.split('#').next().unwrap_or_default().trim();
             if !target.is_empty() && !inner.contains("[[") {
-                out.push(Link {
-                    target: target.to_owned(),
-                    embed,
-                });
+                out.push(Link::new(target.to_owned(), embed));
             }
             rest = &after[end + 2..];
         }
@@ -169,10 +167,10 @@ impl<'a> Line<'a> {
             let path = href.split('#').next().unwrap_or_default();
             let outside = path.contains(':') || path.starts_with("//");
             if !path.is_empty() && !outside {
-                out.push(Link {
-                    target: decode(path).unwrap_or_else(|| path.to_owned()),
+                out.push(Link::new(
+                    decode(path).unwrap_or_else(|| path.to_owned()),
                     embed,
-                });
+                ));
             }
             rest = &after[end + 1..];
         }

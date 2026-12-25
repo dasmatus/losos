@@ -15,10 +15,7 @@ impl Inbox {
         let n = name.clone();
         match Forms::blocking(&f, move |f| f.store.articles(&n, 0)).await {
             Ok(list) => {
-                let actor = Actor {
-                    origin: &origin,
-                    name: &name,
-                };
+                let actor = Actor::new(&origin, &name);
                 Blogs::activity_json(&actor.outbox_document(&list))
             }
             Err(_) => HttpResponse::NotFound().finish(),
@@ -33,10 +30,7 @@ impl Inbox {
         let n = name.clone();
         match Forms::blocking(&f, move |f| f.store.followers(&n)).await {
             Ok(list) => {
-                let actor = Actor {
-                    origin: &origin,
-                    name: &name,
-                };
+                let actor = Actor::new(&origin, &name);
                 Blogs::activity_json(&actor.followers_document(list.len()))
             }
             Err(_) => HttpResponse::NotFound().finish(),
@@ -97,7 +91,7 @@ impl Inbox {
                 return Err(Error::NotFound);
             }
             let activity = Incoming::parse(&body)?;
-            let (pem, actor) = ap::Remote::key_of(|url| f.net.fetch(url), &sig.key_id)?;
+            let (pem, actor) = ap::Remote::key_of(|url| f.net.fetch(url), sig.key_id())?;
             let hs: Vec<(&str, String)> = headers
                 .iter()
                 .map(|(k, v)| (k.as_str(), v.clone()))
@@ -125,7 +119,7 @@ impl Inbox {
         activity: &Value,
         actor: &Value,
     ) -> store::Result<()> {
-        let me = Actor { origin, name };
+        let me = Actor::new(origin, name);
         let actor_id = ap::Remote::id_of(actor);
         match Incoming::read(&me, activity, actor)? {
             Incoming::Follow { inbox } => {
@@ -139,12 +133,12 @@ impl Inbox {
                 let reply = Reply::read(activity, actor)?;
                 f.store
                     .comment(
-                        &reply.who,
+                        reply.who(),
                         &Reference::article(name, &slug),
-                        &article.title,
+                        article.title(),
                         &me.post(&slug),
-                        &reply.text,
-                        Some(reply.note),
+                        reply.text(),
+                        Some(reply.note()),
                     )
                     .map(|_| ())
             }

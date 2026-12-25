@@ -21,10 +21,7 @@ impl Engine<'_, '_> {
         cwd: &str,
         timeout: Duration,
     ) -> StepResult {
-        let failure = |outputs| StepResult {
-            outcome: State::Failure,
-            outputs,
-        };
+        let failure = |outputs| StepResult::new(State::Failure, outputs);
         let build = match Build::from(with) {
             Ok(b) => b,
             Err(e) => {
@@ -32,7 +29,7 @@ impl Engine<'_, '_> {
                 return failure(Map::new());
             }
         };
-        self.log(&format!("Building {} with Nix.", build.installable));
+        self.log(&format!("Building {} with Nix.", build.installable()));
         self.counter += 1;
         let (host, inside) = self.file(&format!("_nix_{}.sh", self.counter));
         let jail = self.job.dirs.beneath();
@@ -56,22 +53,23 @@ impl Engine<'_, '_> {
             .pack(&build.folder(), Missing::Error)
             .and_then(|data| {
                 let data = data.unwrap_or_default();
-                (self.job.keep)(&build.name, &data).map(|()| data.len())
+                (self.job.keep)(build.name(), &data).map(|()| data.len())
             });
         match kept {
             Ok(size) => {
                 self.log(&format!(
                     "Kept {} ({size} bytes gzipped) with the run.",
-                    build.name
+                    build.name()
                 ));
-                let at = format!("{}/{}", self.job.sandbox.inside().workspace, build.folder());
+                let at = format!(
+                    "{}/{}",
+                    self.job.sandbox.inside().workspace(),
+                    build.folder()
+                );
                 let mut outputs = Map::new();
-                outputs.insert("artifact-name".into(), json!(build.name));
+                outputs.insert("artifact-name".into(), json!(build.name()));
                 outputs.insert("path".into(), json!(at));
-                StepResult {
-                    outcome: State::Success,
-                    outputs,
-                }
+                StepResult::new(State::Success, outputs)
             }
             Err(e) => {
                 self.log(&format!("##[error]{e:#}"));

@@ -4,9 +4,10 @@ import type {Point} from './arc';
 /** The salmon in the logo, which is gone from the sidebar while it swims
  * (leap.module.css hides it by the attribute kept here). */
 export class Logo {
-  readonly root = document.documentElement;
+  readonly #root = document.documentElement;
   /** How far the logo's salmon points up, in radians. */
-  readonly tilt = -0.35;
+  readonly #tilt = -0.35;
+  get tilt() { return this.#tilt; }
 
   /** Whether it may leave at all: not with motion reduced, and not on 31
    * October, when the logo is a plate. */
@@ -15,11 +16,11 @@ export class Logo {
   }
 
   get out(): boolean {
-    return this.root.hasAttribute('data-salmon-out');
+    return this.#root.hasAttribute('data-salmon-out');
   }
 
   set out(gone: boolean) {
-    this.root.toggleAttribute('data-salmon-out', gone);
+    this.#root.toggleAttribute('data-salmon-out', gone);
   }
 
   /** The picture in the sidebar. The page's frame is made anew with each

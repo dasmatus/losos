@@ -118,12 +118,12 @@ impl Bitcoind {
 }
 
 async fn start_edge(node: &Bitcoind, prices: [PriceSource; 2]) -> Edge {
-    let btc = BtcOpts {
-        rpc: node.rpc.clone(),
-        cookie_file: node.cookie.to_string_lossy().into_owned(),
-        wallet: "losos-watch".to_string(),
-    };
-    start_coin_edge("bitcoin", prices, move |market| market.btc = Some(btc)).await
+    let btc = BtcOpts::build()
+        .rpc(node.rpc.clone())
+        .cookie_file(node.cookie.to_string_lossy().into_owned())
+        .wallet("losos-watch".to_string())
+        .done();
+    start_coin_edge("bitcoin", prices, move |market| market.set_btc(Some(btc))).await
 }
 
 /// The seller's keys: a mainnet one is refused on a regtest node, a private

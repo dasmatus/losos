@@ -7,7 +7,9 @@ use serde_json::Value;
 use crate::Error;
 
 /// One answer from `SimpleX`, before its type is checked.
-pub(crate) struct Answer(pub(crate) Value);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct Answer(Value);
 
 impl Answer {
     /// The answer when its type is one of `wanted`; a typed error else.

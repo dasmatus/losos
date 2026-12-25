@@ -5,7 +5,9 @@
 //! same allocation; only the spelling changes.
 
 /// Generated Rust source, read for `Vec::from_raw_parts` calls.
-pub(crate) struct Lift<'a>(pub(crate) &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct Lift<'a>(&'a str);
 
 impl Lift<'_> {
     /// The source rewritten.

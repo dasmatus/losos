@@ -28,21 +28,23 @@ use std::sync::Arc;
 pub type GateFn = Box<dyn Fn() -> Gate + Send + Sync>;
 
 /// Everything the service knows at start.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Forum {
-    pub store: Store,
+    store: Store,
     /// The built admin UI: its stylesheet and its catalogue.
-    pub ui_dir: Option<PathBuf>,
-    pub gate: GateFn,
+    ui_dir: Option<PathBuf>,
+    gate: GateFn,
     /// The name an edge routes to this box (`losos.edgeGateway.hostname`).
-    pub tunnel_name: Option<String>,
+    tunnel_name: Option<String>,
     /// The owner's own domains, a JSON list lososd keeps.
-    pub public_names: Option<PathBuf>,
-    pub net: Box<dyn Net>,
-    pub lososd: Option<Lososd>,
+    public_names: Option<PathBuf>,
+    net: Box<dyn Net>,
+    lososd: Option<Lososd>,
     /// The sidebar has Office.
-    pub office: bool,
+    office: bool,
     /// [`Graph::schema`].
-    pub graph: losos_graph::Schema,
+    graph: losos_graph::Schema,
 }
 
 impl Forum {
@@ -54,12 +56,16 @@ impl Forum {
         }
         let display = Requests::header(req, Header::Name.name());
         let _ = self.store.saw(name, display);
-        Some(Person {
-            name: name.to_string(),
-            admin: Requests::header(req, Header::Groups.name())
-                .split(',')
-                .any(|g| g.trim() == crate::people::ADMINS),
-        })
+        Some(
+            Person::build()
+                .name(name.to_string())
+                .admin(
+                    Requests::header(req, Header::Groups.name())
+                        .split(',')
+                        .any(|g| g.trim() == crate::people::ADMINS),
+                )
+                .done(),
+        )
     }
 
     fn gate(&self) -> Gate {
@@ -86,7 +92,7 @@ impl Forum {
     /// Whether posts go out to the fediverse now.
     fn federating(&self) -> Option<String> {
         self.gate()
-            .open
+            .open()
             .then(|| self.public_host())
             .flatten()
             .map(|h| format!("https://{h}"))

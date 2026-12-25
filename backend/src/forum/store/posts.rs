@@ -59,7 +59,7 @@ impl Store {
                 let have: Option<i64> = db
                     .query_row(
                         "SELECT id FROM posts WHERE remote = ?1",
-                        [remote.note],
+                        [remote.note()],
                         |r| r.get(0),
                     )
                     .optional()?;
@@ -75,12 +75,12 @@ impl Store {
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![
                     topic,
-                    who.name,
+                    who.name(),
                     body,
                     html,
                     at,
-                    remote.map(|r| r.note),
-                    remote.map(|r| r.actor)
+                    remote.map(|r| r.note()),
+                    remote.map(|r| r.actor())
                 ],
             )?;
             let id = tx.last_insert_rowid();

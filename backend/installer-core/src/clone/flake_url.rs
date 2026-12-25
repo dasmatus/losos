@@ -3,8 +3,9 @@
 use alloc::string::{String, ToString};
 
 /// Where the flake is cloned from, as `LOSOS_FLAKE_URL` spells it.
-#[derive(Debug, Clone, Copy)]
-pub struct FlakeUrl<'text>(pub &'text str);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct FlakeUrl<'text>(&'text str);
 
 impl FlakeUrl<'_> {
     /// The host to wait for, or `None` for a local path.

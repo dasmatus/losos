@@ -10,11 +10,16 @@ use crate::vault::HostRecord;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
+/// The host's place in the list, or None when left.
+type Picked = Option<usize>;
+
 /// Which pinned host to open.
+#[derive(losos_fields::Fields)]
+#[fields(get(outcome))]
 pub struct Picker {
-    pub hosts: Vec<HostRecord>,
-    pub index: usize,
-    pub outcome: Option<Option<usize>>,
+    hosts: Vec<HostRecord>,
+    index: usize,
+    outcome: Option<Picked>,
 }
 
 impl Picker {
@@ -40,7 +45,7 @@ impl Picker {
     }
 
     pub fn draw(&self, area: Rect, buf: &mut Buffer, theme: Theme) {
-        let mut p = Painter { buf, theme };
+        let mut p = Painter::new(buf, theme);
         p.fill(area, C::Ground);
         let (logo_w, _) = p.logo(area.x, area.y + 1, LogoSize::Small);
         let w = area.width.saturating_sub(22).max(40);
@@ -55,13 +60,13 @@ impl Picker {
         ];
         for (i, h) in self.hosts.iter().enumerate() {
             let here = i == self.index;
-            let mut url = Span::new(h.url.clone(), if here { C::Accent } else { C::Ink });
-            url.bold = here;
+            let mut url = Span::new(h.url().clone(), if here { C::Accent } else { C::Ink });
+            url.set_bold(here);
             lines.push(Line::new(
                 vec![
                     Span::new(if here { " › " } else { "   " }, C::Accent).bold(),
                     url,
-                    Span::new(format!("  {}", h.kind.word()), C::Faint),
+                    Span::new(format!("  {}", h.kind().word()), C::Faint),
                 ],
                 if here { C::AccentWash } else { C::Ground },
             ));

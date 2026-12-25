@@ -3,8 +3,8 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use losos_edge_path::{
     assemble_with, bracketed_host, candidates, choose_path, cluster_key, cluster_name, dns_label,
-    host_of, on_own_network, parse_described, parse_if_inet6, parse_proc_route, plain_endpoint,
-    plain_http_url, private_v4, Advert, Bans, Chosen, Edge, EdgePath, EdgeStatus, Gateway, Net,
+    host_of, on_own_network, parse_if_inet6, parse_proc_route, plain_endpoint, plain_http_url,
+    private_v4, Advert, Bans, Chosen, Described, Edge, EdgePath, EdgeStatus, Gateway, Net,
     OfficialPeer, PathRule, Source, Tier, MAX_OFFICIALS,
 };
 use tear_pbt::prelude::*;
@@ -141,21 +141,21 @@ fn edge_gen() -> Gen<Edge> {
     gen::tuple((base, extra)).map(|(a, b)| {
         let (name, url, source, official, gateway, tunnel, on_network, tier) = a;
         let (cluster, member, official_cluster) = b;
-        Edge {
-            name,
-            url,
-            source,
-            official,
-            gateway,
-            tunnel,
-            on_network,
-            tier,
-            cluster,
-            member,
-            official_cluster,
-            latency_ms: None,
-            version: None,
-        }
+        Edge::build()
+            .name(name)
+            .url(url)
+            .source(source)
+            .official(official)
+            .gateway(gateway)
+            .tunnel(tunnel)
+            .on_network(on_network)
+            .tier(tier)
+            .cluster(cluster)
+            .member(member)
+            .official_cluster(official_cluster)
+            .latency_ms(None)
+            .version(None)
+            .done()
     })
 }
 
@@ -178,40 +178,40 @@ fn arbitrary_edge_gen() -> Gen<Edge> {
     gen::tuple((base, extra)).map(|(a, b)| {
         let (name, url, source, official, gateway, tunnel, on_network, tier) = a;
         let (cluster, member, official_cluster) = b;
-        Edge {
-            name,
-            url,
-            source,
-            official,
-            gateway,
-            tunnel,
-            on_network,
-            tier,
-            cluster,
-            member,
-            official_cluster,
-            latency_ms: None,
-            version: None,
-        }
+        Edge::build()
+            .name(name)
+            .url(url)
+            .source(source)
+            .official(official)
+            .gateway(gateway)
+            .tunnel(tunnel)
+            .on_network(on_network)
+            .tier(tier)
+            .cluster(cluster)
+            .member(member)
+            .official_cluster(official_cluster)
+            .latency_ms(None)
+            .version(None)
+            .done()
     })
 }
 
 fn blank_edge() -> Edge {
-    Edge {
-        name: "gw".to_string(),
-        url: "http://gw.local".to_string(),
-        source: Source::Lan,
-        official: false,
-        gateway: None,
-        tunnel: Some("gw.local:2333".to_string()),
-        on_network: false,
-        tier: Tier::Secondary,
-        cluster: None,
-        member: None,
-        official_cluster: None,
-        latency_ms: None,
-        version: None,
-    }
+    Edge::build()
+        .name("gw".to_string())
+        .url("http://gw.local".to_string())
+        .source(Source::Lan)
+        .official(false)
+        .gateway(None)
+        .tunnel(Some("gw.local:2333".to_string()))
+        .on_network(false)
+        .tier(Tier::Secondary)
+        .cluster(None)
+        .member(None)
+        .official_cluster(None)
+        .latency_ms(None)
+        .version(None)
+        .done()
 }
 
 fn edge_path_gen() -> Gen<EdgePath> {
@@ -230,22 +230,22 @@ fn edge_path_gen() -> Gen<EdgePath> {
     gen::tuple((base, extra)).map(|(a, b)| {
         let (name, url, source, tunnel, tier) = a;
         let (cluster, member, official_cluster) = b;
-        EdgePath {
-            name,
-            url,
-            source,
-            tunnel,
-            tier,
-            cluster,
-            member,
-            official_cluster,
-        }
+        EdgePath::build()
+            .name(name)
+            .url(url)
+            .source(source)
+            .tunnel(tunnel)
+            .tier(tier)
+            .cluster(cluster)
+            .member(member)
+            .official_cluster(official_cluster)
+            .done()
     })
 }
 
 fn bans_gen() -> Gen<Bans> {
     gen::tuple((gen::vec(url_pool(), 0..=4), gen::vec(cluster_pool(), 0..=3)))
-        .map(|(edges, clusters)| Bans { edges, clusters })
+        .map(|(edges, clusters)| Bans::new(edges, clusters))
 }
 
 #[derive(Clone, Debug, Default)]
@@ -275,20 +275,20 @@ fn rule_gen() -> Gen<RuleGen> {
 }
 
 fn rule_ref(r: &RuleGen) -> PathRule<'_> {
-    PathRule {
-        member_of: r.member_of.as_deref(),
-        current: r.current.as_deref(),
-        hold: r.hold.as_ref(),
-        seed: &r.seed,
-        bans: r.bans.as_ref(),
-    }
+    PathRule::build()
+        .member_of(r.member_of.as_deref())
+        .current(r.current.as_deref())
+        .hold(r.hold.as_ref())
+        .seed(&r.seed)
+        .bans(r.bans.as_ref())
+        .done()
 }
 
 fn unique_by_url(edges: Vec<Edge>) -> Vec<Edge> {
     let mut seen = std::collections::BTreeSet::new();
     let mut out = Vec::new();
     for e in edges {
-        if seen.insert(e.url.clone()) {
+        if seen.insert(e.url().clone()) {
             out.push(e);
         }
     }
@@ -338,14 +338,14 @@ fn advert_gen() -> Gen<Advert> {
     gen::tuple((base, rec)).map(|(a, b)| {
         let (name, host, address, port) = a;
         let (url, tunnel) = b;
-        Advert {
-            name,
-            host,
-            address,
-            port,
-            url,
-            tunnel,
-        }
+        Advert::build()
+            .name(name)
+            .host(host)
+            .address(address)
+            .port(port)
+            .url(url)
+            .tunnel(tunnel)
+            .done()
     })
 }
 
@@ -368,16 +368,10 @@ fn proc_route_line(addr: u32, len: u8) -> (String, u32) {
 }
 
 fn net_gen() -> Gen<Net> {
-    let v4 =
-        gen::tuple((gen::u32_range(0..=u32::MAX), gen::u32_range(0..=32))).map(|(a, len)| Net {
-            addr: IpAddr::V4(Ipv4Addr::from(a)),
-            len: u8::try_from(len).unwrap(),
-        });
-    let v6 =
-        gen::tuple((gen::u128_range(0..=u128::MAX), gen::u32_range(0..=128))).map(|(a, len)| Net {
-            addr: IpAddr::V6(Ipv6Addr::from(a)),
-            len: u8::try_from(len).unwrap(),
-        });
+    let v4 = gen::tuple((gen::u32_range(0..=u32::MAX), gen::u32_range(0..=32)))
+        .map(|(a, len)| Net::new(IpAddr::V4(Ipv4Addr::from(a)), u8::try_from(len).unwrap()));
+    let v6 = gen::tuple((gen::u128_range(0..=u128::MAX), gen::u32_range(0..=128)))
+        .map(|(a, len)| Net::new(IpAddr::V6(Ipv6Addr::from(a)), u8::try_from(len).unwrap()));
     gen::one_of([v4, v6])
 }
 
@@ -420,7 +414,7 @@ fn parse_described_never_panics() {
         any_string(),
         |_cx, s: String| no_panic!(
             "parse_described no panic for arbitrary strings",
-            parse_described(&s)
+            Described::parse_described(&s)
         )
     );
 }
@@ -526,7 +520,7 @@ fn no_panic_tests_include_very_long_and_weird_strings() {
     for s in weird {
         no_panic!(
             "parse_described no panic very long weird",
-            parse_described(&s)
+            Described::parse_described(&s)
         );
         no_panic!("dns_label no panic very long weird", dns_label(&s));
         no_panic!("cluster_name no panic very long weird", cluster_name(&s));
@@ -560,38 +554,38 @@ fn parse_described_outputs_respect_documented_shape() {
         "parse_described_outputs_respect_documented_shape",
         any_string(),
         |_cx, body: String| {
-            if let Some(d) = parse_described(&body) {
-                if let Some(c) = &d.cluster {
+            if let Some(d) = Described::parse_described(&body) {
+                if let Some(c) = d.cluster() {
                     prop_assert!(dns_label(c), "parse_described cluster is dns label");
                 }
-                if let Some(m) = &d.member {
+                if let Some(m) = d.member() {
                     prop_assert!(dns_label(m), "parse_described member is dns label");
                 }
-                if let Some(o) = &d.official_cluster {
+                if let Some(o) = d.official_cluster() {
                     prop_assert!(
                         dns_label(o),
                         "parse_described official cluster is dns label"
                     );
                 }
                 prop_assert!(
-                    d.officials.len() <= MAX_OFFICIALS,
+                    d.officials().len() <= MAX_OFFICIALS,
                     "parse_described officials capped at max"
                 );
-                for p in &d.officials {
+                for p in d.officials() {
                     prop_assert!(
-                        dns_label(&p.cluster),
+                        dns_label(p.cluster()),
                         "parse_described official peer cluster is dns label"
                     );
                     prop_assert!(
-                        plain_http_url(&p.url),
+                        plain_http_url(p.url()),
                         "parse_described official peer url is plain http url"
                     );
                     prop_assert!(
-                        !p.url.ends_with('/'),
+                        !p.url().ends_with('/'),
                         "parse_described official peer url has no trailing slash"
                     );
                     prop_assert!(
-                        plain_endpoint(&p.tunnel),
+                        plain_endpoint(p.tunnel()),
                         "parse_described official peer tunnel is plain endpoint"
                     );
                 }
@@ -662,8 +656,8 @@ fn cluster_key_without_cluster_uses_bracketed_host_that_cluster_name_accepts() {
         urls,
         |_cx, url: String| {
             let mut e = blank_edge();
-            e.url = url;
-            e.cluster = None;
+            e.set_url(url);
+            e.set_cluster(None);
             let key = cluster_key(&e);
             prop_assert!(
                 cluster_name(&key),
@@ -923,11 +917,11 @@ fn parse_proc_route_generated_v4_lines_match_std_net_and_contains() {
             prop_assert_eq!(parsed.len(), 1, "parse_proc_route emits one valid line");
             let net = parsed[0];
             prop_assert_eq!(
-                net.addr,
+                net.addr(),
                 IpAddr::V4(Ipv4Addr::from(network)),
                 "parse_proc_route destination matches std net ipv4"
             );
-            prop_assert_eq!(net.len, len, "parse_proc_route prefix length from mask");
+            prop_assert_eq!(net.bits(), len, "parse_proc_route prefix length from mask");
             prop_assert!(
                 net.contains(IpAddr::V4(Ipv4Addr::from(network))),
                 "Net contains network base address"
@@ -961,11 +955,11 @@ fn parse_if_inet6_generated_lines_match_std_net_and_contains() {
             prop_assert_eq!(parsed.len(), 1, "parse_if_inet6 emits one valid line");
             let net = parsed[0];
             prop_assert_eq!(
-                net.addr,
+                net.addr(),
                 IpAddr::V6(Ipv6Addr::from(addr)),
                 "parse_if_inet6 address matches std net ipv6"
             );
-            prop_assert_eq!(net.len, len, "parse_if_inet6 prefix length");
+            prop_assert_eq!(net.bits(), len, "parse_if_inet6 prefix length");
             prop_assert!(
                 net.contains(IpAddr::V6(Ipv6Addr::from(addr))),
                 "Net v6 contains generated base address"
@@ -986,10 +980,7 @@ fn net_contains_respects_length_limits_and_base_address() {
         generated,
         |_cx, (raw, len): (u32, u32)| {
             let ip = IpAddr::V4(Ipv4Addr::from(raw));
-            let net = Net {
-                addr: ip,
-                len: u8::try_from(len).unwrap(),
-            };
+            let net = Net::new(ip, u8::try_from(len).unwrap());
             if len <= 32 {
                 prop_assert!(net.contains(ip), "Net v4 contains base when len in range");
             } else {
@@ -1039,7 +1030,7 @@ fn on_own_network_matches_containment_and_private_for_full_v4_prefix() {
         |_cx, raw: u32| {
             let ip = Ipv4Addr::from(raw);
             let addr = IpAddr::V4(ip);
-            let net = Net { addr, len: 32 };
+            let net = Net::new(addr, 32);
             prop_assert_eq!(
                 on_own_network(&[addr], &[net]),
                 private_v4(ip),
@@ -1056,7 +1047,7 @@ fn on_own_network_matches_containment_for_full_v6_prefix() {
         gen::u128_range(0..=u128::MAX),
         |_cx, raw: u128| {
             let addr = IpAddr::V6(Ipv6Addr::from(raw));
-            let net = Net { addr, len: 128 };
+            let net = Net::new(addr, 128);
             prop_assert!(
                 on_own_network(&[addr], &[net]),
                 "on_own_network v6 full prefix true when contained"
@@ -1068,7 +1059,7 @@ fn on_own_network_matches_containment_for_full_v6_prefix() {
 #[tear_pbt::test]
 fn on_own_network_structural_contract() {
     let addr = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 4));
-    let net = Net { addr, len: 24 };
+    let net = Net::new(addr, 24);
     prop_assert!(
         !on_own_network(&[], &[net]),
         "on_own_network empty addrs false"
@@ -1094,7 +1085,7 @@ fn on_own_network_generated_private_v4_with_generated_containing_net() {
         private_v4_gen(),
         |_cx, ip: Ipv4Addr| {
             let addr = IpAddr::V4(ip);
-            let net = Net { addr, len: 32 };
+            let net = Net::new(addr, 32);
             prop_assert!(private_v4(ip), "generated private v4 satisfies private_v4");
             prop_assert!(
                 on_own_network(&[addr], &[net]),
@@ -1114,9 +1105,9 @@ fn choose_path_result_is_an_input_edge() {
             owned.hold = None;
             let rule = rule_ref(&owned);
             let chosen = choose_path(&edges, &rule);
-            if let Some(p) = chosen.path {
+            if let Some(p) = chosen.path() {
                 prop_assert!(
-                    edges.iter().any(|e| EdgePath::of(e) == p),
+                    edges.iter().any(|e| EdgePath::of(e) == *p),
                     "choose_path result if any is one of input edges"
                 );
             }
@@ -1203,13 +1194,13 @@ fn choose_path_banned_edge_never_chosen() {
             let bans = owned.bans.clone().unwrap_or_default();
             let rule = rule_ref(&owned);
             let chosen = choose_path(&edges, &rule);
-            if let Some(p) = chosen.path {
+            if let Some(p) = chosen.path() {
                 prop_assert!(
-                    !bans.banned(&p.url, p.official_cluster.as_deref()),
+                    !bans.banned(p.url(), p.official_cluster().as_deref()),
                     "choose_path banned edge never chosen"
                 );
                 prop_assert!(
-                    !bans.banned(&p.url, None),
+                    !bans.banned(p.url(), None),
                     "choose_path banned edge url never chosen"
                 );
             }
@@ -1224,15 +1215,12 @@ fn choose_path_every_input_edge_banned_yields_no_path() {
         gen::vec(edge_gen(), 0..=8),
         |_cx, edges: Vec<Edge>| {
             let mut owned = RuleGen::default();
-            let bans = Bans {
-                edges: edges.iter().map(|e| e.url.clone()).collect(),
-                clusters: Vec::new(),
-            };
+            let bans = Bans::new(edges.iter().map(|e| e.url().clone()).collect(), Vec::new());
             owned.bans = Some(bans);
             let rule = rule_ref(&owned);
             let chosen = choose_path(&edges, &rule);
             prop_assert!(
-                chosen.path.is_none(),
+                chosen.path().is_none(),
                 "choose_path all input edges banned yields no path"
             );
         }
@@ -1246,22 +1234,19 @@ fn choose_path_banned_cluster_never_chosen() {
         gen::vec(edge_gen(), 0..=8),
         |_cx, mut edges: Vec<Edge>| {
             for e in &mut edges {
-                e.tier = Tier::Tertiary;
-                e.official = true;
-                e.official_cluster = Some("o0".to_string());
-                e.tunnel = Some("a:1".to_string());
+                e.set_tier(Tier::Tertiary);
+                e.set_official(true);
+                e.set_official_cluster(Some("o0".to_string()));
+                e.set_tunnel(Some("a:1".to_string()));
             }
             let owned = RuleGen {
-                bans: Some(Bans {
-                    edges: Vec::new(),
-                    clusters: vec!["o0".to_string()],
-                }),
+                bans: Some(Bans::new(Vec::new(), vec!["o0".to_string()])),
                 ..RuleGen::default()
             };
             let rule = rule_ref(&owned);
             let chosen = choose_path(&edges, &rule);
             prop_assert!(
-                chosen.path.is_none(),
+                chosen.path().is_none(),
                 "choose_path banned cluster yields no path"
             );
         }
@@ -1297,8 +1282,8 @@ fn choose_path_hold_returns_held_edge_while_gone() {
             let rule = rule_ref(&owned);
             let chosen = choose_path(&[], &rule);
             prop_assert_eq!(
-                chosen.path,
-                Some(held),
+                chosen.path(),
+                &Some(held),
                 "choose_path hold keeps dialling held edge while gone"
             );
         }
@@ -1319,7 +1304,7 @@ fn candidates_dedups_by_registrar_url_in_order_seen() {
                     expected.push(url);
                 }
             }
-            let got: Vec<String> = out.iter().map(|e| e.url.clone()).collect();
+            let got: Vec<String> = out.iter().map(|e| e.url().clone()).collect();
             prop_assert_eq!(
                 got,
                 expected,
@@ -1340,9 +1325,9 @@ fn assemble_with_includes_every_answered_lan_advert_after_candidates_dedup() {
         gen::vec(advert_gen(), 0..=8),
         |_cx, adverts: Vec<Advert>| {
             let expected = candidates(&adverts);
-            let expected_urls: Vec<String> = expected.iter().map(|e| e.url.clone()).collect();
+            let expected_urls: Vec<String> = expected.iter().map(|e| e.url().clone()).collect();
             let status = assemble_with(Some(&adverts), None, None, |_| true, |_| None, |_| None, 0);
-            let got: Vec<String> = status.edges.iter().map(|e| e.url.clone()).collect();
+            let got: Vec<String> = status.edges().iter().map(|e| e.url().clone()).collect();
             prop_assert_eq!(
                 got,
                 expected_urls,
@@ -1353,8 +1338,8 @@ fn assemble_with_includes_every_answered_lan_advert_after_candidates_dedup() {
                 "assemble_with no duplicate urls"
             );
             prop_assert_eq!(
-                status.reachable,
-                !status.edges.is_empty(),
+                status.reachable(),
+                !status.edges().is_empty(),
                 "assemble_with reachable derived from edges"
             );
         }
@@ -1381,7 +1366,7 @@ fn assemble_with_configured_url_added_once_when_answered_and_not_duplicate() {
         generated,
         |_cx, (adverts, configured, tunnel): (Vec<Advert>, String, Option<String>)| {
             let lan = candidates(&adverts);
-            let mut expected_urls: Vec<String> = lan.iter().map(|e| e.url.clone()).collect();
+            let mut expected_urls: Vec<String> = lan.iter().map(|e| e.url().clone()).collect();
             let mut trimmed_configured = configured.trim().to_string();
             while trimmed_configured.ends_with('/') {
                 trimmed_configured.pop();
@@ -1400,7 +1385,7 @@ fn assemble_with_configured_url_added_once_when_answered_and_not_duplicate() {
                 |_| None,
                 0,
             );
-            let got: Vec<String> = status.edges.iter().map(|e| e.url.clone()).collect();
+            let got: Vec<String> = status.edges().iter().map(|e| e.url().clone()).collect();
             prop_assert_eq!(
                 got,
                 expected_urls,
@@ -1417,16 +1402,20 @@ fn assemble_with_configured_url_added_once_when_answered_and_not_duplicate() {
 #[tear_pbt::test]
 fn assemble_with_listed_officials_are_added_without_duplicates_and_capped() {
     let peers: Vec<OfficialPeer> = (0..(MAX_OFFICIALS + 5))
-        .map(|i| OfficialPeer {
-            cluster: "c0".to_string(),
-            url: format!("http://p{i}"),
-            tunnel: format!("p{i}:1"),
+        .map(|i| {
+            OfficialPeer::build()
+                .cluster("c0".to_string())
+                .url(format!("http://p{i}"))
+                .tunnel(format!("p{i}:1"))
+                .done()
         })
-        .chain(std::iter::once(OfficialPeer {
-            cluster: "c0".to_string(),
-            url: "http://a".to_string(),
-            tunnel: "a:1".to_string(),
-        }))
+        .chain(std::iter::once(
+            OfficialPeer::build()
+                .cluster("c0".to_string())
+                .url("http://a".to_string())
+                .tunnel("a:1".to_string())
+                .done(),
+        ))
         .collect();
     let status = assemble_with(
         None,
@@ -1443,7 +1432,7 @@ fn assemble_with_listed_officials_are_added_without_duplicates_and_capped() {
         |_| None,
         0,
     );
-    let got: Vec<String> = status.edges.iter().map(|e| e.url.clone()).collect();
+    let got: Vec<String> = status.edges().iter().map(|e| e.url().clone()).collect();
     prop_assert!(
         got.iter().collect::<std::collections::BTreeSet<_>>().len() == got.len(),
         "assemble_with listed officials no duplicate urls"
@@ -1462,13 +1451,13 @@ struct DescribedPeers;
 
 impl DescribedPeers {
     fn into_described(officials: Vec<OfficialPeer>) -> losos_edge_path::Described {
-        losos_edge_path::Described {
-            gateway: false,
-            cluster: None,
-            member: None,
-            official_cluster: None,
-            officials,
-        }
+        losos_edge_path::Described::build()
+            .gateway(false)
+            .cluster(None)
+            .member(None)
+            .official_cluster(None)
+            .officials(officials)
+            .done()
     }
 }
 

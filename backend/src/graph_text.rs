@@ -29,21 +29,16 @@ impl GraphText {
     pub fn catalogue() -> Catalogue {
         let operations = GraphText::operations();
         Catalogue::load(|field| {
-            operations.get(field).map(|found| Operation {
-                reads: found.reads,
-                document: found.document.clone(),
-                arguments: found.arguments.clone(),
+            operations.get(field).map(|found| {
+                Operation::build()
+                    .reads(found.reads())
+                    .document(found.document().clone())
+                    .arguments(found.arguments().clone())
+                    .done()
             })
         })
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::GraphText;
-
-    #[test]
-    fn a_field_has_its_whole_operation() {
-        assert!(GraphText::operations().get("tagView").is_some());
-    }
-}
+mod tests;

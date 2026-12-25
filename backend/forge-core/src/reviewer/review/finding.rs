@@ -6,11 +6,12 @@ use alloc::vec::Vec;
 use crate::reviewer::patch::Piece;
 
 /// A finding the model wrote, before it is checked.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(text))]
 pub(super) struct Finding {
-    pub(super) line: u32,
-    pub(super) quote: Option<String>,
-    pub(super) text: String,
+    line: u32,
+    quote: Option<String>,
+    text: String,
 }
 
 impl Finding {
@@ -91,7 +92,7 @@ impl Finding {
             let Some(quote) = f.quote.as_deref().map(Self::squeeze) else {
                 continue;
             };
-            let code = Self::squeeze(&line.text);
+            let code = Self::squeeze(line.text());
             if quote.chars().count() < 4.min(code.chars().count()) || !code.contains(&quote) {
                 continue;
             }

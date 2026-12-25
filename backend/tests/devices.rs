@@ -9,6 +9,9 @@
 //! is made for the owner's account and replaces one of the same name, and a
 //! box without LosOS Repos, or with one still starting, says so.
 
+#[path = "devices/backups.rs"]
+mod backups;
+
 use losos_ctl::devices::{GitOff, GIT_SCOPES};
 use losos_ctl::fake::FakeLosos;
 use losos_ctl::losos::{cmd_device_backups, cmd_device_cloud, cmd_device_git};
@@ -20,8 +23,8 @@ const CREATE: &str = "adminTokenCreate notshared";
 
 fn cloud_box() -> FakeLosos {
     let mut f = FakeLosos::new();
-    f.state.claimed = true;
-    f.cloud_answers.push_back((
+    f.state_mut().set_claimed(true);
+    f.cloud_answers_mut().push_back((
         200,
         br#"{"ocs":{"meta":{"status":"ok"},"data":{"apppassword":"AbCd-EfGh-1234"}}}"#.to_vec(),
     ));
@@ -30,8 +33,8 @@ fn cloud_box() -> FakeLosos {
 
 fn git_box() -> FakeLosos {
     let mut f = FakeLosos::new().with_config_repo();
-    f.state.claimed = true;
-    f.git_routes.insert(
+    f.state_mut().set_claimed(true);
+    f.git_routes_mut().insert(
         CREATE.to_string(),
         (
             201,
@@ -49,7 +52,7 @@ fn the_cloud_answer_has_everything_a_computer_needs_to_mount_the_files() {
     assert_eq!(out["user"], "notshared");
     assert_eq!(out["appPassword"], "AbCd-EfGh-1234");
     assert_eq!(out["path"], "/remote.php/dav/files/notshared/");
-    assert_eq!(f.cloud_calls, vec!["mint notshared LosOS on laptop"]);
+    assert_eq!(*f.cloud_calls(), vec!["mint notshared LosOS on laptop"]);
 }
 
 #[test]
@@ -57,13 +60,13 @@ fn a_wrong_password_makes_no_cloud_credential() {
     let mut f = cloud_box();
     let err = cmd_device_cloud(&mut f, false, "laptop").unwrap_err();
     assert!(err.downcast_ref::<WrongPassword>().is_some(), "{err:#}");
-    assert_eq!(f.cloud_calls, [] as [std::string::String; 0]);
+    assert_eq!(*f.cloud_calls(), [] as [std::string::String; 0]);
 }
 
 #[test]
 fn a_cloud_that_is_down_is_not_a_wrong_password() {
     let mut f = cloud_box();
-    f.cloud_answers.clear();
+    f.cloud_answers_mut().clear();
     let err = cmd_device_cloud(&mut f, true, "laptop").unwrap_err();
     assert!(err.downcast_ref::<NotReady>().is_some(), "{err:#}");
 }
@@ -73,7 +76,7 @@ fn a_bad_device_name_is_refused_before_anything_is_asked() {
     let mut f = cloud_box();
     assert!(cmd_device_cloud(&mut f, true, "a/b").is_err());
     assert!(cmd_device_cloud(&mut f, true, "").is_err());
-    assert_eq!(f.cloud_calls, [] as [std::string::String; 0]);
+    assert_eq!(*f.cloud_calls(), [] as [std::string::String; 0]);
 }
 
 #[test]
@@ -84,7 +87,7 @@ fn the_git_token_is_made_for_the_owners_account() {
     assert_eq!(out["token"], "9f8e7d6c5b4a");
     assert_eq!(out["path"], "/repos/");
     assert_eq!(
-        f.git_calls,
+        *f.git_calls(),
         vec![
             "adminAccountEnsure notshared".to_string(),
             CREATE.to_string()
@@ -104,7 +107,7 @@ fn the_git_token_is_made_for_the_owners_account() {
 fn a_bad_device_name_never_reaches_losos_repos() {
     let mut f = git_box();
     assert!(cmd_device_git(&mut f, true, "a/b").is_err());
-    assert_eq!(f.git_calls, [] as [std::string::String; 0]);
+    assert_eq!(*f.git_calls(), [] as [std::string::String; 0]);
 }
 
 #[test]
@@ -112,7 +115,7 @@ fn a_wrong_password_never_reaches_losos_repos() {
     let mut f = git_box();
     let err = cmd_device_git(&mut f, false, "laptop").unwrap_err();
     assert!(err.downcast_ref::<WrongPassword>().is_some(), "{err:#}");
-    assert_eq!(f.git_calls, [] as [std::string::String; 0]);
+    assert_eq!(*f.git_calls(), [] as [std::string::String; 0]);
 }
 
 #[test]
@@ -125,7 +128,7 @@ fn a_box_without_losos_repos_says_so() {
 #[test]
 fn losos_repos_that_is_not_up_is_not_now() {
     let mut f = git_box();
-    f.git_routes.clear();
+    f.git_routes_mut().clear();
     let err = cmd_device_git(&mut f, true, "laptop").unwrap_err();
     assert!(err.downcast_ref::<NotReady>().is_some(), "{err:#}");
 }
@@ -133,7 +136,7 @@ fn losos_repos_that_is_not_up_is_not_now() {
 #[test]
 fn a_refused_token_is_not_now_rather_than_wrong() {
     let mut f = git_box();
-    f.git_routes.insert(
+    f.git_routes_mut().insert(
         CREATE.to_string(),
         (
             500,
@@ -145,17 +148,17 @@ fn a_refused_token_is_not_now_rather_than_wrong() {
 }
 
 fn person(name: &str, groups: &[&str]) -> Person {
-    Person {
-        name: name.to_string(),
-        display_name: String::new(),
-        groups: groups.iter().map(ToString::to_string).collect(),
-    }
+    Person::build()
+        .name(name.to_string())
+        .display_name(String::new())
+        .groups(groups.iter().map(ToString::to_string).collect())
+        .done()
 }
 
 #[test]
 fn the_owners_backups_get_both_credentials_of_the_owners_accounts() {
     let mut f = git_box();
-    f.cloud_answers = cloud_box().cloud_answers;
+    f.set_cloud_answers(cloud_box().cloud_answers().clone());
     let out = cmd_device_backups(&mut f, &person("matus", &[OWNER]), "laptop").unwrap();
     assert_eq!(out["cloud"]["user"], "notshared");
     assert_eq!(out["cloud"]["appPassword"], "AbCd-EfGh-1234");
@@ -163,24 +166,25 @@ fn the_owners_backups_get_both_credentials_of_the_owners_accounts() {
     assert_eq!(out["repos"]["token"], "9f8e7d6c5b4a");
     assert!(out.get("problems").is_none(), "{out}");
     // The owner's cloud account is always there: no arrival.
-    assert_eq!(f.cloud_calls, vec!["mint notshared LosOS on laptop"]);
+    assert_eq!(*f.cloud_calls(), vec!["mint notshared LosOS on laptop"]);
     assert!(
-        f.git_calls.contains(&CREATE.to_string()),
+        f.git_calls().contains(&CREATE.to_string()),
         "{:?}",
-        f.git_calls
+        f.git_calls()
     );
 }
 
 #[test]
 fn someone_elses_backups_get_their_own_accounts() {
     let mut f = git_box();
-    f.cloud_answers.push_back((200, b"{}".to_vec()));
-    f.cloud_answers.extend(cloud_box().cloud_answers);
-    f.git_routes.insert(
+    f.cloud_answers_mut().push_back((200, b"{}".to_vec()));
+    f.cloud_answers_mut()
+        .extend(cloud_box().cloud_answers().clone());
+    f.git_routes_mut().insert(
         "adminAccountEnsure ada".to_string(),
         (200, r#"{"login":"ada"}"#.to_string()),
     );
-    f.git_routes.insert(
+    f.git_routes_mut().insert(
         "adminTokenCreate ada".to_string(),
         (
             201,
@@ -192,27 +196,8 @@ fn someone_elses_backups_get_their_own_accounts() {
     assert_eq!(out["repos"]["user"], "ada");
     assert_eq!(out["repos"]["token"], "ada-token");
     assert_eq!(
-        f.cloud_calls,
+        *f.cloud_calls(),
         vec!["arrive ada", "mint ada LosOS on laptop"]
     );
-    assert!(!f.git_calls.contains(&CREATE.to_string()));
-}
-
-#[test]
-fn backups_on_a_box_without_losos_repos_get_the_cloud_alone() {
-    let mut f = cloud_box();
-    let out = cmd_device_backups(&mut f, &person("matus", &[OWNER]), "laptop").unwrap();
-    assert_eq!(out["cloud"]["user"], "notshared");
-    assert!(out["repos"].is_null());
-    assert_eq!(out["reposOff"], true);
-}
-
-#[test]
-fn backups_with_neither_app_up_are_not_now() {
-    let mut f = FakeLosos::new().with_config_repo();
-    f.state.claimed = true;
-    let err = cmd_device_backups(&mut f, &person("matus", &[OWNER]), "laptop").unwrap_err();
-    assert!(err.downcast_ref::<NotReady>().is_some(), "{err:#}");
-    let err = cmd_device_backups(&mut f, &person("matus", &[OWNER]), "../x").unwrap_err();
-    assert!(err.downcast_ref::<NotReady>().is_none(), "{err:#}");
+    assert!(!f.git_calls().contains(&CREATE.to_string()));
 }

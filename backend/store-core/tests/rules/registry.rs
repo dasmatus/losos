@@ -45,13 +45,13 @@ fn the_integration_registry_keeps_local_and_self_hosted_mcps_only() {
         "Track issues and projects.".into(),
     );
     let items = Registry::items(body, &descriptions);
-    let ids: Vec<_> = items.iter().map(|i| i.id.as_str()).collect();
+    let ids: Vec<_> = items.iter().map(|i| i.id().as_str()).collect();
     assert_eq!(
         ids,
         ["mcp:openchamber:own-notes", "mcp:openchamber:own-service"]
     );
-    assert_eq!(items[0].install_ref, "local:npx own-notes");
-    assert_eq!(items[1].install_ref, "http://127.0.0.1:8787/mcp");
+    assert_eq!(*items[0].install_ref(), "local:npx own-notes");
+    assert_eq!(*items[1].install_ref(), "http://127.0.0.1:8787/mcp");
 }
 
 #[test]
@@ -110,9 +110,9 @@ fn a_local_command_and_a_loopback_http_mcp_are_kept() {
     assert_eq!(items.len(), 2);
     assert!(items
         .iter()
-        .any(|i| i.install_ref == "local:npx local-notes"));
+        .any(|i| *i.install_ref() == "local:npx local-notes"));
     assert!(items
         .iter()
-        .any(|i| i.install_ref == "http://127.0.0.1:8787/mcp"));
-    assert!(items.iter().all(|i| i.id != "mcp:openchamber:notion"));
+        .any(|i| *i.install_ref() == "http://127.0.0.1:8787/mcp"));
+    assert!(items.iter().all(|i| *i.id() != "mcp:openchamber:notion"));
 }

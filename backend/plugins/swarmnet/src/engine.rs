@@ -8,8 +8,9 @@ use losos_plugin::http;
 use serde_json::Value;
 
 /// One account's daemon.
-#[derive(Debug, Clone, Copy)]
-pub struct Engine(pub Account);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(account), new)]
+pub struct Engine(Account);
 
 impl Engine {
     fn get(self, path: &str) -> Result<Value, String> {

@@ -19,23 +19,24 @@ impl OauthRoute {
             return Self::problem(Problem::InvalidRequest);
         };
         let fields = form.into_inner();
-        let client = fields.client_id.unwrap_or_default();
+        let client = fields.client_id().clone().unwrap_or_default();
         let at = host.clone();
-        let started =
-            Self::run(move || oauth.authorize(&client, fields.scope.as_deref(), &at, Asked::now()))
-                .await;
+        let started = Self::run(move || {
+            oauth.authorize(&client, fields.scope().as_deref(), &at, Asked::now())
+        })
+        .await;
         match started {
             Ok(started) => {
                 let page = format!("https://{host}/auth/device");
                 Self::json(
                     200,
                     &json!({
-                        "device_code": started.device_code,
-                        "user_code": started.user_code,
+                        "device_code": started.device_code(),
+                        "user_code": started.user_code(),
                         "verification_uri": page,
-                        "verification_uri_complete": format!("{page}?user_code={}", started.user_code),
-                        "expires_in": started.expires_in,
-                        "interval": started.interval,
+                        "verification_uri_complete": format!("{page}?user_code={}", started.user_code()),
+                        "expires_in": started.expires_in(),
+                        "interval": started.interval(),
                     }),
                 )
             }
@@ -43,14 +44,14 @@ impl OauthRoute {
         }
     }
 
-    fn issued(issued: Issued) -> HttpResponse {
+    fn issued(issued: &Issued) -> HttpResponse {
         let mut body = json!({
-            "access_token": issued.access_token,
+            "access_token": issued.access_token(),
             "token_type": "bearer",
-            "expires_in": issued.expires_in,
-            "scope": issued.scope,
+            "expires_in": issued.expires_in(),
+            "scope": issued.scope(),
         });
-        if let (Some(refresh), Some(map)) = (issued.refresh_token, body.as_object_mut()) {
+        if let (Some(refresh), Some(map)) = (issued.refresh_token().clone(), body.as_object_mut()) {
             map.insert("refresh_token".to_owned(), Value::String(refresh));
         }
         Self::json(200, &body)
@@ -63,12 +64,12 @@ impl OauthRoute {
     ) -> HttpResponse {
         let host = Self::host(&req).unwrap_or_default();
         let fields = form.into_inner();
-        let client = fields.client_id.unwrap_or_default();
-        let grant = fields.grant_type.as_deref().and_then(GrantType::parse);
+        let client = fields.client_id().clone().unwrap_or_default();
+        let grant = fields.grant_type().as_deref().and_then(GrantType::parse);
         let shown = match grant {
-            Some(GrantType::DeviceCode) => fields.device_code,
-            Some(GrantType::RefreshToken) => fields.refresh_token,
-            Some(GrantType::Exchange) => fields.subject_token,
+            Some(GrantType::DeviceCode) => fields.device_code().clone(),
+            Some(GrantType::RefreshToken) => fields.refresh_token().clone(),
+            Some(GrantType::Exchange) => fields.subject_token().clone(),
             None => None,
         };
         let answer = match (grant, shown) {
@@ -84,7 +85,7 @@ impl OauthRoute {
             (Some(_), None) => Err(Problem::InvalidRequest),
             (None, _) => Err(Problem::UnsupportedGrantType),
         };
-        answer.map_or_else(Self::problem, Self::issued)
+        answer.map_or_else(Self::problem, |issued| Self::issued(&issued))
     }
 
     pub(super) async fn revocation(
@@ -92,7 +93,8 @@ impl OauthRoute {
         oauth: web::Data<Oauth>,
     ) -> HttpResponse {
         let fields = form.into_inner();
-        let (Some(client), Some(token)) = (fields.client_id, fields.token) else {
+        let (Some(client), Some(token)) = (fields.client_id().clone(), fields.token().clone())
+        else {
             return Self::problem(Problem::InvalidRequest);
         };
         match Self::run(move || oauth.revoke(&client, &token)).await {
@@ -112,7 +114,7 @@ impl OauthRoute {
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned);
         let host = Self::host(&req).unwrap_or_default();
-        let token = form.into_inner().token.unwrap_or_default();
+        let token = form.into_inner().token().clone().unwrap_or_default();
         let answer =
             Self::run(move || oauth.introspect(header.as_deref(), &token, &host, Asked::now()))
                 .await;

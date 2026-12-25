@@ -1,20 +1,20 @@
 use super::*;
 
 fn opts() -> DomainsOpts {
-    DomainsOpts {
-        state_file: String::new(),
-        zone: "boxes.losos.cfd".to_string(),
-        zone_file: String::new(),
-        nameservers: vec![
+    DomainsOpts::build()
+        .state_file(String::new())
+        .zone("boxes.losos.cfd".to_string())
+        .zone_file(String::new())
+        .nameservers(vec![
             "ns1.boxes.losos.cfd".to_string(),
             "ns.other.example".to_string(),
-        ],
-        hostmaster: "hostmaster.boxes.losos.cfd".to_string(),
-        ipv4: vec!["203.0.113.7".parse().unwrap()],
-        ipv6: vec!["2001:db8::7".parse().unwrap()],
-        doh_url: String::new(),
-        public_domain: "losos.cfd".to_string(),
-    }
+        ])
+        .hostmaster("hostmaster.boxes.losos.cfd".to_string())
+        .ipv4(vec!["203.0.113.7".parse().unwrap()])
+        .ipv6(vec!["2001:db8::7".parse().unwrap()])
+        .doh_url(String::new())
+        .public_domain("losos.cfd".to_string())
+        .done()
 }
 
 #[test]
@@ -105,11 +105,11 @@ fn a_box_that_ends_tls_itself_gets_no_https_record() {
 fn an_unchanged_zone_is_not_rewritten_and_a_changed_one_gets_a_larger_serial() {
     let o = opts();
     let mut names = ZoneNames::default();
-    names.add_fqdn("a.boxes.losos.cfd", &o.zone);
+    names.add_fqdn("a.boxes.losos.cfd", o.zone());
     let first = next_zone(&o, &names, None, 1000).unwrap();
     assert_eq!(serial_of(&first), Some(1000));
     assert_eq!(next_zone(&o, &names, Some(&first), 5000), None);
-    names.add_fqdn("b.boxes.losos.cfd", &o.zone);
+    names.add_fqdn("b.boxes.losos.cfd", o.zone());
     // Clock behind the old serial (two changes in one second, or a clock
     // step back): still strictly larger.
     let second = next_zone(&o, &names, Some(&first), 900).unwrap();

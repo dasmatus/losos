@@ -12,10 +12,11 @@ use losos_forge_core::access::Refusal;
 /// Why a request gets no answer it wanted: the status and one sentence,
 /// as `{"message": "..."}`. A 401 carries the challenge git answers by
 /// asking its credential helper.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(message), copy(status))]
 pub struct Fail {
-    pub status: StatusCode,
-    pub message: String,
+    status: StatusCode,
+    message: String,
 }
 
 impl Fail {
@@ -61,9 +62,9 @@ impl actix_web::ResponseError for Fail {
 impl From<Refusal> for Fail {
     fn from(refusal: Refusal) -> Fail {
         Fail {
-            status: StatusCode::from_u16(refusal.status)
+            status: StatusCode::from_u16(refusal.status())
                 .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
-            message: refusal.message,
+            message: refusal.message().clone(),
         }
     }
 }
@@ -71,7 +72,7 @@ impl From<Refusal> for Fail {
 impl From<anyhow::Error> for Fail {
     fn from(error: anyhow::Error) -> Fail {
         if let Some(exists) = error.downcast_ref::<super::db::Exists>() {
-            return Refusal::taken(&exists.0).into();
+            return Refusal::taken(exists.value()).into();
         }
         tracing::error!(error = ?error, "LosOS Repos could not answer");
         Refusal::broken().into()
@@ -107,27 +108,4 @@ impl Challenge {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use actix_web::middleware::from_fn;
-    use actix_web::test::{call_service, init_service, TestRequest};
-    use actix_web::{web, App};
-
-    #[actix_web::test]
-    async fn git_is_challenged_and_a_page_is_not() {
-        let refuse = || async { Err::<HttpResponse, Fail>(Fail::unauthorized("Sign in.")) };
-        let app = App::new()
-            .route("/", web::get().to(refuse))
-            .wrap(from_fn(Challenge::for_programs));
-        let app = init_service(app).await;
-        let git = call_service(&app, TestRequest::get().uri("/").to_request()).await;
-        assert_eq!(git.status(), StatusCode::UNAUTHORIZED);
-        assert!(git.headers().contains_key(header::WWW_AUTHENTICATE));
-        let page = TestRequest::get()
-            .uri("/")
-            .insert_header(("sec-fetch-mode", "cors"));
-        let page = call_service(&app, page.to_request()).await;
-        assert_eq!(page.status(), StatusCode::UNAUTHORIZED);
-        assert!(!page.headers().contains_key(header::WWW_AUTHENTICATE));
-    }
-}
+mod tests;

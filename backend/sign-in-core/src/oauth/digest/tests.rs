@@ -31,12 +31,12 @@ fn a_sha256_digest_matches_its_secret_only() {
 #[test]
 fn a_pbkdf2_digest_is_handed_on_as_kept() {
     let digest = Digest::parse("$pbkdf2-sha512$1000$./8$AAE").expect("crypt");
-    let kept = Stretched {
-        wide: true,
-        rounds: NonZeroU32::new(1000).expect("rounds"),
-        salt: &[0xfb, 0xff],
-        hash: &[0, 1],
-    };
+    let kept = Stretched::build()
+        .wide(true)
+        .rounds(NonZeroU32::new(1000).expect("rounds"))
+        .salt(&[0xfb, 0xff])
+        .hash(&[0, 1])
+        .done();
     assert!(digest.matches("hunter22", &Expecting(kept)));
     assert!(!digest.matches("hunter23", &Expecting(kept)));
 }

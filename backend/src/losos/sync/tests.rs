@@ -18,10 +18,14 @@ fn a_box_with_a_push_ahead_says_so_and_is_free_until_it_ends() {
     let mut appliance = FakeLosos::new().with_config_repo();
     let sync = decided(&mut appliance).unwrap();
     assert!(sync.has_a_push());
-    assert!(appliance.pushed.is_empty(), "deciding pushes nothing");
+    assert!(appliance.pushed().is_empty(), "deciding pushes nothing");
     let report = appliance.load_sync_report().unwrap().unwrap();
-    assert_eq!(report.state, losos_states::State::Waiting);
-    assert!(report.detail.contains("being copied"), "{}", report.detail);
+    assert_eq!(*report.state(), losos_states::State::Waiting);
+    assert!(
+        report.detail().contains("being copied"),
+        "{}",
+        report.detail()
+    );
 
     // An Apply in between is neither lost nor in the way.
     cmd_apply(&mut appliance, "{ losos.hostName = \"box2\"; }").unwrap();
@@ -40,5 +44,5 @@ fn a_box_in_step_has_nothing_to_push() {
     assert!(!sync.has_a_push());
     let out = sync.push(&mut appliance).finish(&mut appliance).unwrap();
     assert_eq!(out["sync"]["state"], "ok");
-    assert_eq!(appliance.pushed.len(), 1);
+    assert_eq!(appliance.pushed().len(), 1);
 }

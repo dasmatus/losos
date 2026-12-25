@@ -18,9 +18,13 @@ fn package() -> Package {
 fn taken_in(package: &Package) -> Unpacked {
     let mut unpacked = Unpacked::default();
     for member in package.members().unwrap() {
-        let size = member.data.len() as u64;
-        let name = unpacked.admit(member.name.as_bytes(), true, size).unwrap();
-        unpacked.keep(name, size, member.data.into_owned()).unwrap();
+        let size = member.data().len() as u64;
+        let name = unpacked
+            .admit(member.name().as_bytes(), true, size)
+            .unwrap();
+        unpacked
+            .keep(name, size, member.data().clone().into_owned())
+            .unwrap();
     }
     unpacked
 }
@@ -31,16 +35,16 @@ fn the_members_of_a_package_make_it_again() {
     let (back, manifest) = taken_in(&package).document().unwrap();
     package.media.sort();
     assert_eq!(back, package);
-    assert_eq!(manifest.media[0].mime, "image/jpeg");
+    assert_eq!(*manifest.media()[0].mime(), "image/jpeg");
 }
 
 #[test]
 fn the_manifest_keeps_its_field_order() {
     let package = package();
     let members = package.members().unwrap();
-    assert_eq!(members[1].name, "manifest.json");
+    assert_eq!(*members[1].name(), "manifest.json");
     assert_eq!(
-        core::str::from_utf8(&members[1].data).unwrap(),
+        core::str::from_utf8(members[1].data()).unwrap(),
         concat!(
             r#"{"format":"losos-office","version":1,"kind":"paper","name":"Report","media":["#,
             r#"{"name":"camp.jpg","mime":"image/jpeg","size":1},"#,

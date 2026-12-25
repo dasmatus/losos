@@ -1,8 +1,0 @@
-{
-  "backend/plugins/look/src/model.rs": {
-    "open-field": 16
-  },
-  "backend/plugins/look/src/model/background.rs": {
-    "open-field": 3
-  }
-}

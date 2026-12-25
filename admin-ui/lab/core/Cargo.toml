@@ -15,6 +15,7 @@ license = "AGPL-3.0-or-later"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+losos-fields = { path = "../../../backend/fields" }
 # preserve_order: object keys come out in the order the JS inserted them.
 serde_json.workspace = true
 wasm-bindgen = "=0.2.127"

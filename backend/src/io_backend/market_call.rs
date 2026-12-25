@@ -32,15 +32,15 @@ impl<'a> MarketCall<'a> {
     /// When the token cannot be read or the edge does not answer.
     pub(super) fn run(&self) -> anyhow::Result<(u16, String)> {
         let (config, op) = (self.config, self.op);
-        let token = std::fs::read_to_string(&config.token_file)
-            .with_context(|| format!("reading the proxy token {}", config.token_file))?;
+        let token = std::fs::read_to_string(config.token_file())
+            .with_context(|| format!("reading the proxy token {}", config.token_file()))?;
         let token = token.trim();
-        let body = op.body(&config.appliance_id, token);
+        let body = op.body(config.appliance_id(), token);
         let body = body.map(|text| serde_json::from_str(&text)).transpose()?;
         let call = EdgeCall::new(
             self.curl,
-            &config.registrar_url,
-            Who::new(&config.appliance_id, token),
+            config.registrar_url(),
+            Who::new(config.appliance_id(), token),
         )
         .pinned(self.tls_key)
         .within(op.timeout_secs())

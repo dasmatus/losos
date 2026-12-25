@@ -14,11 +14,11 @@ impl Reads {
         while let Some(expr) = waiting.pop() {
             match expr {
                 Expr::Num(_) | Expr::Str(_) | Expr::Bool(_) => {}
-                Expr::Cell { row: None, .. } => reads.own += 1,
+                Expr::Cell { row: None, .. } => *reads.own_mut() += 1,
                 Expr::Cell { row: Some(row), .. } => {
-                    reads.others.push((*row as u64, *row as u64));
+                    reads.others_mut().push((*row as u64, *row as u64));
                 }
-                Expr::Range { from, to, .. } => reads.others.push((*from as u64, *to as u64)),
+                Expr::Range { from, to, .. } => reads.others_mut().push((*from as u64, *to as u64)),
                 Expr::Unary(_, inner) => waiting.push(inner),
                 Expr::Binary(_, left, right) => waiting.extend([&**left, &**right]),
                 Expr::Call(_, args) => waiting.extend(args),

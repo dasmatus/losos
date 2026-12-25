@@ -20,11 +20,13 @@ pub enum Listen {
     Tcp(String),
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Options {
-    pub listen: Listen,
+    listen: Listen,
     /// Believe `X-Losos-Cloud-User`. Always on for a Unix socket.
-    pub trust_header: bool,
-    pub workers: usize,
+    trust_header: bool,
+    workers: usize,
 }
 
 struct State {
@@ -58,10 +60,8 @@ pub(crate) fn cross_site(req: &HttpRequest) -> bool {
         return false;
     };
     let host = header_value(req, "host").unwrap_or_default();
-    let origin_host = origin
-        .split_once("://")
-        .map_or(origin, |(_, h)| h)
-        .trim_end_matches('/');
+    let origin_host = origin.split_once("://").map_or(origin, |(_, h)| h);
+    let origin_host = origin_host.trim_end_matches('/');
     origin == "null" || !origin_host.eq_ignore_ascii_case(host)
 }
 

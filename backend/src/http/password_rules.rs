@@ -7,7 +7,7 @@ use actix_web::error::InternalError;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
-use super::{err, error_response, guarded, guarded_as, not_standalone, Api};
+use super::{err, error_response, not_standalone, Api, Guard};
 use crate::password_rules::{PasswordRules, Setting};
 use crate::sent::Sent;
 use crate::setup::Secret;
@@ -55,7 +55,7 @@ impl Wanted {
     /// choosing a new password.
     async fn read(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         ready(()).await;
-        guarded(&api, &req, "/api/password-rules", false, || {
+        Guard::guarded(&api, &req, "/api/password-rules", false, || {
             HttpResponse::Ok().json(api.login.password_rules())
         })
     }
@@ -67,24 +67,24 @@ impl Wanted {
         wanted: web::Json<Sent<Wanted>>,
     ) -> HttpResponse {
         ready(()).await;
-        let Sent(wanted) = wanted.into_inner();
-        guarded_as(&api, &req, "/api/people/password-rules", true, |who| {
-            if !api.people.headers {
+        let wanted = wanted.into_inner().into_value();
+        Guard::guarded_as(&api, &req, "/api/people/password-rules", true, |who| {
+            if !api.people.headers() {
                 return not_standalone();
             }
-            let setting = Setting {
-                name: who.person().map_or("", |person| person.name.as_str()),
-                now: crate::login::now(),
-            };
+            let setting = Setting::new(
+                who.person().map_or("", |person| person.name().as_str()),
+                crate::login::now(),
+            );
             let people = match api.people.list() {
                 Ok(people) => people,
                 Err(why) => return error_response(&why),
             };
-            let names = people.iter().map(|person| person.name.as_str());
+            let names = people.iter().map(|person| person.name().as_str());
             let fits = wanted
                 .rules
                 .validate(&wanted.example, setting)
-                .and_then(|()| wanted.rules.suit(&wanted.example, setting.now, names));
+                .and_then(|()| wanted.rules.suit(&wanted.example, setting.now(), names));
             if let Err(why) = fits {
                 return err(StatusCode::BAD_REQUEST, &why);
             }
@@ -101,10 +101,7 @@ impl Api {
     /// keeps and then to the box's own.
     pub(super) fn new_password(&self, name: &str, password: &str) -> Result<Secret, String> {
         let secret = crate::setup::validate_password(password)?;
-        let setting = Setting {
-            name,
-            now: crate::login::now(),
-        };
+        let setting = Setting::new(name, crate::login::now());
         self.login.password_rules().keep(password, setting)?;
         Ok(secret)
     }
@@ -115,10 +112,10 @@ impl Api {
         let people = self.people.list().unwrap_or_default();
         let owner = people.iter().find(|person| {
             person
-                .groups
+                .groups()
                 .iter()
                 .any(|group| group == crate::people::OWNER)
         });
-        self.new_password(owner.map_or("", |person| person.name.as_str()), password)
+        self.new_password(owner.map_or("", |person| person.name().as_str()), password)
     }
 }

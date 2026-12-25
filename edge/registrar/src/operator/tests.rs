@@ -3,19 +3,19 @@ use losos_access::Request;
 
 fn opened(method: &str, path: &str, body: serde_json::Value) -> Opened {
     let key = HostKey::generate("t").unwrap();
-    Opened {
-        signer: key.as_seeded().unwrap(),
-        request: Request {
-            v: 1,
-            host: String::new(),
-            token: String::new(),
-            method: method.into(),
-            path: path.into(),
-            ts: 0,
-            nonce: String::new(),
-            body,
-        },
-    }
+    Opened::new(
+        key.as_seeded().unwrap(),
+        Request::build()
+            .v(1)
+            .host(String::new())
+            .token(String::new())
+            .method(method.into())
+            .path(path.into())
+            .ts(0)
+            .nonce(String::new())
+            .body(body)
+            .done(),
+    )
 }
 
 #[test]

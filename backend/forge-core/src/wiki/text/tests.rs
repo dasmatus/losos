@@ -12,8 +12,8 @@ fn a_page_is_a_megabyte_at_most() {
     let most = "a".repeat(PageText::most_bytes());
     assert!(PageText::check(&most).is_ok());
     let refused = PageText::check(&(most + "a")).unwrap_err();
-    assert_eq!(refused.status, 422);
-    assert_eq!(refused.message, "The page is longer than a megabyte.");
+    assert_eq!(refused.status(), 422);
+    assert_eq!(*refused.message(), "The page is longer than a megabyte.");
 }
 
 #[test]

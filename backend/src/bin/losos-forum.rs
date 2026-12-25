@@ -74,26 +74,27 @@ fn main() -> Result<()> {
         } => {
             fs::create_dir_all(&root)?;
             let store = Store::open(&root.join("forum.sqlite")).map_err(anyhow::Error::msg)?;
-            let forum = web::Data::new(Forum {
-                store,
-                ui_dir,
-                gate: Box::new(move || GateFiles::gate_now(&run_dir)),
-                tunnel_name: tunnel_name.filter(|n| !n.is_empty()),
-                public_names,
-                net: Box::new(Curl {
-                    allow_private: allow_private_net,
-                    timeout: Duration::from_secs(20),
-                }),
-                // A rebuild or a busy two-core box can keep lososd a few
-                // seconds; the page waits for the sidebar rather than
-                // drawing one without the person's apps.
-                lososd: lososd.map(|addr| Lososd {
-                    addr,
-                    timeout: Duration::from_secs(10),
-                }),
-                office,
-                graph: server::Graph::schema()?,
-            });
+            let forum = web::Data::new(
+                Forum::build()
+                    .store(store)
+                    .ui_dir(ui_dir)
+                    .gate(Box::new(move || GateFiles::gate_now(&run_dir)))
+                    .tunnel_name(tunnel_name.filter(|n| !n.is_empty()))
+                    .public_names(public_names)
+                    .net(Box::new(Curl::new(
+                        allow_private_net,
+                        Duration::from_secs(20),
+                    )))
+                    // A rebuild or a busy two-core box can keep lososd a few
+                    // seconds; the page waits for the sidebar rather than
+                    // drawing one without the person's apps.
+                    .lososd(
+                        lososd.map(|addr| Lososd::new(addr).with_timeout(Duration::from_secs(10))),
+                    )
+                    .office(office)
+                    .graph(server::Graph::schema()?)
+                    .done(),
+            );
             let worker = forum.clone();
             std::thread::Builder::new()
                 .name("deliveries".into())
@@ -143,10 +144,10 @@ impl GateFiles {
             .join(GateFiles::file_name(losos_gate::RunFile::NoEdge.path()))
             .exists();
         let g = losos_gate::Gate::decide(path_env.as_deref(), none);
-        if g.open {
-            Gate::open()
+        if g.open() {
+            Gate::opened()
         } else {
-            Gate::closed(g.reason.map_or("unknownTier", |r| r.as_str()))
+            Gate::closed(g.reason().map_or("unknownTier", |r| r.as_str()))
         }
     }
 

@@ -70,11 +70,12 @@ impl Key {
 }
 
 /// A `TPMT_PUBLIC`: what a key is, and the bytes its name is made from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name_alg, key))]
 pub struct Public {
-    pub name_alg: u16,
-    pub attributes: u32,
-    pub key: Key,
+    name_alg: u16,
+    attributes: u32,
+    key: Key,
     area: Vec<u8>,
 }
 
@@ -138,7 +139,7 @@ impl Public {
     /// The `TPM2B_PUBLIC` bytes again.
     #[must_use]
     pub fn to_tpm2b(&self) -> Vec<u8> {
-        Sized2b(&self.area).to_vec()
+        Sized2b::new(&self.area).to_vec()
     }
 
     /// Is this an attestation key: a restricted P-256 ECDSA signing key with

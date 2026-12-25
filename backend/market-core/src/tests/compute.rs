@@ -4,13 +4,13 @@ use super::*;
 use losos_jobs::Ask;
 
 fn rent(vcpu: u32) -> Op {
-    let ask = Ask {
-        image: "alpine@sha256:0".into(),
-        vcpu,
-        memory_mib: 512,
-        max_seconds: 60,
-        command: vec!["true".into()],
-    };
+    let ask = Ask::build()
+        .image("alpine@sha256:0".into())
+        .vcpu(vcpu)
+        .memory_mib(512)
+        .max_seconds(60)
+        .command(vec!["true".into()])
+        .done();
     Op::Compute(Compute::Rent { ask, paid: true })
 }
 

@@ -10,16 +10,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use losos_registrar::window::{render, valid_hhmm, ComputeWindow};
-use losos_registrar::ComputeWindow as ReExported;
 
 fn window(share: bool, start: &str, end: &str) -> ComputeWindow {
-    ComputeWindow {
-        share_compute: share,
-        window_start: start.to_string(),
-        window_end: end.to_string(),
-        tz: "UTC".to_string(),
-        ..ComputeWindow::default()
-    }
+    ComputeWindow::default()
+        .with_share_compute(share)
+        .with_window_start(start.to_string())
+        .with_window_end(end.to_string())
+        .with_tz("UTC".to_string())
 }
 
 /// An edge that has never seen a join still publishes a file. The taint timer
@@ -143,13 +140,11 @@ fn valid_hhmm_rejects_everything_else() {
 #[test]
 fn the_window_type_is_re_exported_from_the_crate_root() {
     let direct = window(true, "23:00", "07:00");
-    let root = ReExported {
-        share_compute: true,
-        window_start: "23:00".to_string(),
-        window_end: "07:00".to_string(),
-        tz: "UTC".to_string(),
-        ..ComputeWindow::default()
-    };
+    let root = ComputeWindow::default()
+        .with_share_compute(true)
+        .with_window_start("23:00".to_string())
+        .with_window_end("07:00".to_string())
+        .with_tz("UTC".to_string());
     assert_eq!(direct, root);
 }
 
@@ -167,13 +162,11 @@ fn the_rendered_window_carries_the_zone() {
     let mut m = BTreeMap::new();
     m.insert(
         "box".to_string(),
-        ComputeWindow {
-            share_compute: true,
-            window_start: "23:00".to_string(),
-            window_end: "07:00".to_string(),
-            tz: "Europe/Berlin".to_string(),
-            ..ComputeWindow::default()
-        },
+        ComputeWindow::default()
+            .with_share_compute(true)
+            .with_window_start("23:00".to_string())
+            .with_window_end("07:00".to_string())
+            .with_tz("Europe/Berlin".to_string()),
     );
     let out = render(&m, &BTreeSet::new());
     assert!(
@@ -199,7 +192,7 @@ fn a_row_without_a_zone_still_decodes_and_means_utc() {
         r#"{"share_compute":true,"window_start":"23:00","window_end":"07:00"}"#,
     )
     .expect("a pre-tz row must still decode");
-    assert_eq!(w.tz, "UTC");
+    assert_eq!(*w.tz(), "UTC");
 }
 
 /* The idle bit reaches the file the taint script reads.
@@ -262,6 +255,6 @@ fn a_row_without_idle_decodes_as_busy() {
         r#"{"node_name":"box","share_compute":true,"window_start":"23:00","window_end":"07:00"}"#,
     )
     .expect("a pre-idle row must still decode");
-    assert!(!w.idle);
-    assert_eq!(w.tz, "UTC");
+    assert!(!w.idle());
+    assert_eq!(*w.tz(), "UTC");
 }

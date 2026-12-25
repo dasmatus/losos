@@ -18,7 +18,7 @@ impl Time {
         let mut done = false;
         for line in lines {
             let parsed = Line::parse(&line);
-            match parsed.name.as_str() {
+            match parsed.name().as_str() {
                 "BEGIN" => {
                     depth += 1;
                     if depth == 2 {

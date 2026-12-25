@@ -9,23 +9,29 @@ use crate::prelude::*;
 use super::sha::GitSha;
 
 /// A git commit: tree, parents, then everything after them.
+#[derive(losos_fields::Fields)]
+#[fields(get(parents, rest), copy(tree), take(rest))]
 pub(super) struct RawCommit {
-    pub(super) tree: GitSha,
-    pub(super) parents: Vec<GitSha>,
-    pub(super) rest: Vec<u8>,
+    tree: GitSha,
+    parents: Vec<GitSha>,
+    rest: Vec<u8>,
 }
 
 /// A git tag: its target, then everything after the `object` line.
+#[derive(losos_fields::Fields)]
+#[fields(get(rest), copy(target), take(rest))]
 pub(super) struct RawTag {
-    pub(super) target: GitSha,
-    pub(super) rest: Vec<u8>,
+    target: GitSha,
+    rest: Vec<u8>,
 }
 
 /// The readable copy of a commit: author, time, message.
+#[derive(losos_fields::Fields)]
+#[fields(get, parts)]
 pub(super) struct Described {
-    pub(super) author: String,
-    pub(super) time: i64,
-    pub(super) message: String,
+    author: String,
+    time: i64,
+    message: String,
 }
 
 impl RawCommit {
@@ -85,9 +91,9 @@ impl RawCommit {
     /// committer from its author line, UTC, so the same snapshot
     /// always exports to the same SHA-1.
     pub(super) fn synthesize(c: &Commit) -> Vec<u8> {
-        let ident = c.author.git_ident(c.time);
-        let mut out = format!("author {ident}\ncommitter {ident}\n\n{}", c.message);
-        if !c.message.ends_with('\n') {
+        let ident = c.author().git_ident(c.time());
+        let mut out = format!("author {ident}\ncommitter {ident}\n\n{}", c.message());
+        if !c.message().ends_with('\n') {
             out.push('\n');
         }
         out.into_bytes()

@@ -9,12 +9,12 @@ use super::{ChatError, Inner, Owner, Service};
 
 impl Inner {
     pub(super) fn server_name(&self) -> &str {
-        &self.config.settings.server_name
+        self.config.settings().server_name()
     }
 
     /// lososd at the homeserver, with the token it has now.
     pub(super) fn service(&self) -> Result<Service<'_>, ChatError> {
-        match std::fs::read_to_string(&self.config.as_token_file) {
+        match std::fs::read_to_string(self.config.as_token_file()) {
             Ok(token) if !token.trim().is_empty() => Ok(Service::new(
                 &*self.homeserver,
                 self.server_name(),

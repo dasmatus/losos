@@ -8,19 +8,23 @@ use alloc::{format, vec::Vec};
 use serde_json::Value;
 
 /// GET /api/me, read the way lib/api.ts reads it.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, losos_fields::Fields)]
+#[fields(
+    get(name, spare_key, admin, locked, picture, accent),
+    with(name, admin, spare_key)
+)]
 pub struct Me {
-    pub name: Option<String>,
-    pub display_name: Option<String>,
-    pub admin: bool,
-    pub spare_key: bool,
-    pub sections: Vec<String>,
-    pub shared: Vec<String>,
-    pub locked: bool,
-    pub sign_in: SignIn,
-    pub picture: Option<String>,
-    pub banner: Option<String>,
-    pub accent: Option<Accent>,
+    name: Option<String>,
+    display_name: Option<String>,
+    admin: bool,
+    spare_key: bool,
+    sections: Vec<String>,
+    shared: Vec<String>,
+    locked: bool,
+    sign_in: SignIn,
+    picture: Option<String>,
+    banner: Option<String>,
+    accent: Option<Accent>,
 }
 
 /// Who signs people in: this box itself (`standalone` in `/api/me`), or
@@ -34,10 +38,11 @@ pub enum SignIn {
 
 /// A person's accent colour, and whether they picked it rather than having
 /// their name's.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Accent {
-    pub name: String,
-    pub chosen: bool,
+    name: String,
+    chosen: bool,
 }
 
 impl Me {
@@ -116,11 +121,9 @@ impl Me {
     pub fn person(&self, messages: &Messages) -> Person {
         let m = messages;
         if self.spare_key {
-            return Person {
-                label: m.t("shell.me.spareKey"),
-                tip: m.t("shell.me.spareKeyTip"),
-                ..Person::default()
-            };
+            return Person::default()
+                .with_label(m.t("shell.me.spareKey"))
+                .with_tip(m.t("shell.me.spareKeyTip"));
         }
         let name = self.name.clone().unwrap_or_default();
         let label = self.display_name.clone().unwrap_or_else(|| name.clone());
@@ -133,20 +136,21 @@ impl Me {
                 "shell.me.limited"
             })
         );
-        Person {
-            initial: label.chars().next().map(|c| c.to_uppercase().collect()),
-            label,
-            tip,
-            accent: self.accent.as_ref().map(|a| a.name.clone()),
-            page_accent: self
-                .accent
-                .as_ref()
-                .filter(|a| a.chosen)
-                .map(|a| a.name.clone()),
-            picture: self.picture.clone(),
-            banner: self.banner.clone(),
-            account: self.name.is_some(),
-            subtitle: self.name.clone(),
-        }
+        Person::build()
+            .initial(label.chars().next().map(|c| c.to_uppercase().collect()))
+            .label(label)
+            .tip(tip)
+            .accent(self.accent.as_ref().map(|a| a.name.clone()))
+            .page_accent(
+                self.accent
+                    .as_ref()
+                    .filter(|a| a.chosen)
+                    .map(|a| a.name.clone()),
+            )
+            .picture(self.picture.clone())
+            .banner(self.banner.clone())
+            .account(self.name.is_some())
+            .subtitle(self.name.clone())
+            .done()
     }
 }

@@ -11,17 +11,19 @@ use crate::tag::heard::Heard;
 use crate::tag::Assistant;
 
 /// The assistant's own sync loop.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(super) struct Listener {
-    pub(super) api: web::Data<Api>,
+    api: web::Data<Api>,
     /// The assistant as it was when the loop started.
-    pub(super) assistant: Assistant,
+    assistant: Assistant,
     /// Its Matrix localpart, `tag-<slug>`.
-    pub(super) name: String,
+    name: String,
 }
 
 impl Listener {
     pub(super) fn new(api: web::Data<Api>, assistant: Assistant) -> Self {
-        let name = crate::tag::TagName::matrix_localpart(&assistant.slug);
+        let name = crate::tag::TagName::matrix_localpart(assistant.slug());
         Listener {
             api,
             assistant,
@@ -40,7 +42,7 @@ impl Listener {
         let user = self
             .api
             .chat
-            .ensure_agent(&self.name, &self.assistant.display)?;
+            .ensure_agent(&self.name, self.assistant.display())?;
         let mut since: Option<String> = None;
         while self.is_current() {
             let (next, body) = self.api.chat.assistant_sync(&self.name, since.as_deref())?;
@@ -54,8 +56,10 @@ impl Listener {
 
     /// Whether the assistant is still on, under the same name.
     fn is_current(&self) -> bool {
-        self.api.tag.state().assistants.iter().any(|now| {
-            now.slug == self.assistant.slug && now.enabled && now.display == self.assistant.display
+        self.api.tag.state().assistants().iter().any(|now| {
+            *now.slug() == *self.assistant.slug()
+                && now.enabled()
+                && *now.display() == *self.assistant.display()
         })
     }
 
@@ -97,7 +101,7 @@ impl Listener {
             self.leave_encrypted(room);
             return;
         }
-        let display = &self.assistant.display;
+        let display = self.assistant.display();
         match self.api.chat.agent_join(room, &self.name, display) {
             Ok(()) => tracing::info!(%room, agent = %self.name, "an assistant joined a room"),
             Err(error) => {

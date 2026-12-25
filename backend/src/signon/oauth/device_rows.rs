@@ -32,20 +32,28 @@ impl Answer {
 }
 
 /// A device code as stored.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(
+        digest, user_code, client, scope, host, expires, interval, polled, answer, name
+    ),
+    copy(level),
+    take(scope),
+    build
+)]
 pub struct Pending {
-    pub digest: String,
-    pub user_code: String,
-    pub client: String,
-    pub scope: String,
-    pub host: String,
-    pub expires: u64,
-    pub interval: u64,
-    pub polled: Option<u64>,
-    pub answer: Answer,
-    pub name: Option<String>,
+    digest: String,
+    user_code: String,
+    client: String,
+    scope: String,
+    host: String,
+    expires: u64,
+    interval: u64,
+    polled: Option<u64>,
+    answer: Answer,
+    name: Option<String>,
     /// How far the session that answered it had got.
-    pub level: Level,
+    level: Level,
 }
 
 impl Grants {
@@ -54,7 +62,7 @@ impl Grants {
     /// # Errors
     /// When the store fails, a clash of user codes included.
     pub fn put_device(&self, pending: &Pending) -> anyhow::Result<()> {
-        self.db.execute(
+        self.db().execute(
             "INSERT INTO device_codes
                (digest, user_code, client, scope, host, expires, interval, polled, answer, name)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, NULL)",
@@ -78,7 +86,7 @@ impl Grants {
             "SELECT digest, user_code, client, scope, host, expires, interval, polled, answer, name, level
              FROM device_codes WHERE {column} = ?1"
         );
-        let row = self.db.query_opt(&sql, &[SqlValue::text(value)])?;
+        let row = self.db().query_opt(&sql, &[SqlValue::text(value)])?;
         row.map(|row| {
             Ok(Pending {
                 digest: row.text(0)?,
@@ -118,7 +126,7 @@ impl Grants {
     /// # Errors
     /// When the store fails.
     pub fn polled(&self, digest: &str, now: u64, interval: u64) -> anyhow::Result<()> {
-        self.db.execute(
+        self.db().execute(
             "UPDATE device_codes SET polled = ?2, interval = ?3 WHERE digest = ?1",
             &[
                 SqlValue::text(digest),
@@ -141,7 +149,7 @@ impl Grants {
         (name, level): (&str, Level),
         now: u64,
     ) -> anyhow::Result<bool> {
-        let changed = self.db.execute(
+        let changed = self.db().execute(
             "UPDATE device_codes SET answer = ?2, name = ?3, level = ?5
              WHERE user_code = ?1 AND answer = 0 AND expires > ?4",
             &[
@@ -160,7 +168,7 @@ impl Grants {
     /// # Errors
     /// When the store fails.
     pub fn drop_device(&self, digest: &str) -> anyhow::Result<()> {
-        self.db.execute(
+        self.db().execute(
             "DELETE FROM device_codes WHERE digest = ?1",
             &[SqlValue::text(digest)],
         )?;

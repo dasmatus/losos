@@ -67,8 +67,8 @@ async fn a_second_look_finds_what_the_kernel_did_not_tell() {
     pair.edge_catches_up();
     fs::write(pair.on_worker("folder/new"), "1").unwrap();
     fs::remove_file(pair.on_worker("folder/gone")).unwrap();
-    for path in pair.worker.rescan().unwrap() {
-        Pair::send(&mut pair.worker, &mut pair.edge, &path, false);
+    for path in pair.worker_mut().rescan().unwrap() {
+        pair.worker_sends(&path);
     }
     assert!(pair.on_edge("folder/new").exists());
     assert!(!pair.on_edge("folder/gone").exists());

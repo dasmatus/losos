@@ -89,12 +89,12 @@ impl Git {
         pathspec: &str,
         per_file: usize,
     ) -> anyhow::Result<Vec<(String, usize, String)>> {
-        let grep = Grep {
-            commit,
-            needle,
-            pathspec,
-            per_file,
-        };
+        let grep = Grep::build()
+            .commit(commit)
+            .needle(needle)
+            .pathspec(pathspec)
+            .per_file(per_file)
+            .done();
         let (code, out, err) = self.run_status(repo, &grep.args())?;
         grep.parse(code, &out, &err).map_err(anyhow::Error::msg)
     }

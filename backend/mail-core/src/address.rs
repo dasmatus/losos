@@ -14,10 +14,11 @@ use crate::fields::Fields;
 use crate::Encoded;
 
 /// A name and an address.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Address {
-    pub name: Option<String>,
-    pub email: String,
+    name: Option<String>,
+    email: String,
 }
 
 impl Address {
@@ -48,11 +49,11 @@ impl Address {
             a.iter()
                 .filter_map(|x| {
                     Some(Address {
-                        name: Fields(x)
+                        name: Fields::new(x)
                             .text("name")
                             .filter(|s| !s.is_empty())
                             .map(str::to_string),
-                        email: Fields(x).text("email")?.to_string(),
+                        email: Fields::new(x).text("email")?.to_string(),
                     })
                 })
                 .collect()
@@ -78,12 +79,13 @@ impl Address {
 }
 
 /// Someone on this box the page can offer as a recipient.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get(address))]
 #[serde(rename_all = "camelCase")]
 pub struct Neighbour {
-    pub name: String,
-    pub display_name: String,
-    pub address: String,
+    name: String,
+    display_name: String,
+    address: String,
 }
 
 impl Neighbour {

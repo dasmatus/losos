@@ -5,13 +5,14 @@ use alloc::string::String;
 
 /// A request the page cannot have, in words it shows as they are, and what
 /// the journal gets when the words are not the whole story.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, with(detail), build)]
 pub struct Refused {
-    pub status: u16,
-    pub message: String,
+    status: u16,
+    message: String,
     /// A word the page says the refusal by in its own language.
-    pub code: Option<&'static str>,
-    pub detail: Option<String>,
+    code: Option<&'static str>,
+    detail: Option<String>,
 }
 
 impl core::fmt::Display for Refused {
@@ -24,7 +25,7 @@ impl From<Invalid> for Refused {
     fn from(invalid: Invalid) -> Self {
         Refused {
             status: 400,
-            message: invalid.0,
+            message: invalid.into_reason(),
             code: None,
             detail: None,
         }

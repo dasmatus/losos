@@ -35,10 +35,10 @@ impl<Now: Moment> Calls<Now> {
     ) -> Result<(), Refusal> {
         let call = self.held.get_mut(id).ok_or(Refusal::NoSuchCall)?;
         call.only_person(pid, user)?;
-        match call.live {
+        match *call.live() {
             Some(other) if other != pid => Err(Refusal::AlreadyLive),
             _ => {
-                call.live = Some(pid);
+                call.set_live(Some(pid));
                 Ok(())
             }
         }
@@ -47,8 +47,8 @@ impl<Now: Moment> Calls<Now> {
     /// `pid` stopped streaming. Returns whether the call was live by it.
     pub fn end_live(&mut self, id: &CallId, pid: ParticipantId) -> bool {
         match self.held.get_mut(id) {
-            Some(call) if call.live == Some(pid) => {
-                call.live = None;
+            Some(call) if *call.live() == Some(pid) => {
+                call.set_live(None);
                 true
             }
             _ => false,

@@ -10,12 +10,14 @@ use super::{
 
 /// What one build runs with: its settings, its request and where it keeps
 /// its progress.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(super) struct Run {
-    pub(super) config: Config,
-    pub(super) req: Request,
-    pub(super) id: String,
-    pub(super) slot: Slot,
-    pub(super) shared: Shared,
+    config: Config,
+    req: Request,
+    id: String,
+    slot: Slot,
+    shared: Shared,
 }
 
 impl Run {
@@ -42,7 +44,7 @@ impl Run {
         let mut best = Best::default();
         let mut failure: Option<anyhow::Error> = None;
         let mut repair: Option<Repair> = None;
-        for round in 0..=self.req.kind.fixes() {
+        for round in 0..=self.req.kind().fixes() {
             if self.stopped() {
                 break;
             }
@@ -75,25 +77,22 @@ impl Run {
         } else {
             StepKind::Fix
         });
-        let progress = |lines| self.update(|build| build.lines = lines);
-        let answer = Ollama(&self.config).answer(&self.req, repair, &self.slot, &progress);
+        let progress = |lines| self.update(|build| build.set_lines(lines));
+        let answer = Ollama::new(&self.config).answer(&self.req, repair, &self.slot, &progress);
         self.end(&[], Vec::new(), false);
         let answer = answer?;
         if self.stopped() {
             return Ok(None);
         }
         let name_chars = crate::user_apps::Limit::NameChars.size();
-        let attempt = Attempt::judge(self.req.kind, answer, name_chars, |source| {
+        let attempt = Attempt::judge(self.req.kind(), answer, name_chars, |source| {
             let checked = crate::jsx::check(source);
-            Compiled {
-                code: checked.code,
-                problems: checked.problems,
-            }
+            Compiled::new(checked.code().clone(), checked.problems().clone())
         });
         let findings = self.check(&attempt, round);
         let next = best.weigh(&self.req, round, attempt, findings);
         if let Some(repair) = &next {
-            tracing::info!(round, note = %repair.note, "a build goes back to the model");
+            tracing::info!(round, note = %repair.note(), "a build goes back to the model");
         }
         Ok(next)
     }
@@ -112,16 +111,13 @@ impl Run {
     /// Hand the app to the page to try, and read what it found.
     fn try_in_page(&self, code: &str, round: usize) -> Vec<String> {
         self.begin(StepKind::Try);
-        let trial = Trial {
-            id: format!("t{round}"),
-            code: code.to_string(),
-        };
+        let trial = Trial::new(format!("t{round}"), code.to_string());
         self.update(|build| build.ask(trial.clone()));
-        let report = self.wait_for_report(&trial.id);
-        self.update(|build| build.trial = None);
+        let report = self.wait_for_report(trial.id());
+        self.update(|build| build.set_trial(None));
         if let Some(report) = report {
             let found = report.problems();
-            self.end(&found, report.shown, false);
+            self.end(&found, report.shown().clone(), false);
             found
         } else {
             self.end(&[], Vec::new(), true);
@@ -132,7 +128,7 @@ impl Run {
     /// Wait for the page's report on `trial`, until [`Config::try_wait`]
     /// runs out or the build is stopped.
     fn wait_for_report(&self, trial: &str) -> Option<TryReport> {
-        let deadline = Instant::now() + self.config.try_wait;
+        let deadline = Instant::now() + *self.config.try_wait();
         loop {
             let report = self.shared.lock().builds.take_report(&self.id, trial);
             if report.is_some() {

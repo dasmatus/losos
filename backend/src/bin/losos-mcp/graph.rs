@@ -67,7 +67,7 @@ impl Graph {
     pub(crate) fn briefly(&self, name: &str) -> Result<Value, Trouble> {
         let missing = || Trouble::Unreached(format!("the box has no field {name}"));
         let mut request = self.operation(name, &json!({})).ok_or_else(missing)?;
-        request.patience = Patience::Brief;
+        request.set_patience(Patience::Brief);
         self.document(&request)
     }
 
@@ -75,7 +75,7 @@ impl Graph {
     /// whole as `input` where it takes one, else those it knows by name.
     pub(crate) fn operation(&self, name: &str, args: &Value) -> Option<Request> {
         let operation = self.operations.get(name)?;
-        let known = &operation.arguments["properties"];
+        let known = &operation.arguments()["properties"];
         let variables = if known.get("input").is_some() {
             json!({ "input": args })
         } else {
@@ -86,25 +86,27 @@ impl Graph {
                 .collect::<Map<_, _>>()
                 .into()
         };
-        Some(Request {
-            document: operation.document.clone(),
-            variables,
-            confirm: None,
-            patience: Patience::Usual,
-        })
+        Some(
+            Request::build()
+                .document(operation.document().clone())
+                .variables(variables)
+                .confirm(None)
+                .patience(Patience::Usual)
+                .done(),
+        )
     }
 
     /// The answer of the one field `request` asks for.
     pub(crate) fn document(&self, request: &Request) -> Result<Value, Trouble> {
-        let body = json!({ "query": request.document, "variables": request.variables });
-        let mut call = self.curl(request.patience);
+        let body = json!({ "query": request.document(), "variables": request.variables() });
+        let mut call = self.curl(request.patience());
         call.args([
             "-H",
             "Content-Type: application/json",
             "--data-binary",
             "@-",
         ]);
-        if let Some(name) = &request.confirm {
+        if let Some(name) = request.confirm() {
             call.args(["-H", &format!("X-Losos-Confirm: {name}")]);
         }
         let (code, answer) = Graph::send(call, &body.to_string(), request.writes())?;

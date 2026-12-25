@@ -9,10 +9,11 @@ use alloc::string::String;
 
 /// A time as the file wrote it: seconds of wall clock since 1970-01-01
 /// 00:00 (as if that wall clock were UTC), and how they are meant.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Time {
-    pub at: i64,
-    pub zone: Zone,
+    at: i64,
+    zone: Zone,
 }
 
 impl Time {
@@ -38,7 +39,8 @@ impl Time {
     /// `2026-10-22` for a date, `2026-10-22T08:00:00` otherwise.
     #[must_use]
     pub fn local(&self) -> String {
-        let (Civil { year, month, day }, [hour, minute, second]) = self.split();
+        let (date, [hour, minute, second]) = self.split();
+        let (year, month, day) = date.into_parts();
         if self.is_date() {
             format!("{year:04}-{month:02}-{day:02}")
         } else {
@@ -59,7 +61,8 @@ impl Time {
 
     /// The value as a file writes it, `20261022T080000Z` for a moment.
     pub(super) fn value(&self) -> String {
-        let (Civil { year, month, day }, [hour, minute, second]) = self.split();
+        let (date, [hour, minute, second]) = self.split();
+        let (year, month, day) = date.into_parts();
         let date = format!("{year:04}{month:02}{day:02}");
         match &self.zone {
             Zone::Date => date,

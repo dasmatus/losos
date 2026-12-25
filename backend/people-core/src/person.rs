@@ -8,11 +8,12 @@ use serde::Serialize;
 use crate::group::Group;
 
 /// Who is asking: their sign-in name, the name they show, their groups.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, edit(groups), take(name), build)]
 pub struct Person {
-    pub name: String,
-    pub display_name: String,
-    pub groups: Vec<String>,
+    name: String,
+    display_name: String,
+    groups: Vec<String>,
 }
 
 impl Person {
@@ -24,12 +25,13 @@ impl Person {
 }
 
 /// One person as the Users pane lists them: never the password hash.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get, take(name, display_name, email), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Listed {
-    pub name: String,
-    pub display_name: String,
-    pub email: String,
-    pub groups: Vec<String>,
-    pub disabled: bool,
+    name: String,
+    display_name: String,
+    email: String,
+    groups: Vec<String>,
+    disabled: bool,
 }

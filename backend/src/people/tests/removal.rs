@@ -11,10 +11,10 @@ fn people_are_listed_without_their_password() {
     p.add("eva", "Eva", "", &s, &[VIEWERS]).unwrap();
     let all = p.list().unwrap();
     assert_eq!(
-        all.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(),
+        all.iter().map(|l| l.name().as_str()).collect::<Vec<_>>(),
         ["eva", "matus"]
     );
-    assert_eq!(all[0].display_name, "Eva");
+    assert_eq!(*all[0].display_name(), "Eva");
     let json = serde_json::to_string(&all).unwrap();
     assert!(!json.contains("argon2"), "{json}");
     assert!(json.contains("\"displayName\":\"Eva\""), "{json}");
@@ -79,16 +79,16 @@ fn marks_follow_the_map_survive_a_change_of_access_and_write_only_on_change() {
         "nothing changed, nothing written"
     );
     let eva = p.get("eva").unwrap().unwrap();
-    assert_eq!(eva.groups, ["losos-backup", TWO_FACTOR, LOCKED]);
+    assert_eq!(*eva.groups(), ["losos-backup", TWO_FACTOR, LOCKED]);
     p.set_access("eva", &["losos-storage".to_string()], Some("matus"))
         .unwrap();
     let eva = p.get("eva").unwrap().unwrap();
-    assert_eq!(eva.groups, [TWO_FACTOR, LOCKED, "losos-storage"]);
+    assert_eq!(*eva.groups(), [TWO_FACTOR, LOCKED, "losos-storage"]);
     marks.insert("eva".to_string(), vec![TWO_FACTOR]);
     assert!(p.set_marks(&marks).unwrap());
     assert_eq!(
-        p.get("eva").unwrap().unwrap().groups,
+        *p.get("eva").unwrap().unwrap().groups(),
         ["losos-storage", TWO_FACTOR]
     );
-    assert_eq!(p.get("matus").unwrap().unwrap().groups, [ADMINS, OWNER]);
+    assert_eq!(*p.get("matus").unwrap().unwrap().groups(), [ADMINS, OWNER]);
 }

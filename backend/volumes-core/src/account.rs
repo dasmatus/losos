@@ -12,14 +12,15 @@ use crate::record::Record;
 /// The Docker account a volume is mounted for. On the disk files belong to
 /// ids as a container sees them, 0 being its root, so they mean the same on
 /// every box; the mount shows them as this box's ids for the account.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name, user, group), build)]
 pub struct Account {
-    pub name: String,
+    name: String,
     /// The daemon's user and group: a container's root.
-    pub user: u32,
-    pub group: u32,
+    user: u32,
+    group: u32,
     /// The first of its 65536 sub-ids: a container's id 1.
-    pub first_sub_id: u32,
+    first_sub_id: u32,
 }
 
 impl Account {

@@ -102,16 +102,18 @@ fn main() -> ExitCode {
             vandelay,
             work,
             secret_file,
-        } => migrate::Migration::run(&migrate::Migration {
-            legacy_stalwart,
-            legacy_config,
-            legacy_store,
-            addr,
-            domain,
-            vandelay,
-            work,
-            secret_file,
-        }),
+        } => migrate::Migration::run(
+            &migrate::Migration::build()
+                .legacy_stalwart(legacy_stalwart)
+                .legacy_config(legacy_config)
+                .legacy_store(legacy_store)
+                .addr(addr)
+                .domain(domain)
+                .vandelay(vandelay)
+                .work(work)
+                .secret_file(secret_file)
+                .done(),
+        ),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -148,22 +150,20 @@ impl Server {
     /// Wait until `addr` answers HTTP, or the server exits, or two minutes
     /// pass.
     fn wait(&mut self, addr: &str) -> Result<(), String> {
-        let transport = Loopback {
-            addr: addr.to_string(),
-        };
+        let transport = Loopback::new(addr.to_string());
         let until = Instant::now() + Duration::from_secs(120);
         loop {
             if let Ok(Some(status)) = self.child.try_wait() {
                 return Err(format!("{} exited before it answered: {status}", self.what));
             }
-            let probe = Request {
-                method: "GET",
-                path: "/jmap/session".into(),
-                user: String::new(),
-                secret: String::new(),
-                body: None,
-                content_type: None,
-            };
+            let probe = Request::build()
+                .method("GET")
+                .path("/jmap/session".into())
+                .user(String::new())
+                .secret(String::new())
+                .body(None)
+                .content_type(None)
+                .done();
             if transport.send(&probe).is_ok() {
                 return Ok(());
             }
@@ -245,7 +245,7 @@ fn setup(
         what: "the mail server",
     };
     server.wait(&addr)?;
-    let changed = plan.apply(&Loopback { addr }, &login)?;
+    let changed = plan.apply(&Loopback::new(addr), &login)?;
     drop(server);
     tracing::info!(changed, "the mail server's settings follow the plan");
     let tmp = marker.with_extension("tmp");

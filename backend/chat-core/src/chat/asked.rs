@@ -4,12 +4,18 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 /// What a request to the client API carried, for LosOS Login's question.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(
+    get,
+    set(cookie, original_url, original_method),
+    edit(original_url),
+    build
+)]
 pub struct Asked {
-    pub cookie: Option<String>,
-    pub original_url: String,
-    pub original_method: String,
-    pub forwarded_for: String,
+    cookie: Option<String>,
+    original_url: String,
+    original_method: String,
+    forwarded_for: String,
 }
 
 /// What `/internal/chat/authz` tells nginx.

@@ -14,10 +14,12 @@ use tokio_rustls::{TlsAcceptor, TlsConnector};
 
 /// An authority the computer trusts, and two certificates it signed for
 /// the box's address.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Authority {
-    pub(crate) root: CertificateDer<'static>,
-    pub(crate) first: (CertificateDer<'static>, PrivateKeyDer<'static>),
-    pub(crate) second: (CertificateDer<'static>, PrivateKeyDer<'static>),
+    root: CertificateDer<'static>,
+    first: (CertificateDer<'static>, PrivateKeyDer<'static>),
+    second: (CertificateDer<'static>, PrivateKeyDer<'static>),
 }
 
 impl Authority {
@@ -61,8 +63,10 @@ impl Authority {
 }
 
 /// The box: answers each request with the name of the certificate it shows.
+#[derive(losos_fields::Fields)]
+#[fields(get(port))]
 pub(crate) struct Box {
-    pub(crate) port: u16,
+    port: u16,
     shown: Arc<Mutex<(Arc<ServerConfig>, &'static str)>>,
 }
 

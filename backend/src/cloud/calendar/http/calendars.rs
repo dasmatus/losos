@@ -48,7 +48,7 @@ impl Call<'_> {
                 Routes::answer_json(
                     Routes::blocking(move || {
                         let c = calendar(&cloud.store, &login, &uri)?;
-                        if !read_only(&cloud.store, c.id) {
+                        if !read_only(&cloud.store, c.id()) {
                             return Err(CalendarError::Bad(
                                 "only a subscription is read again".into(),
                             ));

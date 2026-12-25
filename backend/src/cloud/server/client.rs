@@ -27,7 +27,7 @@ impl Routing {
         method: &str,
         path: &str,
     ) -> Option<HttpResponse> {
-        let ask = ClientAsk::of(method, path, req.query_string(), &who.login)?;
+        let ask = ClientAsk::of(method, path, req.query_string(), who.login())?;
         Some(match ask {
             ClientAsk::Account => nc::user(req, cloud, who),
             ClientAsk::OtherAccount => {
@@ -37,7 +37,7 @@ impl Routing {
             ClientAsk::DropPassword => nc::delete_app_password(req, cloud, who),
             ClientAsk::Preview(None) => HttpResponse::BadRequest().finish(),
             ClientAsk::Preview(Some(asked)) => {
-                preview::serve(req, cloud, &who.login, asked.file, asked.size)
+                preview::serve(req, cloud, who.login(), asked.file(), asked.size())
             }
         })
     }

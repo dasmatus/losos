@@ -19,14 +19,14 @@ impl Page {
         let who = Self::asker(&req);
         let ci = ci.get_ref().clone();
         let read = Answer::blocking(move || {
-            let window = ci.window.as_ref();
+            let window = ci.window().as_ref();
             Ok(json!({
-                "box": ci.box_id,
+                "box": ci.box_id(),
                 "lend": ci.lend().as_str(),
                 "lendingNow": ci.lending_now(),
                 "window": window.map(|(start, end)| json!({ "start": start, "end": end })),
-                "mesh": ci.mesh.reachable(),
-                "privateOnMesh": ci.private_on_mesh,
+                "mesh": ci.mesh().reachable(),
+                "privateOnMesh": ci.private_on_mesh(),
                 "canChange": who.admin(),
             }))
         });

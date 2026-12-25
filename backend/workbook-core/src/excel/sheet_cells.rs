@@ -180,12 +180,12 @@ impl SheetCells {
             .filter(|((row, _), _)| *row > 0)
             .map(|((row, col), f)| ((row - 1, col), f))
             .collect();
-        Imported {
-            name: name.to_string(),
-            headers,
-            values,
-            formulas,
-        }
+        Imported::build()
+            .name(name.to_string())
+            .headers(headers)
+            .values(values)
+            .formulas(formulas)
+            .done()
     }
 }
 

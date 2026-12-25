@@ -11,11 +11,11 @@ pub(crate) struct AppVersion;
 
 impl AppVersion {
     pub(crate) fn of(app: &crate::user_apps::UserApp) -> Version<'_> {
-        Version {
-            name: &app.name,
-            summary: app.summary.as_deref(),
-            prompt: app.prompt.as_deref(),
-            source: &app.source,
-        }
+        Version::build()
+            .name(app.name())
+            .summary(app.summary().as_deref())
+            .prompt(app.prompt().as_deref())
+            .source(app.source())
+            .done()
     }
 }

@@ -28,7 +28,7 @@ impl Device {
 
     /// The name the kernel knows a volume's device by.
     fn label(record: &Record) -> String {
-        format!("losos-{}", record.id)
+        format!("losos-{}", record.id())
     }
 
     /// Connect a free device to the disk served on `socket`. Not to be

@@ -27,14 +27,7 @@ fn progress_is_told_before_its_line_ends_and_old_draws_go() {
     let mut follow = LogFollow::default();
     let news = follow
         .take(b"\rReceiving objects:  1% (1/266)\rReceiving objects:  45% (120/266), 1.2 MiB");
-    assert_eq!(
-        news.measure,
-        Some(Measure {
-            unit: Unit::Objects,
-            done: 120,
-            total: 266,
-        })
-    );
+    assert_eq!(news.measure, Some(Measure::new(Unit::Objects, 120, 266)));
     assert_eq!(news.lines, [""; 0]);
     assert_eq!(
         follow.pending,

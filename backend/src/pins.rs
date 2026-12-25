@@ -106,7 +106,7 @@ pub(crate) fn cmd_cloud_files<L: Losos>(
                 "more": more,
             }))
         }
-        404 => Err(Invalid("That folder is not in LosOS Cloud any more.".to_string()).into()),
+        404 => Err(Invalid::new("That folder is not in LosOS Cloud any more.".to_string()).into()),
         _ => unavailable("notUp"),
     }
 }

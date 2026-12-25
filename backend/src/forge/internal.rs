@@ -37,7 +37,7 @@ fn repo_and_sha(
         return Err(Fail::bad("A commit is 40 hex characters."));
     }
     let repo = state
-        .store
+        .store()
         .repo(owner, losos_forge_core::Names::strip_git(name))?
         .ok_or_else(|| Fail::not_found("repository"))?;
     Ok((repo, sha.to_ascii_lowercase()))
@@ -48,9 +48,9 @@ fn repo_and_sha(
 async fn archive(path: web::Path<(String, String, String)>, state: web::Data<State>) -> Answer {
     let (owner, name, sha) = path.into_inner();
     let (repo, sha) = repo_and_sha(&state, &owner, &name, &sha)?;
-    let dir = state.config.repo_path(&repo.owner, &repo.name);
+    let dir = state.config().repo_path(repo.owner(), repo.name());
     let out = state
-        .git
+        .git()
         .async_command()
         .arg("--git-dir")
         .arg(&dir)
@@ -77,8 +77,14 @@ async fn post_status(
     if let Some(why) = body.fault() {
         return Err(Fail::bad(why));
     }
-    statuses::set(&state.store, repo.id, &sha, &body, "LosOS CI")?;
-    super::events::status(&repo, &sha, &body.context, body.state, &body.description);
+    statuses::set(state.store(), repo.id(), &sha, &body, "LosOS CI")?;
+    super::events::status(
+        &repo,
+        &sha,
+        body.context(),
+        *body.state(),
+        body.description(),
+    );
     Ok(HttpResponse::NoContent().finish())
 }
 
@@ -102,19 +108,19 @@ async fn info(
 ) -> Answer {
     let (owner, name) = path.into_inner();
     let repo = state
-        .store
+        .store()
         .repo(&owner, losos_forge_core::Names::strip_git(&name))?
         .ok_or_else(|| Fail::not_found("repository"))?;
-    let caller = match state.store.user(query.user.trim())? {
+    let caller = match state.store().user(query.user.trim())? {
         Some(user) if !query.user.trim().is_empty() => Caller::person(user),
         _ => Caller::nobody(),
     };
-    let permission = state.store.permission_of(&caller, &repo)?;
-    let wanted = RefName::wanted(&query.git_ref, &repo.default_branch);
+    let permission = state.store().permission_of(&caller, &repo)?;
+    let wanted = RefName::wanted(&query.git_ref, repo.default_branch());
     let sha = if RefName::is_plain(&wanted) {
-        let dir = state.config.repo_path(&repo.owner, &repo.name);
+        let dir = state.config().repo_path(repo.owner(), repo.name());
         let out = state
-            .git
+            .git()
             .async_command()
             .arg("--git-dir")
             .arg(&dir)

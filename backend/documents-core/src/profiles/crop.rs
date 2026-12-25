@@ -1,12 +1,13 @@
 //! Which part of an upload a profile keeps.
 
 /// The largest middle part of a picture that has the shape of its target.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Crop {
-    pub left: u32,
-    pub top: u32,
-    pub width: u32,
-    pub height: u32,
+    left: u32,
+    top: u32,
+    width: u32,
+    height: u32,
 }
 
 impl Crop {

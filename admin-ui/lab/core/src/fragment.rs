@@ -13,10 +13,12 @@ use alloc::vec::Vec;
 use serde_json::{json, Value};
 
 /// What reading a fragment placed, and how much it left out.
+#[derive(losos_fields::Fields)]
+#[fields(get(skipped))]
 pub(crate) struct Placed {
-    pub nodes: Vec<String>,
-    pub edges: Vec<String>,
-    pub skipped: usize,
+    nodes: Vec<String>,
+    edges: Vec<String>,
+    skipped: usize,
 }
 
 impl Diagram {
@@ -27,23 +29,25 @@ impl Diagram {
         let mut skipped = 0;
         let mut seen: BTreeMap<String, String> = BTreeMap::new();
         let mut nodes: Vec<Node> = Vec::new();
-        for v in &doc.nodes {
+        for v in doc.nodes() {
             match Node::read(v) {
-                Some(n) if !seen.contains_key(&n.id) => {
-                    seen.insert(n.id.clone(), String::new());
+                Some(n) if !seen.contains_key(n.id()) => {
+                    seen.insert(n.id().clone(), String::new());
                     nodes.push(n);
                 }
                 _ => skipped += 1,
             }
         }
-        let room = Limit::Nodes.get().saturating_sub(self.canvas.nodes.len());
+        let room = Limit::Nodes
+            .get()
+            .saturating_sub(self.canvas().nodes().len());
         if nodes.len() > room {
             skipped += nodes.len() - room;
             nodes.truncate(room);
         }
         let refs: Vec<&Node> = nodes.iter().collect();
         let shift = match crate::bounds::Bounds::of(&refs) {
-            Some(b) if fresh => (at.0 - b.left, at.1 - b.top),
+            Some(b) if fresh => (at.0 - b.left(), at.1 - b.top()),
             _ => (0.0, 0.0),
         };
         let mut placed = Placed {
@@ -52,34 +56,34 @@ impl Diagram {
             skipped: 0,
         };
         for mut n in nodes {
-            let old = n.id.clone();
-            if fresh || self.canvas.has_id(&n.id) {
-                n.id = self.ids.next(&self.canvas);
+            let old = n.id().clone();
+            if fresh || self.canvas().has_id(n.id()) {
+                n.set_id(self.next_id());
             }
-            n.x = (n.x + shift.0).round();
-            n.y = (n.y + shift.1).round();
-            seen.insert(old, n.id.clone());
-            placed.nodes.push(n.id.clone());
-            self.canvas.nodes.push(n.into());
+            n.set_x((n.x() + shift.0).round());
+            n.set_y((n.y() + shift.1).round());
+            seen.insert(old, n.id().clone());
+            placed.nodes.push(n.id().clone());
+            self.canvas_mut().nodes_mut().push(n.into());
         }
-        for v in &doc.edges {
-            let read = Edge::read(v).filter(|_| self.canvas.edges.len() < Limit::Edges.get());
+        for v in doc.edges() {
+            let read = Edge::read(v).filter(|_| self.canvas().edges().len() < Limit::Edges.get());
             let ends = read.and_then(|e| {
-                let from = seen.get(&e.from_node).filter(|s| !s.is_empty())?.clone();
-                let to = seen.get(&e.to_node).filter(|s| !s.is_empty())?.clone();
+                let from = seen.get(e.from_node()).filter(|s| !s.is_empty())?.clone();
+                let to = seen.get(e.to_node()).filter(|s| !s.is_empty())?.clone();
                 Some((e, from, to))
             });
             let Some((mut e, from, to)) = ends else {
                 skipped += 1;
                 continue;
             };
-            e.from_node = from;
-            e.to_node = to;
-            if fresh || self.canvas.has_id(&e.id) {
-                e.id = self.ids.next(&self.canvas);
+            e.set_from_node(from);
+            e.set_to_node(to);
+            if fresh || self.canvas().has_id(e.id()) {
+                e.set_id(self.next_id());
             }
-            placed.edges.push(e.id.clone());
-            self.canvas.edges.push(e.into());
+            placed.edges.push(e.id().clone());
+            self.canvas_mut().edges_mut().push(e.into());
         }
         placed.skipped = skipped;
         placed
@@ -101,15 +105,15 @@ impl Diagram {
 
     /// The cards `ids` and the arrows between them, as a canvas document.
     pub(crate) fn copy(&self, ids: &[String]) -> Result<Value, Fail> {
-        let nodes: Vec<Value> = self.canvas.picked(ids).iter().map(|n| n.json()).collect();
+        let nodes: Vec<Value> = self.canvas().picked(ids).iter().map(|n| n.json()).collect();
         if nodes.is_empty() {
             return Err(Fail::NothingToCopy);
         }
         let edges: Vec<Value> = self
-            .canvas
-            .edges
+            .canvas()
+            .edges()
             .iter()
-            .filter(|e| ids.contains(&e.from_node) && ids.contains(&e.to_node))
+            .filter(|e| ids.contains(e.from_node()) && ids.contains(e.to_node()))
             .map(|edge| edge.json())
             .collect();
         Ok(json!({ "text": json!({ "nodes": nodes, "edges": edges }).to_string() }))

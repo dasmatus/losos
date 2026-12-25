@@ -24,17 +24,18 @@ pub enum Health {
 }
 
 /// One volume and its copies.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(name, account, current), copy(state))]
 #[serde(rename_all = "camelCase")]
 pub struct Kept {
-    pub name: String,
-    pub account: String,
-    pub size: u64,
-    pub boxes: Vec<String>,
+    name: String,
+    account: String,
+    size: u64,
+    boxes: Vec<String>,
     /// The boxes whose copy has every write an app was told is safe.
-    pub current: Vec<String>,
-    pub mounted_on: Option<String>,
-    pub state: Health,
+    current: Vec<String>,
+    mounted_on: Option<String>,
+    state: Health,
 }
 
 impl Kept {
@@ -46,34 +47,35 @@ impl Kept {
         before: &BTreeMap<String, State>,
         now: &BTreeMap<String, State>,
     ) -> Self {
-        let mut versions: Vec<Version> = before.values().map(|copy| copy.version).collect();
+        let mut versions: Vec<Version> =
+            before.values().map(super::state::State::version).collect();
         versions.sort_unstable_by(|one, two| two.cmp(one));
         // A flush returned once a majority had it. A copy that did not
         // answer may be one of them, so each lowers how many must be seen.
-        let silent = record.boxes.len().saturating_sub(versions.len());
+        let silent = record.boxes().len().saturating_sub(versions.len());
         let seen = record.majority().saturating_sub(silent).max(1);
         let safe = versions.get(seen - 1).copied();
         let current: Vec<String> = now
             .iter()
-            .filter(|(_, copy)| safe.is_some_and(|safe| copy.version >= safe))
+            .filter(|(_, copy)| safe.is_some_and(|safe| copy.version() >= safe))
             .map(|(name, _)| name.clone())
             .collect();
-        let state = if current.len() == record.boxes.len() {
+        let state = if current.len() == record.boxes().len() {
             Health::Ready
         } else if now.len() >= record.majority() {
             Health::Degraded
         } else {
             Health::Stalled
         };
-        let newest = now.values().max_by_key(|copy| copy.epoch);
-        let (account, name) = record.name.split_once('.').unwrap_or(("", &record.name));
+        let newest = now.values().max_by_key(|copy| copy.epoch());
+        let (account, name) = record.name().split_once('.').unwrap_or(("", record.name()));
         Self {
             name: name.to_string(),
             account: account.to_string(),
             size: record.bytes(),
-            boxes: record.boxes.clone(),
+            boxes: record.boxes().clone(),
             current,
-            mounted_on: newest.and_then(|copy| copy.writer.clone()),
+            mounted_on: newest.and_then(|copy| copy.writer().clone()),
             state,
         }
     }

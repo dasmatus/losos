@@ -9,13 +9,14 @@ use serde_json::Value;
 use super::{Invalid, Limit};
 
 /// A new app, or a new version of one.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(id), build)]
 pub struct Draft {
-    pub id: Option<String>,
-    pub name: String,
-    pub summary: Option<String>,
-    pub prompt: Option<String>,
-    pub source: String,
+    id: Option<String>,
+    name: String,
+    summary: Option<String>,
+    prompt: Option<String>,
+    source: String,
 }
 
 impl Draft {

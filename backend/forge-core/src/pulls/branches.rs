@@ -6,10 +6,11 @@ use crate::records::Issue;
 use alloc::format;
 use alloc::string::String;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Branches<'a> {
-    pub head: &'a str,
-    pub base: &'a str,
+    head: &'a str,
+    base: &'a str,
 }
 
 impl<'a> Branches<'a> {
@@ -18,7 +19,7 @@ impl<'a> Branches<'a> {
     /// # Errors
     /// That it names none.
     pub fn of(pull: &'a Issue) -> Result<Branches<'a>, Refusal> {
-        match (pull.head_branch.as_deref(), pull.base_branch.as_deref()) {
+        match (pull.head_branch().as_deref(), pull.base_branch().as_deref()) {
             (Some(head), Some(base)) => Ok(Branches { head, base }),
             _ => Err(Refusal::bad("The pull request names no branches.")),
         }

@@ -6,7 +6,9 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 /// The workspace whose files are hashed.
-pub(super) struct Hashed<'a>(pub(super) &'a Path);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct Hashed<'a>(&'a Path);
 
 impl Hashed<'_> {
     /// GitHub's `hashFiles`: SHA-256 over the SHA-256 of each matching file,
@@ -26,7 +28,7 @@ impl Hashed<'_> {
                     .into_owned();
                 Some((rel, entry.path().to_path_buf()))
             })
-            .filter(|(rel, _)| HashPatterns(patterns).take(rel))
+            .filter(|(rel, _)| HashPatterns::new(patterns).take(rel))
             .collect();
         if files.is_empty() {
             return String::new();

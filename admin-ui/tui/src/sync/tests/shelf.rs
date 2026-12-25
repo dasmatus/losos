@@ -4,17 +4,23 @@
 use std::collections::BTreeMap;
 
 /// Everything in the cloud.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(
+    get(held, calls, password),
+    set(id, password, breaks),
+    edit(held),
+    with(id, password)
+)]
 pub(super) struct Shelf {
     /// `None` is a folder.
-    pub(super) held: BTreeMap<String, (Option<Vec<u8>>, u64)>,
-    pub(super) tick: u64,
+    held: BTreeMap<String, (Option<Vec<u8>>, u64)>,
+    tick: u64,
     /// Calls so far, as `METHOD path`.
-    pub(super) calls: Vec<String>,
-    pub(super) id: String,
-    pub(super) password: String,
+    calls: Vec<String>,
+    id: String,
+    password: String,
     /// The path the cloud breaks at.
-    pub(super) breaks: Option<String>,
+    breaks: Option<String>,
 }
 
 impl Shelf {
@@ -116,10 +122,11 @@ impl Shelf {
 }
 
 /// What a request says beside its first line.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(set(matches, fresh, proven), edit(body))]
 pub(super) struct Asked {
-    pub(super) matches: Option<u64>,
-    pub(super) fresh: bool,
-    pub(super) proven: bool,
-    pub(super) body: Vec<u8>,
+    matches: Option<u64>,
+    fresh: bool,
+    proven: bool,
+    body: Vec<u8>,
 }

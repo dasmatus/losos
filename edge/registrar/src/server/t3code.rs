@@ -39,10 +39,10 @@ impl AppState {
     pub(super) async fn note_load(&self, beat: &HeartbeatReq) {
         let now = std::time::Instant::now();
         self.failover
-            .record(&beat.appliance_id, beat.load, beat.hive.clone(), now)
+            .record(beat.appliance_id(), beat.load(), beat.hive().clone(), now)
             .await;
         if let Some(t3code) = &self.t3code {
-            t3code.note(&beat.appliance_id, beat.load);
+            t3code.note(beat.appliance_id(), beat.load());
         }
     }
 }

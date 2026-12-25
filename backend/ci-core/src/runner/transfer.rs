@@ -11,21 +11,23 @@ use alloc::vec::Vec;
 use serde_json::{json, Map, Value};
 
 /// The `with` of an upload.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name, paths), copy(missing))]
 pub struct Upload {
-    pub name: String,
+    name: String,
     /// What to pack, one path a line.
-    pub paths: String,
-    pub missing: Missing,
+    paths: String,
+    missing: Missing,
 }
 
 /// The `with` of a download.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Download {
     /// Empty for every artifact of the run.
-    pub name: String,
+    name: String,
     /// Empty for the workspace.
-    pub dest: String,
+    dest: String,
 }
 
 impl Upload {

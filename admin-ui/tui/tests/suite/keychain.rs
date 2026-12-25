@@ -45,16 +45,16 @@ fn stores_looks_up_searches_and_clears() {
     // A secret that spans lines, then the next item.
     let all = k.search(&[("service", "losos")]).unwrap();
     assert_eq!(all.len(), 2);
-    assert_eq!(all[0].secret, KEY.trim_end());
-    assert_eq!(all[0].label, "losos gpg-key Owner <owner@example.org>");
-    assert_eq!(all[1].secret, "{\"url\":\"https://box.local\"}");
+    assert_eq!(*all[0].secret(), KEY.trim_end());
+    assert_eq!(*all[0].label(), "losos gpg-key Owner <owner@example.org>");
+    assert_eq!(*all[1].secret(), "{\"url\":\"https://box.local\"}");
 
     // Stored again under the same attributes, it replaces the first.
     k.store(&host, "losos box https://box.local", "{\"v\":2}")
         .unwrap();
     let hosts = k.search(&[("service", "losos"), ("kind", "host")]).unwrap();
     assert_eq!(hosts.len(), 1);
-    assert_eq!(hosts[0].secret, "{\"v\":2}");
+    assert_eq!(*hosts[0].secret(), "{\"v\":2}");
 
     k.clear(&host).unwrap();
     assert_eq!(k.lookup(&host).unwrap(), None);
@@ -64,9 +64,9 @@ fn stores_looks_up_searches_and_clears() {
     std::env::set_var("FAKE_SECRET_DOWN", "1");
     let problem = k.probe().unwrap_err();
     assert!(
-        problem.message.contains("org.freedesktop.secrets"),
+        problem.message().contains("org.freedesktop.secrets"),
         "{}",
-        problem.message
+        problem.message()
     );
     assert!(k.store(&key, "x", "y").is_err());
     std::env::remove_var("FAKE_SECRET_DOWN");
@@ -75,5 +75,9 @@ fn stores_looks_up_searches_and_clears() {
     let missing = SecretTool::new("/nonexistent/secret-tool")
         .probe()
         .unwrap_err();
-    assert!(missing.message.contains("libsecret"), "{}", missing.message);
+    assert!(
+        missing.message().contains("libsecret"),
+        "{}",
+        missing.message()
+    );
 }

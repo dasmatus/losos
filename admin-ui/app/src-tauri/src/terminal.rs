@@ -45,7 +45,7 @@ impl Terminal {
     /// without `losos` or a terminal, the native page says what is missing.
     pub(crate) fn at(window: &WebviewWindow) {
         let opened = Setup::work(window)
-            .and_then(|work| Terminal::open(work.program.path(), &work.place.url));
+            .and_then(|work| Terminal::open(work.program().path(), work.place().url()));
         if let Err(refused) = opened {
             Terminal::missing(window, refused);
         }
@@ -55,7 +55,7 @@ impl Terminal {
     pub(crate) fn missing(window: &WebviewWindow, refused: Failure) {
         let desk = window.state::<Desk>();
         if let Some((_, visit)) = desk.place() {
-            desk.change(visit, |view| view.problem = Some(refused));
+            desk.change(visit, |view| view.set_problem(Some(refused)));
         }
         Start::open(window.app_handle());
     }

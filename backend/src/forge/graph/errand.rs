@@ -72,8 +72,8 @@ impl Errand {
     }
 
     pub(super) fn request(&self) -> Option<TestRequest> {
-        let uri = Uri::try_from(&self.call.target).ok()?;
-        let method = Method::from_bytes(self.call.method.as_bytes()).ok()?;
+        let uri = Uri::try_from(self.call.target()).ok()?;
+        let method = Method::from_bytes(self.call.method().as_bytes()).ok()?;
         let mut request = TestRequest::default().uri(&uri.to_string()).method(method);
         for (name, value) in &self.asker.headers {
             request = request.append_header((name.clone(), value.clone()));
@@ -84,7 +84,7 @@ impl Errand {
         let typed = |request: TestRequest, kind| {
             request.insert_header((header::CONTENT_TYPE, HeaderValue::from_static(kind)))
         };
-        request = match &self.call.payload {
+        request = match self.call.payload() {
             Payload::None => request,
             Payload::Json(value) => {
                 typed(request, "application/json").set_payload(value.to_string())
@@ -103,22 +103,16 @@ impl Errand {
             return Self::plain(500, "LosOS Repos could not answer.");
         };
         if went_well && bytes.is_empty() {
-            return Answer {
-                status,
-                body: Value::Bool(true),
-            };
+            return Answer::new(status, Value::Bool(true));
         }
         match serde_json::from_slice(&bytes) {
             Ok(Value::Object(mut body)) if !went_well => {
                 if let Some(sentence) = body.remove("message") {
                     body.insert("error".to_string(), sentence);
                 }
-                Answer {
-                    status,
-                    body: Value::Object(body),
-                }
+                Answer::new(status, Value::Object(body))
             }
-            Ok(body) => Answer { status, body },
+            Ok(body) => Answer::new(status, body),
             Err(_) => Self::plain(status, String::from_utf8_lossy(&bytes).trim()),
         }
     }
@@ -131,9 +125,6 @@ impl Errand {
 
     /// A refusal that is one sentence.
     pub(super) fn plain(status: u16, sentence: &str) -> Answer {
-        Answer {
-            status,
-            body: json!({ "error": sentence }),
-        }
+        Answer::new(status, json!({ "error": sentence }))
     }
 }

@@ -8,32 +8,35 @@ use core::fmt::Write as _;
 use crate::records::{NewLineComment, Side};
 
 /// What became of one changed file.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(description), build)]
 pub struct FileRow {
-    pub path: String,
+    path: String,
     /// The model's sentence, or why the file was left.
-    pub description: String,
-    pub reviewed: bool,
+    description: String,
+    reviewed: bool,
 }
 
 /// A comment on one line of the head.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Comment {
-    pub path: String,
-    pub line: u32,
-    pub body: String,
+    path: String,
+    line: u32,
+    body: String,
     /// The box's own check, rather than the model.
-    pub from_check: bool,
+    from_check: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Outcome {
-    pub overview: String,
-    pub files: Vec<FileRow>,
-    pub comments: Vec<Comment>,
+    overview: String,
+    files: Vec<FileRow>,
+    comments: Vec<Comment>,
     /// The review stopped before the end: a newer push, or the setting
     /// was turned off.
-    pub stopped: bool,
+    stopped: bool,
 }
 
 impl Outcome {
@@ -89,11 +92,11 @@ impl Comment {
     /// The comment as the pull request keeps it: on the head's side.
     #[must_use]
     pub fn on_head(&self) -> NewLineComment {
-        NewLineComment {
-            path: self.path.clone(),
-            line: i64::from(self.line),
-            side: Side::New,
-            body: self.body.clone(),
-        }
+        NewLineComment::build()
+            .path(self.path.clone())
+            .line(i64::from(self.line))
+            .side(Side::New)
+            .body(self.body.clone())
+            .done()
     }
 }

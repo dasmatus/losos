@@ -30,20 +30,21 @@ impl Keep {
 }
 
 /// One rented job and what pays for it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit(record))]
 pub struct RentedJob {
-    pub record: Record,
+    record: Record,
     /// The hours it drew; `None` on its owner's own box, which is free.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub paid: Option<ComputeDraw>,
+    paid: Option<ComputeDraw>,
 }
 
 impl RentedJob {
     /// The vCPU-hours it is charged once it has ended; `None` before.
     #[must_use]
     pub fn charged(&self) -> Option<u64> {
-        let ended = self.record.ended_at?;
-        let drawn = self.paid.as_ref().map_or(0, |draw| draw.vcpu_hours);
+        let ended = self.record.ended_at()?;
+        let drawn = self.paid.as_ref().map_or(0, ComputeDraw::vcpu_hours);
         Some(self.record.used_vcpu_hours(ended).min(drawn))
     }
 }
@@ -52,15 +53,15 @@ impl MarketState {
     /// Put an ended job in place of its live record and give the hours it
     /// did not use back to its order. A job that had ended already stays.
     pub(crate) fn settle_job(&mut self, job: RentedJob) {
-        let Some(kept) = self.rented.get_mut(&job.record.id) else {
+        let Some(kept) = self.rented.get_mut(job.record.id()) else {
             return;
         };
-        if kept.record.outcome.is_some() {
+        if kept.record.outcome().is_some() {
             return;
         }
         if let (Some(draw), Some(charged)) = (&job.paid, job.charged()) {
-            if let Some(used) = self.compute_used.get_mut(&draw.order_id) {
-                *used = used.saturating_sub(draw.vcpu_hours - charged);
+            if let Some(used) = self.compute_used.get_mut(draw.order_id()) {
+                *used = used.saturating_sub(draw.vcpu_hours() - charged);
             }
         }
         *kept = job;
@@ -68,8 +69,12 @@ impl MarketState {
 
     /// How many jobs of `buyer`'s there are, and how many of them live.
     fn count_jobs_of(&self, buyer: &str) -> (u64, u64) {
-        let own = || self.rented.values().filter(|job| job.record.owner == buyer);
-        let live = own().filter(|job| job.record.outcome.is_none()).count();
+        let own = || {
+            self.rented
+                .values()
+                .filter(|job| *job.record.owner() == buyer)
+        };
+        let live = own().filter(|job| job.record.outcome().is_none()).count();
         (own().count() as u64, live as u64)
     }
 
@@ -78,17 +83,20 @@ impl MarketState {
         let mut ended: Vec<_> = self
             .rented
             .values()
-            .filter_map(|job| Some((job.record.ended_at?, &job.record)))
+            .filter_map(|job| Some((job.record.ended_at()?, &job.record)))
             .collect();
-        ended.sort_by_key(|&(at, record)| std::cmp::Reverse((at, &record.id)));
+        ended.sort_by_key(|&(at, record)| std::cmp::Reverse((at, record.id())));
         let mut newer: BTreeMap<&str, u64> = BTreeMap::new();
         ended.retain(|(at, record)| {
-            let seen = newer.entry(&record.owner).or_default();
+            let seen = newer.entry(record.owner()).or_default();
             *seen += 1;
             *seen > Keep::EndedPerBuyer.most()
                 || now.saturating_sub(*at) > Keep::EndedSeconds.most()
         });
-        ended.iter().map(|(_, record)| record.id.clone()).collect()
+        ended
+            .iter()
+            .map(|(_, record)| record.id().clone())
+            .collect()
     }
 }
 
@@ -122,10 +130,10 @@ impl Market {
         } else {
             Some(next.draw(buyer, ask.worst_vcpu_hours(), sharing)?)
         };
-        let node = paid.as_ref().map_or(buyer, |draw| draw.seller.as_str());
+        let node = paid.as_ref().map_or(buyer, |draw| draw.seller().as_str());
         let record = Record::new(id, buyer.into(), node.into(), ask, now_secs());
         let job = RentedJob { record, paid };
-        next.rented.insert(job.record.id.clone(), job.clone());
+        next.rented.insert(job.record.id().clone(), job.clone());
         self.commit(&mut state, next).await?;
         Ok(job)
     }
@@ -147,17 +155,17 @@ impl Market {
     pub async fn jobs_of(&self, buyer: &str) -> Vec<RentedJob> {
         let mut jobs: Vec<RentedJob> = {
             let state = self.state.lock().await;
-            let own = |job: &&RentedJob| job.record.owner == buyer;
+            let own = |job: &&RentedJob| *job.record.owner() == buyer;
             state.rented.values().filter(own).cloned().collect()
         };
-        jobs.sort_by_key(|job| std::cmp::Reverse(job.record.created_at));
+        jobs.sort_by_key(|job| std::cmp::Reverse(job.record.created_at()));
         jobs
     }
 
     /// Every job that has not ended.
     pub async fn live_jobs(&self) -> Vec<RentedJob> {
         let state = self.state.lock().await;
-        let live = |job: &&RentedJob| job.record.outcome.is_none();
+        let live = |job: &&RentedJob| job.record.outcome().is_none();
         state.rented.values().filter(live).cloned().collect()
     }
 

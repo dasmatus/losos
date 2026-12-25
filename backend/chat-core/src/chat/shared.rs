@@ -13,14 +13,15 @@ use serde_json::{json, Value};
 use super::{ChatError, Encoded as _, Service};
 
 /// One room two people share.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct SharedRoom {
-    pub id: String,
+    id: String,
     /// The room's own name; a direct chat usually has none.
-    pub name: Option<String>,
-    pub direct: bool,
+    name: Option<String>,
+    direct: bool,
     /// When the other person last wrote, in milliseconds; `None` for never.
-    pub at: Option<u64>,
+    at: Option<u64>,
 }
 
 impl Service<'_> {
@@ -65,8 +66,8 @@ impl Service<'_> {
     fn read_as(&self, user: &str, path: &str) -> Result<Option<Value>, ChatError> {
         let path = format!("/_matrix/client/v3/{path}");
         let answer = self.call_as(user, "GET", &path, None)?;
-        match answer.status {
-            200 => Ok(Some(answer.body)),
+        match answer.status() {
+            200 => Ok(Some(answer.into_body())),
             403 | 404 => Ok(None),
             _ => Err(answer.refusal()),
         }

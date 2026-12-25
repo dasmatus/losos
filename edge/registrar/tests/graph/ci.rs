@@ -12,7 +12,7 @@ async fn start(tag: &str) -> Edge {
         TenantSpec::new("beta", "beta.losos.cfd", OTHER_TOKEN).with_cluster(),
     ];
     Edge::start_custom(tag, &tenants, |opts, dir| {
-        opts.ci_dir = Some(dir.path_str("ci"));
+        opts.set_ci_dir(Some(dir.path_str("ci")));
     })
     .await
 }
@@ -84,7 +84,10 @@ async fn a_job_of_another_box_is_not_there() {
 /// `POST path`, without [`Edge::post`]'s second look at every answer: these
 /// are megabytes.
 async fn plain(edge: &Edge, path: &str, body: &Value) -> (u16, String) {
-    let request = edge.client.post(format!("{}{path}", edge.base)).json(body);
+    let request = edge
+        .client()
+        .post(format!("{}{path}", edge.base()))
+        .json(body);
     let answer = request.send().await.expect("an answer");
     let status = answer.status().as_u16();
     (status, answer.text().await.expect("a body"))

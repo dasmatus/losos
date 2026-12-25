@@ -21,12 +21,12 @@ async fn edge() -> Edge {
         let boxes = vec!["den".to_string()];
         let status = Some(dir.join("status.json"));
         let t3code = T3Opts::new(dir.join("door.sock"), boxes, (26990, 26999), status);
-        opts.t3code = Some(t3code.expect("options"));
+        opts.set_t3code(Some(t3code.expect("options")));
     })
     .await;
     for tenant in tenants() {
-        let token = tenant.token.expect("a token");
-        let answer = edge.register(tenant.id, &tenant.hostname, &token).await;
+        let token = tenant.token().as_deref().expect("a token");
+        let answer = edge.register(tenant.id(), tenant.hostname(), token).await;
         assert_eq!(answer.0, 200, "{}", answer.1);
     }
     edge
@@ -45,7 +45,7 @@ async fn a_listed_box_hears_of_the_sign_in_and_its_own_share() {
     let beat = json!({ "appliance_id": "den", "token": GOOD_TOKEN, "load": 42 });
     assert_eq!(edge.post("/heartbeat", beat).await.0, 204);
     let waiting = r#"{"state":"waiting","code":"ABCD-1234"}"#;
-    std::fs::write(edge.dir.join("status.json"), waiting).expect("write");
+    std::fs::write(edge.dir().join("status.json"), waiting).expect("write");
 
     let (status, mut told) = ask(&edge, "den", GOOD_TOKEN).await;
     assert_eq!(status, 200);

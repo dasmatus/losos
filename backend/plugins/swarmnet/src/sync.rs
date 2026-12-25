@@ -26,7 +26,7 @@ impl Sync {
             let Some(wanted) = store.wanted() else {
                 continue;
             };
-            if let Ok(networks) = Engine(account).networks() {
+            if let Ok(networks) = Engine::new(account).networks() {
                 Self::meet(&store, &wanted, &Self::boxes(&networks));
             }
         }
@@ -36,7 +36,7 @@ impl Sync {
     fn boxes(networks: &[Network]) -> Vec<IpAddr> {
         let mut boxes: Vec<IpAddr> = networks
             .iter()
-            .flat_map(|network| network.boxes.iter().copied())
+            .flat_map(|network| network.boxes().iter().copied())
             .collect();
         boxes.sort_unstable();
         boxes.dedup();
@@ -50,12 +50,15 @@ impl Sync {
         let own = store.own();
         let mut peers = store.peers().kept(wanted, boxes);
         store.write_peers(&peers);
-        for address in Turn::after(Self::failed(), boxes).0 {
+        for &address in Turn::after(Self::failed(), boxes).hosts() {
             if peers.missing(wanted).is_empty() {
                 break;
             }
             let asked = format!("asked:{address}");
-            let known = peers.0.iter().any(|peer| peer.endpoint.ip() == address);
+            let known = peers
+                .list()
+                .iter()
+                .any(|peer| peer.endpoint().ip() == address);
             if known || Cache::get(&asked).is_some() {
                 continue;
             }
@@ -117,7 +120,7 @@ impl Sync {
         let daemons: Vec<Value> = Account::all()
             .into_iter()
             .filter_map(|account| {
-                let networks = Engine(account).networks().ok()?;
+                let networks = Engine::new(account).networks().ok()?;
                 let store = Store::of(account);
                 let wanted = store.wanted();
                 let peers = store.peers();
@@ -134,12 +137,11 @@ impl Sync {
     }
 
     fn reached(peers: &Peers) -> Vec<Value> {
-        let line =
-            |peer: &crate::Peer| json!({ "address": peer.key.address(), "at": peer.endpoint.ip() });
-        peers.0.iter().map(line).collect()
+        let line = |peer: &crate::Peer| json!({ "address": peer.key().address(), "at": peer.endpoint().ip() });
+        peers.list().iter().map(line).collect()
     }
 
     fn network(network: &Network) -> Value {
-        json!({ "name": network.name, "boxes": network.boxes })
+        json!({ "name": network.name(), "boxes": network.boxes() })
     }
 }

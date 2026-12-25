@@ -9,10 +9,14 @@ import assert from './assert.ts';
 import { bridgeFetch } from './graph-bridge.ts';
 
 class Shelf {
-  readonly kept = new Map<string, string>();
-  getItem = (key: string): string | null => this.kept.get(key) ?? null;
-  setItem = (key: string, value: string): void => void this.kept.set(key, value);
-  removeItem = (key: string): void => void this.kept.delete(key);
+  readonly #kept = new Map<string, string>();
+  get kept() { return this.#kept; }
+  #getItem = (key: string): string | null => this.#kept.get(key) ?? null;
+  get getItem() { return this.#getItem; }
+  #setItem = (key: string, value: string): void => void this.#kept.set(key, value);
+  get setItem() { return this.#setItem; }
+  #removeItem = (key: string): void => void this.#kept.delete(key);
+  get removeItem() { return this.#removeItem; }
 }
 
 const local = new Shelf();

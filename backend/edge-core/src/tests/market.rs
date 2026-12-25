@@ -21,8 +21,8 @@ fn a_trusted_gateway_is_official_and_opens_the_market() {
         |url| (url == Sample::GatewayUrl.as_str()).then(|| trusted.clone()),
         1,
     );
-    assert!(status.official);
-    assert!(status.edges[0].official && !status.edges[1].official);
+    assert!(status.official());
+    assert!(status.edges()[0].official() && !status.edges()[1].official());
     assert!(MarketGate::check(&status).is_ok());
     // The market goes only to the gateway that proved itself, pinned.
     assert_eq!(
@@ -39,7 +39,7 @@ fn a_trusted_gateway_is_official_and_opens_the_market() {
     );
 
     let status = assemble(Some(&gateway("gw.local:2333")), None, |_| true, |_| None, 1);
-    assert!(status.reachable && !status.official);
+    assert!(status.reachable() && !status.official());
     assert_eq!(MarketGate::check(&status), Err(OfficialEdgeRequired));
     assert!(OfficialEdgeRequired
         .to_string()

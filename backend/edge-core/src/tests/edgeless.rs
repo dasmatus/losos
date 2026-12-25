@@ -18,8 +18,8 @@ fn edgeless_is_exactly_one() {
 #[test]
 fn the_edgeless_status_has_nothing_in_reach() {
     let s = Edgeless::status();
-    assert!(!s.reachable && !s.official && s.edges.is_empty() && !s.lan_searched);
-    assert!(s.path.is_none() && s.configured_url.is_none());
+    assert!(!s.reachable() && !s.official() && s.edges().is_empty() && !s.lan_searched());
+    assert!(s.path().is_none() && s.configured_url().is_none());
 }
 
 #[test]
@@ -28,7 +28,7 @@ fn discovery_is_searching_until_a_browse_finishes() {
     assert_eq!(Discovery::of(&unknown, false, false).as_str(), "searching");
     assert_eq!(Discovery::of(&unknown, true, false).as_str(), "searching");
     let mut empty = EdgeStatus::found(Vec::new(), true, None);
-    empty.checked_at = Some(42);
+    empty.set_checked_at(Some(42));
     assert_eq!(Discovery::of(&empty, false, false).as_str(), "none");
     assert_eq!(Discovery::of(&empty, true, false).as_str(), "searching");
     let found = EdgeStatus::found(vec![lan_edge("http://edge.local:8443", false)], true, None);

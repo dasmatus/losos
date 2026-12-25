@@ -7,11 +7,9 @@ fn the_page_is_told_what_to_show() {
     assert_eq!(off["label"], losos::tr!("tui.sync.turnOn"));
     // Wanted, and nothing has looked yet.
     assert_eq!(Sync::said(&Status::default(), true)["state"], "syncing");
-    let failed = Status {
-        stage: Stage::Failed,
-        detail: Some("The box is off".into()),
-        ..Status::default()
-    };
+    let failed = Status::default()
+        .with_stage(Stage::Failed)
+        .with_detail(Some("The box is off".into()));
     let said = Sync::said(&failed, true);
     assert_eq!(
         (&said["state"], &said["detail"]),

@@ -29,23 +29,26 @@
 //! is a few hundred bytes and opens nothing on its own. The count is capped
 //! ([`MAX_BOXES`]) and so is the rate ([`MAX_NEW_PER_MINUTE`]).
 
+mod thumbprint;
+
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
+pub use thumbprint::Thumbprint;
 
-use base64::Engine as _;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::Mutex;
 
 /// `serve --tang-dir DIR --tangd PATH --tangd-keygen PATH`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct TangOpts {
-    pub dir: PathBuf,
+    dir: PathBuf,
     /// Tang's `libexec/tangd`.
-    pub tangd: PathBuf,
+    tangd: PathBuf,
     /// Tang's `libexec/tangd-keygen`.
-    pub keygen: PathBuf,
+    keygen: PathBuf,
 }
 
 /// Keys this edge holds at most.
@@ -120,11 +123,12 @@ pub enum Request {
 }
 
 /// `tangd`'s answer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(body), parts, build)]
 pub struct Answer {
-    pub status: u16,
-    pub content_type: Option<String>,
-    pub body: Vec<u8>,
+    status: u16,
+    content_type: Option<String>,
+    body: Vec<u8>,
 }
 
 pub struct Tang {
@@ -212,7 +216,7 @@ impl Tang {
             .status()
             .await;
         let thumbprint = match made {
-            Ok(s) if s.success() => signing_thumbprint(&keys).await,
+            Ok(s) if s.success() => Thumbprint::signing_thumbprint(&keys).await,
             Ok(s) => Err(TangError::Tangd(format!("tangd-keygen exited {s}"))),
             Err(e) => Err(TangError::Io(e)),
         };
@@ -387,46 +391,6 @@ pub(crate) fn parse_answer(out: &[u8]) -> Result<Answer, TangError> {
         content_type,
         body: out[split + 4..].to_vec(),
     })
-}
-
-/// The RFC 7638 SHA-256 thumbprint of the signing key in a `tangd-keygen`
-/// directory: what `tang-show-keys` prints and Clevis checks.
-pub(crate) async fn signing_thumbprint(keys: &Path) -> Result<String, TangError> {
-    let mut entries = tokio::fs::read_dir(keys).await?;
-    while let Some(e) = entries.next_entry().await? {
-        let Ok(text) = tokio::fs::read_to_string(e.path()).await else {
-            continue;
-        };
-        let Ok(jwk) = serde_json::from_str::<serde_json::Value>(&text) else {
-            continue;
-        };
-        let signs = jwk["key_ops"]
-            .as_array()
-            .is_some_and(|ops| ops.iter().any(|o| o == "sign"));
-        if signs {
-            return ec_thumbprint(&jwk)
-                .ok_or_else(|| TangError::Tangd("signing key is not EC".into()));
-        }
-    }
-    Err(TangError::Tangd("no signing key".into()))
-}
-
-/// RFC 7638 over an EC public key: the required members in lexical order,
-/// no whitespace, SHA-256, base64url without padding.
-#[must_use]
-pub fn ec_thumbprint(jwk: &serde_json::Value) -> Option<String> {
-    let member = |k: &str| jwk[k].as_str();
-    if member("kty")? != "EC" {
-        return None;
-    }
-    let canonical = format!(
-        r#"{{"crv":"{}","kty":"EC","x":"{}","y":"{}"}}"#,
-        member("crv")?,
-        member("x")?,
-        member("y")?
-    );
-    let d = ring::digest::digest(&ring::digest::SHA256, canonical.as_bytes());
-    Some(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(d.as_ref()))
 }
 
 #[cfg(test)]

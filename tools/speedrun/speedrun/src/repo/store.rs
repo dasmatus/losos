@@ -10,15 +10,17 @@ use std::sync::Arc;
 /// plus this one's own writes. `buckets` marks which of the 256 fanout dirs
 /// were read; a dir is read when an id in it is first asked about, so a
 /// small snapshot never lists the whole store.
+#[derive(losos_fields::Fields)]
+#[fields(copy(buckets))]
 pub(crate) struct PresentSet {
-    pub(crate) base: Option<Arc<HashSet<ObjectId>>>,
-    pub(crate) own: HashSet<ObjectId>,
-    pub(crate) buckets: [bool; 256],
+    base: Option<Arc<HashSet<ObjectId>>>,
+    own: HashSet<ObjectId>,
+    buckets: [bool; 256],
     /// Lookups answered by a stat in each bucket not read yet: a
     /// bucket is read once it has had a few, so a snapshot's handful
     /// of objects costs a stat each and an import still lists each
     /// fanout dir once.
-    pub(crate) stats: [u8; 256],
+    stats: [u8; 256],
 }
 
 impl PresentSet {
@@ -45,24 +47,31 @@ impl PresentSet {
     }
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(
+    get(objects_dir, common, tmp_token, tmp_seq, pid, present, reads),
+    copy(dirs_seen),
+    set(reads),
+    edit(tmp_seq, reads)
+)]
 pub(crate) struct FsStore {
-    pub objects_dir: PathBuf,
-    pub common: PathBuf,
+    objects_dir: PathBuf,
+    common: PathBuf,
     /// Fanout subdirs already created by this process (256 possible).
-    pub(crate) dirs_seen: [bool; 256],
+    dirs_seen: [bool; 256],
     /// Per-instance random tmp token: tmp names must not collide
     /// across processes sharing a store (mesh filesystems, pid reuse).
-    pub(crate) tmp_token: u64,
-    pub(crate) tmp_seq: u64,
+    tmp_token: u64,
+    tmp_seq: u64,
     /// Cached at construction: `process::id()` is a syscall, and
     /// tmp naming runs it once per published object.
-    pub(crate) pid: u32,
+    pid: u32,
     /// The present-set, trusted for this process once seeded: `has` and puts
     /// use it instead of a stat. `None` means never seeded. Another process
     /// deleting objects meanwhile is not seen; reads never consult it.
-    pub(crate) present: Option<PresentSet>,
+    present: Option<PresentSet>,
     /// The ids read while a command records them for its hint.
-    pub(crate) reads: Option<Vec<ObjectId>>,
+    reads: Option<Vec<ObjectId>>,
 }
 
 // Opening a store and knowing which objects it holds.
@@ -72,7 +81,7 @@ impl FsStore {
             objects_dir: common.join("objects"),
             common: common.to_path_buf(),
             dirs_seen: [false; 256],
-            tmp_token: FsStore::tmp_token(),
+            tmp_token: FsStore::fresh_token(),
             tmp_seq: 0,
             pid: std::process::id(),
             present: None,
@@ -106,7 +115,7 @@ impl FsStore {
     /// read, else by a stat of its path, until that dir has answered
     /// enough stats to be worth reading whole.
     pub(crate) fn is_present(&mut self, id: &ObjectId) -> bool {
-        let bucket = usize::from(id.0[0]);
+        let bucket = usize::from(id.bytes()[0]);
         let p = self.present.get_or_insert_with(PresentSet::lazy);
         if p.buckets[bucket] || p.own.contains(id) {
             return p.contains(id);
@@ -120,7 +129,7 @@ impl FsStore {
             return there;
         }
         let mut found = HashSet::new();
-        self.objects_dir.scan_bucket(id.0[0], &mut found);
+        self.objects_dir.scan_bucket(id.bytes()[0], &mut found);
         let p = self.present.get_or_insert_with(PresentSet::lazy);
         p.own.extend(found);
         p.buckets[bucket] = true;

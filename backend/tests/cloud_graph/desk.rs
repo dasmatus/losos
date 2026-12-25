@@ -11,17 +11,14 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 pub(crate) struct Desk {
-    pub(crate) cloud: Arc<Cloud>,
+    cloud: Arc<Cloud>,
     folder: tempfile::TempDir,
 }
 
 impl Desk {
     pub(crate) fn new() -> Desk {
         let folder = tempfile::tempdir().unwrap();
-        let config = Config {
-            knowledge_bases: true,
-            ..Config::default()
-        };
+        let config = Config::default().with_knowledge_bases(true);
         let cloud = Arc::new(Cloud::open(folder.path(), config).unwrap());
         Desk { cloud, folder }
     }
@@ -29,12 +26,12 @@ impl Desk {
     /// The same, on a box that shares with others.
     pub(crate) fn in_a_mesh() -> Desk {
         let desk = Desk::new();
-        let options = mesh::Options {
-            name: "here".into(),
-            dir: desk.folder.path().join(".mesh"),
-            dialer: Dialer::default(),
-            networked: true,
-        };
+        let options = mesh::Options::build()
+            .name("here".into())
+            .dir(desk.folder.path().join(".mesh"))
+            .dialer(Dialer::default())
+            .networked(true)
+            .done();
         mesh::start(&desk.cloud, options).unwrap();
         desk
     }
@@ -96,7 +93,7 @@ impl Desk {
         } else {
             "/cloud/api/graphql"
         };
-        let asked = json!({ "query": operation.document, "variables": variables });
+        let asked = json!({ "query": operation.document(), "variables": variables });
         let request = TestRequest::post().uri(endpoint).set_json(asked);
         let (status, body) = self.send(login, request).await;
         assert_eq!(status, 200, "{field}: {body}");

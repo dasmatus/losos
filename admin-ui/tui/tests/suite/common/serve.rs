@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use losos_access::{open, seal, HostKey, Keyring, Replay};
+use losos_access::{open, HostKey, Keyring, Replay, Seal};
 use serde_json::{json, Value};
 
 use super::graph::Graph;
@@ -134,9 +134,9 @@ impl Door {
     /// lososd: a live companion token, which reads and changes nothing.
     fn companion(&self, token: &str, method: &str, path: &str, body: &[u8]) -> Answer {
         let mut login = self.login.lock().unwrap();
-        login.shown.push(token.to_string());
-        let client = login.clients.get(token).cloned();
-        if !login.access.iter().any(|a| a == token) {
+        login.shown_mut().push(token.to_string());
+        let client = login.clients().get(token).cloned();
+        if !login.access().iter().any(|a| a == token) {
             return Self::json(401, &json!({ "error": "sign in" }));
         }
         let held = client.as_deref() == Some(losos_access::COMPANION_CLIENT_ID);
@@ -164,13 +164,13 @@ impl Door {
         let ring = Keyring::parse(&self.ring.lock().unwrap()).unwrap();
         match open(&host, &ring, body, &self.replay, losos_access::now_secs()) {
             Err(refusal) => Self::json(refusal.status(), &json!({ "error": refusal.to_string() })),
-            Ok(opened) if opened.request.token != TOKEN => {
+            Ok(opened) if *opened.request().token() != TOKEN => {
                 Self::json(403, &json!({ "error": "the token is not known" }))
             }
             Ok(opened) => {
-                let r = &opened.request;
-                let (status, answer) = self.routed(&r.method, &r.path, r.body.clone(), false);
-                let sealed = seal(&host, &opened.signer, &r.nonce, status, answer).unwrap();
+                let r = opened.request();
+                let (status, answer) = self.routed(r.method(), r.path(), r.body().clone(), false);
+                let sealed = Seal::seal(&host, opened.signer(), r.nonce(), status, answer).unwrap();
                 (200, "application/pgp-encrypted", sealed)
             }
         }

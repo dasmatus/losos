@@ -18,12 +18,13 @@ use wayland_protocols::xdg::shell::client::{
 };
 
 /// The compositor's answer. One that says nothing leaves all to the app.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, with(buttons, minimize))]
 pub(crate) struct Compositor {
     /// The app may draw buttons at all.
-    pub(crate) buttons: bool,
-    pub(crate) minimize: bool,
-    pub(crate) maximize: bool,
+    buttons: bool,
+    minimize: bool,
+    maximize: bool,
 }
 
 impl Default for Compositor {

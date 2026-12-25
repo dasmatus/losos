@@ -38,14 +38,14 @@ fn the_right_password_begins_a_session_that_opens_requests() {
         .sign_in("eva", &right, "192.0.2.1", false, 10)
         .expect("signed in");
     let verdict = s.check(Some(&token), "/cloud/", 11);
-    assert_eq!(verdict.decision, Decision::Allow);
+    assert_eq!(verdict.decision(), Decision::Allow);
     assert_eq!(
-        verdict.person.map(|p| p.display_name),
-        Some("Eva Nová".to_owned())
+        verdict.person().as_ref().map(|p| p.display_name().as_str()),
+        Some("Eva Nová")
     );
-    assert_eq!(verdict.email, "eva@example.org");
+    assert_eq!(*verdict.email(), "eva@example.org");
     s.sign_out(&token, "192.0.2.1", 12);
-    assert_eq!(s.check(Some(&token), "/", 13).decision, Decision::SignIn);
+    assert_eq!(s.check(Some(&token), "/", 13).decision(), Decision::SignIn);
 }
 
 #[test]
@@ -82,8 +82,11 @@ fn a_second_factor_person_with_a_password_session_must_go_on() {
         .sign_in("eva", &right, "192.0.2.1", false, 0)
         .expect("signed in");
     let verdict = s.check(Some(&token), "/", 1);
-    assert_eq!(verdict.decision, Decision::SignIn);
-    assert!(verdict.person.is_some(), "the page still learns who it is");
+    assert_eq!(verdict.decision(), Decision::SignIn);
+    assert!(
+        verdict.person().is_some(),
+        "the page still learns who it is"
+    );
 }
 
 #[test]
@@ -105,10 +108,10 @@ fn a_removed_person_loses_every_session() {
         )
         .expect("an administrator stays");
     people.set_disabled("eva", true, None).expect("disable");
-    assert_eq!(s.check(Some(&token), "/", 1).decision, Decision::SignIn);
+    assert_eq!(s.check(Some(&token), "/", 1).decision(), Decision::SignIn);
     people.set_disabled("eva", false, None).expect("enable");
     assert_eq!(
-        s.check(Some(&token), "/", 2).decision,
+        s.check(Some(&token), "/", 2).decision(),
         Decision::SignIn,
         "ended, not paused"
     );

@@ -13,8 +13,9 @@ pub enum Order {
 }
 
 /// One counter per box id. A box bumps its own counter on each write.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct VersionVector(pub BTreeMap<u64, u64>);
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), get, edit, new)]
+pub struct VersionVector(BTreeMap<u64, u64>);
 
 impl VersionVector {
     /// A vector with one write by `writer`.

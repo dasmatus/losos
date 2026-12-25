@@ -72,14 +72,11 @@ pub fn serve(req: &HttpRequest, cloud: &Cloud, login: &str, id: i64, size: u32) 
         Ok(e) => e,
         Err(err) => return crate::cloud::api::store_error(&err),
     };
-    if e.dir || !can_preview(&e.mime) {
+    if e.dir() || !can_preview(e.mime()) {
         return crate::cloud::api::store_error(&StoreError::NotFound);
     }
     let size = Preview::size_for(size);
-    let preview = Preview {
-        etag: &e.etag,
-        size,
-    };
+    let preview = Preview::new(e.etag(), size);
     let tag = preview.tag();
     if req
         .headers()
@@ -101,12 +98,12 @@ pub fn serve(req: &HttpRequest, cloud: &Cloud, login: &str, id: i64, size: u32) 
     };
     let (bytes, is_png) = match cached {
         Some(c) => c,
-        None => match render(&cloud.store.disk_path(login, &e.path), size) {
+        None => match render(&cloud.store.disk_path(login, e.path()), size) {
             Ok((bytes, is_png)) => {
                 // Pictures of older content go; every size of this content
                 // stays, since the rows, Photos and the viewer each ask for
                 // their own.
-                forget_older(&dir, &e.etag);
+                forget_older(&dir, e.etag());
                 if std::fs::create_dir_all(&dir).is_ok() {
                     let _ = std::fs::write(if is_png { &png } else { &jpg }, &bytes);
                 }
@@ -139,51 +136,4 @@ fn forget_older(dir: &std::path::Path, etag: &str) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_picture_shrinks_and_keeps_its_aspect() {
-        let d = tempfile::tempdir().unwrap();
-        let src = d.path().join("a.png");
-        let img = image::RgbImage::from_fn(400, 200, |x, _| image::Rgb([(x % 255) as u8, 0, 0]));
-        img.save(&src).unwrap();
-        let (bytes, png) = render(&src, 64).unwrap();
-        assert!(!png);
-        let back = image::load_from_memory(&bytes).unwrap();
-        assert_eq!((back.width(), back.height()), (64, 32));
-        assert_eq!(Preview::size_for(100), 256);
-        assert_eq!(Preview::size_for(5000), 1024);
-    }
-
-    #[test]
-    fn a_new_size_keeps_the_other_sizes_of_the_same_content() {
-        let d = tempfile::tempdir().unwrap();
-        for name in ["64-e2.jpg", "256-e2.png", "1024-e1.jpg", "64-e1.jpg"] {
-            std::fs::write(d.path().join(name), b"x").unwrap();
-        }
-        forget_older(d.path(), "e2");
-        let mut left: Vec<String> = std::fs::read_dir(d.path())
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        left.sort();
-        assert_eq!(left, ["256-e2.png", "64-e2.jpg"]);
-    }
-
-    #[test]
-    fn transparency_stays_png() {
-        let d = tempfile::tempdir().unwrap();
-        let src = d.path().join("a.png");
-        image::RgbaImage::new(10, 10).save(&src).unwrap();
-        assert!(render(&src, 64).unwrap().1);
-    }
-
-    #[test]
-    fn a_broken_file_is_an_error_not_a_panic() {
-        let d = tempfile::tempdir().unwrap();
-        let src = d.path().join("a.jpg");
-        std::fs::write(&src, b"not a jpeg at all").unwrap();
-        assert!(render(&src, 64).is_err());
-    }
-}
+mod tests;

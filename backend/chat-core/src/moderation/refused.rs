@@ -4,10 +4,11 @@ use alloc::string::String;
 use core::fmt::{Display, Formatter, Result as Written};
 
 /// A request the queue cannot take, in words the page shows as they are.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Refused {
-    pub status: u16,
-    pub message: String,
+    status: u16,
+    message: String,
 }
 
 impl Refused {

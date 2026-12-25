@@ -1,6 +1,8 @@
 //! Mesh CI's part of the box's GraphQL schema over the page socket's real
 //! routes: whatever `ci.graphql` calls non-null, they answer.
 
+mod window;
+
 use super::*;
 use actix_web::{http::Method, test as service, web, App};
 use losos_graph::{Answer, Asked, Call, Carried, Carrier, Payload, Schema};
@@ -36,28 +38,25 @@ impl Page {
                 .configure(crate::ci::api::Page::routes);
             let app = service::init_service(app).await;
             let request = service::TestRequest::default()
-                .method(Method::from_bytes(call.method.as_bytes()).unwrap())
-                .uri(call.target.strip_prefix("/api").unwrap())
+                .method(Method::from_bytes(call.method().as_bytes()).unwrap())
+                .uri(call.target().strip_prefix("/api").unwrap())
                 .insert_header(("X-Losos-Person", "matus"))
                 .insert_header(("X-Losos-Admin", if self.admin { "1" } else { "0" }));
-            let request = match call.payload {
+            let request = match call.payload() {
                 Payload::None => request,
                 Payload::Json(body) => request.set_json(body),
-                Payload::Text(text) => request.set_payload(text),
+                Payload::Text(text) => request.set_payload(text.clone()),
             };
             let response = service::call_service(&app, request.to_request()).await;
             let status = response.status().as_u16();
             let body = service::read_body(response).await;
             let body = serde_json::from_slice(&body).unwrap_or_default();
-            Answer { status, body }
+            Answer::new(status, body)
         })
     }
 
     fn ask(&self, query: &str) -> Value {
-        let asked = Asked {
-            query: query.to_string(),
-            ..Asked::default()
-        };
+        let asked = Asked::default().with_query(query.to_string());
         let schema = Page::schema();
         let answer = schema.run(asked, Box::new(self.clone()));
         let answer = actix_web::rt::System::new().block_on(answer);
@@ -124,15 +123,15 @@ fn the_page_routes_answer_all_the_schema_promises() {
     let detail = all("query", "ciRunRead", &format!("(id: {run})"));
     assert_eq!(detail["finished"], json!(null));
     let local = ci.claim(0).unwrap().unwrap();
-    ci.keep_artifact("box", &local.id, "site", b"hello")
+    ci.keep_artifact("box", local.id(), "site", b"hello")
         .unwrap();
-    let done = Report {
-        log: "here\n".into(),
-        state: Some(State::Success),
-        exit_code: Some(0),
-        outputs: None,
-    };
-    ci.report("box", &local.id, &done).unwrap();
+    let done = Report::build()
+        .log("here\n".into())
+        .state(Some(State::Success))
+        .exit_code(Some(0))
+        .outputs(None)
+        .done();
+    ci.report("box", local.id(), &done).unwrap();
     let mut outputs = Map::new();
     outputs.insert("version".into(), json!("1.2"));
     mesh.finish("build", State::Success, Some(&outputs));
@@ -156,7 +155,11 @@ fn the_page_routes_answer_all_the_schema_promises() {
         all("query", "ciRuns", &format!("(before: {run})"))["runs"],
         json!([])
     );
-    let log = all("query", "ciJobLog", &format!("(id: {}, from: 2)", local.id));
+    let log = all(
+        "query",
+        "ciJobLog",
+        &format!("(id: {}, from: 2)", local.id()),
+    );
     assert_eq!(log["from"], 2);
     let listed = all("query", "ciWorkflows", r#"(owner: "matus", repo: "site")"#);
     assert_eq!(listed["workflows"][0]["name"], "CI");
@@ -179,22 +182,5 @@ fn the_page_routes_answer_all_the_schema_promises() {
     let schema = Page::schema();
     let fields: BTreeSet<String> = schema.routes().iter().map(|pair| pair.0.clone()).collect();
     assert_eq!(asked, fields, "a field nothing here asks for");
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-#[test]
-fn the_window_is_said_and_a_refusal_keeps_its_status() {
-    let (ci, _mesh, _forge, dir) = setup(false);
-    let page = Page {
-        ci: Arc::new(ci),
-        admin: false,
-    };
-    let overview = page.all("query", "ciOverview", "");
-    let window = json!({ "start": "23:00", "end": "07:00" });
-    assert_eq!(overview["window"], window);
-    assert_eq!(overview["canChange"], false);
-    assert_eq!(page.refusal("{ ciRunRead(id: 99) { id } }"), 404);
-    let lend = r#"mutation { ciRunnerLend(input: { lend: "always" }) { lend } }"#;
-    assert_eq!(page.refusal(lend), 403);
     let _ = std::fs::remove_dir_all(dir);
 }

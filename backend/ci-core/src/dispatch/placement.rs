@@ -53,9 +53,9 @@ impl<'a> Placement<'a> {
     /// `keep_home`, for a private repository that stays home, it may not.
     #[must_use]
     pub fn fixed(planned: &'a Planned, keep_home: bool) -> Option<Placement<'a>> {
-        match &planned.desktop {
+        match planned.desktop() {
             Some(computer) => Some(Self::Desktop(computer)),
-            None => (planned.self_hosted || keep_home).then_some(Self::Here),
+            None => (planned.self_hosted() || keep_home).then_some(Self::Here),
         }
     }
 

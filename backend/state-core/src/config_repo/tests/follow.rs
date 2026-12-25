@@ -2,10 +2,7 @@ use super::super::*;
 
 #[test]
 fn the_follow_plan_takes_new_commits_and_never_overwrites_edits() {
-    let mark = FollowMark {
-        upstream: "u1".into(),
-        followed: "b1".into(),
-    };
+    let mark = FollowMark::new("u1".into(), "b1".into());
     // A box that never followed takes the published tree.
     assert_eq!(
         FollowPlan::decide("u1", None, false, false),
@@ -40,10 +37,7 @@ fn the_follow_plan_takes_new_commits_and_never_overwrites_edits() {
 
 #[test]
 fn a_slower_channel_never_takes_the_box_back() {
-    let mark = FollowMark {
-        upstream: "daily".into(),
-        followed: "b1".into(),
-    };
+    let mark = FollowMark::new("daily".into(), "b1".into());
     assert_eq!(
         FollowPlan::decide("weekly", Some(&mark), false, true),
         FollowPlan::Holding
@@ -81,10 +75,7 @@ fn the_base_of_a_channel_commit_is_its_trailer() {
 
 #[test]
 fn the_upstream_label_names_the_repository_and_branch() {
-    let up = |url: &str| Upstream {
-        url: url.into(),
-        branch: "main".into(),
-    };
+    let up = |url: &str| Upstream::new(url.into(), "main".into());
     assert_eq!(
         up("https://github.com/dasmatus/losos.git").label(),
         "dasmatus/losos main"
@@ -106,9 +97,9 @@ fn following_is_off_without_a_url() {
     assert_eq!(Upstream::from_settings(Some("  "), None), None);
     let up = Upstream::from_settings(Some(" /srv/losos.git "), Some(" ")).unwrap();
     assert_eq!(
-        (up.url.as_str(), up.branch.as_str()),
+        (up.url().as_str(), up.branch().as_str()),
         ("/srv/losos.git", "main")
     );
     let up = Upstream::from_settings(Some("u"), Some("channel/daily")).unwrap();
-    assert_eq!(up.branch, "channel/daily");
+    assert_eq!(*up.branch(), "channel/daily");
 }

@@ -38,7 +38,7 @@ impl Push {
         appliance.config_push(&self.url, &self.branch, &self.sha)?;
         let short: String = self.sha.chars().take(10).collect();
         let mut report = Stamped::report(State::Ok, format!("Pushed {short} to LosOS Repos."));
-        report.remote_head = Some(self.sha.clone());
+        report.set_remote_head(Some(self.sha.clone()));
         Ok(report)
     }
 }
@@ -49,7 +49,7 @@ impl Sync {
         appliance: &mut L,
         repo: Option<&RepoConfig>,
     ) -> anyhow::Result<Self> {
-        let last = appliance.load_sync_report()?.map(|report| report.detail);
+        let last = appliance.load_sync_report()?.map(SyncReport::into_detail);
         let step = match repo {
             Some(repo) => {
                 Self::step(appliance, repo).unwrap_or_else(|why| Step::Settled(Self::failure(&why)))
@@ -90,8 +90,8 @@ impl Sync {
     pub(crate) fn finish<L: Losos>(self, appliance: &mut L) -> anyhow::Result<Value> {
         if let Step::Settled(report) = &self.step {
             // Tried again every half minute, and said once.
-            if report.state == State::Error && self.last.as_ref() != Some(&report.detail) {
-                tracing::warn!(error = %report.detail, "configuration sync failed");
+            if *report.state() == State::Error && self.last.as_ref() != Some(report.detail()) {
+                tracing::warn!(error = %report.detail(), "configuration sync failed");
             }
             appliance.save_sync_report(report)?;
         }
@@ -123,20 +123,20 @@ impl Sync {
         };
         if repo.via_server() {
             ensure_owner(appliance, repo)?;
-            ensure_repo(appliance, repo, &head.branch)?;
+            ensure_repo(appliance, repo, head.branch())?;
         }
 
         let url = repo.remote();
-        let remote = appliance.config_fetch(&url, &head.branch)?;
+        let remote = appliance.config_fetch(&url, head.branch())?;
         let (local_in_remote, remote_in_local) = match remote.as_deref() {
-            Some(theirs) if theirs != head.sha => (
-                appliance.config_is_ancestor(&head.sha, theirs)?,
-                appliance.config_is_ancestor(theirs, &head.sha)?,
+            Some(theirs) if theirs != *head.sha() => (
+                appliance.config_is_ancestor(head.sha(), theirs)?,
+                appliance.config_is_ancestor(theirs, head.sha())?,
             ),
             _ => (false, false),
         };
         let plan = SyncPlan::decide(
-            Some(&head.sha),
+            Some(head.sha()),
             remote.as_deref(),
             local_in_remote,
             remote_in_local,
@@ -145,15 +145,15 @@ impl Sync {
             (SyncPlan::Push, _) => {
                 return Ok(Step::Push(Push {
                     url,
-                    branch: head.branch,
-                    sha: head.sha,
+                    branch: head.branch().clone(),
+                    sha: head.sha().clone(),
                 }))
             }
-            (SyncPlan::FastForward, Some(theirs)) => pull::Pull {
-                appliance,
-                head: &head.sha,
-                remote: theirs,
-            }
+            (SyncPlan::FastForward, Some(theirs)) => pull::Pull::build()
+.appliance(appliance)
+.head(head.sha())
+.remote(theirs)
+.done()
             .take()?,
             (SyncPlan::Diverged, _) => Stamped::report(
                 State::Diverged,
@@ -164,7 +164,7 @@ impl Sync {
                 Stamped::report(State::Ok, "LosOS Repos has this box's configuration.")
             }
         };
-        report.remote_head = remote;
+        report.set_remote_head(remote);
         Ok(Step::Settled(report))
     }
 }

@@ -18,17 +18,17 @@ impl TestCode {
     /// Reads every file that mentions `cfg(test)` for its test modules.
     pub(crate) fn find(workspace: &Workspace, files: &[PathBuf]) -> TestCode {
         let roots: BTreeSet<&Path> = workspace
-            .packages
+            .packages()
             .iter()
             .flat_map(|member| {
                 member
-                    .targets
+                    .targets()
                     .iter()
-                    .map(|target| target.src_path.as_path())
+                    .map(|target| target.src_path().as_path())
             })
             .collect();
         let mut found = TestCode::default();
-        for member in &workspace.packages {
+        for member in workspace.packages() {
             found.dirs.push(member.dir().join("tests"));
             found.dirs.push(member.dir().join("benches"));
         }
@@ -68,8 +68,8 @@ impl TestCode {
             let name = module.ident.to_string();
             match &module.content {
                 Some((_, inner)) => self.scan_items(inner, &dir.join(&name), file_dir),
-                None if Attributes(&module.attrs).is_cfg_test() => {
-                    if let Some(path) = Attributes(&module.attrs).path() {
+                None if Attributes::new(&module.attrs).is_cfg_test() => {
+                    if let Some(path) = Attributes::new(&module.attrs).path() {
                         self.files.insert(file_dir.join(path));
                     }
                     self.files.insert(dir.join(format!("{name}.rs")));

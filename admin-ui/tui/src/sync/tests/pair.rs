@@ -8,9 +8,11 @@ use super::cloud::Cloud;
 use crate::sync::{Folder, Pass, Report};
 
 /// A folder and a cloud, and passes between them.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(super) struct Pair {
-    pub(super) dir: tempfile::TempDir,
-    pub(super) cloud: Cloud,
+    dir: tempfile::TempDir,
+    cloud: Cloud,
 }
 
 impl Pair {
@@ -38,17 +40,17 @@ impl Pair {
     pub(super) fn folder(&self) -> Folder {
         let home = self.dir.path().display().to_string();
         let env = HashMap::from([("HOME".to_string(), home)]);
-        Folder::of(&self.cloud.url, &env, None).unwrap()
+        Folder::of(self.cloud.url(), &env, None).unwrap()
     }
 
     pub(super) fn sync(&self) -> crate::problem::Result<Report> {
-        Pass {
-            folder: &self.folder(),
-            credential: &self.cloud.credential(),
-            pin: None,
-            device: "thinkpad",
-        }
-        .settle(|_| {})
+        Pass::build()
+            .folder(&self.folder())
+            .credential(&self.cloud.credential())
+            .pin(None)
+            .device("thinkpad")
+            .done()
+            .settle(|_| {})
     }
 
     pub(super) fn write(&self, path: &str, text: &str) {

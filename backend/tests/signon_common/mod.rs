@@ -10,9 +10,11 @@ use losos_ctl::signon::store::Store;
 use losos_ctl::signon::token::Token;
 
 /// A box with one person on it, and the password she signs in with.
+#[derive(losos_fields::Fields)]
+#[fields(get, take(service))]
 pub(crate) struct Eva {
-    pub(crate) service: web::Data<Service>,
-    pub(crate) password: String,
+    service: web::Data<Service>,
+    password: String,
 }
 
 impl Eva {

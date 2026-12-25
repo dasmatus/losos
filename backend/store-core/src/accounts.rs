@@ -45,14 +45,15 @@ impl Unavailable {
 }
 
 /// What the box shares now, as its settings say it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Sides {
     /// `losos.sharingMyStorage`.
-    pub storage: bool,
+    storage: bool,
     /// `losos.cluster.enable`.
-    pub cluster: bool,
+    cluster: bool,
     /// `losos.sharingLocally`.
-    pub locally: bool,
+    locally: bool,
 }
 
 /// Which of the two sharing accounts are open on this box now.
@@ -100,10 +101,10 @@ impl Accounts {
     pub fn requested(doc: &Value) -> Result<Option<RunAs>, Invalid> {
         match doc.get("runAs") {
             None | Some(Value::Null) => Ok(None),
-            Some(Value::String(raw)) => RunAs::parse(raw)
-                .map(Some)
-                .ok_or_else(|| Invalid("runAs must be notshared, shared or kindashared".into())),
-            Some(_) => Err(Invalid("runAs must be a string".into())),
+            Some(Value::String(raw)) => RunAs::parse(raw).map(Some).ok_or_else(|| {
+                Invalid::new("runAs must be notshared, shared or kindashared".into())
+            }),
+            Some(_) => Err(Invalid::new("runAs must be a string".into())),
         }
     }
 
@@ -116,7 +117,7 @@ impl Accounts {
         if kind != StoreKind::Service {
             return match asked {
                 None | Some(RunAs::Notshared) => Ok(None),
-                Some(_) => Err(Declined::Asked(Invalid(
+                Some(_) => Err(Declined::Asked(Invalid::new(
                     "only a service runs as another account".into(),
                 ))),
             };
@@ -140,10 +141,11 @@ pub enum Declined {
 
 /// Answer of `GET /api/store/services`: the catalogue and the accounts a
 /// service may run as now.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(new)]
 pub struct ServiceList<Gate> {
     #[serde(flatten)]
-    pub list: StoreList<Gate>,
+    list: StoreList<Gate>,
     #[serde(rename = "runAs")]
-    pub run_as: Vec<RunAs>,
+    run_as: Vec<RunAs>,
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::monero::address::MoneroAddress;
 
 // A regtest wallet made for these tests; its funds never existed
 // anywhere else. The keys are public test data.
@@ -20,7 +21,7 @@ impl Published {
 #[test]
 fn a_primary_address_decodes_with_its_network() {
     let address = Published::Address.text();
-    let a = parse_address(address).expect("decodes");
+    let a = MoneroAddress::parse_address(address).expect("decodes");
     assert_eq!(a.net, Net::Main);
     assert!(a.net.fits("mainnet"));
     assert!(a.net.fits("fakechain"));
@@ -32,25 +33,28 @@ fn subaddresses_typos_and_noise_are_refused() {
     let address = Published::Address.text();
     let subaddress = Published::Subaddress.text();
     assert_eq!(
-        parse_address(subaddress),
+        MoneroAddress::parse_address(subaddress),
         Err("send the wallet's primary address, the one starting with 4, not a subaddress")
     );
     let mut typo = address.to_string();
     typo.replace_range(40..41, if &address[40..41] == "a" { "b" } else { "a" });
-    assert!(parse_address(&typo).is_err());
-    assert!(parse_address("").is_err());
-    assert!(parse_address(&address[..94]).is_err());
-    assert!(parse_address("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu").is_err());
+    assert!(MoneroAddress::parse_address(&typo).is_err());
+    assert!(MoneroAddress::parse_address("").is_err());
+    assert!(MoneroAddress::parse_address(&address[..94]).is_err());
+    assert!(MoneroAddress::parse_address("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu").is_err());
 }
 
 #[test]
 fn base58_blocks_keep_leading_zeros() {
     // "11" is a two-character block of one zero byte.
-    assert_eq!(base58_decode("11"), Some(vec![0]));
-    assert_eq!(base58_decode("1111111111111"), Some(vec![0; 9]));
+    assert_eq!(MoneroAddress::base58_decode("11"), Some(vec![0]));
+    assert_eq!(
+        MoneroAddress::base58_decode("1111111111111"),
+        Some(vec![0; 9])
+    );
     // A tail block too big for its length is refused.
-    assert_eq!(base58_decode("zz"), None);
-    assert_eq!(base58_decode("0"), None);
+    assert_eq!(MoneroAddress::base58_decode("zz"), None);
+    assert_eq!(MoneroAddress::base58_decode("0"), None);
 }
 
 #[test]
@@ -144,11 +148,11 @@ fn transfers_count_once_and_skip_locked_or_old_ones() {
     });
     let got = transfers_to(&reply, 1, 50);
     assert_eq!(got.len(), 2);
-    assert_eq!(got[0].tx, "a");
-    assert_eq!(got[0].confirmations, 3);
-    assert_eq!(got[0].amount, 1_500_000_000_000);
-    assert_eq!(got[1].tx, "b");
-    assert_eq!(got[1].confirmations, 0);
+    assert_eq!(*got[0].tx(), "a");
+    assert_eq!(got[0].confirmations(), 3);
+    assert_eq!(got[0].amount(), 1_500_000_000_000);
+    assert_eq!(*got[1].tx(), "b");
+    assert_eq!(got[1].confirmations(), 0);
 }
 
 #[test]

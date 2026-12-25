@@ -18,5 +18,5 @@ pub const MEASURED: [&str; 14] = UnifiedKernel::measured();
 /// # Errors
 /// Why the image does not read.
 pub fn pcr11(uki: &[u8]) -> Result<[u8; 32], PeError> {
-    UnifiedKernel(uki).pcr11()
+    UnifiedKernel::new(uki).pcr11()
 }

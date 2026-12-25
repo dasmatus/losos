@@ -14,14 +14,16 @@ use losos_registrar::solana::base58_encode;
 use losos_registrar::solana_escrow::SolanaReleaser;
 
 /// What every case shares: the validator, its genesis and the wallets.
+#[derive(losos_fields::Fields)]
+#[fields(get(url, buyer, seller, treasury, swarm))]
 pub(super) struct World<'a> {
-    pub(super) url: String,
-    pub(super) genesis: String,
-    pub(super) treasury_address: String,
-    pub(super) buyer: &'a Wallet,
-    pub(super) seller: &'a Wallet,
-    pub(super) treasury: &'a Wallet,
-    pub(super) swarm: &'static Mesh,
+    url: String,
+    genesis: String,
+    treasury_address: String,
+    buyer: &'a Wallet,
+    seller: &'a Wallet,
+    treasury: &'a Wallet,
+    swarm: &'static Mesh,
 }
 
 impl World<'_> {

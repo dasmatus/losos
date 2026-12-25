@@ -24,12 +24,10 @@ impl Setup<'_> {
         login: &str,
         password: &str,
     ) -> Vec<String> {
-        let me = Direct {
-            method: "GET",
-            path: "/api/me",
-            key,
-            ..Direct::default()
-        };
+        let me = Direct::default()
+            .with_method("GET")
+            .with_path("/api/me")
+            .with_key(key);
         let alone = |me: &Value| me["standalone"] == false;
         if self.http() || host.direct(&me).value().as_ref().is_some_and(alone) {
             return Vec::new();
@@ -39,7 +37,7 @@ impl Setup<'_> {
             if signin::login_up(host, &from) {
                 let form = [("username", login), ("password", password)]
                     .map(|(name, value)| (name.to_string(), value.to_string()));
-                return match signin::password(host, &from, &self.messages, &form) {
+                return match signin::Steps::password(host, &from, &self.messages, &form) {
                     signin::Outcome::Go(resp) => resp
                         .headers
                         .into_iter()

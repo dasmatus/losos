@@ -39,14 +39,16 @@ impl Ids {
     }
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get, set(canvas, name, dirty), edit(canvas, history, name))]
 pub(crate) struct Diagram {
-    pub canvas: Canvas,
-    pub history: History,
-    pub ids: Ids,
+    canvas: Canvas,
+    history: History,
+    ids: Ids,
     /// The diagram's name, written into the file as `losos.name`.
-    pub name: String,
+    name: String,
     /// Changed since `take_last` last kept it.
-    pub dirty: bool,
+    dirty: bool,
 }
 
 impl Diagram {
@@ -64,6 +66,25 @@ impl Diagram {
     pub(crate) fn checkpoint(&mut self, gesture: Option<u64>) {
         self.history.keep(&self.canvas, gesture);
         self.dirty = true;
+    }
+
+    /// An id no card or arrow has yet.
+    pub(crate) fn next_id(&mut self) -> String {
+        self.ids.next(&self.canvas)
+    }
+
+    /// Goes back one step; `None` when there is none.
+    pub(crate) fn step_back(&mut self) -> Option<()> {
+        self.canvas = self.history.back(&self.canvas)?;
+        self.dirty = true;
+        Some(())
+    }
+
+    /// Goes forward again after [`Diagram::step_back`].
+    pub(crate) fn step_forward(&mut self) -> Option<()> {
+        self.canvas = self.history.forward(&self.canvas)?;
+        self.dirty = true;
+        Some(())
     }
 
     /// Puts back the canvas kept by the last checkpoint.

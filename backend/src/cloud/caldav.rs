@@ -48,60 +48,60 @@ impl From<Kind> for pim::Kind {
 
 impl<'a> From<&'a Who> for Person<'a> {
     fn from(who: &'a Who) -> Person<'a> {
-        Person {
-            login: &who.login,
-            name: &who.name,
-            email: &who.email,
-        }
+        Person::build()
+            .login(who.login())
+            .name(who.name())
+            .email(who.email())
+            .done()
     }
 }
 
 impl<'a> From<&'a Collection> for Shelf<'a> {
     fn from(row: &'a Collection) -> Shelf<'a> {
-        Shelf {
-            kind: row.kind.into(),
-            owner: &row.owner,
-            uri: &row.uri,
-            name: &row.name,
-            description: &row.description,
-            color: row.color.as_deref(),
-            components: &row.components,
-            timezone: row.timezone.as_deref(),
-            position: row.position,
-            sync: row.sync,
-        }
+        Shelf::build()
+            .kind(row.kind().into())
+            .owner(row.owner())
+            .uri(row.uri())
+            .name(row.name())
+            .description(row.description())
+            .color(row.color().as_deref())
+            .components(row.components())
+            .timezone(row.timezone().as_deref())
+            .position(row.position())
+            .sync(row.sync())
+            .done()
     }
 }
 
 impl<'a> From<&'a Object> for Member<'a> {
     fn from(row: &'a Object) -> Member<'a> {
-        Member {
-            uri: &row.uri,
-            data: &row.data,
-            etag: &row.etag,
-            component: row.component.as_deref(),
-            modified: row.modified,
-        }
+        Member::build()
+            .uri(row.uri())
+            .data(row.data())
+            .etag(row.etag())
+            .component(row.component().as_deref())
+            .modified(row.modified())
+            .done()
     }
 }
 
 impl From<Fields> for CollectionFields {
     fn from(fields: Fields) -> CollectionFields {
-        CollectionFields {
-            name: fields.name,
-            description: fields.description,
-            color: fields.color,
-            components: fields.components,
-            timezone: fields.timezone,
-            position: fields.position,
-        }
+        CollectionFields::build()
+            .name(fields.name().clone())
+            .description(fields.description().clone())
+            .color(fields.color().clone())
+            .components(fields.components().clone())
+            .timezone(fields.timezone().clone())
+            .position(fields.position())
+            .done()
     }
 }
 
 fn collection_response(cloud: &Cloud, who: &Who, c: &Collection, req: &PropRequest) -> Response {
-    let read_only = crate::cloud::calendar::read_only(&cloud.store, c.id);
+    let read_only = crate::cloud::calendar::read_only(&cloud.store, c.id());
     Shelf::from(c)
-        .properties(&who.login, Rights::of(read_only))
+        .properties(who.login(), Rights::of(read_only))
         .answer(req)
 }
 
@@ -183,8 +183,8 @@ pub async fn handle(
     let Ok(place) = Place::route(req.path())? else {
         return Some(not_found());
     };
-    let owner = place.owner().unwrap_or(&who.login);
-    if owner != who.login {
+    let owner = place.owner().unwrap_or(who.login());
+    if owner != *who.login() {
         return Some(forbidden("not your calendars or contacts"));
     }
     if let Err(e) = pim::ensure_defaults(&cloud.store, owner) {
@@ -349,7 +349,7 @@ fn query(cloud: &Cloud, c: &Collection, window: &Window, preq: &PropRequest) -> 
     };
     let out: Vec<Response> = list
         .iter()
-        .filter(|o| window.takes(o.component.as_deref(), o.first, o.last))
+        .filter(|o| window.takes(o.component().as_deref(), o.first(), o.last()))
         .map(|o| object_response(c, o, preq))
         .collect();
     multistatus(&out, None)
@@ -367,20 +367,20 @@ fn sync(cloud: &Cloud, c: &Collection, root: &Element, preq: &PropRequest) -> Ht
             }
             Err(e) => return store_error(&e),
         },
-        Since::Change(number) => match pim::changes_since(&cloud.store, c, number) {
+        Since::Change(number) => match pim::Changed::changes_since(&cloud.store, c, number) {
             Ok(Some(changes)) => changes,
             Ok(None) => return condition(StatusCode::FORBIDDEN, &Condition::ValidSyncToken),
             Err(e) => return store_error(&e),
         },
         Since::Unknown => return condition(StatusCode::FORBIDDEN, &Condition::ValidSyncToken),
     };
-    for uri in changes.changed {
-        if let Ok(o) = pim::object(&cloud.store, c, &uri) {
+    for uri in changes.changed() {
+        if let Ok(o) = pim::object(&cloud.store, c, uri) {
             out.push(object_response(c, &o, preq));
         }
     }
-    for uri in changes.deleted {
-        out.push(Response::gone(shelf.object_href(&uri)));
+    for uri in changes.deleted() {
+        out.push(Response::gone(shelf.object_href(uri)));
     }
     multistatus(&out, Some(&shelf.sync_token()))
 }
@@ -427,7 +427,7 @@ async fn proppatch(cloud: &Cloud, place: &Place, body: web::Payload) -> HttpResp
     if let Some(refusal) = patch.refusal(href.clone()) {
         return multistatus(&[refusal], None);
     }
-    let fields = std::mem::take(&mut patch.fields).into();
+    let fields = std::mem::take(patch.fields_mut()).into();
     if let Err(e) = pim::update(&cloud.store, &c, &fields) {
         return store_error(&e);
     }
@@ -446,13 +446,13 @@ fn get(cloud: &Cloud, place: &Place, head: bool) -> HttpResponse {
         Ok(o) => {
             let mut b = HttpResponse::Ok();
             b.content_type(Member::from(&o).content_type(*kind))
-                .insert_header(("ETag", o.etag.clone()))
-                .insert_header(("Last-Modified", http_date(o.modified)));
+                .insert_header(("ETag", o.etag().clone()))
+                .insert_header(("Last-Modified", http_date(o.modified())));
             if head {
-                b.insert_header(("Content-Length", o.data.len().to_string()))
+                b.insert_header(("Content-Length", o.data().len().to_string()))
                     .finish()
             } else {
-                b.body(o.data)
+                b.body(o.data().clone())
             }
         }
         Err(StoreError::NotFound) => not_found(),
@@ -468,7 +468,7 @@ async fn put(cloud: &Cloud, place: &Place, req: &HttpRequest, body: web::Payload
         Ok(c) => c,
         Err(r) => return *r,
     };
-    if crate::cloud::calendar::read_only(&cloud.store, c.id) {
+    if crate::cloud::calendar::read_only(&cloud.store, c.id()) {
         return subscribed();
     }
     let bytes = match read_body(body, BodyLimit::Object.bytes()).await {
@@ -525,7 +525,7 @@ fn delete(cloud: &Cloud, place: &Place, req: &HttpRequest) -> HttpResponse {
         Ok(c) => c,
         Err(r) => return *r,
     };
-    if crate::cloud::calendar::read_only(&cloud.store, c.id) {
+    if crate::cloud::calendar::read_only(&cloud.store, c.id()) {
         return subscribed();
     }
     let if_match = etag_header(req, "if-match");

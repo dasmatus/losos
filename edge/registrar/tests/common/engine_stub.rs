@@ -19,19 +19,26 @@ mod secrets;
 type Kept = Arc<Mutex<EngineState>>;
 
 /// What the stub holds: the calls, the services' specs and the secrets.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(
+    get(calls, services, secrets, nodes),
+    set(services, refuses, lingers),
+    edit(services)
+)]
 pub struct EngineState {
-    pub calls: Vec<String>,
-    pub services: Vec<Value>,
-    pub secrets: Vec<Value>,
-    pub nodes: Vec<Value>,
+    calls: Vec<String>,
+    services: Vec<Value>,
+    secrets: Vec<Value>,
+    nodes: Vec<Value>,
     /// No service can be made.
-    pub refuses: bool,
+    refuses: bool,
     /// A guest told to stop is still running.
-    pub lingers: bool,
+    lingers: bool,
 }
 
 /// The stub, served until the test ends.
+#[derive(losos_fields::Fields)]
+#[fields(edit)]
 pub struct EngineStub {
     state: Kept,
 }

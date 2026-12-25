@@ -8,6 +8,7 @@ mod blob;
 mod charts;
 mod csv;
 mod file;
+mod frozen;
 mod grid;
 mod list;
 mod looks;
@@ -25,16 +26,18 @@ use std::path::Path;
 /// local range instead of an external src.
 pub const CHART_TYPES: [&str; 4] = ["bar", "line", "area", "pie"];
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get, take(id), new)]
 pub struct Workbook {
-    pub id: String,
-    pub name: String,
+    id: String,
+    name: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct Sheet {
-    pub id: String,
-    pub name: String,
+    id: String,
+    name: String,
 }
 
 #[derive(
@@ -78,23 +81,24 @@ impl FieldKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, losos_fields::Fields)]
+#[fields(get(id, name, column), copy(kind))]
 pub struct Field {
-    pub id: String,
-    pub sheet: String,
-    pub name: String,
-    pub kind: FieldKind,
-    pub position: usize,
+    id: String,
+    sheet: String,
+    name: String,
+    kind: FieldKind,
+    position: usize,
     /// The generated SQL column; never shown as a user-facing name.
-    pub column: String,
+    column: String,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Cell {
-    pub row: u64,
-    pub field: String,
-    pub raw: Value,
-    pub value: Value,
+    row: u64,
+    field: String,
+    raw: Value,
+    value: Value,
 }
 
 /// The spreadsheet letter for a field's position, so an imported formula
@@ -675,55 +679,6 @@ impl Store {
         }
         tx.commit().map_err(|e| e.to_string())?;
         Ok(json!({ "ok": true }))
-    }
-
-    fn frozen_flag(&self, sheet: &str, axis: &str) -> Result<bool, String> {
-        let value: Option<String> = self
-            .conn
-            .query_row(
-                "SELECT value FROM sheets_meta WHERE key = ?1",
-                params![format!("frozen:{sheet}:{axis}")],
-                |r| r.get(0),
-            )
-            .optional()
-            .map_err(|e| e.to_string())?;
-        Ok(value.as_deref() == Some("1"))
-    }
-
-    /// # Errors
-    /// A workbook, sheet or row that is not there, or a database error.
-    pub fn frozen(&self, sheet: &str) -> Result<(bool, bool), String> {
-        let _ = table(sheet)?;
-        Ok((
-            self.frozen_flag(sheet, "row")?,
-            self.frozen_flag(sheet, "column")?,
-        ))
-    }
-
-    /// # Errors
-    /// A workbook, sheet or row that is not there, or a database error.
-    pub fn set_frozen(
-        &mut self,
-        sheet: &str,
-        row: Option<bool>,
-        column: Option<bool>,
-    ) -> Result<Value, String> {
-        let _ = table(sheet)?;
-        self.sheet_exists(sheet)?;
-        let tx = self.change()?;
-        for (axis, value) in [("row", row), ("column", column)] {
-            if let Some(on) = value {
-                tx.execute(
-                    "INSERT INTO sheets_meta (key, value) VALUES (?1, ?2)
-                     ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-                    params![format!("frozen:{sheet}:{axis}"), if on { "1" } else { "0" }],
-                )
-                .map_err(|e| e.to_string())?;
-            }
-        }
-        tx.commit().map_err(|e| e.to_string())?;
-        let (frozen_row, frozen_column) = self.frozen(sheet)?;
-        Ok(json!({ "frozenRow": frozen_row, "frozenColumn": frozen_column }))
     }
 
     /// The merges of a sheet as (row, field id, rowspan, colspan).

@@ -5,13 +5,14 @@ use core::fmt::Write as _;
 
 /// A message's date, its id and the boundary between its parts. The clock
 /// and the random bytes are the caller's.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Stamp {
-    pub boundary: String,
+    boundary: String,
     /// `<...@domain>`.
-    pub message_id: String,
+    message_id: String,
     /// RFC 5322 date, e.g. `Thu, 22 Oct 2026 10:00:00 +0000`.
-    pub date: String,
+    date: String,
 }
 
 impl Stamp {

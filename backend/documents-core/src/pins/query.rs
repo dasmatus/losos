@@ -9,9 +9,10 @@ use super::PinLimit;
 
 /// A request the owner can fix by sending a different one; the HTTP layer
 /// answers it as a 400 carrying the sentence.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(names(reason), get, new)]
 #[error("{0}")]
-pub struct Invalid(pub String);
+pub struct Invalid(String);
 
 /// The two things a page sends, checked.
 #[derive(Debug, Clone, Copy)]

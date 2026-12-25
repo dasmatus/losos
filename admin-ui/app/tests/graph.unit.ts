@@ -38,12 +38,18 @@ assert.ok(types.includes('extra: unknown;') && types.includes('size?: number | n
 assert.throws(() => readFile('enum', 'enum Mode { local }'), /expected type/);
 
 class Refused extends Error {
+  readonly #status: number;
+  get status() { return this.#status; }
+  readonly #details: Record<string, unknown>;
+  get details() { return this.#details; }
   constructor(
-    readonly status: number,
+    status: number,
     message: string,
-    readonly details: Record<string, unknown>,
+    details: Record<string, unknown>,
   ) {
     super(message);
+    this.#status = status;
+    this.#details = details;
   }
 }
 

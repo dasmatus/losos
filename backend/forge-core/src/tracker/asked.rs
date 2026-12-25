@@ -48,7 +48,7 @@ impl Asked {
         category: Option<&str>,
     ) -> Result<Option<i64>, String> {
         if let Some(id) = state {
-            if !flow.iter().any(|w| w.id == id) {
+            if !flow.iter().any(|w| w.id() == id) {
                 return Err("That state is not in this project's workflow.".to_string());
             }
             return Ok(Some(id));
@@ -59,7 +59,7 @@ impl Asked {
         let category =
             Category::parse(name).ok_or_else(|| format!("\"{name}\" is not a category."))?;
         WorkflowState::first(flow, category)
-            .map(|w| Some(w.id))
+            .map(|w| Some(w.id()))
             .ok_or_else(|| "This project's workflow has no such state.".to_string())
     }
 
@@ -118,8 +118,8 @@ impl Asked {
             .filter_map(|name| {
                 known
                     .iter()
-                    .find(|label| label.name.eq_ignore_ascii_case(name))
-                    .map(|label| label.id)
+                    .find(|label| label.name().eq_ignore_ascii_case(name))
+                    .map(Label::id)
             })
             .collect()
     }

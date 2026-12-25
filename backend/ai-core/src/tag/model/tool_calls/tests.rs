@@ -10,9 +10,9 @@ fn pieces_of_two_calls_become_two_calls() {
         json!({ "index": 0, "function": { "arguments": "}" } }),
     ];
     reply.merge_tool_calls(&pieces).unwrap();
-    assert_eq!(reply.tool_calls.len(), 2);
-    assert_eq!(reply.tool_calls[0].arguments, "{}");
-    assert_eq!(reply.tool_calls[1].name, "skill_list");
+    assert_eq!(reply.tool_calls().len(), 2);
+    assert_eq!(*reply.tool_calls()[0].arguments(), "{}");
+    assert_eq!(*reply.tool_calls()[1].name(), "skill_list");
 }
 
 #[test]
@@ -21,6 +21,6 @@ fn an_index_past_the_bound_makes_no_room() {
         let mut reply = Reply::default();
         let calls = [json!({ "index": index, "id": "a" })];
         assert!(reply.merge_tool_calls(&calls).is_err(), "{index}");
-        assert_eq!(reply.tool_calls.len(), 0);
+        assert_eq!(reply.tool_calls().len(), 0);
     }
 }

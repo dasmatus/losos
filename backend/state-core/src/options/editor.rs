@@ -75,7 +75,7 @@ impl Editor {
                     Err(format!("must be one of {}", values.join(", ")))
                 }
             }
-            Editor::List => Literal(raw).string_list().map(|_| ()).ok_or_else(|| {
+            Editor::List => Literal::new(raw).string_list().map(|_| ()).ok_or_else(|| {
                 "must be a list of double-quoted strings, such as [ \"a\" \"b\" ]".to_string()
             }),
             Editor::Nullable { .. } if raw == "null" => Ok(()),
@@ -85,7 +85,7 @@ impl Editor {
     }
 
     fn unquoted(raw: &str) -> Result<String, String> {
-        Literal(raw)
+        Literal::new(raw)
             .string()
             .ok_or_else(|| "must be a double-quoted string".to_string())
     }

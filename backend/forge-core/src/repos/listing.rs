@@ -15,12 +15,12 @@ impl Repos {
     pub fn of_a_person(own: Vec<Repo>, shared: Vec<Repo>, all: Vec<Repo>) -> Vec<Repo> {
         let open = all
             .into_iter()
-            .filter(|repo| repo.visibility != Visibility::Private);
+            .filter(|repo| repo.visibility() != Visibility::Private);
         let mut seen = BTreeSet::new();
         own.into_iter()
             .chain(shared)
             .chain(open)
-            .filter(|repo| seen.insert(repo.id))
+            .filter(|repo| seen.insert(repo.id()))
             .collect()
     }
 }
@@ -43,12 +43,12 @@ impl RepoSearch {
             .into_iter()
             .filter(|(repo, _)| {
                 words.is_empty()
-                    || repo.name.to_lowercase().contains(&words)
-                    || repo.owner.to_lowercase().contains(&words)
-                    || repo.description.to_lowercase().contains(&words)
+                    || repo.name().to_lowercase().contains(&words)
+                    || repo.owner().to_lowercase().contains(&words)
+                    || repo.description().to_lowercase().contains(&words)
             })
             .collect();
-        found.sort_by(|one, other| other.0.updated.cmp(&one.0.updated));
+        found.sort_by(|one, other| other.0.updated().cmp(one.0.updated()));
         found.truncate(self.limit.unwrap_or(50).min(200));
         found
     }

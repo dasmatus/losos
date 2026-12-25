@@ -46,13 +46,14 @@ pub enum Format {
 }
 
 /// One sheet or slide the index part names.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take)]
 pub struct Page {
-    pub path: String,
+    path: String,
     /// The sheet's name.
-    pub sheet: Option<String>,
+    sheet: Option<String>,
     /// The slide's place, from 1.
-    pub slide: Option<String>,
+    slide: Option<String>,
 }
 
 impl Page {

@@ -14,12 +14,14 @@ use crate::frames::Frame;
 use crate::index::{Index, Role};
 
 /// This box's objects and index, as the link loop sees them.
+#[derive(losos_fields::Fields)]
+#[fields(get(root, standby), build)]
 pub struct Boxes<'a> {
-    pub root: PathBuf,
-    pub index: &'a Index,
+    root: PathBuf,
+    index: &'a Index,
     /// Whether this box shares its storage, and so takes in other
     /// people's data as a candidate.
-    pub standby: bool,
+    standby: bool,
 }
 
 impl Boxes<'_> {
@@ -105,7 +107,7 @@ impl Boxes<'_> {
                 home.map_err(|_| Error::Storage)?
             }
         };
-        Ok(Standing { role, home })
+        Ok(Standing::new(role, home))
     }
 
     /// The objects asked for that this box holds, in batches, then an

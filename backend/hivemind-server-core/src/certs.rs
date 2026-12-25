@@ -15,11 +15,12 @@ enum Most {
 }
 
 /// One certificate: its name, chain and key.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Pem {
-    pub name: String,
-    pub chain: Vec<u8>,
-    pub key: Vec<u8>,
+    name: String,
+    chain: Vec<u8>,
+    key: Vec<u8>,
 }
 
 impl Pem {

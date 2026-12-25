@@ -10,11 +10,13 @@ use crate::{
 };
 
 /// One person's mailbox: every call here is made as them.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub struct Session<'wire> {
-    pub(crate) transport: &'wire dyn Transport,
-    pub(crate) login: Login,
+    transport: &'wire dyn Transport,
+    login: Login,
     /// Their JMAP account id.
-    pub(crate) account: String,
+    account: String,
 }
 
 impl<'wire> Session<'wire> {
@@ -31,9 +33,9 @@ impl<'wire> Session<'wire> {
         let resp = self
             .transport
             .send(&Request::jmap(&self.login, &Answers::envelope(calls)))?;
-        if resp.status != 200 {
+        if resp.status() != 200 {
             tracing::warn!(
-                status = resp.status,
+                status = resp.status(),
                 "the mail server refused a JMAP request"
             );
             return Err(Refused::odd("JMAP status"));
@@ -146,8 +148,8 @@ impl<'wire> Session<'wire> {
             &self.account,
             blob.as_str(),
         ))?;
-        match resp.status {
-            200 => Ok((resp.content_type, resp.body)),
+        match resp.status() {
+            200 => Ok((resp.content_type().clone(), resp.into_body())),
             404 => Err(Refused::new(404, "no such attachment")),
             _ => Err(Refused::odd("download")),
         }

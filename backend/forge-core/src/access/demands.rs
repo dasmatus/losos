@@ -62,7 +62,7 @@ impl Caller {
     /// # Errors
     /// 403 for a token.
     pub fn need_sign_in(&self) -> Result<(), Refusal> {
-        if self.scopes.is_some() {
+        if self.scopes().is_some() {
             Err(Refusal::forbidden(
                 "Make tokens on the LosOS Repos page, signed in.",
             ))

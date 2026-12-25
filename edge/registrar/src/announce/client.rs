@@ -34,19 +34,19 @@ pub(super) struct Announcer<'a> {
 
 impl<'a> Announcer<'a> {
     pub(super) async fn new(opts: &'a AnnounceOpts) -> miette::Result<Announcer<'a>> {
-        let base = opts.registrar_url.trim_end_matches('/');
+        let base = opts.registrar_url().trim_end_matches('/');
         let client = Dialer::client(base)?;
 
-        let token = tokio::fs::read_to_string(&opts.token_file)
+        let token = tokio::fs::read_to_string(opts.token_file())
             .await
             .into_diagnostic()
-            .with_context(|| format!("read token file {}", opts.token_file))?;
+            .with_context(|| format!("read token file {}", opts.token_file()))?;
         let token = token.trim().to_string();
         if token.is_empty() {
             warn!(
                 target: Action::Announce.target(),
                 "token file {} is empty; the edge will reject every request",
-                opts.token_file,
+                opts.token_file(),
             );
         }
 
@@ -60,25 +60,25 @@ impl<'a> Announcer<'a> {
     }
 
     async fn post(&self, path: &str, body: &impl Serialize) -> Result<Answered, Unanswered> {
-        let who = Who::new(&self.opts.appliance_id, &self.token);
+        let who = Who::new(self.opts.appliance_id(), &self.token);
         self.client.post(&self.base, path, body, who).await
     }
 
     /// Register this box; whether the edge took it.
     pub(super) async fn register(&self, pass: Option<&str>) -> bool {
-        let req = RegisterReq {
-            appliance_id: &self.opts.appliance_id,
-            token: &self.token,
-            hostname: &self.opts.hostname,
-            relay_pass: pass,
-        };
+        let req = RegisterReq::build()
+            .appliance_id(self.opts.appliance_id())
+            .token(&self.token)
+            .hostname(self.opts.hostname())
+            .relay_pass(pass)
+            .done();
         match self.post("/register", &req).await {
             Ok(r) if r.status().is_success() => {
                 info!(
                     target: Action::Register.target(),
                     "registered {} -> {}",
-                    self.opts.appliance_id,
-                    self.opts.hostname,
+                    self.opts.appliance_id(),
+                    self.opts.hostname(),
                 );
                 true
             }
@@ -89,7 +89,7 @@ impl<'a> Announcer<'a> {
                     r.status(),
                 );
                 if r.status() == reqwest::StatusCode::CONFLICT {
-                    super::refused(self.opts.refused_file.as_deref(), &self.opts.hostname).await;
+                    super::refused(self.opts.refused_file().as_deref(), self.opts.hostname()).await;
                 }
                 false
             }
@@ -104,21 +104,21 @@ impl<'a> Announcer<'a> {
     pub(super) async fn heartbeat(&self, pass: Option<&str>) -> Beat {
         // Measured per heartbeat: the whole value of this bit is that it is
         // current.
-        let idle = self.owner.is_idle(self.opts.idle_load_threshold);
-        let req = HeartbeatReq {
-            appliance_id: &self.opts.appliance_id,
-            token: &self.token,
-            idle,
-            relay_pass: pass,
-            managed: match self.opts.managed_file.as_deref() {
+        let idle = self.owner.is_idle(self.opts.idle_load_threshold());
+        let req = HeartbeatReq::build()
+            .appliance_id(self.opts.appliance_id())
+            .token(&self.token)
+            .idle(idle)
+            .relay_pass(pass)
+            .managed(match self.opts.managed_file().as_deref() {
                 Some(file) => tokio::fs::try_exists(file).await.unwrap_or(false),
                 None => false,
-            },
-            llm_mib: super::read_lend(self.opts.llm_lend_file.as_deref()).await,
-            tls: crate::passthrough::read_ready(self.opts.tls_ready_file.as_deref()).await,
-            load: crate::hive_beat::HiveBeat::load(),
-            hive: crate::hive_beat::HiveBeat::hive(self.opts.hive_file.as_deref()).await,
-        };
+            })
+            .llm_mib(super::read_lend(self.opts.llm_lend_file().as_deref()).await)
+            .tls(crate::passthrough::read_ready(self.opts.tls_ready_file().as_deref()).await)
+            .load(crate::hive_beat::HiveBeat::load())
+            .hive(crate::hive_beat::HiveBeat::hive(self.opts.hive_file().as_deref()).await)
+            .done();
         match self.post("/heartbeat", &req).await {
             Ok(r) if r.status().is_success() => {
                 let body = (r.status() == reqwest::StatusCode::OK).then_some(r.body());
@@ -151,7 +151,7 @@ impl<'a> Announcer<'a> {
     /// Keep what the edge's answer names for this box: its Tor and I2P
     /// addresses and its public names, each where the options say.
     async fn keep_answer(&self, body: Option<&str>) {
-        if let Some(file) = self.opts.hidden_file.as_deref() {
+        if let Some(file) = self.opts.hidden_file().as_deref() {
             if let Err(e) = super::record_hidden(file, body).await {
                 warn!(
                     target: Action::Heartbeat.target(),
@@ -159,9 +159,9 @@ impl<'a> Announcer<'a> {
                 );
             }
         }
-        crate::hive_beat::HiveBeat::keep_candidates(self.opts.candidates_file.as_deref(), body)
+        crate::hive_beat::HiveBeat::keep_candidates(self.opts.candidates_file().as_deref(), body)
             .await;
-        if let Some(file) = self.opts.tls_names_file.as_deref() {
+        if let Some(file) = self.opts.tls_names_file().as_deref() {
             if let Err(e) = crate::passthrough::record_names(file, body).await {
                 warn!(
                     target: Action::Heartbeat.target(),

@@ -9,12 +9,13 @@ use alloc::{
 };
 
 /// A category an administrator adds, checked and trimmed.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name, description))]
 pub struct NewCategory<'a> {
-    pub slug: &'a str,
-    pub name: String,
-    pub description: &'a str,
-    pub kind: &'a str,
+    slug: &'a str,
+    name: String,
+    description: &'a str,
+    kind: &'a str,
 }
 
 impl<'a> NewCategory<'a> {

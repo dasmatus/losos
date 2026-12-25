@@ -51,8 +51,8 @@ impl StatCache {
         changed: &[String],
         workers: usize,
     ) -> Result<Option<Walked>> {
-        if self.entries.is_empty()
-            || changed.len() > self.entries.len() / 4 + 64
+        if self.entries().is_empty()
+            || changed.len() > self.entries().len() / 4 + 64
             || changed.iter().any(|p| WalkRule::contains(p))
         {
             return Ok(None);
@@ -65,7 +65,7 @@ impl StatCache {
         let mut reread: BTreeSet<&str> = BTreeSet::new();
         let mut dropped: Vec<String> = Vec::new();
         for dir in folders {
-            let abs = ctx.root.join(dir);
+            let abs = ctx.root().join(dir);
             let subdirs = if abs.is_dir() {
                 abs.collect_level(dir, ctx, &mut out)?
             } else {
@@ -80,22 +80,22 @@ impl StatCache {
             }
             for (rel, sub) in &subdirs {
                 if !self.knows_folder(rel) {
-                    let more = sub.walk_tree(rel, ctx, workers)?;
-                    out.files.extend(more.files);
-                    out.gitlinks.extend(more.gitlinks);
-                    out.held.extend(more.held);
+                    let more = sub.walk_tree(rel, ctx, workers)?.into_parts();
+                    out.files_mut().extend(more.0);
+                    out.gitlinks_mut().extend(more.1);
+                    out.held_mut().extend(more.2);
                 }
             }
         }
-        for (rel, e) in &self.entries {
+        for (rel, e) in self.entries() {
             if reread.contains(rel.folder()) || dropped.iter().any(|d| rel.starts_with(d.as_str()))
             {
                 continue;
             }
-            out.files.push(WalkEntry {
-                rel: rel.clone(),
-                stat: Some((e.size, e.mtime_ns, e.mode, e.mode == Mode::Symlink)),
-            });
+            out.files_mut().push(WalkEntry::new(
+                rel.clone(),
+                Some((e.size(), e.mtime_ns(), e.mode(), e.mode() == Mode::Symlink)),
+            ));
         }
         Ok(Some(out))
     }
@@ -111,7 +111,7 @@ impl StatCache {
 
     /// Whether the cache holds any file below folder `dir`.
     fn knows_folder(&self, dir: &str) -> bool {
-        self.entries.has_key_under(&format!("{dir}/"))
+        self.entries().has_key_under(&format!("{dir}/"))
     }
 
     /// The folders directly in `dir` that the cache holds files below.
@@ -121,7 +121,7 @@ impl StatCache {
         } else {
             format!("{dir}/")
         };
-        self.entries
+        self.entries()
             .range::<str, _>((
                 std::ops::Bound::Included(prefix.as_str()),
                 std::ops::Bound::Unbounded,

@@ -14,17 +14,17 @@ impl RouteTable {
         let now = crate::market::now_secs();
         let accepted_ids: HashSet<&str> = accepted.iter().map(|(id, _)| id.as_str()).collect();
         let vouched: HashMap<String, u64> = req
-            .tenants
+            .tenants()
             .iter()
-            .filter(|t| accepted_ids.contains(t.id.as_str()))
+            .filter(|t| accepted_ids.contains(t.id().as_str()))
             .filter_map(|t| {
-                let pass = t.pass.as_deref()?;
-                if let Some(epoch) = self.key.verify(&t.id, pass, now) { Some((t.id.clone(), epoch)) } else {
+                let pass = t.pass().as_deref()?;
+                if let Some(epoch) = self.key.verify(t.id(), pass, now) { Some((t.id().clone(), epoch)) } else {
                     tracing::info!(
                         target: Action::Relay.target(),
                         "spoke {}: the relay pass for {} is not good here (expired, or not this edge's)",
-                        req.appliance_id,
-                        t.id,
+                        req.appliance_id(),
+                        t.id(),
                     );
                     None
                 }
@@ -33,16 +33,13 @@ impl RouteTable {
         self.bindings
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .record(&req.appliance_id, &vouched);
+            .record(req.appliance_id(), &vouched);
         self.last
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .values()
-            .filter(|row| row.spoke == req.appliance_id)
-            .map(|row| RelayRoute {
-                id: row.tenant.clone(),
-                domain: row.domain.clone(),
-            })
+            .filter(|row| *row.spoke() == *req.appliance_id())
+            .map(|row| RelayRoute::new(row.tenant().clone(), row.domain().clone()))
             .collect()
     }
 }

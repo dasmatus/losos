@@ -16,38 +16,32 @@ fn an_answer_is_read_into_files_a_name_and_a_summary() {
         Kind::Widget,
     );
     assert_eq!(
-        a.files,
+        *a.files(),
         vec![WidgetFile::entry("<p id=a></p>\n<script>x();</script>")]
     );
-    assert_eq!(a.summary.as_deref(), Some("A thing."));
-    assert_eq!(a.name, None);
+    assert_eq!(a.summary().as_deref(), Some("A thing."));
+    assert_eq!(*a.name(), None);
 
     let a = Given::answer(
         "```jsx\nfunction App() {}\n```\n**Name:** \"Shopping list\"\n**Summary:** A list.",
         Kind::App,
     );
     assert_eq!(
-        a.files,
-        vec![WidgetFile {
-            name: Kind::App.source_file().into(),
-            content: "function App() {}".into()
-        }]
+        *a.files(),
+        vec![WidgetFile::new(
+            Kind::App.source_file().into(),
+            "function App() {}".into()
+        )]
     );
-    assert_eq!(a.name.as_deref(), Some("Shopping list"));
-    assert_eq!(a.summary.as_deref(), Some("A list."));
+    assert_eq!(a.name().as_deref(), Some("Shopping list"));
+    assert_eq!(a.summary().as_deref(), Some("A list."));
 }
 
 #[test]
 fn a_widget_is_what_the_box_would_keep_or_a_fault() {
-    let file = |name: &str, content: &str| WidgetFile {
-        name: name.into(),
-        content: content.into(),
-    };
-    let answer = |files: Vec<WidgetFile>| Answer {
-        files,
-        name: None,
-        summary: None,
-    };
+    let file = |name: &str, content: &str| WidgetFile::new(name.into(), content.into());
+    let answer =
+        |files: Vec<WidgetFile>| Answer::build().files(files).name(None).summary(None).done();
     let w = answer(vec![
         file("style.css", "a{}"),
         file("README.md", "dropped"),
@@ -56,7 +50,7 @@ fn a_widget_is_what_the_box_would_keep_or_a_fault() {
     .widget()
     .unwrap();
     assert_eq!(
-        w.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(),
+        w.iter().map(|f| f.name().as_str()).collect::<Vec<_>>(),
         ["index.html", "style.css"]
     );
     assert_eq!(

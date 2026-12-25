@@ -14,7 +14,7 @@ impl Rights {
     /// # Errors
     /// [`Error::Forbidden`] for everyone else.
     pub fn administer(who: &Person) -> Result<()> {
-        if who.admin {
+        if who.admin() {
             Ok(())
         } else {
             Err(Error::Forbidden)
@@ -25,7 +25,7 @@ impl Rights {
     /// # Errors
     /// [`Error::Forbidden`] for everyone else.
     pub fn change(who: &Person, author: &str) -> Result<()> {
-        if author != who.name && !who.admin {
+        if author != *who.name() && !who.admin() {
             return Err(Error::Forbidden);
         }
         Ok(())
@@ -35,8 +35,8 @@ impl Rights {
     /// # Errors
     /// When `who` may not change it, or it came from another server.
     pub fn edit(who: &Person, post: &Post) -> Result<()> {
-        Rights::change(who, &post.author)?;
-        if post.remote.is_some() {
+        Rights::change(who, post.author())?;
+        if post.remote().is_some() {
             return Err(Error::Invalid(
                 "a reply from another server cannot be edited here".into(),
             ));
@@ -48,7 +48,7 @@ impl Rights {
     /// # Errors
     /// When the topic is locked.
     pub fn reply(who: &Person, topic: &Topic) -> Result<()> {
-        if topic.locked && !who.admin {
+        if topic.locked() && !who.admin() {
             return Err(Error::Invalid("this topic is locked".into()));
         }
         Ok(())
@@ -64,7 +64,7 @@ impl Rights {
                 "a channel has no topics; write in it".into(),
             ));
         }
-        if slug == "announcements" && !who.admin {
+        if slug == "announcements" && !who.admin() {
             return Err(Error::Forbidden);
         }
         Ok(())
@@ -75,7 +75,7 @@ impl Rights {
     /// # Errors
     /// [`Error::Forbidden`] for everyone else.
     pub fn remove_topic(who: &Person, topic: &Topic) -> Result<()> {
-        if !(who.admin || topic.author == who.name && topic.replies == 0) {
+        if !(who.admin() || *topic.author() == *who.name() && topic.replies() == 0) {
             return Err(Error::Forbidden);
         }
         Ok(())
@@ -85,17 +85,14 @@ impl Rights {
     /// topic, except in a channel, which outlives its messages.
     #[must_use]
     pub fn takes_topic(post: i64, first: i64, topic: &Topic) -> bool {
-        first == post && !Reference::is_channel(topic.reference.as_deref())
+        first == post && !Reference::is_channel(topic.reference().as_deref())
     }
 
     /// `who` with an administrator's rights, for the topic that goes with a
     /// first post they may remove.
     #[must_use]
     pub fn raised(who: &Person) -> Person {
-        Person {
-            name: who.name.clone(),
-            admin: true,
-        }
+        Person::new(who.name().clone(), true)
     }
 }
 

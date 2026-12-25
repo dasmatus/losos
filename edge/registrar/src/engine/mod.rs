@@ -25,19 +25,19 @@ pub use task::Task;
 /// One request to the engine.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ask {
-    pub method: reqwest::Method,
+    method: reqwest::Method,
     /// The path and query, each value already encoded.
-    pub path: String,
-    pub body: Option<serde_json::Value>,
+    path: String,
+    body: Option<serde_json::Value>,
     /// The most bytes of answer to read.
-    pub cap: usize,
+    cap: usize,
     /// Whether to keep the first `cap` bytes of a longer answer.
-    pub cut: bool,
+    cut: bool,
 }
 
 /// What the engine answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reply {
-    pub status: u16,
-    pub body: Vec<u8>,
+    status: u16,
+    body: Vec<u8>,
 }

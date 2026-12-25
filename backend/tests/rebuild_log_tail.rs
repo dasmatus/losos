@@ -5,7 +5,7 @@
 //! line picking is covered next to the function itself.
 
 use assert_fs::TempDir;
-use losos_ctl::supervisor::{log_tail, LOG_LINE_CAP, LOG_WINDOW};
+use losos_ctl::supervisor::{LogTail, LOG_LINE_CAP, LOG_WINDOW};
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -27,20 +27,20 @@ fn a_log_that_cannot_be_read_is_no_message_rather_than_an_error() {
     let dir = TempDir::new().unwrap();
     // Never started a rebuild: there is no log yet, and "" makes the UI fall
     // back to the stored message.
-    assert_eq!(log_tail(&dir.path().join("rebuild.log")), "");
+    assert_eq!(LogTail::log_tail(&dir.path().join("rebuild.log")), "");
 
     // A directory where the file should be stands in for any read error that
     // is not "absent". It must not take the status endpoint down with it.
     let blocked = dir.path().join("blocked.log");
     std::fs::create_dir(&blocked).unwrap();
-    assert_eq!(log_tail(&blocked), "");
+    assert_eq!(LogTail::log_tail(&blocked), "");
 }
 
 #[test]
 fn an_empty_log_is_no_message() {
     let dir = TempDir::new().unwrap();
-    assert_eq!(log_tail(&log_of(&dir, "")), "");
-    assert_eq!(log_tail(&log_of(&dir, "\n\n   \n")), "");
+    assert_eq!(LogTail::log_tail(&log_of(&dir, "")), "");
+    assert_eq!(LogTail::log_tail(&log_of(&dir, "\n\n   \n")), "");
 }
 
 #[test]
@@ -53,7 +53,10 @@ fn a_log_shorter_than_the_window_gives_its_last_line() {
     assert!(std::fs::metadata(&path).unwrap().len() < LOG_WINDOW);
     // Trailing blank lines are skipped and the line is trimmed: systemd's
     // append leaves a newline behind after every write.
-    assert_eq!(log_tail(&path), "copying path '/nix/store/bbbb-bash'");
+    assert_eq!(
+        LogTail::log_tail(&path),
+        "copying path '/nix/store/bbbb-bash'"
+    );
 }
 
 #[test]
@@ -61,7 +64,7 @@ fn a_log_without_a_trailing_newline_still_gives_its_last_line() {
     // A rebuild killed mid-write leaves exactly this.
     let dir = TempDir::new().unwrap();
     let path = log_of(&dir, "copying path '/nix/store/aaaa'\nerror: build failed");
-    assert_eq!(log_tail(&path), "error: build failed");
+    assert_eq!(LogTail::log_tail(&path), "error: build failed");
 }
 
 #[test]
@@ -75,7 +78,7 @@ fn a_log_longer_than_the_window_still_gives_its_last_line() {
 
     assert!(std::fs::metadata(&path).unwrap().len() > LOG_WINDOW);
     assert_eq!(
-        log_tail(&path),
+        LogTail::log_tail(&path),
         "error: builder for '/nix/store/z.drv' failed"
     );
 }
@@ -92,7 +95,7 @@ fn only_the_tail_window_is_read() {
         &dir,
         &format!("error: this scrolled out of the window\n{quiet}"),
     );
-    assert_eq!(log_tail(&path), "");
+    assert_eq!(LogTail::log_tail(&path), "");
 }
 
 #[test]
@@ -115,7 +118,7 @@ fn a_window_boundary_inside_a_character_leaves_the_last_line_intact() {
 
     // Only the first line in the window can be damaged, and that one is
     // discarded, so nothing corrupt ever reaches the UI.
-    assert_eq!(log_tail(&path), "error: unexpected token '}'");
+    assert_eq!(LogTail::log_tail(&path), "error: unexpected token '}'");
 }
 
 #[test]
@@ -125,7 +128,7 @@ fn an_over_long_line_is_capped_before_it_reaches_the_ui() {
     // has one row for this.
     let path = log_of(&dir, &format!("{}\n", "x".repeat(2000)));
     assert_eq!(
-        u64::try_from(log_tail(&path).chars().count()).ok(),
+        u64::try_from(LogTail::log_tail(&path).chars().count()).ok(),
         Some(LOG_LINE_CAP)
     );
 }
@@ -137,14 +140,17 @@ fn a_log_being_appended_to_is_re_read_from_its_current_end() {
     // sees now, not from one it cached.
     let dir = TempDir::new().unwrap();
     let path = log_of(&dir, "copying path '/nix/store/aaaa'\n");
-    assert_eq!(log_tail(&path), "copying path '/nix/store/aaaa'");
+    assert_eq!(LogTail::log_tail(&path), "copying path '/nix/store/aaaa'");
 
     append(&path, "copying path '/nix/store/bbbb'\n");
-    assert_eq!(log_tail(&path), "copying path '/nix/store/bbbb'");
+    assert_eq!(LogTail::log_tail(&path), "copying path '/nix/store/bbbb'");
 
     // And once the log grows past the window, so the seek starts doing work.
     append(&path, &"copying path '/nix/store/cccc'\n".repeat(300));
     append(&path, "error: build of '/nix/store/z.drv' failed\n");
     assert!(std::fs::metadata(&path).unwrap().len() > LOG_WINDOW);
-    assert_eq!(log_tail(&path), "error: build of '/nix/store/z.drv' failed");
+    assert_eq!(
+        LogTail::log_tail(&path),
+        "error: build of '/nix/store/z.drv' failed"
+    );
 }

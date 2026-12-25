@@ -48,15 +48,15 @@ pub fn import_excel(
         return Err("the workbook has no sheets".to_string());
     }
     let workbook = store::create_workbook(root, name)?;
-    let mut store = Store::open(root, &workbook.id)?;
+    let mut store = Store::open(root, workbook.id())?;
     for imported in sheets {
-        let sheet = store.create_sheet(&imported.name)?;
+        let sheet = store.create_sheet(imported.name())?;
         let mut fields = Vec::new();
-        for (index, header) in imported.headers.iter().enumerate() {
-            let kind = infer(&imported.values, index, &imported.formulas);
-            fields.push(store.add_field(&sheet.id, header, kind)?);
+        for (index, header) in imported.headers().iter().enumerate() {
+            let kind = infer(imported.values(), index, imported.formulas());
+            fields.push(store.add_field(sheet.id(), header, kind)?);
         }
-        for (row_index, row) in imported.values.iter().enumerate() {
+        for (row_index, row) in imported.values().iter().enumerate() {
             // Excel rows are 1-based, and row 1 held the headers.
             let excel_row = (row_index + 2) as u64;
             for (col, value) in row {
@@ -64,21 +64,21 @@ pub fn import_excel(
                     continue;
                 };
                 let cell = (*col, excel_row);
-                let formula = imported.formulas.get(&(row_index, *col));
+                let formula = imported.formulas().get(&(row_index, *col));
                 let stored = if let Some(source) = formula {
-                    match losos_sheets_core::Formula::to_sql(source, &format!("s_{}", sheet.id)) {
+                    match losos_sheets_core::Formula::to_sql(source, &format!("s_{}", sheet.id())) {
                         Ok(_) => Value::String(format!("={source}")),
                         Err(e) => {
                             let reason = format!("formula kept as text: {e}");
-                            notes.cell(&imported.name, cell, &reason);
+                            notes.cell(imported.name(), cell, &reason);
                             Value::String(source.clone())
                         }
                     }
                 } else {
                     value.clone()
                 };
-                if let Err(e) = store.set_cell(&sheet.id, excel_row, &field.id, &stored) {
-                    notes.cell(&imported.name, cell, &e);
+                if let Err(e) = store.set_cell(sheet.id(), excel_row, field.id(), &stored) {
+                    notes.cell(imported.name(), cell, &e);
                 }
             }
         }

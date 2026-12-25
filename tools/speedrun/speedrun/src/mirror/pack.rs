@@ -19,7 +19,7 @@ pub(super) struct PackWriter {
 
 impl PackWriter {
     pub(super) fn new(git: &GitDir) -> Result<PackWriter> {
-        let dir = git.0.join("objects/pack");
+        let dir = git.value().join("objects/pack");
         fs::create_dir_all(&dir)?;
         let path = dir.join(format!("tmp_speedrun_{}.body", std::process::id()));
         let body = BufWriter::new(fs::File::create(&path)?);

@@ -13,6 +13,10 @@
 //! transactions, for the same rules on the second family.
 
 pub mod common;
+#[path = "usdc/reverts.rs"]
+mod reverts;
+#[path = "usdc/wire.rs"]
+mod wire;
 
 use common::chain::{hex, keccak, start_chain, word_u, Chain, LOCAL_GENESIS, PAY, TREASURY};
 use common::escrow::{auth, receipt, set_payout, start_boxes, wallet, with};
@@ -25,6 +29,7 @@ use losos_registrar::stablecoin::{
 };
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::{json, Value};
+use wire::{ledger, sent_calls};
 
 /// `release(uint256,bytes[])`, `refund(uint256,bytes[])`,
 /// `settle(uint256,uint256,bytes[])`.
@@ -90,32 +95,34 @@ async fn start_opts(
         state,
         move |opts, dir| {
             on_mesh(opts);
-            let market = opts.market.as_mut().expect("market on");
-            market.direct_pay = direct_pay;
-            market.usdc.chains.extend([
+            let market = opts.market_mut().as_mut().expect("market on");
+            market.set_direct_pay(direct_pay);
+            market.usdc_mut().chains_mut().extend([
                 // The same stand-in, so it answers Base Sepolia's chain
                 // id: a payment reported as Arbitrum is on another chain.
-                UsdcChain {
-                    network: network("arbitrum-sepolia").unwrap(),
-                    rpc_file: dir.path_str("usdc-rpc-url"),
-                    pay: Some(PAY.to_string()),
-                    treasury: TREASURY.to_string(),
-                    genesis: None,
-                },
-                UsdcChain {
-                    network: network("solana-devnet").unwrap(),
-                    rpc_file: dir.path_str("usdc-rpc-url"),
-                    pay: None,
-                    treasury: SOL_TREASURY.to_string(),
-                    genesis: Some(LOCAL_GENESIS.to_string()),
-                },
+                UsdcChain::build()
+                    .network(network("arbitrum-sepolia").unwrap())
+                    .rpc_file(dir.path_str("usdc-rpc-url"))
+                    .pay(Some(PAY.to_string()))
+                    .treasury(TREASURY.to_string())
+                    .genesis(None)
+                    .done(),
+                UsdcChain::build()
+                    .network(network("solana-devnet").unwrap())
+                    .rpc_file(dir.path_str("usdc-rpc-url"))
+                    .pay(None)
+                    .treasury(SOL_TREASURY.to_string())
+                    .genesis(Some(LOCAL_GENESIS.to_string()))
+                    .done(),
             ]);
             if btc {
-                market.btc = Some(losos_registrar::bitcoin::BtcOpts {
-                    rpc: "http://127.0.0.1:9".to_string(),
-                    cookie_file: dir.path_str("no-cookie"),
-                    wallet: "losos-watch".to_string(),
-                });
+                market.set_btc(Some(
+                    losos_registrar::bitcoin::BtcOpts::build()
+                        .rpc("http://127.0.0.1:9".to_string())
+                        .cookie_file(dir.path_str("no-cookie"))
+                        .wallet("losos-watch".to_string())
+                        .done(),
+                ));
             }
         },
     )
@@ -167,30 +174,6 @@ async fn order(edge: &Edge, quantity: u64) -> Value {
     parse(&body)["stablecoin"].clone()
 }
 
-/// The escrow calls the edge has sent, as `(selector, deposit)`.
-fn sent_calls(chain: &Chain) -> Vec<(String, u64)> {
-    let raws = chain.inner.lock().expect("chain not poisoned").sent.clone();
-    raws.iter()
-        .map(|raw| {
-            // The call data sits between the address and the signature;
-            // nothing before it spells either selector.
-            let at = raw
-                .find(RELEASE)
-                .or_else(|| raw.find(REFUND))
-                .or_else(|| raw.find(SETTLE))
-                .expect("an escrow call");
-            let deposit = u64::from_str_radix(&raw[at + 8 + 48..at + 8 + 64], 16).unwrap();
-            (raw[at..at + 8].to_string(), deposit)
-        })
-        .collect()
-}
-
-/// The edge's test-mode ledger as it stands on disk.
-fn ledger(edge: &Edge) -> Value {
-    let raw = std::fs::read(edge.dir.join("market-test.json")).expect("read the ledger");
-    serde_json::from_slice(&raw).expect("the ledger is JSON")
-}
-
 /// Every order's clock moved back by `secs`, as if that long had passed.
 fn aged(mut ledger: Value, secs: u64) -> Value {
     if let Some(orders) = ledger["orders"].as_object_mut() {
@@ -216,7 +199,7 @@ async fn later(edge: Edge, tag: &str, url: &str, secs: u64, swarm: &Mesh) -> Edg
 /// Wait until the mesh was asked for a server.
 async fn wait_service(mesh: &Mesh) {
     for _ in 0..100 {
-        if mesh.engine.writes() > 0 {
+        if mesh.engine().writes() > 0 {
             return;
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -256,14 +239,14 @@ async fn wait_sent(chain: &Chain, n: usize) -> Vec<(String, u64)> {
 /// Mine every sent call one block under the head, with `status`.
 fn mine_sent(chain: &Chain, status: &str) {
     chain.set(|c| {
-        for raw in c.sent.clone() {
+        for raw in c.sent().clone() {
             let bytes: Vec<u8> = (2..raw.len())
                 .step_by(2)
                 .map(|i| u8::from_str_radix(&raw[i..i + 2], 16).unwrap())
                 .collect();
             let hash = format!("0x{}", hex(&keccak(&bytes)));
-            let block = c.head - 1;
-            c.receipts.insert(
+            let block = c.head() - 1;
+            c.receipts_mut().insert(
                 hash,
                 json!({ "status": status, "blockNumber": format!("0x{block:x}"), "logs": [] }),
             );
@@ -425,14 +408,15 @@ async fn a_payment_counts_once_it_has_a_block_on_top() {
     assert!(invoice["pay_before"].as_u64().unwrap() > losos_registrar::market::now_secs());
 
     chain.set(|c| {
-        c.receipts.insert(tx(1), receipt(&invoice, &seller, 100, 1));
+        c.receipts_mut()
+            .insert(tx(1), receipt(&invoice, &seller, 100, 1));
     });
     let (status, body) = confirm(&edge, &order_id, &tx(1)).await;
     assert_eq!(status, 409, "{body}");
     assert!(body.contains("another block"), "{body}");
     assert_eq!(status_of(&edge, &order_id).await, "pending");
 
-    chain.set(|c| c.head = 101);
+    chain.set(|c| c.set_head(101));
     let (status, body) = confirm(&edge, &order_id, &tx(1)).await;
     assert_eq!(status, 204, "{body}");
     assert_eq!(status_of(&edge, &order_id).await, "paid");
@@ -499,8 +483,9 @@ async fn the_edge_alone_moves_no_deposit() {
         assert_eq!(c["seller_box"], seller_box.as_str(), "{c}");
     }
     chain.set(|c| {
-        c.receipts.insert(tx(1), receipt(&invoice, &seller, 100, 1));
-        c.head = 101;
+        c.receipts_mut()
+            .insert(tx(1), receipt(&invoice, &seller, 100, 1));
+        c.set_head(101);
     });
     assert_eq!(confirm(&edge, &order_id, &tx(1)).await.0, 204);
     wait_volume(&edge, &order_id).await;
@@ -583,7 +568,7 @@ async fn the_edge_alone_moves_no_deposit() {
     let (status, body) = post_sign(sign(&key, 0), 0).await;
     assert_eq!(status, 204, "{body}");
     assert_eq!(wait_sent(&chain, 1).await, [(RELEASE.to_string(), 1)]);
-    let raw = chain.inner.lock().unwrap().sent[0].clone();
+    let raw = chain.inner().lock().unwrap().sent()[0].clone();
     assert!(
         raw.contains(&sign(&key, 0)[2..]),
         "the call carries the box's signature"
@@ -617,8 +602,9 @@ async fn the_seller_is_paid_only_once_the_storage_exists() {
     let invoice = order(&edge, 40).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.receipts.insert(tx(1), receipt(&invoice, &seller, 100, 1));
-        c.head = 101;
+        c.receipts_mut()
+            .insert(tx(1), receipt(&invoice, &seller, 100, 1));
+        c.set_head(101);
     });
     assert_eq!(confirm(&edge, &order_id, &tx(1)).await.0, 204);
     assert_eq!(status_of(&edge, &order_id).await, "paid");
@@ -650,8 +636,9 @@ async fn the_seller_is_paid_once_the_slot_with_its_storage_is_over() {
     let invoice = order(&edge, 40).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.receipts.insert(tx(1), receipt(&invoice, &seller, 100, 1));
-        c.head = 101;
+        c.receipts_mut()
+            .insert(tx(1), receipt(&invoice, &seller, 100, 1));
+        c.set_head(101);
     });
     assert_eq!(confirm(&edge, &order_id, &tx(1)).await.0, 204);
     // The server answers within the hour; a month on, the seller is paid by
@@ -685,8 +672,9 @@ async fn the_market_takes_the_mode_of_its_networks() {
     let invoice = order(&edge, 40).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.receipts.insert(tx(1), receipt(&invoice, &seller, 100, 1));
-        c.head = 101;
+        c.receipts_mut()
+            .insert(tx(1), receipt(&invoice, &seller, 100, 1));
+        c.set_head(101);
     });
     let (status, body) = confirm(&edge, &order_id, &tx(1)).await;
     assert_eq!(status, 204, "{body}");
@@ -702,44 +690,6 @@ async fn the_market_takes_the_mode_of_its_networks() {
 }
 
 #[tokio::test]
-async fn a_release_that_reverts_is_sent_again_while_the_deposit_is_held() {
-    let (chain, url) = start_chain().await;
-    let edge = start("usdc-release-again", &url, None).await;
-    let seller = set_payout(&edge, 7).await;
-    let invoice = order(&edge, 10).await;
-    let order_id = invoice["order_id"].as_str().unwrap().to_string();
-    chain.set(|c| {
-        c.head = 200;
-        c.receipts.insert(tx(1), receipt(&invoice, &seller, 100, 1));
-    });
-    assert_eq!(confirm(&edge, &order_id, &tx(1)).await.0, 204);
-    wait_volume(&edge, &order_id).await;
-    let edge = later(
-        edge,
-        "usdc-release-again-later",
-        &url,
-        31 * DAY + 60,
-        mesh(true).await,
-    )
-    .await;
-    wait_sent(&chain, 1).await;
-    mine_sent(&chain, "0x0");
-    let calls = wait_sent(&chain, 2).await;
-    assert!(
-        calls.iter().all(|c| *c == (RELEASE.to_string(), 1)),
-        "{calls:?}"
-    );
-    // Someone mined it after all: the escrow says released, so that is that.
-    chain.set(|c| {
-        c.deposits.insert(1, 2);
-        c.receipts.retain(|_, r| r["status"] == "0x1");
-    });
-    mine_sent(&chain, "0x1");
-    wait_step(&edge, &order_id, "released").await;
-    edge.shutdown().await;
-}
-
-#[tokio::test]
 async fn a_seller_address_that_is_a_contract_gets_nothing() {
     let (chain, url) = start_chain().await;
     let edge = start("usdc-seller-contract", &url, None).await;
@@ -747,9 +697,11 @@ async fn a_seller_address_that_is_a_contract_gets_nothing() {
     let invoice = order(&edge, 10).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.head = 200;
-        c.code.insert(seller.clone(), "0x6080604052".to_string());
-        c.receipts.insert(tx(2), receipt(&invoice, &seller, 100, 2));
+        c.set_head(200);
+        c.code_mut()
+            .insert(seller.clone(), "0x6080604052".to_string());
+        c.receipts_mut()
+            .insert(tx(2), receipt(&invoice, &seller, 100, 2));
     });
     let (status, body) = confirm(&edge, &order_id, &tx(2)).await;
     assert_eq!(status, 409, "{body}");
@@ -775,12 +727,13 @@ async fn a_seller_account_delegated_under_eip_7702_is_paid() {
     let invoice = order(&edge, 10).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.head = 200;
-        c.code.insert(
+        c.set_head(200);
+        c.code_mut().insert(
             seller.clone(),
             "0xef010063c0c19a282a1b52b07dd5a65b58948a07dae32b".to_string(),
         );
-        c.receipts.insert(tx(3), receipt(&invoice, &seller, 100, 3));
+        c.receipts_mut()
+            .insert(tx(3), receipt(&invoice, &seller, 100, 3));
     });
     let (status, body) = confirm(&edge, &order_id, &tx(3)).await;
     assert_eq!(status, 204, "{body}");
@@ -805,9 +758,11 @@ async fn a_second_payment_for_a_paid_order_goes_back() {
     let invoice = order(&edge, 10).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.head = 200;
-        c.receipts.insert(tx(4), receipt(&invoice, &seller, 100, 4));
-        c.receipts.insert(tx(5), receipt(&invoice, &seller, 100, 5));
+        c.set_head(200);
+        c.receipts_mut()
+            .insert(tx(4), receipt(&invoice, &seller, 100, 4));
+        c.receipts_mut()
+            .insert(tx(5), receipt(&invoice, &seller, 100, 5));
     });
     assert_eq!(confirm(&edge, &order_id, &tx(4)).await.0, 204);
     let (status, body) = confirm(&edge, &order_id, &tx(5)).await;
@@ -830,10 +785,11 @@ async fn a_deposit_the_buyer_took_back_ends_the_order() {
     let invoice = order(&edge, 10).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.head = 200;
-        c.receipts.insert(tx(6), receipt(&invoice, &seller, 100, 6));
+        c.set_head(200);
+        c.receipts_mut()
+            .insert(tx(6), receipt(&invoice, &seller, 100, 6));
         // The edge was down past the deadline and the buyer refunded.
-        c.deposits.insert(6, 3);
+        c.deposits_mut().insert(6, 3);
     });
     assert_eq!(confirm(&edge, &order_id, &tx(6)).await.0, 204);
     // The edge finds out when it comes to pay the seller.
@@ -861,9 +817,10 @@ async fn an_escrow_another_key_releases_settles_nothing() {
     let invoice = order(&edge, 10).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.head = 200;
-        c.releaser = "0x7777777777777777777777777777777777777777".to_string();
-        c.receipts.insert(tx(7), receipt(&invoice, &seller, 100, 7));
+        c.set_head(200);
+        c.set_releaser("0x7777777777777777777777777777777777777777".to_string());
+        c.receipts_mut()
+            .insert(tx(7), receipt(&invoice, &seller, 100, 7));
     });
     let (status, body) = confirm(&edge, &order_id, &tx(7)).await;
     assert_eq!(status, 409, "{body}");
@@ -881,9 +838,10 @@ async fn an_endpoint_on_another_chain_settles_nothing() {
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
         // Base mainnet behind a Sepolia config.
-        c.chain_id = 8453;
-        c.head = 200;
-        c.receipts.insert(tx(2), receipt(&invoice, &seller, 100, 2));
+        c.set_chain_id(8453);
+        c.set_head(200);
+        c.receipts_mut()
+            .insert(tx(2), receipt(&invoice, &seller, 100, 2));
     });
     let (status, body) = confirm(&edge, &order_id, &tx(2)).await;
     assert_eq!(status, 409, "{body}");
@@ -901,17 +859,18 @@ async fn a_pay_contract_over_another_token_settles_nothing() {
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
         // A contract deployed over a token anyone can mint.
-        c.usdc = "0x5555555555555555555555555555555555555555".to_string();
-        c.head = 200;
-        c.receipts.insert(tx(3), receipt(&invoice, &seller, 100, 3));
+        c.set_usdc("0x5555555555555555555555555555555555555555".to_string());
+        c.set_head(200);
+        c.receipts_mut()
+            .insert(tx(3), receipt(&invoice, &seller, 100, 3));
     });
     let (status, body) = confirm(&edge, &order_id, &tx(3)).await;
     assert_eq!(status, 409, "{body}");
     assert!(body.contains("Circle's USDC"), "{body}");
 
     chain.set(|c| {
-        c.usdc = USDC_BASE_SEPOLIA.to_string();
-        c.treasury = "0x6666666666666666666666666666666666666666".to_string();
+        c.set_usdc(USDC_BASE_SEPOLIA.to_string());
+        c.set_treasury("0x6666666666666666666666666666666666666666".to_string());
     });
     let (status, body) = confirm(&edge, &order_id, &tx(3)).await;
     assert_eq!(status, 409, "{body}");
@@ -931,9 +890,11 @@ async fn a_payout_change_after_the_order_does_not_refuse_its_payment() {
     let second = set_payout(&edge, 8).await;
     assert_ne!(first, second);
     chain.set(|c| {
-        c.head = 200;
-        c.receipts.insert(tx(4), receipt(&invoice, &first, 100, 4));
-        c.receipts.insert(tx(5), receipt(&invoice, &second, 100, 5));
+        c.set_head(200);
+        c.receipts_mut()
+            .insert(tx(4), receipt(&invoice, &first, 100, 4));
+        c.receipts_mut()
+            .insert(tx(5), receipt(&invoice, &second, 100, 5));
     });
     // A payment to the new address is not what the invoice asked for.
     let (status, body) = confirm(&edge, &order_id, &tx(5)).await;
@@ -993,8 +954,8 @@ async fn a_late_payment_is_honoured_while_its_units_are_free() {
     let ledger = lapsed_ledger(100, 10, &seller);
     let edge = start("usdc-late", &url, Some(&ledger)).await;
     chain.set(|c| {
-        c.head = 200;
-        c.receipts
+        c.set_head(200);
+        c.receipts_mut()
             .insert(tx(6), receipt(&late_invoice(10, &ledger), &seller, 100, 6));
     });
     let (status, body) = confirm(&edge, "ord_late", &tx(6)).await;
@@ -1020,8 +981,8 @@ async fn a_late_payment_for_units_sold_since_is_refused() {
     });
     let edge = start("usdc-late-sold", &url, Some(&ledger)).await;
     chain.set(|c| {
-        c.head = 200;
-        c.receipts
+        c.set_head(200);
+        c.receipts_mut()
             .insert(tx(7), receipt(&late_invoice(10, &ledger), &seller, 100, 7));
     });
     let (status, body) = confirm(&edge, "ord_late", &tx(7)).await;
@@ -1066,9 +1027,12 @@ async fn a_solana_payment_counts_with_the_order_in_its_memo() {
     let mut short = invoice.clone();
     short["fee"] = json!("0");
     chain.set(|c| {
-        c.transactions.insert(sig(2), solana_tx(&other, &seller));
-        c.transactions.insert(sig(3), solana_tx(&short, &seller));
-        c.transactions.insert(sig(4), solana_tx(&invoice, &seller));
+        c.transactions_mut()
+            .insert(sig(2), solana_tx(&other, &seller));
+        c.transactions_mut()
+            .insert(sig(3), solana_tx(&short, &seller));
+        c.transactions_mut()
+            .insert(sig(4), solana_tx(&invoice, &seller));
     });
     let (status, body) = confirm_on(&edge, &order_id, &sig(2), "solana-devnet").await;
     assert_eq!(status, 409, "{body}");
@@ -1079,12 +1043,12 @@ async fn a_solana_payment_counts_with_the_order_in_its_memo() {
     assert_eq!(status_of(&edge, &order_id).await, "pending");
 
     // A cluster that is not the configured one counts nothing.
-    chain.set(|c| c.genesis = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG".to_string());
+    chain.set(|c| c.set_genesis("EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG".to_string()));
     let (status, body) = confirm_on(&edge, &order_id, &sig(4), "solana-devnet").await;
     assert_eq!(status, 409, "{body}");
     assert!(body.contains("different cluster"), "{body}");
 
-    chain.set(|c| c.genesis = LOCAL_GENESIS.to_string());
+    chain.set(|c| c.set_genesis(LOCAL_GENESIS.to_string()));
     let (status, body) = confirm_on(&edge, &order_id, &sig(4), "solana-devnet").await;
     assert_eq!(status, 204, "{body}");
     assert_eq!(status_of(&edge, &order_id).await, "paid");
@@ -1099,8 +1063,9 @@ async fn a_payment_reported_on_the_wrong_network_counts_nothing() {
     let invoice = order(&edge, 10).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.head = 200;
-        c.receipts.insert(tx(8), receipt(&invoice, &seller, 100, 8));
+        c.set_head(200);
+        c.receipts_mut()
+            .insert(tx(8), receipt(&invoice, &seller, 100, 8));
     });
     // Paid on Base Sepolia, reported as Arbitrum Sepolia.
     let (status, body) = confirm_on(&edge, &order_id, &tx(8), "arbitrum-sepolia").await;
@@ -1235,8 +1200,8 @@ async fn live_networks_open_the_live_ledger_and_keep_the_test_one() {
         &[("seller-box", false)],
         Some(&test_ledger),
         |opts, _| {
-            let market = opts.market.as_mut().expect("market on");
-            market.usdc.chains[0].network = network("base").unwrap();
+            let market = opts.market_mut().as_mut().expect("market on");
+            market.usdc_mut().chains_mut()[0].set_network(network("base").unwrap());
         },
     )
     .await;
@@ -1355,8 +1320,9 @@ async fn a_usdc_sale_collects_coin_fees_owed_once_the_escrow_releases_it() {
     assert!(second.get("fee_offset").is_none(), "{second}");
 
     chain.set(|c| {
-        c.head = 200;
-        c.receipts.insert(tx(1), receipt(&invoice, &seller, 100, 1));
+        c.set_head(200);
+        c.receipts_mut()
+            .insert(tx(1), receipt(&invoice, &seller, 100, 1));
     });
     let (status, body) = confirm(&edge, &order_id, &tx(1)).await;
     assert_eq!(status, 204, "{body}");
@@ -1412,10 +1378,11 @@ async fn a_usdc_sale_that_goes_back_to_the_buyer_collects_nothing() {
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     assert_eq!(invoice["fee_offset"], "500000");
     chain.set(|c| {
-        c.head = 200;
-        c.receipts.insert(tx(6), receipt(&invoice, &seller, 100, 6));
+        c.set_head(200);
+        c.receipts_mut()
+            .insert(tx(6), receipt(&invoice, &seller, 100, 6));
         // The edge was down past the deadline and the buyer took it back.
-        c.deposits.insert(6, 3);
+        c.deposits_mut().insert(6, 3);
     });
     assert_eq!(confirm(&edge, &order_id, &tx(6)).await.0, 204);
     wait_volume(&edge, &order_id).await;
@@ -1436,12 +1403,14 @@ async fn a_usdc_sale_that_goes_back_to_the_buyer_collects_nothing() {
 
     // A seller whose address cannot receive is refunded too, and owes as before.
     chain.set(|c| {
-        c.code.insert(seller.clone(), "0x6080604052".to_string());
+        c.code_mut()
+            .insert(seller.clone(), "0x6080604052".to_string());
     });
     let invoice = order(&edge, 40).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.receipts.insert(tx(7), receipt(&invoice, &seller, 100, 7));
+        c.receipts_mut()
+            .insert(tx(7), receipt(&invoice, &seller, 100, 7));
     });
     assert_eq!(confirm(&edge, &order_id, &tx(7)).await.0, 409);
     wait_sent(&chain, 1).await;
@@ -1474,8 +1443,10 @@ async fn a_solana_sale_collects_coin_fees_owed_as_it_is_confirmed() {
     let mut short = invoice.clone();
     short["fee"] = json!("80000");
     chain.set(|c| {
-        c.transactions.insert(sig(3), solana_tx(&short, &seller));
-        c.transactions.insert(sig(4), solana_tx(&invoice, &seller));
+        c.transactions_mut()
+            .insert(sig(3), solana_tx(&short, &seller));
+        c.transactions_mut()
+            .insert(sig(4), solana_tx(&invoice, &seller));
     });
     let (status, body) = confirm_on(&edge, &order_id, &sig(3), "solana-devnet").await;
     assert_eq!(status, 409, "{body}");
@@ -1494,25 +1465,25 @@ async fn coin_fees_paid_to_the_treasury_count_once_and_only_from_the_seller() {
     let seller = set_payout(&edge, 7).await;
     let other = "0x6666666666666666666666666666666666666666";
     chain.set(|c| {
-        c.head = 100;
-        c.receipts.insert(
+        c.set_head(100);
+        c.receipts_mut().insert(
             tx(20),
             transfer_receipt(USDC_BASE_SEPOLIA, &seller, TREASURY, 2_000_000, 100),
         );
         // Another token, another recipient, another sender.
-        c.receipts.insert(
+        c.receipts_mut().insert(
             tx(21),
             transfer_receipt(other, &seller, TREASURY, 3_000_000, 90),
         );
-        c.receipts.insert(
+        c.receipts_mut().insert(
             tx(22),
             transfer_receipt(USDC_BASE_SEPOLIA, &seller, other, 3_000_000, 90),
         );
-        c.receipts.insert(
+        c.receipts_mut().insert(
             tx(23),
             transfer_receipt(USDC_BASE_SEPOLIA, other, TREASURY, 3_000_000, 90),
         );
-        c.receipts.insert(
+        c.receipts_mut().insert(
             tx(24),
             transfer_receipt(USDC_BASE_SEPOLIA, &seller, TREASURY, 5_000_000, 90),
         );
@@ -1523,7 +1494,7 @@ async fn coin_fees_paid_to_the_treasury_count_once_and_only_from_the_seller() {
     assert!(body.contains("another block"), "{body}");
     assert_eq!(owed(&edge).await, 300);
 
-    chain.set(|c| c.head = 101);
+    chain.set(|c| c.set_head(101));
     let (status, body) = pay_fees(&edge, &tx(20), "base-sepolia").await;
     assert_eq!(status, 200, "{body}");
     assert_eq!(
@@ -1594,8 +1565,8 @@ async fn coin_payments_stop_while_fees_are_overdue_and_resume_once_paid() {
     // Paying the fees lifts it: the edge goes on to quote, and only the
     // silent price sources stop it.
     chain.set(|c| {
-        c.head = 200;
-        c.receipts.insert(
+        c.set_head(200);
+        c.receipts_mut().insert(
             tx(30),
             transfer_receipt(USDC_BASE_SEPOLIA, &seller, TREASURY, 15_000_000, 100),
         );
@@ -1659,8 +1630,9 @@ async fn ten_days_in(tag: &str) -> (Chain, String, Edge, String) {
     let invoice = order(&edge, 40).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
     chain.set(|c| {
-        c.receipts.insert(tx(1), receipt(&invoice, &seller, 100, 1));
-        c.head = 101;
+        c.receipts_mut()
+            .insert(tx(1), receipt(&invoice, &seller, 100, 1));
+        c.set_head(101);
     });
     assert_eq!(confirm(&edge, &order_id, &tx(1)).await.0, 204);
     wait_volume(&edge, &order_id).await;
@@ -1669,7 +1641,7 @@ async fn ten_days_in(tag: &str) -> (Chain, String, Edge, String) {
 
 /// The refund a sent `settle` carries, in USDC base units.
 fn settled_refund(chain: &Chain) -> u128 {
-    let raw = chain.inner.lock().expect("chain not poisoned").sent[0].clone();
+    let raw = chain.inner().lock().expect("chain not poisoned").sent()[0].clone();
     let at = raw.find(SETTLE).expect("a settle call");
     u128::from_str_radix(&raw[at + 8 + 64..at + 8 + 128], 16).unwrap()
 }
@@ -1680,7 +1652,7 @@ async fn a_box_offline_for_a_day_refunds_what_it_did_not_deliver() {
     // The seller's node drops out of Ready a few minutes short of a day
     // offline in a row; the next pass the edge watches makes it a day.
     let swarm = mesh(true).await;
-    swarm.engine.set_seller(false);
+    swarm.engine().set_seller(false);
     let ledger = with_presence(aged(ledger(&edge), 10 * DAY), DAY - 100, DAY - 100, 200);
     edge.shutdown().await;
     let edge = start_full("usdc-offline-later", &url, Some(&ledger), false, swarm).await;
@@ -1703,7 +1675,7 @@ async fn a_box_offline_for_a_day_refunds_what_it_did_not_deliver() {
     );
     mine_sent(&chain, "0x1");
     chain.set(|c| {
-        c.deposits.insert(1, 4);
+        c.deposits_mut().insert(1, 4);
     });
     wait_step(&edge, &order_id, "settled").await;
     assert_eq!(sent_calls(&chain).len(), 1);
@@ -1721,7 +1693,7 @@ async fn a_box_that_comes_back_in_time_keeps_its_buyer() {
     sends_nothing(&chain).await;
     assert_eq!(purchase(&edge, &order_id).await["escrow"]["step"], "held");
     // The count in a row starts over; what it was down in all stays.
-    let raw = std::fs::read(edge.dir.join("market-test.json")).unwrap();
+    let raw = std::fs::read(edge.dir().join("market-test.json")).unwrap();
     let saved: Value = serde_json::from_slice(&raw).unwrap();
     assert_eq!(saved["presence"]["seller-box"]["streak"], 0, "{saved}");
     assert_eq!(
@@ -1737,7 +1709,7 @@ async fn a_box_down_a_minute_a_day_is_refunded_after_two_days_in_all() {
     let (chain, url, edge, _) = ten_days_in("usdc-blink").await;
     // Never a day in a row, but two days in all since the purchase.
     let swarm = mesh(true).await;
-    swarm.engine.set_seller(false);
+    swarm.engine().set_seller(false);
     let ledger = with_presence(aged(ledger(&edge), 10 * DAY), 3_600, 2 * DAY - 100, 200);
     edge.shutdown().await;
     let edge = start_full("usdc-blink-later", &url, Some(&ledger), false, swarm).await;
@@ -1753,7 +1725,7 @@ async fn an_edge_that_was_down_counts_none_of_it_against_the_seller() {
     // The node is not Ready, but the edge's last look was two hours ago:
     // it was down itself, and cannot say the box was.
     let swarm = mesh(true).await;
-    swarm.engine.set_seller(false);
+    swarm.engine().set_seller(false);
     let ledger = with_presence(aged(ledger(&edge), 10 * DAY), DAY - 100, DAY - 100, 7_200);
     edge.shutdown().await;
     let edge = start_full("usdc-edge-down-later", &url, Some(&ledger), false, swarm).await;

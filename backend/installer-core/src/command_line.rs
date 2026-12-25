@@ -7,12 +7,13 @@ use alloc::vec::Vec;
 use core::fmt::Display;
 
 /// A program and its arguments.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct CommandLine<'text> {
     /// The program.
-    pub exe: &'text str,
+    exe: &'text str,
     /// Its arguments.
-    pub args: &'text [&'text str],
+    args: &'text [&'text str],
 }
 
 impl CommandLine<'_> {

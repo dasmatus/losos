@@ -80,7 +80,7 @@ impl Store<'_> {
         let m = self.messages();
         let open = self
             .shelf
-            .list
+            .list()
             .as_ref()
             .and_then(|list| list["runAs"].as_array());
         let accounts: Vec<(String, String)> = ["notshared", "shared", "kindashared"]

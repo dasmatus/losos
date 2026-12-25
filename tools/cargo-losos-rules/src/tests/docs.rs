@@ -12,7 +12,7 @@ fn five_lines_pass_and_six_do_not() {
     let six = "/// one\n".repeat(6) + "struct Thing;\n";
     let found = DocCommentCheck::check(&six);
     assert_eq!(found.len(), 1);
-    assert_eq!(found[0].what, "line 1: doc comment of 6 lines");
+    assert_eq!(*found[0].what(), "line 1: doc comment of 6 lines");
 }
 
 #[test]

@@ -7,27 +7,29 @@ use losos_db::OptionalExtension;
 use std::path::Path;
 
 /// One authenticator app, its secret still sealed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct App {
-    pub name: String,
-    pub algorithm: String,
-    pub digits: i64,
-    pub period: i64,
-    pub sealed: Vec<u8>,
+    name: String,
+    algorithm: String,
+    digits: i64,
+    period: i64,
+    sealed: Vec<u8>,
 }
 
 /// One passkey, its public key still sealed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Passkey {
-    pub rp_id: String,
-    pub name: String,
-    pub label: String,
-    pub kid: String,
-    pub sealed: Vec<u8>,
-    pub sign_count: i64,
-    pub legacy: bool,
-    pub created: Option<i64>,
-    pub used: Option<i64>,
+    rp_id: String,
+    name: String,
+    label: String,
+    kid: String,
+    sealed: Vec<u8>,
+    sign_count: i64,
+    legacy: bool,
+    created: Option<i64>,
+    used: Option<i64>,
 }
 
 /// The database.

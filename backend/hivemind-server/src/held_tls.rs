@@ -23,11 +23,11 @@ impl Boxes<'_> {
     /// [`Error::Malformed`] for an oversized file, [`Error::Storage`]
     /// when the files cannot be written.
     pub fn hold_cert(&self, peer: &str, name: &str, chain: &[u8], key: &[u8]) -> Result<(), Error> {
-        if !self.standby {
+        if !self.standby() {
             return Ok(());
         }
         Pem::check_size(chain, key)?;
-        let dir = self.root.with_file_name("tls-held").join(name);
+        let dir = self.root().with_file_name("tls-held").join(name);
         let write = |file: &str, bytes: &[u8]| -> std::io::Result<()> {
             let staged = dir.join(format!(".{file}.new"));
             std::fs::write(&staged, bytes)?;
@@ -44,7 +44,7 @@ impl Boxes<'_> {
 impl Service {
     /// This box's own certificates, as root left them in `tls-own`.
     fn own_certs(&self) -> Vec<Pem> {
-        let root: PathBuf = self.objects.with_file_name("tls-own");
+        let root: PathBuf = self.objects().with_file_name("tls-own");
         let Ok(entries) = std::fs::read_dir(&root) else {
             return Vec::new();
         };
@@ -53,11 +53,13 @@ impl Service {
             .filter_map(|e| {
                 let name = HostName::check(e.file_name().as_encoded_bytes()).ok()?;
                 let read = |f: &str| std::fs::read(Path::new(&e.path()).join(f)).ok();
-                Some(Pem {
-                    name,
-                    chain: read("fullchain.pem")?,
-                    key: read("key.pem")?,
-                })
+                Some(
+                    Pem::build()
+                        .name(name)
+                        .chain(read("fullchain.pem")?)
+                        .key(read("key.pem")?)
+                        .done(),
+                )
             })
             .collect();
         out.sort();
@@ -69,12 +71,12 @@ impl Service {
     pub async fn share_certs(&self, sent: &mut HashMap<String, [u8; 32]>) {
         let certs = self.own_certs();
         let digest = Pem::digest(&certs);
-        for peer in self.index.peers().await.unwrap_or_default() {
-            if certs.is_empty() || sent.get(&peer.name) == Some(&digest) {
+        for peer in self.index().peers().await.unwrap_or_default() {
+            if certs.is_empty() || sent.get(peer.name()) == Some(&digest) {
                 continue;
             }
-            if self.send_certs(&peer.name, &certs).await.is_ok() {
-                sent.insert(peer.name, digest);
+            if self.send_certs(peer.name(), &certs).await.is_ok() {
+                sent.insert(peer.into_name(), digest);
             }
         }
     }
@@ -83,9 +85,9 @@ impl Service {
         let mut link = self.dial(to).await?;
         for cert in certs {
             link.send(&Frame::Cert {
-                name: cert.name.clone(),
-                chain: cert.chain.clone(),
-                key: cert.key.clone(),
+                name: cert.name().clone(),
+                chain: cert.chain().clone(),
+                key: cert.key().clone(),
             })
             .await?;
         }

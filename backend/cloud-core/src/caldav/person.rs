@@ -10,11 +10,12 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 /// Who asks.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(get(email), with(name, email), build)]
 pub struct Person<'a> {
-    pub login: &'a str,
-    pub name: &'a str,
-    pub email: &'a str,
+    login: &'a str,
+    name: &'a str,
+    email: &'a str,
 }
 
 impl Person<'_> {

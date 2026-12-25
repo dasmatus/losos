@@ -13,6 +13,8 @@
 //! [`losos_registrar::opts::parse`], not by filling the struct in: the
 //! duration, port-range and currency validation then has one implementation.
 
+mod from_env;
+
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -54,59 +56,40 @@ const DEFAULT_STATE_KEY: &str = "losos:edge:registry";
 /// One entry of `LOSOS_TENANTS`. `cluster` and `market` mirror
 /// `losos.edge.tenants.<id>.{cluster,market}` so a whitelist can be copied
 /// across verbatim; on this host both routes answer 503 whatever they say.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, losos_fields::Fields)]
+#[fields(build)]
 pub struct TenantSpec {
-    pub hostname: String,
-    pub token: String,
+    hostname: String,
+    token: String,
     #[serde(default)]
-    pub cluster: bool,
+    cluster: bool,
     #[serde(default)]
-    pub market: bool,
+    market: bool,
 }
 
 /// Where the registry lives between requests.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct StoreSettings {
     /// A Postgres connection string, `postgres://user:password@host/db?sslmode=require`.
-    pub url: String,
-    pub key: String,
+    url: String,
+    key: String,
 }
 
 /// Everything the host needs, resolved and validated, before any file is
 /// written.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(tenants, store), edit(store), build)]
 pub struct Settings {
-    pub tenants: BTreeMap<String, TenantSpec>,
-    pub heartbeat_ttl: String,
-    pub port_range: String,
-    pub state_dir: PathBuf,
+    tenants: BTreeMap<String, TenantSpec>,
+    heartbeat_ttl: String,
+    port_range: String,
+    state_dir: PathBuf,
     /// `None` runs with in-memory state only.
-    pub store: Option<StoreSettings>,
+    store: Option<StoreSettings>,
 }
 
 impl Settings {
-    /// Read the environment.
-    /// # Errors
-    /// On a missing or malformed whitelist or store, so a half-configured
-    /// project refuses to start rather than answering 401 to every box.
-    pub fn from_env() -> Result<Self> {
-        let raw = std::env::var(TENANTS_VAR)
-            .map_err(|_| miette!("{TENANTS_VAR} is not set; see edge/vercel/README.md"))?;
-        let tenants: BTreeMap<String, TenantSpec> = serde_json::from_str(&raw)
-            .into_diagnostic()
-            .wrap_err_with(|| format!("{TENANTS_VAR} is not a JSON object of tenants"))?;
-        let store = store_from_env()?;
-        Ok(Self {
-            tenants,
-            heartbeat_ttl: std::env::var(TTL_VAR).unwrap_or_else(|_| DEFAULT_TTL.to_string()),
-            port_range: std::env::var(PORT_RANGE_VAR)
-                .unwrap_or_else(|_| DEFAULT_PORT_RANGE.to_string()),
-            state_dir: std::env::var(STATE_DIR_VAR)
-                .map_or_else(|_| PathBuf::from(DEFAULT_STATE_DIR), PathBuf::from),
-            store,
-        })
-    }
-
     /// Write the whitelist and the token files under the state directory, and build the registrar's `serve` options against them.
     ///
     /// Paths are laid out so nothing collides with what the registrar itself

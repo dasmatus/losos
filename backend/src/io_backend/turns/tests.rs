@@ -37,13 +37,13 @@ impl SlowServer {
         crate::io_backend::atomic_write(&bare.join("hooks/pre-receive"), hook.as_bytes()).unwrap();
         let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
         std::fs::set_permissions(bare.join("hooks/pre-receive"), executable).unwrap();
-        let repo = RepoConfig {
-            owner: "local".to_string(),
-            name: "losos-config".to_string(),
-            git_url: String::new(),
-            token_file: String::new(),
-            remote_url: Some(bare.display().to_string()),
-        };
+        let repo = RepoConfig::build()
+            .owner("local".to_string())
+            .name("losos-config".to_string())
+            .git_url(String::new())
+            .token_file(String::new())
+            .remote_url(Some(bare.display().to_string()))
+            .done();
         Self {
             dir,
             backend: IoLosos::new(paths),
@@ -72,7 +72,7 @@ impl SlowServer {
             .serialized(Losos::load_sync_report)
             .unwrap()
             .unwrap()
-            .state
+            .state()
             .to_string()
     }
 
@@ -117,8 +117,8 @@ fn a_command_runs_while_the_push_does_and_a_second_push_does_not() {
     server.sync();
     let sent = server.backend.serialized(|appliance| {
         let head = appliance.config_head()?.unwrap();
-        let remote = appliance.config_fetch(&server.repo.remote(), &head.branch)?;
-        Ok(remote == Some(head.sha))
+        let remote = appliance.config_fetch(&server.repo.remote(), head.branch())?;
+        Ok(remote == Some(head.sha().clone()))
     });
     assert!(sent.unwrap());
 }

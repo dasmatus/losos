@@ -9,15 +9,17 @@ use losos_page::ui::{self, Size, Tone, Variant};
 use serde_json::Value;
 
 /// A problem of `GET /api/problems`, drawn on the pane.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(super) struct ProblemRow<'a> {
-    pub(super) ctx: &'a Ctx,
-    pub(super) problem: &'a Value,
+    ctx: &'a Ctx,
+    problem: &'a Value,
 }
 
 impl ProblemRow<'_> {
     pub(super) fn html(&self, can_send: bool) -> Html {
         let (ctx, p) = (self.ctx, self.problem);
-        let m = &ctx.m;
+        let m = ctx.m();
         let id = p["id"].as_str().unwrap_or_default();
         let times = self.times();
         let documented = p["documented"].is_object().then_some(&p["documented"]);
@@ -83,7 +85,7 @@ impl ProblemRow<'_> {
         let first = self.problem["first"].as_u64().unwrap_or(0);
         let last = self.problem["last"].as_u64().unwrap_or(0);
         if count > 1 {
-            self.ctx.m.tv(
+            self.ctx.m().tv(
                 "problems.times",
                 &[
                     ("count", Var::from(count)),
@@ -103,13 +105,13 @@ impl ProblemRow<'_> {
             Some("out-of-memory") => (Tone::Crit, "problems.badge.outOfMemory"),
             _ => (Tone::Warn, "problems.badge.failed"),
         };
-        ui::badge(tone, &self.ctx.m.t(badge))
+        ui::badge(tone, &self.ctx.m().t(badge))
     }
 
     /// The handbook page that solves it, as the row's one label.
     fn solution(&self, documented: &Value) -> Html {
-        let m = &self.ctx.m;
-        let title = documented["title"][m.locale.code()]
+        let m = self.ctx.m();
+        let title = documented["title"][m.locale().code()]
             .as_str()
             .or_else(|| documented["title"]["en"].as_str())
             .unwrap_or_default();
@@ -135,12 +137,12 @@ impl ProblemRow<'_> {
             "problems.read"
         };
         ui::link_button(
-            &format!("{}?read={id}", self.ctx.here),
+            &format!("{}?read={id}", self.ctx.here()),
             Variant::Secondary,
             Size::Sm,
         )
         .attr("data-testid", "problem-read")
-        .text(&self.ctx.m.t(text))
+        .text(&self.ctx.m().t(text))
         .into()
     }
 
@@ -148,13 +150,13 @@ impl ProblemRow<'_> {
     fn dismiss(&self, id: &str) -> Html {
         el("form")
             .attr("method", "post")
-            .attr("action", &self.ctx.here)
+            .attr("action", self.ctx.here())
             .child(
                 ui::button(Variant::Ghost, Size::Sm)
                     .attr("type", "submit")
                     .attr("name", "dismiss")
                     .attr("value", id)
-                    .text(&self.ctx.m.t("problems.dismiss")),
+                    .text(&self.ctx.m().t("problems.dismiss")),
             )
             .into()
     }

@@ -12,18 +12,19 @@ use crate::signon::store::Store;
 use std::path::PathBuf;
 
 /// Where everything is.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(authelia_db, authelia_key, factor_key, report), build)]
 pub struct ImportFiles {
     /// Authelia's database, only read.
-    pub authelia_db: PathBuf,
+    authelia_db: PathBuf,
     /// The file holding Authelia's storage encryption key.
-    pub authelia_key: PathBuf,
+    authelia_key: PathBuf,
     /// The rqlite node LosOS Login keeps second factors in.
-    pub rqlite: RqliteAt,
+    rqlite: RqliteAt,
     /// LosOS Login's sealing key (made if missing).
-    pub factor_key: PathBuf,
+    factor_key: PathBuf,
     /// Where the JSON report goes.
-    pub report: PathBuf,
+    report: PathBuf,
 }
 
 impl ImportFiles {

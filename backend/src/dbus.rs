@@ -79,7 +79,7 @@ impl Control {
 
     /// Replace `overrides.nix` and rebuild.
     fn apply(&self, nix_code: &str) -> fdo::Result<String> {
-        let code = Overrides(nix_code).check_apply();
+        let code = Overrides::new(nix_code).check_apply();
         let code = code.map_err(|e| fdo::Error::Failed(e.to_string()))?;
         reply(&self.backend, |b| cmd_apply(b, code))
     }
@@ -113,7 +113,7 @@ impl Control {
             use crate::losos::Losos;
             let mut out = cmd_set_password(b, user, password)?;
             let owner = if user == crate::setup::DEFAULT_ADMIN_USER {
-                b.load_state()?.owner
+                b.load_state()?.into_owner()
             } else {
                 None
             };

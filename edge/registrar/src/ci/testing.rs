@@ -6,9 +6,11 @@ use std::time::Duration;
 use super::{Ci, CiError, Claimed, JobSpec, JobView};
 
 /// The queue and its directory, which goes with it.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(super) struct Bench {
-    pub(super) ci: Ci,
-    pub(super) dir: PathBuf,
+    ci: Ci,
+    dir: PathBuf,
 }
 
 impl Bench {

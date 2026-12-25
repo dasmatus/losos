@@ -47,6 +47,4 @@ pub trait CollabStore: Send + Sync + 'static {
 }
 
 #[cfg(test)]
-mod memory;
-#[cfg(test)]
-pub(crate) use memory::MemStore;
+pub(crate) mod memory;

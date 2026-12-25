@@ -3,20 +3,20 @@ use crate::records::Visibility;
 use serde_json::json;
 
 fn repo() -> Repo {
-    Repo {
-        id: 1,
-        owner_id: 1,
-        owner: "matus".into(),
-        name: "site".into(),
-        description: String::new(),
-        private: true,
-        visibility: Visibility::Private,
-        default_branch: "main".into(),
-        fork_of: None,
-        created: String::new(),
-        updated: String::new(),
-        chat_room: Some("!room:mattbox.local".into()),
-    }
+    Repo::build()
+        .id(1)
+        .owner_id(1)
+        .owner("matus".into())
+        .name("site".into())
+        .description(String::new())
+        .private(true)
+        .visibility(Visibility::Private)
+        .default_branch("main".into())
+        .fork_of(None)
+        .created(String::new())
+        .updated(String::new())
+        .chat_room(Some("!room:mattbox.local".into()))
+        .done()
 }
 
 #[test]

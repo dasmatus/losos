@@ -29,9 +29,11 @@ pub trait Wire {
 /// The box's edge gateway checks across scans: what it trusts (`anchors`,
 /// `None` when it ships none, and then no edge is asked anything), what it
 /// disabled, and whom it trusted lately.
+#[derive(losos_fields::Fields)]
+#[fields(get(ledger))]
 pub struct Vetter {
-    pub anchors: Option<Anchors>,
-    pub ledger: Ledger,
+    anchors: Option<Anchors>,
+    ledger: Ledger,
     trusted: HashMap<String, (Gateway, u64)>,
 }
 
@@ -94,9 +96,9 @@ impl Vetter {
             Ok(i) => i,
             Err(r) => return (Some(refused(&r)), false),
         };
-        if let Some(d) = self
-            .ledger
-            .find(url, Some(&intro.ek_id), Some(&intro.owner.fingerprint))
+        if let Some(d) =
+            self.ledger
+                .find(url, Some(intro.ek_id()), Some(intro.owner().fingerprint()))
         {
             return (Some(d.into()), false);
         }
@@ -106,7 +108,7 @@ impl Vetter {
         };
         let req = serde_json::to_string(&req).unwrap_or_default();
         let answer: AttestAnswer = match wire
-            .attest(url, &req, &intro.tls_key)
+            .attest(url, &req, intro.tls_key())
             .and_then(|b| serde_json::from_str(&b).map_err(|e| e.to_string()))
         {
             Ok(a) => a,
@@ -120,31 +122,31 @@ impl Vetter {
             nonce,
             &challenge,
             &answer,
-            &hello.tpm.ak_public,
+            hello.tpm().ak_public(),
             anchors,
         ) {
             Ok(verdict) => {
                 let g = Gateway::Trusted {
-                    owner: intro.owner.user_id.clone(),
-                    fingerprint: intro.owner.fingerprint.clone(),
-                    image: verdict.image,
-                    tls_key: intro.tls_key.clone(),
+                    owner: intro.owner().user_id().clone(),
+                    fingerprint: intro.owner().fingerprint().clone(),
+                    image: verdict.image().clone(),
+                    tls_key: intro.tls_key().clone(),
                 };
                 self.trusted.insert(url.to_string(), (g.clone(), now));
                 (Some(g), false)
             }
             Err(r) if r.tampered() => {
                 tracing::warn!(url, reason = %r, "the gateway is tampered with; disabled on this box");
-                let d = DisabledGateway {
-                    url: url.to_string(),
-                    ek_id: intro.ek_id.clone(),
-                    fingerprint: intro.owner.fingerprint.clone(),
-                    code: r.code().to_string(),
-                    reason: r.to_string(),
-                    since: now,
-                };
+                let d = DisabledGateway::build()
+                    .url(url.to_string())
+                    .ek_id(intro.ek_id().clone())
+                    .fingerprint(intro.owner().fingerprint().clone())
+                    .code(r.code().to_string())
+                    .reason(r.to_string())
+                    .since(now)
+                    .done();
                 let g = Gateway::from(&d);
-                self.ledger.disabled.push(d);
+                self.ledger.disabled_mut().push(d);
                 (Some(g), true)
             }
             Err(r) => (Some(refused(&r)), false),

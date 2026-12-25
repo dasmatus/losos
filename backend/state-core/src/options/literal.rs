@@ -4,8 +4,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// One Nix literal, as the file spells it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Literal<'a>(pub &'a str);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Literal<'a>(&'a str);
 
 impl Literal<'_> {
     /// The content of one double-quoted string, or `None` when this is not

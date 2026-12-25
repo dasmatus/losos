@@ -45,7 +45,7 @@ impl<'c> Store<'c> {
         Self {
             ctx,
             asked,
-            shelf: Shelf::read(host, asked, ctx.me.admin),
+            shelf: Shelf::read(host, asked, ctx.me().admin()),
         }
     }
 
@@ -53,7 +53,7 @@ impl<'c> Store<'c> {
     /// does not ask for it again when the browser reloads it.
     pub(crate) fn reread(host: &mut dyn Host, asked: &Asked, admin: bool) -> Response {
         Shelf::reread(host, asked, admin);
-        web::see_other(&asked.view.href())
+        web::see_other(&asked.view().href())
     }
 
     /// Whether more is coming, so the page looks again by itself. Not while
@@ -63,12 +63,12 @@ impl<'c> Store<'c> {
     }
 
     pub(crate) fn title(&self) -> String {
-        self.messages().t(&self.asked.view.label())
+        self.messages().t(&self.asked.view().label())
     }
 
     /// The page: its head, its rows and the dialog its address opens.
     pub(crate) fn main(&self) -> Html {
-        let body = match self.asked.view {
+        let body = match self.asked.view() {
             StoreView::All => self.landing(),
             StoreView::Installed => self.installed(),
             StoreView::Sharing => self.sharing(),
@@ -77,7 +77,7 @@ impl<'c> Store<'c> {
         };
         el("div")
             .attr("data-testid", "store-page")
-            .attr("data-view", self.asked.view.id())
+            .attr("data-view", self.asked.view().id())
             .class("mx-auto flex w-full max-w-5xl flex-col gap-4")
             .child(self.head())
             .child(body)
@@ -91,7 +91,7 @@ impl<'c> Store<'c> {
         let title = el("h1")
             .class("text-[19px] leading-tight font-semibold tracking-tight")
             .text(&self.title());
-        let about = match self.asked.view {
+        let about = match self.asked.view() {
             StoreView::Mcp => Some("storeMcps.intro"),
             StoreView::Services | StoreView::Automation | StoreView::Files | StoreView::Media => {
                 Some("storeServices.scopeHint")
@@ -107,7 +107,7 @@ impl<'c> Store<'c> {
                 Some(key) => ui::hint(title, &m.t(key), "store-about"),
                 None => title.into(),
             });
-        if self.asked.view == StoreView::Sharing {
+        if self.asked.view() == StoreView::Sharing {
             head.child(self.sharing_buttons()).into()
         } else {
             head.into()
@@ -116,23 +116,23 @@ impl<'c> Store<'c> {
 
     /// The dialog the address opens, over the page.
     fn dialog(&self) -> Html {
-        if let Some(id) = self.asked.install.as_deref() {
+        if let Some(id) = self.asked.install().as_deref() {
             return self.install_dialog(id);
         }
-        if let Some(release) = self.asked.remove.as_deref() {
+        if let Some(release) = self.asked.remove().as_deref() {
             return self.remove_dialog(release);
         }
-        if self.asked.share && self.ctx.me.admin {
+        if self.asked.share() && self.ctx.me().admin() {
             return self.share_dialog();
         }
-        if self.asked.open.is_some() {
+        if self.asked.open().is_some() {
             return self.open_dialog();
         }
         Html::new()
     }
 
     fn messages(&self) -> &Messages {
-        &self.ctx.m
+        self.ctx.m()
     }
 
     /// A part of a page under its own title.
@@ -155,12 +155,12 @@ impl<'c> Store<'c> {
 
     /// What did not load, and the way to read it again.
     fn retry(&self, tone: &str, text: &str) -> Html {
-        let sep = if self.asked.view == StoreView::All {
+        let sep = if self.asked.view() == StoreView::All {
             '?'
         } else {
             '&'
         };
-        let again = format!("{}{sep}again=1", self.asked.view.href());
+        let again = format!("{}{sep}again=1", self.asked.view().href());
         let body = el("div")
             .class("flex flex-wrap items-center justify-between gap-x-4 gap-y-2")
             .child(el("span").class("min-w-0 break-words").text(text))

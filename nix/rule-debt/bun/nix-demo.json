@@ -16,11 +16,5 @@
   },
   "nix/demo/edge-lan/two-boxes.nix": {
     "em-dash": 1
-  },
-  "nix/demo/shared-storage/show/page/state.ts": {
-    "open-field": 7
-  },
-  "nix/demo/shared-storage/show/recording.ts": {
-    "open-field": 1
   }
 }

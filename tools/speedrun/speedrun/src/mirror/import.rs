@@ -26,16 +26,16 @@ impl Mirror<'_> {
 
     /// [`Mirror::import`] for a caller that holds the lock.
     pub(crate) fn import_locked(&self, _held: &Lock, git_dir: &Path) -> Result<Report> {
-        let git = GitDir(git_dir);
+        let git = GitDir::new(git_dir);
         let listed = git.refs()?.ok_or_else(|| {
             Area::Mirror.fail(format!("{} is not a git repository", git_dir.display()))
         })?;
-        let mut importer = Importer {
-            store: FsStore::new(self.common),
-            maps: Maps::new(self.common),
-            cat: CatFile::start(&git, Batch::Contents)?,
-            objects: 0,
-        };
+        let mut importer = Importer::build()
+            .store(FsStore::new(self.common))
+            .maps(Maps::new(self.common))
+            .cat(CatFile::start(&git, Batch::Contents)?)
+            .objects(0)
+            .done();
         let mut refs = BTreeMap::new();
         for (name, sha) in listed.into_iter().filter(|(n, _)| StoreRefs::valid(n)) {
             refs.insert(name, importer.resolve(sha)?);
@@ -50,7 +50,7 @@ impl Mirror<'_> {
         Workspaces::new(self.common).derive(&refs)?;
         Ok(Report {
             refs: refs.len(),
-            objects: importer.objects,
+            objects: importer.objects(),
             refs_changed: changed,
         })
     }

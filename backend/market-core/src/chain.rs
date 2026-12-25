@@ -2,8 +2,9 @@
 //! The registrar allowlists the same calls.
 
 /// The network an operation names, if it names one.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Network<'a>(pub(crate) Option<&'a str>);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct Network<'a>(Option<&'a str>);
 
 impl Network<'_> {
     /// A key the edge names (`base-sepolia`, `solana-devnet`), `ens`, or

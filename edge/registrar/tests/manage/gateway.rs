@@ -24,7 +24,9 @@ async fn send(
     key: Option<&str>,
     body: Option<Value>,
 ) -> (u16, String) {
-    let mut req = edge.client.request(method, format!("{}{path}", edge.base));
+    let mut req = edge
+        .client()
+        .request(method, format!("{}{path}", edge.base()));
     if let Some(k) = key {
         req = req.bearer_auth(k);
     }
@@ -54,7 +56,7 @@ async fn uplink_set(edge: &Edge, key: &str) {
     assert_eq!(get(edge, "/manage/api/gateway", None).await.0, 401);
     let unsigned = send(edge, Method::PUT, uplink_path(), None, Some(uplink.clone())).await;
     assert_eq!(unsigned.0, 401);
-    assert!(!edge.dir.join("edge/uplink.json").exists());
+    assert!(!edge.dir().join("edge/uplink.json").exists());
     let v = view(edge, key).await;
     assert!(v["uplink"]["set"].is_null(), "{v}");
     assert_eq!(v["enrolled"], json!([]));
@@ -62,13 +64,14 @@ async fn uplink_set(edge: &Edge, key: &str) {
     bad["tunnelEndpoint"] = "relay".into();
     let (status, body) = send(edge, Method::PUT, uplink_path(), Some(key), Some(bad)).await;
     assert_eq!(status, 400, "{body}");
-    assert!(!edge.dir.join("edge/uplink.json").exists());
+    assert!(!edge.dir().join("edge/uplink.json").exists());
     let (status, body) = send(edge, Method::PUT, uplink_path(), Some(key), Some(uplink)).await;
     assert_eq!(status, 200, "{body}");
     let file: Value =
-        serde_json::from_slice(&std::fs::read(edge.dir.join("edge/uplink.json")).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(edge.dir().join("edge/uplink.json")).unwrap())
+            .unwrap();
     assert_eq!(file["id"], "acme");
-    let token = std::fs::read_to_string(edge.dir.join("edge/uplink.token")).unwrap();
+    let token = std::fs::read_to_string(edge.dir().join("edge/uplink.token")).unwrap();
     assert_eq!(token, "hub-token");
     let v = view(edge, key).await;
     assert_eq!(
@@ -104,17 +107,21 @@ async fn box_forgotten(edge: &Edge, key: &str) {
 #[tokio::test]
 async fn the_gateway_is_set_up_from_the_page_with_the_key() {
     let edge = Edge::start_custom("manage-gateway", &[], |opts, dir| {
-        opts.manage = Some(ManageOpts {
-            key_file: dir.path_str("manage-key"),
-            ui_dir: None,
-            traefik_metrics: None,
-        });
-        opts.enrol_dir = Some(dir.path_str("enrolled"));
-        opts.uplink = Some(losos_registrar::relay::UplinkOpts {
-            file: dir.path_str("edge/uplink.json"),
-            tunnel_config: dir.path_str("uplink-tunnel.json"),
-            interval: std::time::Duration::from_hours(1),
-        });
+        opts.set_manage(Some(
+            ManageOpts::build()
+                .key_file(dir.path_str("manage-key"))
+                .ui_dir(None)
+                .traefik_metrics(None)
+                .done(),
+        ));
+        opts.set_enrol_dir(Some(dir.path_str("enrolled")));
+        opts.set_uplink(Some(
+            losos_registrar::relay::UplinkOpts::build()
+                .file(dir.path_str("edge/uplink.json"))
+                .tunnel_config(dir.path_str("uplink-tunnel.json"))
+                .interval(std::time::Duration::from_hours(1))
+                .done(),
+        ));
     })
     .await;
     let key = key(&edge);
@@ -122,14 +129,14 @@ async fn the_gateway_is_set_up_from_the_page_with_the_key() {
     box_forgotten(&edge, &key).await;
     // Cleared: the file, its tokens and the rendered tunnel config go.
     std::fs::write(
-        edge.dir.join("uplink-tunnel.json"),
+        edge.dir().join("uplink-tunnel.json"),
         r#"{"remote":"relay.example.test:2333","pin":"","services":{}}"#,
     )
     .unwrap();
     let (status, body) = send(&edge, Method::DELETE, uplink_path(), Some(&key), None).await;
     assert_eq!(status, 200, "{body}");
-    assert!(!edge.dir.join("edge/uplink.json").exists());
-    assert!(!edge.dir.join("edge/uplink.token").exists());
-    assert!(!edge.dir.join("uplink-tunnel.json").exists());
+    assert!(!edge.dir().join("edge/uplink.json").exists());
+    assert!(!edge.dir().join("edge/uplink.token").exists());
+    assert!(!edge.dir().join("uplink-tunnel.json").exists());
     edge.shutdown().await;
 }

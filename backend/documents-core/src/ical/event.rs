@@ -12,32 +12,33 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// One VEVENT, what the Calendar page reads of it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(attendees), take(uid))]
 pub struct Event {
-    pub uid: String,
-    pub recurrence_id: Option<Time>,
-    pub summary: String,
-    pub location: String,
-    pub description: String,
-    pub start: Time,
+    uid: String,
+    recurrence_id: Option<Time>,
+    summary: String,
+    location: String,
+    description: String,
+    start: Time,
     /// How long it lasts, in seconds of wall clock.
-    pub length: i64,
-    pub rule: Option<Rule>,
+    length: i64,
+    rule: Option<Rule>,
     /// The RRULE as written, also when `rule` could not be read from it.
-    pub rrule: Option<String>,
-    pub exdates: Vec<Time>,
-    pub rdates: Vec<Time>,
+    rrule: Option<String>,
+    exdates: Vec<Time>,
+    rdates: Vec<Time>,
     /// `CONFIRMED`, `TENTATIVE`, `CANCELLED`, or empty.
-    pub status: String,
-    pub organizer: Option<Person>,
-    pub attendees: Vec<Person>,
+    status: String,
+    organizer: Option<Person>,
+    attendees: Vec<Person>,
     /// Reminders, in seconds before the start (negative: after it).
-    pub alarms: Vec<i64>,
-    pub url: String,
+    alarms: Vec<i64>,
+    url: String,
     /// `video` or `voice` when the event is held as a call in LosOS Chat
     /// (`X-LOSOS-CALL`).
-    pub call: String,
-    pub sequence: i64,
+    call: String,
+    sequence: i64,
 }
 
 /// When an event starts and ends, while its lines are still being read.
@@ -53,7 +54,7 @@ impl Span {
     /// and a time is a moment.
     fn length(&self, start: &Time) -> i64 {
         match (&self.end, self.duration) {
-            (Some(end), _) if end.at > start.at => end.at - start.at,
+            (Some(end), _) if end.at() > start.at() => end.at() - start.at(),
             (_, Some(length)) if length > 0 => length,
             _ if start.is_date() => 86_400,
             _ => 0,
@@ -70,10 +71,7 @@ impl Event {
             summary: String::new(),
             location: String::new(),
             description: String::new(),
-            start: Time {
-                at: 0,
-                zone: Zone::Floating,
-            },
+            start: Time::new(0, Zone::Floating),
             length: 0,
             rule: None,
             rrule: None,
@@ -97,7 +95,7 @@ impl Event {
         let mut in_alarm = false;
         for raw in lines {
             let line = Line::parse(raw);
-            match line.name.as_str() {
+            match line.name().as_str() {
                 "BEGIN" => {
                     depth += 1;
                     in_alarm = depth == 2 && line.says("VALARM");
@@ -118,65 +116,65 @@ impl Event {
     }
 
     fn read_line(&mut self, line: &Line, span: &mut Span) {
-        let text = || Text::bounded(&Text::unescape(&line.value), Bound::Text.count());
-        let time = || Time::read(&line.value, &line.params);
-        match line.name.as_str() {
-            "UID" => self.uid = Text::bounded(&line.value, 255),
+        let text = || Text::bounded(&Text::unescape(line.value()), Bound::Text.count());
+        let time = || Time::read(line.value(), line.params());
+        match line.name().as_str() {
+            "UID" => self.uid = Text::bounded(line.value(), 255),
             "SUMMARY" => self.summary = text(),
             "LOCATION" => self.location = text(),
             "DESCRIPTION" => self.description = text(),
             "DTSTART" => span.start = time(),
             "DTEND" => span.end = time(),
-            "DURATION" => span.duration = Duration::seconds(&line.value),
+            "DURATION" => span.duration = Duration::seconds(line.value()),
             "RECURRENCE-ID" => self.recurrence_id = time(),
             "RRULE" => {
-                self.rrule = Some(Text::bounded(&line.value, 500));
-                self.rule = Rule::parse(&line.value);
+                self.rrule = Some(Text::bounded(line.value(), 500));
+                self.rule = Rule::parse(line.value());
             }
             "EXDATE" => self.exdates.extend(Event::times(line)),
             "RDATE" => self.rdates.extend(Event::times(line)),
-            "STATUS" => self.status = Text::bounded(&line.value, 20).to_ascii_uppercase(),
+            "STATUS" => self.status = Text::bounded(line.value(), 20).to_ascii_uppercase(),
             "ORGANIZER" => self.organizer = Person::from_line(line),
             "ATTENDEE" if self.attendees.len() < Bound::People.count() => {
                 self.attendees.extend(Person::from_line(line));
             }
-            "URL" => self.url = Text::bounded(&line.value, 2000),
+            "URL" => self.url = Text::bounded(line.value(), 2000),
             "X-LOSOS-CALL" => {
-                let call = line.value.trim().to_ascii_lowercase();
+                let call = line.value().trim().to_ascii_lowercase();
                 if call == "video" || call == "voice" {
                     self.call = call;
                 }
             }
-            "SEQUENCE" => self.sequence = line.value.trim().parse().unwrap_or(0),
+            "SEQUENCE" => self.sequence = line.value().trim().parse().unwrap_or(0),
             _ => {}
         }
     }
 
     /// The times of an EXDATE or RDATE line, a thousand at most.
     fn times(line: &Line) -> impl Iterator<Item = Time> + '_ {
-        line.value
+        line.value()
             .split(',')
             .take(1000)
-            .filter_map(|value| Time::read(value, &line.params))
+            .filter_map(|value| Time::read(value, line.params()))
     }
 
     /// A VALARM's TRIGGER line, kept relative to the event's start.
     fn read_alarm(&mut self, line: &Line, start: Option<&Time>) {
-        if line.name != "TRIGGER" || self.alarms.len() >= Bound::Alarms.count() {
+        if *line.name() != "TRIGGER" || self.alarms.len() >= Bound::Alarms.count() {
             return;
         }
         // Relative to the start (the usual) or to the end.
-        if let Some(offset) = Duration::seconds(&line.value) {
+        if let Some(offset) = Duration::seconds(line.value()) {
             if line
                 .param("RELATED")
                 .is_none_or(|related| related.eq_ignore_ascii_case("START"))
             {
                 self.alarms.push(-offset);
             }
-        } else if let Some(at) = Time::read(&line.value, &[]) {
+        } else if let Some(at) = Time::read(line.value(), &[]) {
             // An absolute trigger: kept relative to the start.
             if let Some(first) = start {
-                self.alarms.push(first.at - at.at);
+                self.alarms.push(first.at() - at.at());
             }
         }
     }

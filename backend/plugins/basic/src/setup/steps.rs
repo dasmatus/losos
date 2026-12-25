@@ -3,12 +3,13 @@
 use super::progress::Step;
 use alloc::vec::Vec;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub(crate) struct Steps {
     /// There is a certificate to trust, and the page is not on https yet.
-    pub(crate) trust: bool,
+    trust: bool,
     /// This browser has the spare key to show, or will.
-    pub(crate) key: bool,
+    key: bool,
 }
 
 impl Steps {

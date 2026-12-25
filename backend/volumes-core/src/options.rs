@@ -9,12 +9,13 @@ use crate::block::Size;
 use crate::record::Record;
 
 /// How big a volume is and how many copies it has.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(copies))]
 pub struct Options {
     /// `None` when not asked for: 10 GiB for a new volume.
-    pub blocks: Option<u64>,
+    blocks: Option<u64>,
     /// `None` when not asked for: three for a new volume.
-    pub copies: Option<usize>,
+    copies: Option<usize>,
 }
 
 impl Options {
@@ -42,13 +43,14 @@ impl Options {
     /// The volume `there` is not as asked for.
     pub fn suit(&self, name: &str, there: &Record) -> anyhow::Result<()> {
         ensure!(
-            self.blocks.is_none_or(|blocks| blocks == there.blocks),
+            self.blocks.is_none_or(|blocks| blocks == there.blocks()),
             "{name} exists with another size"
         );
         ensure!(
-            self.copies.is_none_or(|copies| copies == there.boxes.len()),
+            self.copies
+                .is_none_or(|copies| copies == there.boxes().len()),
             "{name} exists with {} copies",
-            there.boxes.len()
+            there.boxes().len()
         );
         Ok(())
     }

@@ -23,7 +23,7 @@ export function safeHref(href: string): string | null {
  * static slots, not module constants, so the house rule on top-level
  * bindings holds. */
 class Marks {
-  static readonly rules: [RegExp, (m: RegExpExecArray) => Inline | null][] = [
+  static readonly #rules: [RegExp, (m: RegExpExecArray) => Inline | null][] = [
   [/`([^`\n]+)`/y, (m) => ({ k: "code", text: m[1]! })],
   [
     /\[@([^\]\n]+)\]\((\/[^)\s]*)\)/y,
@@ -49,7 +49,9 @@ class Marks {
   ];
 
   /** The characters an inline mark can start with. */
-  static readonly starts = new Set(["`", "[", "h", "*", "_", "~", "=", "@"]);
+  static readonly #starts = new Set(["`", "[", "h", "*", "_", "~", "=", "@"]);
+  static get rules() { return Marks.#rules; }
+  static get starts() { return Marks.#starts; }
 }
 
 export function inline(src: string): Inline[] {

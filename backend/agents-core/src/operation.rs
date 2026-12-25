@@ -6,12 +6,13 @@ use alloc::string::String;
 use serde_json::Value;
 
 /// One root field of the box's GraphQL API, ready to be asked.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, new, build)]
 pub struct Operation {
     /// Whether it is a field of `Query`.
-    pub reads: bool,
+    reads: bool,
     /// The document; its variables are the field's arguments by name.
-    pub document: String,
+    document: String,
     /// The JSON schema of the variables.
-    pub arguments: Value,
+    arguments: Value,
 }

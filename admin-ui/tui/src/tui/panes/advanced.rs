@@ -93,7 +93,7 @@ impl Ctx<'_> {
         }
         let options = self
             .form
-            .options
+            .options()
             .as_ref()
             .filter(|o| o["available"] == Value::Bool(true));
         let Some(options) = options else {

@@ -4,20 +4,25 @@ use losos_states::State;
 use serde_json::Value;
 
 /// A task as `GET /tasks` reports it, reduced to what an order shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(service, node, state, desired, error, exit_code),
+    edit(state),
+    build
+)]
 pub struct Task {
-    pub id: String,
-    pub service: String,
-    pub node: Option<String>,
+    id: String,
+    service: String,
+    node: Option<String>,
     /// Docker's word: `running`, `pending`, `preparing`, `failed`, ...
-    pub state: State,
+    state: State,
     /// What Swarm wants of it: `running`, `shutdown`, `complete`, ...
-    pub desired: State,
+    desired: State,
     /// Why it failed or waits, in Docker's words; empty when it is well.
-    pub error: String,
-    pub exit_code: Option<i64>,
+    error: String,
+    exit_code: Option<i64>,
     /// When it was made, RFC 3339 in UTC, so text order is time order.
-    pub created: String,
+    created: String,
 }
 
 impl Task {

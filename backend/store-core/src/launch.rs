@@ -60,23 +60,24 @@ impl Runtime {
             Self::Npm | Self::Pip | Self::Cargo => raw.to_string(),
         };
         let reads = match self {
-            Self::Npm => Package(&package).is_npm(),
-            Self::Pip => Package(&package).is_pip(),
-            Self::Cargo => Package(&package).is_cargo(),
-            Self::Oci | Self::DockerHub => Package(&package).is_image(),
+            Self::Npm => Package::new(&package).is_npm(),
+            Self::Pip => Package::new(&package).is_pip(),
+            Self::Cargo => Package::new(&package).is_cargo(),
+            Self::Oci | Self::DockerHub => Package::new(&package).is_image(),
         };
         (package.len() <= self.longest() && reads).then_some(package)
     }
 }
 
 /// What the sync worker starts for one install.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(package, command), copy(runtime))]
 pub struct Launch {
-    pub runtime: Runtime,
+    runtime: Runtime,
     /// The package, or the image with its registry and tag.
-    pub package: String,
+    package: String,
     /// The program and its arguments; empty for the package's default.
-    pub command: Vec<String>,
+    command: Vec<String>,
 }
 
 impl Launch {
@@ -132,14 +133,14 @@ impl Launch {
     /// rule the MCP list filters by and the install records by.
     #[must_use]
     pub fn of(item: &StoreItem) -> Option<Self> {
-        let raw = item.install_ref.trim();
-        match item.kind {
+        let raw = item.install_ref().trim();
+        match item.kind() {
             StoreKind::Service => Self::of_package(Runtime::DockerHub, raw),
             StoreKind::Mcp => {
                 // `local:` is the registry's marker for a command run on the box.
                 let raw = raw.strip_prefix("local:").unwrap_or(raw).trim();
                 let mut found = Self::of_mcp_ref(raw)?;
-                if let Some(curated) = CuratedMcp::matching(&item.id, raw) {
+                if let Some(curated) = CuratedMcp::matching(item.id(), raw) {
                     found.command = curated
                         .command()
                         .iter()
@@ -157,9 +158,9 @@ impl Launch {
     /// # Errors
     /// An MCP or a service that names no package or image the box can run.
     pub fn needed(item: &StoreItem) -> Result<Option<Self>, Invalid> {
-        match item.kind {
+        match item.kind() {
             StoreKind::Mcp | StoreKind::Service => Self::of(item).map(Some).ok_or_else(|| {
-                Invalid("this box cannot run that entry: it names no package or image".into())
+                Invalid::new("this box cannot run that entry: it names no package or image".into())
             }),
             StoreKind::Skill | StoreKind::Config | StoreKind::Template => Ok(None),
         }

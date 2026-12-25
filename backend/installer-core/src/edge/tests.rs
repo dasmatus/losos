@@ -4,14 +4,14 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 fn stock() -> String {
-    TargetFile {
-        drives: &["/dev/vdb".into()],
-        tpm: true,
-        tang: Vec::new(),
-        firmware: Firmware::Uefi,
-        gpg_keys: &[],
-    }
-    .render()
+    TargetFile::build()
+        .drives(&["/dev/vdb".into()])
+        .tpm(true)
+        .tang(Vec::new())
+        .firmware(Firmware::Uefi)
+        .gpg_keys(&[])
+        .done()
+        .render()
 }
 
 #[test]

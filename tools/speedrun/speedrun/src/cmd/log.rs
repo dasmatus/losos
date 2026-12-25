@@ -14,13 +14,13 @@ impl Repo {
     pub(crate) fn log(&self, store: &mut FsStore, limit: usize) -> Result<()> {
         let (head, cache_state) = self.head_with_cache_state()?;
         let Some(head) = head else {
-            out!("no snapshots yet in workspace '{}'", self.workspace);
+            out!("no snapshots yet in workspace '{}'", self.workspace());
             return Ok(());
         };
         // Read-ahead threads only pay for themselves on a cold cache, so a
         // warm log never opens the hint.
         let chosen = HintUse::First(if limit > 0 { limit } else { usize::MAX });
-        let hint_path = self.meta_dir(&self.workspace).join("log-hint");
+        let hint_path = self.meta_dir(self.workspace()).join("log-hint");
         let ((text, walked), hint) = match cache_state {
             CacheState::Cold => {
                 store.read_ahead_then(&hint_path, &chosen, |s| s.log_text(head, limit))?
@@ -56,24 +56,24 @@ impl FsStore {
                 walked.push(id);
             }
             shown += 1;
-            let first = c.message.lines().next().unwrap_or("");
+            let first = c.message().lines().next().unwrap_or("");
             out_to!(
                 text,
                 "{} {} {}",
                 id.short(),
-                crate::repo::UnixSecs(c.time).format(),
-                c.author
+                crate::repo::UnixSecs::new(c.time()).format(),
+                c.author()
             );
-            if c.parents.len() > 1 {
+            if c.parents().len() > 1 {
                 let ps: Vec<String> = c
-                    .parents
+                    .parents()
                     .iter()
                     .map(speedrun_core::ObjectId::short)
                     .collect();
                 out_to!(text, "  parents: {}", ps.join(", "));
             }
             out_to!(text, "  {first}");
-            for p in c.parents.iter().rev() {
+            for p in c.parents().iter().rev() {
                 stack.push(*p);
             }
         }

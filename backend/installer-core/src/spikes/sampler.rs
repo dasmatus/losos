@@ -22,8 +22,8 @@ impl Sampler {
     #[must_use]
     pub fn new(limits: Limits, fingerprint: fn(&Stretch) -> String, stat: &str) -> Self {
         Self {
-            memory: Tracker::new(Resource::Memory, limits.memory, fingerprint),
-            processor: Tracker::new(Resource::Processor, limits.processor, fingerprint),
+            memory: Tracker::new(Resource::Memory, limits.memory(), fingerprint),
+            processor: Tracker::new(Resource::Processor, limits.processor(), fingerprint),
             times: ProcStat::cpu_times(stat),
             ticks: BTreeMap::new(),
         }
@@ -57,7 +57,7 @@ impl Sampler {
             .then(|| Process::top(&seen, &self.ticks, Resource::Processor));
         self.memory.sample(memory, step, by_memory);
         self.processor.sample(busy, step, by_processor);
-        self.ticks = seen.iter().map(|seen| (seen.pid, seen.ticks)).collect();
+        self.ticks = seen.iter().map(|seen| (seen.pid(), seen.ticks())).collect();
     }
 
     /// The spikes of memory, then the processor's.

@@ -50,13 +50,11 @@ fn a_box_that_was_in_its_swarm_is_never_made_to_leave_it() {
 fn a_box_joins_again_only_while_a_swarm_is_offered() {
     let mine = Offer::default();
     assert_eq!(Offer::rejoin("beta", &mine, &[]), Step::Stay);
-    let offer = Offer {
-        cluster: Some("c1".into()),
-        managers: vec!["192.168.1.2:2377".into()],
-        manager_token: Some("SWMTKN-m".into()),
-        manager_count: 1,
-        ..Offer::default()
-    };
+    let offer = Offer::default()
+        .with_cluster(Some("c1".into()))
+        .with_managers(vec!["192.168.1.2:2377".into()])
+        .with_manager_token(Some("SWMTKN-m".into()))
+        .with_manager_count(1);
     let step = Offer::rejoin("beta", &mine, &[("alpha".into(), offer)]);
     let again = Step::Move {
         managers: vec!["192.168.1.2:2377".into()],

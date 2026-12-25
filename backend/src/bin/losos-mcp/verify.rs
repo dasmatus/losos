@@ -7,26 +7,28 @@ use crate::envelope::Outcome;
 use crate::tools::Tool;
 
 /// One write that went well, and LosOS Tag's state after it.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Written<'a> {
-    pub(crate) tool: &'a Tool,
-    pub(crate) args: &'a Value,
-    pub(crate) answer: Value,
-    pub(crate) state: &'a Value,
+    tool: &'a Tool,
+    args: &'a Value,
+    answer: Value,
+    state: &'a Value,
 }
 
 impl Written<'_> {
     /// The write's answer with the object as the box now carries it.
     pub(crate) fn outcome(self) -> Outcome {
         let (document, matched) = self.document();
-        Outcome {
-            answer: self.answer,
-            document,
-            matched,
-        }
+        Outcome::build()
+            .answer(self.answer)
+            .document(document)
+            .matched(matched)
+            .done()
     }
 
     fn document(&self) -> (Value, bool) {
-        match self.tool.name {
+        match self.tool.name() {
             // The receipt alone: the ask's id and its place in the queue.
             "tag_ask" => (json!({ "id": self.answer }), true),
             "tag_assistant" => self.carried("assistants"),
@@ -51,7 +53,7 @@ impl Written<'_> {
     fn found(&self, list: &str) -> Option<Value> {
         let keys: Vec<_> = self
             .tool
-            .verify
+            .verify()
             .iter()
             .filter_map(|name| Some((*name, self.args.get(*name)?)))
             .collect();

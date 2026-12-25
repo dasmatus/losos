@@ -30,7 +30,7 @@ impl Git {
             return Ok(Vec::new());
         }
         let mut entries = self.ls_tree(repo, commit, TreeEntry::folder(path))?;
-        entries.retain(|entry| entry.path == path);
+        entries.retain(|entry| *entry.path() == path);
         Ok(entries)
     }
 

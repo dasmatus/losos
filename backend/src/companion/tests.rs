@@ -48,8 +48,8 @@ fn an_answer_is_kept_and_asked_again_once_it_runs_out() {
     });
     let mut c = Companion::new(addr, Some("s3cret".into()));
     let token = "authelia_at_abc.def";
-    assert_eq!(c.check(token, "mattbox.local").unwrap().person, "matus");
-    assert_eq!(c.check(token, "mattbox.local").unwrap().person, "matus");
+    assert_eq!(*c.check(token, "mattbox.local").unwrap().person(), "matus");
+    assert_eq!(*c.check(token, "mattbox.local").unwrap().person(), "matus");
     assert_eq!(asked.lock().unwrap().len(), 1, "the second call is kept");
     let first = asked.lock().unwrap()[0].clone();
     assert!(first.starts_with("POST /auth/api/oidc/introspection HTTP/1.1\r\n"));
@@ -76,7 +76,7 @@ fn each_of_the_boxs_clients_is_told_apart() {
         let answer = json!({
             "active": true, "client_id": client, "exp": 2_000, "username": person,
         });
-        Companion::judge(&answer, 1_500).map(|(grant, _)| grant.client)
+        Companion::judge(&answer, 1_500).map(|(grant, _)| grant.client())
     };
     assert_eq!(judge("losos-companion", "matus"), Some(Client::Companion));
     assert_eq!(judge("losos-backups", "matus"), Some(Client::Backups));

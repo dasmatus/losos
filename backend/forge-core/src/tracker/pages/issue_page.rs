@@ -100,7 +100,7 @@ impl<'a> IssuePage<'a> {
         let links: Vec<Value> = self.links.iter().map(|link| issues.link(link)).collect();
         answer["links"] = json!(links);
         answer["children"] = json!(issues.list(&self.children));
-        if ticket.parent_id.is_some() {
+        if ticket.parent_id().is_some() {
             answer["parent"] = self
                 .parent
                 .as_ref()

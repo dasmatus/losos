@@ -26,8 +26,8 @@ fn a_payment_counts_only_when_two_operators_agree() {
     let honest_b = view("b", 104, &[(100, 1)], vec![paid.clone()]);
     let got = agree(&[honest_a.clone(), honest_b.clone()], 2_000).expect("two operators");
     assert_eq!(got.tip, 104);
-    assert_eq!(got.received["o1"][0].confirmations, 5);
-    assert_eq!(got.received["o1"][0].amount, 500);
+    assert_eq!(got.received["o1"][0].confirmations(), 5);
+    assert_eq!(got.received["o1"][0].amount(), 500);
 
     // A liar alone is outvoted, whatever it shows.
     let liar = view(
@@ -74,7 +74,7 @@ fn a_mempool_payment_is_seen_once_two_operators_show_it() {
     let b = view("b", 10, &[], vec![pending.clone()]);
     let got = agree(&[a.clone(), b], 5_000).unwrap();
     let r = &got.received["o1"][0];
-    assert_eq!((r.confirmations, r.first_seen), (0, 5_000));
+    assert_eq!((r.confirmations(), r.first_seen()), (0, 5_000));
     // Mined on one, still pooled on the other: the block does not count
     // alone, the pool still shows it.
     let mined = view("b", 11, &[(11, 3)], vec![found("o1", "bb", 700, Some(11))]);

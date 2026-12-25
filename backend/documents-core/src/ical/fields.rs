@@ -11,27 +11,45 @@ use alloc::vec::Vec;
 use serde::Deserialize;
 
 /// An event as the page sends it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(
+        summary,
+        location,
+        description,
+        repeat,
+        organizer,
+        attendees,
+        alarms,
+        call,
+        keep_repeat
+    ),
+    set(summary, end, repeat, organizer, attendees, keep_repeat),
+    edit(attendees),
+    with(
+        summary, location, start, end, zone, organizer, attendees, alarms, call
+    )
+)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Fields {
-    pub summary: String,
-    pub location: String,
-    pub description: String,
+    summary: String,
+    location: String,
+    description: String,
     /// `2026-10-22` (all day) or `2026-10-22T08:00`.
-    pub start: String,
-    pub end: String,
+    start: String,
+    end: String,
     /// The zone of both times; none for all-day events.
-    pub zone: Option<String>,
-    pub repeat: Option<Repeat>,
-    pub organizer: Option<Person>,
-    pub attendees: Vec<Person>,
+    zone: Option<String>,
+    repeat: Option<Repeat>,
+    organizer: Option<Person>,
+    attendees: Vec<Person>,
     /// Minutes before the start.
-    pub alarms: Vec<i64>,
+    alarms: Vec<i64>,
     /// `video`, `voice` or empty.
-    pub call: String,
+    call: String,
     /// Without `repeat`: keep the repeat the event has, which the page
     /// could not show (a rule of its own, a phone's RDATEs).
-    pub keep_repeat: bool,
+    keep_repeat: bool,
 }
 
 impl Fields {
@@ -43,7 +61,7 @@ impl Fields {
         if start.is_date() != end.is_date() {
             return Err("the start and end are not both days or both times".into());
         }
-        if end.at < start.at || (start.is_date() && end.at == start.at) {
+        if end.at() < start.at() || (start.is_date() && end.at() == start.at()) {
             return Err("the event ends before it starts".into());
         }
         Ok((start, end))
@@ -57,14 +75,14 @@ impl Fields {
         lines.push("CALSCALE:GREGORIAN".into());
         lines.push("BEGIN:VEVENT".into());
         lines.extend(
-            OwnLines {
-                uid,
-                sequence: 0,
-                now,
-                answered: &[],
-                exdates: &[],
-            }
-            .of(self)?,
+            OwnLines::build()
+                .uid(uid)
+                .sequence(0)
+                .now(now)
+                .answered(&[])
+                .exdates(&[])
+                .done()
+                .of(self)?,
         );
         lines.push("END:VEVENT".into());
         lines.push("END:VCALENDAR".into());

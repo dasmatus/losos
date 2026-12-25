@@ -43,7 +43,7 @@ impl EdgeOnly {
 
     fn is_on(self, overrides: &str) -> bool {
         let key = self.setting().trim_start_matches("losos.");
-        Overrides(overrides)
+        Overrides::new(overrides)
             .lookup(key)
             .is_some_and(|value| value == "true")
     }
@@ -54,7 +54,7 @@ impl EdgeOnly {
     /// # Errors
     /// Names the first feature that cannot be turned on.
     pub fn check(before: &str, after: &str, edge: &EdgeStatus) -> Result<(), EdgeOnlyRefused> {
-        if edge.reachable {
+        if edge.reachable() {
             return Ok(());
         }
         Self::all()

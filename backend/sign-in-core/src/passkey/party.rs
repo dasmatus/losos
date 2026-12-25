@@ -10,9 +10,10 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 /// The name and the origins a ceremony belongs to.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(id))]
 pub struct Party {
-    pub id: String,
+    id: String,
     origins: Vec<String>,
 }
 

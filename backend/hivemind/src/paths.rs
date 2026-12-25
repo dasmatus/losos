@@ -43,7 +43,7 @@ impl<S: Store, C: Seal> Hive<S, C> {
         let mut folder = *root;
         for dir in dirs {
             match self.live(&folder, dir)? {
-                Some(e) if e.kind == Kind::Dir => folder = e.id,
+                Some(e) if e.kind() == Kind::Dir => folder = e.id(),
                 _ => return Ok(None),
             }
         }
@@ -54,7 +54,7 @@ impl<S: Store, C: Seal> Hive<S, C> {
         Ok(self
             .entries(folder)?
             .into_iter()
-            .find(|e| e.name == name && !e.deleted))
+            .find(|e| *e.name() == name && !e.deleted()))
     }
 
     /// A new root with `leaf` at `path`, folders made on the way.
@@ -72,41 +72,47 @@ impl<S: Store, C: Seal> Hive<S, C> {
             return Err(Error::Missing);
         };
         let mut entries = self.entries(root)?;
-        let at = entries.iter().position(|e| e.name == *name);
+        let at = entries.iter().position(|e| *e.name() == *name);
         let old = at.map(|i| entries[i].clone());
         let clock = old
             .as_ref()
-            .map_or_else(VersionVector::default, |e| e.clock.clone());
-        let mut next = Entry {
-            name: (*name).to_string(),
-            kind: Kind::Dir,
-            id: *root,
-            size: 0,
-            clock,
-            writer: self.me,
-            deleted: false,
-        };
-        next.clock.bump(self.me);
+            .map_or_else(VersionVector::default, |e| e.clock().clone());
+        let mut next = Entry::build()
+            .name((*name).to_string())
+            .kind(Kind::Dir)
+            .id(*root)
+            .size(0)
+            .clock(clock)
+            .writer(self.me())
+            .deleted(false)
+            .done();
+        next.clock_mut().bump(self.me());
         if rest.is_empty() {
             match leaf {
-                Leaf::Put { kind, id, size } => (next.kind, next.id, next.size) = (kind, id, size),
+                Leaf::Put { kind, id, size } => {
+                    next.set_kind(kind);
+                    next.set_id(id);
+                    next.set_size(size);
+                }
                 Leaf::Delete => {
                     let gone = old.ok_or(Error::Missing)?;
-                    (next.kind, next.id, next.deleted) = (gone.kind, gone.id, true);
+                    next.set_kind(gone.kind());
+                    next.set_id(gone.id());
+                    next.set_deleted(true);
                 }
             }
         } else {
             let below = match old {
-                Some(e) if e.kind == Kind::Dir && !e.deleted => e.id,
+                Some(e) if e.kind() == Kind::Dir && !e.deleted() => e.id(),
                 _ => self.empty_tree()?,
             };
-            next.id = self.change(&below, rest, leaf)?;
+            next.set_id(self.change(&below, rest, leaf)?);
         }
         match at {
             Some(i) => entries[i] = next,
             None => entries.push(next),
         }
-        entries.sort_by(|a, b| a.name.cmp(&b.name));
+        entries.sort_by(|a, b| a.name().cmp(b.name()));
         self.put(&Object::Tree(entries))
     }
 }

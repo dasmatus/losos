@@ -8,10 +8,12 @@ use losos_machine_core::{Packing, Paths};
 use crate::program::Run;
 
 /// The downloaded image, packed or not.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(crate) struct Unpack<'a> {
-    pub paths: &'a Paths,
+    paths: &'a Paths,
     /// The most bytes it may have unpacked.
-    pub room: u64,
+    room: u64,
 }
 
 impl Unpack<'_> {
@@ -38,7 +40,7 @@ impl Unpack<'_> {
             return Ok(());
         };
         let (file, plain) = (self.paths.fetched(), self.paths.unpacked());
-        let mut command = Run(program).as_guest();
+        let mut command = Run::new(program).as_guest();
         command.stdin(std::fs::File::open(&file)?);
         Run::into_file(command, plain.as_ref(), self.room).await?;
         std::fs::rename(&plain, &file).context("keeping the unpacked image")

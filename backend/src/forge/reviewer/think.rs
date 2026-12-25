@@ -21,7 +21,7 @@ impl Ollama {
     /// # Errors
     /// When curl or Ollama fails, or the model gives no answer.
     pub fn answer(&self, system: &str, user: &str, max_tokens: u32) -> anyhow::Result<String> {
-        for &mode in Mode::order(self.config.thinking) {
+        for &mode in Mode::order(self.config().thinking()) {
             let mut turn = Turn::new(mode);
             if self.stream(&mut turn, system, user, max_tokens)? == Step::Again {
                 continue;
@@ -45,8 +45,8 @@ impl Ollama {
         let body = turn
             .mode()
             .chat(
-                &self.config.model,
-                self.config.context,
+                self.config().model(),
+                self.config().context(),
                 max_tokens,
                 system,
                 user,
@@ -67,7 +67,7 @@ impl Ollama {
             let Some(chunk) = Chunk::parse(&line?) else {
                 continue;
             };
-            if let Some(why) = chunk.error {
+            if let Some(why) = chunk.error() {
                 let _ = child.kill();
                 let _ = child.wait();
                 anyhow::bail!("ollama: {why}");
@@ -87,7 +87,7 @@ impl Ollama {
     }
 
     fn curl(&self) -> anyhow::Result<Child> {
-        Ok(Command::new(&self.config.curl)
+        Ok(Command::new(self.config().curl())
             .args([
                 "--silent",
                 "--show-error",
@@ -97,7 +97,7 @@ impl Ollama {
             .args(["--max-time", &(Wait::Request as u32).to_string()])
             .args(["--header", "Content-Type: application/json"])
             .args(["--data-binary", "@-"])
-            .arg(format!("{}/api/chat", self.config.url))
+            .arg(format!("{}/api/chat", self.config().url()))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

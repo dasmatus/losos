@@ -1,6 +1,5 @@
-# Every Rust crate in this repository, in one workspace with one lock.
-# crates.json says what each one is and which gates cover it; nix/packages.nix
-# builds the shipped ones from this lock.
+# Every Rust crate in this repository, in one workspace with one lock, which
+# nix/packages.nix builds from; crates.json says which gates cover each.
 [workspace]
 resolver = "2"
 members = [
@@ -15,6 +14,7 @@ members = [
   "backend/db",
   "backend/documents-core",
   "backend/edge-path",
+  "backend/fields",
   "backend/docker-ports",
   "backend/graph",
   "backend/hivemind",

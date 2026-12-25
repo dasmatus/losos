@@ -5,9 +5,9 @@ use super::*;
 #[test]
 fn lines_with_quoted_parameters_and_escapes_read_right() {
     let l = Line::parse("ATTENDEE;CN=\"Nováková, Eva\";PARTSTAT=ACCEPTED:mailto:eva@mattbox.local");
-    assert_eq!(l.name, "ATTENDEE");
+    assert_eq!(*l.name(), "ATTENDEE");
     assert_eq!(l.param("CN"), Some("Nováková, Eva"));
-    assert_eq!(l.value, "mailto:eva@mattbox.local");
+    assert_eq!(*l.value(), "mailto:eva@mattbox.local");
     assert_eq!(
         l.text(),
         "ATTENDEE;CN=\"Nováková, Eva\";PARTSTAT=ACCEPTED:mailto:eva@mattbox.local"
@@ -39,19 +39,19 @@ fn an_event_reads_with_its_people_reminders_and_call() {
         "TRIGGER;RELATED=START:-P1D",
         "END:VALARM",
     ]));
-    assert_eq!(e.summary, "Budget review, Q4");
-    assert_eq!(e.length, 5400);
-    assert_eq!(e.organizer.as_ref().unwrap().name, "Matus");
-    assert_eq!(e.attendees[0].email, "eva@mattbox.local");
-    assert_eq!(e.attendees[0].status, "TENTATIVE");
-    assert_eq!(e.alarms, vec![900, 86_400]);
-    assert_eq!(e.call, "video");
+    assert_eq!(*e.summary(), "Budget review, Q4");
+    assert_eq!(e.length(), 5400);
+    assert_eq!(*e.organizer().as_ref().unwrap().name(), "Matus");
+    assert_eq!(*e.attendees()[0].email(), "eva@mattbox.local");
+    assert_eq!(*e.attendees()[0].status(), "TENTATIVE");
+    assert_eq!(*e.alarms(), vec![900, 86_400]);
+    assert_eq!(*e.call(), "video");
     // A day with no end lasts the day.
     let d = one(&vevent(&[
         "UID:d",
         "DTSTART;VALUE=DATE:20260331",
         "SUMMARY:Tax",
     ]));
-    assert_eq!(d.length, 86_400);
-    assert!(d.start.is_date());
+    assert_eq!(d.length(), 86_400);
+    assert!(d.start().is_date());
 }

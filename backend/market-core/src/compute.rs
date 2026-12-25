@@ -41,10 +41,7 @@ impl Compute {
         match self {
             Self::Rent { ask, .. } => {
                 // The edge holds the list of images; the rest is the same.
-                let rules = Rules {
-                    images: vec![ask.image.clone()],
-                    memory_mib_per_vcpu: None,
-                };
+                let rules = Rules::new(vec![ask.image().clone()], None);
                 ask.check(&rules).map_err(losos_jobs::Refusal::said)
             }
             Self::Jobs => Ok(()),

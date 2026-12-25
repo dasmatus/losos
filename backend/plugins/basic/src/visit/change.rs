@@ -13,18 +13,18 @@ use serde_json::json;
 impl Visit<'_> {
     /// The change a form asks for, then back to the page.
     pub(crate) fn change(&self, host: &mut dyn Host) -> Response {
-        let here = &self.ctx.here;
+        let here = self.ctx.here();
         let form = web::form(&self.req.body);
-        let pane = view::pane_at(&self.ctx.path);
+        let pane = view::Panes::pane_at(self.ctx.path());
         let busy = self.rebuild.as_ref().is_some_and(pages::Rebuild::busy);
-        let me = &self.ctx.me;
-        match (self.ctx.path.as_str(), pane) {
-            ("/apps", _) if me.pane_open("apps") => Change {
-                form: &form,
-                asked: &Asked::of(self.req, me.admin),
-                now: self.now,
-            }
-            .make(host),
+        let me = self.ctx.me();
+        match (self.ctx.path().as_str(), pane) {
+            ("/apps", _) if me.pane_open("apps") => Change::build()
+                .form(&form)
+                .asked(&Asked::of(self.req, me.admin()))
+                .now(self.now)
+                .done()
+                .make(host),
             ("/storage", _)
                 if me.pane_open("storage") && web::field(&form, "grow") == Some("1") && !busy =>
             {
@@ -52,7 +52,7 @@ impl Visit<'_> {
 
     /// A domain added or removed on the network pane.
     fn change_domain(&self, host: &mut dyn Host, form: &[(String, String)]) -> Response {
-        let here = &self.ctx.here;
+        let here = self.ctx.here();
         let removed = web::field(form, "domain-remove");
         let domain = removed
             .or_else(|| web::field(form, "domain-add"))
@@ -76,7 +76,7 @@ impl Visit<'_> {
 
     /// A background or a veil picked on the look pane.
     fn change_look(&self, host: &mut dyn Host, form: &[(String, String)]) -> Response {
-        let here = &self.ctx.here;
+        let here = self.ctx.here();
         let (body, veil) = if let Some(name) = web::field(form, "background") {
             let choice = if name == "none" {
                 json!({ "kind": "none" })

@@ -5,7 +5,9 @@ use alloc::{format, string::String, vec::Vec};
 use super::limits::Limit;
 
 /// A rule's words, found whatever their case.
-pub(super) struct Words<'a, Word>(pub(super) &'a [Word]);
+#[derive(losos_fields::Fields)]
+#[fields(names(lang), new)]
+pub(super) struct Words<'a, Word>(&'a [Word]);
 
 impl<Word: AsRef<str>> Words<'_, Word> {
     pub(super) fn validate(&self) -> Result<(), String> {

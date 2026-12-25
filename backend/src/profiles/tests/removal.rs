@@ -20,10 +20,7 @@ fn a_change_for_someone_taken_off_meanwhile_leaves_nothing() {
     let said = profiles
         .set_details(
             "eva",
-            &Details {
-                pronouns: Some("she/her".into()),
-                ..Details::default()
-            },
+            &Details::default().with_pronouns(Some("she/her".into())),
             || Ok(false),
         )
         .unwrap_err();
@@ -47,7 +44,7 @@ fn a_refused_upload_leaves_the_old_picture() {
         .put_image("eva", Kind::Picture, b"GIF89a broken")
         .is_err());
     assert_eq!(profiles.get("eva").unwrap(), before);
-    let v = before.picture.unwrap().version;
+    let v = before.picture().clone().unwrap().version();
     assert!(profiles
         .read_image("eva", Kind::Picture, v)
         .unwrap()
@@ -74,7 +71,7 @@ fn forgetting_a_person_takes_their_files_too() {
     profiles.put_image("eva", Kind::Banner, &png).unwrap();
     let oma = profiles.put_image("oma", Kind::Picture, &png).unwrap();
     profiles.forget("eva").unwrap();
-    let oma = oma.picture.unwrap().version;
+    let oma = oma.picture().clone().unwrap().version();
     assert_eq!(files(&dir), [format!("{oma}.picture")]);
     assert!(!profiles.all().unwrap().contains_key("eva"));
 }

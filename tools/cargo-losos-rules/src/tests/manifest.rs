@@ -12,7 +12,7 @@ fn inheriting_the_workspace_lints_passes() {
 fn a_missing_lints_table_fails() {
     let found = ManifestCheck::check("[package]\nname = \"thing\"\n");
     assert_eq!(found.len(), 1);
-    assert_eq!(found[0].what, "no `[lints] workspace = true`");
+    assert_eq!(*found[0].what(), "no `[lints] workspace = true`");
 }
 
 #[test]

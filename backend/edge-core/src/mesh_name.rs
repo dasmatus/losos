@@ -57,7 +57,7 @@ impl MeshName {
     /// retired `losos.proxy.applianceId`), else `losos.hostName`.
     #[must_use]
     pub fn of(text: &str) -> String {
-        let file = Overrides(text);
+        let file = Overrides::new(text);
         let unquote = |value: String| value.trim().trim_matches('"').to_string();
         file.lookup("cluster.nodeName")
             .or_else(|| file.lookup("edgeGateway.applianceId"))
@@ -72,7 +72,7 @@ impl MeshName {
     /// # Errors
     /// [`MeshNotReady::StockName`].
     pub fn check(text: &str) -> Result<(), MeshNotReady> {
-        if !Overrides(text).settings().cluster_enable.on() {
+        if !Overrides::new(text).settings().cluster_enable().on() {
             return Ok(());
         }
         let name = Self::of(text);

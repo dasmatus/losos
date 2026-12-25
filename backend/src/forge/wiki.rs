@@ -1,6 +1,5 @@
-//! A repository's wiki: pages of Markdown in a Git repository of their
-//! own, `<name>.wiki.git` beside the code, as GitHub keeps
-//! them. A box that already has its wikis there keeps them.
+//! A repository's wiki: pages of Markdown in a Git repository of their own,
+//! `<name>.wiki.git` beside the code, as GitHub keeps them.
 //!
 //! Whoever may read the repository reads its wiki, and whoever may push to
 //! it writes the wiki, in the browser (these routes) or with git
@@ -56,7 +55,7 @@ struct Wiki {
 }
 
 fn open(state: &State, repo: &Repo) -> Result<Wiki, Fail> {
-    let dir = state.config.wiki_path(&repo.owner, &repo.name);
+    let dir = state.config().wiki_path(repo.owner(), repo.name());
     if !dir.join("HEAD").exists() {
         return Ok(Wiki {
             dir,
@@ -65,25 +64,25 @@ fn open(state: &State, repo: &Repo) -> Result<Wiki, Fail> {
         });
     }
     let head = state
-        .git
+        .git()
         .run(&dir, &["symbolic-ref", "--short", "HEAD"])
         .map_or_else(
             |_| Site::first_branch().to_string(),
             |s| s.trim().to_string(),
         );
     let mut branch = head.clone();
-    let mut commit = state.git.commit_of(&dir, &head)?;
+    let mut commit = state.git().commit_of(&dir, &head)?;
     // A wiki whose HEAD names a branch it lacks (an old wiki on `master`
     // with HEAD at `main`): its one branch.
     if commit.is_none() {
         if let Some(r) = state
-            .git
+            .git()
             .refs(&dir)?
             .into_iter()
-            .find(|r| r.name.starts_with("refs/heads/"))
+            .find(|r| r.name().starts_with("refs/heads/"))
         {
-            branch = r.name.trim_start_matches("refs/heads/").to_string();
-            commit = Some(r.sha);
+            branch = r.name().trim_start_matches("refs/heads/").to_string();
+            commit = Some(r.sha().clone());
         }
     }
     Ok(Wiki {
@@ -98,7 +97,7 @@ fn pages(state: &State, wiki: &Wiki) -> Result<Pages, Fail> {
     let Some(commit) = &wiki.commit else {
         return Ok(Pages::default());
     };
-    Ok(Pages::among(state.git.files(&wiki.dir, commit)?))
+    Ok(Pages::among(state.git().files(&wiki.dir, commit)?))
 }
 
 fn readable(
@@ -124,7 +123,7 @@ async fn overview(
     let wiki = open(&state, &repo)?;
     let entries = pages(&state, &wiki)?;
     let last = match &wiki.commit {
-        Some(c) => state.git.log(&wiki.dir, None, c, 1)?.into_iter().next(),
+        Some(c) => state.git().log(&wiki.dir, None, c, 1)?.into_iter().next(),
         None => None,
     };
     let clone_url = Site::clone_url(&super::api::clone_url(&req, &state, &repo));
@@ -137,7 +136,7 @@ async fn overview(
 /// The text of `page`, cut at [`PageText::most_bytes`].
 fn text_of(state: &State, wiki: &Wiki, page: &Page) -> Result<String, Fail> {
     let (bytes, size) = state
-        .git
+        .git()
         .blob(&wiki.dir, page.oid(), PageText::most_bytes())?;
     Ok(PageText::shown(&bytes, size))
 }
@@ -170,9 +169,10 @@ fn page_json(state: &State, repo: &Repo, name: &str) -> Answer {
     let list = pages(state, &wiki)?;
     let found = list.asked(name)?;
     let commit = wiki.commit.clone().unwrap_or_default();
-    let history = state
-        .git
-        .changes(&wiki.dir, &commit, found.path(), PageView::most_changes())?;
+    let history =
+        state
+            .git()
+            .changes(&wiki.dir, &commit, found.path(), PageView::most_changes())?;
     let sidebar = frame(state, &wiki, &list, found.name(), Frame::Sidebar)?;
     let footer = frame(state, &wiki, &list, found.name(), Frame::Footer)?;
     let view = PageView::new(found, &commit, text_of(state, &wiki, found)?)
@@ -195,12 +195,12 @@ pub(super) async fn raw(
         return Err(Fail::not_found("picture"));
     };
     let (_, oid, _) = state
-        .git
+        .git()
         .files(&wiki.dir, commit)?
         .into_iter()
         .find(|(p, _, _)| p == file)
         .ok_or_else(|| Fail::not_found("picture"))?;
-    let (bytes, size) = state.git.blob(&wiki.dir, &oid, Picture::most_bytes())?;
+    let (bytes, size) = state.git().blob(&wiki.dir, &oid, Picture::most_bytes())?;
     if size > bytes.len() {
         return Err(Fail::not_found("picture"));
     }
@@ -239,28 +239,28 @@ async fn save(
     PageText::check(body.text())?;
     let mut wiki = open(&state, &repo)?;
     if !wiki.dir.join("HEAD").exists() {
-        state.git.init_bare(&wiki.dir, Site::first_branch())?;
+        state.git().init_bare(&wiki.dir, Site::first_branch())?;
         wiki = open(&state, &repo)?;
     }
     let planned = body.plan(&pages(&state, &wiki)?, &name)?;
     let text = PageText::kept(body.text());
     let who = super::gitcmd::Signature::of(&user);
     state
-        .git
+        .git()
         .write_file(
             &wiki.dir,
             &wiki.branch,
             wiki.commit.as_deref(),
-            &FileChange {
-                path: planned.file(),
-                bytes: Some(text.as_bytes()),
-                message: planned.message(),
-            },
+            &FileChange::build()
+                .path(planned.file())
+                .bytes(Some(text.as_bytes()))
+                .message(planned.message())
+                .done(),
             &who,
         )
         .map_err(|_| Save::changed_meanwhile())?;
     tracing::info!(
-        wiki = format!("{}/{}", repo.owner, repo.name),
+        wiki = format!("{}/{}", repo.owner(), repo.name()),
         page = planned.file(),
         "wiki page saved"
     );
@@ -287,16 +287,16 @@ async fn remove(
     let wiki = open(&state, &repo)?;
     let planned = Planned::removal(&pages(&state, &wiki)?, &name, query.sha.as_deref())?;
     state
-        .git
+        .git()
         .write_file(
             &wiki.dir,
             &wiki.branch,
             wiki.commit.as_deref(),
-            &FileChange {
-                path: planned.file(),
-                bytes: None,
-                message: planned.message(),
-            },
+            &FileChange::build()
+                .path(planned.file())
+                .bytes(None)
+                .message(planned.message())
+                .done(),
             &super::gitcmd::Signature::of(&user),
         )
         .map_err(|_| Save::changed_meanwhile())?;
@@ -322,7 +322,7 @@ async fn directory(
     let wanted = Search::of(&query.q);
     let mut wikis = Vec::new();
     let mut hits = Vec::new();
-    let mut repos = visible(&state, &c, state.store.all_repos()?)?;
+    let mut repos = visible(&state, &c, state.store().all_repos()?)?;
     repos.sort_by_cached_key(|(repo, _)| Site::of(repo).order());
     for (repo, p) in repos {
         let wiki = open(&state, &repo)?;
@@ -334,7 +334,7 @@ async fn directory(
             continue;
         }
         let last = state
-            .git
+            .git()
             .log(&wiki.dir, None, &commit, 1)?
             .into_iter()
             .next();
@@ -359,7 +359,7 @@ fn find(
         return Ok(Vec::new());
     };
     let lines = state
-        .git
+        .git()
         .grep(&wiki.dir, commit, wanted.words(), "*.md", 3)?;
     Ok(wanted.hits(Site::of(repo), list, &lines))
 }

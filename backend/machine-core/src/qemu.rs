@@ -31,10 +31,12 @@ impl Engine {
 }
 
 /// One machine, ready to start.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Qemu<'a> {
-    pub spec: &'a Spec,
-    pub paths: &'a Paths,
-    pub engine: Engine,
+    spec: &'a Spec,
+    paths: &'a Paths,
+    engine: Engine,
 }
 
 impl Qemu<'_> {
@@ -57,17 +59,17 @@ impl Qemu<'_> {
                 "virtio-rng-pci",
             ],
         );
-        let mut add = |words: [String; 2]| qemu.words.extend(words);
+        let mut add = |words: [String; 2]| qemu.words_mut().extend(words);
         let (accel, cpu) = match self.engine {
             Engine::Kvm => ("kvm", "host"),
             Engine::Software => ("tcg", "max"),
         };
-        add(["-name".into(), self.spec.name.clone()]);
+        add(["-name".into(), self.spec.name().clone()]);
         add(["-machine".into(), format!("q35,accel={accel}")]);
         add(["-cpu".into(), cpu.into()]);
-        add(["-smp".into(), self.spec.cpus.to_string()]);
-        add(["-m".into(), format!("{}M", self.spec.memory_mib)]);
-        if self.spec.efi {
+        add(["-smp".into(), self.spec.cpus().to_string()]);
+        add(["-m".into(), format!("{}M", self.spec.memory_mib())]);
+        if self.spec.efi() {
             let code = self.paths.efi_code();
             let vars = self.paths.efi_vars();
             for (file, only) in [(code, ",readonly=on"), (vars, "")] {

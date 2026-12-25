@@ -9,20 +9,27 @@ use crate::member::Member;
 use crate::moment::Moment;
 use crate::refusal::Refusal;
 
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(
+    get(room, creator, invited, video, emptied, members, live, invites),
+    set(invited, emptied, live),
+    edit(members, invites),
+    take(live),
+    build
+)]
 pub struct Call<Now> {
-    pub room: String,
-    pub creator: UserId,
-    pub invited: BTreeSet<UserId>,
-    pub video: bool,
-    pub(super) created: Now,
+    room: String,
+    creator: UserId,
+    invited: BTreeSet<UserId>,
+    video: bool,
+    created: Now,
     /// When the last member left, if the call is empty after someone joined.
-    pub(super) emptied: Option<Now>,
-    pub members: BTreeMap<ParticipantId, Member>,
+    emptied: Option<Now>,
+    members: BTreeMap<ParticipantId, Member>,
     /// The member streaming the call out in podcast mode, if one is.
-    pub live: Option<ParticipantId>,
+    live: Option<ParticipantId>,
     /// Guest links into this call and when each stops working.
-    pub(super) invites: BTreeMap<String, Now>,
+    invites: BTreeMap<String, Now>,
 }
 
 impl<Now: Moment> Call<Now> {
@@ -46,7 +53,7 @@ impl<Now: Moment> Call<Now> {
     pub(super) fn only_person(&self, pid: ParticipantId, user: &UserId) -> Result<(), Refusal> {
         match self.members.get(&pid) {
             Some(member) if !member.is_person() => Err(Refusal::GuestsCannot),
-            Some(member) if &member.user == user => Ok(()),
+            Some(member) if member.user() == user => Ok(()),
             _ => Err(Refusal::NotMember),
         }
     }

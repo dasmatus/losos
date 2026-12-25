@@ -16,17 +16,18 @@ pub enum Source {
 }
 
 /// One machine.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(get(name, source, cpus, memory_mib, disk_gib, efi, emulate))]
 #[serde(deny_unknown_fields)]
 pub struct Spec {
     /// Its host name and cloud-init instance id.
-    pub name: String,
-    pub source: Source,
-    pub cpus: u32,
-    pub memory_mib: u64,
-    pub disk_gib: u64,
+    name: String,
+    source: Source,
+    cpus: u32,
+    memory_mib: u64,
+    disk_gib: u64,
     #[serde(default)]
-    pub efi: bool,
+    efi: bool,
     /// The port on this side that leads to the machine's port 80. Without
     /// one there is no way in from here.
     #[serde(default)]
@@ -37,7 +38,7 @@ pub struct Spec {
     tools: bool,
     /// Run in software where there is no KVM. Slow; for trying it out.
     #[serde(default)]
-    pub emulate: bool,
+    emulate: bool,
 }
 
 impl Spec {

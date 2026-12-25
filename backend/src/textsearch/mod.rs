@@ -23,7 +23,9 @@
 pub mod extract;
 pub mod git;
 pub mod index;
+mod marks;
 
+pub(crate) use marks::Marks;
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
@@ -39,40 +41,43 @@ pub const MAX_HITS: usize = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Request {
-    pub q: String,
-    pub limit: usize,
+    q: String,
+    limit: usize,
 }
 
 /// A file in LosOS Cloud whose text matched.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct CloudHit {
     /// From the owner's root in LosOS Cloud, `/`-separated, no leading `/`.
-    pub path: String,
+    path: String,
     /// The text around the match, as alternating runs: even indices are
     /// plain text, odd ones are what matched. Always starts with a plain run,
     /// which may be empty.
-    pub snippet: Vec<String>,
+    snippet: Vec<String>,
 }
 
 /// A line on a repository's default branch that matched.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(owner, repo, path, snippet), build)]
 pub struct GitHit {
-    pub owner: String,
-    pub repo: String,
-    pub branch: String,
-    pub path: String,
-    pub line: u64,
+    owner: String,
+    repo: String,
+    branch: String,
+    path: String,
+    line: u64,
     /// Same shape as [`CloudHit::snippet`].
-    pub snippet: Vec<String>,
+    snippet: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, take(hits), new)]
 pub struct Answer<T> {
-    pub hits: Vec<T>,
+    hits: Vec<T>,
     /// True while the first pass over the files has not finished, so more
     /// may turn up later.
     #[serde(default)]
-    pub partial: bool,
+    partial: bool,
 }
 
 /// Check a query from the page: what is left after trimming, or why not.
@@ -84,38 +89,10 @@ pub(crate) fn validate_query(raw: &str) -> Result<String, String> {
     if q.chars().count() > MAX_QUERY_CHARS {
         return Err(format!("q is longer than {MAX_QUERY_CHARS} characters"));
     }
-    if terms(q).is_empty() {
+    if Marks::terms(q).is_empty() {
         return Err("q needs at least one letter or digit".into());
     }
     Ok(q.to_string())
-}
-
-/// The words a query searches for: split on whitespace, and only those with
-/// a letter or digit in them, since punctuation alone matches nothing useful.
-pub(crate) fn terms(q: &str) -> Vec<String> {
-    q.split_whitespace()
-        .filter(|w| w.chars().any(char::is_alphanumeric))
-        .take(MAX_TERMS)
-        .map(|w| w.chars().take(64).collect())
-        .collect()
-}
-
-/// Split a string marked with STX/ETX around each match (what the index
-/// writes) into alternating runs.
-pub(crate) fn split_marked(marked: &str) -> Vec<String> {
-    let mut runs = vec![String::new()];
-    for c in marked.chars() {
-        match c {
-            '\u{2}' if runs.len() % 2 == 1 => runs.push(String::new()),
-            '\u{3}' if runs.len() % 2 == 0 => runs.push(String::new()),
-            '\u{2}' | '\u{3}' => {}
-            c => runs.last_mut().expect("never empty").push(c),
-        }
-    }
-    if runs.len() > 1 && runs.last().is_some_and(String::is_empty) {
-        runs.pop();
-    }
-    runs
 }
 
 /// Mark every case-insensitive occurrence of `terms` in `text`, as
@@ -241,7 +218,7 @@ pub fn serve_one<T: Serialize>(
         .map_err(|e| e.to_string())
         .and_then(|r| validate_query(&r.q).map(|q| (q, r.limit)))
     {
-        Ok((q, limit)) => match answer(&terms(&q), limit.clamp(1, MAX_HITS)) {
+        Ok((q, limit)) => match answer(&Marks::terms(&q), limit.clamp(1, MAX_HITS)) {
             Ok(a) => serde_json::to_value(a)?,
             Err(e) => serde_json::json!({ "error": format!("{e:#}") }),
         },

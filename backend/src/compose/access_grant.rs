@@ -7,10 +7,11 @@ use rustix::fs::{fgetxattr, fsetxattr, XattrFlags};
 use rustix::io::Errno;
 
 /// The permission bits `perm` for the user `uid`, on a folder.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct AccessGrant {
-    pub uid: u32,
-    pub perm: u16,
+    uid: u32,
+    perm: u16,
 }
 
 impl AccessGrant {

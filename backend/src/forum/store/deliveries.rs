@@ -25,12 +25,7 @@ impl Store {
         let mut stmt =
             db.prepare("SELECT actor, inbox FROM followers WHERE author = ?1 ORDER BY created")?;
         let rows = stmt
-            .query_map([author], |r| {
-                Ok(Follower {
-                    actor: r.get(0)?,
-                    inbox: r.get(1)?,
-                })
-            })?
+            .query_map([author], |r| Ok(Follower::new(r.get(0)?, r.get(1)?)))?
             .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
@@ -60,13 +55,13 @@ impl Store {
         )?;
         let rows = stmt
             .query_map(params![Text::now(), limit.signed()], |r| {
-                Ok(Delivery {
-                    id: r.get(0)?,
-                    author: r.get(1)?,
-                    inbox: r.get(2)?,
-                    body: r.get(3)?,
-                    attempts: r.get(4)?,
-                })
+                Ok(Delivery::build()
+                    .id(r.get(0)?)
+                    .author(r.get(1)?)
+                    .inbox(r.get(2)?)
+                    .body(r.get(3)?)
+                    .attempts(r.get(4)?)
+                    .done())
             })?
             .collect::<losos_db::Result<_>>()?;
         Ok(rows)

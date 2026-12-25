@@ -8,14 +8,15 @@ use super::Bot;
 use crate::records::Permission;
 
 /// The setting as the pages show it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Setting {
-    pub enabled: bool,
+    enabled: bool,
     /// The box has a code model and LosOS Reviewer is on.
-    pub available: bool,
-    pub model: Option<String>,
+    available: bool,
+    model: Option<String>,
     /// What the person asking may do in the repository.
-    pub permission: Permission,
+    permission: Permission,
 }
 
 impl Setting {

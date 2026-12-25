@@ -13,7 +13,7 @@ impl Daemon {
         let answer = self.ask(&Request::nodes())?;
         for ghost in SwarmNode::ghosts(&SwarmNode::all_of(&answer)) {
             self.remove_node(&ghost)?;
-            tracing::info!("swarm: cleared a dead entry of {}", ghost.hostname);
+            tracing::info!("swarm: cleared a dead entry of {}", ghost.hostname());
         }
         for refused in SwarmNode::refused_joins(&answer, Utc::now()) {
             self.remove_node(&refused)?;
@@ -24,11 +24,11 @@ impl Daemon {
 
     /// Demote `node` when it is a manager, then remove it.
     fn remove_node(&self, node: &SwarmNode) -> anyhow::Result<()> {
-        if node.role == "manager" {
-            let current = self.ask(&Request::node(&node.id))?;
-            self.ask(&Request::set_role(&node.id, &current, "worker")?)?;
+        if *node.role() == "manager" {
+            let current = self.ask(&Request::node(node.id()))?;
+            self.ask(&Request::set_role(node.id(), &current, "worker")?)?;
         }
-        self.ask(&Request::remove_node(&node.id))?;
+        self.ask(&Request::remove_node(node.id()))?;
         Ok(())
     }
 }

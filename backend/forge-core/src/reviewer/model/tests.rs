@@ -5,13 +5,13 @@ use serde_json::json;
 use super::{Config, Reply, ReplyError, Unset};
 
 fn config() -> Config {
-    Config {
-        url: "http://127.0.0.1:11434".into(),
-        model: "qwen2.5-coder:1.5b".into(),
-        context: 12288,
-        curl: "curl".into(),
-        thinking: false,
-    }
+    Config::build()
+        .url("http://127.0.0.1:11434".into())
+        .model("qwen2.5-coder:1.5b".into())
+        .context(12288)
+        .curl("curl".into())
+        .thinking(false)
+        .done()
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn a_request_keeps_the_builders_context_and_asks_for_first_tokens_only_when_told
 fn chance_of(reply: &Reply, word: &str) -> f64 {
     let want = word.to_ascii_lowercase();
     reply
-        .first
+        .first()
         .iter()
         .filter(|(t, _)| t.trim().to_ascii_lowercase() == want)
         .map(|(_, p)| p)
@@ -56,7 +56,7 @@ fn a_reply_says_how_sure_the_model_was_of_its_first_word() {
     let reply = Reply::read(&doc).unwrap();
     assert!((chance_of(&reply, "yes") - 0.7).abs() < 1e-9);
     assert!((chance_of(&reply, "NO") - 0.3).abs() < 1e-9);
-    assert_eq!(reply.prompt_tokens, 40);
+    assert_eq!(reply.prompt_tokens(), 40);
     assert!(Reply::read(&json!({ "error": "model not found" })).is_err());
 }
 
@@ -102,16 +102,13 @@ fn the_model_is_on_loopback_or_there_is_none() {
         ("LOSOS_AI_THINKING", " 1 "),
     ];
     let full = read(&all).unwrap();
-    assert_eq!((full.context, full.thinking), (4096, true));
-    assert_eq!(full.curl, "/bin/curl");
+    assert_eq!((full.context(), full.thinking()), (4096, true));
+    assert_eq!(*full.curl(), "/bin/curl");
 }
 
 #[test]
 fn a_model_without_a_tag_is_the_latest() {
-    let named = |model: &str| Config {
-        model: model.into(),
-        ..config()
-    };
+    let named = |model: &str| config().with_model(model.into());
     let tags = json!({ "models": [{ "name": "one:latest" }, { "name": "two:7b" }] });
     assert!(named("one").is_in(&tags));
     assert!(named("two:7b").is_in(&tags));

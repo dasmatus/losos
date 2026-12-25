@@ -49,16 +49,17 @@ type Answer = Result<HttpResponse, Fail>;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How this box reaches other homeservers.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(get(own), build)]
 pub struct MatrixConfig {
     /// Take a certificate nothing vouches for, and keep its key.
-    pub self_signed: bool,
+    self_signed: bool,
     /// Where to reach a server instead of finding it (`name` to a base URL
     /// such as `http://127.0.0.1:8448`), for tests.
-    pub urls: HashMap<String, String>,
+    urls: HashMap<String, String>,
     /// This box's own chat server name: its people sign in with LosOS
     /// Login, never through it.
-    pub own: Option<String>,
+    own: Option<String>,
 }
 
 /// Ask `server` whose OpenID token `token` is, and return the user ID,
@@ -99,7 +100,7 @@ fn get(
 ) -> Result<(u16, Value), AskError> {
     let unreachable = || AskError::Unreachable(server.to_string());
     let to = Exchange::parse(url).ok_or_else(unreachable)?;
-    let addr = (to.host, to.port)
+    let addr = (to.host(), to.port())
         .to_socket_addrs()
         .map_err(|_| unreachable())?
         .next()
@@ -115,11 +116,11 @@ fn get(
         .map_err(|_| unreachable())?;
     let request = to.request();
     let mut raw = Vec::new();
-    if to.tls {
+    if to.tls() {
         let seen = Arc::new(Mutex::new(None));
         let tls_config =
             client_config(config.self_signed, seen.clone()).map_err(|_| unreachable())?;
-        let name = TlsName::try_from(to.host.to_string()).map_err(|_| unreachable())?;
+        let name = TlsName::try_from(to.host().to_string()).map_err(|_| unreachable())?;
         let conn =
             rustls::ClientConnection::new(Arc::new(tls_config), name).map_err(|_| unreachable())?;
         let mut stream = rustls::StreamOwned::new(conn, tcp);
@@ -280,13 +281,13 @@ async fn session(req: HttpRequest, body: web::Json<NewSession>, state: web::Data
     if c.user().is_some_and(|u| !u.is_remote()) {
         return Err(Fail::bad("You are signed in to this box already."));
     }
-    let server = body.server(state.config.matrix.own.as_deref())?;
+    let server = body.server(state.config().matrix.own.as_deref())?;
     let display = body.shown_name();
-    let token = body.access_token.clone();
+    let token = body.access_token().clone();
     let state2 = state.clone();
     let server2 = server.clone();
     let asked =
-        web::block(move || whose_token(&state2.store, &state2.config.matrix, &server2, &token))
+        web::block(move || whose_token(state2.store(), &state2.config().matrix, &server2, &token))
             .await
             .map_err(|_| {
                 Fail::new(
@@ -304,32 +305,19 @@ async fn session(req: HttpRequest, body: web::Json<NewSession>, state: web::Data
             ))
         }
     };
-    let user = state.store.ensure_remote_user(&id, &display)?;
+    let user = state.store().ensure_remote_user(&id, &display)?;
     let name = format!("Signed in from {server} {}", super::now());
     let (_, value) = state
-        .store
-        .create_token(user.id, &name, &Scopes::of_a_guest())?;
+        .store()
+        .create_token(user.id(), &name, &Scopes::of_a_guest())?;
     tracing::info!(person = %id, "a person from another box signed in");
     Ok(HttpResponse::Created().json(json!({
         "token": value,
-        "login": user.login,
+        "login": user.login(),
         "matrix_id": id,
-        "full_name": user.full_name,
+        "full_name": user.full_name(),
     })))
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_server_keeps_the_key_it_first_answered_with() {
-        let store = Store::in_memory().unwrap();
-        keep_key(&store, "kitchenbox.local", "k1").unwrap();
-        keep_key(&store, "KITCHENBOX.local", "k1").unwrap();
-        assert!(matches!(
-            keep_key(&store, "kitchenbox.local", "k2"),
-            Err(AskError::KeyChanged(_))
-        ));
-    }
-}
+mod tests;

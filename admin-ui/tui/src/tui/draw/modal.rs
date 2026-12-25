@@ -97,10 +97,10 @@ impl Painter<'_> {
             )])),
             Modal::Confirm { spec, .. } => {
                 lines.push(Painter::card(vec![
-                    Span::new(spec.title.clone(), C::Ink).bold()
+                    Span::new(spec.title().clone(), C::Ink).bold()
                 ]));
                 lines.push(Painter::card(vec![]));
-                for paragraph in &spec.body {
+                for paragraph in spec.body() {
                     for text in wrap(paragraph, width.saturating_sub(4) as usize) {
                         lines.push(Painter::card(vec![Span::new(text, C::Muted)]));
                     }
@@ -108,9 +108,9 @@ impl Painter<'_> {
                 }
                 lines.push(Painter::card(vec![
                     Span::new(" Enter ", C::Ground).on(C::Accent).bold(),
-                    Span::new(format!(" {}    ", spec.confirm), C::Ink),
+                    Span::new(format!(" {}    ", spec.confirm()), C::Ink),
                     Span::new(" Esc ", C::Ink).on(C::Sunk).bold(),
-                    Span::new(format!(" {}", spec.cancel), C::Muted),
+                    Span::new(format!(" {}", spec.cancel()), C::Muted),
                 ]));
             }
             Modal::Edit {

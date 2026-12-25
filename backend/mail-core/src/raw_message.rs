@@ -6,20 +6,21 @@ use core::fmt::Write as _;
 use crate::{Address, Encoded, PgpBody};
 
 /// The headers and the message ids the message needs besides the body.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Envelope<'a> {
-    pub from: &'a Address,
-    pub to: &'a [String],
-    pub cc: &'a [String],
-    pub subject: &'a str,
+    from: &'a Address,
+    to: &'a [String],
+    cc: &'a [String],
+    subject: &'a str,
     /// RFC 5322 date, e.g. `Thu, 22 Oct 2026 10:00:00 +0000`.
-    pub date: &'a str,
+    date: &'a str,
     /// `<...@domain>`.
-    pub message_id: &'a str,
-    pub in_reply_to: &'a [String],
-    pub references: &'a [String],
+    message_id: &'a str,
+    in_reply_to: &'a [String],
+    references: &'a [String],
     /// The `Autocrypt:` header's folded value.
-    pub autocrypt: Option<&'a str>,
+    autocrypt: Option<&'a str>,
 }
 
 impl Envelope<'_> {
@@ -49,7 +50,7 @@ impl Envelope<'_> {
 
     fn headers(&self) -> String {
         let mut out = String::new();
-        let from = Address::mailbox(self.from.name.as_deref(), &self.from.email);
+        let from = Address::mailbox(self.from.name().as_deref(), self.from.email());
         let _ = write!(out, "From: {from}\r\n");
         let _ = write!(out, "To: {}\r\n", self.to.join(", "));
         if !self.cc.is_empty() {

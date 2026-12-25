@@ -6,16 +6,17 @@ use alloc::vec::Vec;
 use super::FileKind;
 
 /// One file of a whole `git diff`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(head))]
 pub struct File {
     /// The path in the head; `None` for a deleted file.
-    pub path: Option<String>,
+    path: Option<String>,
     /// Git said "Binary files ... differ".
-    pub binary: bool,
+    binary: bool,
     /// Its text from the first `@@` on.
-    pub patch: String,
+    patch: String,
     /// The whole file in the head, when the caller read it.
-    pub head: Option<String>,
+    head: Option<String>,
 }
 
 impl File {

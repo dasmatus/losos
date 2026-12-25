@@ -9,11 +9,12 @@ use crate::fields::Fields;
 use crate::{Answers, Limit, Refused, Summary};
 
 /// A page of a mailbox.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get(messages, total), take(messages))]
 pub struct Page {
-    pub messages: Vec<Summary>,
-    pub position: usize,
-    pub total: Option<u64>,
+    messages: Vec<Summary>,
+    position: usize,
+    total: Option<u64>,
 }
 
 impl Page {
@@ -48,16 +49,16 @@ impl Page {
     /// # Errors
     /// When the server refused, or answered something else.
     pub fn read(resp: &Value, position: usize) -> Result<Page, Refused> {
-        let query = Answers(resp).of("Email/query", "q")?;
-        let order: Vec<&str> = Fields(query)
+        let query = Answers::new(resp).of("Email/query", "q")?;
+        let order: Vec<&str> = Fields::new(query)
             .list("ids")
             .map_or_default(|a| a.iter().filter_map(Value::as_str).collect());
-        let got: BTreeMap<String, Summary> = Fields(Answers(resp).of("Email/get", "g")?)
+        let got: BTreeMap<String, Summary> = Fields::new(Answers::new(resp).of("Email/get", "g")?)
             .list("list")
             .map_or_default(|a| {
                 a.iter()
                     .filter_map(Summary::read)
-                    .map(|s| (s.id.clone(), s))
+                    .map(|s| (s.id().clone(), s))
                     .collect()
             });
         Ok(Page {
@@ -67,7 +68,7 @@ impl Page {
                 .filter_map(|id| got.get(*id).cloned())
                 .collect(),
             position,
-            total: Fields(query).number("total"),
+            total: Fields::new(query).number("total"),
         })
     }
 }

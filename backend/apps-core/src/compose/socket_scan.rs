@@ -88,7 +88,9 @@ impl AddressName {
 }
 
 /// A whole Compose document, scanned for a way to a container engine.
-pub struct SocketScan<'a>(pub &'a Value);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct SocketScan<'a>(&'a Value);
 
 impl SocketScan<'_> {
     /// Refuse a document that names an engine's socket, run folder or daemon

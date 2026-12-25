@@ -5,34 +5,31 @@ use super::{FakeCommit, FakeLosos, GrowEffect, Overrides, State};
 impl FakeLosos {
     /// The apps' settings of a fresh fake: a hundred ports, nothing built in.
     pub(crate) fn first_apps() -> crate::apps::Config {
-        crate::apps::Config {
-            ports: (30000, 30099),
-            builtin: Vec::new(),
-        }
+        crate::apps::Config::new((30000, 30099), Vec::new())
     }
 
     /// The one official edge a fresh fake finds on its network.
     pub(crate) fn first_edge() -> crate::edge::EdgeStatus {
         let mut status = crate::edge::EdgeStatus::found(
-            vec![crate::edge::Edge {
-                name: "edge".to_string(),
-                url: "http://edge.local:8443".to_string(),
-                source: crate::edge::Source::Lan,
-                official: true,
-                gateway: None,
-                tunnel: Some("edge.local:2333".to_string()),
-                on_network: true,
-                tier: crate::edge::Tier::Tertiary,
-                cluster: None,
-                member: None,
-                official_cluster: None,
-                latency_ms: None,
-                version: None,
-            }],
+            vec![crate::edge::Edge::build()
+                .name("edge".to_string())
+                .url("http://edge.local:8443".to_string())
+                .source(crate::edge::Source::Lan)
+                .official(true)
+                .gateway(None)
+                .tunnel(Some("edge.local:2333".to_string()))
+                .on_network(true)
+                .tier(crate::edge::Tier::Tertiary)
+                .cluster(None)
+                .member(None)
+                .official_cluster(None)
+                .latency_ms(None)
+                .version(None)
+                .done()],
             true,
             None,
         );
-        status.checked_at = Some(1);
+        status.set_checked_at(Some(1));
         status
     }
 
@@ -71,7 +68,7 @@ impl FakeLosos {
             escrow_seed: Some([7u8; 32]),
             public_names: None,
             public_tls: crate::edge::PublicTls::default(),
-            relay_pass: None,
+            relay_passes: Vec::new(),
             edge: Self::first_edge(),
             quirks: Self::no_quirks(),
             preferred_url: None,
@@ -87,11 +84,11 @@ impl FakeLosos {
             options_doc: None,
             repo: None,
             branch: "main".to_string(),
-            commits: vec![FakeCommit {
-                sha: Self::sha(0),
-                subject: "losos install".to_string(),
-                body: String::new(),
-            }],
+            commits: vec![FakeCommit::build()
+                .sha(Self::sha(0))
+                .subject("losos install".to_string())
+                .body(String::new())
+                .done()],
             remote_commits: Vec::new(),
             remote_overrides: None,
             remote_changes: Vec::new(),

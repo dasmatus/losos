@@ -23,6 +23,10 @@
 //! Everything here is a pure function over [`Taps`]; `crate::market::Market`
 //! keeps it in the market's ledger and moves the money.
 
+mod due;
+mod reasons;
+
+pub use due::MeterDue;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -91,110 +95,124 @@ pub enum EndReason {
     GroupFailed,
 }
 
-impl EndReason {
-    #[must_use]
-    pub const fn message(self) -> &'static str {
-        match self {
-            Self::Buyer => "You stopped it.",
-            Self::GroupLeft => {
-                "A box that ran this model left its group. Start the model again to use another group."
-            }
-            Self::TapClosed => "The wallet closed one of its taps.",
-            Self::GroupFailed => {
-                "The boxes picked for this model could not run it. Start it again to use other boxes."
-            }
-        }
-    }
-}
-
 /// One buyer's pay-as-you-go use of one model on one network.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        buyer,
+        model,
+        group,
+        network,
+        wallet,
+        spend_per_hour,
+        taps,
+        created_at,
+        requests,
+        tokens_in,
+        tokens_out,
+        billed_e6
+    ),
+    copy(state, reason),
+    edit(state, created_at, opened_at)
+)]
 pub struct Meter {
-    pub id: String,
+    id: String,
     /// The buyer's appliance id.
-    pub buyer: String,
-    pub model: String,
+    buyer: String,
+    model: String,
     /// The group of boxes the model runs on for this meter.
-    pub group: String,
-    pub network: String,
+    group: String,
+    network: String,
     /// The wallet that opened the taps, once the edge has seen them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wallet: Option<String>,
+    wallet: Option<String>,
     /// What the buyer allowed per hour, base units, over all its taps.
-    pub spend_per_hour: u64,
-    pub taps: Vec<String>,
-    pub state: MeterState,
+    spend_per_hour: u64,
+    taps: Vec<String>,
+    state: MeterState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<EndReason>,
-    pub created_at: u64,
+    reason: Option<EndReason>,
+    created_at: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub opened_at: Option<u64>,
+    opened_at: Option<u64>,
     #[serde(default)]
-    pub requests: u64,
+    requests: u64,
     #[serde(default)]
-    pub tokens_in: u64,
+    tokens_in: u64,
     #[serde(default)]
-    pub tokens_out: u64,
+    tokens_out: u64,
     /// Billed in all, millionths of a base unit.
     #[serde(default)]
-    pub billed_e6: u64,
+    billed_e6: u64,
 }
 
 /// A transaction the edge sent for a tap and is following.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(amount, at), edit(at), build)]
 pub struct Sent {
     /// What a settle bills, base units. Zero for a close.
-    pub amount: u64,
-    pub tx: String,
-    pub sent_at: u64,
+    amount: u64,
+    tx: String,
+    #[serde(rename = "sent_at")]
+    at: u64,
 }
 
 /// One seller's tap, as the edge keeps it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id, meter, network, payee, rate, opened, settled_at, closed_at, accrued_e6, paid, settle,
+        close, done
+    ),
+    set(settled_at, settle, close, done),
+    edit(closed_at, settle, close)
+)]
 pub struct Tap {
-    pub id: String,
-    pub meter: String,
-    pub buyer: String,
-    pub seller: String,
-    pub network: String,
+    id: String,
+    meter: String,
+    buyer: String,
+    seller: String,
+    network: String,
     /// The seller's payout address the tap pays, as the quote named it.
-    pub payee: String,
+    payee: String,
     /// The seller's share of every request, in millionths.
-    pub share_ppm: u32,
+    share_ppm: u32,
     /// The most the escrow lets the edge bill per hour, base units.
-    pub rate: u64,
-    pub fee_bps: u32,
+    rate: u64,
+    fee_bps: u32,
     /// The escrow has the tap.
     #[serde(default)]
-    pub opened: bool,
+    opened: bool,
     /// The escrow's `settledAt`: billing time starts from here.
     #[serde(default)]
-    pub settled_at: u64,
+    settled_at: u64,
     /// The escrow's `closedAt`, once closed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub closed_at: Option<u64>,
+    closed_at: Option<u64>,
     /// Used and not yet settled, millionths of a base unit.
     #[serde(default)]
-    pub accrued_e6: u64,
+    accrued_e6: u64,
     /// Settled in all, base units, fee included.
     #[serde(default)]
-    pub paid: u64,
+    paid: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub settle: Option<Sent>,
+    settle: Option<Sent>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub close: Option<Sent>,
+    close: Option<Sent>,
     /// The tap is finished: closed and settled to its close.
     #[serde(default)]
-    pub done: bool,
+    done: bool,
 }
 
 /// The pay-as-you-go part of a market ledger.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit, take(meters))]
 pub struct Taps {
     #[serde(default)]
-    pub meters: BTreeMap<String, Meter>,
+    meters: BTreeMap<String, Meter>,
     #[serde(default)]
-    pub taps: BTreeMap<String, Tap>,
+    taps: BTreeMap<String, Tap>,
 }
 
 impl Taps {
@@ -205,35 +223,44 @@ impl Taps {
 }
 
 /// A tap as the escrow records it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(rate, fee_bps, settled_at, closed_at),
+    copy(buyer, seller),
+    set(buyer, seller, settled_at, closed_at),
+    edit(rate, settled_at, closed_at),
+    build
+)]
 pub struct ChainTap {
     /// The buyer's wallet, `0x` lowercase on EVM or base58 on Solana.
-    pub buyer: [u8; 32],
-    pub seller: [u8; 32],
-    pub rate: u64,
-    pub fee_bps: u32,
-    pub settled_at: u64,
-    pub closed_at: Option<u64>,
+    buyer: [u8; 32],
+    seller: [u8; 32],
+    rate: u64,
+    fee_bps: u32,
+    settled_at: u64,
+    closed_at: Option<u64>,
 }
 
 /// What the escrow holds for one wallet, read from the chain.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(balance), build)]
 #[serde(rename_all = "camelCase")]
 pub struct WalletView {
     /// Base units.
-    pub balance: u64,
+    balance: u64,
     /// What the wallet asked to withdraw.
-    pub asked: u64,
+    asked: u64,
     /// When it may take it, unix seconds; zero without an ask.
-    pub not_before: u64,
+    not_before: u64,
 }
 
 /// One member of a quote: a seller, what they lend, and where they are paid.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Payee {
-    pub seller: String,
-    pub mib: u64,
-    pub address: String,
+    seller: String,
+    mib: u64,
+    address: String,
 }
 
 /// Why a request is not served.
@@ -245,21 +272,6 @@ pub enum Refusal {
     Rate,
     /// The meter is not open.
     Closed,
-}
-
-impl Refusal {
-    #[must_use]
-    pub const fn message(self) -> &'static str {
-        match self {
-            Self::Balance => {
-                "the balance cannot cover this request; top it up, or ask for fewer tokens"
-            }
-            Self::Rate => {
-                "this model has used what you allowed per hour; wait a little, or allow more"
-            }
-            Self::Closed => "this model is not running for you; start it again",
-        }
-    }
 }
 
 /// Split a million parts between the payees by the memory they lend. The
@@ -291,16 +303,17 @@ pub fn rate_for(spend_per_hour: u64, share_ppm: u32) -> u64 {
 }
 
 /// What a quote asks for.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct QuoteSpec<'a> {
-    pub buyer: &'a str,
-    pub model: &'a str,
-    pub group: &'a str,
-    pub network: &'a str,
-    pub spend_per_hour: u64,
-    pub fee_bps: u32,
-    pub payees: &'a [Payee],
-    pub now: u64,
+    buyer: &'a str,
+    model: &'a str,
+    group: &'a str,
+    network: &'a str,
+    spend_per_hour: u64,
+    fee_bps: u32,
+    payees: &'a [Payee],
+    now: u64,
 }
 
 /// Write down a meter and its taps, waiting for the wallet. `ids` makes one
@@ -442,7 +455,7 @@ pub fn confirm(
 pub fn tap_room(tap: &Tap, now: u64) -> u64 {
     let (since, owed) = match &tap.settle {
         Some(s) => (
-            s.sent_at.max(tap.settled_at),
+            s.at.max(tap.settled_at),
             tap.accrued_e6.saturating_sub(s.amount.saturating_mul(E6)),
         ),
         None => (tap.settled_at, tap.accrued_e6),
@@ -560,65 +573,11 @@ pub fn bill(state: &mut Taps, meter_id: &str, cost: u64, tokens_in: u64, tokens_
 }
 
 /// A settle the edge should send now: the tap and what it bills, base units.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Due {
-    pub tap: String,
-    pub amount: u64,
-}
-
-/// Taps worth settling now. `every` is the network's cadence, `at` the
-/// amount that settles at once (zero for any amount); a closed tap, a meter
-/// that is ending and a wallet that asked to withdraw settle at once.
-/// Nothing is ever billed past what the wallet holds.
-#[must_use]
-pub fn due(
-    state: &Taps,
-    now: u64,
-    network: &str,
-    every: u64,
-    at: u64,
-    views: &BTreeMap<String, WalletView>,
-) -> Vec<Due> {
-    let mut out = Vec::new();
-    let mut spent: BTreeMap<&str, u64> = BTreeMap::new();
-    for tap in state.taps.values() {
-        if tap.network != network || !tap.opened || tap.done || tap.settle.is_some() {
-            continue;
-        }
-        let Some(meter) = state.meters.get(&tap.meter) else {
-            continue;
-        };
-        let Some(wallet) = meter.wallet.as_deref() else {
-            continue;
-        };
-        let amount = tap.accrued_e6 / E6;
-        if amount == 0 {
-            continue;
-        }
-        let view = views.get(wallet).copied().unwrap_or_default();
-        let urgent = tap.closed_at.is_some() || meter.state != MeterState::Open || view.asked > 0;
-        let old = now.saturating_sub(tap.settled_at) >= every;
-        if !(urgent || old || (at > 0 && amount >= at)) {
-            continue;
-        }
-        // The escrow's cap, with the edge's own margin.
-        let end = tap.closed_at.unwrap_or(now).min(now);
-        let elapsed = end.saturating_sub(tap.settled_at).min(MAX_ACCRUAL_SECS);
-        let cap =
-            u64::try_from(u128::from(tap.rate) * u128::from(elapsed) / 3600).unwrap_or(u64::MAX);
-        let used = spent.entry(wallet).or_default();
-        let left = view.balance.saturating_sub(*used);
-        let amount = amount.min(cap).min(left);
-        if amount == 0 {
-            continue;
-        }
-        *used += amount;
-        out.push(Due {
-            tap: tap.id.clone(),
-            amount,
-        });
-    }
-    out
+    tap: String,
+    amount: u64,
 }
 
 /// A settle of `amount` landed: the escrow now says the tap was settled to

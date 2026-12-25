@@ -5,7 +5,7 @@ fn a_call_round_trips_both_ways() {
     let n1 = fresh_nonce();
     let w = world();
     let server = w.host.as_seeded().unwrap();
-    let sealed = seal_request(&w.owner, &server, &request(&w, 1000, &n1)).unwrap();
+    let sealed = Seal::seal_request(&w.owner, &server, &request(&w, 1000, &n1)).unwrap();
     let opened = open(
         &w.host,
         &w.ring,
@@ -14,10 +14,10 @@ fn a_call_round_trips_both_ways() {
         1000,
     )
     .unwrap();
-    assert_eq!(opened.signer.fingerprint, w.owner.fingerprint());
+    assert_eq!(*opened.signer.fingerprint(), w.owner.fingerprint());
     assert_eq!(opened.request.path, "/api/state");
 
-    let answer = seal(
+    let answer = Seal::seal(
         &w.host,
         &opened.signer,
         &n1,
@@ -36,7 +36,7 @@ fn a_key_that_was_not_seeded_is_refused() {
     let n1 = fresh_nonce();
     let w = world();
     let server = w.host.as_seeded().unwrap();
-    let sealed = seal_request(&w.stranger, &server, &request(&w, 1000, &n1)).unwrap();
+    let sealed = Seal::seal_request(&w.stranger, &server, &request(&w, 1000, &n1)).unwrap();
     let got = open(
         &w.host,
         &w.ring,
@@ -52,7 +52,7 @@ fn a_message_for_another_server_is_refused() {
     let n1 = fresh_nonce();
     let w = world();
     let other = HostKey::generate("other box").unwrap().as_seeded().unwrap();
-    let sealed = seal_request(&w.owner, &other, &request(&w, 1000, &n1)).unwrap();
+    let sealed = Seal::seal_request(&w.owner, &other, &request(&w, 1000, &n1)).unwrap();
     let got = open(
         &w.host,
         &w.ring,
@@ -74,7 +74,7 @@ fn a_request_naming_another_host_fingerprint_is_refused() {
     let server = w.host.as_seeded().unwrap();
     let mut req = request(&w, 1000, &n1);
     req.host = w.stranger.fingerprint().to_string();
-    let sealed = seal_request(&w.owner, &server, &req).unwrap();
+    let sealed = Seal::seal_request(&w.owner, &server, &req).unwrap();
     let got = open(
         &w.host,
         &w.ring,
@@ -92,7 +92,7 @@ fn stale_and_replayed_requests_are_refused() {
     let w = world();
     let server = w.host.as_seeded().unwrap();
     let replay = Replay::default();
-    let sealed = seal_request(&w.owner, &server, &request(&w, 1000, &n1)).unwrap();
+    let sealed = Seal::seal_request(&w.owner, &server, &request(&w, 1000, &n1)).unwrap();
     assert_eq!(
         open(
             &w.host,
@@ -110,7 +110,7 @@ fn stale_and_replayed_requests_are_refused() {
         Refusal::Replayed
     );
     // Another nonce is another request.
-    let fresh = seal_request(&w.owner, &server, &request(&w, 1000, &n2)).unwrap();
+    let fresh = Seal::seal_request(&w.owner, &server, &request(&w, 1000, &n2)).unwrap();
     assert!(open(&w.host, &w.ring, fresh.as_bytes(), &replay, 1001).is_ok());
 }
 
@@ -119,7 +119,7 @@ fn an_answer_signed_by_another_key_is_refused() {
     let n1 = fresh_nonce();
     let w = world();
     let owner = w.ring.get(w.owner.fingerprint()).unwrap().clone();
-    let forged = seal(&w.stranger, &owner, &n1, 200, serde_json::Value::Null).unwrap();
+    let forged = Seal::seal(&w.stranger, &owner, &n1, 200, serde_json::Value::Null).unwrap();
     let server = w.host.as_seeded().unwrap();
     assert!(open_answer(&w.owner, &server, forged.as_bytes()).is_err());
 }
@@ -128,7 +128,8 @@ fn an_answer_signed_by_another_key_is_refused() {
 fn a_bad_nonce_is_malformed() {
     let w = world();
     let server = w.host.as_seeded().unwrap();
-    let sealed = seal_request(&w.owner, &server, &request(&w, 1000, &fresh_nonce()[..5])).unwrap();
+    let sealed =
+        Seal::seal_request(&w.owner, &server, &request(&w, 1000, &fresh_nonce()[..5])).unwrap();
     let got = open(
         &w.host,
         &w.ring,

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Deserializer};
 
 /// One field of a change, as the request gave it.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Patch<T> {
     /// Absent: the field stays as it is.
     #[default]
@@ -31,8 +31,15 @@ impl<T> Patch<T> {
     }
 }
 
+impl<T> From<Option<T>> for Patch<T> {
+    /// A field that is written: with the value, or emptied.
+    fn from(value: Option<T>) -> Self {
+        value.map_or(Patch::Clear, Patch::Set)
+    }
+}
+
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Patch<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(Option::<T>::deserialize(deserializer)?.map_or(Patch::Clear, Patch::Set))
+        Ok(Option::<T>::deserialize(deserializer)?.into())
     }
 }

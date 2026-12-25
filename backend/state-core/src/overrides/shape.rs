@@ -126,13 +126,15 @@ impl Statement<'_> {
                 .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
         matches!(value, "true" | "false" | "null")
             || number
-            || Literal(value).string().is_some()
-            || Literal(value).string_list().is_some()
+            || Literal::new(value).string().is_some()
+            || Literal::new(value).string_list().is_some()
     }
 }
 
 /// An `overrides.nix` body on its way to the file.
-pub struct Body<'a>(pub &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Body<'a>(&'a str);
 
 impl Body<'_> {
     /// Check that the body is only `losos.<key> = <literal>;` statements in
@@ -151,7 +153,7 @@ impl Body<'_> {
             .strip_prefix('{')
             .and_then(|s| s.strip_suffix('}'))
             .ok_or(ShapeError::Module)?;
-        let mut parts = Line(inner).split_statements();
+        let mut parts = Line::new(inner).split_statements();
         // The text after the last `;` must be empty: every statement ends in one.
         if !parts.pop().unwrap_or_default().trim().is_empty() {
             return Err(ShapeError::Statement);

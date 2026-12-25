@@ -71,13 +71,13 @@ impl Allowance {
     /// Whether `document` stays within it.
     pub(crate) fn covers(self, document: &ExecutableDocument, variables: &Variables) -> bool {
         let size = Size::of(document, variables);
-        if size.argued > self.argued {
+        if size.argued() > self.argued {
             return false;
         }
-        if !size.introspects {
-            return size.fields <= self.fields;
+        if !size.introspects() {
+            return size.fields() <= self.fields;
         }
-        self.introspection && size.lists <= 1 && size.fields <= Most::SchemaFields as usize
+        self.introspection && size.lists() <= 1 && size.fields() <= Most::SchemaFields as usize
     }
 }
 

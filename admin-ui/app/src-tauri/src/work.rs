@@ -11,12 +11,13 @@ use crate::window::Window;
 use crate::{Failure, Start};
 
 /// One visit to a box, with the `losos` that works for it.
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(get, build)]
 pub(crate) struct Work {
-    pub(crate) window: WebviewWindow,
-    pub(crate) program: Program,
-    pub(crate) place: Place,
-    pub(crate) visit: u64,
+    window: WebviewWindow,
+    program: Program,
+    place: Place,
+    visit: u64,
 }
 
 impl Work {
@@ -31,16 +32,12 @@ impl Work {
                     name,
                     installed,
                     can_install: true,
-                } => Some(Tool {
-                    id,
-                    name,
-                    installed,
-                }),
+                } => Some(Tool::build().id(id).name(name).installed(installed).done()),
                 _ => None,
             })
             .collect::<Vec<_>>();
         self.desk()
-            .change(self.visit, |view| view.tools.clone_from(&found));
+            .change(self.visit, |view| view.tools_mut().clone_from(&found));
         Ok(found)
     }
 
@@ -48,16 +45,17 @@ impl Work {
     pub(crate) fn set_up(&self, parts: &[Part], tools: &[String]) {
         for part in parts {
             self.mark(*part, Stage::Running, None);
-            match self.drive(&Work::command(*part, tools, &self.place.url)) {
+            match self.drive(&Work::command(*part, tools, self.place.url())) {
                 Ok(events) => self.mark(*part, Stage::Done, Work::outcome(&events).as_deref()),
                 Err(refused) => {
-                    let said = [Some(refused.message), refused.help];
+                    let said = [Some(refused.message().as_str()), refused.help().as_deref()];
                     let said = said.into_iter().flatten().collect::<Vec<_>>().join(" ");
                     self.mark(*part, Stage::Failed, Some(&said));
                 }
             }
         }
-        self.desk().change(self.visit, |view| view.running = false);
+        self.desk()
+            .change(self.visit, |view| view.set_running(false));
         self.home();
     }
 
@@ -84,12 +82,16 @@ impl Work {
 
     fn mark(&self, part: Part, stage: Stage, detail: Option<&str>) {
         self.desk().change(self.visit, |view| {
-            for step in view.steps.iter_mut().filter(|step| step.part == part) {
-                *step = Step {
-                    part,
-                    stage,
-                    detail: detail.map(str::to_string),
-                };
+            for step in view
+                .steps_mut()
+                .iter_mut()
+                .filter(|step| step.part() == part)
+            {
+                *step = Step::build()
+                    .part(part)
+                    .stage(stage)
+                    .detail(detail.map(str::to_string))
+                    .done();
             }
         });
     }
@@ -118,11 +120,13 @@ impl Work {
                     message,
                     help,
                 } => {
-                    refused = Some(Failure {
-                        code: code.clone(),
-                        message: message.clone(),
-                        help: help.clone(),
-                    });
+                    refused = Some(
+                        Failure::build()
+                            .code(code.clone())
+                            .message(message.clone())
+                            .help(help.clone())
+                            .done(),
+                    );
                 }
                 _ => {}
             }
@@ -135,8 +139,8 @@ impl Work {
     /// Open the page that allows a sign-in, on the box itself only; the app
     /// approves its own `code` there (`approval`).
     fn approve(&self, link: &str, code: &str) -> Result<(), Failure> {
-        if Work::parse(link)?.origin() != Work::parse(&self.place.url)?.origin() {
-            let said = losos::tr!("tui.app.elsewhere", url = &self.place.url);
+        if Work::parse(link)?.origin() != Work::parse(self.place.url())?.origin() {
+            let said = losos::tr!("tui.app.elsewhere", url = self.place.url());
             return Err(Failure::new("losos::app::elsewhere", said));
         }
         Open::navigate(&self.window, link)?;
@@ -150,7 +154,7 @@ impl Work {
     pub(crate) fn home(&self) {
         let _ = Window::title(&self.window, "LosOS");
         let here = self.window.url().ok();
-        let waiting = here.is_some_and(|at| Work::at_login(&at, &self.place.url));
+        let waiting = here.is_some_and(|at| Work::at_login(&at, self.place.url()));
         if waiting && self.desk().change(self.visit, |_| {}) {
             Start::open(self.window.app_handle());
         }

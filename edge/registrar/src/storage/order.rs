@@ -20,14 +20,15 @@ pub enum Stage {
 
 /// Rides on [`crate::market::Order`] as `storage`. An order from before
 /// storage ran on the Swarm has none, so it is made anew or paid back.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(answered), copy(berth), set(stage, answered), build)]
 pub struct StorageOrder {
-    pub berth: Berth,
-    pub stage: Stage,
+    berth: Berth,
+    stage: Stage,
     /// The server has answered through the box's tunnel. Swarm takes a
     /// service that can never start, so only this earns the seller anything.
     #[serde(default)]
-    pub answered: bool,
+    answered: bool,
 }
 
 impl StorageOrder {

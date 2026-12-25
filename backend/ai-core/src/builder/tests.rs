@@ -36,20 +36,20 @@ impl Given {
     }
 
     fn config() -> Config {
-        Config {
-            url: "http://127.0.0.1:11434".into(),
-            model: Config::default_model().into(),
-            context: 8192,
-            try_wait: core::time::Duration::from_secs(1),
-        }
+        Config::build()
+            .url("http://127.0.0.1:11434".into())
+            .model(Config::default_model().into())
+            .context(8192)
+            .try_wait(core::time::Duration::from_secs(1))
+            .done()
     }
 
     fn streamed(text: &str) -> Streamed {
-        Streamed {
-            text: text.into(),
-            at_limit: false,
-            looped: false,
-        }
+        Streamed::build()
+            .text(text.into())
+            .at_limit(false)
+            .looped(false)
+            .done()
     }
 
     /// One line of what Ollama streams.

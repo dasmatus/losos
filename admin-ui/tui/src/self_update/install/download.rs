@@ -64,13 +64,13 @@ impl Download {
         release: &Release,
         machine: &Machine,
     ) -> Result<Vec<u8>, Problem> {
-        let assets = release.match_assets(&machine.os, &machine.arch)?;
-        let checksum = Download::download_text(agent, &assets.sha256_url)?;
-        if let Some(key) = &machine.key {
+        let assets = release.match_assets(machine.os(), machine.arch())?;
+        let checksum = Download::download_text(agent, assets.sha256_url())?;
+        if let Some(key) = machine.key() {
             Download::signed(agent, &assets, &checksum, key)?;
         }
         let expected = Release::parse_sha256(&checksum)?;
-        let bytes = Download::download_bytes(agent, &assets.binary_url)?;
+        let bytes = Download::download_bytes(agent, assets.binary_url())?;
         Install::verify_sha256(&bytes, &expected)?;
         Ok(bytes)
     }
@@ -84,11 +84,11 @@ impl Download {
         key: &ReleaseKey,
     ) -> Result<(), Problem> {
         let url = assets
-            .signature_url
+            .signature_url()
             .as_deref()
             .ok_or_else(|| ReleaseKey::problem("the release carries no signature"))?;
         key.verify(checksum.as_bytes(), &Download::download_bytes(agent, url)?)?;
-        if checksum.split_whitespace().nth(1) == Some(assets.binary_name.as_str()) {
+        if checksum.split_whitespace().nth(1) == Some(assets.binary_name().as_str()) {
             return Ok(());
         }
         Err(ReleaseKey::problem(
