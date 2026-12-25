@@ -53,6 +53,12 @@ impl Remote {
             .map_err(|_| Error::Invalid("not an address".into()))
     }
 
+    /// An actor document's own address, empty when it has none.
+    #[must_use]
+    pub fn id_of(actor: &Value) -> &str {
+        actor["id"].as_str().unwrap_or_default()
+    }
+
     /// The inbox to deliver to for an actor document: its shared inbox when it
     /// has one.
     #[must_use]

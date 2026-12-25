@@ -89,6 +89,14 @@ pub struct Delivery {
     pub attempts: i64,
 }
 
+impl Category {
+    /// Whether it is one live conversation rather than a board of topics.
+    #[must_use]
+    pub fn is_channel(&self) -> bool {
+        self.kind == "channel"
+    }
+}
+
 impl Topic {
     /// The name of its category among `categories`, or the slug when it is
     /// not one of them.
@@ -109,10 +117,47 @@ pub struct Person {
     pub admin: bool,
 }
 
+impl Person {
+    /// Whether the blog `name` is theirs. An administrator writes only in
+    /// their own, too.
+    #[must_use]
+    pub fn owns_blog(&self, name: &str) -> bool {
+        self.name == name
+    }
+}
+
 /// A reply that came from another server: its note's id and the actor
 /// whose signature brought it.
 #[derive(Debug, Clone, Copy)]
 pub struct Federated<'a> {
     pub note: &'a str,
     pub actor: &'a str,
+}
+
+#[test]
+fn only_a_channel_is_a_channel() {
+    let mut category = Category {
+        id: 1,
+        slug: "lounge".into(),
+        name: "Lounge".into(),
+        description: String::new(),
+        kind: "channel".into(),
+        position: 0,
+        topics: 0,
+        posts: 0,
+        last: None,
+    };
+    assert!(category.is_channel());
+    category.kind = "topics".into();
+    assert!(!category.is_channel());
+}
+
+#[test]
+fn a_blog_is_its_writers_alone() {
+    let admin = Person {
+        name: "matus".into(),
+        admin: true,
+    };
+    assert!(admin.owns_blog("matus"));
+    assert!(!admin.owns_blog("eva"));
 }

@@ -298,9 +298,6 @@
   "backend/src/forge/store/reconcile.rs": {
     "open-field": 2
   },
-  "backend/src/forge/tracker/api.rs": {
-    "inline-test": 1
-  },
   "backend/src/forge/tracker/api/change_of.rs": {
     "open-field": 3
   },
@@ -317,9 +314,6 @@
     "open-field": 17
   },
   "backend/src/forge/transport/speedrun.rs": {
-    "inline-test": 1
-  },
-  "backend/src/forge/wiki.rs": {
     "inline-test": 1
   },
   "backend/src/forum/activitypub.rs": {
@@ -467,9 +461,6 @@
   },
   "backend/src/office/store.rs": {
     "open-field": 9
-  },
-  "backend/src/office_rooms.rs": {
-    "open-field": 4
   },
   "backend/src/office_rooms/comment.rs": {
     "open-field": 6
