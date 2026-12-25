@@ -79,6 +79,13 @@ test("the schema of LosOS Repos: rust, eval and the web UI, with --pr too", asyn
   }
 });
 
+test("the manage page's GraphQL schema turns the web UI on, with --pr too", async () => {
+  for (const args of [[], ["--pr"]]) {
+    const out = await runCiChanges(["edge/graph/graphql-manage/gateway.graphql"], args);
+    expect(out.ui).toBe("true");
+  }
+});
+
 test("the GraphQL crate: rust for its source, eval too for its manifest", async () => {
   const source = await runCiChanges(["backend/graph/src/schema.rs"], ["--pr"]);
   expect(source.rust).toBe("true");
