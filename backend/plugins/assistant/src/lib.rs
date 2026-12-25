@@ -156,7 +156,7 @@ fn start(req: &Request) -> Response {
         owner: who,
         state: State {
             id: id.clone(),
-            state: "queued".into(),
+            state: losos_states::State::Queued,
             answer: String::new(),
             cut: ask.cut,
             thinking: false,
@@ -191,8 +191,8 @@ impl Plugin for AssistantPlugin {
             ("DELETE", "/api/assistant/asks/{id}") => match mine(&req) {
                 Ok(mut kept) => {
                     Cache::set(&stop_key(&kept.state.id), b"1", KEEP_SECS);
-                    if kept.state.state == "queued" || kept.state.state == "running" {
-                        kept.state.state = "stopped".into();
+                    if !kept.state.state.is_over() {
+                        kept.state.state = losos_states::State::Stopped;
                         save(&kept);
                     }
                     Response::ok(&serde_json::to_value(&kept.state).unwrap_or_default())
@@ -222,12 +222,12 @@ impl Plugin for AssistantPlugin {
             Ok(()) => {}
             Err(why) => {
                 losos_plugin::Log::warn(&format!("an ask failed: {why}"));
-                kept.state.state = "failed".into();
+                kept.state.state = losos_states::State::Failed;
                 kept.state.error = Some(why);
             }
         }
         if Cache::get(&stop_key(&id)).is_some() {
-            kept.state.state = "stopped".into();
+            kept.state.state = losos_states::State::Stopped;
         }
         save(&kept);
     }
