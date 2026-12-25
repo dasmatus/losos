@@ -84,11 +84,7 @@
   "backend/src/builder/run.rs": {
     "open-field": 5
   },
-  "backend/src/calls/admit.rs": {
-    "inline-test": 1
-  },
   "backend/src/calls/guests.rs": {
-    "inline-test": 1,
     "open-field": 4
   },
   "backend/src/calls/relay.rs": {
@@ -121,9 +117,6 @@
   },
   "backend/src/calls/sfu/socket.rs": {
     "open-field": 5
-  },
-  "backend/src/calls/tap.rs": {
-    "inline-test": 1
   },
   "backend/src/chat.rs": {
     "inline-test": 1,
@@ -164,7 +157,6 @@
     "open-field": 1
   },
   "backend/src/ci/db.rs": {
-    "inline-test": 1,
     "open-field": 55
   },
   "backend/src/ci/dispatch.rs": {
@@ -210,11 +202,7 @@
   "backend/src/ci/runner/sandbox.rs": {
     "open-field": 6
   },
-  "backend/src/cloud/api/packing.rs": {
-    "inline-test": 1
-  },
   "backend/src/cloud/auth.rs": {
-    "inline-test": 1,
     "open-field": 11
   },
   "backend/src/cloud/boards.rs": {
@@ -241,14 +229,9 @@
     "open-field": 23
   },
   "backend/src/cloud/dav.rs": {
-    "inline-test": 1,
     "open-field": 7
   },
-  "backend/src/cloud/device_password.rs": {
-    "inline-test": 1
-  },
   "backend/src/cloud/mesh/db.rs": {
-    "inline-test": 2,
     "open-field": 25
   },
   "backend/src/cloud/mesh/dial.rs": {
@@ -268,11 +251,9 @@
     "open-field": 15
   },
   "backend/src/cloud/notes/kb.rs": {
-    "inline-test": 1,
     "open-field": 8
   },
   "backend/src/cloud/office.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "backend/src/cloud/office_text.rs": {
@@ -316,12 +297,6 @@
   "backend/src/compose.rs": {
     "open-field": 6
   },
-  "backend/src/compose/access_list.rs": {
-    "inline-test": 1
-  },
-  "backend/src/compose/env_file.rs": {
-    "inline-test": 1
-  },
   "backend/src/compose/shape.rs": {
     "open-field": 8
   },
@@ -342,15 +317,11 @@
     "open-field": 19
   },
   "backend/src/config_repo/changed.rs": {
-    "inline-test": 1,
     "open-field": 3
   },
   "backend/src/contacts.rs": {
     "inline-test": 1,
     "open-field": 5
-  },
-  "backend/src/credentials.rs": {
-    "inline-test": 1
   },
   "backend/src/docker/daemon.rs": {
     "open-field": 1
@@ -559,9 +530,6 @@
   "backend/src/forum/store/articles.rs": {
     "inline-test": 1
   },
-  "backend/src/forum/store/open.rs": {
-    "inline-test": 1
-  },
   "backend/src/forum/store/person.rs": {
     "open-field": 5
   },
@@ -574,17 +542,10 @@
   "backend/src/graph/body.rs": {
     "open-field": 1
   },
-  "backend/src/graph_http.rs": {
-    "inline-test": 1
-  },
   "backend/src/graph_text.rs": {
     "inline-test": 1
   },
-  "backend/src/grow.rs": {
-    "inline-test": 1
-  },
   "backend/src/hardware_order.rs": {
-    "inline-test": 1,
     "open-field": 10
   },
   "backend/src/host_name.rs": {
@@ -609,9 +570,6 @@
   },
   "backend/src/http/tag_hear.rs": {
     "open-field": 3
-  },
-  "backend/src/http/vms/bodies.rs": {
-    "inline-test": 1
   },
   "backend/src/ical.rs": {
     "inline-test": 1,
@@ -657,7 +615,6 @@
     "open-field": 15
   },
   "backend/src/io_backend/edge_path.rs": {
-    "inline-test": 1,
     "open-field": 2
   },
   "backend/src/jobs/engine.rs": {
@@ -675,15 +632,11 @@
   "backend/src/login.rs": {
     "inline-test": 1
   },
-  "backend/src/login/sqlite_file.rs": {
-    "inline-test": 1
-  },
   "backend/src/logs/lososd.rs": {
     "inline-test": 1,
     "open-field": 2
   },
   "backend/src/logs/server.rs": {
-    "inline-test": 1,
     "open-field": 7
   },
   "backend/src/losos.rs": {
@@ -725,9 +678,6 @@
     "inline-test": 1,
     "open-field": 11
   },
-  "backend/src/market/compute.rs": {
-    "inline-test": 1
-  },
   "backend/src/mesh_folder.rs": {
     "open-field": 3
   },
@@ -741,18 +691,11 @@
     "inline-test": 1,
     "open-field": 29
   },
-  "backend/src/monero_key.rs": {
-    "inline-test": 1
-  },
   "backend/src/office/actix.rs": {
     "open-field": 2
   },
   "backend/src/office/mod.rs": {
-    "inline-test": 1,
     "open-field": 2
-  },
-  "backend/src/office/refusal.rs": {
-    "inline-test": 1
   },
   "backend/src/office/store.rs": {
     "open-field": 9
@@ -761,15 +704,12 @@
     "open-field": 4
   },
   "backend/src/office_rooms/comment.rs": {
-    "inline-test": 1,
     "open-field": 6
   },
   "backend/src/options.rs": {
-    "inline-test": 1,
     "open-field": 17
   },
   "backend/src/overrides.rs": {
-    "inline-test": 1,
     "open-field": 3
   },
   "backend/src/overrides/shape.rs": {
@@ -790,9 +730,6 @@
   "backend/src/people/windows_shares.rs": {
     "inline-test": 1
   },
-  "backend/src/percent.rs": {
-    "inline-test": 1
-  },
   "backend/src/pictures.rs": {
     "inline-test": 1,
     "open-field": 11
@@ -803,18 +740,12 @@
   "backend/src/plugin/host_side.rs": {
     "open-field": 2
   },
-  "backend/src/plugin/mod.rs": {
-    "inline-test": 1
-  },
   "backend/src/profiles.rs": {
     "inline-test": 2,
     "open-field": 11
   },
   "backend/src/profiles/page.rs": {
     "open-field": 8
-  },
-  "backend/src/receipt.rs": {
-    "inline-test": 1
   },
   "backend/src/recovery.rs": {
     "open-field": 2
@@ -951,9 +882,6 @@
   "backend/src/super_duper_secure/ws.rs": {
     "open-field": 2
   },
-  "backend/src/supervisor/output.rs": {
-    "inline-test": 1
-  },
   "backend/src/tag.rs": {
     "inline-test": 1,
     "open-field": 37
@@ -963,7 +891,6 @@
     "open-field": 5
   },
   "backend/src/tag/heard.rs": {
-    "inline-test": 1,
     "open-field": 4
   },
   "backend/src/tag/mcps.rs": {
@@ -986,9 +913,6 @@
   "backend/src/tag/model_choice.rs": {
     "inline-test": 1
   },
-  "backend/src/tag/post_json.rs": {
-    "inline-test": 1
-  },
   "backend/src/tag/prompts.rs": {
     "open-field": 3
   },
@@ -1000,7 +924,6 @@
     "inline-test": 3
   },
   "backend/src/tag/reader.rs": {
-    "inline-test": 1,
     "open-field": 4
   },
   "backend/src/tag/rooms.rs": {
@@ -1018,9 +941,6 @@
   "backend/src/tag/unsloth.rs": {
     "inline-test": 2,
     "open-field": 12
-  },
-  "backend/src/tag/unsloth/tool_calls.rs": {
-    "inline-test": 1
   },
   "backend/src/textsearch/extract.rs": {
     "inline-test": 1
@@ -1042,17 +962,11 @@
   "backend/src/vm_upload.rs": {
     "open-field": 2
   },
-  "backend/src/vm_upload/edge_pipe.rs": {
-    "inline-test": 2
-  },
   "backend/src/vouched.rs": {
     "open-field": 13
   },
   "backend/src/windows.rs": {
     "inline-test": 1,
     "open-field": 8
-  },
-  "backend/src/zcash_key.rs": {
-    "inline-test": 1
   }
 }
