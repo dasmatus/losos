@@ -38,6 +38,6 @@ impl EngineError {
 impl From<EngineError> for crate::error::ApiError {
     /// The caller hears that the mesh does not answer; the rest is logged.
     fn from(why: EngineError) -> Self {
-        Self::KubeApi(why.to_string())
+        Self::Mesh(why.to_string())
     }
 }

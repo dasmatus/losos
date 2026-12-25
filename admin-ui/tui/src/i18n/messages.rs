@@ -514,9 +514,9 @@ messages! {
         de: "Welche?",
     },
     "tui.open.needsTerminal" => {
-        en: "The full view needs a terminal. For scripts use losos call.",
-        sk: "Celé zobrazenie potrebuje terminál. Pre skripty použite losos call.",
-        de: "Die volle Ansicht braucht ein Terminal. Für Skripte gibt es losos call.",
+        en: "The full view needs a terminal. In scripts, use losos graph for a box and losos call for an edge.",
+        sk: "Celé zobrazenie potrebuje terminál. V skriptoch použite losos graph pre zariadenie a losos call pre edge.",
+        de: "Die volle Ansicht braucht ein Terminal. In Skripten nimm losos graph für eine Box und losos call für eine Edge.",
     },
     // ── The envelope ────────────────────────────────────────────────────────
     "tui.envelope.badSignature" => {

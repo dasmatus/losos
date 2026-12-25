@@ -19,7 +19,8 @@
 //!
 //! `route` is the GraphQL field that was asked, or the path or file of a
 //! tool that has none. `status` is `read`, `written` (a second request
-//! confirms the effect) or `failed` (with `error`, no document). A
+//! confirms the effect) or `failed` (with `error`, no document; the MCP
+//! answer then has `isError`). A
 //! hand-made write's `document` is the slice of `tagView` with the object
 //! it named, `digest` the SHA-256 of that document, and `matched` whether
 //! the box agrees with the write's own `options`.
@@ -32,8 +33,10 @@
 //!
 //! The MCP registry is a file beside `tag.json` that `mcp_install`,
 //! `mcp_list` and `mcp_remove` read and write themselves (`local.rs`), once
-//! the box has said who the token is. Every entry kept is validated: no
-//! shell metacharacters, credentials or loopback and private endpoints.
+//! the box has said who the token is; an AI tool's token needs the person's
+//! write grant for it. Every entry kept is validated: no credentials, a
+//! command without a shell, and only an endpoint on loopback, a private or a
+//! link-local address. A public one is refused.
 
 #[path = "losos-mcp/catalogue.rs"]
 mod catalogue;
@@ -49,21 +52,32 @@ mod request;
 mod server;
 #[path = "losos-mcp/tools.rs"]
 mod tools;
+#[path = "losos-mcp/trouble.rs"]
+mod trouble;
 #[path = "losos-mcp/verify.rs"]
 mod verify;
 
 fn main() {
     let token = std::env::var("LOSOS_MCP_TOKEN").unwrap_or_default();
     let stdin = std::io::stdin();
-    server::Server::new(&token).serve(stdin.lock(), &mut std::io::stdout());
+    server::Server::new(graph::Graph::with(&token)).serve(stdin.lock(), &mut std::io::stdout());
 }
 
 #[cfg(test)]
 #[path = "losos-mcp/catalogue_tests.rs"]
 mod catalogue_tests;
 #[cfg(test)]
+#[path = "losos-mcp/fake_box.rs"]
+mod fake_box;
+#[cfg(test)]
 #[path = "losos-mcp/graph_tests.rs"]
 mod graph_tests;
+#[cfg(test)]
+#[path = "losos-mcp/http_tests.rs"]
+mod http_tests;
+#[cfg(test)]
+#[path = "losos-mcp/local_tests.rs"]
+mod local_tests;
 #[cfg(test)]
 #[path = "losos-mcp/tests.rs"]
 mod tests;
