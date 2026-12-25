@@ -178,6 +178,7 @@ export function EventDetails({
   onChanged: () => void;
 }) {
   const t = useT();
+  useMe(); // what the person may use decides what is drawn
   const locale = useLocale();
   const navigate = useNavigate();
   const me = useMyAddress();
@@ -185,7 +186,6 @@ export function EventDetails({
   const [busy, setBusy] = React.useState<string | null>(null);
   const [problem, setProblem] = React.useState<string | null>(null);
   const [asking, setAsking] = React.useState(false);
-
   React.useEffect(() => {
     getCalendarEvent(event.id)
       .then(setFull)

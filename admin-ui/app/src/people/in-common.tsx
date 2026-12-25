@@ -1,3 +1,4 @@
+import { useMe } from "@/lib/api";
 import { useLoaded } from "@/home/load";
 import { useT } from "@/lib/i18n-react";
 import { canHandTo } from "@/lib/intents";
@@ -12,6 +13,7 @@ import type { Met } from "./who";
  *  posts by itself leaves those out (`posts`). */
 export function InCommon({ met, live, posts = true }: { met: Met; live: readonly SharedRoom[]; posts?: boolean }) {
   const t = useT();
+  useMe(); // what the person may use decides what is drawn
   const rooms = useLoaded(!met.self && canHandTo("chat"), async (signal) => {
     const listed = await sharedRooms(met, { signal }).catch(() => []);
     return joinRooms(listed, live);

@@ -17,6 +17,7 @@
  * A package release that changes what is patched fails the build here
  * rather than shipping the old behaviour again. */
 import type { BunPlugin, PluginBuilder } from "bun";
+import type { KeepAsWritten } from "./compiler/keep-as-written";
 import { compilePages } from "./pages";
 
 const root = import.meta.dirname;
@@ -62,6 +63,8 @@ export type Options = {
   publicPath: string;
   /* The URL of each worker, by its source file (workers() below). */
   workers: Map<string, string>;
+  /* What the React Compiler leaves alone, in a build that turns it on. */
+  keep?: KeepAsWritten;
 };
 
 /* The files `new URL("./w.ts", import.meta.url)` names in our source: the
@@ -142,7 +145,9 @@ export function losos(options: Options): BunPlugin {
       }));
 
       build.onLoad({ filter: URL_SOURCES }, async (args) => {
-        const code = await Bun.file(args.path).text();
+        const written = await Bun.file(args.path).text();
+        const ours = args.path.startsWith(`${root}/src/`) ? args.path.slice(`${root}/src/`.length) : null;
+        const code = ours === null ? written : (options.keep?.mark(ours, written) ?? written);
         const loader = loaderOf(args.path);
         if (!code.includes("import.meta.url")) return { contents: code, loader };
         const dir = args.path.replace(/[\\/][^\\/]*$/, "");
@@ -156,7 +161,7 @@ export function losos(options: Options): BunPlugin {
           imports.push(`import __losos_url_${imports.length} from ${JSON.stringify(rel)} with { type: "file" };`);
           return `new URL(__losos_url_${imports.length - 1}, import.meta.url)`;
         });
-        return { contents: [...imports, marked].join("\n"), loader };
+        return { contents: [marked, ...imports].join("\n"), loader };
       });
     },
   };

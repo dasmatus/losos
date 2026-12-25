@@ -1,11 +1,10 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { MessageKey } from "@/lib/i18n";
-import { useT } from "@/lib/i18n-react";
+import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import type { FileDiff, LineComment, NewLine, Side } from "./api";
 import { when, whenFull } from "./format";
@@ -255,6 +254,7 @@ function DiffRow({ row, canComment, onComment }: { row: Row; canComment: boolean
 }
 
 function CommentBody({ comment, tone }: { comment: LineComment; tone?: "reply" }) {
+  useLocale(); // the dates are written in it
   return (
     <div className={cn("flex flex-col gap-1.5", tone === "reply" && "border-t border-line pt-3")}>
       <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">

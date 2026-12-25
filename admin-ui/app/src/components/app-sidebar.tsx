@@ -25,14 +25,15 @@ import {
 } from "@/components/ui/sidebar";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
-import { logoFor } from "@/lib/logo";
+import { useLogo } from "@/lib/logo";
 import { paneFromPath, paneHref } from "@/lib/routes";
 import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { PaletteButton } from "@/palette/button";
 import { shortcutLabel } from "@/palette/store";
 import { paneById, paneOpen, type SettingsPaneId } from "@/screens/settings/panes";
-import { canUse, heldBy, sharedApp, useMe } from "@/lib/api";
+import { canUse, useMe } from "@/lib/api";
+import type { Me } from "@/lib/me";
 import { PinsDialog, usePins } from "@/components/pins-dialog";
 import { Chevron, Glyph } from "@/components/sidebar-glyph";
 import { RailFlyout, RailFlyoutOpen } from "@/components/rail-flyout";
@@ -42,7 +43,7 @@ import { NotesEntry } from "@/cloud/notes/sidebar-entry";
 import { viewPin, type PinView } from "@/lib/pins";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteLink, useSitePath } from "@/lib/site";
-import { rememberShell, shellHint } from "@/lib/shell-hint";
+import { rememberShell, shellHint, type ShellHint } from "@/lib/shell-hint";
 import { useAppMenus } from "@/lib/app-menus";
 import { menuPlaces, railDestinations } from "@/components/sidebar-places";
 import { AppSyncSlot, AppWindowSpace } from "@/components/app-slots";
@@ -400,6 +401,16 @@ function containsCurrent(entry: Entry, pathname: string, search = ""): boolean {
   );
 }
 
+/** The entries this person sees. A rule of LosOS Login that holds them leaves
+ *  only their account. */
+function useTree(me: Me | null, office: boolean, hint: ShellHint | null): readonly Entry[] {
+  return React.useMemo(() => {
+    if ((me?.locked?.length ?? 0) > 0) return [settingsLeaf("account")];
+    const shared = (hint ?? me)?.shared ?? [];
+    return visible(TREE, office, (app) => shared.includes(app), me?.admin === true);
+  }, [me, office, hint]);
+}
+
 /** `footer` sits at the foot of the panel, out of the rail: LosOS Cloud
  *  puts the person's used and free space there. */
 export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
@@ -422,22 +433,10 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
    * (lib/shell-hint.ts): going from the admin page to LosOS Cloud and back
    * is a page load each way, and without it Cloud, Mail, Chat and
    * Documents would blink out and back in at every one. */
-  const hint = shellHint();
+  const [hint] = React.useState(shellHint);
   const sharedHint = me === null ? hint : null;
   const officeShown = folder === "unknown" ? (hint?.office ?? false) : folder === "yes";
-  // Someone a rule of LosOS Login holds gets their account, at the top.
-  const tree = React.useMemo(
-    () =>
-      (me?.locked?.length ?? 0) > 0
-        ? [settingsLeaf("account")]
-        : visible(
-            TREE,
-            officeShown,
-            (app) => (sharedHint === null ? sharedApp(app) : sharedHint.shared.includes(app)),
-            me !== null && me.admin === true,
-          ),
-    [me, officeShown, sharedHint],
-  );
+  const tree = useTree(me, officeShown, sharedHint);
   React.useEffect(() => {
     if (me !== null && folder !== "unknown") rememberShell({ shared: me.shared ?? [], office: folder === "yes" });
   }, [me, folder]);
@@ -480,7 +479,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const setOpen = (key: string, open: boolean): void => setOpenFolds((current) => ({ ...current, [key]: open }));
 
   const link = useSiteLink();
-  const logo = logoFor();
+  const logo = useLogo();
   const { name: boxName, word: boxWord } = useBoxStatusLine();
   const compactTip = boxStatusTip(boxName, boxWord);
   const logoTip = rail ? compactTip : t(logo.tip);
@@ -553,7 +552,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
           </SidebarMenu>
           </RailFlyoutOpen.Provider>
           {/* Nothing while signed out, or for a box too old to send a list. */}
-          {(pins.status === "ready" || pins.pins.length > 0) && heldBy().length === 0 && (
+          {(pins.status === "ready" || pins.pins.length > 0) && (me?.locked?.length ?? 0) === 0 && (
             <PinnedSection views={views} pathname={pathname} rail={rail} onEdit={openEditor} />
           )}
         </SidebarContent>

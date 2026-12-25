@@ -2,7 +2,7 @@ import * as React from "react";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useT } from "@/lib/i18n-react";
+import { useLocale, useT } from "@/lib/i18n-react";
 import { whenFull } from "../format";
 import { Markdown } from "../markdown";
 import { failed, Person } from "../parts";
@@ -10,6 +10,7 @@ import { failed, Person } from "../parts";
 /* One comment: who wrote it, with when in a tooltip, and its text. An empty
  * description says so in the same tooltip. */
 export function CommentCard({ login, at, body, empty }: { login: string; at: string; body: string; empty?: string }) {
+  useLocale(); // the date is written in it
   const blank = body.trim() === "";
   const about = blank && empty !== undefined ? `${whenFull(at)} · ${empty}` : whenFull(at);
   return (
