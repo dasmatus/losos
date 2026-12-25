@@ -4,7 +4,7 @@
 //! copies the whole tree and takes minutes, so it runs with the lock free.
 
 use super::IoLosos;
-use crate::config_repo::RepoConfig;
+use crate::config_repo::{ConfigEnv, RepoConfig};
 use crate::losos::{cmd_config, sync::Sync};
 use std::sync::{MutexGuard, TryLockError};
 
@@ -39,7 +39,7 @@ impl IoLosos {
     /// # Errors
     /// When the box's own state cannot be read or written.
     pub fn sync_config(&self) -> anyhow::Result<serde_json::Value> {
-        self.sync_with(RepoConfig::from_env().as_ref())
+        self.sync_with(ConfigEnv::repo().as_ref())
     }
 
     fn sync_with(&self, repo: Option<&RepoConfig>) -> anyhow::Result<serde_json::Value> {

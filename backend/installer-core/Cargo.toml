@@ -1,0 +1,19 @@
+# The installer's rules that need no machine: what the boot screen shows, how
+# the disk is unlocked, what install-target.nix says and what a browser
+# watching the install is told. Pure and no_std: `losos-ctl` reads, runs and
+# draws, this crate decides.
+[package]
+name = "losos-installer-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "The installer's screens, unlock rules and target file, with no I/O"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

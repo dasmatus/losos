@@ -1,0 +1,30 @@
+{
+"version": 1,
+"options": [
+  {"name":"sharingMyStorage","group":"general","editor":{"kind":"bool"},"nixType":"boolean",
+   "default":true,"current":true,"danger":false,"fixed":null,"readOnly":false},
+  {"name":"hostName","group":"general","editor":{"kind":"str"},"nixType":"string",
+   "description":"The box's name.","default":"mattbox","current":"mattbox","danger":true,"fixed":null,"readOnly":false},
+  {"name":"repos.enable","group":"repos","editor":{"kind":"bool"},"nixType":"boolean",
+   "default":true,"current":true,"danger":false,"fixed":null,"readOnly":false},
+  {"name":"repos.site.defaultPrivate","group":"repos","editor":{"kind":"enum","values":["last","private","public"]},"nixType":"one of",
+   "default":"last","current":"last","danger":false,"fixed":null,"readOnly":false},
+  {"name":"vms.host","group":"vms","editor":{"kind":"bool"},"nixType":"boolean",
+   "default":false,"current":false,"danger":false,"fixed":null,"readOnly":false,"needs":"sharingMyStorage"},
+  {"name":"storage.fillPercent","group":"storage","editor":{"kind":"int","min":50,"max":100},"nixType":"integer",
+   "default":90,"current":90,"danger":true,"fixed":null,"readOnly":false},
+  {"name":"cluster.idleLoadThreshold","group":"cluster","editor":{"kind":"float"},"nixType":"float",
+   "default":0.25,"current":0.25,"danger":true,"fixed":null,"readOnly":false},
+  {"name":"cache.substituters","group":"cache","editor":{"kind":"list"},"nixType":"list of string",
+   "default":["https://proxy.losos.dasmat.us"],"current":["https://proxy.losos.dasmat.us"],"danger":true,"fixed":null,"readOnly":false},
+  {"name":"tls.certFile","group":"tls","editor":{"kind":"nullable","inner":{"kind":"str","form":"path"}},"nixType":"null or string",
+   "default":null,"current":"/var/secrets/x","danger":false,"fixed":null,"readOnly":false},
+  {"name":"edgeGateway.tunnel.enable","group":"edgeGateway","editor":{"kind":"bool"},"nixType":"boolean",
+   "default":false,"current":false,"danger":true,"fixed":null,"readOnly":false},
+  {"name":"tpm.enable","group":"tpm","editor":{"kind":"bool"},"nixType":"boolean",
+   "default":true,"current":true,"danger":false,"fixed":"installer","readOnly":true},
+  {"name":"backend.package","group":"backend","editor":{"kind":"opaque","reason":"null or package"},"nixType":"null or package",
+   "default":{"package":"losos-ctl"},"current":{"package":"losos-ctl"},"danger":true,"fixed":null,"readOnly":true}
+],
+"excluded": {"edgeGateway.server": "the VPS side"}
+        }
