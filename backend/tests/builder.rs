@@ -296,7 +296,7 @@ fn a_build_asks_the_model_on_the_box_and_hands_back_the_widget() {
     let messages = chat["messages"].as_array().unwrap();
     assert_eq!(
         messages[..7],
-        losos_ctl::builder::prompt_messages(losos_ctl::builder::WIDGET_PROMPT)[..]
+        losos_ctl::builder::Kind::Widget.messages()[..]
     );
     let request = messages[7]["content"].as_str().unwrap();
     assert!(request.starts_with("a clock\n"), "{request}");
@@ -364,7 +364,7 @@ fn a_running_build_can_be_stopped_and_one_runs_at_a_time() {
 fn a_request_the_builder_will_not_act_on_is_a_400_with_a_sentence() {
     let ollama = Ollama::start(Pace::Quick);
     let daemon = Daemon::start(Some(&ollama));
-    let too_big = "x".repeat(losos_ctl::builder::MAX_BASE_BYTES + 1);
+    let too_big = "x".repeat(losos_ctl::builder::Limit::BaseBytes.value() + 1);
     for body in [
         json!({}),
         json!({ "prompt": "  " }),
@@ -575,7 +575,7 @@ fn an_app_with_a_component_that_does_not_exist_goes_back_to_the_model_once() {
 fn a_fix_that_sends_an_example_back_goes_back_to_the_model_with_what_was_asked() {
     // The last example answer in the instructions, the disk, sent for a
     // shopping list: it compiles and checks clean, and is the wrong app.
-    let turns = losos_ctl::builder::prompt_messages(losos_ctl::builder::APP_PROMPT);
+    let turns = losos_ctl::builder::Kind::App.messages();
     let disk = turns.last().unwrap()["content"]
         .as_str()
         .unwrap()

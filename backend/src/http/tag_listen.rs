@@ -28,7 +28,7 @@ impl TagThreads {
         let runner = api.tag.clone();
         let post: std::sync::Arc<dyn crate::tag::queue::Post> =
             std::sync::Arc::new(TagPost { api: api.clone() });
-        let config = crate::tag::queue::Runner::from_env();
+        let config = crate::tag::queue::Runner::of(|name| std::env::var(name).ok());
         let awake = api.tag.signals();
         let _ = std::thread::spawn(move || {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

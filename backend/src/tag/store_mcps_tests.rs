@@ -55,7 +55,7 @@ fn store_manifests_become_entries_granted_where_they_were_installed() {
     let entries = StoreDir::at(&dir).entries(None);
     let slugs: Vec<&str> = entries.iter().map(|e| e.slug.as_str()).collect();
     assert_eq!(slugs, ["ins-a", "ins-b"]);
-    assert!(entries.iter().all(|e| e.owner == EVERYONE));
+    assert!(entries.iter().all(|e| e.owner == "everyone"));
     assert!(entries[0].grants("helper") && !entries[0].grants("other"));
     assert!(entries[1].grants("helper") && entries[1].grants("other"));
 

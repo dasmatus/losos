@@ -528,8 +528,7 @@ pkgs.testers.runNixOSTest (
           # Plain http on port 80 reaches the same door.
           code, _ = fetch(TOR, f"http://{ONION}/auth/")
           assert code in (200, 301, 302), code
-          # The admin pages and the API stay on the LAN, whoever the
-          # visitor says they are.
+          # The admin pages and the API stay on the LAN, whatever the Host.
           for host in [ONION, "mattbox.local", "losos-manage.invalid", "localhost"]:
               code, _ = fetch(TOR, f"http://{ONION}/", f"-H 'Host: {host}'")
               assert code == 403, (host, code)
@@ -542,10 +541,11 @@ pkgs.testers.runNixOSTest (
               f"curl -s --max-time 120 {TOR} --cacert /tmp/box-ca.pem -D - -o /dev/null "
               f"https://{ONION}/auth/api/firstfactor -H 'Content-Type: application/json' -d '{body}'"
           )
-          m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+);.*domain=" + re.escape(ONION), head)
-          assert m, head
-          code, page = fetch(TOR, f"https://{ONION}/repos/", f"-H 'Cookie: {m.group(1)}'")
-          assert code == 200 and "LosOS Repos" in page, (code, page[:400])
+          m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+).*", head)
+          assert m and "domain=" not in m.group(0).lower(), head  # host-only
+          for path, want in [("", '<div id="root">'), ("api/v1/user", '"notshared"')]:
+              code, page = fetch(TOR, f"https://{ONION}/repos/{path}", f"-H 'Cookie: {m.group(1)}'")
+              assert code == 200 and want in page, (path, code, page[:400])
 
       with subtest("the box over I2P"):
           code, page = fetch(I2P, f"https://{B32}/auth/")

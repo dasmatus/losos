@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 mod live;
 use live::Live;
 
-/// lososd's own name for the server's administrator (backend/src/mail.rs).
+/// lososd's own name for the server's administrator (backend/mail-core/src/login.rs).
 const MASTER_USER: &str = "losos";
 /// The group LosOS Login holds an unfinished account in.
 const LOCKED: &str = "losos-locked";

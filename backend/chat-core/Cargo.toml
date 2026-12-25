@@ -1,0 +1,22 @@
+# LosOS Chat's rules without the sockets, files and clocks: what lososd asks
+# Synapse and what the answers mean, who may use chat, what a moderator may
+# do, and what a sign-in token grants. backend/src/chat* does the I/O.
+[package]
+name = "losos-chat-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "LosOS Chat's rules: what lososd asks Synapse, who may use chat, GIFs, moderation and app sign-in"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+# How an address and its query are read, the way Synapse reads them.
+url = { version = "2", default-features = false }
+
+[lints]
+workspace = true

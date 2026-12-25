@@ -40,7 +40,7 @@ fn outside_keys_come_from_contacts_autocrypt_wkd_then_the_keyserver() {
 
     // Autocrypt: learned from the sender's own mail, newer wins, and the
     // web is not asked once it is known.
-    let header = autocrypt_header("friend@example.org", &bin);
+    let header = Autocrypt::header("friend@example.org", &bin);
     keys.learn(
         "eva",
         "eva@mattbox.home.arpa",
@@ -54,7 +54,7 @@ fn outside_keys_come_from_contacts_autocrypt_wkd_then_the_keyserver() {
     assert!(web.1.lock().unwrap().is_empty());
     // An older message does not replace it; a header for someone else
     // than the sender is ignored.
-    let stranger_header = autocrypt_header(
+    let stranger_header = Autocrypt::header(
         "friend@example.org",
         &stranger.to_public_key().to_bytes().unwrap(),
     );

@@ -65,7 +65,7 @@ impl Saving {
     fn of(person: String, admin: bool, mut next: Assistant) -> Self {
         if next.owner.is_empty() {
             next.owner = if admin {
-                crate::tag::EVERYONE.to_string()
+                crate::tag::TagName::Everyone.text().to_string()
             } else {
                 person.clone()
             };
@@ -86,7 +86,7 @@ impl Saving {
     }
 
     fn save(self, api: &Api) -> Result<(), String> {
-        let localpart = crate::tag::matrix_localpart(&self.next.slug);
+        let localpart = crate::tag::TagName::matrix_localpart(&self.next.slug);
         let display = self.next.display.clone();
         api.tag
             .save_assistant(&self.person, self.admin, self.next)?;
@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn an_owner_left_out_is_the_person_or_the_box() {
         assert_eq!(owner(false, ""), "eva");
-        assert_eq!(owner(true, ""), crate::tag::EVERYONE);
+        assert_eq!(owner(true, ""), crate::tag::TagName::Everyone.text());
         assert_eq!(owner(true, "adam"), "adam");
     }
 }

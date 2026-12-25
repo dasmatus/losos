@@ -1,8 +1,8 @@
 //! The one-time move of a Stalwart 0.15 store's mail into the new server.
 
 use super::{free_port, read_secret, Server};
-use losos_ctl::mail::{Loopback, Request, Transport, ADMIN_USER, MASTER_USER};
-use losos_ctl::mail_setup;
+use losos_ctl::mail::{Admin, Loopback, Request, Transport};
+use losos_ctl::mail_setup::{self, Account, Calls, Domain, Legacy};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Command;
@@ -80,13 +80,13 @@ impl Migration {
             &self.addr,
             "POST",
             "/jmap/",
-            MASTER_USER,
+            Admin::Master.name(),
             secret,
-            Some(&mail_setup::envelope(vec![mail_setup::account_call(
+            Some(&Calls::envelope(vec![Account::call(
                 domain_id, name, shown,
             )])),
         )?;
-        mail_setup::account_made(&made)?;
+        Account::made(&made)?;
 
         let archive = self.work.join(format!("{name}.sqlite"));
         let archive = archive.to_string_lossy();
@@ -99,11 +99,11 @@ impl Migration {
                 "--url",
                 &format!("http://{legacy}"),
                 "--auth-basic",
-                &format!("{name}%{MASTER_USER}"),
+                &format!("{name}%{}", Admin::Master.name()),
                 "--account-name",
                 name,
                 "--objects",
-                mail_setup::COPIED,
+                Legacy::copied(),
                 &archive,
             ],
         )?;
@@ -114,11 +114,11 @@ impl Migration {
                 "--url",
                 &format!("http://{}", self.addr),
                 "--auth-basic",
-                &mail_setup::as_person(&address),
+                &Admin::as_person(&address),
                 "--account-name",
                 &address,
                 "--objects",
-                mail_setup::COPIED,
+                Legacy::copied(),
                 &archive,
             ],
         )?;
@@ -153,7 +153,7 @@ impl Migration {
             &legacy,
             "GET",
             "/api/principal?types=individual&limit=0",
-            ADMIN_USER,
+            Admin::Legacy.name(),
             &secret,
             None,
         )?;
@@ -164,11 +164,11 @@ impl Migration {
             &self.addr,
             "POST",
             "/jmap/",
-            MASTER_USER,
+            Admin::Master.name(),
             &secret,
-            Some(&mail_setup::envelope(vec![mail_setup::domains_call()])),
+            Some(&Calls::envelope(vec![Domain::list_call()])),
         )?;
-        let domain_id = mail_setup::domain_id(&domains, &self.domain)?;
+        let domain_id = Domain::id(&domains, &self.domain)?;
 
         for (name, shown) in &people {
             self.copy_person(&secret, &legacy, &domain_id, name, shown)?;

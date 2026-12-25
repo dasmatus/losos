@@ -17,7 +17,7 @@ fn only_mail_with_that_very_address_is_listed_and_the_bin_stays_shut() {
     folders["methodResponses"][1][1]["list"]
         .as_array_mut()
         .unwrap()
-        .push(json!({ "id": "h", "name": QUARANTINE, "role": null, "totalEmails": 1 }));
+        .push(json!({ "id": "h", "name": Mailbox::quarantine_name(), "role": null, "totalEmails": 1 }));
     folders["methodResponses"].as_array_mut().unwrap().remove(0);
     *fake.answers.lock().unwrap() = vec![
         ok(&folders),

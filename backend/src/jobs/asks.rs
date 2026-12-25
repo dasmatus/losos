@@ -36,7 +36,7 @@ impl<Any: JobEngine> Jobs<Any> {
         if !boxes.iter().any(|one: &JobBox| one.node == node) {
             return Err(JobError::NoSuchBox);
         }
-        let id = format!("job-{}", crate::tag::queue::new_id());
+        let id = format!("job-{}", crate::tag::queue::Fresh::id());
         let job = Record::new(id, owner.into(), node.into(), ask, now);
         self.store.change(|jobs| {
             jobs.insert(job.id.clone(), job.clone());

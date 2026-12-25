@@ -21,7 +21,7 @@ pub(super) struct Listener {
 
 impl Listener {
     pub(super) fn new(api: web::Data<Api>, assistant: Assistant) -> Self {
-        let name = crate::tag::matrix_localpart(&assistant.slug);
+        let name = crate::tag::TagName::matrix_localpart(&assistant.slug);
         Listener {
             api,
             assistant,

@@ -1,0 +1,19 @@
+# Who may read something: private, internal or public. LosOS Repos, wikis and
+# LosOS Tag all use this one word, so it is a crate of its own.
+[package]
+name = "losos-visibility"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "Private, internal or public: the one word LosOS Repos, wikis and LosOS Tag share"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

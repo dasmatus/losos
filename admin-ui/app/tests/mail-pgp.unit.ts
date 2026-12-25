@@ -1,7 +1,7 @@
 /* OpenPGP in LosOS Mail (src/mail/pgp.ts), checked without a browser: keys
  * made and imported the way the Encryption dialog does it, mail sealed the
  * way the composer does, wrapped in the multipart lososd writes around it
- * (backend/src/mail.rs raw_message), and opened again the way the reader
+ * (backend/mail-core/src/raw_message.rs), and opened again the way the reader
  * does. Where GnuPG is on the PATH, it reads what the page writes and the
  * page reads what GnuPG writes. nix/tests/mail-pgp.nix runs the same thing
  * through a real Stalwart and a real browser.
@@ -31,7 +31,7 @@ async function check(name: string, fn: () => void | Promise<void>): Promise<void
 const enc = new TextEncoder();
 const crlf = (s: string) => s.replace(/\r?\n/g, '\r\n');
 
-/* The message lososd sends for a PGP body, as backend/src/mail.rs writes it. */
+/* The message lososd sends for a PGP body, as backend/mail-core/src/raw_message.rs writes it. */
 function raw({ from, to, subject, pgp }: { from: string; to: string; subject: string; pgp: MailPgpBody }): Uint8Array {
   const b = 'losos-test-boundary';
   let out = `From: ${from}\r\nTo: ${to}\r\nSubject: ${subject}\r\nMIME-Version: 1.0\r\n`;

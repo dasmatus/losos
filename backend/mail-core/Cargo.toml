@@ -1,0 +1,24 @@
+# LosOS Mail's rules without the sockets and files: the JMAP calls lososd
+# sends Stalwart and what the answers mean, drafts, the server's setup plan,
+# and where a person's OpenPGP key is looked for. backend/src/mail* does the
+# I/O, and rPGP reads the keys there.
+[package]
+name = "losos-mail-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "LosOS Mail's rules: the JMAP calls and answers, drafts, server setup and key discovery"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+# SHA-1 is what WKD hashes an address's local part with.
+sha1 = { version = "0.11", default-features = false }
+# What the mail server refused, in the journal of the program that asked.
+tracing = { version = "0.1", default-features = false }
+
+[lints]
+workspace = true

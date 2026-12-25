@@ -535,7 +535,7 @@ pub(crate) fn implemented_tool_names() -> BTreeSet<String> {
 
 fn implemented_skill_names() -> BTreeSet<String> {
     let mut names = implemented_tool_names();
-    for skill in crate::tag::predefined() {
+    for skill in crate::tag::Skill::predefined() {
         names.insert(tool_name(&skill.slug));
     }
     names

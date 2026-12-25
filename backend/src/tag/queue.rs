@@ -1,151 +1,64 @@
 //! The ask queue: jobs, their runner, and the box's memory pressure.
 //!
-//! The shaping rules come from the T3 Code fork's background scheduler,
-//! carried over into this daemon:
-//!
-//! * **Pressure pauses, never drops** ([`is_constrained`]): when the host
-//!   has less than [`PRESSURE_FRACTION`] of its memory available
-//!   (deliberately very low, 10 %), background work
-//!   ([`Origin::Suggestion`]) is paused — a state on the job, restored on
-//!   the next sweep when pressure passes — and person-waiting work
-//!   ([`Origin::Mention`]) runs regardless. The gate is a veto at
-//!   decision time; the queue itself is never emptied by it.
-//! * **A 5 s cached probe** ([`MemProbe`]): the sample comes from
-//!   `/proc/meminfo`, read errors answer "no pressure" — the probe is an
-//!   optional voice, its absence degrades gracefully.
-//! * **Idle holders are reaped before their age under pressure**
-//!   ([`sweep_threshold`]): the sweep every [`SWEEP_MS`] resolves its
-//!   threshold per sweep, writing `memory_pressure` or
-//!   `inactivity_threshold` into the log on every reap, and a holder with
-//!   work in flight is never reaped.
+//! * **Pressure pauses, never drops**: when the host has less than a tenth
+//!   of its memory available, background work ([`Origin::Suggestion`]) is
+//!   paused, a state on the job restored once pressure passes.
+//! * **A 5 s cached probe** ([`MemProbe`]) of `/proc/meminfo`; a read error
+//!   answers "no pressure".
+//! * **Finished asks age out sooner under pressure** ([`Finished`]), with the
+//!   reason in the log; one with work in flight is never taken.
 //!
 //! The runner is one thread ([`run`]): it takes the first eligible job,
-//! runs the turn on the box's own model ([`turn`]), streams
-//! the answer into the file as it grows, posts the answer back into the
-//! room as the assistant's Matrix user ([`Post`]) and, under [`crate::tag::MAX_HANDOFFS`],
-//! hands a reply's own `@name` on to the next assistant.
+//! runs the turn on the box's own model ([`turn`]), posts the answer back
+//! into the room as the assistant's Matrix user ([`Post`]) and hands a
+//! reply's own `@name` on to the next assistant. The rules are
+//! `losos_ai_core::tag`'s; the thread, the clock and the log are here.
 
-use std::fmt::Write as _;
-use std::sync::mpsc;
-use std::sync::Arc;
+use std::sync::{mpsc, Arc, PoisonError};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use losos_ai_core::tag::asks::Asks;
+use losos_ai_core::tag::job::Stamp;
+pub use losos_ai_core::tag::job::{Job, Origin};
+use losos_ai_core::tag::pressure::Pressure;
+pub use losos_ai_core::tag::pressure::Sweep;
+pub use losos_ai_core::tag::prompts::MadeFrom;
+pub use losos_ai_core::tag::reaper::Finished;
+pub use losos_ai_core::tag::runner::Runner;
 
-pub use super::prompts::MadeFrom;
-pub use super::tools::{tool_loop, Dispatch, MAX_TOOL_ROUNDS};
+pub use super::tools::{tool_loop, Dispatch};
 pub use super::turn::{turn, TurnResult};
 
-/// How often the reaper's sweep looks.
-pub const SWEEP_MS: u64 = 5 * 60 * 1000;
-/// How long a finished job waits for its page to read it, before the
-/// reaper ages it out on the normal threshold.
-pub const IDLE_MS: u64 = 10 * 60 * 1000;
-/// The compressed sweep's floor: the reaper never reaps faster than a
-/// minute, whatever the pressure.
-pub const PRESSURED_FLOOR_MS: u64 = 60 * 1000;
-/// The pressure predicate: less available memory than this fraction of
-/// total pauses background work (the fork's own 0.1).
-pub const PRESSURE_FRACTION: f64 = 0.1;
-/// How long one turn's answer may grow, in characters; a two-core box
-/// streams minutes for this.
-pub const MAX_ANSWER_CHARS: usize = 20_000;
-/// How many asks the file holds at once: the oldest done jobs give way.
-pub const MAX_JOBS: usize = 128;
-/// How often a running answer is written for its page to see.
-pub const WRITE_EVERY_MS: u64 = 2_000;
+/// What a new ask is told apart by, drawn here for the rules that take it.
+pub(crate) struct Fresh;
 
-/// Why an ask came in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Origin {
-    /// A person tagged the assistant in a room: a person waiting.
-    Mention,
-    /// The composer's suggestion or a button push: background work the
-    /// gate may pause under pressure, never drops.
-    Suggestion,
-}
+impl Fresh {
+    /// A fresh ask id, hex on 12 bytes of entropy.
+    pub(crate) fn id() -> String {
+        let mut bytes = [0u8; 12];
+        rand::fill(&mut bytes[..]);
+        Stamp::id_of(bytes)
+    }
 
-/// One ask, in the file while it lives.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Job {
-    pub id: String,
-    pub origin: Origin,
-    pub person: String,
-    /// The assistant's Matrix localpart (`tag-losos-tag`, …).
-    pub assistant: String,
-    /// The room the answer posts into, when it came from one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub room: Option<String>,
-    pub question: String,
-    /// queued, running, paused, done, failed or stopped.
-    pub state: String,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub answer: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    /// How many assistant handoffs brought this job about: the reply of
-    /// `@gardener` to an ask for `@losos` carries one.
-    #[serde(default)]
-    pub handoffs: u8,
-    /// When the ask took its place, in unix ms; the handoff throttle
-    /// counts a room's handoffs per minute against this.
-    #[serde(default)]
-    pub created_ms: u64,
-    /// The material the ask's search gathered, JSON, ready for the turn.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub material: Option<Value>,
-    /// The rooms the asker had joined when they asked: the only rooms a
-    /// search the turn makes may read.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub rooms: Vec<String>,
-    /// What the question was made from, when it is another assistant's answer.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub question_from: Option<MadeFrom>,
-}
+    /// Unix ms.
+    pub(crate) fn now_ms() -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+    }
 
-/// How many handoffs one room may take per minute, so two assistants
-/// cannot churn a thread into a waterfall. The depth cap
-/// ([`crate::tag::MAX_HANDOFFS`]) still bounds each chain first.
-pub const HANDOFFS_PER_ROOM_PER_MINUTE: u16 = 2;
-
-impl Job {
-    /// A new ask's state and time.
-    pub(crate) fn queued(person: &str, assistant: &str, origin: Origin, question: &str) -> Self {
-        Job {
-            id: new_id(),
-            origin,
-            person: person.into(),
-            assistant: assistant.into(),
-            room: None,
-            question: question.into(),
-            state: "queued".into(),
-            answer: String::new(),
-            error: None,
-            handoffs: 0,
-            created_ms: std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
-            material: None,
-            rooms: Vec::new(),
-            question_from: None,
+    /// A new ask's id and time.
+    pub(crate) fn stamp() -> Stamp {
+        Stamp {
+            id: Self::id(),
+            created_ms: Self::now_ms(),
         }
     }
 
-    /// An id the file carries and the page may read back.
-    pub(crate) fn valid_id(id: &str) -> bool {
-        id.len() == 24 && id.bytes().all(|b| b.is_ascii_hexdigit())
+    /// A new ask, taking its place now.
+    pub(crate) fn ask(person: &str, assistant: &str, origin: Origin, question: &str) -> Job {
+        Job::queued(Self::stamp(), person, assistant, origin, question)
     }
-}
-
-/// A fresh ask id, hex on 12 bytes of entropy.
-pub(crate) fn new_id() -> String {
-    let mut bytes = [0u8; 12];
-    rand::fill(&mut bytes[..]);
-    bytes.iter().fold(String::new(), |mut out, b| {
-        let _ = write!(out, "{b:02x}");
-        out
-    })
 }
 
 /// What wakes the runner.
@@ -159,7 +72,7 @@ pub enum Signal {
 
 /// The memory probe's own 5 s cache, one per runner.
 pub struct MemProbe {
-    inner: std::sync::Mutex<Option<(std::time::Instant, bool)>>,
+    inner: std::sync::Mutex<Option<(Instant, bool)>>,
 }
 
 impl MemProbe {
@@ -169,19 +82,19 @@ impl MemProbe {
         }
     }
 
-    /// True while the box has less than [`PRESSURE_FRACTION`] of its
-    /// memory available. Deliberately low: this gates background work and
+    /// True while the box has less than a tenth of its memory
+    /// available. Deliberately low: this gates background work and
     /// compresses the reaper's sweep, not a person's waiting turn.
     pub fn constrained(&self) -> bool {
         match self.inner.lock() {
             Ok(mut slot) => {
                 if let Some((at, answer)) = *slot {
-                    if at.elapsed() < std::time::Duration::from_secs(5) {
+                    if at.elapsed() < Duration::from_secs(5) {
                         return answer;
                     }
                 }
                 let answer = memory_pressure();
-                *slot = Some((std::time::Instant::now(), answer));
+                *slot = Some((Instant::now(), answer));
                 answer
             }
             Err(_) => false,
@@ -198,42 +111,7 @@ impl Default for MemProbe {
 /// One `/proc/meminfo` read. A read error answers "no pressure": the
 /// probe is optional and its absence must never fail a sweep hard.
 pub(crate) fn memory_pressure() -> bool {
-    let Ok(raw) = std::fs::read_to_string("/proc/meminfo") else {
-        return false;
-    };
-    let field = |name: &str| {
-        raw.lines()
-            .find(|line| line.starts_with(name))
-            .and_then(|line| line.split(':').nth(1))
-            .and_then(|value| value.trim().trim_end_matches(" kB").parse::<u64>().ok())
-    };
-    match (field("MemAvailable"), field("MemTotal")) {
-        // Below a tenth of the total, [`PRESSURE_FRACTION`], in whole kB.
-        (Some(available), Some(total)) if total > 0 => available.saturating_mul(10) < total,
-        _ => false,
-    }
-}
-
-/// Why a sweep has reached the threshold it reached.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SweepReason {
-    InactivityThreshold,
-    MemoryPressure,
-}
-
-/// The sweep's own age for done jobs: the normal idle wait, or the
-/// compressed one while under pressure (capped at the sweep interval,
-/// floored so a sweep can never reap a fresh answer out from under a page
-/// that is reading it). The reason goes in the log with every reap.
-pub(crate) fn sweep_threshold(idle_ms: u64, constrained: bool) -> (u64, SweepReason) {
-    if constrained {
-        (
-            idle_ms.clamp(PRESSURED_FLOOR_MS, SWEEP_MS),
-            SweepReason::MemoryPressure,
-        )
-    } else {
-        (idle_ms, SweepReason::InactivityThreshold)
-    }
+    std::fs::read_to_string("/proc/meminfo").is_ok_and(|raw| Pressure::in_meminfo(&raw))
 }
 
 /// How an ask reaches the room it came from: the chat's own send, as the
@@ -304,39 +182,13 @@ impl Post for Record {
     fn post(&self, room: &str, assistant_localpart: &str, answer: &str) -> Result<(), String> {
         self.0
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .unwrap_or_else(PoisonError::into_inner)
             .push(Recorded(
                 room.into(),
                 assistant_localpart.into(),
                 answer.into(),
             ));
         Ok(())
-    }
-}
-
-/// What a runner needs, besides the tag and the post.
-#[derive(Debug, Clone, Default)]
-pub struct Runner {
-    /// `LOSOS_TAG_MODEL`: the built-in path's model tag on Ollama.
-    pub model: Option<String>,
-    /// `LOSOS_TAG_MESH_URL`: an OpenAI-compatible endpoint on the
-    /// network — in a mesh, the llama.cpp head for a model group — the
-    /// built-in path falls back to when Ollama cannot hold `model`.
-    pub mesh_url: Option<String>,
-    /// `LOSOS_TAG_MESH_MODEL`: the catalogue's id the head answers,
-    /// else the box's own model.
-    pub mesh_model: Option<String>,
-}
-
-impl Runner {
-    /// The environment `modules/tag.nix` hands over.
-    pub(crate) fn from_env() -> Self {
-        let read = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
-        Runner {
-            model: read("LOSOS_TAG_MODEL"),
-            mesh_url: read("LOSOS_TAG_MESH_URL"),
-            mesh_model: read("LOSOS_TAG_MESH_MODEL"),
-        }
     }
 }
 
@@ -350,69 +202,45 @@ pub fn run(
     wake: &mpsc::Receiver<Signal>,
 ) {
     let probe = MemProbe::new();
-    let mut done: std::collections::HashMap<String, std::time::Instant> =
-        std::collections::HashMap::new();
+    let started = Instant::now();
+    let mut done = Finished::default();
     loop {
         // Whether anything wakes us sooner than the sweep would.
-        let wait = std::time::Duration::from_millis(SWEEP_MS);
-        let signal = wake.recv_timeout(wait).ok();
+        let signal = wake.recv_timeout(Sweep::Every.time()).ok();
         let constrained = probe.constrained();
         if let Some(Signal::Stopped) = signal {
             // A page stopped an ask: its holder dies at once.
-            reap_finished(tag, constrained, &mut done);
+            reap_finished(tag, constrained, &mut done, started.elapsed());
             continue;
         }
         if constrain_idle(tag, constrained) {
             // Fresh pressure: the background jobs pause on the spot.
-            reap_finished(tag, constrained, &mut done);
+            reap_finished(tag, constrained, &mut done, started.elapsed());
             continue;
         }
-        if let Some(job) = next(tag, constrained) {
+        let next = tag.state().next_ask(constrained).cloned();
+        if let Some(job) = next {
             if let Err(why) = take(tag, post, config, &job) {
                 tracing::warn!(error = ?why, "a tag ask failed: {}", why);
             }
         }
-        reap_finished(tag, constrained, &mut done);
+        reap_finished(tag, constrained, &mut done, started.elapsed());
     }
 }
 
 /// Pause (or resume) the ask that is not a person's waiting.
 fn constrain_idle(tag: &Arc<crate::tag::Tag>, constrained: bool) -> bool {
-    let wanted = if constrained { "paused" } else { "queued" };
-    let flip = |state: &str| -> Option<String> {
-        match (state, constrained) {
-            ("queued", true) | ("paused", false) => Some(wanted.into()),
-            _ => None,
-        }
+    let why = if constrained {
+        "background work paused"
+    } else {
+        "background work resumed"
     };
     tag.update_jobs(|jobs| {
-        for job in jobs.iter_mut() {
-            if let Some(next) = flip(&job.state) {
-                if job.state != wanted {
-                    let why = if constrained {
-                        "background work paused"
-                    } else {
-                        "background work resumed"
-                    };
-                    tracing::info!(id = %job.id, "{why}");
-                }
-                job.state = next;
-            }
+        for id in Asks(jobs).pause(constrained) {
+            tracing::info!(%id, "{why}");
         }
     });
     constrained
-}
-
-fn next(tag: &Arc<crate::tag::Tag>, constrained: bool) -> Option<Job> {
-    let state = tag.state();
-    let enabled = |job: &Job| -> bool {
-        if constrained {
-            job.state == "queued" && job.origin == Origin::Mention
-        } else {
-            job.state == "queued" || job.state == "paused"
-        }
-    };
-    state.jobs.iter().find(|job| enabled(job)).cloned()
 }
 
 /// Run one ask, blocking, and put its answer where it belongs.
@@ -423,7 +251,7 @@ pub(crate) fn take(
     job: &Job,
 ) -> Result<(), String> {
     let id = job.id.clone();
-    set_state(tag, &id, "running");
+    tag.update_jobs(|jobs| Asks(jobs).running(&id));
     let room = job.room.as_deref();
     // The room should not have to guess whether the ask is moving: one
     // line, from the moment it starts until the answer replaces it.
@@ -439,25 +267,12 @@ pub(crate) fn take(
             let _ = post.step(room, &job.assistant, message, step);
         }
     };
-    let answer = turn(&tag.clone(), &config.clone(), job, &say);
-    let made_from = answer.as_ref().map(|a| a.made_from).unwrap_or_default();
-    let (state, text, thinking, tool_calls, error) = match answer {
-        Ok(outcome) => (
-            "done",
-            outcome.answer,
-            outcome.thinking,
-            outcome.tool_calls,
-            None,
-        ),
-        Err(why) => (
-            "failed",
-            String::new(),
-            String::new(),
-            Vec::new(),
-            Some(why),
-        ),
+    let answer = turn(tag, config, job, &say);
+    let (outcome, error) = match answer {
+        Ok(outcome) => (outcome, None),
+        Err(why) => (TurnResult::default(), Some(why)),
     };
-    if stopped_before_finish(tag, &id) {
+    if tag.state().is_stopped(&id) {
         // The page stopped this ask; say so where the line already is.
         if let Some(room) = room {
             let _ = post.finish(
@@ -471,19 +286,11 @@ pub(crate) fn take(
         }
         return Ok(());
     }
-    tag.update_jobs(|jobs| {
-        let Some(kept) = jobs.iter_mut().find(|j| j.id == id) else {
-            return;
-        };
-        kept.state = state.into();
-        kept.answer = text.chars().take(MAX_ANSWER_CHARS).collect();
-        kept.error.clone_from(&error);
-    });
-    if state != "done" {
+    tag.update_jobs(|jobs| Asks(jobs).finish(&id, &outcome.answer, error.as_deref()));
+    if let Some(why) = error {
         // A failed ask is still an answer the room waits for: replace the
         // "thinking" line instead of leaving it to hang.
         if let Some(room) = room {
-            let why = error.as_deref().unwrap_or("the turn failed");
             let _ = post.finish(
                 room,
                 &job.assistant,
@@ -493,61 +300,36 @@ pub(crate) fn take(
                 &[],
             );
         }
-        return Err(error.unwrap_or_else(|| "the turn failed".into()));
+        return Err(why);
     }
-    tag.archive(id.clone(), job, &text);
+    tag.archive(id, job, &outcome.answer);
     if let Some(room) = room {
         post.finish(
             room,
             &job.assistant,
-            &text,
+            &outcome.answer,
             message.as_deref(),
-            &thinking,
-            &tool_calls,
+            &outcome.thinking,
+            &outcome.tool_calls,
         )?;
     }
-    tag.answered(job, &text, made_from);
+    tag.answered(job, &outcome.answer, outcome.made_from);
     Ok(())
 }
 
-/// Whether a page stopped this ask while its turn ran: a finished-new
-/// state must never overwrite the page's stop.
-fn stopped_before_finish(tag: &Arc<crate::tag::Tag>, id: &str) -> bool {
-    tag.state()
-        .jobs
-        .iter()
-        .find(|j| j.id == id)
-        .is_some_and(|j| j.state == "stopped")
-}
-
-fn set_state(tag: &Arc<crate::tag::Tag>, id: &str, state: &str) {
-    tag.update_jobs(|jobs| {
-        if let Some(job) = jobs.iter_mut().find(|j| j.id == id) {
-            job.state = state.into();
-        }
-    });
-}
-
-/// Age out the finished jobs, with the threshold and its reason.
-pub fn reap_finished<S: std::hash::BuildHasher>(
+/// Age out the finished jobs, with the threshold's reason in the log. `now`
+/// is the time since the runner started.
+pub fn reap_finished(
     tag: &Arc<crate::tag::Tag>,
     constrained: bool,
-    done: &mut std::collections::HashMap<String, std::time::Instant, S>,
+    done: &mut Finished,
+    now: Duration,
 ) {
-    let (threshold, reason) = sweep_threshold(IDLE_MS, constrained);
-    let now = std::time::Instant::now();
     tag.update_jobs(|jobs| {
-        jobs.retain(|job| {
-            if job.state != "done" && job.state != "failed" {
-                return true;
-            }
-            let entered = done.entry(job.id.clone()).or_insert_with(|| {
-                tracing::info!(reason = ?reason, "a finished ask waits for its page",);
-                now
-            });
-            now.duration_since(*entered).as_millis() <= u128::from(threshold)
-        });
-        done.retain(|id, _| jobs.iter().any(|job| job.id == *id));
+        let swept = done.sweep(jobs, now, constrained);
+        for _ in 0..swept.started_waiting {
+            tracing::info!(reason = ?swept.reason, "a finished ask waits for its page");
+        }
     });
 }
 
@@ -576,7 +358,7 @@ mod tests {
         let job = tag
             .enqueue(Job {
                 material: Some(json!([{ "path": "a.md", "snippet": ["", "tax"] }])),
-                ..Job::queued("eva", "tag-losos-tag", Origin::Mention, "What is due?")
+                ..Fresh::ask("eva", "tag-losos-tag", Origin::Mention, "What is due?")
             })
             .unwrap();
         let post: Arc<dyn Post> = Arc::new(Record::default());
@@ -586,7 +368,7 @@ mod tests {
         take(&tag, &post, &config, &job).unwrap_err();
         let state = tag.state();
         let done = state.jobs.into_iter().find(|j| j.id == job.id).unwrap();
-        assert_eq!(done.state, "failed");
+        assert_eq!(done.state, losos_states::State::Failed);
         assert!(done.error.is_some());
     }
 
@@ -598,7 +380,7 @@ mod tests {
         fn push(&self, line: String) {
             self.0
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .unwrap_or_else(PoisonError::into_inner)
                 .push(line);
         }
     }
@@ -655,7 +437,7 @@ mod tests {
         let job = tag
             .enqueue(Job {
                 room: Some("!room:b".into()),
-                ..Job::queued("eva", "tag-losos-tag", Origin::Mention, "What is due?")
+                ..Fresh::ask("eva", "tag-losos-tag", Origin::Mention, "What is due?")
             })
             .unwrap();
         let trace = Arc::new(Trace::default());
@@ -664,7 +446,7 @@ mod tests {
         let said = trace
             .0
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .unwrap_or_else(PoisonError::into_inner)
             .clone();
         assert_eq!(said.first().map(String::as_str), Some("began: is thinking"));
         assert!(
@@ -680,7 +462,7 @@ mod tests {
         // before it fails, which is the line the room keeps seeing.
         let tag = tag();
         let job = tag
-            .enqueue(Job::queued(
+            .enqueue(Fresh::ask(
                 "eva",
                 "tag-losos-tag",
                 Origin::Mention,
@@ -691,13 +473,11 @@ mod tests {
         let config = Runner::default();
         let _ = turn(&tag, &config, &job, &|step| {
             said.lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .unwrap_or_else(PoisonError::into_inner)
                 .push(step.to_string());
         });
         assert_eq!(
-            *said
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
+            *said.lock().unwrap_or_else(PoisonError::into_inner),
             vec!["is writing"]
         );
     }
@@ -737,7 +517,7 @@ mod tests {
         assert_eq!(
             post.0
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .unwrap_or_else(PoisonError::into_inner)
                 .clone(),
             vec![Recorded(
                 "!room:b".into(),
@@ -756,7 +536,7 @@ mod tests {
             slug: "gardener".into(),
             display: "Gardener".into(),
             prompt: String::new(),
-            clearance: crate::tag::DEFAULT_CLEARANCE,
+            clearance: crate::tag::State::default_clearance(),
             owner: "eva".into(),
             enabled: true,
             minted: false,
@@ -773,7 +553,7 @@ mod tests {
 
         // LosOS's own answer names the gardener: one ask follows, one
         // handoff deeper.
-        let mut answer = Job::queued("eva", "tag-losos-tag", Origin::Mention, "what is the plan?");
+        let mut answer = Fresh::ask("eva", "tag-losos-tag", Origin::Mention, "what is the plan?");
         answer.room = Some("!room:box.local".to_string());
         answer.answer = "ask @gardener about the plants".into();
         archive_and_handoff(&tag, &answer);
@@ -790,7 +570,7 @@ mod tests {
         );
 
         // Three handoffs spent: nothing follows.
-        let mut third = Job::queued("eva", "tag-gardener", Origin::Mention, "hello");
+        let mut third = Fresh::ask("eva", "tag-gardener", Origin::Mention, "hello");
         third.room = Some("!room:box.local".to_string());
         third.handoffs = 3;
         archive_and_handoff(&tag, &third);

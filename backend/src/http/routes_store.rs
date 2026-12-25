@@ -50,7 +50,9 @@ impl Routes {
             // more than the cap above.
             .service(
                 web::resource("/api/mail/send")
-                    .app_data(web::PayloadConfig::new(crate::mail::MAX_SEND_BYTES))
+                    .app_data(web::PayloadConfig::new(
+                        crate::mail::Limit::SendBytes.value(),
+                    ))
                     .route(web::post().to(post_mail_send)),
             )
             .route("/api/mail/messages", web::get().to(get_mail_messages))

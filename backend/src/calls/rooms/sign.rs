@@ -7,7 +7,7 @@
 use super::super::admit::{Refusal, UserId};
 use super::super::rings::Sign;
 use super::Synapse;
-use crate::chat::encode;
+use crate::chat::Encoded as _;
 
 impl Synapse {
     /// The caller's name and the room's; none when the call does not ring.
@@ -17,7 +17,7 @@ impl Synapse {
         caller: &UserId,
         token: &str,
     ) -> Result<Option<Sign>, Refusal> {
-        let base = format!("/_matrix/client/v3/rooms/{}", encode(room));
+        let base = format!("/_matrix/client/v3/rooms/{}", room.encoded());
         let members = self.get(&format!("{base}/joined_members"), token)?;
         let sign = Sign::of_two(&members.body, caller);
         if !Sign::is_group(&members.body) {

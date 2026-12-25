@@ -21,7 +21,7 @@ enum Room {
 impl Room {
     /// The largest request taken.
     fn most() -> usize {
-        crate::mail::MAX_SEND_BYTES + Room::Bytes as usize
+        crate::mail::Limit::SendBytes.value() + Room::Bytes as usize
     }
 }
 

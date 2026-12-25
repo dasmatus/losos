@@ -10,8 +10,10 @@ impl Rig {
         s.next += 1;
         let n = s.next;
         let t = format!("app{n}");
-        s.tokens
-            .insert(t.clone(), (format!("@{name}:{SERVER}"), format!("APP{n}")));
+        s.tokens.insert(
+            t.clone(),
+            (format!("@{name}:mattbox.local"), format!("APP{n}")),
+        );
         t
     }
 }
@@ -104,15 +106,11 @@ fn page_devices_are_kept_across_a_restart() {
         .chat
         .session(&person("eva", "Eva", &[]), None, None)
         .unwrap();
-    let config = Config {
-        homeserver: "127.0.0.1:8008".into(),
-        server_name: SERVER.into(),
-        as_token_file: r.dir.path().join("as_token"),
-        login: "127.0.0.1:9091".into(),
-        federation: false,
-        page_devices: Some(r.dir.path().join("page-devices.json")),
-    };
-    let again = Chat::new(config, Box::new(r.hs.clone()), Box::new(r.gate.clone()));
+    let again = Chat::new(
+        config(&r.dir),
+        Box::new(Shared(r.hs.clone())),
+        Box::new(Shared(r.gate.clone())),
+    );
     let mut none = asked();
     none.cookie = None;
     assert_eq!(
@@ -129,15 +127,11 @@ fn page_devices_are_kept_across_a_restart() {
     );
     // A list that does not read: every device is a page's again.
     std::fs::write(r.dir.path().join("page-devices.json"), "not json").unwrap();
-    let broken = Config {
-        homeserver: "127.0.0.1:8008".into(),
-        server_name: SERVER.into(),
-        as_token_file: r.dir.path().join("as_token"),
-        login: "127.0.0.1:9091".into(),
-        federation: false,
-        page_devices: Some(r.dir.path().join("page-devices.json")),
-    };
-    let broken = Chat::new(broken, Box::new(r.hs.clone()), Box::new(r.gate.clone()));
+    let broken = Chat::new(
+        config(&r.dir),
+        Box::new(Shared(r.hs.clone())),
+        Box::new(Shared(r.gate.clone())),
+    );
     assert_eq!(
         broken
             .authorize(&r.people, &none, Some(&app), &|_| false)

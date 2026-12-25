@@ -8,5 +8,5 @@ test("the edge's schema is linted and tested with those who serve and ask it", (
 
 test("the GraphQL crate reaches the edge's schema too", () => {
   const found = hookCratesFor("backend/graph/src/lib.rs").sort();
-  expect(found).toEqual(["backend", "backend/graph", "edge/graph", "edge/registrar", "edge/vercel"]);
+  expect(found).toEqual(["admin-ui/tui", "backend", "backend/graph", "edge/graph", "edge/registrar", "edge/vercel"]);
 });

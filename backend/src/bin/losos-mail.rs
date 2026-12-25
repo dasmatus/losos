@@ -16,8 +16,8 @@
 //! The rules are in [`losos_ctl::mail_setup`].
 
 use clap::{Parser, Subcommand};
-use losos_ctl::mail::{Loopback, Request, Transport, MASTER_USER};
-use losos_ctl::mail_setup::{self, Plan};
+use losos_ctl::mail::{Login, Loopback, Request, Transport};
+use losos_ctl::mail_setup::Plan;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode};
@@ -229,7 +229,7 @@ fn setup(
         tracing::info!("the mail server's settings are already this plan's");
         return Ok(());
     }
-    let secret = read_secret(secret_file)?;
+    let login = Login::admin(read_secret(secret_file)?);
     let port = free_port()?;
     let addr = format!("127.0.0.1:{port}");
     tracing::info!(%addr, "starting the mail server in recovery mode");
@@ -237,7 +237,7 @@ fn setup(
         .arg(format!("--config={}", config.display()))
         .env("STALWART_RECOVERY_MODE", "1")
         .env("STALWART_RECOVERY_MODE_PORT", port.to_string())
-        .env("STALWART_RECOVERY_ADMIN", format!("{MASTER_USER}:{secret}"))
+        .env("STALWART_RECOVERY_ADMIN", login.pair())
         .spawn()
         .map_err(|e| format!("{}: {e}", stalwart.display()))?;
     let mut server = Server {
@@ -245,7 +245,7 @@ fn setup(
         what: "the mail server",
     };
     server.wait(&addr)?;
-    let changed = mail_setup::apply(&Loopback { addr }, MASTER_USER, &secret, &plan)?;
+    let changed = plan.apply(&Loopback { addr }, &login)?;
     drop(server);
     tracing::info!(changed, "the mail server's settings follow the plan");
     let tmp = marker.with_extension("tmp");

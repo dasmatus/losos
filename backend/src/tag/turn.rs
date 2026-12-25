@@ -4,13 +4,11 @@
 
 use std::sync::Arc;
 
-use serde_json::Value;
+use losos_ai_core::tag::turn_setup::TurnSetup;
 
-use super::mesh::MeshHead;
-use super::prompts::{MadeFrom, Prompts};
-use super::queue::{Job, Runner};
+use super::mesh::{MeshHead, MeshTurn};
+use super::queue::{Job, MadeFrom, Runner};
 use super::tools::{unsloth_turn, Dispatch};
-use crate::tag::Skill;
 
 /// One ask's turn output: the final answer, any **thinking trace** the
 /// model emitted (empty when it emits none), and the tool calls it already
@@ -61,54 +59,21 @@ pub fn turn(
     job: &Job,
     say: &dyn Fn(&str),
 ) -> Result<TurnResult, String> {
-    let state = tag.state();
-    let assistant = state
-        .assistants
-        .iter()
-        .find(|a| format!("{}{}", crate::tag::TAG_PREFIX, a.slug) == job.assistant)
-        .cloned();
-    // The route's own shape names the skills beside the hits.
-    let named = job.material.as_ref().and_then(|doc| doc.get("skills"));
-    let wanted: Vec<String> = named.and_then(Value::as_array).map_or_default(|skills| {
-        let slugs = skills.iter().filter_map(Value::as_str);
-        slugs.map(str::to_string).collect()
-    });
-    let wanted = wanted
-        .into_iter()
-        .map(|slug| {
-            state
-                .skills
-                .iter()
-                .find(|s| s.slug == slug)
-                .cloned()
-                .ok_or_else(|| format!("no such skill: {slug}"))
-        })
-        .collect::<Result<Vec<Skill>, String>>()?;
-    let knew: Vec<&Skill> = wanted.iter().collect();
-    // The material was already gathered at this clearance; a tool's own
-    // reads are graded by the same number below.
-    let clearance = state.clearance_of(assistant.as_ref(), &job.person);
+    let setup = TurnSetup::of(&tag.state(), job)?;
     let dispatch = Dispatch {
         tag: tag.as_ref(),
-        assistant: assistant.as_ref(),
+        assistant: setup.assistant.as_ref(),
         person: &job.person,
         rooms: &job.rooms,
-        clearance,
+        clearance: setup.clearance,
     };
     let lang = std::env::var("LOSOS_TAG_LANG").unwrap_or_else(|_| "en".into());
-    let system = crate::tag::system_prompt(assistant.as_ref(), &knew, &lang);
-    let prompts = Prompts::of(tag, job, &system, clearance);
+    let prompts = tag.prompts(job, &setup.system_prompt(&lang), setup.clearance);
     if prompts.has_material {
         say("is reading what it found");
     }
     say("is writing");
-    // The bot's own model, else the box-wide, else best-TPS default.
-    let model = assistant
-        .as_ref()
-        .map(|a| a.model.trim())
-        .filter(|m| !m.is_empty())
-        .map(str::to_string)
-        .or_else(|| config.model.clone());
+    let model = setup.model(config);
     let unsloth = crate::tag::unsloth::Unsloth::from_env(model.as_deref())?;
     match unsloth
         .ensure_model(say)
@@ -125,11 +90,11 @@ pub fn turn(
         Err(local) => match (config.mesh_url.as_deref(), &prompts.mesh) {
             // The box could not answer itself; a mesh lender on our
             // own infra answers, never a hosted third party.
-            (Some(url), Some(prompt)) => MeshHead {
+            (Some(url), Some(prompt)) => MeshTurn(MeshHead {
                 url,
-                model: config.mesh_model.as_deref().unwrap_or(&unsloth.model),
-            }
-            .turn(prompt)
+                model: config.mesh_model.as_deref().unwrap_or(&unsloth.at.model),
+            })
+            .answer(prompt)
             .map(|answer| TurnResult {
                 answer,
                 thinking: String::new(),
@@ -141,3 +106,6 @@ pub fn turn(
         },
     }
 }
+
+#[cfg(test)]
+mod tests;

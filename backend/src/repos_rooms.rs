@@ -3,7 +3,7 @@
 //! An administrator of a repository may give it a room in LosOS Chat
 //! (`POST /api/chat/git-room`, from the repository's settings page). lososd
 //! makes the room as that person, puts LosOS Repos's account
-//! (`@losos-repos:<server>`, [`crate::chat::GIT_BOT`]) in it, tells LosOS Repos
+//! (`@losos-repos:<server>`, [`crate::chat::Bot::Repos`]) in it, tells LosOS Repos
 //! the room's ID, which the repository's pages link to, and keeps which room
 //! is whose in `git-rooms.json` beside its state.
 //!
