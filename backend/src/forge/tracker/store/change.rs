@@ -3,7 +3,7 @@
 use super::{
     mentioned, notify, record, state_of, subscribe_tx, Actor, Change, Detail, People, Refused,
 };
-use rusqlite::{params, Transaction};
+use losos_db::{params, Transaction};
 use serde_json::json;
 
 /// The issue as it was before the change.
@@ -21,7 +21,7 @@ pub(super) struct Old {
 }
 
 impl Old {
-    pub(super) fn read(tx: &Transaction<'_>, id: i64) -> rusqlite::Result<Old> {
+    pub(super) fn read(tx: &Transaction<'_>, id: i64) -> losos_db::Result<Old> {
         tx.query_row(
             "SELECT title, body, state_id, priority, estimate, assignee_id, cycle_id, parent_id, due, project_id
              FROM tickets WHERE id = ?1",

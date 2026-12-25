@@ -3,7 +3,7 @@
 
 use super::change::Apply;
 use super::{login_of, record, subscribe_tx, Change, Day, Detail, Priority};
-use rusqlite::params;
+use losos_db::params;
 
 impl Apply<'_, '_> {
     /// A priority, 0 to 4.

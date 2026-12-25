@@ -366,7 +366,7 @@ impl Answer {
                     }
                     if let Some(after) = answer.after.take() {
                         // Before the answer ends, so the pusher's next call
-                        // sees it; off the worker, as it reads git and SQLite.
+                        // sees it; off the worker, as it reads git and the records.
                         if let Err(e) = web::block(after).await {
                             tracing::warn!(error = ?e, "the bookkeeping of a push failed");
                         }

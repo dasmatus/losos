@@ -4,9 +4,9 @@ use super::super::store::{Project, ProjectEdit};
 use super::{mapped, remember, user_id};
 use crate::forge::db::Permission;
 use crate::forge::db::Store;
+use losos_db::{params, Connection};
 use losos_forge_core::tracker::boards::{Board, Column, PlannedState, Report};
 use losos_forge_core::tracker::Keys;
-use rusqlite::{params, Connection};
 
 pub(super) struct BoardProject;
 
@@ -53,7 +53,7 @@ impl BoardProject {
         {
             let flow = store.workflow(project.id)?;
             let mut conn = store.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             for (i, c) in columns.iter().enumerate() {
                 if mapped(&tx, "column", c.id)?.is_some() {
                     continue;
@@ -95,7 +95,7 @@ impl BoardProject {
         }
         // The board's columns are the workflow.
         let mut conn = store.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         tx.execute("DELETE FROM workflow_states WHERE project_id = ?1", [p.id])?;
         for (i, state) in PlannedState::of_columns(columns).iter().enumerate() {
             tx.execute(

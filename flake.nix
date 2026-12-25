@@ -1005,7 +1005,7 @@
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-shared-storage = import ./nix/demo/shared-storage/demo.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
-        # Backups on storage bought on the mesh, ciphertext only on the edge.
+        losos-copy-db = import ./nix/tests/copy-db.nix { inherit pkgs; };
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
         # Two appliances join one Swarm through an edge; no volume moves between them.
         losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };

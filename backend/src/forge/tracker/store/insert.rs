@@ -3,7 +3,7 @@
 
 use super::{mentioned, next_number, subscribe_tx, Actor, Audience, NewTicket};
 use crate::forge::now;
-use rusqlite::{params, Transaction};
+use losos_db::{params, Transaction};
 
 /// A new issue's number, issue id (when it has a repository's) and time.
 type Numbered = (i64, Option<i64>, String);

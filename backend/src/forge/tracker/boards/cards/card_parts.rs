@@ -3,9 +3,9 @@
 use super::super::super::store::{Project, Ticket};
 use super::CardRows;
 use crate::forge::db::Store;
+use losos_db::{params, Connection, OptionalExtension, Transaction};
 use losos_forge_core::tracker::boards::{Card, Report};
 use losos_forge_core::tracker::Day;
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
 
 pub(super) struct CardParts;
 

@@ -65,7 +65,7 @@ pub fn adopt_repo_issues(store: &Store) -> anyhow::Result<usize> {
             .first_state(project.id, Category::Done)?
             .ok_or_else(|| anyhow::anyhow!("project {} has no done state", project.key))?;
         let mut conn = store.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         for issue in WaitingIssue::of_repo(&tx, repo_id)? {
             issue.adopt(&tx, project.id, todo.id, done.id)?;
             adopted += 1;

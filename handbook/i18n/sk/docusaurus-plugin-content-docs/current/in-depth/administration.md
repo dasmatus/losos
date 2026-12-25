@@ -368,9 +368,10 @@ požiadanie ukáže; bez neho nikto zálohu neotvorí.
 
 Záloha obsahuje:
 
-- `/var/lib/losos-cloud` a `/var/lib/losos-repos`, pričom databázy SQLite LosOS
-  Cloud a LosOS Repos najprv skopíruje vlastná záloha SQLite, aby ich zápis
-  počas kopírovania nemohol zanechať v nekonzistentnom stave;
+- `/var/lib/losos-cloud` a `/var/lib/losos-repos`, pričom databázy
+  LosOS Cloud a LosOS Repos sa najprv skopírujú, každú skopíruje jej vlastný
+  databázový engine, aby ich zápis počas kopírovania nemohol zanechať
+  v nekonzistentnom stave;
 - zdieľaný priečinok. Keď je zdieľanie zapnuté, je to politika fscrypt a
   Linux pre zamknutý súbor fscrypt nedáva šifrovaný text, takže skript
   politiku na kopírovanie odomkne a potom ju znova zamkne. V buckete ho

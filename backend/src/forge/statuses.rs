@@ -8,8 +8,8 @@
 //! context replaces the old one.
 
 use super::db::Store;
+use losos_db::params;
 use losos_states::State;
-use rusqlite::params;
 
 pub use losos_forge_core::status::{NewStatus, Status};
 

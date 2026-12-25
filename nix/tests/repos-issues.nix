@@ -5,8 +5,8 @@
 # The box is one that ran LosOS Repos and LosOS Cloud before the tracker:
 #
 #   * salmon-linux has two issues carried over from an earlier tracker (#1
-#     open with a comment of Eva's, #2 closed), written into LosOS Repos's
-#     database the way the earlier records left them;
+#     open with a comment of Eva's, #2 closed), in a database SQLite wrote
+#     (nix/tests/repos/older-records.py), which Turso's engine takes over;
 #   * LosOS Cloud has two boards: Hron Tech Days (columns To do, Doing, Done; Eva
 #     may edit) and Salmon Linux, linked to the repository, whose cards point
 #     at #1 and #2 or stand alone.
@@ -150,7 +150,7 @@ pkgs.testers.nixosTest {
     CA = "/etc/losos-box.pem"
     PASSWORD = "Correct-Horse-Battery-9"
     REPO = "notshared/salmon-linux"
-    DB = "/var/lib/losos-repos/git.db"
+    ${builtins.readFile ./repos/older-records.py}
 
     ${screens.handbookScript}
 
@@ -192,8 +192,9 @@ pkgs.testers.nixosTest {
     def issue(key, token=None):
         return ok("trackerIssue", {"key": key}, token=token)
 
+    # Only while LosOS Repos is stopped: SQLite and Turso never share a file.
     def sql(query):
-        return box.succeed(f"sqlite3 {DB} \"{query}\"").strip()
+        return box.succeed(f"sqlite3 {RECORDS} \"{query}\"").strip()
 
     JURAJ = ("Juraj", "juraj@teambox.local")
     EVA = ("Eva", "eva@teambox.local")
@@ -238,7 +239,8 @@ pkgs.testers.nixosTest {
         box.succeed("systemctl stop losos-repos.service")
         repo_id = sql("SELECT r.id FROM repos r JOIN users u ON u.id = r.owner_id WHERE u.login = 'notshared' AND r.name = 'salmon-linux'")
         uid = {who: sql(f"SELECT id FROM users WHERE login = '{who}'") for who in ("notshared", "eva")}
-        sql(
+        older_records(
+            box,
             "INSERT INTO issues (repo_id, number, poster_id, title, body, closed, created, updated, closed_at) VALUES"
             f" ({repo_id}, 1, {uid['notshared']}, 'Pick the kernel for Salmon Linux 0.1',"
             " 'LosOS follows the newest kernel. A customer keeps one machine for years. Compare 6.18 LTS with the newest on the four lab machines.', 0,"
@@ -250,13 +252,15 @@ pkgs.testers.nixosTest {
             " '2026-12-05T07:40:00Z', '2026-12-05T07:40:00Z' FROM issues WHERE number = 1;"
         )
         box.succeed(
-            "install -d /var/lib/losos-cloud"
-            " && sqlite3 /var/lib/losos-cloud/cloud.db < ${cloudBoards}"
+            "install -d -o nobody /var/lib/losos-cloud"
+            " && sqlite3 -cmd 'PRAGMA journal_mode = WAL' /var/lib/losos-cloud/cloud.db < ${cloudBoards}"
+            " && chown nobody: /var/lib/losos-cloud/cloud.db"
         )
         # The box boots with the import before LosOS Repos; here the boards
         # arrive later, so the unit runs by hand in the same order.
         box.succeed("systemctl start losos-repos-boards-import.service", "systemctl start losos-repos.service")
         box.wait_for_open_port(3000)
+        older_records_are_kept(box, 2)
         report = json.loads(box.succeed("cat /var/lib/losos-repos/boards/import.json"))
         assert report["complete"] is True, report
         project = ok("repoProject", repos_at(REPO), token=owner)
@@ -279,12 +283,7 @@ pkgs.testers.nixosTest {
         assert restore["state"]["category"] == "backlog", restore
 
     with subtest("a second start takes nothing in twice"):
-        before = sql("SELECT COUNT(*) FROM tickets")
-        box.succeed("systemctl restart losos-repos.service")
-        box.wait_for_open_port(3000)
-        assert sql("SELECT COUNT(*) FROM tickets") == before
-        box.succeed("systemctl start losos-repos-boards-import.service")
-        assert sql("SELECT COUNT(*) FROM tickets") == before
+        starts_change_nothing(box)
         # Nothing of LosOS Cloud's was changed.
         assert box.succeed("sqlite3 /var/lib/losos-cloud/cloud.db 'SELECT COUNT(*) FROM card'").strip() == "7"
 

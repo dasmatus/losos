@@ -30,11 +30,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_db::{params, OptionalExtension};
 use losos_forge_core::access::{Hex, Scopes};
 use losos_forge_core::matrix::{
     AskError, Certificate, Exchange, Federation, NewSession, ServerName,
 };
-use rusqlite::{params, OptionalExtension};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::pki_types::{CertificateDer, ServerName as TlsName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};

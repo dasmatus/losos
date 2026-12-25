@@ -287,7 +287,9 @@ v lososd raz za minútu číta pre `GET /api/statistics`.
 `losos-repos` z crate lososd). Git server zariadenia, pod vlastným
 používateľom. Smart HTTP gitu (`git-upload-pack` a `git-receive-pack
 --stateless-rpc`, vrátane protokolu v2) prúdi oboma smermi, účty, tokeny a
-záznamy repozitárov sú jeden súbor SQLite a repozitáre sú holé pod
+záznamy
+repozitárov sú v jednom súbore, z ktorého číta a do ktorého zapisuje engine
+Turso priamo v serveri, a repozitáre sú holé pod
 `/var/lib/losos-repos/repositories/<owner>/<name>.git`. Počúva dvakrát: na
 `/run/losos-repos/http.sock`, ktorý smie otvoriť iba nginx a ktorý je jediné
 miesto, kde prijíma človeka, ktorého LosOS Login uvedie v hlavičkách
