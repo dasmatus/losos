@@ -64,5 +64,8 @@ pkgs.rustPlatform.buildRustPackage {
     XDG_CONFIG_HOME=$out RUST_LOG=warn pm plugins | grep losos-ci >/dev/null
     runHook postInstall
   '';
-  passthru.baseImageName = "localhost/${baseImage.imageName}:${baseImage.imageTag}";
+  passthru = {
+    baseImageName = "localhost/${baseImage.imageName}:${baseImage.imageTag}";
+    baseImageContents = baseImage.contents;
+  };
 }
