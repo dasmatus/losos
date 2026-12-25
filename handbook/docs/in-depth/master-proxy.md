@@ -85,6 +85,38 @@ Set `losos.edgeGateway.tunnel.enable = true` and the `losos.edgeGateway.*` optio
 mDNS on its own. Set `registrarUrl` and `tunnelEndpoint` only as an
 opt-in override when the edge is not on the same LAN.
 
+## The edge's API
+
+A box talks to the edge's registrar over HTTP: it registers, sends heartbeats,
+joins the mesh and trades on the market. The registrar answers GraphQL at
+`POST /graphql`, on the same address as its older JSON routes. The schema is in
+[`edge/graph/graphql/`](https://github.com/dasmatus/losos/tree/main/edge/graph/graphql),
+and each field names the route it stands for.
+
+A box sends its id and its token in `extensions`, never in the query. This reads
+the market account of the box `matt`. The token comes from a file and goes to
+curl on standard input, so it is in no command line:
+
+```sh
+jq -n --rawfile token /run/secrets/tenant-matt '{
+  query: "{ marketAccount { mode sales { id } } }",
+  extensions: { appliance_id: "matt", token: ($token | rtrimstr("\n")) }
+}' | curl -sS -H 'Content-Type: application/json' --data-binary @- \
+  https://register.example.com/graphql
+```
+
+The answer has the result under `data`. A refusal is under `errors`, with the
+route's own sentence in `message` and its HTTP status in `extensions.status`.
+A wrong id or token gets a plain HTTP 401 instead.
+
+Some routes stay as they are. File transfers carry bytes, Tang and restic speak
+protocols of their own, and `/health`, `/tunnel-pin` and `/passport` are asked
+before a box trusts the edge. `kept.json` beside the schema lists each one with
+its reason.
+
+The older JSON routes still answer as before, so a box with an older LosOS keeps
+working. A newer box calls them when an edge has no GraphQL yet.
+
 ## The tunnel
 
 The box keeps one QUIC connection to the edge, on UDP port 2333
@@ -205,7 +237,8 @@ switched on.
 This is also how a LAN with no internet pools storage through an edge. A box
 grows its own disk without any edge (**Use the reserve** on the Storage pane,
 Local mode), and a Docker Swarm mesh can now start or join on the LAN with no
-edge at all (**Settings → Mesh → Docker Swarm** or `/api/swarm/*`). Pooling
+edge at all (**Settings → Mesh → Docker Swarm** or
+[the box's API](../reference/api.md)). Pooling
 across boxes through an edge is the mesh, though, and that edge runs the
 Swarm manager, Hivemind and the registrar. So an edge on a LAN PC is what
 makes edge-routed pooling and the tunnel work on an offline site. The WAN can

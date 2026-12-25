@@ -39,8 +39,9 @@ list in `ci.yml`.
 | `backend/search-core` | the rules of the search inside files, `no_std` | `backend` |
 | `backend/workbook-core` | LosOS Sheets' file formats, `no_std`: Excel, CSV, ODF | `backend` |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
-| `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend` |
+| `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend`, `edge/graph`, `edge/registrar` |
 | `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |
+| `edge/graph` | the edge's GraphQL schema and the requests boxes make with it | `backend`, `edge/registrar`, `edge/vercel` |
 | `edge/registrar` | the master-proxy registrar: orders, the market, passports | the edge |
 | `edge/vercel` | the registrar's Vercel demo host | Vercel builds it; linted and tested here |
 | `edge/contracts/solana` | the escrow program | the registrar settles through it |
@@ -62,7 +63,7 @@ SQLite rather than a Turso client are recorded in
 | You are changing | It is in | Its gate |
 |---|---|---|
 | an appliance service or option | `modules/*.nix` | the VM test that boots it (`nix/tests/`), `check-eval` |
-| a lososd route ([steps](graphql.md#add-a-lososd-route)) | `backend/src/`, permissions in `backend/sections.json`, its GraphQL field in `backend/graphql/` | `backend`'s tests, the `discovery` and admin VM tests |
+| a lososd route ([steps](graphql.md#add-a-lososd-route)) | `backend/plugins/` for a new one, `backend/src/` for most, permissions in `backend/sections.json`, its AI tool in `backend/agents.json`, its GraphQL field in `backend/graphql/` | `backend`'s tests, the `discovery` and admin VM tests |
 | an admin page or pane | `admin-ui/app/src/` | Playwright (`bun run test:browser`), the `ui` lane |
 | a `losos-ctl` command | `backend/src/bin/losos-ctl.rs` | `backend`'s tests, the `ctl` lane |
 | the installer or boot path | `backend/src/installer*`, `modules/installer.nix`, `modules/disko.nix` | `nix/tests/iso-install.nix` (the real install), the `install` lane |

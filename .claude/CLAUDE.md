@@ -57,7 +57,7 @@ adds the files, the clock and ring), `backend/volumes`, `backend/db` (the
 tables of the box's services on Turso's embedded engine,
 `docs/decisions/0006-turso-and-rqlite.md`), `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
-wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
+wasm32), `backend/tear`, `edge/graph` (the edge's GraphQL schema), `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
 `admin-ui/lab/core` (built for wasm32), the Solana escrow program
 `edge/contracts/solana` (`cargo build-sbf`, outside the flake), and the
@@ -165,6 +165,16 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   rest: lososd (`docker/lock.rs`) turns autolock on, seals Docker's key as
   `swarm-unlock-key` and unlocks a restarted daemon; an edge does it in
   `modules/docker/edge-lock.nix`. `nix/tests/swarm-lock.nix` boots it.
+- Published ports (`docker/ports.nix`, `backend/docker-ports`,
+  `losos.docker.openPorts`): a managed Docker plugin in each account's Docker
+  (`losos/ports`, its own AppArmor profile, runc even where krun is the
+  default) reports the ports containers and Swarm services publish, and the
+  root service `losos-docker-ports` fills the chain of that name in
+  `nixos-fw`, LAN sources only. It opens a port only while that account's
+  `docker-<account>` alone listens on it, so never believe the plugin
+  without that check. The mesh's Docker is left out on a box that asks an
+  edge for its Swarm, and stays out in that Swarm once the tunnel is off
+  (`/var/lib/losos-edge-node`); an edge itself has the option off. `nix/tests/docker-ports.nix` boots it.
 - `daemon.nix` + `backend/`: `lososd` is a root daemon owning
   `/var/lib/losos/state.json`, exporting one D-Bus method per subcommand
   (`org.losos1`, `/org/losos1`, `org.losos.Control1`) and a Bearer-authed
@@ -721,6 +731,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `losos_offline` errors middleware (502/504 → the edge's page).
   `websecure` also answers HTTP/3 on UDP 443. `nix/tests/edge-vm.nix` and
   `edge-federation.nix` curl real HTTPS and HTTP/3 through Traefik with -k.
+- `edge/graph/` (`losos-edge-graph`, its README): the edge's GraphQL schema,
+  served at `POST /graphql` beside the registrar's older routes and read by
+  the box from the same files; `graphql-manage/` is the manage page's, at
+  `POST /manage/api/graphql`. A route that stays REST is in `kept.json`.
 - `edge/registrar/src/routes.rs`: custom domains of mesh boxes behind a
   local edge. The official edge keeps the routes in the registrar's own
   state (`relay-routes.json` beside the registry, no etcd) and binds a box

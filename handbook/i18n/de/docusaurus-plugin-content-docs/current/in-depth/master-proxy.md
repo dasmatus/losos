@@ -92,6 +92,42 @@ Setze `losos.edgeGateway.tunnel.enable = true` und die Optionen `losos.edgeGatew
 per mDNS. `registrarUrl` und `tunnelEndpoint` setzt du nur als
 freiwillige Vorgabe, wenn die Edge nicht im selben LAN ist.
 
+## Die API der Edge {#the-edges-api}
+
+Eine Box spricht über HTTP mit dem Registrar der Edge: Sie registriert sich,
+schickt Heartbeats, tritt dem Mesh bei und handelt auf dem Markt. Der Registrar
+beantwortet GraphQL unter `POST /graphql`, an derselben Adresse wie seine
+älteren JSON-Routen. Das Schema liegt in
+[`edge/graph/graphql/`](https://github.com/dasmatus/losos/tree/main/edge/graph/graphql),
+und jedes Feld nennt die Route, für die es steht.
+
+Eine Box weist sich mit ihrer ID und ihrem Token in `extensions` aus, nie in der
+Abfrage selbst. Dieses Beispiel liest das Marktkonto der Box `matt`. Das Token
+kommt aus einer Datei und geht über die Standardeingabe an curl, steht also in
+keiner Befehlszeile:
+
+```sh
+jq -n --rawfile token /run/secrets/tenant-matt '{
+  query: "{ marketAccount { mode sales { id } } }",
+  extensions: { appliance_id: "matt", token: ($token | rtrimstr("\n")) }
+}' | curl -sS -H 'Content-Type: application/json' --data-binary @- \
+  https://register.example.com/graphql
+```
+
+Das Ergebnis steht in der Antwort unter `data`. Eine Ablehnung steht unter
+`errors`, mit dem Satz der Route in `message` und ihrem HTTP-Status in
+`extensions.status`. Bei falscher ID oder falschem Token kommt stattdessen nur
+ein HTTP 401.
+
+Einige Routen bleiben, wie sie sind. Dateiübertragungen bestehen aus rohen
+Bytes, Tang und restic haben eigene Protokolle, und `/health`, `/tunnel-pin` und
+`/passport` fragt eine Box ab, bevor sie der Edge vertraut. `kept.json` neben
+dem Schema führt jede davon mit ihrem Grund auf.
+
+Die älteren JSON-Routen antworten wie bisher, eine Box mit einem älteren LosOS
+funktioniert also weiter. Eine neuere Box ruft sie auf, wenn eine Edge noch kein
+GraphQL hat.
+
 ## Der Tunnel {#the-tunnel}
 
 Die Box hält eine QUIC-Verbindung zur Edge, auf UDP-Port 2333
@@ -223,7 +259,8 @@ So bündelt auch ein LAN ohne Internet seinen Speicher über eine Edge. Eine
 Box vergrößert ihre eigene Festplatte ganz ohne Edge (**Reserve nutzen** im
 Bereich Speicher, Modus Local), und ein Docker-Swarm-Mesh kann jetzt im LAN
 ganz ohne Edge starten oder beitreten (**Einstellungen → Mesh → Docker
-Swarm** oder `/api/swarm/*`). Das Bündeln über mehrere Boxen hinweg durch
+Swarm** oder [die API der Box](../reference/api.md)). Das Bündeln
+über mehrere Boxen hinweg durch
 eine Edge ist jedoch das Mesh, und diese Edge betreibt den Swarm-Manager,
 Hivemind und den Registrar. Eine Edge auf einem PC im LAN ist also das, was
 edge-geroutetes Bündeln und den Tunnel an einem Offline-Standort ermöglicht.

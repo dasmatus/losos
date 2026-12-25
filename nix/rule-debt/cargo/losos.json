@@ -11,21 +11,14 @@
   "admin-ui/tui/src/agents/mod.rs": {
     "open-field": 14
   },
-  "admin-ui/tui/src/agents/settings_file.rs": {
+  "admin-ui/tui/src/agents/settings_file/tests.rs": {
     "inline-test": 2
   },
   "admin-ui/tui/src/app.rs": {
     "open-field": 9
   },
-  "admin-ui/tui/src/app/pin.rs": {
-    "inline-test": 1
-  },
   "admin-ui/tui/src/app/syncing.rs": {
-    "inline-test": 1,
     "open-field": 9
-  },
-  "admin-ui/tui/src/app/syncing/phone.rs": {
-    "inline-test": 1
   },
   "admin-ui/tui/src/app/tests.rs": {
     "inline-test": 8
@@ -43,7 +36,6 @@
     "open-field": 4
   },
   "admin-ui/tui/src/commands.rs": {
-    "inline-test": 1,
     "open-field": 8
   },
   "admin-ui/tui/src/computer.rs": {
@@ -66,9 +58,6 @@
   },
   "admin-ui/tui/src/http/files.rs": {
     "open-field": 7
-  },
-  "admin-ui/tui/src/http/session.rs": {
-    "inline-test": 1
   },
   "admin-ui/tui/src/http/verifier.rs": {
     "open-field": 6
@@ -101,9 +90,6 @@
   "admin-ui/tui/src/sync/apply.rs": {
     "open-field": 6
   },
-  "admin-ui/tui/src/sync/background/words.rs": {
-    "inline-test": 1
-  },
   "admin-ui/tui/src/sync/base.rs": {
     "open-field": 9
   },
@@ -112,9 +98,6 @@
   },
   "admin-ui/tui/src/sync/folder.rs": {
     "open-field": 3
-  },
-  "admin-ui/tui/src/sync/names.rs": {
-    "inline-test": 1
   },
   "admin-ui/tui/src/sync/pass.rs": {
     "open-field": 8
@@ -132,11 +115,9 @@
     "open-field": 10
   },
   "admin-ui/tui/src/sync/watch.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "admin-ui/tui/src/sync/xml.rs": {
-    "inline-test": 1,
     "open-field": 3
   },
   "admin-ui/tui/src/theme.rs": {

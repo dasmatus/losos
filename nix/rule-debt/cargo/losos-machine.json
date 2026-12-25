@@ -5,21 +5,13 @@
   "backend/machine/src/fetch.rs": {
     "open-field": 2
   },
-  "backend/machine/src/hold.rs": {
-    "inline-test": 1
-  },
   "backend/machine/src/program.rs": {
-    "inline-test": 1,
     "open-field": 1
-  },
-  "backend/machine/src/qmp.rs": {
-    "inline-test": 1
   },
   "backend/machine/src/seed.rs": {
     "open-field": 1
   },
   "backend/machine/src/tries.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "backend/machine/src/unpack.rs": {
