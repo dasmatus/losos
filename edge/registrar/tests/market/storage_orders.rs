@@ -148,7 +148,7 @@ async fn a_box_without_its_tunnel_is_silent_and_an_edge_without_its_own_cannot_t
     shop.mesh.unlink();
     tokio::time::sleep(Duration::from_secs(4)).await;
     let account = buyer_account(&shop.edge).await;
-    assert!(!is_refunded(&account["purchases"][0]), "{account}");
+    assert!(!is_refunded(&account["purchases"][0]));
 
     // With the tunnel there, a shut port is the seller's doing.
     shop.mesh.open_tunnel().await;
