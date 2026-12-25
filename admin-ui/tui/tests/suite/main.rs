@@ -8,6 +8,8 @@ mod auth;
 mod bfs;
 mod commands;
 mod common;
+mod companion_call;
+mod companion_wire;
 mod computer;
 mod credentials;
 mod envelope;

@@ -6,8 +6,8 @@ use std::fmt::Write as _;
 use losos_ctl::boxid::sha256;
 use serde_json::{json, Value};
 
-use crate::graph::Trouble;
 use crate::tools::{Kind, Tool};
+use crate::trouble::Trouble;
 
 /// What a call came to.
 pub(crate) struct Outcome {
@@ -43,7 +43,7 @@ impl Envelope {
                 document,
                 matched,
             }) => {
-                let wrote = tool.kind == Kind::Write;
+                let wrote = tool.kind != Kind::Read;
                 validation["status"] = json!(if wrote { "written" } else { "read" });
                 validation["digest"] = json!(Envelope::digest(&document));
                 validation["document"] = document;

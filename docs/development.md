@@ -185,10 +185,12 @@ a count may fall but never rise, and a file not listed must break none.
 `cargo losos-rules --update` lowers the counts after a cleanup and never
 raises or adds one. The last four hold everywhere, with no baseline.
 `cargo losos-rules --bare` (devenv's `check-no-std`, pre-commit's `no-std`)
-builds the `no_std` crates for `wasm32v1-none`, which has no std to link.
-Given files, it checks only those. Pre-commit runs it on the staged files,
-devenv's `check-cargo-rules` and CI's clippy job (the `small` shard) on
-the whole workspace.
+builds the `no_std` crates that name no `std-dependency` for
+`wasm32v1-none`, which has no std to link. Given files, `cargo losos-rules`
+checks only those, and the `no_std` rule on every crate. Pre-commit runs it
+on the staged files. Devenv's `check-cargo-rules`, CI's clippy job (the
+`small` shard) and pre-push run it on the whole workspace, since a merge
+runs no pre-commit.
 
 ## Rust
 
@@ -529,9 +531,10 @@ this is the reasoning behind it.
   `losos.edge.tenants.<id>.market` is. `modules/edge.nix`'s `tenantsJson`
   hardcodes its attributes, so the `market` key must stay listed there, or
   every trade gets a 403 that nobody explains.
-  - A paid order is an entitlement. Storage orders get a namespace and a PVC
-    on the mesh; creating them is idempotent, a 409 counts as done, and
-    nothing is ever deleted. Compute is a ledger credit only.
+  - A paid order is an entitlement. A storage order is one Swarm service,
+    `rest-ord-<hex>`, and a volume on the seller's box; a second creation's
+    409 counts as done, and a lapse stops the server and keeps the volume.
+    Compute is a ledger credit only.
   - Listing and ordering depend on what the seller's node already shares
     (`Sharing`, from the registry's compute windows). The market is a way to
     be paid for the mesh, not a second product.
