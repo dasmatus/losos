@@ -1,7 +1,7 @@
 # T3 Code's machine on a box (modules/t3code.nix) with the real lososd, its
 # plugin, the shipped runner image and the disk of tools. The guest of
 # ./swarm-machines, made to talk as the worker's unit does, stands in for
-# Debian (t3code/guest.nix). ./t3code-edge.nix has the edge and its agents.
+# Ubuntu (t3code/guest.nix). ./t3code-edge.nix has the edge and its agents.
 #
 # `home` is everything around the box: the LAN's router and name server, and
 # the host the image comes from. The test (t3code.py) checks:
