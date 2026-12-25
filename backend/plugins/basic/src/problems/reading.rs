@@ -3,6 +3,7 @@
 use crate::host::Host;
 use alloc::format;
 use alloc::string::{String, ToString};
+use losos_states::State;
 use serde_json::Value;
 
 /// The report open on the page, as the box answered for it.
@@ -19,13 +20,19 @@ impl Reading {
             report: host.get(&format!("/api/problems/{id}")),
             sending: host
                 .get(&format!("/api/problems/{id}/send"))
-                .unwrap_or_else(|| serde_json::json!({ "state": "idle" })),
+                .unwrap_or_else(|| serde_json::json!({ "state": State::Idle })),
         }
     }
 
     /// Whether the box is still waiting on GitHub, so the page looks again.
     #[must_use]
     pub fn waiting(&self) -> bool {
-        matches!(self.sending["state"].as_str(), Some("starting" | "sign-in"))
+        matches!(self.state(), State::Starting | State::SignIn)
+    }
+
+    /// How far sending the report has got.
+    #[must_use]
+    pub fn state(&self) -> State {
+        State::read(self.sending["state"].as_str().unwrap_or("idle"))
     }
 }

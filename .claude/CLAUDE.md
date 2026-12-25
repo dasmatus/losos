@@ -43,8 +43,8 @@ forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/{apps,store,docker,windows,secure-chat}-core` (the rules of the apps,
 the Store, the Swarm, the Windows shares and the encrypted chat bridge, `no_std`; lososd does
 their I/O), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
-registrar), `backend/states` (every state and status word as one enum,
-`no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
+registrar), `backend/states` (the state and status words as one enum,
+`no_std`, shared by Mesh CI, three of lososd's plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
 `backend/graph` (`losos-graph`, GraphQL over a service's routes),
