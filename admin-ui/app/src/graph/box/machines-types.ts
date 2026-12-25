@@ -10,6 +10,8 @@ export interface Vms {
   listings: MarketShelfListing[] | null;
   account: MarketAccount | null;
   machines: VmMachine[] | null;
+  /** Schizo mode is on, so the market is off for this box. Absent otherwise. */
+  schizo: boolean | null;
 }
 
 export interface VmCatalogue {
@@ -56,12 +58,13 @@ export interface VmImageCopies {
 }
 
 export interface VmImageCopy {
+  id: string;
   name: string;
   /** Bytes in the file. */
   size: number;
   /** Bytes the edge has taken so far. */
   sent: number;
-  /** `copying`, `stored` or `failed`. */
+  /** `copying`, `stopping`, `stored` or `failed`. */
   state: string;
   /** The image's id on the edge, once stored. */
   upload_id: string | null;
@@ -83,11 +86,14 @@ export interface VmOrderInput {
   quantity: number;
   image: string;
   name: string;
+  /** Cloud-init: a #cloud-config document or a script, at most 16 KiB. */
   user_data?: string | null;
 }
 
 export interface VmListingCreateInput {
+  /** Minor units of the currency for one replica for a month. */
   unit_price: number;
+  /** How many replicas to offer. */
   capacity: number;
 }
 

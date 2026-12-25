@@ -12,9 +12,8 @@
 # upgrade and lososd pass, the box's own install-target.nix and overrides.nix
 # win; this check runs pure, so it sees neither.) A developer's checkout that
 # carries an install-target.nix of its own would make the unlock-mode
-# assertions read that file instead; that file is written by the installer
-# onto the box and is not meant to be in a working tree. The keyfile half of
-# the unlock story (the secret is baked, the chip is not asked) is
+# assertions read that file instead; the installer writes it onto the box.
+# The keyfile half of the unlock (the secret is baked, the chip not asked) is
 # nix/tests/install.nix's; the TPM half end to end (format, enrol, reboot,
 # unlock from swtpm) is nix/tests/tpm.nix's.
 {
@@ -174,8 +173,8 @@ assert must (lib.elem 2377 mesh.networking.firewall.allowedTCPPorts
   && lib.elem 4790 mesh.networking.firewall.allowedTCPPorts
   && !(lib.elem 4789 mesh.networking.firewall.allowedUDPPorts))
   "a box that joins the mesh does not open the Docker Swarm ports (2377/tcp, 7946/tcp+udp, and 4790/tcp+udp for the encrypted overlay path) or opens the plain VXLAN port 4789: boxes cannot reach each other over the overlay, or strangers on the LAN can write into it";
-assert must (lib.hasInfix "-http-addr 127.0.0.1:" mesh.systemd.services.losos-login-rqlite.serviceConfig.ExecStart)
-  "a box that joins the mesh binds LosOS Login's store to every address with none to advertise: rqlited refuses to start and nobody can sign in";
+assert must (import ./invariants/login-rqlite.nix { inherit lib config mesh; })
+  "LosOS Login's store answers without a password or a known certificate, or a box in the mesh binds it to every address: anyone who reaches it reads or changes sign-ins";
 assert must (lib.all (c: !c.services.rke2.enable && !c.services.k3s.enable && !c.virtualisation.containerd.enable) [ config mesh ])
   "a box runs a Kubernetes or a system containerd again: containers run on rootless Podman and Docker, and the mesh on Docker Swarm";
 assert must
@@ -190,6 +189,7 @@ assert must
 assert import ./invariants/hardening.nix { inherit lib config must; };
 assert import ./invariants/flake-sources.nix { inherit lib config must self pkgs; };
 assert import ./invariants/machines.nix { inherit lib mesh must; };
+assert import ./invariants/storage.nix { inherit lib mesh must; };
 assert import ./invariants/udev-rules.nix { inherit lib config must; };
 # GRUB's limit is only set under `losos.bios`, which the published flake has
 # off; asserting it here would read the module's default. nix/tests/install.nix

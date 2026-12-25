@@ -29,12 +29,6 @@ impl Written<'_> {
         match self.tool.name {
             // The receipt alone: the ask's id and its place in the queue.
             "tag_ask" => (json!({ "id": self.answer }), true),
-            // The stopped ask, or its absence: a sweep may have it out.
-            "tag_stop" => {
-                let stopped = json!({ "status": "stopped-or-removed" });
-                (self.found("jobs").unwrap_or(stopped), true)
-            }
-            "tag_area" => self.carried("areas"),
             "tag_assistant" => self.carried("assistants"),
             "tag_skill" => self.carried("skills"),
             "tag_clearance" => {
@@ -46,6 +40,7 @@ impl Written<'_> {
         }
     }
 
+    /// The entry of the state's `list` the write's own keys name, if any.
     fn carried(&self, list: &str) -> (Value, bool) {
         let found = self.found(list);
         let matched = found.is_some();

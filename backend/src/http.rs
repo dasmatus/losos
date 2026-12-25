@@ -29,6 +29,7 @@ use crate::losos::{
 };
 use crate::model::Mode;
 use crate::overrides::validate_apply;
+use crate::sent::Sent;
 use actix_web::http::StatusCode;
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
 use anyhow::Context;
@@ -41,6 +42,7 @@ mod chat_sso;
 mod edge_refusal;
 mod guesses;
 mod market_jobs;
+mod market_leave;
 mod password_rules;
 mod plugin_route;
 mod profile_page;
@@ -64,6 +66,8 @@ mod vm_image_copy;
 mod vm_images;
 mod vms;
 mod windows;
+
+use profile_page::ProfilePage;
 /// Default loopback port, unless `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
@@ -1188,7 +1192,7 @@ async fn post_schizo(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             return error_response(&e);
         }
         if on && !was_on {
-            close_listings(&api);
+            Api::leave_market(&api);
             match api.backend.serialized(crate::losos::cmd_schizo_tor) {
                 Ok(Some(job)) => {
                     tracing::info!(job = %job, "schizo mode: giving the box a Tor address");
@@ -1204,24 +1208,6 @@ async fn post_schizo(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             Err(e) => error_response(&e),
         }
     })
-}
-
-/// The box's open listings, closed on its edge in the background: schizo
-/// mode sells nothing, and a listing left open would.
-fn close_listings(api: &web::Data<Api>) {
-    let api = api.clone();
-    std::thread::spawn(move || {
-        let closed = api
-            .backend
-            .serialized(|l| Ok::<_, anyhow::Error>(crate::erase::close_listings(l)));
-        match closed {
-            Ok((n, true)) => tracing::info!(closed = n, "schizo mode closed the box's listings"),
-            Ok((n, false)) => {
-                tracing::warn!(closed = n, "schizo mode could not close every listing");
-            }
-            Err(e) => tracing::warn!(error = %e, "schizo mode could not close the listings"),
-        }
-    });
 }
 
 /// The joined computer behind a directory token (`crate::directory`), its
@@ -1674,21 +1660,6 @@ async fn get_profile_image(
     })
 }
 
-/// The caller's own profile as every page shows it.
-fn own_profile(api: &Api, person: &crate::people::Person) -> HttpResponse {
-    let listed = match api.people.list() {
-        Ok(all) => all.into_iter().find(|p| p.name == person.name),
-        Err(e) => return error_response(&e),
-    };
-    let Some(listed) = listed else {
-        return error_response(&crate::people::Refused::Unknown(person.name.clone()).into());
-    };
-    match api.profiles.get(&person.name) {
-        Ok(profile) => HttpResponse::Ok().json(crate::profiles::render(&listed, &profile)),
-        Err(e) => error_response(&e),
-    }
-}
-
 /// `POST /api/account/profile`: `{"pronouns", "about", "accent"}`, each
 /// optional, the caller's own.
 async fn post_account_profile(
@@ -1715,7 +1686,7 @@ async fn post_account_profile(
             .profiles
             .set_details(&person.name, &details, || still_listed(&api, &person.name))
         {
-            Ok(_) => own_profile(&api, person),
+            Ok(_) => ProfilePage::own(&api, person),
             Err(e) => error_response(&e),
         }
     })
@@ -1782,7 +1753,7 @@ async fn put_own_image(
             })
     });
     match stored {
-        Ok(_) => own_profile(&api, &person),
+        Ok(_) => ProfilePage::own(&api, &person),
         Err(e) => error_response(&e),
     }
 }
@@ -1800,7 +1771,7 @@ fn delete_own_image(api: &Api, req: &HttpRequest, kind: crate::profiles::Kind) -
             return not_standalone();
         }
         match api.profiles.remove_image(&person.name, kind) {
-            Ok(_) => own_profile(api, person),
+            Ok(_) => ProfilePage::own(api, person),
             Err(e) => error_response(&e),
         }
     })
@@ -3833,8 +3804,8 @@ async fn post_backup_target(
         &req,
         "/api/backup/target",
         true,
-        || match serde_json::from_slice::<crate::backup::TargetInput>(&body) {
-            Ok(input) => run(&api, |b| crate::erase::cmd_backup_target(b, input)),
+        || match serde_json::from_slice::<Sent<crate::backup::TargetInput>>(&body) {
+            Ok(Sent(input)) => run(&api, |b| crate::erase::cmd_backup_target(b, input)),
             Err(_) => err(
                 StatusCode::BAD_REQUEST,
                 r#"body must be JSON: {"endpoint", "bucket", "prefix", "region", "accessKeyId", "secretAccessKey"}"#,
@@ -4808,7 +4779,7 @@ async fn post_tag_area(
     guarded_as(&api, &req, "/api/tag/areas", true, |who| {
         let (person, admin) = tag_who(who);
         let value = body.into_inner();
-        let mut next = match serde_json::from_value::<crate::tag::Area>(value) {
+        let mut next = match Sent::<crate::tag::Area>::read(value) {
             Ok(next) => next,
             Err(e) => return err(StatusCode::BAD_REQUEST, &format!("an area: {e}")),
         };
@@ -4847,7 +4818,7 @@ async fn post_tag_skill(
                 person.clone()
             });
         }
-        let next: crate::tag::Skill = match serde_json::from_value(value) {
+        let next: crate::tag::Skill = match Sent::read(value) {
             Ok(next) => next,
             Err(e) => return err(StatusCode::BAD_REQUEST, &format!("a skill: {e}")),
         };

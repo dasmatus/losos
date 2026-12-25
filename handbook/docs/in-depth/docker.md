@@ -194,8 +194,8 @@ Swarm brings its own plumbing:
   discovery) that spreads requests over a service's healthy replicas;
 - service replication, placement constraints, secrets and configs;
 - an **encrypted, attachable overlay network**, `losos-mesh`, created at
-  `docker swarm init`. Hivemind pools storage over it
-  ([Hivemind](hivemind.md)).
+  `docker swarm init`. Copies of [volumes](docker-volumes.md) travel over
+  [Hivemind](hivemind.md)'s own links instead.
 
 Swarm uses ports 2377/tcp (manager) and 7946/tcp and 7946/udp (gossip).
 Overlay traffic between boxes uses 4790/udp, and boxes show each other their

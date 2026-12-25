@@ -210,8 +210,8 @@ Swarm bringt seine eigene Infrastruktur mit:
   verteilt;
 - Replikation von Diensten, Platzierungsregeln, Secrets und Configs;
 - ein **verschlüsseltes, anfügbares Overlay-Netz**, `losos-mesh`, das bei
-  `docker swarm init` entsteht. Hivemind bündelt Speicher darüber
-  ([Hivemind](hivemind.md)).
+  `docker swarm init` entsteht. Kopien von [Volumes](docker-volumes.md) laufen
+  stattdessen über die eigenen Verbindungen von [Hivemind](hivemind.md).
 
 Swarm verwendet die Ports 2377/tcp (Manager) sowie 7946/tcp und 7946/udp
 (Gossip). Der Overlay-Verkehr zwischen den Boxen läuft über 4790/udp, und auf

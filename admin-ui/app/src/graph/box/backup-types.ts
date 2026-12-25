@@ -79,11 +79,14 @@ export interface PostBackupTarget {
 export interface BackupTargetInput {
   endpoint: string;
   bucket: string;
+  /** The folder in the bucket. Left out, the bucket's top, whatever was set before. */
   prefix?: string | null;
+  /** Left out, none, whatever was set before. */
   region?: string | null;
   accessKeyId: string;
   /** Left out, the stored one stays. */
   secretAccessKey?: string | null;
+  /** standard, glacierInstant, glacier or deepArchive. standard when left out; the others need AWS. */
   storageClass?: string | null;
 }
 
