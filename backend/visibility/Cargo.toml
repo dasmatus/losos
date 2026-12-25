@@ -2,7 +2,7 @@
 # LosOS Tag all use this one word, so it is a crate of its own.
 [package]
 name = "losos-visibility"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]

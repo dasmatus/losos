@@ -238,9 +238,13 @@ superseded runs are cancelled.
 Push a `v*` tag, or draft a release with a new `v*` tag in the web UI.
 The version needs no bump first. The boot menus, the boot pictures,
 os-release, the console banners and `losos --version` show
-`nix/version.nix`, and CI keeps that file on the newest tag:
+`nix/version.nix`. Every crate has the same version: each inherits it from
+`[workspace.package]` in the root `Cargo.toml`, `Cargo.lock` repeats it, and
+`tauri.conf.json` gives it to the LosOS app. `nix/check-crates.ts` fails when
+one of them differs or a crate names a version of its own. CI keeps them all
+on the newest tag:
 
-- `version.yml` opens a pull request that moves `nix/version.nix` to the
+- `version.yml` opens a pull request that moves these files to the
   newest `v*` tag when a tag is pushed, and again on any push to main that
   finds the file behind. The branch is `bot/version-<tag>`, auto-merge merges
   it once main's ruleset is satisfied (`result`, CodeQL), and a newer tag's
@@ -250,8 +254,12 @@ os-release, the console banners and `losos --version` show
   main cannot carry the status check and the CodeQL result the ruleset asks
   for, which is why the bot does not commit there.
   `.github/scripts/sync-version.ts --dry-run` shows the change it would open.
-- The `tui` job writes the tag over the file before it builds `losos`, so
-  the client published for the tag names it.
+- Each job that builds something a release ships writes the tag over the
+  files first (`.github/actions/stamp-release`), so what is published for the
+  tag names it. The jobs before the release job do it as well, because the
+  release job imports what they built and would otherwise build it again. A
+  tag older than the shared version keeps its crates as they were.
+  Each release therefore rebuilds every crate once.
 - `desktop-pin.yml` opens a pull request on LosOS Desktop
   (`losos-project/desktop`, or the repository the `DESKTOP_REPOSITORY`
   variable names) that moves its pin of this repository,
@@ -282,7 +290,7 @@ os-release, the console banners and `losos --version` show
 
 The release job:
 
-1. writes the tag into `nix/version.nix`, then builds the installer ISO
+1. writes the tag into the version files, then builds the installer ISO
    and the demo QCOW2,
 2. signs the ISO's UEFI loader in place with the `SECURE_BOOT_DB_KEY`
    secret (`losos-sign-iso`) and signs `SHA256SUMS` with the same key. If

@@ -37,6 +37,9 @@ in
     );
   };
 
+  # The version every crate shares, which is the release (nix/version.nix).
+  inherit ((lib.importTOML ./../Cargo.toml).workspace.package) version;
+
   cargoDeps = import ./cargo-vendor.nix {
     inherit pkgs;
     lockFile = ./../Cargo.lock;

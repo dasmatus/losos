@@ -4,7 +4,7 @@
 # Pure: the Engine API calls are the caller's I/O.
 [package]
 name = "losos-jobs"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
