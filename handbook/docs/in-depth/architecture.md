@@ -278,18 +278,37 @@ open to Traefik. Traefik's API and Prometheus metrics answer on
 `127.0.0.1:${losos.apps.traefikPort}` (8089), where lososd's statistics
 plugin polls them once a minute for `GET /api/statistics`.
 
+**LosOS Cloud's API** (`backend/src/cloud/graph/`, schema in
+`backend/graphql-cloud/`). The pages ask `/cloud/api/graphql` for their data.
+Each root field names one of the service's own routes and calls it inside the
+process, as the person who asked, so the route alone decides what they may
+do. From outside, those routes answer 404. The ones that stay open are listed
+in `kept.json` with a reason: file and picture bytes, uploads that import a
+file, exports, and the live editor's WebSocket. Knowledge bases answer at
+`/kb/api/graphql`, and one published for anyone needs no sign-in. The folder
+in `losos.office.folder` answers at `/office/api/graphql`, on the local
+network only. When a route refuses a field, the response is HTTP 200 and
+`errors[].extensions.status` holds the route's status. LosOS Cloud and the
+Office folder answer 401 when nobody is signed in. WebDAV, CalDAV, CardDAV
+and the addresses the desktop and phone apps know are not part of this:
+those programs speak only these standards.
+
 **LosOS Repos** (`modules/repos.nix`, `backend/src/forge/`, the `losos-repos`
 binary of lososd's crate). The box's Git server, as its own user. git's
 smart HTTP (`git-upload-pack` and `git-receive-pack --stateless-rpc`,
 protocol v2 included) streams both ways, accounts, tokens and repository
-records are one SQLite file, and repositories are bare under
+records are one file that Turso's engine reads and writes inside the
+server, and repositories are bare under
 `/var/lib/losos-repos/repositories/<owner>/<name>.git`. It listens twice:
 on `/run/losos-repos/http.sock`, which only nginx may open and the only place it
 accepts the person LosOS Login names in the `X-Losos-Cloud-*` headers,
 and on `127.0.0.1:3000` for tokens only, where lososd keeps the
 configuration repository and makes computers' tokens. A token is stored as
 its SHA-256 and has scopes. Issues, pull requests, comments, labels
-and attachments are stored in the same file and read at `/api/v1/repos/…`.
+and attachments are stored in the same file. Pages and programs read and
+change all of it with GraphQL, posted to `/repos/api/graphql`. A few plain
+addresses stay under `/repos/api/v1/`: the version, attachments, a wiki's
+pictures, the calendar feeds and the sign-in with a Matrix account.
 
 `admin-ui/design-system/` (`tokens.css` and `losos.css`, plus a `react/`
 wrapper package for claude.ai/design) is dev-machine-only and no longer

@@ -1,20 +1,25 @@
-//! The tracker's JSON API, under `/repos/api/v1/tracker/`, for the Issues
-//! pages. Only people signed in (and the administrator) use it; a visitor
+//! The tracker's routes, behind LosOS Repos's GraphQL API (`forge::graph`), for
+//! the Issues pages. Only people signed in (and the administrator) use it; a visitor
 //! gets 401. An issue is named by its key everywhere (`LOS-12`), a project
 //! by its key (`LOS`).
 
-use super::store::{Actor, Change, NewTicket, Project, ProjectEdit, Ticket, ViewSpec};
-use super::Category;
+use super::store::{Actor, Change, NewTicket, Project, Ticket};
 use crate::forge::api::{need_scope, Answer};
 use crate::forge::auth::{Caller, Who};
 use crate::forge::db::{Permission, User};
 use crate::forge::server::{self, Fail, State};
 use actix_web::{web, HttpRequest, HttpResponse};
-use losos_forge_core::tracker::{Calendar, Context, Day, Filter, FilterQuery, Keys, Patch};
+use losos_forge_core::tracker::pages::{IssuePage, Issues, ProjectPage, Projects};
+use losos_forge_core::tracker::requests::{
+    AiAsk, BulkChange, CommentText, CycleFields, IssueFields, LabelFields, MemberRole, NewRelation,
+    NumberIn, ProjectFields, StateFields, ViewFields,
+};
+use losos_forge_core::tracker::{
+    Calendar, Context, Filter, FilterQuery, Keys, Patch, Refused, Rights,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::HashMap;
-use std::fmt::Write as _;
+use std::collections::BTreeMap;
 
 mod change_of;
 use change_of::ChangeOf;
@@ -25,7 +30,6 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
         .route("/tracker/issues", web::get().to(list))
         .route("/tracker/issues", web::post().to(create))
         .route("/tracker/issues/bulk", web::post().to(bulk))
-        .route("/tracker/calendar.ics", web::get().to(my_calendar))
         .route("/tracker/issues/{key}", web::get().to(get))
         .route("/tracker/issues/{key}", web::patch().to(edit))
         .route("/tracker/issues/{key}", web::delete().to(delete))
@@ -38,10 +42,6 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
         .route(
             "/tracker/issues/{key}/subscription",
             web::delete().to(unsubscribe),
-        )
-        .route(
-            "/tracker/issues/{key}/calendar.ics",
-            web::get().to(issue_calendar),
         )
         .route("/tracker/issues/{key}/ai", web::post().to(ai))
         .route("/tracker/comments/{id}", web::patch().to(edit_comment))
@@ -130,15 +130,7 @@ fn find_project(
         .project(key)?
         .ok_or_else(|| Fail::not_found("project"))?;
     let perm = state.store.project_permission(c, &p)?;
-    if perm == Permission::None {
-        return Err(Fail::not_found("project"));
-    }
-    if perm < need {
-        return Err(Fail::forbidden(match need {
-            Permission::Admin => "Only the project's administrators may do this.",
-            _ => "You may read this project but not change it.",
-        }));
-    }
+    Rights::project(perm, need)?;
     Ok((p, perm))
 }
 
@@ -158,14 +150,7 @@ fn find_ticket(
         .project_by_id(t.project_id)?
         .ok_or_else(|| Fail::not_found("issue"))?;
     let perm = state.store.project_permission(c, &p)?;
-    if perm == Permission::None {
-        return Err(Fail::not_found("issue"));
-    }
-    if perm < need {
-        return Err(Fail::forbidden(
-            "You may read this issue but not change it.",
-        ));
-    }
+    Rights::issue(perm, need)?;
     Ok((t, p, perm))
 }
 
@@ -179,39 +164,19 @@ fn base(state: &State) -> String {
 
 // ── Shapes ──────────────────────────────────────────────────────────────────
 
-fn ticket_json(state: &State, t: &Ticket) -> Value {
-    let mut v = serde_json::to_value(t).unwrap_or(Value::Null);
-    v["url"] = json!(format!("{}/issues/{}", base(state), t.key));
-    v
-}
-
-fn project_json(state: &State, p: &Project, perm: Permission) -> Result<Value, Fail> {
-    let mut v = serde_json::to_value(p).unwrap_or(Value::Null);
+fn project_json(state: &State, p: &Project, permission: Permission) -> Result<Value, Fail> {
     let mut repos = Vec::new();
     for id in state.store.project_repo_ids(p.id)? {
-        if let Some(r) = state.store.repo_by_id(id)? {
-            repos.push(
-                json!({ "owner": r.owner, "name": r.name, "defaultBranch": r.default_branch }),
-            );
-        }
+        repos.extend(state.store.repo_by_id(id)?);
     }
-    v["repos"] = json!(repos);
-    v["permission"] = json!(perm.as_str());
-    v["states"] = json!(state.store.workflow(p.id)?);
-    v["labels"] = json!(state.store.project_labels(p.id)?);
-    v["cycles"] = json!(state.store.cycles(p.id)?);
-    Ok(v)
-}
-
-/// People one may give an issue to: the box's accounts that are people.
-fn people(state: &State) -> Result<Vec<Value>, Fail> {
-    Ok(state
-        .store
-        .users()?
-        .into_iter()
-        .filter(|u| !u.is_bot)
-        .map(|u| json!({ "login": u.login, "fullName": u.full_name }))
-        .collect())
+    let page = ProjectPage {
+        repos,
+        permission,
+        states: state.store.workflow(p.id)?,
+        labels: state.store.project_labels(p.id)?,
+        cycles: state.store.cycles(p.id)?,
+    };
+    Ok(page.show(p))
 }
 
 // ── Home, lists ─────────────────────────────────────────────────────────────
@@ -224,24 +189,14 @@ async fn home(req: HttpRequest, state: web::Data<State>) -> Answer {
     let tickets = state.store.tickets_of(&ids)?;
     for (p, perm) in &all {
         let mut v = project_json(&state, p, *perm)?;
-        let mine: Vec<&Ticket> = tickets.iter().filter(|t| t.project_id == p.id).collect();
-        v["counts"] = json!({
-            "total": mine.len(),
-            "open": mine.iter().filter(|t| !t.state.category.closed()).count(),
-            "started": mine.iter().filter(|t| t.state.category == Category::Started).count(),
-        });
+        v["counts"] = Projects::counts(p.id, &tickets);
         projects.push(v);
     }
     let (views, unread, assigned) = match me(&c) {
         Some(u) => (
             state.store.views_for(u.id)?,
             state.store.unread(u.id)?,
-            tickets
-                .iter()
-                .filter(|t| {
-                    t.assignee.as_deref() == Some(u.login.as_str()) && !t.state.category.closed()
-                })
-                .count(),
+            Projects::assigned(&u.login, &tickets),
         ),
         None => (Vec::new(), 0, 0),
     };
@@ -251,7 +206,7 @@ async fn home(req: HttpRequest, state: web::Data<State>) -> Answer {
         "views": views,
         "unread": unread,
         "assigned": assigned,
-        "people": people(&state)?,
+        "people": Projects::people(&state.store.users()?),
         "ai": state.reviewer.available() && !crate::ai::blocked("ISSUES"),
         "today": today(),
     })))
@@ -265,10 +220,10 @@ async fn list(req: HttpRequest, query: web::Query<FilterQuery>, state: web::Data
 
 fn filtered(state: &State, c: &Caller, filter: &Filter) -> Result<Vec<Value>, Fail> {
     let all = readable(state, c)?;
-    let keys: HashMap<i64, String> = all.iter().map(|(p, _)| (p.id, p.key.clone())).collect();
+    let keys: BTreeMap<i64, String> = all.iter().map(|(p, _)| (p.id, p.key.clone())).collect();
     let ids: Vec<i64> = all
         .iter()
-        .filter(|(p, _)| filter.project.is_empty() || filter.project.contains(&p.key))
+        .filter(|(p, _)| filter.covers(&p.key))
         .map(|(p, _)| p.id)
         .collect();
     let mut cycles = Vec::new();
@@ -281,29 +236,12 @@ fn filtered(state: &State, c: &Caller, filter: &Filter) -> Result<Vec<Value>, Fa
         today: &today,
         cycles: &cycles,
     };
-    let mut list: Vec<Ticket> = state
-        .store
-        .tickets_of(&ids)?
-        .into_iter()
-        .filter(|t| filter.matches(t, keys.get(&t.project_id).map_or("", String::as_str), &cx))
-        .collect();
-    filter.sort(&mut list);
-    if let Some(n) = filter.limit {
-        list.truncate(n);
-    }
-    Ok(list.iter().map(|t| ticket_json(state, t)).collect())
+    let list = filter.pick(state.store.tickets_of(&ids)?, &keys, &cx);
+    let base = base(state);
+    Ok(Issues { base: &base }.list(&list))
 }
 
 // ── One issue ───────────────────────────────────────────────────────────────
-
-fn summary(state: &State, id: i64) -> Result<Option<Value>, Fail> {
-    Ok(state.store.ticket_by_id(id)?.map(|t| {
-        json!({
-            "key": t.key, "title": t.title, "state": t.state, "priority": t.priority,
-            "assignee": t.assignee, "url": format!("{}/issues/{}", base(state), t.key),
-        })
-    }))
-}
 
 async fn get(req: HttpRequest, path: web::Path<String>, state: web::Data<State>) -> Answer {
     let c = caller(&req, &state, false)?;
@@ -311,97 +249,46 @@ async fn get(req: HttpRequest, path: web::Path<String>, state: web::Data<State>)
     full(&state, &c, &t, &p, perm)
 }
 
-fn full(state: &State, c: &Caller, t: &Ticket, p: &Project, perm: Permission) -> Answer {
-    let mut answer = ticket_json(state, t);
-    answer["project"] = project_json(state, p, perm)?;
-    answer["comments"] = json!(state.store.ticket_comments(t.id)?);
-    answer["activity"] = json!(state.store.ticket_activity(t.id)?);
+fn full(state: &State, c: &Caller, t: &Ticket, p: &Project, permission: Permission) -> Answer {
+    let base = base(state);
+    let issues = Issues { base: &base };
+    let project = project_json(state, p, permission)?;
+    let comments = state.store.ticket_comments(t.id)?;
+    let activity = state.store.ticket_activity(t.id)?;
     let mut relations = Vec::new();
-    for r in state.store.relations(t.id)? {
+    for relation in state.store.relations(t.id)? {
         // An issue of a project the reader cannot see is left out.
-        if let Some(other) = state.store.ticket_by_id(r.other_id)? {
+        if let Some(other) = state.store.ticket_by_id(relation.other_id)? {
             if let Some(op) = state.store.project_by_id(other.project_id)? {
                 if state.store.project_permission(c, &op)? >= Permission::Read {
-                    relations.push(
-                        json!({ "id": r.id, "kind": r.kind, "issue": summary(state, r.other_id)? }),
-                    );
+                    relations.push(issues.relation(&relation, &other));
                 }
             }
         }
     }
-    answer["relations"] = json!(relations);
-    let links: Vec<Value> = state
-        .store
-        .links(t.id)?
-        .into_iter()
-        .map(|l| {
-            let url = match l.kind.as_str() {
-                "pull" => format!("{}/{}/{}/pulls/{}", base(state), l.owner, l.repo, l.target),
-                _ => format!(
-                    "{}/{}/{}/commits?sha={}",
-                    base(state),
-                    l.owner,
-                    l.repo,
-                    l.target
-                ),
-            };
-            let mut j = serde_json::to_value(&l).unwrap_or(Value::Null);
-            j["url"] = json!(url);
-            j
-        })
-        .collect();
-    answer["links"] = json!(links);
-    answer["children"] = json!(state
-        .store
-        .children(t.id)?
-        .iter()
-        .map(|ch| ticket_json(state, ch))
-        .collect::<Vec<_>>());
-    if let Some(parent) = t.parent_id {
-        answer["parent"] = summary(state, parent)?.unwrap_or(Value::Null);
-    }
-    let subscribers = state.store.subscribers(t.id)?;
-    answer["subscribed"] =
-        json!(me(c).is_some_and(|u| subscribers.iter().any(|s| s.eq_ignore_ascii_case(&u.login))));
-    answer["subscribers"] = json!(subscribers);
-    answer["permission"] = json!(perm.as_str());
-    Ok(HttpResponse::Ok().json(answer))
-}
-
-/// A new issue or a change. Absent leaves a field; `null` clears it.
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-struct Fields {
-    project: Option<String>,
-    title: Option<String>,
-    body: Option<String>,
-    /// A state id.
-    state: Option<i64>,
-    /// The first state of a category: `done`, `started`, ...
-    category: Option<String>,
-    priority: Option<i64>,
-    estimate: Patch<i64>,
-    /// A login, `me`, or `null`.
-    assignee: Patch<String>,
-    cycle: Patch<i64>,
-    /// A key, or `null`.
-    parent: Patch<String>,
-    due: Patch<String>,
-    sort: Option<f64>,
-    /// Label names; a missing one is made.
-    labels: Option<Vec<String>>,
-    add_labels: Vec<String>,
-    remove_labels: Vec<String>,
-    /// `owner/name`: give a new issue that repository's next number too.
-    /// Left out in a project of one repository, that one; `""`, none.
-    repo: Option<String>,
+    let page = IssuePage {
+        project,
+        comments,
+        activity,
+        relations,
+        links: state.store.links(t.id)?,
+        children: state.store.children(t.id)?,
+        parent: match t.parent_id {
+            Some(parent) => state.store.ticket_by_id(parent)?,
+            None => None,
+        },
+        subscribers: state.store.subscribers(t.id)?,
+        reader: me(c).map(|u| u.login.as_str()),
+        permission,
+    };
+    Ok(HttpResponse::Ok().json(page.show(issues, t)))
 }
 
 fn change_of(
     state: &State,
     c: &Caller,
     project: &Project,
-    f: &Fields,
+    f: &IssueFields,
     own: Option<i64>,
 ) -> Result<Change, Fail> {
     ChangeOf {
@@ -412,12 +299,9 @@ fn change_of(
     .build(f, own)
 }
 
-async fn create(req: HttpRequest, body: web::Json<Fields>, state: web::Data<State>) -> Answer {
+async fn create(req: HttpRequest, body: web::Json<IssueFields>, state: web::Data<State>) -> Answer {
     let c = caller(&req, &state, true)?;
-    let key = body
-        .project
-        .as_deref()
-        .ok_or_else(|| Fail::bad("Say which project the issue is in."))?;
+    let key = body.project_key()?;
     let (p, perm) = find_project(&state, &c, key, Permission::Read)?;
     // Anyone who may read a repository may open an issue on it, as on any
     // forge; what the issue gets beyond its words is for its writers.
@@ -425,62 +309,27 @@ async fn create(req: HttpRequest, body: web::Json<Fields>, state: web::Data<Stat
     if perm < Permission::Write && !(linked && c.allows("issue", true)) {
         find_project(&state, &c, key, Permission::Write)?;
     }
-    if body.title.as_deref().is_none_or(|t| t.trim().is_empty()) {
-        return Err(Fail::bad("An issue needs a title."));
-    }
-    let words = Fields {
-        project: body.project.clone(),
-        title: body.title.clone(),
-        body: body.body.clone(),
-        repo: body.repo.clone(),
-        ..Fields::default()
-    };
+    body.check_titled()?;
+    let words = body.words_only();
     let body = if perm < Permission::Write {
         &words
     } else {
         &*body
     };
     let change = change_of(&state, &c, &p, body, None)?;
-    let repo_id = match body.repo.as_deref() {
-        // A project of one repository numbers its issues in it.
-        None => match state.store.project_repo_ids(p.id)?.as_slice() {
-            [only] => Some(*only),
-            _ => None,
-        },
-        Some("") => None,
-        Some(repo_ref) => {
-            let (o, n) = repo_ref
-                .split_once('/')
-                .ok_or_else(|| Fail::bad("A repository is owner/name."))?;
+    let repo_id = match body.number_in()? {
+        NumberIn::Only => NumberIn::only(&state.store.project_repo_ids(p.id)?),
+        NumberIn::Nowhere => None,
+        NumberIn::Named(owner, name) => {
             let repo = state
                 .store
-                .repo(o, n)?
+                .repo(owner, name)?
                 .ok_or_else(|| Fail::bad("No such repository."))?;
-            if !state.store.project_repo_ids(p.id)?.contains(&repo.id) {
-                return Err(Fail::bad("That repository is not linked to this project."));
-            }
+            NumberIn::check_linked(&state.store.project_repo_ids(p.id)?, repo.id)?;
             Some(repo.id)
         }
     };
-    let new = NewTicket {
-        title: change.title.clone().unwrap_or_default(),
-        body: change.body.clone().unwrap_or_default(),
-        state_id: change.state_id,
-        priority: change.priority.unwrap_or(0),
-        estimate: change.estimate.flatten(),
-        assignee_id: change.assignee_id.flatten(),
-        labels: change
-            .labels
-            .clone()
-            .unwrap_or_default()
-            .into_iter()
-            .chain(change.add_labels.clone())
-            .collect(),
-        cycle_id: change.cycle_id.flatten(),
-        parent_id: change.parent_id.flatten(),
-        due: change.due.clone().flatten(),
-        repo_id,
-    };
+    let new = NewTicket::from_change(change, repo_id);
     let who = actor(&c);
     let t = state.store.create_ticket(p.id, &new, &who)?;
     super::announce(&state.store, &t, "opened", &who.name);
@@ -490,7 +339,7 @@ async fn create(req: HttpRequest, body: web::Json<Fields>, state: web::Data<Stat
     Ok(answer)
 }
 
-fn apply(state: &State, c: &Caller, t: &Ticket, p: &Project, f: &Fields) -> Result<(), Fail> {
+fn apply(state: &State, c: &Caller, t: &Ticket, p: &Project, f: &IssueFields) -> Result<(), Fail> {
     let change = change_of(state, c, p, f, Some(t.id))?;
     if !change.is_empty() {
         let who = actor(c);
@@ -516,10 +365,7 @@ fn apply(state: &State, c: &Caller, t: &Ticket, p: &Project, f: &Fields) -> Resu
 /// A change the store refused because of what it asked for.
 fn bad_change(e: anyhow::Error) -> Fail {
     let text = e.to_string();
-    if text.contains("cannot be under itself")
-        || text.contains("another project")
-        || text.contains("YYYY")
-    {
+    if Refused::is_asked(&text) {
         Fail::bad(text)
     } else {
         e.into()
@@ -529,7 +375,7 @@ fn bad_change(e: anyhow::Error) -> Fail {
 async fn edit(
     req: HttpRequest,
     path: web::Path<String>,
-    body: web::Json<Fields>,
+    body: web::Json<IssueFields>,
     state: web::Data<State>,
 ) -> Answer {
     let c = caller(&req, &state, true)?;
@@ -547,17 +393,9 @@ async fn edit(
     full(&state, &c, &t, &p, perm)
 }
 
-#[derive(Deserialize)]
-struct Bulk {
-    keys: Vec<String>,
-    change: Fields,
-}
-
-async fn bulk(req: HttpRequest, body: web::Json<Bulk>, state: web::Data<State>) -> Answer {
+async fn bulk(req: HttpRequest, body: web::Json<BulkChange>, state: web::Data<State>) -> Answer {
     let c = caller(&req, &state, true)?;
-    if body.keys.len() > 500 {
-        return Err(Fail::bad("At most 500 issues at a time."));
-    }
+    body.check()?;
     let mut changed = Vec::new();
     for key in &body.keys {
         let (t, p, _) = find_ticket(&state, &c, key, Permission::Write)?;
@@ -576,26 +414,16 @@ async fn delete(req: HttpRequest, path: web::Path<String>, state: web::Data<Stat
     Ok(HttpResponse::NoContent().finish())
 }
 
-#[derive(Deserialize)]
-struct Text {
-    body: String,
-}
-
 async fn comment(
     req: HttpRequest,
     path: web::Path<String>,
-    body: web::Json<Text>,
+    body: web::Json<CommentText>,
     state: web::Data<State>,
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     let (t, _, _) = find_ticket(&state, &c, &path, Permission::Read)?;
     // Anyone who may read an issue may say something on it.
-    if body.body.trim().is_empty() {
-        return Err(Fail::bad("Write something first."));
-    }
-    if body.body.len() > 100_000 {
-        return Err(Fail::bad("The comment is too long."));
-    }
+    body.check_new()?;
     let who = actor(&c);
     let comment = state.store.comment_ticket(t.id, &body.body, &who)?;
     super::announce(&state.store, &t, "commented", &who.name);
@@ -616,26 +444,19 @@ fn own_comment(state: &State, c: &Caller, id: i64) -> Result<(), Fail> {
         .project_by_id(t.project_id)?
         .ok_or_else(|| Fail::not_found("comment"))?;
     let perm = state.store.project_permission(c, &p)?;
-    if perm == Permission::None {
-        return Err(Fail::not_found("comment"));
-    }
-    if author != me(c).map(|u| u.id) && perm < Permission::Admin {
-        return Err(Fail::forbidden("Only who wrote a comment may change it."));
-    }
+    Rights::comment(perm, author == me(c).map(|u| u.id))?;
     Ok(())
 }
 
 async fn edit_comment(
     req: HttpRequest,
     path: web::Path<i64>,
-    body: web::Json<Text>,
+    body: web::Json<CommentText>,
     state: web::Data<State>,
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     own_comment(&state, &c, *path)?;
-    if body.body.trim().is_empty() {
-        return Err(Fail::bad("A comment cannot be empty."));
-    }
+    body.check_edit()?;
     state.store.edit_ticket_comment(*path, &body.body)?;
     Ok(HttpResponse::NoContent().finish())
 }
@@ -647,12 +468,6 @@ async fn delete_comment(req: HttpRequest, path: web::Path<i64>, state: web::Data
     Ok(HttpResponse::NoContent().finish())
 }
 
-#[derive(Deserialize)]
-struct NewRelation {
-    kind: String,
-    other: String,
-}
-
 async fn relate(
     req: HttpRequest,
     path: web::Path<String>,
@@ -661,16 +476,9 @@ async fn relate(
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     let (t, _, _) = find_ticket(&state, &c, &path, Permission::Write)?;
-    let (other, _, _) = find_ticket(&state, &c, &body.other, Permission::Read)
-        .map_err(|_| Fail::bad(format!("There is no issue {}.", body.other)))?;
-    if other.id == t.id {
-        return Err(Fail::bad("An issue cannot be related to itself."));
-    }
-    if !["blocks", "blocked_by", "relates", "duplicates"].contains(&body.kind.as_str()) {
-        return Err(Fail::bad(
-            "A relation is blocks, blocked_by, relates or duplicates.",
-        ));
-    }
+    let (other, _, _) =
+        find_ticket(&state, &c, &body.other, Permission::Read).map_err(|_| body.no_other())?;
+    body.check(t.id, other.id)?;
     state.store.relate(t.id, &body.kind, other.id, &actor(&c))?;
     Ok(HttpResponse::NoContent().finish())
 }
@@ -689,9 +497,8 @@ async fn unrelate(req: HttpRequest, path: web::Path<i64>, state: web::Data<State
         .store
         .project_by_id(t.project_id)?
         .ok_or_else(|| Fail::not_found("relation"))?;
-    if state.store.project_permission(&c, &p)? < Permission::Write {
-        return Err(Fail::not_found("relation"));
-    }
+    let held = state.store.project_permission(&c, &p)?;
+    Rights::sees(held, Permission::Write, "relation")?;
     state.store.unrelate(*path)?;
     Ok(HttpResponse::NoContent().finish())
 }
@@ -733,7 +540,7 @@ fn host(req: &HttpRequest) -> String {
     req.connection_info().host().to_string()
 }
 
-async fn issue_calendar(
+pub(crate) async fn issue_calendar(
     req: HttpRequest,
     path: web::Path<String>,
     state: web::Data<State>,
@@ -750,14 +557,10 @@ async fn issue_calendar(
 
 /// Everything given to the caller that has a due date: a calendar to
 /// subscribe to with a token.
-async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
+pub(crate) async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
     let c = caller(&req, &state, false)?;
     let login = me(&c).map_or_default(|u| u.login.clone());
-    let filter = Filter {
-        assignee: vec!["me".into()],
-        due: Some("any".into()),
-        ..Filter::default()
-    };
+    let filter = Filter::my_due();
     let all = readable(&state, &c)?;
     let ids: Vec<i64> = all.iter().map(|(p, _)| p.id).collect();
     let cx = Context {
@@ -774,12 +577,6 @@ async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
     let (host, base, now) = (host(&req), base(&state), chrono::Utc::now());
     let body = Calendar::new("LosOS Repos issues", &host, &base, now).of(&list);
     Ok(ics(body, "issues"))
-}
-
-#[derive(Deserialize)]
-struct AiAsk {
-    /// `breakdown`: sub-issues for it; `summary`: what was said, short.
-    task: String,
 }
 
 /// The box's code model on one issue. It suggests; the person decides.
@@ -804,36 +601,8 @@ async fn ai(
         ));
     };
     let comments = state.store.ticket_comments(t.id)?;
-    let (system, user, max) = match body.task.as_str() {
-        "breakdown" => (
-            "You split one task into smaller steps someone can do one at a time. \
-             Answer with three to six steps, one per line, each line starting with \"- \". \
-             Each step is a short imperative sentence. Write nothing else."
-                .to_string(),
-            format!("Task: {}\n\n{}", t.title, trim_to(&t.body, 3000)),
-            200,
-        ),
-        "summary" => {
-            let mut talk = format!("Issue: {}\n\n{}\n", t.title, trim_to(&t.body, 2000));
-            for cm in comments.iter().rev().take(20).rev() {
-                let _ = write!(talk, "\n{}: {}\n", cm.author, trim_to(&cm.body, 600));
-            }
-            (
-                "You summarise an issue and its discussion for someone who has not read it. \
-                 Answer in at most three short sentences: what the problem is, what was decided, \
-                 what is left to do. Write nothing else."
-                    .to_string(),
-                talk,
-                160,
-            )
-        }
-        other => {
-            return Err(Fail::bad(format!(
-                "\"{other}\" is not breakdown or summary."
-            )))
-        }
-    };
-    let reply = web::block(move || config.answer(&system, &user, max))
+    let prompt = body.prompt(&t, &comments)?;
+    let reply = web::block(move || config.answer(prompt.system, &prompt.user, prompt.max_tokens))
         .await
         .map_err(|e| Fail::from(anyhow::anyhow!("{e}")))?
         .map_err(|e| {
@@ -843,35 +612,7 @@ async fn ai(
                 "The box's AI did not answer. It may still be starting; try again in a minute.",
             )
         })?;
-    let items: Vec<String> = if body.task == "breakdown" {
-        steps(&reply)
-    } else {
-        Vec::new()
-    };
-    Ok(HttpResponse::Ok().json(json!({ "text": reply.trim(), "items": items })))
-}
-
-fn trim_to(s: &str, max: usize) -> String {
-    s.chars().take(max).collect()
-}
-
-/// The steps of a model's list: `- x`, `* x`, `1. x`, at most eight.
-pub(crate) fn steps(text: &str) -> Vec<String> {
-    text.lines()
-        .filter_map(|l| {
-            let l = l.trim();
-            let rest = l
-                .strip_prefix("- ")
-                .or_else(|| l.strip_prefix("* "))
-                .or_else(|| {
-                    let digits = l.find(|c: char| !c.is_ascii_digit())?;
-                    (digits > 0).then(|| l[digits..].trim_start_matches(['.', ')']).trim_start())
-                })?;
-            let rest = rest.trim().trim_end_matches('.').trim();
-            (!rest.is_empty()).then(|| rest.chars().take(120).collect())
-        })
-        .take(8)
-        .collect()
+    Ok(HttpResponse::Ok().json(body.answer(&reply)))
 }
 
 // ── Projects ────────────────────────────────────────────────────────────────
@@ -880,12 +621,7 @@ async fn project(req: HttpRequest, path: web::Path<String>, state: web::Data<Sta
     let c = caller(&req, &state, false)?;
     let (p, perm) = find_project(&state, &c, &path, Permission::Read)?;
     let mut v = project_json(&state, &p, perm)?;
-    v["members"] = json!(state
-        .store
-        .project_members(p.id)?
-        .into_iter()
-        .map(|(l, r)| json!({ "login": l, "role": r.as_str() }))
-        .collect::<Vec<_>>());
+    v["members"] = json!(Projects::members(&state.store.project_members(p.id)?));
     Ok(HttpResponse::Ok().json(v))
 }
 
@@ -907,44 +643,8 @@ async fn repo_project(
         None => return Err(Fail::not_found("project")),
     };
     let perm = state.store.project_permission(&c, &p)?;
-    if perm == Permission::None {
-        return Err(Fail::not_found("project"));
-    }
+    Rights::sees(perm, Permission::Read, "project")?;
     Ok(HttpResponse::Ok().json(project_json(&state, &p, perm)?))
-}
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-struct ProjectFields {
-    key: Option<String>,
-    name: Option<String>,
-    description: Option<String>,
-    color: Option<String>,
-    visibility: Option<String>,
-    lead: Patch<String>,
-    archived: Option<bool>,
-    /// `owner/name` to link when making it.
-    repo: Option<String>,
-}
-
-fn check_color(c: Option<&String>) -> Result<(), Fail> {
-    if let Some(c) = c {
-        let ok = c.is_empty()
-            || (c.len() == 7
-                && c.starts_with('#')
-                && c[1..].chars().all(|h| h.is_ascii_hexdigit()));
-        if !ok {
-            return Err(Fail::bad("A colour is #rrggbb."));
-        }
-    }
-    Ok(())
-}
-
-fn check_visibility(v: Option<&String>) -> Result<(), Fail> {
-    match v.map(String::as_str) {
-        None | Some("private" | "internal") => Ok(()),
-        Some(_) => Err(Fail::bad("A project is private or internal.")),
-    }
 }
 
 async fn create_project(
@@ -953,39 +653,19 @@ async fn create_project(
     state: web::Data<State>,
 ) -> Answer {
     let c = caller(&req, &state, true)?;
-    let name = body.name.as_deref().map_or("", str::trim);
-    if name.is_empty() || name.chars().count() > 80 {
-        return Err(Fail::bad("A project needs a name of up to 80 characters."));
-    }
-    check_color(body.color.as_ref())?;
-    check_visibility(body.visibility.as_ref())?;
-    let key = match body.key.as_deref() {
-        Some(k) if !k.trim().is_empty() => {
-            let k = k.trim().to_ascii_uppercase();
-            if !Keys::is_project(&k) {
-                return Err(Fail::bad(
-                    "A key is 2 to 6 letters or digits, a letter first.",
-                ));
-            }
-            k
-        }
-        _ => state.store.free_project_key(&Keys::for_name(name))?,
+    let name = body.new_name()?;
+    let key = match body.new_key()? {
+        Some(key) => key,
+        None => state.store.free_project_key(&Keys::for_name(name))?,
     };
-    let repo = match body.repo.as_deref() {
-        None | Some("") => None,
-        Some(r) => {
-            let (o, n) = r
-                .split_once('/')
-                .ok_or_else(|| Fail::bad("A repository is owner/name."))?;
+    let repo = match body.new_repo()? {
+        None => None,
+        Some((owner, name)) => {
             let repo = state
                 .store
-                .repo(o, n)?
+                .repo(owner, name)?
                 .ok_or_else(|| Fail::bad("No such repository."))?;
-            if state.store.permission_of(&c, &repo)? < Permission::Admin {
-                return Err(Fail::forbidden(
-                    "Only the repository's administrators may link it.",
-                ));
-            }
+            Rights::link(state.store.permission_of(&c, &repo)?)?;
             Some(repo)
         }
     };
@@ -1012,13 +692,7 @@ async fn edit_project(
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     let (p, _) = find_project(&state, &c, &path, Permission::Admin)?;
-    check_color(body.color.as_ref())?;
-    check_visibility(body.visibility.as_ref())?;
-    if let Some(n) = &body.name {
-        if n.trim().is_empty() || n.chars().count() > 80 {
-            return Err(Fail::bad("A project needs a name of up to 80 characters."));
-        }
-    }
+    body.check_edit()?;
     let lead = match &body.lead {
         Patch::Keep => Patch::Keep,
         Patch::Clear => Patch::Clear,
@@ -1030,17 +704,7 @@ async fn edit_project(
                 .id,
         ),
     };
-    state.store.update_project(
-        p.id,
-        &ProjectEdit {
-            name: body.name.as_deref().map(str::trim),
-            description: body.description.as_deref(),
-            color: body.color.as_deref(),
-            visibility: body.visibility.as_deref(),
-            lead,
-            archived: body.archived,
-        },
-    )?;
+    state.store.update_project(p.id, &body.edit(lead))?;
     let p = state
         .store
         .project_by_id(p.id)?
@@ -1049,21 +713,15 @@ async fn edit_project(
     Ok(HttpResponse::Ok().json(project_json(&state, &p, perm)?))
 }
 
-#[derive(Deserialize)]
-struct Role {
-    role: String,
-}
-
 async fn put_member(
     req: HttpRequest,
     path: web::Path<(String, String)>,
-    body: web::Json<Role>,
+    body: web::Json<MemberRole>,
     state: web::Data<State>,
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     let (p, _) = find_project(&state, &c, &path.0, Permission::Admin)?;
-    let role = Permission::parse(&body.role)
-        .ok_or_else(|| Fail::bad("A role is read, write or admin."))?;
+    let role = body.permission()?;
     let u = state
         .store
         .user(&path.1)?
@@ -1115,34 +773,9 @@ fn link(
         .store
         .repo(&path.1, &path.2)?
         .ok_or_else(|| Fail::not_found("repository"))?;
-    if state.store.permission_of(&c, &repo)? < Permission::Admin {
-        return Err(Fail::forbidden(
-            "Only the repository's administrators may link it.",
-        ));
-    }
+    Rights::link(state.store.permission_of(&c, &repo)?)?;
     state.store.link_repo(p.id, repo.id, on)?;
     Ok(HttpResponse::NoContent().finish())
-}
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-struct StateFields {
-    name: Option<String>,
-    category: Option<String>,
-    color: Option<String>,
-    position: Option<i64>,
-    /// Where a deleted state's issues go.
-    into: Option<i64>,
-}
-
-fn short_name(n: Option<&String>, what: &str) -> Result<Option<String>, Fail> {
-    match n {
-        None => Ok(None),
-        Some(n) if n.trim().is_empty() || n.chars().count() > 40 => {
-            Err(Fail::bad(format!("A {what} name is 1 to 40 characters.")))
-        }
-        Some(n) => Ok(Some(n.trim().to_string())),
-    }
 }
 
 async fn add_state(
@@ -1153,17 +786,10 @@ async fn add_state(
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     let (p, _) = find_project(&state, &c, &path, Permission::Admin)?;
-    let name = short_name(body.name.as_ref(), "state")?
-        .ok_or_else(|| Fail::bad("A state needs a name."))?;
-    let cat = body
-        .category
-        .as_deref()
-        .and_then(Category::parse)
-        .ok_or_else(|| Fail::bad("A state is backlog, unstarted, started, done or canceled."))?;
-    check_color(body.color.as_ref())?;
+    let (name, category) = body.new_state()?;
     let id = state
         .store
-        .add_state(p.id, &name, cat, body.color.as_deref().unwrap_or(""))?;
+        .add_state(p.id, &name, category, body.color.as_deref().unwrap_or(""))?;
     Ok(HttpResponse::Created().json(json!({ "id": id })))
 }
 
@@ -1181,11 +807,7 @@ fn state_project(state: &State, c: &Caller, id: i64) -> Result<Project, Fail> {
         .store
         .project_by_id(pid)?
         .ok_or_else(|| Fail::not_found("state"))?;
-    if state.store.project_permission(c, &p)? < Permission::Admin {
-        return Err(Fail::forbidden(
-            "Only the project's administrators may change its workflow.",
-        ));
-    }
+    Rights::workflow(state.store.project_permission(c, &p)?)?;
     Ok(p)
 }
 
@@ -1197,13 +819,10 @@ async fn edit_state(
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     state_project(&state, &c, *path)?;
-    check_color(body.color.as_ref())?;
-    state.store.update_state(
-        *path,
-        short_name(body.name.as_ref(), "state")?.as_deref(),
-        body.color.as_deref(),
-        body.position,
-    )?;
+    let name = body.changed_name()?;
+    state
+        .store
+        .update_state(*path, name.as_deref(), body.color.as_deref(), body.position)?;
     Ok(HttpResponse::NoContent().finish())
 }
 
@@ -1216,34 +835,9 @@ async fn delete_state(
     let c = caller(&req, &state, true)?;
     let p = state_project(&state, &c, *path)?;
     let flow = state.store.workflow(p.id)?;
-    let gone = flow
-        .iter()
-        .find(|s| s.id == *path)
-        .ok_or_else(|| Fail::not_found("state"))?;
-    let into = match query.into {
-        Some(i) => flow.iter().find(|s| s.id == i && s.id != *path),
-        None => flow
-            .iter()
-            .find(|s| s.id != *path && s.category == gone.category),
-    }
-    .ok_or_else(|| Fail::bad("Say which state its issues move to."))?;
-    if !flow
-        .iter()
-        .any(|s| s.id != *path && s.category == gone.category)
-        && gone.category.closed()
-    {
-        return Err(Fail::bad("A workflow keeps one state of each closed kind."));
-    }
+    let into = query.heir(&flow, *path)?;
     state.store.delete_state(*path, into.id)?;
     Ok(HttpResponse::NoContent().finish())
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct LabelFields {
-    name: Option<String>,
-    color: Option<String>,
-    description: Option<String>,
 }
 
 async fn add_label(
@@ -1254,13 +848,11 @@ async fn add_label(
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     let (p, _) = find_project(&state, &c, &path, Permission::Write)?;
-    let name = short_name(body.name.as_ref(), "label")?
-        .ok_or_else(|| Fail::bad("A label needs a name."))?;
-    check_color(body.color.as_ref())?;
+    let name = body.new_name()?;
     let id = state
         .store
         .ensure_label(p.id, &name, body.color.as_deref().unwrap_or(""))?;
-    if body.color.is_some() || body.description.is_some() {
+    if body.says_more() {
         state
             .store
             .update_label(id, None, body.color.as_deref(), body.description.as_deref())?;
@@ -1282,9 +874,8 @@ fn label_project(state: &State, c: &Caller, id: i64) -> Result<Project, Fail> {
         .store
         .project_by_id(pid)?
         .ok_or_else(|| Fail::not_found("label"))?;
-    if state.store.project_permission(c, &p)? < Permission::Write {
-        return Err(Fail::not_found("label"));
-    }
+    let held = state.store.project_permission(c, &p)?;
+    Rights::sees(held, Permission::Write, "label")?;
     Ok(p)
 }
 
@@ -1296,10 +887,10 @@ async fn edit_label(
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     label_project(&state, &c, *path)?;
-    check_color(body.color.as_ref())?;
+    let name = body.changed_name()?;
     state.store.update_label(
         *path,
-        short_name(body.name.as_ref(), "label")?.as_deref(),
+        name.as_deref(),
         body.color.as_deref(),
         body.description.as_deref(),
     )?;
@@ -1313,28 +904,6 @@ async fn delete_label(req: HttpRequest, path: web::Path<i64>, state: web::Data<S
     Ok(HttpResponse::NoContent().finish())
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct CycleFields {
-    name: Option<String>,
-    starts: Option<String>,
-    ends: Option<String>,
-}
-
-fn check_cycle(starts: Option<&str>, ends: Option<&str>) -> Result<(), Fail> {
-    for d in [starts, ends].into_iter().flatten() {
-        if !Day::valid(d) {
-            return Err(Fail::bad("A cycle starts and ends on a day, YYYY-MM-DD."));
-        }
-    }
-    if let (Some(s), Some(e)) = (starts, ends) {
-        if e < s {
-            return Err(Fail::bad("A cycle ends after it starts."));
-        }
-    }
-    Ok(())
-}
-
 async fn add_cycle(
     req: HttpRequest,
     path: web::Path<String>,
@@ -1343,10 +912,7 @@ async fn add_cycle(
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     let (p, _) = find_project(&state, &c, &path, Permission::Write)?;
-    let (Some(starts), Some(ends)) = (body.starts.as_deref(), body.ends.as_deref()) else {
-        return Err(Fail::bad("A cycle has a first and a last day."));
-    };
-    check_cycle(Some(starts), Some(ends))?;
+    let (starts, ends) = body.new_days()?;
     let cycle = state.store.add_cycle(
         p.id,
         body.name.as_deref().unwrap_or("").trim(),
@@ -1365,9 +931,8 @@ fn cycle_project(state: &State, c: &Caller, id: i64) -> Result<super::store::Cyc
         .store
         .project_by_id(cy.project_id)?
         .ok_or_else(|| Fail::not_found("cycle"))?;
-    if state.store.project_permission(c, &p)? < Permission::Write {
-        return Err(Fail::not_found("cycle"));
-    }
+    let held = state.store.project_permission(c, &p)?;
+    Rights::sees(held, Permission::Write, "cycle")?;
     Ok(cy)
 }
 
@@ -1379,10 +944,7 @@ async fn edit_cycle(
 ) -> Answer {
     let c = caller(&req, &state, true)?;
     let cy = cycle_project(&state, &c, *path)?;
-    check_cycle(
-        Some(body.starts.as_deref().unwrap_or(&cy.starts)),
-        Some(body.ends.as_deref().unwrap_or(&cy.ends)),
-    )?;
+    body.check_edit(&cy)?;
     state.store.update_cycle(
         *path,
         body.name.as_deref(),
@@ -1410,32 +972,6 @@ async fn views(req: HttpRequest, state: web::Data<State>) -> Answer {
     Ok(HttpResponse::Ok().json(state.store.views_for(person(&c)?.id)?))
 }
 
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-struct ViewFields {
-    name: Option<String>,
-    query: Option<Filter>,
-    layout: Option<String>,
-    group_by: Option<String>,
-    shared: Option<bool>,
-}
-
-fn check_view(v: &ViewFields) -> Result<(), Fail> {
-    short_name(v.name.as_ref(), "view")?;
-    if !matches!(v.layout.as_deref(), None | Some("list" | "board")) {
-        return Err(Fail::bad("A view is a list or a board."));
-    }
-    if !matches!(
-        v.group_by.as_deref(),
-        None | Some("state" | "assignee" | "priority" | "project" | "cycle" | "none")
-    ) {
-        return Err(Fail::bad(
-            "A view groups by state, assignee, priority, project, cycle or none.",
-        ));
-    }
-    Ok(())
-}
-
 async fn save_view(
     req: HttpRequest,
     body: web::Json<ViewFields>,
@@ -1443,21 +979,11 @@ async fn save_view(
 ) -> Answer {
     let c = caller(&req, &state, false)?;
     let u = person(&c)?;
-    check_view(&body)?;
-    let name =
-        short_name(body.name.as_ref(), "view")?.ok_or_else(|| Fail::bad("A view needs a name."))?;
-    let id = state.store.save_view(
-        None,
-        u.id,
-        &ViewSpec {
-            name: &name,
-            query: &serde_json::to_value(body.query.clone().unwrap_or_default())
-                .unwrap_or(Value::Null),
-            layout: body.layout.as_deref().unwrap_or("list"),
-            group_by: body.group_by.as_deref().unwrap_or("state"),
-            shared: body.shared.unwrap_or(false),
-        },
-    )?;
+    let name = body.new_name()?;
+    let query = body.new_query();
+    let id = state
+        .store
+        .save_view(None, u.id, &body.new_spec(&name, &query))?;
     let (view, _) = state
         .store
         .view(id)?
@@ -1473,7 +999,7 @@ async fn update_view(
 ) -> Answer {
     let c = caller(&req, &state, false)?;
     let u = person(&c)?;
-    check_view(&body)?;
+    let name = body.check()?;
     let (old, owner) = state
         .store
         .view(*path)?
@@ -1481,22 +1007,11 @@ async fn update_view(
     if owner != u.id {
         return Err(Fail::forbidden("Only who saved a view may change it."));
     }
-    let query = match &body.query {
-        Some(q) => serde_json::to_value(q).unwrap_or(Value::Null),
-        None => old.query.clone(),
-    };
+    let query = body.changed_query(&old);
     state.store.save_view(
         Some(old.id),
         u.id,
-        &ViewSpec {
-            name: short_name(body.name.as_ref(), "view")?
-                .as_deref()
-                .unwrap_or(&old.name),
-            query: &query,
-            layout: body.layout.as_deref().unwrap_or(&old.layout),
-            group_by: body.group_by.as_deref().unwrap_or(&old.group_by),
-            shared: body.shared.unwrap_or(old.shared),
-        },
+        &body.changed_spec(&old, name.as_deref(), &query),
     )?;
     let (view, _) = state
         .store
@@ -1522,6 +1037,7 @@ async fn delete_view(req: HttpRequest, path: web::Path<i64>, state: web::Data<St
 async fn inbox(req: HttpRequest, state: web::Data<State>) -> Answer {
     let c = caller(&req, &state, false)?;
     let u = person(&c)?;
+    let base = base(&state);
     let mut items = Vec::new();
     for item in state.store.inbox(u.id, 200)? {
         // An issue of a project the person lost sight of is left out.
@@ -1534,9 +1050,7 @@ async fn inbox(req: HttpRequest, state: web::Data<State>) -> Answer {
         if state.store.project_permission(&c, &p)? < Permission::Read {
             continue;
         }
-        let mut entry = serde_json::to_value(&item).unwrap_or(Value::Null);
-        entry["issue"] = ticket_json(&state, &t);
-        items.push(entry);
+        items.push(Issues { base: &base }.inbox(&item, &t));
     }
     Ok(HttpResponse::Ok().json(json!({ "items": items, "unread": state.store.unread(u.id)? })))
 }
@@ -1561,16 +1075,4 @@ async fn read_inbox(
         .store
         .mark_read(u.id, body.ids.as_deref(), body.read.unwrap_or(true))?;
     Ok(HttpResponse::Ok().json(json!({ "unread": state.store.unread(u.id)? })))
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn a_models_list_is_read_line_by_line() {
-        let text = "Here you go:\n- Find the log.\n* Read the error\n3. Fix it\n\nThat is all.";
-        assert_eq!(
-            super::steps(text),
-            ["Find the log", "Read the error", "Fix it"]
-        );
-    }
 }

@@ -22,6 +22,9 @@ volume on that box. The edge's `losos-registrar` sells the replicas and
 creates the services; the admin UI's **Machines** page (under **Mesh** in the
 sidebar, at `/machines`) is where an owner does all of it.
 
+The same page has the machines a box runs for its own owner, with
+[T3 Code](t3-code.md) in them.
+
 ## Who can use it
 
 Only a box that shares its disk (`losos.sharingMyStorage`) is offered

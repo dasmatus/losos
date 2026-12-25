@@ -47,14 +47,14 @@ impl Graph {
     ) -> HttpResponse {
         let headers = Reader::headers_of(&req);
         let graph = Graph { reader, headers };
-        if graph.reader.logs.gate().access(&graph.request("")) == Access::Nobody {
+        if graph.reader.logs().gate().access(&graph.request("")) == Access::Nobody {
             return Endpoint::refusal(StatusCode::UNAUTHORIZED, "signIn");
         }
         let asked = match Endpoint::asked(&req, &body) {
             Ok(asked) => asked,
             Err(why) => return Endpoint::refused(why),
         };
-        let schema = graph.reader.graph.schema.clone();
+        let schema = graph.reader.graph().schema.clone();
         Endpoint::answer(&schema, asked, Box::new(graph)).await
     }
 
@@ -81,11 +81,11 @@ impl Carrier for Graph {
         let (reader, request) = (self.reader.clone(), self.request(query));
         Box::pin(async move {
             // Never closed, so a turn always comes.
-            let turn = reader.graph.scans.clone().acquire_owned().await.ok();
+            let turn = reader.graph().scans.clone().acquire_owned().await.ok();
             // journalctl runs in here, so not on the server's own thread. The
             // turn goes along: a caller who hangs up does not stop it.
             let read = move || {
-                let lines = reader.logs.lines(&request);
+                let lines = reader.logs().lines(&request);
                 drop(turn);
                 lines
             };

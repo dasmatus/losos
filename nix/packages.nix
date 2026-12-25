@@ -31,8 +31,8 @@
 #                (`announce`, `join`). Built via the same buildRustPackage
 #                from edge/registrar/. See modules/edge.nix (edge) and
 #                modules/proxy.nix (appliance). Every Rust package here builds
-#                from the one workspace (nix/rust-workspace.nix), whose
-#                vendor hash changes with Cargo.lock.
+#                from the one workspace and the crates Cargo.lock names
+#                (nix/rust-workspace.nix).
 #   speedrun — the VCS (tools/speedrun/speedrun/ over the no_std
 #                tools/speedrun/speedrun-core/ it depends on by path):
 #                clap, tracing and miette over chunked content addressing,
@@ -198,10 +198,9 @@ let
     chmod -R u+w src/sheets/pkg
   '';
 
-  # lososd's plugins (backend/plugins/README.md): every crate there but the
-  # test-only probe, as a component beside its manifest. lososd loads this and
-  # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links wasm32
-  # with rust-lld. `names` lets a test add the probe.
+  # lososd's plugins (backend/plugins/README.md), all but the test-only probe,
+  # which `names` adds: a component beside each manifest. lososd loads nothing
+  # else (losos.backend.plugins). Plain rustPlatform: rust-lld links wasm32.
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -217,6 +216,7 @@ let
         "chatkeys"
         "hive"
         "swarmnet"
+        "t3code"
         "basic"
         "pages"
       ],

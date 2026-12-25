@@ -33,6 +33,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { PaneHeader } from "@/screens/settings/rows";
+import { CloudError } from "@/cloud/error";
+import { site, sites } from "@/graph/sites/site";
+import type { Note } from "@/graph/sites/note-types-types";
+import type { SiteHit, SiteListed } from "@/graph/sites/site-types";
 import { git, GitError, type Visibility, type Wiki, type WikiHit, type WikiPage, type WikiSpace } from "@/repos/api";
 import { VisibilityField } from "@/repos/parts";
 import { handbookHome, handbookHref, handbookSearchHref, type HandbookEntry } from "@/lib/handbook";
@@ -46,45 +50,28 @@ import { ArrowLeft, BookOpen, Delete, Globe, LibraryBig, Lock, Notebook, Pen, Pl
 // ── What the other apps answer ─────────────────────────────────────────────
 
 /** A knowledge base as LosOS Cloud lists it (backend/src/cloud/notes/kb.rs). */
-interface KbSite {
-  slug: string;
-  title: string;
+interface KbSite extends SiteListed {
   audience: "anyone" | "box";
-  notes: number;
-  updated: number | null;
-  mine: boolean;
 }
 
-interface KbHit {
-  slug: string;
-  site: string;
-  path: string;
-  line: number;
-  text: string;
+interface Sites {
+  sites: KbSite[];
+  hits: SiteHit[];
 }
 
-interface KbNote {
-  path: string;
-  title: string | null;
+/** The sites this person may read, and with `q` the lines that hold it. Off
+ *  the mesh there are none and the call answers 404. */
+async function knowledgeBases(q: string, signal?: AbortSignal): Promise<Sites> {
+  try {
+    return await sites<Sites>({ q: q === "" ? null : q }, { signal, quiet: true });
+  } catch (error) {
+    if (error instanceof CloudError) return { sites: [], hits: [] };
+    throw error;
+  }
 }
 
-/** GET /kb/api/: the sites this person may read. Off the mesh there are
- *  none and the call answers 404. */
-async function knowledgeBases(q: string, signal?: AbortSignal): Promise<{ sites: KbSite[]; hits: KbHit[] }> {
-  const init: RequestInit = { credentials: "same-origin", cache: "no-store" };
-  if (signal !== undefined) init.signal = signal;
-  const res = await fetch(`/kb/api/${q === "" ? "" : `?q=${encodeURIComponent(q)}`}`, init);
-  if (!res.ok) return { sites: [], hits: [] };
-  return (await res.json()) as { sites: KbSite[]; hits: KbHit[] };
-}
-
-async function kbNotes(slug: string, signal?: AbortSignal): Promise<KbNote[]> {
-  const init: RequestInit = { credentials: "same-origin", cache: "no-store" };
-  if (signal !== undefined) init.signal = signal;
-  const res = await fetch(`/kb/api/${encodeURIComponent(slug)}/site`, init);
-  if (!res.ok) throw new Error(String(res.status));
-  const site = (await res.json()) as { vault: { notes: KbNote[] } };
-  return site.vault.notes;
+async function kbNotes(slug: string, signal?: AbortSignal): Promise<Note[]> {
+  return (await site({ slug }, { signal, quiet: true })).vault.notes;
 }
 
 const kbPage = (slug: string, path: string) =>

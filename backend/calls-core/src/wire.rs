@@ -69,6 +69,15 @@ pub struct MemberInfo {
     pub agent: bool,
 }
 
+impl ClientMsg {
+    /// The longest message a page sends: it carries one SDP, and a few
+    /// dozen m-lines fit easily.
+    #[must_use]
+    pub const fn max_len() -> usize {
+        64 * 1024
+    }
+}
+
 impl MemberInfo {
     /// `member`, in the call as `pid`, as the pages see them.
     #[must_use]

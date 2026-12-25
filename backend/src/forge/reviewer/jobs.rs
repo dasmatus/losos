@@ -7,8 +7,8 @@
 //! was waiting keeps its place.
 
 use super::super::db::Store;
+use losos_db::{params, OptionalExtension};
 use losos_forge_core::reviewer::queue::{Bot, Job, JobState, Reason};
-use rusqlite::{params, OptionalExtension};
 
 /// The table this module owns, and the repository setting. Appended to
 /// `db::MIGRATIONS`.
@@ -38,7 +38,7 @@ pub const MIGRATION: &str = "
 const JOB_COLS: &str = "id, repo_id, issue_id, head, since, reason, state, files_total,
     files_done, comments, review_id, error, created, started, finished";
 
-fn job_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Job> {
+fn job_row(r: &losos_db::Row<'_>) -> losos_db::Result<Job> {
     Ok(Job {
         id: r.get(0)?,
         repo_id: r.get(1)?,
@@ -110,7 +110,7 @@ impl Store {
     ) -> anyhow::Result<Job> {
         let now = super::super::now();
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         tx.execute(
             "UPDATE review_jobs SET state = 'superseded', finished = ?2
              WHERE issue_id = ?1 AND state IN ('queued', 'reviewing')",
@@ -191,7 +191,7 @@ impl Store {
     /// Take the oldest waiting review and mark it running.
     pub(crate) fn next_review_job(&self) -> anyhow::Result<Option<Job>> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let job = tx
             .query_row(
                 &format!(

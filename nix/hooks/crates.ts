@@ -60,6 +60,8 @@ export function hookCratesFor(files: string): string[] {
     if (f.startsWith("backend/jobs/") || f.startsWith("backend/states/")) {
       for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
     }
+    if (/^backend\/(states|visibility|plugins\/widget)\//.test(f)) want.add("backend/ai-core");
+    if (/^backend\/(states|visibility)\//.test(f)) want.add("backend/forge-core");
     if (f.startsWith("backend/states/")) want.add("backend/state-core");
     // The edge's schema, which the registrar serves and lososd asks, and the
     // crate it is served with.
@@ -73,6 +75,10 @@ export function hookCratesFor(files: string): string[] {
     if (f.startsWith("backend/people-core/") || f === "backend/sections.json") for (const c of ["backend/people-core", "backend/sign-in-core", "backend"]) want.add(c);
     if (f.startsWith("backend/sign-in-core/")) want.add("backend");
     if (f.startsWith("backend/convert/")) want.add("backend/cloud-core");
+    if (f.startsWith("backend/volumes-core/")) want.add("backend/volumes");
+    if (["hivemind", "hivemind-server-core", "volumes", "volumes-core"].some((c) => f.startsWith(`backend/${c}/`))) {
+      want.add("backend/hivemind-server");
+    }
     if (f.startsWith("backend/plugins/") || f.startsWith("backend/db/")) want.add("backend");
     if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");
@@ -84,6 +90,7 @@ export function hookCratesFor(files: string): string[] {
       want.add("tools/speedrun/speedrun-tests");
     }
     if (f === "modules/overrides.nix") for (const c of ["backend", "backend/state-core"]) want.add(c);
+    if (f.startsWith("nix/tests/cloud-old-tables/")) want.add("backend");
     if (
       f.startsWith("admin-ui/app/src/i18n/") ||
       f === "admin-ui/app/src/styles/tokens.css" ||

@@ -299,7 +299,7 @@ pub trait Losos {
     // `crate::pins`: what the picker offers. The pins themselves are the
     // pins plugin's.
     /// One request to LosOS Cloud over its socket
-    /// ([`crate::pins::request_bytes`]): its status and body. `Err` when it
+    /// ([`crate::pins::CloudRequest::bytes`]): its status and body. `Err` when it
     /// could not be asked at all.
     /// # Errors
     /// When LosOS Cloud's socket cannot be reached.
@@ -918,14 +918,12 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
         doc.check_body(nix_code)?;
     }
     let before = l.read_overrides()?;
-    // The gate (`crate::edge`): an apply that turns storage sharing or the
-    // mesh join on needs an edge in reach. Settings already on, and anything
-    // that is not sharing, pass whatever the network looks like.
     let now = Overrides(&before).settings();
     let want = Overrides(nix_code).settings();
     crate::edge::Gate::edgeless(&now, &want, l.edgeless())?;
     let edge = l.edge_status()?;
     crate::edge::Gate::sharing(&now, &want, &edge)?;
+    crate::edge::EdgeOnly::check(&before, nix_code, &edge)?;
     // Sharing as `kindashared` needs more than any edge: a local edge gateway.
     crate::edge::Gate::local(&now, &want, &edge)?;
     crate::edge::MeshName::check(nix_code)?;
@@ -1322,12 +1320,12 @@ pub fn cmd_device_git<L: Losos>(
         }
     };
     ensure_owner(l, &repo).map_err(not_up)?;
-    let ask = crate::config_repo::GitOp::CreateToken {
-        login: repo.owner.clone(),
-        name: credential_name(&device),
-        scopes: crate::devices::GIT_SCOPES,
-    };
-    let (status, body) = l.git_request(&ask).map_err(not_up)?;
+    let (status, body) = l
+        .git_request(&crate::config_repo::GitOp::CreateToken {
+            login: repo.owner.clone(),
+            name: credential_name(&device),
+        })
+        .map_err(not_up)?;
     match interpret_token(status, &body) {
         Minted::Credential(token) => {
             tracing::info!(device = device.as_str(), "LosOS Repos token made");
@@ -2081,11 +2079,12 @@ fn gate_overrides<L: Losos>(l: &mut L, body: &str) -> Result<(), String> {
         Ok(None) => {}
         Err(e) => return Err(format!("the option document could not be read ({e})")),
     }
-    let now = Overrides(&l.read_overrides().map_err(|e| e.to_string())?).settings();
-    let want = Overrides(body).settings();
+    let before = l.read_overrides().map_err(|e| e.to_string())?;
+    let (now, want) = (Overrides(&before).settings(), Overrides(body).settings());
     crate::edge::Gate::edgeless(&now, &want, l.edgeless()).map_err(|e| e.to_string())?;
     let edge = l.edge_status().map_err(|e| e.to_string())?;
     crate::edge::Gate::sharing(&now, &want, &edge).map_err(|e| e.to_string())?;
+    crate::edge::EdgeOnly::check(&before, body, &edge).map_err(|e| e.to_string())?;
     crate::edge::MeshName::check(body).map_err(|e| e.to_string())
 }
 

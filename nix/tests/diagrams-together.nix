@@ -29,7 +29,7 @@ let
     name:
     { nodes, ... }:
     {
-      imports = [
+      imports = [ ./patient.nix ] ++ [
         ../../modules/options.nix
         ../../modules/containers.nix
         ../../modules/tls.nix
@@ -51,7 +51,7 @@ let
       environment.systemPackages = [
         pkgs.jq
         pkgs.curl
-        pkgs.sqlite
+        (import ./cloud-tables.nix { inherit pkgs; inherit (lososPkgs) losos-copy-db; })
       ];
       virtualisation = {
         memorySize = 2048;
@@ -70,7 +70,7 @@ in
 
 pkgs.testers.nixosTest {
   name = "losos-diagrams-together";
-
+  globalTimeout = 3 * 3600;
   nodes = {
     teambox = box "teambox";
     labbox = box "labbox";
@@ -101,7 +101,7 @@ pkgs.testers.nixosTest {
       };
   };
 
-  testScript = ''
+  testScript = builtins.readFile ./patient-boot.py + ''
     import json
     import re
 
@@ -118,7 +118,7 @@ pkgs.testers.nixosTest {
     # Three emulated machines booting at once can starve each other; one
     # after the other boots steadily.
     for m in (teambox, labbox, laptop):
-        m.succeed("true")
+        boot(m)
     for m in (teambox, labbox):
         m.wait_for_unit("nginx.service")
         m.wait_for_unit("lososd.service")
@@ -172,7 +172,7 @@ pkgs.testers.nixosTest {
         curl(f"-f -u 'juraj:{password}' -X MKCOL '{dav}/Diagrams'")
         curl(f"-f -u 'juraj:{password}' -T /etc/losos-test/launch.canvas '{dav}/Diagrams/launch.canvas'")
         file_id = int(teambox.succeed(
-            "sqlite3 /var/lib/losos-cloud/cloud.db"
+            "cloud-tables cloud.db"
             " \"select id from files where owner='notshared' and path='Diagrams/launch.canvas'\""
         ).strip())
         config = {

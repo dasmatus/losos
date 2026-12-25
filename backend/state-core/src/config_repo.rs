@@ -7,7 +7,6 @@
 mod answer;
 mod changed;
 mod follow;
-mod git_op;
 mod names;
 mod repo;
 mod report;
@@ -16,8 +15,7 @@ mod sync;
 pub use answer::{Answer, NotUp};
 pub use changed::{ChangedPath, Changes, Taken};
 pub use follow::{ChannelBase, FollowMark, FollowPlan, Upstream};
-pub use git_op::GitOp;
-pub use names::{AppRepo, BoxFile, Identity, RepoDefault};
+pub use names::{BoxFile, Identity, RepoDefault};
 pub use repo::{RepoConfig, RepoSettings};
 pub use report::{Head, LogEntry, SyncReport};
 pub use sync::SyncPlan;

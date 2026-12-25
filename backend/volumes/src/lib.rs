@@ -1,46 +1,31 @@
 //! losos-volumes: a Docker volume kept in several copies on paired boxes.
-//!
-//! One box at a time mounts a volume and writes it ([`writer::Writer`]);
-//! every flush reaches a majority of the copies ([`store::Store`]) before
-//! it returns, so the volume survives a minority of its boxes going away.
+//! One box at a time mounts and writes it ([`writer::Writer`]); a flush
+//! returns once a majority of the copies ([`store::Store`]) has it. The
+//! rules are `losos-volumes-core`'s; the sockets, timers, commands and the
+//! copies' files are here.
 
 mod attach;
-pub mod block;
-pub mod catch_up;
 pub mod closing;
-pub mod commit;
 pub mod copy;
-mod copying;
 pub mod device;
 pub mod docker;
-mod held;
 pub mod keeping;
-pub mod kept;
 mod lease;
-pub mod link;
-mod making;
-pub mod message;
+pub mod looking;
 pub mod mounts;
-mod naming;
+pub mod moving;
 pub mod nbd;
-pub mod nbd_hello;
-pub mod open;
-pub mod options;
 pub mod placing;
 pub mod plugin;
-pub mod record;
-pub mod rejoin;
 pub mod relay;
-pub mod room;
 pub mod rooms;
 pub mod share;
 pub mod shelf;
 mod spare;
 pub mod staging;
-pub mod state;
-mod step;
 pub mod store;
-pub mod survey;
-pub mod tidy;
-mod walk;
+pub mod tending;
+pub mod timer;
 pub mod writer;
+
+pub use losos_volumes_core::{block, kept, link, message, options, record, room, state, survey};

@@ -1,4 +1,4 @@
-//! The session file: limits, ending one session, ending a person's.
+//! The session store: limits, ending one session, ending a person's.
 
 use super::lifetime::Lifetime;
 use super::rules::Level;

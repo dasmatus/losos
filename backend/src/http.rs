@@ -318,7 +318,7 @@ fn identify(api: &Api, req: &HttpRequest) -> Option<Principal> {
         // request came to, which is where it was issued.
         if !(from_loopback
             && api.people.headers
-            && crate::companion::Companion::is_login_token(token))
+            && crate::companion::Introspection::is_login_token(token))
         {
             return None;
         }
@@ -1677,7 +1677,7 @@ async fn post_account_profile(
             return not_standalone();
         }
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let details = match crate::profiles::parse_details(&doc) {
+        let details = match crate::profiles::Details::parse(&doc) {
             Ok(d) => d,
             Err(why) => return err(StatusCode::BAD_REQUEST, &why),
         };
@@ -1826,7 +1826,7 @@ fn own_pictures(
     match f(person) {
         Ok(s) => HttpResponse::Ok()
             .insert_header(("Cache-Control", "no-store"))
-            .json(crate::pictures::render(&s)),
+            .json(s.render()),
         Err(e) => pictures_error(&e),
     }
 }
@@ -1844,7 +1844,7 @@ async fn get_pictures(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 async fn post_pictures(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
     guarded_as(&api, &req, "/api/pictures", true, |who| {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let change = match crate::pictures::parse_change(&doc) {
+        let change = match crate::pictures::Change::parse(&doc) {
             Ok(c) => c,
             Err(why) => return err(StatusCode::BAD_REQUEST, &why),
         };
@@ -1897,7 +1897,7 @@ async fn get_pictures_sender(api: web::Data<Api>, req: HttpRequest) -> HttpRespo
     };
     let Some(sender) = query_map(&req)
         .get("id")
-        .and_then(|id| crate::pictures::valid_id(id))
+        .and_then(|id| crate::pictures::Sender::valid(id))
     else {
         return err(
             StatusCode::BAD_REQUEST,
@@ -1907,9 +1907,7 @@ async fn get_pictures_sender(api: web::Data<Api>, req: HttpRequest) -> HttpRespo
     let worker = api.clone();
     let answer = web::block(move || -> anyhow::Result<serde_json::Value> {
         let settings = worker.pictures.get(&person.name)?;
-        let because = crate::pictures::shown_because(&settings, &sender, || {
-            sender_known(&worker, &person, &sender)
-        });
+        let because = settings.shown_because(&sender, || sender_known(&worker, &person, &sender));
         Ok(serde_json::json!({
             "shown": because.is_some(),
             "because": because,
@@ -1948,7 +1946,7 @@ fn sender_known(api: &Api, person: &crate::people::Person, sender: &str) -> bool
     } else {
         crate::cloud::contacts::Want::Email
     };
-    let book = crate::contacts::book_matches(&mut api.backend.clone(), &login, sender, want);
+    let book = crate::contacts::Book::matches(&mut api.backend.clone(), &login, sender, want);
     book.known_matrix_ids.iter().any(|id| same(id))
         || book.matches.iter().any(|r| {
             r.suggestion.matrix_id.as_deref().is_some_and(same)
@@ -2153,9 +2151,11 @@ async fn post_report(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             );
         };
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let new = match crate::moderation::parse_report(&doc) {
+        let new = match crate::moderation::NewReport::parse(&doc, |name| {
+            crate::people::validate_name(name).is_ok()
+        }) {
             Ok(n) => n,
-            Err(e) => return error_response(&e),
+            Err(e) => return error_response(&e.into()),
         };
         match api
             .moderation
@@ -2258,7 +2258,7 @@ async fn get_moderation(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
             },
             "reports": api.moderation.reports(),
             "people": people,
-            "log": api.moderation.log(crate::moderation::LOG_SHOWN),
+            "log": api.moderation.log(crate::moderation::Limit::LogShown.value()),
         }))
     })
 }
@@ -2289,7 +2289,7 @@ async fn post_moderation_report(
         let Some(report) = api.moderation.find(&path) else {
             return err(StatusCode::NOT_FOUND, "no such report");
         };
-        if let Err(r) = crate::moderation::check_act(&report, act) {
+        if let Err(r) = act.check(&report) {
             return error_response(&r.into());
         }
         match (report.app, act) {
@@ -2317,7 +2317,9 @@ async fn post_moderation_report(
                 }
             }
             (App::Chat, Act::Hide) => {
-                let Some((room, event)) = crate::chat::event_ref(&report.reference) else {
+                let Some(crate::chat::EventRef { room, event }) =
+                    crate::chat::EventRef::parse(&report.reference)
+                else {
                     return err(
                         StatusCode::CONFLICT,
                         "the report does not say which room the message is in",
@@ -2365,31 +2367,6 @@ async fn post_moderation_report(
     })
 }
 
-/// A hold's `minutes` (absent or null: until lifted) and `reason`.
-fn hold_of(doc: &serde_json::Value, by: &str, now: u64) -> Result<crate::moderation::Hold, String> {
-    /// A year, the longest a hold runs by itself.
-    const MAX_MINUTES: u64 = 366 * 24 * 60;
-    let until = match doc.get("minutes") {
-        None | Some(serde_json::Value::Null) => None,
-        Some(v) => match v.as_u64() {
-            Some(m) if (1..=MAX_MINUTES).contains(&m) => Some(now + m * 60),
-            _ => {
-                return Err(format!(
-                    "minutes is 1 to {MAX_MINUTES}, or null until lifted"
-                ))
-            }
-        },
-    };
-    Ok(crate::moderation::Hold {
-        at: now,
-        by: by.to_string(),
-        until,
-        reason: crate::moderation::clean_reason(
-            doc.get("reason").and_then(|v| v.as_str()).unwrap_or(""),
-        ),
-    })
-}
-
 /// The `name` of a moderation request, the person it names, and the body.
 fn moderation_target(
     api: &Api,
@@ -2418,7 +2395,8 @@ async fn post_moderation_mute(
             Ok(t) => t,
             Err(resp) => return *resp,
         };
-        let hold = match hold_of(&doc, who.audit_name(), crate::login::now()) {
+        let hold = match crate::moderation::Hold::parse(&doc, who.audit_name(), crate::login::now())
+        {
             Ok(h) => h,
             Err(e) => return err(StatusCode::BAD_REQUEST, &e),
         };
@@ -2463,7 +2441,8 @@ async fn post_moderation_suspend(
             Ok(t) => t,
             Err(resp) => return *resp,
         };
-        let hold = match hold_of(&doc, who.audit_name(), crate::login::now()) {
+        let hold = match crate::moderation::Hold::parse(&doc, who.audit_name(), crate::login::now())
+        {
             Ok(h) => h,
             Err(e) => return err(StatusCode::BAD_REQUEST, &e),
         };
@@ -2657,7 +2636,7 @@ async fn get_chat(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     // /internal/chat/authz included.
     let api = api.clone();
     match web::block(move || api.chat.view()).await {
-        Ok(view) => HttpResponse::Ok().json(crate::chat_gifs::ChatGifs::from_env().joined_to(view)),
+        Ok(view) => HttpResponse::Ok().json(crate::chat_gifs::Environment::gifs().joined_to(view)),
         Err(_) => HttpResponse::ServiceUnavailable().finish(),
     }
 }
@@ -2960,17 +2939,16 @@ fn office_want(
 fn office_access(
     api: &Api,
     file_id: i64,
-) -> Result<(String, String, std::collections::BTreeSet<String>), (StatusCode, String)> {
+) -> Result<(String, std::collections::BTreeSet<String>), (StatusCode, String)> {
     let owner = office_owner_id(api)?;
     let server = api.chat.server_name().unwrap_or_default();
-    crate::office_rooms::access(&crate::office_rooms::cloud_root(), file_id, &owner, server)
-        .map_err(|e| {
-            tracing::warn!(error = ?e, file_id, "a document's access could not be read");
-            (
-                StatusCode::NOT_FOUND,
-                "No such document is kept on this box.".to_string(),
-            )
-        })
+    crate::office_rooms::access(file_id, &owner, server).map_err(|e| {
+        tracing::warn!(error = ?e, file_id, "a document's access could not be read");
+        (
+            StatusCode::NOT_FOUND,
+            "No such document is kept on this box.".to_string(),
+        )
+    })
 }
 
 /// Make the room of a document the caller may see, or give back the one
@@ -2984,7 +2962,7 @@ fn office_room_for(
         return Err(office_error(&crate::chat::ChatError::Off));
     }
     let owner = office_owner_id(api)?;
-    let (name, _path, members) = office_access(api, file_id)?;
+    let (name, members) = office_access(api, file_id)?;
     let want = office_want(api, &owner, &members);
     let caller = api
         .chat
@@ -3064,12 +3042,7 @@ fn office_sync_all(api: &Api) -> Result<usize, (StatusCode, String)> {
     let server = api.chat.server_name().unwrap_or_default();
     let mut synced = 0;
     for (file_id, room) in api.office_rooms.all() {
-        let Ok((_, _, members)) = crate::office_rooms::access(
-            &crate::office_rooms::cloud_root(),
-            file_id,
-            &owner,
-            server,
-        ) else {
+        let Ok((_, members)) = crate::office_rooms::access(file_id, &owner, server) else {
             tracing::warn!(file_id, "a document's room was left as it was");
             continue;
         };
@@ -3236,7 +3209,7 @@ impl TagPost {
     /// The assistant's Matrix localpart and the name the room shows.
     fn names(&self, assistant: &str) -> (String, String) {
         let slug = assistant
-            .strip_prefix(crate::tag::TAG_PREFIX)
+            .strip_prefix(crate::tag::TagName::Prefix.text())
             .unwrap_or(assistant);
         let display = self
             .api
@@ -3246,7 +3219,7 @@ impl TagPost {
             .iter()
             .find(|a| a.slug == slug)
             .map_or_else(|| slug.to_string(), |a| a.display.clone());
-        (crate::tag::matrix_localpart(slug), display)
+        (crate::tag::TagName::matrix_localpart(slug), display)
     }
 
     fn line(&self, assistant: &str, step: &str) -> String {
@@ -3461,7 +3434,7 @@ async fn get_chat_authz(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 
 // ── LosOS Contacts' people pickers (crate::contacts) ──────────────────────
 //
-// The book is LosOS Cloud's (`/cloud/api/contacts/`, crate::cloud::contacts);
+// The book is LosOS Cloud's (crate::cloud::contacts);
 // lososd answers only the pickers, which also offer the people on the box.
 // `signed-in` in sections.json: the spare key and the edge have no book.
 
@@ -3529,12 +3502,12 @@ async fn get_contacts_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResp
             } else {
                 person.name.clone()
             };
-            crate::contacts::book_matches(&mut worker.backend.clone(), &login, &text, want)
+            crate::contacts::Book::matches(&mut worker.backend.clone(), &login, &text, want)
         } else {
             crate::cloud::contacts::Matches::default()
         };
         let neighbours = contacts_neighbours(&worker);
-        crate::contacts::suggest(book, &neighbours, &person.name, &text, want, limit)
+        book.suggest(&neighbours, &person.name, &text, want, limit)
     })
     .await;
     match found {
@@ -4784,7 +4757,7 @@ async fn post_tag_area(
         // grades the box's shared ground.
         if next.owner.is_empty() {
             next.owner = if admin {
-                crate::tag::EVERYONE.to_string()
+                crate::tag::TagName::Everyone.text().to_string()
             } else {
                 person.clone()
             };
@@ -4810,7 +4783,7 @@ async fn post_tag_skill(
             .is_none_or(|v| v.as_str().unwrap_or("").is_empty())
         {
             value["owner"] = serde_json::Value::from(if admin {
-                crate::tag::EVERYONE.to_string()
+                crate::tag::TagName::Everyone.text().to_string()
             } else {
                 person.clone()
             });
@@ -4950,13 +4923,13 @@ async fn post_tag_ask(
         let slug = body
             .get("assistant")
             .and_then(serde_json::Value::as_str)
-            .unwrap_or(crate::tag::BUILTIN_SLUG);
+            .unwrap_or(crate::tag::TagName::BuiltinSlug.text());
         let state = api.tag.state();
         let assistant = state
             .assistants
             .iter()
             .find(|a| a.slug == slug && a.enabled)
-            .filter(|a| a.owner == person || a.owner == crate::tag::EVERYONE)
+            .filter(|a| a.owner == person || a.owner == crate::tag::TagName::Everyone.text())
             .cloned()
             .unwrap_or_else(|| state.assistants[0].clone());
         let clearance = api.tag.state().clearance_of(Some(&assistant), &person);
@@ -4985,9 +4958,9 @@ async fn post_tag_ask(
                 .map_err(|e| err(StatusCode::BAD_REQUEST, &e))
                 .ok()
         };
-        let mut job = crate::tag::queue::Job::queued(
+        let mut job = crate::tag::queue::Fresh::ask(
             &person,
-            &format!("{}{}", crate::tag::TAG_PREFIX, assistant.slug),
+            &format!("{}{}", crate::tag::TagName::Prefix.text(), assistant.slug),
             if voice {
                 crate::tag::queue::Origin::Mention
             } else {
@@ -5094,13 +5067,13 @@ async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse 
             .count();
         let carried = tail
             .iter()
-            .any(|event| event.sender.contains(crate::tag::TAG_PREFIX));
+            .any(|event| event.sender.contains(crate::tag::TagName::Prefix.text()));
         // The pill writes `@LosOS`, which only a room it is in can hear.
-        let builtin = crate::tag::matrix_localpart(crate::tag::BUILTIN_SLUG);
+        let builtin = crate::tag::TagName::builtin_localpart();
         let here = api.tag.rooms().holds(&room, &builtin);
         HttpResponse::Ok().json(serde_json::json!({
             "suggest": here && !carried && questions >= 2,
-            "assistant": crate::tag::BUILTIN_SLUG,
+            "assistant": crate::tag::TagName::BuiltinSlug.text(),
         }))
     })
 }
@@ -5124,7 +5097,7 @@ async fn post_app_compose(api: web::Data<Api>, req: HttpRequest, body: web::Byte
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         match crate::apps::ComposeRequest::parse(&doc) {
             Ok(request) => run(&api, |b| crate::apps::cmd_app_compose(b, &request)),
-            Err(e) => error_response(&e),
+            Err(e) => error_response(&e.into()),
         }
     })
 }
@@ -5735,7 +5708,7 @@ async fn post_builder_start(
 ) -> HttpResponse {
     guarded(&api, &req, "/api/builder/builds", true, || {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::builder::parse_request(&doc).and_then(|r| api.builder.start(r)) {
+        match crate::builder::Request::parse(&doc).and_then(|r| api.builder.start(r)) {
             Ok(build) => HttpResponse::Ok().json(build),
             Err(r) => builder_refused(&r),
         }
@@ -5766,7 +5739,7 @@ async fn post_builder_tried(
 ) -> HttpResponse {
     guarded(&api, &req, "/api/builder/builds", true, || {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::builder::parse_report(&doc)
+        match crate::builder::TryReport::parse(&doc)
             .and_then(|(trial, report)| api.builder.tried(&path, &trial, report))
         {
             Ok(v) => HttpResponse::Ok().json(v),
@@ -5998,7 +5971,7 @@ async fn post_mail_message(
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         let done = mail_person(&api, who)
             .and_then(|p| not_held(&api, p, &path))
-            .map(|p| crate::mail::parse_change(&doc).and_then(|c| api.mail.change(p, &path, &c)));
+            .map(|p| crate::mail::Change::parse(&doc).and_then(|c| api.mail.change(p, &path, &c)));
         match done {
             Ok(Ok(())) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
             Ok(Err(r)) => mail_refused(&r),
@@ -6035,9 +6008,9 @@ async fn post_mail_send(api: web::Data<Api>, req: HttpRequest, body: web::Bytes)
             let autocrypt = api.mail_keys.as_ref().and_then(|k| {
                 let address = api.mail.address(&p.name)?;
                 let key = k.public(&p.name)?;
-                Some(crate::mail_pgp::autocrypt_header(&address, &key.binary()))
+                Some(crate::mail_pgp::Autocrypt::header(&address, &key.binary()))
             });
-            crate::mail::parse_draft(&doc).and_then(|d| api.mail.send(p, &d, autocrypt.as_deref()))
+            crate::mail::Draft::parse(&doc).and_then(|d| api.mail.send(p, &d, autocrypt.as_deref()))
         });
         match done {
             Ok(Ok(())) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
@@ -6071,15 +6044,15 @@ fn contact_cards(api: &Api, person: &crate::people::Person) -> Vec<String> {
         person.name.as_str()
     };
     let asked = api.backend.serialized(|b| {
-        use crate::losos::Losos as _;
+        use crate::{losos::Losos as _, pins::CardAnswer};
         let (status, body) = b.cloud_request(&crate::pins::CloudRequest::AddressBooks { user })?;
         anyhow::ensure!(status == 207, "LosOS Cloud answered {status}");
         let mut cards = Vec::new();
-        for href in crate::pins::parse_address_books(&String::from_utf8_lossy(&body), user) {
+        for href in CardAnswer::books(&String::from_utf8_lossy(&body), user) {
             let (status, body) =
                 b.cloud_request(&crate::pins::CloudRequest::Cards { user, href: &href })?;
             if status == 207 {
-                cards.extend(crate::pins::parse_cards(&String::from_utf8_lossy(&body)));
+                cards.extend(CardAnswer::cards(&String::from_utf8_lossy(&body)));
             }
         }
         Ok(cards)
@@ -6400,7 +6373,7 @@ async fn get_user_app(
 async fn post_user_app(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
     guarded(&api, &req, "/api/user-apps", true, || {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::user_apps::parse_draft(&doc) {
+        match crate::user_apps::Draft::parse(&doc) {
             Some(draft) => run(&api, |b| {
                 let saved = crate::user_apps::cmd_put(b, &draft);
                 if saved.is_ok() {
@@ -6476,7 +6449,7 @@ async fn post_user_app_data(
 ) -> HttpResponse {
     guarded(&api, &req, "/api/user-apps/data", true, || {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let Some(op) = crate::user_apps::parse_op(&doc) else {
+        let Some(op) = crate::user_apps::DataOp::parse(&doc) else {
             return err(
                 StatusCode::BAD_REQUEST,
                 r#"body must be JSON: {"op": "add"|"update"|"remove"|"replace"|"set", ...}"#,
@@ -6998,7 +6971,7 @@ fn store_value<T: serde::Serialize>(value: anyhow::Result<T>) -> anyhow::Result<
 /// lososd; no network.
 async fn get_store_templates(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/store/templates", false, || {
-        HttpResponse::Ok().json(crate::store::templates::Template::catalogue())
+        HttpResponse::Ok().json(crate::store::Catalogue::templates())
     })
 }
 
@@ -7017,9 +6990,7 @@ impl Principal {
 async fn get_store_installed(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/installed", false, |who| {
         let viewer = who.cloud_user();
-        run(&api, |b| {
-            store_value(crate::store::StoreInstalledList::shown_to(b, &viewer))
-        })
+        run(&api, |b| store_value(crate::store::installed(b, &viewer)))
     })
 }
 
@@ -7036,7 +7007,7 @@ async fn post_store_install(
             Ok(request) if request.item_id.starts_with("template:") => {
                 let user = who.cloud_user();
                 run(&api, |b| {
-                    store_value(crate::store::templates::Template::install(
+                    store_value(crate::store::templates::install::TemplateCopy::install(
                         b, &request, &user,
                     ))
                 })
@@ -7072,7 +7043,7 @@ async fn delete_store_installed(
 async fn post_store_share(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/share", true, |who| {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::store::ShareRequest::parse(&doc) {
+        match crate::store::ShareRequest::parse(&doc, crate::store::OnBox::read_time) {
             Ok(request) => {
                 let admin = who.is_admin();
                 run(&api, |b| {
@@ -7193,7 +7164,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             .plugins
             .max_body()
             .max(crate::profiles::MAX_UPLOAD_BYTES)
-            .max(crate::mail::MAX_REQUEST);
+            .max(crate::mail::Limit::Request.value());
         owner_in_owner_group(&api);
         listen_for_git_events(&api);
         tag_listen::TagThreads::start(&api);

@@ -5,7 +5,6 @@ use std::path::Path;
 use losos_people_core::document::Document;
 
 use super::People;
-use crate::windows::Account;
 
 impl People {
     pub(super) fn read(&self) -> anyhow::Result<Document> {
@@ -64,7 +63,7 @@ impl People {
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640))?;
         }
         if let Some(windows) = &self.windows {
-            windows.sync(&Account::everyone(doc))?;
+            windows.sync(&Self::windows_accounts(doc))?;
         }
         Ok(())
     }

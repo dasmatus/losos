@@ -2,13 +2,21 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
+use crate::block::Version;
 use crate::message::{Holder, Reply};
 use crate::record::Record;
 use crate::shelf::{Copies, Held, Shelf};
 use crate::store::Store;
 
 impl Shelf {
+    /// How long a writer may be silent before another box takes over.
+    #[must_use]
+    pub fn usual_lease() -> Duration {
+        Duration::from_secs(30)
+    }
+
     /// Hold a new copy; asking again for the same volume is no error. The
     /// shelf waits meanwhile, so of two volumes that want one name at once
     /// the second is refused and never takes the place of the first.
@@ -17,7 +25,8 @@ impl Shelf {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         anyhow::ensure!(!self.was_deleted(&record.id), "the volume was deleted");
         if let Some(copy) = self.held_in(&mut held, &record.name)? {
-            let copy = copy.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut copy = copy.lock().unwrap_or_else(PoisonError::into_inner);
+            copy.store.be_whole()?;
             let meta = copy.store.meta()?;
             if meta.record != *record {
                 return Ok(Reply::Taken);
@@ -33,12 +42,13 @@ impl Shelf {
         let file = self.file(&record.name);
         let fresh = file.with_extension("new");
         Self::delete(&fresh)?;
-        drop(Store::create(&fresh, record)?);
-        // SQLite would replay the journal a half-done delete left here.
+        Store::create(&fresh, record)?.settle()?;
+        // The engine would replay the log a half-done delete left here.
         Self::delete(&file)?;
         std::fs::rename(&fresh, &file)?;
-        std::fs::File::open(&self.root)?.sync_all()?;
+        self.sync()?;
         let store = Store::open(&file)?;
+        self.sync()?;
         let version = store.meta()?.version;
         let copy = Arc::new(Mutex::new(Held::new(store, None)));
         held.insert(record.name.clone(), (record.id.clone(), copy));
@@ -58,7 +68,7 @@ impl Shelf {
     /// Remember the delete, on disk before anyone is told it is done.
     fn note_deleted(&self, id: &str) -> anyhow::Result<()> {
         std::fs::write(self.mark(id), "")?;
-        Ok(std::fs::File::open(&self.root)?.sync_all()?)
+        self.sync()
     }
 
     /// Whether a copy of the volume `id` is here under another name. A note
@@ -83,6 +93,9 @@ impl Shelf {
     pub(crate) fn remove(&self, volume: &Holder) -> anyhow::Result<Reply> {
         anyhow::ensure!(Record::valid_id(&volume.id), "no volume has this id");
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if Record::valid_name(&volume.name) && self.is_old(&volume.name)? {
+            return self.remove_old(volume);
+        }
         let copy = self.held_in(&mut held, &volume.name)?;
         let elsewhere = self.is_held(&mut held, &volume.name, &volume.id);
         let twice = *elsewhere.as_ref().unwrap_or(&false);
@@ -90,15 +103,16 @@ impl Shelf {
         let mut copy = copy
             .as_ref()
             .map(|copy| copy.lock().unwrap_or_else(PoisonError::into_inner));
-        let state = copy.as_ref().map(|copy| copy.state(self.lease));
-        let state = state.transpose()?.flatten();
-        let Some(state) = state.filter(|state| state.record.id == volume.id) else {
+        let there = copy.as_ref().filter(|copy| !copy.gone);
+        let owner = there.map(|copy| copy.owner(self.lease)).transpose()?;
+        let Some((_, writer)) = owner.filter(|(record, _)| record.id == volume.id) else {
             // A copy that cannot be read may be the one.
             elsewhere?;
             self.note_deleted(&volume.id)?;
+            Self::delete(&self.kept(&volume.id))?;
             return Ok(Reply::Missing);
         };
-        if let Some(writer) = state.writer {
+        if let Some(writer) = writer {
             anyhow::bail!("{writer} has it mounted");
         }
         self.note_deleted(&volume.id)?;
@@ -106,18 +120,32 @@ impl Shelf {
             copy.gone = true;
         }
         held.remove(&volume.name);
+        // First: with the copy gone nobody would ask for this again.
+        Self::delete(&self.kept(&volume.id))?;
         Self::delete(&self.file(&volume.name))?;
         Ok(Reply::Done {
-            version: state.version,
+            version: Version::default(),
         })
     }
 
-    /// Delete a copy's file with the two SQLite keeps beside it.
-    fn delete(file: &Path) -> anyhow::Result<()> {
-        for tail in ["", "-wal", "-shm"] {
-            let mut path = file.as_os_str().to_owned();
-            path.push(tail);
-            match std::fs::remove_file(PathBuf::from(path)) {
+    /// Delete a copy that waits to be moved, for want of space perhaps. Its
+    /// last writer counts as heard when this shelf began, as with others.
+    fn remove_old(&self, volume: &Holder) -> anyhow::Result<Reply> {
+        let (record, writer) = self.look_old(&volume.name)?.owner()?;
+        anyhow::ensure!(record.id == volume.id, "another volume waits to be moved");
+        let leased = !writer.is_empty() && self.up_for() < self.lease;
+        anyhow::ensure!(!leased, "{writer} may have it mounted");
+        self.note_deleted(&volume.id)?;
+        self.delete_old(&volume.name, &volume.id)?;
+        Ok(Reply::Done {
+            version: Version::default(),
+        })
+    }
+
+    /// Delete a copy's file with those the engines keep beside it.
+    pub(crate) fn delete(file: &Path) -> anyhow::Result<()> {
+        for tail in ["", "-wal", "-shm", "-tshm"] {
+            match std::fs::remove_file(Self::beside(file, tail)) {
                 Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
                     return Err(error.into())
                 }
@@ -125,5 +153,12 @@ impl Shelf {
             }
         }
         Ok(())
+    }
+
+    /// The name of a file the engine keeps beside `file`.
+    pub(crate) fn beside(file: &Path, tail: &str) -> PathBuf {
+        let mut path = file.as_os_str().to_owned();
+        path.push(tail);
+        path.into()
     }
 }

@@ -5,6 +5,7 @@ use losos_volumes::kept::Health;
 use losos_volumes::message::{Holder, Reply, Request};
 use losos_volumes::placing::Places;
 use losos_volumes::record::Record;
+use losos_volumes::relay::Hivemind;
 use losos_volumes::survey::Survey;
 use serde_json::json;
 
@@ -28,7 +29,7 @@ impl Told {
     }
 
     async fn survey(hive: &Hive) -> Survey {
-        let places = Places::look(&hive.run.join("hive.sock")).await;
+        let places = Places::look(Hivemind(hive.run.join("hive.sock"))).await;
         places.expect("box0 answers").survey().await
     }
 
@@ -84,7 +85,7 @@ async fn a_delete_noted_on_the_side_deletes_no_copy() {
         let told = host.shelf.answer("box2", remove.into()).head;
         assert!(matches!(told, Reply::Refused { .. }), "{told:?}");
     }
-    let places = Places::look(&hive.run.join("hive.sock")).await;
+    let places = Places::look(Hivemind(hive.run.join("hive.sock"))).await;
     places.expect("box0 answers").tidy().await;
     *hive.lie.lock().expect("lie") = Some(Told::on(&real, &["box0", "box1", "box2"]));
     let _ = hive.call("mesh", "Get", &json!({ "Name": "db" })).await;

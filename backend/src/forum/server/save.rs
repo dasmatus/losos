@@ -19,7 +19,7 @@ impl Saving {
             Ok(w) => w,
             Err(r) => return *r,
         };
-        if who.name != name {
+        if !who.owns_blog(&name) {
             return Frames::no_store(HttpResponse::Forbidden()).body("only your own blog");
         }
         let back_to = match &slug {
@@ -35,8 +35,7 @@ impl Saving {
                 &form.summary,
                 &form.body,
             )?;
-            let kind = if fresh { "Create" } else { "Update" };
-            if let Err(e) = Articles::announce(f, &who.name, |actor| actor.activity(kind, &a)) {
+            if let Err(e) = Articles::announce(f, &who.name, |actor| actor.saved(&a, fresh)) {
                 tracing::warn!(error = %e, "the post was saved but not sent to followers");
             }
             Ok(a)

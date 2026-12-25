@@ -21,8 +21,10 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # thiserror for typed library errors, anyhow for context at the binary edge.
 thiserror = "2"
 anyhow = "1"
-# Daemon transports.
+# Daemon transports. The two parts of actix-web are for src/cloud/graph/inner.rs.
 actix-web = { version = "4", default-features = false, features = ["macros"] }
+actix-http = { version = "3", default-features = false }
+actix-service = "2"
 # "blocking-api" is what the facade CLI uses: a one-shot D-Bus call needs no
 # runtime. The daemon uses the async side on tokio.
 zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
@@ -32,8 +34,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tracing = "0.1"
 
-# poll(2) on stdin, so the installer ISO's firmware menu can time out without
-# leaving a reader thread on the terminal, through a safe wrapper.
+# poll(2) on stdin, so the installer's firmware menu can time out.
 rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
 
 # Ed25519 verification of an edge's identity (`edge.rs`): is the edge the box
@@ -49,7 +50,7 @@ futures-core = { version = "0.3", default-features = false }
 losos-access = { path = "access" }
 losos-state-core = { path = "state-core" }
 losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box asks it
-# The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
+# GraphQL over a service's own routes (src/graph.rs, src/{cloud,forge}/graph/).
 losos-graph = { path = "graph" }
 losos-jobs = { path = "jobs" }
 losos-forge-core = { path = "forge-core" }
@@ -57,21 +58,23 @@ losos-forum-core = { path = "forum-core" }
 losos-states = { path = "states" }
 # The path rule, which edge to use; LosOS Desktop's network machine shares it.
 losos-edge-path = { path = "edge-path" }
-# The rules lososd goes by, no_std and with no I/O: src/{agents,edge,market,
-# mesh_*,receipt,schizo,vouched} do the files, sockets and clocks around them.
+losos-documents-core = { path = "documents-core" } # the rules ical.rs, vcard.rs, pins.rs and others re-export
+# The rules lososd goes by, no_std; src/'s modules of the same names do the I/O.
+losos-chat-core = { path = "chat-core" }
+losos-mail-core = { path = "mail-core" }
+losos-ai-core = { path = "ai-core" }
+losos-visibility = { path = "visibility" }
 losos-agents-core = { path = "agents-core" }
 losos-edge-core = { path = "edge-core" }
 losos-market-core = { path = "market-core" }
 losos-mesh-core = { path = "mesh-core" }
 losos-owner-core = { path = "owner-core" }
-# The same for src/ci/, src/calls/ and src/logs/.
 losos-ci-core = { path = "ci-core" }
 losos-calls-core = { path = "calls-core" }
 losos-logs-core = { path = "logs-core" }
 # And for src/people.rs and src/signon/.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
-# The rules of LosOS Cloud, Office, Sheets and search: no_std, no I/O.
 losos-convert = { path = "convert" }
 losos-cloud-core = { path = "cloud-core" }
 losos-office-core = { path = "office-core" }
@@ -95,31 +98,27 @@ losos-report = { path = "plugins/report" }
 # keys for the mail key store's tests; the version losos-access and rPGP use.
 rand = "0.10"
 
-# What a hand-written widget may hold, shared with the look plugin so the
-# builder and the store refuse the same things in the same words.
-losos-widget = { path = "plugins/widget" }
-# The names the pins plugin takes as well (release, Git owner and repository,
-# LosOS Cloud path), so the two cannot drift apart.
+# Release, Git owner, repository and Cloud path names, as the pins plugin.
 losos-names = { path = "plugins/names" }
-# The connection gate add-ons, the Forum and the blogs all close on.
-losos-gate = { workspace = true }
-# Settings › Logs without JavaScript, drawn by the log reader (losos-logs) in
-# lososd's basic plugin's markup, so they look alike while lososd is down.
+losos-apps-core = { path = "apps-core" }
+losos-store-core = { path = "store-core" }
+losos-docker-core = { path = "docker-core" }
+losos-windows-core = { path = "windows-core" }
+losos-secure-chat-core = { path = "secure-chat-core" }
+losos-gate = { workspace = true } # add-ons, the Forum and the blogs close on it
+# The basic plugin's markup, for Settings › Logs without JavaScript.
 losos-page = { path = "plugins/page" }
 losos-ai-guard.workspace = true # how the issue helpers ask the model
-regex = "1" # the store's launch checks (src/store/launch.rs)
 
 # Tables in a file, for the services not on losos-db yet.
 rusqlite = { version = "0.44", features = ["bundled"] }
-# The search in the owner's files (src/textsearch/) and LosOS Sheets' workbooks.
+# Tables on Turso's engine: the search in files, Sheets, the Forum and Mesh CI.
 losos-db = { path = "db" }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 walkdir = "3" # the walk over the owner's files
-# Apps the builder writes are JSX (src/jsx.rs): parsed for the mistakes a
-# small model makes, then compiled to a plain script for the app frame, once,
-# on the box.
+# Apps the builder writes are JSX (src/jsx.rs), parsed and compiled on the box.
 oxc = { version = "0.163", default-features = false, features = ["transformer", "codegen", "semantic"] }
 
 # Live editing in LosOS Cloud (src/cloud/collab/): yrs is the Rust port of

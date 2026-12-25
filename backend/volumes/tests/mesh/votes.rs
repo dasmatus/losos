@@ -4,6 +4,7 @@
 use losos_volumes::message::{Holder, Reply, Request};
 use losos_volumes::placing::Places;
 use losos_volumes::record::Record;
+use losos_volumes::relay::Hivemind;
 
 use crate::hive::Hive;
 
@@ -46,7 +47,7 @@ impl Vote {
     }
 
     async fn tidy(hive: &Hive) {
-        let places = Places::look(&hive.run.join("hive.sock")).await;
+        let places = Places::look(Hivemind(hive.run.join("hive.sock"))).await;
         places.expect("box0 answers").tidy().await;
     }
 }

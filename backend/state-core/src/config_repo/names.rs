@@ -13,39 +13,16 @@ pub enum RepoDefault {
     GitUrl,
     /// The admin token, written by `losos-repos` on its first start.
     TokenFile,
-    /// What a fresh configuration repository is described as.
-    Description,
 }
 
 impl RepoDefault {
-    /// The path, the URL or the text.
+    /// The path or the URL.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             RepoDefault::ConfigDir => "/etc/nixos",
             RepoDefault::GitUrl => "http://127.0.0.1:3000",
             RepoDefault::TokenFile => "/var/lib/losos-repos/admin-token",
-            RepoDefault::Description => "This box's NixOS configuration. LosOS commits every change here; push to this branch and the box picks it up.",
-        }
-    }
-}
-
-/// What every repository of an owner's app starts with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AppRepo {
-    /// The branch it keeps its versions on.
-    Branch,
-    /// What a fresh one on LosOS Repos is described as.
-    Description,
-}
-
-impl AppRepo {
-    /// The branch or the text.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            AppRepo::Branch => "main",
-            AppRepo::Description => "An app of yours on this LosOS box. Push a change to app.jsx and the box checks it and runs it.",
         }
     }
 }

@@ -4,10 +4,11 @@
 
 use std::io::Write;
 
+use losos_ai_core::tag::mcp::{Rpc, SessionId};
 use serde_json::Value;
 use tempfile::NamedTempFile;
 
-use super::{resolve_local, IO_TIMEOUT_MS, MAX_RESPONSE_BYTES};
+use super::{resolve_local, McpLimit};
 use crate::tag::post_json::PostJson;
 
 /// The headers of one exchange, as curl reads and writes them.
@@ -21,10 +22,8 @@ impl Headers {
     fn with(session: Option<&str>) -> Result<Self, String> {
         let kept = |e: std::io::Error| format!("the MCP headers could not be kept: {e}");
         let mut sent = NamedTempFile::new().map_err(kept)?;
-        let usable =
-            |id: &&str| !id.is_empty() && id.len() <= 256 && !id.chars().any(char::is_control);
-        if let Some(id) = session.filter(usable) {
-            writeln!(sent, "Mcp-Session-Id: {id}").map_err(kept)?;
+        if let Some(line) = session.and_then(SessionId::header) {
+            writeln!(sent, "{line}").map_err(kept)?;
         }
         Ok(Headers {
             sent,
@@ -35,12 +34,7 @@ impl Headers {
     /// The session id the server answered with, if it named one.
     fn session(&self) -> Option<String> {
         let received = std::fs::read_to_string(self.received.path()).unwrap_or_default();
-        received.lines().find_map(|line| {
-            let (name, value) = line.split_once(':')?;
-            (name.trim().eq_ignore_ascii_case("mcp-session-id"))
-                .then(|| value.trim().to_string())
-                .filter(|v| !v.is_empty())
-        })
+        SessionId::read(&received)
     }
 }
 
@@ -51,10 +45,14 @@ impl HttpServer<'_> {
     /// The POST, its address pinned to the one that was just checked.
     fn post(&self, message: &Value, headers: &Headers) -> Result<PostJson, String> {
         let pin = resolve_local(self.0)?;
-        let mut post = PostJson::new(self.0, message, IO_TIMEOUT_MS / 1000);
+        let most_secs = u64::try_from(McpLimit::WaitMs.count() / 1000).unwrap_or(u64::MAX);
+        let mut post = PostJson::new(self.0, message, most_secs);
         post.curl()
             .args(["--connect-timeout", "5"])
-            .args(["--max-filesize", &MAX_RESPONSE_BYTES.to_string()])
+            .args([
+                "--max-filesize",
+                &McpLimit::ResponseBytes.count().to_string(),
+            ])
             .args(["--resolve", &pin])
             .args(["-H", "Accept: application/json, text/event-stream"])
             .arg("-H")
@@ -73,26 +71,12 @@ impl HttpServer<'_> {
         let headers = Headers::with(session)?;
         let answer = self
             .post(message, &headers)?
-            .answer(MAX_RESPONSE_BYTES)
+            .answer(McpLimit::ResponseBytes.count())
             .map_err(|e| format!("the MCP did not answer: {e}"))?;
-        let value = Self::matching(&String::from_utf8_lossy(&answer), message.get("id"))
+        let value = Rpc::matching(&String::from_utf8_lossy(&answer), message)
             .ok_or_else(|| "the MCP answer had no matching call".to_string())?;
-        let result = value.get("result").cloned().ok_or_else(|| {
-            format!(
-                "the MCP refused the call: {}",
-                value.get("error").unwrap_or(&Value::Null)
-            )
-        })?;
+        let result = Rpc::result(&value, "the MCP refused the call: null")?;
         Ok((result, headers.session()))
-    }
-
-    /// The last message in `text`, plain or as an event stream, that answers
-    /// the call `id`.
-    fn matching(text: &str, id: Option<&Value>) -> Option<Value> {
-        text.lines()
-            .map(|line| line.strip_prefix("data:").unwrap_or(line).trim())
-            .filter_map(|data| serde_json::from_str::<Value>(data).ok())
-            .rfind(|value| value.get("id") == id)
     }
 }
 

@@ -21,7 +21,9 @@ pub mod routes;
 #[cfg(test)]
 mod tests;
 
+mod copies;
 mod peers;
+use losos_states::State;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
@@ -399,15 +401,14 @@ impl Mesh {
         accept: bool,
     ) -> Result<Incoming, MeshError> {
         let s = self.incoming_of(login, id)?;
-        let state = if accept { "accepted" } else { "declined" };
+        let (state, op) = if accept {
+            (State::Accepted, Op::Accept { share: id.into() })
+        } else {
+            (State::Declined, Op::Decline { share: id.into() })
+        };
         self.db
             .set_in_state(&s.remote, id, state)
             .map_err(store_err)?;
-        let op = if accept {
-            Op::Accept { share: id.into() }
-        } else {
-            Op::Decline { share: id.into() }
-        };
         // If the owner's box is out of reach, it learns at the first Open.
         if let Ok(l) = self.link(&s.remote).await {
             let _ = l.request(op).await;
@@ -423,7 +424,7 @@ impl Mesh {
         folder: Option<FileId>,
     ) -> Result<Vec<FileInfo>, MeshError> {
         let s = self.incoming_of(login, id)?;
-        if s.state != "accepted" {
+        if s.state != State::Accepted {
             return Err(MeshError::Forbidden);
         }
         let l = self.link(&s.remote).await?;
@@ -463,7 +464,7 @@ impl Mesh {
         file: FileId,
     ) -> Result<(String, Vec<u8>), MeshError> {
         let s = self.incoming_of(login, id)?;
-        if s.state != "accepted" {
+        if s.state != State::Accepted {
             return Err(MeshError::Forbidden);
         }
         let l = self.link(&s.remote).await?;
@@ -474,24 +475,6 @@ impl Mesh {
             })
             .await?;
         FileReply::decode(&v)
-    }
-
-    /// Open this box's copy of a shared text file for `login`, and keep it
-    /// in step with the owner's box while anyone has it open.
-    pub(crate) async fn open_copy(
-        self: &Arc<Self>,
-        login: &str,
-        id: &str,
-        file: FileId,
-    ) -> Result<(Arc<Doc>, Access), MeshError> {
-        let s = self.incoming_of(login, id)?;
-        if s.state != "accepted" {
-            return Err(MeshError::Forbidden);
-        }
-        let doc = self.hub.open(DocKey::Copy(id.into(), file)).await?;
-        let access = Access::from(s.perm);
-        self.keep(s, file, doc.clone());
-        Ok((doc, access))
     }
 
     /// Start the task that keeps a copy linked, unless one runs.
@@ -626,7 +609,7 @@ impl Mesh {
                         folder,
                         size,
                         perm,
-                        state: "pending".into(),
+                        state: State::Pending,
                         created: db::now(),
                         unsynced: false,
                     })
@@ -691,7 +674,7 @@ impl Mesh {
             }
             for s in self.db.unsynced() {
                 for file in self.hub.copies_of(&s.id) {
-                    if let Ok(doc) = self.hub.open(DocKey::Copy(s.id.clone(), file)).await {
+                    if let Ok(doc) = self.open_kept(&s.id, file).await {
                         self.keep(s.clone(), file, doc);
                     }
                 }

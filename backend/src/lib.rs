@@ -89,6 +89,8 @@ pub use losos_state_core::{model, options, overrides};
 pub mod moderation;
 pub mod office;
 pub mod office_rooms;
+#[cfg(test)]
+mod older_tables;
 pub mod password_rules;
 pub mod patience;
 pub mod people;

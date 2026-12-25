@@ -1,10 +1,10 @@
 //! [`JobEngine`] over a Docker daemon's Engine API.
 
-use losos_jobs::{Logs, Place, Record, Seen};
+use losos_jobs::{JobBox, Logs, Place, Record, Seen};
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use serde_json::{json, Value};
 
-use super::{JobBox, JobEngine};
+use super::JobEngine;
 use crate::docker::{Daemon, Engine, Swarm};
 
 /// How much of a job's output is kept.
@@ -34,22 +34,6 @@ impl Daemon {
         why.downcast_ref::<std::io::Error>()
             .is_some_and(|why| why.kind() == std::io::ErrorKind::FileTooLarge)
     }
-
-    fn job_box(node: &Value) -> Option<JobBox> {
-        let about = &node["Description"];
-        let word = |value: &Value| value.as_str().unwrap_or_default().to_string();
-        let size = &about["Resources"];
-        let vcpus = size["NanoCPUs"].as_u64().unwrap_or_default() / 1_000_000_000;
-        let memory = size["MemoryBytes"].as_u64().unwrap_or_default();
-        let label = about["Engine"]["Labels"]["losos.node"].as_str()?;
-        Some(JobBox {
-            node: label.to_string(),
-            name: word(&about["Hostname"]),
-            ready: node["Status"]["State"] == "ready" && node["Spec"]["Availability"] == "active",
-            vcpus,
-            memory_mib: memory >> 20,
-        })
-    }
 }
 
 impl JobEngine for Daemon {
@@ -58,8 +42,7 @@ impl JobEngine for Daemon {
             return Ok(None);
         }
         let nodes = self.expect_ok("GET", "/nodes", None)?;
-        let nodes = nodes.as_array().into_iter().flatten();
-        Ok(Some(nodes.filter_map(Self::job_box).collect()))
+        Ok(Some(JobBox::read(&nodes)))
     }
 
     fn start(&self, job: &Record) -> anyhow::Result<()> {

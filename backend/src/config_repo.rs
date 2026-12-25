@@ -2,14 +2,18 @@
 //!
 //! `/etc/nixos` is a Git repository the box commits every change to and keeps
 //! in step with one on its own LosOS Repos. The rules are `losos-state-core`'s;
-//! here are the settings, the clock and the sync thread.
+//! here are the settings, the clock, the API's requests and the sync thread.
 
 mod env;
+mod git_op;
+mod git_reply;
 
 pub(crate) use env::ConfigEnv;
+pub use git_op::GitOp;
+pub(crate) use git_reply::GitReply;
 pub use losos_state_core::config_repo::{
-    Answer, BoxFile, ChangedPath, Changes, ChannelBase, FollowMark, FollowPlan, GitOp, Head,
-    Identity, LogEntry, NotUp, RepoConfig, RepoDefault, SyncPlan, SyncReport, Taken, Upstream,
+    Answer, BoxFile, ChangedPath, Changes, ChannelBase, FollowMark, FollowPlan, Head, Identity,
+    LogEntry, NotUp, RepoConfig, RepoDefault, SyncPlan, SyncReport, Taken, Upstream,
 };
 
 /// The current time, RFC 3339 to the second.

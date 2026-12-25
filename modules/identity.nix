@@ -326,9 +326,6 @@ in
       # lososd believes `Remote-User` only when this is set, so a box
       # without this module ignores the header whoever sends it.
       LOSOS_IDENTITY = "losos-login";
-      # LosOS Login's sessions and second factors, which lososd reads for
-      # the account pages (backend/src/login.rs).
-      LOSOS_LOGIN_STORE = "/var/lib/losos-login/sessions.sqlite3";
       # How lososd asks LosOS Login about a companion token.
       LOSOS_LOGIN_ADDR = "127.0.0.1:${toString port}";
       # Where the pages without JavaScript (backend/plugins/basic/) sign

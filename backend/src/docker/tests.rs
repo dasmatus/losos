@@ -1,17 +1,14 @@
 use super::mesh::Mesh;
-use super::{Account, Daemon, Engine, Swarm, SwarmJoin, SwarmNode};
+use super::{Daemon, Engine, Swarm, SwarmJoin, SwarmNode};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixListener;
 use std::sync::mpsc;
 mod autolock_tests;
 mod leave_tests;
 mod lock_tests;
-mod offer_tests;
-mod overlay_tests;
 mod promote_tests;
 mod prune_tests;
 mod swarm_init_tests;
-mod tend_tests;
 mod unfinished_tests;
 /// A stand-in daemon: answers each request in turn with the next canned
 /// `(status, body)` and sends back the request line and body it got.
@@ -53,16 +50,6 @@ fn fake(
         }
     });
     (dir, Daemon { socket }, rx)
-}
-
-#[test]
-fn accounts_have_their_own_user_and_socket() {
-    assert_eq!(Account::named("shared"), Some(Account::Shared));
-    assert_eq!(Account::named("docker-shared"), None);
-    assert_eq!(Account::Kindashared.daemon_user(), "docker-kindashared");
-    let socket = Account::Notshared.socket();
-    let socket = socket.to_str();
-    assert_eq!(socket, Some("/run/losos-docker/notshared/docker.sock"));
 }
 
 #[test]

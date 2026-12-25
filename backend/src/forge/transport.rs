@@ -22,8 +22,8 @@ use super::server::{self, Fail, State};
 use actix_web::{web, HttpRequest, HttpResponse};
 use futures_util::StreamExt;
 use losos_forge_core::access::{Address, Refusal};
-use losos_forge_core::paths::RefName;
 use losos_forge_core::wire::{Kept, Protocol, Service};
+use losos_forge_core::{paths::RefName, wiki::Site};
 use std::path::PathBuf;
 use std::sync::PoisonError;
 use tokio::io::AsyncReadExt;
@@ -125,7 +125,7 @@ fn authorize(
             if service != Service::ReceivePack {
                 return Err(Fail::not_found("wiki"));
             }
-            state.git.init_bare(&path, super::wiki::BRANCH)?;
+            state.git.init_bare(&path, Site::first_branch())?;
         }
         return Ok(Allowed {
             repo,
@@ -366,7 +366,7 @@ impl Answer {
                     }
                     if let Some(after) = answer.after.take() {
                         // Before the answer ends, so the pusher's next call
-                        // sees it; off the worker, as it reads git and SQLite.
+                        // sees it; off the worker, as it reads git and the records.
                         if let Err(e) = web::block(after).await {
                             tracing::warn!(error = ?e, "the bookkeeping of a push failed");
                         }

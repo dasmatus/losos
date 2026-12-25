@@ -4,8 +4,8 @@ use super::super::admit::{CallId, Refusal};
 use super::super::sfu::Command;
 use super::super::wire::CreateCall;
 use super::graph::{Caller, Refused};
-use super::random_hex;
 use super::rings::RingPages;
+use super::Minted;
 use actix_web::web;
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
@@ -14,7 +14,7 @@ impl Caller {
     /// The room's call, made when it has none: a room holds one at a time.
     /// Only for someone the homeserver says is in the room.
     pub(super) async fn start(&self, asked: CreateCall) -> Result<Value, Refused> {
-        let id = random_hex().map(CallId).ok_or_else(Self::stopping)?;
+        let id = Minted::hex().map(CallId).ok_or_else(Self::stopping)?;
         // The room's members, as the homeserver names them to this person:
         // someone signed in to the box but not in the room gets no call.
         let (rooms, room, person, token) = (

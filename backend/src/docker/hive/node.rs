@@ -4,8 +4,7 @@
 //! Swarm task runs on it any more, lososd writes the second file, which
 //! the shutdown unit in `modules/swarm-drain.nix` waits for.
 
-use super::super::tend::NodeWish;
-use super::super::{Offer, Swarm};
+use super::super::{Engine, NodeWish, Offer, Swarm};
 use super::HiveSwarm;
 
 impl HiveSwarm {
@@ -27,22 +26,24 @@ impl HiveSwarm {
 
     /// This box's offer, with its node id, labels and drain wish.
     pub(super) fn own_offer(&self, swarm: &Swarm) -> Offer {
-        let mut mine = Offer::of(&self.engine, swarm);
+        let mut mine = self.standing(swarm);
         mine.drain = std::path::Path::new(Self::drain_asked()).exists();
         if matches!(swarm, Swarm::Alone) {
             return mine;
         }
-        let (node, kvm) = self.engine.node_facts().unwrap_or((None, false));
+        let facts = self.engine.node_facts().unwrap_or_default();
         let sharing = std::env::var(Self::sharing_var()).is_ok_and(|value| value == "1");
-        mine.node = node;
-        mine.labels = [
-            ("losos.kvm", kvm.to_string()),
-            ("losos.sharing", sharing.to_string()),
-        ]
-        .into_iter()
-        .map(|(key, value)| (key.to_owned(), value))
-        .collect();
+        mine.describe(facts, sharing);
         mine
+    }
+
+    /// The engine is asked for its nodes and services only as a manager.
+    fn standing(&self, swarm: &Swarm) -> Offer {
+        if !matches!(swarm, Swarm::Manager { .. }) {
+            return Offer::default();
+        }
+        let nodes = self.engine.swarm_nodes().unwrap_or_default();
+        Offer::of(swarm, &nodes, self.engine.swarm_services().ok())
     }
 
     /// After the offers are read: a manager brings every node in line with

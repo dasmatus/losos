@@ -39,7 +39,7 @@ pub struct Qemu<'a> {
 
 impl Qemu<'_> {
     /// The whole command. No default device, no display, no way to start
-    /// another program; the network is QEMU's own, IPv4, with one way in.
+    /// another program; the network is QEMU's own, IPv4, with one way in at most.
     #[must_use]
     pub fn program(&self) -> Program {
         let mut qemu = Program::new(
@@ -82,13 +82,22 @@ impl Qemu<'_> {
         let seed = self.paths.seed();
         let drive = format!("if=virtio,format=raw,readonly=on,file={seed}");
         add(["-drive".into(), drive]);
+        if self.spec.tools() {
+            // The third, so /dev/vdc in the guest. As a `-device` it would
+            // come first, and the firmware would try to boot from it.
+            let file = self.paths.tools();
+            let drive = format!("if=virtio,format=raw,readonly=on,file={file}");
+            add(["-drive".into(), drive]);
+        }
         // On every address of docker-mesh's namespace: pasta cannot reach a
         // port bound to loopback there. The box's firewall drops it from the
         // LAN, so only the box's own tunnel gets through.
         // The guest's network is not QEMU's usual 10.0.2.0/24: that is pasta's,
         // and a guest would look for whoever calls from there beside itself.
-        let port = self.spec.port;
-        let net = format!("user,id=net,ipv6=off,net=10.0.3.0/24,hostfwd=tcp:0.0.0.0:{port}-:80");
+        let way_in = self.spec.port().map_or_else(String::new, |port| {
+            format!(",hostfwd=tcp:0.0.0.0:{port}-:80")
+        });
+        let net = format!("user,id=net,ipv6=off,net=10.0.3.0/24{way_in}");
         add(["-netdev".into(), net]);
         add(["-device".into(), "virtio-net-pci,netdev=net".into()]);
         let monitor = self.paths.monitor();

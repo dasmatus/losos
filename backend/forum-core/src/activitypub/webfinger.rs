@@ -1,5 +1,5 @@
 use super::{Actor, Vocabulary};
-use alloc::format;
+use alloc::{format, string::String};
 use serde_json::{json, Value};
 
 /// `WebFinger`: how another server finds a blog's actor from `name@host`.
@@ -13,6 +13,12 @@ impl WebFinger {
         let acct = resource.strip_prefix("acct:")?;
         let (name, at) = acct.rsplit_once('@')?;
         (at.eq_ignore_ascii_case(host) && !name.is_empty()).then_some(name)
+    }
+
+    /// How the fediverse writes a blog's name: `@name@host`.
+    #[must_use]
+    pub fn handle(name: &str, host: &str) -> String {
+        format!("@{name}@{host}")
     }
 
     /// The `WebFinger` document that points at `name`'s actor.

@@ -11,7 +11,7 @@ pub struct Typed {
     pub code: String,
 }
 
-/// The pairing code's shape (`backend/hivemind-server/src/pairing.rs`).
+/// The pairing code's shape (`backend/hivemind-server-core/src/pairing.rs`).
 #[derive(Debug, Clone, Copy)]
 enum Shape {
     CodeLength,
