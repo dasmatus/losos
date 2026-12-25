@@ -1,20 +1,51 @@
 /* The lososd admin API, typed.
  *
- * Wire contract: backend/schema.json. Every shape here is transcribed from
- * it — if the two disagree, the schema is right and this file is a bug.
+ * Calls go through the box's GraphQL client (@/graph/box, written from
+ * backend/graphql). REST is left for what the box answers before anyone has
+ * signed in, for streams and for a file's bytes.
  *
- * lososd binds 127.0.0.1:8082; the front Nginx vhost proxies /api/* to it, so
- * from the browser everything is same-origin and relative. Every route except
- * /api/health wants `Authorization: Bearer <token>`, where the token is 64
- * lowercase hex characters the box made at first boot and keeps sealed as its
- * `admin-token` credential (modules/credentials.nix). The owner is shown it
- * once, at the claim, and pastes it in.
+ * lososd binds 127.0.0.1:8082 behind nginx, so everything is same-origin.
+ * Every call except /api/health and the claim wants `Authorization: Bearer
+ * <token>`: 64 lowercase hex characters the box made at first boot. The
+ * owner is shown it once, at the claim, and pastes it in.
  *
  * Token storage is sessionStorage under 'losos-token' — the same key the old
  * plain-JS admin pages used, so a token pasted before an upgrade still works
  * after it. Per-tab is the point: closing the tab logs the box out.
  */
 
+import { present } from "@/graph/present";
+import { accessTokenCreate, accessTokenRevoke, accessTokens } from "@/graph/box/access";
+import { accountRead, accountUpdate, whoami, windowsShares, windowsSharesSet } from "@/graph/box/account";
+import { appRemove, appsList } from "@/graph/box/apps";
+import { backupRestore, backupRun, backupStatus, backupTargetBought, backupTargetForget, backupTargetSet, eraseCancel, eraseStart, recoveryCode } from "@/graph/box/backup";
+import { boxState, boxStatus, factoryReset, settings, settingsApply, storage, storageDiskAdd, storageDisks, storageGrow } from "@/graph/box/box";
+import { builderBuildRead, builderBuildStart, builderBuildStop, builderBuildTried, builderStatus } from "@/graph/box/builder";
+import { configHistory, configSync, configUpdateNow } from "@/graph/box/config";
+import { credentialRotate, credentialsList } from "@/graph/box/credentials";
+import { domainClaim, domainRemove, domainWalletBind, domainsList, hiddenAddresses } from "@/graph/box/domains";
+import { edgeCluster, edgeManage, edgePath, edgeStatus } from "@/graph/box/edge";
+import { lookBackgroundPlain, lookRead, lookUpdate, lookWidgetRemove, lookWidgetSave } from "@/graph/box/look";
+import { vmListingClose, vmListingCreate, vmOrder, vms } from "@/graph/box/machines";
+import { mailListFolders, mailMessageRemove, mailMessageUpdate, mailRead, mailSearch, mailSend } from "@/graph/box/mail";
+import { mailFilters, mailFiltersSet, mailFolderCreate, mailFolderRemove, mailFolderUpdate } from "@/graph/box/mail-folders";
+import { mailFindKeys, mailKey, mailKeyForget, mailKeySet } from "@/graph/box/mail-keys";
+import { market, marketListingClose, marketListingCreate, marketOrder } from "@/graph/box/market";
+import { marketLlmChat, marketLlmModels, marketTapConfirm, marketTapQuote, marketTapStop } from "@/graph/box/market-ai";
+import { marketCoinKeySet, marketCoinPay, marketConfirm, marketFeesPay, marketOnramp, marketOnrampStatus, marketPayoutSet, marketRelease, marketRpc } from "@/graph/box/market-money";
+import { moderationLog, moderationMute, moderationReport, moderationSuspend, moderationUnmute, moderationUnsuspend, reportCreate } from "@/graph/box/moderation";
+import { optionsList, siteSettings, siteSettingsSet } from "@/graph/box/options";
+import { pageRead, pageReset, pageSave, pagesChanged, pagesStyleRemove, pagesStyleSet } from "@/graph/box/pages";
+import { peopleList, personAccess, personAdd, personAge, personPasswordSet, personRemove, roleRemove, roleSave } from "@/graph/box/people";
+import { picturesSender, picturesSettings, picturesSettingsSet, picturesTrust } from "@/graph/box/pictures";
+import { pins, pinsSet } from "@/graph/box/pins";
+import { problemCancel, problemDismiss, problemRead, problemSend, problemSendPreview, problemsList } from "@/graph/box/problems";
+import { accountBannerRemove, accountPictureRemove, accountProfileUpdate, personProfileClear, profileRead, profiles } from "@/graph/box/profiles";
+import { cloudListFolder, contactsSuggest, reposList, search } from "@/graph/box/search";
+import { peopleRules, personTwoFactorReset } from "@/graph/box/sign-in-rules";
+import { statistics } from "@/graph/box/statistics";
+import { tagArea, tagAsk, tagAskRead, tagAskStop, tagAssistant, tagClearanceSet, tagSkill, tagSkillRemove, tagView } from "@/graph/box/tag";
+import { userAppCheck, userAppData, userAppDataWrite, userAppRead, userAppRemove, userAppSave, userApps } from "@/graph/box/user-apps";
 import * as React from "react";
 import { forgetRemembered, remember } from "@/offline/remembered";
 import { forgetOfflineData } from "@/offline/wipe";
@@ -70,7 +101,7 @@ export interface StatusResponse {
   /** Human-readable; on failure the last rebuild log line. */
   message: string;
   /** Which rebuild this describes. Absent when state is "idle". */
-  job?: string;
+  job?: string | null;
 }
 
 export interface ChangeResponse {
@@ -313,7 +344,7 @@ export function getMe(): Me | null {
  *  nobody is (a 401). Anything else throws. */
 export async function loadMe(options: RequestOptions = {}): Promise<Me | null> {
   try {
-    const answer = await call<Partial<Me>>("/api/me", options);
+    const answer = await whoami<Partial<Me>>(options);
     // Only an answer that says who it is counts as a sign-in.
     me =
       typeof answer.admin === "boolean" && Array.isArray(answer.sections)
@@ -348,7 +379,7 @@ export async function loadMe(options: RequestOptions = {}): Promise<Me | null> {
  *  everything counts as open, so the page does not flicker shut. */
 export function canUse(section: string): boolean {
   if (me === null) return true;
-  return me.admin || me.sections.includes(section);
+  return me.admin || (me.sections ?? []).includes(section);
 }
 
 /** Whether a shared-side app (GET /api/me's `shared`) is live for whoever
@@ -490,7 +521,7 @@ export async function signInWithPassword(
 export async function adoptSession(signal?: AbortSignal): Promise<boolean> {
   let answer: Partial<Me>;
   try {
-    answer = await call<Partial<Me>>("/api/me", signal === undefined ? { anonymous: true } : { anonymous: true, signal });
+    answer = await whoami<Partial<Me>>(signal === undefined ? { anonymous: true } : { anonymous: true, signal });
   } catch (error) {
     if (isAbort(error)) throw error;
     return false;
@@ -542,7 +573,7 @@ export interface RequestOptions {
   token?: string;
 }
 
-interface CallOptions extends RequestOptions {
+export interface CallOptions extends RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   /** JSON or Nix as text; a picture upload sends its bytes as a Blob. */
   body?: string | Blob;
@@ -587,57 +618,44 @@ export async function call<T>(path: string, options: CallOptions = {}): Promise<
 
   const response = await fetch(path, init);
 
-  if (response.status === 401) {
-    // Only the stored token gets evicted; see RequestOptions.token.
-    if (token === undefined && anonymous !== true) dropToken();
-    throw new ApiError(401, "unauthorized");
-  }
-
+  if (response.status === 401) throw refusal(401, "unauthorized", {}, options);
   if (!response.ok) {
-    const { message, ...rest } = await errorBody(response);
-    throw new ApiError(response.status, message, rest);
+    const { message, details } = await errorBody(response);
+    throw refusal(response.status, message, details, options);
   }
 
   return (await response.json()) as T;
 }
 
-interface ErrorBody {
-  message: string;
-  edgeRequired: boolean;
-  officialEdgeRequired: boolean;
-  edgeless: boolean;
-  code: string | null;
+/** The error a refused call throws. A 401 signs the tab out, unless the
+ *  call asked with another token or with none; see RequestOptions.token. */
+export function refusal(
+  status: number,
+  message: string,
+  details: Record<string, unknown>,
+  { token, anonymous }: CallOptions = {},
+): ApiError {
+  if (status === 401) {
+    if (token === undefined && anonymous !== true) dropToken();
+    return new ApiError(401, "unauthorized");
+  }
+  return new ApiError(status, message, {
+    edgeRequired: details.edgeRequired === true,
+    officialEdgeRequired: details.officialEdgeRequired === true,
+    edgeless: details.edgeless === true,
+    code: typeof details.code === "string" ? details.code : null,
+  });
 }
 
-async function errorBody(response: Response): Promise<ErrorBody> {
-  try {
-    const body = (await response.json()) as {
-      error?: unknown;
-      edgeRequired?: unknown;
-      officialEdgeRequired?: unknown;
-      edgeless?: unknown;
-      code?: unknown;
-    };
-    const flags = {
-      edgeRequired: body.edgeRequired === true,
-      officialEdgeRequired: body.officialEdgeRequired === true,
-      edgeless: body.edgeless === true,
-      code: typeof body.code === "string" ? body.code : null,
-    };
-    if (typeof body.error === "string" && body.error.length > 0) {
-      return { message: body.error, ...flags };
-    }
-    return { message: `HTTP ${response.status}`, ...flags };
-  } catch {
+/** What a refusal's body says: its sentence, and the rest of its keys. */
+async function errorBody(response: Response): Promise<{ message: string; details: Record<string, unknown> }> {
+  const body: unknown = await response.json().catch(() => {
     /* lososd restarting mid-rebuild answers through nginx, not as JSON */
-  }
-  return {
-    message: `HTTP ${response.status}`,
-    edgeRequired: false,
-    officialEdgeRequired: false,
-    edgeless: false,
-    code: null,
-  };
+    return null;
+  });
+  const { error, ...details } = (typeof body === "object" ? (body ?? {}) : {}) as Record<string, unknown>;
+  const message = typeof error === "string" && error.length > 0 ? error : `HTTP ${response.status}`;
+  return { message, details };
 }
 
 // ── Routes ────────────────────────────────────────────────────────────────
@@ -719,12 +737,12 @@ export function claimBox(
 
 /** GET /api/state — current mode and the sharing flag. */
 export function getState(options: RequestOptions = {}): Promise<StateResponse> {
-  return call<StateResponse>("/api/state", options);
+  return boxState<StateResponse>(options);
 }
 
 /** GET /api/settings — the losos.* options parsed out of overrides.nix. */
 export function getSettings(options: RequestOptions = {}): Promise<SettingsResponse> {
-  return call<SettingsResponse>("/api/settings", options).then((s) => ({
+  return settings<SettingsResponse>(options).then((s) => ({
     ...s,
     sharingLocally: s.sharingLocally ?? false,
   }));
@@ -732,17 +750,17 @@ export function getSettings(options: RequestOptions = {}): Promise<SettingsRespo
 
 /** GET /api/status — rebuild progress. Poll it with {@link createStatusPoller}. */
 export function getStatus(options: RequestOptions = {}): Promise<StatusResponse> {
-  return call<StatusResponse>("/api/status", options);
+  return boxStatus<StatusResponse>(options);
 }
 
 /** GET /api/statistics — what Traefik counted for the apps' LAN ports
  *  (lososd's statistics plugin). Read with readStatistics (src/statistics). */
 export function getStatistics(options: RequestOptions = {}): Promise<unknown> {
-  return call<unknown>("/api/statistics", options);
+  return statistics<unknown>(options);
 }
 
 export function getStorage(options: RequestOptions = {}): Promise<StorageResponse> {
-  return call<StorageResponse>("/api/storage", options);
+  return storage<StorageResponse>(options);
 }
 
 /* ── Edge proxies ─────────────────────────────────────────────────────────
@@ -778,27 +796,27 @@ export interface EdgeProxy {
    *  Only such an edge may process trading; any edge shares storage. */
   official: boolean;
   /** The checks' outcome, when the edge showed a passport. */
-  gateway?: EdgeGateway;
+  gateway?: EdgeGateway | null;
   /** Base URL of its registrar API. */
   url: string;
   source: EdgeSource;
   /** Found on the LAN with its registrar and tunnel on this box's own
    *  networks: the only kind of edge that may manage the box. */
-  onNetwork?: boolean;
+  onNetwork?: boolean | null;
   /** Secondary for a local edge gateway, tertiary for an official edge. Missing
    *  on a box whose lososd predates the tiers. */
-  tier?: EdgeTier;
+  tier?: EdgeTier | null;
   /** The secondary cluster a gateway belongs to. */
-  cluster?: string;
+  cluster?: string | null;
   /** The gateway's name in it. */
-  member?: string;
+  member?: string | null;
   /** The official cluster (edges behind one load balancer) an official
    *  edge sits in. */
-  officialCluster?: string;
+  officialCluster?: string | null;
   /** How long GET /health took, in milliseconds. */
-  latencyMs?: number;
+  latencyMs?: number | null;
   /** What /health named as its version, when it said. */
-  version?: string;
+  version?: string | null;
 }
 
 /** The edge this box uses (backend/src/edge.rs, choose_path). */
@@ -807,10 +825,10 @@ export interface EdgePath {
   url: string;
   source: EdgeSource;
   tunnel: string;
-  tier?: EdgeTier;
-  cluster?: string;
-  member?: string;
-  officialCluster?: string;
+  tier?: EdgeTier | null;
+  cluster?: string | null;
+  member?: string | null;
+  officialCluster?: string | null;
 }
 
 /** A secondary cluster in reach and its gateways that answered. */
@@ -833,7 +851,7 @@ export interface EdgeResponse {
   reachable: boolean;
   /** At least one edge is a local edge gateway (its link is secondary): the bit
    *  the kindashared gate reads. Missing from an older lososd. */
-  localGateway?: boolean;
+  localGateway?: boolean | null;
   /** At least one edge is official: the bit the market gate reads. */
   official: boolean;
   /** Every edge that answered, LAN first. */
@@ -848,14 +866,14 @@ export interface EdgeResponse {
   /** Searching / found / none, plus when the last browse finished.
    *  Missing from an older lososd: the pane derives it from reachable and
    *  checkedAt. Never names a host. */
-  discovery?: EdgeDiscovery;
+  discovery?: EdgeDiscovery | null;
   /** The registrar URL the owner last connected to, or null when the path
    *  is chosen automatically. Missing from an older lososd. */
   preferredUrl?: string | null;
   /** The edge this box uses, or null when none answers. */
   path?: EdgePath | null;
   /** The secondary clusters in reach. */
-  clusters?: EdgeCluster[];
+  clusters?: EdgeCluster[] | null;
   /** The secondary cluster this box belongs to; kept while none of its
    *  gateways answers. */
   cluster?: string | null;
@@ -865,7 +883,7 @@ export interface EdgeResponse {
   leftBanned?: string | null;
   /** Whether a company edge may manage this box. Missing on a box whose
    *  lososd predates the switch. */
-  manage?: EdgeManage;
+  manage?: EdgeManage | null;
   /** Unix seconds when the box turned sharing off by itself because no edge
    *  answered; it turns it back on a minute after one does. Null when not
    *  paused, missing from an older lososd. */
@@ -876,10 +894,10 @@ export interface EdgeResponse {
   /** Whether this box ends TLS for its public names itself, so the edge only
    *  passes encrypted bytes through (modules/public-tls.nix). Missing from an
    *  older lososd. */
-  publicTls?: PublicTls;
+  publicTls?: PublicTls | null;
   /** True on a box built with `losos.edgeless`: it looks for no edge, and
    *  settings only an edge can serve stay off. Missing from an older lososd. */
-  edgeless?: boolean;
+  edgeless?: boolean | null;
 }
 
 /** What a look at one public name from outside found: this box's own
@@ -910,7 +928,7 @@ export interface EdgeManage {
 
 /** GET /api/edge — the last edge scan. */
 export function getEdge(options: RequestOptions = {}): Promise<EdgeResponse> {
-  return call<EdgeResponse>("/api/edge", options);
+  return edgeStatus<EdgeResponse>(options);
 }
 
 /** POST /api/edge/manage — let the company edge in use manage the box, or
@@ -919,12 +937,7 @@ export function postEdgeManage(
   enabled: boolean,
   options: RequestOptions = {},
 ): Promise<{ manage: EdgeManage }> {
-  return call<{ manage: EdgeManage }>("/api/edge/manage", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ enabled }),
-  });
+  return edgeManage<{ manage: EdgeManage }>({ input: { enabled } }, options);
 }
 
 /** POST /api/edge/cluster — move the box to another secondary cluster in
@@ -933,12 +946,7 @@ export function postEdgeCluster(
   cluster: string | null,
   options: RequestOptions = {},
 ): Promise<{ cluster: string | null; path: EdgePath | null }> {
-  return call<{ cluster: string | null; path: EdgePath | null }>("/api/edge/cluster", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ cluster }),
-  });
+  return edgeCluster<{ cluster: string | null; path: EdgePath | null }>({ input: { cluster } }, options);
 }
 
 /** POST /api/edge/path — connect to a discovered edge gateway, or with
@@ -947,12 +955,7 @@ export function postEdgePath(
   url: string | null,
   options: RequestOptions = {},
 ): Promise<{ cluster: string | null; path: EdgePath | null; preferredUrl: string | null }> {
-  return call("/api/edge/path", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ url }),
-  });
+  return edgePath({ input: { url } }, options);
 }
 
 /** How often GET /api/edge is polled when the watch stream is missing. */
@@ -1026,17 +1029,12 @@ export function watchEdge(
  * never by hand, and never by interpolating a user value into a template
  * without {@link nixString}. */
 export function postApply(nix: string, options: RequestOptions = {}): Promise<ChangeResponse> {
-  return call<ChangeResponse>("/api/apply", {
-    ...options,
-    method: "POST",
-    contentType: "text/plain",
-    body: nix,
-  });
+  return settingsApply<ChangeResponse>({ text: nix }, options);
 }
 
 /** POST /api/factory-reset — restore the default settings and rebuild. */
 export function postFactoryReset(options: RequestOptions = {}): Promise<FactoryResetResponse> {
-  return call<FactoryResetResponse>("/api/factory-reset", { ...options, method: "POST" });
+  return factoryReset<FactoryResetResponse>(options);
 }
 
 /** POST /api/grow — extend the storage into unallocated space, online.
@@ -1045,7 +1043,7 @@ export function postFactoryReset(options: RequestOptions = {}): Promise<FactoryR
  * triggers no rebuild, so there is no job to poll: the response IS the
  * outcome. Give it a generous timeout and read `grew`. */
 export function postGrow(options: RequestOptions = {}): Promise<GrowResponse> {
-  return call<GrowResponse>("/api/grow", { ...options, method: "POST" });
+  return storageGrow<GrowResponse>(options);
 }
 
 /** One whole disk, as GET /api/storage/disks reports it. */
@@ -1062,7 +1060,7 @@ export interface DiskRow {
 
 /** GET /api/storage/disks: every disk, and whether Add disk may use it. */
 export function getStorageDisks(options: RequestOptions = {}): Promise<{ disks: DiskRow[] }> {
-  return call<{ disks: DiskRow[] }>("/api/storage/disks", options);
+  return storageDisks<{ disks: DiskRow[] }>(options);
 }
 
 /** POST /api/storage/disks: add one blank disk and grow into it. Admin only;
@@ -1072,11 +1070,7 @@ export function postStorageDisk(
   confirm: string,
   options: RequestOptions = {},
 ): Promise<{ added: string; grow: GrowResponse }> {
-  return call<{ added: string; grow: GrowResponse }>("/api/storage/disks", {
-    ...options,
-    method: "POST",
-    body: JSON.stringify({ path, confirm }),
-  });
+  return storageDiskAdd<{ added: string; grow: GrowResponse }>({ input: { path, confirm } }, options);
 }
 
 // ── Market ────────────────────────────────────────────────────────────────
@@ -1133,7 +1127,7 @@ export interface MarketOrder {
   fee: number;
   /** On a USDC sale, the part of the fee that paid platform fees owed on
    *  earlier coin sales. `seller_net` already leaves it out. */
-  fee_offset?: number;
+  fee_offset?: number | null;
   seller_net: number;
   currency: string;
   status: "pending" | "paid" | "expired";
@@ -1198,10 +1192,10 @@ export interface CoinPayment {
   state: "waiting" | "seen" | "underpaid" | "confirming" | "paid" | "late" | "repricing";
   paid: string;
   /** What is owed when short: the quote, or the price now when late. */
-  due?: string;
+  due?: string | null;
   /** Paid over the quote, for a person to refund. */
-  extra?: string;
-  confirmations?: number;
+  extra?: string | null;
+  confirmations?: number | null;
   required: number;
   txs: string[];
 }
@@ -1214,23 +1208,23 @@ export interface MarketAccount {
   can_sell_storage: boolean;
   can_sell_compute: boolean;
   /** Enrolled and hosting machines: what lets this box list them. */
-  can_host_vms?: boolean;
+  can_host_vms?: boolean | null;
   /** The platform's share of a machine sale, when the edge runs machines. */
   vm_fee_bps?: number | null;
   /** This box's own machine images on the edge. */
-  uploads?: VmUpload[];
+  uploads?: VmUpload[] | null;
   listings: MarketOwnListing[];
   entitlements: { storage_gib: number; compute_vcpu_hours: number; next_expiry: number | null };
   purchases: MarketOrder[];
   sales: MarketOrder[];
   /** What this box's sales hold for it. */
-  payouts?: MarketPayouts;
+  payouts?: MarketPayouts | null;
   /** The edge also takes payments it cannot hold for the slot (coins, USDC
    *  on Solana). Off, it offers only USDC on EVM networks. */
-  direct_pay?: boolean;
+  direct_pay?: boolean | null;
   /** A seller's box offline this long in a row during a slot refunds its
    *  buyer the share not delivered. */
-  offline_refund_secs?: number;
+  offline_refund_secs?: number | null;
   /** The seller's USDC address on EVM chains, once they have signed it. */
   payout?: string | null;
   /** The seller's USDC owner on Solana, once they have signed it. */
@@ -1238,17 +1232,17 @@ export interface MarketAccount {
   /** Present when this edge settles the market in USDC. No RPC URL. */
   usdc?: UsdcPublic | null;
   /** Coins other than USDC this edge takes for orders. */
-  coins?: Coin[];
+  coins?: Coin[] | null;
   /** This box's watch-only keys for them, as the edge's node read them. */
-  coin_keys?: Partial<Record<Coin, string>>;
+  coin_keys?: Partial<Record<Coin, string>> | null;
   /** Platform fees owed on this box's coin sales, in the currency's minor
    *  unit: the coins went straight to this box's wallet. */
-  coin_fees_owed?: number;
+  coin_fees_owed?: number | null;
   /** Unix seconds: when this box began to owe them. */
   coin_fees_since?: number | null;
   /** A USDC sale that took more than was still owed leaves the rest here;
    *  the next coin sale's fee comes out of it first. */
-  coin_fee_credit?: number;
+  coin_fee_credit?: number | null;
   /** Above this many minor units owed, coin payments stop. Present when the
    *  edge takes coins. */
   coin_fee_limit?: number | null;
@@ -1256,7 +1250,7 @@ export interface MarketAccount {
   coin_fee_grace_secs?: number | null;
   /** Buyers cannot pay this box in a coin until the fees are settled. USDC
    *  still works, and each USDC sale pays toward them. */
-  coin_sales_paused?: boolean;
+  coin_sales_paused?: boolean | null;
 }
 
 /** POST /api/market/fees/pay: what the transfer counted for. Minor units. */
@@ -1296,9 +1290,9 @@ export interface UsdcPublic {
   ens_chain_id: number | null;
   /** Dollar prices of the fee coins, micro-dollars per whole coin as text,
    *  when the edge has a fresh one. Ranks networks by what their fee costs. */
-  prices?: { eth?: string; sol?: string };
+  prices?: { eth?: string | null; sol?: string | null } | null;
   /** Who sells USDC on Base for euros through this edge, when anyone does. */
-  onramp?: "binance";
+  onramp?: "binance" | null;
 }
 
 /** What the buyer's wallet pays. Amounts are USDC base units, as decimal
@@ -1313,7 +1307,7 @@ export interface StablecoinInvoice {
   fee: string;
   /** The part of `fee` that pays the seller's platform fees owed on coin
    *  sales. The buyer pays `gross` either way. */
-  fee_offset?: string;
+  fee_offset?: string | null;
   /** Unix seconds. The order holds its units until then; start no payment after it. */
   pay_before: number;
   /** Unix seconds, the `deadline` of the escrow's `pay` on either family:
@@ -1322,9 +1316,9 @@ export interface StablecoinInvoice {
   deadline: number;
   /** Each network with the seller's address there and, where the payment
    *  is held in escrow, the two boxes' escrow keys the wallet names. */
-  chains: (UsdcChain & { seller: string; buyer_box?: string; seller_box?: string })[];
+  chains: (UsdcChain & { seller: string; buyer_box?: string | null; seller_box?: string | null })[];
   /** Coins other than USDC the seller takes for this order. */
-  coins?: Coin[];
+  coins?: Coin[] | null;
 }
 
 export type MarketResponse =
@@ -1332,7 +1326,7 @@ export type MarketResponse =
       available: false;
       /** Why, when the owner can see it on the Mesh pane: the edges in reach
        *  are none that LosOS runs, so trading is off while sharing works. */
-      reason?: "noOfficialEdge";
+      reason?: "noOfficialEdge" | null;
     }
   | {
       available: true;
@@ -1343,26 +1337,13 @@ export type MarketResponse =
 export interface MarketActionResponse {
   available: true;
   /** Set on an order: the USDC invoice the owner's wallet pays. */
-  stablecoin?: StablecoinInvoice;
+  stablecoin?: StablecoinInvoice | null;
 }
 
 /** GET /api/market — the shelf and this box's own account, or
  *  `{ available: false }` when the market is not offered here. */
 export function getMarket(options: RequestOptions = {}): Promise<MarketResponse> {
-  return call<MarketResponse>("/api/market", options);
-}
-
-function marketPost(
-  path: string,
-  body: Record<string, unknown>,
-  options: RequestOptions,
-): Promise<MarketActionResponse> {
-  return call<MarketActionResponse>(path, {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(body),
-  });
+  return market<MarketResponse>(options);
 }
 
 /** POST /api/market/listings — sell what this box already shares. */
@@ -1370,7 +1351,7 @@ export function postMarketListing(
   listing: { kind: MarketKind; unit_price: number; capacity: number },
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
-  return marketPost("/api/market/listings", listing, options);
+  return marketListingCreate<MarketActionResponse>({ input: listing }, options);
 }
 
 /** POST /api/market/listings/close — stop selling a listing. */
@@ -1378,7 +1359,7 @@ export function postMarketClose(
   listingId: string,
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
-  return marketPost("/api/market/listings/close", { listing_id: listingId }, options);
+  return marketListingClose<MarketActionResponse>({ input: { listing_id: listingId } }, options);
 }
 
 /** POST /api/market/release — pay this box now for the sales whose slots
@@ -1386,7 +1367,7 @@ export function postMarketClose(
 export function postMarketRelease(
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
-  return marketPost("/api/market/release", {}, options);
+  return marketRelease<MarketActionResponse>(options);
 }
 
 /** POST /api/market/orders — buy. The reply carries the USDC invoice
@@ -1396,7 +1377,7 @@ export function postMarketOrder(
   quantity: number,
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
-  return marketPost("/api/market/orders", { listing_id: listingId, quantity }, options);
+  return marketOrder<MarketActionResponse>({ input: { listing_id: listingId, quantity } }, options);
 }
 
 /** POST /api/market/payout — the wallet proved it controls `address` on
@@ -1407,7 +1388,7 @@ export function postMarketPayout(
   family: ChainFamily = "evm",
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
-  return marketPost("/api/market/payout", { address, signature, family }, options);
+  return marketPayoutSet<MarketActionResponse>({ input: { address, signature, family } }, options);
 }
 
 /** POST /api/market/confirm — a mined USDC transaction paid this order. */
@@ -1417,7 +1398,7 @@ export function postMarketConfirm(
   network: string,
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
-  return marketPost("/api/market/confirm", { order_id: orderId, tx, network }, options);
+  return marketConfirm<MarketActionResponse>({ input: { order_id: orderId, tx, network } }, options);
 }
 
 /** POST /api/market/fees/pay: a mined USDC transfer from this box's payout
@@ -1427,12 +1408,7 @@ export function postMarketFeesPay(
   network: string,
   options: RequestOptions = {},
 ): Promise<MarketActionResponse & FeePayment> {
-  return call<MarketActionResponse & FeePayment>("/api/market/fees/pay", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ tx, network }),
-  });
+  return marketFeesPay<MarketActionResponse & FeePayment>({ input: { tx, network } }, options);
 }
 
 /** POST /api/market/coins/key — the watch-only key this box is paid to in
@@ -1446,7 +1422,7 @@ export function postMarketCoinKey(
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
   const body = viewKey === undefined ? { coin, key } : { coin, key, view_key: viewKey };
-  return marketPost("/api/market/coins/key", body, options);
+  return marketCoinKeySet<MarketActionResponse>({ input: body }, options);
 }
 
 /** POST /api/market/coins/pay — an address and amount to pay this order in
@@ -1456,12 +1432,7 @@ export function postMarketCoinPay(
   coin: Coin,
   options: RequestOptions = {},
 ): Promise<CoinPayment> {
-  return call<CoinPayment>("/api/market/coins/pay", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ order_id: orderId, coin }),
-  });
+  return marketCoinPay<CoinPayment>({ input: { order_id: orderId, coin } }, options);
 }
 
 /** Where an order is, in the edge's words. */
@@ -1492,27 +1463,17 @@ export function postMarketOnramp(
   euros: string,
   options: RequestOptions = {},
 ): Promise<OnrampOrder> {
-  return call<OnrampOrder>("/api/market/onramp", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ address, euros }),
-  });
+  return marketOnramp<OnrampOrder>({ input: { address, euros } }, options);
 }
 
 /** POST /api/market/onramp/status — where one of this box's Binance orders is. */
 export function postMarketOnrampStatus(orderId: string, options: RequestOptions = {}): Promise<OnrampOrder> {
-  return call<OnrampOrder>("/api/market/onramp/status", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ order_id: orderId }),
-  });
+  return marketOnrampStatus<OnrampOrder>({ input: { order_id: orderId } }, options);
 }
 
 export interface RpcReply {
   result?: unknown;
-  error?: { code?: number; message?: string; data?: unknown };
+  error?: { code?: number | null; message?: string | null; data?: unknown } | null;
 }
 
 /** POST /api/market/rpc — one allowlisted chain call to `network`, or to
@@ -1524,12 +1485,7 @@ export function postMarketRpc(
   params: unknown[],
   options: RequestOptions = {},
 ): Promise<RpcReply> {
-  return call<RpcReply>("/api/market/rpc", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ network, method, params }),
-  });
+  return marketRpc<RpcReply>({ input: { network, method, params } }, options);
 }
 
 // ── AI models on lent memory ──────────────────────────────────────────────
@@ -1557,8 +1513,8 @@ export interface LlmModel {
   licence: string;
   /** Memory the boxes lending now offer together, MiB. */
   lentMib: number;
-  group?: ModelGroupState;
-  boxes?: number;
+  group?: ModelGroupState | null;
+  boxes?: number | null;
 }
 
 export interface LlmMeter {
@@ -1567,11 +1523,11 @@ export interface LlmMeter {
   network: string;
   state: MeterState;
   /** Why it ended, in the edge's words. */
-  reason?: string;
-  wallet?: string;
+  reason?: string | null;
+  wallet?: string | null;
   spendPerHour: string;
   boxes: number;
-  group?: ModelGroupState;
+  group?: ModelGroupState | null;
   requests: number;
   tokensIn: number;
   tokensOut: number;
@@ -1589,7 +1545,7 @@ export interface LlmWallet {
   notBefore: number;
   /** The balance less what is used and not yet settled. */
   available: string;
-  runwaySecs?: number;
+  runwaySecs?: number | null;
   /** The runway is under a day. */
   low: boolean;
 }
@@ -1597,13 +1553,13 @@ export interface LlmWallet {
 export interface LlmLending {
   paid: string;
   owed: string;
-  model?: string;
-  group?: ModelGroupState;
-  lentMib?: number;
+  model?: string | null;
+  group?: ModelGroupState | null;
+  lentMib?: number | null;
 }
 
 export type LlmResponse =
-  | { available: false; reason?: "noOfficialEdge" }
+  | { available: false; reason?: "noOfficialEdge" | null }
   | {
       available: true;
       network: string;
@@ -1650,7 +1606,7 @@ export interface ChatAnswer {
 /** POST /api/market/llm/models — the models, this box's meters, balances
  *  and lending, or `{ available: false }`. */
 export function postLlmModels(network: string | null, options: RequestOptions = {}): Promise<LlmResponse> {
-  return postJson<LlmResponse>("/api/market/llm/models", network === null ? {} : { network }, options);
+  return marketLlmModels<LlmResponse>({ input: network === null ? {} : { network } }, options);
 }
 
 /** POST /api/market/taps — quote a meter for `model`. */
@@ -1660,12 +1616,12 @@ export function postTapQuote(
   spendPerHour: string,
   options: RequestOptions = {},
 ): Promise<TapQuote> {
-  return postJson<TapQuote>("/api/market/taps", { model, network, spendPerHour }, options);
+  return marketTapQuote<TapQuote>({ input: { model, network, spendPerHour } }, options);
 }
 
 /** POST /api/market/taps/confirm — `wallet` opened the meter's taps. */
 export function postTapConfirm(meter: string, wallet: string, options: RequestOptions = {}): Promise<{ meter: string; state: MeterState }> {
-  return postJson("/api/market/taps/confirm", { meter, wallet }, options);
+  return marketTapConfirm({ input: { meter, wallet } }, options);
 }
 
 /** POST /api/market/taps/stop — stop a meter; the edge closes its taps.
@@ -1676,7 +1632,7 @@ export function postTapStop(
   wallet?: string,
   options: RequestOptions = {},
 ): Promise<{ meter: string; state: MeterState }> {
-  return postJson("/api/market/taps/stop", wallet === undefined ? { meter } : { meter, wallet }, options);
+  return marketTapStop({ input: wallet === undefined ? { meter } : { meter, wallet } }, options);
 }
 
 /** POST /api/market/llm/chat — one request to a running model. Minutes,
@@ -1687,7 +1643,7 @@ export function postLlmChat(
   maxTokens: number,
   options: RequestOptions = {},
 ): Promise<ChatAnswer> {
-  return postJson<ChatAnswer>("/api/market/llm/chat", { meter, messages, maxTokens }, options);
+  return marketLlmChat<ChatAnswer>({ input: { meter, messages, maxTokens } }, options);
 }
 
 // ── The builder ───────────────────────────────────────────────────────────
@@ -1755,12 +1711,12 @@ export interface BuildView extends Omit<BuildSummary, "has_source" | "steps"> {
 export type BuilderReason = "off" | "starting" | "downloading";
 
 export type BuilderResponse =
-  | { available: false; reason: BuilderReason; model?: string }
+  | { available: false; reason: BuilderReason; model?: string | null }
   | { available: true; model: string; builds: BuildSummary[] };
 
 /** GET /api/builder. */
 export function getBuilder(options: RequestOptions = {}): Promise<BuilderResponse> {
-  return call<BuilderResponse>("/api/builder", options);
+  return builderStatus<BuilderResponse>(options);
 }
 
 /** POST /api/builder/builds — start a build; `base` is the widget to
@@ -1769,17 +1725,12 @@ export function postBuilderBuild(
   request: { prompt: string; kind?: BuildKind; base?: WidgetFile[] | string; lang: string },
   options: RequestOptions = {},
 ): Promise<BuildView> {
-  return call<BuildView>("/api/builder/builds", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(request),
-  });
+  return builderBuildStart<BuildView>({ input: request }, options);
 }
 
 /** GET /api/builder/builds/{id}. */
 export function getBuilderBuild(id: string, options: RequestOptions = {}): Promise<BuildView> {
-  return call<BuildView>(`/api/builder/builds/${encodeURIComponent(id)}`, options);
+  return builderBuildRead<BuildView>({ id }, options);
 }
 
 /** POST /api/builder/builds/{id}/tried — what the preview found when it
@@ -1798,17 +1749,12 @@ export function postBuilderTried(
   },
   options: RequestOptions = {},
 ): Promise<{ taken: boolean }> {
-  return call<{ taken: boolean }>(`/api/builder/builds/${encodeURIComponent(id)}/tried`, {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(report),
-  });
+  return builderBuildTried<{ taken: boolean }>({ id, input: report }, options);
 }
 
 /** DELETE /api/builder/builds/{id} — stop a running build. */
 export function stopBuilderBuild(id: string, options: RequestOptions = {}): Promise<BuildView> {
-  return call<BuildView>(`/api/builder/builds/${encodeURIComponent(id)}`, { ...options, method: "DELETE" });
+  return builderBuildStop<BuildView>({ id }, options);
 }
 
 // ── The owner's own apps ──────────────────────────────────────────────────
@@ -1828,10 +1774,10 @@ export interface UserAppSummary {
 /** An app's repository on LosOS Repos (backend/src/app_repo.rs). */
 export interface UserAppRepo {
   /** `owner/name`, once the box has made it. */
-  name?: string;
+  name?: string | null;
   /** `synced`, `local`, `diverged` or `refused`. */
   state: "synced" | "local" | "diverged" | "refused";
-  detail?: string;
+  detail?: string | null;
 }
 
 export interface UserApp extends UserAppSummary {
@@ -1841,7 +1787,7 @@ export interface UserApp extends UserAppSummary {
   /** The script the app frame runs. */
   code: string;
   /** Absent until the box's first sync after the app was saved. */
-  repo?: UserAppRepo;
+  repo?: UserAppRepo | null;
 }
 
 export interface UserAppsResponse {
@@ -1864,12 +1810,12 @@ export type AppDataOp =
 
 /** GET /api/user-apps. */
 export function getUserApps(options: RequestOptions = {}): Promise<UserAppsResponse> {
-  return call<UserAppsResponse>("/api/user-apps", options);
+  return userApps<UserAppsResponse>(options);
 }
 
 /** GET /api/user-apps/{id}. */
 export function getUserApp(id: string, options: RequestOptions = {}): Promise<{ app: UserApp }> {
-  return call<{ app: UserApp }>(`/api/user-apps/${encodeURIComponent(id)}`, options);
+  return userAppRead<{ app: UserApp }>({ id }, options);
 }
 
 /** POST /api/user-apps — add an app, or a new version of the one `id` names. */
@@ -1877,12 +1823,7 @@ export function saveUserApp(
   draft: { id?: string; name: string; summary?: string | null; prompt?: string | null; source: string },
   options: RequestOptions = {},
 ): Promise<{ app: UserApp; problems: string[] }> {
-  return call<{ app: UserApp; problems: string[] }>("/api/user-apps", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(draft),
-  });
+  return userAppSave<{ app: UserApp; problems: string[] }>({ input: draft }, options);
 }
 
 /** POST /api/user-apps/check — compile without saving. */
@@ -1890,22 +1831,17 @@ export function checkUserApp(
   source: string,
   options: RequestOptions = {},
 ): Promise<{ code: string | null; problems: string[] }> {
-  return call<{ code: string | null; problems: string[] }>("/api/user-apps/check", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ source }),
-  });
+  return userAppCheck<{ code: string | null; problems: string[] }>({ input: { source } }, options);
 }
 
 /** DELETE /api/user-apps/{id}. */
 export function deleteUserApp(id: string, options: RequestOptions = {}): Promise<{ deleted: boolean }> {
-  return call<{ deleted: boolean }>(`/api/user-apps/${encodeURIComponent(id)}`, { ...options, method: "DELETE" });
+  return userAppRemove<{ deleted: boolean }>({ id }, options);
 }
 
 /** GET /api/user-apps/{id}/data. */
 export function getUserAppData(id: string, options: RequestOptions = {}): Promise<AppData> {
-  return call<AppData>(`/api/user-apps/${encodeURIComponent(id)}/data`, options);
+  return userAppData<AppData>({ id }, options);
 }
 
 /** POST /api/user-apps/{id}/data — one write. */
@@ -1914,12 +1850,7 @@ export function writeUserAppData(
   op: AppDataOp,
   options: RequestOptions = {},
 ): Promise<Record<string, unknown>> {
-  return call<Record<string, unknown>>(`/api/user-apps/${encodeURIComponent(id)}/data`, {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(op),
-  });
+  return userAppDataWrite<Record<string, unknown>>({ id, input: op }, options);
 }
 
 // ── Virtual machines ──────────────────────────────────────────────────────
@@ -2004,7 +1935,7 @@ export type VmsResponse =
  *  and what its machines are doing; `{available: false}` with a reason when
  *  machines are not offered here. */
 export function getVms(options: RequestOptions = {}): Promise<VmsResponse> {
-  return call<VmsResponse>("/api/vms", options);
+  return vms<VmsResponse>(options);
 }
 
 /** POST /api/vms/orders — the reply carries the Checkout URL. */
@@ -2012,7 +1943,7 @@ export function postVmOrder(
   order: { listing_id: string; quantity: number; image: string; name: string; user_data?: string },
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
-  return marketPost("/api/vms/orders", order, options);
+  return vmOrder<MarketActionResponse>({ input: order }, options);
 }
 
 /** POST /api/vms/listings — host machines on this box, priced per
@@ -2021,7 +1952,7 @@ export function postVmListing(
   listing: { unit_price: number; capacity: number },
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
-  return marketPost("/api/vms/listings", listing, options);
+  return vmListingCreate<MarketActionResponse>({ input: listing }, options);
 }
 
 /** POST /api/vms/listings/close */
@@ -2029,68 +1960,7 @@ export function postVmListingClose(
   listingId: string,
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
-  return marketPost("/api/vms/listings/close", { listing_id: listingId }, options);
-}
-
-/** POST /api/vms/images/remove — delete one of this box's images. */
-export function postVmImageRemove(
-  uploadId: string,
-  options: RequestOptions = {},
-): Promise<MarketActionResponse> {
-  return marketPost("/api/vms/images/remove", { upload_id: uploadId }, options);
-}
-
-export interface VmImageStored {
-  upload_id: string;
-  size: number;
-  min_disk_gib: number;
-}
-
-/** PUT /api/vms/images?name=&efi= — stream a QCOW2 to the edge.
- *
- * XMLHttpRequest rather than fetch, because a disk image is gigabytes and
- * fetch reports no upload progress. `onProgress` gets 0 to 100. The token
- * rules are `call`'s: a 401 drops the stored token. */
-export function putVmImage(
-  file: Blob,
-  { name, efi }: { name: string; efi: boolean },
-  { onProgress, signal }: { onProgress?: (percent: number) => void; signal?: AbortSignal } = {},
-): Promise<VmImageStored> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const query = new URLSearchParams({ name });
-    if (efi) query.set("efi", "1");
-    xhr.open("PUT", `/api/vms/images?${query.toString()}`);
-    const bearer = getToken();
-    if (bearer !== null) xhr.setRequestHeader("Authorization", `Bearer ${bearer}`);
-    xhr.setRequestHeader("Content-Type", "application/octet-stream");
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && onProgress !== undefined) {
-        onProgress((event.loaded / event.total) * 100);
-      }
-    };
-    xhr.onload = () => {
-      let body: unknown = null;
-      try {
-        body = JSON.parse(xhr.responseText);
-      } catch {
-        /* nginx's own page, not lososd's JSON */
-      }
-      if (xhr.status === 401) {
-        dropToken();
-        reject(new ApiError(401, "unauthorized"));
-      } else if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(body as VmImageStored);
-      } else {
-        const said = (body as { error?: unknown } | null)?.error;
-        reject(new ApiError(xhr.status, typeof said === "string" && said.length > 0 ? said : `HTTP ${xhr.status}`));
-      }
-    };
-    xhr.onerror = () => reject(new ApiError(0, "the upload was cut off"));
-    xhr.onabort = () => reject(new DOMException("aborted", "AbortError"));
-    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
-    xhr.send(file);
-  });
+  return vmListingClose<MarketActionResponse>({ input: { listing_id: listingId } }, options);
 }
 
 // ── Installed apps ────────────────────────────────────────────────────────
@@ -2128,17 +1998,12 @@ export type AppsResponse =
 
 /** GET /api/apps */
 export function getApps(options: RequestOptions = {}): Promise<AppsResponse> {
-  return call<AppsResponse>("/api/apps", options);
+  return appsList<AppsResponse>(options);
 }
 
 /** POST /api/apps/remove — its files stay in the user's data folder. */
 export function postAppRemove(release: string, options: RequestOptions = {}): Promise<InstalledApp> {
-  return call<InstalledApp>("/api/apps/remove", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ release }),
-  });
+  return appRemove<InstalledApp>({ input: { release } }, options);
 }
 
 // ── Custom domains ────────────────────────────────────────────────────────
@@ -2172,7 +2037,7 @@ export interface BoundWallet {
   /** What public DNS showed of each of the box's names when the edge last
    *  looked: `found` means a buyer's wallet finds it. A name not looked up
    *  yet is absent, and so is the map on an edge that predates the check. */
-  published?: Record<string, DomainWalletSeen>;
+  published?: Record<string, DomainWalletSeen> | null;
   published_at?: number | null;
 }
 
@@ -2195,7 +2060,7 @@ export interface CustomDomain {
 }
 
 export type DomainsResponse =
-  | { available: false; reason?: "noOfficialEdge" }
+  | { available: false; reason?: "noOfficialEdge" | null }
   | {
       available: true;
       eligible: boolean;
@@ -2209,27 +2074,22 @@ export type DomainsResponse =
       /** This box's id on the edge and the edge's zone, which the wallet
        *  binding message names (`walletMessage`). This and the three below
        *  are absent from an edge that predates wallets. */
-      box?: string;
-      zone?: string;
+      box?: string | null;
+      zone?: string | null;
       /** This box's names in the edge's zone; they carry the wallet record
        *  while one is bound. */
-      names?: string[];
+      names?: string[] | null;
       wallet?: BoundWallet | null;
     };
 
 /** GET /api/domains — this box's domains on the edge. */
 export function getDomains(options: RequestOptions = {}): Promise<DomainsResponse> {
-  return call<DomainsResponse>("/api/domains", options);
+  return domainsList<DomainsResponse>(options);
 }
 
 /** POST /api/domains — claim a domain; the reply is the whole view. */
 export function postDomainAdd(domain: string, options: RequestOptions = {}): Promise<DomainsResponse> {
-  return call<DomainsResponse>("/api/domains", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ domain }),
-  });
+  return domainClaim<DomainsResponse>({ input: { domain } }, options);
 }
 
 /** POST /api/domains/remove — give a domain up. */
@@ -2237,12 +2097,7 @@ export function postDomainRemove(
   domain: string,
   options: RequestOptions = {},
 ): Promise<DomainsResponse> {
-  return call<DomainsResponse>("/api/domains/remove", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ domain }),
-  });
+  return domainRemove<DomainsResponse>({ input: { domain } }, options);
 }
 
 /** POST /api/domains/wallet — publish the wallet at the box's names, with
@@ -2251,12 +2106,7 @@ export function postDomainWallet(
   binding: { address: string; signature: string } | null,
   options: RequestOptions = {},
 ): Promise<DomainsResponse> {
-  return call<DomainsResponse>("/api/domains/wallet", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(binding ?? {}),
-  });
+  return domainWalletBind<DomainsResponse>({ input: binding ?? {} }, options);
 }
 
 // ── Backups and erasing the box ───────────────────────────────────────────
@@ -2273,7 +2123,7 @@ export interface BackupTarget {
   accessKeyId: string;
   hasSecret: boolean;
   /** Missing from a box older than the choice: read it as `standard`. */
-  storageClass?: StorageClass;
+  storageClass?: StorageClass | null;
   /** Set when the backups go to storage this box bought on the mesh. The
    *  S3 fields are empty then. */
   bought?: BoughtStorage | null;
@@ -2309,7 +2159,7 @@ export interface BackupJob {
   job: string;
   state: "running" | "done" | "failed" | "cancelled";
   startedAt: number;
-  finishedAt?: number;
+  finishedAt?: number | null;
   /** Why it failed, in lososd's words. */
   message: string;
 }
@@ -2338,8 +2188,8 @@ export interface Erase {
   backup: boolean;
   startedAt: number;
   /** Set once the countdown starts. */
-  deadline?: number;
-  secondsLeft?: number;
+  deadline?: number | null;
+  secondsLeft?: number | null;
   cancellable: boolean;
   message: string;
   outside: EraseOutside;
@@ -2357,7 +2207,7 @@ export interface BackupResponse {
 
 /** GET /api/backup — the bucket, the last backup, the job, any erase. */
 export function getBackup(options: RequestOptions = {}): Promise<BackupResponse> {
-  return call<BackupResponse>("/api/backup", options);
+  return backupStatus<BackupResponse>(options);
 }
 
 /** POST /api/backup/target — set the bucket. */
@@ -2365,12 +2215,7 @@ export function postBackupTarget(
   target: BackupTargetInput,
   options: RequestOptions = {},
 ): Promise<{ target: BackupTarget }> {
-  return call<{ target: BackupTarget }>("/api/backup/target", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(target),
-  });
+  return backupTargetSet<{ target: BackupTarget }>({ input: target }, options);
 }
 
 /** POST /api/backup/target/bought — keep backups on storage this box bought
@@ -2380,22 +2225,17 @@ export function postBackupTargetBought(
   order: string,
   options: RequestOptions = {},
 ): Promise<{ target: BackupTarget; keyed: boolean }> {
-  return call<{ target: BackupTarget; keyed: boolean }>("/api/backup/target/bought", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ order }),
-  });
+  return backupTargetBought<{ target: BackupTarget; keyed: boolean }>({ input: { order } }, options);
 }
 
 /** DELETE /api/backup/target — forget the bucket. The backups stay in it. */
 export function deleteBackupTarget(options: RequestOptions = {}): Promise<{ target: null }> {
-  return call<{ target: null }>("/api/backup/target", { ...options, method: "DELETE" });
+  return backupTargetForget<{ target: null }>(options);
 }
 
 /** POST /api/backup/run — back up now. */
 export function postBackupRun(options: RequestOptions = {}): Promise<{ job: string }> {
-  return call<{ job: string }>("/api/backup/run", { ...options, method: "POST" });
+  return backupRun<{ job: string }>(options);
 }
 
 /** POST /api/backup/restore — pull the latest backup back with the
@@ -2404,33 +2244,23 @@ export function postBackupRestore(
   code: string,
   options: RequestOptions = {},
 ): Promise<{ job: string }> {
-  return call<{ job: string }>("/api/backup/restore", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ code }),
-  });
+  return backupRestore<{ job: string }>({ input: { code } }, options);
 }
 
 /** GET /api/recovery — the box's recovery code, which is also the key to
  *  its backups. */
 export function getRecoveryCode(options: RequestOptions = {}): Promise<{ code: string }> {
-  return call<{ code: string }>("/api/recovery", options);
+  return recoveryCode<{ code: string }>(options);
 }
 
 /** POST /api/erase — start erasing the box, with or without a backup first. */
 export function postErase(backup: boolean, options: RequestOptions = {}): Promise<{ erase: Erase }> {
-  return call<{ erase: Erase }>("/api/erase", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ backup }),
-  });
+  return eraseStart<{ erase: Erase }>({ input: { backup } }, options);
 }
 
 /** POST /api/erase/cancel — stop an erase before it reaches the edge. */
 export function postEraseCancel(options: RequestOptions = {}): Promise<unknown> {
-  return call<unknown>("/api/erase/cancel", { ...options, method: "POST" });
+  return eraseCancel<unknown>(options);
 }
 
 // ── Terminal access ───────────────────────────────────────────────────────
@@ -2493,7 +2323,7 @@ export interface AccessTokenCreated {
 
 /** GET /api/access — the host key, the seeded keys and the tokens. */
 export function getAccess(options: RequestOptions = {}): Promise<AccessResponse> {
-  return call<AccessResponse>("/api/access", options);
+  return accessTokens<AccessResponse>(options);
 }
 
 /** POST /api/access/tokens — make a token. 400 for a bad name, key or
@@ -2502,12 +2332,7 @@ export function postAccessToken(
   input: AccessTokenInput,
   options: RequestOptions = {},
 ): Promise<AccessTokenCreated> {
-  return call<AccessTokenCreated>("/api/access/tokens", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(input),
-  });
+  return accessTokenCreate<AccessTokenCreated>({ input }, options);
 }
 
 /** POST /api/access/tokens/revoke — revoke a token. 404 when it is gone. */
@@ -2515,12 +2340,7 @@ export function postAccessRevoke(
   id: string,
   options: RequestOptions = {},
 ): Promise<{ revoked: boolean }> {
-  return call<{ revoked: boolean }>("/api/access/tokens/revoke", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ id }),
-  });
+  return accessTokenRevoke<{ revoked: boolean }>({ input: { id } }, options);
 }
 
 // ── Credentials (the Credentials pane) ───────────────────────────────────
@@ -2564,7 +2384,7 @@ export interface CredentialsResponse {
 
 /** GET /api/credentials — every credential, without a value. */
 export function getCredentials(options: RequestOptions = {}): Promise<CredentialsResponse> {
-  return call<CredentialsResponse>("/api/credentials", options);
+  return credentialsList<CredentialsResponse>(options);
 }
 
 /** POST /api/credentials/{name}/rotate — make a new value. 409 for one the
@@ -2573,10 +2393,7 @@ export function postCredentialRotate(
   name: string,
   options: RequestOptions = {},
 ): Promise<{ credential: Credential }> {
-  return call<{ credential: Credential }>(`/api/credentials/${encodeURIComponent(name)}/rotate`, {
-    ...options,
-    method: "POST",
-  });
+  return credentialRotate<{ credential: Credential }>({ name }, options);
 }
 
 // ── Problems (the Problems pane, backend/plugins/problems) ─────────────────
@@ -2619,7 +2436,7 @@ export interface ProblemsResponse {
 
 /** GET /api/problems — everything the box noticed, newest first. */
 export function getProblems(options: RequestOptions = {}): Promise<ProblemsResponse> {
-  return call<ProblemsResponse>("/api/problems", options);
+  return problemsList<ProblemsResponse>(options);
 }
 
 export interface ProblemReport {
@@ -2634,7 +2451,7 @@ export interface ProblemReport {
 
 /** GET /api/problems/{id} — the report, written now from the box's records. */
 export function getProblemReport(id: string, options: RequestOptions = {}): Promise<ProblemReport> {
-  return call<ProblemReport>(`/api/problems/${encodeURIComponent(id)}`, options);
+  return problemRead<ProblemReport>({ id }, options);
 }
 
 /** Where sending a report stands. */
@@ -2646,30 +2463,23 @@ export type ProblemSending =
   | { state: "failed" | "cancelled"; message: string };
 
 /** POST /api/problems/{id}/send — start the sign-in and the sending. */
-export function postProblemSend(
-  id: string,
-  send: { note: string; digest: string },
-): Promise<ProblemSending> {
-  return call<ProblemSending>(`/api/problems/${encodeURIComponent(id)}/send`, {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(send),
-  });
+export function postProblemSend(id: string, send: { note: string; digest: string }): Promise<ProblemSending> {
+  return problemSend<ProblemSending>({ id, input: send });
 }
 
 /** GET /api/problems/{id}/send */
 export function getProblemSending(id: string, options: RequestOptions = {}): Promise<ProblemSending> {
-  return call<ProblemSending>(`/api/problems/${encodeURIComponent(id)}/send`, options);
+  return problemSendPreview<ProblemSending>({ id }, options);
 }
 
 /** POST /api/problems/{id}/cancel — stop waiting for the code. */
 export function postProblemCancel(id: string, options: RequestOptions = {}): Promise<unknown> {
-  return call<unknown>(`/api/problems/${encodeURIComponent(id)}/cancel`, { ...options, method: "POST" });
+  return problemCancel<unknown>({ id }, options);
 }
 
 /** POST /api/problems/{id}/dismiss — hide it until it happens again. */
 export function postProblemDismiss(id: string, options: RequestOptions = {}): Promise<Problem> {
-  return call<Problem>(`/api/problems/${encodeURIComponent(id)}/dismiss`, { ...options, method: "POST" });
+  return problemDismiss<Problem>({ id }, options);
 }
 
 // ── Logs (Settings › Logs) ────────────────────────────────────────────────
@@ -2778,17 +2588,17 @@ export interface PersonEntry {
   groups: string[];
   disabled: boolean;
   /** Has an authenticator app or a passkey on LosOS Login. */
-  twoFactor?: boolean;
+  twoFactor?: boolean | null;
   /** When their password was last set, in seconds since 1970. */
-  passwordSetAt?: number;
+  passwordSetAt?: number | null;
   /** What the rules hold them to their own account for. */
-  locked?: LoginReason[];
+  locked?: LoginReason[] | null;
   /** Their profile picture, banner and colour (`GET /api/profiles` has
    *  the rest). */
   picture?: string | null;
   banner?: string | null;
-  accent?: Accent;
-  role?: Role;
+  accent?: Accent | null;
+  role?: Role | null;
   roleName?: string | null;
   muted?: Hold | null;
   suspended?: Hold | null;
@@ -2804,9 +2614,9 @@ export interface PeopleResponse {
   /** The parts of the box a person can be given one by one. */
   sections: string[];
   /** LosOS Login's rules; missing on a lososd that predates them. */
-  rules?: LoginRules;
+  rules?: LoginRules | null;
   /** Roles saved under a name; missing on an older lososd. */
-  roles?: CustomRole[];
+  roles?: CustomRole[] | null;
   people: PersonEntry[];
 }
 
@@ -2819,22 +2629,13 @@ export interface NewPerson {
 
 /** GET /api/people — everyone who may sign in, never a password. */
 export function getPeople(options: RequestOptions = {}): Promise<PeopleResponse> {
-  return call<PeopleResponse>("/api/people", options);
-}
-
-function postJson<T>(path: string, body: unknown, options: RequestOptions): Promise<T> {
-  return call<T>(path, {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(body),
-  });
+  return peopleList<PeopleResponse>(options);
 }
 
 /** POST /api/people — add someone. 400 for a bad name or password, 409 for
  *  a name already taken. */
 export function postPerson(person: NewPerson, options: RequestOptions = {}): Promise<{ name: string }> {
-  return postJson("/api/people", person, options);
+  return personAdd({ input: person }, options);
 }
 
 /** POST /api/people/access — replace someone's access groups. */
@@ -2843,7 +2644,7 @@ export function postPersonAccess(
   groups: string[],
   options: RequestOptions = {},
 ): Promise<{ name: string; groups: string[] }> {
-  return postJson("/api/people/access", { name, groups }, options);
+  return personAccess({ input: { name, groups } }, options);
 }
 
 /** POST /api/people/password — a new password for someone who forgot theirs. */
@@ -2852,7 +2653,7 @@ export function postPersonPassword(
   password: string,
   options: RequestOptions = {},
 ): Promise<{ name: string; changed: boolean }> {
-  return postJson("/api/people/password", { name, password }, options);
+  return personPasswordSet({ input: { name, password } }, options);
 }
 
 /** POST /api/people/remove — they can no longer sign in; their files stay. */
@@ -2860,14 +2661,14 @@ export function postPersonRemove(
   name: string,
   options: RequestOptions = {},
 ): Promise<{ name: string; removed: boolean }> {
-  return postJson("/api/people/remove", { name }, options);
+  return personRemove({ input: { name } }, options);
 }
 
 /** POST /api/people/rules — LosOS Login's two rules. 409 `needsOwnFactor`
  *  when the caller turns two-factor sign-in on without a second factor of
  *  their own. */
 export function postPeopleRules(rules: LoginRules, options: RequestOptions = {}): Promise<LoginRules> {
-  return postJson("/api/people/rules", rules, options);
+  return peopleRules({ input: rules }, options);
 }
 
 /** POST /api/people/two-factor/reset — remove someone's authenticator app
@@ -2876,7 +2677,7 @@ export function postPersonFactorsReset(
   name: string,
   options: RequestOptions = {},
 ): Promise<{ name: string; reset: boolean }> {
-  return postJson("/api/people/two-factor/reset", { name }, options);
+  return personTwoFactorReset({ input: { name } }, options);
 }
 
 // ── Your own account ──────────────────────────────────────────────────────
@@ -2896,7 +2697,7 @@ export interface Account {
 }
 
 export function getAccount(options: RequestOptions = {}): Promise<Account> {
-  return call<Account>("/api/account", options);
+  return accountRead<Account>(options);
 }
 
 /** POST /api/account — their own name. */
@@ -2904,7 +2705,7 @@ export function postAccount(
   details: { displayName: string },
   options: RequestOptions = {},
 ): Promise<{ name: string; displayName: string }> {
-  return postJson("/api/account", details, options);
+  return accountUpdate({ input: details }, options);
 }
 
 // ── Windows network share ─────────────────────────────────────────────────
@@ -2929,13 +2730,13 @@ export type WindowsShare =
 
 /** GET /api/windows — the caller's share and whether it is ready. */
 export function getWindowsShare(options: RequestOptions = {}): Promise<WindowsShare> {
-  return call<WindowsShare>("/api/windows", options);
+  return windowsShares<WindowsShare>(options);
 }
 
 /** POST /api/windows — hand the box the caller's password once, so Windows
  *  takes it. 403 for a wrong password. */
 export function postWindowsShare(password: string, options: RequestOptions = {}): Promise<WindowsShare> {
-  return postJson("/api/windows", { password }, options);
+  return windowsSharesSet({ input: { password } }, options);
 }
 
 // ── Tor and I2P ───────────────────────────────────────────────────────────
@@ -2956,7 +2757,7 @@ export interface HiddenAddresses {
 
 /** GET /api/hidden — this box's Tor and I2P addresses. */
 export function getHidden(options: RequestOptions = {}): Promise<HiddenAddresses> {
-  return call<HiddenAddresses>("/api/hidden", options);
+  return hiddenAddresses<HiddenAddresses>(options);
 }
 
 // ── Profiles ──────────────────────────────────────────────────────────────
@@ -2983,7 +2784,7 @@ export interface Profile {
   /** `/api/profiles/<name>/banner?v=N`, or null. */
   banner: string | null;
   /** Their role; missing on an older lososd. */
-  role?: Role;
+  role?: Role | null;
   roleName?: string | null;
 }
 
@@ -2995,12 +2796,12 @@ export const MAX_ABOUT_CHARS = 160;
 
 /** GET /api/profiles — everyone LosOS Login lets in. */
 export function getProfiles(options: RequestOptions = {}): Promise<{ people: Profile[] }> {
-  return call<{ people: Profile[] }>("/api/profiles", options);
+  return profiles<{ people: Profile[] }>(options);
 }
 
 /** GET /api/profiles/{name}. */
 export function getProfile(name: string, options: RequestOptions = {}): Promise<Profile> {
-  return call<Profile>(`/api/profiles/${encodeURIComponent(name)}`, options);
+  return profileRead<Profile>({ name }, options);
 }
 
 /** POST /api/account/profile — the caller's own words and colour. Absent
@@ -3009,7 +2810,7 @@ export function postAccountProfile(
   details: { pronouns?: string; about?: string; accent?: Accent | null },
   options: RequestOptions = {},
 ): Promise<Profile> {
-  return postJson("/api/account/profile", details, options);
+  return accountProfileUpdate({ input: details }, options);
 }
 
 /** PUT /api/account/{picture,banner} — the bytes; lososd reads the type
@@ -3025,7 +2826,7 @@ export function putAccountImage(kind: ProfileImage, file: Blob, options: Request
 
 /** DELETE /api/account/{picture,banner}. */
 export function deleteAccountImage(kind: ProfileImage, options: RequestOptions = {}): Promise<Profile> {
-  return call<Profile>(`/api/account/${kind}`, { ...options, method: "DELETE" });
+  return kind === "picture" ? accountPictureRemove<Profile>(options) : accountBannerRemove<Profile>(options);
 }
 
 /** POST /api/people/profile/clear — an administrator takes a picture down. */
@@ -3034,7 +2835,7 @@ export function clearPersonImage(
   kind: ProfileImage,
   options: RequestOptions = {},
 ): Promise<{ name: string; kind: ProfileImage; cleared: boolean }> {
-  return postJson("/api/people/profile/clear", { name, kind }, options);
+  return personProfileClear({ input: { name, kind } }, options);
 }
 
 /** POST /api/roles — save a custom role. */
@@ -3042,22 +2843,22 @@ export function postRole(
   role: { id?: string; name: string; sections: string[] },
   options: RequestOptions = {},
 ): Promise<{ id: string; roles: CustomRole[] }> {
-  return postJson("/api/roles", role, options);
+  return roleSave({ input: role }, options);
 }
 
 /** POST /api/roles/remove — forget a custom role. */
 export function postRoleRemove(id: string, options: RequestOptions = {}): Promise<{ roles: CustomRole[] }> {
-  return postJson("/api/roles/remove", { id }, options);
+  return roleRemove({ input: { id } }, options);
 }
 
 /** GET /api/moderation — the queue, everyone's holds, the log. */
 export function getModeration(options: RequestOptions = {}): Promise<ModerationView> {
-  return call<ModerationView>("/api/moderation", options);
+  return moderationLog<ModerationView>(options);
 }
 
 /** POST /api/moderation/reports/{id} */
 export function postReportAction(id: string, action: ReportAction, options: RequestOptions = {}): Promise<Report> {
-  return postJson(`/api/moderation/reports/${encodeURIComponent(id)}`, { action }, options);
+  return moderationReport({ id, input: { action } }, options);
 }
 
 /** POST /api/moderation/{mute,unmute,suspend,unsuspend}. `minutes` null:
@@ -3067,7 +2868,10 @@ export function postHold(
   body: { name: string; minutes?: number | null; reason?: string },
   options: RequestOptions = {},
 ): Promise<{ name: string }> {
-  return postJson(`/api/moderation/${kind}`, body, options);
+  if (kind === "mute") return moderationMute({ input: body }, options);
+  if (kind === "suspend") return moderationSuspend({ input: body }, options);
+  const lift = kind === "unmute" ? moderationUnmute : moderationUnsuspend;
+  return lift({ input: { name: body.name } }, options);
 }
 
 // ── Sign-in ───────────────────────────────────────────────────────────────
@@ -3430,17 +3234,12 @@ export interface HandWidgetDraft {
 
 /** GET /api/look. */
 export function getLook(options: RequestOptions = {}): Promise<LookResponse> {
-  return call<LookResponse>("/api/look", options);
+  return lookRead<LookResponse>(options);
 }
 
 /** POST /api/look — pick a shipped picture or none, and/or set the veil. */
 export function postLook(patch: LookPatch, options: RequestOptions = {}): Promise<LookResponse> {
-  return call<LookResponse>("/api/look", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(patch),
-  });
+  return lookUpdate<LookResponse>({ input: patch }, options);
 }
 
 /** PUT /api/look/background — upload a picture, raw. lososd reads the type
@@ -3456,7 +3255,7 @@ export function putBackground(file: Blob, options: RequestOptions = {}): Promise
 
 /** DELETE /api/look/background — back to the plain ground colour. */
 export function deleteBackground(options: RequestOptions = {}): Promise<LookResponse> {
-  return call<LookResponse>("/api/look/background", { ...options, method: "DELETE" });
+  return lookBackgroundPlain<LookResponse>(options);
 }
 
 /** POST /api/look/widgets — add a widget, or replace the one `id` names. */
@@ -3464,12 +3263,7 @@ export function postHandWidget(
   draft: HandWidgetDraft,
   options: RequestOptions = {},
 ): Promise<{ widget: HandWidget }> {
-  return call<{ widget: HandWidget }>("/api/look/widgets", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(draft),
-  });
+  return lookWidgetSave<{ widget: HandWidget }>({ input: draft }, options);
 }
 
 /** DELETE /api/look/widgets/{id}. Idempotent on the box's side. */
@@ -3477,10 +3271,7 @@ export function deleteHandWidget(
   id: string,
   options: RequestOptions = {},
 ): Promise<{ deleted: boolean }> {
-  return call<{ deleted: boolean }>(`/api/look/widgets/${encodeURIComponent(id)}`, {
-    ...options,
-    method: "DELETE",
-  });
+  return lookWidgetRemove<{ deleted: boolean }>({ id }, options);
 }
 
 // ── Pages as MDX (backend/plugins/pages, src/pages/) ────────────────────
@@ -3503,7 +3294,7 @@ export interface PagesResponse {
 }
 
 export function getPages(options: RequestOptions = {}): Promise<PagesResponse> {
-  return call<PagesResponse>("/api/pages", options);
+  return pagesChanged<PagesResponse>(options);
 }
 
 /** One commit of the pages' repository. */
@@ -3528,23 +3319,18 @@ export interface PageSource {
 }
 
 export function getPageSource(id: string, options: RequestOptions = {}): Promise<PageSource> {
-  return call<PageSource>(`/api/pages/${encodeURIComponent(id)}`, options);
+  return pageRead<PageSource>({ page: id }, options);
 }
 
 /** PUT /api/pages/{page} — save an administrator's page; refused with the
  *  first problem when it does not read cleanly. */
 export function putPage(id: string, source: string, options: RequestOptions = {}): Promise<PagesResponse> {
-  return call<PagesResponse>(`/api/pages/${encodeURIComponent(id)}`, {
-    ...options,
-    method: "PUT",
-    contentType: "application/json",
-    body: JSON.stringify({ source }),
-  });
+  return pageSave<PagesResponse>({ page: id, input: { source } }, options);
 }
 
 /** DELETE /api/pages/{page} — back to LosOS's default. */
 export function resetPage(id: string, options: RequestOptions = {}): Promise<PagesResponse> {
-  return call<PagesResponse>(`/api/pages/${encodeURIComponent(id)}`, { ...options, method: "DELETE" });
+  return pageReset<PagesResponse>({ page: id }, options);
 }
 
 /** The administrators' stylesheet as text, "" for none. */
@@ -3561,17 +3347,12 @@ export async function getPagesStyle(options: RequestOptions = {}): Promise<strin
 
 /** PUT /api/pages/style.css — the administrators' stylesheet. */
 export function putPagesStyle(source: string, options: RequestOptions = {}): Promise<PagesResponse> {
-  return call<PagesResponse>("/api/pages/style.css", {
-    ...options,
-    method: "PUT",
-    contentType: "application/json",
-    body: JSON.stringify({ source }),
-  });
+  return pagesStyleSet<PagesResponse>({ input: { source } }, options);
 }
 
 /** DELETE /api/pages/style.css — no stylesheet of theirs. */
 export function resetPagesStyle(options: RequestOptions = {}): Promise<PagesResponse> {
-  return call<PagesResponse>("/api/pages/style.css", { ...options, method: "DELETE" });
+  return pagesStyleRemove<PagesResponse>(options);
 }
 
 // ── Every option, and the configuration repository ────────────────────────
@@ -3583,8 +3364,8 @@ export function resetPagesStyle(options: RequestOptions = {}): Promise<PagesResp
  * fails on. */
 export type OptionEditor =
   | { kind: "bool" }
-  | { kind: "str"; pattern?: string; form?: "path" }
-  | { kind: "int"; min?: number; max?: number }
+  | { kind: "str"; pattern?: string | null; form?: "path" | null }
+  | { kind: "int"; min?: number | null; max?: number | null }
   | { kind: "float" }
   | { kind: "enum"; values: string[] }
   | { kind: "list" }
@@ -3621,12 +3402,12 @@ export interface OptionDoc {
   fixed: string | null;
   readOnly: boolean;
   /** Declared `visible = false`: settable, but not drawn on the pane. */
-  hidden?: boolean;
+  hidden?: boolean | null;
   /** The literal modules/overrides.nix assigns it, or null for none. */
   set: string | null;
   /** The bool option this one takes effect under; while that is off the
    *  pane shows this row as unavailable. */
-  needs?: string;
+  needs?: string | null;
 }
 
 export interface OptionsResponse {
@@ -3641,24 +3422,20 @@ export interface OptionsResponse {
 
 /** GET /api/options — every losos.* option with the current overrides joined in. */
 export function getOptions(options: RequestOptions = {}): Promise<OptionsResponse> {
-  return call<OptionsResponse>("/api/options", options);
+  return optionsList<OptionsResponse>(options);
 }
 
 /** GET /api/site: the settings of LosOS Cloud and LosOS Repos only, in the
  *  shape of GET /api/options. Open to the apps section and to a company edge
  *  the owner lets manage the box. */
 export function getSite(options: RequestOptions = {}): Promise<OptionsResponse> {
-  return call<OptionsResponse>("/api/site", options);
+  return siteSettings<OptionsResponse>(options);
 }
 
 /** POST /api/site: set each named option to its Nix literal, or back to its
  *  default with null. The box changes those lines and rebuilds. */
 export function postSite(set: Readonly<Record<string, string | null>>): Promise<ChangeResponse> {
-  return call<ChangeResponse>("/api/site", {
-    method: "POST",
-    body: JSON.stringify({ set }),
-    contentType: "application/json",
-  });
+  return siteSettingsSet<ChangeResponse>({ input: { set } });
 }
 
 /* ── The company edge's manage page ───────────────────────────────────────
@@ -3912,12 +3689,12 @@ export interface ConfigResponse {
 
 /** GET /api/config — the configuration repository and its history. */
 export function getConfig(options: RequestOptions = {}): Promise<ConfigResponse> {
-  return call<ConfigResponse>("/api/config", options);
+  return configHistory<ConfigResponse>(options);
 }
 
 /** POST /api/config/sync — one sync with LosOS Repos now, then the document. */
 export function postConfigSync(options: RequestOptions = {}): Promise<ConfigResponse> {
-  return call<ConfigResponse>("/api/config/sync", { ...options, method: "POST" });
+  return configSync<ConfigResponse>(options);
 }
 
 /** The answer to POST /api/config/update: the document, and the rebuild it queued. */
@@ -3928,7 +3705,7 @@ export interface ConfigUpdateResponse extends ConfigResponse {
 
 /** POST /api/config/update — Update now: take the channel's newest version and build it. */
 export function postConfigUpdate(options: RequestOptions = {}): Promise<ConfigUpdateResponse> {
-  return call<ConfigUpdateResponse>("/api/config/update", { ...options, method: "POST" });
+  return configUpdateNow<ConfigUpdateResponse>(options);
 }
 
 // ── Pins on the sidebar ───────────────────────────────────────────────────
@@ -3958,18 +3735,13 @@ export interface PinsResponse {
 }
 
 /** GET /api/pins */
-export function getPins(options: RequestOptions = {}): Promise<PinsResponse> {
-  return call<PinsResponse>("/api/pins", options);
+export async function getPins(options: RequestOptions = {}): Promise<PinsResponse> {
+  return present(await pins<PinsResponse>(options));
 }
 
 /** PUT /api/pins — the whole list, in order. */
-export function putPins(pins: readonly Pin[], options: RequestOptions = {}): Promise<PinsResponse> {
-  return call<PinsResponse>("/api/pins", {
-    ...options,
-    method: "PUT",
-    contentType: "application/json",
-    body: JSON.stringify({ pins }),
-  });
+export async function putPins(pins: readonly Pin[], options: RequestOptions = {}): Promise<PinsResponse> {
+  return present(await pinsSet<PinsResponse>({ input: { pins: [...pins] } }, options));
 }
 
 export interface CloudEntry {
@@ -3993,8 +3765,7 @@ export function getCloudFiles(
   where: { path: string } | { query: string },
   options: RequestOptions = {},
 ): Promise<CloudFilesResponse> {
-  const params: Record<string, string> = "query" in where ? { q: where.query } : { path: where.path };
-  return call<CloudFilesResponse>(`/api/cloud/files?${new URLSearchParams(params).toString()}`, options);
+  return cloudListFolder<CloudFilesResponse>("query" in where ? { q: where.query } : { path: where.path }, options);
 }
 
 export interface GitRepo {
@@ -4012,8 +3783,7 @@ export type GitReposResponse =
 /** GET /api/repos/repos — the owner's repositories on LosOS Repos; with a
  *  query, those whose name or description holds it. */
 export function getGitRepos(query: string | null = null, options: RequestOptions = {}): Promise<GitReposResponse> {
-  const search = query === null ? "" : `?${new URLSearchParams({ q: query }).toString()}`;
-  return call<GitReposResponse>(`/api/repos/repos${search}`, options);
+  return reposList<GitReposResponse>(query === null ? {} : { q: query }, options);
 }
 
 /* ── LosOS Mail ────────────────────────────────────────────────────────────
@@ -4170,7 +3940,7 @@ export interface MailChange {
 
 /** GET /api/mail — the address, the folders and the people on this box. */
 export function getMail(options: RequestOptions = {}): Promise<MailHome> {
-  return call<MailHome>("/api/mail", options);
+  return mailListFolders<MailHome>(options);
 }
 
 /** GET /api/mail/messages — a page of a folder, newest first. */
@@ -4180,14 +3950,13 @@ export function getMailMessages(
   position = 0,
   options: RequestOptions = {},
 ): Promise<MailPage> {
-  const params = new URLSearchParams({ mailbox, position: String(position) });
-  if (query.trim() !== "") params.set("q", query.trim());
-  return call<MailPage>(`/api/mail/messages?${params.toString()}`, options);
+  const words = query.trim();
+  return mailSearch<MailPage>({ mailbox, position, ...(words === "" ? {} : { q: words }) }, options);
 }
 
 /** GET /api/mail/messages/{id} — open a message; it is marked read. */
 export function getMailMessage(id: string, options: RequestOptions = {}): Promise<MailMessage> {
-  return call<MailMessage>(`/api/mail/messages/${encodeURIComponent(id)}`, options);
+  return mailRead<MailMessage>({ id }, options);
 }
 
 /** Where the message's HTML is served, for the sandboxed frame. Its
@@ -4206,43 +3975,32 @@ export function mailAttachmentUrl(attachment: MailAttachment): string {
 
 /** POST /api/mail/messages/{id} — read or unread, flag, move. */
 export function changeMailMessage(id: string, change: MailChange): Promise<{ ok: true }> {
-  return call<{ ok: true }>(`/api/mail/messages/${encodeURIComponent(id)}`, {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(change),
-  });
+  return mailMessageUpdate<{ ok: true }>({ id, input: change });
 }
 
 /** DELETE /api/mail/messages/{id} — to the bin, or from the bin for good. */
 export function deleteMailMessage(id: string): Promise<{ ok: true }> {
-  return call<{ ok: true }>(`/api/mail/messages/${encodeURIComponent(id)}`, { method: "DELETE" });
+  return mailMessageRemove<{ ok: true }>({ id });
 }
 
 /** GET /api/mail/keys — the person's own key, or null before they set one. */
 export function getMailKey(options: RequestOptions = {}): Promise<{ key: MailOwnKey | null }> {
-  return call<{ key: MailOwnKey | null }>("/api/mail/keys", options);
+  return mailKey<{ key: MailOwnKey | null }>(options);
 }
 
 /** PUT /api/mail/keys — keep a key; the private half must be locked. */
 export function putMailKey(publicKey: string, lockedKey: string): Promise<{ key: MailOwnKey }> {
-  return call<{ key: MailOwnKey }>("/api/mail/keys", {
-    method: "PUT",
-    contentType: "application/json",
-    body: JSON.stringify({ publicKey, lockedKey }),
-  });
+  return mailKeySet<{ key: MailOwnKey }>({ input: { publicKey, lockedKey } });
 }
 
 /** DELETE /api/mail/keys — forget the key and take it out of the WKD. */
 export function deleteMailKey(): Promise<{ key: null }> {
-  return call<{ key: null }>("/api/mail/keys", { method: "DELETE" });
+  return mailKeyForget<{ key: null }>();
 }
 
 /** GET /api/mail/keys/find — keys for an address, best first. */
 export function findMailKeys(email: string, options: RequestOptions = {}): Promise<{ email: string; keys: MailFoundKey[] }> {
-  return call<{ email: string; keys: MailFoundKey[] }>(
-    `/api/mail/keys/find?${new URLSearchParams({ email }).toString()}`,
-    options,
-  );
+  return mailFindKeys({ email }, options);
 }
 
 /** GET /api/mail/messages/{id}/raw — the whole message, as it arrived. */
@@ -4262,11 +4020,7 @@ export async function getMailRaw(id: string, options: RequestOptions = {}): Prom
 
 /** POST /api/mail/send. */
 export function sendMail(draft: MailDraft): Promise<{ ok: true }> {
-  return call<{ ok: true }>("/api/mail/send", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(draft),
-  });
+  return mailSend<{ ok: true }>({ input: draft });
 }
 
 // ── LosOS Calendar ─────────────────────────────────────────────────────────
@@ -4495,8 +4249,8 @@ export function deleteCalendarEvent(id: string, occurrence?: string): Promise<{ 
 export async function calendarInvite(id: string): Promise<string> {
   const response = await fetch(`${CALENDAR}/events/${encodeURIComponent(id)}/invite`, { cache: "no-store" });
   if (!response.ok) {
-    const { message, ...rest } = await errorBody(response);
-    throw new ApiError(response.status, message, rest);
+    const { message, details } = await errorBody(response);
+    throw refusal(response.status, message, details, { anonymous: true });
   }
   return response.text();
 }
@@ -4598,11 +4352,11 @@ export interface ContactSuggestion {
   key: string;
   source: "contact" | "box";
   name: string;
-  picture?: string;
+  picture?: string | null;
   emails: string[];
-  matrixId?: string;
-  meshAddress?: string;
-  contactId?: string;
+  matrixId?: string | null;
+  meshAddress?: string | null;
+  contactId?: string | null;
 }
 
 export interface ContactsImport {
@@ -4711,11 +4465,10 @@ export function contactsExportUrl(version: "3.0" | "4.0", ids?: readonly string[
 export async function suggestContacts(
   q: string,
   want: "any" | "email" | "matrix" | "mesh" | "box" = "any",
-  options: RequestOptions & { limit?: number } = {},
+  { limit = 8, ...options }: RequestOptions & { limit?: number } = {},
 ): Promise<ContactSuggestion[]> {
-  const params = new URLSearchParams({ q, want, limit: String(options.limit ?? 8) });
   try {
-    const answer = await call<{ contacts?: ContactSuggestion[] }>(`/api/contacts/suggest?${params.toString()}`, options);
+    const answer = await contactsSuggest<{ contacts?: ContactSuggestion[] | null }>({ q, want, limit }, options);
     return answer.contacts ?? [];
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return [];
@@ -4732,11 +4485,7 @@ export * from "./assistant-api";
 
 /** POST /api/mail/folders — a folder of one's own, at the top or inside one. */
 export function createMailFolder(name: string, parentId: string | null): Promise<{ id: string }> {
-  return call<{ id: string }>("/api/mail/folders", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ name, parentId }),
-  });
+  return mailFolderCreate<{ id: string }>({ input: { name, parentId } });
 }
 
 /** PUT /api/mail/folders/{id} — rename it, or move it (`parentId: null` is the top). */
@@ -4744,16 +4493,12 @@ export function updateMailFolder(
   id: string,
   change: { name?: string; parentId?: string | null },
 ): Promise<{ ok: true }> {
-  return call<{ ok: true }>(`/api/mail/folders/${encodeURIComponent(id)}`, {
-    method: "PUT",
-    contentType: "application/json",
-    body: JSON.stringify(change),
-  });
+  return mailFolderUpdate<{ ok: true }>({ id, input: change });
 }
 
 /** DELETE /api/mail/folders/{id} — its mail goes to the bin first. */
 export function deleteMailFolder(id: string): Promise<{ moved: number }> {
-  return call<{ moved: number }>(`/api/mail/folders/${encodeURIComponent(id)}`, { method: "DELETE" });
+  return mailFolderRemove<{ moved: number }>({ id });
 }
 
 export type MailFilterField = "from" | "to" | "subject";
@@ -4772,16 +4517,12 @@ export interface MailFilter {
 
 /** GET /api/mail/filters — in the order they run. */
 export function getMailFilters(options: RequestOptions = {}): Promise<{ filters: MailFilter[] }> {
-  return call<{ filters: MailFilter[] }>("/api/mail/filters", options);
+  return mailFilters<{ filters: MailFilter[] }>(options);
 }
 
 /** PUT /api/mail/filters — the whole list, which the mail server runs as mail arrives. */
 export function putMailFilters(filters: MailFilter[]): Promise<{ filters: MailFilter[] }> {
-  return call<{ filters: MailFilter[] }>("/api/mail/filters", {
-    method: "PUT",
-    contentType: "application/json",
-    body: JSON.stringify({ filters }),
-  });
+  return mailFiltersSet<{ filters: MailFilter[] }>({ input: { filters } });
 }
 
 /* ── Pictures in Chat and Mail (backend/src/pictures.rs) ──────────────────
@@ -4823,7 +4564,7 @@ export interface PictureSender {
 
 /** GET /api/pictures — the caller's own settings. */
 export function getPictures(options: RequestOptions = {}): Promise<PictureSettings> {
-  return call<PictureSettings>("/api/pictures", options);
+  return picturesSettings<PictureSettings>(options);
 }
 
 /** POST /api/pictures — 403 with code `adultRequired` or `childAccount`
@@ -4832,19 +4573,19 @@ export function postPictures(
   change: { blur?: PictureBlur; nudityCheck?: boolean; detailsCheck?: boolean },
   options: RequestOptions = {},
 ): Promise<PictureSettings> {
-  return postJson("/api/pictures", change, options);
+  return picturesSettingsSet({ input: change }, options);
 }
 
 /** POST /api/pictures/trust — always show (or stop showing) one sender's
  *  pictures at once. */
 export function postPictureTrust(id: string, trusted: boolean, options: RequestOptions = {}): Promise<PictureSettings> {
-  return postJson("/api/pictures/trust", { id, trusted }, options);
+  return picturesTrust({ input: { id, trusted } }, options);
 }
 
 /** GET /api/pictures/sender?id= — whether this chat ID or address's
  *  pictures show at once. */
 export function getPictureSender(id: string, options: RequestOptions = {}): Promise<PictureSender> {
-  return call<PictureSender>(`/api/pictures/sender?id=${encodeURIComponent(id)}`, options);
+  return picturesSender<PictureSender>({ id }, options);
 }
 
 /** POST /api/people/age — an administrator's mark. */
@@ -4853,7 +4594,7 @@ export function postPersonAge(
   age: AgeMark["age"] | null,
   options: RequestOptions = {},
 ): Promise<{ name: string; age: AgeMark | null }> {
-  return postJson("/api/people/age", { name, age }, options);
+  return personAge({ input: { name, age } }, options);
 }
 
 /* ── Reports to the box's moderators ──────────────────────────────────────
@@ -4874,7 +4615,7 @@ export function postReport(
   report: ReportTarget & { reason: ReportReason; note: string },
   options: RequestOptions = {},
 ): Promise<{ id: string }> {
-  return postJson("/api/reports", report, options);
+  return reportCreate({ input: report }, options);
 }
 
 /* ── LosOS Tag (backend/src/tag.rs) ───────────────────────────────────── */
@@ -4906,7 +4647,7 @@ export interface TagAssistant {
   owner: string;
   enabled: boolean;
   /** Per-assistant Ollama model on the box; empty = box default (`losos.tag.model`). */
-  model?: string;
+  model?: string | null;
   /** Accent colour and mascot; empty = the defaults above. */
   color: string;
   icon: string;
@@ -4957,53 +4698,33 @@ export interface TagView {
 
 /** GET /api/tag — the whole screen, as far as the caller sees it. */
 export function getTag(options: RequestOptions = {}): Promise<TagView> {
-  return call<TagView>("/api/tag", options);
+  return tagView<TagView>(options);
 }
 
 export function putTagArea(area: TagArea): Promise<{ ok: true }> {
-  return call<{ ok: true }>("/api/tag/areas", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(area),
-  });
+  return tagArea<{ ok: true }>({ input: area });
 }
 
 export function putTagAssistant(assistant: Partial<TagAssistant> & Pick<TagAssistant, "slug" | "display" | "clearance">): Promise<{ ok: true }> {
-  return call<{ ok: true }>("/api/tag/assistants", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(assistant),
-  });
+  return tagAssistant<{ ok: true }>({ input: assistant });
 }
 
 export function putTagSkill(skill: Pick<TagSkill, "slug" | "display" | "prompt">): Promise<{ ok: true }> {
-  return call<{ ok: true }>("/api/tag/skills", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(skill),
-  });
+  return tagSkill<{ ok: true }>({ input: skill });
 }
 
 export function deleteTagSkill(slug: string): Promise<{ ok: true }> {
-  return call<{ ok: true }>(`/api/tag/skills/${slug}`, { method: "DELETE" });
+  return tagSkillRemove<{ ok: true }>({ slug });
 }
 
 /** POST /api/tag/clearance — the person's own companion clearance. */
 export function putTagClearance(level: Visibility): Promise<{ ok: true }> {
-  return call<{ ok: true }>("/api/tag/clearance", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ level }),
-  });
+  return tagClearanceSet<{ ok: true }>({ input: { level } });
 }
 
 /** POST /api/tag/ask — a background ask, the suggestion's own send. */
 export function postTagAsk(question: string, options: { assistant?: string; room?: string; skills?: string[]; voice?: boolean; grounded?: boolean } = {}): Promise<{ id: string; state: string }> {
-  return call<{ id: string; state: string }>("/api/tag/ask", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ question, ...(options.assistant !== undefined && { assistant: options.assistant }), ...(options.room !== undefined && { room: options.room }), ...(options.skills !== undefined && { skills: options.skills }), ...(options.voice === true && { voice: true }), ...(options.grounded === true && { grounded: true }) }),
-  });
+  return tagAsk<{ id: string; state: string }>({ input: { question, ...(options.assistant !== undefined && { assistant: options.assistant }), ...(options.room !== undefined && { room: options.room }), ...(options.skills !== undefined && { skills: options.skills }), ...(options.voice === true && { voice: true }), ...(options.grounded === true && { grounded: true }) } });
 }
 
 export interface TagAsk {
@@ -5016,12 +4737,12 @@ export interface TagAsk {
 
 /** GET /api/tag/asks/{id} — one ask, as it stands. */
 export function getTagAsk(id: string, options: RequestOptions = {}): Promise<TagAsk> {
-  return call<TagAsk>(`/api/tag/asks/${encodeURIComponent(id)}`, options);
+  return tagAskRead<TagAsk>({ id }, options);
 }
 
 /** POST /api/tag/asks/{id} — stop one ask. */
 export function deleteTagAsk(id: string): Promise<{ ok: true }> {
-  return call<{ ok: true }>(`/api/tag/asks/${id}`, { method: "DELETE" });
+  return tagAskStop<{ ok: true }>({ id });
 }
 
 export interface TagSearchHit {
@@ -5032,6 +4753,5 @@ export interface TagSearchHit {
 
 /** GET /api/search — the unified search. */
 export function searchAll(q: string, options: RequestOptions = {}): Promise<{ hits: TagSearchHit[] }> {
-  const params = new URLSearchParams({ q });
-  return call<{ hits: TagSearchHit[] }>(`/api/search?${params.toString()}`, options);
+  return search<{ hits: TagSearchHit[] }>({ q }, options);
 }

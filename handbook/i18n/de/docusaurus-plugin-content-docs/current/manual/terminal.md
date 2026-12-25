@@ -186,14 +186,23 @@ neu und löscht keine.
 
 ## In einem Skript
 
-`losos call` sendet eine Anfrage und druckt die Antwort:
+`losos graph` stellt der Box eine Frage in GraphQL und druckt die Antwort als
+JSON:
 
 ```sh
-losos call GET /api/state
+losos graph '{ boxState { mode } }'
 ```
 
 Es endet mit 1, wenn die Box mit einem Fehler antwortet, sodass ein Skript
-das prüfen kann. `losos --help` listet jeden Befehl.
+das prüfen kann. Die Variablen des Dokuments folgen als JSON-Objekt, und `-`
+an seiner Stelle liest es von stdin:
+
+```sh
+losos graph - < question.graphql
+```
+
+`losos call` sendet eine Anfrage an eine Edge und druckt die Antwort.
+`losos --help` listet jeden Befehl.
 
 `login` in einem Skript druckt denselben Link und wartet. Ist das Zertifikat
 das eigene der Box, gib seinen SHA-256 als `--fingerprint` an, den dein
@@ -205,4 +214,5 @@ erneuert. `losos auth login` und `losos auth logout` sind dasselbe wie
 `losos login` und `losos logout`. Mit `--json` schreibt ein Befehl ein
 JSON-Objekt pro Zeile, etwa `{"event":"approve","link":"…","code":"…"}`,
 während er bei LosOS Login auf dich wartet. Wer das Token hat, kann bis zu
-eine Stunde lang als du handeln, also schreib es nirgends auf.
+eine Stunde lang als du handeln, also schreib es nirgends auf. Wie du es mit
+`curl` benutzt, zeigt [Die API der Box](../reference/api.md).

@@ -1,8 +1,8 @@
-/* Settings › Mesh's Combined storage section reads GET /api/hive/storage
+/* The Storage page's Combined storage section reads GET /api/hive/storage
  * (backend/plugins/hive, backend/volumes/src/survey.rs): what this box and
  * the boxes it is paired with keep for each other, asked of each one now. */
 
-import { hiveCall } from "./hive-api";
+import { hiveStorage } from "@/graph/box/hive";
 
 /** ready: every copy has every write; degraded: a majority
  *  answers, so writes go on; stalled: too few do, and writes wait. */
@@ -45,5 +45,5 @@ export interface CombinedStorage {
 
 /** GET /api/hive/storage; `{ on: false }` on a box that is not in the mesh. */
 export function getMeshStorage(signal?: AbortSignal): Promise<CombinedStorage | { on: false }> {
-  return hiveCall("/api/hive/storage", { method: "GET", signal });
+  return hiveStorage<CombinedStorage | { on: false }>({ signal });
 }

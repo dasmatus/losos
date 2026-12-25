@@ -8,7 +8,8 @@ export type Key = { box: string; port: number; key: string };
 // the combined storage without another click.
 enum Way {
   In = "/way-in",
-  Page = `<script>localStorage.setItem("losos-settings-folds", "open"); location.replace("/mesh")</script>`,
+  Claim = "/api/setup/claim",
+  Page = `<script>localStorage.setItem("losos-settings-folds", "open"); location.replace("/storage")</script>`,
 }
 
 export class Doors {
@@ -34,6 +35,9 @@ export class Doors {
   private static async pass(req: Request, port: number, key: string): Promise<Response> {
     const { pathname, search, host } = new URL(req.url);
     if (pathname === Way.In) return new Response(Way.Page, { headers: { "Content-Type": "text/html" } });
+    // Nobody has claimed a demo box. Told so before it hears who is signed in,
+    // the page would open the first-run setup and stay there.
+    if (pathname === Way.Claim) return Response.json({ claimed: true });
     const headers = new Headers(req.headers);
     if (pathname.startsWith("/api/")) headers.set("Authorization", `Bearer ${key}`);
     headers.set("Host", host);

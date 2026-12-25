@@ -180,13 +180,22 @@ and deletes none.
 
 ## In a script
 
-`losos call` sends one request and prints the answer:
+`losos graph` asks the box a question in GraphQL and prints the answer as
+JSON:
 
 ```sh
-losos call GET /api/state
+losos graph '{ boxState { mode } }'
 ```
 
-It exits 1 when the box answers with an error, so a script can check it.
+It exits 1 when the box answers with an error, so a script can check it. The
+document's variables go after it as a JSON object, and `-` in its place reads
+it from stdin:
+
+```sh
+losos graph - < question.graphql
+```
+
+`losos call` sends one request to an edge and prints the answer.
 `losos --help` lists every command.
 
 `login` in a script prints the same link and waits. When the certificate is
@@ -199,4 +208,5 @@ access token for another program, renewed first if it is about to run out.
 `losos logout`. With `--json`, a command writes one JSON object per line,
 such as `{"event":"approve","link":"…","code":"…"}` while it waits for you at
 LosOS Login. Anyone with the token can act as you for up to an hour, so do
-not write it down anywhere.
+not write it down anywhere. [The box's API](../reference/api.md) shows how to
+use it with `curl`.

@@ -134,17 +134,17 @@ redirects.
   its token's owner (`docs/terminal-access.md`).
 - **Session.** Cookie `losos_session`, host-only, `Secure`, `HttpOnly`,
   `SameSite=Lax`: 12 h, 2 h of inactivity, one month with "keep me signed
-  in" (`backend/src/signon/lifetime.rs`).
+  in" (`backend/sign-in-core/src/lifetime.rs`).
 - **Brute force.** Three wrong passwords within two minutes ban the address
   they came from for five minutes; a name is banned only after thirty, which
-  one address cannot reach (`backend/src/signon/throttle.rs`). A browser the
+  one address cannot reach (`backend/sign-in-core/src/throttle.rs`). A browser the
   person signed in with before (cookie `losos_browser`,
   `backend/src/signon/known_browsers.rs`) has three tries of its own and is
   held to neither ban, so nobody can keep a person out by guessing. lososd's
   per-address throttle still counts bad Bearer tokens.
 - **Taken away.** Disabling or removing an account ends its sessions and
   tokens for good, also the ones nobody used meanwhile
-  (`backend/src/people/sign_in_end.rs`), and closes its open Windows shares
+  (`backend/people-core/src/record.rs`), and closes its open Windows shares
   (`backend/src/windows/revoke.rs`).
 - **Signing out.** `GET /auth/logout` ends the session only when the browser
   says a page of the box opened it; any other link shows a page that asks.

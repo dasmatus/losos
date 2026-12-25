@@ -1,4 +1,4 @@
-//! The hive plugin behind Settings › Mesh: the paired boxes, their combined
+//! The hive plugin behind Mesh and Storage: the paired boxes, their combined
 //! storage, and pairing by a code (ten minutes, or the other box's). Plugins
 //! reach no socket, so each call runs `losos-hivemind` or `losos-volumes`;
 //! `edge.json` and `candidates` on /run are what the service and the edge's
@@ -46,7 +46,7 @@ impl Plugin for HivePlugin {
     fn handle(req: Request) -> Response {
         match (req.method.as_str(), req.route.as_str()) {
             ("GET", "/api/hive") => Response::ok(&View::read().json()),
-            ("GET", "/api/hive/storage") => Response::ok(&Storage::read()),
+            ("GET", "/api/hive/storage") => Storage::read(),
             ("POST", "/api/hive/code") => Self::code(),
             ("POST", "/api/hive/pair") => Self::pair(&req),
             _ => Response::error(404, "not found"),

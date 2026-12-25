@@ -56,5 +56,5 @@ function says(t: Translate, check: Check): string {
 
 /** The rule as people read it: the administrator's words, or ours. */
 export function sentenceOf(t: Translate, rule: Rule): string {
-  return rule.label !== undefined && rule.label !== "" ? rule.label : says(t, rule.check);
+  return rule.label != null && rule.label !== "" ? rule.label : says(t, rule.check);
 }

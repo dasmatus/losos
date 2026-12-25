@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::PoisonError;
 
-use super::{Ci, Job, JobState, JobView};
+use super::{Ci, Job, JobView, State};
 
 /// The bytes of logs and outputs one answer may still carry.
 struct AnswerRoom(usize);
@@ -42,7 +42,7 @@ impl JobView {
     fn lost(id: &str) -> Self {
         Self {
             id: id.to_string(),
-            state: "lost".into(),
+            state: State::Lost,
             runner: None,
             exit_code: None,
             outputs: None,
@@ -59,14 +59,11 @@ impl JobView {
     /// end of its log has fitted in an answer.
     fn of(id: &str, job: &Job, from: usize, room: &mut AnswerRoom) -> Self {
         let (log, log_len) = room.log(&job.log, from);
-        let whole = !job.state.finished() || (log_len == job.log.len() && room.outputs(job));
-        let state = if whole { job.state } else { JobState::Running };
+        let whole = !job.state.is_over() || (log_len == job.log.len() && room.outputs(job));
+        let state = if whole { job.state } else { State::Running };
         Self {
             id: id.to_string(),
-            state: serde_json::to_value(state)
-                .ok()
-                .and_then(|name| name.as_str().map(str::to_string))
-                .unwrap_or_default(),
+            state,
             runner: job.runner.clone(),
             exit_code: job.exit_code.filter(|_| whole),
             outputs: job.outputs.clone().filter(|_| whole),
