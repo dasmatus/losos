@@ -2,7 +2,7 @@
 
 use losos_ctl::install_screen::Step;
 use losos_ctl::install_watch::server::ServerHandle;
-use losos_ctl::install_watch::state::{Ansi, InstallStatus, StepStatus, WatchState};
+use losos_ctl::install_watch::state::{InstallStatus, StepStatus, WatchState};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::sync::Arc;
@@ -32,12 +32,6 @@ fn fixture() -> Arc<WatchState> {
     ));
     state.set_plan(&Steps::plan(), vec!["/dev/sda".to_owned()], true);
     state
-}
-
-#[test]
-fn strip_ansi_removes_csi_and_osc() {
-    assert_eq!(Ansi::strip_ansi("\x1b[31mred\x1b[0m\r"), "red");
-    assert_eq!(Ansi::strip_ansi("\x1b]0;title\x07text"), "text");
 }
 
 #[test]

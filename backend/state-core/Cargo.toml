@@ -1,0 +1,25 @@
+# What the box remembers and how it may change: the state file, the settings
+# in overrides.nix and the options they come from, disks, backups, the erase,
+# the recovery code, the mesh's configuration and its Git repository. Pure
+# and no_std: files, programs, clocks and random bytes are lososd's
+# (backend/) to bring in.
+[package]
+name = "losos-state-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "The rules behind a LosOS box's state, settings, storage, backups and configuration"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+anyhow = { workspace = true }
+losos-states = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { version = "0.11", default-features = false }
+thiserror = { workspace = true }
+tracing = { version = "0.1", default-features = false }
+
+[lints]
+workspace = true

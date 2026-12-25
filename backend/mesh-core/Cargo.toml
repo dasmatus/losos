@@ -1,0 +1,21 @@
+[package]
+name = "losos-mesh-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "What LosOS boxes sign for each other: the mesh configuration and vouched identities"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+# The box's name rule and the settings of an `overrides.nix`.
+losos-state-core = { path = "../state-core" }
+serde.workspace = true
+serde_json.workspace = true
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+sha2 = { version = "0.11", default-features = false }
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc"] }
+thiserror.workspace = true
+
+[lints]
+workspace = true

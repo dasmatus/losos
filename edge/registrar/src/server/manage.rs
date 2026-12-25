@@ -4,7 +4,7 @@
 //! enrolled with it, and for each box whose owner switched it on, shows and
 //! changes that box's `LosOS` Cloud, `LosOS` Repos and app settings. The box
 //! decides, not the edge: the owner's switch lives on the box
-//! (`backend/src/edge.rs`, "management"), the box says on its heartbeats
+//! (`backend/edge-core/src/manage.rs`), the box says on its heartbeats
 //! that it is on (`crate::announce`, `managed`), and every call this page
 //! makes is relayed into the box through the box's own tunnel, where lososd
 //! checks the switch, the box's proxy token and the sections the edge may

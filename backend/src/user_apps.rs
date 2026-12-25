@@ -534,14 +534,14 @@ fn make_repo<L: Losos>(
     remote: &crate::config_repo::RepoConfig,
     taken: &mut Option<Vec<String>>,
 ) -> anyhow::Result<String> {
-    use crate::config_repo::{classify, Answer, GitOp, NotUp};
+    use crate::config_repo::{Answer, GitOp, NotUp};
 
     if taken.is_none() {
         crate::losos::ensure_owner(l, remote)?;
         let (status, body) = l.git_request(&GitOp::ListRepos {
             login: remote.owner.clone(),
         })?;
-        let names = match classify(status, &body) {
+        let names = match Answer::read(status, &body) {
             Answer::Ok(Value::Array(repos)) => repos
                 .iter()
                 .filter_map(|r| r.get("name").and_then(Value::as_str))
@@ -565,7 +565,7 @@ fn make_repo<L: Losos>(
         owner: remote.owner.clone(),
         name: short.clone(),
     })?;
-    match classify(status, &body) {
+    match Answer::read(status, &body) {
         Answer::Ok(_) | Answer::Exists => {}
         Answer::Missing => {
             return Err(NotUp("The owner's account on LosOS Repos is not made yet".into()).into())
