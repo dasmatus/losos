@@ -1,8 +1,8 @@
 //! `losos mcp`: the companion as an MCP server on stdin and stdout, the way
-//! an AI tool starts one. Its tools are the box's: `GET /api/agents/tools`
+//! an AI tool starts one. Its tools are the box's: the `agentTools` field
 //! lists those the person who signed the companion in lets it call, and
-//! each call is one request to the box with the companion's token. The
-//! last list is kept, so a box out of reach still lists its tools.
+//! each call is one GraphQL question with the companion's token. The last
+//! list is kept, so a box out of reach still lists its tools.
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 
 use crate::envelope::Transport;
+use crate::graph::Ask;
 use crate::problem::Result;
 
 pub mod box_tools;
@@ -120,50 +121,51 @@ impl<'a> Server<'a> {
         Ok(self.transport.as_deref().expect("connected above"))
     }
 
-    /// The box's tools: asked once, else the list kept from last time.
+    /// The box's tools: asked once, else the list kept from last time. A list
+    /// with no tool in it is not remembered, so the next call asks again.
     fn tools(&mut self) -> std::result::Result<&[BoxTool], String> {
         if self.tools.is_none() {
-            let listing = self
+            let tools = self
                 .ask_tools()
                 .or_else(|why| self.kept_tools().ok_or(why))?;
-            let tools = listing["tools"].as_array().into_iter().flatten();
-            self.tools = Some(tools.filter_map(BoxTool::from_listing).collect());
+            self.tools = Some(tools).filter(|tools| !tools.is_empty());
         }
         Ok(self.tools.as_deref().unwrap_or_default())
     }
 
-    fn ask_tools(&mut self) -> std::result::Result<Value, String> {
-        let answer = self
-            .transport()?
-            .request("GET", "/api/agents/tools", Value::Null);
+    fn ask_tools(&mut self) -> std::result::Result<Vec<BoxTool>, String> {
+        let answer = self.transport()?.query(Ask::AgentTools);
         let listing = answer.map_err(|problem| Reply::problem_text(&problem))?;
-        if !listing.ok() {
-            return Err(listing.error_text());
+        let tools = BoxTool::all(&listing);
+        if let Some(file) = self.kept.as_ref().filter(|_| !tools.is_empty()) {
+            let _ = std::fs::write(file, listing.to_string());
         }
-        if let Some(file) = &self.kept {
-            let _ = std::fs::write(file, listing.body.to_string());
-        }
-        Ok(listing.body)
+        Ok(tools)
     }
 
-    fn kept_tools(&self) -> Option<Value> {
+    /// The kept list, or nothing when no tool in the file can be called.
+    fn kept_tools(&self) -> Option<Vec<BoxTool>> {
         let text = std::fs::read_to_string(self.kept.as_ref()?).ok()?;
-        serde_json::from_str(&text).ok()
+        let tools = BoxTool::all(&serde_json::from_str(&text).ok()?);
+        (!tools.is_empty()).then_some(tools)
     }
 
     /// The result of calling `name`, or nothing for a tool there is not.
     fn call(&mut self, name: &str, arguments: &Value) -> Option<Value> {
-        let call = match self.tools() {
+        let question = match self.tools() {
             Err(why) => return Some(Reply::tool_error(&why)),
-            Ok(tools) => tools.iter().find(|tool| tool.name == name)?.call(arguments),
+            Ok(tools) => {
+                let tool = tools.iter().find(|tool| tool.name == name)?;
+                tool.question(arguments)
+            }
         };
-        let call = match call {
-            Ok(call) => call,
+        let question = match question {
+            Ok(question) => question,
             Err(why) => return Some(Reply::tool_error(&why)),
         };
         Some(match self.transport() {
             Err(why) => Reply::tool_error(&why),
-            Ok(transport) => match transport.call(&call) {
+            Ok(transport) => match transport.ask(&question) {
                 Ok(answer) => Reply::answer(answer),
                 Err(problem) => Reply::tool_error(&Reply::problem_text(&problem)),
             },
@@ -188,6 +190,8 @@ impl<'a> Server<'a> {
     }
 }
 
+#[cfg(test)]
+mod kept_tests;
 #[cfg(test)]
 mod protocol_tests;
 #[cfg(test)]

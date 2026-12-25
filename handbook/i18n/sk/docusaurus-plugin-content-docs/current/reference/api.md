@@ -180,3 +180,6 @@ Súbory a obrázky majú vlastné adresy, rovnako aj priebežné správy o zmen�
 a [záznamy](../manual/logs.md).
 LosOS Cloud odpovedá cez WebDAV a CalDAV a LosOS Repos cez Git. Pozrite si
 [Adresy a porty](addresses-and-ports.md).
+
+LosOS Forum a blogy majú vlastnú adresu GraphQL: pozrite si
+[Iné aplikácie](../manual/forum.md#iné-aplikácie).

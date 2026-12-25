@@ -8,9 +8,12 @@
 //! may sign in shares; the standalone `losos-office` binary and the tests use
 //! it.
 
-use std::fmt::Write as _;
+pub use losos_office_core::folder::CreateMode;
+
+use losos_office_core::file_name::FileName;
+use losos_office_core::folder::{FileVersion, FolderId, Sibling};
 use std::io::Write;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// What the Office host needs to know about a file.
@@ -27,17 +30,6 @@ pub struct FileInfo {
     pub owner: String,
     /// Whether this person may change the file.
     pub writable: bool,
-}
-
-/// How [`OfficeStore::create`] treats a name that is taken.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CreateMode {
-    /// Pick a free name next to it ("Report (2).docx").
-    Unique,
-    /// Refuse with [`StoreError::Exists`].
-    Exact,
-    /// Replace the file that is there.
-    Overwrite,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -123,14 +115,9 @@ pub trait OfficeStore: Send + Sync {
 
 /// Whether `name` can be a file name: one path component, no control
 /// characters, at most 255 bytes, and not a dot file.
+#[must_use]
 pub fn valid_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 255
-        && !name.starts_with('.')
-        && !name.contains('/')
-        && !name.contains('\\')
-        && !name.chars().any(char::is_control)
-        && name.trim() == name
+    FileName::valid(name)
 }
 
 /// A folder on disk, shared by everyone who may sign in. A file's id is its
@@ -152,39 +139,20 @@ impl DirStore {
 
     /// The id of the file at `relative` (`/`-separated) under the folder.
     pub(crate) fn id_for(relative: &str) -> String {
-        relative.bytes().fold(String::new(), |mut out, b| {
-            let _ = write!(out, "{b:02x}");
-            out
-        })
-    }
-
-    fn relative(id: &str) -> Result<PathBuf, StoreError> {
-        if id.is_empty() || !id.len().is_multiple_of(2) {
-            return Err(StoreError::NotFound);
-        }
-        let bytes = (0..id.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&id[i..i + 2], 16))
-            .collect::<Result<Vec<u8>, _>>()
-            .map_err(|_| StoreError::NotFound)?;
-        let text = String::from_utf8(bytes).map_err(|_| StoreError::NotFound)?;
-        let path = PathBuf::from(&text);
-        let plain = path
-            .components()
-            .all(|c| matches!(c, Component::Normal(n) if n.to_str().is_some_and(valid_name)));
-        if !plain {
-            return Err(StoreError::NotFound);
-        }
-        Ok(path)
+        FolderId::of(relative)
     }
 
     fn path(&self, id: &str) -> Result<PathBuf, StoreError> {
-        let relative = Self::relative(id)?;
-        // A symlink could point anywhere, a folder on the way as much as the
-        // file itself: every step must be a real folder, the last a plain
-        // file, as [`Self::list`] sees them.
-        let mut path = self.root.clone();
-        let mut parts = relative.components().peekable();
+        let parts = FolderId::components(id).ok_or(StoreError::NotFound)?;
+        Self::plain_file(self.root.clone(), &parts)
+    }
+
+    /// The plain file `parts` under `folder`. A symlink could point anywhere,
+    /// a folder on the way as much as the file itself: every step must be a
+    /// real folder, the last a plain file, as [`Self::list`] sees them.
+    fn plain_file(folder: PathBuf, parts: &[String]) -> Result<PathBuf, StoreError> {
+        let mut path = folder;
+        let mut parts = parts.iter().peekable();
         while let Some(part) = parts.next() {
             path.push(part);
             let kind = std::fs::symlink_metadata(&path)?.file_type();
@@ -200,6 +168,14 @@ impl DirStore {
         Ok(path)
     }
 
+    /// The folder the file `id` is in.
+    fn folder_of(&self, id: &str) -> Result<PathBuf, StoreError> {
+        Ok(self
+            .path(id)?
+            .parent()
+            .map_or_else(|| self.root.clone(), Path::to_path_buf))
+    }
+
     fn info(&self, path: &Path) -> Result<FileInfo, StoreError> {
         let meta = std::fs::metadata(path)?;
         let modified = meta.modified()?;
@@ -213,7 +189,7 @@ impl DirStore {
                 .unwrap_or_default()
                 .to_string(),
             size: meta.len(),
-            version: format!("{nanos:x}-{:x}", meta.len()),
+            version: FileVersion::of(nanos, meta.len()),
             modified,
             owner: self.owner.clone(),
             writable: !meta.permissions().readonly(),
@@ -297,14 +273,6 @@ fn replace(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, path)
 }
 
-/// "Report.docx", "Report (2).docx", "Report (3).docx", …
-fn numbered(name: &str, n: u32) -> String {
-    match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() => format!("{stem} ({n}).{ext}"),
-        _ => format!("{name} ({n})"),
-    }
-}
-
 impl OfficeStore for DirStore {
     fn ids_follow_names(&self) -> bool {
         true
@@ -324,58 +292,9 @@ impl OfficeStore for DirStore {
         beside: &str,
         relative: &str,
     ) -> Result<Vec<u8>, StoreError> {
-        // The relative name must stay a plain relative path: no backslash, no
-        // absolute root, no `..`, no `.`, nothing empty.
-        if relative.is_empty() || relative.contains('\\') {
-            return Err(StoreError::InvalidName);
-        }
-        let wanted = Path::new(relative);
-        if wanted.is_absolute() {
-            return Err(StoreError::InvalidName);
-        }
-        let mut parts: Vec<&std::ffi::OsStr> = Vec::new();
-        for component in wanted.components() {
-            match component {
-                Component::Normal(n) => {
-                    let Some(s) = n.to_str() else {
-                        return Err(StoreError::InvalidName);
-                    };
-                    if !valid_name(s) {
-                        return Err(StoreError::InvalidName);
-                    }
-                    parts.push(n);
-                }
-                Component::CurDir => {}
-                Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                    return Err(StoreError::InvalidName)
-                }
-            }
-        }
-        if parts.is_empty() {
-            return Err(StoreError::InvalidName);
-        }
-        // Same guarding as [`Self::path`]: a symlink could point anywhere, a
-        // folder on the way as much as the file itself, so every step must be
-        // a real folder and the last a plain file.
-        let beside_path = self.path(beside)?;
-        let dir = beside_path
-            .parent()
-            .map_or_else(|| self.root.clone(), Path::to_path_buf);
-        let mut path = dir;
-        let mut iter = parts.iter().peekable();
-        while let Some(part) = iter.next() {
-            path.push(part);
-            let kind = std::fs::symlink_metadata(&path)?.file_type();
-            let fits = if iter.peek().is_some() {
-                kind.is_dir()
-            } else {
-                kind.is_file()
-            };
-            if !fits {
-                return Err(StoreError::NotFound);
-            }
-        }
-        Ok(std::fs::read(&path)?)
+        let parts = Sibling::components(relative).ok_or(StoreError::InvalidName)?;
+        let path = Self::plain_file(self.folder_of(beside)?, &parts)?;
+        Ok(std::fs::read(path)?)
     }
 
     fn write(&self, _user: &str, file_id: &str, bytes: &[u8]) -> Result<FileInfo, StoreError> {
@@ -398,22 +317,11 @@ impl OfficeStore for DirStore {
         if !valid_name(name) {
             return Err(StoreError::InvalidName);
         }
-        let dir = self
-            .path(beside)?
-            .parent()
-            .map_or_else(|| self.root.clone(), Path::to_path_buf);
-        let mut path = dir.join(name);
-        match mode {
-            CreateMode::Exact if path.exists() => return Err(StoreError::Exists),
-            CreateMode::Overwrite | CreateMode::Exact => {}
-            CreateMode::Unique => {
-                let mut n = 2;
-                while path.exists() {
-                    path = dir.join(numbered(name, n));
-                    n += 1;
-                }
-            }
-        }
+        let dir = self.folder_of(beside)?;
+        let free = mode
+            .free_name(name, |candidate| dir.join(candidate).exists())
+            .ok_or(StoreError::Exists)?;
+        let path = dir.join(free);
         replace(&path, bytes)?;
         Ok((self.id_of(&path), self.info(&path)?))
     }

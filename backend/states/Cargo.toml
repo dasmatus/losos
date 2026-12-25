@@ -1,0 +1,20 @@
+# The words LosOS and Docker use for a state or a status, as one enum. Mesh CI
+# (lososd's crate and losos-ci-core), the assistant, problems and basic
+# plugins and the registrar read and write theirs through it. Pure: no I/O.
+[package]
+name = "losos-states"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "Every state a LosOS job, status, share or box may be in, as one enum"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+serde = { version = "1", default-features = false }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

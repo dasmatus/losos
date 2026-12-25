@@ -514,9 +514,9 @@ messages! {
         de: "Welche?",
     },
     "tui.open.needsTerminal" => {
-        en: "The full view needs a terminal. For scripts use losos call.",
-        sk: "Celé zobrazenie potrebuje terminál. Pre skripty použite losos call.",
-        de: "Die volle Ansicht braucht ein Terminal. Für Skripte gibt es losos call.",
+        en: "The full view needs a terminal. In scripts, use losos graph for a box and losos call for an edge.",
+        sk: "Celé zobrazenie potrebuje terminál. V skriptoch použite losos graph pre zariadenie a losos call pre edge.",
+        de: "Die volle Ansicht braucht ein Terminal. In Skripten nimm losos graph für eine Box und losos call für eine Edge.",
     },
     // ── The envelope ────────────────────────────────────────────────────────
     "tui.envelope.badSignature" => {
@@ -959,9 +959,9 @@ messages! {
         de: "GET, POST, PUT oder DELETE",
     },
     "tui.help.arg.path" => {
-        en: "The API path, such as /api/state",
-        sk: "Cesta v API, napríklad /api/state",
-        de: "Der API-Pfad, etwa /api/state",
+        en: "The API path, such as /overview",
+        sk: "Cesta v API, napríklad /overview",
+        de: "Der API-Pfad, etwa /overview",
     },
     "tui.help.arg.json" => {
         en: "The request body as JSON",
@@ -1371,11 +1371,6 @@ messages! {
         en: "LosOS Repos is off on this box, so there is nothing to set up.",
         sk: "LosOS Repos je na tomto zariadení vypnutý, takže nie je čo nastaviť.",
         de: "LosOS Repos ist auf dieser Box aus, es gibt also nichts einzurichten.",
-    },
-    "tui.computer.tooOld" => {
-        en: "This box does not make passwords for other computers yet. It will after an update.",
-        sk: "Toto zariadenie zatiaľ nevytvára heslá pre iné počítače. Bude po aktualizácii.",
-        de: "Diese Box erzeugt noch keine Passwörter für andere Computer. Nach einem Update schon.",
     },
     "tui.computer.oddAnswer" => {
         en: "The box answered without a password or token. Nothing was set up.",

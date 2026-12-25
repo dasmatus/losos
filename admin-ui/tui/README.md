@@ -13,7 +13,7 @@ one sealed envelope per request. The wire contract is in
 view takes raw mode and the alternate screen (src/tui/term.rs). The
 wasm32 build is a different fact of the same crate (nix's
 `losos-tui-wasm`): the API/drive surface — the reads and command arms a
-page can drive against the box's JSON API — not the TTY. The terminal
+page can drive against the box's GraphQL API, not the TTY. The terminal
 half has no place on a browser page, so the tty-only pieces are
 `#[cfg(not(target_arch = "wasm32"))]` and the browser build answers the
 call arms with the same needsTerminal problem the desktop's non-TTY runs
@@ -41,8 +41,8 @@ it takes `LOSOS_TAG` for another release, puts the program in
 build --target=node`, so any node runs it. Beside a `losos` and its
 `SHA256SUMS`, as in CI's build, it installs that one instead.
 
-`losos self-update` and `install.mjs` also check the release's signature once
-`release-key.pem` holds a key
+`losos self-update` and `install.mjs` also check the release's signature against
+the key in `release-key.pem`
 ([how it is made](../../docs/provisioning/release-key/README.md)).
 
 `losos` keeps your keys and tokens in the desktop's keychain through
@@ -91,7 +91,8 @@ The commands:
 | `losos key import <file.asc>` | keep a secret key that can sign and has an encryption subkey |
 | `losos key import --gpg <id>` | the same, exported from gpg |
 | `losos key list`, `losos key remove <fpr>` | the keys you keep |
-| `losos call <METHOD> <path> [json]` | one request; prints the inner status and the JSON, exits 1 on 400 or more |
+| `losos graph <document> [variables]` | one GraphQL question to a box, `-` to read it from stdin; prints the data as JSON, exits 1 when the box refuses any of it |
+| `losos call <METHOD> <path> [json]` | one request, which is how an edge is called; prints the inner status and the JSON, exits 1 on 400 or more |
 | `losos edge secret list` | the edge's sealed credentials |
 | `losos edge secret set <name>` | seal a new value, typed without echo or piped on stdin |
 | `losos edge reconcile` | have the edge write its routing config again now |

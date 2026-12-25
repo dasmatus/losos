@@ -20,6 +20,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use losos_people_core::computer_name::ComputerName;
 use losos_people_core::directory::Joined;
 use losos_people_core::directory_token::{DirectoryRoute, DirectoryToken};
 
@@ -32,7 +33,7 @@ pub use losos_people_core::directory::{Computer, DirectoryError, Record};
 /// check it in their own handlers (`http::device_call`) and never pass the
 /// gate.
 pub const PEOPLE_ROUTE: &str = DirectoryRoute::People.path();
-/// Mesh CI's jobs for the computer (`crate::ci::workflow::desktop_job`):
+/// Mesh CI's jobs for the computer (`losos_ci_core::workflow::DesktopJob`):
 /// asking for one, and reporting on it.
 pub const JOBS_CLAIM_ROUTE: &str = DirectoryRoute::JobsClaim.path();
 pub const JOBS_REPORT_ROUTE: &str = DirectoryRoute::JobsReport.path();
@@ -106,9 +107,11 @@ impl Directory {
         joined_by: Option<&str>,
         now: i64,
     ) -> Result<(String, Computer), DirectoryError> {
+        // A bad name is said to be one even while the file does not read.
+        let device = ComputerName::check(device).map_err(DirectoryError::Invalid)?;
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut joined = self.read()?;
-        let answer = joined.join(device, joined_by, now, &RingCrypto)?;
+        let answer = joined.join(&device, joined_by, now, &RingCrypto)?;
         self.write(&joined)?;
         Ok(answer)
     }
@@ -124,6 +127,8 @@ impl Directory {
     /// The computer `token` belongs to, when it is one of ours. Every
     /// failure is the same `None`.
     pub fn check(&self, token: &str, now: i64) -> Option<Computer> {
+        // A misshapen token costs no read.
+        DirectoryToken::id(token)?;
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         // Every joined computer is refused until the file reads again; say
         // why, or it looks like a wrong token.

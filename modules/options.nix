@@ -209,8 +209,6 @@ in
       (rename [ "edge" "market" "directPay" ] [ "edgeGateway" "market" "directPay" ])
       (rename [ "edge" "market" "coinFeeLimit" ] [ "edgeGateway" "market" "coinFeeLimit" ])
       (rename [ "edge" "market" "currency" ] [ "edgeGateway" "market" "currency" ])
-      (rename [ "edge" "market" "backups" "enable" ] [ "edgeGateway" "market" "backups" "enable" ])
-      (rename [ "edge" "market" "storageClass" ] [ "edgeGateway" "market" "storageClass" ])
       (rename [ "edge" "market" "hardware" "enable" ] [ "edgeGateway" "market" "hardware" "enable" ])
       (rename
         [ "edge" "market" "hardware" "countries" ]
@@ -2948,7 +2946,7 @@ in
       '';
     };
 
-    # Path of the built owner's handbook (handbook/, built by nix/packages.nix
+    # Path of the built owner's handbook (handbook/, built by handbook/package.nix
     # as losos-handbook with its base set to /handbook/; wired in via
     # modules/defaults.nix). Internal, like admin.ui.
     admin.handbook = lib.mkOption {
@@ -4098,34 +4096,6 @@ in
       '';
     };
 
-    edgeGateway.market.backups.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Let a box keep its restic backups on the storage it bought. The edge
-        runs restic's REST server on the bought volume, on its own node, and
-        lets in only the box that bought it. restic on the box encrypts
-        everything before it leaves, so the volume's replicas on other boxes,
-        and the edge, hold only ciphertext.
-      '';
-    };
-
-    edgeGateway.market.storageClass = lib.mkOption {
-      # A DNS-1123 subdomain, as Kubernetes requires of the name: at most
-      # 253 characters, each dot-separated label at most 63. The registrar
-      # applies the same check to --market-storage-class.
-      type =
-        lib.types.addCheck
-          (lib.types.strMatching "[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*")
-          (s: lib.stringLength s <= 253 && lib.all (l: lib.stringLength l <= 63) (lib.splitString "." s));
-      default = "losos-mesh";
-      description = ''
-        The storage class a purchased volume is claimed from: the mesh's
-        pooled storage, which is what appliances sharing their storage
-        contribute to.
-      '';
-    };
-
     edgeGateway.market.hardware.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -4926,9 +4896,7 @@ in
       type = lib.types.nullOr lib.types.attrs;
       default = null;
       description = ''
-        Compatibility option retained from the Kubernetes mesh. The mesh now
-        runs on Docker Swarm, where storage is pooled through Hivemind and the
-        encrypted `losos-mesh` overlay; no Longhorn chart is deployed.
+        Retired with Kubernetes. Accepted and ignored.
       '';
     };
   };

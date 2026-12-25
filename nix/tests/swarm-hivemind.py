@@ -97,6 +97,47 @@ with subtest("a box whose Swarm key is gone joins again by itself"):
     # the managers clear that nameless entry after five minutes.
     until("only living entries", lambda: len(nodes_seen(alpha)) == 3)
 
+with subtest("a box whose join Docker gave up on joins again by itself"):
+    gamma.succeed("systemctl stop lososd", f"{docker} swarm leave --force")
+    until("gamma seen down", lambda: any(n["Hostname"] == "gamma" and n["Status"] != "Ready" for n in nodes_seen(alpha)))
+    # Two passes of the managers, so that their offers count one manager
+    # less: gamma then joins as a manager, the join this is about.
+    time.sleep(50)
+    # Nothing gets out, so the join outlasts Docker's 20 seconds; then the
+    # managers cannot dial back, so Docker's own go in the background fails.
+    ways = {"out": "OUTPUT -o eth1 -p tcp --dport 2377 -j DROP", "in": "INPUT -i eth1 -p tcp --dport 2377 -j DROP"}
+    gamma.succeed(*(f"iptables -I {way}" for way in ways.values()))
+    gamma.succeed("systemctl start lososd")
+    gamma.wait_until_succeeds("journalctl -u lososd | grep -q 'Timeout was reached before node joined'", 300)
+    gamma.succeed(f"iptables -D {ways['out']}")
+    gamma.wait_until_succeeds(f"{docker} info --format '{{{{.Swarm.LocalNodeState}}}}' | grep -qx error", 300)
+    gamma.succeed(f"iptables -D {ways['in']}")
+    gamma.wait_until_succeeds("journalctl -u lososd | grep -q 'not in the Swarm yet, Docker says error'", 300)
+    gamma.wait_until_succeeds("journalctl -u lososd | grep -q 'Docker gave up on the join; joining again'", 600)
+    until("three managers again", lambda: formed() and len(nodes_seen(alpha)) == 3)
+
+with subtest("a box whose Docker hangs while it leaves its Swarm comes back by itself"):
+    # Docker can hang when a network is read while it leaves (leave.rs); ask
+    # all the time, so that it is likely to. Hung or not, gamma ends up in.
+    restarts = "journalctl -u lososd -o cat | grep -c 'restarting docker-mesh'"
+    before = gamma.execute(restarts)[1].strip()
+    mesh = gamma.succeed(f"{docker} network inspect losos-mesh --format '{{{{.Id}}}}'").strip()
+    asks = f"http://docker/networks/{mesh}?ask=[1-1000000]"
+    gamma.succeed(
+        "for n in 1 2 3 4; do systemd-run --quiet --unit=ask-$n"
+        f" $(command -v curl) -s -o /dev/null --unix-socket /run/losos-docker/mesh/docker.sock '{asks}'; done"
+    )
+    token = "$(systemd-creds decrypt --name=admin-token /etc/credstore.encrypted/admin-token -)"
+    print(gamma.execute(
+        f"curl -sS --max-time 180 -X POST -H \"Authorization: Bearer {token}\""
+        " http://127.0.0.1:8082/api/swarm/leave"
+    )[1])
+    gamma.execute("systemctl stop 'ask-*'")
+    print("hung:", gamma.execute(restarts)[1].strip() != before)
+    gamma.wait_until_succeeds(f"{docker} info --format '{{{{.Swarm.ControlAvailable}}}}' | grep -qx true", 900)
+    # The entry it left counts as a manager until it is cleared.
+    until("three managers again", lambda: formed() and len(nodes_seen(alpha)) == 3)
+
 with subtest("a box switched off: the Swarm moves its task and keeps answering"):
     task = alpha.succeed(f"{docker} service ps web -f desired-state=running --format '{{{{.Node}}}}'").strip()
     victim = next(n for n in boxes if n.name == task)

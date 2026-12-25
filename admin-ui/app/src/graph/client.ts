@@ -1,6 +1,6 @@
 /* Asks a GraphQL endpoint for one root field. How a request travels, and
- * what a refusal becomes, is the area's own (`repos.ts`):
- * they sign people in and out in different ways. */
+ * what a refusal becomes, is the area's own (`box.ts` and its like): they
+ * sign people in and out in different ways. */
 
 /** One refused field, as the endpoint answers it. */
 export interface GraphError {

@@ -1,63 +1,47 @@
-//! The request one of the box's listed tools makes, and its sending.
+//! The GraphQL request a call of a tool makes.
 
-use std::process::Command;
-
+use losos_ctl::agents::Catalogue;
+use losos_ctl::patience::Patience;
 use serde_json::{Map, Value};
 
 /// One request a tool's arguments make.
+#[derive(Debug)]
 pub(crate) struct Request {
-    pub(crate) method: String,
-    pub(crate) path: String,
-    pub(crate) body: Option<String>,
+    pub(crate) document: String,
+    /// The arguments without `confirm`.
+    pub(crate) variables: Value,
+    /// The tool's own name, once the person agreed to a destructive call.
     pub(crate) confirm: Option<String>,
+    /// How long the box itself waits for the answer.
+    pub(crate) patience: Patience,
 }
 
 impl Request {
-    /// The request `args` make for `tool`, or what is wrong with them.
+    /// Whether a second try could do the thing twice.
+    pub(crate) fn writes(&self) -> bool {
+        self.document.starts_with("mutation")
+    }
+
+    /// The request `args` make for `tool`, one the box listed.
     /// # Errors
-    /// What is wrong, as a sentence for the agent.
+    /// What is wrong with them, as a sentence for the agent.
     pub(crate) fn of(tool: &Value, args: &Value) -> Result<Request, String> {
-        let name = tool["name"].as_str().unwrap_or("");
-        let meta = &tool["_meta"];
-        let empty = Map::new();
-        let given = match args {
-            Value::Object(map) => map,
-            Value::Null => &empty,
+        let mut given = match args {
+            Value::Object(map) => map.clone(),
+            Value::Null => Map::new(),
             _ => return Err("the arguments are not an object".into()),
         };
-        Request::known(tool, given)?;
-        let mut path = meta["losos/path"]
-            .as_str()
-            .ok_or("the listing has no route")?
-            .to_string();
-        for param in Request::params(&path) {
-            let value = given.get(&param).and_then(Value::as_str);
-            let value = value.ok_or(format!("{name} needs {param}"))?;
-            path = path.replace(&format!("{{{param}}}"), Request::segment(&param, value)?);
-        }
-        let query: Vec<String> = meta["losos/query"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .filter_map(|key| {
-                Some(format!(
-                    "{key}={}",
-                    crate::url_encode(&Request::text(given.get(key)?)?)
-                ))
-            })
-            .collect();
-        if !query.is_empty() {
-            path = format!("{path}?{}", query.join("&"));
-        }
+        Request::known(tool, &given)?;
+        let meta = &tool["_meta"];
+        let document = meta["losos/document"].as_str();
+        let destructive = meta["losos/kind"] == "destructive";
+        let name = tool["name"].as_str().unwrap_or("");
+        let said = given.shift_remove("confirm");
         Ok(Request {
-            method: meta["losos/method"]
-                .as_str()
-                .ok_or("the listing has no method")?
-                .to_string(),
-            path,
-            body: Request::body(given.get("body"), meta["losos/rawBody"] == true)?,
-            confirm: Request::confirm(name, meta["losos/kind"] == "destructive", given)?,
+            document: document.ok_or("the listing has no document")?.to_string(),
+            variables: given.into(),
+            confirm: Request::confirm(name, destructive, said.as_ref())?,
+            patience: Request::patience(name),
         })
     }
 
@@ -81,100 +65,29 @@ impl Request {
         }
     }
 
-    fn params(path: &str) -> Vec<String> {
-        path.split('/')
-            .filter_map(|part| part.strip_prefix('{')?.strip_suffix('}'))
-            .map(str::to_string)
-            .collect()
+    /// The patience of the box with the route of the tool called `name`.
+    fn patience(name: &str) -> Patience {
+        let catalogue = Catalogue::bare();
+        let tool = catalogue.named(name);
+        tool.map_or(Patience::Usual, |tool| Patience::of(&tool.path))
     }
 
-    /// One path segment: nothing that could step out of it.
-    fn segment<'v>(param: &str, value: &'v str) -> Result<&'v str, String> {
-        let fits = (1..=255).contains(&value.len())
-            && value != "."
-            && value != ".."
-            && value
-                .chars()
-                .all(|ch| ch.is_ascii_alphanumeric() || "-_.@:+~".contains(ch));
-        fits.then_some(value)
-            .ok_or(format!("{param} is not one path segment"))
-    }
-
-    fn text(value: &Value) -> Option<String> {
-        match value {
-            Value::String(text) => Some(text.trim().to_string()).filter(|t| !t.is_empty()),
-            Value::Number(number) => Some(number.to_string()),
-            Value::Bool(on) => Some(on.to_string()),
-            _ => None,
-        }
-    }
-
-    fn body(given: Option<&Value>, raw: bool) -> Result<Option<String>, String> {
-        match (given, raw) {
-            (None | Some(Value::Null), _) => Ok(None),
-            (Some(Value::String(text)), true) => Ok(Some(text.clone())),
-            (Some(_), true) => Err("body is the text to send, as a string".into()),
-            (Some(json @ (Value::Object(_) | Value::Array(_))), false) => {
-                Ok(Some(json.to_string()))
-            }
-            (Some(_), false) => Err("body is a JSON object".into()),
-        }
-    }
-
-    fn confirm(
+    /// The name a destructive tool's call was confirmed with.
+    /// # Errors
+    /// When it was not, in words for the agent.
+    pub(crate) fn confirm(
         name: &str,
         destructive: bool,
-        given: &Map<String, Value>,
+        said: Option<&Value>,
     ) -> Result<Option<String>, String> {
         if !destructive {
             return Ok(None);
         }
-        match given.get("confirm").and_then(Value::as_str) {
+        match said.and_then(Value::as_str) {
             Some(said) if said == name => Ok(Some(name.to_string())),
             _ => Err(format!(
                 "{name} cannot be undone: ask the person first, then pass confirm: \"{name}\""
             )),
         }
-    }
-
-    /// Sends it to lososd: the status code and the answer, JSON or text.
-    pub(crate) fn send(&self, token: &str) -> Result<(u16, Value), String> {
-        if token.is_empty() {
-            return Err("run losos-mcp with LOSOS_MCP_TOKEN".into());
-        }
-        let mut call = Command::new("curl");
-        call.args([
-            "-sS",
-            "--max-time",
-            "30",
-            "-w",
-            "\n%{http_code}",
-            "-X",
-            &self.method,
-        ])
-        .args(["-H", &format!("Authorization: Bearer {token}")]);
-        if let Some(said) = &self.confirm {
-            call.args(["-H", &format!("X-Losos-Confirm: {said}")]);
-        }
-        if let Some(body) = &self.body {
-            call.args([
-                "-H",
-                "Content-Type: application/json",
-                "--data-binary",
-                body,
-            ]);
-        }
-        let out = call
-            .arg(format!("{}{}", crate::HOST, self.path))
-            .output()
-            .map_err(|why| format!("the box did not answer: {why}"))?;
-        let text = String::from_utf8_lossy(&out.stdout);
-        let (body, code) = text.rsplit_once('\n').unwrap_or(("", &text));
-        let code = code
-            .trim()
-            .parse()
-            .map_err(|_| "the box did not answer".to_string())?;
-        let answer = serde_json::from_str(body).unwrap_or_else(|_| Value::String(body.to_string()));
-        Ok((code, answer))
     }
 }

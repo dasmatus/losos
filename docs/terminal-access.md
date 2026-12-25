@@ -90,12 +90,20 @@ The message's literal data is UTF-8 JSON:
   "host": "<host key fingerprint>",
   "token": "losos_pat_…",
   "method": "GET",
-  "path": "/api/state",
+  "path": "/api/graphql?query=%7B+boxState+%7B+mode+%7D+%7D",
   "ts": 1760000000,
   "nonce": "<32 hex>",
   "body": null
 }
 ```
+
+Inside an envelope, a box is asked at `/api/graphql`, its GraphQL API (`backend/graphql/`). A
+question that only reads goes as a GET with `query` and `variables` in the
+query string, because a `read` token may make no other call, and GET runs no
+mutation. A mutation is a POST with `{"query", "variables"}` as the `body`.
+The answer is `{"data", "errors"?}`; an error carries the refusal's sentence,
+and in `extensions` the status and flags the box gave. An edge has no such
+API and is called at its own paths (docs/edge-terminal.md).
 
 The server, in this order:
 
@@ -116,7 +124,7 @@ The server, in this order:
    no owner, made before tokens carried one or made with the spare key, acts
    as an administrator. A token whose owner is no longer on the box gets
    401. A `body` that is a JSON string goes as raw `text/plain`, which is
-   how `/api/apply` takes its Nix; any other body goes as JSON.
+   how a route that takes text gets it; any other body goes as JSON.
 
 Failures in steps 1 to 5 answer plain JSON, `{"error": "…"}`, with the
 status above, because the server cannot yet encrypt to anyone it trusts.
@@ -231,13 +239,13 @@ client `losos-tui` (`modules/identity.nix`), the same flow as the companion:
 3. The client polls `POST /auth/api/oidc/token` and stores the access token
    (an hour) and the refresh token (30 days, rotated on every refresh) in
    the host record. Nothing else keeps them.
-4. Each call is `Authorization: Bearer <access token>` to the box's own URL,
-   over that certificate. nginx lets the Bearer header through, and lososd
+4. Each call is `Authorization: Bearer <access token>` to `/api/graphql` at
+   the box's own URL, over that certificate. nginx lets the Bearer header through, and lososd
    introspects it (`backend/src/companion.rs`). A live token issued to
    `losos-tui` is the person it names, as `Principal::Person`, so
    `backend/sections.json` applies: an administrator, a member's sections, a
    guest, a muted person and a person a rule holds are all the same as in
-   the admin pages. `GET /api/me` is how the client learns the name, the
+   the admin pages. `whoami` is how the client learns the name, the
    role and which panes to show.
 5. An access token within a minute of `expiresAt`, or a 401, is refreshed
    once under a lock file, after reading the keychain again. A failed
@@ -321,8 +329,8 @@ unit, a launch agent or a value of the Windows Run key.
 The app uses the same code. On Linux it runs `losos sync background on`. On
 Windows and macOS it registers itself with `--sync <url>`, and on a phone it
 syncs in its own process, on Android under a foreground service. There it asks
-`POST /api/devices/backups` with its window's session for an app password and
-keeps it in the Credential Manager, the Keychain, or on Android in the app's
+`deviceBackups` with its window's session for an app password and keeps it
+in the Credential Manager, the Keychain, or on Android in the app's
 private files. On Windows the folder is a sync root of the Cloud Files API while it is
 watched (`sync/explorer/`): files are whole by default, one that is freed is
 fetched again when it is opened, in the version the record names, and the
@@ -352,11 +360,15 @@ token (30 days from its last use, rotated at every refresh). Both go into
 the `companion` keychain item and nowhere else; no AI tool's settings hold
 them.
 
-`losos mcp` fetches the box's tool list from `GET /api/agents/tools` (one
-entry per API route in `backend/agents.json`, cached in the companion's
-folder for offline boxes). It sends each call directly to the box's API
-with `Authorization: Bearer <access token>` over the pinned TLS certificate,
-with no envelope.
+`losos mcp` fetches the box's tool list from the GraphQL field `agentTools`
+(one entry per API route in `backend/agents.json`, cached in the companion's
+folder for offline boxes). A tool is the field with its name in camelCase
+(`mail_send` is `mailSend`), and its listing carries the whole GraphQL
+document as `losos/document` in `_meta`, beside `losos/kind` and
+`losos/secure`. The tool's arguments are the document's variables, a JSON
+body among them as `input`; `confirm` is not one of them. Each call goes
+directly to the box's `POST /api/graphql` with `Authorization: Bearer
+<access token>` over the pinned TLS certificate, with no envelope.
 
 nginx passes Bearer requests through its authz location. For any token
 other than the spare key, lososd accepts it only from loopback, under LosOS
@@ -399,10 +411,15 @@ the computer's own with the person's LosOS Login session, the one `losos
 login` made. No password is asked: LosOS Login asked for it, the second
 factor and consent at sign-in.
 
-```text
-POST /api/devices/backups  {"device", "only": "cloud"|"repos"}
-  -> {"cloud": {"user", "appPassword", "path"}|null,
-      "repos": {"user", "token", "path"}|null, "reposOff"?, "problems"?}
+```graphql
+mutation($input: DeviceBackupsInput!) {   # {"device", "only": "cloud"|"repos"}
+  deviceBackups(input: $input) {
+    cloud { user appPassword path }
+    repos { user token path }
+    reposOff
+    problems
+  }
+}
 ```
 
 The credentials are the person's own, in their own accounts (the owner's
@@ -411,12 +428,12 @@ token named `LosOS on <device>` from an earlier setup is replaced, so
 setting up the same computer twice leaves one token. Its scopes are
 `write:repository` and `read:user`. `reposOff` means the box runs no LosOS
 Repos; 503 means the app cannot be asked yet; 403 with `locked` means LosOS
-Login holds the account until its rules are met. A box older than this
-route answers 404, and the client says it needs an update.
+Login holds the account until its rules are met. A box from before the
+GraphQL API answers 404, and the client says it needs an update.
 
-LosOS Desktop's backups ask the same route for both at once, without
-`only`, through LosOS Login's device code sign-in as the client
-`losos-backups`. A `losos-backups` token lasts ten minutes, has no refresh
+LosOS Desktop's backups ask `POST /api/devices/backups`, the route behind
+that field, for both at once, without `only`, through LosOS Login's device
+code sign-in as the client `losos-backups`. A `losos-backups` token lasts ten minutes, has no refresh
 token and reaches this route alone.
 
 The older routes, which take the owner's password, stay for other callers:

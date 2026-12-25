@@ -24,14 +24,16 @@ use serde_json::{json, Value};
 use super::form::{Form, Rebuild, SettingValue, Settings};
 use super::model::{Confirm, ConfirmSpec, Control, EditTarget, Job, Line, PaneModel, Tone};
 use super::panes::{self, Ctx, Local, PaneId};
-use super::resources::{Resource, Resources};
+use super::resources::{Read, Resource, Resources};
 use crate::computer::{Computer, Service};
 use crate::envelope::Transport;
+use crate::graph::Ask;
 use crate::i18n::t;
 use crate::tr;
 use crate::vault::{host_name, HostKind, HostRecord};
 
 mod job;
+mod settings;
 
 /// A key, as the shell handles it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,10 +94,8 @@ pub struct Notice {
 const NOTICE_FOR: Duration = Duration::from_secs(8);
 const POLL_EVERY: Duration = Duration::from_secs(2);
 
-type Fetch = Result<Value, (String, Option<u16>)>;
-
 pub enum Msg {
-    Fetched(String, Fetch),
+    Fetched(Read, Resource),
     Settings {
         result: Result<(Settings, Value), String>,
         /// The first load also asks whether a rebuild is running.
@@ -105,7 +105,7 @@ pub enum Msg {
     Applied(Result<String, String>),
     Done {
         said: Result<Option<String>, String>,
-        reload: Vec<&'static str>,
+        reload: Vec<Read>,
     },
     /// A setup of this computer finished; the pane's state, read again.
     Computer {
@@ -137,7 +137,7 @@ pub struct App {
     pub(crate) laid: (Vec<Line>, usize),
     pub(crate) body_rows: usize,
     next_poll: Option<Instant>,
-    /// While Mesh is open, GET /api/edge again on this cadence so a
+    /// While Mesh is open, ask for the edge again on this cadence so a
     /// gateway appearing or vanishing shows without a reload. The
     /// envelope is request-response, so this is polling, not SSE.
     next_edge: Option<Instant>,
@@ -147,7 +147,7 @@ pub struct App {
     /// The computer this runs on, when the screen may set it up.
     computer: Option<Computer>,
     pub local: Local,
-    /// Who `LosOS` Login says is signed in, once `/api/me` has said.
+    /// Who `LosOS` Login says is signed in, once the box has said.
     pub who: Option<String>,
 }
 
@@ -192,10 +192,10 @@ impl App {
     pub fn boot(&mut self) {
         if self.is_box() {
             self.load_settings(true);
-            self.want(&["/api/health", "/api/status"]);
+            self.want(&[Read::Health, Read::Box(Ask::BoxStatus)]);
         } else {
-            // The header's status comes from /overview, whichever pane opens.
-            self.want(&["/overview"]);
+            // The header's status comes from the overview, whichever pane opens.
+            self.want(&[Read::EdgeOverview]);
         }
         self.want(self.pane.needs());
     }
@@ -261,59 +261,23 @@ impl App {
         });
     }
 
-    fn fetch(&mut self, path: String) {
-        self.res.mark_asked(&path);
-        self.spawn(move |t| {
-            let result = t
-                .request("GET", &path, Value::Null)
-                .map_err(|p| (p.message, None))
-                .and_then(|a| {
-                    if a.ok() {
-                        Ok(a.body)
-                    } else {
-                        Err((a.error_text(), Some(a.status)))
-                    }
-                });
-            Msg::Fetched(path, result)
-        });
+    fn fetch(&mut self, read: Read) {
+        self.res.mark_asked(read);
+        self.spawn(move |transport| Msg::Fetched(read, read.fetch(transport)));
     }
 
-    /// Fetch every path not yet fetched.
-    pub fn want(&mut self, paths: &[&str]) {
-        for path in self.res.take_unasked(paths) {
-            self.fetch(path);
+    /// Fetch every read not yet fetched.
+    pub fn want(&mut self, reads: &[Read]) {
+        for read in self.res.take_unasked(reads) {
+            self.fetch(read);
         }
     }
 
     /// Fetch these again.
-    pub fn reload(&mut self, paths: &[&str]) {
-        for path in paths {
-            self.fetch((*path).to_string());
+    pub fn reload(&mut self, reads: &[Read]) {
+        for read in reads {
+            self.fetch(*read);
         }
-    }
-
-    fn load_settings(&mut self, first: bool) {
-        self.spawn(move |t| {
-            let result = t
-                .get("/api/settings")
-                .map_err(|p| p.message)
-                .and_then(|v| serde_json::from_value::<Settings>(v).map_err(|e| e.to_string()))
-                .map(|settings| {
-                    let options = t
-                        .get("/api/options")
-                        .ok()
-                        .filter(|o| o["options"].is_array() && o["stray"].is_array())
-                        .unwrap_or_else(|| {
-                            json!({"available": false, "version": 0, "options": [], "stray": []})
-                        });
-                    (settings, options)
-                });
-            let first_status = first.then(|| t.get("/api/status").ok());
-            Msg::Settings {
-                result,
-                first_status,
-            }
-        });
     }
 
     fn poll_later(&mut self) {
@@ -352,11 +316,11 @@ impl App {
         }
         if self.next_poll.is_some_and(|at| now >= at) {
             self.next_poll = None;
-            self.spawn(|t| Msg::Status(t.get("/api/status").ok()));
+            self.spawn(|t| Msg::Status(t.query(Ask::BoxStatus).ok()));
         }
         if self.pane == PaneId::Mesh && self.next_edge.is_some_and(|at| now >= at) {
             self.next_edge = Some(now + POLL_EVERY);
-            self.reload(&["/api/edge"]);
+            self.reload(&[Read::Box(Ask::EdgeStatus)]);
         }
     }
 
@@ -373,13 +337,7 @@ impl App {
 
     fn handle(&mut self, msg: Msg) {
         match msg {
-            Msg::Fetched(path, result) => {
-                let resource = match result {
-                    Ok(v) => Resource::Ok(v),
-                    Err((message, status)) => Resource::Error { message, status },
-                };
-                self.res.put(path, resource);
-            }
+            Msg::Fetched(read, resource) => self.res.put(read, resource),
             Msg::Settings {
                 result,
                 first_status,
@@ -524,12 +482,12 @@ impl App {
         if let Some(r) = &self.form.rebuild {
             return (r.title.clone(), Tone::Accent);
         }
-        let path = if self.is_box() {
-            "/api/health"
+        let read = if self.is_box() {
+            Read::Health
         } else {
-            "/overview"
+            Read::EdgeOverview
         };
-        match self.res.get(path) {
+        match self.res.get(read) {
             Resource::Loading => (t("home.header.checking"), Tone::Muted),
             Resource::Ok(v) if !self.is_box() || v["ok"] == Value::Bool(true) => {
                 (t("home.header.answering"), Tone::Ok)
@@ -608,7 +566,7 @@ impl App {
         });
         self.spawn(move |t| {
             Msg::Applied(
-                t.post("/api/apply", Value::String(body))
+                t.mutate(Ask::SettingsApply, json!({ "text": body }))
                     .map(|ack| ack["job"].as_str().unwrap_or_default().to_string())
                     .map_err(|p| p.message),
             )
@@ -786,14 +744,14 @@ impl App {
                 return;
             }
             Key::Char('r') => {
-                let mut paths: Vec<&str> = if self.is_box() {
-                    vec!["/api/health", "/api/status"]
+                let mut reads: Vec<Read> = if self.is_box() {
+                    vec![Read::Health, Read::Box(Ask::BoxStatus)]
                 } else {
                     vec![]
                 };
-                paths.extend(self.pane.needs());
-                paths.dedup();
-                self.reload(&paths);
+                reads.extend(self.pane.needs());
+                reads.dedup();
+                self.reload(&reads);
                 if self.is_box() {
                     self.load_settings(false);
                 }

@@ -88,10 +88,16 @@ ui.overrideAttrs (old: {
       LOSOS_PASSWORD_RULE_CASES = "${../../backend/password-rules.json}";
       # The GraphQL schemas, as tests/graph.unit.ts and the harness read them
       # (scripts/graph/areas.ts): a new area's folder is added here too.
-      LOSOS_GRAPHQL_ROOT = "${lib.fileset.toSource {
-        root = ../..;
-        fileset = ../../backend/src/forge/graph/schema;
-      }}";
+      LOSOS_GRAPHQL_ROOT = "${
+        lib.fileset.toSource {
+          root = ../..;
+          fileset = lib.fileset.unions [
+            ../../backend/graphql
+            ../../backend/src/forge/graph/schema
+            ../../backend/src/forum/graph
+          ];
+        }
+      }";
     }
     // lib.optionalAttrs (optionsJson != null) {
       LOSOS_OPTIONS_JSON = optionsJson;

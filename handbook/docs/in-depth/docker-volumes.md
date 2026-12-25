@@ -81,10 +81,12 @@ when a majority has, `stalled` when writes are waiting.
 
 ## Seeing the storage {#combined-storage}
 
-The **Storage** page shows **Combined storage** once a box in the mesh is
-paired with another. There is nothing to set up. It adds up the storage of
-this box and the boxes it is paired with, asks each of them again every few
-seconds, and lists what every box adds and every volume with its copies.
+The **Storage** page shows administrators **Combined storage** once a box in
+the mesh is paired with another. There is nothing to set up. It adds up the
+storage of this box and the boxes it is paired with, asks each of them again
+every 15 seconds, and lists what every box adds and every volume with its
+copies. A volume with copies on boxes this one is not paired with is listed
+only if this box has a copy too.
 
 ![Combined storage on the Storage page: the total of three boxes as one bar, room for new data in 3 copies, a row for each box, and a volume with 3 of 3 copies.](../img/mesh-storage.png)
 
@@ -92,15 +94,16 @@ seconds, and lists what every box adds and every volume with its copies.
 because every piece of data is kept on several boxes. With three copies on
 three boxes, the box with the least free space decides. If one of the three
 does not answer, there is no room until it is back: a new volume could not
-have its three copies. The volumes that are already there go on working.
-A box that is not paired with all the others adds no room, because one volume
-cannot be on both sides.
+have its three copies. Volumes that already have three copies go on working.
+Of two boxes that are not paired with each other, only the one with more free
+space adds room, because one volume cannot be on both. A new volume always has
+a copy on the box it is made on, even if that box does not share its storage.
 
 A volume shows how many of its copies have everything that was saved. An
 administrator can read the same figures from the field `hiveStorage` of
 [the box's API](../reference/api.md).
 Each box counts the boxes it is paired with, so all of them give the same
-answer when each is paired with all the others.
+answer when each is paired with all the others and shares its storage.
 
 ## Updating a service
 

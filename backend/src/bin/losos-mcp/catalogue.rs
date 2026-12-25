@@ -1,11 +1,15 @@
-//! The rest of the box's API as tools: what `GET /api/agents/tools` lists
-//! for the token's person, beyond the hand-made tools of this server. The
+//! The rest of the box's API as tools: what its `agentTools` field lists for
+//! the token's person, beyond the hand-made tools of this server. The
 //! box decides what is listed and checks every call again, so a write or a
 //! destructive call passes only where the person's grants allow it.
 
+use losos_ctl::agents;
 use serde_json::{json, Value};
 
+use crate::envelope::Envelope;
+use crate::graph::Graph;
 use crate::request::Request;
+use crate::trouble::Trouble;
 
 /// The tools the box listed for this token.
 pub(crate) struct Listed {
@@ -13,12 +17,15 @@ pub(crate) struct Listed {
 }
 
 impl Listed {
-    /// Asks the box; a box that does not answer lists nothing.
-    pub(crate) fn fetch(token: &str) -> Listed {
-        let tools = crate::ask("/api/agents/tools", "GET", None, token.trim())
-            .ok()
-            .and_then(|answer| answer.get("tools").and_then(Value::as_array).cloned());
-        Listed::of_tools(tools.unwrap_or_default())
+    /// Asks the box.
+    /// # Errors
+    /// Why it did not list any.
+    pub(crate) fn fetch(graph: &Graph) -> Result<Listed, Trouble> {
+        let mut answer = graph.briefly("agentTools")?;
+        match answer["tools"].take() {
+            Value::Array(tools) => Ok(Listed::of_tools(tools)),
+            _ => Err(Trouble::Unreached("the box listed no tools".into())),
+        }
     }
 
     /// The listing as the box sent it.
@@ -36,30 +43,45 @@ impl Listed {
     }
 
     /// The listed tool of that name.
-    pub(crate) fn named(&self, name: &str) -> Option<&Value> {
-        self.tools.iter().find(|tool| tool["name"] == name)
+    /// # Errors
+    /// Whether there is none, or none for this token.
+    pub(crate) fn named(&self, name: &str) -> Result<&Value, String> {
+        let listed = self.tools.iter().find(|tool| tool["name"] == name);
+        listed.ok_or_else(|| match agents::Catalogue::bare().named(name) {
+            Some(_) => format!(
+                "the box does not offer {name} to this token; AI tools get more with \
+                 losos agents grant"
+            ),
+            None => format!("no such tool: {name}"),
+        })
     }
 
     /// Calls `tool` and wraps its answer in this server's envelope.
     /// # Errors
     /// What is wrong with `args`, or that the box did not answer.
-    pub(crate) fn call(tool: &Value, args: &Value, token: &str) -> Result<Value, String> {
+    pub(crate) fn call(tool: &Value, args: &Value, graph: &Graph) -> Result<Value, String> {
         let request = Request::of(tool, args)?;
-        let route = format!("{} {}", request.method, request.path);
-        let (code, answer) = request.send(token.trim())?;
-        let fine = (200..300).contains(&code);
-        let status = match (fine, request.method.as_str()) {
-            (false, _) => "failed",
-            (true, "GET") => "read",
-            (true, _) => "written",
+        let field = agents::Tool::field(tool["name"].as_str().unwrap_or(""));
+        let mut validation = json!({ "tool": tool["name"], "route": field, "options": args });
+        let answer = match graph.document(&request) {
+            Ok(answer) => {
+                let reads = tool["_meta"]["losos/kind"] == "read";
+                validation["status"] = json!(if reads { "read" } else { "written" });
+                validation["code"] = json!(200);
+                validation["digest"] = json!(Envelope::digest(&answer));
+                validation["document"] = answer.clone();
+                validation["matched"] = json!(true);
+                answer
+            }
+            Err(Trouble::Unreached(why)) => return Err(why),
+            Err(Trouble::Refused { code, answer }) => {
+                validation["status"] = json!("failed");
+                validation["code"] = json!(code);
+                validation["matched"] = json!(false);
+                validation["error"] = json!(Trouble::words(code, &answer));
+                answer
+            }
         };
-        Ok(json!({
-            "answer": answer,
-            "validation": {
-                "tool": tool["name"], "route": route, "options": args, "status": status,
-                "code": code, "document": answer, "digest": crate::digest(&answer),
-                "matched": fine,
-            },
-        }))
+        Ok(json!({ "answer": answer, "validation": validation }))
     }
 }

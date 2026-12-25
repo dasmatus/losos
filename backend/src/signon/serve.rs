@@ -10,6 +10,7 @@ use super::oauth::store::Grants;
 use super::oauth::Oauth;
 use super::page::{Assets, SignInPage};
 use super::service::Service;
+use super::sql::RqliteAt;
 use super::store::Store;
 use crate::people::People;
 use actix_web::{web, App, HttpServer};
@@ -30,7 +31,7 @@ pub struct Serve {
     pub listen: Listen,
     pub people: PathBuf,
     pub sessions: Option<PathBuf>,
-    pub rqlite: Option<String>,
+    pub rqlite: Option<RqliteAt>,
     pub factor_key: Option<PathBuf>,
     pub assets: Assets,
     /// The OAuth clients file and, without rqlite, the grants file.
@@ -64,8 +65,8 @@ impl Sweep {
 
 impl Serve {
     fn service(&self) -> anyhow::Result<web::Data<Service>> {
-        let store = if let Some(url) = &self.rqlite {
-            Store::rqlite(url)?
+        let store = if let Some(access) = &self.rqlite {
+            Store::rqlite(access)?
         } else {
             let sessions = self
                 .sessions
@@ -84,8 +85,8 @@ impl Serve {
         let Some(clients) = &self.oauth_clients else {
             return Ok(None);
         };
-        let grants = if let Some(url) = &self.rqlite {
-            Grants::rqlite(url)?
+        let grants = if let Some(access) = &self.rqlite {
+            Grants::rqlite(access)?
         } else {
             let grants = self
                 .grants

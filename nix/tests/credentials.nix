@@ -446,7 +446,7 @@ pkgs.testers.nixosTest {
 
     BOX_MADE = (
         "admin-token",
-        "login-factor-key",
+        "login-factor-key", "rqlite-password", "rqlite-tls-key",
         "authelia-storage",
         "oidc-lososd",
     )
@@ -584,7 +584,7 @@ pkgs.testers.nixosTest {
         with subtest("LosOS Login reads its keys, and only it can"):
             d = "/run/credentials/losos-login.service"
             FACTOR = decrypt(box, "login-factor-key")
-            assert re.fullmatch(r"[0-9a-f]{64}", FACTOR), FACTOR
+            assert re.fullmatch(r"[0-9a-f]{128}", FACTOR), FACTOR
             assert box.succeed(f"cat {d}/login-factor-key") == FACTOR
             assert box.succeed(f"cat {d}/oidc-lososd-digest") == box.succeed(f"cat {DIGEST}")
             # The old storage key is only for the one-time import.
@@ -631,7 +631,7 @@ pkgs.testers.nixosTest {
             assert code == 200 and NEW_SECRET not in text, (code, text)
 
         with subtest("the ones a new value would break are refused"):
-            for n in ("admin-token", "login-factor-key", "authelia-storage", "oidc-lososd", "backup-bucket"):
+            for n in BOX_MADE + ("backup-bucket",):
                 code, text = api("POST", f"/api/credentials/{n}/rotate", cookie)
                 assert code == 409, (n, code, text)
             assert decrypt(box, "admin-token") == TOKEN

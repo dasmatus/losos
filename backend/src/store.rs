@@ -26,10 +26,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::losos::Losos;
 
+mod built_in;
 mod catalogue;
 mod connection;
 mod curated_mcps;
 mod curated_services;
+mod installed_list;
 mod launch;
 mod run_as;
 mod services;
@@ -37,6 +39,7 @@ mod shelf;
 mod shelves;
 pub mod templates;
 mod wire;
+pub use built_in::BuiltIn;
 pub use catalogue::Catalogue;
 pub use connection::GateFile;
 use curated_mcps::CuratedMcp;
@@ -510,44 +513,6 @@ fn expired(when: &str, now_secs: u64) -> bool {
 
 // ── Tools LosOS already implements ─────────────────────────────────────────
 
-/// The 19 tools of `backend/src/bin/losos-mcp.rs`. An external MCP server
-/// with one of these names duplicates a tool this box already has.
-pub const LOSOS_MCP_TOOL_NAMES: &[&str] = &[
-    "box_status",
-    "me",
-    "cloud_search",
-    "cloud_files",
-    "repos_list",
-    "repos_search",
-    "mail_mailboxes",
-    "mail_search",
-    "tag_view",
-    "tag_ask",
-    "statistics",
-    "apps_list",
-    "logs_recent",
-    "problems_list",
-    "tag_area",
-    "tag_assistant",
-    "tag_skill",
-    "tag_clearance",
-    "tag_stop",
-];
-
-/// The 10 companion tools of `admin-ui/tui/src/agents/mcp.rs`.
-pub const COMPANION_MCP_TOOL_NAMES: &[&str] = &[
-    "whoami",
-    "box_status",
-    "cloud_list_folder",
-    "cloud_find_files",
-    "cloud_search_text",
-    "git_list_repositories",
-    "git_search_code",
-    "mail_list_folders",
-    "mail_search",
-    "mail_read",
-];
-
 /// Case and punctuation-insensitive, so a catalog entry called `Box Status`
 /// or `git.repos` is recognised as already implemented too.
 #[must_use]
@@ -564,11 +529,8 @@ pub fn tool_name(name: &str) -> String {
 }
 
 pub(crate) fn implemented_tool_names() -> BTreeSet<String> {
-    LOSOS_MCP_TOOL_NAMES
-        .iter()
-        .chain(COMPANION_MCP_TOOL_NAMES)
-        .map(|n| tool_name(n))
-        .collect()
+    let own = BuiltIn::losos_mcp().iter().chain(BuiltIn::companion());
+    own.map(|name| tool_name(name)).collect()
 }
 
 fn implemented_skill_names() -> BTreeSet<String> {
@@ -1320,20 +1282,6 @@ pub(crate) fn cmd_remove_as<L: Losos + ?Sized>(
     l.save_store(&state)?;
     l.remove_installed(&id)?;
     Ok(StoreRemoval { id, deleted: true })
-}
-
-/// `GET /api/store/installed` for the person whose LosOS Cloud is
-/// `viewer`: the box's items and that person's own templates.
-pub(crate) fn installed<L: Losos + ?Sized>(
-    l: &mut L,
-    viewer: &str,
-) -> anyhow::Result<StoreInstalledList> {
-    let mut items = l.load_store()?.installed;
-    items.retain(|r| r.seen_by(viewer));
-    Ok(StoreInstalledList {
-        total: items.len(),
-        items,
-    })
 }
 
 fn signature(token: &str, item: &StoreItem, expires_at: &str) -> String {

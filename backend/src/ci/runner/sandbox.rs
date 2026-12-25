@@ -3,8 +3,9 @@
 //! the `shared` user. [`Host`] runs the steps as plain processes in the
 //! job's directory, for the tests and for a box without Podman.
 
+pub use losos_ci_core::runner::sandbox::{Exec, Exit, Inside, Limits};
+
 use anyhow::Context;
-use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -38,31 +39,6 @@ impl Dirs {
         }
         Ok(d)
     }
-}
-
-/// The same directories as the steps see them.
-#[derive(Debug, Clone)]
-pub struct Inside {
-    pub workspace: String,
-    pub temp: String,
-    pub actions: String,
-    pub home: String,
-}
-
-/// How a process ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Exit {
-    Code(i32),
-    TimedOut,
-    Stopped,
-}
-
-/// A program to run in the sandbox.
-pub struct Exec<'a> {
-    pub argv: &'a [String],
-    pub env: &'a BTreeMap<String, String>,
-    pub cwd: &'a str,
-    pub timeout: Duration,
 }
 
 pub trait Sandbox {
@@ -159,11 +135,8 @@ pub(crate) fn stream(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
         if ended.is_none() {
-            if stop() {
-                ended = Some(Exit::Stopped);
-                let _ = child.kill();
-            } else if Instant::now() >= deadline {
-                ended = Some(Exit::TimedOut);
+            ended = Exit::early(stop(), Instant::now() >= deadline);
+            if ended.is_some() {
                 let _ = child.kill();
             }
         }
@@ -241,47 +214,6 @@ impl Sandbox for Host {
     }
 
     fn finish(&mut self) {}
-}
-
-// ── what the containers get ───────────────────────────────────────────
-
-/// What a job may use of the box that runs it.
-#[derive(Debug, Clone)]
-pub struct Limits {
-    /// `--memory`, e.g. `2g`.
-    pub memory: String,
-    /// `--cpus`, e.g. `1.5`.
-    pub cpus: String,
-}
-
-/// Split a container's `options:` string the way a shell would, quotes
-/// and all, without running anything.
-pub(crate) fn words(s: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut quote: Option<char> = None;
-    let mut any = false;
-    for c in s.chars() {
-        match (quote, c) {
-            (Some(q), c) if c == q => quote = None,
-            (None, '"' | '\'') => {
-                quote = Some(c);
-                any = true;
-            }
-            (None, c) if c.is_whitespace() => {
-                if any || !cur.is_empty() {
-                    out.push(std::mem::take(&mut cur));
-                    any = false;
-                }
-            }
-            // Inside quotes, or any other character outside them.
-            (_, c) => cur.push(c),
-        }
-    }
-    if any || !cur.is_empty() {
-        out.push(cur);
-    }
-    out
 }
 
 #[cfg(test)]

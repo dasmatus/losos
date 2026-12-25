@@ -15,13 +15,13 @@ use losos_page::i18n::{Messages, Var};
 use losos_page::icons;
 use losos_page::ui::{self, Size, Tone, Variant};
 use losos_plugin::Request;
+use losos_states::State;
 use serde_json::Value;
 
 mod dialog;
 mod row;
 
 use row::ProblemRow;
-
 mod reading;
 pub use reading::Reading;
 
@@ -97,15 +97,15 @@ pub fn sentence(m: &Messages, p: &Value) -> String {
     }
 }
 
-fn sending_state(m: &Messages, sending: &Value) -> Html {
-    match sending["state"].as_str() {
-        Some("starting") => el("p")
+fn sending_state(m: &Messages, state: State, sending: &Value) -> Html {
+    match state {
+        State::Starting => el("p")
             .class("flex items-center gap-2 text-sm text-muted")
             .attr("role", "status")
             .child(ui::spinner(14, "", ""))
             .text(&m.t("problems.send.starting"))
             .into(),
-        Some("sign-in") => {
+        State::SignIn => {
             let uri = sending["uri"].as_str().unwrap_or_default();
             el("div")
                 .class("flex flex-col items-start gap-2 rounded-control border border-line bg-surface p-3")
@@ -145,7 +145,7 @@ fn sending_state(m: &Messages, sending: &Value) -> Html {
                 )
                 .into()
         }
-        Some("sent") => {
+        State::Sent => {
             let url = sending["url"].as_str().unwrap_or_default();
             el("p")
                 .class("text-sm text-ok")
@@ -167,11 +167,11 @@ fn sending_state(m: &Messages, sending: &Value) -> Html {
                 )
                 .into()
         }
-        Some("cancelled") => el("p")
+        State::Cancelled => el("p")
             .class("text-sm text-muted")
             .text(&m.t("problems.send.cancelled"))
             .into(),
-        Some("failed") => el("p")
+        State::Failed => el("p")
             .class("text-sm text-crit")
             .attr("role", "alert")
             .text(sending["message"].as_str().unwrap_or_default())

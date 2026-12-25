@@ -1,9 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::ErrorKind;
 
 use losos_graph::{Call, Carrier, Payload};
 use serde::Deserialize;
 
-use super::{Graph, Loopback, Patience};
+use super::{Graph, Loopback};
+use crate::patience::Patience;
 
 #[derive(Deserialize)]
 struct Sections {
@@ -108,12 +110,20 @@ fn only_a_model_gets_longer_than_ten_minutes() {
     let longer: Vec<_> = schema
         .routes()
         .iter()
-        .filter(|(_, route)| Patience::of(&call(&route.method, &route.pattern)).as_secs() != 600)
+        .filter(|(_, route)| Patience::of(&route.pattern).limit().as_secs() != 600)
         .map(|(field, _)| field.as_str())
         .collect();
     assert_eq!(longer, ["marketLlmChat"]);
-    let chat = Patience::of(&call("POST", "/api/market/llm/chat"));
-    assert_eq!(chat.as_secs(), 1200);
+    let chat = Patience::of("/api/market/llm/chat");
+    assert_eq!(chat.limit().as_secs(), 1200);
+}
+
+#[test]
+fn a_write_that_ran_out_of_time_has_an_unknown_outcome() {
+    let said = |method: &str, kind| Loopback::failed(method, kind).body["error"].to_string();
+    assert!(said("POST", ErrorKind::TimedOut).contains("outcome is unknown"));
+    assert!(!said("GET", ErrorKind::TimedOut).contains("unknown"));
+    assert!(!said("POST", ErrorKind::ConnectionRefused).contains("unknown"));
 }
 
 #[test]

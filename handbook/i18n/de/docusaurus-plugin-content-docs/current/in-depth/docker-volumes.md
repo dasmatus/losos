@@ -87,11 +87,13 @@ warten.
 
 ## Den Speicher ansehen {#combined-storage}
 
-Die Seite **Speicher** zeigt **Gemeinsamer Speicher**, sobald eine Box im
-Mesh mit einer anderen gekoppelt ist. Einzurichten gibt es nichts. Der
-Abschnitt zählt den Speicher dieser Box und ihrer gekoppelten Boxen
-zusammen, fragt sie alle paar Sekunden neu und listet auf, was jede Box
-beiträgt, und jedes Volume mit seinen Kopien.
+Die Seite **Speicher** zeigt Administratoren den Abschnitt **Gemeinsamer
+Speicher**, sobald eine Box im Mesh mit einer anderen gekoppelt ist.
+Einzurichten gibt es nichts. Der Abschnitt zählt den Speicher dieser Box und
+ihrer gekoppelten Boxen zusammen, fragt sie alle 15 Sekunden neu und listet
+auf, was jede Box beiträgt, und jedes Volume mit seinen Kopien. Ein Volume
+mit Kopien auf Boxen, mit denen diese nicht gekoppelt ist, steht nur dann
+dort, wenn auch diese Box eine Kopie hat.
 
 ![Gemeinsamer Speicher auf der Seite Speicher: die Summe von drei Boxen als ein Balken, Platz für neue Daten in 3 Kopien, eine Zeile je Box und ein Volume mit 3 von 3 Kopien.](@site/docs/img/mesh-storage-de.png)
 
@@ -99,14 +101,17 @@ beiträgt, und jedes Volume mit seinen Kopien.
 zusammen, weil alle Daten auf mehreren Boxen liegen. Bei drei Kopien auf drei
 Boxen entscheidet die Box mit dem wenigsten freien Platz. Antwortet eine der
 drei nicht, gibt es keinen Platz, bis sie zurück ist: Ein neues Volume bekäme
-seine drei Kopien nicht. Die vorhandenen Volumes arbeiten weiter.
-Eine Box, die nicht mit allen anderen gekoppelt ist, bringt keinen Platz
-dazu, weil ein Volume nicht auf beiden Seiten liegen kann.
+seine drei Kopien nicht. Volumes, die schon drei
+Kopien haben, arbeiten weiter. Von zwei Boxen, die nicht miteinander gekoppelt
+sind, bringt nur die mit mehr freiem Platz etwas dazu, weil ein Volume nicht
+auf beiden liegen kann. Ein neues Volume hat immer eine Kopie auf der Box, auf
+der es angelegt wird, auch wenn sie ihren Speicher nicht teilt.
 
 Ein Volume zeigt, wie viele seiner Kopien alles haben, was gespeichert wurde.
 Wer die Box verwaltet, liest dieselben Zahlen im Feld `hiveStorage` der
 [API der Box](../reference/api.md). Jede Box zählt die Boxen, mit denen sie
-gekoppelt ist. Alle antworten also gleich, wenn jede mit allen anderen gekoppelt ist.
+gekoppelt ist. Alle antworten also gleich, wenn jede mit allen anderen gekoppelt ist
+und ihren Speicher teilt.
 
 ## Einen Dienst aktualisieren
 

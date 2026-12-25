@@ -36,9 +36,13 @@ use anyhow::Context;
 use std::path::Path;
 use std::time::Instant;
 
+use guesses::Guesses;
+
 mod chat_sso;
 mod edge_refusal;
+mod guesses;
 mod market_jobs;
+mod market_leave;
 mod password_rules;
 mod plugin_route;
 mod profile_page;
@@ -58,6 +62,10 @@ mod tag_hear;
 mod tag_listen;
 mod tag_mention;
 mod together;
+mod vm_image_copy;
+mod vm_images;
+mod vms;
+mod windows;
 
 use profile_page::ProfilePage;
 /// Default loopback port, unless `$LOSOS_ADMIN_PORT`.
@@ -88,6 +96,8 @@ struct Api {
     throttle: Throttle,
     /// Wrong passwords at device setup, per address (`post_device`).
     passwords: Throttle,
+    /// Tries at a secret by known callers (`guesses`).
+    guesses: Throttle,
     audit: Audit,
     /// The last claim answered, so a reply lost to a proxy timeout can be
     /// given again to the same password (`crate::receipt`).
@@ -153,6 +163,8 @@ struct Api {
     /// The owner's schizo mode and the computers it reaches
     /// (`crate::schizo`).
     schizo: crate::schizo::Schizo,
+    /// The disk image being copied from LosOS Cloud to the edge.
+    image_copies: crate::vm_upload::cloud_copy::CloudCopies,
 }
 
 /// Who made a call.
@@ -1165,6 +1177,11 @@ async fn post_schizo(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             },
         };
         let was_on = api.schizo.on();
+        // The code may not be the password, so the answer tells the two apart.
+        let tried = duress.as_ref().filter(|_| on && full);
+        if let Some(Err(wait)) = tried.map(|_| Guesses::Password(&owner.name).spend(&api)) {
+            return *wait;
+        }
         let is_password = |code: &crate::setup::Secret| {
             api.people.check_password(&owner.name, code).unwrap_or(true)
         };
@@ -1175,7 +1192,7 @@ async fn post_schizo(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             return error_response(&e);
         }
         if on && !was_on {
-            close_listings(&api);
+            Api::leave_market(&api);
             match api.backend.serialized(crate::losos::cmd_schizo_tor) {
                 Ok(Some(job)) => {
                     tracing::info!(job = %job, "schizo mode: giving the box a Tor address");
@@ -1191,24 +1208,6 @@ async fn post_schizo(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             Err(e) => error_response(&e),
         }
     })
-}
-
-/// The box's open listings, closed on its edge in the background: schizo
-/// mode sells nothing, and a listing left open would.
-fn close_listings(api: &web::Data<Api>) {
-    let api = api.clone();
-    std::thread::spawn(move || {
-        let closed = api
-            .backend
-            .serialized(|l| Ok::<_, anyhow::Error>(crate::erase::close_listings(l)));
-        match closed {
-            Ok((n, true)) => tracing::info!(closed = n, "schizo mode closed the box's listings"),
-            Ok((n, false)) => {
-                tracing::warn!(closed = n, "schizo mode could not close every listing");
-            }
-            Err(e) => tracing::warn!(error = %e, "schizo mode could not close the listings"),
-        }
-    });
 }
 
 /// The joined computer behind a directory token (`crate::directory`), its
@@ -1326,7 +1325,15 @@ async fn post_login_device_duress(
             r#"body must be JSON: {"code": "..."}"#,
         );
     };
-    match api.schizo.report(&id, &code, crate::login::now()) {
+    let guesses = Guesses::Code(&id);
+    if let Err(wait) = guesses.spend(&api) {
+        return *wait;
+    }
+    let reported = api.schizo.report(&id, &code, crate::login::now());
+    if !matches!(reported, Ok(crate::schizo::Reported::Wrong) | Err(_)) {
+        guesses.found(&api);
+    }
+    match reported {
         Ok(crate::schizo::Reported::Wipe) => {
             // Every other computer of the owner's hears of it at its next
             // check-in. What the box itself removes of the owner's is not
@@ -1340,8 +1347,6 @@ async fn post_login_device_duress(
         // The same answer as a right code that came too late: whoever holds
         // the token learns nothing about the code from it.
         Ok(crate::schizo::Reported::Wrong) => {
-            api.throttle
-                .record_failure(&remote_addr(&req), Instant::now());
             HttpResponse::Ok().json(serde_json::json!({ "wipe": false }))
         }
         Err(e) => error_response(&e),
@@ -2496,80 +2501,6 @@ async fn post_moderation_unsuspend(
         {
             Ok(()) => {
                 HttpResponse::Ok().json(serde_json::json!({ "name": name, "suspended": null }))
-            }
-            Err(e) => error_response(&e),
-        }
-    })
-}
-
-/// The caller's Windows sign-in, for `GET` and `POST /api/windows`.
-fn windows_answer(api: &Api, name: &str) -> HttpResponse {
-    let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-    match api.people.windows_status(name) {
-        Ok(None) => HttpResponse::Ok().json(serde_json::json!({ "on": false })),
-        Ok(Some(status)) => HttpResponse::Ok().json(serde_json::json!({
-            "on": true,
-            "ready": status.ready,
-            "held": status.held,
-            "share": status.share,
-            "host": host.trim(),
-        })),
-        Err(e) => error_response(&e),
-    }
-}
-
-/// `GET /api/windows`: whether the box's Windows shares are on
-/// (`crate::windows`), and whether Windows takes the caller's LosOS
-/// password yet.
-async fn get_windows(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded_as(&api, &req, "/api/windows", false, |who| {
-        match who.person() {
-            Some(person) => windows_answer(&api, &person.name),
-            None => HttpResponse::Ok().json(serde_json::json!({ "on": api.people.windows_on() })),
-        }
-    })
-}
-
-/// `POST /api/windows`: `{"password"}`. A person whose password this daemon
-/// has not seen in the clear since the shares came on types it once, and
-/// Windows takes it from then on.
-async fn post_windows(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    let remote = remote_addr(&req);
-    guarded_as(&api, &req, "/api/windows", true, |who| {
-        let Some(person) = who.person() else {
-            return err(
-                StatusCode::CONFLICT,
-                "the spare key has no account of its own",
-            );
-        };
-        if !api.people.windows_on() {
-            return err(StatusCode::CONFLICT, "the Windows share is off");
-        }
-        let Some(password) = serde_json::from_slice::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|d| {
-                d.get("password")
-                    .and_then(|p| p.as_str())
-                    .map(str::to_string)
-            })
-        else {
-            return err(
-                StatusCode::BAD_REQUEST,
-                r#"body must be JSON: {"password": "..."}"#,
-            );
-        };
-        let secret = match crate::signin::validate_candidate(&password) {
-            Ok(s) => s,
-            Err(e) => return err(StatusCode::BAD_REQUEST, &e),
-        };
-        match api.people.check_password(&person.name, &secret) {
-            Ok(true) => windows_answer(&api, &person.name),
-            Ok(false) => {
-                api.throttle.record_failure(&remote, Instant::now());
-                HttpResponse::Forbidden().json(serde_json::json!({
-                    "error": "that is not your password",
-                    "wrongPassword": true,
-                }))
             }
             Err(e) => error_response(&e),
         }
@@ -6341,162 +6272,6 @@ fn percent(s: &str) -> String {
         .collect()
 }
 
-// ── Virtual machines ──────────────────────────────────────────────────────
-// The market's third kind (`edge/registrar/src/vms.rs`), on its own page
-// and its own routes, because every one of them is refused unless this box
-// shares its storage (`crate::losos::cmd_vm_op`). Onboarding is the market's.
-
-/// `GET /api/vms` — the catalogue, the machine listings, this box's account
-/// and its machines' replicas; `{"available": false, "reason": ...}` when
-/// the box does not share its storage or no official edge runs machines.
-async fn get_vms(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/vms", false, || {
-        run(&api, crate::losos::cmd_vms)
-    })
-}
-
-fn post_vm(
-    api: &Api,
-    req: &HttpRequest,
-    body: &[u8],
-    route: &'static str,
-    build: fn(&serde_json::Value) -> Option<crate::market::Op>,
-) -> HttpResponse {
-    guarded(api, req, route, true, || {
-        let doc = serde_json::from_slice::<serde_json::Value>(body).unwrap_or_default();
-        match build(&doc) {
-            Some(op) => run(api, |b| crate::losos::cmd_vm_op(b, &op)),
-            None => err(
-                StatusCode::BAD_REQUEST,
-                "the request body is missing a required field",
-            ),
-        }
-    })
-}
-
-/// `POST /api/vms/orders` `{listing_id, quantity, image, name, user_data?}`.
-async fn post_vm_order(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    post_vm(&api, &req, &body, "/api/vms/orders", |d| {
-        Some(crate::market::Op::VmOrder {
-            listing_id: field_str(d, "listing_id")?,
-            quantity: field_u64(d, "quantity")?,
-            image: field_str(d, "image")?,
-            name: field_str(d, "name")?,
-            user_data: field_str(d, "user_data").filter(|u| !u.trim().is_empty()),
-        })
-    })
-}
-
-/// `POST /api/vms/listings` `{unit_price, capacity}`: offer replicas of
-/// machines on this box, priced per replica-month.
-async fn post_vm_listing(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    post_vm(&api, &req, &body, "/api/vms/listings", |d| {
-        Some(crate::market::Op::List {
-            kind: "vm".to_string(),
-            unit_price: field_u64(d, "unit_price")?,
-            capacity: field_u64(d, "capacity")?,
-        })
-    })
-}
-
-async fn post_vm_listing_close(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Bytes,
-) -> HttpResponse {
-    post_vm(&api, &req, &body, "/api/vms/listings/close", |d| {
-        Some(crate::market::Op::Close {
-            listing_id: field_str(d, "listing_id")?,
-        })
-    })
-}
-
-/// `POST /api/vms/images/remove` `{upload_id}`.
-async fn post_vm_image_remove(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Bytes,
-) -> HttpResponse {
-    post_vm(&api, &req, &body, "/api/vms/images/remove", |d| {
-        Some(crate::market::Op::VmRemove {
-            upload_id: field_str(d, "upload_id")?,
-        })
-    })
-}
-
-#[derive(serde::Deserialize)]
-struct VmImageQuery {
-    name: String,
-    #[serde(default)]
-    efi: Option<String>,
-}
-
-/// `PUT /api/vms/images?name=<name>&efi=1` with the QCOW2 as the body.
-///
-/// The ticket is taken under the backend lock like any market call; the
-/// file itself streams to the edge outside it (`crate::vm_upload`), so a
-/// long upload holds up nothing else. The edge checks the file (a QCOW2,
-/// under its size limit) and its refusal comes back with its own words.
-async fn put_vm_image(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    query: web::Query<VmImageQuery>,
-    payload: web::Payload,
-) -> HttpResponse {
-    let op = crate::market::Op::VmTicket {
-        name: query.name.clone(),
-        efi: matches!(query.efi.as_deref(), Some("1" | "true")),
-    };
-    let mut ticket = None;
-    let refused = guarded(&api, &req, "/api/vms/images", true, || {
-        match api.backend.serialized(|b| crate::losos::cmd_vm_op(b, &op)) {
-            Ok(v) => {
-                ticket = Some(v);
-                HttpResponse::Ok().finish()
-            }
-            Err(e) => error_response(&e),
-        }
-    });
-    let Some(ticket) = ticket else {
-        return refused;
-    };
-    let (Some(path), Some(config)) = (
-        ticket
-            .get("upload_path")
-            .and_then(serde_json::Value::as_str),
-        crate::market::Config::from_env(),
-    ) else {
-        tracing::error!("the edge's upload ticket named no path, or the registrar is unset");
-        return err(StatusCode::BAD_GATEWAY, "the edge did not take the image");
-    };
-    match crate::vm_upload::stream_to_edge(&config.registrar_url, path, payload).await {
-        Ok(a) if (200..300).contains(&a.status) => {
-            match serde_json::from_str::<serde_json::Value>(&a.body) {
-                Ok(v) => HttpResponse::Ok().json(v),
-                Err(_) => err(StatusCode::BAD_GATEWAY, "the edge did not take the image"),
-            }
-        }
-        Ok(a) => {
-            let status = match a.status {
-                408 => StatusCode::REQUEST_TIMEOUT,
-                409 => StatusCode::CONFLICT,
-                413 => StatusCode::PAYLOAD_TOO_LARGE,
-                415 => StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                400 | 404 => StatusCode::BAD_REQUEST,
-                other => {
-                    tracing::error!(status = other, "the edge refused an image upload");
-                    return err(StatusCode::BAD_GATEWAY, "the edge did not take the image");
-                }
-            };
-            err(status, &crate::market::public_message(&a.body))
-        }
-        Err(e) => {
-            tracing::error!(error = ?e, "image upload to the edge failed");
-            err(StatusCode::BAD_GATEWAY, "the upload did not reach the edge")
-        }
-    }
-}
-
 /// `GET /api/domains` — this box's own domains on the edge, and the records
 /// to create for them; `{"available": false}` when no official edge offers
 /// them. Relayed like the market, for the same reasons.
@@ -7245,7 +7020,9 @@ impl Principal {
 async fn get_store_installed(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/installed", false, |who| {
         let viewer = who.cloud_user();
-        run(&api, |b| store_value(crate::store::installed(b, &viewer)))
+        run(&api, |b| {
+            store_value(crate::store::StoreInstalledList::shown_to(b, &viewer))
+        })
     })
 }
 
@@ -7375,6 +7152,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             token,
             throttle: Throttle::default(),
             passwords: Throttle::default(),
+            guesses: Throttle::default(),
             audit: Audit,
             claims: std::sync::Mutex::new(crate::receipt::Receipts::default()),
             access: crate::access::Access::from_env(),
@@ -7407,6 +7185,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             image_jobs: tokio::sync::Semaphore::new(IMAGE_JOBS),
             plugins,
             schizo: crate::schizo::Schizo::from_env(),
+            image_copies: crate::vm_upload::cloud_copy::CloudCopies::default(),
         });
         api.plugins
             .set_host(std::sync::Arc::new(crate::plugin::PluginHost {
@@ -7435,8 +7214,12 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .configure(Routes::store)
                 .configure(Routes::box_settings)
                 .configure(Routes::people)
+                .configure(Routes::windows)
                 .configure(Routes::devices)
                 .configure(Routes::market)
+                .configure(Routes::machines)
+                .configure(Routes::machine_images)
+                .configure(Routes::image_copies)
                 .configure(Routes::chat)
                 // Everything else is a plugin's, or nobody's (crate::plugin).
                 .default_service(web::route().to(plugin_route::PluginRoute::serve))

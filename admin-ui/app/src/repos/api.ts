@@ -33,7 +33,8 @@ export type Permission = "none" | "read" | "write" | "admin";
 /** Who may read: one shared vocabulary across Git, Wiki and Tag. Git's
  *  own callers keep importing it from here; the definition lives in the
  *  common API types beside Tag's. */
-import type { Visibility } from "@/lib/api";
+import { ApiError, type Visibility } from "@/lib/api";
+import { chatRepoRoom, chatStatus } from "@/graph/box/chat";
 export type { Visibility };
 
 export interface Repo {
@@ -471,25 +472,18 @@ export const git = {
 
 export async function chatRunsHere(signal?: AbortSignal): Promise<boolean> {
   try {
-    const res = await fetch("/api/chat", { credentials: "same-origin", signal });
-    if (!res.ok) return false;
-    const view = (await res.json()) as { available?: boolean };
-    return view.available === true;
+    return (await chatStatus({ anonymous: true, signal })).available;
   } catch {
     return false;
   }
 }
 
 export async function makeChatRoom(owner: string, repo: string): Promise<string> {
-  const res = await fetch("/api/chat/git-room", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ owner, repo }),
-  });
-  const data = (await res.json().catch(() => ({}))) as { room?: string; error?: string };
-  if (!res.ok || typeof data.room !== "string") throw new GitError(res.status, data.error ?? res.statusText);
-  return data.room;
+  try {
+    return (await chatRepoRoom({ input: { owner, repo } }, { anonymous: true })).room;
+  } catch (error) {
+    throw error instanceof ApiError ? new GitError(error.status, error.message) : error;
+  }
 }
 
 /** Where a room opens: this box's chat, or, for someone of another box, their

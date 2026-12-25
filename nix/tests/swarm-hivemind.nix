@@ -17,7 +17,11 @@
 #      drained first: its task moves, then it comes back active;
 #   6. a box whose Swarm key is gone gives up its locked copy and joins the
 #      others again, as a manager;
-#   7. a box switched off mid-run: the Swarm keeps its quorum and moves the
+#   7. a box whose join Docker gave up on, once its answer had timed out,
+#      leaves what is left of it and joins again;
+#   8. a box whose Docker hangs while it leaves the Swarm is back in it by
+#      itself, with no one to restart Docker;
+#   9. a box switched off mid-run: the Swarm keeps its quorum and moves the
 #      task the dead box ran to a living one, which answers.
 #
 # The service keeps no data; swarm-volumes.nix is the test for one that does.

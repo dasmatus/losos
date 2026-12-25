@@ -13,7 +13,7 @@
  *   byName   GET /api/domains: the edge gave this box names.
  *   chat     GET /api/me: `shared` lists chat.
  *   builder  GET /api/options: losos.builder.enable is on (Build with AI).
- *   profile  GET /api/me carries `picture`: this lososd keeps profiles.
+ *   profile  a person is signed in and Your account is theirs.
  *   people   the Users pane is open to them: this box signs people in
  *            itself (LosOS Login), and they are an administrator.
  *   signIn   this box signs people in itself, and Your account is theirs.
@@ -54,7 +54,6 @@ export interface Probes {
 /** The fields of /api/me that only newer lososd builds send. */
 interface MeExtras {
   shared?: unknown;
-  picture?: unknown;
 }
 
 /** The features, from what the box said. Pure, for the tests. */
@@ -76,7 +75,7 @@ export function featuresFrom(
     chat: shared.includes("chat"),
     builder:
       options?.on.has("builder.enable") === true && options?.on.has("ai.disable") !== true && open("look"),
-    profile: person && "picture" in extras && open("account"),
+    profile: person && open("account"),
     people: standalone && open("users"),
     signIn: person && standalone && open("account"),
   };

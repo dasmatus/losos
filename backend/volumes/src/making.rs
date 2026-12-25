@@ -106,15 +106,30 @@ impl Places {
         }
         let answers = self.drop_copies(record).await;
         let gone = answers.iter().filter(|answer| answer.is_ok()).count();
+        let mut left = Vec::new();
         for error in answers.iter().filter_map(|answer| answer.as_ref().err()) {
             tracing::info!("{}: a copy is left for later: {error:#}", record.name);
+            left.push(format!("{error:#}"));
         }
-        ensure!(gone >= record.majority(), "{gone} copies were deleted");
+        let left = left.join("; ");
+        ensure!(
+            gone >= record.majority(),
+            "{gone} copies were deleted: {left}"
+        );
         Ok(())
     }
 
     pub(crate) async fn drop_copies(&self, record: &Record) -> Vec<anyhow::Result<()>> {
-        let asks = record.boxes.iter().map(|at| async move {
+        self.drop_on(record, &record.boxes).await
+    }
+
+    /// Have the boxes `at` delete their copies of a volume.
+    pub(crate) async fn drop_on<'a>(
+        &self,
+        record: &Record,
+        at: impl IntoIterator<Item = &'a String>,
+    ) -> Vec<anyhow::Result<()>> {
+        let asks = at.into_iter().map(|at| async move {
             let volume = Holder {
                 name: record.name.clone(),
                 id: record.id.clone(),

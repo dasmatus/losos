@@ -180,16 +180,23 @@ and deletes none.
 
 ## In a script
 
-`losos call` sends one request to [the box's API](../reference/api.md) and
-prints the answer:
+`losos graph` asks the box a question in GraphQL and prints the answer as
+JSON:
 
 ```sh
-losos call POST /api/graphql '{"query": "{ boxState { mode } }"}'
+losos graph '{ boxState { mode } }'
 ```
 
-It exits 1 when the box refuses the request. When only a field in it fails, it
-exits 0 and the answer lists the field under `errors`, so a script has to look
-there too. `losos --help` lists every command.
+It exits 1 when the box answers with an error, so a script can check it. If
+the question has variables, put them after it as a JSON object. Write `-`
+instead of the question to read it from stdin:
+
+```sh
+losos graph - < question.graphql
+```
+
+`losos call` sends one request to an edge and prints the answer.
+`losos --help` lists every command.
 
 `login` in a script prints the same link and waits. When the certificate is
 the box's own, pass its SHA-256 as `--fingerprint`, the one your browser

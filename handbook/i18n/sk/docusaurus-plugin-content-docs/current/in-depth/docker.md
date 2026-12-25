@@ -164,7 +164,8 @@ Swarm prináša vlastnú infraštruktúru:
   ktorý rozdeľuje požiadavky medzi zdravé repliky služby;
 - replikáciu služieb, obmedzenia umiestnenia, tajomstvá a konfigurácie;
 - **šifrovanú pripojiteľnú prekryvnú sieť** `losos-mesh`, vytvorenú pri
-  `docker swarm init`. Hivemind cez ňu spája úložisko ([Hivemind](hivemind.md)).
+  `docker swarm init`. Kópie [zväzkov](docker-volumes.md) idú namiesto toho
+  cez vlastné spojenia [Hivemindu](hivemind.md).
 
 Swarm používa porty 2377/tcp (správca) a 7946/tcp a 7946/udp (gossip).
 Prekryvné siete medzi zariadeniami idú cez 4790/udp a na 4790/tcp si

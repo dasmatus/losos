@@ -5,24 +5,30 @@ use std::sync::Arc;
 
 use losos::agents::companion;
 use losos::envelope::Transport;
+use losos::graph::Ask;
 use losos::keychain::Keychain;
 use serde_json::{json, Value};
 
 use super::{desk, ZED};
 use crate::common::Client;
 
-/// The box's list of tools, as `GET /api/agents/tools` gives it.
+/// `GET /api/status` with no rebuild running.
+pub(super) fn idle() -> Value {
+    json!({ "state": "idle", "progress": 100, "message": "" })
+}
+
+/// The box's list of tools, as its `agentTools` field gives it.
 pub(super) fn tools() -> Value {
-    let tool = |name: &str, path: &str, query: Value| {
+    let tool = |name: &str, document: &str| {
         json!({ "name": name, "description": name,
             "inputSchema": { "type": "object", "properties": { "path": {} } },
-            "_meta": { "losos/method": "GET", "losos/path": path, "losos/kind": "read",
-                "losos/query": query, "losos/rawBody": false } })
+            "_meta": { "losos/document": document, "losos/kind": "read" } })
     };
     json!({ "tools": [
-        tool("whoami", "/api/me", json!([])),
-        tool("box_status", "/api/status", json!([])),
-        tool("cloud_list_folder", "/api/cloud/files", json!(["path"])),
+        tool("whoami", "{ whoami { name } }"),
+        tool("box_status", "{ boxStatus { state } }"),
+        tool("cloud_list_folder",
+            "query ($path: String) { cloudListFolder(path: $path) { entries { name } } }"),
     ] })
 }
 
@@ -103,8 +109,11 @@ fn the_mcp_server_reads_the_box_as_the_companion() {
 
     // What the person has not let their AI tools do, the box refuses.
     let before = d.host.calls.lock().unwrap().len();
-    for (method, path) in [("POST", "/api/apply"), ("GET", "/api/settings")] {
-        let r = d.client.run(&["agents", "call", method, path], "");
+    for document in [
+        "mutation { configSync { __typename } }",
+        "{ peopleList { __typename } }",
+    ] {
+        let r = d.client.run(&["agents", "call", document], "");
         assert_eq!(r.code, 1, "{}", r.out);
         assert!(r.err.starts_with("403"), "{}", r.err);
     }
@@ -129,14 +138,14 @@ fn two_servers_share_one_sign_in_and_never_show_an_old_refresh_token() {
         )
     };
     let (a, b) = (link(), link());
-    assert!(a.get("/api/me").is_ok());
-    assert!(b.get("/api/me").is_ok());
+    assert!(a.query(Ask::Whoami).is_ok());
+    assert!(b.query(Ask::Whoami).is_ok());
     d.host.login.lock().unwrap().expire();
     // The first refreshes; the second finds the new tokens in the keychain
     // rather than showing the refresh token the first one used up, which
     // would end the sign-in for both.
-    assert!(a.get("/api/me").is_ok());
-    assert!(b.get("/api/status").is_ok());
+    assert!(a.query(Ask::Whoami).is_ok());
+    assert!(b.query(Ask::BoxStatus).is_ok());
     let login = d.host.login.lock().unwrap();
     assert_eq!(login.refreshes, 1);
     assert_eq!(login.refresh.as_deref(), Some("authelia_rt_2.sig"));

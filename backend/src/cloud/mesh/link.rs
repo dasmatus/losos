@@ -28,22 +28,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+pub use losos_cloud_core::mesh::Frame;
+use losos_cloud_core::mesh::{DocFrame, Early, Handshake, Hello, Packet, Proof, Refusal};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot, watch};
 
 use super::db::Pin;
-use super::identity::{self, valid_box_name};
+use super::identity;
 use super::{Mesh, MeshError, Op};
 use crate::cloud::collab::hub::Doc;
 use crate::cloud::collab::room::{Access, PeerId};
-
-/// A frame on the wire.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Frame {
-    Text(String),
-    Binary(Vec<u8>),
-}
 
 /// The two ends of a connection, whatever carries it.
 pub type Wire = (mpsc::Sender<Frame>, mpsc::Receiver<Frame>);
@@ -57,55 +51,23 @@ pub const STEP: Duration = Duration::from_secs(15);
 pub const BEAT: Duration = Duration::from_secs(10);
 pub const SILENCE: Duration = Duration::from_secs(30);
 
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(tag = "t", rename_all = "lowercase")]
-enum Handshake {
-    Hello {
-        v: u32,
-        from: String,
-        to: String,
-        key: String,
-        nonce: String,
-    },
-    Welcome {
-        from: String,
-        key: String,
-        nonce: String,
-        sig: String,
-    },
-    Auth {
-        sig: String,
-    },
-    Ready,
-    Refused {
-        reason: String,
-    },
-}
-
 async fn send(tx: &mpsc::Sender<Frame>, h: &Handshake) -> Result<(), MeshError> {
-    let text = serde_json::to_string(h).map_err(|_| MeshError::Protocol)?;
-    tx.send(Frame::Text(text))
-        .await
-        .map_err(|_| MeshError::Closed)
+    tx.send(h.frame()?).await.map_err(|_| MeshError::Closed)
 }
 
 async fn recv(rx: &mut mpsc::Receiver<Frame>) -> Result<Handshake, MeshError> {
     match tokio::time::timeout(STEP, rx.recv()).await {
         Err(_) => Err(MeshError::Timeout),
         Ok(None) => Err(MeshError::Closed),
-        Ok(Some(Frame::Text(t))) => serde_json::from_str(&t).map_err(|_| MeshError::Protocol),
-        Ok(Some(Frame::Binary(_))) => Err(MeshError::Protocol),
+        Ok(Some(frame)) => Handshake::read(&frame),
     }
 }
 
-async fn refuse(tx: &mpsc::Sender<Frame>, reason: &str) {
-    let _ = send(
-        tx,
-        &Handshake::Refused {
-            reason: reason.into(),
-        },
-    )
-    .await;
+/// Tell the dialler why not, and hand back the error.
+async fn refuse(tx: &mpsc::Sender<Frame>, refusal: Refusal) -> MeshError {
+    let reason = refusal.reason.into();
+    let _ = send(tx, &Handshake::Refused { reason }).await;
+    refusal.error
 }
 
 /// The dialler's side. `to` is the name that was dialled.
@@ -115,64 +77,36 @@ pub(crate) async fn client_handshake(
     wire: &mut Wire,
 ) -> Result<(), MeshError> {
     let (tx, rx) = wire;
-    let me = mesh.name.as_str();
-    let cn = identity::nonce();
-    send(
-        tx,
-        &Handshake::Hello {
-            v: 1,
-            from: me.into(),
-            to: to.into(),
-            key: mesh.identity.public(),
-            nonce: cn.clone(),
-        },
-    )
-    .await?;
-    let (key, sn) = match recv(rx).await? {
-        Handshake::Welcome {
-            from,
-            key,
-            nonce,
-            sig,
-        } => {
-            if from != to {
-                return Err(MeshError::WrongBox);
-            }
-            if !identity::verify(
-                &key,
-                &[
-                    b"server",
-                    cn.as_bytes(),
-                    nonce.as_bytes(),
-                    me.as_bytes(),
-                    to.as_bytes(),
-                ],
-                &sig,
-            ) {
-                return Err(MeshError::BadSignature);
-            }
-            (key, nonce)
-        }
-        Handshake::Refused { reason } => return Err(MeshError::Refused(reason)),
-        _ => return Err(MeshError::Protocol),
+    let nonce = identity::nonce();
+    let hello = Handshake::Hello {
+        version: 1,
+        from: mesh.name.clone(),
+        to: to.into(),
+        key: mesh.identity.public(),
+        nonce: nonce.clone(),
     };
-    match mesh.db.pin(to, &key).map_err(|_| MeshError::Store)? {
+    send(tx, &hello).await?;
+    let welcome = recv(rx).await?.into_welcome(to)?;
+    let proof = Proof {
+        client_nonce: &nonce,
+        server_nonce: &welcome.nonce,
+        client: &mesh.name,
+        server: to,
+    };
+    if !identity::verify(&welcome.key, &proof.by_server(), &welcome.signature) {
+        return Err(MeshError::BadSignature);
+    }
+    match mesh
+        .db
+        .pin(to, &welcome.key)
+        .map_err(|_| MeshError::Store)?
+    {
         Pin::New | Pin::Same => {}
         Pin::Changed(_) => return Err(MeshError::KeyChanged(to.into())),
     }
-    let sig = mesh.identity.sign(&[
-        b"client",
-        cn.as_bytes(),
-        sn.as_bytes(),
-        me.as_bytes(),
-        to.as_bytes(),
-    ]);
+    let sig = mesh.identity.sign(&proof.by_client());
     send(tx, &Handshake::Auth { sig }).await?;
-    match recv(rx).await? {
-        Handshake::Ready => Ok(()),
-        Handshake::Refused { reason } => Err(MeshError::Refused(reason)),
-        _ => Err(MeshError::Protocol),
-    }
+    recv(rx).await?.into_ready()
 }
 
 /// The answerer's side; the dialler's box name once it checks out.
@@ -181,106 +115,40 @@ pub(crate) async fn server_handshake(
     wire: &mut Wire,
 ) -> Result<String, MeshError> {
     let (tx, rx) = wire;
-    let me = mesh.name.clone();
-    let (from, key, cn) = if let Handshake::Hello {
-        v: 1,
-        from,
-        to,
-        key,
-        nonce,
-    } = recv(rx).await?
-    {
-        if to != me {
-            refuse(tx, "wrong-box").await;
-            return Err(MeshError::WrongBox);
-        }
-        if !valid_box_name(&from) || from == me {
-            refuse(tx, "bad-name").await;
-            return Err(MeshError::Protocol);
-        }
-        (from, key, nonce)
-    } else {
-        refuse(tx, "protocol").await;
-        return Err(MeshError::Protocol);
+    let Hello { from, key, nonce } = match recv(rx).await?.into_hello(&mesh.name) {
+        Ok(hello) => hello,
+        Err(refusal) => return Err(refuse(tx, refusal).await),
     };
-    let sn = identity::nonce();
-    let sig = mesh.identity.sign(&[
-        b"server",
-        cn.as_bytes(),
-        sn.as_bytes(),
-        from.as_bytes(),
-        me.as_bytes(),
-    ]);
-    send(
-        tx,
-        &Handshake::Welcome {
-            from: me.clone(),
-            key: mesh.identity.public(),
-            nonce: sn.clone(),
-            sig,
-        },
-    )
-    .await?;
-    if let Handshake::Auth { sig } = recv(rx).await? {
-        if !identity::verify(
-            &key,
-            &[
-                b"client",
-                cn.as_bytes(),
-                sn.as_bytes(),
-                from.as_bytes(),
-                me.as_bytes(),
-            ],
-            &sig,
-        ) {
-            refuse(tx, "bad-signature").await;
-            return Err(MeshError::BadSignature);
-        }
-    } else {
-        refuse(tx, "protocol").await;
-        return Err(MeshError::Protocol);
+    let mine = identity::nonce();
+    let proof = Proof {
+        client_nonce: &nonce,
+        server_nonce: &mine,
+        client: &from,
+        server: &mesh.name,
+    };
+    let welcome = Handshake::Welcome {
+        from: mesh.name.clone(),
+        key: mesh.identity.public(),
+        nonce: mine.clone(),
+        sig: mesh.identity.sign(&proof.by_server()),
+    };
+    send(tx, &welcome).await?;
+    match recv(rx).await?.into_auth() {
+        Ok(sig) if identity::verify(&key, &proof.by_client(), &sig) => {}
+        Ok(_) => return Err(refuse(tx, Refusal::bad_signature()).await),
+        Err(refusal) => return Err(refuse(tx, refusal).await),
     }
-    match mesh.db.pinned(&from) {
-        Some(k) if k == key => {}
-        Some(_) => {
-            refuse(tx, "key-changed").await;
-            return Err(MeshError::KeyChanged(from));
-        }
-        None => {
-            // Never met: ask the box at that name for its key.
-            match mesh.learn_key(&from).await {
-                Ok(k) if k == key => {}
-                Ok(_) => {
-                    refuse(tx, "not-that-box").await;
-                    return Err(MeshError::WrongBox);
-                }
-                Err(e) => {
-                    refuse(tx, "unreachable").await;
-                    return Err(e);
-                }
-            }
-        }
+    let checked = match Refusal::check_pin(mesh.db.pinned(&from).as_deref(), &from, &key) {
+        // Never met: ask the box at that name for its key.
+        Ok(false) => Refusal::check_learned(mesh.learn_key(&from).await, &key),
+        Ok(true) => Ok(()),
+        Err(refusal) => Err(refusal),
+    };
+    if let Err(refusal) = checked {
+        return Err(refuse(tx, refusal).await);
     }
     send(tx, &Handshake::Ready).await?;
     Ok(from)
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(tag = "t", rename_all = "lowercase")]
-enum Packet {
-    Req {
-        id: u64,
-        op: Op,
-    },
-    Res {
-        id: u64,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        ok: Option<Value>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        err: Option<String>,
-    },
-    /// Nothing to say, but still here.
-    Beat,
 }
 
 struct Attached {
@@ -300,35 +168,12 @@ pub struct Link {
     docs: Mutex<HashMap<String, Attached>>,
     /// Frames for documents this side asked to open and has not attached
     /// yet, by name.
-    early: Mutex<HashMap<String, Vec<Vec<u8>>>>,
+    early: Mutex<Early>,
     closed: watch::Sender<bool>,
 }
 
-/// Frames held for one document that is about to be attached.
-const EARLY: usize = 64;
-
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// A document's name on the link: the share and the file's id on the
-/// owner's box.
-pub(crate) fn doc_name(share: &str, file: i64) -> String {
-    format!("{share}/{file}")
-}
-
-fn encode_doc_frame(name: &str, payload: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(1 + name.len() + payload.len());
-    out.push(u8::try_from(name.len()).unwrap_or(u8::MAX));
-    out.extend_from_slice(name.as_bytes());
-    out.extend_from_slice(payload);
-    out
-}
-
-fn decode_doc_frame(frame: &[u8]) -> Option<(&str, &[u8])> {
-    let n = *frame.first()? as usize;
-    let name = std::str::from_utf8(frame.get(1..1 + n)?).ok()?;
-    Some((name, &frame[1 + n..]))
 }
 
 impl Link {
@@ -343,7 +188,7 @@ impl Link {
             pending: Mutex::new(HashMap::new()),
             next: AtomicU64::new(1),
             docs: Mutex::new(HashMap::new()),
-            early: Mutex::new(HashMap::new()),
+            early: Mutex::new(Early::default()),
             closed,
         });
         tokio::spawn(link.clone().read(Arc::downgrade(mesh), rx));
@@ -352,7 +197,7 @@ impl Link {
     }
 
     async fn beat(self: Arc<Self>) {
-        let Ok(text) = serde_json::to_string(&Packet::Beat) else {
+        let Ok(beat) = Packet::Beat.frame() else {
             return;
         };
         let mut closed = self.closed.subscribe();
@@ -361,7 +206,7 @@ impl Link {
                 () = tokio::time::sleep(BEAT) => {}
                 _ = closed.changed() => return,
             }
-            if self.is_closed() || self.out.send(Frame::Text(text.clone())).await.is_err() {
+            if self.is_closed() || self.out.send(beat.clone()).await.is_err() {
                 return;
             }
         }
@@ -386,9 +231,8 @@ impl Link {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         lock(&self.pending).insert(id, tx);
-        let text =
-            serde_json::to_string(&Packet::Req { id, op }).map_err(|_| MeshError::Protocol)?;
-        if self.out.send(Frame::Text(text)).await.is_err() {
+        let frame = Packet::Req { id, op }.frame()?;
+        if self.out.send(frame).await.is_err() {
             lock(&self.pending).remove(&id);
             return Err(MeshError::Closed);
         }
@@ -406,12 +250,12 @@ impl Link {
     /// Hold frames for `name` until it is attached: this side asked the
     /// other to open it.
     pub fn expect(&self, name: &str) {
-        lock(&self.early).entry(name.to_string()).or_default();
+        lock(&self.early).expect(name);
     }
 
     /// Stop holding frames for `name`.
     pub fn unexpect(&self, name: &str) {
-        lock(&self.early).remove(name);
+        lock(&self.early).take(name);
     }
 
     /// Carry a document over this link: the room's messages go out under
@@ -423,7 +267,7 @@ impl Link {
             return;
         }
         let (peer, rx) = doc.room.join(access);
-        for frame in lock(&self.early).remove(name).unwrap_or_default() {
+        for frame in lock(&self.early).take(name) {
             let _ = doc.room.receive(peer, &frame);
         }
         let task = tokio::spawn(self.clone().forward(name.to_string(), rx)).abort_handle();
@@ -461,10 +305,9 @@ impl Link {
 
     /// Every document whose name starts with `share/`.
     pub fn detach_share(&self, share: &str) {
-        let prefix = format!("{share}/");
         let names: Vec<String> = lock(&self.docs)
             .keys()
-            .filter(|k| k.starts_with(&prefix))
+            .filter(|k| DocFrame::is_of(k, share))
             .cloned()
             .collect();
         for n in names {
@@ -475,12 +318,12 @@ impl Link {
     async fn forward(self: Arc<Self>, name: String, mut rx: mpsc::Receiver<Vec<u8>>) {
         loop {
             while let Some(m) = rx.recv().await {
-                if self
-                    .out
-                    .send(Frame::Binary(encode_doc_frame(&name, &m)))
-                    .await
-                    .is_err()
-                {
+                let message = DocFrame {
+                    name: &name,
+                    payload: &m,
+                };
+                let frame = Frame::Binary(message.encode());
+                if self.out.send(frame).await.is_err() {
                     return;
                 }
             }
@@ -509,52 +352,37 @@ impl Link {
             };
             match frame {
                 Frame::Binary(b) => {
-                    let Some((name, payload)) = decode_doc_frame(&b) else {
+                    let Some(message) = DocFrame::decode(&b) else {
                         continue;
                     };
+                    let name = message.name;
                     let target = lock(&self.docs).get(name).map(|a| (a.doc.clone(), a.peer));
                     if let Some((doc, peer)) = target {
-                        if let Err(e) = doc.room.receive(peer, payload) {
+                        if let Err(e) = doc.room.receive(peer, message.payload) {
                             tracing::warn!(peer = %self.peer, doc = name, error = %e, "mesh: refused a document message");
                         }
-                    } else if let Some(held) = lock(&self.early).get_mut(name) {
-                        if held.len() < EARLY {
-                            held.push(payload.to_vec());
-                        }
+                    } else {
+                        lock(&self.early).hold(message);
                     }
                 }
-                Frame::Text(t) => match serde_json::from_str::<Packet>(&t) {
-                    Ok(Packet::Res { id, ok, err }) => {
+                Frame::Text(t) => match Packet::read(&t) {
+                    Some(Packet::Res { id, ok, err }) => {
                         if let Some(tx) = lock(&self.pending).remove(&id) {
-                            let _ = tx.send(match err {
-                                Some(e) => Err(e),
-                                None => Ok(ok.unwrap_or(Value::Null)),
-                            });
+                            let _ = tx.send(Packet::outcome(ok, err));
                         }
                     }
-                    Ok(Packet::Beat) => {}
-                    Ok(Packet::Req { id, op }) => {
+                    Some(Packet::Beat) => {}
+                    Some(Packet::Req { id, op }) => {
                         let Some(mesh) = mesh.upgrade() else { break };
                         let link = self.clone();
                         tokio::spawn(async move {
-                            let res = match mesh.handle(&link, op).await {
-                                Ok(v) => Packet::Res {
-                                    id,
-                                    ok: Some(v),
-                                    err: None,
-                                },
-                                Err(e) => Packet::Res {
-                                    id,
-                                    ok: None,
-                                    err: Some(e.code().into()),
-                                },
-                            };
-                            if let Ok(text) = serde_json::to_string(&res) {
-                                let _ = link.out.send(Frame::Text(text)).await;
+                            let answer = Packet::answer(id, mesh.handle(&link, op).await);
+                            if let Ok(frame) = answer.frame() {
+                                let _ = link.out.send(frame).await;
                             }
                         });
                     }
-                    Err(_) => {
+                    None => {
                         tracing::warn!(peer = %self.peer, "mesh: a frame that does not parse");
                     }
                 },
@@ -577,6 +405,3 @@ impl Link {
         lock(&self.early).clear();
     }
 }
-
-#[cfg(test)]
-mod tests;

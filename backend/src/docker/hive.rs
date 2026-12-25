@@ -4,15 +4,19 @@
 //! box's, keeps the fresh ones a trusted key signed, and acts on them.
 
 use super::mesh::Mesh;
-use super::offer::{Offer, Step};
+use super::offer::Step;
 use super::{Account, Daemon, Engine, Swarm};
 use crate::autoprovision::{Mesh as Mirror, MIRROR_BOX_ENV, MIRROR_KEYS_ENV};
 use crate::mesh_folder::MeshFolder;
-use crate::mesh_sign::{MeshKey, Seal};
+use crate::mesh_sign::MeshKey;
 use anyhow::Context as _;
 
+mod heard;
 mod node;
 mod rescue;
+mod unfinished;
+
+pub(in crate::docker) use unfinished::Unfinished;
 
 /// One box's side of the exchange: its folder, name, key and engine.
 pub struct HiveSwarm {
@@ -21,6 +25,7 @@ pub struct HiveSwarm {
     key: MeshKey,
     trusted: Vec<String>,
     engine: Daemon,
+    unfinished: Unfinished,
 }
 
 impl HiveSwarm {
@@ -60,6 +65,7 @@ impl HiveSwarm {
             key,
             trusted,
             engine: Daemon::of(Account::Mesh),
+            unfinished: Unfinished::default(),
         }))
     }
 
@@ -126,7 +132,10 @@ impl HiveSwarm {
         self.folder.write(&format!("{path}.sig"), &seal)?;
         let heard = self.heard(now, boxes)?;
         self.tend_nodes(&swarm, &mine, &heard);
-        let step = self.step(&mine, &swarm, &heard)?;
+        let step = self.step(&mine, &swarm, &heard, now)?;
+        if let (Step::Stay, Swarm::Other { word }) = (&step, &swarm) {
+            return Ok(format!("not in the Swarm yet, Docker says {word}"));
+        }
         self.act(step, heard.len())
     }
 
@@ -154,10 +163,11 @@ impl HiveSwarm {
             } => (managers, token, as_manager, true),
         };
         if moved {
-            self.engine.swarm_leave()?;
+            self.engine.leave_mesh()?;
         }
         self.engine
-            .swarm_join_token(&managers, &token, &advertise)?;
+            .swarm_join_token(&managers, &token, &advertise)
+            .inspect_err(|_| self.unfinished.join_failed())?;
         let role = if as_manager { "manager" } else { "worker" };
         let left = moved.then_some("left its own Swarm and ");
         let left = left.unwrap_or_default();
@@ -165,34 +175,5 @@ impl HiveSwarm {
             "{left}joined the Swarm at {} as a {role}",
             managers.join(",")
         ))
-    }
-
-    /// Every other box's offer that is signed by a trusted key, names the
-    /// box it sits under, and was signed in the last few minutes.
-    fn heard(&self, now: i64, boxes: Vec<String>) -> anyhow::Result<Vec<(String, Offer)>> {
-        let mut heard = Vec::new();
-        for name in boxes {
-            if name == self.box_name {
-                continue;
-            }
-            let path = format!("{name}/swarm");
-            let Some(text) = self.folder.read(&path)? else {
-                continue;
-            };
-            let seal = self.folder.read(&format!("{path}.sig"))?;
-            let Ok(signed) = Seal::verify(seal.as_deref(), &text, &self.trusted) else {
-                tracing::debug!(box_name = %name, "swarm: an offer that does not verify");
-                continue;
-            };
-            let fresh =
-                signed.check_time(now, None).is_ok() && signed.at >= now - Self::fresh_secs();
-            if signed.box_name != name || !fresh {
-                continue;
-            }
-            if let Some(offer) = Offer::parse(&text) {
-                heard.push((name, offer));
-            }
-        }
-        Ok(heard)
     }
 }

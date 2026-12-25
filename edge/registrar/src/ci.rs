@@ -40,6 +40,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use losos_states::State;
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, Notify, Semaphore};
 use tokio::time::Instant;
@@ -115,24 +116,6 @@ impl JobSpec {
     }
 }
 
-/// Where a job is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum JobState {
-    Queued,
-    Running,
-    Success,
-    Failure,
-    Error,
-    Cancelled,
-}
-
-impl JobState {
-    pub(crate) fn finished(self) -> bool {
-        !matches!(self, JobState::Queued | JobState::Running)
-    }
-}
-
 /// Why a request was refused.
 #[derive(Debug, thiserror::Error)]
 pub enum CiError {
@@ -153,7 +136,7 @@ pub enum CiError {
 struct Job {
     origin: String,
     spec: JobSpec,
-    state: JobState,
+    state: State,
     runner: Option<String>,
     attempts: u32,
     created: Instant,
@@ -189,7 +172,7 @@ pub struct Claimed {
 pub struct JobView {
     pub id: String,
     /// `lost` for a job this edge does not know (any more).
-    pub state: String,
+    pub state: State,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runner: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -219,7 +202,7 @@ pub struct Report {
     /// The end, once the job is over: success, failure, error or
     /// cancelled.
     #[serde(default)]
-    pub state: Option<JobState>,
+    pub state: Option<State>,
     #[serde(default)]
     pub exit_code: Option<i32>,
     /// The job's outputs, with the end.
@@ -332,7 +315,7 @@ impl Ci {
                 Job {
                     origin: origin.to_string(),
                     spec,
-                    state: JobState::Queued,
+                    state: State::Queued,
                     runner: None,
                     attempts: 0,
                     created: now,
@@ -361,7 +344,7 @@ impl Ci {
         now: Instant,
     ) -> Option<String> {
         jobs.iter()
-            .filter(|(_, j)| j.state == JobState::Queued)
+            .filter(|(_, j)| j.state == State::Queued)
             .filter(|(_, j)| {
                 if j.origin == runner {
                     now.duration_since(j.created) >= ORIGIN_GRACE
@@ -393,7 +376,7 @@ impl Ci {
                 match Self::pick(&jobs, runner, foreign, now) {
                     Some(id) => {
                         let job = jobs.get_mut(&id).ok_or(CiError::NotFound)?;
-                        job.state = JobState::Running;
+                        job.state = State::Running;
                         job.runner = Some(runner.to_string());
                         job.attempts += 1;
                         job.claimed = now;
@@ -408,13 +391,8 @@ impl Ci {
                 let archive = match tokio::fs::read(self.archive_path(&id)).await {
                     Ok(a) => a,
                     Err(e) => {
-                        self.finish(
-                            &id,
-                            JobState::Error,
-                            None,
-                            "The edge lost this job's archive.",
-                        )
-                        .await;
+                        self.finish(&id, State::Error, None, "The edge lost this job's archive.")
+                            .await;
                         return Err(e.into());
                     }
                 };
@@ -437,7 +415,7 @@ impl Ci {
         }
     }
 
-    async fn finish(&self, id: &str, state: JobState, exit: Option<i32>, note: &str) {
+    async fn finish(&self, id: &str, state: State, exit: Option<i32>, note: &str) {
         let mut jobs = self.jobs.lock().await;
         if let Some(job) = jobs.get_mut(id) {
             job.state = state;
@@ -459,7 +437,7 @@ impl Ci {
     ) -> Result<bool, CiError> {
         let mut jobs = self.jobs.lock().await;
         let job = jobs.get_mut(id).ok_or(CiError::NotFound)?;
-        if job.runner.as_deref() != Some(runner) || job.state != JobState::Running {
+        if job.runner.as_deref() != Some(runner) || job.state != State::Running {
             // Another box has it now, or it is over: this box stops.
             return Ok(true);
         }
@@ -498,12 +476,12 @@ impl Ci {
             .filter(|j| j.origin == origin)
             .ok_or(CiError::NotFound)?;
         match job.state {
-            JobState::Queued => {
-                job.end(JobState::Cancelled, Instant::now(), "");
+            State::Queued => {
+                job.end(State::Cancelled, Instant::now(), "");
                 drop(jobs);
                 let _ = tokio::fs::remove_file(self.archive_path(id)).await;
             }
-            JobState::Running => {
+            State::Running => {
                 job.cancel.get_or_insert_with(Instant::now);
             }
             _ => {}
@@ -606,7 +584,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        let report = |log: &str, state: Option<JobState>| Report {
+        let report = |log: &str, state: Option<State>| Report {
             log: log.into(),
             state,
             exit_code: state.map(|_| 0),
@@ -621,20 +599,23 @@ mod tests {
         // Another box cannot report on it: it is told to stop.
         assert!(ci.update("boxc", &id, report("x", None)).await.unwrap());
         let v = ci.jobs("boxa", &[(id.clone(), 0)]).await;
-        assert_eq!(v[0].state, "running");
+        assert_eq!(v[0].state, State::Running);
         assert_eq!(v[0].runner.as_deref(), Some("boxb"));
         assert_eq!(v[0].log, "one\n");
-        ci.update("boxb", &id, report("two\n", Some(JobState::Success)))
+        ci.update("boxb", &id, report("two\n", Some(State::Success)))
             .await
             .unwrap();
         let v = ci.jobs("boxa", &[(id.clone(), 4)]).await;
-        assert_eq!(v[0].state, "success");
+        assert_eq!(v[0].state, State::Success);
         assert_eq!(v[0].log, "two\n");
         assert_eq!(v[0].log_len, 8);
         assert_eq!(v[0].exit_code, Some(0));
         assert_eq!(v[0].outputs.as_ref().unwrap()["size"], "12");
         // Only the sender sees it.
-        assert_eq!(ci.jobs("boxc", &[(id.clone(), 0)]).await[0].state, "lost");
+        assert_eq!(
+            ci.jobs("boxc", &[(id.clone(), 0)]).await[0].state,
+            State::Lost
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -662,7 +643,7 @@ mod tests {
             .unwrap()
             .is_none());
         let v = ci.jobs("boxa", &[(id, 0)]).await;
-        assert_eq!(v[0].state, "error");
+        assert_eq!(v[0].state, State::Error);
         assert!(v[0].log.contains("no box finished the job"));
     }
 
