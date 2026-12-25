@@ -69,10 +69,11 @@ export function putVmImage(
 
 /** A copy from LosOS Cloud, as every page of this box sees it. */
 export interface ImageCopy {
+  id: string;
   name: string;
   size: number;
   sent: number;
-  state: "copying" | "stored" | "failed";
+  state: "copying" | "stopping" | "stored" | "failed";
   upload_id: string | null;
   error: string | null;
 }
@@ -99,7 +100,8 @@ export async function postImageCopy(image: CloudImage): Promise<ImageCopy | null
   return asImageCopy((await vmImageCopyStart({ input: image })).copy);
 }
 
-/** DELETE /api/vms/images/cloud: stop the copy, or dismiss an ended one. */
-export async function deleteImageCopy(): Promise<void> {
-  await vmImageCopyStop();
+/** DELETE /api/vms/images/cloud: stop that copy, or dismiss it once ended.
+ *  A newer copy is left alone. */
+export async function deleteImageCopy(id: string): Promise<ImageCopy | null> {
+  return asImageCopy((await vmImageCopyStop({ id })).copy);
 }
