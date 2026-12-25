@@ -1746,8 +1746,8 @@
       },
       "GET /api/agents/tools": {
         "auth": true,
-        "out": "{\"tools\": [<MCP tool: name, description, inputSchema, annotations, _meta: {\"losos/method\", \"losos/path\", \"losos/kind\": \"read|write|destructive\", \"losos/secure\": bool, \"losos/query\": [...], \"losos/rawBody\": bool}>]}",
-        "note": "The box's API as MCP tools for AI agents, from backend/agents.json (src/agents/): only the tools whose routes the caller's sections reach. A destructive tool's inputSchema requires `confirm`, the tool's own name. The list is advice: every call is still checked as any other request."
+        "out": "{\"tools\": [<MCP tool: name, description, inputSchema, annotations, _meta: {\"losos/document\": \"<the GraphQL document>\", \"losos/kind\": \"read|write|destructive\", \"losos/secure\": bool}>]}",
+        "note": "The box's API as MCP tools for AI agents, from backend/agents.json (src/agents/): only the tools whose routes the caller's sections reach. A tool is called by sending its document to POST /api/graphql with its arguments as the variables. A destructive tool's inputSchema requires `confirm`, the tool's own name, which goes in the header X-Losos-Confirm and not in the variables. The list is advice: every call is still checked as any other request."
       },
       "GET /api/agents/grants": {
         "auth": true,
@@ -1980,7 +1980,7 @@
         "auth": true,
         "in": "nothing (the body is ignored)",
         "out": "{\"id\",\"name\",\"payload\":{\"desktop\",\"steps\":[{\"uses\",\"with\",\"name\"}],\"timeoutMinutes\"},\"timeoutSecs\"} or 204",
-        "note": "A joined LosOS Desktop computer asks for its next Mesh CI job (`runs-on: [losos-desktop, <computer>]`, backend/src/ci/workflow.rs `desktop_job`): waits up to 15 s (inside a client's 20 s read timeout), relayed to losos-ci as the computer its `losos_dir_` token names. The steps are fixed actions (`losos/desktop-*`) with their `with:` filled in on the box. 204 when there is nothing, or no Mesh CI on this box. Only a directory token; 403 for anyone else. HTTP-only."
+        "note": "A joined LosOS Desktop computer asks for its next Mesh CI job (`runs-on: [losos-desktop, <computer>]`, backend/ci-core/src/workflow/desktop.rs): waits up to 15 s (inside a client's 20 s read timeout), relayed to losos-ci as the computer its `losos_dir_` token names. The steps are fixed actions (`losos/desktop-*`) with their `with:` filled in on the box. 204 when there is nothing, or no Mesh CI on this box. Only a directory token; 403 for anyone else. HTTP-only."
       },
       "POST /api/directory/jobs/report": {
         "auth": true,
@@ -2234,6 +2234,22 @@
         "in": "{\"upload_id\": \"upl_...\"}",
         "out": "marketActionResponse",
         "note": "Delete one of this box's images from the edge. Audited."
+      },
+      "POST /api/vms/images/cloud": {
+        "auth": true,
+        "in": "{\"path\": \"Images/router.qcow2\", \"name\": \"<1-40 printable characters>\", \"efi\"?: true}",
+        "out": "202 and the GET's answer, once the copy has started",
+        "note": "Copy a QCOW2 out of the caller's own LosOS Cloud files (the owner's for the spare key) to the edge as an image of this box's own. lososd reads it from LosOS Cloud's socket as that person and streams it to the edge, so closing the page does not stop it. One copy at a time. 400 the file is gone, 409 another copy runs or the box does not share, 413 over the edge's size limit, 415 not a QCOW2. Audited."
+      },
+      "GET /api/vms/images/cloud": {
+        "auth": true,
+        "out": "{\"copy\": null | {\"name\", \"size\", \"sent\", \"state\": \"copying|stored|failed\", \"upload_id\": \"upl_...\"|null, \"error\": \"...\"|null}}",
+        "note": "The running copy, or the last one until it is dismissed or lososd restarts. The file's place in LosOS Cloud is not in it."
+      },
+      "DELETE /api/vms/images/cloud": {
+        "auth": true,
+        "out": "{\"copy\": null}",
+        "note": "Call the running copy off, which removes what reached the edge, or dismiss one that ended. Audited."
       },
       "GET /api/lab/order": {
         "auth": true,

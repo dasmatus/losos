@@ -50,6 +50,7 @@ import diagramsProps from "./diagrams-props";
 import look from "./look";
 import mail from "./mail";
 import mention from "./mention";
+import machineImages from "./machine-images";
 import machines from "./machines";
 import manage from "./manage";
 import menu from "./menu";
@@ -131,7 +132,7 @@ export const MESSAGES = {
   ...agents,
   ...details,
   ...report,
-  ...machines,
+  ...machineImages, ...machines,
   ...advanced,
   ...access,
   ...credentials,
@@ -196,5 +197,4 @@ export const MESSAGES = {
   ...native,
   ...basic,
 };
-
 export type MessageKey = keyof typeof MESSAGES;

@@ -5,6 +5,7 @@ use losos_access::{open_call, seal_call, AnswerError, Request, SeededKey, Unlock
 use serde_json::Value;
 
 use super::{call_url, new_nonce, unreachable, Answer, Transport, PGP_TYPE};
+use crate::graph::Question;
 use crate::http::{Http, HttpError, Trust};
 use crate::problem::{Problem, Result};
 use crate::tr;
@@ -97,6 +98,11 @@ impl Session {
 }
 
 impl Transport for Session {
+    /// A read-only access token may only GET, so a question that reads does.
+    fn ask(&self, question: &Question) -> Result<Answer> {
+        Question::answered(self.call(&question.fetched())?)
+    }
+
     fn request(&self, method: &str, path: &str, body: Value) -> Result<Answer> {
         let mut nonce = new_nonce();
         let armored = self.seal(method, path, body.clone(), losos_access::now_secs(), &nonce)?;

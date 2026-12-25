@@ -49,7 +49,7 @@ Zwei weitere Gründe, die die Seite nennen kann:
 | ----------------- | ----------------------------------------------------------------- |
 | LosOS             | Die LosOS-Demo-Festplatte, geladen als Container-Image und als Swarm-Dienst gestartet |
 | Cloud-Images      | Von Quickemu unterstützte Systeme mit fertigem Cloud-Image        |
-| Eigenes QCOW2     | Ein Image, das du auf der Seite Maschinen hochlädst               |
+| Eigenes QCOW2     | Ein Image, das du auf der Seite Maschinen hochlädst oder aus deinen Dateien in LosOS Cloud auswählst |
 
 Der Katalog ist `edge/registrar/vm-images.json`, in den Registrar
 eingebaut; Betreiber können ihn mit `--vm-catalogue` ersetzen. Er enthält
@@ -99,6 +99,17 @@ die eigenen Maschinen der Käuferin oder des Käufers bekommen. Ein Replikat
 eines Images bekommt eine Festplatte, die mindestens so groß ist wie die
 virtuelle Größe des Images. Setz bei einem Image, das UEFI-Firmware braucht,
 den Haken **Startet mit UEFI**; Secure Boot ist in beiden Fällen aus.
+
+### Ein Image aus LosOS Cloud {#an-image-from-losos-cloud}
+
+**Aus LosOS Cloud** auf der Seite Maschinen wählt eine QCOW2-Datei aus deinen
+eigenen Dateien dort. Die Seite sagt, wer das Image lesen kann, und wenn du
+zustimmst, schickt die Box eine Kopie an den Edge, für die die Prüfungen oben
+gelten. Die Box kopiert immer nur ein Image und macht das selbst, du kannst die
+Seite also schließen. **Stoppen** bricht die Kopie ab, und der Edge löscht den
+Teil, den er schon hatte. Ist die Kopie fertig, steht das Image bei deinen
+anderen Images. Die Datei in LosOS Cloud bleibt, wie sie war, und spätere
+Änderungen an ihr erreichen die Kopie nicht.
 
 ## Replikate und Preis {#replicas-and-the-price}
 
@@ -234,6 +245,9 @@ Auf der Box (mit Bearer-Token, hinter der Sperre nur für das LAN):
 | `POST /api/vms/listings/close`     | `{listing_id}`                                 |
 | `PUT /api/vms/images?name=&efi=1`  | Lädt ein QCOW2 hoch (der Body ist die Datei)   |
 | `POST /api/vms/images/remove`      | `{upload_id}`                                  |
+| `POST /api/vms/images/cloud`       | `{path, name, efi?}`, kopiert eine eigene Datei aus LosOS Cloud |
+| `GET /api/vms/images/cloud`        | Wie weit die eigene Kopie ist                  |
+| `DELETE /api/vms/images/cloud`     | Stoppt die Kopie oder blendet eine fertige aus |
 
 Auf dem Edge, neben dem übrigen `/market/*`: `GET /market/vm-images`
 (öffentlich, wie das Regal), `POST /market/vms/status`,
@@ -254,6 +268,12 @@ zulassen.
 - Ein hochgeladenes Image ist nur über eine 64-stellige Berechtigung
   erreichbar, die nur in die eigenen Festplatten der Käuferin oder des Käufers
   geschrieben wird; das Upload-Ticket gilt einmal und eine Stunde lang.
+- Der Edge speichert ein Image unverschlüsselt. Sein Betreiber kann es lesen,
+  ebenso der Besitzer jeder Box, auf der eine daraus gemachte Maschine läuft.
+- Alle, die auf einer Box die Seite Maschinen nutzen dürfen, sehen die Namen
+  ihrer Images und können sie starten.
+- Ein Image aus LosOS Cloud kommt nur aus den Dateien der Person, die darum
+  bittet. Ein Edge, der die Box verwaltet, kann keines anfordern.
 - Das Upload-Ticket erreicht curl über eine temporäre Datei, nicht über die
   Befehlszeile.
 - Nichts, was der Registrar tut, löscht eine Festplatte der Käuferin oder des
