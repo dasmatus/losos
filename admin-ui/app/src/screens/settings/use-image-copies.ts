@@ -32,84 +32,95 @@ function complain(error: unknown): void {
 
 export function useImageCopies(enabled: boolean, refresh: () => void): ImageCopies {
   const [copy, setCopy] = React.useState<ImageCopy | null>(null);
-  const [place, setPlace] = React.useState<CopyPlace>("images");
+  // The copy this page asked for; anybody else's is drawn with the images.
+  const [mine, setMine] = React.useState<{ id: string; place: CopyPlace } | null>(null);
+  const told = React.useRef<string | null>(null);
   const [landed, setLanded] = React.useState<ImageCopies["landed"]>(null);
   const [turn, setTurn] = React.useState(0);
-  const stopping = React.useRef(false);
-  const running = copy !== null;
+  const state = copy?.state ?? null;
+  const running = state !== null;
 
-  /* The end of a copy is told once and then dismissed on the box, so the
-   * next page does not tell it again. */
-  const settle = React.useCallback(
-    async (ended: ImageCopy) => {
-      // First the box: another look must not find the same end again.
-      await deleteImageCopy().catch(() => {});
+  /* The end of a copy, told once: a person who may only look cannot dismiss
+   * it on the box, and would find it again. */
+  const tell = React.useCallback(
+    (ended: ImageCopy) => {
       setCopy(null);
+      if (told.current === ended.id) return;
+      told.current = ended.id;
       if (ended.state === "stored" && ended.upload_id !== null) {
-        setLanded({ id: ended.upload_id, place });
+        setLanded({ id: ended.upload_id, place: mine?.id === ended.id ? mine.place : "images" });
         toast.success(t("machines.images.storedTitle"), t("machines.images.storedBody", { name: ended.name }), { keep: true });
       } else {
         toast.error(t("machines.cloud.failedTitle"), ended.error ?? t("machines.cloud.brokeOff"), { help: "index" });
       }
       refresh();
     },
-    [place, refresh],
+    [mine, refresh],
   );
 
   React.useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     const look = async () => {
+      let again = running;
       try {
         const now = await getImageCopy({ signal: controller.signal });
-        if (controller.signal.aborted || stopping.current) return;
+        if (controller.signal.aborted) return;
         if (now === null) {
-          if (running) complain(new Error(t("machines.cloud.brokeOff")));
+          // Another page may have told its end, or the box restarted.
+          if (state === "copying") toast.status(t("machines.cloud.goneTitle"), t("machines.cloud.goneBody"));
+          if (running) refresh();
           setCopy(null);
-        } else if (now.state === "copying") {
+        } else if (now.state === "copying" || now.state === "stopping") {
           setCopy(now);
         } else {
-          await settle(now);
+          // First the box, so that the next page does not tell it again.
+          await deleteImageCopy(now.id).catch(() => {});
+          tell(now);
         }
-      } catch {
+      } catch (error) {
         // The box is busy or restarting: the next look asks again.
+        again ||= !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
       }
-      if (!controller.signal.aborted && running) setTurn((n) => n + 1);
+      if (!controller.signal.aborted && again) setTurn((n) => n + 1);
     };
-    const timer = window.setTimeout(() => void look(), running ? 1000 : 0);
+    const timer = window.setTimeout(() => void look(), running ? 1000 : turn === 0 ? 0 : 3000);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [enabled, running, turn, settle]);
+  }, [enabled, running, state, turn, tell, refresh]);
 
   return {
     copy,
-    place,
+    place: mine !== null && mine.id === copy?.id ? mine.place : "images",
     landed,
     start: async (image, from) => {
       try {
         const started = await postImageCopy(image);
-        setPlace(from);
+        setLanded(null);
+        if (started !== null) setMine({ id: started.id, place: from });
         setCopy(started);
         return true;
       } catch (error) {
         complain(error);
+        // Somebody else's copy may be what stood in the way: show it.
+        setTurn((n) => n + 1);
         return false;
       }
     },
     stop: async () => {
-      stopping.current = true;
+      if (copy === null) return;
       try {
-        await deleteImageCopy();
-        setCopy(null);
+        const left = await deleteImageCopy(copy.id);
+        // It ended before the stop arrived: say how.
+        if (left?.state === "stored" || left?.state === "failed") return tell(left);
+        setCopy(left);
+        if (left === null) refresh();
       } catch (error) {
         complain(error);
         setTurn((n) => n + 1);
-      } finally {
-        stopping.current = false;
       }
-      refresh();
     },
   };
 }

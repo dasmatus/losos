@@ -55,7 +55,7 @@ export default defineMessages({
   },
 
   // ── An image out of LosOS Cloud ─────────────────────────────────────────
-  "machines.cloud.button": { en: "From LosOS Cloud", sk: "Z LosOS Cloudu", de: "Aus LosOS Cloud" },
+  "machines.cloud.button": { en: "From LosOS Cloud", sk: "Z LosOS Cloud", de: "Aus LosOS Cloud" },
   "machines.cloud.pick": {
     en: "Choose a QCOW2 disk image",
     sk: "Vyberte obraz disku QCOW2",
@@ -69,15 +69,30 @@ export default defineMessages({
   "machines.cloud.readers": {
     en: "A copy of {file} ({size}) leaves this box and is kept on the edge unencrypted. The edge's operator can read it, and so can the owner of any box that runs the machine. Everyone who can use Machines on this box sees its name and can start it. Leave out passwords and private files.",
     sk: "Kópia súboru {file} ({size}) opustí toto zariadenie a na okrajovom serveri zostane nezašifrovaná. Môže ju čítať jeho prevádzkovateľ aj vlastník zariadenia, na ktorom stroj beží. Každý, kto tu môže používať Stroje, uvidí jej názov a môže ju spustiť. Nenechávajte v nej heslá ani súkromné súbory.",
-    de: "Eine Kopie von {file} ({size}) verlässt diese Box und liegt unverschlüsselt auf dem Edge. Dessen Betreiber kann sie lesen, ebenso der Besitzer jeder Box, auf der die Maschine läuft. Alle, die auf dieser Box Maschinen nutzen dürfen, sehen den Namen und können sie starten. Lass Passwörter und private Dateien draußen.",
+    de: "Eine Kopie von {file} ({size}) verlässt diese Box und liegt unverschlüsselt auf dem Edge. Dessen Betreiber kann sie lesen, ebenso der Besitzer jeder Box, auf der die Maschine läuft. Alle, die auf dieser Box Maschinen nutzen dürfen, sehen ihren Namen und können Maschinen daraus starten. Lass Passwörter und private Dateien draußen.",
   },
   "machines.cloud.send": { en: "Send a copy", sk: "Poslať kópiu", de: "Kopie senden" },
   "machines.cloud.cancel": { en: "Cancel", sk: "Zrušiť", de: "Abbrechen" },
   "machines.cloud.stop": { en: "Stop", sk: "Zastaviť", de: "Stoppen" },
   "machines.cloud.copying": {
     en: "Copying {name} from LosOS Cloud to the edge, {percent}%",
-    sk: "Kopírujem {name} z LosOS Cloudu na okrajový server, {percent} %",
+    sk: "Kopírujem {name} z LosOS Cloud na okrajový server, {percent} %",
     de: "Kopiere {name} aus LosOS Cloud auf den Edge, {percent} %",
+  },
+  "machines.cloud.stopping": {
+    en: "Stopping the copy of {name}",
+    sk: "Zastavujem kopírovanie {name}",
+    de: "Stoppe die Kopie von {name}",
+  },
+  "machines.cloud.goneTitle": {
+    en: "The copy is no longer running",
+    sk: "Kopírovanie už nebeží",
+    de: "Die Kopie läuft nicht mehr",
+  },
+  "machines.cloud.goneBody": {
+    en: "Your own images shows whether it arrived.",
+    sk: "Vo vlastných obrazoch vidíte, či dorazil.",
+    de: "Unter Eigene Images steht, ob es angekommen ist.",
   },
   "machines.cloud.copyingLabel": { en: "Copy", sk: "Kopírovanie", de: "Kopie" },
   "machines.cloud.failedTitle": {

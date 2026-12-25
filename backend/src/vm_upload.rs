@@ -6,6 +6,7 @@
 
 pub(crate) mod cloud_copy;
 pub(crate) mod cloud_file;
+mod copy_end;
 pub(crate) mod edge_pipe;
 
 use crate::market::Refused;
@@ -44,14 +45,12 @@ impl Answer {
         })
     }
 
-    /// Send the browser's upload to `<registrar_url><upload_path>`. An
-    /// answer from the edge, refusals included, is an `Ok`.
+    /// Send the browser's upload into `pipe`. An answer from the edge,
+    /// refusals included, is an `Ok`.
     pub(crate) async fn of_upload(
-        registrar_url: &str,
-        upload_path: &str,
+        mut pipe: EdgePipe,
         mut payload: web::Payload,
     ) -> anyhow::Result<Self> {
-        let mut pipe = EdgePipe::open(registrar_url, upload_path)?;
         while let Some(chunk) =
             std::future::poll_fn(|cx| Pin::new(&mut payload).poll_next(cx)).await
         {

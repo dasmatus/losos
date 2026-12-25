@@ -273,7 +273,7 @@ async fn upload(
     let Some(opts) = market.vm_opts().cloned() else {
         return ApiError::from(MarketError::Unconfigured).into_response();
     };
-    let Some(pending) = market.upload_for_ticket(&ticket).await else {
+    let Some(pending) = market.receive_upload(&ticket).await else {
         return refuse(StatusCode::NOT_FOUND, "no such upload, or its hour ran out");
     };
     let declared = headers

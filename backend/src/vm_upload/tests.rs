@@ -3,70 +3,14 @@
 
 use super::cloud_copy::CloudCopies;
 use super::cloud_file::CloudFile;
-use super::edge_pipe::EdgePipe;
+use super::copy_end::End;
 use super::Answer;
-use crate::market::Refused;
 use serde_json::json;
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
-use std::path::Path;
-use std::thread::JoinHandle;
+use std::sync::Arc;
+use std::time::Duration;
 
-/// LosOS Cloud answering one request.
-struct Cloud(JoinHandle<Vec<String>>);
-
-impl Cloud {
-    /// Answer `status` with `length` promised and `body` sent.
-    fn answering(status: &str, length: usize, body: Vec<u8>) -> (Self, UnixStream) {
-        let (ours, theirs) = UnixStream::pair().unwrap();
-        let head = format!("HTTP/1.1 {status}\r\ncontent-length: {length}\r\n\r\n");
-        let served = std::thread::spawn(move || {
-            let mut reader = BufReader::new(ours.try_clone().unwrap());
-            let mut lines = Vec::new();
-            loop {
-                let mut line = String::new();
-                reader.read_line(&mut line).unwrap();
-                if line.trim().is_empty() {
-                    break;
-                }
-                lines.push(line.trim().to_string());
-            }
-            let mut stream = ours;
-            let _ = stream.write_all(head.as_bytes());
-            let _ = stream.write_all(&body);
-            lines
-        });
-        (Self(served), theirs)
-    }
-
-    fn asked(self) -> Vec<String> {
-        self.0.join().unwrap()
-    }
-
-    fn image(length: usize) -> Vec<u8> {
-        let mut image = b"QFI\xfb".to_vec();
-        image.resize(length, 7);
-        image
-    }
-
-    fn refusal(status: &str, body: &[u8]) -> Refused {
-        let (_cloud, stream) = Self::answering(status, body.len(), body.to_vec());
-        CloudFile::ask(stream, "anna", "disk.qcow2")
-            .err()
-            .unwrap()
-            .downcast::<Refused>()
-            .unwrap()
-    }
-}
-
-/// curl's stand-in: keep what arrives in `kept`, then answer.
-fn edge(kept: &Path, body: &str, status: u16) -> EdgePipe {
-    EdgePipe::of_script(&format!(
-        "cat > '{0}.part' && mv '{0}.part' '{0}' && printf '%s\\n{status}' '{body}'",
-        kept.display()
-    ))
-    .unwrap()
-}
+mod stand_ins;
+use stand_ins::{edge, never_whole, Cloud};
 
 #[test]
 fn a_file_goes_from_the_callers_cloud_to_the_edge_whole() {
@@ -79,12 +23,15 @@ fn a_file_goes_from_the_callers_cloud_to_the_edge_whole() {
     let copy = copies.begin("Router", file.size()).unwrap();
     assert_eq!(copies.view()["copy"]["state"], "copying");
 
-    assert!(copy.carry(file, edge(&kept, r#"{"upload_id":"upl_1"}"#, 200)));
+    let end = copy.carry(file, edge(&kept, r#"{"upload_id":"upl_1"}"#, 200));
+    copies.settle(&copy, end, || panic!("a whole image is kept"));
 
     assert_eq!(std::fs::read(&kept).unwrap(), image);
+    let view = copies.view();
     assert_eq!(
-        copies.view(),
+        view,
         json!({ "copy": {
+            "id": view["copy"]["id"],
             "name": "Router", "size": 700_000, "sent": 700_000,
             "state": "stored", "upload_id": "upl_1", "error": null,
         }})
@@ -107,30 +54,70 @@ fn a_file_that_ends_early_never_looks_whole_to_the_edge() {
     let copies = CloudCopies::default();
     let copy = copies.begin("Router", file.size()).unwrap();
 
-    assert!(!copy.carry(file, edge(&kept, "{}", 200)));
+    let end = copy.carry(file, edge(&kept, "{}", 200));
+    let mut cleaned = false;
+    copies.settle(&copy, end, || {
+        assert_eq!(copies.begin("Early", 9).err().unwrap().status, 409);
+        cleaned = true;
+    });
+    assert!(cleaned);
 
-    assert!(!kept.exists());
+    assert!(never_whole(&kept));
     assert_eq!(copies.view()["copy"]["state"], "failed");
 }
 
 #[test]
-fn a_copy_called_off_is_broken_off_and_frees_the_place() {
+fn a_copy_called_off_half_way_is_broken_off_and_then_frees_the_place() {
     let dir = assert_fs::TempDir::new().unwrap();
     let kept = dir.path().join("kept");
-    let image = Cloud::image(600_000);
-    let (_cloud, stream) = Cloud::answering("200 OK", image.len(), image);
+    // LosOS Cloud goes quiet after 600 kB, with the connection open.
+    let (_cloud, stream, quiet) = Cloud::stalling(900_000, Cloud::image(600_000));
     let file = CloudFile::ask(stream, "anna", "disk.qcow2").unwrap();
     let copies = CloudCopies::default();
     let copy = copies.begin("Router", file.size()).unwrap();
     assert_eq!(copies.begin("Second", 9).err().unwrap().status, 409);
 
-    copies.stop();
+    let pipe = edge(&kept, r#"{"upload_id":"upl_1"}"#, 200);
+    let carried = Arc::clone(&copy);
+    let carrying = std::thread::spawn(move || carried.carry(file, pipe));
+    while copies.view()["copy"]["sent"].as_u64() < Some(500_000) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    copies.stop("another copy");
+    assert_eq!(copies.view()["copy"]["state"], "copying");
+    let id = copies.view()["copy"]["id"].as_str().unwrap().to_string();
+    copies.stop(&id);
+    assert_eq!(copies.view()["copy"]["state"], "stopping");
+    assert_eq!(copies.begin("Second", 9).err().unwrap().status, 409);
 
+    drop(quiet);
+    let end = carrying.join().unwrap();
+    let mut cleaned = false;
+    copies.settle(&copy, end, || {
+        assert_eq!(copies.begin("Early", 9).err().unwrap().status, 409);
+        cleaned = true;
+    });
+    assert!(cleaned);
+
+    assert!(never_whole(&kept));
     assert_eq!(copies.view(), json!({ "copy": null }));
     assert!(copies.begin("Second", 9).is_ok());
-    assert!(!copy.carry(file, edge(&kept, r#"{"upload_id":"upl_1"}"#, 200)));
-    assert!(!kept.exists());
-    assert_eq!(copies.view()["copy"]["name"], "Second");
+}
+
+#[test]
+fn leaving_the_market_calls_the_running_copy_off_and_keeps_a_finished_ones_word() {
+    let copies = CloudCopies::default();
+    copies.call_off();
+    let copy = copies.begin("Router", 9).unwrap();
+    copies.settle(&copy, End::Stored("upl_1".to_string()), || {});
+    copies.call_off();
+    assert_eq!(copies.view()["copy"]["state"], "stored");
+    let late = copies.stop(copies.view()["copy"]["id"].as_str().unwrap());
+    assert_eq!(late["copy"]["state"], "stored", "a stop too late says so");
+    assert_eq!(copies.view(), json!({ "copy": null }));
+    copies.begin("Second", 9).unwrap();
+    copies.call_off();
+    assert_eq!(copies.view()["copy"]["state"], "stopping");
 }
 
 #[test]
@@ -142,12 +129,18 @@ fn the_edges_refusal_keeps_its_words() {
     let copies = CloudCopies::default();
     let copy = copies.begin("Router", file.size()).unwrap();
     let pipe = edge(&dir.path().join("kept"), "the disk is over 512 GiB", 413);
-    assert!(!copy.carry(file, pipe));
+    let end = copy.carry(file, pipe);
+    let mut cleaned = false;
+    copies.settle(&copy, end, || {
+        assert_eq!(copies.begin("Early", 9).err().unwrap().status, 409);
+        cleaned = true;
+    });
+    assert!(cleaned);
     assert_eq!(copies.view()["copy"]["error"], "the disk is over 512 GiB");
 }
 
 #[test]
-fn a_file_that_is_gone_or_no_image_is_refused_before_the_edge_is_asked() {
+fn a_file_that_is_gone_or_no_image_is_refused() {
     assert_eq!(Cloud::refusal("404 Not Found", b"{}").status, 400);
     assert_eq!(Cloud::refusal("409 Conflict", b"{}").status, 400);
     assert_eq!(Cloud::refusal("200 OK", b"PK\x03\x04 a zip").status, 415);

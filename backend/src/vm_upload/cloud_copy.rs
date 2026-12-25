@@ -2,6 +2,7 @@
 //! It runs on its own thread, so closing the page does not stop it.
 
 use super::cloud_file::CloudFile;
+use super::copy_end::End;
 use super::edge_pipe::EdgePipe;
 use super::Answer;
 use crate::market::Refused;
@@ -10,16 +11,9 @@ use std::io::Read;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-/// How a copy ended.
-enum End {
-    /// The edge keeps the image under this id.
-    Stored(String),
-    /// Why it does not, in words for the page.
-    Failed(String),
-}
-
 /// One copy, watched by the page while its thread works.
 pub(crate) struct CloudCopy {
+    id: String,
     name: String,
     size: u64,
     sent: AtomicU64,
@@ -45,11 +39,13 @@ impl CloudCopy {
     /// everybody who may use the market sees this.
     fn view(&self) -> Value {
         let (state, upload_id, error) = match &*self.end() {
+            None if self.is_stopped() => ("stopping", None, None),
             None => ("copying", None, None),
             Some(End::Stored(id)) => ("stored", Some(id.clone()), None),
             Some(End::Failed(why)) => ("failed", None, Some(why.clone())),
         };
         json!({
+            "id": self.id,
             "name": self.name,
             "size": self.size,
             "sent": self.sent.load(Ordering::Relaxed),
@@ -84,10 +80,10 @@ impl CloudCopy {
         pipe.finish()
     }
 
-    /// Carry the copy through and note how it ended. `true` once the edge
-    /// keeps the image and nobody called the copy off.
-    pub(crate) fn carry(&self, mut file: CloudFile, pipe: EdgePipe) -> bool {
-        let stored = match self.send(&mut file, pipe) {
+    /// Carry the copy through. The page reads how it ended only after
+    /// [`CloudCopies::settle`].
+    pub(crate) fn carry(&self, mut file: CloudFile, pipe: EdgePipe) -> End {
+        End::of(match self.send(&mut file, pipe) {
             Ok(answer) => answer.stored(),
             Err(error) => {
                 if !self.is_stopped() {
@@ -98,17 +94,7 @@ impl CloudCopy {
                     message: "the image did not reach the edge".to_string(),
                 })
             }
-        };
-        let end = match stored {
-            Ok(kept) => match kept.get("upload_id").and_then(Value::as_str) {
-                Some(id) => End::Stored(id.to_string()),
-                None => End::Failed("the edge did not take the image".to_string()),
-            },
-            Err(refused) => End::Failed(refused.message),
-        };
-        let kept = matches!(end, End::Stored(_)) && !self.is_stopped();
-        *self.end() = Some(end);
-        kept
+        })
     }
 }
 
@@ -131,6 +117,7 @@ impl CloudCopies {
             });
         }
         let copy = Arc::new(CloudCopy {
+            id: crate::cloud::util::random_token(16),
             name: name.to_string(),
             size,
             sent: AtomicU64::new(0),
@@ -149,9 +136,46 @@ impl CloudCopies {
         }
     }
 
-    /// Call the running copy off, or dismiss one that ended.
-    pub(crate) fn stop(&self) {
-        if let Some(copy) = self.slot().take() {
+    /// The thread is done with `copy`: show how it ended, or give the place
+    /// back when it was called off. Unless the edge is to keep the image,
+    /// `clean_up` comes first, and the place stays taken meanwhile.
+    pub(crate) fn settle(&self, copy: &Arc<CloudCopy>, end: End, clean_up: impl FnOnce()) {
+        // Under the slot's lock, so a stop comes before this or after it.
+        let slot = self.slot();
+        if matches!(end, End::Stored(_)) && !copy.is_stopped() {
+            *copy.end() = Some(end);
+            return;
+        }
+        drop(slot);
+        clean_up();
+        let mut slot = self.slot();
+        if copy.is_stopped() {
+            *slot = None;
+        } else {
+            *copy.end() = Some(end);
+        }
+    }
+
+    /// Call the copy `id` off, or dismiss it once it ended. A copy called
+    /// off keeps the place until its thread has cleaned up. Any other copy
+    /// is left alone: the page that asked was looking at an older one. The
+    /// answer still shows a copy just dismissed, so a stop that came too
+    /// late can be told from one that worked.
+    pub(crate) fn stop(&self, id: &str) -> Value {
+        let mut slot = self.slot();
+        if let Some(copy) = slot.as_ref().filter(|copy| copy.id == id) {
+            if copy.is_running() {
+                copy.stopped.store(true, Ordering::Relaxed);
+            } else {
+                return json!({ "copy": slot.take().map(|ended| ended.view()) });
+            }
+        }
+        json!({ "copy": slot.as_ref().map(|copy| copy.view()) })
+    }
+
+    /// Call off whatever is running: the box is leaving the market.
+    pub(crate) fn call_off(&self) {
+        if let Some(copy) = self.slot().as_ref().filter(|copy| copy.is_running()) {
             copy.stopped.store(true, Ordering::Relaxed);
         }
     }
