@@ -1,13 +1,15 @@
 //! The announce loop's two calls, `/register` and `/heartbeat`: one
 //! request each, its answer logged and kept.
 
-use miette::{Context, IntoDiagnostic, Result};
+use losos_edge_graph::Who;
+use miette::{Context, IntoDiagnostic};
+use serde::Serialize;
 use tracing::{error, info, warn};
 
 use super::dial::Dialer;
 use super::requests::{HeartbeatReq, RegisterReq};
 use crate::action::Action;
-use crate::bounded::{AnswerLimit, BoundedBody};
+use crate::edge_client::{Answered, EdgeClient, Unanswered};
 use crate::idle;
 use crate::opts::AnnounceOpts;
 
@@ -21,18 +23,17 @@ pub(super) enum Beat {
     Failed,
 }
 
-/// The client, the token and the two addresses, made once at the start.
+/// The client, the token and the edge's address, made once at the start.
 pub(super) struct Announcer<'a> {
     opts: &'a AnnounceOpts,
-    client: reqwest::Client,
+    client: EdgeClient,
     token: String,
-    register_url: String,
-    heartbeat_url: String,
+    base: String,
     owner: idle::OwnerMeter,
 }
 
 impl<'a> Announcer<'a> {
-    pub(super) async fn new(opts: &'a AnnounceOpts) -> Result<Announcer<'a>> {
+    pub(super) async fn new(opts: &'a AnnounceOpts) -> miette::Result<Announcer<'a>> {
         let base = opts.registrar_url.trim_end_matches('/');
         let client = Dialer::client(base)?;
 
@@ -51,12 +52,16 @@ impl<'a> Announcer<'a> {
 
         Ok(Announcer {
             opts,
-            client,
+            client: EdgeClient::new(client),
             token,
-            register_url: format!("{base}/register"),
-            heartbeat_url: format!("{base}/heartbeat"),
+            base: base.to_string(),
             owner: idle::OwnerMeter::new(),
         })
+    }
+
+    async fn post(&self, path: &str, body: &impl Serialize) -> Result<Answered, Unanswered> {
+        let who = Who::new(&self.opts.appliance_id, &self.token);
+        self.client.post(&self.base, path, body, who).await
     }
 
     /// Register this box; whether the edge took it.
@@ -67,7 +72,7 @@ impl<'a> Announcer<'a> {
             hostname: &self.opts.hostname,
             relay_pass: pass,
         };
-        match self.client.post(&self.register_url).json(&req).send().await {
+        match self.post("/register", &req).await {
             Ok(r) if r.status().is_success() => {
                 info!(
                     target: Action::Register.target(),
@@ -114,26 +119,10 @@ impl<'a> Announcer<'a> {
             load: crate::hive_beat::HiveBeat::load(),
             hive: crate::hive_beat::HiveBeat::hive(self.opts.hive_file.as_deref()).await,
         };
-        match self
-            .client
-            .post(&self.heartbeat_url)
-            .json(&req)
-            .send()
-            .await
-        {
+        match self.post("/heartbeat", &req).await {
             Ok(r) if r.status().is_success() => {
-                let body = if r.status() == reqwest::StatusCode::OK {
-                    match r.text_within(AnswerLimit::Heartbeat).await {
-                        Ok(text) => Some(text),
-                        Err(e) => {
-                            warn!(target: Action::Heartbeat.target(), "heartbeat answer: {e}");
-                            return Beat::Failed;
-                        }
-                    }
-                } else {
-                    None
-                };
-                self.keep_answer(body.as_deref()).await;
+                let body = (r.status() == reqwest::StatusCode::OK).then_some(r.body());
+                self.keep_answer(body).await;
                 Beat::Taken
             }
             Ok(r) if r.status().as_u16() == 404 => {

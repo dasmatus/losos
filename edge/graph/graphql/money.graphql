@@ -1,0 +1,172 @@
+extend type Mutation {
+  "Tell the edge this box's escrow keys and read the decisions it is to sign."
+  marketEscrowDecisions(input: EscrowKeysInput!): [EscrowDecision!]! @route(is: "POST /market/escrow/decisions")
+  "This box's signature over one decision."
+  marketEscrowSign(input: EscrowSignInput!): Boolean! @route(is: "POST /market/escrow/sign")
+  "Set the watch-only key this box is paid to in a coin."
+  marketCoinKeySet(input: CoinKeyInput!): Boolean! @route(is: "POST /market/coins/key")
+  "Pay an order in a coin, or see what reached its address."
+  marketCoinPay(input: CoinPayInput!): CoinPayment! @route(is: "POST /market/coins/pay")
+  "Count a USDC transfer against the platform fees owed on coin sales."
+  marketFeesPay(input: FeesPayInput!): FeesPaid! @route(is: "POST /market/fees/pay")
+  "One allowlisted call to a chain; the answer is its JSON-RPC object."
+  marketRpc(input: RpcInput!): JSON! @route(is: "POST /market/rpc")
+  "Buy USDC on Base for euros at Binance."
+  marketOnramp(input: OnrampInput!): OnrampOrder! @route(is: "POST /market/onramp")
+  marketOnrampStatus(input: OnrampStatusInput!): OnrampOrder! @route(is: "POST /market/onramp/status")
+}
+
+type Usdc {
+  test: Boolean!
+  "The chain a payout signature names; null with no EVM chain."
+  chain_id: Float
+  solana: String
+  chains: [Chain!]!
+  ens_chain_id: Float
+  "The fee coins' prices, micro-dollars per whole coin as text, by coin."
+  prices: JSON @omitted
+  "Who sells USDC for euros through this edge."
+  onramp: String @omitted
+}
+
+type Chain {
+  network: String!
+  name: String!
+  "evm or solana."
+  family: String!
+  chain_id: Float
+  "The USDC contract or mint."
+  usdc: String!
+  "The escrow; null where the edge takes direct transfers."
+  pay: String
+  treasury: String!
+}
+
+type Invoice {
+  order_id: String!
+  order_id_hash: String!
+  "USDC base units, as text."
+  gross: String!
+  fee: String!
+  fee_offset: String @omitted
+  "Unix seconds: start no payment after it."
+  pay_before: Float!
+  "Unix seconds: after it the buyer can take an unreleased deposit back."
+  deadline: Float!
+  chains: [InvoiceChain!]!
+  coins: [String!] @omitted
+}
+
+type InvoiceChain {
+  network: String!
+  name: String!
+  family: String!
+  chain_id: Float
+  usdc: String!
+  pay: String
+  treasury: String!
+  seller: String!
+  buyer_box: String @omitted
+  seller_box: String @omitted
+}
+
+input EscrowKeysInput {
+  evm: String!
+  solana: String
+}
+
+type EscrowDecision {
+  network: String!
+  family: String!
+  chainId: Float @omitted
+  escrow: String!
+  deposit: Float @omitted
+  account: String @omitted
+  "buyer or seller."
+  side: String!
+  step: String!
+  refund: String!
+  gross: String!
+  orderId: String @omitted
+}
+
+input EscrowSignInput {
+  network: String!
+  deposit: Float
+  account: String
+  refund: Float!
+  signature: String!
+}
+
+input CoinKeyInput {
+  "btc, xmr or zec."
+  coin: String!
+  key: String!
+  view_key: String
+  box_uuid: String
+}
+
+input CoinPayInput {
+  order_id: String!
+  coin: String!
+}
+
+type CoinPayment {
+  coin: String!
+  address: String!
+  amount: String!
+  uri: String!
+  "Unix seconds: the price holds until then."
+  pay_before: Float!
+  state: String!
+  paid: String!
+  due: String @omitted
+  "Paid over the price, for a person to refund."
+  extra: String @omitted
+  confirmations: Float @omitted
+  required: Float!
+  txs: [String!]!
+}
+
+input FeesPayInput {
+  tx: String!
+  network: String
+}
+
+type FeesPaid {
+  paid: Float!
+  credited: Float!
+  owed: Float!
+}
+
+input RpcInput {
+  method: String!
+  params: JSON
+  id: JSON
+  network: String
+}
+
+input OnrampInput {
+  address: String!
+  euros: String!
+}
+
+input OnrampStatusInput {
+  order_id: String!
+}
+
+type OnrampOrder {
+  order_id: String!
+  link: String!
+  "Unix time in milliseconds; 0 when Binance gave none."
+  link_expires: Float!
+  euros: String!
+  address: String!
+  network: String!
+  "open, paying, sending, done, kept or failed."
+  stage: String!
+  "Binance's own status number."
+  status: Float!
+  usdc: String
+  tx: String
+}

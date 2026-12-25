@@ -90,6 +90,7 @@ use crate::zone::{self, ZoneNames};
 
 mod ci;
 mod ci_artifacts;
+mod graph;
 mod hardware;
 mod heartbeat;
 mod hosts;
@@ -124,8 +125,7 @@ const ZONE_FILE_MODE: u32 = 0o644;
 const PUBLIC_FILE_MODE: u32 = 0o644;
 /// The tunnel's files carry service tokens → owner-only.
 const TUNNEL_FILE_MODE: u32 = 0o600;
-/// The box ids `losos-hidden-sync` reads, as root: the ids are on the
-/// public routes anyway, but nothing else needs them.
+/// The box ids `losos-hidden-sync` reads, as root; nothing else needs them.
 const HIDDEN_SERVICES_FILE_MODE: u32 = 0o600;
 
 /// Hard cap on a request body. Every route takes a three-field JSON object;
@@ -599,7 +599,7 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
         }
     }
 
-    let router = state.router();
+    let router = state.router()?;
     Ok(App { state, router })
 }
 
@@ -3308,7 +3308,7 @@ async fn uplink_loop(st: AppState) {
         .user_agent(concat!("losos-registrar/", env!("CARGO_PKG_VERSION")))
         .build();
     let client = match client {
-        Ok(c) => c,
+        Ok(c) => crate::edge_client::EdgeClient::new(c),
         Err(e) => {
             tracing::error!(target: Action::Uplink.target(), "cannot build the uplink client: {e}");
             return;
@@ -3435,7 +3435,7 @@ async fn leave_banned_hub(
 async fn uplink_once(
     st: &AppState,
     up: &relay::UplinkOpts,
-    client: &reqwest::Client,
+    client: &crate::edge_client::EdgeClient,
 ) -> Result<()> {
     let target = match tokio::fs::read(&up.file).await {
         Ok(bytes) => serde_json::from_slice::<UplinkFile>(&bytes)
@@ -3457,7 +3457,7 @@ async fn uplink_once(
                 .with_context(|| format!("read uplink file {}", up.file))
         }
     };
-    let target = leave_banned_hub(st, up, client, target).await;
+    let target = leave_banned_hub(st, up, client.http(), target).await;
     let token = tokio::fs::read_to_string(&target.token_file)
         .await
         .into_diagnostic()
@@ -3487,7 +3487,7 @@ async fn uplink_once(
     let (listed, mut services) = st
         .uplink_listing(&target.id, &tenants, cluster.as_ref())
         .await;
-    let url = format!("{}/relay", target.registrar_url.trim_end_matches('/'));
+    let hub = target.registrar_url.trim_end_matches('/');
     let body = RelayReq {
         appliance_id: target.id.clone(),
         token: token.clone(),
@@ -3495,7 +3495,7 @@ async fn uplink_once(
         gateway: cluster.as_ref().map(|(_, file)| file.member.clone()),
         cluster: cluster.as_ref().map(|(_, file)| file.name.clone()),
     };
-    let accepted = st.post_relay(client, &url, &body).await?;
+    let accepted = st.post_relay(client, hub, &body).await?;
     // Only what the hub accepted gets a client service: a service the hub
     // has no matching service for is refused on every reconnect, for a box
     // the hub told us it will not route anyway.
@@ -3505,7 +3505,7 @@ async fn uplink_once(
             .strip_prefix(&prefix)
             .is_some_and(|id| accepted.contains(id))
     });
-    let pin = pin_hub_tunnel(client, &target.registrar_url, &target.pin_file)
+    let pin = pin_hub_tunnel(client.http(), &target.registrar_url, &target.pin_file)
         .await
         .ok_or_else(|| {
             miette!(

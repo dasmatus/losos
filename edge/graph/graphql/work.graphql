@@ -1,0 +1,178 @@
+extend type Query {
+  "This box's jobs, and what the edge lets a job use."
+  marketJobs: Jobs! @route(is: "POST /market/compute/jobs", reads: true)
+  "One job and the end of what it wrote."
+  marketJobLogs(input: JobInput!): Job! @route(is: "POST /market/compute/jobs/logs", reads: true)
+  "The AI models on lent memory, this box's meters, balances and lending."
+  marketLlmModels(input: LlmModelsInput!): LlmOverview! @route(is: "POST /market/llm/models", reads: true)
+}
+
+extend type Mutation {
+  "Run a job on a seller's box, or free on this one."
+  marketJobRent(input: JobRentInput!): Job! @route(is: "POST /market/compute/rent")
+  marketJobStop(input: JobInput!): Job! @route(is: "POST /market/compute/jobs/stop")
+  "Quote a meter for a model: one tap per lending box."
+  marketTapQuote(input: TapQuoteInput!): TapQuote! @route(is: "POST /market/taps")
+  "The wallet opened the meter's taps."
+  marketTapConfirm(input: TapConfirmInput!): MeterState! @route(is: "POST /market/taps/confirm")
+  marketTapStop(input: TapStopInput!): MeterState! @route(is: "POST /market/taps/stop")
+}
+
+input JobRentInput {
+  "Pinned by its digest."
+  image: String!
+  vcpu: Float!
+  memoryMib: Float!
+  maxSeconds: Float!
+  command: [String!]
+  "Paid from a compute order; otherwise it runs on the box's own hardware."
+  paid: Boolean
+}
+
+input JobInput {
+  job: String!
+}
+
+type Jobs {
+  rules: JobRules!
+  jobs: [Job!]!
+}
+
+type JobRules {
+  images: [String!]!
+  memoryMibPerVcpu: Float
+}
+
+type Job {
+  id: String!
+  state: String!
+  outcome: String
+  image: String!
+  vcpu: Float!
+  memoryMib: Float!
+  maxSeconds: Float!
+  command: [String!]!
+  createdAt: Float!
+  startedAt: Float
+  endedAt: Float
+  exitCode: Float
+  why: String
+  "The order that pays; null on the box's own hardware."
+  order: String
+  vcpuHoursDrawn: Float!
+  vcpuHoursCharged: Float
+  "Only where the logs were asked for."
+  logs: String @omitted
+}
+
+input LlmModelsInput {
+  network: String
+}
+
+type LlmOverview {
+  network: String!
+  feeBps: Float!
+  models: [LlmModel!]!
+  meters: [LlmMeter!]!
+  wallets: [LlmWallet!]!
+  lending: LlmLending!
+  noticeSecs: Float!
+  minSpendPerHour: String!
+  maxSpendPerHour: String!
+}
+
+type LlmModel {
+  id: String!
+  name: String!
+  "Memory its boxes must lend together, MiB."
+  needMib: Float!
+  "Context length, tokens."
+  context: Float!
+  "Base units per million prompt tokens."
+  priceIn: String!
+  priceOut: String!
+  licence: String!
+  lentMib: Float!
+  "loading, ready or down."
+  group: String @omitted
+  boxes: Float @omitted
+}
+
+type LlmMeter {
+  id: String!
+  model: String!
+  network: String!
+  state: String!
+  reason: String @omitted
+  wallet: String @omitted
+  spendPerHour: String!
+  boxes: Float!
+  group: String @omitted
+  requests: Float!
+  tokensIn: Float!
+  tokensOut: Float!
+  "Millionths of a base unit."
+  billedE6: String!
+  paid: String!
+  createdAt: Float!
+}
+
+type LlmWallet {
+  network: String!
+  wallet: String!
+  balance: Float!
+  asked: Float!
+  notBefore: Float!
+  available: String!
+  runwaySecs: Float @omitted
+  low: Boolean!
+}
+
+type LlmLending {
+  paid: String!
+  owed: String!
+  model: String @omitted
+  group: String @omitted
+  lentMib: Float @omitted
+}
+
+input TapQuoteInput {
+  model: String!
+  network: String
+  "The most the meter may bill in an hour, USDC base units: a number or text."
+  spendPerHour: JSON!
+}
+
+type TapQuote {
+  meter: String!
+  model: String!
+  network: String!
+  chain: Chain!
+  feeBps: Float!
+  spendPerHour: String!
+  taps: [QuotedTap!]!
+  "Unix seconds: the taps must be open by then."
+  openBefore: Float!
+}
+
+type QuotedTap {
+  id: String!
+  key: String!
+  seller: String!
+  rate: String!
+}
+
+input TapConfirmInput {
+  meter: String!
+  wallet: String!
+}
+
+input TapStopInput {
+  meter: String!
+  wallet: String
+}
+
+type MeterState {
+  meter: String!
+  state: String!
+}

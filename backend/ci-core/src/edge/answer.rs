@@ -1,5 +1,4 @@
-//! What comes back: an answer's status and body, out of curl's output or
-//! off a socket.
+//! What comes back: an answer's status and body, off a socket or from curl.
 
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -13,19 +12,6 @@ pub struct Answer {
 }
 
 impl Answer {
-    /// Out of what curl wrote with `--write-out "\n%{http_code}"`.
-    /// # Errors
-    /// When there is no status at the end.
-    pub fn of_curl(mut raw: Vec<u8>) -> Result<Answer, String> {
-        let cut = raw
-            .iter()
-            .rposition(|byte| *byte == b'\n')
-            .ok_or("curl gave no status")?;
-        let code = Self::number(Self::text(&raw[cut + 1..])?.trim())?;
-        raw.truncate(cut);
-        Ok(Answer { code, body: raw })
-    }
-
     /// Out of a whole HTTP/1.0 answer.
     /// # Errors
     /// When its head is cut off or has no status.
@@ -68,23 +54,6 @@ impl Answer {
 mod tests {
     use super::Answer;
     use alloc::string::ToString;
-
-    #[test]
-    fn curl_writes_the_status_after_the_body() {
-        let answer = Answer::of_curl(b"two\nlines\n503".to_vec()).unwrap();
-        assert_eq!(
-            (answer.code, answer.body.as_slice()),
-            (503, &b"two\nlines"[..])
-        );
-        assert!(!answer.is_success());
-        assert_eq!(Answer::of_curl(b"\n204".to_vec()).unwrap().body, b"");
-        assert_eq!(
-            Answer::of_curl(b"204".to_vec()).unwrap_err(),
-            "curl gave no status"
-        );
-        assert!(Answer::of_curl(b"x\nabc".to_vec()).is_err());
-        assert!(Answer::of_curl(b"x\n\xff".to_vec()).is_err());
-    }
 
     #[test]
     fn a_socket_s_answer_has_a_head_and_a_body() {

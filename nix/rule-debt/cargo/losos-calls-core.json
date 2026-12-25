@@ -5,10 +5,6 @@
   "backend/calls-core/src/calls/call.rs": {
     "open-field": 9
   },
-  "backend/calls-core/src/guest_ask.rs": {
-    "inline-test": 1,
-    "open-field": 4
-  },
   "backend/calls-core/src/guest_link.rs": {
     "open-field": 2
   },

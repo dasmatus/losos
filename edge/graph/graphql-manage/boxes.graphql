@@ -1,0 +1,67 @@
+extend type Query {
+  "Every box this edge routes, the last one heard from first."
+  boxes: ManagedBoxes! @route(is: "GET /manage/api/boxes")
+  "What the edge's Traefik counted."
+  statistics: Statistics! @route(is: "GET /manage/api/statistics")
+}
+
+type ManagedBoxes {
+  boxes: [ManagedBox!]!
+}
+
+type ManagedBox {
+  id: String!
+  hostname: String!
+  "Seconds since the box's last heartbeat."
+  seenAgoSecs: Float!
+  "Whether its owner lets this edge manage it."
+  managed: Boolean!
+}
+
+type Statistics {
+  "Whether Traefik's counters could be read."
+  available: Boolean!
+  "Why not, in words for the reader."
+  reason: String
+  "When Traefik started counting, RFC 3339."
+  since: String
+  totals: StatisticsTotals!
+  "Answers by class: `2xx`, `3xx`, `4xx` and `5xx`, each with its count."
+  codes: JSON!
+  "Requests by HTTP version; empty, because Traefik does not count them."
+  protocols: JSON!
+  "The last hour, oldest minute first."
+  perMinute: [StatisticsMinute!]!
+  "One row per box, tenant or machine the edge routes."
+  routes: [StatisticsRoute!]!
+}
+
+"Counts since Traefik started; nothing while `available` is false."
+type StatisticsTotals {
+  requests: Float
+  clientErrors: Float
+  serverErrors: Float
+  bytesIn: Float
+  bytesOut: Float
+  openConnections: Float
+}
+
+type StatisticsMinute {
+  "The start of the minute, RFC 3339."
+  at: String!
+  requests: Float!
+  serverErrors: Float!
+  bytesOut: Float!
+  "The 95th percentile answer time; nothing when nobody asked."
+  p95Ms: Float
+}
+
+type StatisticsRoute {
+  name: String!
+  host: String
+  requests: Float!
+  serverErrors: Float!
+  bytesOut: Float!
+  "The 95th percentile answer time of the last hour."
+  p95Ms: Float
+}

@@ -1,0 +1,56 @@
+extend type Mutation {
+  "A settings file with these edge settings, for the owner to sign on their own computer. Nothing is written."
+  settingsDraft(input: SettingsDraftInput!): SettingsDraft! @route(is: "POST /manage/api/gateway/settings/draft")
+}
+
+type GatewayEdge {
+  "What the settings file the edge started with holds."
+  measured: EdgeSettings!
+  "What the published image runs with."
+  defaults: EdgeSettings!
+}
+
+"The edge's own settings. One that is missing keeps the image's value."
+type EdgeSettings {
+  "How long a box may stay silent before its routes go."
+  heartbeat_ttl_secs: Float
+  "How often the edge checks its routes again."
+  reconcile_interval_secs: Float
+  market: EdgeMarketSettings
+}
+
+type EdgeMarketSettings {
+  "The operator's fee on an order, in basis points."
+  fee_bps: Float
+  "The most a coin payment's network fee may be, in basis points."
+  coin_fee_limit_bps: Float
+  "How long a box may be offline before its buyers are refunded."
+  offline_refund_after_secs: Float
+  "Lower-case ISO 4217."
+  currency: String
+  "Pay sellers directly instead of through the platform."
+  direct_pay: Boolean
+}
+
+input SettingsDraftInput {
+  edge: EdgeSettingsInput!
+}
+
+input EdgeSettingsInput {
+  heartbeat_ttl_secs: Int
+  reconcile_interval_secs: Int
+  market: EdgeMarketSettingsInput
+}
+
+input EdgeMarketSettingsInput {
+  fee_bps: Int
+  coin_fee_limit_bps: Int
+  offline_refund_after_secs: Int
+  currency: String
+  direct_pay: Boolean
+}
+
+type SettingsDraft {
+  "The whole settings file as text."
+  settings: String!
+}

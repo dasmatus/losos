@@ -15,17 +15,16 @@
 //! install or a store search on the box takes longer:
 //!
 //! ```text
-//! GET  /manage/                         the page (--manage-ui), no sign-in,
-//!                                       with the admin UI's /assets/ and /theme-boot.js
+//! GET  /manage/                         the page (--manage-ui), no sign-in
 //! GET  /manage/api/boxes                Bearer <key>: every box, and whether it is managed
 //! GET|POST /manage/api/boxes/{id}/api/… Bearer <key>: relayed to the box's lososd
 //! GET  /manage/api/statistics           Bearer <key>: what Traefik counted (`crate::stats`)
 //! …      /manage/api/gateway…           Bearer <key>: the gateway's own settings
 //!                                       (`gateway`)
+//! POST /manage/api/graphql              Bearer <key>: all but the relay, as GraphQL (`graph`)
 //! ```
 //!
-//! The statistics need `--manage-traefik-metrics URL`, Traefik's Prometheus
-//! entrypoint on loopback; without it the route says so in `reason`.
+//! The statistics need `--manage-traefik-metrics URL`; without it, `reason` says so.
 //!
 //! The key is 64 hex characters in `--manage-key-file`, made on the first
 //! start if missing; the gateway's screen shows it, since the gateway has no
@@ -48,6 +47,7 @@ use tokio::sync::Semaphore;
 use super::{ct_eq, lookup_tenant, AppState};
 
 mod gateway;
+mod graph;
 use crate::action::Action;
 use crate::opts::ManageOpts;
 use crate::stats::{self, Reading, Ring};
@@ -72,6 +72,7 @@ const MAX_RELAYS: usize = 16;
 /// The key, the page's files and which boxes said they are managed.
 pub(crate) struct Manage {
     key: String,
+    graph: losos_graph::Schema,
     ui: Option<PathBuf>,
     /// Box id to when it last said on a heartbeat that its owner lets this
     /// edge manage it. Live state only, like the relay passes: every box
@@ -104,6 +105,7 @@ impl Manage {
             .wrap_err("build the relay client")?;
         Ok(Manage {
             key,
+            graph: graph::ManageApi::schema().into_diagnostic()?,
             ui: opts.ui_dir.as_ref().map(PathBuf::from),
             managed: std::sync::Mutex::new(HashMap::new()),
             relays: Semaphore::new(MAX_RELAYS),
@@ -215,8 +217,6 @@ fn unauthorized() -> Response {
 pub(super) fn router(state: AppState) -> Router {
     Router::new()
         .route("/manage", get(|| async { Redirect::permanent("/manage/") }))
-        .route("/manage/api/boxes", get(boxes))
-        .route("/manage/api/statistics", get(statistics))
         .route(
             "/manage/api/boxes/{id}/api/{*rest}",
             get(relay).post(relay).put(relay).delete(relay),
@@ -227,7 +227,7 @@ pub(super) fn router(state: AppState) -> Router {
         // ones, at the root as the box serves them.
         .route("/assets/{*file}", get(asset))
         .route("/theme-boot.js", get(theme_boot))
-        .merge(gateway::routes())
+        .merge(graph::ManageApi::routes(&state))
         .layer(DefaultBodyLimit::max(MAX_RELAY_BODY))
         .with_state(state)
 }

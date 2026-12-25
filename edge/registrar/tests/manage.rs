@@ -1,14 +1,14 @@
 //! The manage page's routes end to end (`server::manage`): the key, the box
 //! list, and a call relayed into a box that said its owner lets the edge
 //! manage it, with the box's own token and the name its nginx serves the
-//! edge on. The box is a stand-in on the port the registrar gave it, where
-//! the tunnel would land: the test binds a port the OS picks first and makes
-//! it the edge's whole range, since a fixed port in the ephemeral range can
-//! already be some other socket's.
+//! edge on. The box is a stand-in on a port the OS picked, made the edge's
+//! whole range.
 
 pub mod common;
 #[path = "manage/gateway.rs"]
 mod gateway;
+#[path = "manage/graph.rs"]
+mod graph;
 
 use std::sync::{Arc, Mutex};
 

@@ -1,0 +1,133 @@
+type Account {
+  mode: String!
+  fee_bps: Float!
+  currency: String!
+  "Buyers can pay this box: a payout address or a coin key is set."
+  seller_ready: Boolean!
+  can_sell_storage: Boolean!
+  can_sell_compute: Boolean!
+  can_host_vms: Boolean!
+  "The platform's share of a machine sale, where the edge runs machines."
+  vm_fee_bps: Float
+  uploads: [Upload!]!
+  listings: [OwnListing!]!
+  entitlements: Entitlements!
+  purchases: [Order!]!
+  sales: [Order!]!
+  payouts: Payouts!
+  "The edge also takes payments it cannot hold for the slot."
+  direct_pay: Boolean!
+  offline_refund_secs: Float!
+  payout: String @omitted
+  payout_solana: String @omitted
+  "Set where this edge settles in USDC."
+  usdc: Usdc @omitted
+  "Coins other than USDC this edge takes."
+  coins: [String!] @omitted
+  "This box's watch-only keys, by coin."
+  coin_keys: JSON @omitted
+  coin_fees_owed: Float @omitted
+  coin_fees_since: Float @omitted
+  coin_fee_credit: Float @omitted
+  coin_fee_limit: Float @omitted
+  coin_fee_grace_secs: Float @omitted
+  "Coin payments to this box stop until its platform fees are paid."
+  coin_sales_paused: Boolean @omitted
+}
+
+"One of this box's own machine images on the edge."
+type Upload {
+  id: String!
+  name: String!
+  "The file is on the edge."
+  stored: Boolean!
+  size: Float
+  min_disk_gib: Float!
+  created_at: Float!
+}
+
+type OwnListing {
+  id: String!
+  kind: String!
+  unit: String!
+  unit_price: Float!
+  capacity: Float!
+  available: Float!
+  active: Boolean!
+  "Unix seconds: a paid slot runs until then, so it cannot close before."
+  locked_until: Float @omitted
+}
+
+type Entitlements {
+  storage_gib: Float!
+  compute_vcpu_hours: Float!
+  vm_replicas: Float!
+  next_expiry: Float
+}
+
+type Order {
+  id: String!
+  listing_id: String!
+  kind: String!
+  unit: String!
+  quantity: Float!
+  amount: Float!
+  fee: Float!
+  "The part of `fee` that paid fees owed on earlier coin sales."
+  fee_offset: Float @omitted
+  seller_net: Float!
+  currency: String!
+  "pending, paid or expired."
+  status: String!
+  created_at: Float!
+  paid_at: Float
+  expires_at: Float
+  expired: Boolean!
+  volume: String
+  volume_ok: Boolean @omitted
+  vm: OrderedMachine
+  tx: String
+  network: String
+  escrow: Escrow
+  coin: CoinPayment @omitted
+  "Unix seconds: when the edge pays the seller by itself."
+  payout_at: Float @omitted
+}
+
+type OrderedMachine {
+  image: String!
+  name: String!
+  address: String
+  created: Boolean!
+  halted: Boolean!
+}
+
+"Where a payment held in the escrow is going."
+type Escrow {
+  network: String!
+  deposit: Float!
+  account: String @omitted
+  deadline: Float @omitted
+  "held, release, released, refund, refunded, split or settled."
+  step: String!
+  reason: String @omitted
+  tx: String @omitted
+  sent_at: Float @omitted
+  refund: Float @omitted
+  keys: EscrowKeys @omitted
+  approval: EscrowApproval @omitted
+}
+
+type EscrowKeys {
+  buyer_box: String!
+  seller_box: String!
+  "USDC base units."
+  gross: Float!
+}
+
+type EscrowApproval {
+  refund: Float!
+  "buyer or seller."
+  by: String!
+  signature: String!
+}

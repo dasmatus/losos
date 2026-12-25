@@ -48,6 +48,7 @@ pub mod coins;
 pub mod config;
 pub mod domains;
 pub mod ech;
+mod edge_client;
 pub mod edge_settings;
 pub mod engine;
 pub mod error;

@@ -15,6 +15,7 @@ use tokio::sync::oneshot;
 
 pub mod chain;
 pub mod coins;
+pub mod echo;
 pub mod engine_stub;
 pub mod escrow;
 pub mod mesh;
@@ -530,6 +531,7 @@ impl Edge {
             .expect("request reaches the registrar");
         let status = response.status().as_u16();
         let text = response.text().await.unwrap_or_default();
+        echo::Echo::hold("POST", path, &body, (status, &text)).await;
         (status, text)
     }
 
@@ -565,9 +567,7 @@ impl Edge {
         .await
     }
 
-    /// Poll `check` until it holds or the deadline passes. Returns whether it
-    /// held, so the caller can assert with a message carrying the final state.
-    /// As [`Edge::wait_for`], for a check that has to ask over HTTP.
+    /// Poll `check` until it holds or 5 s pass; whether it held.
     pub async fn wait_for_async<F, Fut>(&self, mut check: F) -> bool
     where
         F: FnMut() -> Fut,
