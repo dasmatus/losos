@@ -33,9 +33,9 @@ fn a_command_is_an_absolute_path_or_the_stores_bridge() {
 
 #[test]
 fn an_entry_holds_no_credential() {
-    for secret in ["--token=abcd", "API_KEY=x", "http://eva@host/"] {
-        let refused = command("/usr/bin/fake", &[secret]).well_formed();
-        assert!(refused.unwrap_err().contains("no tokens"), "{secret}");
+    for argument in ["--token=abcd", "API_KEY=x", "http://eva@host/"] {
+        let refused = command("/usr/bin/fake", &[argument]).well_formed();
+        assert!(refused.unwrap_err().contains("no tokens"));
     }
 }
 
