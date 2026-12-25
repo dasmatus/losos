@@ -36,14 +36,14 @@ impl Inner {
     }
 
     pub(super) fn remember(&self, token: &str, owner: Owner) {
-        let key = crate::boxid::sha256(token.as_bytes());
+        let key = crate::box_id::BoxId::sha256(token.as_bytes());
         Self::lock(&self.owners).remember(key, owner, self.now());
     }
 
     /// Whose token this is, asking the homeserver when it is not known yet.
     /// `None`: the homeserver does not know the token.
     pub(super) fn owner_of(&self, token: &str) -> Result<Option<Owner>, ChatError> {
-        let key = crate::boxid::sha256(token.as_bytes());
+        let key = crate::box_id::BoxId::sha256(token.as_bytes());
         if let Some(owner) = Self::lock(&self.owners).recall(&key, self.now()) {
             return Ok(Some(owner));
         }

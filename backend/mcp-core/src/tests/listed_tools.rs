@@ -1,12 +1,14 @@
-//! Tests of the tools the box lists.
+//! The tools the box lists, and the requests their arguments make.
 
-use losos_ctl::patience::Patience;
+use alloc::vec;
+use alloc::vec::Vec;
+
 use serde_json::{json, Value};
 
-use crate::catalogue::Listed;
+use crate::listed::Listed;
 use crate::request::Request;
 
-fn listing(kind: &str) -> Value {
+pub(super) fn listing(kind: &str) -> Value {
     json!({
         "name": "cloud_file",
         "inputSchema": { "type": "object", "required": ["id", "confirm"],
@@ -15,13 +17,20 @@ fn listing(kind: &str) -> Value {
     })
 }
 
+/// The body `request` posts.
+fn body(request: &Request) -> Value {
+    serde_json::from_str(request.call().body()).unwrap()
+}
+
 #[test]
 fn the_arguments_are_the_documents_variables() {
     let args = json!({ "id": "7", "path": "/a b", "input": { "x": 1 } });
     let request = Request::of(&listing("write"), &args).unwrap();
-    assert_eq!(*request.document(), "mutation { cloudFile }");
-    assert_eq!(*request.variables(), args);
-    assert_eq!(*request.confirm(), None);
+    assert_eq!(
+        body(&request),
+        json!({ "query": "mutation { cloudFile }", "variables": args })
+    );
+    assert_eq!(request.call().confirm(), None);
 }
 
 #[test]
@@ -32,8 +41,8 @@ fn a_destructive_call_needs_its_own_name_as_confirm() {
     let wrong = Request::of(&tool, &json!({ "id": "7", "confirm": "yes" }));
     assert!(wrong.is_err());
     let asked = Request::of(&tool, &json!({ "id": "7", "confirm": "cloud_file" })).unwrap();
-    assert_eq!(asked.confirm().as_deref(), Some("cloud_file"));
-    assert_eq!(*asked.variables(), json!({ "id": "7" }));
+    assert_eq!(asked.call().confirm(), Some("cloud_file"));
+    assert_eq!(body(&asked)["variables"], json!({ "id": "7" }));
 }
 
 #[test]
@@ -50,15 +59,11 @@ fn unknown_and_missing_arguments_are_refused() {
 fn only_a_models_answer_is_waited_for_longer() {
     let args = json!({ "id": "7" });
     let mut tool = listing("write");
-    assert_eq!(
-        Request::of(&tool, &args).unwrap().patience(),
-        Patience::Usual
-    );
+    let limit = |tool: &Value| Request::of(tool, &args).unwrap().call().limit().as_secs();
+    // Each a little longer than the box itself waits.
+    assert_eq!(limit(&tool), 600 + 15);
     tool["name"] = json!("market_llm_chat");
-    assert_eq!(
-        Request::of(&tool, &args).unwrap().patience(),
-        Patience::Model
-    );
+    assert_eq!(limit(&tool), 1200 + 15);
 }
 
 #[test]
@@ -67,7 +72,7 @@ fn the_listing_leaves_out_the_servers_own_names() {
     let names: Vec<_> = listed
         .listings(&["tag_ask"])
         .into_iter()
-        .map(|t| t["name"].clone())
+        .map(|tool| tool["name"].clone())
         .collect();
     assert_eq!(names, vec![json!("me")]);
     assert!(listed.named("me").is_ok());
