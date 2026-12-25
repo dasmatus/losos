@@ -1,0 +1,128 @@
+extend type Query {
+  "What each replica of this box's machines is doing."
+  marketVmStatus: [Machine!]! @route(is: "POST /market/vms/status", reads: true)
+}
+
+extend type Mutation {
+  "Order hardware: the cart, where it ships and the wallet that pays."
+  marketHardwareOrder(input: HardwareOrderInput!): HardwareInvoice! @route(is: "POST /market/hardware/orders")
+  "Count a USDC transfer against a hardware order."
+  marketHardwarePay(input: HardwarePayInput!): HardwareReceipt! @route(is: "POST /market/hardware/pay")
+  "Reserve the upload of a machine image of the owner's own."
+  marketVmTicket(input: VmTicketInput!): VmTicket! @route(is: "POST /market/vm-images/ticket")
+  "Remove one of this box's images from the edge."
+  marketVmImageRemove(input: VmImageRemoveInput!): Boolean! @route(is: "POST /market/vm-images/remove")
+}
+
+type HardwareCatalogue {
+  currency: String!
+  "ISO 3166-1 codes of the countries it ships to."
+  countries: [String!]!
+  items: [HardwareItem!]!
+}
+
+type HardwareItem {
+  sku: String!
+  name: String!
+  detail: String!
+  unit_amount: Float!
+}
+
+input HardwareOrderInput {
+  items: [HardwareLineInput!]!
+  ship: ShippingInput!
+  "The wallet that pays."
+  from: String!
+}
+
+input HardwareLineInput {
+  sku: String!
+  quantity: Float!
+}
+
+input ShippingInput {
+  name: String!
+  street: String!
+  city: String!
+  postal: String!
+  country: String!
+}
+
+type HardwareInvoice {
+  order_id: String!
+  amount: Float!
+  currency: String!
+  "A plain USDC transfer to `treasury` on one of these."
+  chains: [Chain!]!
+}
+
+input HardwarePayInput {
+  order_id: String!
+  tx: String!
+  network: String
+}
+
+type HardwareReceipt {
+  order_id: String!
+  paid: Boolean!
+}
+
+type VmCatalogue {
+  images: [VmImage!]!
+  "Systems that ship installer ISOs only, so are not offered."
+  installer_only: [String!]!
+  not_offered: [VmNotOffered!]!
+  shape: VmShape!
+  fee_bps: Float!
+  max_replicas: Float!
+  max_upload_bytes: Float!
+  "Whether a machine gets an https address on this edge."
+  published: Boolean!
+}
+
+type VmImage {
+  id: String!
+  name: String!
+  family: String!
+  cloud_init: Boolean!
+  efi: Boolean!
+  disk_gib: Float!
+  memory_mib: Float!
+}
+
+type VmNotOffered {
+  family: String!
+  why: String!
+}
+
+type VmShape {
+  cpu: Float!
+  memory_mib: Float!
+  disk_gib: Float!
+}
+
+input VmTicketInput {
+  name: String!
+  efi: Boolean
+}
+
+type VmTicket {
+  upload_id: String!
+  "Where the file goes, once."
+  upload_path: String!
+  max_bytes: Float!
+}
+
+input VmImageRemoveInput {
+  upload_id: String!
+}
+
+type Machine {
+  order_id: String!
+  replicas: [MachineReplica!]!
+}
+
+type MachineReplica {
+  name: String!
+  status: String!
+}

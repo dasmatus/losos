@@ -10,7 +10,7 @@
 //!
 //! This module is the pure half: the operations, their validation and wire
 //! shape, and how a registrar answer is read. The `curl` that carries them is
-//! in `io_backend.rs`, behind [`crate::losos::Losos::market_request`], for the
+//! in `edge_call.rs`, behind [`crate::losos::Losos::market_request`], for the
 //! reasons in `catalogue.rs`.
 //!
 //! # What "unavailable" means
