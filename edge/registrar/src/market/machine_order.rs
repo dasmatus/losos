@@ -5,7 +5,7 @@ use crate::action::Action;
 use crate::vms::{self, VmOrder};
 
 impl Market {
-    /// The machine settings, when this edge runs machines.
+    /// The machine settings, when this edge sells machines.
     #[must_use]
     pub fn vm_opts(&self) -> Option<&vms::VmOpts> {
         self.opts.vms.as_ref()
@@ -20,7 +20,7 @@ impl Market {
     /// The image catalogue, read per call like the hardware catalogue.
     ///
     /// # Errors
-    /// [`MarketError::Unconfigured`] when the edge runs no machines or its
+    /// [`MarketError::Unconfigured`] when the edge sells no machines or its
     /// catalogue file does not load.
     pub fn vm_catalogue(&self) -> Result<vms::Catalogue, MarketError> {
         let opts = self.opts.vms.as_ref().ok_or(MarketError::Unconfigured)?;
@@ -47,7 +47,7 @@ impl Market {
             }
             return Ok(None);
         }
-        // An edge that stopped running machines has nothing to sell.
+        // An edge that stopped selling machines has nothing to sell.
         if self.opts.vms.is_none() {
             return Err(MarketError::NotFound);
         }
