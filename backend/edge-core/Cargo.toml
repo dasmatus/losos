@@ -1,0 +1,20 @@
+[package]
+name = "losos-edge-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "What a LosOS box concludes about edges: the browse, the gates, the pause rule, the path file"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-edge-path = { path = "../edge-path" }
+# The names and settings of an `overrides.nix`.
+losos-state-core = { path = "../state-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+
+[lints]
+workspace = true

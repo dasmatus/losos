@@ -622,7 +622,7 @@
             # Office documents in the browser: the native LosOS Office
             # editors and their import path (backend/src/office/).
             ./modules/office.nix
-            # LosOS Sheets: libSQL-backed workbooks with MDX cells, at /sheets.
+            # LosOS Sheets: workbooks on Turso's engine with MDX cells, at /sheets.
             ./modules/sheets.nix
             # LosOS Forum and everyone's blog, at /forum/ and /blog/.
             ./modules/forum.nix
@@ -1015,9 +1015,9 @@
         # Not a VM: the Sheets module's service, socket and nginx route.
         losos-sheets = import ./nix/tests/sheets.nix {
           inherit pkgs;
-          inherit (nixpkgs) lib;
           inherit (self.nixosConfigurations.install) config;
         };
+        losos-sheets-carry = import ./nix/tests/sheets-carry.nix { inherit pkgs; };
         # LosOS Forum and the blogs, with a fediverse server of the test's own.
         losos-forum = import ./nix/tests/forum.nix { inherit pkgs; };
         losos-older-tables = import ./nix/tests/older-tables.nix { inherit pkgs; };

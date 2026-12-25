@@ -1,7 +1,7 @@
 //! One `WebDAV` write into LosOS Cloud over its socket, as nginx would send
 //! it for the signed-in person: the request bytes and a short log line.
 
-use crate::pins::dav_path;
+use crate::pins::{Client, CloudWrite, DavPath};
 use std::fmt::Write as _;
 
 /// One `WebDAV` write into LosOS Cloud.
@@ -18,15 +18,15 @@ pub enum DavWrite<'a> {
 }
 
 impl DavWrite<'_> {
-    /// The request's bytes, in the shape of [`crate::pins::request_bytes`].
+    /// The request's bytes, in the shape of [`crate::pins::CloudRequest::bytes`].
     pub(crate) fn request(&self) -> String {
         let clean = |v: &str| v.chars().filter(|c| !c.is_control()).collect::<String>();
         let (head, user, body) = match self {
             DavWrite::Folder { user, path } => {
-                (format!("MKCOL {}", dav_path(user, path)), user, "")
+                (format!("MKCOL {}", DavPath::file(user, path)), user, "")
             }
             DavWrite::NewFile { user, path, body } => {
-                let target = dav_path(user, path);
+                let target = DavPath::file(user, path);
                 (format!("PUT {}", target.trim_end_matches('/')), user, *body)
             }
         };
@@ -36,7 +36,7 @@ impl DavWrite<'_> {
             out.push_str("If-None-Match: *\r\nContent-Type: text/markdown; charset=utf-8\r\n");
         }
         let _ = write!(out, "Content-Length: {}\r\n", body.len());
-        let _ = write!(out, "User-Agent: {}\r\n", crate::pins::KEY_CLIENT);
+        let _ = write!(out, "User-Agent: {}\r\n", Client::AdminPage.name());
         out.push_str("Connection: close\r\n\r\n");
         out.push_str(body);
         out
@@ -48,5 +48,15 @@ impl DavWrite<'_> {
             DavWrite::Folder { user, path } => format!("mkcol {user} {path}"),
             DavWrite::NewFile { user, path, .. } => format!("put {user} {path}"),
         }
+    }
+}
+
+impl CloudWrite for DavWrite<'_> {
+    fn request(&self) -> String {
+        DavWrite::request(self)
+    }
+
+    fn describe(&self) -> String {
+        DavWrite::describe(self)
     }
 }

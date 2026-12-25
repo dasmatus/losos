@@ -11,7 +11,7 @@
 //! readable command log. Outside the installer ISO, stdio is inherited normally.
 
 use crate::install_console::Console;
-use crate::install_screen::{self, Progress, Row};
+use crate::install_screen::{PlanSteps, Progress, Row};
 use crate::installer::{plan_install, BlockDev, Options, Tang};
 use crate::io_backend::{atomic_write, env_or};
 use anyhow::{bail, Context};
@@ -42,7 +42,7 @@ const CLONE_ATTEMPTS: u32 = 3;
 ///
 /// modules/installer.nix sets `LOSOS_SPLASH` when Plymouth is drawing in
 /// graphics on tty1. The panel under the logo is then the installer's
-/// screen (`install_screen.rs` says what it shows). Plymouth reads the
+/// screen (losos-installer-core's `screen` says what it shows). Plymouth reads the
 /// keyboard while it draws, so keys come from `plymouth watch-keystroke`,
 /// never from stdin. tty1's text still gets everything the install prints,
 /// underneath the picture, and is what shows once the splash is gone.
@@ -58,7 +58,7 @@ impl Splash {
     /// Put `rows` on the panel. A screen that fails to draw never stops the
     /// install: the same news is in tty1's text.
     pub fn show(self, rows: &[Row]) {
-        for msg in install_screen::messages(rows) {
+        for msg in Row::messages(rows) {
             let _ = Command::new("plymouth")
                 .arg("update")
                 .arg(format!("--status={msg}"))
@@ -209,7 +209,7 @@ pub(crate) fn run_quiet(exe: &str, args: &[&str]) -> anyhow::Result<()> {
 impl Console {
     /// Write the box's name into the clone's overrides.
     pub(crate) fn name_box(work: &Path, name: &str) -> anyhow::Result<()> {
-        let file = work.join(crate::autoprovision::OVERRIDES_PATH);
+        let file = work.join(crate::autoprovision::MirrorPath::Overrides.as_str());
         let text = std::fs::read_to_string(&file)
             .with_context(|| format!("reading {}", file.display()))?;
         let named = crate::host_name::HostName(name.to_string()).write_into(&text);
@@ -218,11 +218,11 @@ impl Console {
 
     /// The mesh's staged configuration becomes this box's own.
     pub(crate) fn lay_provision(stage: &Path, work: &Path) -> anyhow::Result<()> {
-        let src = stage.join(crate::autoprovision::STAGE_OVERRIDES_FILE);
-        let dst = work.join(crate::autoprovision::OVERRIDES_PATH);
+        let src = stage.join(crate::autoprovision::StagePath::Overrides.as_str());
+        let dst = work.join(crate::autoprovision::MirrorPath::Overrides.as_str());
         log_line(&format!(
             "autoprovision: {} becomes this box's own",
-            crate::autoprovision::OVERRIDES_PATH
+            crate::autoprovision::MirrorPath::Overrides.as_str()
         ));
         std::fs::copy(&src, &dst).with_context(|| {
             format!(
@@ -246,7 +246,7 @@ impl Console {
             Ok(()) => log_line(&format!(
                 "autoprovision: {} is on the mirror under {}/",
                 name,
-                crate::autoprovision::BOXES_DIR
+                crate::autoprovision::MirrorPath::Boxes.as_str()
             )),
             Err(e) => log_line(&format!(
                 "autoprovision: warning: the box did not register on the mirror ({e:#}); the running box's mesh sync shows it later"
@@ -332,7 +332,7 @@ impl Console {
         }
         if p.current != step {
             p.current = step;
-            splash.show(&install_screen::progress(p));
+            splash.show_progress(p);
         }
     }
 }
@@ -340,32 +340,30 @@ impl Console {
 /// Build and push the registration commit (see
 /// `Console::register_provision` above).
 fn register_box(stage: &Path, work: &Path, mirror: &str, name: &str) -> anyhow::Result<()> {
-    use crate::autoprovision::{BRANCH, STAGE_OVERRIDES_FILE, TARGET_PATH};
+    use crate::autoprovision::{MirrorPath, Record, StagePath};
+    use crate::config_repo::Identity;
 
-    let (subject, body) = crate::autoprovision::provision_register_message(name);
+    let branch = MirrorPath::Branch.as_str();
+    let record = Record { name };
+    let (subject, body) = record.message();
     // A throwaway work tree: the clone of the flake dropped its .git on
     // purpose, and nothing of the installer repository may depend on this push.
     let scratch = stage.join("registration");
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).context("creating the registration scratch")?;
 
-    let target_text = std::fs::read_to_string(work.join(TARGET_PATH))?;
-    let overrides_text = std::fs::read_to_string(stage.join(STAGE_OVERRIDES_FILE))?;
-    let [target_path, overrides_path] = crate::autoprovision::box_paths(name);
+    let target_text = std::fs::read_to_string(work.join(MirrorPath::Target.as_str()))?;
+    let overrides_text = std::fs::read_to_string(stage.join(StagePath::Overrides.as_str()))?;
+    let [target_path, overrides_path] = record.paths();
     atomic_write(&scratch.join(&target_path), target_text.as_bytes())?;
     atomic_write(&scratch.join(&overrides_path), overrides_text.as_bytes())?;
 
     let index = scratch.join("index");
     let git = |args: &[&str], index_env: bool| git_in(&scratch, args, index_env.then_some(&index));
     git(&["init", "-q", "."], false)?;
-    git(
-        &["config", "user.name", crate::config_repo::COMMITTER_NAME],
-        false,
-    )?;
-    git(
-        &["config", "user.email", crate::config_repo::COMMITTER_EMAIL],
-        false,
-    )?;
+    let (who, mail) = (Identity::CommitterName, Identity::CommitterEmail);
+    git(&["config", "user.name", who.as_str()], false)?;
+    git(&["config", "user.email", mail.as_str()], false)?;
 
     // The parent, when the mirror still has a branch: a fast-forward only.
     if git(
@@ -375,7 +373,7 @@ fn register_box(stage: &Path, work: &Path, mirror: &str, name: &str) -> anyhow::
             "--depth",
             "1",
             mirror,
-            &format!("refs/heads/{BRANCH}"),
+            &format!("refs/heads/{branch}"),
         ],
         false,
     )
@@ -411,7 +409,7 @@ fn register_box(stage: &Path, work: &Path, mirror: &str, name: &str) -> anyhow::
             "push",
             "-q",
             mirror,
-            &format!("{commit}:refs/heads/{BRANCH}"),
+            &format!("{commit}:refs/heads/{branch}"),
         ],
         false,
     )?;
@@ -660,7 +658,7 @@ impl Flags {
     /// Fill in the environment-overridable defaults around the parsed CLI flags.
     #[must_use]
     pub fn into_options(self) -> Options {
-        use crate::autoprovision::{MIRROR_BOX_ENV, MIRROR_URL_ENV, STAGE_ENV};
+        use crate::autoprovision::MeshVar;
         let Flags {
             tpm,
             tang,
@@ -698,19 +696,19 @@ impl Flags {
             // takes over; a plain install sees them unset (the medium's mirror
             // variable alone changes nothing: a plan without a stage is an
             // ordinary install).
-            provision_stage: std::env::var(STAGE_ENV)
-                .ok()
+            provision_stage: MeshVar::Stage
+                .value()
                 .map(PathBuf::from)
                 .filter(|p| !p.as_os_str().is_empty()),
-            mirror: std::env::var(MIRROR_URL_ENV)
-                .ok()
+            mirror: MeshVar::MirrorUrl
+                .value()
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
-            box_name: std::env::var(MIRROR_BOX_ENV)
-                .ok()
+            box_name: MeshVar::BoxName
+                .value()
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
-            official_edge: crate::install_edge::EdgeChoice::from_medium(),
+            official_edge: crate::install_edge::MediumEdge::url(),
             // Set by the CLI from --edgeless and --host-name (or drawn there).
             edgeless: false,
             host_name: String::new(),
@@ -729,7 +727,7 @@ impl Flags {
 /// The edge did not answer, or the claim could not be written.
 pub fn request_edge_tang(base: &str, claim: &Path) -> anyhow::Result<Tang> {
     use std::os::unix::fs::OpenOptionsExt;
-    let base = crate::installer::edge_base(base).map_err(anyhow::Error::msg)?;
+    let base = crate::installer::EdgeKey::address(base).map_err(anyhow::Error::msg)?;
     let mut bytes = [0u8; 32];
     rand::fill(&mut bytes[..]);
     let secret: String = crate::io_backend::hex(&bytes);
@@ -816,7 +814,7 @@ pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
         if text.trim().is_empty() {
             continue;
         }
-        if let Some(why) = crate::installer::gpg_key_fault(&text) {
+        if let Some(why) = crate::installer::GpgKey::fault(&text) {
             return Err(format!(
                 "the GPG key {} cannot be seeded: {why}",
                 file.display()
@@ -841,7 +839,7 @@ pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
 /// yields nothing stops a provision before the installer plans any work.
 ///
 /// The staged `overrides.nix` must pass the same shape gate an Apply does
-/// (`crate::overrides::validate_apply`); the option-document and edge gates
+/// (`crate::overrides::Overrides::check_apply`); the option-document and edge gates
 /// run on the running box, before a take from the mirror ever lands.
 ///
 /// The text must carry a signature ([`crate::mesh_sign::Seal`]) by one of
@@ -860,7 +858,9 @@ pub fn stage_provision(
     stage: &Path,
     trusted: &[String],
 ) -> anyhow::Result<PathBuf> {
-    use crate::autoprovision::{remote_heads, BRANCH, OVERRIDES_PATH};
+    use crate::autoprovision::{MirrorPath, RemoteHeads};
+
+    let (branch, overrides) = (MirrorPath::Branch.as_str(), MirrorPath::Overrides.as_str());
     let _ = std::fs::remove_dir_all(stage);
     std::fs::create_dir_all(stage).with_context(|| format!("creating {}", stage.display()))?;
 
@@ -878,10 +878,10 @@ pub fn stage_provision(
             String::from_utf8_lossy(&out.stderr).trim()
         );
     }
-    let heads = remote_heads(&String::from_utf8_lossy(&out.stdout));
-    if !heads.contains_key(BRANCH) {
+    let heads = RemoteHeads::parse(&String::from_utf8_lossy(&out.stdout));
+    if !heads.contains_key(branch) {
         bail!(
-            "the mirror {mirror} has no branch {BRANCH}: nothing to provision from. It is made by the first mesh box's sync (losos.autoprovision.enable), or `losos-ctl install` installs a stock box"
+            "the mirror {mirror} has no branch {branch}: nothing to provision from. It is made by the first mesh box's sync (losos.autoprovision.enable), or `losos-ctl install` installs a stock box"
         );
     }
     let scratch = stage.join("mirror.git");
@@ -896,17 +896,17 @@ pub fn stage_provision(
             "1",
             "--no-tags",
             mirror,
-            &format!("refs/heads/{BRANCH}"),
+            &format!("refs/heads/{branch}"),
         ],
         None,
     )?;
     let Ok(text) = git_in(
         &scratch,
-        &["show", &format!("FETCH_HEAD:{OVERRIDES_PATH}")],
+        &["show", &format!("FETCH_HEAD:{overrides}")],
         None,
     ) else {
         bail!(
-            "the mirror's {BRANCH} has no {OVERRIDES_PATH}: the mesh's shared configuration is missing - let a box's mesh sync seed it"
+            "the mirror's {branch} has no {overrides}: the mesh's shared configuration is missing - let a box's mesh sync seed it"
         );
     };
     if trusted.is_empty() {
@@ -927,11 +927,10 @@ pub fn stage_provision(
         crate::mesh_sign::Seal::verify(seal.as_deref(), &text, trusted).map_err(|fault| {
             anyhow::anyhow!("the mesh's shared configuration was not provisioned: {fault}")
         })?;
-    let listed = crate::overrides::assignments(&text)
-        .into_iter()
-        .any(|(k, v)| {
-            k == "autoprovision.trustedKeys" && v.contains(&format!("\"{}\"", signed.key))
-        });
+    let set = crate::overrides::Overrides(&text).assignments();
+    let listed = set.iter().any(|(k, v)| {
+        k == "autoprovision.trustedKeys" && v.contains(&format!("\"{}\"", signed.key))
+    });
     if !listed {
         bail!(
             "the mesh's configuration is signed by {} with {}, which its own losos.autoprovision.trustedKeys does not list: the box would refuse every later change from it. Add the key on that box and provision again",
@@ -943,18 +942,18 @@ pub fn stage_provision(
         "autoprovision: the mesh's configuration is signed by {} ({})",
         signed.box_name, signed.key
     ));
-    if let Err(why) = crate::overrides::validate_apply(&text) {
+    if let Err(why) = crate::overrides::Overrides(&text).check_apply() {
         bail!(
             "the mesh's shared configuration does not pass the Apply gate ({why}); fix it in a mesh box clone, push, and provision again"
         );
     }
     atomic_write(
-        &stage.join(crate::autoprovision::STAGE_OVERRIDES_FILE),
+        &stage.join(crate::autoprovision::StagePath::Overrides.as_str()),
         text.as_bytes(),
     )?;
     let info = serde_json::json!({ "name": name, "mirror": mirror });
     atomic_write(
-        &stage.join(crate::autoprovision::STAGE_INFO_FILE),
+        &stage.join(crate::autoprovision::StagePath::Info.as_str()),
         info.to_string().as_bytes(),
     )?;
     Ok(stage.to_path_buf())
@@ -974,7 +973,7 @@ pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()>
         None => read_block_devices()?,
     };
     let plan = plan_install(opts, &devs).map_err(anyhow::Error::msg)?;
-    let (steps, owner) = install_screen::steps(&plan.0);
+    let (steps, owner) = PlanSteps::of(&plan.0);
     let drives = plan
         .0
         .iter()
@@ -994,7 +993,7 @@ pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()>
             network_wait: None,
             activity: Some("Preparing installer".into()),
         };
-        splash.show(&install_screen::progress(&progress));
+        splash.show_progress(&progress);
         (splash, progress)
     });
     let mut machine = Machine {

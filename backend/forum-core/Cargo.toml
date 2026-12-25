@@ -1,0 +1,23 @@
+# The rules of LosOS Forum and the blogs, with no I/O. no_std with alloc:
+# the time, random bytes and other servers' documents are arguments.
+[package]
+name = "losos-forum-core"
+description = "The rules of LosOS Forum and the blogs: records, checks, ActivityPub documents and HTTP signatures"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+# rsa-sha256 signatures; 0.10, as 0.9's private-key operations leak timing
+# (RUSTSEC-2023-0071).
+rsa = { version = "0.10", default-features = false, features = ["encoding", "pkcs1v15"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+url = { version = "2", default-features = false }
+
+[lints]
+workspace = true
