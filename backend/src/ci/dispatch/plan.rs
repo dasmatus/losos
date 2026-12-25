@@ -1,9 +1,11 @@
 //! Planning a run's jobs as their `needs` finish.
 
-use super::super::db::{self, Job, NewJob, Run};
-use super::super::workflow::{self, Planned, Workflow};
-use super::{desktop_placement, need_result, Ci};
-use serde_json::{json, Map, Value};
+use super::super::db::{NewJob, Run};
+use super::super::workflow::{Planned, Workflow};
+use super::Ci;
+use losos_ci_core::dispatch::{Placement, Round};
+use losos_states::State;
+use serde_json::{Map, Value};
 
 impl Ci {
     /// Plan every job whose `needs` are all over; whether any was planned,
@@ -15,50 +17,27 @@ impl Ci {
         github: &Value,
     ) -> anyhow::Result<bool> {
         let jobs = self.store.jobs(run.id)?;
+        let round = Round {
+            workflow: wf,
+            github,
+            jobs: &Self::run_jobs(wf, &jobs),
+        };
         let mut planned_any = false;
         for key in &wf.jobs {
-            if jobs.iter().any(|job| &job.job_key == key) {
+            let Some(plan) = round.plan(key) else {
                 continue;
-            }
-            let needs = workflow::needs_of(wf.job(key));
-            let rows_of = |need: &String| -> Vec<&Job> {
-                jobs.iter().filter(|job| &job.job_key == need).collect()
             };
-            let ready = needs.iter().all(|need| {
-                let rows = rows_of(need);
-                !rows.is_empty() && rows.iter().all(|job| db::finished(&job.state))
-            });
-            if !ready {
-                continue;
-            }
-            let mut ctx = Map::new();
-            let mut needs_failed = false;
-            for need in &needs {
-                let rows = rows_of(need);
-                let result = need_result(&rows);
-                needs_failed |= result != "success";
-                let mut outputs = Map::new();
-                for row in &rows {
-                    for (name, value) in &row.outputs {
-                        outputs.insert(name.clone(), value.clone());
-                    }
-                }
-                ctx.insert(
-                    need.clone(),
-                    json!({ "result": result, "outputs": outputs }),
-                );
-            }
             planned_any = true;
             let none = Map::new();
-            match workflow::plan_job(wf, key, github, &ctx, needs_failed, false) {
+            match plan {
                 Ok(None) => {
                     self.store
-                        .add_job(run.id, &NewJob::bare(key, "skipped", &none))?;
+                        .add_job(run.id, &NewJob::bare(key, State::Skipped, &none))?;
                 }
                 Err(why) => {
                     let job = self
                         .store
-                        .add_job(run.id, &NewJob::bare(key, "error", &none))?;
+                        .add_job(run.id, &NewJob::bare(key, State::Error, &none))?;
                     self.append_log(job, &format!("{why}\n"));
                 }
                 Ok(Some(list)) => self.place(run, key, &list)?,
@@ -71,44 +50,36 @@ impl Ci {
     /// Desktop computer, or this box's runner.
     fn place(&self, run: &Run, key: &str, list: &[Planned]) -> anyhow::Result<()> {
         for planned in list {
-            let placement = match &planned.desktop {
-                Some(computer) => desktop_placement(computer),
-                None => self.placement(run, planned.self_hosted).to_string(),
-            };
+            let placement = self.placement(run, planned);
             let job = self.store.add_job(
                 run.id,
                 &NewJob {
                     key,
                     name: &planned.name,
                     matrix: &planned.matrix,
-                    state: "queued",
-                    placement: &placement,
+                    state: State::Queued,
+                    placement: &placement.word(),
                     payload: &planned.payload,
                     continue_on_error: planned.continue_on_error,
                 },
             )?;
-            if placement == "mesh" {
-                self.submit(
-                    run,
-                    job,
-                    &planned.name,
-                    &planned.payload,
-                    planned.timeout_minutes,
-                );
-            } else if let Some(computer) = &planned.desktop {
-                self.append_log(
-                    job,
-                    &format!("Waiting for the LosOS Desktop computer {computer}.\n"),
-                );
-            } else if planned.self_hosted {
-                self.append_log(
-                    job,
-                    "Waiting for this box's runner (runs-on: self-hosted).\n",
-                );
-            } else {
-                self.append_log(job, "Waiting for this box's runner.\n");
+            match placement.waiting(planned.self_hosted) {
+                Some(line) => self.append_log(job, &line),
+                None => self.submit(run, job, planned),
             }
         }
         Ok(())
+    }
+
+    /// Where a planned job runs: with no edge in reach, on this box.
+    fn placement<'a>(&self, run: &Run, planned: &'a Planned) -> Placement<'a> {
+        let keep_home = run.private && !self.private_on_mesh;
+        Placement::fixed(planned, keep_home).unwrap_or_else(|| {
+            if self.mesh.reachable() {
+                Placement::Mesh
+            } else {
+                Placement::Here
+            }
+        })
     }
 }

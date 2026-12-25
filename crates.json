@@ -34,6 +34,24 @@
       "why": "The rules under backend/access, no_std + alloc: tokens, the sealed call's shape and freshness, and a gateway's TPM, certificate, boot log and fee checks. backend/access re-exports them, so nothing else depends on it."
     },
     {
+      "path": "backend/calls-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of a call: who may start and join one, and its messages. no_std + alloc; backend/src/calls does the I/O."
+    },
+    {
+      "path": "backend/ci-core",
+      "fmt": true,
+      "test": true,
+      "why": "Mesh CI's rules: expressions, workflows, the plan and the runner's steps. no_std + alloc; backend/src/ci does the I/O."
+    },
+    {
+      "path": "backend/logs-core",
+      "fmt": true,
+      "test": true,
+      "why": "The log reader's question to lososd and how it reads the answer. no_std + alloc; backend/src/logs does the I/O."
+    },
+    {
       "path": "backend/db",
       "fmt": true,
       "test": true,
@@ -73,7 +91,7 @@
       "path": "backend/states",
       "fmt": true,
       "test": true,
-      "why": "Every state and status word LosOS writes, as one enum of one byte. no_std, no alloc; lososd and edge/registrar depend on it by path."
+      "why": "The state and status words LosOS and Docker use, as one enum of one byte. no_std, no alloc; backend, backend/ci-core, the assistant, basic and problems plugins and edge/registrar depend on it by path."
     },
     {
       "path": "backend/machine",

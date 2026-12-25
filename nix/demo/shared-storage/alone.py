@@ -5,6 +5,7 @@ tell("begin", boxes=["alpha", "beta", "gamma"])
 if os.access("/dev/kvm", os.W_OK):
     start_all()
 for node in [alpha, beta, gamma, laptop]:
+    boot(node)
     node.wait_for_unit("multi-user.target")
     tell("booted", box=node.name)
 for node in [alpha, beta, gamma]:

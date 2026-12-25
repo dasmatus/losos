@@ -59,5 +59,5 @@ pkgs.testers.nixosTest {
     box = node;
     late = node;
   };
-  testScript = builtins.readFile ./login-carry.py;
+  testScript = builtins.readFile ./login-box.py + builtins.readFile ./login-carry.py;
 }

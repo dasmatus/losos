@@ -26,8 +26,7 @@ anyhow = "1"
 
 # Daemon transports.
 actix-web = { version = "4", default-features = false, features = ["macros"] }
-# LosOS Cloud's GraphQL fields call its own routes in the process
-# (src/cloud/graph/inner.rs); actix-web's own parts, already in the lock file.
+# actix-web's own parts, for LosOS Cloud's GraphQL (src/cloud/graph/inner.rs).
 actix-http = { version = "3", default-features = false }
 actix-service = "2"
 # "blocking-api" is what the facade CLI uses: a one-shot D-Bus call needs no
@@ -68,19 +67,23 @@ losos-jobs = { path = "jobs" }
 losos-states = { path = "states" }
 # Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
+# The rules of src/ci/, src/calls/ and src/logs/, without std.
+losos-ci-core = { path = "ci-core" }
+losos-calls-core = { path = "calls-core" }
+losos-logs-core = { path = "logs-core" }
 # The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
 # losos-project/common's generic parts, shared with LosOS Desktop:
-losos-trace = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-grow = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-credentials = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-unit-watch = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-install-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-backup = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-logs = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-mdx = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-grow = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-credentials = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-unit-watch = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-install-core = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-backup = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-logs = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-mdx = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
 # Problem reports (src/install_report.rs): the installer writes and sends
 # them with the same crate the box's problems plugin uses, so the two read
 # alike and the same failure is one GitHub issue.
@@ -114,9 +117,7 @@ curve25519-dalek = "5"
 
 # Text inside the owner's files for the admin pages' palette
 # (src/textsearch/, the losos-search binary). SQLite's FTS5 is the index: one
-# file on disk, nothing resident between searches, and an update is a row
-# replaced in a transaction. Bundled so the index does not depend on the
-# system's sqlite build having FTS5 compiled in.
+# file on disk, nothing resident between searches. Bundled, so FTS5 is in it.
 rusqlite = { version = "0.44", features = ["bundled"] }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.
@@ -124,8 +125,7 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 # The walk over the owner's files. Already in the lock file.
 walkdir = "3"
 # Apps the builder writes are JSX (src/jsx.rs): parsed for the mistakes a
-# small model makes, then compiled to a plain script for the app frame, once,
-# on the box.
+# small model makes, then compiled to a plain script for the app frame.
 oxc = { version = "0.163", default-features = false, features = ["transformer", "codegen", "semantic"] }
 
 # Live editing in LosOS Cloud (src/cloud/collab/): yrs is the Rust port of
@@ -185,7 +185,7 @@ if-addrs = "0.16"
 # provider above. rustls is declared with the mesh link.
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 # The plugin runtime (src/plugin/): host and WIT contract are common's.
-losos-plugin-host = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
+losos-plugin-host = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
 
 # LosOS Repos (src/forge/, the losos-repos binary): git's smart HTTP requests
 # may come gzipped (futures-util and base64 above serve it too). Already in

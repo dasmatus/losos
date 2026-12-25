@@ -9,7 +9,8 @@ import { folderOf } from "@/notes/links";
 import { displayName, type VaultNote } from "@/notes/vault";
 import type { Item } from "./items";
 import { fold } from "./match";
-import { remoteItems, remoteNote, type Note } from "./remote-rows";
+import { remoteItems, remoteNote } from "./remote-rows";
+import type { Note } from "./row";
 import { useRemote, type Answer } from "./sources";
 
 /* The notes in the search: the vault Notes has open, else the one it opens
