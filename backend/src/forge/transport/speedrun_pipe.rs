@@ -3,14 +3,15 @@
 
 use actix_web::{web, HttpRequest, HttpResponse};
 use futures_util::StreamExt;
+use losos_forge_core::wire::{Service, Verb};
 use std::path::PathBuf;
 use std::process::Stdio;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
 
 use super::super::server::{self, State};
-use super::speedrun::{RepoPath, SpeedrunCalls, Verb};
-use super::{authorize, internal, pushed, Allowed, Answer, Service};
+use super::speedrun::{RepoPath, SpeedrunCalls};
+use super::{authorize, internal, pushed, Allowed, Answer};
 
 impl SpeedrunCalls {
     /// Who may call, and a refusal for whoever may not.
@@ -39,10 +40,10 @@ impl SpeedrunCalls {
             .headers()
             .get("content-type")
             .and_then(|v| v.to_str().ok());
-        if kind != Some("application/x-speedrun") {
+        if kind != Some(Verb::content_type()) {
+            let expected = format!("Expected {}.", Verb::content_type());
             return Err(Box::new(
-                HttpResponse::UnsupportedMediaType()
-                    .json(server::message("Expected application/x-speedrun.")),
+                HttpResponse::UnsupportedMediaType().json(server::message(&expected)),
             ));
         }
         Ok((bin, allowed))
@@ -135,7 +136,7 @@ impl SpeedrunCalls {
             (!first.is_empty()).then(|| Ok::<_, std::io::Error>(web::Bytes::from(first))),
         );
         HttpResponse::Ok()
-            .content_type("application/x-speedrun")
+            .content_type(Verb::content_type())
             .insert_header(("Cache-Control", "no-cache, max-age=0, must-revalidate"))
             .streaming(head.chain(rest))
     }

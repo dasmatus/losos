@@ -4,45 +4,19 @@
 //! the answer ends, so git clients and the pages see it at once.
 
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_forge_core::wire::{Service, Verb};
 use std::path::Path;
 use std::process::Stdio;
 use tokio::process::Command;
 
 use super::super::server::{self, State};
 use super::super::store::Stores;
-use super::{authorize, internal, Service};
+use super::{authorize, internal};
 
 /// The three calls below a repository's address.
 pub(super) struct SpeedrunCalls;
 
 pub(super) type RepoPath = web::Path<(String, String)>;
-
-/// What `speedrun serve` is asked to do: one of three, never request data.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Verb {
-    Refs,
-    Upload,
-    Receive,
-}
-
-impl Verb {
-    /// The word on speedrun's command line.
-    pub(super) fn word(self) -> &'static str {
-        match self {
-            Verb::Refs => "refs",
-            Verb::Upload => "upload",
-            Verb::Receive => "receive",
-        }
-    }
-
-    /// The call that answers a git service.
-    pub(super) fn of(service: Service) -> Verb {
-        match service {
-            Service::UploadPack => Verb::Upload,
-            Service::ReceivePack => Verb::Receive,
-        }
-    }
-}
 
 impl SpeedrunCalls {
     pub(super) fn routes(cfg: &mut web::ServiceConfig) {
@@ -124,14 +98,7 @@ mod tests {
     use std::ffi::OsStr;
 
     #[test]
-    fn speedrun_is_asked_one_of_three_words_and_nothing_from_the_request() {
-        let words: Vec<_> = [Verb::Refs, Verb::Upload, Verb::Receive]
-            .map(Verb::word)
-            .to_vec();
-        assert_eq!(words, ["refs", "upload", "receive"]);
-        assert_eq!(Verb::of(Service::UploadPack), Verb::Upload);
-        assert_eq!(Verb::of(Service::ReceivePack), Verb::Receive);
-
+    fn speedrun_is_asked_a_verb_and_nothing_from_the_request() {
         let tmp = tempfile::tempdir().unwrap();
         let state = state_at(tmp.path());
         let dir = state.config.repo_path("matus", "notes");

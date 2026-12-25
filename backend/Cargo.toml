@@ -57,6 +57,8 @@ losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box ask
 losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
+losos-forge-core = { path = "forge-core" }
+losos-forum-core = { path = "forum-core" }
 losos-states = { path = "states" }
 # Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
@@ -91,9 +93,6 @@ losos-report = { path = "plugins/report" }
 # The secret of a gateway check's TPM credential (crate::edge::Vetter) and
 # keys for the mail key store's tests; the version losos-access and rPGP use.
 rand = "0.10"
-# ActivityPub HTTP signatures (rsa-sha256) for the blogs; 0.10, as 0.9's
-# private-key operations leak timing (RUSTSEC-2023-0071).
-rsa = "0.10"
 
 # What a hand-written widget may hold, shared with the look plugin so the
 # builder and the store refuse the same things in the same words.

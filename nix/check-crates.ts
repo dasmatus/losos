@@ -55,7 +55,11 @@ if (!Array.isArray(crates) || crates.length === 0) throw new Error("crates.json 
 const rootToml = await Bun.file(`${root}Cargo.toml`).text();
 const block = rootToml.match(/^members\s*=\s*\[([^\]]*)\]/m);
 if (!block) throw new Error("Cargo.toml has no workspace `members` list");
-const members = new Set([...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+// A path with a * is every directory it matches that has a Cargo.toml.
+const listed = [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+const members = new Set(listed.flatMap((entry) => entry.includes("*")
+  ? [...new Bun.Glob(`${entry}/Cargo.toml`).scanSync(root)].map((file) => file.replace(/\/Cargo\.toml$/, ""))
+  : [entry]));
 
 const covered = new Set<string>();
 for (const c of crates) {

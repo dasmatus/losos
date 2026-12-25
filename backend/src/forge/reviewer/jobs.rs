@@ -7,8 +7,8 @@
 //! was waiting keeps its place.
 
 use super::super::db::Store;
+use losos_forge_core::reviewer::queue::{Bot, Job, JobState, Reason};
 use rusqlite::{params, OptionalExtension};
-use serde::Serialize;
 
 /// The table this module owns, and the repository setting. Appended to
 /// `db::MIGRATIONS`.
@@ -34,80 +34,6 @@ pub const MIGRATION: &str = "
     CREATE INDEX review_jobs_waiting ON review_jobs (state, id);
     CREATE INDEX review_jobs_issue ON review_jobs (issue_id, id);
 ";
-
-/// Why a review was asked for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Reason {
-    /// The pull request was opened or reopened: the whole of it.
-    Opened,
-    /// New commits: what they changed, when the old head is still in the
-    /// branch's history.
-    Pushed,
-    /// Someone asked the reviewer again: the whole of it.
-    Requested,
-}
-
-impl Reason {
-    fn as_str(self) -> &'static str {
-        match self {
-            Reason::Opened => "opened",
-            Reason::Pushed => "pushed",
-            Reason::Requested => "requested",
-        }
-    }
-    fn parse(s: &str) -> Reason {
-        match s {
-            "pushed" => Reason::Pushed,
-            "requested" => Reason::Requested,
-            _ => Reason::Opened,
-        }
-    }
-}
-
-/// Where a review is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum JobState {
-    Queued,
-    Reviewing,
-    Done,
-    Failed,
-    /// A newer push or a closed pull request made it pointless.
-    Superseded,
-}
-
-impl JobState {
-    fn parse(s: &str) -> JobState {
-        match s {
-            "reviewing" => JobState::Reviewing,
-            "done" => JobState::Done,
-            "failed" => JobState::Failed,
-            "superseded" => JobState::Superseded,
-            _ => JobState::Queued,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Job {
-    pub id: i64,
-    pub repo_id: i64,
-    pub issue_id: i64,
-    pub head: String,
-    pub since: Option<String>,
-    pub reason: Reason,
-    pub state: JobState,
-    pub files_total: i64,
-    pub files_done: i64,
-    pub comments: i64,
-    pub review_id: Option<i64>,
-    pub error: Option<String>,
-    pub created: String,
-    pub started: Option<String>,
-    pub finished: Option<String>,
-}
 
 const JOB_COLS: &str = "id, repo_id, issue_id, head, since, reason, state, files_total,
     files_done, comments, review_id, error, created, started, finished";
@@ -165,7 +91,7 @@ impl Store {
                 "DELETE FROM review_requests
                  WHERE user_id = (SELECT id FROM users WHERE login = ?2)
                    AND issue_id IN (SELECT id FROM issues WHERE repo_id = ?1)",
-                params![repo_id, super::worker::BOT_LOGIN],
+                params![repo_id, Bot::login()],
             )?;
         }
         Ok(())

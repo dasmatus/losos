@@ -3,6 +3,10 @@ use super::{
     Store, Text,
 };
 use crate::cloud::convert::Signed;
+use losos_forum_core::{
+    rights::Rights,
+    text::{Slug, Words},
+};
 
 impl Store {
     /// The people with a blog post, newest post first.
@@ -65,21 +69,13 @@ impl Store {
         summary: &str,
         body: &str,
     ) -> Result<(Article, bool)> {
-        let title = Text::title_ok(title)?;
-        let body = Text::body_ok(body, Limit::Article.size())?;
-        let summary = summary.trim();
-        if summary.chars().count() > 500 || summary.chars().any(|c| c.is_control() && c != '\n') {
-            return Err(Error::Invalid("a summary is at most 500 characters".into()));
-        }
+        let title = Words::title(title)?;
+        let body = Words::body(body, Limit::Article.size())?;
+        let summary = Words::summary(summary)?;
         let html = Text::render(body, Flavour::Mdx)?;
-        let slug = match slug.filter(|s| !s.is_empty()) {
-            Some(s) if Text::slug_ok(s) => s.to_string(),
-            Some(_) => {
-                return Err(Error::Invalid(
-                    "an address is lowercase letters, digits and dashes".into(),
-                ))
-            }
-            None => self.free_slug(&who.name, &Text::slugify(&title))?,
+        let slug = match Slug::wanted(slug)? {
+            Some(slug) => slug,
+            None => self.free_slug(&who.name, &Slug::from_title(&title))?,
         };
         let at = Text::now();
         let fresh = {
@@ -104,11 +100,7 @@ impl Store {
     pub(super) fn free_slug(&self, author: &str, base: &str) -> Result<String> {
         let db = self.db();
         for n in 1..1000 {
-            let slug = if n == 1 {
-                base.to_string()
-            } else {
-                format!("{base}-{n}")
-            };
+            let slug = Slug::numbered(base, n);
             let taken: Option<i64> = db
                 .query_row(
                     "SELECT id FROM articles WHERE author = ?1 AND slug = ?2",
@@ -125,9 +117,7 @@ impl Store {
 
     /// Takes a blog post down: its author's, or an administrator's.
     pub(crate) fn unpublish(&self, who: &Person, author: &str, slug: &str) -> Result<Article> {
-        if author != who.name && !who.admin {
-            return Err(Error::Forbidden);
-        }
+        Rights::change(who, author)?;
         let a = self.article(author, slug)?;
         self.db()
             .execute("DELETE FROM articles WHERE id = ?1", [a.id])?;

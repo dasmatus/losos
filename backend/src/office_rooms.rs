@@ -157,7 +157,7 @@ pub fn members(
     }
     for share in shares {
         if covers(file_id, share, &parent) {
-            let who = crate::repos_rooms::address(
+            let who = losos_forge_core::rooms::RoomNames::address(
                 &share.recipient,
                 server,
                 crate::app_names::OWNER_ACCOUNT,

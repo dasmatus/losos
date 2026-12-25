@@ -1,9 +1,10 @@
 //! A board's cards, as issues of its project.
 
-use super::super::store::{insert_ticket, Actor, NewTicket, Project};
-use super::{date, mapped, remember, user_id, Board, Card, Report};
-use crate::cloud::convert::Float;
+use super::super::store::{apply_change, insert_ticket, Actor, Project};
+use super::{mapped, remember, user_id};
 use crate::forge::db::Store;
+use losos_forge_core::tracker::boards::{Board, Card, Report};
+use losos_forge_core::tracker::LabelColor;
 use rusqlite::Connection;
 use std::collections::HashMap;
 
@@ -87,11 +88,7 @@ impl CardCopy {
         let mut label_ids = Vec::new();
         for l in &card_labels {
             if let Some((name, color)) = labels.get(l) {
-                let color = if color.is_empty() || color.starts_with('#') {
-                    color.clone()
-                } else {
-                    format!("#{color}")
-                };
+                let color = LabelColor::hashed(color);
                 label_ids.push(store.ensure_label(project.id, name, &color)?);
             }
         }
@@ -106,48 +103,22 @@ impl CardCopy {
             return Ok(());
         }
         let Some(state_id) = mapped(&tx, "column", card.column_id)? else {
-            report.skipped.push(format!(
-                "card {} ({}): its column has no state",
-                card.id, card.title
-            ));
+            report.skip_card(card);
             return Ok(());
         };
         let state_id = CardParts::settled_state(&tx, project, card, state_id)?;
-        let sort = card.position.float() * 1024.0;
         if let Some(t) = linked {
             // The issue moves where the card was.
-            super::super::store::apply_change(
-                &tx,
-                t.id,
-                &super::super::store::Change {
-                    state_id: (t.project_id == project.id).then_some(state_id),
-                    sort: Some(sort),
-                    due: card.due.map(|d| Some(date(d))).filter(|_| t.due.is_none()),
-                    ..Default::default()
-                },
-                &owner_actor,
-            )?;
+            let change = card.moves(&t, project.id, state_id);
+            apply_change(&tx, t.id, &change, &owner_actor)?;
             remember(&tx, "card", card.id, t.id)?;
             tx.commit()?;
             report.linked += 1;
             return Ok(());
         }
-        let id = insert_ticket(
-            &tx,
-            project.id,
-            &NewTicket {
-                title: card.title.clone(),
-                body: card.description.clone(),
-                state_id: Some(state_id),
-                assignee_id: people.first().copied(),
-                labels: label_ids,
-                due: card.due.map(date),
-                ..Default::default()
-            },
-            &owner_actor,
-            None,
-        )?;
-        CardParts::copy_history(&tx, id, card, sort, &people, comments, report)?;
+        let new = card.issue(state_id, &people, label_ids);
+        let id = insert_ticket(&tx, project.id, &new, &owner_actor, None)?;
+        CardParts::copy_history(&tx, id, card, &people, comments, report)?;
         remember(&tx, "card", card.id, id)?;
         tx.commit()?;
         report.cards += 1;

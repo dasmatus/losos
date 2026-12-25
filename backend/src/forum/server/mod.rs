@@ -4,12 +4,15 @@
 //! comment contract among it. Who asks comes from nginx's `X-Losos-Forum-*`
 //! headers; a form another site sent is refused.
 
-use super::activitypub::{self as ap, Actor, Net};
+use super::activitypub::Net;
 use super::store::{self, Article, Error, Person, Post, Store, Topic};
 use super::Gate;
 use crate::logs::lososd::{Answer, Lososd};
 use actix_web::http::{header, StatusCode};
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_forum_core::activitypub::{self as ap, Actor};
+use losos_forum_core::forms::{ArticleForm, BodyForm, CategoryForm, ModerateForm, TopicForm};
+use losos_forum_core::request::{Header, Query, SignInName};
 use losos_page::forum::{
     self as page, ArticleView, CategoryView, Context, PostView, TopicView, Viewer,
 };
@@ -46,7 +49,7 @@ impl Forum {
     /// The person nginx named, remembered with the name they go by.
     fn person(&self, req: &HttpRequest) -> Option<Person> {
         let name = Requests::header(req, Header::User.name());
-        if !Requests::name_ok(name) {
+        if !SignInName::is_ok(name) {
             return None;
         }
         let display = Requests::header(req, Header::Name.name());
@@ -135,7 +138,7 @@ use board::Board;
 use comments::Comments;
 use ctx::Ctx;
 pub use deliver::*;
-use forms::{ArticleForm, BodyForm, CategoryForm, Forms, ModerateForm, TopicForm};
+use forms::Forms;
 use frame::Frames;
 use given::Given;
 pub use graph::Graph;

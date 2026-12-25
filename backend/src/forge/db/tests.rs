@@ -1,11 +1,12 @@
 use super::*;
+use losos_forge_core::access::TokenHash;
 
 #[test]
 fn token_hashes_compare_in_constant_time_shape() {
     let h = token_hash("admintoken");
-    assert!(token_hash_matches(&token_hash("admintoken"), &h));
-    assert!(!token_hash_matches(&token_hash("wrong"), &h));
-    assert!(!token_hash_matches("short", &h));
+    assert!(TokenHash::matches(&token_hash("admintoken"), &h));
+    assert!(!TokenHash::matches(&token_hash("wrong"), &h));
+    assert!(!TokenHash::matches("short", &h));
 }
 
 #[test]

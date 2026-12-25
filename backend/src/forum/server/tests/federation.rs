@@ -1,8 +1,9 @@
 use super::*;
+use losos_forum_core::reference::Reference;
 
 /// A follower on another server, with its own key.
 pub(super) fn remote(net: &FakeNet) -> (String, String) {
-    let (public, private) = ap::Federation::make_keys().unwrap();
+    let (public, private) = ap::Keys::make(&mut rand::rng()).unwrap();
     let id = "https://social.example/users/zoe".to_string();
     net.docs.lock().unwrap().insert(
         id.clone(),
@@ -21,8 +22,8 @@ pub(super) fn remote(net: &FakeNet) -> (String, String) {
 pub(super) fn signed(private: &str, key_id: &str, path: &str, body: &Value) -> test::TestRequest {
     let bytes = body.to_string().into_bytes();
     let url = format!("https://box.edge.example{path}");
-    let headers =
-        ap::Signatures::sign_post(private, key_id, &url, &bytes, store::Text::now()).unwrap();
+    let (at, mut rng) = (store::Text::now(), rand::rng());
+    let headers = ap::Signatures::sign_post(private, key_id, &url, &bytes, at, &mut rng).unwrap();
     let mut req = test::TestRequest::post().uri(path).set_payload(bytes);
     for (k, v) in headers {
         req = req.insert_header((k, v));
@@ -56,7 +57,7 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 
     // Signed by a key that is not the actor's: refused.
-    let (_, stranger) = ap::Federation::make_keys().unwrap();
+    let (_, stranger) = ap::Keys::make(&mut rand::rng()).unwrap();
     let res = test::call_service(
         &app,
         signed(
@@ -124,7 +125,7 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
     let (public, _) = r
         .forum
         .store
-        .keys("ana", ap::Federation::make_keys)
+        .keys("ana", || ap::Keys::make(&mut rand::rng()))
         .unwrap();
     let hs: Vec<(&str, String)> = headers
         .iter()
@@ -161,7 +162,7 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
     )
     .await;
     assert_eq!(res.status(), StatusCode::ACCEPTED);
-    let reference = Inbox::comment_ref("ana", &article.slug);
+    let reference = Reference::article("ana", &article.slug);
     let topic = r.forum.store.topic_by_ref(&reference).unwrap().unwrap();
     let posts = r.forum.store.posts(topic.id, 0).unwrap();
     assert_eq!(posts.len(), 1);

@@ -451,7 +451,7 @@ async fn save(
     if !text.ends_with('\n') {
         text.push('\n');
     }
-    let who = super::pulls::signature(&user);
+    let who = super::gitcmd::Signature::of(&user);
     state
         .git
         .write_file(
@@ -507,7 +507,7 @@ async fn remove(
                 bytes: None,
                 message: &format!("Delete {}", title_of(&found.0)),
             },
-            &super::pulls::signature(&user),
+            &super::gitcmd::Signature::of(&user),
         )
         .map_err(|_| changed_meanwhile())?;
     Ok(HttpResponse::NoContent().finish())

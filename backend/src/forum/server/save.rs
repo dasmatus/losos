@@ -1,7 +1,8 @@
 use super::{
-    page, web, ArticleForm, Articles, Blogs, BodyForm, Forms, Forum, Frames, HttpRequest,
-    HttpResponse, Inbox,
+    page, store, web, ArticleForm, Articles, Blogs, BodyForm, Forms, Forum, Frames, HttpRequest,
+    HttpResponse,
 };
+use losos_forum_core::reference::Reference;
 
 /// Saving, removing and commenting on articles.
 pub(super) struct Saving;
@@ -26,8 +27,7 @@ impl Saving {
             None => format!("{}/new", page::Links::blog(&name)),
         };
         let result = Forms::blocking(&f, move |f| {
-            let wanted =
-                slug.or_else(|| Some(form.slug.trim().to_string()).filter(|s| !s.is_empty()));
+            let wanted = form.wanted(slug);
             let (a, fresh) = f.store.publish(
                 &who,
                 wanted.as_deref(),
@@ -61,7 +61,8 @@ impl Saving {
         let (n, s) = (name.clone(), slug.clone());
         let result = Forms::blocking(&f, move |f| {
             f.store.unpublish(&who, &n, &s)?;
-            if let Err(e) = Articles::announce(f, &n, |actor| actor.delete(&s)) {
+            if let Err(e) = Articles::announce(f, &n, |actor| actor.delete(&s, store::Text::now()))
+            {
                 tracing::warn!(error = %e, "the post was taken down but followers were not told");
             }
             Ok(())
@@ -95,7 +96,7 @@ impl Saving {
             let a = f.store.article(&n, &s)?;
             f.store.comment(
                 &who,
-                &Inbox::comment_ref(&n, &s),
+                &Reference::article(&n, &s),
                 &a.title,
                 &url,
                 &body,

@@ -2,10 +2,10 @@
 //! without a store is imported, a store without its `.git` exported,
 //! the rest imported again (milliseconds when nothing changed).
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::Stores;
+use losos_forge_core::store::{Direction, Sides};
 
 /// How many repositories agree now, and how many could not be made to.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -33,22 +33,15 @@ impl Stores<'_> {
         let Ok(entries) = std::fs::read_dir(owner) else {
             return;
         };
-        let mut gits = BTreeSet::new();
-        let mut stores = BTreeSet::new();
-        for e in entries.flatten() {
-            let name = e.file_name().to_string_lossy().into_owned();
-            if let Some(base) = name.strip_suffix(".git") {
-                gits.insert(base.to_string());
-            } else if let Some(base) = name.strip_suffix(".speedrun") {
-                stores.insert(base.to_string());
-            }
+        let mut sides = Sides::default();
+        for entry in entries.flatten() {
+            sides.add(&entry.file_name().to_string_lossy());
         }
-        for base in gits.union(&stores) {
-            let git_dir = owner.join(format!("{base}.git"));
-            let result = if gits.contains(base) {
-                self.import(&git_dir)
-            } else {
-                self.export(&git_dir)
+        for (name, direction) in sides.plan() {
+            let git_dir = owner.join(name);
+            let result = match direction {
+                Direction::Import => self.import(&git_dir),
+                Direction::Export => self.export(&git_dir),
             };
             match result {
                 Ok(line) => {

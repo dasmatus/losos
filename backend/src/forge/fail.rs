@@ -7,6 +7,7 @@ use actix_web::middleware::Next;
 use actix_web::HttpResponse;
 
 use super::server::message;
+use losos_forge_core::access::Refusal;
 
 /// Why a request gets no answer it wanted: the status and one sentence,
 /// as `{"message": "..."}`. A 401 carries the challenge git answers by
@@ -25,16 +26,16 @@ impl Fail {
         }
     }
     pub(crate) fn not_found(what: &str) -> Fail {
-        Fail::new(StatusCode::NOT_FOUND, format!("No such {what}."))
+        Refusal::missing(what).into()
     }
     pub fn bad(message: impl Into<String>) -> Fail {
-        Fail::new(StatusCode::UNPROCESSABLE_ENTITY, message)
+        Refusal::bad(message).into()
     }
     pub fn forbidden(message: impl Into<String>) -> Fail {
-        Fail::new(StatusCode::FORBIDDEN, message)
+        Refusal::forbidden(message).into()
     }
     pub fn unauthorized(message: impl Into<String>) -> Fail {
-        Fail::new(StatusCode::UNAUTHORIZED, message)
+        Refusal::sign_in(message).into()
     }
 }
 
@@ -57,19 +58,23 @@ impl actix_web::ResponseError for Fail {
     }
 }
 
+impl From<Refusal> for Fail {
+    fn from(refusal: Refusal) -> Fail {
+        Fail {
+            status: StatusCode::from_u16(refusal.status)
+                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            message: refusal.message,
+        }
+    }
+}
+
 impl From<anyhow::Error> for Fail {
     fn from(error: anyhow::Error) -> Fail {
         if let Some(exists) = error.downcast_ref::<super::db::Exists>() {
-            return Fail::new(
-                StatusCode::CONFLICT,
-                format!("There is already {}.", exists.0),
-            );
+            return Refusal::taken(&exists.0).into();
         }
         tracing::error!(error = ?error, "LosOS Repos could not answer");
-        Fail::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "LosOS Repos could not answer.",
-        )
+        Refusal::broken().into()
     }
 }
 

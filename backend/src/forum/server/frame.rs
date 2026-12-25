@@ -2,6 +2,7 @@ use super::{
     header, nav, shell, web, Answer, Ctx, Forum, Frame, Header, Html, HttpRequest, HttpResponse,
     Locale, Me, Prefs, Requests, ShellPerson, StatusCode,
 };
+use losos_forum_core::{outcome::Outcome, request::Origins};
 
 // ── Page plumbing ─────────────────────────────────────────────────────────
 
@@ -15,20 +16,10 @@ impl Frames {
             Locale::from_accept_language(Requests::header(req, "accept-language"))
         });
         let m = f.messages(locale);
-        let q = req.query_string();
-        let mut flash = None;
-        for (k, v) in url::form_urlencoded::parse(q.as_bytes()) {
-            match &*k {
-                "done" if matches!(&*v, "saved" | "removed") => {
-                    flash = Some(("ok", m.t(&format!("forum.done.{v}"))));
-                }
-                "failed" => {
-                    let detail: String = v.chars().filter(|c| !c.is_control()).take(300).collect();
-                    flash = Some(("crit", m.tv("forum.failed", &[("detail", detail.into())])));
-                }
-                _ => {}
-            }
-        }
+        let flash = Outcome::read(req.query_string()).map(|outcome| match outcome {
+            Outcome::Done(what) => ("ok", m.t(&format!("forum.done.{what}"))),
+            Outcome::Failed(detail) => ("crit", m.tv("forum.failed", &[("detail", detail.into())])),
+        });
         Ctx {
             m,
             prefs,
@@ -41,11 +32,7 @@ impl Frames {
     }
 
     pub(super) fn closed_text(c: &Ctx) -> Option<String> {
-        c.gate
-            .reason
-            .as_ref()
-            .filter(|_| !c.gate.open)
-            .map(|r| c.m.t(&format!("forum.gate.{r}")))
+        c.gate.closed_message().map(|key| c.m.t(&key))
     }
 
     pub(super) fn no_store(
@@ -127,13 +114,6 @@ impl Frames {
         let person: Option<ShellPerson> = me.as_ref().map(|me| me.person(&c.m));
         let pins = pins.map(Frames::spa_links);
         let full_title = format!("{title} · LosOS");
-        // The box's name as the admin UI prints it: the `.local` name the
-        // browser came by, never an address.
-        let box_name = Requests::header(req, "host")
-            .split(':')
-            .next()
-            .and_then(|h| h.strip_suffix(".local"))
-            .filter(|h| !h.is_empty());
         let frame = Frame {
             m: &c.m,
             assets: &c.assets,
@@ -147,7 +127,7 @@ impl Frames {
             refresh: None,
             pins: pins.as_deref(),
             page: Some(page_name),
-            box_name,
+            box_name: Origins::box_name(Requests::header(req, "host")),
         };
         Frames::no_store(HttpResponse::build(status))
             .content_type("text/html; charset=utf-8")

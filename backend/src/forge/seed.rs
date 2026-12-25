@@ -13,58 +13,11 @@
 
 use super::db::Visibility;
 use super::server::State;
-use crate::cloud::convert::Signed;
-use serde::{Deserialize, Serialize};
+use losos_forge_core::seed::{Record, Stamp, Status, Upstream};
+use on_disk::OnDisk;
 use std::path::{Path, PathBuf};
 
-/// Where the box clones from, unless `$LOSOS_REPOS_SEED_URL` says otherwise
-/// (tests point it at a local repository).
-pub const UPSTREAM: &str = "https://github.com/dasmatus/losos.git";
-/// The repository's name under the first person.
-pub const REPO_NAME: &str = "losos";
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Record {
-    pub url: String,
-    pub name: String,
-    #[serde(default)]
-    pub owner: Option<String>,
-    #[serde(default)]
-    pub cloned: bool,
-    #[serde(default)]
-    pub assigned: bool,
-    #[serde(default)]
-    pub error: Option<String>,
-}
-
-impl Record {
-    fn fresh(url: &str) -> Record {
-        Record {
-            url: url.to_string(),
-            name: REPO_NAME.to_string(),
-            owner: None,
-            cloned: false,
-            assigned: false,
-            error: None,
-        }
-    }
-}
-
-/// What the pages show: the record plus the live remote and whether a
-/// fetch has landed.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct Status {
-    pub url: String,
-    pub name: String,
-    pub owner: Option<String>,
-    pub cloned: bool,
-    pub assigned: bool,
-    pub error: Option<String>,
-    pub origin: Option<String>,
-    pub fetched: Option<String>,
-    /// `waiting` (cloned, no owner yet), `ready`, `failed`, or `missing`.
-    pub sync: String,
-}
+mod on_disk;
 
 /// Clone `dasmatus/losos` if needed and give it to the first local person
 /// when they exist. Failures are recorded, never fatal: the box still
@@ -77,9 +30,15 @@ pub fn ensure(state: &State) {
 /// `LOSOS_REPOS_SEED_URL`; a test that starts `losos-repos` does not, so it never
 /// fetches the upstream repository.
 pub(crate) fn configured() -> bool {
+    Upstream::is_set(address().as_deref())
+}
+
+/// Where the unit has the box clone from (tests point it at a local
+/// repository).
+fn address() -> Option<String> {
     std::env::var("LOSOS_REPOS_SEED_URL")
         .or_else(|_| std::env::var("LOSOS_GIT_SEED_URL"))
-        .is_ok_and(|url| !url.trim().is_empty())
+        .ok()
 }
 
 fn ensure_from(state: &State, url: &str) {
@@ -92,90 +51,62 @@ fn ensure_from(state: &State, url: &str) {
 }
 
 fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
+    let name = Upstream::repo_name();
     let mut rec = load(state).unwrap_or_else(|| Record::fresh(url));
-    rec.url = url.to_string();
-    rec.name = REPO_NAME.to_string();
+    rec.aim(url);
 
-    if rec.assigned {
-        if let Some(owner) = rec.owner.as_deref() {
-            if state.store.repo(owner, REPO_NAME)?.is_some() {
-                rec.error = None;
-                rec.cloned = true;
-                save(state, &rec)?;
-                return Ok(());
-            }
+    if let Some(owner) = rec.given_to() {
+        if state.store.repo(owner, name)?.is_some() {
+            rec.landed();
+            return save(state, &rec);
         }
-        rec.assigned = false;
     }
+    rec.assigned = false;
 
     let owner = state.store.first_local_user()?;
-    let pending = pending_path(state);
-    let dest = owner
-        .as_ref()
-        .map(|u| state.config.repo_path(&u.login, REPO_NAME));
-
-    if !cloned(&pending) && dest.as_ref().is_none_or(|p| !cloned(p)) {
-        let target = dest.clone().unwrap_or(pending.clone());
-        tracing::info!(from = url, to = %target.display(), "cloning dasmatus/losos");
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        if target.exists() {
-            let _ = std::fs::remove_dir_all(&target);
-        }
-        state.git.clone_bare_from(url, &target)?;
-        rec.cloned = true;
-        rec.error = None;
+    let place = OnDisk {
+        state,
+        pending: pending_path(state),
+        dest: owner
+            .as_ref()
+            .map(|user| state.config.repo_path(&user.login, name)),
+    };
+    if let Some(missing) = place.copies().missing() {
+        place.fetch(url, missing)?;
+        rec.landed();
         save(state, &rec)?;
-    } else {
-        rec.cloned = true;
     }
+    rec.cloned = true;
 
-    let Some(user) = owner else {
-        rec.assigned = false;
-        rec.owner = None;
-        rec.error = None;
-        save(state, &rec)?;
-        return Ok(());
+    let (Some(user), Some(dest)) = (owner, place.dest.as_deref()) else {
+        rec.wait();
+        return save(state, &rec);
     };
 
-    let dest = dest.expect("a person has a destination");
-    if cloned(&pending) && !cloned(&dest) {
-        if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::rename(&pending, &dest)?;
-        // Moved in from outside `repositories/`, where the hook does not
-        // reach: its speedrun store is made now.
-        if let Err(e) = super::store::Stores(&state.config).import(&dest) {
-            tracing::warn!(error = %e, "the seed's speedrun store waits for the next start");
-        }
+    if place.copies().moves_in() {
+        place.move_in(dest)?;
     }
-    if !cloned(&dest) {
+    if !cloned(dest) {
         anyhow::bail!("the seed clone is missing");
     }
 
-    let repo = if let Some(r) = state.store.repo(&user.login, REPO_NAME)? {
-        r
+    let repo = if let Some(repo) = state.store.repo(&user.login, name)? {
+        repo
     } else {
-        let branch = default_branch(state, &dest);
         let repo = state.store.create_repo(
             user.id,
-            REPO_NAME,
-            "The LosOS source, cloned onto this box.",
+            name,
+            Upstream::description(),
             Visibility::Private,
-            &branch,
+            &default_branch(state, dest),
             None,
         )?;
-        let _ = super::server::clear_hooks(&dest);
-        let _ = state.git.configure(&dest);
+        let _ = super::server::clear_hooks(dest);
+        let _ = state.git.configure(dest);
         repo
     };
-    let _ = state.git.set_origin(&dest, url);
-    rec.owner = Some(user.login.clone());
-    rec.assigned = true;
-    rec.cloned = true;
-    rec.error = None;
+    let _ = state.git.set_origin(dest, url);
+    rec.give(&user.login);
     save(state, &rec)?;
     tracing::info!(
         owner = user.login.as_str(),
@@ -199,28 +130,7 @@ pub fn status(state: &State) -> Status {
     } else {
         None
     };
-    let fetched = fetched_at(&dir);
-    let sync = if rec.error.is_some() {
-        "failed"
-    } else if rec.assigned {
-        "ready"
-    } else if rec.cloned {
-        "waiting"
-    } else {
-        "missing"
-    }
-    .to_string();
-    Status {
-        url: rec.url,
-        name: rec.name,
-        owner: rec.owner,
-        cloned: rec.cloned,
-        assigned: rec.assigned,
-        error: rec.error,
-        origin,
-        fetched,
-        sync,
-    }
+    Status::of(rec, origin, fetched_at(&dir))
 }
 
 /// The seed repository, when it has been given to someone.
@@ -241,11 +151,7 @@ pub(crate) fn assigned_repo(
 }
 
 fn upstream() -> String {
-    std::env::var("LOSOS_REPOS_SEED_URL")
-        .or_else(|_| std::env::var("LOSOS_GIT_SEED_URL"))
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| UPSTREAM.to_string())
+    Upstream::or_default(address())
 }
 
 fn pending_path(state: &State) -> PathBuf {
@@ -261,13 +167,8 @@ fn cloned(path: &Path) -> bool {
 }
 
 fn default_branch(state: &State, repo: &Path) -> String {
-    state
-        .git
-        .run(repo, &["symbolic-ref", "--short", "HEAD"])
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "main".to_string())
+    let head = state.git.run(repo, &["symbolic-ref", "--short", "HEAD"]);
+    Upstream::default_branch(head.ok().as_deref())
 }
 
 fn fetched_at(repo: &Path) -> Option<String> {
@@ -278,34 +179,7 @@ fn fetched_at(repo: &Path) -> Option<String> {
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?
         .as_secs();
-    Some(chrono_like(secs))
-}
-
-fn chrono_like(secs: u64) -> String {
-    // RFC 3339 to the second, UTC, without pulling chrono in.
-    let t = secs;
-    let days = t / 86400;
-    let rem = t % 86400;
-    let hour = rem / 3600;
-    let min = (rem % 3600) / 60;
-    let sec = rem % 60;
-    let (year, month, day) = civil_from_days(days.signed());
-    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{min:02}:{sec:02}Z")
-}
-
-fn civil_from_days(z: i64) -> (i32, u32, u32) {
-    // Howard Hinnant's civil-from-days, shifted from Unix epoch.
-    let z = z + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = u32::try_from(z - era * 146_097).unwrap_or(0);
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let y = i32::try_from(yoe).unwrap_or(0) + i32::try_from(era).unwrap_or(0) * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if m <= 2 { y + 1 } else { y };
-    (y, m, d)
+    Some(Stamp::from_unix(secs))
 }
 
 fn load(state: &State) -> Option<Record> {

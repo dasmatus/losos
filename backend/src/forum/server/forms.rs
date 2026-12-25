@@ -1,45 +1,10 @@
 use super::{
-    header, json, store, web, Arc, Deserialize, Error, Forum, Frames, HttpRequest, HttpResponse,
-    Person, Requests,
+    header, json, store, web, Arc, Error, Forum, Frames, HttpRequest, HttpResponse, Person,
+    Requests,
 };
+use losos_forum_core::{outcome::Outcome, request::Origins};
 
 // ── Forms ─────────────────────────────────────────────────────────────────
-
-#[derive(Deserialize)]
-pub(super) struct BodyForm {
-    pub(super) body: String,
-}
-
-#[derive(Deserialize)]
-pub(super) struct TopicForm {
-    pub(super) title: String,
-    pub(super) body: String,
-}
-
-#[derive(Deserialize)]
-pub(super) struct CategoryForm {
-    pub(super) slug: String,
-    pub(super) name: String,
-    #[serde(default)]
-    pub(super) description: String,
-    pub(super) kind: String,
-}
-
-#[derive(Deserialize)]
-pub(super) struct ModerateForm {
-    pub(super) pinned: Option<String>,
-    pub(super) locked: Option<String>,
-}
-
-#[derive(Deserialize)]
-pub(super) struct ArticleForm {
-    pub(super) title: String,
-    #[serde(default)]
-    pub(super) slug: String,
-    #[serde(default)]
-    pub(super) summary: String,
-    pub(super) body: String,
-}
 
 /// What every form post checks and answers.
 pub(super) struct Forms;
@@ -50,25 +15,11 @@ impl Forms {
     /// such a request, so it is refused before anything changes.
     #[must_use]
     pub(super) fn cross_site(req: &HttpRequest) -> bool {
-        match Requests::header(req, "sec-fetch-site") {
-            "" | "same-origin" | "none" => {}
-            _ => return true,
-        }
-        let origin = Requests::header(req, "origin");
-        if origin.is_empty() || origin == "null" {
-            return origin == "null";
-        }
-        let host = Requests::header(req, "host");
-        url::Url::parse(origin)
-            .ok()
-            .and_then(|u| {
-                let h = u.host_str()?.to_string();
-                Some(match u.port() {
-                    Some(p) => format!("{h}:{p}"),
-                    None => h,
-                })
-            })
-            .is_none_or(|o| !o.eq_ignore_ascii_case(host))
+        Origins::cross_site(
+            Requests::header(req, "sec-fetch-site"),
+            Requests::header(req, "origin"),
+            Requests::header(req, "host"),
+        )
     }
 
     /// Who may write now, or the answer that says why not.
@@ -104,20 +55,7 @@ impl Forms {
 
     /// Back to `to` with the outcome for the page to show.
     pub(super) fn back(to: &str, result: Result<&str, Error>) -> HttpResponse {
-        let (path, anchor) = to.split_once('#').map_or((to, ""), |(p, a)| (p, a));
-        let q = match result {
-            Ok(done) => format!("done={done}"),
-            Err(e) => format!(
-                "failed={}",
-                url::form_urlencoded::byte_serialize(e.to_string().as_bytes()).collect::<String>()
-            ),
-        };
-        let anchor = if anchor.is_empty() {
-            String::new()
-        } else {
-            format!("#{anchor}")
-        };
-        Forms::see_other(&format!("{path}?{q}{anchor}"))
+        Forms::see_other(&Outcome::address(to, result))
     }
 
     /// Runs blocking store work off the request threads.

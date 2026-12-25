@@ -1,9 +1,10 @@
 //! The pieces of one card's move: its rows, its link, its state and history.
 
 use super::super::super::store::{Project, Ticket};
-use super::super::{rfc3339, Card, Report};
 use super::CardRows;
 use crate::forge::db::Store;
+use losos_forge_core::tracker::boards::{Card, Report};
+use losos_forge_core::tracker::Day;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 
 pub(super) struct CardParts;
@@ -58,7 +59,7 @@ impl CardParts {
             [state_id],
             |r| r.get(0),
         )?;
-        if card.archived && category != "done" {
+        if card.dropped(&category) {
             if let Some(c) = tx
                 .query_row(
                     "SELECT id FROM workflow_states WHERE project_id = ?1 AND category = 'canceled'
@@ -79,12 +80,11 @@ impl CardParts {
         tx: &Transaction<'_>,
         id: i64,
         card: &Card,
-        sort: f64,
         people: &[i64],
         comments: Vec<(String, String, i64)>,
         report: &mut Report,
     ) -> anyhow::Result<()> {
-        let created = rfc3339(card.created);
+        let created = Day::time(card.created);
         tx.execute(
             "UPDATE tickets SET sort = ?2, created = ?3, updated = ?4,
                  completed_at = CASE WHEN completed_at IS NOT NULL THEN COALESCE(?5, ?4) END,
@@ -92,10 +92,10 @@ impl CardParts {
              WHERE id = ?1",
             params![
                 id,
-                sort,
+                card.sort(),
                 created,
-                rfc3339(card.updated),
-                card.done_at.map(rfc3339)
+                Day::time(card.updated),
+                card.done_at.map(Day::time)
             ],
         )?;
         tx.execute(
@@ -119,7 +119,7 @@ impl CardParts {
             tx.execute(
                 "INSERT INTO ticket_comments (ticket_id, author_id, author_name, body, created, updated)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
-                params![id, author_id, author, body, rfc3339(at)],
+                params![id, author_id, author, body, Day::time(at)],
             )?;
             report.comments += 1;
         }

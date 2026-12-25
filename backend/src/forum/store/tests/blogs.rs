@@ -91,19 +91,6 @@ pub(super) fn deliveries_back_off_and_give_up() {
 }
 
 #[test]
-pub(super) fn slugs() {
-    assert!(Text::slug_ok("a-b-1"));
-    assert!(
-        !Text::slug_ok("-a") && !Text::slug_ok("a--b") && !Text::slug_ok("A") && !Text::slug_ok("")
-    );
-    assert_eq!(
-        Text::slugify("  Čo je nové? Všetko!  "),
-        "co-je-nove-vsetko"
-    );
-    assert_eq!(Text::slugify("!!!"), "post");
-}
-
-#[test]
 pub(super) fn keys_are_made_once() {
     let s = Store::memory().unwrap();
     assert_eq!(

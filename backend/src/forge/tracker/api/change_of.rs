@@ -5,7 +5,7 @@ use crate::forge::auth::Caller;
 use crate::forge::db::Permission;
 use crate::forge::server::{Fail, State};
 use crate::forge::tracker::store::{Change, Project};
-use crate::forge::tracker::{valid_date, Category};
+use losos_forge_core::tracker::Asked;
 
 /// What a change is checked against: the box, who asks, and the project.
 pub(super) struct ChangeOf<'a> {
@@ -28,21 +28,11 @@ impl ChangeOf<'_> {
 
     /// The title and the description.
     fn words(asked: &Fields, change: &mut Change) -> Result<(), Fail> {
-        if let Some(t) = &asked.title {
-            let t = t.trim();
-            if t.is_empty() {
-                return Err(Fail::bad("An issue needs a title."));
-            }
-            if t.chars().count() > 255 {
-                return Err(Fail::bad("A title is at most 255 characters."));
-            }
-            change.title = Some(t.to_string());
+        if let Some(title) = &asked.title {
+            change.title = Some(Asked::title(title).map_err(Fail::bad)?);
         }
-        if let Some(b) = &asked.body {
-            if b.len() > 200_000 {
-                return Err(Fail::bad("The description is too long."));
-            }
-            change.body = Some(b.clone());
+        if let Some(body) = &asked.body {
+            change.body = Some(Asked::body(body).map_err(Fail::bad)?);
         }
         Ok(())
     }
@@ -50,32 +40,14 @@ impl ChangeOf<'_> {
     /// The state, priority and estimate.
     fn workflow(&self, asked: &Fields, change: &mut Change) -> Result<(), Fail> {
         let flow = self.state.store.workflow(self.project.id)?;
-        if let Some(s) = asked.state {
-            if !flow.iter().any(|w| w.id == s) {
-                return Err(Fail::bad("That state is not in this project's workflow."));
-            }
-            change.state_id = Some(s);
-        } else if let Some(cat) = &asked.category {
-            let cat = Category::parse(cat)
-                .ok_or_else(|| Fail::bad(format!("\"{cat}\" is not a category.")))?;
-            let s = flow
-                .iter()
-                .find(|w| w.category == cat)
-                .ok_or_else(|| Fail::bad("This project's workflow has no such state."))?;
-            change.state_id = Some(s.id);
-        }
+        change.state_id =
+            Asked::state(&flow, asked.state, asked.category.as_deref()).map_err(Fail::bad)?;
         if let Some(p) = asked.priority {
-            if !(0..=4).contains(&p) {
-                return Err(Fail::bad("A priority is 0 (none) to 4 (low)."));
-            }
-            change.priority = Some(p);
+            change.priority = Some(Asked::priority(p).map_err(Fail::bad)?);
         }
         if !asked.estimate.is_kept() {
-            let e = asked.estimate.value().copied();
-            if e.is_some_and(|e| !(0..=1000).contains(&e)) {
-                return Err(Fail::bad("An estimate is 0 to 1000 points."));
-            }
-            change.estimate = Some(e);
+            let points = asked.estimate.value().copied();
+            change.estimate = Some(Asked::estimate(points).map_err(Fail::bad)?);
         }
         Ok(())
     }
@@ -133,13 +105,8 @@ impl ChangeOf<'_> {
             });
         }
         if !asked.due.is_kept() {
-            let d = asked.due.value();
-            if let Some(d) = d {
-                if !valid_date(d) {
-                    return Err(Fail::bad("A due date is a day, YYYY-MM-DD."));
-                }
-            }
-            change.due = Some(d.cloned().filter(|d| !d.is_empty()));
+            let day = asked.due.value().map(String::as_str);
+            change.due = Some(Asked::due(day).map_err(Fail::bad)?);
         }
         Ok(())
     }
@@ -149,10 +116,7 @@ impl ChangeOf<'_> {
         let label_ids = |names: &[String]| -> Result<Vec<i64>, Fail> {
             let mut out = Vec::new();
             for n in names {
-                let n = n.trim();
-                if n.is_empty() || n.chars().count() > 50 {
-                    return Err(Fail::bad("A label is 1 to 50 characters."));
-                }
+                let n = Asked::label(n).map_err(Fail::bad)?;
                 out.push(self.state.store.ensure_label(self.project.id, n, "")?);
             }
             Ok(out)
@@ -161,18 +125,8 @@ impl ChangeOf<'_> {
             change.labels = Some(label_ids(ls)?);
         }
         change.add_labels = label_ids(&asked.add_labels)?;
-        // Removing a label the project lacks removes nothing.
         let known = self.state.store.project_labels(self.project.id)?;
-        change.remove_labels = asked
-            .remove_labels
-            .iter()
-            .filter_map(|n| {
-                known
-                    .iter()
-                    .find(|l| l.name.eq_ignore_ascii_case(n))
-                    .map(|l| l.id)
-            })
-            .collect();
+        change.remove_labels = Asked::removed(&known, &asked.remove_labels);
         Ok(())
     }
 }

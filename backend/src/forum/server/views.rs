@@ -1,19 +1,13 @@
 use super::{
     page, store, web, Article, ArticleView, CategoryView, Forum, Frames, HttpRequest, HttpResponse,
-    Post, PostView, StatusCode, Topic, TopicView,
+    Post, PostView, Query, StatusCode, Topic, TopicView,
 };
+use losos_forum_core::times::Times;
 
 /// Store records turned into what a page draws.
 pub(super) struct Views;
 
 impl Views {
-    pub(super) fn when(secs: i64) -> String {
-        chrono::DateTime::from_timestamp(secs, 0)
-            .unwrap_or_default()
-            .format("%Y-%m-%d %H:%M")
-            .to_string()
-    }
-
     pub(super) fn label(f: &Forum, name: &str) -> String {
         f.store.display(name).unwrap_or_else(|_| name.to_string())
     }
@@ -29,7 +23,7 @@ impl Views {
             },
             html: p.html.clone(),
             body: p.body.clone(),
-            when: Views::when(p.created),
+            when: Times::page(p.created),
             edited: p.edited.is_some(),
             remote: p.remote.is_some(),
         }
@@ -39,13 +33,10 @@ impl Views {
         TopicView {
             id: t.id,
             category: t.category.clone(),
-            category_name: names
-                .iter()
-                .find(|c| c.slug == t.category)
-                .map_or_else(|| t.category.clone(), |c| c.name.clone()),
+            category_name: t.category_name(names),
             title: t.title.clone(),
             author: Views::label(f, &t.author),
-            when: Views::when(t.bumped),
+            when: Times::page(t.bumped),
             replies: t.replies,
             pinned: t.pinned,
             locked: t.locked,
@@ -66,7 +57,7 @@ impl Views {
                     l.topic,
                     l.title.clone(),
                     l.author.clone(),
-                    Views::when(l.at),
+                    Times::page(l.at),
                 )
             }),
         }
@@ -81,17 +72,13 @@ impl Views {
             summary: a.summary.clone(),
             html: a.html.clone(),
             body: a.body.clone(),
-            when: Views::when(a.published),
-            updated: a.updated.map(Views::when),
+            when: Times::page(a.published),
+            updated: a.updated.map(Times::page),
         }
     }
 
     pub(super) fn page_number(req: &HttpRequest) -> usize {
-        url::form_urlencoded::parse(req.query_string().as_bytes())
-            .find(|(k, _)| k == "page")
-            .and_then(|(_, v)| v.parse::<usize>().ok())
-            .unwrap_or(0)
-            .min(10_000)
+        Query::page(req.query_string())
     }
 
     pub(super) async fn missing(f: web::Data<Forum>, req: HttpRequest) -> HttpResponse {

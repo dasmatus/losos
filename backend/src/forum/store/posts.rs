@@ -3,6 +3,7 @@ use super::{
     Rows, Store, Text,
 };
 use crate::cloud::convert::Signed;
+use losos_forum_core::{reference::Reference, rights::Rights, text::Words};
 
 impl Store {
     /// A topic's posts in order, a page at a time.
@@ -49,12 +50,9 @@ impl Store {
         body: &str,
         remote: Option<Federated<'_>>,
     ) -> Result<Post> {
-        let body = Text::body_ok(body, Limit::Body.size())?;
+        let body = Words::body(body, Limit::Body.size())?;
         let html = Text::render(body, Flavour::Md)?;
-        let t = self.topic(topic)?;
-        if t.locked && !who.admin {
-            return Err(Error::Invalid("this topic is locked".into()));
-        }
+        Rights::reply(who, &self.topic(topic)?)?;
         let id = {
             let mut db = self.db();
             if let Some(remote) = remote {
@@ -104,7 +102,7 @@ impl Store {
 
     /// The topic a channel's messages are in, made the first time.
     pub(crate) fn channel_topic(&self, channel: &str) -> Result<i64> {
-        let reference = format!("channel:{channel}");
+        let reference = Reference::channel(channel);
         let db = self.db();
         let (category_id, kind, name): (i64, String, String) = db
             .query_row(

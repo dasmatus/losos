@@ -2,262 +2,29 @@
 //! workflows, labels, cycles and people; issues with what was said and done
 //! on them; saved views and each person's inbox.
 
-use super::{key_of, Category, DEFAULT_STATES};
-use crate::cloud::convert::Signed;
+use super::Category;
 use crate::forge::auth::{Caller, Who};
-use crate::forge::db::{Permission, Store, User};
+use crate::forge::db::{Permission, Store};
 use crate::forge::now;
+use losos_forge_core::tracker::refs::People;
+use losos_forge_core::tracker::{
+    Audience, Day, Detail, Keys, LabelColor, LabelSteps, Priority, ProjectAccess, Refused, Stamps,
+    StartState,
+};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
-use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
 mod change;
 mod change_fields;
 mod change_links;
-mod edits;
 mod insert;
 use change::{Apply, Old};
-pub(crate) use edits::{Mention, ProjectEdit, ViewSpec};
 use insert::Insert;
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Project {
-    pub id: i64,
-    pub key: String,
-    pub name: String,
-    pub description: String,
-    pub color: String,
-    pub lead: Option<String>,
-    /// `private`: its members and the people of its repositories;
-    /// `internal`: everyone signed in to the box may read and write.
-    pub visibility: String,
-    pub archived: bool,
-    pub created: String,
-    pub updated: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WorkflowState {
-    pub id: i64,
-    pub project_id: i64,
-    pub name: String,
-    pub category: Category,
-    pub color: String,
-    pub position: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Label {
-    pub id: i64,
-    pub name: String,
-    pub color: String,
-    pub description: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Cycle {
-    pub id: i64,
-    pub project_id: i64,
-    pub number: i64,
-    pub name: String,
-    /// `YYYY-MM-DD`, both days inside.
-    pub starts: String,
-    pub ends: String,
-}
-
-/// The repository number an issue also has.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct RepoNumber {
-    pub owner: String,
-    pub name: String,
-    pub number: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Ticket {
-    pub id: i64,
-    pub project_id: i64,
-    pub key: String,
-    pub number: i64,
-    pub title: String,
-    pub body: String,
-    pub state: WorkflowState,
-    pub priority: i64,
-    pub estimate: Option<i64>,
-    pub assignee: Option<String>,
-    pub creator: String,
-    pub cycle_id: Option<i64>,
-    pub parent_id: Option<i64>,
-    pub parent_key: Option<String>,
-    pub due: Option<String>,
-    pub sort: f64,
-    pub repo: Option<RepoNumber>,
-    #[serde(skip)]
-    pub issue_id: Option<i64>,
-    pub labels: Vec<Label>,
-    pub comments: i64,
-    /// Sub-issues: how many, and how many are over.
-    pub children: i64,
-    pub children_closed: i64,
-    pub created: String,
-    pub updated: String,
-    pub started_at: Option<String>,
-    pub completed_at: Option<String>,
-    pub canceled_at: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Comment {
-    pub id: i64,
-    pub author: String,
-    pub body: String,
-    pub created: String,
-    pub updated: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Activity {
-    pub id: i64,
-    pub actor: String,
-    pub kind: String,
-    pub detail: Value,
-    pub created: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Relation {
-    pub id: i64,
-    /// `blocks`, `blocked_by`, `relates`, `duplicates` or `duplicated_by`,
-    /// as seen from the issue it is listed on.
-    pub kind: String,
-    pub other_id: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Link {
-    pub id: i64,
-    pub kind: String,
-    pub owner: String,
-    pub repo: String,
-    pub target: String,
-    pub title: String,
-    pub actor: String,
-    pub closes: bool,
-    pub created: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct View {
-    pub id: i64,
-    pub owner: String,
-    pub name: String,
-    pub query: Value,
-    pub layout: String,
-    pub group_by: String,
-    pub shared: bool,
-    pub created: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct InboxItem {
-    pub id: i64,
-    pub ticket_id: i64,
-    pub kind: String,
-    pub actor: String,
-    pub detail: Value,
-    pub created: String,
-    pub read: bool,
-}
-
-/// A new issue.
-#[derive(Debug, Clone, Default)]
-pub struct NewTicket {
-    pub title: String,
-    pub body: String,
-    /// `None`: the project's first state of its first category with one,
-    /// Todo for a new project.
-    pub state_id: Option<i64>,
-    pub priority: i64,
-    pub estimate: Option<i64>,
-    pub assignee_id: Option<i64>,
-    pub labels: Vec<i64>,
-    pub cycle_id: Option<i64>,
-    pub parent_id: Option<i64>,
-    pub due: Option<String>,
-    /// Also give it the next number of this repository.
-    pub repo_id: Option<i64>,
-}
-
-/// What a change sets; `None` leaves a field, `Some(None)` clears it.
-#[derive(Debug, Clone, Default)]
-pub struct Change {
-    pub title: Option<String>,
-    pub body: Option<String>,
-    pub state_id: Option<i64>,
-    pub priority: Option<i64>,
-    pub estimate: Option<Option<i64>>,
-    pub assignee_id: Option<Option<i64>>,
-    pub cycle_id: Option<Option<i64>>,
-    pub parent_id: Option<Option<i64>>,
-    pub due: Option<Option<String>>,
-    pub sort: Option<f64>,
-    /// The whole set, replacing what it had.
-    pub labels: Option<Vec<i64>>,
-    pub add_labels: Vec<i64>,
-    pub remove_labels: Vec<i64>,
-}
-
-impl Change {
-    pub(crate) fn is_empty(&self) -> bool {
-        self.title.is_none()
-            && self.body.is_none()
-            && self.state_id.is_none()
-            && self.priority.is_none()
-            && self.estimate.is_none()
-            && self.assignee_id.is_none()
-            && self.cycle_id.is_none()
-            && self.parent_id.is_none()
-            && self.due.is_none()
-            && self.sort.is_none()
-            && self.labels.is_none()
-            && self.add_labels.is_empty()
-            && self.remove_labels.is_empty()
-    }
-}
-
-/// Who did it: an account, or a name (a commit's author, "LosOS Repos").
-#[derive(Debug, Clone)]
-pub struct Actor {
-    pub id: Option<i64>,
-    pub name: String,
-}
-
-impl Actor {
-    pub(crate) fn of(u: &User) -> Actor {
-        Actor {
-            id: Some(u.id),
-            name: u.login.clone(),
-        }
-    }
-    pub(crate) fn named(name: &str) -> Actor {
-        Actor {
-            id: None,
-            name: name.to_string(),
-        }
-    }
-}
+pub use losos_forge_core::tracker::records::{
+    Activity, Actor, Change, Comment, Cycle, InboxItem, Label, Link, Mention, NewTicket, Project,
+    ProjectEdit, Relation, RepoNumber, Ticket, View, ViewSpec, WorkflowState,
+};
 
 const PROJECT_COLS: &str = "p.id, p.key, p.name, p.description, p.color, \
      (SELECT login FROM users WHERE id = p.lead_id), p.visibility, p.archived, p.created, p.updated";
@@ -319,7 +86,7 @@ fn ticket_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Ticket> {
     Ok(Ticket {
         id: r.get(0)?,
         project_id: r.get(1)?,
-        key: key_of(&key, number),
+        key: Keys::of(&key, number),
         number,
         title: r.get(4)?,
         body: r.get(5)?,
@@ -393,10 +160,6 @@ fn fill(conn: &Connection, mut list: Vec<Ticket>) -> anyhow::Result<Vec<Ticket>>
     Ok(list)
 }
 
-fn json_of(detail: &Value) -> String {
-    detail.to_string()
-}
-
 /// Write one line of an issue's history.
 fn record(
     tx: &Transaction<'_>,
@@ -409,7 +172,14 @@ fn record(
     tx.execute(
         "INSERT INTO ticket_activity (ticket_id, actor_id, actor_name, kind, detail, created)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![ticket_id, actor.id, actor.name, kind, json_of(detail), at],
+        params![
+            ticket_id,
+            actor.id,
+            actor.name,
+            kind,
+            detail.to_string(),
+            at
+        ],
     )?;
     Ok(())
 }
@@ -433,20 +203,12 @@ fn notify(
     also: &[i64],
     at: &str,
 ) -> rusqlite::Result<()> {
-    let mut people: Vec<i64> = {
+    let following: Vec<i64> = {
         let mut stmt = tx.prepare("SELECT user_id FROM ticket_subscribers WHERE ticket_id = ?1")?;
         let rows = stmt.query_map([ticket_id], |r| r.get(0))?;
         rows.collect::<Result<_, _>>()?
     };
-    for a in also {
-        if !people.contains(a) {
-            people.push(*a);
-        }
-    }
-    for p in people {
-        if Some(p) == actor.id {
-            continue;
-        }
+    for p in Audience::followers(following, also, actor.id) {
         tx.execute(
             "INSERT INTO inbox (user_id, ticket_id, kind, actor_name, detail, created)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -459,7 +221,7 @@ fn notify(
 /// The accounts `text` mentions that exist.
 fn mentioned(tx: &Transaction<'_>, text: &str) -> rusqlite::Result<Vec<(i64, String)>> {
     let mut out = Vec::new();
-    for login in super::refs::mentions(text) {
+    for login in People::mentioned(text) {
         if let Some(id) = tx
             .query_row(
                 "SELECT id FROM users WHERE lower_login = ?1 AND is_bot = 0",
@@ -554,11 +316,9 @@ impl Store {
         if !taken(want)? {
             return Ok(want.to_string());
         }
-        let stem: String = want.chars().take(5).collect();
-        for n in 2..100 {
-            let k = format!("{stem}{n}");
-            if super::valid_project_key(&k) && !taken(&k)? {
-                return Ok(k);
+        for key in Keys::near(want) {
+            if !taken(&key)? {
+                return Ok(key);
             }
         }
         anyhow::bail!("no free key near {want}")
@@ -595,11 +355,17 @@ impl Store {
             }
         }
         let id = tx.last_insert_rowid();
-        for (i, (n, c, col)) in DEFAULT_STATES.iter().enumerate() {
+        for (position, state) in (0i64..).zip(StartState::all()) {
             tx.execute(
                 "INSERT INTO workflow_states (project_id, name, category, color, position)
                  VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![id, n, c.as_str(), col, i.signed()],
+                params![
+                    id,
+                    state.name,
+                    state.category.as_str(),
+                    state.color,
+                    position
+                ],
             )?;
         }
         if let Some(a) = admin {
@@ -745,11 +511,7 @@ impl Store {
             Who::Person(u) if u.is_admin => return Ok(Permission::Admin),
             Who::Person(u) => u.clone(),
         };
-        let mut best = if project.visibility == "internal" {
-            Permission::Write
-        } else {
-            Permission::None
-        };
+        let mut best = ProjectAccess::open(project);
         let role: Option<String> = self
             .conn()
             .query_row(
@@ -766,19 +528,15 @@ impl Store {
                 break;
             }
             if let Some(repo) = self.repo_by_id(repo_id)? {
-                best = best.max(caller.permission(self, &repo)?);
+                best = best.max(self.permission_of(caller, &repo)?);
             }
         }
         // A token is held to its scopes.
-        Ok(
-            if best >= Permission::Write && !caller.allows("issue", true) {
-                Permission::Read.min(best)
-            } else if !caller.allows("issue", false) {
-                Permission::None
-            } else {
-                best
-            },
-        )
+        Ok(ProjectAccess::scoped(
+            best,
+            caller.allows("issue", false),
+            caller.allows("issue", true),
+        ))
     }
 
     // ── Workflow, labels, cycles ──────────────────────────────────────────
@@ -883,7 +641,7 @@ impl Store {
         color: &str,
     ) -> anyhow::Result<i64> {
         let color = if color.is_empty() {
-            super::label_color(name)
+            LabelColor::of(name)
         } else {
             color
         };
@@ -1168,7 +926,7 @@ impl Store {
             id,
             actor,
             "moved",
-            &json!({ "from": old_key, "to": new_key }),
+            &Detail::moved(old_key, new_key),
             &at,
         )?;
         tx.commit()?;
@@ -1240,8 +998,7 @@ impl Store {
                 "UPDATE tickets SET updated = ?2 WHERE id = ?1",
                 params![ticket_id, at],
             )?;
-            let excerpt: String = body.chars().take(140).collect();
-            let detail = json!({ "comment": id, "excerpt": excerpt });
+            let detail = Detail::comment(id, body);
             let mentions = mentioned(&tx, body)?;
             let new_people: Vec<i64> = mentions.iter().map(|m| m.0).collect();
             // Mentioned people hear of it as a mention, the rest as a comment.
@@ -1261,10 +1018,7 @@ impl Store {
                     .query_map([ticket_id], |r| r.get(0))?
                     .collect::<Result<_, _>>()?;
                 drop(stmt);
-                for f in followers {
-                    if Some(f) == actor.id || new_people.contains(&f) {
-                        continue;
-                    }
+                for f in Audience::of_comment(followers, &new_people, actor.id) {
                     tx.execute(
                         "INSERT INTO inbox (user_id, ticket_id, kind, actor_name, detail, created)
                          VALUES (?1, ?2, 'comment', ?3, ?4, ?5)",
@@ -1336,11 +1090,7 @@ impl Store {
             let inverse: bool = r.get(3)?;
             Ok(Relation {
                 id: r.get(0)?,
-                kind: match (kind.as_str(), inverse) {
-                    ("blocks", true) => "blocked_by".to_string(),
-                    ("duplicates", true) => "duplicated_by".to_string(),
-                    _ => kind,
-                },
+                kind: Relation::seen(kind, inverse),
                 other_id: r.get(2)?,
             })
         })?;
@@ -1356,13 +1106,7 @@ impl Store {
         to: i64,
         actor: &Actor,
     ) -> anyhow::Result<()> {
-        let (a, b, k) = match kind {
-            "blocks" => (from, to, "blocks"),
-            "blocked_by" => (to, from, "blocks"),
-            "relates" => (from, to, "relates"),
-            "duplicates" => (from, to, "duplicates"),
-            other => anyhow::bail!("{other} is not a relation"),
-        };
+        let (a, b, k) = Relation::stored(kind, from, to)?;
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         let at = now();
@@ -1384,7 +1128,7 @@ impl Store {
                 from,
                 actor,
                 "relation",
-                &json!({ "kind": kind, "other": key_of_id(to)? }),
+                &Detail::relation(kind, &key_of_id(to)?),
                 &at,
             )?;
             if k == "duplicates" {
@@ -1397,15 +1141,7 @@ impl Store {
                     )
                     .optional()?;
                 if let Some(state) = canceled {
-                    apply_change(
-                        &tx,
-                        a,
-                        &Change {
-                            state_id: Some(state),
-                            ..Change::default()
-                        },
-                        actor,
-                    )?;
+                    apply_change(&tx, a, &Change::to_state(state), actor)?;
                 }
             }
         }
@@ -1482,7 +1218,7 @@ impl Store {
                 [repo_id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
-            let detail = json!({ "kind": kind, "repo": format!("{owner}/{name}"), "target": target, "title": title });
+            let detail = Detail::link(mention, &owner, &name);
             record(&tx, ticket_id, actor, "link", &detail, &at)?;
             notify(&tx, ticket_id, actor, "link", &detail, &[], &at)?;
         } else if closes {
@@ -1737,7 +1473,7 @@ pub(super) fn insert_ticket(
     };
     let state = state_of(tx, state_id)?;
     if state.project_id != project_id {
-        anyhow::bail!("that state is another project's");
+        return Err(Refused::State.into());
     }
     let (number, issue_id, at) = Insert::number(tx, project_id, new, actor, adopted)?;
     // New issues go to the top of the manual order.
@@ -1746,9 +1482,7 @@ pub(super) fn insert_ticket(
         [project_id],
         |r| r.get(0),
     )?;
-    let started = (state.category == Category::Started).then(|| at.clone());
-    let completed = (state.category == Category::Done).then(|| at.clone());
-    let canceled = (state.category == Category::Canceled).then(|| at.clone());
+    let stamps = Stamps::new(state.category, &at);
     tx.execute(
         "INSERT INTO tickets (project_id, number, title, body, state_id, priority, estimate,
              assignee_id, creator_id, creator_name, cycle_id, parent_id, due, sort, issue_id,
@@ -1771,9 +1505,9 @@ pub(super) fn insert_ticket(
             sort,
             issue_id,
             at,
-            started,
-            completed,
-            canceled,
+            stamps.started,
+            stamps.completed,
+            stamps.canceled,
         ],
     )?;
     let id = tx.last_insert_rowid();
@@ -1826,6 +1560,7 @@ pub(super) fn apply_change(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::forge::db::User;
 
     fn store() -> (Store, User, User) {
         let s = Store::in_memory().unwrap();

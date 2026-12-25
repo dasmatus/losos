@@ -1,4 +1,5 @@
-use super::super::model::Config;
+use super::super::model::Ollama;
+use losos_forge_core::reviewer::model::Config;
 use std::fmt::Write as _;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -36,17 +37,19 @@ EOF
         Stand { dir }
     }
 
-    fn config(&self) -> Config {
+    fn config(&self) -> Ollama {
         self.config_thinking(true)
     }
 
-    fn config_thinking(&self, thinking: bool) -> Config {
-        Config {
-            url: "http://127.0.0.1:11434".into(),
-            model: "qwen3.5:0.8b".into(),
-            context: 12288,
-            curl: self.dir.path().join("curl").to_string_lossy().into_owned(),
-            thinking,
+    fn config_thinking(&self, thinking: bool) -> Ollama {
+        Ollama {
+            config: Config {
+                url: "http://127.0.0.1:11434".into(),
+                model: "qwen3.5:0.8b".into(),
+                context: 12288,
+                curl: self.dir.path().join("curl").to_string_lossy().into_owned(),
+                thinking,
+            },
         }
     }
 
