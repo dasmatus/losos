@@ -11,9 +11,9 @@
 use super::exif;
 use super::faces::{self, Models};
 use crate::cloud::convert::{Signed, Single};
-use crate::cloud::preview;
 use crate::cloud::store::{Store, StoreError};
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use crate::cloud::{preview, tables::Tables};
+use losos_db::{params, Connection, OptionalExtension, Transaction};
 
 /// Two people's average faces at least this close are one person.
 pub const MERGE: f32 = 0.55;
@@ -101,7 +101,7 @@ pub fn run(store: &Store, faces: Faces, owners: &[String]) -> Result<Report, Err
         }
         if on {
             report.people += store.with_db(|db| {
-                let tx = db.transaction()?;
+                let tx = Tables::begin(db)?;
                 let n = group(&tx, owner)?;
                 tx.commit()?;
                 Ok(n)
@@ -127,7 +127,7 @@ fn chrono_now() -> i64 {
 /// Forget pictures that are gone, and people left with no face.
 fn prune(store: &Store, owner: &str) -> Result<(), StoreError> {
     store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         tx.execute(
             "DELETE FROM photo_meta WHERE owner = ?1 AND file_id NOT IN (SELECT id FROM files WHERE owner = ?1)",
             params![owner],
@@ -227,7 +227,7 @@ fn save(
     faces: bool,
 ) -> Result<(), StoreError> {
     store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         // The file may have changed or gone while it was being read; the
         // next pass sees the new content.
         let current = tx
