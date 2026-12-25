@@ -1479,7 +1479,7 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
     // A payout address or coin key names this box to the edge by a UUID
     // derived one-way from the recovery code (the edge vouches for domains
     // by it); the code itself is a credential and never leaves.
-    let tagged = op.with_box_uuid(|| Ok(crate::boxid::box_uuid(l.recovery_code()?.code())))?;
+    let tagged = op.with_box_uuid(|| Ok(crate::box_id::BoxId::uuid(l.recovery_code()?.code())))?;
     let op = tagged.as_ref().unwrap_or(op);
     op.validate()
         .map_err(|e| anyhow::Error::from(Refused::new(400, e.to_string())))?;

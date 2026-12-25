@@ -157,7 +157,7 @@
     "admin-ui/app/src/palette/command-palette.tsx": 274,
     "admin-ui/app/src/palette/items.ts": 205,
     "admin-ui/app/src/palette/sources.ts": 244,
-    "admin-ui/app/src/repos/api.ts": 495,
+    "admin-ui/app/src/repos/api.ts": 494,
     "admin-ui/app/src/repos/code.tsx": 205,
     "admin-ui/app/src/repos/diff.tsx": 394,
     "admin-ui/app/src/repos/markdown-html.tsx": 399,

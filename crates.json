@@ -118,6 +118,12 @@
       "why": "The box's API as MCP tools: the catalogue, each tool's input schema and the grants. no_std + alloc; lososd keeps the grants file."
     },
     {
+      "path": "backend/mcp-core",
+      "fmt": true,
+      "test": true,
+      "why": "What losos-mcp answers: its tools, JSON-RPC, the GraphQL requests a call makes and the checked envelope. no_std + alloc; the binary brings stdin, curl, the token, the schema and the files."
+    },
+    {
       "path": "backend/owner-core",
       "fmt": true,
       "test": true,

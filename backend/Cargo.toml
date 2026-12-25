@@ -67,6 +67,7 @@ losos-visibility = { path = "visibility" }
 losos-agents-core = { path = "agents-core" }
 losos-edge-core = { path = "edge-core" }
 losos-market-core = { path = "market-core" }
+losos-mcp-core = { path = "mcp-core" } # src/bin/losos-mcp.rs
 losos-mesh-core = { path = "mesh-core" }
 losos-owner-core = { path = "owner-core" }
 losos-ci-core = { path = "ci-core" }
@@ -211,7 +212,6 @@ wit-component = "0.264"
 # Paused time, for the mesh link's heartbeat test.
 tokio = { version = "1", features = ["test-util"] }
 
-# Crate-wide lint policy, matching edge/registrar/Cargo.toml.
 [package.metadata.losos]
 std = "lososd and its sibling programs: actix-web, tokio, D-Bus, databases, files and processes; their rules move out into no_std crates"
 

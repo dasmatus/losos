@@ -1616,7 +1616,7 @@ struct MarketPayoutReq {
     /// `evm` when absent, which is what a box built before Solana sends.
     #[serde(default)]
     family: Option<String>,
-    /// The box's public UUID (`backend/src/boxid.rs`), which names it in the
+    /// The box's public UUID (`backend/state-core/src/box_id.rs`), which names it in the
     /// edge's zone (`crate::domains`).
     #[serde(default)]
     box_uuid: Option<String>,

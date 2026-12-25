@@ -553,7 +553,7 @@ one-line rule, and this is the reasoning behind it.
     network answers 503.
   - The box sends its UUID with its payout address and coin keys, and the edge
     uses it to confirm the box's domains. It is a SHA-256 derivative of the
-    recovery code (`backend/src/boxid.rs`), never the code itself.
+    recovery code (`backend/state-core/src/box_id.rs`), never the code itself.
 - **Any edge enables sharing; only an *official* edge enables the market.**
   lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
   plus an opt-in `losos.proxy.registrarUrl` when set, probed on `/health`).
