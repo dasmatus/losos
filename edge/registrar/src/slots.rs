@@ -35,8 +35,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::market::{
-    delivered, paid_live, usdc_deadline, EscrowStep, Kind, MarketState, Order, OrderStatus,
-    RefundReason,
+    delivered, usdc_deadline, EscrowStep, MarketState, Order, OrderStatus, RefundReason,
 };
 
 /// How long a seller's box may be offline in a row before its buyers are
@@ -233,22 +232,16 @@ pub fn refund_offline(state: &mut MarketState, now: u64, limit: u64) -> Vec<(Str
     due
 }
 
-/// The storage orders whose volume the edge watches: paid and live, claim
-/// bound, and a backup door with a key — the buyer's way in, and the only
-/// thing that proves the volume answers.
+/// The storage orders whose volume the edge watches: paid, live, and the
+/// server has answered before.
 fn volume_watch(state: &MarketState, now: u64) -> BTreeSet<String> {
-    state
-        .orders
-        .values()
-        .filter(|o| o.kind == Kind::Storage && o.volume.is_some() && paid_live(o, now))
-        .filter(|o| state.doors.get(&o.id).is_some_and(|d| !d.key.is_empty()))
-        .map(|o| o.id.clone())
-        .collect()
+    let orders = state.orders.values().filter(|order| order.is_watched(now));
+    orders.map(|order| order.id.clone()).collect()
 }
 
 /// Count the time since the last pass against every bought volume that did
 /// not answer (`answers` has `false`, or nothing, for it). `can_tell` is
-/// false when the edge could not have probed at all (no control API); such a
+/// false when the edge could not have probed at all (its tunnel is down); such a
 /// pass, and one that comes more than `max_gap` seconds after the last,
 /// counts nothing — an edge outage never turns into refunds.
 ///
@@ -484,8 +477,7 @@ mod tests {
             created_at: PAID,
             paid_at: Some(PAID),
             expires_at: Some(PAID + ENTITLEMENT_SECS),
-            volume: None,
-            claim: None,
+            storage: None,
             vm: None,
             tx_hash: None,
             pay_to: None,
@@ -735,7 +727,7 @@ mod tests {
         let end = PAID + ENTITLEMENT_SECS;
         assert!(!releasable(&state.orders["a"], end));
         assert_eq!(release_due(&mut state, end + AUTO_PAYOUT_SECS).len(), 0);
-        state.orders.get_mut("a").unwrap().volume = Some("market-b/ord-a".into());
+        state.orders.get_mut("a").unwrap().storage = storage("a", "s", 1).storage;
         assert!(releasable(&state.orders["a"], end));
     }
 
@@ -813,27 +805,20 @@ mod tests {
         assert_eq!(split_net(&o, 0), 960);
     }
 
-    /// A held storage order whose claim is bound, so its volume is the
-    /// buyer's way in and the edge's to check.
+    /// A held storage order whose server has answered, so its volume is the
+    /// edge's to check.
     fn storage(id: &str, seller: &str, amount: u64) -> Order {
         let mut o = order(id, seller, amount);
         o.kind = Kind::Storage;
-        o.volume = Some("market-buyer/ord-x".into());
+        o.storage = Some(crate::storage::StorageOrder {
+            berth: crate::storage::Berth(crate::machines::Place {
+                slot: 0,
+                edge_port: 25000,
+            }),
+            stage: crate::storage::Stage::Made,
+            answered: true,
+        });
         o
-    }
-
-    /// Give every named order a backup door with a key, which is what puts
-    /// its volume under the edge's watch.
-    fn keyed(state: &mut MarketState, ids: &[&str]) {
-        for id in ids {
-            state.doors.insert(
-                (*id).to_string(),
-                crate::market::Door {
-                    key: "ab".repeat(32),
-                    upstream: "cd".repeat(32),
-                },
-            );
-        }
     }
 
     /// Probe every pass from `from` to `to` with all volumes `up`.
@@ -850,7 +835,6 @@ mod tests {
     #[test]
     fn a_volume_that_stops_answering_refunds_its_buyer() {
         let mut state = state_of(vec![storage("a", "s", 1_000)]);
-        keyed(&mut state, &["a"]);
         // The first pass counts nothing: there is no earlier pass to measure
         // from, whatever the probe found.
         let mut ids = BTreeMap::new();
@@ -879,7 +863,6 @@ mod tests {
     #[test]
     fn a_volume_silent_through_its_whole_slot_refunds_everything() {
         let mut state = state_of(vec![storage("a", "s", 1_000)]);
-        keyed(&mut state, &["a"]);
         // Silent from the first pass of the slot to the end of the limit and
         // past it, twice over.
         probe_volumes(&mut state, PAID + 600, PAID + 2 * DAY + 600, 600, false);
@@ -900,7 +883,6 @@ mod tests {
     #[test]
     fn a_volume_that_answers_is_never_refunded_for_it() {
         let mut state = state_of(vec![storage("a", "s", 1_000)]);
-        keyed(&mut state, &["a"]);
         let mut ids = BTreeMap::new();
         ids.insert("a".to_string(), false);
         // Silent for 23 hours...
@@ -928,8 +910,7 @@ mod tests {
     #[test]
     fn a_probe_the_edge_could_not_make_counts_nothing() {
         let mut state = state_of(vec![storage("a", "s", 1_000)]);
-        keyed(&mut state, &["a"]);
-        // The control API never answered (can_tell=false): no offline time,
+        // The edge's own tunnel was down (can_tell=false): no offline time,
         // however long the edge was blind.
         let mut ids = BTreeMap::new();
         ids.insert("a".to_string(), false);
@@ -944,10 +925,12 @@ mod tests {
     }
 
     #[test]
-    fn a_volume_without_a_door_key_is_not_watched() {
-        let mut state = state_of(vec![storage("a", "s", 1_000)]);
-        // No door key: the buyer cannot reach the volume yet, so silence
-        // proves nothing and accrues nothing.
+    fn a_server_that_never_answered_is_not_watched() {
+        let mut starting = storage("a", "s", 1_000);
+        starting.storage.as_mut().unwrap().answered = false;
+        let mut state = state_of(vec![starting]);
+        // It may still be starting: silence accrues nothing, and the order
+        // is paid back whole as undelivered instead.
         let mut ids = BTreeMap::new();
         ids.insert("a".to_string(), false);
         probe_volumes(&mut state, PAID + 600, PAID + 3 * DAY, 600, false);
@@ -960,7 +943,7 @@ mod tests {
         let mut lapsed = storage("lapsed", "s", 1_000);
         lapsed.expires_at = Some(PAID + 1);
         let mut no_volume = storage("novolume", "s", 1_000);
-        no_volume.volume = None;
+        no_volume.storage = None;
         let mut refunded = storage("refunded", "s", 1_000);
         if let Some(e) = refunded.escrow.as_mut() {
             e.step = EscrowStep::Refund;
@@ -972,7 +955,6 @@ mod tests {
             refunded,
             order("compute", "s", 1_000),
         ]);
-        keyed(&mut state, &["live", "lapsed", "novolume", "refunded"]);
         probe_volumes(&mut state, PAID + 600, PAID + 2 * DAY + 600, 600, false);
         // Only the held, live, bound storage order ever owes its buyer
         // anything for a silent volume; the lapsed one, the one with no

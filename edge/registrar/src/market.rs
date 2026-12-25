@@ -41,6 +41,7 @@ use tokio::sync::Mutex;
 use crate::action::Action;
 use crate::fsutil::atomic_write;
 use crate::hardware::Catalogue;
+use crate::storage::{Bought, StorageOrder};
 use crate::vms::{Upload, UploadView, VmOrder, VmProvision, VM_FEE_BPS};
 
 mod arriving;
@@ -57,6 +58,7 @@ mod machine_order;
 mod machines;
 mod mode;
 mod sharing;
+mod storage;
 mod taps;
 mod usdc_check;
 mod usdc_expect;
@@ -68,6 +70,7 @@ pub use hardware_orders::{
 pub use jobs::RentedJob;
 pub use mode::Mode;
 pub use sharing::Sharing;
+pub use storage::{Lapsed, Watched};
 pub use taps::{
     ChainFuture, EscrowChain, LendingView, MeterView, QuotedTap, TapChain, TapQuote, WalletReport,
     WARN_RUNWAY_SECS,
@@ -130,11 +133,6 @@ pub const SUPPORTED_CURRENCIES: &[&str] = &["aud", "cad", "chf", "eur", "gbp", "
 /// and compute per vCPU-hour, but both are sold as a one-month rental: the
 /// units are the size of the grant, the 30 days its lifetime.
 pub const ENTITLEMENT_SECS: u64 = 30 * 24 * 3600;
-/// The Hivemind storage class a purchased volume is provisioned from when
-/// `--market-storage-class` does not say otherwise (Hivemind's own default).
-pub const DEFAULT_STORAGE_CLASS: &str = "longhorn";
-/// Namespace prefix for everything bought by one appliance.
-const NAMESPACE_PREFIX: &str = "market-";
 /// Expired orders are only history; drop them after a month.
 const EXPIRED_RETENTION_SECS: u64 = 30 * 24 * 3600;
 /// Orders shown per side (purchases, sales) in the account view. Paid orders
@@ -149,7 +147,7 @@ const STORE_FILE_MODE: u32 = 0o600;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// Capacity in the mesh's Hivemind pool, priced per GiB-month.
+    /// Room on the seller's box, priced per GiB-month.
     Storage,
     /// Scheduling time on the seller's node inside its compute window, priced
     /// per vCPU-hour.
@@ -233,18 +231,9 @@ pub struct Order {
     /// existed (which therefore never lapses).
     #[serde(default)]
     pub expires_at: Option<u64>,
-    /// The Swarm volume provisioned for a paid storage order, as
-    /// `<namespace>/<volume>`. Written only once the volume is ready, so its
-    /// absence on a live paid order means "still to do".
-    #[serde(default)]
-    pub volume: Option<String>,
-    /// The volume the edge is about to ask the control API for, as
-    /// `<namespace>/<volume>`. Written *before* the create, so neither a crash
-    /// after it nor a volume that never binds can lose track of storage
-    /// Hivemind may be holding. The volume may not exist (the create failed);
-    /// a `404` then returns the units like any deleted volume.
-    #[serde(default)]
-    pub claim: Option<String>,
+    /// Where a storage order is kept and how far the edge has got with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage: Option<StorageOrder>,
     /// What a machine order runs and how far the edge has got with it.
     /// `None` on every other kind.
     #[serde(default)]
@@ -474,7 +463,7 @@ pub enum RefundReason {
     /// deposit back.
     BuyerReclaimed,
     /// What was bought could not be set up before the deadline: a storage
-    /// claim that never bound, or machines never created. The edge sends the
+    /// server that never answered, or machines never created. The edge sends the
     /// deposit back rather than pay the seller for nothing.
     NotDelivered,
     /// The seller's box was offline for too long while the slot ran
@@ -574,7 +563,7 @@ pub struct MarketState {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub escrow_keys: BTreeMap<String, crate::escrow_boxes::BoxKeys>,
     /// The backup door of each bought volume a box keeps its backups on
-    /// (`server/storage.rs`), by order id.
+    /// (`server/storage`), by order id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub doors: BTreeMap<String, Door>,
     /// Hardware orders (`hardware_orders`), by order id.
@@ -597,17 +586,16 @@ pub struct Door {
     /// box, or a new box the owner restores onto) can then open the door.
     pub key: String,
     /// The password the edge alone uses to reach the order's server, made
-    /// here once and kept for the life of the order. Every mesh node can
-    /// reach a Service's cluster address; without this, any of them could
-    /// read or delete the backups there.
+    /// here once and kept for the life of the order. Anything on the
+    /// seller's box can reach the server's port; without this it could read
+    /// or delete the backups there.
     pub upstream: String,
 }
 
-/// What is behind an opened door: the volume, and how the edge reaches its
-/// server.
+/// What is behind an opened door: the server, and the edge's password for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenDoor {
-    pub volume: StorageVolume,
+    pub berth: crate::storage::Berth,
     pub upstream: String,
 }
 
@@ -1012,7 +1000,8 @@ fn history<'a>(
         .into_iter()
         .take(ACCOUNT_HISTORY)
         .map(|o| {
-            let volume_ok = (o.kind == Kind::Storage && o.volume.is_some())
+            let volume_ok = o
+                .is_stored()
                 .then(|| state.volume_presence.get(&o.id).map(|p| p.streak == 0))
                 .flatten();
             OrderView::of(o, now, vm_domain, volume_ok)
@@ -1085,93 +1074,16 @@ fn holds_replicas(order: &Order) -> bool {
     order.vm.as_ref().is_some_and(VmOrder::occupies)
 }
 
-/// Whether what a paid order bought exists: the storage claim bound, the
-/// machines seen running. Compute is a ledger credit and exists once paid. The
+/// Whether what a paid order bought exists: the storage has answered, the
+/// machines were seen running. Compute is a ledger credit and exists once paid. The
 /// escrow pays the seller only after this, so a buyer never pays for a
 /// volume the mesh could not give them.
 pub(crate) fn delivered(order: &Order) -> bool {
     match order.kind {
-        Kind::Storage => order.volume.is_some(),
+        Kind::Storage => order.is_stored(),
         Kind::Vm => order.vm.as_ref().is_some_and(VmOrder::delivered),
         Kind::Compute => true,
     }
-}
-
-/// Whether a storage order's claim may still exist. The volume holds the
-/// buyer's data, so nothing deletes it at expiry, and while it exists Hivemind
-/// keeps its GiB. Releasing them to the listing at expiry would sell the same
-/// capacity twice and leave the next buyer's claim `Pending`. That holds for a
-/// claim that never bound too: it still asks for the GiB, and may bind later.
-/// The units come back when an operator removes the claim and the reconcile
-/// pass sees it gone ([`lapsed_volumes`], `Market::mark_reclaimed`).
-fn holds_volume(order: &Order) -> bool {
-    order.status == OrderStatus::Paid && order.kind == Kind::Storage && claim_of(order).is_some()
-}
-
-/// The order's claim, bound or not. `volume` alone is enough for an order
-/// recorded before `claim` existed: a bound claim was certainly created.
-fn claim_of(order: &Order) -> Option<&str> {
-    order.claim.as_deref().or(order.volume.as_deref())
-}
-
-/// Lapsed storage orders whose claim was created and has not been seen gone:
-/// `(order id, "<namespace>/<claim>")`. The reconcile pass checks each one
-/// against the cluster.
-#[must_use]
-pub fn lapsed_volumes(state: &MarketState, now: u64) -> Vec<(String, String)> {
-    state
-        .orders
-        .values()
-        .filter(|o| holds_volume(o) && !paid_live(o, now))
-        .filter_map(|o| Some((o.id.clone(), claim_of(o)?.to_string())))
-        .collect()
-}
-
-/// Where the edge probes each live bought volume: `(order id, volume)` for
-/// every paid, unexpired storage order with a bound claim whose backup door
-/// has a key — the only way to the claim is that door, so those are the
-/// orders a buyer can actually reach, and the ones the edge owes a check.
-#[must_use]
-pub fn watched_volumes(state: &MarketState, now: u64) -> Vec<(String, StorageVolume)> {
-    state
-        .orders
-        .values()
-        .filter(|o| o.kind == Kind::Storage && paid_live(o, now))
-        .filter(|o| state.doors.get(&o.id).is_some_and(|d| !d.key.is_empty()))
-        .filter_map(|o| {
-            let (namespace, pvc) = o.volume.as_deref()?.split_once('/')?;
-            Some((
-                o.id.clone(),
-                StorageVolume {
-                    namespace: namespace.to_string(),
-                    pvc: pvc.to_string(),
-                },
-            ))
-        })
-        .collect()
-}
-
-/// Lapsed storage orders that still have a backup door: `(order id, volume)`.
-/// A server stands behind each one, started while the entitlement ran; the
-/// reconcile pass stops it and drops the door, so the volume serves nothing
-/// once the paid time is over.
-#[must_use]
-pub fn lapsed_doors(state: &MarketState, now: u64) -> Vec<(String, StorageVolume)> {
-    state
-        .orders
-        .values()
-        .filter(|o| holds_volume(o) && !paid_live(o, now) && state.doors.contains_key(&o.id))
-        .filter_map(|o| {
-            let (namespace, pvc) = o.volume.as_deref()?.split_once('/')?;
-            Some((
-                o.id.clone(),
-                StorageVolume {
-                    namespace: namespace.to_string(),
-                    pvc: pvc.to_string(),
-                },
-            ))
-        })
-        .collect()
 }
 
 /// Whether a paid order's entitlement is still running at `now`. A lapsed
@@ -1183,7 +1095,7 @@ pub(crate) fn paid_live(order: &Order, now: u64) -> bool {
 /// What one appliance holds right now, summed over its live paid orders.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
 pub struct Entitlements {
-    /// GiB of Hivemind capacity it may claim.
+    /// GiB of storage it bought on other boxes.
     pub storage_gib: u64,
     /// vCPU-hours of compute credit. This is a ledger entry only: nothing
     /// meters or schedules against it yet.
@@ -1214,114 +1126,6 @@ pub fn entitlements(state: &MarketState, buyer: &str, now: u64) -> Entitlements 
         }
     }
     out
-}
-
-/// The Swarm namespace holding everything `buyer` has bought, or `None` if no
-/// valid DNS label can be built from the id.
-#[must_use]
-pub fn namespace_for(buyer: &str) -> Option<String> {
-    let name = format!("{NAMESPACE_PREFIX}{buyer}");
-    crate::relay::dns_label(&name).then_some(name)
-}
-
-/// The claim name for an order. Order ids are `ord_<hex>`; `_` is not a legal
-/// DNS character.
-#[must_use]
-pub fn pvc_name(order_id: &str) -> String {
-    order_id.replace('_', "-").to_ascii_lowercase()
-}
-
-/// One storage order still waiting for its volume.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Provision {
-    pub order_id: String,
-    pub namespace: String,
-    pub pvc: String,
-    pub gib: u64,
-}
-
-/// Paid, unexpired storage orders with no volume yet. An order whose buyer id
-/// cannot name a namespace is skipped (and logged by the caller) rather than
-/// retried forever.
-#[must_use]
-pub fn pending_provisions(state: &MarketState, now: u64) -> Vec<Provision> {
-    state
-        .orders
-        .values()
-        .filter(|o| o.kind == Kind::Storage && o.volume.is_none() && paid_live(o, now))
-        .filter_map(|o| {
-            Some(Provision {
-                order_id: o.id.clone(),
-                namespace: namespace_for(&o.buyer)?,
-                pvc: pvc_name(&o.id),
-                gib: o.quantity,
-            })
-        })
-        .collect()
-}
-
-/// Where one of a buyer's bought volumes is, for the backup door
-/// (`server/storage.rs`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StorageVolume {
-    pub namespace: String,
-    pub pvc: String,
-}
-
-/// The volume of `buyer`'s storage order `order_id`, once its claim is bound.
-/// `None` for any other order, another buyer's, or one not bound yet; the
-/// caller answers all of them alike, so a box cannot learn which orders
-/// exist. A lapsed order keeps its volume until the operator deletes the
-/// claim — the data is still the buyer's — but the backup door in front of
-/// it is shut at expiry (`server/storage.rs`), so the volume serves nothing
-/// on its own.
-#[must_use]
-pub fn storage_volume(state: &MarketState, order_id: &str, buyer: &str) -> Option<StorageVolume> {
-    let order = state.orders.get(order_id)?;
-    if order.kind != Kind::Storage || order.buyer != buyer {
-        return None;
-    }
-    let (namespace, pvc) = order.volume.as_deref()?.split_once('/')?;
-    Some(StorageVolume {
-        namespace: namespace.to_string(),
-        pvc: pvc.to_string(),
-    })
-}
-
-/// Whether `hash` is the shape of a door key: 64 lowercase hex characters.
-#[must_use]
-pub fn door_hash_ok(hash: &str) -> bool {
-    hash.len() == 64
-        && hash
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-}
-
-/// What is behind `order_id`'s backup door, when `hash` is its key and the
-/// entitlement is still running at `now`. The comparison takes the same time
-/// however much of the key matches. A lapsed order's door is shut: the paid
-/// time is over, and the server in front of the volume is stopped
-/// (`server/storage.rs`). The claim and the data behind it stay until the
-/// operator removes them.
-#[must_use]
-pub fn door_volume(state: &MarketState, order_id: &str, hash: &str, now: u64) -> Option<OpenDoor> {
-    use subtle::ConstantTimeEq;
-    let door = state.doors.get(order_id)?;
-    if door.key.is_empty() {
-        return None;
-    }
-    if !bool::from(door.key.as_bytes().ct_eq(hash.as_bytes())) {
-        return None;
-    }
-    let order = state.orders.get(order_id)?;
-    if !paid_live(order, now) {
-        return None;
-    }
-    let buyer = &order.buyer;
-    Some(OpenDoor {
-        volume: storage_volume(state, order_id, buyer)?,
-        upstream: door.upstream.clone(),
-    })
 }
 
 /// Paid, live machine orders whose replicas do not exist yet, resolved to
@@ -1432,10 +1236,10 @@ pub struct OrderView {
     pub expires_at: Option<u64>,
     /// Whether the entitlement has run out.
     pub expired: bool,
-    /// `<namespace>/<claim>` once a storage order's volume exists.
+    /// The volume's name once a storage order's server has answered.
     pub volume: Option<String>,
     /// Whether the volume answered the edge's last probe. Absent until one
-    /// ran, and on everything but a bound storage order.
+    /// ran, and on everything but storage that has answered.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub volume_ok: Option<bool>,
     /// A machine order's image, name and address. Absent on other kinds.
@@ -1553,7 +1357,7 @@ impl OrderView {
             paid_at: o.paid_at,
             expires_at: o.expires_at,
             expired: o.status == OrderStatus::Paid && !paid_live(o, now),
-            volume: o.volume.clone(),
+            volume: o.is_stored().then(|| Bought::volume(&o.id)),
             volume_ok,
             vm: o.vm.as_ref().map(|vm| VmView {
                 image: vm.image.clone(),
@@ -1714,11 +1518,8 @@ pub struct MarketOpts {
     /// cannot be compared.
     pub currency: String,
     pub fee_bps: u32,
-    /// `StorageClass` purchased volumes are claimed from.
-    pub storage_class: String,
-    /// The `rest-server` image the backup door runs on a bought volume
-    /// (`server/storage.rs`); `None` keeps the door shut.
-    pub storage_image: Option<String>,
+    /// How the edge reaches bought storage.
+    pub storage: crate::storage::Links,
     /// The hardware catalogue (`crate::hardware`), when the edge sells boxes
     /// and gateways. Unset, `/market/hardware*` answers 503.
     pub hardware_catalogue: Option<String>,
@@ -2349,14 +2150,6 @@ impl Market {
         Ok(expired)
     }
 
-    pub fn storage_class(&self) -> &str {
-        &self.opts.storage_class
-    }
-
-    pub fn storage_image(&self) -> Option<&str> {
-        self.opts.storage_image.as_deref()
-    }
-
     /// Reserve an upload for `owner`: its id and the single-use ticket the box
     /// streams the file to.
     ///
@@ -2375,11 +2168,6 @@ impl Market {
         if !crate::vms::display_name_ok(name) {
             return Err(MarketError::Invalid(
                 "an image's name is 1 to 40 printable characters",
-            ));
-        }
-        if namespace_for(owner).is_none() {
-            return Err(MarketError::Invalid(
-                "appliance id cannot name a storage namespace",
             ));
         }
         let now = now_secs();
@@ -2461,160 +2249,6 @@ impl Market {
         let mut next = state.clone();
         next.uploads.remove(id);
         self.commit(&mut state, next).await
-    }
-
-    /// Storage orders that are paid and live but have no volume yet.
-    pub async fn pending_provisions(&self) -> Vec<Provision> {
-        pending_provisions(&*self.state.lock().await, now_secs())
-    }
-
-    /// Record that `order_id`'s claim is about to be created. Called before
-    /// the create, and a failure here stops it, so a claim is never made that
-    /// the market does not know about.
-    pub(crate) async fn mark_claimed(
-        &self,
-        order_id: &str,
-        namespace: &str,
-        pvc: &str,
-    ) -> Result<(), MarketError> {
-        let claim = format!("{namespace}/{pvc}");
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        match next.orders.get_mut(order_id) {
-            Some(o) if o.claim.as_deref() != Some(&claim) => o.claim = Some(claim),
-            _ => return Ok(()),
-        }
-        self.commit(&mut state, next).await
-    }
-
-    /// Record that `order_id`'s volume is bound.
-    pub(crate) async fn mark_provisioned(
-        &self,
-        order_id: &str,
-        namespace: &str,
-        pvc: &str,
-    ) -> Result<(), MarketError> {
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        if let Some(o) = next.orders.get_mut(order_id) {
-            o.volume = Some(format!("{namespace}/{pvc}"));
-            self.commit(&mut state, next).await?;
-        }
-        Ok(())
-    }
-
-    /// See [`door_volume`].
-    pub async fn door_volume(&self, order_id: &str, hash: &str) -> Option<OpenDoor> {
-        door_volume(&*self.state.lock().await, order_id, hash, now_secs())
-    }
-
-    /// Set the backup door's key of `buyer`'s bought volume `order_id`. A new
-    /// key replaces the old one: the box's recovery code changed (an erase),
-    /// and the old backups, encrypted under the old code, are no longer its.
-    /// The upstream password is made with the first key and kept.
-    ///
-    /// # Errors
-    /// [`MarketError::NotFound`] for anything but the buyer's own bound
-    /// storage, [`MarketError::Invalid`] for a key of the wrong shape.
-    pub async fn set_door(
-        &self,
-        order_id: &str,
-        buyer: &str,
-        hash: &str,
-    ) -> Result<(), MarketError> {
-        if !door_hash_ok(hash) {
-            return Err(MarketError::Invalid("the door key is not a SHA-256 in hex"));
-        }
-        let now = now_secs();
-        let mut state = self.state.lock().await;
-        if storage_volume(&state, order_id, buyer).is_none() {
-            return Err(MarketError::NotFound);
-        }
-        // A lapsed order's door is shut: the server in front of the volume is
-        // gone, and a key set now would open nothing.
-        if state
-            .orders
-            .get(order_id)
-            .is_some_and(|o| !paid_live(o, now))
-        {
-            return Err(MarketError::NotFound);
-        }
-        if state.doors.get(order_id).is_some_and(|d| d.key == hash) {
-            return Ok(());
-        }
-        let upstream = match state.doors.get(order_id) {
-            Some(d) => d.upstream.clone(),
-            None => crate::identity::random_hex(32)
-                .ok_or_else(|| MarketError::Store("no randomness for the door".to_string()))?,
-        };
-        let mut next = state.clone();
-        next.doors.insert(
-            order_id.to_string(),
-            Door {
-                key: hash.to_string(),
-                upstream,
-            },
-        );
-        self.commit(&mut state, next).await
-    }
-
-    /// See [`storage_volume`].
-    pub async fn storage_volume(&self, order_id: &str, buyer: &str) -> Option<StorageVolume> {
-        storage_volume(&*self.state.lock().await, order_id, buyer)
-    }
-
-    /// Lapsed storage orders whose claim may still exist.
-    pub async fn lapsed_volumes(&self) -> Vec<(String, String)> {
-        lapsed_volumes(&*self.state.lock().await, now_secs())
-    }
-
-    /// Where the edge probes each live bought volume: `(order id, volume)`.
-    pub async fn watched_volumes(&self) -> Vec<(String, StorageVolume)> {
-        watched_volumes(&*self.state.lock().await, now_secs())
-    }
-
-    /// Lapsed storage orders that still have a backup door.
-    pub async fn lapsed_doors(&self) -> Vec<(String, StorageVolume)> {
-        lapsed_doors(&*self.state.lock().await, now_secs())
-    }
-
-    /// The password the edge itself signs to `order_id`'s server with, when
-    /// the order has a door with a key — what the health probe signs.
-    pub async fn door_password(&self, order_id: &str) -> Option<String> {
-        self.state
-            .lock()
-            .await
-            .doors
-            .get(order_id)
-            .filter(|d| !d.key.is_empty())
-            .map(|d| d.upstream.clone())
-    }
-
-    /// Drop `order_id`'s backup door: the entitlement has lapsed and the
-    /// server in front of the volume has been stopped. The password is gone
-    /// with the record, so the volume serves nothing until the operator
-    /// steps in.
-    pub(crate) async fn drop_door(&self, order_id: &str) -> Result<(), MarketError> {
-        let mut state = self.state.lock().await;
-        if !state.doors.contains_key(order_id) {
-            return Ok(());
-        }
-        let mut next = state.clone();
-        next.doors.remove(order_id);
-        self.commit(&mut state, next).await
-    }
-
-    /// Record that `order_id`'s claim is gone, which returns its units to the
-    /// listing.
-    pub(crate) async fn mark_reclaimed(&self, order_id: &str) -> Result<(), MarketError> {
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        if let Some(o) = next.orders.get_mut(order_id) {
-            o.volume = None;
-            o.claim = None;
-            self.commit(&mut state, next).await?;
-        }
-        Ok(())
     }
 
     /// Record the address a seller wants USDC paid to on one family of
@@ -4043,8 +3677,7 @@ mod tests {
             created_at,
             paid_at: None,
             expires_at: None,
-            volume: None,
-            claim: None,
+            storage: None,
             vm: None,
             tx_hash: None,
             pay_to: None,
@@ -4059,7 +3692,13 @@ mod tests {
         }
     }
 
-    fn paid(id: &str, kind: Kind, qty: u64, buyer: &str, expires_at: Option<u64>) -> Order {
+    pub(super) fn paid(
+        id: &str,
+        kind: Kind,
+        qty: u64,
+        buyer: &str,
+        expires_at: Option<u64>,
+    ) -> Order {
         let mut o = order(id, OrderStatus::Paid, qty, 0);
         o.kind = kind;
         o.buyer = buyer.to_string();
@@ -4068,7 +3707,7 @@ mod tests {
         o
     }
 
-    fn state_of(orders: Vec<Order>) -> MarketState {
+    pub(super) fn state_of(orders: Vec<Order>) -> MarketState {
         let mut st = MarketState::default();
         for o in orders {
             st.orders.insert(o.id.clone(), o);
@@ -4101,118 +3740,6 @@ mod tests {
     }
 
     #[test]
-    fn only_live_paid_storage_orders_await_a_volume() {
-        let mut done = paid("ord_done", Kind::Storage, 1, "b", Some(100));
-        done.volume = Some("market-b/ord-done".to_string());
-        let st = state_of(vec![
-            paid("ord_todo", Kind::Storage, 2, "b", Some(100)),
-            done,
-            paid("ord_late", Kind::Storage, 3, "b", Some(5)),
-            paid("ord_cpu", Kind::Compute, 4, "b", Some(100)),
-            order("ord_pending", OrderStatus::Pending, 5, 0),
-            paid("ord_bad", Kind::Storage, 6, "Bad_Name", Some(100)),
-        ]);
-        assert_eq!(
-            pending_provisions(&st, 10),
-            vec![Provision {
-                order_id: "ord_todo".to_string(),
-                namespace: "market-b".to_string(),
-                pvc: "ord-todo".to_string(),
-                gib: 2,
-            }]
-        );
-    }
-
-    #[test]
-    fn only_the_buyer_reaches_a_bound_storage_volume() {
-        let mut bound = paid("ord_a", Kind::Storage, 1, "b", Some(100));
-        bound.volume = Some("market-b/ord-a".to_string());
-        let mut lapsed = paid("ord_old", Kind::Storage, 1, "b", Some(5));
-        lapsed.volume = Some("market-b/ord-old".to_string());
-        let mut vm = paid("ord_vm", Kind::Compute, 1, "b", Some(100));
-        vm.volume = Some("market-b/ord-vm".to_string());
-        let st = state_of(vec![
-            bound,
-            lapsed,
-            vm,
-            paid("ord_todo", Kind::Storage, 2, "b", Some(100)),
-        ]);
-        assert_eq!(
-            storage_volume(&st, "ord_a", "b"),
-            Some(StorageVolume {
-                namespace: "market-b".to_string(),
-                pvc: "ord-a".to_string(),
-            })
-        );
-        // Someone else's order, or another buyer asking, is nothing.
-        assert_eq!(storage_volume(&st, "ord_a", "other"), None);
-        assert_eq!(storage_volume(&st, "ord_missing", "b"), None);
-        // Not bound yet, or not storage.
-        assert_eq!(storage_volume(&st, "ord_todo", "b"), None);
-        assert_eq!(storage_volume(&st, "ord_vm", "b"), None);
-        // A lapsed order's data stays reachable while its claim exists.
-        assert!(storage_volume(&st, "ord_old", "b").is_some());
-    }
-
-    #[test]
-    fn a_door_opens_only_with_its_own_key() {
-        let mut bound = paid("ord_a", Kind::Storage, 1, "b", Some(100));
-        bound.volume = Some("market-b/ord-a".to_string());
-        let mut st = state_of(vec![bound]);
-        let key = "ab".repeat(32);
-        assert_eq!(door_volume(&st, "ord_a", &key, 1), None, "no key set yet");
-        st.doors.insert(
-            "ord_a".to_string(),
-            Door {
-                key: key.clone(),
-                upstream: "cd".repeat(32),
-            },
-        );
-        let open = door_volume(&st, "ord_a", &key, 1).expect("the right key opens it");
-        assert_eq!(open.volume.pvc, "ord-a");
-        assert_eq!(open.upstream, "cd".repeat(32));
-        assert_eq!(door_volume(&st, "ord_a", &"ac".repeat(32), 1), None);
-        assert_eq!(door_volume(&st, "ord_b", &key, 1), None);
-        assert!(door_hash_ok(&key));
-        assert!(!door_hash_ok(&"AB".repeat(32)));
-        assert!(!door_hash_ok("ab"));
-    }
-
-    #[test]
-    fn a_lapsed_order_door_stays_shut() {
-        let mut lapsed = paid("ord_a", Kind::Storage, 1, "b", Some(50));
-        lapsed.volume = Some("market-b/ord-a".to_string());
-        let mut st = state_of(vec![lapsed]);
-        let key = "ab".repeat(32);
-        st.doors.insert(
-            "ord_a".to_string(),
-            Door {
-                key: key.clone(),
-                upstream: "cd".repeat(32),
-            },
-        );
-        // The paid month runs to 50; past it the door is shut, key and all.
-        assert!(door_volume(&st, "ord_a", &key, 49).is_some());
-        assert_eq!(door_volume(&st, "ord_a", &key, 50), None);
-        // An empty key is a record the buyer has never set: shut too.
-        st.doors.get_mut("ord_a").unwrap().key = String::new();
-        assert_eq!(door_volume(&st, "ord_a", "", 49), None);
-    }
-
-    #[test]
-    fn namespaces_are_dns_labels_or_nothing() {
-        assert_eq!(
-            namespace_for("mattbox-01").as_deref(),
-            Some("market-mattbox-01")
-        );
-        assert_eq!(namespace_for("a.b"), None);
-        assert_eq!(namespace_for("A"), None);
-        assert_eq!(namespace_for("x-"), None);
-        assert_eq!(namespace_for(&"a".repeat(60)), None);
-        assert_eq!(pvc_name("ord_ab12"), "ord-ab12");
-    }
-
-    #[test]
     fn selling_needs_the_matching_mesh_contribution() {
         use crate::window::ComputeWindow;
         let w = |share| ComputeWindow {
@@ -4221,17 +3748,17 @@ mod tests {
             window_end: "07:00".to_string(),
             tz: "UTC".to_string(),
             host_vms: share,
+            host_storage: !share,
             node_id: None,
         };
         let sharing = Sharing::from_windows(&BTreeMap::from([
             ("on".to_string(), w(true)),
             ("off".to_string(), w(false)),
         ]));
-        assert!(sharing.allows("on", Kind::Storage) && sharing.allows("on", Kind::Compute));
+        assert!(!sharing.allows("on", Kind::Storage) && sharing.allows("on", Kind::Compute));
         assert!(sharing.allows("off", Kind::Storage) && !sharing.allows("off", Kind::Compute));
-        assert!(!sharing.allows("absent", Kind::Storage));
-        // Hosting machines is its own opt-in, sent only by a box whose shared
-        // storage is on.
+        // Holding storage and hosting machines are said by the box, and only
+        // while its shared storage is on.
         assert!(sharing.allows("on", Kind::Vm) && !sharing.allows("off", Kind::Vm));
 
         // The operator's opt-in narrows it: a revoked seller sells nothing.
@@ -4481,18 +4008,16 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
 
         assert!(market.close_listing("s", "lst_1").await.is_err());
-        assert!(market.mark_claimed("p", "market-b", "p").await.is_err());
-        assert!(market.mark_provisioned("p", "market-b", "p").await.is_err());
+        assert!(market.place_storage("p").await.is_err());
         assert_eq!(market.state.lock().await.state, st);
     }
 
-    fn opts_at(file: &Path) -> MarketOpts {
+    pub(super) fn opts_at(file: &Path) -> MarketOpts {
         MarketOpts {
             state_file: file.to_string_lossy().into_owned(),
             currency: "eur".into(),
             fee_bps: DEFAULT_FEE_BPS,
-            storage_class: DEFAULT_STORAGE_CLASS.into(),
-            storage_image: None,
+            storage: crate::storage::Links::default(),
             hardware_catalogue: None,
             vms: None,
             usdc: crate::stablecoin::sepolia_opts(),
@@ -4517,132 +4042,6 @@ mod tests {
             ledger_path(Path::new("/m/market"), Mode::Test),
             Path::new("/m/market-test")
         );
-    }
-
-    /// Only the buyer sets a door's key, only on its own bound storage, and
-    /// the key survives a restart.
-    #[tokio::test]
-    async fn the_buyer_alone_sets_a_door_key() {
-        let dir = std::env::temp_dir().join(format!("market-door-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("market.json");
-        let mut bound = paid("ord_a", Kind::Storage, 1, "b", Some(u64::MAX));
-        bound.volume = Some("market-b/ord-a".to_string());
-        let mut todo = paid("ord_t", Kind::Storage, 1, "b", Some(u64::MAX));
-        todo.volume = None;
-        let mut test = state_of(vec![bound, todo]);
-        test.mode = Some(Mode::Test);
-        std::fs::write(
-            ledger_path(&file, Mode::Test),
-            serde_json::to_vec(&test).unwrap(),
-        )
-        .unwrap();
-        let market = Market::open(opts_at(&file)).await.unwrap();
-        let key = "0f".repeat(32);
-
-        assert!(matches!(
-            market.set_door("ord_a", "other", &key).await,
-            Err(MarketError::NotFound)
-        ));
-        assert!(matches!(
-            market.set_door("ord_t", "b", &key).await,
-            Err(MarketError::NotFound)
-        ));
-        assert!(matches!(
-            market.set_door("ord_a", "b", "not-hex").await,
-            Err(MarketError::Invalid(_))
-        ));
-        market.set_door("ord_a", "b", &key).await.unwrap();
-        let upstream = market.door_volume("ord_a", &key).await.unwrap().upstream;
-        assert!(door_hash_ok(&upstream), "{upstream}");
-        assert_ne!(upstream, key);
-
-        let again = Market::open(opts_at(&file)).await.unwrap();
-        assert!(again.door_volume("ord_a", &key).await.is_some());
-        let other = "1e".repeat(32);
-        again.set_door("ord_a", "b", &other).await.unwrap();
-        assert!(again.door_volume("ord_a", &key).await.is_none());
-        // A new key keeps the server's password: the server keeps running.
-        assert_eq!(
-            again.door_volume("ord_a", &other).await.unwrap().upstream,
-            upstream
-        );
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    async fn market_at(file: &Path, image: Option<&str>) -> Market {
-        let mut opts = opts_at(file);
-        opts.storage_image = image.map(str::to_string);
-        Market::open(opts).await.unwrap()
-    }
-
-    /// Write `state` as the test ledger behind `file` and open it.
-    async fn market_with(file: &Path, state: &MarketState, image: Option<&str>) -> Market {
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(
-            ledger_path(file, Mode::Test),
-            serde_json::to_vec(state).unwrap(),
-        )
-        .unwrap();
-        market_at(file, image).await
-    }
-
-    #[tokio::test]
-    async fn a_keyed_door_is_watched_and_a_lapsed_one_is_not() {
-        let dir = std::env::temp_dir().join(format!("market-door2-{}", std::process::id()));
-        let file = dir.join("market.json");
-        let mut live = paid("ord_a", Kind::Storage, 1, "b", Some(u64::MAX));
-        live.volume = Some("market-b/ord-a".to_string());
-        let mut lapsed = paid("ord_old", Kind::Storage, 1, "b", Some(1));
-        lapsed.volume = Some("market-b/ord-old".to_string());
-        let mut keyless = paid("ord_k", Kind::Storage, 1, "b", Some(u64::MAX));
-        keyless.volume = Some("market-b/ord-k".to_string());
-        let market = market_with(&file, &state_of(vec![live, lapsed, keyless]), None).await;
-        let key = "0f".repeat(32);
-
-        // Nothing is watched before the buyer sets a door key.
-        assert_eq!(market.watched_volumes().await.len(), 0);
-        market.set_door("ord_a", "b", &key).await.unwrap();
-        let watched = market.watched_volumes().await;
-        assert_eq!(
-            watched
-                .iter()
-                .map(|(id, _)| id.as_str())
-                .collect::<Vec<_>>(),
-            ["ord_a"]
-        );
-        assert_eq!(watched[0].1.pvc, "ord-a");
-        assert!(market.door_password("ord_a").await.is_some());
-        assert!(market.door_password("ord_k").await.is_none());
-
-        // A lapsed order with a door record is not watched, but is owed a
-        // teardown; dropping it clears that.
-        market.state.lock().await.state.doors.insert(
-            "ord_old".into(),
-            Door {
-                key: key.clone(),
-                upstream: "cd".repeat(32),
-            },
-        );
-        assert_eq!(
-            market
-                .watched_volumes()
-                .await
-                .iter()
-                .map(|(id, _)| id.as_str())
-                .collect::<Vec<_>>(),
-            ["ord_a"],
-            "the lapsed order is not watched, the live keyed one is"
-        );
-        assert_eq!(market.lapsed_doors().await.len(), 1);
-        assert!(market.door_volume("ord_old", &key).await.is_none());
-        assert!(matches!(
-            market.set_door("ord_old", "b", &key).await,
-            Err(MarketError::NotFound)
-        ));
-        market.drop_door("ord_old").await.unwrap();
-        assert_eq!(market.lapsed_doors().await.len(), 0);
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A ledger stamped with the other mode is a mix-up, not an empty market.
@@ -4680,32 +4079,6 @@ mod tests {
         assert_eq!(expire_stale(&mut st, 10), (vec![], 1));
         let left: Vec<&str> = st.listings.keys().map(String::as_str).collect();
         assert_eq!(left, ["lst_1", "lst_open"]);
-    }
-
-    #[test]
-    fn a_lapsed_volume_holds_its_units_until_it_is_reclaimed() {
-        let now = 2 * ENTITLEMENT_SECS;
-        let mut lapsed = paid("lapsed", Kind::Storage, 3, "b", Some(now - 1));
-        lapsed.volume = Some("market-b/lapsed".to_string());
-        let unprovisioned = paid("never", Kind::Storage, 4, "b", Some(now - 1));
-        // Created but never bound: Hivemind may still be holding its GiB.
-        let mut unbound = paid("unbound", Kind::Storage, 7, "b", Some(now - 1));
-        unbound.claim = Some("market-b/unbound".to_string());
-        let mut live = paid("live", Kind::Storage, 2, "b", Some(now + 1));
-        live.volume = Some("market-b/live".to_string());
-        let mut st = state_of(vec![lapsed, unprovisioned, unbound, live]);
-        assert_eq!(reserved(&st, "lst_1", now), 12);
-        assert_eq!(
-            lapsed_volumes(&st, now),
-            vec![
-                ("lapsed".to_string(), "market-b/lapsed".to_string()),
-                ("unbound".to_string(), "market-b/unbound".to_string()),
-            ]
-        );
-        st.orders.get_mut("lapsed").unwrap().volume = None;
-        st.orders.get_mut("unbound").unwrap().claim = None;
-        assert_eq!(reserved(&st, "lst_1", now), 2);
-        assert_eq!(lapsed_volumes(&st, now).len(), 0);
     }
 
     #[test]

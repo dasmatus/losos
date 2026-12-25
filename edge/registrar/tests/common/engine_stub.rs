@@ -13,6 +13,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{json, Value};
 
+mod nodes;
+mod secrets;
+
 type Kept = Arc<Mutex<EngineState>>;
 
 /// What the stub holds: the calls, the services' specs and the secrets.
@@ -22,6 +25,8 @@ pub struct EngineState {
     pub services: Vec<Value>,
     pub secrets: Vec<Value>,
     pub nodes: Vec<Value>,
+    /// No service can be made.
+    pub refuses: bool,
     /// A guest told to stop is still running.
     pub lingers: bool,
 }
@@ -48,9 +53,16 @@ impl EngineStub {
         let app = Router::new()
             .route("/services", get(Self::list))
             .route("/services/create", post(Self::create))
-            .route("/services/{name}", get(Self::one))
+            .route(
+                "/services/{name}",
+                get(Self::one).delete(Self::drop_service),
+            )
             .route("/services/{name}/update", post(Self::update))
             .route("/secrets/create", post(Self::secret))
+            .route(
+                "/secrets/{name}",
+                get(Self::one_secret).delete(Self::drop_secret),
+            )
             .route("/nodes", get(Self::nodes))
             .route("/nodes/{id}/update", post(Self::update_node))
             .route("/tasks", get(Self::tasks))
@@ -86,37 +98,6 @@ impl EngineStub {
         next.run(request).await
     }
 
-    /// The Swarm's id for the seller's box.
-    #[must_use]
-    pub fn sellers_node() -> &'static str {
-        "sellersnode"
-    }
-
-    fn node(id: &str) -> Value {
-        json!({
-            "ID": id,
-            "Version": { "Index": 3 },
-            "Spec": { "Role": "worker", "Availability": "active", "Labels": {} },
-            "Description": { "Engine": { "Labels": { "losos.node": "seller-box" } } },
-        })
-    }
-
-    fn nodes(State(kept): State<Kept>) -> Ready<Json<Vec<Value>>> {
-        ready(Json(kept.lock().expect("state").nodes.clone()))
-    }
-
-    fn update_node(
-        State(kept): State<Kept>,
-        UrlPath(id): UrlPath<String>,
-        Json(changed): Json<Value>,
-    ) -> Ready<StatusCode> {
-        let mut state = kept.lock().expect("state");
-        for node in state.nodes.iter_mut().filter(|node| node["ID"] == *id) {
-            node["Spec"] = changed.clone();
-        }
-        ready(StatusCode::OK)
-    }
-
     /// A service as Docker lists it.
     fn shown(spec: &Value) -> Value {
         json!({ "ID": Self::id(spec), "Version": { "Index": 7 }, "Spec": spec })
@@ -136,7 +117,12 @@ impl EngineStub {
         Json(spec): Json<Value>,
     ) -> Ready<(StatusCode, Json<Value>)> {
         let id = Self::id(&spec);
-        kept.lock().expect("state").services.push(spec);
+        let mut state = kept.lock().expect("state");
+        if state.refuses {
+            let why = json!({ "message": "the stub makes no services" });
+            return ready((StatusCode::INTERNAL_SERVER_ERROR, Json(why)));
+        }
+        state.services.push(spec);
         ready((StatusCode::CREATED, Json(json!({ "ID": id }))))
     }
 
@@ -165,10 +151,18 @@ impl EngineStub {
         ready(Json(json!({})))
     }
 
-    fn secret(State(kept): State<Kept>, Json(spec): Json<Value>) -> Ready<Json<Value>> {
-        let id = Self::id(&spec);
-        kept.lock().expect("state").secrets.push(spec);
-        ready(Json(json!({ "ID": id })))
+    fn drop_service(State(kept): State<Kept>, UrlPath(name): UrlPath<String>) -> Ready<StatusCode> {
+        ready(Self::take(&mut kept.lock().expect("state").services, &name))
+    }
+
+    fn take(from: &mut Vec<Value>, name: &str) -> StatusCode {
+        let before = from.len();
+        from.retain(|spec| spec["Name"] != *name);
+        if from.len() == before {
+            StatusCode::NOT_FOUND
+        } else {
+            StatusCode::OK
+        }
     }
 
     /// Every service that should run has one running task; one labelled

@@ -116,7 +116,7 @@ let
     ${lib.optionalString lend ''
       , ${builtins.toJSON "${cfg.applianceId}:llm"}: { token: $token, local: "127.0.0.1:50052" }
     ''}
-    ${config.lososInternal.machineTunnels}
+    ${config.lososInternal.tunnelEntries}
         }
       }' > ${confDir}/client.json.new
     mv ${confDir}/client.json.new ${confDir}/client.json

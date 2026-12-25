@@ -12,6 +12,7 @@ fn enrolled(boxes: &[(&str, Option<&str>)]) -> BTreeMap<String, ComputeWindow> {
         window_end: "07:00".into(),
         tz: "UTC".into(),
         host_vms: true,
+        host_storage: true,
         node_id: node_id.map(str::to_string),
     };
     let rows = boxes.iter();

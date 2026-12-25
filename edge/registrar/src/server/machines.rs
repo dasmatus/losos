@@ -52,7 +52,7 @@ impl<'a> Keeper<'a> {
             match Keeper::of(st, market, opts) {
                 Ok(keeper) => {
                     let windows = st.reg.compute_windows().await;
-                    keeper.name(&Hosts(&windows)).await;
+                    Hosts(&windows).write_on(&keeper.engine).await;
                     keeper.fulfil(pending, lapsed).await;
                     keeper.prove(unproven).await;
                 }

@@ -10,15 +10,11 @@ use common::{Edge, MeshFixture, TenantSpec, GOOD_TOKEN, MESH_AGENT_TOKEN, OTHER_
 
 /// An edge with a Swarm and nothing else: what `modules/edge.nix` starts.
 fn swarm() -> MeshFixture {
-    MeshFixture {
-        kube_api: None,
-        kube_token: None,
-        ..MeshFixture::enabled("")
-    }
+    MeshFixture::enabled()
 }
 
 /// A box gets the manager's address and the worker token, and gets them
-/// again after a reinstall, from an edge that has no Kubernetes API.
+/// again after a reinstall, with nothing but its token to know it by.
 #[tokio::test]
 async fn a_cleared_tenant_joins_and_can_join_again() {
     let edge = Edge::start_with_mesh(
@@ -128,7 +124,7 @@ async fn a_malformed_window_is_rejected_not_clamped() {
         ("7:00", "07:00"),
         ("23:00", "0700"),
         ("", "07:00"),
-        ("23:00 ; kubectl delete node mattbox-02", "07:00"),
+        ("23:00 ; docker node rm mattbox-02", "07:00"),
     ] {
         let (status, body) = edge
             .post(

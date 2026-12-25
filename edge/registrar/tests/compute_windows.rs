@@ -1,11 +1,11 @@
 //! `window::render` and `window::valid_hhmm` — the pure core of the mesh's
 //! compute windows.
 //!
-//! `render`'s output is a file the edge's `losos-mesh-taint.service` parses and
-//! turns into `kubectl taint` arguments, and the reconciler byte-compares it
+//! `render`'s output is a file the edge's `losos-mesh-window.service` parses and
+//! turns into labels on Swarm nodes, and the reconciler byte-compares it
 //! against what is already on disk, so both its *shape* and its *stability* are
 //! contracts. `valid_hhmm` is the only thing standing between an arbitrary
-//! request body and those arguments.
+//! request body and those labels.
 
 use std::collections::{BTreeMap, BTreeSet};
 

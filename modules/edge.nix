@@ -33,7 +33,7 @@
 # of this generation, or Traefik would route every box twice.
 #
 # See docs/superpowers/specs/2026-08-17-master-proxy-design.md and
-# docs/superpowers/specs/2026-09-09-k3s-mesh-design.md. The appliance side is
+# handbook/docs/in-depth/mesh.md. The appliance side is
 # modules/proxy.nix (proxy) and modules/cluster.nix (mesh).
 #
 # Transport: the tunnel (edge/registrar/src/tunnel.rs, `losos-registrar
@@ -107,13 +107,6 @@ let
   # Lives in the registrar's StateDirectory so it survives a restart without a
   # second persistence story.
   computeWindowsFile = "/var/lib/losos-registrar/compute-windows.json";
-
-  # The backup door on bought storage (edge/registrar/src/server/storage.rs):
-  # restic's REST server, started by the registrar on a buyer's volume on
-  # this node. Its image is preloaded on the edge, so nothing is pulled.
-  backupsOn = cfg.market.enable && meshEnabled && cfg.market.backups.enable;
-  restServerImage = (import ../nix/images.nix { inherit pkgs; }).losos-image-rest-server;
-  restServerRef = "${restServerImage.imageName}:${restServerImage.imageTag}";
 
   # Appliances join the Docker Swarm manager on its control port.
   meshServerAddr = "${cfg.cluster.advertiseAddr}:2377";
@@ -269,7 +262,7 @@ let
   # keeps the per-client cap from register.yml (one file provider, one
   # namespace); the registrar holds them to four transfers at once, its
   # upload size limit and an idle timeout of its own. A box's backup on the
-  # storage it bought (server/storage.rs) sends 16 MiB packs, over the
+  # storage it bought (server/storage) sends 16 MiB packs, over the
   # buffer's 256 KiB, so it takes this router too, with the registrar's own
   # cap of eight requests and 64 MiB a body.
   vmTransferYml = (pkgs.formats.yaml { }).generate "losos-register-vm-transfer.yml" {
@@ -460,9 +453,7 @@ let
     }
   );
 
-  # Market half of `serve`. Without --market-usdc every /market/* route
-  # answers 503, so an edge that leaves the market off parses exactly the
-  # arguments it always did.
+  # Market half of `serve`; every /market/* route answers 503 without it.
   marketServeArgs =
     lib.optionals (cfg.market.enable && cfg.market.directPay) [ "--market-direct-pay" ]
     ++ lib.optionals cfg.market.enable [
@@ -474,14 +465,10 @@ let
       (toString cfg.market.coinFeeLimit)
       "--market-offline-refund-after"
       (toString cfg.market.offlineRefundAfter)
+      "--market-tunnel-server"
+      (fmtBind cfg.tunnelBindAddr cfg.tunnelBindPort)
       "--market-currency"
       cfg.market.currency
-      "--market-storage-class"
-      cfg.market.storageClass
-    ]
-    ++ lib.optionals backupsOn [
-      "--market-storage-image"
-      restServerRef
     ]
     ++ lib.optionals hardwareOn [
       "--market-hardware-catalogue"
@@ -894,6 +881,7 @@ in
     ./edge-jobs.nix
     ./edge-passport.nix
     ./edge-mesh.nix
+    ./edge-ports.nix
   ];
 
   config = lib.mkIf enabled {
@@ -1161,7 +1149,7 @@ in
       "L+ /etc/traefik/dynamic/tls-options.yml - - - - ${tlsOptionsYml}"
     ]
     ++ lib.optionals echOn [ "d /var/lib/losos-ech 2750 root traefik - -" ]
-    ++ lib.optionals (cfg.vms.enable || (cfg.market.enable && cfg.market.backups.enable)) [
+    ++ lib.optionals (cfg.vms.enable || cfg.market.enable) [
       "L+ /etc/traefik/dynamic/register-vm-transfer.yml - - - - ${toString vmTransferYml}"
     ]
     # The zone directory: root writes (the registrar), knot reads.

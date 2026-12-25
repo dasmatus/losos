@@ -25,7 +25,7 @@ impl AppState {
             .merge(super::vm::transfer_router(self.clone()))
             // A box's backup on the storage it bought: packs of megabytes, many
             // of them (`storage`), with its own cap.
-            .merge(super::storage::router(self.clone()))
+            .merge(super::storage::Door::router(self.clone()))
             // The same for the manage page: an app install on a box outlasts
             // the API's budget (`manage`).
             .merge(super::manage::router(self.clone()))
@@ -125,7 +125,7 @@ impl AppState {
             .route("/market/rpc", post(super::market_rpc))
             .merge(super::jobs::Jobs::routes())
             .route("/market/account", post(super::market_account))
-            .route("/market/storage-door", post(super::storage::set_door))
+            .route("/market/storage-door", post(super::storage::DoorReq::set))
             // Pay as you go for AI models (`llm`). The chat route is merged
             // below, outside the guard.
             .route("/market/llm/models", post(super::llm::overview))

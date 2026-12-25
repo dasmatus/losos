@@ -293,16 +293,6 @@ pub fn enrollable(b: &SyncBox) -> bool {
     dns_label(&b.id) && dns_name(&b.hostname) && !b.token.trim().is_empty()
 }
 
-/// The Docker Swarm manager token of a cluster's control plane, derived from
-/// the cluster secret so every gateway of the cluster arrives at the same one
-/// without another value to hand around; the tests pin the derivation.
-#[must_use]
-pub fn rke2_token(secret: &str) -> String {
-    let mut ctx = hmac::Context::with_key(&key(secret));
-    ctx.update(b"losos-secondary-rke2-token");
-    to_hex(ctx.sign().as_ref())
-}
-
 #[derive(Debug, Clone)]
 struct PeerState {
     url: String,
@@ -595,13 +585,5 @@ mod tests {
         );
         let info: Info = serde_json::from_str(r#"{"role":"gateway","tier":"secondary","cluster":null,"member":null,"gateways":[],"main":false}"#).unwrap();
         assert_eq!(info.role, Role::Gateway);
-    }
-
-    #[test]
-    fn every_gateway_derives_the_same_rke2_token() {
-        let t = rke2_token(SECRET);
-        assert_eq!(t.len(), 64);
-        assert_eq!(t, rke2_token(SECRET));
-        assert_ne!(t, rke2_token(&"f".repeat(64)));
     }
 }

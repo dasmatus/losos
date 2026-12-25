@@ -12,9 +12,8 @@
 # upgrade and lososd pass, the box's own install-target.nix and overrides.nix
 # win; this check runs pure, so it sees neither.) A developer's checkout that
 # carries an install-target.nix of its own would make the unlock-mode
-# assertions read that file instead; that file is written by the installer
-# onto the box and is not meant to be in a working tree. The keyfile half of
-# the unlock story (the secret is baked, the chip is not asked) is
+# assertions read that file instead; the installer writes it onto the box.
+# The keyfile half of the unlock (the secret is baked, the chip not asked) is
 # nix/tests/install.nix's; the TPM half end to end (format, enrol, reboot,
 # unlock from swtpm) is nix/tests/tpm.nix's.
 {
@@ -190,6 +189,7 @@ assert must
 assert import ./invariants/hardening.nix { inherit lib config must; };
 assert import ./invariants/flake-sources.nix { inherit lib config must self pkgs; };
 assert import ./invariants/machines.nix { inherit lib mesh must; };
+assert import ./invariants/storage.nix { inherit lib mesh must; };
 assert import ./invariants/udev-rules.nix { inherit lib config must; };
 # GRUB's limit is only set under `losos.bios`, which the published flake has
 # off; asserting it here would read the module's default. nix/tests/install.nix

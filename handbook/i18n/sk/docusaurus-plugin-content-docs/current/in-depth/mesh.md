@@ -33,7 +33,7 @@ vrstvy Kubernetes:
 | Smerovanie          | vstavaná routing mesh na vstupnej prekryvnej sieti         |
 | Objavovanie a vyvažovanie | vstavaný load balancer a interné DNS vyhľadávanie služieb |
 | Prenos              | šifrovaná pripojiteľná prekryvná sieť `losos-mesh`         |
-| Úložisko            | Hivemind spája úložisko cez `losos-mesh`                   |
+| Úložisko            | zväzky ovládača `losos` s kópiami na spárovaných zariadeniach |
 | Porty               | 2377/tcp (správca), 7946/tcp+udp (gossip), 4790/udp (prekryvné siete), 4790/tcp (verejný kľúč) |
 
 :::warning[Držte vlastné služby mimo siete mesh]
@@ -142,22 +142,22 @@ chráni zariadenie, keď je vypnuté; fscrypt chráni tento adresár, keď je za
 
 Prispené súbory sú oddelené menným priestorom podľa stroja.
 
-Hivemind spája úložisko naprieč zariadeniami v sieti mesh a smeruje ho cez
-šifrovanú prekryvnú sieť Docker Swarmu `losos-mesh`. Nahrádza Longhorn: nie je
-tu trieda úložiska Kubernetes ani chart na edge. Každé zariadenie, ktoré sa
-pripojí do siete mesh, prispieva svojou dátovou doménou `shared` a objemy
-úložiska z trhu sa replikujú medzi prispievajúcimi zariadeniami cez prekryvnú
-sieť Swarmu. Kľúč fscrypt chráni disk požičiavateľa, no je na jeho zariadení,
-takže požičiavateľ dokáže čítať, čo pristane v jeho podiele. Zálohy kupujúceho
-na takom zväzku sa preto najprv zašifrujú na zariadení kupujúceho, nástrojom
-restic a kódom obnovy kupujúceho ([Trh](/in-depth/market.md)).
+Úložisko predané na trhu je zväzok Dockera na zariadení samotného predajcu.
+Vytvorí ho [ovládač zväzkov `losos`](/in-depth/docker-volumes.md) a má kúpenú
+veľkosť. Leží v `/var/lib/losos-hivemind/volumes`, nie v domovskom adresári
+`shared`, takže vypnutie zdieľania ho nezamkne. Ten istý ovládač vie na
+požiadanie držať zväzok služby vo viacerých kópiách na spárovaných
+zariadeniach. Disk zariadenia je šifrovaný, no kľúč je na tom istom zariadení,
+takže požičiavateľ dokáže čítať, čo je tam uložené. Zálohy kupujúceho na takom
+zväzku sa preto najprv zašifrujú na zariadení kupujúceho, nástrojom restic a
+kódom obnovy kupujúceho ([Trh](/in-depth/market.md)).
 
 ## Predaj {#selling}
 
 Úložisko aj výpočtový výkon sa dajú predávať aj iným zariadeniam cez voliteľný
-trh, v bočnom paneli pod Mesh, Trh. Kupujúci platia v USDC, bitcoinoch alebo
-Monere, alebo kartou, ak edge karty prijíma. Zariadenie ukáže trh, len keď je
-v dosahu oficiálny edge LosOS. Pozri [Trh](/in-depth/market.md).
+trh, v bočnom paneli pod Mesh, Trh. Kupujúci platia v USDC, alebo v
+bitcoinoch, Monere či Zcashi, ak ich edge prijíma. Zariadenie ukáže trh, len
+keď je v dosahu oficiálny edge LosOS. Pozri [Trh](/in-depth/market.md).
 
 ## Perzistencia {#persistence}
 

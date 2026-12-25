@@ -2,8 +2,8 @@
 //! each one is, which are over.
 
 use super::{
-    holds_replicas, holds_volume, lapsed_vms, now_secs, paid_live, pending_live, pending_vms, Kind,
-    Listing, Market, MarketError, MarketState, Order,
+    holds_replicas, lapsed_vms, now_secs, paid_live, pending_live, pending_vms, Kind, Listing,
+    Market, MarketError, MarketState, Order,
 };
 use crate::machines::{Place, Places};
 use crate::vms::{self, VmOrder, VmProvision};
@@ -15,17 +15,20 @@ impl Order {
     pub(super) fn holds_units(&self, now: u64) -> bool {
         paid_live(self, now)
             || pending_live(self, now)
-            || holds_volume(self)
+            || self.holds_volume()
             || holds_replicas(self)
     }
 }
 
 impl MarketState {
     /// How many units the box behind `listing` has room for. All of its
-    /// machine listings share its places; the other kinds have no such limit.
+    /// machine listings share its places, and all of its storage orders its
+    /// berths, whatever their size.
     pub(super) fn room_for(&self, listing: &Listing, now: u64) -> u64 {
-        if listing.kind != Kind::Vm {
-            return u64::MAX;
+        match listing.kind {
+            Kind::Vm => {}
+            Kind::Storage if !self.has_berth(&listing.seller, now) => return 0,
+            Kind::Storage | Kind::Compute => return u64::MAX,
         }
         let hosted = |order: &&Order| order.kind == Kind::Vm && order.seller == listing.seller;
         let orders = self.orders.values().filter(hosted);

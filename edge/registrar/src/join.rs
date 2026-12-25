@@ -62,13 +62,12 @@ struct ClusterJoinReq<'a> {
     share_compute: bool,
     window_start: &'a str,
     window_end: &'a str,
-    /// The appliance's own time.timeZone. The edge manages node availability
-    /// and therefore compares on its own clock, so the zone has to travel with
-    /// the hours or a window entered in Berlin is enforced in UTC.
+    /// The appliance's own time.timeZone: the edge compares on its own clock.
     window_tz: &'a str,
     /// The box hosts virtual machines: its shared storage is on and its owner
     /// left `losos.vms.host.enable` on.
     host_vms: bool,
+    host_storage: bool,
     node_id: Option<&'a str>,
 }
 
@@ -132,6 +131,7 @@ pub async fn run(opts: JoinOpts) -> Result<()> {
             window_end: &opts.window_end,
             window_tz: &opts.window_tz,
             host_vms: opts.host_vms,
+            host_storage: opts.host_storage,
             node_id: opts.node_id.as_deref(),
         };
         match attempt(&client, &url, &request).await {

@@ -17,7 +17,7 @@ fn tenant(id: &str, hostname: &str, port: u16, token: &str) -> TenantView {
         llm_port: None,
         tls: None,
         serve_port: None,
-        machines: Vec::new(),
+        rented: Vec::new(),
     }
 }
 

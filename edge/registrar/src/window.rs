@@ -4,7 +4,7 @@
 //! `losos.cluster.computeWindow.{start,end}` pair, and `losos-mesh-join`
 //! carries all three to the edge on `/cluster/join`. The edge records them per
 //! node and the reconciler republishes the whole set to
-//! `--compute-windows-file`, which `losos-mesh-taint.service` reads every five
+//! `--compute-windows-file`, which `losos-mesh-window.service` reads every five
 //! minutes and turns into `losos.dev/compute-window=closed:NoExecute` on the
 //! nodes whose window is shut (evicting serving jobs; VMs tolerate all effects).
 //!
@@ -73,6 +73,10 @@ pub struct ComputeWindow {
     /// taint. Defaulted so a registry from before machines still loads.
     #[serde(default)]
     pub host_vms: bool,
+    /// Whether the box holds storage it sells: its shared storage is on and
+    /// it has the volumes and the server for it. Off for an older box.
+    #[serde(default)]
+    pub host_storage: bool,
     /// The box's node id in the Swarm, which it reads from its own daemon
     /// once it has joined. `None` before that, and from an older box: then
     /// no machine is placed on it.

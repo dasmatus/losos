@@ -3,6 +3,7 @@
 
 use miette::{miette, Result};
 
+use super::ranges::Ranges;
 use super::{
     arg, parse_calls_relay, parse_domains, parse_dur, parse_market, parse_onramp, parse_range,
     parse_routes, req, ServeOpts, GITHUB_API_URL,
@@ -14,11 +15,12 @@ impl ServeOpts {
         let range = arg(rest, "--port-range").ok_or_else(|| miette!("missing --port-range"))?;
         let (lo, hi) = parse_range(range)?;
         let (market, inference) = (parse_market(rest)?, Self::inference(rest)?);
-        if let Some(vms) = market.as_ref().and_then(|market| market.vms.as_ref()) {
-            vms.apart_from("--port-range", Some((lo, hi)))?;
-            let models = inference.as_ref().map(|models| models.port_range);
-            vms.apart_from("--llm-port-range", models)?;
+        Ranges {
+            tunnel: (lo, hi),
+            market: market.as_deref(),
+            models: inference.as_ref().map(|models| models.port_range),
         }
+        .apart()?;
         Ok(Self {
             listen: arg(rest, "--listen")
                 .unwrap_or("127.0.0.1:8443")
@@ -37,12 +39,6 @@ impl ServeOpts {
             mesh_server_addr: arg(rest, "--mesh-server-addr").map(str::to_string),
             engine_socket: arg(rest, "--engine-socket").map(Into::into),
             jobs_file: arg(rest, "--jobs-file").map(Into::into),
-            kube_api: arg(rest, "--kube-api")
-                .unwrap_or("https://127.0.0.1:6443")
-                .trim_end_matches('/')
-                .to_string(),
-            kube_token_file: arg(rest, "--kube-token-file").map(str::to_string),
-            kube_ca_file: arg(rest, "--kube-ca-file").map(str::to_string),
             compute_windows_file: arg(rest, "--compute-windows-file")
                 .unwrap_or("/var/lib/losos-registrar/compute-windows.json")
                 .to_string(),

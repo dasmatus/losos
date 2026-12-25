@@ -658,7 +658,7 @@ impl Registry {
                 llm_port: None,
                 tls: t.tls.clone(),
                 serve_port: None,
-                machines: Vec::new(),
+                rented: Vec::new(),
             })
             .collect();
         v.sort_by(|a, b| a.id.cmp(&b.id));

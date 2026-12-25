@@ -10,6 +10,7 @@
     ./docker/apparmor.nix
     ./docker/machines.nix
     ./docker/lock.nix
+    ./docker/storage.nix
     ./docker/swarm-net.nix
   ];
 

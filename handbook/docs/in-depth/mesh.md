@@ -31,7 +31,7 @@ control plane:
 | Routing             | built-in routing mesh on the ingress overlay network      |
 | Discovery & balance | built-in load balancer and internal DNS service discovery |
 | Transport           | encrypted attachable overlay network `losos-mesh`        |
-| Storage             | Hivemind pools storage over `losos-mesh`                  |
+| Storage             | volumes of the `losos` driver, with copies on paired boxes |
 | Ports               | 2377/tcp (manager), 7946/tcp+udp (gossip), 4790/udp (overlays), 4790/tcp (public key) |
 
 :::warning[Keep your own services off the mesh]
@@ -141,21 +141,21 @@ on.
 
 Contributed files are namespaced per machine.
 
-Hivemind pools storage across the boxes on the mesh, routed over Docker
-Swarm's encrypted overlay network `losos-mesh`. It replaces Longhorn: there is
-no Kubernetes storage class and no chart on the edge. Every box that joins the
-mesh contributes its `shared` data domain, and the market's storage volumes
-are replicated between the contributing boxes over the Swarm overlay. The
-fscrypt key protects the lender's disk, but it lives on the lender's box, so a
-lender can read what lands in its share. A buyer's backups on such a volume are
-therefore encrypted on the buyer's box first, with restic and the buyer's
-recovery code ([Market](/in-depth/market.md)).
+Storage sold on the market is a Docker volume on the seller's own box, made by
+the [`losos` volume driver](docker-volumes.md) and as large as what was
+bought. It is kept under `/var/lib/losos-hivemind/volumes`, not in the
+`shared` home, so turning sharing off does not lock it. The same driver keeps
+a service's volume in several copies on paired boxes when asked to. The box's
+disk is encrypted, but its key lives on that box, so a lender can read what is
+stored there. A buyer's backups on such a volume are therefore encrypted on
+the buyer's box first, with restic and the buyer's recovery code
+([Market](/in-depth/market.md)).
 
 ## Selling
 
 Storage and compute can also be sold to other boxes through the optional
-market, under Mesh, Market in the sidebar. Buyers pay in USDC, Bitcoin or Monero,
-or by card where the edge takes cards. A box shows the market only when an
+market, under Mesh, Market in the sidebar. Buyers pay in USDC, or in Bitcoin,
+Monero or Zcash where the edge takes them. A box shows the market only when an
 official LosOS edge is in reach. See [Market](market.md).
 
 ## Persistence

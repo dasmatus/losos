@@ -8,6 +8,8 @@
 
 use losos_registrar::opts::{parse, Mode};
 
+#[path = "opts_parsing/storage.rs"]
+mod storage;
 #[path = "opts_parsing/usdc.rs"]
 mod usdc;
 
@@ -214,9 +216,6 @@ fn serve_without_the_mesh_flags_leaves_the_join_route_unconfigured() {
     let opts = serve_opts(&[]);
     assert!(opts.mesh_agent_token_file.is_none());
     assert!(opts.mesh_server_addr.is_none());
-    assert!(opts.kube_token_file.is_none());
-    assert!(opts.kube_ca_file.is_none());
-    assert_eq!(opts.kube_api, "https://127.0.0.1:6443");
     assert_eq!(
         opts.compute_windows_file,
         "/var/lib/losos-registrar/compute-windows.json"
@@ -230,12 +229,6 @@ fn serve_parses_the_mesh_flags() {
         "/var/secrets/losos-mesh-agent-token",
         "--mesh-server-addr",
         "https://198.51.100.7:9345",
-        "--kube-api",
-        "https://127.0.0.1:6443/",
-        "--kube-token-file",
-        "/var/secrets/losos-mesh-kube-token",
-        "--kube-ca-file",
-        "/var/secrets/losos-mesh-kube-ca.crt",
         "--compute-windows-file",
         "/var/lib/losos-registrar/compute-windows.json",
     ]);
@@ -247,10 +240,6 @@ fn serve_parses_the_mesh_flags() {
         opts.mesh_server_addr.as_deref(),
         Some("https://198.51.100.7:9345")
     );
-    // The trailing slash is stripped at parse time; the cleanup builds URLs by
-    // concatenating "/api/v1/...", and "…:6443//api/v1/nodes/x" is a 404 from
-    // the apiserver that would read as "nothing to clean up".
-    assert_eq!(opts.kube_api, "https://127.0.0.1:6443");
 }
 
 /// `--share-compute` is interpolated straight out of a Nix bool, so anything
@@ -543,7 +532,6 @@ fn a_market_serve_invocation_takes_a_four_percent_cut_by_default() {
     assert_eq!(market.currency, "usd");
     assert!(market.usdc.test(), "base-sepolia is a test network");
     assert_eq!(market.state_file, "/var/lib/losos-registrar/market.json");
-    assert_eq!(market.storage_class, "longhorn");
     assert_eq!(market.coin_fee_limit, 1_000);
 }
 
@@ -597,15 +585,6 @@ fn market_flags_are_all_or_nothing_and_bounded() {
         ("--market-currency", "jpy"),
         ("--market-currency", "kwd"),
         ("--market-currency", "eur"),
-        ("--market-storage-class", ""),
-        ("--market-storage-class", "Longhorn"),
-        ("--market-storage-class", "a..b"),
-        ("--market-storage-class", "a.-b"),
-        ("--market-storage-class", "-a"),
-        ("--market-storage-class", "a_b"),
-        ("--market-storage-class", &"a".repeat(64)),
-        ("--market-storage-class", &format!("{}.b", "a".repeat(64))),
-        ("--market-storage-class", &vec!["a".repeat(63); 4].join(".")),
     ] {
         let mut args = vec![flag, bad];
         args.extend(MARKET_FLAGS);
@@ -615,45 +594,6 @@ fn market_flags_are_all_or_nothing_and_bounded() {
     args.extend(MARKET_FLAGS);
     let market = serve_opts(&args).market.expect("market enabled");
     assert_eq!((market.fee_bps, market.currency.as_str()), (250, "usd"));
-    // 63 + 1 + 63 + 1 + 63 + 1 + 61: every label at its limit, 253 in all.
-    let longest = format!(
-        "{}.{}.{}.{}",
-        "a".repeat(63),
-        "b".repeat(63),
-        "c".repeat(63),
-        "d".repeat(61)
-    );
-    for good in ["longhorn-ssd", "longhorn.io.v2", longest.as_str()] {
-        let mut args = vec!["--market-storage-class", good];
-        args.extend(MARKET_FLAGS);
-        let market = serve_opts(&args).market.expect("market enabled");
-        assert_eq!(market.storage_class, good);
-    }
-}
-
-#[test]
-fn the_backup_door_takes_an_image_reference() {
-    // Off unless named.
-    assert_eq!(serve_opts(MARKET_FLAGS).market.unwrap().storage_image, None);
-    let mut args = vec!["--market-storage-image", "losos.local/rest-server:0.13.0"];
-    args.extend(MARKET_FLAGS);
-    assert_eq!(
-        serve_opts(&args).market.unwrap().storage_image.as_deref(),
-        Some("losos.local/rest-server:0.13.0")
-    );
-    for bad in [
-        "",
-        "rest-server",
-        "Losos.local/rest-server:1",
-        "losos.local/rest server:1",
-        "losos.local/rest-server:",
-        "/rest-server:1",
-        "losos.local/rest-server:1;rm",
-    ] {
-        let mut args = vec!["--market-storage-image", bad];
-        args.extend(MARKET_FLAGS);
-        assert!(parse(serve_args(&args)).is_err(), "{bad}");
-    }
 }
 
 #[test]

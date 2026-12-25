@@ -18,6 +18,10 @@ impl JoinOpts {
                 arg(rest, "--share-compute").unwrap_or("false"),
             )?,
             host_vms: parse_bool("--host-vms", arg(rest, "--host-vms").unwrap_or("false"))?,
+            host_storage: parse_bool(
+                "--host-storage",
+                arg(rest, "--host-storage").unwrap_or("false"),
+            )?,
             node_id: arg(rest, "--node-id").map(str::to_string),
             window_start: parse_hhmm(arg(rest, "--window-start").unwrap_or("23:00"))?.to_string(),
             window_end: parse_hhmm(arg(rest, "--window-end").unwrap_or("07:00"))?.to_string(),
