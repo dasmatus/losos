@@ -43,9 +43,9 @@ mesh nesmie nikdy odstaviť vaše vlastné služby. Držte ich oddelene.
 :::
 
 Zariadenie môže v LAN spustiť alebo sa pripojiť k Swarmu bez edge brány, cez
-**Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm` v lososd
-(`GET /api/swarm`, `POST /api/swarm/init`, `/api/swarm/join` a
-`/api/swarm/leave`). Zariadenie pripojené k edge si namiesto toho stiahne join
+**Nastavenia → Mesh → Docker Swarm** alebo cez
+[API zariadenia](../reference/api.md) (`swarmStatus`, `swarmStart`, `swarmJoin`
+a `swarmLeave`). Zariadenie pripojené k edge si namiesto toho stiahne join
 token pracovníka z registra edge a pripojí sa k správcovi na
 `losos.cluster.serverAddr` cez `losos-mesh-join`.
 

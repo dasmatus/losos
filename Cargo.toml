@@ -14,6 +14,7 @@ members = [
   "backend/convert",
   "backend/db",
   "backend/edge-path",
+  "backend/docker-ports",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
@@ -67,6 +68,7 @@ default-members = [
   "backend/convert",
   "backend/db",
   "backend/edge-path",
+  "backend/docker-ports",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
@@ -135,12 +137,10 @@ too_many_lines = "deny"
 [patch.crates-io]
 pgp = { git = "https://github.com/rpgp/rpgp", rev = "eb05aadd5744d8e633cdffa7c34293e7fb99a147" }
 
-# Profiles are the workspace's alone. Release builds are thin-LTO with one
-# codegen unit; the packages below trade speed for size or strip symbols.
-# wasm32-unknown-unknown aborts on panic whatever the profile says. The Nix
-# builds of lososd's plugins set their opt-level "s" (nix/packages.nix,
-# nix/ci-pm-plugin.nix); speedrun's sets fat LTO, which no per-package
-# profile can.
+# Profiles are the workspace's alone. The packages below trade speed for size
+# or strip symbols. The Nix builds of lososd's plugins set opt-level "s"
+# (nix/packages.nix, nix/ci-pm-plugin.nix); speedrun's sets fat LTO, which no
+# per-package profile can.
 [profile.dev]
 debug = "line-tables-only"
 

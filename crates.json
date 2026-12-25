@@ -154,6 +154,12 @@
       "why": "losos-machine, the one process of a rented virtual machine's container: fetches its disk, writes its cloud-init seed, runs QEMU and shuts it down cleanly."
     },
     {
+      "path": "backend/docker-ports",
+      "fmt": true,
+      "test": true,
+      "why": "losos-docker-ports, one static program with two halves: the managed Docker plugin that reports published ports, and the root service that opens them on the box's firewall."
+    },
+    {
       "path": "backend/machine-core",
       "fmt": true,
       "test": true,

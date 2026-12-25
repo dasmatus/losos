@@ -12,7 +12,7 @@ def refusals(profile):
 
 # One at a time: two first starts of containerd at once crawl under TCG.
 for machine in (box, plain):
-    machine.start()
+    boot(machine)
     machine.wait_for_unit("multi-user.target")
     machine.wait_until_succeeds(f"{DOCKER} info >/dev/null", timeout=900)
     machine.succeed(f"{DOCKER} load < {image}")

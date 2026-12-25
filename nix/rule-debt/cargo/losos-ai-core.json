@@ -58,7 +58,6 @@
     "open-field": 5
   },
   "backend/ai-core/src/tag/heard.rs": {
-    "inline-test": 1,
     "open-field": 4
   },
   "backend/ai-core/src/tag/job.rs": {
@@ -129,9 +128,6 @@
   "backend/ai-core/src/tag/model/stream.rs": {
     "inline-test": 1
   },
-  "backend/ai-core/src/tag/model/tool_calls.rs": {
-    "inline-test": 1
-  },
   "backend/ai-core/src/tag/model_choice.rs": {
     "inline-test": 1
   },
@@ -153,7 +149,6 @@
     "open-field": 3
   },
   "backend/ai-core/src/tag/reader.rs": {
-    "inline-test": 1,
     "open-field": 4
   },
   "backend/ai-core/src/tag/reaper.rs": {
