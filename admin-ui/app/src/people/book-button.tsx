@@ -2,7 +2,7 @@ import * as React from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { useLoaded } from "@/home/load";
-import type { Contact } from "@/lib/api";
+import { useMe, type Contact } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { canHandTo, contactHref } from "@/lib/intents";
@@ -15,6 +15,7 @@ import type { Met } from "./who";
  *  card when they are there already. */
 export function BookButton({ met }: { met: Met }) {
   const t = useT();
+  useMe(); // what the person may use decides the button
   const link = useSiteLink();
   const found = useLoaded(canHandTo("contacts"), (signal) => findInBook(met, signal));
   const [added, setAdded] = React.useState<Contact | null>(null);
