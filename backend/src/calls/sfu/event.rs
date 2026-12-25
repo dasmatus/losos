@@ -8,7 +8,7 @@ use losos_calls_core::tracks::Track;
 use std::sync::Weak;
 use std::time::Instant;
 use str0m::media::{Direction, KeyframeRequest, KeyframeRequestKind, MediaData, MediaKind, Mid};
-use str0m::{Event, IceConnectionState};
+use str0m::{Event, IceConnectionState, Input};
 
 /// Something one member's connection has for the others in the call.
 pub(super) enum Passed {
@@ -96,7 +96,12 @@ impl Client {
         if let Err(e) = writer.write(pt, data.network_time, data.time, data.data.clone()) {
             tracing::info!("p{}: write: {e}", self.seat.pid);
             self.rtc.disconnect();
+            return;
         }
+        // str0m packs one waiting frame per line each time it is told the
+        // time, and refuses a line's 513th. A gap in a member's media lets
+        // more than that out at once, so this frame is packed now.
+        self.input(Input::Timeout(Instant::now()));
     }
 
     pub(super) fn keyframe_request(&mut self, request: KeyframeRequest, mid: Mid) {
@@ -105,3 +110,6 @@ impl Client {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
