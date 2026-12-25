@@ -3,6 +3,10 @@ import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import {themeConfig} from './theme-config';
 
+// Docusaurus's second CSS minifier (clean-css) cannot read @starting-style
+// and breaks the rules around it, the search popup's among them.
+Bun.env.USE_SIMPLE_CSS_MINIFIER = 'true';
+
 /* The LosOS handbook: the owner's manual for a box, written so it can be read
  * from the local network alone.
  *
@@ -11,7 +15,7 @@ import {themeConfig} from './theme-config';
  *   - the public site at https://losos.dasmat.us (GitHub Pages, deployed by
  *     .github/workflows/handbook.yml), with baseUrl "/";
  *   - the copy every box serves itself at http://<box>/handbook/, built by
- *     nix/packages.nix (losos-handbook) and served by nginx from
+ *     handbook/package.nix (losos-handbook) and served by nginx from
  *     modules/containers.nix, with baseUrl "/handbook/".
  *
  * The two differ in these two environment variables and in what sits at the
@@ -27,7 +31,7 @@ import {themeConfig} from './theme-config';
  * This runs on Bun at build time: no browser APIs, no JSX here. */
 const url = Bun.env.LOSOS_HANDBOOK_URL ?? 'https://losos.dasmat.us';
 const baseUrl = Bun.env.LOSOS_HANDBOOK_BASE ?? '/';
-// The box's copy is the only build under another base (nix/packages.nix).
+// The box's copy is the only build under another base (handbook/package.nix).
 const landing = baseUrl === '/';
 
 const config: Config = {
@@ -122,18 +126,13 @@ const config: Config = {
   themes: [
     [
       // Offline full-text search: a lunr index built into the bundle, so the
-      // search box works on a box that cannot reach the internet. Algolia
-      // would not.
+      // search works on a box that cannot reach the internet. Algolia would
+      // not. The popup is the web UI's (src/search/), which has its own keys;
+      // of this package's pages only /search is used.
       '@easyops-cn/docusaurus-search-local',
       {
         hashed: true,
-        // The box lives in the sidebar panel (src/theme/DocSidebar), at the
-        // page's left edge, so its result list opens to the right.
-        searchBarPosition: 'left',
-        // No Ctrl+K: neither the hint in the box nor the key itself. The
-        // admin UI's search box has no shortcut either.
         searchBarShortcut: false,
-        searchBarShortcutHint: false,
         docsRouteBasePath: '/',
         indexBlog: false,
         language: ['en', 'de'],
