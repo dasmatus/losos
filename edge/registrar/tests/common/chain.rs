@@ -37,6 +37,8 @@ pub struct ChainState {
     pub code: HashMap<String, String>,
     /// Deposit states the escrow reports; held if absent.
     pub deposits: HashMap<u64, u8>,
+    /// What any other `eth_call` answers, by its call data.
+    pub calls: HashMap<String, Value>,
     /// Raw transactions the edge sent, in order.
     pub sent: Vec<String>,
     /// Solana: what `getGenesisHash` answers, and `getTransaction` results.
@@ -85,7 +87,7 @@ fn call(st: &ChainState, data: &str) -> Value {
                 word_u(u128::from(state))
             ))
         }
-        _ => Value::Null,
+        _ => st.calls.get(data).cloned().unwrap_or(Value::Null),
     }
 }
 
@@ -146,6 +148,7 @@ pub async fn start_chain() -> (Chain, String) {
             releaser: RELEASER.to_string(),
             code: HashMap::new(),
             deposits: HashMap::new(),
+            calls: HashMap::new(),
             sent: Vec::new(),
             genesis: LOCAL_GENESIS.to_string(),
             transactions: HashMap::new(),
