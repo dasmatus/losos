@@ -97,6 +97,8 @@ ui.overrideAttrs (old: {
             ../../backend/graphql-kb
             ../../backend/graphql-office
             ../../backend/src/forum/graph
+            ../../backend/src/logs/logs.graphql
+            ../../backend/src/calls/calls.graphql
           ];
         }
       }";

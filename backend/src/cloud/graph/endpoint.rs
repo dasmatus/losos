@@ -69,7 +69,7 @@ impl Endpoint {
             let head = asked.head();
             !wall.lets_in(head.method.as_str(), head.uri.path())
         });
-        let prefix = door.prefix;
+        let prefix = door.prefix();
         let endpoint = Rc::new(Endpoint {
             door,
             checks,
@@ -110,7 +110,7 @@ impl Endpoint {
             }
             std::future::pending::<()>().await;
         };
-        let schema = &self.door.schema;
+        let schema = self.door.schema();
         let run = schema.run_within(who.allowance(), request, Box::new(courier));
         let response = tokio::select! {
             response = run => response,

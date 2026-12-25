@@ -1,6 +1,6 @@
 //! The doors open, and the schemas are what the people behind them get.
 
-use super::Api;
+use crate::cloud::graph::Api;
 
 #[test]
 fn every_door_opens_and_no_kept_route_is_a_field_too() {

@@ -15,9 +15,9 @@ struct Kept {
 /// request from outside.
 #[derive(Clone)]
 pub struct Door {
-    pub(crate) prefix: &'static str,
-    pub(crate) schema: Schema,
-    pub(crate) kept: Arc<[Route]>,
+    prefix: &'static str,
+    schema: Schema,
+    kept: Arc<[Route]>,
 }
 
 impl Door {
@@ -38,6 +38,16 @@ impl Door {
                 .unwrap_or_else(|refused| panic!("{prefix}'s schema: {refused}")),
             kept: routes.collect(),
         }
+    }
+
+    /// Where the API's addresses begin.
+    pub(crate) fn prefix(&self) -> &'static str {
+        self.prefix
+    }
+
+    /// The API's fields and the routes they call.
+    pub(crate) fn schema(&self) -> &Schema {
+        &self.schema
     }
 
     /// Whether a request from outside may reach `path`, taken as it came: a
@@ -64,3 +74,6 @@ impl Door {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

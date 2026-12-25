@@ -273,8 +273,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `src/calls/incoming.tsx` draws the card and answers in a frame of
   `/chat/answer.html`, and `chat/handover.ts` keeps one Matrix client per
   browser. The SFU
-  owns the call id: `POST /calls/api/calls` hands back the room's live call
-  (`created:false`), so two starts never split. Ringing is MSC4075
+  owns the call id: `startCall` (`/calls/api/graphql`, `src/calls/calls.graphql`)
+  hands back the room's live call (`created:false`), so two starts never split. Ringing is MSC4075
   (`org.matrix.msc4075.rtc.notification`, the SDK's receiving rules),
   decline MSC4310. New private rooms and DMs carry the open slot; in an
   older room an admin's first call opens it. A start also sends an `m.notice` with a
@@ -473,9 +473,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   box (`local_only`). `nix/tests/mail.nix` boots it; `losos-mail-screens`
   is the same run with the real UI and Chromium, for screenshots.
 - `search.nix` + `backend/src/textsearch/` (`losos-search`): text inside
-  files for the palette. A timer pass keeps an SQLite FTS5 index of the
-  owner's cloud files in `/var/lib/losos-search` as `losos-cloud` (only what
-  changed is re-read); Git is `git grep` per query as `losos-repos`. Both answer
+  files for the palette. A timer pass keeps an index of the words in the
+  owner's cloud files (`losos-db`, not Turso's own full-text index; blocks
+  written once and merged, as FTS5 does) in `/var/lib/losos-search` as
+  `losos-cloud` (only what changed is re-read);
+  Git is `git grep` per query as `losos-repos`. Both answer
   on Accept=yes sockets under `/run/losos-search` that only root (lososd's
   `/api/{cloud,git}/text`) can open. `nix/tests/search.nix` boots it.
 - `tag.nix` + `backend/src/tag.rs` + `backend/src/tag/queue.rs`
@@ -499,7 +501,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   answers the same prompt. User-defined confidentiality levels grade areas
   (cloud paths, repos, rooms, mailboxes, units); a tag reads an area only
   at or above its clearance, and `GET /api/search` is the unified search
-  (cloud FTS + git grep + the person's JMAP + the ring), every hit
+  (cloud words + git grep + the person's JMAP + the ring), every hit
   graded. No-gos are a guard, not a prompt alone: no sudo/shell, no
   market or storage trades, nothing on disk in `notshared`'s
   directories. `losos-mcp` (`backend/src/bin/losos-mcp.rs`) exposes the
@@ -687,8 +689,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   the backend crate, `losos.logReader.enable`): Settings › Logs, the
   journal in the admin pages. Its own user in `systemd-journal`, on
   `/run/losos-logs/http.sock` (root and nginx's group), apart from lososd so
-  the page works while lososd is down: nginx sends it `/api/logs*` and
-  `/basic/settings/logs*`, and the no-JS page draws its own spare-key
+  the page works while lososd is down: nginx sends it `/api/logs/graphql`,
+  `/api/logs/download` and `/basic/settings/logs*`, and the no-JS page draws its own spare-key
   sign-in (`backend/plugins/page/src/logs.rs`, shared with the basic
   plugin). Every line is redacted (common's `losos-redact`) before it is shown,
   searched (never `--grep`, so a search cannot probe for a secret),
@@ -917,6 +919,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     Screenshots are committed under `.github/screenshots/<topic>/` and
     embedded by a short-SHA raw URL; an attribution block, when one is
     required, goes above the template as the first two lines.
+    `.github/scripts/pr-rules.ts` checks all of this, the title's
+    Conventional Commits form, and that the body holds no em dash, session
+    link or tool credit: `pr-rules.yml` on every edit, and CI's required
+    `result` at the end. Try a draft with `bun .github/scripts/pr-rules.ts
+    --file BODY.md "TITLE"`.
 26. No file over 200 lines, no function over 100. `nix/check-lines.ts`
     (pre-commit, `check-lines`, CI's `pins` job) fails on a new long file
     and on any file in `nix/line-limit.json` that grows; clippy's `all`,
@@ -931,7 +938,13 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     baseline at all no `allow`/`expect`, no `unsafe`, and `[lints]
     workspace = true` in every member. The old findings of the first four
     are counted in `nix/cargo-rules.json`, which only falls
-    (`cargo losos-rules --update`). Never add to it. A crate is also
+    (`cargo losos-rules --update`). Never add to it. Two more are counted
+    per crate in `nix/rule-debt/cargo/`: tests live in their own files (a
+    source file only declares `#[cfg(test)] mod tests;`), and a struct's
+    fields carry no `pub` of any kind, so other code goes through methods.
+    That debt may follow code to a new file (`--update`), but the
+    workspace's total may not rise for a rule listed in
+    `nix/rule-debt/rules.json`. A crate is also
     `#![no_std]` with `alloc`, or its `[package.metadata.losos]` says why not
     (`std`, `std-dependency`; `docs/decisions/0004-no-std-by-default.md`);
     `--bare` (`check-no-std`) builds the `no_std` ones that name no
@@ -940,7 +953,19 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     most, and enums instead of SCREAMING_CASE top-level constants.
     `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails
     on a new break and on any count in `nix/code-rules.json` that rises;
-    `bun nix/check-rules.ts --update` after a cleanup. Never add to it.
+    `bun nix/check-rules.ts --update` after a cleanup. Never add to it. It
+    also counts, per area in `nix/rule-debt/bun/`: open fields of a class,
+    tests outside a test file, Node APIs in the JS packages, comments that
+    silence a linter, and in every text file em dashes and session links.
+29. `nix/check-tree.ts`: no film, sound, office document, archive or disk
+    image in the repository; one `Cargo.lock` and one `bun.lock`; every
+    `package.json` in the Bun workspace; no linter but Bun's and Cargo's;
+    and a new dependency only with its reason under `why` in
+    `nix/tree-rules.json`.
+30. A list of old violations is never raised by hand.
+    `nix/check-baselines.ts` compares each with main's; a renamed file keeps
+    its entry. `nix/check-code.ts` (`check-code`) runs 26, 28, 29 and this
+    in one go, and CI's `pins` job blocks a merge on it.
 
 ## Rationalizations to reject
 

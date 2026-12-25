@@ -1,12 +1,24 @@
-/* Mesh CI's API (backend/src/ci/api.rs), through lososd's ci plugin at
- * /api/ci/*. Only the CI pages use it. */
+/* Mesh CI's part of the box's GraphQL API (backend/graphql/ci.graphql),
+ * which lososd's ci plugin takes to losos-ci (backend/src/ci/api.rs). An
+ * artifact is a file and has a route of its own. Only the CI pages use it. */
 
-import { ApiError, apiPath, call, getToken, type RequestOptions } from "@/lib/api";
+import {
+  ciDispatch,
+  ciJobLog,
+  ciOverview,
+  ciRunCancel,
+  ciRunnerLend,
+  ciRunRead,
+  ciRunRerun,
+  ciRuns,
+  ciWorkflows,
+} from "@/graph/box/ci";
+import { ApiError, apiPath, getToken, type RequestOptions } from "@/lib/api";
 
 export type CiState = "queued" | "running" | "success" | "failure" | "cancelled" | "skipped" | "error";
 export type CiLend = "always" | "window" | "never";
 
-/** GET /api/ci — this box's runner and whether the mesh's queue answers. */
+/** This box's runner and whether the mesh's queue answers. */
 export interface CiOverview {
   box: string;
   lend: CiLend;
@@ -95,75 +107,58 @@ export interface CiLog {
 }
 
 export interface CiWorkflows {
-  ref: string | null;
+  ref: string;
   sha: string | null;
   canRun: boolean;
   workflows: { file: string; name: string }[];
 }
 
 export function getCi(options: RequestOptions = {}): Promise<CiOverview> {
-  return call<CiOverview>("/api/ci", options);
+  return ciOverview<CiOverview>(options);
 }
 
-/** PUT /api/ci/runner — when this box lends its runner. Administrators. */
+/** When this box lends its runner. Administrators. */
 export function setCiLend(lend: CiLend): Promise<{ lend: CiLend }> {
-  return call<{ lend: CiLend }>("/api/ci/runner", {
-    method: "PUT",
-    contentType: "application/json",
-    body: JSON.stringify({ lend }),
-  });
+  return ciRunnerLend<{ lend: CiLend }>({ input: { lend } });
 }
 
-/** GET /api/ci/runs — newest first, only repositories this person reads. */
+/** Newest first, only repositories this person reads. */
 export function getCiRuns(
   filter: { owner?: string; repo?: string; before?: number } = {},
   options: RequestOptions = {},
 ): Promise<{ runs: (CiRun & { jobs: CiJobSummary[] })[] }> {
-  const params = new URLSearchParams();
-  if (filter.owner !== undefined && filter.repo !== undefined) {
-    params.set("owner", filter.owner);
-    params.set("repo", filter.repo);
-  }
-  if (filter.before !== undefined) params.set("before", String(filter.before));
-  const query = params.toString();
-  return call(`/api/ci/runs${query === "" ? "" : `?${query}`}`, options);
+  return ciRuns<{ runs: (CiRun & { jobs: CiJobSummary[] })[] }>(filter, options);
 }
 
 export function getCiRun(id: number, options: RequestOptions = {}): Promise<CiRunDetail> {
-  return call<CiRunDetail>(`/api/ci/runs/${id}`, options);
+  return ciRunRead<CiRunDetail>({ id }, options);
 }
 
-/** GET /api/ci/jobs/{id}/log — the log from byte `from` on. */
+/** The log from byte `from` on. */
 export function getCiLog(job: number, from = 0, options: RequestOptions = {}): Promise<CiLog> {
-  return call<CiLog>(`/api/ci/jobs/${job}/log?from=${from}`, options);
+  return ciJobLog<CiLog>({ id: job, from }, options);
 }
 
 export function cancelCiRun(id: number): Promise<{ id: number }> {
-  return call<{ id: number }>(`/api/ci/runs/${id}/cancel`, { method: "POST" });
+  return ciRunCancel({ id });
 }
 
-/** POST /api/ci/runs/{id}/rerun — a new run of the same commit. */
+/** A new run of the same commit. */
 export function rerunCiRun(id: number): Promise<{ id: number }> {
-  return call<{ id: number }>(`/api/ci/runs/${id}/rerun`, { method: "POST" });
+  return ciRunRerun({ id });
 }
 
-/** GET /api/ci/workflows — the workflows of a branch that take workflow_dispatch. */
+/** The workflows of a branch that take workflow_dispatch. */
 export function getCiWorkflows(
   owner: string,
   repo: string,
   ref = "",
   options: RequestOptions = {},
 ): Promise<CiWorkflows> {
-  const params = new URLSearchParams({ owner, repo });
-  if (ref !== "") params.set("ref", ref);
-  return call<CiWorkflows>(`/api/ci/workflows?${params.toString()}`, options);
+  return ciWorkflows({ owner, repo, ref }, options);
 }
 
-/** POST /api/ci/dispatch — run a workflow by hand. */
+/** Run a workflow by hand. */
 export function dispatchCi(owner: string, repo: string, workflow: string, ref = ""): Promise<{ id: number }> {
-  return call<{ id: number }>("/api/ci/dispatch", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ owner, repo, workflow, ref }),
-  });
+  return ciDispatch({ input: { owner, repo, workflow, ref } });
 }

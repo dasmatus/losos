@@ -12,8 +12,7 @@ napíšete, zariadenie neopustí a nič sa neúčtuje. **Hlavný vypínač** v
 takže nové zariadenie nenaťahuje žiadny model, nespúšťa žiadny a skryje
 tlačidlá Spýtať sa AI.
 
-Vypnite hlavný vypínač, aby každá funkcia nasledovala svoj vlastný
-prepínač.
+Vypnite hlavný vypínač, aby každú funkciu ovládal jej vlastný prepínač.
 
 ![Nastavenia AI so zapnutým hlavným prepínačom vypnutia všetkej AI a zosivenými prepínačmi pre AI v LosOS Office aj experimentálne funkcie pod ním.](@site/docs/img/settings-ai-sk.png)
 
@@ -61,7 +60,7 @@ losos options set builder.enable true   # experimentálne
 
 ## Jeden model pre každú funkciu \{#one-model-for-every-feature}
 
-Každá AI funkcia na zariadení sa pýta toho istého modelu, nastaveného v
+Každá AI funkcia na zariadení používa ten istý model, nastavený v
 `losos.ai.model`. Predvolene (`auto`) si ho zariadenie vyberie podľa svojej
 pamäte pri každom štarte:
 
@@ -93,8 +92,8 @@ ho zmaže pri ďalšom otvorení LosOS. Pod každou odpoveďou dialóg uvádza
 
 ## Bez opakovania, a premýšľanie, ak ho chcete \{#no-loops-and-thinking-if-you-want-it}
 
-Taký malý model ako Qwen 3.5 0.8B sa vie zaseknúť a opakovať tú istú vetu
-stále dokola. Zariadenie preto sleduje každú odpoveď, kým sa píše:
+Taký malý model ako Qwen 3.5 0.8B môže bez prestania opakovať tú istú vetu.
+Zariadenie preto kontroluje každú odpoveď, kým sa píše:
 
 - Penalizácia opakovaných slov a zastavovacie značky bránia tomu, aby
   odpoveď len zopakovala otázku.

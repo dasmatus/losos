@@ -1,0 +1,8 @@
+{
+  "admin-ui/app/src/notes/graph.tsx": {
+    "lint-silencer": 3
+  },
+  "admin-ui/app/src/notes/vault.ts": {
+    "open-field": 5
+  }
+}

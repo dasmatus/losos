@@ -189,4 +189,6 @@ fn planners_at_the_same_time_add_each_job_once() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+mod graph;
+mod log;
 mod runs;

@@ -21,9 +21,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # thiserror for typed library errors, anyhow for context at the binary edge.
 thiserror = "2"
 anyhow = "1"
-# Daemon transports.
+# Daemon transports. The two parts of actix-web are for src/cloud/graph/inner.rs.
 actix-web = { version = "4", default-features = false, features = ["macros"] }
-# actix-web's own parts, for LosOS Cloud's GraphQL (src/cloud/graph/inner.rs).
 actix-http = { version = "3", default-features = false }
 actix-service = "2"
 # "blocking-api" is what the facade CLI uses: a one-shot D-Bus call needs no
@@ -116,10 +115,10 @@ regex = "1"
 # The same major as the access crate's rPGP, so the lock keeps one copy.
 curve25519-dalek = "5"
 
-# Text inside the owner's files for the admin pages' palette
-# (src/textsearch/, the losos-search binary). SQLite's FTS5 is the index: one
-# file on disk, nothing resident between searches. Bundled, so FTS5 is in it.
+# Tables in a file, for the services not on losos-db yet.
 rusqlite = { version = "0.44", features = ["bundled"] }
+# The search in the owner's files (src/textsearch/): one file of tables.
+losos-db = { path = "db" }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
