@@ -20,7 +20,7 @@ they run as:
 
 ## Local apps, separate from the mesh
 
-The box's own shared apps live on its own `shared` rootless Docker daemon.
+The box's own shared apps run on its own `shared` rootless Docker daemon.
 The [mesh](../in-depth/mesh.md) is Docker Swarm, run on the LAN or behind an
 edge, and it is a separate layer. LosOS never places the box's own apps in
 the Swarm mesh. Your own apps must start without the mesh, and the box

@@ -11,7 +11,7 @@ leaves the box, and nothing is charged. A **master switch** on
 **Settings → AI** turns every AI feature off. It is **on by default**, so a
 new box pulls no model, starts none, and hides the Ask AI buttons.
 
-Turn the master switch off to let each feature follow its own switch.
+Turn the master switch off to let each feature's own switch control it.
 
 ![Settings, AI showing the Turn off all AI master switch enabled, with Ask AI in LosOS Office and the experimental switches below it greyed out.](../img/settings-ai.png)
 
@@ -56,7 +56,7 @@ losos options set builder.enable true   # experimental
 
 ## One model for every feature
 
-Every AI feature on the box asks the same model, set in `losos.ai.model`.
+Every AI feature on the box uses the same model, set in `losos.ai.model`.
 By default (`auto`) the box picks it by its memory each time it starts:
 
 | Memory | Model | In memory |
@@ -86,11 +86,11 @@ answer.
 
 ## No loops, and thinking if you want it
 
-A model as small as Qwen 3.5 0.8B can get stuck saying the same sentence
-again and again. The box watches every answer as it is written:
+A model as small as Qwen 3.5 0.8B can write the same sentence again and again
+without stopping. The box checks every answer as it is written:
 
 - Penalties against repeated words and stop markers keep the answer from
-  echoing the question.
+  repeating the question.
 - If the answer starts to repeat a sentence anyway, it is cut right before
   the repeat, and the dialog says so.
 
