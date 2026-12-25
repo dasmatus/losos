@@ -3,7 +3,7 @@
 use super::{store_err, Mesh, MeshError};
 use crate::cloud::collab::hub::{Doc, DocKey};
 use crate::cloud::collab::room::Access;
-use crate::cloud::collab::store::{FileId, Perm};
+use crate::cloud::collab::store::FileId;
 use losos_states::State;
 use std::sync::Arc;
 
@@ -21,11 +21,7 @@ impl Mesh {
             return Err(MeshError::Forbidden);
         }
         let doc = self.open_kept(id, file).await?;
-        let access = if s.perm == Perm::Edit {
-            Access::Write
-        } else {
-            Access::Read
-        };
+        let access = Access::from(s.perm);
         self.keep(s, file, doc.clone());
         Ok((doc, access))
     }

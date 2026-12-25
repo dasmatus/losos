@@ -42,9 +42,11 @@
 //! first time this daemon vouches for someone it signs them in once on
 //! loopback the way nginx would ([`crate::pins::CloudRequest::Arrive`]).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
+
+use losos_cloud_core::cloud_share::{Basic, Remembered};
 
 use crate::guard::Throttle;
 use crate::losos::Losos;
@@ -52,9 +54,7 @@ use crate::people::{People, Person, MARKS, OWNER};
 use crate::setup::Secret;
 
 /// How long a name and password that checked out are taken on trust.
-pub const REMEMBER: Duration = Duration::from_secs(300);
-/// Entries remembered at most; past this the oldest goes.
-const MAX_REMEMBERED: usize = 256;
+pub const REMEMBER: Duration = Remembered::<Instant>::lifetime();
 
 /// What nginx is told.
 #[derive(Debug, PartialEq)]
@@ -68,7 +68,7 @@ pub enum Answer {
 #[derive(Default)]
 pub struct Share {
     /// SHA-256 of name, password and stored hash, and when it checked out.
-    remembered: Mutex<HashMap<[u8; 32], Instant>>,
+    remembered: Mutex<Remembered<Instant>>,
     failures: Throttle,
     checking: Mutex<()>,
     /// People LosOS Cloud has been sent once since this daemon started.
@@ -87,7 +87,7 @@ impl Share {
         let Some((name, password)) = authorization.and_then(basic_credentials) else {
             return Answer::Nobody;
         };
-        if is_app_password(&password) {
+        if Basic::is_app_password(&password) {
             return Answer::Nobody;
         }
         let (person, hash) = match people.with_hash(&name) {
@@ -125,32 +125,17 @@ impl Share {
     }
 
     fn recall(&self, key: &[u8; 32], now: Instant) -> bool {
-        let mut m = self
-            .remembered
+        self.remembered
             .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        match m.get(key) {
-            Some(at) if now.duration_since(*at) < REMEMBER => true,
-            Some(_) => {
-                m.remove(key);
-                false
-            }
-            None => false,
-        }
+            .unwrap_or_else(PoisonError::into_inner)
+            .recall(key, |at| now.duration_since(at))
     }
 
     fn remember(&self, key: [u8; 32], now: Instant) {
-        let mut m = self
-            .remembered
+        self.remembered
             .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        m.retain(|_, at| now.duration_since(*at) < REMEMBER);
-        if m.len() >= MAX_REMEMBERED {
-            if let Some(oldest) = m.iter().min_by_key(|(_, at)| **at).map(|(k, _)| *k) {
-                m.remove(&oldest);
-            }
-        }
-        m.insert(key, now);
+            .unwrap_or_else(PoisonError::into_inner)
+            .remember(key, now, |at| now.duration_since(at));
     }
 
     /// Send `person` to LosOS Cloud's sign-in once, so their account
@@ -189,27 +174,9 @@ impl Share {
 /// Name and password out of `Authorization: Basic …`, when it is that and
 /// the name is one LosOS Login could have.
 pub(crate) fn basic_credentials(header: &str) -> Option<(String, String)> {
-    let (scheme, encoded) = header.trim().split_once(' ')?;
-    if !scheme.eq_ignore_ascii_case("basic") {
-        return None;
-    }
-    let decoded = String::from_utf8(base64_decode(encoded.trim())?).ok()?;
-    let (name, password) = decoded.split_once(':')?;
-    crate::people::validate_name(name).ok()?;
-    (!password.is_empty()).then(|| (name.to_string(), password.to_string()))
-}
-
-/// Whether `password` has the shape of one LosOS Cloud made: 72 letters and
-/// digits from a login flow, or five dash-joined groups of five from its
-/// security settings. A LosOS password of either shape is still taken by
-/// LosOS Cloud's own check if its owner made it an app password.
-pub(crate) fn is_app_password(password: &str) -> bool {
-    let flow = password.len() == 72 && password.bytes().all(|b| b.is_ascii_alphanumeric());
-    let typed = password.split('-').count() == 5
-        && password
-            .split('-')
-            .all(|g| g.len() == 5 && g.bytes().all(|b| b.is_ascii_alphanumeric()));
-    flow || typed
+    let sent = Basic::read(header)?;
+    crate::people::validate_name(&sent.name).ok()?;
+    Some((sent.name, sent.password))
 }
 
 fn fingerprint(name: &str, password: &str, hash: &str) -> [u8; 32] {
@@ -221,39 +188,6 @@ fn fingerprint(name: &str, password: &str, hash: &str) -> [u8; 32] {
     let mut out = [0u8; 32];
     out.copy_from_slice(ctx.finish().as_ref());
     out
-}
-
-/// Standard base64 with padding, as Basic auth uses.
-fn base64_decode(text: &str) -> Option<Vec<u8>> {
-    fn value(c: u8) -> Option<u32> {
-        Some(u32::from(match c {
-            b'A'..=b'Z' => c - b'A',
-            b'a'..=b'z' => c - b'a' + 26,
-            b'0'..=b'9' => c - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            _ => return None,
-        }))
-    }
-    let bytes = text.as_bytes();
-    if !bytes.len().is_multiple_of(4) {
-        return None;
-    }
-    let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
-    for (i, chunk) in bytes.chunks(4).enumerate() {
-        let last = i == bytes.len() / 4 - 1;
-        let pad = chunk.iter().rev().take_while(|b| **b == b'=').count();
-        if pad > 2 || (pad > 0 && !last) {
-            return None;
-        }
-        let mut n = 0u32;
-        for &c in &chunk[..4 - pad] {
-            n = (n << 6) | value(c)?;
-        }
-        n <<= [0, 6, 12][pad];
-        out.extend_from_slice(&n.to_be_bytes()[1..4 - pad]);
-    }
-    Some(out)
 }
 
 #[cfg(test)]

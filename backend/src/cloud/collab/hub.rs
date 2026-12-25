@@ -24,58 +24,31 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+pub use losos_cloud_core::collab::DocKey;
+use losos_cloud_core::collab::Unopenable;
+use losos_cloud_core::mesh::MeshError;
 use tokio::sync::mpsc;
 
-use super::room::{Room, MAX_TEXT};
-use super::store::{CollabStore, FileId, WriteError};
-
-/// Which document.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum DocKey {
-    /// A file on this box.
-    File(FileId),
-    /// This box's copy of a file shared from another box: the share's id
-    /// and the file's id there.
-    Copy(String, FileId),
-}
-
-impl DocKey {
-    fn stem(&self) -> String {
-        match self {
-            DocKey::File(id) => format!("f{id}"),
-            // Share ids are random letters and digits (mesh::share_id), so
-            // they are safe in a file name; anything else is refused.
-            DocKey::Copy(share, file) => format!("c{share}-{file}"),
-        }
-    }
-
-    fn valid(&self) -> bool {
-        match self {
-            DocKey::File(_) => true,
-            DocKey::Copy(share, _) => {
-                !share.is_empty()
-                    && share.len() <= 64
-                    && share.bytes().all(|b| b.is_ascii_alphanumeric())
-            }
-        }
-    }
-}
+use super::room::Room;
+use super::store::{CollabStore, FileId, FileInfo, WriteError};
+use crate::office::archive::{is_packed, MAX_PACKED};
 
 /// Why a document did not open.
 #[derive(Debug, thiserror::Error)]
 pub enum OpenError {
-    #[error("no such file")]
-    NotFound,
-    #[error("this is a folder")]
-    Folder,
-    #[error("the file is not text")]
-    NotText,
-    #[error("the file is too large to edit together")]
-    TooLarge,
-    #[error("not a valid document")]
-    BadKey,
+    #[error(transparent)]
+    No(#[from] Unopenable),
     #[error(transparent)]
     Io(#[from] io::Error),
+}
+
+impl From<OpenError> for MeshError {
+    fn from(error: OpenError) -> Self {
+        MeshError::Open(match error {
+            OpenError::No(why) => why,
+            OpenError::Io(_) => Unopenable::Unreadable,
+        })
+    }
 }
 
 /// An open document.
@@ -143,7 +116,7 @@ impl Hub {
     /// a tokio runtime: an open document has a task.
     pub(crate) async fn open(self: &Arc<Self>, key: DocKey) -> Result<Arc<Doc>, OpenError> {
         if !key.valid() {
-            return Err(OpenError::BadKey);
+            return Err(Unopenable::BadKey.into());
         }
         if let Some(doc) = self.get(&key) {
             return Ok(doc);
@@ -181,7 +154,7 @@ impl Hub {
     }
 
     fn path(&self, key: &DocKey, ext: &str) -> PathBuf {
-        self.dir.join(format!("{}.{ext}", key.stem()))
+        self.dir.join(key.file_name(ext))
     }
 
     fn load(&self, key: &DocKey) -> Result<(Room, Option<FileSync>), OpenError> {
@@ -190,21 +163,9 @@ impl Hub {
             let room = saved.and_then(|s| Room::from_state(&s)).unwrap_or_default();
             return Ok((room, None));
         };
-        let info = self.store.stat(*id)?.ok_or(OpenError::NotFound)?;
-        if info.folder {
-            return Err(OpenError::Folder);
-        }
-        if !info.may_open() {
-            return Err(OpenError::TooLarge);
-        }
-        let bytes = self.store.read(*id)?;
-        if bytes.len() > MAX_TEXT {
-            return Err(OpenError::TooLarge);
-        }
-        let text = String::from_utf8(bytes).map_err(|_| OpenError::NotText)?;
-        if text.contains('\0') {
-            return Err(OpenError::NotText);
-        }
+        let info = self.store.stat(*id)?.ok_or(Unopenable::NotFound)?;
+        info.openable(is_packed(&info.name).then_some(MAX_PACKED))?;
+        let text = FileInfo::text(self.store.read(*id)?)?;
         let base = std::fs::read(self.path(key, "base")).ok();
         let etag = std::fs::read_to_string(self.path(key, "etag")).ok();
         if let (Some(room), Some(base), Some(etag)) =

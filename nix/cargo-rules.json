@@ -772,7 +772,7 @@
     },
     "backend/src/cloud/api.rs": {
       "constant": 1,
-      "free-function": 10,
+      "free-function": 9,
       "short-name": 3
     },
     "backend/src/cloud/auth.rs": {
@@ -785,10 +785,8 @@
       "free-function": 3
     },
     "backend/src/cloud/caldav.rs": {
-      "constant": 3,
-      "free-function": 39,
-      "long-doc-comment": 1,
-      "short-name": 11
+      "free-function": 23,
+      "short-name": 5
     },
     "backend/src/cloud/calendar.rs": {
       "constant": 9,
@@ -798,9 +796,8 @@
     },
     "backend/src/cloud/collab/diff.rs": {
       "constant": 1,
-      "free-function": 2,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/cloud/collab/hub.rs": {
       "free-function": 1,
@@ -847,18 +844,16 @@
       "long-doc-comment": 1
     },
     "backend/src/cloud/mesh/identity.rs": {
-      "constant": 2,
-      "free-function": 8,
+      "free-function": 5,
       "long-doc-comment": 1
     },
     "backend/src/cloud/mesh/link.rs": {
-      "constant": 4,
-      "free-function": 9,
+      "constant": 3,
+      "free-function": 6,
       "long-doc-comment": 1,
-      "short-name": 3
+      "short-name": 2
     },
     "backend/src/cloud/mesh/mod.rs": {
-      "constant": 2,
       "free-function": 3,
       "long-doc-comment": 1,
       "short-name": 9
@@ -878,10 +873,8 @@
       "short-name": 1
     },
     "backend/src/cloud/nc.rs": {
-      "constant": 3,
-      "free-function": 13,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 11,
+      "long-doc-comment": 1
     },
     "backend/src/cloud/notes/kb.rs": {
       "constant": 4,
@@ -890,15 +883,12 @@
       "short-name": 6
     },
     "backend/src/cloud/notes/mod.rs": {
-      "constant": 2,
-      "free-function": 12,
+      "free-function": 7,
       "long-doc-comment": 1,
       "short-name": 2
     },
     "backend/src/cloud/notes/scan.rs": {
-      "free-function": 11,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "long-doc-comment": 1
     },
     "backend/src/cloud/office.rs": {
       "constant": 1,
@@ -907,16 +897,13 @@
       "short-name": 7
     },
     "backend/src/cloud/photos/exif.rs": {
-      "constant": 1,
-      "free-function": 10,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/cloud/photos/faces.rs": {
-      "constant": 5,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 7
+      "constant": 2,
+      "free-function": 6,
+      "long-doc-comment": 1
     },
     "backend/src/cloud/photos/index.rs": {
       "constant": 2,
@@ -936,15 +923,13 @@
       "short-name": 17
     },
     "backend/src/cloud/preview.rs": {
-      "constant": 3,
-      "free-function": 7,
+      "free-function": 6,
       "long-doc-comment": 1
     },
     "backend/src/cloud/search.rs": {
-      "constant": 2,
-      "free-function": 9,
-      "long-doc-comment": 2,
-      "short-name": 2
+      "constant": 1,
+      "free-function": 3,
+      "short-name": 1
     },
     "backend/src/cloud/server.rs": {
       "free-function": 7,
@@ -952,7 +937,7 @@
     },
     "backend/src/cloud/share.rs": {
       "constant": 1,
-      "free-function": 4
+      "free-function": 3
     },
     "backend/src/cloud/store.rs": {
       "constant": 4,
@@ -961,32 +946,27 @@
       "short-name": 6
     },
     "backend/src/cloud/util.rs": {
-      "constant": 3,
       "free-function": 10,
-      "long-doc-comment": 1,
       "short-name": 1
     },
     "backend/src/cloud/watch.rs": {
-      "constant": 3,
-      "free-function": 5,
+      "constant": 1,
+      "free-function": 3,
       "long-doc-comment": 1
     },
     "backend/src/cloud/webcal.rs": {
-      "constant": 4,
-      "free-function": 6,
+      "free-function": 4,
       "long-doc-comment": 1
     },
     "backend/src/cloud/xml.rs": {
-      "constant": 9,
-      "free-function": 9,
-      "long-doc-comment": 1,
+      "constant": 4,
+      "free-function": 6,
       "short-name": 1
     },
     "backend/src/cloud_share.rs": {
-      "constant": 2,
-      "free-function": 5,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "constant": 1,
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/companion.rs": {
       "constant": 5,
@@ -1232,9 +1212,6 @@
     "backend/src/forum/activitypub/actor.rs": {
       "short-name": 2
     },
-    "backend/src/forum/server/api.rs": {
-      "short-name": 9
-    },
     "backend/src/forum/server/articles.rs": {
       "short-name": 6
     },
@@ -1243,9 +1220,6 @@
     },
     "backend/src/forum/server/board.rs": {
       "short-name": 5
-    },
-    "backend/src/forum/server/comments.rs": {
-      "short-name": 2
     },
     "backend/src/forum/server/ctx.rs": {
       "short-name": 1
@@ -1425,24 +1399,20 @@
       "free-function": 10
     },
     "backend/src/office/archive.rs": {
-      "constant": 16,
-      "free-function": 17,
-      "long-doc-comment": 2,
-      "short-name": 1
-    },
-    "backend/src/office/capabilities.rs": {
+      "constant": 3,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "backend/src/office/import.rs": {
-      "constant": 11,
-      "free-function": 40
+      "constant": 1,
+      "free-function": 2
     },
     "backend/src/office/mod.rs": {
       "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/office/store.rs": {
-      "free-function": 3,
+      "free-function": 2,
       "long-doc-comment": 1,
       "short-name": 1
     },
@@ -1528,20 +1498,15 @@
       "long-doc-comment": 1
     },
     "backend/src/sheets/archive.rs": {
-      "constant": 5,
-      "free-function": 9,
+      "free-function": 8,
       "long-doc-comment": 1
     },
     "backend/src/sheets/excel.rs": {
-      "constant": 4,
-      "free-function": 19,
-      "long-doc-comment": 1,
-      "short-name": 6
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/sheets/export.rs": {
-      "constant": 5,
-      "free-function": 18,
-      "short-name": 2
+      "free-function": 4
     },
     "backend/src/sheets/mod.rs": {
       "long-doc-comment": 1
@@ -1627,13 +1592,11 @@
       "free-function": 4
     },
     "backend/src/textsearch/extract.rs": {
-      "constant": 15,
-      "free-function": 10,
+      "free-function": 5,
       "long-doc-comment": 1
     },
     "backend/src/textsearch/git.rs": {
-      "constant": 3,
-      "free-function": 5,
+      "free-function": 3,
       "long-doc-comment": 1
     },
     "backend/src/textsearch/index.rs": {

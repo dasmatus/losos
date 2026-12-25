@@ -24,19 +24,12 @@ impl Hub {
 
     /// The owner's file ids of every copy this box keeps for a share.
     pub fn copies_of(&self, share: &str) -> Vec<FileId> {
-        let prefix = format!("c{share}-");
         let Ok(entries) = std::fs::read_dir(&self.dir) else {
             return Vec::new();
         };
         entries
             .filter_map(Result::ok)
-            .filter_map(|e| {
-                let name = e.file_name().into_string().ok()?;
-                name.strip_prefix(&prefix)?
-                    .strip_suffix(".ydoc")?
-                    .parse()
-                    .ok()
-            })
+            .filter_map(|e| DocKey::copy_named(share, e.file_name().to_str()?))
             .collect()
     }
 

@@ -326,7 +326,7 @@ in
         StandardInput = "socket";
         StandardOutput = "socket";
         StandardError = "journal";
-        # curl gives up after 30 s (webcal::MAX_SECS).
+        # curl gives up after 30 s (webcal::Limit::Seconds).
         RuntimeMaxSec = "45s";
         LogLevelMax = "notice";
         DynamicUser = true;
