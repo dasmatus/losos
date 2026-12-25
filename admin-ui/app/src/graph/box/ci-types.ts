@@ -2,6 +2,7 @@
 
 export interface CiOverview {
   box: string;
+  /** `always`, `window` (inside the compute window) or `never`. */
   lend: string;
   lendingNow: boolean;
   window: CiOverviewWindow | null;
@@ -20,6 +21,7 @@ export interface CiRunnerLend {
 }
 
 export interface CiRunnerLendInput {
+  /** `always`, `window` or `never`. */
   lend: string;
 }
 
@@ -84,7 +86,7 @@ export interface CiJob {
   name: string;
   matrix: unknown;
   state: string;
-  /** `box`: this box's runner. `mesh`: any box of the mesh. */
+  /** `box`: this box's runner. `mesh`: any box of the mesh. `desktop:<computer>`: that LosOS Desktop computer. Empty for a job that was never placed. */
   placement: string;
   runner: string;
   exitCode: number | null;
@@ -118,7 +120,9 @@ export interface CiLog {
 }
 
 export interface CiWorkflows {
-  ref: string | null;
+  /** The full name of the branch or tag. */
+  ref: string;
+  /** Its commit, when it has one. */
   sha: string | null;
   canRun: boolean;
   workflows: CiWorkflowsWorkflow[];
@@ -136,6 +140,8 @@ export interface CiDispatch {
 export interface CiDispatchInput {
   owner: string;
   repo: string;
+  /** The path of the workflow's file. */
   workflow: string;
-  ref: string;
+  /** The branch or tag, the default branch when left out. */
+  ref?: string | null;
 }

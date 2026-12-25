@@ -121,7 +121,7 @@ pub enum ServerMsg {
     },
 }
 
-/// The body of `POST /calls/api/invites`: a member asks for a guest link.
+/// The input of `inviteGuest`: a member asks for a guest link.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CreateInvite {
@@ -129,7 +129,7 @@ pub struct CreateInvite {
     pub pid: ParticipantId,
 }
 
-/// The body of `POST /calls/api/calls`. `token` is the person's own Matrix
+/// The input of `startCall`. `token` is the person's own Matrix
 /// access token, which the SFU asks the homeserver about once
 /// ([`crate::rooms`]) and keeps nowhere.
 #[derive(Deserialize)]

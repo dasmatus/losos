@@ -1,13 +1,17 @@
-//! The pages that ring: `GET /calls/api/rings` and `POST /calls/api/decline`.
+//! The pages that ring: `GET /calls/api/rings`, and saying no to one.
 
 use super::super::admit::{CallId, UserId};
 use super::super::person::remote_user;
 use super::super::rings_wire::{DeclineCall, RingMsg};
 use super::super::sfu::Command;
 use super::super::wire::CreateCall;
-use super::{refused, State};
+use super::graph::{Caller, Refused};
+use super::State;
+use crate::graph_http::Endpoint;
+use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use actix_ws::{AggregatedMessageStream, Session};
+use serde_json::{json, Value};
 use std::time::Duration;
 use tokio::sync::mpsc;
 
@@ -33,7 +37,9 @@ impl RingPages {
     ) -> actix_web::Result<HttpResponse> {
         let user = match state.resolve.resolve(remote_user(&req)) {
             Ok(user) => user,
-            Err(refusal) => return Ok(refused(refusal)),
+            Err(refusal) => {
+                return Ok(Endpoint::refusal(StatusCode::UNAUTHORIZED, refusal.code()));
+            }
         };
         let (out, heard) = mpsc::unbounded_channel();
         if state
@@ -76,25 +82,6 @@ impl RingPages {
         let _ = session.close(None).await;
     }
 
-    pub(super) async fn decline(
-        state: web::Data<State>,
-        req: HttpRequest,
-        body: web::Json<DeclineCall>,
-    ) -> HttpResponse {
-        let user = match state.resolve.resolve(remote_user(&req)) {
-            Ok(user) => user,
-            Err(refusal) => return refused(refusal),
-        };
-        let call = match CallId::parse(&body.call) {
-            Ok(call) => call,
-            Err(refusal) => return refused(refusal),
-        };
-        match state.commands.send(Command::Decline { call, user }).await {
-            Ok(()) => HttpResponse::NoContent().finish(),
-            Err(_) => HttpResponse::ServiceUnavailable().finish(),
-        }
-    }
-
     /// Ring the room `asked` names about `call`, beside the answer to its
     /// caller: the homeserver is asked how to introduce it first.
     pub(super) fn announce(state: &State, call: CallId, caller: &UserId, asked: CreateCall) {
@@ -111,5 +98,16 @@ impl RingPages {
                 Err(_) => tracing::warn!("a call does not ring: the box is busy"),
             }
         });
+    }
+}
+
+impl Caller {
+    /// Say no to a call this person was asked into.
+    pub(super) async fn decline(&self, asked: DeclineCall) -> Result<Value, Refused> {
+        let call = CallId::parse(&asked.call)?;
+        let user = self.user.clone();
+        let sent = self.state.commands.send(Command::Decline { call, user });
+        sent.await.map_err(|_| Self::stopping())?;
+        Ok(json!({ "call": asked.call }))
     }
 }

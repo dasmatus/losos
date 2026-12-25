@@ -320,6 +320,7 @@ pkgs.testers.nixosTest {
             "systemd-creds decrypt --name=admin-token /etc/credstore.encrypted/admin-token -"
         ).strip()
 
+    ${builtins.readFile ./logs/graph.py}
     if not AFTER:
         with subtest("before: what the same addresses showed"):
             for plan in ["on-desktop", "on-phone", "off-desktop", "off-phone"]:
@@ -354,9 +355,7 @@ pkgs.testers.nixosTest {
                 f"echo 'the spare key is {SECRETS['spare']}'",
                 "echo 'visible-marker-42 done'",
             ])
-            box.succeed(
-                f"systemd-run --unit=losos-rebuild-secrets --wait --collect sh -c {shlex.quote(script)}"
-            )
+            box.succeed(f"systemd-run --unit=losos-rebuild-secrets --wait --collect sh -c {shlex.quote(script)}")
             box.wait_until_succeeds("journalctl -u losos-rebuild-secrets.service | grep -q visible-marker-42")
             # The journal itself keeps them: the reader is what hides them.
             raw = box.succeed("journalctl -u losos-rebuild-secrets.service -o cat")
@@ -370,16 +369,16 @@ pkgs.testers.nixosTest {
         with subtest("the lines, the download, the page and the excerpt hide every one"):
             spare = f"-H 'Authorization: Bearer {KEY}'"
             q = "unit=rebuilds&priority=7&span=boot"
-            code, body = call(f"/api/logs?{q}", spare)
+            code, body = lines_of(spare, unit="rebuilds", priority=7, span="boot")
             assert code == 200, (code, body)
-            got = json.loads(body)
+            got = page_of(body)
             assert got["error"] is None, got
             # Ours, without systemd's own lines about the unit (whose
             # description is the command line, secrets and all: hidden too).
             mine = ("signing in", "Authorization", "cloning", "pushing", "the spare key", "visible-marker")
             messages = [l["message"] for l in got["lines"] if l["message"].startswith(mine)]
             assert len(messages) == 6, messages
-            no_secrets("/api/logs", body)
+            no_secrets("the lines", body)
             assert messages[-1] == "visible-marker-42 done", messages
             assert all("[hidden]" in m for m in messages[:5]), messages
             assert "lososd" in got["sources"] and "everything" in got["sources"], got["sources"]
@@ -405,31 +404,32 @@ pkgs.testers.nixosTest {
             # The VM has no /persist, so reading the storage warns.
             assert call("/api/storage", spare)[0] == 200
             box.wait_until_succeeds("journalctl -u lososd.service -p warning -o cat | grep -q 'storage: no'")
-            code, body = call("/api/logs?unit=lososd&priority=4&span=boot", spare)
-            warned = [l for l in json.loads(body)["lines"] if "storage: no" in l["message"]]
+            code, body = lines_of(spare, unit="lososd", priority=4, span="boot")
+            warned = [l for l in page_of(body)["lines"] if "storage: no" in l["message"]]
             assert warned and all(l["priority"] == 4 for l in warned), body[:1500]
             assert not any(l["message"].startswith("<") for l in warned), warned
-            code, body = call("/api/logs?unit=lososd&priority=3&span=boot", spare)
-            assert not [l for l in json.loads(body)["lines"] if "storage: no" in l["message"]], body[:1500]
+            code, body = lines_of(spare, unit="lososd", priority=3, span="boot")
+            assert not [l for l in page_of(body)["lines"] if "storage: no" in l["message"]], body[:1500]
 
         with subtest("a search cannot find a secret by its letters"):
             for value in ["hunter2", SECRETS["bearer"][:12], SECRETS["spare"][:16], "ghp_A1b2"]:
-                code, body = call(f"/api/logs?{q}&q={value}", spare)
-                assert code == 200 and json.loads(body)["lines"] == [], (value, body[:500])
-            code, body = call(f"/api/logs?{q}&q=VISIBLE-marker", spare)
-            assert "visible-marker-42 done" in [l["message"] for l in json.loads(body)["lines"]], body
+                code, body = lines_of(spare, unit="rebuilds", priority=7, span="boot", q=value)
+                assert code == 200 and page_of(body)["lines"] == [], (value, body[:500])
+            code, body = lines_of(spare, unit="rebuilds", priority=7, span="boot", q="VISIBLE-marker")
+            assert "visible-marker-42 done" in [l["message"] for l in page_of(body)["lines"]], body
 
         with subtest("nobody gets a line without signing in, and only an administrator gets one"):
-            assert call("/api/logs")[0] == 401
+            check_endpoint(spare)
+            assert lines_of()[0] == 401
             assert call("/api/logs/download")[0] == 401
-            assert call("/api/logs", "-H 'Authorization: Bearer nope'")[0] == 401
-            code, body = call("/api/logs", f"-H 'Cookie: {EVA}'")
-            assert code == 403 and json.loads(body)["error"] == "adminOnly", (code, body)
+            assert lines_of("-H 'Authorization: Bearer nope'")[0] == 401
+            code, body = lines_of(f"-H 'Cookie: {EVA}'")
+            assert (code, refusal_of(body)) == (200, ("adminOnly", 403)), (code, body)
             assert call("/api/logs/download", f"-H 'Cookie: {EVA}'")[0] == 403
-            code, body = call("/api/logs", f"-H 'Cookie: {MATUS}'")
-            assert code == 200 and json.loads(body)["lines"], (code, body[:500])
+            code, body = lines_of(f"-H 'Cookie: {MATUS}'")
+            assert code == 200 and page_of(body)["lines"], (code, body[:500])
             # Who LosOS Login says is asking is LosOS Login's to say.
-            assert call("/api/logs", "-H 'Remote-User: matus' -H 'Remote-Groups: losos-admins'")[0] == 401
+            assert lines_of("-H 'Remote-User: matus' -H 'Remote-Groups: losos-admins'")[0] == 401
 
             code, page = call("/basic/settings/logs")
             assert code == 401 and 'name="key"' in page and "<script" not in page, (code, page[:800])
@@ -498,8 +498,8 @@ pkgs.testers.nixosTest {
             assert code == 403, code
             code, page = call("/basic/settings/logs")
             assert code == 401, code
-            code, body = call("/api/logs?unit=lososd&span=boot", spare)
-            assert code == 200 and json.loads(body)["lines"], (code, body[:500])
+            code, body = lines_of(spare, unit="lososd", span="boot")
+            assert code == 200 and page_of(body)["lines"], (code, body[:500])
             capture("lososd-down", who=("${user}", PASSWORD))
             box.systemctl("start lososd.service")
             box.wait_for_open_port(8082)

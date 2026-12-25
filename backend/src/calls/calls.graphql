@@ -1,0 +1,55 @@
+# The calls' GraphQL API, POST or GET /calls/api/graphql, answered by
+# backend/src/calls/server/graph.rs for the person LosOS Login signed in. The
+# route a field names is what graph.rs carries it to; nothing serves it over
+# HTTP. A call itself, a recording and the calls that ring are WebSockets.
+
+type Query {
+  "Whether calls work on this box. A box without them has no such API."
+  calls: Calls! @route(is: "GET /calls/api/calls")
+}
+
+type Mutation {
+  "The room's call: a new one that rings the room, or the one already going on there."
+  startCall(input: StartCallInput!): StartedCall! @route(is: "POST /calls/api/calls")
+  "Say no to a call. It stops ringing on every page of yours, and the people in it are told."
+  declineCall(input: DeclineCallInput!): DeclinedCall! @route(is: "POST /calls/api/decline")
+  "A link that lets one guest without an account into the call. It takes an official edge."
+  inviteGuest(input: InviteGuestInput!): GuestLink! @route(is: "POST /calls/api/invites")
+}
+
+type Calls {
+  ready: Boolean!
+}
+
+input StartCallInput {
+  "The Matrix id of the room, which you are in."
+  room: String!
+  "Your own Matrix access token. The homeserver is asked with it who is in the room, and it is not kept."
+  token: String!
+  video: Boolean!
+}
+
+type StartedCall {
+  call: String!
+  "Whether this started it. The room was already in a call when not."
+  created: Boolean!
+}
+
+input DeclineCallInput {
+  call: String!
+}
+
+type DeclinedCall {
+  call: String!
+}
+
+input InviteGuestInput {
+  call: String!
+  "Your own number in the call."
+  pid: Int!
+}
+
+type GuestLink {
+  "The link, without the call's guest secret, which only the browsers know."
+  url: String!
+}

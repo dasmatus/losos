@@ -40,6 +40,30 @@ function startHomeserver(server: string, rooms: Record<string, string[]>) {
   });
 }
 
+/** What the SFU answered to one mutation: the HTTP status, or the refused
+ *  field's own, with the field's value or the refusal's word as `error`. */
+export interface Answered {
+  status: number;
+  body: { call?: string; created?: boolean; url?: string; error?: string };
+}
+
+/** Send one mutation to `api`, the address of a person's calls API. */
+export async function mutate(api: string, field: string, type: string, asks: string, input: object): Promise<Answered> {
+  const response = await fetch(`${api}/graphql`, {
+    method: 'POST', keepalive: false, // ffmpeg blocks this process until a kept connection has expired
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: `mutation($input: ${type}!) { ${field}(input: $input) { ${asks} } }`, variables: { input } }),
+  });
+  const answer = await response.json();
+  const [refused] = answer.errors ?? [];
+  if (refused !== undefined) return { status: refused.extensions.status, body: { error: refused.message } };
+  return { status: response.status, body: answer.data?.[field] ?? answer };
+}
+
+/** Start `room`'s call as the person whose Matrix token this is. */
+export const startCall = (api: string, input: { room: string; token: string; video: boolean }): Promise<Answered> =>
+  mutate(api, 'startCall', 'StartCallInput', 'call created', input);
+
 export async function startFront({
   bin: BIN,
   address: ADDRESS,
@@ -74,7 +98,8 @@ export async function startFront({
   );
   for (let i = 0; ; i++) {
     try {
-      if ((await fetch(`http://127.0.0.1:${sfuPort}/calls/api/health`)).ok) break;
+      const url = `http://127.0.0.1:${sfuPort}/calls/api/graphql?query=${encodeURIComponent('{ calls { ready } }')}`;
+      if ((await fetch(url, { headers: { 'Remote-User': 'anyone' } })).ok) break;
     } catch {}
     if (i > 100) throw new Error('losos-calls did not start');
     await new Promise((r) => setTimeout(r, 100));

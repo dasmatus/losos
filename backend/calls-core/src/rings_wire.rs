@@ -39,7 +39,7 @@ pub enum RingMsg {
     },
 }
 
-/// The body of `POST /calls/api/decline`.
+/// The input of `declineCall`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DeclineCall {

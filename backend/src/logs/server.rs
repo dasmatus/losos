@@ -1,8 +1,8 @@
 //! The log reader's HTTP side, on the Unix socket only nginx (its group)
 //! and root may open.
 //!
-//! * `GET /api/logs` and `/api/logs/download`: the lines as JSON and as a
-//!   file, for Settings › Logs (screens/settings/pane-logs.tsx). nginx asks
+//! * `/api/logs/graphql` ([`super::graph`]) and `GET /api/logs/download`:
+//!   the lines, and the same as a file, for Settings › Logs (screens/settings/pane-logs.tsx). nginx asks
 //!   LosOS Login first and passes the person on, as for the rest of /api/.
 //! * `GET /basic/settings/logs`, `…/download`, `POST …/key`: the same pane
 //!   for a browser without JavaScript, and a sign-in with the spare key of
@@ -22,6 +22,7 @@
 //! one). The headers are believed because only nginx and root can open the
 //! socket, and nginx sets them on every request it sends here.
 
+use super::graph::{Api, Graph};
 use super::lososd::{Answer, Lososd};
 use actix_web::http::header;
 use actix_web::{web, HttpRequest, HttpResponse};
@@ -64,6 +65,8 @@ pub struct Reader {
     pub ui_dir: Option<PathBuf>,
     /// The sidebar has Office (`losos.office.folder`).
     pub office: bool,
+    /// The GraphQL API's schema ([`Graph::schema`]).
+    pub graph: Api,
 }
 
 /// Who is asking.
@@ -246,7 +249,8 @@ fn no_store(mut b: actix_web::HttpResponseBuilder) -> actix_web::HttpResponseBui
 
 /// The routes, for an `App`.
 pub fn routes(cfg: &mut web::ServiceConfig) {
-    cfg.route("/api/logs", web::get().to(api_lines))
+    cfg.route("/api/logs/graphql", web::get().to(Graph::serve))
+        .route("/api/logs/graphql", web::post().to(Graph::serve))
         .route("/api/logs/download", web::get().to(api_download))
         .route(pane::PATH, web::get().to(page_view))
         .route(
@@ -259,10 +263,6 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
 }
 
 // ── The script page's API and lososd's problem reports ──────────────────
-
-async fn api_lines(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
-    answer(r, req, Logs::lines).await
-}
 
 async fn api_download(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
     answer(r, req, Logs::api_download).await
@@ -575,16 +575,16 @@ async fn page_key(r: web::Data<Reader>, req: HttpRequest, body: web::Bytes) -> H
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
-    use serde_json::{json, Value};
 
     use actix_web::{test, App};
     use std::os::unix::fs::PermissionsExt;
 
-    const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    pub(in crate::logs) const KEY: &str =
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-    fn reader(dir: &std::path::Path) -> web::Data<Reader> {
+    pub(in crate::logs) fn reader(dir: &std::path::Path) -> web::Data<Reader> {
         let token = dir.join("admin-token");
         std::fs::write(&token, format!("{KEY}\n")).unwrap();
         let bin = dir.join("journalctl");
@@ -614,6 +614,7 @@ mod tests {
             lososd: None,
             ui_dir: None,
             office: false,
+            graph: Graph::schema().unwrap(),
         })
     }
 
@@ -621,84 +622,6 @@ mod tests {
         ($r:expr) => {
             test::init_service(App::new().app_data($r.clone()).configure(routes)).await
         };
-    }
-
-    #[actix_web::test]
-    async fn the_api_wants_an_administrator() {
-        let dir = tempfile::tempdir().unwrap();
-        let r = reader(dir.path());
-        let app = app!(r);
-        let res =
-            test::call_service(&app, test::TestRequest::get().uri("/api/logs").to_request()).await;
-        assert_eq!(res.status(), 401);
-        let res = test::call_service(
-            &app,
-            test::TestRequest::get()
-                .uri("/api/logs")
-                .insert_header(("Remote-User", "guest"))
-                .insert_header(("Remote-Groups", "losos-viewers"))
-                .to_request(),
-        )
-        .await;
-        assert_eq!(res.status(), 403);
-        let res = test::call_service(
-            &app,
-            test::TestRequest::get()
-                .uri("/api/logs")
-                .insert_header(("Authorization", "Bearer wrong"))
-                .to_request(),
-        )
-        .await;
-        assert_eq!(res.status(), 401);
-    }
-
-    #[actix_web::test]
-    async fn lines_come_oldest_first_and_redacted() {
-        let dir = tempfile::tempdir().unwrap();
-        let r = reader(dir.path());
-        let app = app!(r);
-        let v: Value = test::call_and_read_body_json(
-            &app,
-            test::TestRequest::get()
-                .uri("/api/logs?unit=lososd&priority=5&span=hour")
-                .insert_header(("Remote-User", "matus"))
-                .insert_header(("Remote-Groups", "losos-owner,losos-admins"))
-                .to_request(),
-        )
-        .await;
-        assert_eq!(v["lines"][0]["message"], "starting");
-        assert_eq!(v["lines"][1]["message"], "token=[hidden] up");
-        assert_eq!(v["lines"][1]["pid"], 42);
-        assert_eq!(v["newer"], "s=1;i=2");
-        assert_eq!(v["sources"], json!(["lososd", "losos", "everything"]));
-        let args = std::fs::read_to_string(dir.path().join("args")).unwrap();
-        assert!(args.contains("--priority=5"), "{args}");
-        assert!(args.contains("--since=-1h"), "{args}");
-        assert!(args.contains("--unit=lososd.service"), "{args}");
-    }
-
-    #[actix_web::test]
-    async fn bad_filters_are_refused() {
-        let dir = tempfile::tempdir().unwrap();
-        let r = reader(dir.path());
-        let app = app!(r);
-        for uri in [
-            "/api/logs?unit=*",
-            "/api/logs?priority=9",
-            "/api/logs?span=year",
-            "/api/logs?before=--merge",
-            "/api/logs?limit=0",
-        ] {
-            let res = test::call_service(
-                &app,
-                test::TestRequest::get()
-                    .uri(uri)
-                    .insert_header(("Authorization", format!("Bearer {KEY}")))
-                    .to_request(),
-            )
-            .await;
-            assert_eq!(res.status(), 400, "{uri}");
-        }
     }
 
     #[actix_web::test]

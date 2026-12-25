@@ -5,7 +5,7 @@
 # behind LosOS Login, with or without a mesh or an edge) and
 # losos.calls.enable is on. Otherwise there
 # is no unit, no open port and no /calls/api/, and the chat page, which asks
-# /calls/api/health once, draws no call button.
+# /calls/api/graphql once, draws no call button.
 #
 # The SFU forwards frames it cannot read. Every frame is encrypted in the
 # sender's browser (admin-ui/app/src/calls/e2ee.ts) with keys the members
@@ -65,7 +65,7 @@ let
     "127.0.0.1:${toString chat.port}"
     # Podcast mode: a member's recording of the call, to an RTMP address.
     "--ffmpeg"
-    "${pkgs.ffmpeg-headless}/bin/ffmpeg"
+    "${import ../nix/calls-ffmpeg.nix { inherit pkgs; }}"
   ]
   ++ lib.optionals (tap != null) [
     "--tap"

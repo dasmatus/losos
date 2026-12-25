@@ -14,6 +14,7 @@ mod files;
 mod follow;
 mod keep;
 mod lending;
+mod log;
 mod plan;
 mod report;
 mod rows;

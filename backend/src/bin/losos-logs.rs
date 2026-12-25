@@ -3,6 +3,7 @@
 
 use actix_web::{web, App, HttpServer};
 use clap::Parser;
+use losos_ctl::logs::graph::Graph;
 use losos_ctl::logs::lososd::Lososd;
 use losos_ctl::logs::server::{routes, Reader, Spare, DEFAULT_UNIT};
 use losos_logs::{Catalogue, Journal, Logs};
@@ -59,6 +60,7 @@ fn main() -> anyhow::Result<()> {
         lososd: cli.lososd.map(Lososd::new),
         ui_dir: cli.ui,
         office: cli.office,
+        graph: Graph::schema()?,
     });
     let _ = std::fs::remove_file(&cli.socket);
     actix_web::rt::System::new().block_on(async move {

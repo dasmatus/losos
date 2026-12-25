@@ -11,6 +11,8 @@ import { getAi } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { useDoNotDisturb } from "@/lib/notification-center";
 import { KeylineIcon } from "@/lib/icon";
+import { inviteGuest, startCall } from "@/graph/sfu/calls";
+import { callsReady } from "@/calls/ready";
 import { Badge } from "@/components/ui/badge";
 import { CallSession, canEncrypt, type Member } from "@/calls/session";
 import type { WorkerStats } from "@/calls/e2ee-protocol";
@@ -206,25 +208,6 @@ async function openMedia(video: boolean): Promise<LocalMedia> {
 
 const socketUrl = (path: string): string => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`;
 
-/* The room's call, from the SFU: a new one, or the one already going on
- * there when someone else started first. The SFU asks the homeserver with
- * this person's own token who is in the room, and lets in only them. */
-async function createCall(room: Room, token: string, video: boolean): Promise<{ call: string; created: boolean }> {
-  const response = await fetch("/calls/api/calls", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ room: room.roomId, token, video }),
-  });
-  const body = (await response.json().catch(() => ({}))) as {
-    call?: string;
-    created?: boolean;
-    error?: string;
-  };
-  if (!response.ok || typeof body.call !== "string") throw new CallError(body.error ?? `HTTP ${response.status}`);
-  return { call: body.call, created: body.created === true };
-}
-
 /** The link in the start notice: this room in LosOS Chat, joining its call. */
 export const joinLink = (roomId: string, video: boolean): string =>
   `${location.origin}/chat/?join=${encodeURIComponent(roomId)}&call=${video ? "video" : "voice"}`;
@@ -285,12 +268,9 @@ export function CallsProvider({
 
   React.useEffect(() => {
     let live = true;
-    fetch("/calls/api/health", { credentials: "same-origin" })
-      // Without calls the path falls through to the admin page's own
-      // index.html, which answers 200, so only the SFU's "ok" counts.
-      .then(async (response) => {
-        const ok = response.ok && (await response.text()) === "ok";
-        if (live) setAvailable(ok && canEncrypt());
+    callsReady()
+      .then((ready) => {
+        if (live) setAvailable(ready && canEncrypt());
       })
       .catch(() => undefined);
     return () => {
@@ -414,7 +394,9 @@ export function CallsProvider({
   const start = React.useCallback(
     (room: Room, video: boolean) =>
       enter(room, video, async () => {
-        const { call, created } = await createCall(room, client.getAccessToken() ?? "", video);
+        const { call, created } = await startCall({
+          input: { room: room.roomId, token: client.getAccessToken() ?? "", video },
+        });
         if (created) {
           const who = room.getMember(me)?.name ?? me;
           void announceStart(client, room, call, video, t("calls.startNotice", { who, link: joinLink(room.roomId, video) })).catch(
@@ -875,17 +857,10 @@ function CallScreen({
     setAgentOpen(false);
     setInvite({ link: null });
     (async () => {
-      const response = await fetch("/calls/api/invites", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ call: active.call, pid: call.pid }),
-      });
-      const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (!response.ok || typeof body.url !== "string") throw new CallError(body.error ?? `HTTP ${response.status}`);
+      const { url } = await inviteGuest({ input: { call: active.call, pid: call.pid } });
       const secret = call.guestSecret ?? newSecret();
       await call.addGuestSecret(secret);
-      setInvite({ link: `${body.url}#${secret}` });
+      setInvite({ link: `${url}#${secret}` });
     })()
       .catch((error: unknown) => {
         setInvite(null);

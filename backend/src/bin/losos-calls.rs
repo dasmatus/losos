@@ -144,6 +144,7 @@ fn main() -> anyhow::Result<()> {
             })),
             _ => None,
         },
+        graph: server::graph::Caller::schema()?,
     };
     actix_web::rt::System::new().block_on(async move {
         let app = move || {

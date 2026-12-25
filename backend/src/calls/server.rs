@@ -4,23 +4,20 @@
 //! nginx can open, and names the person it signed in as `Remote-User`
 //! ([`super::person`]).
 //!
-//! * `POST /calls/api/calls` `{room, token, video}` → `{call, created}`: the
-//!   room's call, made when it has none (a room holds one call at a time),
-//!   for a person the homeserver says is in the room ([`super::rooms`]).
+//! * `/calls/api/graphql` ([`graph`]): starting a call, for a person the
+//!   homeserver says is in the room ([`super::rooms`]), saying no to one,
+//!   and guest links, made by the box's official edge ([`super::guests`]).
 //! * `GET /calls/api/ws`, a websocket speaking [`super::wire`].
 //! * `GET /calls/api/stream`, podcast mode's websocket ([`super::stream`]).
-//! * `POST /calls/api/invites` `{call, pid}` → `{url}`: a guest
-//!   link, made by the box's official edge ([`super::guests`]).
 //! * `GET /calls/api/rings`, a websocket that says which calls ring the
-//!   person ([`super::rings`]), and `POST /calls/api/decline` `{call}`.
+//!   person ([`super::rings`]).
 //! * `GET /calls/guest/ws`, a guest's websocket: no LosOS Login in front,
 //!   the invite is the way in. nginx serves it to the internet.
-//! * `GET /calls/api/health` → `ok`.
 
-use super::admit::{CallId, ParticipantId, Refusal, UserId};
+use super::admit::{ParticipantId, Refusal, UserId};
 use super::person::{remote_user, Resolve};
 use super::sfu::{Command, Who};
-use super::wire::{ClientMsg, CreateCall, ServerMsg};
+use super::wire::{ClientMsg, ServerMsg};
 use actix_web::{web, HttpRequest, HttpResponse};
 use actix_ws::{AggregatedMessage, Session};
 use std::fmt::Write as _;
@@ -28,9 +25,11 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
+pub mod graph;
 mod invite;
 mod join;
 mod rings;
+mod start;
 
 /// A signalling message carries one SDP; a few dozen m-lines fit easily.
 pub const MAX_MESSAGE: usize = 64 * 1024;
@@ -47,26 +46,21 @@ pub struct State {
     pub ffmpeg: Option<std::path::PathBuf>,
     /// The edge that makes guest links; none, and there are no guests.
     pub edge: Option<Arc<super::guests::Edge>>,
+    /// The GraphQL API's schema ([`graph::Caller::schema`]).
+    pub graph: losos_graph::Schema,
 }
 
 pub fn routes(cfg: &mut web::ServiceConfig) {
     cfg.service(
         web::scope("/calls/api")
-            .app_data(web::JsonConfig::default().limit(MAX_MESSAGE))
-            .route("/health", web::get().to(|| async { "ok" }))
-            .route("/calls", web::post().to(create))
+            .app_data(web::PayloadConfig::new(MAX_MESSAGE))
+            .route("/graphql", web::get().to(graph::Caller::serve))
+            .route("/graphql", web::post().to(graph::Caller::serve))
             .route("/ws", web::get().to(ws))
             .route("/stream", web::get().to(super::stream::ws))
-            .route("/invites", web::post().to(invite::Invites::make))
-            .route("/rings", web::get().to(rings::RingPages::open))
-            .route("/decline", web::post().to(rings::RingPages::decline)),
+            .route("/rings", web::get().to(rings::RingPages::open)),
     );
     cfg.service(web::scope("/calls/guest").route("/ws", web::get().to(guest_ws)));
-}
-
-fn refused(r: Refusal) -> HttpResponse {
-    HttpResponse::build(actix_web::http::StatusCode::from_u16(r.status()).unwrap_or_default())
-        .json(serde_json::json!({ "error": r.code() }))
 }
 
 /// 128 random bits as lowercase hex: a call id, or an invite.
@@ -78,63 +72,6 @@ fn random_hex() -> Option<String> {
         let _ = write!(out, "{x:02x}");
         out
     }))
-}
-
-fn new_call_id() -> Option<CallId> {
-    random_hex().map(CallId)
-}
-
-async fn create(
-    state: web::Data<State>,
-    req: HttpRequest,
-    body: web::Json<CreateCall>,
-) -> HttpResponse {
-    let body = body.into_inner();
-    let creator = match state.resolve.resolve(remote_user(&req)) {
-        Ok(u) => u,
-        Err(r) => return refused(r),
-    };
-    let Some(id) = new_call_id() else {
-        return HttpResponse::InternalServerError().finish();
-    };
-    // The room's members, as the homeserver names them to this person:
-    // someone signed in to the box but not in the room gets no call.
-    let (rooms, room, person, token) = (
-        state.rooms.clone(),
-        body.room.clone(),
-        creator.clone(),
-        body.token.clone(),
-    );
-    let invited = match web::block(move || rooms.joined(&room, &person, &token)).await {
-        Ok(Ok(members)) => members,
-        Ok(Err(r)) => return refused(r),
-        Err(_) => return refused(Refusal::HomeserverDown),
-    };
-    let (reply, answer) = oneshot::channel();
-    let cmd = Command::Create {
-        id: id.clone(),
-        creator: creator.clone(),
-        room: body.room.clone(),
-        invited,
-        video: body.video,
-        reply,
-    };
-    if state.commands.send(cmd).await.is_err() {
-        return HttpResponse::ServiceUnavailable().finish();
-    }
-    match answer.await {
-        Ok(Ok((call, created))) => {
-            if created {
-                tracing::info!("{creator} started call {}", call.0);
-                rings::RingPages::announce(&state, call.clone(), &creator, body);
-            } else {
-                tracing::info!("{creator} asked for call {}, which their room has", call.0);
-            }
-            HttpResponse::Ok().json(serde_json::json!({ "call": call.0, "created": created }))
-        }
-        Ok(Err(r)) => refused(r),
-        Err(_) => HttpResponse::ServiceUnavailable().finish(),
-    }
 }
 
 async fn ws(
