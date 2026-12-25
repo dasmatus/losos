@@ -1,7 +1,7 @@
 //! Where a synced folder and its record are.
 
 use std::collections::HashMap;
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
@@ -18,6 +18,18 @@ pub struct Folder {
     pub at: PathBuf,
     /// The record of it.
     pub state: PathBuf,
+}
+
+/// A folder held for this process alone, until this is dropped.
+#[derive(Debug)]
+pub struct Held(pub(super) File);
+
+impl Drop for Held {
+    /// Closing is not enough: a program another thread is starting has a copy
+    /// of the file until it runs, and the lock would last as long as that.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
 }
 
 impl Folder {
@@ -139,14 +151,19 @@ impl Folder {
     /// Hold the folder for this process alone, until the answer is dropped.
     ///
     /// # Errors
-    /// When another `losos sync` has it.
-    pub fn lock(&self) -> Result<File> {
+    /// When another `losos sync` has it, or the lock cannot be made.
+    pub fn lock(&self) -> Result<Held> {
         let refused =
             |error: std::io::Error| Problem::new("losos::sync::folder", error.to_string());
         fs::create_dir_all(&self.state).map_err(refused)?;
         let file = File::create(self.state.join("lock")).map_err(refused)?;
-        file.try_lock()
-            .map_err(|_| Problem::new("losos::sync::running", tr!("tui.sync.running")))?;
-        Ok(file)
+        match file.try_lock() {
+            Ok(()) => Ok(Held(file)),
+            Err(TryLockError::WouldBlock) => Err(Problem::new(
+                "losos::sync::running",
+                tr!("tui.sync.running"),
+            )),
+            Err(TryLockError::Error(error)) => Err(refused(error)),
+        }
     }
 }

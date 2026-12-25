@@ -154,7 +154,7 @@ impl HiveSwarm {
             } => (managers, token, as_manager, true),
         };
         if moved {
-            self.engine.swarm_leave()?;
+            self.engine.leave_mesh()?;
         }
         self.engine
             .swarm_join_token(&managers, &token, &advertise)?;

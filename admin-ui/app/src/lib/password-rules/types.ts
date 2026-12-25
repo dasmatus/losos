@@ -26,7 +26,7 @@ export type CheckKind = Check["kind"];
 
 export interface Rule {
   /** The administrator's own words for it, shown in place of ours. */
-  label?: string;
+  label?: string | null;
   check: Check;
 }
 

@@ -6,7 +6,7 @@ It is published twice from this one source:
 
 - at <https://losos.dasmat.us> by `.github/workflows/handbook.yml` on every
   push to `main`;
-- on every box at `http://<box>/handbook/`, built by `nix/packages.nix`
+- on every box at `http://<box>/handbook/`, built by `handbook/package.nix`
   (`losos-handbook`) and served by nginx (`modules/containers.nix`), so the
   manual is readable when only the local network is.
 

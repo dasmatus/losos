@@ -148,9 +148,9 @@ export function AppScreen() {
 /* The app's repository on LosOS Repos (backend/src/app_repo.rs): a link once
  * the box has made it. LosOS Repos is a screen of this shell at /git/,
  * so it routes in-app. */
-function RepoLink({ repo }: { repo: UserAppRepo | undefined }) {
+function RepoLink({ repo }: { repo: UserAppRepo | null | undefined }) {
   const t = useT();
-  if (repo?.name === undefined) return null;
+  if (repo?.name == null) return null;
   return (
     <Link
       to={`/repos/${repo.name}`}
@@ -166,14 +166,14 @@ function RepoLink({ repo }: { repo: UserAppRepo | undefined }) {
 
 /* Said only when the owner has something to do: a push the checks turned
  * down, or both sides changed. */
-function RepoNote({ repo }: { repo: UserAppRepo | undefined }) {
+function RepoNote({ repo }: { repo: UserAppRepo | null | undefined }) {
   const t = useT();
-  if (repo === undefined || (repo.state !== "refused" && repo.state !== "diverged")) return null;
+  if (repo == null || (repo.state !== "refused" && repo.state !== "diverged")) return null;
   return (
     <Alert variant="warn" role="status" data-testid="user-app-repo-note">
       <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertTitle>{t(repo.state === "refused" ? "userApps.repo.refused" : "userApps.repo.diverged")}</AlertTitle>
-      {repo.detail !== undefined && repo.detail !== "" && <AlertDescription>{repo.detail}</AlertDescription>}
+      {repo.detail != null && repo.detail !== "" && <AlertDescription>{repo.detail}</AlertDescription>}
     </Alert>
   );
 }
