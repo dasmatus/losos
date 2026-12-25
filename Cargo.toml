@@ -146,6 +146,7 @@ losos-lab-core = { opt-level = "z", strip = true }
 losos-mdx = { opt-level = "z", strip = true }
 losos-password-rules-core = { opt-level = "z", strip = true }
 losos-code-help-core = { opt-level = "z", strip = true }
+losos-yaml-help-core = { opt-level = "z" }
 losos-sheets-core = { opt-level = "z", strip = true }
 rhai = { opt-level = "z" }
 speedrun = { opt-level = 3, strip = true }

@@ -56,7 +56,10 @@ impl Document {
     /// Whether a list is wanted that the editor asked for by itself, after
     /// `trigger`: a space also stands between any two words, and a dash
     /// between two numbers.
-    fn wanted(offers: &Offers, trigger: Option<&str>) -> bool {
+    fn wanted(&self, at: usize, offers: &Offers, trigger: Option<&str>) -> bool {
+        if let Some(opens) = trigger.and_then(|typed| self.text.opens(at, typed)) {
+            return opens;
+        }
         let only = |sort| offers.offers().iter().all(|offer| offer.sort() == sort);
         match trigger {
             Some(" ") => only(Sort::Property),
@@ -73,7 +76,7 @@ impl Document {
         host: &impl Host,
     ) -> Value {
         let found = self.text.offers(at);
-        let Some(found) = found.filter(|found| Document::wanted(found, trigger)) else {
+        let Some(found) = found.filter(|found| self.wanted(at, found, trigger)) else {
             return json!([]);
         };
         let range = self.range(found.range());

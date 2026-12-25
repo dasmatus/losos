@@ -46,6 +46,10 @@ unter seinen Auslösern hat. Gib das Repository als `besitzer/name` an,
 einen Branch (den Standard-Branch, wenn du das Feld leer lässt), drücke
 **Workflows suchen** und wähle einen aus.
 
+[Dein eigener Editor](../reference/code-editors.md#in-your-own-editor) kann
+vorschlagen, was in einen Workflow passt, und markieren, was Mesh CI nicht
+ausführt.
+
 ![Ein bestandener Lauf: seine zwei Jobs, jeder mit der Box im Mesh, auf der er lief, und die Schritte eines Jobs mit Ausgabe und Dauer.](@site/docs/img/mesh-ci-run-de.png)
 
 ## Wo ein Job läuft \{#where-a-job-runs}

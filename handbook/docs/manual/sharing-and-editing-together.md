@@ -27,6 +27,10 @@ Click a text file in **Files**. The editor shows:
 - **Live** while your browser is connected to the box;
 - **Edited by** the last person who changed it, and when.
 
+A `.yml` or `.yaml` file has line numbers and colours, and the editor suggests
+what fits in a workflow, a Compose file and a cloud-init file
+([Help while you write code](../reference/code-editors.md)).
+
 The box saves the file a moment after anyone stops typing, so the
 desktop and phone apps see the change too. Each save is a version you can
 go back to. If an app changes the file while people have it open, the

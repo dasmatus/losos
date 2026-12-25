@@ -7,6 +7,7 @@ use losos_code_help_core::{Draft, Format, PageFile};
 use losos_editor_core::Language;
 use losos_lsp_core::Host;
 use losos_password_rules_core::Written;
+use losos_yaml_help_core::{Kind, YamlFile};
 
 use crate::i18n::{self, Arg, Locale};
 
@@ -50,6 +51,9 @@ impl Host for Languages {
             "js" | "mjs" => Format::JavaScript,
             "html" => Format::Html,
             "css" => Format::Css,
+            "yml" | "yaml" => return Box::new(YamlFile::new(Kind::of(uri, &text), text)),
+            // cloud-init's own name for its file.
+            _ if name == "user-data" => return Box::new(YamlFile::new(Kind::CloudInit, text)),
             _ => {
                 let now = u64::try_from(losos_access::now_secs()).unwrap_or_default();
                 return Box::new(Written::new(text, now));

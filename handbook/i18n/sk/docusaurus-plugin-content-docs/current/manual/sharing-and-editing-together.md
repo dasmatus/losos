@@ -27,6 +27,10 @@ V časti **Súbory** kliknite na textový súbor. Editor ukazuje:
 - **Naživo**, kým je váš prehliadač pripojený k zariadeniu;
 - kto súbor naposledy zmenil a kedy.
 
+Súbor `.yml` alebo `.yaml` má čísla riadkov a farby a editor navrhuje, čo
+patrí do workflowu, súboru Compose a súboru cloud-init
+([Pomoc pri písaní kódu](../reference/code-editors.md)).
+
 Súbor na zariadení sa uloží chvíľu potom, ako niekto prestane písať, takže
 zmenu vidia aj aplikácie pre počítač a telefón. Každé uloženie je verzia, ku
 ktorej sa môžete vrátiť. Ak súbor zmení aplikácia, kým ho majú ľudia

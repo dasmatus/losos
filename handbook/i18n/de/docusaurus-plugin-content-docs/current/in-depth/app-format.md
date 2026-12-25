@@ -21,6 +21,9 @@ keine andere Box. Dasselbe Format gilt für Apps aus zwei Quellen:
 Die Box installiert keine Helm-Charts mehr. Ein Chart, das eine ältere Box
 installiert hat, läuft weiter, bis du es entfernst.
 
+[Dein eigener Editor](../reference/code-editors.md#in-your-own-editor) kann die
+Schlüssel unten vorschlagen, während du die Datei schreibst.
+
 ## Die Datei
 
 ```yaml

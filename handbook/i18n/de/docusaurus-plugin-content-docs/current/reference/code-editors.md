@@ -8,7 +8,9 @@ slug: /reference/code-editors
 
 Die Editoren auf der Box arbeiten wie der in Visual Studio Code: für
 [Passwortregeln](password-rules.md), [Widgets](../manual/look-and-widgets.md#writing-a-widget),
-[deine Apps](../manual/apps.md#your-apps) und [die Seiten](../manual/pages.md).
+[deine Apps](../manual/apps.md#your-apps), [die Seiten](../manual/pages.md),
+das cloud-init einer [Maschine](../in-depth/virtual-machines.md) und
+[YAML-Dateien in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
 
 | Was du tust | Was er zeigt |
 | --- | --- |
@@ -31,6 +33,11 @@ Escape schließt die Liste.
 | Eine App | Die Komponenten und ihre Props, die Werte, die ein Prop annimmt, die Hooks, was `useCollection` liefert, die Messwerte und deine eigenen Namen |
 | Eine Seite | Die eigenen Blöcke der Seite am Anfang einer Zeile, die Komponenten nach `<` und die Werte ihrer Props |
 | Das Stylesheet der Seiten | Eigenschaften und die Farben der Box |
+| Ein Workflow für [Mesh CI](../manual/mesh-ci.md) | Die Schlüssel jeder Ebene und ihre Werte, die Actions, die Mesh CI hat, und was sie annehmen, die Jobs in `needs` sowie die Kontexte und Funktionen in `${{ }}` mit deinen eigenen Jobs, Schritten und Ausgaben |
+| Eine Compose-Datei | Die Schlüssel, die das [App-Format](../in-depth/app-format.md) liest, und die Dienste, Volumes, Netzwerke, Configs und Secrets der Datei |
+| cloud-init | Die Schlüssel einer `#cloud-config`-Datei und ihre Werte |
+
+In YAML wird auch ein Schlüssel markiert, den die Box ablehnt oder nicht liest.
 
 Gewöhnlicher Text auf einer Seite bekommt keine Vorschläge, Codebeispiele darin
 auch nicht.
@@ -52,6 +59,8 @@ Er richtet sich nach der Endung des Dateinamens:
 | `.html`, `.css`, `.js` | Die Dateien eines Widgets. Vorgeschlagen werden die Dateien daneben. |
 | `overview.mdx`, `settings.storage.mdx` | Die Seite mit diesem Namen |
 | `.rhai` | Passwortregeln |
+| `.yml`, `.yaml` | Ein Workflow in `.github/workflows/` oder mit `on:` und `jobs:`, eine Compose-Datei, wenn sie `compose.yaml` oder `docker-compose.yml` heißt oder `services:` hat, und cloud-init, wenn sie mit `#cloud-config` beginnt |
+| `user-data` | cloud-init |
 
 [Installiere den Client](../manual/terminal.md) und trage den Server im Editor
 ein. Tu das für den Ordner, in dem du schreibst, und nicht für jeden, denn der
@@ -64,7 +73,7 @@ Neovim, in `init.lua`. Der Server startet in Ordnern mit einer Datei namens
 vim.filetype.add({ extension = { rhai = "rhai", mdx = "markdown" } })
 vim.lsp.config("losos", {
   cmd = { "losos", "lsp" },
-  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css" },
+  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css", "yaml" },
   root_markers = { ".losos" },
   workspace_required = true,
 })
@@ -72,7 +81,7 @@ vim.lsp.enable("losos")
 ```
 
 Helix, in `.helix/languages.toml` im Ordner. Füge bei Bedarf einen Eintrag wie
-den für `jsx` auch für `html`, `css`, `javascript` oder `markdown` hinzu:
+den für `jsx` auch für `html`, `css`, `javascript`, `markdown` oder `yaml` hinzu:
 
 ```toml
 [language-server.losos]
@@ -107,9 +116,9 @@ füge dies in `.vscode/settings.json` im Ordner ein:
 
 Die Erweiterung bedient eine Sprache pro Ordner. `glspc.languageId` ist
 `javascriptreact` für eine App, `html`, `css` oder `javascript` für ein Widget,
-`markdown` für Seiten und `rust` für Passwortregeln, deren Syntax der von Rust
-ähnlich ist.
+`markdown` für Seiten, `yaml` für YAML-Dateien und `rust` für Passwortregeln,
+deren Syntax der von Rust ähnlich ist.
 
-Eine App ist auf der Box, sobald du sie pushst. Kopiere ein Widget, eine Seite
+Eine App oder ein Workflow ist auf der Box, sobald du sie pushst. Kopiere ein Widget, eine Seite
 oder die Passwortregeln in ihren Editor auf der Box: Der Server speichert dort
 nie etwas.

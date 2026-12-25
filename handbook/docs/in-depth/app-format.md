@@ -20,6 +20,9 @@ used for apps from two sources:
 The box no longer installs Helm charts. A chart an older box installed
 keeps running until it is removed.
 
+[Your own editor](../reference/code-editors.md#in-your-own-editor) can suggest
+the keys below while you write the file.
+
 ## The file
 
 ```yaml

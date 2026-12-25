@@ -41,6 +41,9 @@ and the job's outputs.
 triggers. Give the repository as `owner/name`, a branch (the default branch
 if you leave it empty), press **Find workflows** and pick one.
 
+[Your own editor](../reference/code-editors.md#in-your-own-editor) can suggest
+what fits in a workflow and mark what Mesh CI does not run.
+
 ![A run that passed: its two jobs, each with the box of the mesh it ran on, and the steps of one with their output and how long each took.](../img/mesh-ci-run.png)
 
 ## Where a job runs

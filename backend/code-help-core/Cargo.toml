@@ -18,13 +18,14 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 # The face the admin pages load.
-web = ["dep:wasm-bindgen"]
+web = ["dep:losos-yaml-help-core", "dep:wasm-bindgen"]
 
 [dependencies]
 losos-editor-core = { path = "../editor-core" }
 losos-fields = { path = "../fields" }
 losos-mdx = { workspace = true }
 losos-script-check-core = { path = "../script-check-core" }
+losos-yaml-help-core = { path = "../yaml-help-core", optional = true }
 serde_json = { workspace = true }
 wasm-bindgen = { version = "=0.2.127", optional = true }
 

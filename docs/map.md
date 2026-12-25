@@ -58,6 +58,7 @@ list in `ci.yml`.
 | `backend/editor-core` | what a code editor asks of a language and is told, `no_std` | `backend/{password-rules,code-help,lsp}-core`, `admin-ui/tui` |
 | `backend/script-check-core` | the mistakes in a mini-app or a widget's script, found with oxc, `no_std` | `backend`, `backend/code-help-core` |
 | `backend/code-help-core` | help while widgets, mini-apps and pages are written, `no_std` | `admin-ui/tui`, and the web UI as wasm |
+| `backend/yaml-help-core` | help while Mesh CI workflows, Compose files and cloud-init are written, `no_std` | `admin-ui/tui`, `backend/code-help-core` |
 | `backend/lsp-core` | the Language Server Protocol over those languages without its streams, `no_std` | `admin-ui/tui` |
 | `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend`, `edge/graph`, `edge/registrar` |
 | `backend/state-core` | the rules of a box's state, settings, options, disks, backups, mesh and configuration repository, `no_std` | `backend`, `backend/{edge,market,mesh}-core` |
