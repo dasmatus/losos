@@ -7,9 +7,9 @@ slug: /reference/api
 # API zariadenia
 
 Skript môže čítať a meniť to, čo ukazujú admin stránky. Zariadenie má na to
-jednu adresu, `/api/graphql`, a používa jazyk
-[GraphQL](https://graphql.org/learn/): vymenujete hodnoty, ktoré chcete, a práve
-tie dostanete ako JSON. Rovnako ako admin stránky odpovedá iba v lokálnej sieti.
+jednu adresu, `/api/graphql`, a používa [GraphQL](https://graphql.org/learn/):
+vymenujete hodnoty, ktoré chcete, a práve tie dostanete ako JSON. Tak ako admin
+stránky odpovedá iba v lokálnej sieti.
 
 ## Prihlásenie \{#sign-in}
 
@@ -25,9 +25,10 @@ Token posielajte v hlavičke `Authorization`. Fungujú dva druhy:
 Token z panela Prístupové tokeny tu nefunguje. Zariadenie ho prijme iba vo
 volaní podpísanom kľúčom GPG, ku ktorému token patrí.
 
-Príklady používajú certifikát zariadenia, aby `curl` spoznal, že hovorí s vaším
-zariadením. Raz ho stiahnite a skontrolujte jeho odtlačok podľa stránky
-[Varovanie o certifikáte](../troubleshooting/certificate-warning.md). Namiesto
+Príklady používajú certifikát zariadenia, aby `curl` mohol overiť, že je
+pripojený k vášmu zariadeniu. Raz ho stiahnite a skontrolujte jeho odtlačok
+podľa stránky [Varovanie o
+certifikáte](../troubleshooting/certificate-warning.md). Namiesto
 `mattbox.local` napíšte adresu, ktorú ste zadali príkazu `losos login`.
 
 ```sh

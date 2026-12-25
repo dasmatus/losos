@@ -9,12 +9,11 @@ Reset a preinštalovanie sú dve rôzne veci a robia sa z rôznych miest.
 
 ## Reset: vrátiť všetky nastavenia \{#reset-put-every-setting-back}
 
-**Nastavenia → Reset → Reset…** vráti všetky nastavenia do stavu, v akom
-zariadenie prišlo: názov, sieť, mesh, aplikácie. Vašich súborov, fotiek ani
-repozitárov sa nedotkne. Zariadenie sa znova zostaví a vráti sa pod
-pôvodným názvom, takže aj meno, na ktorom ho nájdete, sa zmení späť. IP
-adresa zostane rovnaká. Dialóg vypíše, čo zmizne a čo zostane, a stlačiť
-musíte ešte raz.
+**Nastavenia → Reset → Reset…** vráti všetky nastavenia do stavu, v akom boli
+po inštalácii: názov, sieť, mesh, aplikácie. Vaše súbory, fotky ani repozitáre
+nezmení. Zariadenie sa znova zostaví a má opäť pôvodný názov, takže aj meno, na
+ktorom ho nájdete, sa zmení späť. IP adresa zostane rovnaká. Dialóg vypíše, čo
+zmizne a čo zostane, a stlačiť musíte ešte raz.
 
 ![Dialóg resetu, ktorý vypisuje, čo sa vráti a čo zostane, s tlačidlom Ponechať moje nastavenia ako prvým.](@site/docs/img/settings-reset-dialog-sk.png)
 
@@ -25,9 +24,9 @@ Reset nezmení heslo vlastníka ani náhradný kľúč a znova neotvorí okno na
 prevzatie zariadenia.
 :::
 
-Ak chcete zmazať aj dáta, použite **Vymazať…** pod ním na tej istej
-obrazovke. [Záloha a vymazanie](./backup-and-erase) ho vysvetľuje spolu
-s tým, ako záloha potom všetko vráti.
+Ak chcete zmazať aj dáta, použite **Vymazať…** pod ním na tej istej obrazovke.
+[Záloha a vymazanie](./backup-and-erase) ho vysvetľuje spolu s tým, ako sa
+potom zo zálohy všetko obnoví.
 
 ## Preinštalovanie: zmazať a začať odznova \{#reinstall-wipe-and-start-over}
 

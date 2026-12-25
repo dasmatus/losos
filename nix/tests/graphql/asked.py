@@ -37,14 +37,14 @@ FOUND = {
 }
 # Nothing on this box answers these, so only the refusals are compared.
 REFUSED = {
-    "ciJobLog": ({"id": "1", "from": 0}, "Mesh CI needs an edge (nix/tests/mesh-ci.nix)"),
-    "ciRunRead": ({"id": "1"}, "Mesh CI needs an edge (nix/tests/mesh-ci.nix)"),
+    "marketJobLogs": ({"input": {"job": "job-1"}}, "a rented job needs an edge"),
+    "ciJobLog": ({"id": 1, "from": 0}, "Mesh CI needs an edge (nix/tests/mesh-ci.nix)"),
+    "ciRunRead": ({"id": 1}, "Mesh CI needs an edge (nix/tests/mesh-ci.nix)"),
     "ciWorkflows": (
         {"owner": "notshared", "repo": "garden"},
         "Mesh CI needs an edge (nix/tests/mesh-ci.nix)",
     ),
     "jobLogs": ({"id": "job-1"}, "a job needs a Docker Swarm (nix/tests/swarm-jobs.nix)"),
-    "marketJobLogs": ({"input": {"job": "job-1"}}, "a rented job needs an edge"),
     "sdsmmMessages": ({"kind": "contact", "id": 1}, "SDSMM is off, and needs SimpleX relays"),
 }
 

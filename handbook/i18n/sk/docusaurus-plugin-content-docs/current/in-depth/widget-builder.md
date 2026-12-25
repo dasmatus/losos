@@ -31,13 +31,13 @@ krokom:
    skôr než riadok, ktorý ho vytvára, skript, ktorý hľadá prvok, aký widget
    nemá, kód, ktorý sa nedá preložiť, alebo príklad z pokynov poslaný späť
    namiesto toho, o čo ste žiadali.
-3. **Vyskúšanie** (len aplikácie). Náhľad vo vašom prehliadači spustí
-   aplikáciu tak, ako by to urobil človek: vyplní každé pole, stlačí prvé
-   tlačidlo a pozrie sa, čo si aplikácia ponechala. Keď si nenechala nič a
-   má zoznam na výber, vyberie inú položku a stlačí znova. Zapíše si aj
-   všetko, čo aplikácia vyhodí pri štarte alebo po stlačení.
-4. **Oprava.** Keď kontrola alebo vyskúšanie niečo našli, zariadenie to
-   modelu povie slovami a model napíše celé dielo znova. Aplikácia dostane
+3. **Vyskúšanie** (len aplikácie). Náhľad vo vašom prehliadači spustí aplikáciu
+   a použije ju: vyplní každé pole, stlačí prvé tlačidlo a skontroluje, čo si
+   aplikácia uložila. Keď si neuložila nič a má zoznam na výber, vyberie inú
+   položku a stlačí znova. Zapíše si aj všetko, čo aplikácia vyhodí pri štarte
+   alebo po stlačení.
+4. **Oprava.** Keď kontrola alebo vyskúšanie niečo našli, zariadenie pošle
+   modelu slovný opis a model napíše celé dielo znova. Aplikácia dostane
    najviac tri opravy, widget jednu.
 
 Každý krok ukazuje, čo našiel. Tvorbu môžete zastaviť v ktoromkoľvek kroku.
@@ -50,12 +50,11 @@ a kroky uvedú, že aplikácia nebola vyskúšaná.
 
 ## Beží na zariadení {#it-runs-on-the-box}
 
-Model je jeden model zariadenia (`ai.model`): Qwen 3.5 0.8B pod 8 GiB
-pamäte a Qwen 3.5 2B od 8 GiB, ak vlastník nezvolí iný,
-od tímu Qwen v Alibaba Cloud, a poskytuje ho [Ollama](https://ollama.com)
-priamo na zariadení. Píše hneď, bez premýšľania vopred: druhým pohľadom sú
-kontroly zariadenia. To, čo
-napíšete, a widget či aplikácia, ktoré chcete upraviť, zariadenie nikdy
+Model je jeden model zariadenia (`ai.model`): Qwen 3.5 0.8B pod 8 GiB pamäte a
+Qwen 3.5 2B od 8 GiB, ak vlastník nezvolí iný, od tímu Qwen v Alibaba Cloud, a
+poskytuje ho [Ollama](https://ollama.com) priamo na zariadení. Píše hneď, s
+vypnutým režimom premýšľania: chyby namiesto toho hľadajú kontroly zariadenia.
+To, čo napíšete, a widget či aplikácia, ktoré chcete upraviť, zariadenie nikdy
 neopustia a tvorba nič nestojí.
 
 Zariadenie si model, asi 1,3 GB, stiahne raz, keď je po inštalácii prvýkrát
@@ -69,8 +68,8 @@ pamäte, dve jadrá procesora, žiadna grafická karta a popri tom bežia LosOS
 cloud a LosOS Repos. Väčší model by sa tam nezmestil alebo by písal jednu
 aplikáciu takmer hodinu.
 
-Malý model robí viac chýb a na to je cyklus. Väčšinu toho, čo pokazí,
-zachytí kontrola alebo vyskúšanie a opraví sa v ďalšom kole.
+Malý model robí viac chýb a na to je cyklus. Väčšinu toho, čo pokazí, nájde
+kontrola alebo vyskúšanie a opraví sa v ďalšom kole.
 
 Na zariadení, ktorému zostáva 8 GiB pamäte alebo viac, píše väčší model
 lepšie aplikácie hneď na prvý raz. V **Nastavenia, Pokročilé** nastavte
@@ -85,9 +84,9 @@ Starší alebo vyťaženejší procesor môže potrebovať dvakrát toľko. Kart
 
 :::tip[Žiadajte jednu vec]
 Model je malý. Najlepšie zvláda jednu jasnú vec: nákupný zoznam, poznámky,
-sledovanie návykov, hodiny, disk ako pruh. Vetou či dvoma povedzte, čo do
-nej patrí. Potom výsledok pred uložením vyskúšajte v náhľade. Keď niečo
-nesedí, vytvorte ho znova, požiadajte o úpravu alebo upravte kód ručne.
+sledovanie návykov, hodiny, disk ako pruh. Vetou či dvoma povedzte, čo do nej
+patrí. Potom výsledok pred uložením vyskúšajte v náhľade. Keď niečo nie je
+správne, vytvorte ho znova, požiadajte o úpravu alebo upravte kód ručne.
 :::
 
 ## Pamäť {#memory}

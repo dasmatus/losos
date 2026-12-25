@@ -95,6 +95,8 @@ ui.overrideAttrs (old: {
             ../../backend/graphql
             ../../backend/src/forge/graph/schema
             ../../backend/src/forum/graph
+            ../../backend/src/logs/logs.graphql
+            ../../backend/src/calls/calls.graphql
           ];
         }
       }";

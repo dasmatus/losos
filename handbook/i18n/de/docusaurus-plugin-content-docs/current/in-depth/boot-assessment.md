@@ -28,15 +28,15 @@ eingeschaltet in `modules/boot-assessment.nix`.
    ab, startet eine Generation, die noch auf Probe ist, neu, um ihren
    nächsten Versuch zu verbrauchen.
 4. Eine als gescheitert markierte Generation bekommt keine neuen Versuche,
-   sodass der Neubau desselben Baums in der nächsten Nacht keine Schleife
-   dreht. Eine andere Generation beginnt wieder mit drei.
+   sodass der Neubau desselben Baums in der nächsten Nacht nicht endlos
+   wiederholt wird. Eine andere Generation beginnt wieder mit drei.
 
 ## Was einen Start beendet
 
 | Fehler | Was passiert |
 | ------ | ------------ |
 | Kernel-Panic | `panic=10` startet nach zehn Sekunden neu. Der Versuch ist verbraucht. |
-| Die initrd hängt oder kann `/persist` nicht einhängen | Der Wächter in der initrd startet nach zehn Minuten neu. Zeit, in der eine Passwortabfrage offen ist, zählt nicht. |
+| Die initrd hängt oder kann `/persist` nicht einhängen | Der Watchdog in der initrd startet nach zehn Minuten neu. Zeit, in der eine Passwortabfrage offen ist, zählt nicht. |
 | Ein Dienst scheitert nach dem Start | Die Gesundheitsprüfung scheitert und startet neu, solange Versuche übrig sind. |
 | Stromausfall oder Reset während eines Starts | Der Versuch wurde vor dem Kernel verbraucht und zählt also. |
 | UEFI oder BIOS | Gleich. GRUB hält seinen Umgebungsblock auf der vfat-ESP, die er von beiden Firmwares aus beschreiben kann. |
@@ -55,8 +55,8 @@ startet sie nicht wieder.
 - `losos_failed`: eine Generation, der die Versuche ausgingen
 
 Die erste Generation einer neuen Installation hat nichts, wohin sie
-zurückkehren könnte, und wird daher nicht gezählt. Bei ihrem ersten
-gesunden Start wird sie die gute.
+zurückkehren könnte, und wird daher nicht gezählt. Sie wird die gute, sobald
+sie zum ersten Mal die Gesundheitsprüfung besteht.
 
 ## Boxen, die mit systemd-boot starteten
 
@@ -66,4 +66,4 @@ laufenden, weil die Kernel beider Bootloader zusammen nicht in die 500 MiB
 große ESP passen. Die laufende bleibt, bis GRUB die Box gestartet hat, dann
 verschwinden auch die übrigen Dateien von systemd-boot. GRUB wird außerdem
 nach `EFI/BOOT/BOOTX64.EFI` kopiert, sodass ihn auch eine Firmware findet,
-die ihre Booteinträge vergisst.
+die ihre Booteinträge verliert.

@@ -1,0 +1,23 @@
+{
+  "backend/machine-core/src/disk.rs": {
+    "open-field": 2
+  },
+  "backend/machine-core/src/fetch.rs": {
+    "open-field": 2
+  },
+  "backend/machine-core/src/program.rs": {
+    "open-field": 2
+  },
+  "backend/machine-core/src/qemu.rs": {
+    "open-field": 3
+  },
+  "backend/machine-core/src/room.rs": {
+    "open-field": 2
+  },
+  "backend/machine-core/src/seed.rs": {
+    "open-field": 2
+  },
+  "backend/machine-core/src/spec.rs": {
+    "open-field": 8
+  }
+}

@@ -12,8 +12,7 @@ mdx:
 Eine App für eine LosOS-Box ist eine Compose-Datei und die Dateien daneben.
 Die Box führt sie als Stack auf dem eigenen [Docker](docker.md) von
 `notshared` aus, ein Swarm-Dienst pro Dienst der Datei, und braucht dafür
-keine andere Box. Dasselbe Format dient zwei
-Quellen:
+keine andere Box. Dasselbe Format gilt für Apps aus zwei Quellen:
 
 - Apps, die ein Besitzer oder ein Programm in seinem Auftrag an die Box
   schickt,
@@ -56,8 +55,8 @@ volumes:
 
 Jeder Dienst läuft:
 
-- im eigenen Netz der Box (`network_mode: host`), daher sagen `ports` und
-  `expose` der Box nur, wo die App lauscht;
+- im eigenen Netz der Box (`network_mode: host`), daher geben `ports` und
+  `expose` nur an, wo die App lauscht;
 - als uid 1000 im Container und außerhalb als eine der Sub-IDs von
   `docker-notshared`, nie als `notshared` selbst. `notshared` kann den
   Datenordner der App öffnen und jede Datei lesen, die die App nicht für sich
@@ -75,12 +74,12 @@ Dienste warten nicht aufeinander: Swarm startet alle zugleich und startet
 einen neu, wenn er endet, deshalb hat `depends_on` keine Wirkung.
 `restart: "no"` ist für einen Dienst, der einmal läuft und dann endet.
 
-Dienste finden einander über ihren Namen: Jeder Dienstname zeigt auf
-`127.0.0.1`. Weil sie ein Netz teilen, müssen sie auf verschiedenen Ports
-lauschen, alle ab 1024, und auf keinem der Ports, die die Box für sich
-behält (ihr Webserver, ihre Admin-API auf 8082, LosOS Repos auf 3000,
-PostgreSQL auf 5432, Redis auf 6379, die Ports des Clusters, der
-Weiterleitungsbereich 30000 bis 30099).
+Dienste finden einander über ihren Namen: Jeder Dienstname wird zu `127.0.0.1`
+aufgelöst. Weil sie ein Netz teilen, müssen sie auf verschiedenen Ports
+lauschen, alle ab 1024, und auf keinem der Ports, die die Box für sich behält
+(ihr Webserver, ihre Admin-API auf 8082, LosOS Repos auf 3000, PostgreSQL auf
+5432, Redis auf 6379, die Ports des Clusters, der Weiterleitungsbereich 30000
+bis 30099).
 
 Volumes:
 
@@ -88,7 +87,7 @@ Volumes:
 |---|---|
 | `name:/path`, mit `name` unter `volumes:` | `/home/notshared/data/apps/<app>/<name>`, bleibt, wenn die App entfernt wird |
 | `./path:/path` | eine Datei oder ein Ordner, den die App mitbringt, schreibgeschützt |
-| `/path` allein | ein anonymes Volume im Speicher von Docker, verschwindet mit dem Container |
+| `/path` allein | ein anonymes Volume im Speicher von Docker, wird mit dem Container gelöscht |
 | `type: tmpfs` | Arbeitsspeicher |
 
 Aus `secrets:` und `configs:` mit einer `file:`, die die App mitbringt,
@@ -106,15 +105,15 @@ ein benanntes Volume mit Treiber oder mit `external`, einen Port unter 1024
 oder einen, den die Box behält, und einen Port, den eine andere App nutzt.
 
 Davor liest die Box jeden Schlüssel und Wert der Datei, in jeder Tiefe, und
-lehnt einen ab, der einen Weg zu einer Container-Engine nennt: einen Socket
-von Docker, Podman oder containerd (`docker.sock`, `/run/podman`,
+lehnt einen ab, der etwas nennt, das Zugang zu einer Container-Engine gibt:
+einen Socket von Docker, Podman oder containerd (`docker.sock`, `/run/podman`,
 `/run/containerd`), die Daemon-Ports 2375 und 2376, oder `DOCKER_HOST`,
 `CONTAINER_HOST` oder `PODMAN_HOST`. Ein Container, der eine erreicht, kann
 einen weiteren mit der ganzen Box eingehängt starten, also darf das keine App,
 auch nicht in einem Label oder einem Befehl.
 
-Sie lehnt auch Text ab, der über seinen eigenen Wert in den Listen
-hinausreichen könnte, aus denen die Box einen Stack liest: einen Zeilenumbruch oder ein
+Sie lehnt auch Text ab, der sich als mehr als sein eigener Wert in den Listen
+lesen ließe, aus denen die Box einen Stack liest: einen Zeilenumbruch oder ein
 anderes Steuerzeichen außer in einem Wort von `command`, einem Wort von
 `entrypoint` nach dem ersten und einem Wert von `environment`, ein `image`,
 das kein Image-Verweis ist, eine `platform`, die nicht `os/arch` ist, und ein
@@ -144,9 +143,9 @@ Einstellungen. Die App ist dann `failed` mit diesem Grund, und die alte
 Version läuft weiter.
 
 Eine Aktualisierung nutzt das Image, das die Box schon hat. Mit
-`pull_policy: always` wird es zuerst neu geholt, für ein Tag wie `latest`,
-das weiterwandert. Die Rückkehr startet immer das Image, das vorher lief,
-auch wenn sein Tag inzwischen ein anderes meint.
+`pull_policy: always` wird es zuerst neu geholt, für ein Tag wie `latest`, das
+später ein neueres Image bezeichnet. Die Rückkehr startet immer das Image, das
+vorher lief, auch wenn sein Tag inzwischen ein anderes bezeichnet.
 
 ## Eine installieren
 
@@ -204,13 +203,14 @@ losos.apps.builtin.board = {
 };
 ```
 
-Bei jedem Start formt `losos-builtin-board.service` sie wie eine
-installierte App und startet sie. Mit `path` liefert die Eingangstür sie
+Bei jedem Start bereitet `losos-builtin-board.service` sie vor wie eine
+installierte App und startet sie. Mit `path` liefert das nginx der Box sie
 dort aus, ohne das Präfix und nur ins lokale Netz, außer mit
-`lanOnly = false`; `locationConfig` fügt dieser Location nginx-Zeilen hinzu. Ihren Namen kann keine installierte App bekommen, und
-der Bereich **Store** kann sie nicht entfernen.
+`lanOnly = false`; `locationConfig` fügt dieser Location nginx-Zeilen hinzu.
+Ihren Namen kann keine installierte App bekommen, und der Bereich **Store**
+kann sie nicht entfernen.
 
-:::caution[Wer ruft an]
+:::caution[Wer eine Anfrage sendet]
 Eine App im Netz des Hosts lauscht auf einem Port, den jeder Prozess auf
 der Box erreicht, auch die anderen Apps. Sie darf einen Header, den nginx
 setzt, etwa wer angemeldet ist, nicht als Beweis nehmen. Ein Dienst, der
@@ -218,7 +218,7 @@ das braucht, läuft auf einem Unix-Socket, den nur nginx öffnen kann,
 außerhalb dieses Formats.
 :::
 
-## Wo es liegt
+## Wo es gespeichert ist
 
 | Was | Wo |
 |---|---|
@@ -231,19 +231,19 @@ außerhalb dieses Formats.
 | Die Unit, die sie ausführt | `losos-docker-notshared.service`: Docker startet seine Stacks von selbst wieder |
 | Das Protokoll der letzten Installation | `/var/lib/losos/apps/<app>/job.log` |
 
-Eine App von einer Box, die Apps noch auf Podman ausgeführt hat, zieht beim
-ersten Start der neuen Version einmal um, samt Daten und Port.
+Eine App von einer Box, die Apps noch auf Podman ausgeführt hat, wird beim
+ersten Start der neuen Version einmal verschoben, samt Daten und Port.
 
 Die Regeln stehen in `backend/src/compose.rs`, die Units in `modules/apps/`,
 und `losos-stack` in `modules/stacks.nix` schickt einen Stack an Docker und
-beobachtet ihn. `nix/tests/apps.nix` startet eine Box und führt darauf eine
-App jeder Art aus, `nix/tests/apps-update.nix` aktualisiert eine, macht eine
-kaputt und ändert ein Passwort.
+prüft, ob er läuft. `nix/tests/apps.nix` startet eine Box und führt darauf
+eine App jeder Art aus, `nix/tests/apps-update.nix` aktualisiert eine, macht
+eine kaputt und ändert ein Passwort.
 
-Das App-Repository ist von der Konfiguration der Box in `/etc/nixos`
-getrennt und gehört `notshared`, damit die Geschichte dessen, was der
-Besitzer ausgeführt hat, auf seiner Seite der Box bleibt. Ein Chart liegt
-dort als die Compose-Datei, die die Box daraus gemacht hat. Die eigenen Apps
-der Box sind nicht darin: Sie gehören zur Konfiguration. Die Dateien einer
-App können ihre Passwörter enthalten, deshalb kann niemand außer
+Das App-Repository ist von der Konfiguration der Box in `/etc/nixos` getrennt
+und gehört `notshared`, damit die Geschichte dessen, was der Besitzer
+ausgeführt hat, in seinem Konto liegt und nicht in der Konfiguration der Box.
+Ein Chart liegt dort als die Compose-Datei, die die Box daraus gemacht hat.
+Die eigenen Apps der Box sind nicht darin: Sie gehören zur Konfiguration. Die
+Dateien einer App können ihre Passwörter enthalten, deshalb kann niemand außer
 `notshared` (und root) das Repository lesen.

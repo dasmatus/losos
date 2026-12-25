@@ -40,22 +40,22 @@ Für einen einzelnen Dienst dasselbe als Mount:
 | `size` | Die Größe des Volumes, von `64M` bis `4T`. Sie bleibt, wie sie angelegt wurde. | `10G` |
 | `copies` | Auf wie vielen Boxen es liegt, von 1 bis 5. | `3` |
 
-Ein Name meint auf jeder Box dasselbe Volume, solange es dasselbe
-Docker-Konto ist. Die Apps des Besitzers und die Dienste des Mesh können
-beide ein Volume `db` haben, und keines sieht das andere. Die erste Kopie liegt auf der
-Box, die das Volume anlegt, die anderen auf den gekoppelten Boxen, die ihren
-Speicher teilen und am meisten Platz haben. Jede davon muss mit allen anderen
-gekoppelt sein. Gibt es zu wenige solche Boxen, zeigt Docker den Grund und
-legt kein Volume an. Platz wird erst mit den geschriebenen Daten belegt,
+Ein Name meint auf jeder Box dasselbe Volume, solange es dasselbe Docker-Konto
+ist. Die Apps des Besitzers und die Dienste des Mesh können beide ein Volume
+`db` haben, und keine kann das der anderen benutzen. Die erste Kopie liegt auf
+der Box, die das Volume anlegt, die anderen auf den gekoppelten Boxen, die
+ihren Speicher teilen und am meisten Platz haben. Jede davon muss mit allen
+anderen gekoppelt sein. Gibt es zu wenige solche Boxen, zeigt Docker den Grund
+und legt kein Volume an. Platz wird erst mit den geschriebenen Daten belegt,
 nicht am Anfang.
 
 Eine gekoppelte Box, die aus ist, kann ein Volume mit dem gewünschten Namen
-halten, und ein leeres neues darf nicht an seine Stelle treten. Ein neues
-Volume braucht deshalb mehr Kopien (`copies`), als gekoppelte Boxen nicht
-antworten. Sonst nennt Docker diese Boxen: Schalten Sie sie ein, entkoppeln
-Sie sie oder verlangen Sie mehr Kopien.
+halten, und ein leeres neues darf es nicht ersetzen. Ein neues Volume braucht
+deshalb mehr Kopien (`copies`), als gekoppelte Boxen nicht antworten. Sonst
+nennt Docker diese Boxen: Schalten Sie sie ein, entkoppeln Sie sie oder
+verlangen Sie mehr Kopien.
 
-## Was eine ausgeschaltete Box kostet
+## Was passiert, wenn eine Box aus ist
 
 Ein Schreibvorgang, den eine App auf die Platte erzwungen hat (`fsync`),
 liegt auf der Mehrheit der Kopien, bevor die App weiterläuft.
@@ -69,15 +69,14 @@ liegt auf der Mehrheit der Kopien, bevor die App weiterläuft.
 Immer nur eine Box hängt ein Volume ein. Mehrere Container auf dieser Box
 können es gemeinsam nutzen. Verliert die Box den Strom, startet der Swarm den
 Dienst anderswo, und die neue Box übernimmt das Volume, sobald die alte rund
-30 Sekunden still war. Alles vorher Erzwungene ist da. Was eine App
-geschrieben und nie erzwungen hat, kann verloren gehen, wie bei jedem
-Computer, der den Strom verliert.
+30 Sekunden nicht geantwortet hat. Alles vorher Erzwungene ist da. Was eine
+App geschrieben und nie erzwungen hat, kann verloren gehen.
 
 Solange zu wenige Kopien erreichbar sind, wartet ein erzwungener
 Schreibvorgang und die App mit ihm. Er läuft von selbst weiter, wenn genug
-Boxen zurück sind. Eine Box, die aus war, holt die verpassten Blöcke nach,
-während der Dienst weiterläuft. Eine Box, die zurückkommt und glaubt, das
-Volume noch zu haben, kann nichts ändern: Die anderen Kopien lehnen ihre
+Boxen zurück sind. Eine Box, die aus war, kopiert die verpassten Blöcke,
+während der Dienst weiterläuft. Eine Box, die zurückkommt und das Volume noch
+eingehängt hat, kann nichts ändern: Die anderen Kopien lehnen ihre
 Schreibvorgänge ab.
 
 `docker volume inspect` zeigt die Größe, die Boxen und auf der Box, die es
@@ -97,21 +96,21 @@ dort, wenn auch diese Box eine Kopie hat.
 
 ![Gemeinsamer Speicher auf der Seite Speicher: die Summe von drei Boxen als ein Balken, Platz für neue Daten in 3 Kopien, eine Zeile je Box und ein Volume mit 3 von 3 Kopien.](@site/docs/img/mesh-storage-de.png)
 
-**Platz für neue Daten** ist kleiner als der freie Platz aller Boxen
-zusammen, weil alle Daten auf mehreren Boxen liegen. Bei drei Kopien auf drei
-Boxen entscheidet die Box mit dem wenigsten freien Platz. Antwortet eine der
-drei nicht, gibt es keinen Platz, bis sie zurück ist: Ein neues Volume bekäme
-seine drei Kopien nicht. Volumes, die schon drei
-Kopien haben, arbeiten weiter. Von zwei Boxen, die nicht miteinander gekoppelt
-sind, bringt nur die mit mehr freiem Platz etwas dazu, weil ein Volume nicht
-auf beiden liegen kann. Ein neues Volume hat immer eine Kopie auf der Box, auf
-der es angelegt wird, auch wenn sie ihren Speicher nicht teilt.
+**Platz für neue Daten** ist kleiner als der freie Platz aller Boxen zusammen,
+weil alle Daten auf mehreren Boxen liegen. Bei drei Kopien auf drei Boxen ist
+der freie Platz der Box, die am wenigsten davon hat, die Grenze. Antwortet
+eine der drei nicht, gibt es keinen Platz, bis sie zurück ist: Ein neues
+Volume bekäme seine drei Kopien nicht. Volumes, die schon drei Kopien haben,
+arbeiten weiter. Von zwei Boxen, die nicht miteinander gekoppelt sind, bringt
+nur die mit mehr freiem Platz etwas dazu, weil ein Volume nicht auf beiden
+liegen kann. Ein neues Volume hat immer eine Kopie auf der Box, auf der es
+angelegt wird, auch wenn sie ihren Speicher nicht teilt.
 
 Ein Volume zeigt, wie viele seiner Kopien alles haben, was gespeichert wurde.
-Wer die Box verwaltet, liest dieselben Zahlen im Feld `hiveStorage` der
+Administratoren lesen dieselben Zahlen im Feld `hiveStorage` der
 [API der Box](../reference/api.md). Jede Box zählt die Boxen, mit denen sie
-gekoppelt ist. Alle antworten also gleich, wenn jede mit allen anderen gekoppelt ist
-und ihren Speicher teilt.
+gekoppelt ist. Alle antworten also gleich, wenn jede mit allen anderen
+gekoppelt ist und ihren Speicher teilt.
 
 ## Einen Dienst aktualisieren
 
@@ -128,15 +127,16 @@ nachdem sie zurück ist.
 
 ## Wer es lesen kann
 
-Die Kopien reisen über die versiegelten Verbindungen von Hivemind und liegen
-auf der verschlüsselten Platte jeder Box. Vor den Boxen, die sie halten, sind
-sie nicht versiegelt: Eine gekoppelte Box, die ihren Speicher teilt, kann die
-Volumes lesen, die sie hält, und eine gekoppelte Box kann die Blöcke jedes
-Volumes anfordern. Bei den Dateien der Personen in einem Hive ist das anders.
-Koppeln Sie nur Boxen, deren Besitzern Sie die Daten der Dienste anvertrauen.
+Die Kopien werden über die versiegelten Verbindungen von Hivemind gesendet und
+liegen auf der verschlüsselten Platte jeder Box. Vor den Boxen, die sie
+halten, sind sie nicht versiegelt: Eine gekoppelte Box, die ihren Speicher
+teilt, kann die Volumes lesen, die sie hält, und eine gekoppelte Box kann die
+Blöcke jedes Volumes anfordern. Bei den Dateien der Personen in einem Hive ist
+das anders. Koppeln Sie nur Boxen, deren Besitzern Sie die Daten der Dienste
+anvertrauen.
 
 Auf einer Box liegt ein eingehängtes Volume in einem Ordner, den nur der
-Docker seines eigenen Kontos betreten darf.
+Docker seines eigenen Kontos öffnen darf.
 
 ## Wie es funktioniert
 
@@ -148,21 +148,21 @@ demselben LAN-Port und über dieselben Verbindungen wie der Rest von Hivemind.
 Docker. Ein eingehängtes Volume reicht er dem Kernel der Box über einen
 Unix-Socket (NBD) als Platte mit dem Dateisystem ext4. Erzwingt das
 Dateisystem ein Schreiben, gehen alle seit dem letzten Mal geschriebenen
-Blöcke an jede Kopie, als ein Schritt von einer Version zur nächsten. Eine
-Kopie nimmt den Schritt ganz oder gar nicht, und nur, wenn sie auf der
-Version davor steht.
+Blöcke an jede Kopie, als eine Aktualisierung von einer Version zur nächsten.
+Eine Kopie übernimmt sie ganz oder gar nicht, und nur, wenn sie die Version
+davor hat.
 
-Zum Einhängen bittet eine Box die Kopien um das Versprechen, keinen älteren
-Schreiber mehr anzunehmen, und braucht es von der Mehrheit. Zwei Mehrheiten
-haben immer eine Box gemeinsam, also hat eine dieser Kopien den letzten
-erzwungenen Schreibvorgang. Der neue Schreiber bringt eine Mehrheit auf diese
-Version, bevor sich das Volume öffnet.
+Zum Einhängen fordert eine Box die Kopien auf, ab jetzt jeden älteren
+Schreiber abzulehnen, und braucht die Bestätigung der Mehrheit. Zwei
+Mehrheiten haben immer eine Box gemeinsam, also hat eine dieser Kopien den
+letzten erzwungenen Schreibvorgang. Der neue Schreiber aktualisiert eine
+Mehrheit auf diese Version, bevor sich das Volume öffnet.
 
 `nix/tests/swarm-volumes.nix` startet drei Boxen und einen Dienst, der auf
-einem solchen Volume zählt. Die Box, auf der er läuft, verliert den Strom,
-und der Dienst zählt auf einer anderen Box von derselben Zahl weiter. Die
-erste Box kommt zurück und holt auf, dann verliert die zweite den Strom, und
-die erste macht weiter.
+einem solchen Volume einen Zähler führt. Die Box, auf der er läuft, verliert
+den Strom, und der Dienst zählt auf einer anderen Box von derselben Zahl
+weiter. Die erste Box kommt zurück und kopiert die verpassten Blöcke, dann
+verliert die zweite den Strom, und der Dienst läuft auf der ersten weiter.
 
 Zum Zusehen: `nix run github:dasmatus/losos#losos-demo` auf einem
 Linux-Computer mit Nix. Das startet drei Boxen, speichert Dateien über eine
@@ -173,8 +173,8 @@ beschreibt, wie sie ohne Netz läuft.
 
 ## Grenzen
 
-- Die Boxen und die Größe stehen beim Anlegen fest. Verlässt eine Box das
-  Mesh für immer, zieht ihre Kopie nicht um.
+- Die Boxen und die Größe stehen beim Anlegen fest. Verlässt eine Box das Mesh
+  für immer, wird ihre Kopie nicht verschoben.
 - Ein erzwungener Schreibvorgang wartet auf das Netz. Eine Datenbank auf
   einem solchen Volume ist langsamer als auf der eigenen Platte der Box.
 - Alle Kopien liegen auf Boxen, die einander in einem LAN erreichen.

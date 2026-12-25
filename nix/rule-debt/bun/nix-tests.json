@@ -1,0 +1,89 @@
+{
+  "nix/tests/admin-ui.nix": {
+    "em-dash": 6
+  },
+  "nix/tests/admin-vm.nix": {
+    "em-dash": 4
+  },
+  "nix/tests/binance-onramp.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/box-wallet-name.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/edge-clusters.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/edge-dns.nix": {
+    "em-dash": 2
+  },
+  "nix/tests/edge-failover.nix": {
+    "em-dash": 4
+  },
+  "nix/tests/edge-federation.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/edge-lan.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/edge-manage.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/edge-passthrough.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/edge-statistics.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/edge-vm.nix": {
+    "em-dash": 12
+  },
+  "nix/tests/front-vhost.nix": {
+    "em-dash": 11
+  },
+  "nix/tests/hardening.nix": {
+    "em-dash": 16
+  },
+  "nix/tests/hardening/opt-ins.py": {
+    "em-dash": 2
+  },
+  "nix/tests/impermanence.nix": {
+    "em-dash": 10
+  },
+  "nix/tests/install.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/installer-edge.nix": {
+    "em-dash": 2
+  },
+  "nix/tests/invariants.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/kindashared.nix": {
+    "em-dash": 3
+  },
+  "nix/tests/mdns-discovery.nix": {
+    "em-dash": 2
+  },
+  "nix/tests/mesh-storage.nix": {
+    "em-dash": 1
+  },
+  "nix/tests/office-embeds-shots.ts": {
+    "open-field": 2
+  },
+  "nix/tests/resize.nix": {
+    "em-dash": 8
+  },
+  "nix/tests/secure-boot.nix": {
+    "em-dash": 2
+  },
+  "nix/tests/setup-desktop-camera.ts": {
+    "open-field": 1
+  },
+  "nix/tests/setup.nix": {
+    "em-dash": 13
+  },
+  "nix/tests/tpm.nix": {
+    "em-dash": 4
+  }
+}

@@ -93,6 +93,17 @@ test("a sheets-core bump (tear's manifest) turns tear on", async () => {
   expect(out.tear).toBe("true");
 });
 
+test("the graph crates reach what is built with them", async () => {
+  for (const file of ["edge/graph/graphql/box.graphql", "backend/graph/src/lib.rs"]) {
+    const out = await runCiChanges([file]);
+    for (const lane of ["rust", "ctl", "ui", "solana", "evm"]) expect(out[lane]).toBe("true");
+    expect(out.tui).toBe("false");
+    const pr = await runCiChanges([file], ["--pr"]);
+    expect(pr.rust).toBe("true");
+    expect(pr.ui).toBe("false");
+  }
+});
+
 test("backend/Cargo.toml with --pr turns ctl on", async () => {
   const pr = await runCiChanges(["backend/Cargo.toml"], ["--pr"]);
   expect(pr.ctl).toBe("true");

@@ -35,6 +35,13 @@ erzeugt einen neuen, und der alte gilt nicht mehr.
 Die Seite antwortet unter der Adresse der Edge im lokalen Netz, unter der
 die Boxen sie finden, zum Beispiel `http://<edge>.local:8443/manage/`.
 
+Skripte können über GraphQL unter `POST /manage/api/graphql` die Liste der
+Boxen, die Statistik und die eigenen Einstellungen der Edge lesen, mit dem
+Verwaltungsschlüssel als Bearer-Token. Sie können dort auch den Uplink und den
+Cluster setzen, eine Box vergessen und einen Entwurf der Einstellungen
+erstellen. Änderungen in einer Box und die signierte Einstellungsdatei laufen
+weiterhin über die JSON-Routen, die auch die Seite aufruft.
+
 ## Anmelden
 
 Die Seite fragt nach dem Verwaltungsschlüssel und prüft ihn bei der Edge,
@@ -49,9 +56,8 @@ gewechselt. Sagt sie, sie verwalte keine Boxen, ist
 
 ![Die Liste der Boxen auf der Edge: zwei hier verwaltet, eine, deren Besitzer die Verwaltung nicht eingeschaltet hat.](@site/docs/img/edge-manage-boxes-de.png)
 
-**Boxen** listet jede Box, die die Edge weiterleitet, mit ihrem Namen und
-wann die Edge zuletzt von ihr gehört hat. Die Liste lädt alle 10 Sekunden
-neu.
+**Boxen** listet jede Box, die die Edge weiterleitet, mit ihrem Namen und der
+Zeit ihres letzten Heartbeats. Die Liste lädt alle 10 Sekunden neu.
 
 - **Hier verwaltet** heißt, der Besitzer der Box hat auf ihrer Mesh-Seite
   **Den Firmen-Edge diese Box verwalten lassen** eingeschaltet. **Verwalten**
@@ -62,22 +68,22 @@ neu.
 
 Eine Box sagt bei jedem Heartbeat, ob ihr Besitzer es erlaubt, also zeigt
 sich eine Änderung auf der Box hier innerhalb eines Heartbeats. Eine Box,
-die keine Heartbeats mehr schickt, fällt aus der Liste.
+die keine Heartbeats mehr schickt, wird aus der Liste entfernt.
 
 ## Edge-Einstellungen
 
-Auf einem [Edge-Gateway-Rechner](edge-federation.md) hält
-**Edge-Einstellungen** die eigenen Entscheidungen der Edge. Solange das Gateway
-nicht in Besitz genommen ist, nimm es zuerst mit einer vom Besitzer
-signierten Einstellungsdatei in Besitz.
+Auf einem [Edge-Gateway-Rechner](edge-federation.md) enthält
+**Edge-Einstellungen** die Einstellungen der Edge selbst. Solange das Gateway
+nicht in Besitz genommen ist, nimm es zuerst mit einer vom Besitzer signierten
+Einstellungsdatei in Besitz.
 
 Jedes Feld darf leer bleiben; ein leeres Feld behält den Wert des
 veröffentlichten Images. Felder, die in den aktuellen vom Besitzer
 signierten Einstellungen schon stehen, sind ausgefüllt, und jedes Feld zeigt
 die Vorgabe aus dem Image.
 
-- **Stille Box nach (Sekunden) entfernen**: wie lange eine Box schweigen
-  darf, bevor ihre Routen verschwinden.
+- **Stille Box nach (Sekunden) entfernen**: wie lange eine Box keinen
+  Heartbeat senden darf, bevor ihre Routen entfernt werden.
 - **Routen alle (Sekunden) neu prüfen**: wie oft die Edge ihre Routen neu
   prüft.
 - **Markt**: wo das veröffentlichte Image den Markt betreibt. Marktgebühr in
@@ -152,9 +158,9 @@ Box anwendet. Die Leiste zeigt den Neubau, bis er fertig ist.
 
 Jeder Aufruf der Seite geht durch den eigenen Tunnel der Box zur Box, und
 die Box entscheidet. Sie antwortet nur, wenn der Aufruf das Tunnel-Token der
-Box trägt und der Schalter des Besitzers genau diese Edge nennt. Dann lässt
-sie die Edge an die App-Einstellungen, an die KI-Schalter und an das, was
-jede angemeldete Seite liest, an nichts sonst.
+Box enthält und der Schalter des Besitzers genau diese Edge nennt. Dann lässt
+sie die Edge an die App-Einstellungen, an die KI-Schalter und an das, was jede
+angemeldete Seite liest, an nichts sonst.
 
 Die Edge kann deshalb nicht:
 
@@ -166,10 +172,10 @@ Die Edge kann deshalb nicht:
 - den Schalter einschalten oder ihn an lassen, wenn der Besitzer ihn
   ausschaltet.
 
-Eine veränderte Seite auf der Edge kommt nicht weiter, weil die Box jeden
-Aufruf selbst prüft. Der Schalter gehört zu der Edge, die die Box nutzte,
-als der Besitzer ihn einschaltete. Wechselt die Box später zu einer anderen
-Edge, erbt diese ihn nicht. Schaltet der Besitzer den Schalter aus, lehnt
-die Box den nächsten Aufruf der Edge ab und erscheint nach ihrem nächsten
-Heartbeat als **Nicht eingeschaltet**. Eine in dem Moment offene Seite der
-Box meldet, dass die Box die Edge abgelehnt hat.
+Eine veränderte Seite auf der Edge bekommt nicht mehr Zugriff, weil die Box
+jeden Aufruf selbst prüft. Der Schalter gehört zu der Edge, die die Box
+nutzte, als der Besitzer ihn einschaltete. Wechselt die Box später zu einer
+anderen Edge, gilt er für diese nicht. Schaltet der Besitzer den Schalter aus,
+lehnt die Box den nächsten Aufruf der Edge ab und erscheint nach ihrem
+nächsten Heartbeat als **Nicht eingeschaltet**. Eine in dem Moment offene
+Seite der Box meldet, dass die Box die Edge abgelehnt hat.

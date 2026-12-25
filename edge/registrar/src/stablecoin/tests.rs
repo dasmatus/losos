@@ -1,4 +1,5 @@
 use super::*;
+use k256::ecdsa::SigningKey;
 
 fn key() -> [u8; 32] {
     let mut secret = [0u8; 32];
@@ -109,7 +110,7 @@ fn the_wallet_can_send_and_wait_through_the_relay() {
 fn a_payout_signature_recovers_the_signing_address() {
     let address = address_of_key();
     let message = payout_message(BASE_SEPOLIA, &address);
-    let signature = sign_personal(&key(), message.as_bytes());
+    let signature = testing::sign_personal(&key(), message.as_bytes());
     assert_eq!(
         recover_address(message.as_bytes(), &signature).as_deref(),
         Some(address.as_str())

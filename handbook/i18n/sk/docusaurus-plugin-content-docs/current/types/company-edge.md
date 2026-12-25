@@ -30,16 +30,17 @@ počítač v LAN a zariadenia ho nájdu samy.
 - **Žiadny trh, ak nejde o overenú bránu.** Firemný edge zvyčajne neukazuje
   pas brány, takže ho každé zariadenie považuje za neoficiálny. Kontrolu
   vysvetľuje časť [oficiálny alebo nie](official-edge#official-or-not). Jeho
-  riadok na paneli Mesh nesie výstražný znak a panel Trh hlási „Okrajový
+  riadok na paneli Mesh má výstražný znak a panel Trh hlási „Okrajový
   proxy server, ktorý toto zariadenie našlo, neprešiel overením edge brány.
   Zdieľanie úložiska cez neho funguje; obchodovanie vyžaduje dostupnú
   overenú edge bránu LosOS.“ Vlastné zariadenia firmy si medzi sebou zdieľajú
-  úložisko aj výpočtový výkon zadarmo, o čo tu ide. Firma, ktorá chce trh
-  cez vlastný edge, na ňom spustí zverejnený obraz brány na počítači s TPM a
-  podpíše preň pas; potom platí podiel LosOS ako každá iná brána.
+  úložisko aj výpočtový výkon zadarmo a na to toto nasadenie slúži. Firma,
+  ktorá chce trh cez vlastný edge, na ňom spustí zverejnený obraz brány na
+  počítači s TPM a podpíše preň pas; potom platí podiel LosOS ako každá iná
+  brána.
 - **Kľúče drží firma.** Pár kľúčov tunela, token klastra a zoznam povolených
-  zariadení sú na firemnom edge. Nič z dát ani prevádzky firmy sa projektu
-  LosOS nedotkne.
+  zariadení sú na firemnom edge. Žiadne dáta ani prevádzka firmy nejdú do
+  projektu LosOS.
 - **Aktualizácie stále prichádzajú z projektu.** Firma môže namiesto toho
   nasmerovať svoje zariadenia na fork, pretože zdroj aktualizácií je
   nastavenie.
@@ -53,7 +54,7 @@ bežať riadiaca vrstva mesh a či sa má edge ohlasovať v LAN. Postup pre
 prevádzkovateľa je v kapitolách [Edge gateway](/in-depth/master-proxy.md)
 a [Mesh](/in-depth/mesh.md). Repozitár obsahuje aj ukážku presne tohto
 nasadenia v `nix/demo/edge-lan/`: dve zariadenia a edge v jednej virtuálnej sieti.
-`run.ts` ju spustí a `CHECKLIST.md` je poradie, v ktorom ňou prechádza.
+`run.ts` ju spustí a `CHECKLIST.md` uvádza jej kroky v poradí.
 
 ![Obrazovka počítača s edge bránou z ukážky: ohlasuje sa v sieti a zariadenia v tej sieti ho nájdu samy.](@site/docs/img/edge-gateway-tty1.png)
 
@@ -86,7 +87,7 @@ vlastník každého zariadenia.
 1. Na zariadení otvorte Nastavenia, potom Mesh, a zapnite **Nechať firemný
    edge gateway spravovať toto zariadenie**. Ak zariadenie pozná meno
    edge, prepínač ho ukáže. Je vypnutý, kým ho vlastník nezapne, a patrí
-   edge, ktorý zariadenie práve používa. Iný edge ho nikdy nezdedí.
+   edge, ktorý zariadenie práve používa. Pre iný edge nikdy neplatí.
 
    ![Panel Mesh so zapnutým prepínačom, ktorý dovoľuje firemnému edge spravovať zariadenie.](@site/docs/img/mesh-manage-sk.png)
 
@@ -106,19 +107,19 @@ vlastník každého zariadenia.
 ![Stránka zariadenia na firemnom edge: nastavenia LosOS Cloud a LosOS Repos, nainštalované aplikácie a hľadanie aplikácií.](@site/docs/img/edge-manage-box-sk.png)
 
 Edge nevidí ničie súbory, nepridáva ľudí, nemení heslá, nepožičiava pamäť
-zariadenia a nesiaha na úložisko, zálohy, sieť ani na samotný prepínač. Zariadenie kontroluje každé
-volanie samo, takže upravená stránka na edge sa ďalej nedostane. Spravovať
-zariadenie môže len edge v jeho vlastnej sieti, nikdy edge LosOS: LosOS
-nikomu zariadenie nespravuje. Keď vlastník prepínač vypne, ďalšie volanie
-edge zariadenie odmietne.
+zariadenia a nemení úložisko, zálohy, sieť ani samotný prepínač. Zariadenie
+kontroluje každé volanie samo, takže ani upravená stránka na edge nemôže urobiť
+viac. Spravovať zariadenie môže len edge v jeho vlastnej sieti, nikdy edge
+LosOS: LosOS nikomu zariadenie nespravuje. Keď vlastník prepínač vypne, ďalšie
+volanie edge zariadenie odmietne.
 
 Stránku celú opisuje [Webová stránka edge](/in-depth/edge-web-ui.md).
 
 ## Počítače s LosOS Desktop \{#losos-desktop-computers}
 
 Ľudia firmy sa môžu na jej počítače s LosOS Desktop prihlásiť menom a heslom
-z LosOS Login. Ľudí drží jedno zariadenie za firemnou edge bránou a jeho
-správca k nemu každý počítač raz pripojí, priamo z počítača:
+z LosOS Login. Účty ľudí uchováva jedno zariadenie za firemnou edge bránou a
+jeho správca k nemu každý počítač raz pripojí, priamo z počítača:
 
 ```sh
 losos-login-bridge fingerprint <zariadenie>.local
@@ -132,12 +133,12 @@ vo vlastnej sieti. Zariadenie, ktoré sa k edge LosOS pripája priamo, je
 odmietnuté.
 
 Prvé prihlásenie človeka na počítači mu tam vytvorí účet so šifrovaným
-domovským priečinkom. Ďalšie prihlásenia udržiavajú jeho meno, e-mail a
-práva správcu v súlade so zariadením a notebook mimo kancelárie sa prihlási
-heslom, ktoré zariadenie naposledy prijalo. Pripojený počítač si navyše
-každých pár minút, kým je v kancelárskej sieti, načíta zo zariadenia zoznam
-ľudí a zamkne účty ľudí, ktorých tu odstránite alebo vypnete. Číta mená,
-e-mailové adresy, skupiny a kto je vypnutý, nikdy heslo.
+domovským priečinkom. Ďalšie prihlásenia aktualizujú jeho meno, e-mail a práva
+správcu podľa zariadenia a notebook mimo kancelárie sa prihlási heslom, ktoré
+zariadenie naposledy prijalo. Pripojený počítač si navyše každých pár minút,
+kým je v kancelárskej sieti, načíta zo zariadenia zoznam ľudí a zamkne účty
+ľudí, ktorých tu odstránite alebo vypnete. Číta mená, e-mailové adresy, skupiny
+a kto je vypnutý, nikdy heslo.
 
 Počítač odpojíte tak, že ho zo zariadenia odstránite mutáciou
 `joinedComputerRemove(id: "…")` v [API zariadenia](../reference/api.md). Dopyt
@@ -150,6 +151,6 @@ dokumentácii LosOS Desktop.
 ## Pre koho je to \{#who-this-is-for}
 
 Pre malé firmy, ktoré chcú nasadenie „jedno zariadenie na tím, jeden
-spoločný priestor pre všetkých“, pri ktorom nič neopustí budovu. Potrebujú
-niekoho, kto zvládne prevádzkovať jeden server s NixOS. V tejto podobe je
-LosOS určený na predaj.
+spoločný priestor pre všetkých“, pri ktorom žiadne dáta neopustia firmu.
+Potrebujú niekoho, kto zvládne prevádzkovať jeden server s NixOS. V tejto
+podobe je LosOS určený na predaj.

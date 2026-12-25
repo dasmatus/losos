@@ -7,9 +7,9 @@ slug: /reference/api
 # The box's API
 
 A script can read and change what the admin pages show. The box has one
-address for it, `/api/graphql`, and it speaks [GraphQL](https://graphql.org/learn/):
-you name the values you want and get those back as JSON. Like the admin pages,
-it answers on the local network only.
+address for it, `/api/graphql`, and it uses
+[GraphQL](https://graphql.org/learn/): you name the values you want and get
+those back as JSON. Like the admin pages, it answers on the local network only.
 
 ## Sign in
 
@@ -17,7 +17,7 @@ Send a token in the `Authorization` header. Two kinds work:
 
 - **Your own sign-in.** Sign in once with `losos login`
   ([The terminal client](../manual/terminal.md)). `losos auth token` then prints
-  a token that is good for up to an hour. The script can do what you can do on
+  a token that is valid for up to an hour. The script can do what you can do on
   the admin pages.
 - **The spare admin key.** It does not run out and it can change anything on
   the box, so keep it out of scripts other people can read.
@@ -25,8 +25,8 @@ Send a token in the `Authorization` header. Two kinds work:
 A token from the Access tokens pane does not work here. The box takes one only
 inside a call signed with the GPG key the token belongs to.
 
-The examples use the box's certificate, so `curl` can tell it is talking to
-your box. Download it once and check its fingerprint as
+The examples use the box's certificate, so `curl` can check that it is
+connected to your box. Download it once and check its fingerprint as
 [Certificate warning](../troubleshooting/certificate-warning.md) describes.
 Replace `mattbox.local` with the address you gave `losos login`.
 

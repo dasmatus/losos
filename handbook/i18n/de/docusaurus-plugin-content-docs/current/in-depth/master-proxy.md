@@ -22,9 +22,9 @@ VPS und setze `losos.edgeGateway.*`:
 - `losos.edgeGateway.landing.hosts` (Standard `edge.<publicDomain>`) sind die Namen,
   die Leute in den Browser tippen und die weder eine Box noch der Registrar
   sind. Jeder bekommt ein eigenes Zertifikat und leitet auf
-  `losos.edgeGateway.landing.url` um, das Handbuch, statt eines nackten 404 unter
-  einem selbstsignierten Zertifikat. Jeder braucht einen DNS-Eintrag, der die
-  Edge erreicht.
+  `losos.edgeGateway.landing.url` um, das Handbuch, statt mit 404 und einem
+  selbstsignierten Zertifikat zu antworten. Jeder braucht einen DNS-Eintrag,
+  der die Edge erreicht.
 - `losos.edgeGateway.tenants` ist die Allowlist der Appliances, jede mit einem
   Hostnamen und einer Token-Datei. Der Registrar legt Routen und Zertifikate
   nur für die hier aufgeführten IDs an.
@@ -39,8 +39,8 @@ VPS und setze `losos.edgeGateway.*`:
   meldet. Die Seite der Box beschreibt [TPM und der
   Festplattenschlüssel](/reference/tpm.md).
 
-`losos-registrar` hält die Datei des Tunnel-Servers mit den registrierten
-Appliances im Gleichschritt, und Traefik findet sie über den Registrar.
+`losos-registrar` schreibt die registrierten Appliances in die Datei des
+Tunnel-Servers, und Traefik findet sie über den Registrar.
 
 ## Wie Traefik die Boxen findet {#how-traefik-finds-the-boxes}
 
@@ -75,8 +75,8 @@ Namen der Edge.
 ## Wenn eine Box nicht erreichbar ist {#when-a-box-cant-be-reached}
 
 Erreicht Traefik eine Box nicht (sie ist ausgeschaltet, startet neu, ist
-offline oder ihr Tunnel ist unterbrochen), bekommt der Besucher statt eines
-nackten „Bad Gateway“ eine Seite der Edge, die das erklärt, auf Englisch,
+offline oder ihr Tunnel ist unterbrochen), bekommt der Besucher statt nur des
+Textes „Bad Gateway“ eine Seite der Edge, die das erklärt, auf Englisch,
 Slowakisch oder Deutsch je nach Sprache des Browsers. Der Statuscode bleibt
 502, oder 504, wenn die Box nicht rechtzeitig geantwortet hat.
 
@@ -92,6 +92,42 @@ Setze `losos.edgeGateway.tunnel.enable = true` und die Optionen `losos.edgeGatew
 per mDNS. `registrarUrl` und `tunnelEndpoint` setzt du nur als
 freiwillige Vorgabe, wenn die Edge nicht im selben LAN ist.
 
+## Die API der Edge {#the-edges-api}
+
+Eine Box spricht über HTTP mit dem Registrar der Edge: Sie registriert sich,
+schickt Heartbeats, tritt dem Mesh bei und handelt auf dem Markt. Der Registrar
+beantwortet GraphQL unter `POST /graphql`, an derselben Adresse wie seine
+älteren JSON-Routen. Das Schema liegt in
+[`edge/graph/graphql/`](https://github.com/dasmatus/losos/tree/main/edge/graph/graphql),
+und jedes Feld nennt die Route, für die es steht.
+
+Eine Box weist sich mit ihrer ID und ihrem Token in `extensions` aus, nie in der
+Abfrage selbst. Dieses Beispiel liest das Marktkonto der Box `matt`. Das Token
+kommt aus einer Datei und geht über die Standardeingabe an curl, steht also in
+keiner Befehlszeile:
+
+```sh
+jq -n --rawfile token /run/secrets/tenant-matt '{
+  query: "{ marketAccount { mode sales { id } } }",
+  extensions: { appliance_id: "matt", token: ($token | rtrimstr("\n")) }
+}' | curl -sS -H 'Content-Type: application/json' --data-binary @- \
+  https://register.example.com/graphql
+```
+
+Das Ergebnis steht in der Antwort unter `data`. Eine Ablehnung steht unter
+`errors`, mit dem Satz der Route in `message` und ihrem HTTP-Status in
+`extensions.status`. Bei falscher ID oder falschem Token kommt stattdessen nur
+ein HTTP 401.
+
+Einige Routen bleiben, wie sie sind. Dateiübertragungen bestehen aus rohen
+Bytes, Tang und restic haben eigene Protokolle, und `/health`, `/tunnel-pin` und
+`/passport` fragt eine Box ab, bevor sie der Edge vertraut. `kept.json` neben
+dem Schema führt jede davon mit ihrem Grund auf.
+
+Die älteren JSON-Routen antworten wie bisher, eine Box mit einem älteren LosOS
+funktioniert also weiter. Eine neuere Box ruft sie auf, wenn eine Edge noch kein
+GraphQL hat.
+
 ## Der Tunnel {#the-tunnel}
 
 Die Box hält eine QUIC-Verbindung zur Edge, auf UDP-Port 2333
@@ -102,11 +138,11 @@ einen Adresswechsel der Box übersteht. Die Box wählt sich nur nach außen
 ein, sie funktioniert also hinter NAT und Carrier-Grade-NAT ohne
 Portweiterleitung. Ein Keepalive alle 10 Sekunden hält den NAT-Eintrag offen.
 
-Verwirft ein Netz UDP, gibt die Box QUIC fünf Sekunden und wählt dann
+Verwirft ein Netz UDP, versucht die Box fünf Sekunden lang QUIC und wählt dann
 denselben Port über TCP: TLS 1.3 mit demselben Zertifikat, darin
 HTTP/2-Streams. Alle fünf Minuten versucht sie QUIC erneut und wechselt
-zurück, sobald es durchkommt. Die Firewall der Edge öffnet den Port für
-beides.
+zurück, sobald es eine Verbindung bekommt. Die Firewall der Edge öffnet den
+Port für beides.
 
 ## Tunnel-Verschlüsselung {#tunnel-encryption}
 
@@ -146,9 +182,9 @@ Das ist standardmäßig an (`losos.edgeGateway.tlsPassthrough.enable`).
    ältere Edge) wie bisher an Port 80. Die Admin-Oberfläche bleibt auf
    beiden Wegen im LAN.
 
-Hat eine Box einmal Passthrough verlangt, gibt ein abgelaufenes Zertifikat
-TLS nicht an die Edge zurück. Besucher sehen dann eine Zertifikatswarnung,
-bis die Box es erneuert.
+Hat eine Box einmal Passthrough verlangt, beendet die Edge TLS auch dann nicht
+wieder, wenn das Zertifikat abläuft. Besucher sehen dann eine
+Zertifikatswarnung, bis die Box es erneuert.
 
 Jede Stunde öffnet die Box außerdem jeden ihrer Namen von außen, über das
 öffentliche DNS und die Edge, und vergleicht das Zertifikat, das sie
@@ -162,10 +198,10 @@ Zertifikat besorgt hat. So ein Zertifikat erscheint auch in den
 
 Was die Edge weiterhin sieht: welchen Namen ein Besucher anfragt, wann und
 wie viele Daten fließen. Aus dem Tunnel kennt sie auch die Adresse der Box
-zu Hause. Passthrough kostet auf den Namen der Box drei Dinge: die Seite für
-eine nicht erreichbare Box, HTTP/3 und Encrypted Client Hello, weil jedes
-davon voraussetzt, dass die Edge die Schlüssel hält. Die eigenen Namen der
-Edge behalten alle drei.
+zu Hause. Mit Passthrough funktionieren auf den Namen der Box drei Dinge nicht:
+die Seite für eine nicht erreichbare Box, HTTP/3 und Encrypted Client Hello,
+weil jedes davon voraussetzt, dass die Edge die Schlüssel hält. Die eigenen
+Namen der Edge behalten alle drei.
 
 Eigene Domains, die eine Edge an eine Box leitet, sind genauso abgedeckt:
 Die Antwort auf den Heartbeat nennt der Box jeden Namen, der zu ihr führt,
@@ -181,8 +217,8 @@ hat, zeigt ein Mitschnitt auf der Seite der Edge im Tunnel ein Passwort, das
 ein Besucher sendet. Nachdem die Box ihr Zertifikat über die Edge bekommen
 hat, prüft der Besucher es gegen die Wurzel des ACME-Servers, Traefik hat
 für den Namen nur eine Passthrough-Route, und dasselbe Passwort steht
-nirgends im Mitschnitt. Zeigt der Name auf eine andere Maschine, springt
-die eigene Prüfung der Box auf **Abgefangen**.
+nirgends im Mitschnitt. Zeigt der Name auf eine andere Maschine, wechselt die
+eigene Prüfung der Box auf **Abgefangen**.
 :::
 
 ## Die Admin-Oberfläche bleibt im LAN {#admin-ui-stays-lan-only}
@@ -238,15 +274,15 @@ ist, erreichst du nur, wenn du `losos.edgeGateway.registrarUrl` selbst setzt;
 einen Standard-Host gibt es nicht.
 :::
 
-`nix/demo/edge-lan/run.ts` baut diese ganze Anordnung auf einem Rechner als VMs
-an einem virtuellen Switch auf: die Edge, die zugleich der Router des LAN
-ist, und zwei vom ISO installierte Boxen. Es arbeitet die
-Verifikations-Checkliste ab (`nix/demo/edge-lan/CHECKLIST.md`). Ohne Edge
-verweigern beide Boxen das edge-geroutete Teilen, können aber trotzdem ein
-LAN-Swarm-Mesh bilden. Die Edge erscheint, beide finden sie und erlauben das
-Teilen. Die Edge verschwindet, sie verweigern wieder, und sie kommt zurück.
-Die zugehörige README erklärt, welche Teile an einem echten Standort wofür
-stehen und was die Schritte für gebündelten Speicher noch benötigen.
+`nix/demo/edge-lan/run.ts` startet das alles auf einem Rechner als VMs an einem
+virtuellen Switch: die Edge, die zugleich der Router des LAN ist, und zwei vom
+ISO installierte Boxen. Es arbeitet die Verifikations-Checkliste ab
+(`nix/demo/edge-lan/CHECKLIST.md`). Ohne Edge verweigern beide Boxen das
+edge-geroutete Teilen, können aber trotzdem ein LAN-Swarm-Mesh bilden. Die Edge
+startet, beide finden sie und erlauben das Teilen. Die Edge stoppt, beide
+verweigern wieder, und die Edge startet erneut. Die zugehörige README erklärt,
+welcher Teil was an einem echten Standort entspricht und was die Schritte für
+gebündelten Speicher noch benötigen.
 
 ## Mehrere Edges: Föderation {#several-edges-federation}
 
@@ -272,7 +308,7 @@ Was eine Box von einer Edge verlangt:
 
 - **Einen Pass.** Der Betreiber der Edge signiert mit seinem
   OpenPGP-Schlüssel eine kurze Erklärung: die URL der Edge, den eigenen
-  Ed25519-Schlüssel der Edge (auf der Edge erzeugt, die private Hälfte
+  Ed25519-Schlüssel der Edge (auf der Edge erzeugt, der private Schlüssel
   verlässt sie nie), wohin sein Anteil an der Gebühr in jedem Netz geht, und
   ein Ablaufdatum. Die Box prüft die Signatur und den Schlüssel
   (Selbstsignaturen, nicht widerrufen, nicht abgelaufen) und zeigt die User-ID
@@ -294,17 +330,17 @@ Was eine Box von einer Edge verlangt:
   Quote die Einstellungen, mit denen dieser Start begann.
 
 Dazu signiert die Edge mit dem Schlüssel, an den das Quote gebunden ist,
-den TLS-Schlüssel, den ihr Eingang für ihre URL ausliefert. Die Box sendet
+den TLS-Schlüssel, den sie für ihre URL verwendet. Die Box sendet
 die Attestierung und jede Marktanfrage mit diesem Schlüssel gepinnt. Eine
 Maschine dazwischen, die TLS mit einem anderen Schlüssel beendet und die
 Prüfungen an ein echtes Gateway weiterreicht, bekommt keine Antwort, und
-der Markt geht nur an die Edge unter der eingestellten URL der Box. Ein
-erneuertes Zertifikat mit neuem Schlüssel hält den Markt bis zum nächsten
-Scan an, der die Edge erneut prüft.
+der Markt geht nur an die Edge unter der eingestellten URL der Box. Nach einer
+Erneuerung mit neuem Schlüssel sendet die Box keine Marktanfragen, bis der
+nächste Scan die Edge erneut geprüft hat.
 
-Zwei Runden tragen das: `GET /passport?nonce=<hex>` und
-`POST /passport/attest`. Die Hälfte der Box ist
-`backend/access/src/gateway/check.rs`, die der Edge
+Die Prüfung braucht zwei Anfragen: `GET /passport?nonce=<hex>` und
+`POST /passport/attest`. Der Code der Box liegt in
+`backend/access/src/gateway/check.rs`, der der Edge in
 `edge/registrar/src/gateway.rs`.
 
 Das Ergebnis ist `official` pro Edge in `GET /api/edge`, mit dem Zustand des
@@ -312,7 +348,7 @@ Gateways daneben, und ein Zeichen neben dem Namen jeder Edge im
 Mesh-Bereich: ein Häkchen bei einem geprüften Gateway, mit Betreiber und
 Image im Tooltip; eine Warnung bei jeder anderen Edge, mit einem Tooltip, der
 auflistet, was diese Edge für die Box nicht kann; ein Stoppzeichen bei einer
-Edge, die die Box bei einer Manipulation ertappt hat. Eine Box kann mehrere
+Edge, bei der die Box eine Manipulation festgestellt hat. Eine Box kann mehrere
 Edges in Reichweite haben. Teilen funktioniert über jede davon, Handel nur
 über eine geprüfte. Solange keine in Reichweite ist, antwortet das
 Marktplatz-Relay mit `{available: false, reason: "noOfficialEdge"}` und lehnt
@@ -327,8 +363,8 @@ Edge geändert haben, oder Firmware, die ein Programm außerhalb des
 veröffentlichten Images gestartet hat, schaltet die Edge auf dieser Box für
 immer ab, nach ihrer URL, ihrem TPM und dem Schlüssel ihres Betreibers, in
 `/var/lib/losos/gateways.json`. Die Box nutzt diese Edge dann für nichts
-mehr, auch nicht zum Teilen. Einem geprüften Gateway glaubt die Box zehn
-Minuten, dann fragt sie erneut.
+mehr, auch nicht zum Teilen. Das Ergebnis einer bestandenen Prüfung gilt zehn
+Minuten, dann prüft die Box erneut.
 
 Der Betreiber einer Edge übernimmt sie mit `POST /passport/settings`,
 signiert mit seinem OpenPGP-Schlüssel (`losos-registrar passport statement`
@@ -369,8 +405,9 @@ losos.edgeGateway.dns = {
 Der Registrar rendert die Zonendatei bei jedem Abgleich, und Knot liefert sie
 auf Port 53 aus, den das Modul öffnet. Eine Path-Unit lädt Knot neu, wenn sich
 die Datei ändert. Die Zone enthält SOA, NS und Glue, jeden Tenant-Hostnamen,
-der in die Zone fällt, und einen Namen pro Box, für die der Marktplatz bürgt
-(sie hat eine Auszahlungsadresse oder einen Coin-Schlüssel): 16 Hex-Zeichen eines SHA-256 der Box-UUID. Jeder Name löst auf die Edge
+der in die Zone fällt, und einen Namen pro Box, die der Marktplatz bezahlen
+kann (sie hat eine Auszahlungsadresse oder einen Coin-Schlüssel): 16
+Hex-Zeichen eines SHA-256 der Box-UUID. Jeder Name löst auf die Edge
 auf, denn dort sind Traefik und der Tunnel. Die eigene Adresse einer Box
 erscheint nie im öffentlichen DNS, ebenso wenig eine UUID. Die Seriennummer ist die Unix-Zeit der Änderung, oder eins mehr als die
 vorherige Seriennummer, falls diese größer ist.
@@ -387,13 +424,13 @@ ns1.boxes.losos.dasmat.us.  AAAA 2001:db8::7
 Die Zone ist mit DNSSEC signiert ([weiter unten](#wallets-at-box-names)).
 Veröffentliche ihren DS-Eintrag beim selben Registrar, damit Resolver den
 Signaturen vertrauen: `keymgr <zone> ds` auf der Edge gibt ihn aus. Solange
-der DS fehlt, behandeln Resolver die Zone als unsigniert, und ein Browser hat
-auch keinen Grund, dem ECH-Schlüssel unten zu trauen.
+der DS fehlt, behandeln Resolver die Zone als unsigniert, und auch der
+ECH-Schlüssel unten lässt sich nicht prüfen.
 
 :::note[Nur auf einem übernommenen Gateway]
-Die Zone braucht `losos.edgeGateway.passport.enable`, und nichts wird vergeben,
-bevor der Besitzer die Edge übernommen hat, mit Einstellungen, die sein
-Schlüssel signiert hat und die bei diesem Start gemessen wurden. Bis dahin
+Die Zone braucht `losos.edgeGateway.passport.enable`, und es werden keine Namen
+vergeben, bevor der Besitzer die Edge übernommen hat, mit Einstellungen, die
+sein Schlüssel signiert hat und die bei diesem Start gemessen wurden. Bis dahin
 besteht die Zone nur aus SOA, NS und Glue, und `/domains/*` antwortet mit 503.
 :::
 
@@ -409,11 +446,11 @@ mattbox IN HTTPS 1 . alpn="h3,h2" ech="AEz+DQBI…"
 Ein Browser, der den Eintrag findet, verschlüsselt den Teil seines TLS-Hello,
 der die Box nennt, und zeigt dem Netz nur den öffentlichen Namen der Edge,
 `register.<publicDomain>`, wenn `losos.edgeGateway.dns.ech.publicName` keinen anderen
-nennt. Wer die Leitung beobachtet, sieht, dass der Browser zur Edge ging,
-nicht nach welcher Box er fragte. ECH ist mit der Zone eingeschaltet
-(`losos.edgeGateway.dns.ech.enable`), und das Modul lehnt eine Zone ohne DNSSEC oder
-ohne ECH ab: ein unsignierter Eintrag ließe sich auf dem Weg zum Browser
-ändern.
+nennt. Wer den Netzverkehr aufzeichnet, sieht, dass sich der Browser mit der
+Edge verbunden hat, nicht nach welcher Box er fragte. ECH ist mit der Zone
+eingeschaltet (`losos.edgeGateway.dns.ech.enable`), und das Modul lehnt eine
+Zone ohne DNSSEC oder ohne ECH ab: ein unsignierter Eintrag ließe sich auf dem
+Weg zum Browser ändern.
 
 Die Edge erzeugt den Schlüssel beim ersten Start (`losos-ech-key`,
 `/var/lib/losos-ech/ech.pem`, lesbar für root und Traefik) und behält ihn,
@@ -423,7 +460,7 @@ entschlüsselt damit. Noch kein veröffentlichter Traefik kann das, deshalb
 läuft auf einer Edge mit Zone ein Traefik aus seiner ECH-Änderung
 (`nix/traefik-ech.nix`), der kein Dashboard ausliefert.
 
-Eine Box hält eine offizielle Edge daran fest. Eine Edge, die jede Prüfung
+Eine Box verlangt das von einer offiziellen Edge. Eine Edge, die jede Prüfung
 als Gateway besteht, bleibt nur unter einer `https://`-URL vertrauenswürdig,
 deren Name einen HTTPS-Eintrag hat, der sich per DNSSEC prüfen lässt und einen
 ECH-Schlüssel trägt. lososd fragt bei jeder Suche `delv`, das selbst vom
@@ -488,9 +525,9 @@ Domain zu geben (`modules/identity.nix`). LosOS Cloud und LosOS Repos antworten
 auf jeden Namen, über den eine Anfrage kam, und brauchen daher keine Liste.
 
 Auch eine Box hinter einer lokalen Edge bekommt ihre Domains geroutet, über
-diese lokale Edge, sobald sie sich mit einem Relay-Pass für die lokale Edge
-verbürgt hat und dem Mesh dieser Edge beigetreten ist. Der Registrar hält
-diese Routen selbst, in `relay-routes.json` neben seiner Registry.
+diese lokale Edge, sobald sie der lokalen Edge einen Relay-Pass geschickt hat
+und dem Mesh dieser Edge beigetreten ist. Der Registrar hält diese Routen
+selbst, in `relay-routes.json` neben seiner Registry.
 [Edge-Föderation](/in-depth/edge-federation.md#custom-domains-behind-a-local-edge)
 enthält die Details und `losos.edgeGateway.dns.relayRoutes`.
 
@@ -521,8 +558,8 @@ auf Ethereum Mainnet, das DNSSEC-Gateway von ENS holt den TXT-Eintrag, ein
 Contract prüft die Signaturen bis zur DNS-Wurzel, und `dnsname.ens.eth`, der
 erste DNS-Resolver von ENS, liefert die Adresse. Er liefert `addr`
 ABI-kodiert, so wie jede Wallet es dekodiert. Sein Nachfolger,
-`2.dnsname.ens.eth`, liest Schlüssel je Chain (`a[e8453]=…`), liefert aber
-nackte 20 Bytes, die weder die Standardsuche von viem noch ethers dekodieren,
+`2.dnsname.ens.eth`, liest Schlüssel je Chain (`a[e8453]=…`), liefert aber 20
+unkodierte Bytes, die weder die Standardsuche von viem noch ethers dekodieren,
 sodass die Wallet eines Käufers nichts fände. Die Wallet der Box hat auf jedem
 EVM-Netz dieselbe Adresse, also genügt die Antwort für Ethereum. `{}` trennt
 sie.
@@ -557,8 +594,8 @@ DNS-Namen hat einen Schritt außerhalb der Chain (EIP-3668): Der Resolver
 bricht mit der URL des Gateways ab, die Seite schickt `ens_ccipRead` mit dem
 Absender und den Calldata, und die Edge schickt sie an
 `https://dnssec-oracle.ens.domains/`, das einzige Gateway, das sie fragt, und
-gibt die Antwort zurück, die der Contract prüft. Die CSP der Admin-Seite lässt
-sie weiterhin nur mit ihrer eigenen Box sprechen.
+gibt die Antwort zurück, die der Contract prüft. Die CSP der Admin-Seite
+erlaubt ihr weiterhin nur Verbindungen zu ihrer eigenen Box.
 
 Die eigene Domain eines Besitzers bekommt denselben Eintrag im Bereich
 angezeigt, um ihn direkt bei der Domain einzutragen. Solange eine Wallet
@@ -576,14 +613,14 @@ signierten Eintrag mit `delv` ab dem DS der Zone.
 `nix/tests/box-wallet-name.nix` (`losos-box-wallet-name`) fügt eine Box mit
 LosOS Login und einen Laptop hinzu: Der Besitzer verknüpft die Wallet in
 Chromium im Bereich Netzwerk, über lososd, und der Eintrag besteht die
-Validierung. Ein Ersatz für das öffentliche DNS auf der Edge antwortet dann
-mit nichts, einem unsignierten und einem validierten Eintrag, während der
-Test die Zone delegiert und ihren DS veröffentlicht, und der Bereich folgt
-jedem Schritt. `edge/registrar/tests/domains.rs` spielt den Anspruchs- und den
-Wallet-Ablauf gegen einen echten Registrar und einen nachgebildeten
-DNS-over-HTTPS-Server durch. `admin-ui/app/tests/ens.unit.ts` spielt über
-das Relay die Suche nach einem DNS-Namen ab, aufgezeichnet von Ethereum
-Mainnet und dem Gateway von ENS.
+Validierung. Ein Testserver, der auf der Edge das öffentliche DNS ersetzt,
+antwortet dann mit nichts, einem unsignierten und einem validierten Eintrag,
+während der Test die Zone delegiert und ihren DS veröffentlicht, und der
+Bereich zeigt nach jedem Schritt den neuen Zustand.
+`edge/registrar/tests/domains.rs` spielt den Anspruchs- und den Wallet-Ablauf
+gegen einen echten Registrar und einen nachgebildeten DNS-over-HTTPS-Server
+durch. `admin-ui/app/tests/ens.unit.ts` spielt über das Relay die Suche nach
+einem DNS-Namen ab, aufgezeichnet von Ethereum Mainnet und dem Gateway von ENS.
 :::
 
 ## Demo-Betrieb auf Vercel {#demo-deployment-on-vercel}

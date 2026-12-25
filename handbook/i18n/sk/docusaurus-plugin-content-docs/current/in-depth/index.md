@@ -12,8 +12,8 @@ mdx:
 ![Prehľad pre Juraja s poslednými súbormi tímu.](@site/docs/img/overview-sk.png)
 
 Zvyšok tejto príručky je pre vlastníka zariadenia. Táto kapitola je pre ľudí,
-ktorí LosOS vyvíjajú, prevádzkujú edge alebo pripravujú vydanie: ako do seba
-časti zapadajú, prečo je každá tam, kde je, a ako ich meniť.
+ktorí LosOS vyvíjajú, prevádzkujú edge alebo pripravujú vydanie: ako časti
+spolupracujú, prečo je každá tam, kde je, a ako ich meniť.
 
 LosOS je NixOS appliance pre mini-PC. Beží na ňom LosOS Cloud pre vaše vlastné
 súbory a voľné miesto na disku a výkon CPU môže požičiavať do mesh siete
@@ -59,24 +59,24 @@ oddiele `/persist`.
   prepínače.
 - [Hodnotenie štartu](/in-depth/boot-assessment.md). GRUB počíta pokusy novej
   generácie a sám sa vráti k poslednej dobrej.
-- [TPM a kľúč disku](/reference/tpm.md). Čo čip robí a čo stráca zariadenie,
+- [TPM a kľúč disku](/reference/tpm.md). Čo čip robí a čo chýba zariadeniu,
   ktoré ho nemá.
 - [Bezpečnostný model](/reference/security-model.md). Čo je a čo nie je chránené.
-- [Architektúra](/in-depth/architecture.md). Ako do seba jednotlivé časti zapadajú.
+- [Architektúra](/in-depth/architecture.md). Ako jednotlivé časti spolupracujú.
 
 ## Porovnanie s alternatívami {#compared-with-alternatives}
 
-LosOS je NixOS appliance pre mini-PC, nie univerzálny server. Tabuľka ho stavia
-vedľa systémov, ktoré by školský projekt najskôr vybral. Stĺpec LosOS vychádza
-výlučne z tohto repozitára: koreňový `README.md`,
-[Čo je LosOS](/start/what-is-losos.md),
-[bezpečnostný model](/reference/security-model.md) a `modules/cluster.nix`.
-Ostatné stĺpce popisujú všeobecný dizajn jednotlivých produktov, nie konkrétnu
-verziu. **Ide o kvalitatívne porovnanie dizajnu pre školský projekt, nie
-o benchmark**: nič sa nemeralo a alternatívam sa nepripisujú vlastnosti ani
-čísla viazané na konkrétnu verziu.
+LosOS je NixOS appliance pre mini-PC, nie univerzálny server. Tabuľka ho
+porovnáva so systémami, ktoré by školský projekt najskôr vybral. Stĺpec LosOS
+vychádza výlučne z tohto repozitára: koreňový `README.md`, [Čo je
+LosOS](/start/what-is-losos.md), [bezpečnostný
+model](/reference/security-model.md) a `modules/cluster.nix`. Ostatné stĺpce
+popisujú všeobecný dizajn jednotlivých produktov, nie konkrétnu verziu. **Ide o
+kvalitatívne porovnanie dizajnu pre školský projekt, nie o benchmark**: nič sa
+nemeralo a alternatívam sa nepripisujú vlastnosti ani čísla viazané na
+konkrétnu verziu.
 
-| Rozmer | LosOS | Čistý NixOS | TrueNAS SCALE | Proxmox VE | OpenMediaVault | Synology / QNAP | Ubuntu Server |
+| Rozmer | LosOS | Neupravený NixOS | TrueNAS SCALE | Proxmox VE | OpenMediaVault | Synology / QNAP | Ubuntu Server |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Základ a model aktualizácií** | NixOS appliance zostavený z flake; aktualizuje sa sám, každú noc reštartuje o 00:07 a aktualizuje sa o 03:00. Nočný reštart je jeho spôsob samoopravy. | Deklaratívny systém NixOS; appliance by ste si museli zostaviť sami a spúšťať `nixos-rebuild`. | NAS distribúcia založená na Debiane s vlastným modelom vydaní a aktualizácií. | Virtualizačná platforma založená na Debiane s vlastným modelom vydaní a aktualizácií. | NAS distribúcia založená na Debiane s vlastným mechanizmom aktualizácií. | Appliance OS spravovaná dodávateľom, aktualizovaná cez jeho rozhranie. | Univerzálna distribúcia Ubuntu aktualizovaná bežnými balíčkovými nástrojmi. |
 | **Koreňový súborový systém** | tmpfs, pri každom štarte zostavený úplne nanovo; prežijú iba uvedené adresáre na šifrovanom oddiele `/persist`. | Predvolene perzistentný koreň; bezstavovosť by ste museli vybudovať. | Predvolene perzistentná inštalácia na disku. | Predvolene perzistentná inštalácia na disku. | Predvolene perzistentná inštalácia na disku. | Predvolene perzistentná inštalácia vo vnútornom úložisku. | Predvolene perzistentná inštalácia na disku. |
@@ -84,7 +84,7 @@ o benchmark**: nič sa nemeralo a alternatívam sa nepripisujú vlastnosti ani
 | **SSH / prihlasovací shell** | Žiadny, zámerne: nič na zariadení ho nepotrebuje. | Dostupné, podľa potreby zapnuté. | Dostupné (SSH je voliteľná služba). | Shell a SSH na hostiteľovi. | Dostupné (SSH je voliteľná služba). | Voliteľné SSH; bežná správa ide cez rozhranie dodávateľa. | Shell je hlavné rozhranie; SSH je zvyčajne zapnuté. |
 | **Zdieľané alebo replikované úložisko** | LosOS Cloud (synchronizuje ho aplikácia LosOS) a LosOS Repos na hostiteľovi; voliteľný disk pre mesh od používateľa `shared`, replikovaný cez Hivemind cez šifrovanú overlay sieť Docker Swarmu `losos-mesh`. | Čokoľvek nainštalujete; predvolene nič. | Úložisko NAS založené na ZFS. | Úložisko pre obrazy VM; zdieľanie je voliteľné. | Zdieľané priečinky NAS. | Zdieľané priečinky NAS. | Predvolene žiadna služba úložiska; pridáte si ju sami. |
 | **Voľná kapacita pre mesh** | Áno, voliteľné a obmedzené: voľný disk a CPU sa požičiavajú iba v časovom okne, ktoré určí vlastník, a iba keď je zariadenie nečinné; Docker Swarm mesh sa pripája k edge alebo beží v LAN kvôli spoločnému úložisku Hivemind a výpočtovému výkonu. | Nie je to zabudované; mohli by ste si to napísať sami. | Nie. | Nie. | Nie. | Nie. | Nie. |
-| **Cieľový hardvér** | Malý alebo vyslužený mini-PC; UEFI; uprednostňuje sa TPM 2.0, ale bez neho to funguje za cenu slabšej ochrany kľúča. | Akýkoľvek stroj podporovaný NixOS. | Hardvér triedy server/NAS (x86). | Serverový hardvér x86 s podporou virtualizácie. | Malý hardvér x86 alebo ARM. | Zariadenia dodávateľa (appliance). | Univerzálne servery a cloudové inštancie. |
+| **Cieľový hardvér** | Malý alebo už používaný mini-PC; UEFI; uprednostňuje sa TPM 2.0, ale funguje aj bez neho, so slabšou ochranou kľúča. | Akýkoľvek stroj podporovaný NixOS. | Hardvér triedy server/NAS (x86). | Serverový hardvér x86 s podporou virtualizácie. | Malý hardvér x86 alebo ARM. | Zariadenia dodávateľa (appliance). | Univerzálne servery a cloudové inštancie. |
 | **Licencia / náklady** | AGPL-3.0-or-later; slobodný softvér, hardvér dodáte vy. | Open source; bez licenčného poplatku. | Open source; bez licenčného poplatku. | Open-source jadro; voliteľná platená podpora. | Open source; bez licenčného poplatku. | Komerčné zariadenie; OS sa dodáva s hardvérom. | Open source a slobodné; voliteľná platená podpora. |
 
 ## Čo to nie je {#what-it-is-not}

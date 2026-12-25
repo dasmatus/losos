@@ -7,10 +7,10 @@ slug: /reference/api
 # Die API der Box
 
 Ein Skript kann lesen und ändern, was die Admin-Seiten zeigen. Die Box hat dafür
-eine Adresse, `/api/graphql`, und versteht dort
+eine Adresse, `/api/graphql`, und benutzt dort
 [GraphQL](https://graphql.org/learn/): Du nennst die Werte, die du willst, und
-bekommst genau diese als JSON. Wie die Admin-Seiten antwortet sie nur im lokalen
-Netzwerk.
+bekommst genau diese als JSON. Wie die Admin-Seiten antwortet sie nur im
+lokalen Netzwerk.
 
 ## Anmelden \{#sign-in}
 
@@ -27,10 +27,11 @@ Ein Token aus dem Bereich Zugriffstokens funktioniert hier nicht. Die Box nimmt
 es nur in einem Aufruf an, der mit dem GPG-Schlüssel signiert ist, zu dem das
 Token gehört.
 
-Die Beispiele benutzen das Zertifikat der Box, damit `curl` erkennt, dass es mit
-deiner Box spricht. Lade es einmal herunter und prüfe seinen Fingerabdruck, wie
-es unter [Zertifikatswarnung](../troubleshooting/certificate-warning.md) steht.
-Ersetze `mattbox.local` durch die Adresse, die du `losos login` gegeben hast.
+Die Beispiele benutzen das Zertifikat der Box, damit `curl` prüfen kann, dass
+es mit deiner Box verbunden ist. Lade es einmal herunter und prüf seinen
+Fingerabdruck, wie es unter
+[Zertifikatswarnung](../troubleshooting/certificate-warning.md) steht. Ersetz
+`mattbox.local` durch die Adresse, die du `losos login` gegeben hast.
 
 ```sh
 BOX=https://mattbox.local

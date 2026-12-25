@@ -1,0 +1,35 @@
+{
+  "edge/vercel/Cargo.toml": {
+    "em-dash": 1
+  },
+  "edge/vercel/README.md": {
+    "em-dash": 12
+  },
+  "edge/vercel/api/registrar.rs": {
+    "em-dash": 1
+  },
+  "edge/vercel/public/find.html": {
+    "em-dash": 3
+  },
+  "edge/vercel/public/index.html": {
+    "em-dash": 2
+  },
+  "edge/vercel/src/host.rs": {
+    "em-dash": 4
+  },
+  "edge/vercel/src/lib.rs": {
+    "em-dash": 4
+  },
+  "edge/vercel/src/settings.rs": {
+    "em-dash": 3
+  },
+  "edge/vercel/src/status.rs": {
+    "em-dash": 4
+  },
+  "edge/vercel/src/store.rs": {
+    "em-dash": 4
+  },
+  "edge/vercel/tests/host.rs": {
+    "em-dash": 1
+  }
+}
