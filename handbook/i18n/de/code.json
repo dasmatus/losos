@@ -840,5 +840,33 @@
   },
   "losos.home.screens.alt": {
     "message": "Bildschirme der Apps auf der Box, die sich nacheinander ineinander auflösen"
+  },
+  "losos.search.label": {
+    "message": "Handbuch durchsuchen",
+    "description": "Search popup: its field"
+  },
+  "losos.search.pages": {
+    "message": "Seiten",
+    "description": "Search popup: the pages found"
+  },
+  "losos.search.sections": {
+    "message": "Abschnitte",
+    "description": "Search popup: the headings found"
+  },
+  "losos.search.text": {
+    "message": "Text auf den Seiten",
+    "description": "Search popup: the paragraphs found"
+  },
+  "losos.search.more": {
+    "message": "Mehr",
+    "description": "Search popup: above the link to the search page"
+  },
+  "losos.search.looking": {
+    "message": "Das Handbuch wird durchsucht",
+    "description": "Search popup: before the first answers"
+  },
+  "losos.search.failed": {
+    "message": "Die Suche konnte nicht geladen werden. Laden Sie die Seite neu und versuchen Sie es noch einmal.",
+    "description": "Search popup: the index could not be fetched"
   }
 }

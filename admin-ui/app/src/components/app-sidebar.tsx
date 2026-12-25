@@ -29,7 +29,8 @@ import { logoFor } from "@/lib/logo";
 import { paneFromPath, paneHref } from "@/lib/routes";
 import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { SHORTCUT_ARIA, openPalette, shortcutLabel } from "@/palette/store";
+import { PaletteButton } from "@/palette/button";
+import { shortcutLabel } from "@/palette/store";
 import { paneById, paneOpen, type SettingsPaneId } from "@/screens/settings/panes";
 import { canUse, heldBy, sharedApp, useMe } from "@/lib/api";
 import { PinsDialog, usePins } from "@/components/pins-dialog";
@@ -50,7 +51,7 @@ import { parseStoreView, storeHref, storeViews, type StoreView } from "@/store/v
 import { GitAccount, useGitChrome } from "@/repos/session";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
-import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Search, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
+import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
  * shape of shadcn's Sidebar ("collapses to icons"), inside the recessed box.
@@ -486,27 +487,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
   // The command palette's compact button: on a phone sheet's title row and,
   // on desktop, immediately left of the sidebar collapse button.
-  const search = (
-    <button
-      type="button"
-      onClick={() => {
-        setOpenMobile(false);
-        openPalette();
-      }}
-      aria-label={searchLabel}
-      aria-keyshortcuts={SHORTCUT_ARIA}
-      aria-haspopup="dialog"
-      title={searchLabel}
-      className={cn(
-        "ml-auto flex size-8 shrink-0 items-center justify-center rounded-control text-muted",
-        "transition-colors duration-150 hover:bg-surface hover:text-ink",
-        "focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
-        "group-data-[collapsible=icon]/sidebar:ml-0",
-      )}
-    >
-      <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-    </button>
-  );
+  const search = <PaletteButton label={searchLabel} onOpen={() => setOpenMobile(false)} />;
 
   return (
     <>
