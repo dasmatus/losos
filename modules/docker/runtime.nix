@@ -12,6 +12,11 @@
 # is one. Calls after create name no bundle; containerd makes them from inside
 # it.
 #
+# Docker's own plugins (ports.nix) go to `plugins`: Docker talks to them over a
+# socket in their files, which does not reach into a krun machine, and they
+# may open what no container may, the engine's socket. containerd keeps them
+# in a namespace of their own, so no container can pass for one.
+#
 # Where the kernel runs no AppArmor (switched off, or on and not rebooted
 # yet) the container starts without one. Where it does, any failure here
 # stops the container: it never starts unconfined.
@@ -20,6 +25,7 @@
   name,
   runtime,
   profile,
+  plugins,
   kvmOwner ? null,
 }:
 let
@@ -62,6 +68,12 @@ pkgs.writeShellScriptBin name ''
       profile=${kvmOwner.profile}
     fi
   ''}
+  case "$bundle/" in
+    */plugins.moby/*)
+      runtime=${plugins.runtime}
+      profile=${plugins.profile}
+      ;;
+  esac
   case "$command" in
     create | run) name_profile "$bundle/config.json" .process.apparmorProfile ;;
     exec) name_profile "$process" .apparmorProfile ;;

@@ -27,11 +27,9 @@
     "open-field": 3
   },
   "tools/speedrun/speedrun/src/http/heads.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "tools/speedrun/speedrun/src/http/pack.rs": {
-    "inline-test": 1,
     "open-field": 2
   },
   "tools/speedrun/speedrun/src/http/remote.rs": {

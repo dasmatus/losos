@@ -29,11 +29,12 @@ používateľ, ktorý nemôže čítať súbory účtu.
 
 Socket je `/run/losos-docker/<účet>/docker.sock`, v priečinku s právami 700,
 ktorý patrí používateľovi démona. Otvoriť ho môže len tento používateľ a root.
-lososd beží ako root, a je jediným programom, ktorý sa k nemu pripája. K
-démonovi sa nedostane žiadna aplikácia, skupina ani port TCP a nedostane sa k
-nemu ani samotný účet. [Formát aplikácií](app-format.md) odmietne každý súbor
-Compose, ktorý menuje socket alebo adresu kontajnerového nástroja, takže
-aplikácia oň nemôže požiadať.
+lososd beží ako root a je jediným programom, ktorý sa k nemu pripája zvonka.
+Používa ho aj vlastný [plugin zariadenia pre porty](#publikované-porty), ktorý
+beží v démonovi. K démonovi sa nedostane žiadna aplikácia, skupina ani port TCP
+a nedostane sa k nemu ani samotný účet. [Formát aplikácií](app-format.md)
+odmietne každý súbor Compose, ktorý menuje socket alebo adresu kontajnerového
+nástroja, takže aplikácia oň nemôže požiadať.
 
 ## Sieť
 
@@ -44,6 +45,37 @@ Predvolený most Docker bez roota na zariadení nemá. Keď sa démon pripojí k
 Swarmu, Swarm pridá pripojiteľnú prekryvnú sieť `losos-mesh` na komunikáciu
 medzi zariadeniami a Swarm môže mať vedľa nej ďalšie. Ako fungujú bez roota,
 je v časti [Swarm](#siete-swarmu-bez-roota).
+
+## Publikované porty
+
+Firewall zariadenia otvorí port pre LAN, kým ho kontajner alebo služba Swarmu
+publikuje (`docker run --network front -p 8080:80`, `docker service
+create --publish 8080:80`), a zavrie ho, keď port zmizne. Pre port netreba nič nastavovať.
+Zatvorené ostávajú tri druhy portov:
+
+- port publikovaný na `127.0.0.1`, ktorý je len pre daný Docker;
+- port, na ktorom kontajner v sieti hostiteľa počúva, ale nepublikuje ho;
+- každý port Swarmu siete mesh na zariadení, ktoré používa edge, lebo o tom, čo
+  sa tam publikuje, môže rozhodovať prevádzkovateľ edge. Zatvorené ostanú, aj keď
+  tunel neskôr vypnete.
+
+Docker bez roota nesmie meniť firewall zariadenia, preto sa o prácu delia dve
+časti. V každom démonovi beží
+[spravovaný plugin Dockera](https://docs.docker.com/engine/extend/)
+`losos/ports`. Číta zoznam publikovaných portov démona a každé dve sekundy ho
+ohlási. Nemá žiadne oprávnenia (capabilities) a má vlastný profil AppArmor. Na
+zariadení hlásenie prijíma služba `losos-docker-ports` a port otvorí, len ak na
+ňom počúva démon daného účtu a žiadny iný program. Kontajner preto nikdy
+neotvorí port samotného zariadenia, ani keby démona ovládol. Keď sa plugin alebo
+jeho démon zastaví, jeho porty sa zavrú.
+
+Cez tieto porty sa dostanú len súkromné adresy (`10.0.0.0/8`, `172.16.0.0/12` a
+`192.168.0.0/16`) a len cez IPv4. Router sa nemení, takže z internetu nebude
+dostupné nič nové. Vypína sa to voľbou `losos.docker.openPorts = false`, a na
+samotnom edge je to vypnuté. **Nastavenia → Záznamy** so službou **Celý denník**
+ukazujú každý port, keď sa otvorí a zavrie.
+
+`nix/tests/docker-ports.nix` to overuje z notebooku v LAN dvoch zariadení.
 
 ## Služby z obchodu
 
@@ -169,13 +201,14 @@ Swarm používa porty 2377/tcp (správca) a 7946/tcp a 7946/udp (gossip).
 Prekryvné siete medzi zariadeniami idú cez 4790/udp a na 4790/tcp si
 zariadenia navzájom posielajú verejný kľúč. Zariadenie mimo siete mesh spustí
 `docker-mesh` a otvorí tieto porty, až keď založí Swarm alebo sa k nejakému
-pripojí. O tom, ktoré publikované porty sú dostupné z LAN, naďalej rozhoduje
-firewall zariadenia.
+pripojí. Porty, ktoré služba publikuje, otvorí firewall zariadenia sám
+([Publikované porty](#publikované-porty)).
 
 Zariadenie môže spustiť alebo sa pripojiť k Swarmu v LAN bez edge brány, cez
-**Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm` v lososd:
-`GET /api/swarm` hlási stav a uzly a `POST /api/swarm/init`, `/api/swarm/join`
-a `/api/swarm/leave` Swarm spustia, pripoja alebo opustia. Zariadenie
+**Nastavenia → Mesh → Docker Swarm** alebo cez
+[API zariadenia](../reference/api.md): dopyt `swarmStatus` ukáže stav a uzly
+a mutácie `swarmStart`, `swarmJoin` a `swarmLeave` Swarm spustia, pripoja k nemu
+zariadenie alebo ho z neho odpoja. Zariadenie
 pripojené k edge bráne si namiesto toho stiahne join token pracovníka z
 registra edge brány a pripojí sa k správcovi uvedenému v
 `losos.cluster.serverAddr` cez `losos-mesh-join`.
@@ -211,7 +244,7 @@ ktorý neprišiel cez toto rozhranie, Docker naďalej zahodí.
 Mená nepotrebujú nič navyše: `web` je adresa služby a `tasks.web` sú adresy
 jej úloh, na každom zariadení s kontajnerom v danej sieti.
 
-`GET /api/swarm/net` ukáže, čo plugin našiel: prekryvné siete každého démona,
+Dopyt `swarmNetworks` v API ukáže, čo plugin našiel: prekryvné siete každého démona,
 zariadenia v každej z nich, zariadenia, na ktoré šifrovaná cesta dosiahne, a
 tie, na ktoré ešte čaká.
 

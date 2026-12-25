@@ -98,7 +98,8 @@ zväzok nemôže byť na oboch. Nový zväzok má kópiu vždy aj na boxe, na kt
 vznikne, hoci ten svoje úložisko nezdieľa.
 
 Zväzok ukazuje, koľko jeho kópií má všetko, čo bolo uložené. Správca si tie
-isté čísla môže prečítať ako JSON z `GET /api/hive/storage`. Každý box počíta
+isté čísla prečíta z poľa `hiveStorage` v
+[API zariadenia](../reference/api.md). Každý box počíta
 boxy, s ktorými je spárovaný, takže všetky odpovedia rovnako, keď je každý
 spárovaný so všetkými ostatnými a zdieľa svoje úložisko.
 

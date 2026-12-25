@@ -13,7 +13,8 @@ sidebar_position: 1
 | ----------------------------- | --------------------------------------------------- | ----------------------------------- |
 | `/`                           | Admin stránky                                       | iba lokálna sieť                    |
 | `/handbook/`                  | Táto príručka                                       | iba lokálna sieť                    |
-| `/api/…`                      | Riadiace API zariadenia (JSON, vyžaduje admin kľúč) | iba lokálna sieť                    |
+| `/api/graphql`                | [API zariadenia](api.md), s prihlásením alebo náhradným správcovským kľúčom | iba lokálna sieť |
+| `/api/…`                      | Čo volajú admin stránky, s rovnakým prihlásením     | iba lokálna sieť                    |
 | `/api/health`                 | `{"ok":true}`, keď riadiaci démon beží              | iba lokálna sieť, bez kľúča         |
 | `/setup/state.json`           | Názov, adresa, HTTPS, odtlačok certifikátu          | iba lokálna sieť                    |
 | `/setup/losos-ca.crt`         | Certifikát zariadenia                               | iba lokálna sieť                    |
@@ -47,9 +48,11 @@ Kým je priečinok zapnutý, záznam mDNS pre LosOS Cloud je priečinok SMB
 (`_smb._tcp`), takže Finder a správcovia súborov v Linuxe ukážu zariadenie
 raz.
 
-Nič iné otvorené nie je. Zariadenie sa k mesh sieti a k edge pripája
-odchádzajúcimi spojeniami. Tunel otvára a ku clustru sa pripája samo, takže
-doma neotvárate žiadny prichádzajúci port.
+Okrem nich zariadenie otvára len
+[porty, ktoré publikujú kontajnery](../in-depth/docker.md#publikované-porty), a to
+iba pre lokálnu sieť. Zariadenie sa k mesh sieti a k edge pripája odchádzajúcimi
+spojeniami. Tunel otvára a ku clustru sa pripája samo, takže doma neotvárate
+žiadny prichádzajúci port.
 
 ## Na edge \{#on-an-edge}
 
