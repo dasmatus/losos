@@ -16,6 +16,16 @@ export interface Helper {
   read(text: string): Draft | null;
   /** The mistakes in a text, for a language that looks for them itself. */
   flaws?(text: string): readonly HelperFlaw[];
+  /** For a language whose words are not a script's. */
+  words?: Words;
+}
+
+/** Which letters matter to the list of suggestions. */
+export interface Words {
+  /** What was just typed when the list opens by itself. */
+  opens: RegExp;
+  /** What may be typed on while the same list stands. */
+  goesOn: RegExp;
 }
 
 /** A mistake as a language tells it: a sentence, or the key of one. */

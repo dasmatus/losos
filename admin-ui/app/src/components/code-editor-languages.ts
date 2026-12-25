@@ -8,6 +8,7 @@ import { codeHelp } from "@/lib/code-help/language";
 import { passwordRulesLanguage } from "@/lib/password-rules/editor";
 import type { FileLanguage } from "@/widgets/files";
 import { assist } from "./editor/assist";
+import { yamlColours } from "./editor/yaml-colours";
 
 /* What the code editor (code-editor.tsx) colours and completes a text as.
  * HTML's tags and CSS's properties come from their CodeMirror packages. A
@@ -15,8 +16,9 @@ import { assist } from "./editor/assist";
  * backend/code-help-core, so CodeMirror's own list of a script's names is
  * left out: it would show each name twice. */
 
-/** A file of a widget or an app, a page, or the box's own password rules. */
-export type EditorLanguage = FileLanguage | `mdx:${string}` | "password-rules";
+/** A file of a widget or an app, a page, a YAML file by its name
+ *  (`user-data` is a machine's cloud-init), or the box's password rules. */
+export type EditorLanguage = FileLanguage | `mdx:${string}` | `yaml:${string}` | "password-rules";
 
 function coloured(language: EditorLanguage): Extension {
   switch (language) {
@@ -29,6 +31,7 @@ function coloured(language: EditorLanguage): Extension {
     case "jsx":
       return [jsxLanguage, autoCloseJsx];
     default:
+      if (language.startsWith("yaml:")) return yamlColours();
       // A page (src/pages/): Markdown, whose tags it reads as HTML's.
       return markdown({ completeHTMLTags: false });
   }

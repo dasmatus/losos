@@ -24,18 +24,19 @@ interface Offer {
 /** The sentence kept under a key; nothing for a name that has none. */
 export const meaning = (about: string | null): string => (about === null ? "" : t(about as MessageKey));
 
-/** Writes a snippet, and where it stops in empty quotes opens the list
- *  again: what fits there is known. The list that offered it closes first. */
-function write(text: string): Completion["apply"] {
+/** Writes a snippet, and where it stops in empty quotes, or after a key of a
+ *  language that has `keys`, opens the list again: what fits there is known.
+ *  The list that offered it closes first. */
+function write(text: string, keys: boolean): Completion["apply"] {
   const apply = snippet(text);
-  const names = /^[^$]*"\$\{1\}"/.test(text);
+  const names = /^[^$]*"\$\{1\}"/.test(text) || (keys && text.endsWith(": ${1}"));
   return (view, completion, from, to) => {
     apply(view, completion, from, to);
     if (names) setTimeout(() => startCompletion(view), 0);
   };
 }
 
-function completion(offer: Offer, at: number, count: number): Completion {
+function completion(offer: Offer, at: number, count: number, keys: boolean): Completion {
   const shown: Completion = {
     label: offer.name,
     type: offer.sort,
@@ -44,7 +45,7 @@ function completion(offer: Offer, at: number, count: number): Completion {
     detail: offer.shape.startsWith(offer.name) ? offer.shape.slice(offer.name.length).trim() : offer.shape,
     info: () => describe(offer.shape, meaning(offer.about)),
   };
-  return offer.snippet === offer.name ? shown : { ...shown, apply: write(offer.snippet) };
+  return offer.snippet === offer.name ? shown : { ...shown, apply: write(offer.snippet, keys) };
 }
 
 /** After a space only the props of a tag and the fields of an object are
@@ -56,7 +57,7 @@ const unasked = (typed: string, offers: readonly Offer[]): boolean =>
  *  a `<`, and anywhere on Ctrl+Space. */
 export function offerWords(helper: Helper): CompletionSource {
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
-    const typed = context.matchBefore(/[\p{L}_$][\p{L}\d_$]*|--[\w-]*|[.<"'\s]/u);
+    const typed = context.matchBefore(helper.words?.opens ?? /[\p{L}_$][\p{L}\d_$]*|--[\w-]*|[.<"'\s]/u);
     if (typed === null && !context.explicit) return null;
     await helper.load();
     const found = ask<{ from: number; offers: Offer[] }>(helper, context.state.doc.toString(), (draft) =>
@@ -68,8 +69,8 @@ export function offerWords(helper: Helper): CompletionSource {
     const texts = found.offers.every((offer) => ["value", "file", "colour"].includes(offer.sort));
     return {
       from: found.from,
-      options: found.offers.map((offer, at) => completion(offer, at, found.offers.length)),
-      validFor: texts ? /^[\p{L}\d_.-]*$/u : /^[\p{L}\d_$]*$/u,
+      options: found.offers.map((offer, at) => completion(offer, at, found.offers.length, helper.words !== undefined)),
+      validFor: helper.words?.goesOn ?? (texts ? /^[\p{L}\d_.-]*$/u : /^[\p{L}\d_$]*$/u),
     };
   };
 }
