@@ -28,9 +28,13 @@ impl Io {
         Ok(made)
     }
 
-    /// Whether the box still knows the kept companion.
+    /// Whether the box still knows the kept companion. A box too old to say
+    /// is no reason to replace it, so that problem is passed on.
     fn companion_known(&self, host: &Target) -> Result<bool> {
-        Ok(link(self, &host.url)?.query(Ask::Whoami).is_ok())
+        match link(self, &host.url)?.query(Ask::Whoami) {
+            Err(problem) if problem.code == "losos::box" => Err(problem),
+            told => Ok(told.is_ok()),
+        }
     }
 
     /// From the terminal's sign-in to the same box. `None` without one, or

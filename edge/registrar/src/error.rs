@@ -95,11 +95,11 @@ pub enum ApiError {
     /// its owner never agreed to.
     #[error("window_start and window_end must be HH:MM, 00:00-23:59")]
     InvalidWindow,
-    /// The mesh control API could not be reached, or refused the stale-node
-    /// cleanup. The payload names the URL and status for the log; the caller
-    /// gets a constant (see [`ApiError::public_body`]).
-    #[error("mesh control API: {0}")]
-    KubeApi(String),
+    /// The mesh's Docker could not be reached, or refused a call. The payload
+    /// is for the log; the caller gets a constant
+    /// (see [`ApiError::public_body`]).
+    #[error("{0}")]
+    Mesh(String),
     /// A market route failed; see [`MarketError`] for the variants and
     /// [`ApiError::status`] for their statuses.
     #[error(transparent)]
@@ -186,7 +186,7 @@ impl ApiError {
             },
             ApiError::Io(_) | ApiError::Serde(_) => StatusCode::INTERNAL_SERVER_ERROR,
             ApiError::Registry(RegistryError::HostnameTaken { .. }) => StatusCode::CONFLICT,
-            ApiError::Registry(_) | ApiError::MeshUnconfigured | ApiError::KubeApi(_) => {
+            ApiError::Registry(_) | ApiError::MeshUnconfigured | ApiError::Mesh(_) => {
                 StatusCode::SERVICE_UNAVAILABLE
             }
         }
@@ -244,10 +244,10 @@ impl ApiError {
                 Cow::Borrowed("that hostname belongs to another box")
             }
             ApiError::Registry(_) => Cow::Borrowed("registry unavailable; retry later"),
-            // Deliberately *not* `self.to_string()`: the payload carries the
-            // control API URL and the status it returned, which tells an
-            // unauthenticated prober how the edge's control plane is addressed.
-            ApiError::KubeApi(_) => Cow::Borrowed("mesh control plane unavailable; retry later"),
+            // Deliberately *not* `self.to_string()`: the payload is
+            // Docker's own words, which tell an unauthenticated prober about
+            // the edge's insides.
+            ApiError::Mesh(_) => Cow::Borrowed("mesh control plane unavailable; retry later"),
         }
     }
 }
@@ -265,7 +265,7 @@ impl axum::response::IntoResponse for ApiError {
             // target: both mean an operator has to do something (place the
             // worker join token file, or fix the Swarm manager credentials),
             // and both are invisible to the caller, who only ever sees a 503.
-            ApiError::MeshUnconfigured | ApiError::KubeApi(_) => {
+            ApiError::MeshUnconfigured | ApiError::Mesh(_) => {
                 tracing::error!(target: Action::Join.target(), "join failed: {self}");
             }
             ApiError::Market(MarketError::Store(_)) => {

@@ -6,8 +6,8 @@
 //! storage this box has: the persisted set in `modules/impermanence.nix` lives
 //! inside the LUKS volume, and `backend/src/installer.rs` passes
 //! `--yes-wipe-all-disks`, so the ESP goes too. The box comes back up with a
-//! brand-new identity — a fresh `machine-id`, a fresh node password under
-//! `/etc/rancher`, and no `/var/secrets/losos-proxy-token`.
+//! brand-new identity — a fresh `machine-id`, a Docker that is in no Swarm, and
+//! no `/var/secrets/losos-proxy-token`.
 //!
 //! `losos-ctl factory-reset` does **not** do that, whatever an earlier draft of
 //! this comment said. It restores the committed defaults and rebuilds; see
@@ -18,16 +18,11 @@
 //! # What it does not solve — read this before wiring an edge half
 //!
 //! This module was conceived as the proof of continuity for that rejoin: to the
-//! edge, a re-imaged box looks like a stranger claiming a hostname the registry
-//! already knows. That lockout is real. It is also **already prevented by a
-//! different mechanism**, landed the day before this file: `/cluster/join` in
-//! `edge/registrar` deletes the caller's stale `Node` object and its
-//! node-password `Secret` before handing back a mesh token, precisely so a
-//! re-imaged box can rejoin under the same name. It authenticates that with the
-//! appliance's existing `/var/secrets/losos-proxy-token` and mints no second
-//! credential. The module header of `edge/registrar/src/server.rs` describes
-//! this exact failure — "rke2 then refuses the rejoin *permanently* as a
-//! duplicate hostname" — and the cleanup that fixes it.
+//! edge, a re-imaged box looks like a stranger claiming a name the registry
+//! already knows. Nothing needs that proof. `/cluster/join` in `edge/registrar`
+//! knows the box by its existing `/var/secrets/losos-proxy-token`, Docker Swarm
+//! gives every join a new node id, and the edge moves the box's name over to
+//! the new node, so a re-imaged box rejoins under the same name.
 //!
 //! So the only thing a recovery code could still buy is self-service re-issue
 //! of the proxy token, for an owner who kept no copy of it (nothing in the
