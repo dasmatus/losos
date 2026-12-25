@@ -2,7 +2,7 @@ import type { MessageKey } from "@/lib/i18n";
 import type { EdgeView } from "./use-edge";
 
 /* Features that work only through a LosOS edge. lososd refuses to turn one
- * on with none in reach (backend/src/edge_only.rs), so its switch says that
+ * on with none in reach (backend/edge-core/src/edge_only.rs), so its switch says that
  * before it is touched. One that is already on can always be turned off. */
 
 enum EdgeOnly {

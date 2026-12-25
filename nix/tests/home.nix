@@ -120,5 +120,5 @@ pkgs.testers.nixosTest {
     in
     builtins.replaceStrings (map (key: "@${key}@") (builtins.attrNames values)) (map toString (
       builtins.attrValues values
-    )) (builtins.readFile ./patient-boot.py + builtins.readFile ./home-seed.py + builtins.readFile script);
+    )) (import ./repos/graph.nix + builtins.readFile ./patient-boot.py + builtins.readFile ./home-seed.py + builtins.readFile script);
 }

@@ -421,7 +421,7 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = ''
+  testScript = import ./repos/graph.nix + ''
     import json
     import os
     import re
@@ -452,28 +452,16 @@ pkgs.testers.nixosTest {
     def status(args):
         return int(curl(f"-o /dev/null -w '%{{http_code}}' {args}"))
 
-    def forge(method, path, body=None, token=None):
-        """LosOS Repos's API on its loopback port: (status, JSON or text)."""
-        args = f"-s -o /tmp/forge -w '%{{http_code}}' -X {method}"
-        args += f" -H 'Authorization: token {token or git_admin}'"
-        if body is not None:
-            box.succeed(f"cat > /tmp/body.json <<'EOF'\n{json.dumps(body)}\nEOF")
-            args += " -H 'Content-Type: application/json' --data-binary @/tmp/body.json"
-        code = int(box.succeed(f"curl {args} http://127.0.0.1:3000/api/v1{path}"))
-        out = box.succeed("cat /tmp/forge")
-        try:
-            return code, json.loads(out)
-        except ValueError:
-            return code, out
+    def forge(field, given=None, token=None):
+        """A field of LosOS Repos on its loopback port: (status, value)."""
+        return repos_ask(box, field, given, token=token or git_admin)
 
-    def ok(method, path, body=None, token=None, want=(200, 201, 204)):
-        code, doc = forge(method, path, body, token)
-        assert code in want, (method, path, code, doc)
-        return doc
+    def ok(field, given=None, token=None):
+        return repos_ok(box, field, given, token=token or git_admin)
 
     def token_for(login):
-        doc = ok("POST", f"/admin/users/{login}/tokens",
-                 {"name": "laptop", "scopes": ["write:repository", "read:user"], "replace": True})
+        doc = ok("adminTokenCreate",
+                 {"login": login, "input": {"name": "laptop", "scopes": ["write:repository", "read:user"], "replace": True}})
         return doc["token"]
 
     with subtest("the owner claims the box"):
@@ -491,13 +479,15 @@ pkgs.testers.nixosTest {
         box.wait_for_open_port(9091)
 
     with subtest("two people and three repositories"):
-        ok("PUT", "/admin/users/notshared", {"full_name": "Juraj", "email": "juraj@teambox.local"})
-        ok("PUT", "/admin/users/eva", {"full_name": "Eva", "email": "eva@teambox.local"})
+        ok("adminAccountEnsure", {"login": "notshared", "input": {"full_name": "Juraj", "email": "juraj@teambox.local"}})
+        ok("adminAccountEnsure", {"login": "eva", "input": {"full_name": "Eva", "email": "eva@teambox.local"}})
         owner = token_for("notshared")
         eva = token_for("eva")
-        ok("POST", "/user/repos", {"name": "salmon-linux", "description": "LosOS for office mini-PCs", "visibility": "internal"}, token=owner)
-        ok("POST", "/user/repos", {"name": "offers", "description": "", "visibility": "private"}, token=owner)
-        ok("POST", "/user/repos", {"name": "kernel-notes", "description": "What we measured on the lab machines", "visibility": "public"}, token=eva)
+        ok("repoCreate",
+           {"input": {"name": "salmon-linux", "description": "LosOS for office mini-PCs", "visibility": "internal"}}, token=owner)
+        ok("repoCreate", {"input": {"name": "offers", "description": "", "visibility": "private"}}, token=owner)
+        ok("repoCreate",
+           {"input": {"name": "kernel-notes", "description": "What we measured on the lab machines", "visibility": "public"}}, token=eva)
 
     with subtest("the owner pushes the garden's wiki with git"):
         url = f"https://x:{owner}@{HOST}/git/notshared/salmon-linux.wiki.git"
@@ -510,43 +500,44 @@ pkgs.testers.nixosTest {
             " && git -c user.name=Juraj -c user.email=juraj@teambox.local commit -qm 'Start the Salmon Linux wiki'",
             f"cd /tmp/garden && git push -q {url} main",
         )
-        w = ok("GET", "/repos/notshared/salmon-linux/wiki", token=owner)
+        w = ok("wiki", repos_at("notshared/salmon-linux"), token=owner)
         assert w["exists"] and w["writable"] and w["home"] == "Home", w
         names = [p["name"] for p in w["pages"]]
         assert names == ["Guides", "Guides/Kernel", "Guides/Storage", "Home", "Installing"], names
         assert w["clone_url"].endswith("/repos/notshared/salmon-linux.wiki.git"), w
-        page = ok("GET", "/repos/notshared/salmon-linux/wiki/pages/Guides/Kernel", token=owner)
+        page = ok("wikiPage", repos_at("notshared/salmon-linux", page="Guides/Kernel"), token=owner)
         assert page["title"] == "Kernel" and page["sidebar_page"] == "_Sidebar", page
         assert "Every change is a commit" in page["footer"], page
         assert page["updated"]["author"] == "Juraj", page
         # The wiki is no repository of its own.
-        names = [r["name"] for r in ok("GET", "/users/notshared/repos", token=owner)]
+        names = [r["name"] for r in ok("accountRepos", {"login": "notshared"}, token=owner)]
         assert sorted(names) == ["offers", "salmon-linux"], names
 
     with subtest("Eva writes her public wiki in the browser's way, page by page"):
-        home = ok("PUT", "/repos/eva/kernel-notes/wiki/pages/Home",
-                  {"text": "# Kernel notes\n\n[[Boot times]] and the Wi-Fi list.\n", "sha": None}, token=eva)
-        ok("PUT", "/repos/eva/kernel-notes/wiki/pages/Boot-times",
-           {"text": "# Boot times\n\nThe 6.18 LTS kernel boots lab-01 in 11 seconds and lab-04 in 19.\n", "sha": None, "message": "Write down the boot times"},
-           token=eva)
-        times = ok("GET", "/repos/eva/kernel-notes/wiki/pages/Boot-times", token=eva)
+        home = ok("wikiPageSave",
+                  repos_at("eva/kernel-notes", page="Home", input={"text": "# Kernel notes\n\n[[Boot times]] and the Wi-Fi list.\n", "sha": None}), token=eva)
+        ok("wikiPageSave",
+           repos_at("eva/kernel-notes", page="Boot-times", input={
+               "text": "# Boot times\n\nThe 6.18 LTS kernel boots lab-01 in 11 seconds and lab-04 in 19.\n",
+               "sha": None, "message": "Write down the boot times"}), token=eva)
+        times = ok("wikiPage", repos_at("eva/kernel-notes", page="Boot-times"), token=eva)
         assert times["history"][0]["subject"] == "Write down the boot times", times
         # A save over a page that changed meanwhile is refused.
-        code, _ = forge("PUT", "/repos/eva/kernel-notes/wiki/pages/Home",
-                        {"text": "mine", "sha": "0" * 40}, token=eva)
+        code, _ = forge("wikiPageSave", repos_at("eva/kernel-notes", page="Home", input={"text": "mine", "sha": "0" * 40}), token=eva)
         assert code == 409, code
-        code, _ = forge("PUT", "/repos/eva/kernel-notes/wiki/pages/Boot-times", {"text": "new", "sha": None}, token=eva)
+        code, _ = forge("wikiPageSave", repos_at("eva/kernel-notes", page="Boot-times", input={"text": "new", "sha": None}), token=eva)
         assert code == 409, code
-        assert ok("GET", "/repos/eva/kernel-notes/wiki/pages/Home", token=eva)["sha"] == home["sha"]
+        assert ok("wikiPage", repos_at("eva/kernel-notes", page="Home"), token=eva)["sha"] == home["sha"]
 
     with subtest("who reads and who writes"):
-        mine = {w["full_name"]: w for w in ok("GET", "/wikis", token=owner)["wikis"]}
+        mine = {w["full_name"]: w for w in ok("wikis", token=owner)["wikis"]}
         assert sorted(mine) == ["eva/kernel-notes", "notshared/salmon-linux"], mine
         assert mine["notshared/salmon-linux"]["writable"] and not mine["eva/kernel-notes"]["writable"], mine
-        hers = {w["full_name"]: w for w in ok("GET", "/wikis", token=eva)["wikis"]}
+        hers = {w["full_name"]: w for w in ok("wikis", token=eva)["wikis"]}
         assert sorted(hers) == ["eva/kernel-notes", "notshared/salmon-linux"], hers
         assert not hers["notshared/salmon-linux"]["writable"], hers
-        code, _ = forge("PUT", "/repos/notshared/salmon-linux/wiki/pages/Installing", {"text": "x", "sha": None}, token=eva)
+        code, _ = forge("wikiPageSave",
+                        repos_at("notshared/salmon-linux", page="Installing", input={"text": "x", "sha": None}), token=eva)
         assert code in (403, 404), code
         laptop.fail(f"git ls-remote https://x:{eva}@{HOST}/git/notshared/plans.wiki.git")
         laptop.succeed(f"git clone -q https://x:{eva}@{HOST}/git/notshared/salmon-linux.wiki.git /tmp/eva-garden")
@@ -554,14 +545,15 @@ pkgs.testers.nixosTest {
                        " && git -c user.name=Eva -c user.email=eva@teambox.local commit -qam more")
         laptop.fail("cd /tmp/eva-garden && git push -q origin main")
         # A visitor, through nginx: the public space alone.
-        seen = json.loads(curl(f"{BASE}/git/api/v1/wikis?q=boot"))
+        visitor = {"extra": f"--cacert {CA}", "url": f"{BASE}/repos/api/graphql"}
+        seen = repos_ok(laptop, "wikis", {"q": "boot"}, **visitor)
         assert [w["full_name"] for w in seen["wikis"]] == ["eva/kernel-notes"], seen
         # The page called so first, then the lines that say it.
         assert [h["page"] for h in seen["hits"]] == ["Boot-times", "Home"], seen
-        assert status(f"{BASE}/git/api/v1/repos/notshared/salmon-linux/wiki") == 404
-        assert status(f"{BASE}/git/api/v1/repos/notshared/salmon-linux/wiki/pages/Home") == 404
+        assert repos_ask(laptop, "wiki", repos_at("notshared/salmon-linux"), **visitor)[0] == 404
+        assert repos_ask(laptop, "wikiPage", repos_at("notshared/salmon-linux", page="Home"), **visitor)[0] == 404
         # The search finds titles first, then lines.
-        hits = ok("GET", "/repos/notshared/salmon-linux/wiki/search?q=kernel", token=owner)["hits"]
+        hits = ok("wikiSearch", repos_at("notshared/salmon-linux", q="kernel"), token=owner)["hits"]
         assert hits[0]["page"] == "Guides/Kernel" and hits[0]["line"] is None, hits
         # One hit per page, however many of its lines match.
         assert [h["page"] for h in hits] == ["Guides/Kernel", "Guides", "Home"], hits
@@ -623,16 +615,16 @@ pkgs.testers.nixosTest {
 
     with subtest("an edit and a new space, made in the browser"):
         capture("edit", "edit")
-        planting = ok("GET", "/repos/notshared/salmon-linux/wiki/pages/Installing", token=owner)
+        planting = ok("wikiPage", repos_at("notshared/salmon-linux", page="Installing"), token=owner)
         assert "needs at least 32 GB" in planting["text"], planting
         assert planting["history"][0]["subject"] == "Note the 32 GB minimum", planting
         # Saved by whoever signed in, under the name LosOS Login gives them.
         assert planting["history"][0]["author"] == "juraj", planting
         laptop.succeed(f"cd /tmp/garden && git pull -q https://x:{owner}@{HOST}/git/notshared/salmon-linux.wiki.git main")
         laptop.succeed("grep -q 'needs at least 32 GB' /tmp/garden/Installing.md")
-        repo = ok("GET", "/repos/notshared/Team-handbook", token=owner)
+        repo = ok("repo", repos_at("notshared/Team-handbook"), token=owner)
         assert repo["visibility"] == "internal", repo
-        assert ok("GET", "/repos/notshared/Team-handbook/wiki", token=owner)["home"] == "Home"
+        assert ok("wiki", repos_at("notshared/Team-handbook"), token=owner)["home"] == "Home"
 
     with subtest("the handbook's pictures, in English, Slovak and German"):
         capture("handbook", "handbook")

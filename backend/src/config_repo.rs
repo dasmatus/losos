@@ -6,9 +6,11 @@
 
 mod env;
 mod git_op;
+mod git_reply;
 
 pub(crate) use env::ConfigEnv;
 pub use git_op::GitOp;
+pub(crate) use git_reply::GitReply;
 pub use losos_state_core::config_repo::{
     Answer, BoxFile, ChangedPath, Changes, ChannelBase, FollowMark, FollowPlan, Head, Identity,
     LogEntry, NotUp, RepoConfig, RepoDefault, SyncPlan, SyncReport, Taken, Upstream,

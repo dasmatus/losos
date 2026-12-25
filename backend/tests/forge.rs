@@ -9,6 +9,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+use serde_json::{json, Value};
+
+#[path = "forge/accounts.rs"]
+mod accounts;
 #[path = "forge/review.rs"]
 mod review;
 #[path = "forge/review_merges.rs"]
@@ -17,8 +21,14 @@ mod review_merges;
 mod review_steps;
 #[path = "forge/tracker.rs"]
 mod tracker;
+#[path = "forge/tracker_rights.rs"]
+mod tracker_rights;
 #[path = "forge/tracker_work.rs"]
 mod tracker_work;
+
+mod repos_graph;
+use accounts::{owner_token, person_token};
+use repos_graph::Question;
 
 struct Server {
     child: Child,
@@ -109,6 +119,13 @@ fn http(
     raw(port, req.as_bytes())
 }
 
+/// Asks LosOS Repos for one field over GraphQL; status and value.
+fn ask(port: u16, field: &str, auth: Option<&str>, given: Value) -> (u16, Value) {
+    let question = Question { field, given };
+    let (status, text) = http(port, "POST", "/api/graphql", auth, Some(&question.body()));
+    question.answer(status, &text)
+}
+
 fn raw(port: u16, request: &[u8]) -> (u16, String) {
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.write_all(request).unwrap();
@@ -120,10 +137,6 @@ fn raw(port: u16, request: &[u8]) -> (u16, String) {
         .split_once("\r\n\r\n")
         .map_or_default(|(_, b)| b.to_string());
     (status, body)
-}
-
-fn json(s: &str) -> serde_json::Value {
-    serde_json::from_str(s).unwrap_or_else(|_| panic!("not JSON: {s}"))
 }
 
 fn git(dir: &Path, args: &[&str]) -> std::process::Output {
@@ -157,63 +170,43 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// The owner's account and a token, made the way lososd makes them.
-fn owner_token(s: &Server, scopes: &str, name: &str) -> String {
-    let admin = format!("token {}", s.admin);
-    let (status, _) = http(
-        s.port,
-        "PUT",
-        "/api/v1/admin/users/notshared",
-        Some(&admin),
-        Some(r#"{"full_name":"Owner","email":"owner@example.org","admin":true}"#),
-    );
-    assert_eq!(status, 200);
-    let (status, body) = http(
-        s.port,
-        "POST",
-        "/api/v1/admin/users/notshared/tokens",
-        Some(&admin),
-        Some(&format!(
-            r#"{{"name":"{name}","scopes":[{scopes}],"replace":true}}"#
-        )),
-    );
-    assert_eq!(status, 201, "{body}");
-    json(&body)["token"].as_str().unwrap().to_string()
-}
-
 #[test]
 fn the_configuration_repository_round_trip() {
     let dir = scratch("config");
     let s = start(&dir, &[]);
     let admin = format!("token {}", s.admin);
-    let token = owner_token(&s, r#""write:repository","read:user""#, "LosOS on laptop");
+    let token = owner_token(&s, &["write:repository", "read:user"], "LosOS on laptop");
 
     // What lososd's reconciler does: make sure the private repository is
     // there, twice, and get the same one back.
-    let (status, body) = http(
+    let (status, body) = ask(
         s.port,
-        "PUT",
-        "/api/v1/admin/users/notshared/repos/losos-config",
+        "adminRepoEnsure",
         Some(&admin),
-        Some(
-            r#"{"description":"This box's NixOS configuration.","private":true,"default_branch":"main"}"#,
-        ),
+        json!({
+            "login": "notshared",
+            "repo": "losos-config",
+            "input": {
+                "description": "This box's NixOS configuration.",
+                "private": true,
+                "default_branch": "main",
+            },
+        }),
     );
-    assert_eq!(status, 201, "{body}");
-    let (status, again) = http(
+    assert_eq!(status, 200, "{body}");
+    let (status, again) = ask(
         s.port,
-        "PUT",
-        "/api/v1/admin/users/notshared/repos/losos-config",
+        "adminRepoEnsure",
         Some(&admin),
-        Some("{}"),
+        json!({ "login": "notshared", "repo": "losos-config", "input": {} }),
     );
     assert_eq!(status, 200);
-    assert_eq!(json(&body)["id"], json(&again)["id"]);
+    assert_eq!(body["id"], again["id"]);
     assert!(s
         .state
         .join("repositories/notshared/losos-config.git/HEAD")
         .exists());
-    assert_eq!(json(&body)["empty"], true);
+    assert_eq!(body["empty"], true);
 
     // Nobody is asked to sign in, never told the repository exists.
     let url = format!("http://127.0.0.1:{}/notshared/losos-config.git", s.port);
@@ -270,15 +263,14 @@ fn the_configuration_repository_round_trip() {
         &["rev-parse", "main"],
     ));
     assert_eq!(head, server);
-    let (_, doc) = http(
+    let (_, doc) = ask(
         s.port,
-        "GET",
-        "/api/v1/repos/notshared/losos-config",
+        "repo",
         Some(&format!("token {token}")),
-        None,
+        json!({ "owner": "notshared", "repo": "losos-config" }),
     );
-    assert_eq!(json(&doc)["empty"], false);
-    assert_eq!(json(&doc)["private"], true);
+    assert_eq!(doc["empty"], false);
+    assert_eq!(doc["private"], true);
 }
 
 #[test]
@@ -286,8 +278,8 @@ fn tokens_hold_their_scopes_and_owners_their_namespace() {
     let dir = scratch("scopes");
     let s = start(&dir, &["--push-create"]);
     let admin = format!("token {}", s.admin);
-    let write = owner_token(&s, r#""write:repository""#, "write");
-    let read = owner_token(&s, r#""read:repository""#, "read");
+    let write = owner_token(&s, &["write:repository"], "write");
+    let read = owner_token(&s, &["read:repository"], "read");
 
     // Push-to-create in one's own namespace.
     let work = dir.join("work");
@@ -300,15 +292,13 @@ fn tokens_hold_their_scopes_and_owners_their_namespace() {
         &work,
         &["push", "-q", &url(&write, "notshared/fresh"), "trunk"],
     ));
-    let (status, doc) = http(
+    let (status, doc) = ask(
         s.port,
-        "GET",
-        "/api/v1/repos/notshared/fresh",
+        "repo",
         Some(&format!("token {write}")),
-        None,
+        json!({ "owner": "notshared", "repo": "fresh" }),
     );
     assert_eq!(status, 200);
-    let doc = json(&doc);
     assert_eq!(
         doc["private"], true,
         "new repositories are private by default"
@@ -331,12 +321,11 @@ fn tokens_hold_their_scopes_and_owners_their_namespace() {
     assert!(!out.status.success(), "a read token pushed");
 
     // Nobody else's namespace is created by a push.
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "PUT",
-        "/api/v1/admin/users/jana",
+        "adminAccountEnsure",
         Some(&admin),
-        Some(r#"{"full_name":"Jana"}"#),
+        json!({ "login": "jana", "input": { "full_name": "Jana" } }),
     );
     assert_eq!(status, 200);
     let out = git(&work, &["push", "-q", &url(&write, "jana/stolen"), "trunk"]);
@@ -344,38 +333,29 @@ fn tokens_hold_their_scopes_and_owners_their_namespace() {
     assert!(!s.state.join("repositories/jana/stolen.git").exists());
 
     // A wrong token is a 401, not "nobody".
-    let (status, _) = http(
-        s.port,
-        "GET",
-        "/api/v1/user",
-        Some("token 0123456789"),
-        None,
-    );
+    let (status, _) = ask(s.port, "me", Some("token 0123456789"), json!({}));
     assert_eq!(status, 401);
     // A token cannot mint another.
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "POST",
-        "/api/v1/user/tokens",
+        "tokenCreate",
         Some(&format!("token {write}")),
-        Some(r#"{"name":"more","scopes":["all"]}"#),
+        json!({ "input": { "name": "more", "scopes": ["all"] } }),
     );
     assert_eq!(status, 403);
     // The administrator removes a computer's token; it stops working.
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "DELETE",
-        "/api/v1/admin/users/notshared/tokens/read",
+        "adminTokenDelete",
         Some(&admin),
-        None,
+        json!({ "login": "notshared", "name": "read" }),
     );
-    assert_eq!(status, 204);
-    let (status, _) = http(
+    assert_eq!(status, 200);
+    let (status, _) = ask(
         s.port,
-        "GET",
-        "/api/v1/repos/notshared/fresh",
+        "repo",
         Some(&format!("token {read}")),
-        None,
+        json!({ "owner": "notshared", "repo": "fresh" }),
     );
     assert_eq!(status, 401);
 }
@@ -384,38 +364,42 @@ fn tokens_hold_their_scopes_and_owners_their_namespace() {
 fn public_repositories_rename_and_collaborators() {
     let dir = scratch("public");
     let s = start(&dir, &[]);
-    let owner = owner_token(&s, r#""all""#, "all");
+    let owner = owner_token(&s, &["all"], "all");
     let auth = format!("token {owner}");
 
-    let (status, body) = http(
+    let (status, body) = ask(
         s.port,
-        "POST",
-        "/api/v1/user/repos",
+        "repoCreate",
         Some(&auth),
-        Some(r#"{"name":"Notes","description":"Open notes","private":false,"auto_init":true}"#),
+        json!({
+            "input": {
+                "name": "Notes",
+                "description": "Open notes",
+                "private": false,
+                "auto_init": true,
+            },
+        }),
     );
-    assert_eq!(status, 201, "{body}");
-    let doc = json(&body);
+    assert_eq!(status, 200, "{body}");
+    let doc = &body;
     assert_eq!(doc["empty"], false);
     assert_eq!(doc["html_url"], "/repos/notshared/Notes");
     assert!(doc["clone_url"]
         .as_str()
         .unwrap()
         .ends_with("/repos/notshared/Notes.git"));
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "POST",
-        "/api/v1/user/repos",
+        "repoCreate",
         Some(&auth),
-        Some(r#"{"name":"notes"}"#),
+        json!({ "input": { "name": "notes" } }),
     );
     assert_eq!(status, 409, "names are unique whatever the case");
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "POST",
-        "/api/v1/user/repos",
+        "repoCreate",
         Some(&auth),
-        Some(r#"{"name":"../escape"}"#),
+        json!({ "input": { "name": "../escape" } }),
     );
     assert_eq!(status, 422);
 
@@ -428,24 +412,26 @@ fn public_repositories_rename_and_collaborators() {
     );
 
     // Renamed, it is found under the new name only.
-    let (status, body) = http(
+    let (status, body) = ask(
         s.port,
-        "PATCH",
-        "/api/v1/repos/notshared/Notes",
+        "repoEdit",
         Some(&auth),
-        Some(r#"{"name":"notebook","private":true}"#),
+        json!({
+            "owner": "notshared",
+            "repo": "Notes",
+            "input": { "name": "notebook", "private": true },
+        }),
     );
     assert_eq!(status, 200, "{body}");
     assert!(s
         .state
         .join("repositories/notshared/notebook.git/HEAD")
         .exists());
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "GET",
-        "/api/v1/repos/notshared/Notes",
+        "repo",
         Some(&auth),
-        None,
+        json!({ "owner": "notshared", "repo": "Notes" }),
     );
     assert_eq!(status, 404);
     let out = git(
@@ -466,62 +452,60 @@ fn public_repositories_rename_and_collaborators() {
 /// its owner deletes it.
 fn collaborator_sees_it(s: &Server, auth: &str) {
     let admin = format!("token {}", s.admin);
-    http(
+    ask(
         s.port,
-        "PUT",
-        "/api/v1/admin/users/jana",
+        "adminAccountEnsure",
         Some(&admin),
-        Some("{}"),
+        json!({ "login": "jana", "input": {} }),
     );
-    let (_, body) = http(
+    let (_, body) = ask(
         s.port,
-        "POST",
-        "/api/v1/admin/users/jana/tokens",
+        "adminTokenCreate",
         Some(&admin),
-        Some(r#"{"name":"t","scopes":["write:repository"]}"#),
+        json!({ "login": "jana", "input": { "name": "t", "scopes": ["write:repository"] } }),
     );
-    let jana = format!("token {}", json(&body)["token"].as_str().unwrap());
-    let (status, _) = http(
+    let jana = format!("token {}", body["token"].as_str().unwrap());
+    let (status, _) = ask(
         s.port,
-        "GET",
-        "/api/v1/repos/notshared/notebook",
+        "repo",
         Some(&jana),
-        None,
+        json!({ "owner": "notshared", "repo": "notebook" }),
     );
     assert_eq!(status, 404);
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "PUT",
-        "/api/v1/repos/notshared/notebook/collaborators/jana",
+        "collaboratorSet",
         Some(auth),
-        Some(r#"{"permission":"read"}"#),
-    );
-    assert_eq!(status, 204);
-    let (status, body) = http(
-        s.port,
-        "GET",
-        "/api/v1/repos/notshared/notebook",
-        Some(&jana),
-        None,
+        json!({
+            "owner": "notshared",
+            "repo": "notebook",
+            "login": "jana",
+            "input": { "permission": "read" },
+        }),
     );
     assert_eq!(status, 200);
-    assert_eq!(json(&body)["permission"], "read");
-    let (status, _) = http(
+    let (status, body) = ask(
         s.port,
-        "DELETE",
-        "/api/v1/repos/notshared/notebook",
+        "repo",
         Some(&jana),
-        None,
+        json!({ "owner": "notshared", "repo": "notebook" }),
+    );
+    assert_eq!(status, 200);
+    assert_eq!(body["permission"], "read");
+    let (status, _) = ask(
+        s.port,
+        "repoDelete",
+        Some(&jana),
+        json!({ "owner": "notshared", "repo": "notebook" }),
     );
     assert_eq!(status, 403);
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "DELETE",
-        "/api/v1/repos/notshared/notebook",
+        "repoDelete",
         Some(auth),
-        None,
+        json!({ "owner": "notshared", "repo": "notebook" }),
     );
-    assert_eq!(status, 204);
+    assert_eq!(status, 200);
     assert!(!s.state.join("repositories/notshared/notebook.git").exists());
 }
 
@@ -529,15 +513,14 @@ fn collaborator_sees_it(s: &Server, auth: &str) {
 fn a_gzipped_fetch_request_is_unzipped_for_git() {
     let dir = scratch("gzip");
     let s = start(&dir, &["--public-by-default"]);
-    let owner = owner_token(&s, r#""all""#, "all");
-    let (status, body) = http(
+    let owner = owner_token(&s, &["all"], "all");
+    let (status, body) = ask(
         s.port,
-        "POST",
-        "/api/v1/user/repos",
+        "repoCreate",
         Some(&format!("token {owner}")),
-        Some(r#"{"name":"z","auto_init":true}"#),
+        json!({ "input": { "name": "z", "auto_init": true } }),
     );
-    assert_eq!(status, 201, "{body}");
+    assert_eq!(status, 200, "{body}");
     let sha = ok(&git(
         &s.state.join("repositories/notshared/z.git"),
         &["rev-parse", "main"],
@@ -601,65 +584,33 @@ fn repositories_on_disk_without_a_record_are_taken_in() {
         hooks.join("update.sample").exists(),
         "git's own samples stay"
     );
-    let token = owner_token(&s, r#""read:repository""#, "r");
-    let (status, body) = http(
+    let token = owner_token(&s, &["read:repository"], "r");
+    let (status, body) = ask(
         s.port,
-        "GET",
-        "/api/v1/repos/notshared/old-project",
+        "repo",
         Some(&format!("token {token}")),
-        None,
+        json!({ "owner": "notshared", "repo": "old-project" }),
     );
     assert_eq!(status, 200, "{body}");
-    let doc = json(&body);
+    let doc = &body;
     assert_eq!(doc["private"], true);
     assert_eq!(doc["default_branch"], "master");
 }
 
-/// A second person on the box, with a token, made the way lososd does.
-fn person_token(s: &Server, login: &str) -> String {
-    let admin = format!("token {}", s.admin);
-    let (status, body) = http(
-        s.port,
-        "PUT",
-        &format!("/api/v1/admin/users/{login}"),
-        Some(&admin),
-        Some(&format!(
-            r#"{{"full_name":"{login}","email":"{login}@example.org"}}"#
-        )),
-    );
-    assert_eq!(status, 200, "{body}");
-    let (status, body) = http(
-        s.port,
-        "POST",
-        &format!("/api/v1/admin/users/{login}/tokens"),
-        Some(&admin),
-        Some(r#"{"name":"laptop","scopes":["all"],"replace":true}"#),
-    );
-    assert_eq!(status, 201, "{body}");
-    json(&body)["token"].as_str().unwrap().to_string()
-}
-
 /// Wait up to ten seconds for an issue to get to `state`: the tracker takes
 /// pushes and pull requests in on a thread of its own.
-fn wait_for_state(s: &Server, auth: &str, key: &str, state: &str) -> serde_json::Value {
+fn wait_for_state(s: &Server, auth: &str, key: &str, state: &str) -> Value {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
-        let (status, body) = http(
-            s.port,
-            "GET",
-            &format!("/api/v1/tracker/issues/{key}"),
-            Some(auth),
-            None,
-        );
+        let (status, body) = ask(s.port, "trackerIssue", Some(auth), json!({ "key": key }));
         assert_eq!(status, 200, "{body}");
-        let doc = json(&body);
-        if doc["state"]["name"] == state {
-            return doc;
+        if body["state"]["name"] == state {
+            return body;
         }
         assert!(
             Instant::now() < deadline,
             "{key} stayed {}, not {state}",
-            doc["state"]["name"]
+            body["state"]["name"]
         );
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -731,64 +682,74 @@ fn eva_proposes(s: &Server, dir: &Path, eva_token: &str) {
     ));
 
     // She opens a pull request from it and writes in it.
-    let (status, body) = http(
+    let (status, body) = ask(
         s.port,
-        "POST",
-        "/api/v1/repos/notshared/site/pulls",
+        "pullCreate",
         Some(&eva),
-        Some(
-            r#"{"title":"Say when it is open","head":"eva@kitchenbox.local/hours","base":"main"}"#,
-        ),
+        json!({
+            "owner": "notshared",
+            "repo": "site",
+            "input": {
+                "title": "Say when it is open",
+                "head": "eva@kitchenbox.local/hours",
+                "base": "main",
+            },
+        }),
     );
-    assert_eq!(status, 201, "{body}");
-    let pr = json(&body);
+    assert_eq!(status, 200, "{body}");
+    let pr = body;
     assert_eq!(pr["user"]["login"], "eva@kitchenbox.local");
     let number = pr["number"].as_i64().unwrap();
-    let (status, body) = http(
+    let (status, body) = ask(
         s.port,
-        "POST",
-        &format!("/api/v1/repos/notshared/site/issues/{number}/comments"),
+        "repoCommentCreate",
         Some(&eva),
-        Some(r#"{"body":"Sundays only, as we said."}"#),
+        json!({
+            "owner": "notshared",
+            "repo": "site",
+            "number": number,
+            "input": { "body": "Sundays only, as we said." },
+        }),
     );
-    assert_eq!(status, 201, "{body}");
+    assert_eq!(status, 200, "{body}");
     // She cannot merge it.
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "POST",
-        &format!("/api/v1/repos/notshared/site/pulls/{number}/merge"),
+        "pullMerge",
         Some(&eva),
-        Some(r#"{"Do":"merge"}"#),
+        json!({
+            "owner": "notshared",
+            "repo": "site",
+            "number": number,
+            "input": { "style": "merge" },
+        }),
     );
     assert_eq!(status, 403);
 }
 
 /// The repository's chat room: the owner sets it, nobody else.
 fn chat_room(s: &Server, owner: &str, eva: &str) {
-    let room = r#"{"chat_room":"!abc:mattbox.local"}"#;
-    let (status, _) = http(
+    let room = &json!({ "chat_room": "!abc:mattbox.local" });
+    let (status, _) = ask(
         s.port,
-        "PATCH",
-        "/api/v1/repos/notshared/site",
+        "repoEdit",
         Some(eva),
-        Some(room),
+        json!({ "owner": "notshared", "repo": "site", "input": room }),
     );
     assert_eq!(status, 403);
-    let (status, body) = http(
+    let (status, body) = ask(
         s.port,
-        "PATCH",
-        "/api/v1/repos/notshared/site",
+        "repoEdit",
         Some(owner),
-        Some(room),
+        json!({ "owner": "notshared", "repo": "site", "input": room }),
     );
     assert_eq!(status, 200, "{body}");
-    assert_eq!(json(&body)["chat_room"], "!abc:mattbox.local");
-    let (status, _) = http(
+    assert_eq!(body["chat_room"], "!abc:mattbox.local");
+    let (status, _) = ask(
         s.port,
-        "PATCH",
-        "/api/v1/repos/notshared/site",
+        "repoEdit",
         Some(owner),
-        Some(r#"{"chat_room":"not a room"}"#),
+        json!({ "owner": "notshared", "repo": "site", "input": { "chat_room": "not a room" } }),
     );
     assert_eq!(status, 422);
 }
@@ -804,22 +765,19 @@ fn a_person_from_another_box_signs_in_by_chat_address_and_proposes_a_change() {
             &format!("kitchenbox.local=http://127.0.0.1:{hs}"),
         ],
     );
-    let owner = format!("token {}", owner_token(&s, r#""all""#, "all"));
+    let owner = format!("token {}", owner_token(&s, &["all"], "all"));
     for (name, visibility) in [
         ("site", "public"),
         ("plans", "internal"),
         ("secret", "private"),
     ] {
-        let (status, body) = http(
+        let (status, body) = ask(
             s.port,
-            "POST",
-            "/api/v1/user/repos",
+            "repoCreate",
             Some(&owner),
-            Some(&format!(
-                r#"{{"name":"{name}","visibility":"{visibility}","auto_init":true}}"#
-            )),
+            json!({ "input": { "name": name, "visibility": visibility, "auto_init": true } }),
         );
-        assert_eq!(status, 201, "{body}");
+        assert_eq!(status, 200, "{body}");
     }
     let session = |token: &str, server: &str| {
         http(
@@ -839,25 +797,24 @@ fn a_person_from_another_box_signs_in_by_chat_address_and_proposes_a_change() {
     assert_eq!(session("liar", "kitchenbox.local").0, 401);
     let (status, body) = session("good", "kitchenbox.local");
     assert_eq!(status, 201, "{body}");
-    let signed = json(&body);
+    let signed: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(signed["login"], "eva@kitchenbox.local");
     assert_eq!(signed["matrix_id"], "@eva:kitchenbox.local");
     let eva_token = signed["token"].as_str().unwrap().to_string();
     let eva = format!("token {eva_token}");
-    let (status, me) = http(s.port, "GET", "/api/v1/user", Some(&eva), None);
+    let (status, me) = ask(s.port, "me", Some(&eva), json!({}));
     assert_eq!(status, 200);
-    assert_eq!(json(&me)["matrix_id"], "@eva:kitchenbox.local");
-    assert_eq!(json(&me)["full_name"], "Eva");
+    assert_eq!(me["matrix_id"], "@eva:kitchenbox.local");
+    assert_eq!(me["full_name"], "Eva");
 
     // She reads the public repository; the box's internal one and the
     // private one are not there for her.
     let get = |repo: &str, auth: &str| {
-        http(
+        ask(
             s.port,
-            "GET",
-            &format!("/api/v1/repos/notshared/{repo}"),
+            "repo",
             Some(auth),
-            None,
+            json!({ "owner": "notshared", "repo": repo }),
         )
         .0
     };
@@ -869,22 +826,30 @@ fn a_person_from_another_box_signs_in_by_chat_address_and_proposes_a_change() {
 
     // The owner adds her to the private repository by her address; she may
     // read it, and is never made an administrator.
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "PUT",
-        "/api/v1/repos/notshared/secret/collaborators/@eva:kitchenbox.local",
+        "collaboratorSet",
         Some(&owner),
-        Some(r#"{"permission":"admin"}"#),
+        json!({
+            "owner": "notshared",
+            "repo": "secret",
+            "login": "@eva:kitchenbox.local",
+            "input": { "permission": "admin" },
+        }),
     );
     assert_eq!(status, 422);
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "PUT",
-        "/api/v1/repos/notshared/secret/collaborators/eva@kitchenbox.local",
+        "collaboratorSet",
         Some(&owner),
-        Some(r#"{"permission":"read"}"#),
+        json!({
+            "owner": "notshared",
+            "repo": "secret",
+            "login": "eva@kitchenbox.local",
+            "input": { "permission": "read" },
+        }),
     );
-    assert_eq!(status, 204);
+    assert_eq!(status, 200);
     assert_eq!(get("secret", &eva), 200);
 
     chat_room(&s, &owner, &eva);

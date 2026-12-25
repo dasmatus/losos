@@ -289,7 +289,10 @@ accepts the person LosOS Login names in the `X-Losos-Cloud-*` headers,
 and on `127.0.0.1:3000` for tokens only, where lososd keeps the
 configuration repository and makes computers' tokens. A token is stored as
 its SHA-256 and has scopes. Issues, pull requests, comments, labels
-and attachments are stored in the same file and read at `/api/v1/repos/…`.
+and attachments are stored in the same file. Pages and programs read and
+change all of it with GraphQL, posted to `/repos/api/graphql`. A few plain
+addresses stay under `/repos/api/v1/`: the version, attachments, a wiki's
+pictures, the calendar feeds and the sign-in with a Matrix account.
 
 `admin-ui/design-system/` (`tokens.css` and `losos.css`, plus a `react/`
 wrapper package for claude.ai/design) is dev-machine-only and no longer

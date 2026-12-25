@@ -31,8 +31,8 @@
 #                (`announce`, `join`). Built via the same buildRustPackage
 #                from edge/registrar/. See modules/edge.nix (edge) and
 #                modules/proxy.nix (appliance). Every Rust package here builds
-#                from the one workspace (nix/rust-workspace.nix), whose
-#                vendor hash changes with Cargo.lock.
+#                from the one workspace and the crates Cargo.lock names
+#                (nix/rust-workspace.nix).
 #   speedrun — the VCS (tools/speedrun/speedrun/ over the no_std
 #                tools/speedrun/speedrun-core/ it depends on by path):
 #                clap, tracing and miette over chunked content addressing,
