@@ -1,6 +1,6 @@
 {
   "CONTRIBUTING.md": {
-    "em-dash": 4
+    "em-dash": 2
   },
   "LAWS.bend": {
     "em-dash": 2
@@ -9,7 +9,7 @@
     "em-dash": 2
   },
   "SECURITY.md": {
-    "em-dash": 5
+    "em-dash": 2
   },
   "devenv.nix": {
     "em-dash": 11
