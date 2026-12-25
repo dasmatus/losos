@@ -36,9 +36,9 @@ impl<'text> Passage<'text> {
         late: impl Fn() -> bool,
     ) -> Option<Self> {
         let window = Finder::new(wanted).best(text, late)?;
-        let shown = (Shown::Words as usize).max(window.end - window.first);
-        let spare = shown - (window.end - window.first);
-        let end = window.first.saturating_sub(spare / 2) + shown;
+        let shown = (Shown::Words as usize).max(window.end() - window.first());
+        let spare = shown - (window.end() - window.first());
+        let end = window.first().saturating_sub(spare / 2) + shown;
         // The last words of a short text are shown with more before them.
         let mut words = VecDeque::new();
         let mut first = 0;
@@ -67,7 +67,7 @@ impl<'text> Passage<'text> {
     /// the text goes on.
     #[must_use]
     pub fn marked(&self) -> String {
-        let place = |word: Option<&Word>| word.map_or(0..0, |word| word.place.clone());
+        let place = |word: Option<&Word>| word.map_or(0..0, Word::place);
         let mut at = if self.begins {
             0
         } else {
@@ -80,7 +80,8 @@ impl<'text> Passage<'text> {
         };
         let mut out = String::from(if self.begins { "" } else { "…" });
         for found in self.matches() {
-            let place = self.words[found.first].place.start..self.words[found.last].place.end;
+            let place =
+                self.words[found.first()].place().start..self.words[found.last()].place().end;
             if place.start < at {
                 continue;
             }
@@ -103,15 +104,11 @@ impl<'text> Passage<'text> {
         for last in 0..self.words.len() {
             for (wanted, ask) in self.wanted.iter().enumerate() {
                 if ask.ends(&self.words[..=last]) {
-                    matches.push(Match {
-                        first: last + 1 - ask.parts(),
-                        last,
-                        wanted,
-                    });
+                    matches.push(Match::ending(last, ask.parts(), wanted));
                 }
             }
         }
-        matches.sort_by_key(|found| (found.first, usize::MAX - found.last));
+        matches.sort_by_key(|found| (found.first(), usize::MAX - found.last()));
         matches
     }
 

@@ -5,6 +5,10 @@
 use losos_db::{params, Connection, Result};
 use losos_search_core::entry::{Entries, Entry, Place};
 
+mod row;
+
+pub(super) use row::Segment;
+
 /// How entries are packed.
 #[derive(Debug, Clone, Copy)]
 enum Size {
@@ -14,53 +18,6 @@ enum Size {
     Places = 2048,
     /// Bits for the number of a block in its key, under its segment's.
     Number = 32,
-}
-
-/// A row of the table of segments.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Segment {
-    pub(super) id: i64,
-    pub(super) level: i64,
-    pub(super) files: i64,
-    blocks: i64,
-}
-
-impl Segment {
-    /// The segments that searches read, oldest first.
-    pub(super) fn all(tables: &Connection) -> Result<Vec<Self>> {
-        tables
-            .prepare("SELECT id, level, files, blocks FROM segment WHERE ready = 1 ORDER BY id")?
-            .query_map([], |row| {
-                Ok(Self {
-                    id: row.get(0)?,
-                    level: row.get(1)?,
-                    files: row.get(2)?,
-                    blocks: row.get(3)?,
-                })
-            })?
-            .collect()
-    }
-
-    /// The key of a block. The blocks of a segment lie side by side.
-    pub(super) fn key(segment: i64, number: i64) -> i64 {
-        (segment << Size::Number as u32) | number
-    }
-
-    /// The first block that can hold `word`: the last that begins before it.
-    fn block_of(&self, tables: &Connection, word: &str) -> Result<i64> {
-        let mut first = tables.prepare_cached("SELECT first FROM block WHERE id = ?1")?;
-        let (mut low, mut high) = (0, self.blocks);
-        while low < high {
-            let middle = i64::midpoint(low, high);
-            let begins: String = first.query_row([Self::key(self.id, middle)], |row| row.get(0))?;
-            if begins.as_str() < word {
-                low = middle + 1;
-            } else {
-                high = middle;
-            }
-        }
-        Ok((low - 1).max(0))
-    }
 }
 
 /// Reads a segment's entries in order, holding one block at a time.
@@ -92,12 +49,12 @@ impl Reader {
             if let Some(entry) = self.entries.advance()? {
                 return Ok(Some(entry));
             }
-            if self.number == self.segment.blocks {
+            if self.number == self.segment.blocks() {
                 return Ok(None);
             }
             let bytes: Vec<u8> = tables
                 .prepare_cached("SELECT entries FROM block WHERE id = ?1")?
-                .query_row([Segment::key(self.segment.id, self.number)], |row| {
+                .query_row([Segment::key(self.segment.id(), self.number)], |row| {
                     row.get(0)
                 })?;
             self.entries = Entries::of(bytes);

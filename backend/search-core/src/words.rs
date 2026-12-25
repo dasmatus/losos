@@ -16,8 +16,22 @@ enum Longest {
 /// One word, and where it stands in its text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Word {
-    pub plain: String,
-    pub place: Range<usize>,
+    plain: String,
+    place: Range<usize>,
+}
+
+impl Word {
+    /// The word as it is compared.
+    #[must_use]
+    pub fn into_plain(self) -> String {
+        self.plain
+    }
+
+    /// The bytes of the text it stands in.
+    #[must_use]
+    pub fn place(&self) -> Range<usize> {
+        self.place.clone()
+    }
 }
 
 /// The words of a text, first to last.
@@ -75,8 +89,8 @@ impl Iterator for Words<'_> {
 /// each other, the last of them the beginning of one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wanted {
-    pub whole: Vec<String>,
-    pub beginning: String,
+    whole: Vec<String>,
+    beginning: String,
 }
 
 impl Wanted {
@@ -98,6 +112,18 @@ impl Wanted {
             }
         }
         wanted
+    }
+
+    /// The words before the last, which must be there whole.
+    #[must_use]
+    pub fn whole(&self) -> &[String] {
+        &self.whole
+    }
+
+    /// What the last word begins with.
+    #[must_use]
+    pub fn beginning(&self) -> &str {
+        &self.beginning
     }
 
     /// How many words in a row it asks for.

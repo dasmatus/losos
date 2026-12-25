@@ -17,9 +17,15 @@ enum Most {
 
 /// A file that is new or changed, and its text if it has any.
 pub(super) struct Fresh {
-    pub(super) path: String,
-    pub(super) stamp: Stamp,
-    pub(super) text: Option<String>,
+    path: String,
+    stamp: Stamp,
+    text: Option<String>,
+}
+
+impl Fresh {
+    pub(super) fn new(path: String, stamp: Stamp, text: Option<String>) -> Self {
+        Self { path, stamp, text }
+    }
 }
 
 /// A word of one file, and how often it stands there.
@@ -103,7 +109,7 @@ impl Batch {
         let mut counts: HashMap<String, u32> = HashMap::new();
         let mut all = 0;
         for word in Words::of(text) {
-            *counts.entry(word.plain).or_default() += 1;
+            *counts.entry(word.into_plain()).or_default() += 1;
             all += 1;
         }
         found.extend(

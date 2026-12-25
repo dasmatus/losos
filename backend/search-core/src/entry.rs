@@ -18,11 +18,27 @@ pub type Place = (u32, u32);
 /// One word with the files it stands in, lowest number first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    pub word: String,
-    pub places: Vec<Place>,
+    word: String,
+    places: Vec<Place>,
 }
 
 impl Entry {
+    #[must_use]
+    pub fn new(word: String, places: Vec<Place>) -> Self {
+        Self { word, places }
+    }
+
+    #[must_use]
+    pub fn word(&self) -> &str {
+        &self.word
+    }
+
+    /// The word, and the files it stands in.
+    #[must_use]
+    pub fn into_parts(self) -> (String, Vec<Place>) {
+        (self.word, self.places)
+    }
+
     /// Add `word` and its places to the end of `bytes`.
     pub fn write(bytes: &mut Vec<u8>, word: &str, places: &[Place]) {
         Self::number(bytes, word.len() as u64);
@@ -95,34 +111,4 @@ impl Entries {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use alloc::string::ToString;
-    use alloc::vec;
-
-    #[test]
-    fn entries_come_back_as_they_were_written() {
-        let entries = [
-            (
-                "a",
-                vec![(1, 1), (127, 128), (128, 1), (u32::MAX, u32::MAX)],
-            ),
-            ("daň", vec![(300, 7)]),
-        ];
-        let mut bytes = Vec::new();
-        for (word, places) in &entries {
-            Entry::write(&mut bytes, word, places);
-        }
-        let cut = bytes[..bytes.len() - 1].to_vec();
-        let mut read = Entries::of(bytes);
-        for (word, places) in entries {
-            let word = word.to_string();
-            assert_eq!(read.advance().unwrap(), Some(Entry { word, places }));
-        }
-        assert_eq!(read.advance().unwrap(), None);
-
-        let mut read = Entries::of(cut);
-        assert!(read.advance().is_ok());
-        assert!(read.advance().is_err());
-    }
-}
+mod tests;

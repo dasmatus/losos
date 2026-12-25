@@ -7,16 +7,46 @@ use alloc::{vec, vec::Vec};
 
 /// Where what one typed word asks for stands, in words from the start.
 pub(crate) struct Match {
-    pub(crate) first: usize,
-    pub(crate) last: usize,
-    pub(crate) wanted: usize,
+    first: usize,
+    last: usize,
+    wanted: usize,
+}
+
+impl Match {
+    /// The match that ends with the word `last`, `parts` words long.
+    pub(crate) fn ending(last: usize, parts: usize, wanted: usize) -> Self {
+        let first = last + 1 - parts;
+        Self {
+            first,
+            last,
+            wanted,
+        }
+    }
+
+    pub(crate) fn first(&self) -> usize {
+        self.first
+    }
+
+    pub(crate) fn last(&self) -> usize {
+        self.last
+    }
 }
 
 /// The words of a passage, by number: from the first to before the end.
 #[derive(Clone, Copy)]
 pub(crate) struct Window {
-    pub(crate) first: usize,
-    pub(crate) end: usize,
+    first: usize,
+    end: usize,
+}
+
+impl Window {
+    pub(crate) fn first(self) -> usize {
+        self.first
+    }
+
+    pub(crate) fn end(self) -> usize {
+        self.end
+    }
 }
 
 /// Looks for the window that shows the most of what was asked for.
@@ -55,18 +85,10 @@ impl<'wanted> Finder<'wanted> {
         for (place, ask) in self.wanted.iter().enumerate() {
             if ask.ends(words) {
                 self.found[place] = true;
-                let first = number + 1 - ask.parts();
-                let after = self.near.partition_point(|other| other.first <= first);
-                let last = number;
-                let wanted = place;
-                self.near.insert(
-                    after,
-                    Match {
-                        first,
-                        last,
-                        wanted,
-                    },
-                );
+                let found = Match::ending(number, ask.parts(), place);
+                let after = |other: &Match| other.first <= found.first;
+                let after = self.near.partition_point(after);
+                self.near.insert(after, found);
             }
         }
     }

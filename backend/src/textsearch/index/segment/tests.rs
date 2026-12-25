@@ -14,8 +14,8 @@ fn tables() -> Connection {
 fn first_from(tables: &Connection, segment: Segment, word: &str) -> Option<String> {
     let mut reader = Reader::from(tables, segment, word).unwrap();
     while let Some(entry) = reader.advance(tables).unwrap() {
-        if entry.word.as_str() >= word {
-            return Some(entry.word);
+        if entry.word() >= word {
+            return Some(entry.into_parts().0);
         }
     }
     None
@@ -35,7 +35,7 @@ fn a_reader_starts_at_any_word_of_many_blocks() {
     }
     writer.finish(&tables, 1).unwrap();
     let segment = Segment::all(&tables).unwrap()[0];
-    assert!(segment.blocks > 10);
+    assert!(segment.blocks() > 10);
 
     for word in 0..9000 {
         let word = format!("b{word:04}");
@@ -48,8 +48,8 @@ fn a_reader_starts_at_any_word_of_many_blocks() {
     let mut reader = Reader::from(&tables, segment, "b4000x").unwrap();
     let mut places = Vec::new();
     while let Some(entry) = reader.advance(&tables).unwrap() {
-        if entry.word == "b4000x" {
-            places.extend(entry.places);
+        if entry.word() == "b4000x" {
+            places.extend(entry.into_parts().1);
         }
     }
     assert_eq!(places, everywhere);

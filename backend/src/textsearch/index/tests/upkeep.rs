@@ -59,7 +59,8 @@ fn merged_segments_answer_like_the_files() {
     let dir = assert_fs::TempDir::new().unwrap();
     let files = dir.path().join("files");
     std::fs::create_dir_all(&files).unwrap();
-    let filler = "- ".repeat(1 << 20);
+    // Enough words for a passage, so that a search does not read the rest.
+    let filler = "x ".repeat(20) + &"- ".repeat(1 << 20);
     for file in 0..20 {
         let text = format!("common only{file} {filler}");
         std::fs::write(files.join(format!("{file}.txt")), text).unwrap();

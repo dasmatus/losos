@@ -32,11 +32,8 @@ impl Index {
             if known.remove(&path) != Some(stamp) {
                 // Read outside the transaction, so a slow PDF holds no lock.
                 let size = u64::try_from(stamp.1).unwrap_or(0);
-                batch.add(Fresh {
-                    text: text(&root.join(&path), size),
-                    path,
-                    stamp,
-                });
+                let text = text(&root.join(&path), size);
+                batch.add(Fresh::new(path, stamp, text));
                 if batch.full() {
                     self.write(batch, &mut stats)?;
                     batch = Batch::new();

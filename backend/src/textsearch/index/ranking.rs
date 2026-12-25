@@ -68,10 +68,10 @@ impl<'db> Ranking<'db> {
         };
         let mut whole = true;
         for ask in wanted {
-            for word in &ask.whole {
+            for word in ask.whole() {
                 whole = whole && ranking.keep(Pick::Whole(word))?;
             }
-            whole = whole && ranking.keep(Pick::Beginning(&ask.beginning))?;
+            whole = whole && ranking.keep(Pick::Beginning(ask.beginning()))?;
         }
         let mut sorted: Vec<(u32, f64)> = ranking.scores.unwrap_or_default().into_iter().collect();
         sorted.sort_by(|one, other| other.1.total_cmp(&one.1).then(one.0.cmp(&other.0)));
@@ -111,11 +111,11 @@ impl<'db> Ranking<'db> {
         for segment in &self.segments {
             let mut reader = Reader::from(self.tables, *segment, pick.typed())?;
             while let Some(entry) = reader.advance(self.tables)? {
-                if pick.takes(&entry.word) {
-                    for (file, times) in entry.places {
+                if pick.takes(entry.word()) {
+                    for (file, times) in entry.into_parts().1 {
                         *hits.entry(file).or_default() += times;
                     }
-                } else if entry.word.as_str() > pick.typed() {
+                } else if entry.word() > pick.typed() {
                     break;
                 }
                 if self.started.elapsed() > Patience::Ranking.time() {

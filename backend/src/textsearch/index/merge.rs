@@ -37,19 +37,19 @@ impl Heads {
 
     /// The first word that is left, and where all segments have it.
     fn advance(&mut self, index: &Index) -> anyhow::Result<Option<Entry>> {
-        let words = self.heads.iter().flatten().map(|head| &head.word);
-        let Some(word) = words.min().cloned() else {
+        let words = self.heads.iter().flatten().map(Entry::word);
+        let Some(word) = words.min().map(String::from) else {
             return Ok(None);
         };
         let mut places = Vec::new();
         for (head, reader) in self.heads.iter_mut().zip(&mut self.readers) {
-            while let Some(entry) = head.take_if(|entry| entry.word == word) {
-                places.extend(entry.places);
+            while let Some(entry) = head.take_if(|entry| entry.word() == word) {
+                places.extend(entry.into_parts().1);
                 *head = reader.advance(&index.tables)?;
             }
         }
         places.sort_unstable();
-        Ok(Some(Entry { word, places }))
+        Ok(Some(Entry::new(word, places)))
     }
 }
 
@@ -59,10 +59,10 @@ impl Index {
         let mut level = 0;
         loop {
             let mut all = Segment::all(&self.tables)?;
-            if all.iter().all(|segment| segment.level < level) {
+            if all.iter().all(|segment| segment.level() < level) {
                 return Ok(());
             }
-            all.retain(|segment| segment.level == level);
+            all.retain(|segment| segment.level() == level);
             if all.len() >= Merge::Segments as usize {
                 self.merge(&all, level + 1)?;
             }
@@ -73,12 +73,12 @@ impl Index {
     /// Write all words anew when many of them are of files that are gone.
     pub(super) fn merge_if_many_gone(&mut self) -> anyhow::Result<()> {
         let all = Segment::all(&self.tables)?;
-        let had: i64 = all.iter().map(|segment| segment.files).sum();
+        let had: i64 = all.iter().map(Segment::files).sum();
         let left = Live::load(&self.tables)?.with_words();
         if (had - left).saturating_mul(Merge::Gone as i64) <= left {
             return Ok(());
         }
-        let level = all.iter().map(|segment| segment.level).max();
+        let level = all.iter().map(Segment::level).max();
         self.merge(&all, level.unwrap_or(0))
     }
 
@@ -86,9 +86,10 @@ impl Index {
         let mut live = Live::load(&self.tables)?;
         let mut heads = Heads::of(self, segments)?;
         let mut writer = Writer::new(&self.tables, level)?;
-        while let Some(mut entry) = heads.advance(self)? {
-            entry.places.retain(|(file, _)| live.meet(*file));
-            writer.add(&entry.word, &entry.places);
+        while let Some(entry) = heads.advance(self)? {
+            let (word, mut places) = entry.into_parts();
+            places.retain(|(file, _)| live.meet(*file));
+            writer.add(&word, &places);
             if writer.waiting() >= Merge::Blocks as usize {
                 let change = self.change()?;
                 writer.save(&change)?;
@@ -102,7 +103,7 @@ impl Index {
         }
         let mut old = change.prepare("UPDATE segment SET ready = 0 WHERE id = ?1")?;
         for segment in segments {
-            old.execute([segment.id])?;
+            old.execute([segment.id()])?;
         }
         drop(old);
         change.commit()?;
