@@ -28,7 +28,7 @@
 # same panel for the prompt.
 #
 # On the installer medium the installer sends its own rows the same way:
-# the firmware menu, its steps, and how it ended (install_screen.rs).
+# the firmware menu, its steps, and how it ended (losos-installer-core's screen.rs).
 #
 # `losos-mode:reboot` and `losos-mode:shutdown` (modules/splash.nix, at
 # shutdown) play the glide backwards to a centred logo captioned "is

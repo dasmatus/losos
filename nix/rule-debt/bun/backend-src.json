@@ -1,10 +1,4 @@
 {
-  "backend/src/autoprovision.rs": {
-    "em-dash": 5
-  },
-  "backend/src/autoprovision/tests.rs": {
-    "em-dash": 1
-  },
   "backend/src/bin/losos-app-shape.rs": {
     "em-dash": 1
   },
@@ -18,7 +12,7 @@
     "em-dash": 1
   },
   "backend/src/bin/losos-ctl.rs": {
-    "em-dash": 8
+    "em-dash": 7
   },
   "backend/src/bin/losos-mail.rs": {
     "em-dash": 1
@@ -38,14 +32,8 @@
   "backend/src/boxid.rs": {
     "em-dash": 2
   },
-  "backend/src/config_repo.rs": {
-    "em-dash": 4
-  },
   "backend/src/dbus.rs": {
     "em-dash": 3
-  },
-  "backend/src/edge.rs": {
-    "em-dash": 1
   },
   "backend/src/facade.rs": {
     "em-dash": 3
@@ -76,30 +64,6 @@
   },
   "backend/src/losos.rs": {
     "em-dash": 24
-  },
-  "backend/src/market.rs": {
-    "em-dash": 3
-  },
-  "backend/src/mesh_sign.rs": {
-    "em-dash": 1
-  },
-  "backend/src/model.rs": {
-    "em-dash": 7
-  },
-  "backend/src/options.rs": {
-    "em-dash": 5
-  },
-  "backend/src/overrides.rs": {
-    "em-dash": 8
-  },
-  "backend/src/receipt.rs": {
-    "em-dash": 5
-  },
-  "backend/src/recovery.rs": {
-    "em-dash": 23
-  },
-  "backend/src/recovery/memory.rs": {
-    "em-dash": 2
   },
   "backend/src/sheets/archive.rs": {
     "em-dash": 1

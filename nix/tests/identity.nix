@@ -87,7 +87,7 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = ''
+  testScript = import ./repos/graph.nix + ''
     import base64
     import hashlib
     import hmac
@@ -304,13 +304,13 @@ pkgs.testers.nixosTest {
         or Nones when it sees nobody (401). `answer` is (code, body) from
         somewhere other than the LAN, e.g. the tunnel."""
         if answer is None:
-            answer = app("/repos/api/v1/user", cookie, extra)
+            answer = app("/repos/api/graphql", cookie, extra + repos_flags("me"))
         code, sent = answer
+        if code == 200:
+            code, sent = repos_answer("me", code, sent)
         if code == 401:
             return (None, None, None)
         assert code == 200, answer
-        if isinstance(sent, str):
-            sent = json.loads(sent)
         return (sent["login"], sent["full_name"], sent["email"])
 
     with subtest("LosOS Repos hears who LosOS Login vouches for, and nobody else"):
@@ -376,7 +376,7 @@ pkgs.testers.nixosTest {
         m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+).*", head)
         assert m and "domain=" not in m.group(0).lower(), head
         outside = m.group(1)
-        code, sent = tunnel("/repos/api/v1/user", public, outside)
+        code, sent = tunnel("/repos/api/graphql", public, outside, extra=repos_flags("me"))
         assert git(answer=(code, sent))[0] == "eva", (code, sent)
         # The admin pages stay on the LAN.
         assert tunnel("/api/state", public, outside)[0] == 403
@@ -397,15 +397,12 @@ pkgs.testers.nixosTest {
     with subtest("only root, nginx and the app itself reach the apps' ports"):
         # LosOS Repos believes the headers only on its socket, which nginx
         # alone may open; its loopback port takes tokens and nothing else.
-        me = "http://git/api/v1/user -H 'X-Losos-Cloud-User: notshared'"
-        sock = "--unix-socket /run/losos-repos/http.sock"
-        box.succeed(f"runuser -u nginx -- curl -sf {sock} {me}")
-        box.fail(f"runuser -u nobody -- curl -s --max-time 5 {sock} {me}")
-        code = box.succeed(
-            "runuser -u nobody -- curl -s -o /dev/null -w '%{http_code}'"
-            " http://127.0.0.1:3000/api/v1/user -H 'X-Losos-Cloud-User: notshared'"
-        )
-        assert code == "401", code
+        named = "--max-time 5 -H 'X-Losos-Cloud-User: notshared'"
+        sock = "--unix-socket /run/losos-repos/http.sock http://git/api/graphql"
+        repos_ok(box, "me", extra=named, url=sock, run="runuser -u nginx --")
+        box.fail(repos_curl("me", extra=named, url=sock, run="runuser -u nobody --"))
+        code, _ = repos_ask(box, "me", extra=named, run="runuser -u nobody --")
+        assert code == 401, code
 
     with subtest("a box claimed before losos-owner existed gets it on start"):
         box.succeed(
@@ -577,9 +574,9 @@ pkgs.testers.nixosTest {
         """Who LosOS Repos hears for each way of writing /repos/ that nginx
         still routes there."""
         return {
-            path: git(answer=app(path, cookie, extra="--path-as-is"))
-            for path in ("/repos/api/v1/user", "//repos/api/v1/user",
-                         "/./repos/api/v1/user", "/%72epos/api/v1/user")
+            path: git(answer=app(path, cookie, extra="--path-as-is" + repos_flags("me")))
+            for path in ("/repos/api/graphql", "//repos/api/graphql",
+                         "/./repos/api/graphql", "/%72epos/api/graphql")
         }
 
     with subtest("a person with Own account sets their own name, never their address"):

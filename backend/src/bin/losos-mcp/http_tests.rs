@@ -1,6 +1,6 @@
 //! Tests of the calls this server makes, against a stand-in box.
 
-use losos_ctl::agents::Catalogue;
+use losos_ctl::graph_text::GraphText;
 use serde_json::{json, Value};
 
 use crate::fake_box::FakeBox;
@@ -9,7 +9,7 @@ use crate::server::Server;
 
 /// The listing `agentTools` gives of the tools called `names`.
 fn listed(names: &[&str]) -> (u16, Value) {
-    let catalogue = Catalogue::load();
+    let catalogue = GraphText::catalogue();
     let tools: Vec<_> = names
         .iter()
         .map(|name| catalogue.named(name).unwrap().listing())

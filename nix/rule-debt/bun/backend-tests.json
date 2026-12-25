@@ -14,10 +14,7 @@
   "backend/tests/rebuild_supervisor.rs": {
     "em-dash": 1
   },
-  "backend/tests/recovery.rs": {
-    "em-dash": 3
-  },
   "backend/tests/state_writes.rs": {
-    "em-dash": 3
+    "em-dash": 2
   }
 }

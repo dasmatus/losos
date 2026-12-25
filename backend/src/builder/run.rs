@@ -82,7 +82,7 @@ impl Run {
         if self.stopped() {
             return Ok(None);
         }
-        let name_chars = crate::user_apps::MAX_NAME_CHARS;
+        let name_chars = crate::user_apps::Limit::NameChars.size();
         let attempt = Attempt::judge(self.req.kind, answer, name_chars, |source| {
             let checked = crate::jsx::check(source);
             Compiled {

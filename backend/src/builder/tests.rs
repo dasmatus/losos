@@ -13,7 +13,7 @@ fn every_worked_example_is_an_answer_the_box_would_take() {
         assert_eq!(examples.len(), 3, "{kind:?}");
         for example in examples {
             let text = example["content"].as_str().unwrap();
-            let answer = Answer::parse(text, kind, crate::user_apps::MAX_NAME_CHARS);
+            let answer = Answer::parse(text, kind, crate::user_apps::Limit::NameChars.size());
             assert!(answer.summary.is_some(), "{kind:?}: {answer:?}");
             match kind {
                 Kind::Widget => {

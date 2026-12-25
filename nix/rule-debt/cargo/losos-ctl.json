@@ -8,25 +8,6 @@
   "backend/src/access/hop_answer.rs": {
     "open-field": 3
   },
-  "backend/src/add_disk.rs": {
-    "inline-test": 1,
-    "open-field": 16
-  },
-  "backend/src/add_disk/candidate.rs": {
-    "open-field": 8
-  },
-  "backend/src/add_disk/unfinished.rs": {
-    "inline-test": 1
-  },
-  "backend/src/agents/catalogue.rs": {
-    "open-field": 2
-  },
-  "backend/src/agents/grants.rs": {
-    "open-field": 3
-  },
-  "backend/src/agents/tool.rs": {
-    "open-field": 11
-  },
   "backend/src/app_names.rs": {
     "inline-test": 1,
     "open-field": 3
@@ -43,12 +24,9 @@
   "backend/src/apps/ports.rs": {
     "open-field": 7
   },
-  "backend/src/autoprovision.rs": {
-    "open-field": 7
-  },
   "backend/src/backup.rs": {
     "inline-test": 1,
-    "open-field": 12
+    "open-field": 4
   },
   "backend/src/bin/losos-ctl/finished.rs": {
     "open-field": 3
@@ -196,7 +174,7 @@
   },
   "backend/src/cloud/contacts.rs": {
     "inline-test": 1,
-    "open-field": 23
+    "open-field": 11
   },
   "backend/src/cloud/dav.rs": {
     "open-field": 7
@@ -279,16 +257,8 @@
   "backend/src/compose/stack/service.rs": {
     "open-field": 5
   },
-  "backend/src/config_repo.rs": {
-    "inline-test": 1,
-    "open-field": 19
-  },
-  "backend/src/config_repo/changed.rs": {
-    "open-field": 3
-  },
   "backend/src/contacts.rs": {
-    "inline-test": 1,
-    "open-field": 5
+    "inline-test": 1
   },
   "backend/src/docker/daemon.rs": {
     "open-field": 1
@@ -308,19 +278,11 @@
   "backend/src/docker/tend.rs": {
     "open-field": 4
   },
-  "backend/src/edge.rs": {
-    "inline-test": 1,
-    "open-field": 30
-  },
-  "backend/src/edge_hold.rs": {
-    "inline-test": 1
+  "backend/src/edge/vetter.rs": {
+    "open-field": 2
   },
   "backend/src/erase.rs": {
-    "inline-test": 1,
-    "open-field": 13
-  },
-  "backend/src/escrow_key.rs": {
-    "open-field": 2
+    "inline-test": 1
   },
   "backend/src/facade.rs": {
     "open-field": 1
@@ -447,9 +409,6 @@
   "backend/src/graph_text.rs": {
     "inline-test": 1
   },
-  "backend/src/hardware_order.rs": {
-    "open-field": 10
-  },
   "backend/src/host_name.rs": {
     "inline-test": 1,
     "open-field": 1
@@ -473,10 +432,6 @@
   "backend/src/http/tag_hear.rs": {
     "open-field": 3
   },
-  "backend/src/ical.rs": {
-    "inline-test": 1,
-    "open-field": 60
-  },
   "backend/src/install_console.rs": {
     "open-field": 5
   },
@@ -487,23 +442,8 @@
     "inline-test": 1,
     "open-field": 3
   },
-  "backend/src/install_screen.rs": {
-    "open-field": 8
-  },
-  "backend/src/install_unlock.rs": {
-    "open-field": 5
-  },
-  "backend/src/install_watch/measure.rs": {
-    "open-field": 3
-  },
   "backend/src/install_watch/server.rs": {
     "open-field": 2
-  },
-  "backend/src/install_watch/state.rs": {
-    "open-field": 22
-  },
-  "backend/src/install_watch/state/inner.rs": {
-    "open-field": 15
   },
   "backend/src/installer.rs": {
     "inline-test": 1,
@@ -527,9 +467,6 @@
   },
   "backend/src/jobs/trouble_tests.rs": {
     "inline-test": 5
-  },
-  "backend/src/jsx.rs": {
-    "open-field": 2
   },
   "backend/src/login.rs": {
     "inline-test": 1
@@ -556,8 +493,17 @@
   "backend/src/losos/mesh/head.rs": {
     "open-field": 2
   },
+  "backend/src/losos/mesh/push.rs": {
+    "open-field": 1
+  },
   "backend/src/losos/pull.rs": {
     "open-field": 3
+  },
+  "backend/src/losos/tests/grow_inert.rs": {
+    "inline-test": 1
+  },
+  "backend/src/losos/tests/market_orders.rs": {
+    "inline-test": 1
   },
   "backend/src/mail/server.rs": {
     "open-field": 4
@@ -565,19 +511,6 @@
   "backend/src/mail_pgp.rs": {
     "inline-test": 1,
     "open-field": 3
-  },
-  "backend/src/market.rs": {
-    "inline-test": 1,
-    "open-field": 11
-  },
-  "backend/src/mesh_folder.rs": {
-    "open-field": 3
-  },
-  "backend/src/mesh_sign.rs": {
-    "open-field": 3
-  },
-  "backend/src/model.rs": {
-    "open-field": 32
   },
   "backend/src/office/actix.rs": {
     "open-field": 2
@@ -594,24 +527,6 @@
   "backend/src/office_rooms/comment.rs": {
     "open-field": 6
   },
-  "backend/src/options.rs": {
-    "open-field": 17
-  },
-  "backend/src/overrides.rs": {
-    "open-field": 3
-  },
-  "backend/src/overrides/shape.rs": {
-    "open-field": 1
-  },
-  "backend/src/password_rules.rs": {
-    "open-field": 5
-  },
-  "backend/src/password_rules/tally.rs": {
-    "open-field": 1
-  },
-  "backend/src/password_rules/words.rs": {
-    "open-field": 1
-  },
   "backend/src/people.rs": {
     "open-field": 1
   },
@@ -619,34 +534,16 @@
     "inline-test": 1
   },
   "backend/src/pictures.rs": {
-    "inline-test": 1,
-    "open-field": 11
-  },
-  "backend/src/pins.rs": {
-    "open-field": 6
+    "inline-test": 1
   },
   "backend/src/plugin/host_side.rs": {
     "open-field": 2
   },
   "backend/src/profiles.rs": {
-    "inline-test": 2,
-    "open-field": 11
-  },
-  "backend/src/profiles/page.rs": {
-    "open-field": 8
-  },
-  "backend/src/recovery.rs": {
-    "open-field": 2
-  },
-  "backend/src/recovery/memory.rs": {
-    "open-field": 2
-  },
-  "backend/src/schizo.rs": {
-    "open-field": 16
+    "inline-test": 2
   },
   "backend/src/sent.rs": {
-    "inline-test": 1,
-    "open-field": 1
+    "inline-test": 1
   },
   "backend/src/sheets/store.rs": {
     "open-field": 14
@@ -809,17 +706,10 @@
   },
   "backend/src/user_apps.rs": {
     "inline-test": 1,
-    "open-field": 20
-  },
-  "backend/src/vcard.rs": {
-    "inline-test": 1,
-    "open-field": 36
+    "open-field": 11
   },
   "backend/src/vm_upload.rs": {
     "open-field": 2
-  },
-  "backend/src/vouched.rs": {
-    "open-field": 13
   },
   "backend/src/windows.rs": {
     "inline-test": 1,
