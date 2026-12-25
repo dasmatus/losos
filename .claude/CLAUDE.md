@@ -861,7 +861,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     included: a module declares it under `losos.credentials.entries` with
     the units that read it, not as a new plaintext file under `/var/secrets`. Seal with
     `--tpm2-pcrs=` (no PCRs), and list an old plaintext path under `legacy`
-    so the boot unit adopts and deletes it.
+    so the boot unit adopts and deletes it. A script that seals a file moves
+    it into place with `modules/credentials-keep.nix`, never a bare `mv`: a
+    power cut could leave an empty file. `nix/tests/power-cut-secrets.nix`
+    cuts the power to prove it.
 17. The compute window's time zone travels with its bounds and the edge
     evaluates `now` per node in `modules/edge-mesh.nix`. Hoisting it enforced a
     Berlin window in UTC and slid an hour at each DST change.
