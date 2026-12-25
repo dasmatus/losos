@@ -7,6 +7,7 @@
 use crate::SwarmNode;
 use alloc::vec::Vec;
 use chrono::{DateTime, TimeDelta, Utc};
+use losos_states::State;
 use serde_json::Value;
 
 impl SwarmNode {
@@ -16,10 +17,10 @@ impl SwarmNode {
         nodes
             .iter()
             .filter(|node| {
-                node.status == "down"
-                    && nodes
-                        .iter()
-                        .any(|other| other.hostname == node.hostname && other.status == "ready")
+                node.status == State::Down
+                    && nodes.iter().any(|other| {
+                        other.hostname == node.hostname && other.status == State::Ready
+                    })
             })
             .cloned()
             .collect()
@@ -39,7 +40,7 @@ impl SwarmNode {
                 old && !node["ManagerStatus"].is_object()
             })
             .map(Self::of)
-            .filter(|node| node.hostname.is_empty() && node.status == "unknown")
+            .filter(|node| node.hostname.is_empty() && node.status == State::Unknown)
             .collect()
     }
 }

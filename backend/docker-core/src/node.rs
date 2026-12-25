@@ -3,6 +3,7 @@
 use alloc::borrow::ToOwned as _;
 use alloc::string::String;
 use alloc::vec::Vec;
+use losos_states::State;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -13,7 +14,7 @@ pub struct SwarmNode {
     pub id: String,
     pub hostname: String,
     pub role: String,
-    pub status: String,
+    pub status: State,
     pub availability: String,
     pub addr: String,
 }
@@ -32,7 +33,7 @@ impl SwarmNode {
             id: text(&node["ID"]),
             hostname: text(&node["Description"]["Hostname"]),
             role: Self::role_of(node),
-            status: text(&node["Status"]["State"]),
+            status: State::read(node["Status"]["State"].as_str().unwrap_or_default()),
             availability: text(&node["Spec"]["Availability"]),
             addr: text(&node["Status"]["Addr"]),
         }
