@@ -201,10 +201,10 @@ export function postSetPassword(
   });
 }
 
-/* The server's rules, restated. backend/src/setup.rs `validate_password` is
- * the boundary — this is only here so the owner hears about a short password
- * before the request rather than as a 400 afterwards. Keep the two in step:
- * MIN_PASSWORD_CHARS / MAX_PASSWORD_BYTES are the constants' names there too.
+/* The server's rules, restated. `Secret::chosen`
+ * (backend/people-core/src/password.rs) is the boundary: this is only here
+ * so the owner hears about a short password before the request rather than
+ * as a 400 afterwards. Keep the two in step.
  *
  * Four rules, and all four are on screen with a tick each before the owner
  * types a character (`passwordRules`): this one password now opens the admin
