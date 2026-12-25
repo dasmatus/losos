@@ -272,8 +272,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `src/calls/incoming.tsx` draws the card and answers in a frame of
   `/chat/answer.html`, and `chat/handover.ts` keeps one Matrix client per
   browser. The SFU
-  owns the call id: `POST /calls/api/calls` hands back the room's live call
-  (`created:false`), so two starts never split. Ringing is MSC4075
+  owns the call id: `startCall` (`/calls/api/graphql`, `src/calls/calls.graphql`)
+  hands back the room's live call (`created:false`), so two starts never split. Ringing is MSC4075
   (`org.matrix.msc4075.rtc.notification`, the SDK's receiving rules),
   decline MSC4310. New private rooms and DMs carry the open slot; in an
   older room an admin's first call opens it. A start also sends an `m.notice` with a
@@ -681,8 +681,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   the backend crate, `losos.logReader.enable`): Settings › Logs, the
   journal in the admin pages. Its own user in `systemd-journal`, on
   `/run/losos-logs/http.sock` (root and nginx's group), apart from lososd so
-  the page works while lososd is down: nginx sends it `/api/logs*` and
-  `/basic/settings/logs*`, and the no-JS page draws its own spare-key
+  the page works while lososd is down: nginx sends it `/api/logs/graphql`,
+  `/api/logs/download` and `/basic/settings/logs*`, and the no-JS page draws its own spare-key
   sign-in (`backend/plugins/page/src/logs.rs`, shared with the basic
   plugin). Every line is redacted (common's `losos-redact`) before it is shown,
   searched (never `--grep`, so a search cannot probe for a secret),
