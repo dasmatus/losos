@@ -64,6 +64,18 @@
       "why": "lososd's edge path rule, which LosOS Desktop's network machine reads by git too."
     },
     {
+      "path": "backend/forge-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of LosOS Repos, its wikis and its issue tracker, no_std: records, names, permissions, git's output, pull requests and references. backend's losos-repos is the server around them."
+    },
+    {
+      "path": "backend/forum-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of LosOS Forum and the blogs, no_std: records, checks, ActivityPub documents and HTTP signatures. backend's losos-forum is the server around them."
+    },
+    {
       "path": "backend/graph",
       "fmt": true,
       "test": true,
@@ -206,6 +218,12 @@
       "fmt": true,
       "test": true,
       "why": "lososd's plugins (backend/plugins/README.md): the SDK and one crate per area, natively here; backend's tests build them for wasm32 to run the daemon."
+    },
+    {
+      "path": "edge/graph",
+      "fmt": true,
+      "test": true,
+      "why": "The edge's GraphQL schema: the registrar serves it and the boxes ask it, so both sides read one set of files."
     },
     {
       "path": "edge/registrar",

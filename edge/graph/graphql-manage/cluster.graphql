@@ -1,0 +1,43 @@
+extend type Mutation {
+  "Start a secondary cluster with a name alone, or join one with its secret and the address of a gateway in it."
+  clusterSet(input: ClusterInput!): GatewayClusterMade! @route(is: "PUT /manage/api/gateway/cluster")
+  "Stand alone again."
+  clusterLeave: GatewayClusterLink! @route(is: "DELETE /manage/api/gateway/cluster")
+}
+
+type GatewayClusterLink {
+  "The cluster this gateway is in; nothing when it stands alone."
+  joined: GatewayCluster
+}
+
+type GatewayCluster {
+  name: String!
+  "This gateway's name in the cluster."
+  member: String!
+  "What another gateway joins with."
+  secret: String!
+  "This gateway's address, which another one joins through."
+  url: String!
+  "The gateways that answer, this one first."
+  gateways: [GatewayMember!]!
+}
+
+type GatewayMember {
+  member: String!
+  url: String!
+}
+
+input ClusterInput {
+  name: String!
+  "The line the first gateway's page shows."
+  secret: String
+  "The address of a gateway already in the cluster."
+  peer: String
+}
+
+type GatewayClusterMade {
+  name: String!
+  member: String!
+  secret: String!
+  url: String!
+}

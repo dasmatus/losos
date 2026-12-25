@@ -6673,7 +6673,10 @@ dependencies = [
  "losos-credentials",
  "losos-db",
  "losos-docker-core",
+ "losos-edge-graph",
  "losos-edge-path",
+ "losos-forge-core",
+ "losos-forum-core",
  "losos-gate",
  "losos-graph",
  "losos-grow",
@@ -6710,7 +6713,6 @@ dependencies = [
  "rcgen",
  "regex",
  "ring 0.17.14",
- "rsa",
  "rusqlite",
  "rustix 1.1.6",
  "rustls 0.23.47",
@@ -6771,6 +6773,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-edge-graph"
+version = "0.1.0"
+dependencies = [
+ "async-graphql",
+ "losos-graph",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "losos-edge-path"
 version = "0.1.0"
 dependencies = [
@@ -6817,6 +6830,31 @@ dependencies = [
  "solana-signer",
  "solana-transaction",
  "solana-transaction-error",
+]
+
+[[package]]
+name = "losos-forge-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "libm",
+ "losos-states",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "losos-forum-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "rsa",
+ "serde",
+ "serde_json",
+ "url",
 ]
 
 [[package]]
@@ -7193,6 +7231,8 @@ dependencies = [
  "if-addrs",
  "k256 0.14.0",
  "losos-access",
+ "losos-edge-graph",
+ "losos-graph",
  "losos-jobs",
  "losos-states",
  "md-5",
@@ -7216,6 +7256,7 @@ dependencies = [
  "tokio-rustls",
  "tonic",
  "tonic-prost",
+ "tower",
  "tracing",
  "tracing-subscriber",
  "zcash_address",

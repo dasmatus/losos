@@ -1,0 +1,101 @@
+//! Reading refs, commits, diffs and the lines of files.
+
+use super::{Git, Ref};
+use losos_forge_core::git::{Ancestry, Commit, DiffPart, FileDiff, Grep};
+use std::path::Path;
+
+impl Git {
+    /// Every branch and tag, with what each points at.
+    pub(crate) fn refs(&self, path: &Path) -> anyhow::Result<Vec<Ref>> {
+        Ok(Ref::parse_list(&self.run(path, &Ref::list_args())?))
+    }
+
+    /// The commit a branch (`refs/heads/<branch>`) or an object id names.
+    pub(crate) fn commit_of(&self, repo: &Path, rev: &str) -> anyhow::Result<Option<String>> {
+        let (code, out, _) = self.run_status(repo, &Commit::resolve_args(rev))?;
+        Ok((code == 0).then(|| out.trim().to_string()))
+    }
+
+    pub(crate) fn merge_base(
+        &self,
+        repo: &Path,
+        one: &str,
+        other: &str,
+    ) -> anyhow::Result<Option<String>> {
+        let (code, out, err) = self.run_status(repo, &Ancestry::base_args(one, other))?;
+        Ancestry::parse_base(code, &out, &err).map_err(anyhow::Error::msg)
+    }
+
+    /// Whether `old` is `new` or one of its ancestors.
+    pub(crate) fn is_ancestor(&self, repo: &Path, old: &str, new: &str) -> anyhow::Result<bool> {
+        let (code, _, err) = self.run_status(repo, &Ancestry::is_ancestor_args(old, new))?;
+        Ancestry::parse_is_ancestor(code, &err).map_err(anyhow::Error::msg)
+    }
+
+    /// Commits newest first: those of `to` that `from` lacks, or with no
+    /// `from` all of `to`'s, at most `limit`.
+    pub(crate) fn log(
+        &self,
+        repo: &Path,
+        from: Option<&str>,
+        to: &str,
+        limit: usize,
+    ) -> anyhow::Result<Vec<Commit>> {
+        let out = self.run(repo, &Commit::log_args(from, to, limit))?;
+        Ok(Commit::parse_log(&out))
+    }
+
+    /// The commits of `to` that touched `path`, newest first, at most
+    /// `limit`; renames followed.
+    pub(crate) fn changes(
+        &self,
+        repo: &Path,
+        to: &str,
+        path: &str,
+        limit: usize,
+    ) -> anyhow::Result<Vec<Commit>> {
+        let out = self.run(repo, &Commit::path_log_args(to, path, limit))?;
+        Ok(Commit::parse_log(&out))
+    }
+
+    /// How many commits each side has that the other lacks: (ahead, behind)
+    /// of `head` against `base`.
+    pub(crate) fn ahead_behind(
+        &self,
+        repo: &Path,
+        base: &str,
+        head: &str,
+    ) -> anyhow::Result<(i64, i64)> {
+        let out = self.run(repo, &Commit::count_args(base, head))?;
+        Ok(Commit::parse_counts(&out))
+    }
+
+    /// Every file that differs between two commits, with its patch.
+    pub(crate) fn diff(&self, repo: &Path, from: &str, to: &str) -> anyhow::Result<Vec<FileDiff>> {
+        let names = self.run(repo, &DiffPart::Names.args(from, to))?;
+        let counts = self.run(repo, &DiffPart::Counts.args(from, to))?;
+        let patch = self.run(repo, &DiffPart::Patch.args(from, to))?;
+        Ok(FileDiff::from_git(&names, &counts, &patch))
+    }
+
+    /// Lines of `commit` holding `needle`, any case, as plain text (no
+    /// pattern), in the files `pathspec` names: `(path, line, text)`, at
+    /// most `per_file` from each file.
+    pub(crate) fn grep(
+        &self,
+        repo: &Path,
+        commit: &str,
+        needle: &str,
+        pathspec: &str,
+        per_file: usize,
+    ) -> anyhow::Result<Vec<(String, usize, String)>> {
+        let grep = Grep {
+            commit,
+            needle,
+            pathspec,
+            per_file,
+        };
+        let (code, out, err) = self.run_status(repo, &grep.args())?;
+        grep.parse(code, &out, &err).map_err(anyhow::Error::msg)
+    }
+}

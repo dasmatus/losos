@@ -1,7 +1,8 @@
 use super::{
-    ap, json, page, store, web, Actor, ArticleForm, Blogs, Forms, Forum, Frames, HttpRequest,
-    HttpResponse, Inbox, PostView, Requests, Saving, StatusCode, Value, Views,
+    ap, page, store, web, Actor, ArticleForm, Blogs, Forms, Forum, Frames, HttpRequest,
+    HttpResponse, PostView, Requests, Saving, StatusCode, Value, Views,
 };
+use losos_forum_core::reference::Reference;
 
 /// The blog article pages and the writer's form.
 pub(super) struct Articles;
@@ -13,7 +14,7 @@ impl Articles {
         path: web::Path<(String, String)>,
     ) -> HttpResponse {
         let (name, slug) = path.into_inner();
-        if ap::Federation::wants_activity(Requests::header(&req, "accept")) {
+        if ap::Vocabulary::wanted(Requests::header(&req, "accept")) {
             let Some(origin) = f.federating() else {
                 return HttpResponse::NotFound().finish();
             };
@@ -22,13 +23,11 @@ impl Articles {
                 .await
             {
                 Ok(a) => {
-                    let mut doc = Actor {
+                    let actor = Actor {
                         origin: &origin,
                         name: &name,
-                    }
-                    .article(&a);
-                    doc["@context"] = json!("https://www.w3.org/ns/activitystreams");
-                    Blogs::activity_json(&doc)
+                    };
+                    Blogs::activity_json(&actor.article_document(&a))
                 }
                 Err(_) => HttpResponse::NotFound().finish(),
             };
@@ -39,7 +38,7 @@ impl Articles {
             let a = f.store.article(&blog_name, &article_slug)?;
             let topic = f
                 .store
-                .topic_by_ref(&Inbox::comment_ref(&blog_name, &article_slug))?;
+                .topic_by_ref(&Reference::article(&blog_name, &article_slug))?;
             let comments = match &topic {
                 Some(t) => f.store.posts(t.id, 0)?,
                 None => Vec::new(),

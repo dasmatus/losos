@@ -51,10 +51,13 @@ futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
+losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box asks it
 # The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
 losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
+losos-forge-core = { path = "forge-core" }
+losos-forum-core = { path = "forum-core" }
 losos-states = { path = "states" }
 # Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
@@ -87,9 +90,6 @@ losos-report = { path = "plugins/report" }
 # The secret of a gateway check's TPM credential (crate::edge::Vetter) and
 # keys for the mail key store's tests; the version losos-access and rPGP use.
 rand = "0.10"
-# ActivityPub HTTP signatures (rsa-sha256) for the blogs; 0.10, as 0.9's
-# private-key operations leak timing (RUSTSEC-2023-0071).
-rsa = "0.10"
 
 # What a hand-written widget may hold, shared with the look plugin so the
 # builder and the store refuse the same things in the same words.
@@ -106,8 +106,7 @@ losos-gate = { workspace = true }
 # The basic plugin's markup, for Settings › Logs without JavaScript.
 losos-page = { path = "plugins/page" }
 losos-ai-guard.workspace = true # how the issue helpers ask the model
-# The owner's own password rules (src/password_rules/check.rs).
-regex = "1"
+regex = "1" # the owner's password rules (src/password_rules/check.rs)
 
 # The Monero key check (`monero_key.rs`): the key the owner pasted must be
 # the address's view key, never its spend key, before it goes to the edge.
@@ -116,13 +115,12 @@ curve25519-dalek = "5"
 
 # Tables in a file, for the services not on losos-db yet.
 rusqlite = { version = "0.44", features = ["bundled"] }
-# The search in the owner's files (src/textsearch/): one file of tables.
+# The search in the owner's files (src/textsearch/) and LosOS Sheets' workbooks.
 losos-db = { path = "db" }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-# The walk over the owner's files. Already in the lock file.
-walkdir = "3"
+walkdir = "3" # the walk over the owner's files
 # Apps the builder writes are JSX (src/jsx.rs): parsed for the mistakes a
 # small model makes, then compiled to a plain script for the app frame, once,
 # on the box.
