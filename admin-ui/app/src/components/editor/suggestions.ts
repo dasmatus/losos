@@ -9,7 +9,9 @@ import { suggestionIcon } from "./suggestion-icon";
  * Tab and Enter take it. */
 
 const look = EditorView.theme({
+  // A card that moves in holds the box, and would squeeze it to its own edge.
   ".cm-tooltip": {
+    width: "max-content",
     backgroundColor: "var(--surface)",
     color: "var(--ink)",
     border: "1px solid var(--line)",
@@ -40,7 +42,7 @@ const look = EditorView.theme({
   ".cm-suggestion-icon[data-sort=variable], .cm-suggestion-icon[data-sort=constant], .cm-suggestion-icon[data-sort=property]": {
     color: "var(--person-blue)",
   },
-  ".cm-suggestion-icon[data-sort=class], .cm-suggestion-icon[data-sort=type]": { color: "var(--person-amber)" },
+  ".cm-suggestion-icon[data-sort=class], .cm-suggestion-icon[data-sort=type], .cm-suggestion-icon[data-sort=colour]": { color: "var(--person-amber)" },
   ".cm-completionLabel": { flex: "none" },
   ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "600", color: "var(--accent)" },
   ".cm-completionDetail": {

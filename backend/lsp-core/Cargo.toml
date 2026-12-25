@@ -1,0 +1,23 @@
+# The language server of `losos lsp`: which JSON-RPC message answers which,
+# for every language that is a `losos_editor_core::Language`. no_std: the
+# client (admin-ui/tui) owns stdin, stdout, the clock, the choice of a
+# language by the file's name and the descriptions in the person's language.
+[package]
+name = "losos-lsp-core"
+version.workspace = true
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "The language server for the code people write on a LosOS box, without I/O"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-editor-core = { path = "../editor-core" }
+losos-fields = { path = "../fields" }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+losos-password-rules-core = { path = "../password-rules-core" }
+
+[lints]
+workspace = true

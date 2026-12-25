@@ -1,0 +1,112 @@
+---
+title: Help while you write code
+sidebar_position: 4.8
+slug: /reference/code-editors
+---
+
+# Help while you write code
+
+The editors on the box work as the one in Visual Studio Code does, for
+[password rules](password-rules.md), [widgets](../manual/look-and-widgets.md#writing-a-widget),
+[your apps](../manual/apps.md#your-apps) and [the pages](../manual/pages.md).
+
+| What you do | What it shows |
+| --- | --- |
+| Type a word, or a dot after a value | The names and calls that fit there, with what each one takes and means. Tab or Enter writes the chosen one. |
+| Press Ctrl+Space | The same list at any place |
+| Open the bracket of a call | What the call takes, with the current argument in colour |
+| Point at a word | What it means |
+| Make a mistake | A red line under it, with the reason when you point at it |
+
+After you choose a call, Tab moves to the next place to fill in. Escape closes
+the list.
+
+## What is suggested
+
+| Where | What |
+| --- | --- |
+| Password rules | The language's words, what a password can be asked, and your own names |
+| A widget's script | The `losos` object, the readings and their fields, the widget's files and your own names |
+| A widget's HTML and CSS | Tags and properties, the box's colours after `var(--`, and the widget's files in `src`, `href` and `url()` |
+| An app | The components and their props, the values a prop takes, the hooks, what `useCollection` gives, the readings, and your own names |
+| A page | The page's own blocks at the start of a line, the components after `<`, and the values their props take |
+| The pages' stylesheet | Properties and the box's colours |
+
+Ordinary text on a page gets no suggestions, and neither do code samples in it.
+
+## In your own editor
+
+The terminal client has the same help for other editors. `losos lsp` is a
+language server: an editor starts it and speaks the
+[Language Server Protocol](https://microsoft.github.io/language-server-protocol/)
+with it. It needs no box and no sign-in. Descriptions come in the editor's
+language when that is English, Slovak or German, or in the one `--lang` names.
+
+It goes by the ending of a file's name:
+
+| File | Read as |
+| --- | --- |
+| `.jsx` | An app, such as `app.jsx` in [an app's repository](../manual/apps.md#your-apps) |
+| `.html`, `.css`, `.js` | A widget's files. The files beside it are the ones suggested. |
+| `overview.mdx`, `settings.storage.mdx` | The page of that name |
+| `.rhai` | Password rules |
+
+[Install the client](../manual/terminal.md) and tell the editor about the
+server. Do it for the folder you write in and not for every folder, because the
+server reads any script as one for the box.
+
+Neovim, in `init.lua`. The server starts in folders with a file called
+`.losos`, which can be empty:
+
+```lua
+vim.filetype.add({ extension = { rhai = "rhai", mdx = "markdown" } })
+vim.lsp.config("losos", {
+  cmd = { "losos", "lsp" },
+  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css" },
+  root_markers = { ".losos" },
+  workspace_required = true,
+})
+vim.lsp.enable("losos")
+```
+
+Helix, in `.helix/languages.toml` in the folder. Add an entry like the one for
+`jsx` for `html`, `css`, `javascript` or `markdown` when you need it:
+
+```toml
+[language-server.losos]
+command = "losos"
+args = ["lsp"]
+
+[[language]]
+name = "jsx"
+language-servers = ["losos"]
+
+[[language]]
+name = "rhai"
+scope = "source.rhai"
+file-types = ["rhai"]
+comment-token = "//"
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["losos"]
+```
+
+Visual Studio Code starts a language server only through an extension. Install
+[Generic LSP Client](https://github.com/llllvvuu/vscode-glspc) and add this to
+`.vscode/settings.json` in the folder:
+
+```json
+{
+  "files.associations": { "*.rhai": "rust", "*.mdx": "markdown" },
+  "glspc.serverCommand": "losos",
+  "glspc.serverCommandArguments": ["lsp"],
+  "glspc.languageId": "javascriptreact"
+}
+```
+
+The extension serves one language in a folder. `glspc.languageId` is
+`javascriptreact` for an app, `html`, `css` or `javascript` for a widget,
+`markdown` for pages and `rust` for password rules, whose syntax is close to
+that of Rust.
+
+An app is on the box once you push it. Copy a widget, a page or the password
+rules into their editor on the box: the server never saves anything there.

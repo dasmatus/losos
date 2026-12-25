@@ -151,7 +151,9 @@ ktoré opíšete a AI na zariadení napíše
 stránke Obchod. **Vytvoriť aplikáciu** otvorí editor: aplikáciu opíšte na
 karte **Vytvoriť s AI** alebo napíšte jej kód na karte **Kód**. Náhľad vedľa
 je skutočná aplikácia, takže ju môžete používať ešte pred uložením. Čo do nej
-zadáte, si neuloží; uložená aplikácia si údaje drží na zariadení.
+zadáte, si neuloží; uložená aplikácia si údaje drží na zariadení. Karta **Kód**
+počas písania navrhuje komponenty, ich vlastnosti a údaje zariadenia a vyznačuje
+chyby ([Pomoc pri písaní kódu](../reference/code-editors.md)).
 
 Každá uložená aplikácia má vlastnú stránku. Aplikácia je jeden komponent
 React zložený z komponentov LosOS, ktorý zariadenie pri uložení skontroluje

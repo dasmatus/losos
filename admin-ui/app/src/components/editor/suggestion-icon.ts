@@ -20,6 +20,10 @@ function strokes(sort: string): string {
     case "value":
     case "enum":
       return "M2.5 3.5h11v9h-11zM5 8h6";
+    case "colour":
+      return "M8 2.5c2.6 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1.4-4 4-7z";
+    case "file":
+      return "M4 2.2h5l3 3v8.6H4zM9 2.2v3h3";
     default:
       return "M2.5 11.8 5.2 4l2.7 7.8M3.4 9.4H7M10 4v7.8M10 8.6a2 1.7 0 1 1 0 2.2";
   }

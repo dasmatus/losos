@@ -60,7 +60,9 @@ Nový widget začína tromi súbormi: `index.html`, ktorý prepája `style.css`
 a `app.js`. **Pridať súbor** pridá ďalší, napríklad `data.json`, ktorý
 skript načíta cez `fetch`, alebo `dot.svg` pre `<img>`. Editor počas písania
 dopĺňa: objekt `losos`, mená hodnôt, farebné premenné zariadenia po `var(--`
-a mená vlastných súborov widgetu. Ctrl+Medzerník ponúkne návrhy kdekoľvek.
+a mená vlastných súborov widgetu. Ctrl+Medzerník ponúkne návrhy kdekoľvek
+a chyba v skripte dostane červenú čiaru
+([Pomoc pri písaní kódu](../reference/code-editors.md)).
 
 ![Editor widgetov: súbory a ich kód vľavo, živý náhľad v skutočnom sandboxovanom rámci vpravo a karta Ako to funguje.](@site/docs/img/widget-write-one-sk.png)
 

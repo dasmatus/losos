@@ -1,0 +1,16 @@
+{
+  "globals": { "losos": "WidgetBridge" },
+  "WidgetBridge": {
+    "metric": "(name: Reading, options?: ReadingOptions) => Promise<@name>",
+    "theme": "Theme",
+    "onTheme": "(changed: (theme: Theme) => void) => (() => void)",
+    "lang": "Language",
+    "palette": "Palette",
+    "resize": "() => void",
+    "files": "string[]",
+    "file": "(name: File) => string | undefined",
+    "asset": "(name: File) => string"
+  },
+  "ReadingOptions": { "days": "number", "limit": "number", "fresh": "boolean" },
+  "Theme:choices": ["light", "dark"]
+}

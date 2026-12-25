@@ -130,7 +130,9 @@ export async function prePushGates(opts: {
         if ((await wasm(c, "--all-targets")) !== 0) return 1;
       }
       if ((await wasm("admin-ui/lab/core", "--lib")) !== 0) return 1;
-      if ((await wasm("backend/password-rules-core", "--features", "web", "--lib")) !== 0) return 1;
+      for (const crate of ["password-rules-core", "code-help-core"]) {
+        if ((await wasm(`backend/${crate}`, "--features", "web", "--lib")) !== 0) return 1;
+      }
       // The TUI's wasm build is nix's losos-tui-wasm (the browser bundle
       // install.ts serves beside the boxes' pages). The window in Cargo.toml
       // switches the sources over by target, so one clippy run.

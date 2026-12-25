@@ -18,6 +18,7 @@
     "mdx": "bun scripts/lab-core.ts mdx",
     "sheets": "bun scripts/lab-core.ts sheets",
     "rules": "bun scripts/lab-core.ts rules",
+    "code-help": "bun scripts/lab-core.ts code-help",
     "test:browser": "bun tests/suite.ts"
   },
   "dependencies": {

@@ -1,0 +1,38 @@
+# Autocomplete, hover, call help and warnings for what people write on a
+# LosOS box: widgets (HTML, CSS, JavaScript), mini-apps (JSX) and pages
+# (MDX). `losos lsp` links it and the admin pages run it as WebAssembly
+# (feature `web`), so both say the same. What the box gives a script is
+# written in `api/*.json`. `wasm-bindgen` is pinned exactly, as in
+# admin-ui/lab/core.
+[package]
+name = "losos-code-help-core"
+version.workspace = true
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "Editor help for LosOS widgets, mini-apps and pages"
+license = "AGPL-3.0-or-later"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The face the admin pages load.
+web = ["dep:wasm-bindgen"]
+
+[dependencies]
+losos-editor-core = { path = "../editor-core" }
+losos-fields = { path = "../fields" }
+losos-mdx = { workspace = true }
+losos-script-check-core = { path = "../script-check-core" }
+serde_json = { workspace = true }
+wasm-bindgen = { version = "=0.2.127", optional = true }
+
+[dev-dependencies]
+losos-documents-core = { path = "../documents-core" }
+
+[package.metadata.losos]
+std-dependency = "losos-mdx and oxc, the parsers, and wasm-bindgen, whose glue links it"
+
+[lints]
+workspace = true

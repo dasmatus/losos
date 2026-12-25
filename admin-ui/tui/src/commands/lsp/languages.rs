@@ -1,0 +1,76 @@
+//! Which language a file is in, and the person's own words for what the
+//! languages say.
+
+use std::path::Path;
+
+use losos_code_help_core::{Draft, Format, PageFile};
+use losos_editor_core::Language;
+use losos_lsp_core::Host;
+use losos_password_rules_core::Written;
+
+use crate::i18n::{self, Arg, Locale};
+
+/// The descriptions the admin pages show, in the person's language.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
+pub(super) struct Languages {
+    locale: Locale,
+    /// `--lang` was given, which the editor's own language does not change.
+    chosen: bool,
+}
+
+impl Languages {
+    /// The names of the files beside one the editor opened from a folder.
+    fn beside(uri: &str) -> Vec<String> {
+        let path = uri.strip_prefix("file://").unwrap_or_default();
+        let path = percent_encoding::percent_decode_str(path).decode_utf8_lossy();
+        let Some(folder) = Path::new(path.as_ref()).parent() else {
+            return Vec::new();
+        };
+        let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        let files = entries.filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()));
+        let mut names: Vec<String> = files
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| !name.starts_with('.'))
+            .collect();
+        names.sort_unstable();
+        names
+    }
+}
+
+impl Host for Languages {
+    /// By the ending of its name; a file with none of these holds password
+    /// rules.
+    fn read(&self, uri: &str, text: String) -> Box<dyn Language> {
+        let name = uri.rsplit('/').next().unwrap_or(uri);
+        let (stem, ending) = name.rsplit_once('.').unwrap_or((name, ""));
+        let format = match ending {
+            "mdx" => return Box::new(PageFile::new(stem, text)),
+            "jsx" => Format::Jsx,
+            "js" | "mjs" => Format::JavaScript,
+            "html" => Format::Html,
+            "css" => Format::Css,
+            _ => {
+                let now = u64::try_from(losos_access::now_secs()).unwrap_or_default();
+                return Box::new(Written::new(text, now));
+            }
+        };
+        Box::new(Draft::new(format, text, Self::beside(uri)))
+    }
+
+    fn says(&self, key: &str, holes: &[(&'static str, String)]) -> String {
+        let holes = holes.iter();
+        let holes: Vec<(&str, Arg)> = holes
+            .map(|(name, value)| (*name, Arg::Str(value.clone())))
+            .collect();
+        let sentence = i18n::template(key, &holes, self.locale);
+        i18n::interpolate(&sentence, &holes, self.locale)
+    }
+
+    fn speak(&mut self, locale: &str) {
+        if !self.chosen {
+            let current = self.locale.code().to_string();
+            self.locale = Locale::detect(Some(locale), |_| Some(current.clone()));
+        }
+    }
+}
