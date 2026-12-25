@@ -107,8 +107,8 @@ fn a_release_without_a_good_signature_is_refused() {
 }
 
 #[test]
-fn the_key_file_holds_an_ed25519_key_or_none() {
-    assert!(ReleaseKey::built_in().is_ok());
+fn the_key_file_holds_an_ed25519_key() {
+    assert!(ReleaseKey::built_in().unwrap().is_some());
     assert_eq!(ReleaseKey::parse("No key yet.").unwrap(), None);
     let other = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
     for bad in [

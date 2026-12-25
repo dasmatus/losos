@@ -4,7 +4,7 @@ use super::super::sandbox::Host;
 use super::*;
 use crate::ci::workflow::yaml_to_json;
 
-fn temp() -> PathBuf {
+pub(super) fn temp() -> PathBuf {
     use std::sync::atomic::Ordering;
     let d = std::env::temp_dir().join(format!(
         "losos-ci-job-{}-{}",
@@ -15,7 +15,7 @@ fn temp() -> PathBuf {
     d
 }
 
-fn payload(steps: &str, outputs: &Value) -> Value {
+pub(super) fn payload(steps: &str, outputs: &Value) -> Value {
     let steps: serde_yaml::Value = serde_yaml::from_str(steps).unwrap();
     json!({
         "name": "t",
@@ -34,7 +34,7 @@ fn payload(steps: &str, outputs: &Value) -> Value {
     })
 }
 
-fn go(p: &Value, setup: impl FnOnce(&Dirs)) -> (Outcome, String) {
+pub(super) fn go(p: &Value, setup: impl FnOnce(&Dirs)) -> (Outcome, String) {
     let root = temp();
     let dirs = Dirs::new(&root).unwrap();
     setup(&dirs);
@@ -184,8 +184,8 @@ fn hashing_files() {
     let root = temp();
     std::fs::create_dir_all(root.join("a")).unwrap();
     std::fs::write(root.join("a/Cargo.lock"), "x").unwrap();
-    let h = hash_files(&root, &["**/Cargo.lock".into()]);
+    let h = Hashed(&root).files(&["**/Cargo.lock".into()]);
     assert_eq!(h.len(), 64);
-    assert_eq!(hash_files(&root, &["*.none".into()]), "");
+    assert_eq!(Hashed(&root).files(&["*.none".into()]), "");
     let _ = std::fs::remove_dir_all(root);
 }
