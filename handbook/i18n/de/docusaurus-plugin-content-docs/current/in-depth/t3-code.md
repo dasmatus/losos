@@ -124,7 +124,7 @@ seine Hersteller schickt, ist aus.
 t3os fragt einmal am Tag bei GitHub nach, ob es ein neueres t3os gibt. Ein Agent
 sagt dir dann Bescheid und aktualisiert die Maschine nur, wenn du zustimmst.
 
-Eine Maschine von vor dieser Änderung behält ihr Debian. Für t3os schalte T3 Code
+Eine Maschine aus LosOS 0.9.0 behält ihr Debian. Für t3os schalte T3 Code
 aus, [lösche die Festplatte](#turning-it-off-and-the-disk) und schalte es wieder
 ein.
 

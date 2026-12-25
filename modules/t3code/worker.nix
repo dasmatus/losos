@@ -14,6 +14,22 @@
 # edge takes nothing a worker says on trust (backend/t3-agent/src/files/).
 # Whoever holds the secret could answer in the worker's place, and would see
 # what the agents beside it here can read anyway.
+let
+  # LosOS's front for Claude Code, then the folders t3os puts on the path of
+  # its shells, in its order, and the system's.
+  path = builtins.concatStringsSep ":" [
+    "/usr/local/lib/losos-t3code/agents"
+    "/home/coder/.local/bin"
+    "/home/coder/.local/share/vite-plus/bin"
+    "/home/coder/.local/share/pnpm/bin"
+    "/home/coder/.bun/bin"
+    "/home/coder/.opencode/bin"
+    "/home/coder/.vite-plus/bin"
+    "/usr/local/bin"
+    "/usr/bin"
+    "/bin"
+  ];
+in
 {
   # An agent may put programs in a folder of the unit's PATH, and this runs
   # as root.
@@ -47,7 +63,7 @@
     RuntimeDirectoryMode=0700
     OOMPolicy=continue
     TimeoutStopSec=20
-    Environment=PATH=/usr/local/lib/losos-t3code/agents:/home/coder/.local/bin:/usr/local/bin:/usr/bin:/bin
+    Environment=PATH=${path}
     Environment=USER=coder LOGNAME=coder SHELL=/bin/bash HOME=/home/coder
     Environment=XDG_RUNTIME_DIR=/run/user/1000
     Environment=LOSOS_T3_USER=1000:1000
