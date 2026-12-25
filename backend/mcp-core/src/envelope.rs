@@ -1,17 +1,28 @@
 //! The envelope every tool's answer is in: the answer, and the validation
-//! an agent checks its own work against.
+//! an agent checks its own work against. It needs the document as the box
+//! now carries it, so a bare body would not do.
 
-use std::fmt::Write as _;
+// { "answer": … what the field answered …,
+//   "validation": { "tool", "route", "options", "status",
+//                   "document", "digest", "matched" } }
+//
+// `route` is the GraphQL field that was asked, or the path or file of a tool
+// that has none. `status` is `read`, `written` (a second request confirms the
+// effect) or `failed` (with `error`, no document; the MCP answer then has
+// `isError`). A hand-made write's `document` is the slice of `tagView` with
+// the object it named, `digest` the SHA-256 of that document, and `matched`
+// whether the box agrees with the write's own `options`.
 
-use losos_ctl::boxid::sha256;
+use alloc::string::{String, ToString};
+use core::fmt::Write as _;
+
 use serde_json::{json, Value};
+use sha2::{Digest as _, Sha256};
 
 use crate::tools::{Kind, Tool};
 use crate::trouble::Trouble;
 
 /// What a call came to.
-#[derive(losos_fields::Fields)]
-#[fields(get(document, matched), build)]
 pub(crate) struct Outcome {
     answer: Value,
     /// The box's own account of it: what it read, or the object it wrote.
@@ -20,6 +31,16 @@ pub(crate) struct Outcome {
 }
 
 impl Outcome {
+    /// What a write answered, the object as the box now carries it, and
+    /// whether that is what was asked for.
+    pub(crate) fn written(answer: Value, document: Value, matched: bool) -> Outcome {
+        Outcome {
+            answer,
+            document,
+            matched,
+        }
+    }
+
     /// An answer that is its own document.
     pub(crate) fn read(answer: Value) -> Outcome {
         Outcome {
@@ -66,7 +87,7 @@ impl Envelope {
     /// The SHA-256 of a document's JSON, in hex.
     pub(crate) fn digest(document: &Value) -> String {
         let canonical = serde_json::to_vec(document).unwrap_or_default();
-        let sum = sha256(&canonical);
+        let sum = Sha256::digest(&canonical);
         sum.iter().fold("sha256:".to_string(), |mut hex, byte| {
             let _ = write!(hex, "{byte:02x}");
             hex

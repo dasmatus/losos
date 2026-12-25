@@ -11,6 +11,7 @@ pub mod grant_book;
 pub mod grants;
 pub mod input;
 pub mod operation;
+pub mod patience;
 pub mod tool;
 
 pub use catalogue::Catalogue;

@@ -11,7 +11,7 @@
 //! The edge's zone (`--dns-zone`, e.g. `boxes.losos.cfd`, rendered by
 //! [`crate::zone`] and served by Knot on the edge) carries one name per box:
 //! [`box_label`] of the box's UUID. That UUID is the one-way derivative of
-//! the recovery code (`backend/src/boxid.rs`) that the box sends with its
+//! the recovery code (`backend/state-core/src/box_id.rs`) that the box sends with its
 //! payout address or coin key; the edge has it from its market store. The
 //! name is published only while buyers can pay the box: a USDC payout
 //! address its wallet signed, or a watch-only key for a coin the edge takes.
