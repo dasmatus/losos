@@ -4,6 +4,7 @@ use super::super::admit::{CallId, ParticipantId, Refusal, UserId};
 use super::super::rings::Sign;
 use super::super::rings_wire::RingMsg;
 use super::super::wire::ServerMsg;
+pub use losos_calls_core::joining::Who;
 use std::collections::BTreeSet;
 use tokio::sync::{mpsc, oneshot};
 
@@ -82,19 +83,5 @@ pub enum Command {
     Decline {
         call: CallId,
         user: UserId,
-    },
-}
-
-/// Who is joining: a person of the room, or a guest on a link.
-#[derive(Debug)]
-pub enum Who {
-    Member {
-        user: UserId,
-        device: String,
-        agent: bool,
-    },
-    Guest {
-        invite: String,
-        name: String,
     },
 }

@@ -6,11 +6,11 @@ use super::super::rings_wire::{DeclineCall, RingMsg};
 use super::super::sfu::Command;
 use super::super::wire::CreateCall;
 use super::graph::{Caller, Refused};
+use super::socket::PageSocket;
 use super::State;
 use crate::graph_http::Endpoint;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
-use actix_ws::{AggregatedMessageStream, Session};
 use serde_json::{json, Value};
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -52,34 +52,31 @@ impl RingPages {
         }
         let (response, session, stream) = actix_ws::handle(&req, body)?;
         let stream = stream.max_frame_size(1024).aggregate_continuations();
-        actix_web::rt::spawn(Self::pass_on(session, stream, heard));
+        let page = PageSocket::new(session, stream);
+        actix_web::rt::spawn(Self::pass_on(page, heard));
         Ok(response)
     }
 
     /// Everything the loop says goes to the page; the page says nothing.
-    async fn pass_on(
-        mut session: Session,
-        mut stream: AggregatedMessageStream,
-        mut heard: mpsc::UnboundedReceiver<RingMsg>,
-    ) {
+    async fn pass_on(mut page: PageSocket, mut heard: mpsc::UnboundedReceiver<RingMsg>) {
         let mut ping = tokio::time::interval(Self::ping_every());
         let end = tokio::time::sleep(Self::lasts());
         tokio::pin!(end);
         loop {
             let alive = tokio::select! {
-                said = heard.recv() => match said.map(|msg| serde_json::to_string(&msg)) {
-                    Some(Ok(text)) => session.text(text).await.is_ok(),
-                    _ => false,
+                said = heard.recv() => match said {
+                    Some(msg) => page.say(&msg).await,
+                    None => false,
                 },
-                text = super::next_text(&mut stream, &mut session) => text.is_some(),
-                _ = ping.tick() => session.ping(b"").await.is_ok(),
+                text = page.next_text() => text.is_some(),
+                _ = ping.tick() => page.ping().await,
                 () = &mut end => false,
             };
             if !alive {
                 break;
             }
         }
-        let _ = session.close(None).await;
+        page.close().await;
     }
 
     /// Ring the room `asked` names about `call`, beside the answer to its

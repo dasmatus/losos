@@ -1,5 +1,6 @@
 use super::*;
 
+use actix_web::http::header;
 use actix_web::{test, App};
 use std::os::unix::fs::PermissionsExt;
 
@@ -34,26 +35,17 @@ pub(in crate::logs) fn reader(dir: &std::path::Path) -> web::Data<Reader> {
     )
     .unwrap();
     std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
-    web::Data::new(Reader {
-        logs: Logs::new(
-            losos_logs::Journal::new(bin),
-            losos_logs::Catalogue::single(DEFAULT_UNIT, "lososd.service"),
-            Spare {
-                token_file: Some(token),
-                identity: true,
-            },
-            DEFAULT_UNIT,
-        ),
-        lososd: None,
-        ui_dir: None,
-        office: false,
-        graph: Graph::schema().unwrap(),
-    })
+    web::Data::new(Reader::new(
+        Journal::new(bin),
+        Reader::lososd_alone(),
+        Spare::new(Some(token), true),
+        Graph::schema().unwrap(),
+    ))
 }
 
 macro_rules! app {
     ($r:expr) => {
-        test::init_service(App::new().app_data($r.clone()).configure(routes)).await
+        test::init_service(App::new().app_data($r.clone()).configure(Reader::routes)).await
     };
 }
 

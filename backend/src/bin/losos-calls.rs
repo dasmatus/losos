@@ -150,7 +150,7 @@ fn main() -> anyhow::Result<()> {
         let app = move || {
             actix_web::App::new()
                 .app_data(actix_web::web::Data::new(state.clone()))
-                .configure(server::routes)
+                .configure(server::State::routes)
         };
         let http = actix_web::HttpServer::new(app).workers(2);
         let http = match cli.listen.strip_prefix("unix:") {

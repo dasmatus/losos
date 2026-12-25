@@ -1,40 +1,23 @@
-//! The SFU's HTTP side: start a call, and the signalling websocket.
-//!
-//! nginx serves it under `/calls/api/` behind LosOS Login, on a socket only
-//! nginx can open, and names the person it signed in as `Remote-User`
-//! ([`super::person`]).
-//!
-//! * `/calls/api/graphql` ([`graph`]): starting a call, for a person the
-//!   homeserver says is in the room ([`super::rooms`]), saying no to one,
-//!   and guest links, made by the box's official edge ([`super::guests`]).
-//! * `GET /calls/api/ws`, a websocket speaking [`super::wire`].
-//! * `GET /calls/api/stream`, podcast mode's websocket ([`super::stream`]).
-//! * `GET /calls/api/rings`, a websocket that says which calls ring the
-//!   person ([`super::rings`]).
-//! * `GET /calls/guest/ws`, a guest's websocket: no LosOS Login in front,
-//!   the invite is the way in. nginx serves it to the internet.
+//! The SFU's HTTP side, on a socket only nginx can open. nginx serves
+//! `/calls/api/` behind LosOS Login and names the person it signed in as
+//! `Remote-User` ([`super::person`]); it serves a guest's `/calls/guest/ws`
+//! to the internet, where the invite is the way in.
 
-use super::admit::{ParticipantId, Refusal, UserId};
-use super::person::{remote_user, Resolve};
-use super::sfu::{Command, Who};
-use super::wire::{ClientMsg, ServerMsg};
-use actix_web::{web, HttpRequest, HttpResponse};
-use actix_ws::{AggregatedMessage, Session};
-use std::fmt::Write as _;
+use super::person::Resolve;
+use super::sfu::Command;
+use super::wire::ClientMsg;
+use actix_web::{web, HttpRequest};
+use losos_calls_core::ids::CallId;
+use signal::Signal;
 use std::sync::Arc;
-use std::time::Duration;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::mpsc;
 
 pub mod graph;
 mod invite;
-mod join;
 mod rings;
+mod signal;
+mod socket;
 mod start;
-
-/// A signalling message carries one SDP; a few dozen m-lines fit easily.
-pub const MAX_MESSAGE: usize = 64 * 1024;
-/// A socket that has not joined by now is closed.
-const JOIN_WITHIN: Duration = Duration::from_secs(15);
 
 #[derive(Clone)]
 pub struct State {
@@ -50,194 +33,36 @@ pub struct State {
     pub graph: losos_graph::Schema,
 }
 
-pub fn routes(cfg: &mut web::ServiceConfig) {
-    cfg.service(
-        web::scope("/calls/api")
-            .app_data(web::PayloadConfig::new(MAX_MESSAGE))
-            .route("/graphql", web::get().to(graph::Caller::serve))
-            .route("/graphql", web::post().to(graph::Caller::serve))
-            .route("/ws", web::get().to(ws))
-            .route("/stream", web::get().to(super::stream::ws))
-            .route("/rings", web::get().to(rings::RingPages::open)),
-    );
-    cfg.service(web::scope("/calls/guest").route("/ws", web::get().to(guest_ws)));
-}
-
-/// 128 random bits as lowercase hex: a call id, or an invite.
-fn random_hex() -> Option<String> {
-    use ring::rand::SecureRandom;
-    let mut b = [0u8; 16];
-    ring::rand::SystemRandom::new().fill(&mut b).ok()?;
-    Some(b.iter().fold(String::new(), |mut out, x| {
-        let _ = write!(out, "{x:02x}");
-        out
-    }))
-}
-
-async fn ws(
-    state: web::Data<State>,
-    req: HttpRequest,
-    body: web::Payload,
-) -> actix_web::Result<HttpResponse> {
-    open(state, &req, body, false)
-}
-
-async fn guest_ws(
-    state: web::Data<State>,
-    req: HttpRequest,
-    body: web::Payload,
-) -> actix_web::Result<HttpResponse> {
-    open(state, &req, body, true)
-}
-
-fn open(
-    state: web::Data<State>,
-    req: &HttpRequest,
-    body: web::Payload,
-    guest: bool,
-) -> actix_web::Result<HttpResponse> {
-    // A guest's socket gets no person from nginx, and takes none.
-    let user = (!guest).then(|| state.resolve.resolve(remote_user(req)));
-    let (response, session, stream) = actix_ws::handle(req, body)?;
-    let stream = stream
-        .max_frame_size(MAX_MESSAGE)
-        .aggregate_continuations()
-        .max_continuation_size(MAX_MESSAGE);
-    actix_web::rt::spawn(signal(state.into_inner(), session, stream, user));
-    Ok(response)
-}
-
-async fn send(session: &mut Session, msg: &ServerMsg) -> bool {
-    match serde_json::to_string(msg) {
-        Ok(s) => session.text(s).await.is_ok(),
-        Err(_) => false,
+impl State {
+    /// The routes, for an `App`: starting, declining and inviting ([`graph`]),
+    /// a page's signalling, podcast mode ([`super::stream`]) and the calls
+    /// that ring a person.
+    pub fn routes(cfg: &mut web::ServiceConfig) {
+        let member =
+            |state, req: HttpRequest, body| async move { Signal::member(state, &req, body) };
+        let guest = |state, req: HttpRequest, body| async move { Signal::guest(state, &req, body) };
+        cfg.service(
+            web::scope("/calls/api")
+                .app_data(web::PayloadConfig::new(ClientMsg::max_len()))
+                .route("/graphql", web::get().to(graph::Caller::serve))
+                .route("/graphql", web::post().to(graph::Caller::serve))
+                .route("/ws", web::get().to(member))
+                .route("/stream", web::get().to(super::stream::ws))
+                .route("/rings", web::get().to(rings::RingPages::open)),
+        );
+        cfg.service(web::scope("/calls/guest").route("/ws", web::get().to(guest)));
     }
 }
 
-async fn next_text(
-    stream: &mut actix_ws::AggregatedMessageStream,
-    session: &mut Session,
-) -> Option<String> {
-    loop {
-        match stream.recv().await? {
-            Ok(AggregatedMessage::Text(t)) => return Some(t.to_string()),
-            Ok(AggregatedMessage::Ping(p)) => {
-                if session.pong(&p).await.is_err() {
-                    return None;
-                }
-            }
-            Ok(AggregatedMessage::Pong(_)) => {}
-            Ok(AggregatedMessage::Binary(_) | AggregatedMessage::Close(_)) | Err(_) => return None,
-        }
-    }
-}
+/// A new name nobody can guess.
+struct Minted;
 
-/// One page's signalling: a join, then SDP both ways until either side
-/// goes. On a guest's socket the join is a `guest` message, and nothing
-/// else gets in.
-async fn signal(
-    state: Arc<State>,
-    mut session: Session,
-    mut stream: actix_ws::AggregatedMessageStream,
-    user: Option<Result<UserId, Refusal>>,
-) {
-    let error = |code: &str| ServerMsg::Error { code: code.into() };
-    let first = tokio::time::timeout(JOIN_WITHIN, next_text(&mut stream, &mut session)).await;
-    let Ok(Some(first)) = first else {
-        let _ = session.close(None).await;
-        return;
-    };
-    let joined = Who::from_first(&first, user);
-    let (call, who) = match joined {
-        Ok(joining) => joining,
-        Err(refusal) => {
-            send(&mut session, &error(refusal.code())).await;
-            let _ = session.close(None).await;
-            return;
-        }
-    };
-
-    let who_name = match &who {
-        Who::Member { user, .. } => user.to_string(),
-        Who::Guest { name, .. } => format!("guest {name:?}"),
-    };
-    let (out_tx, mut out_rx) = mpsc::unbounded_channel();
-    let (reply, answer) = oneshot::channel();
-    let cmd = Command::Join {
-        call,
-        who,
-        out: out_tx,
-        reply,
-    };
-    if state.commands.send(cmd).await.is_err() {
-        let _ = session.close(None).await;
-        return;
+impl Minted {
+    /// For a call or an invite; `None` when the system has no randomness.
+    fn hex() -> Option<String> {
+        use ring::rand::SecureRandom;
+        let mut bits = [0u8; 16];
+        ring::rand::SystemRandom::new().fill(&mut bits).ok()?;
+        Some(CallId::hex(bits))
     }
-    let pid: ParticipantId = match answer.await {
-        Ok(Ok(pid)) => pid,
-        Ok(Err(r)) => {
-            send(&mut session, &error(r.code())).await;
-            let _ = session.close(None).await;
-            return;
-        }
-        Err(_) => {
-            let _ = session.close(None).await;
-            return;
-        }
-    };
-    tracing::info!("{who_name} joined as p{pid}");
-
-    let mut leaving = false;
-    loop {
-        tokio::select! {
-            msg = out_rx.recv() => match msg {
-                Some(m) => {
-                    let fatal = matches!(m, ServerMsg::Error { .. });
-                    if !send(&mut session, &m).await || fatal {
-                        break;
-                    }
-                }
-                None => break,
-            },
-            text = next_text(&mut stream, &mut session) => {
-                let Some(text) = text else { break };
-                let cmd = match serde_json::from_str::<ClientMsg>(&text) {
-                    Ok(ClientMsg::Offer { sdp }) => Command::Offer { pid, sdp },
-                    Ok(ClientMsg::Answer { sdp }) => Command::Answer { pid, sdp },
-                    Ok(ClientMsg::Relay { to, body }) => Command::Relay { from: pid, to, body },
-                    Ok(ClientMsg::Screen { on }) => Command::Screen { pid, on },
-                    Ok(ClientMsg::Leave) => {
-                        leaving = true;
-                        break;
-                    }
-                    Ok(ClientMsg::Join { .. } | ClientMsg::Guest { .. }) | Err(_) => {
-                        send(&mut session, &error("badMessage")).await;
-                        break;
-                    }
-                };
-                if state.commands.send(cmd).await.is_err() {
-                    break;
-                }
-            }
-        }
-    }
-    if !leaving {
-        let _ = state
-            .commands
-            .send(Command::Leave { pid, reply: None })
-            .await;
-        let _ = session.close(None).await;
-        return;
-    }
-    let (reply, last) = oneshot::channel();
-    let asked = state.commands.send(Command::Leave {
-        pid,
-        reply: Some(reply),
-    });
-    if asked.await.is_ok() {
-        if let Ok(last) = last.await {
-            send(&mut session, &ServerMsg::Left { last }).await;
-        }
-    }
-    let _ = session.close(None).await;
 }

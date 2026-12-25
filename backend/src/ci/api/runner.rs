@@ -1,18 +1,14 @@
 //! The runner socket: `losos-ci runner` (as `shared`) claims work, reports
 //! on it and hands in the artifacts its jobs upload.
 
+use super::answer::Answer;
 use super::artifacts::Artifacts;
-use super::{blocking, failed, Shared};
+use super::Shared;
 use crate::ci::net::Report;
 use actix_web::{web, HttpResponse};
+use losos_ci_core::page::ClaimWait;
 use serde::Deserialize;
 use serde_json::json;
-
-#[derive(Deserialize)]
-pub(super) struct ClaimReq {
-    #[serde(default)]
-    pub(super) wait: u32,
-}
 
 #[derive(Deserialize)]
 struct ReportReq {
@@ -32,11 +28,11 @@ impl Runner {
             .route("/runner/artifact", web::post().to(Artifacts::keep));
     }
 
-    async fn claim(ci: Shared, body: web::Json<ClaimReq>) -> HttpResponse {
+    async fn claim(ci: Shared, body: web::Json<ClaimWait>) -> HttpResponse {
         use base64::Engine as _;
         let ci = ci.get_ref().clone();
-        let wait = body.wait.min(30);
-        match blocking(move || ci.claim(wait)).await {
+        let wait = body.seconds();
+        match Answer::blocking(move || ci.claim(wait)).await {
             Ok(Some(w)) => HttpResponse::Ok().json(json!({
                 "kind": w.kind,
                 "id": w.id,
@@ -47,16 +43,16 @@ impl Runner {
                 "archive": base64::engine::general_purpose::STANDARD.encode(&w.archive),
             })),
             Ok(None) => HttpResponse::NoContent().finish(),
-            Err(e) => failed(&e),
+            Err(e) => Answer::failed(&e),
         }
     }
 
     async fn report(ci: Shared, body: web::Json<ReportReq>) -> HttpResponse {
         let ci = ci.get_ref().clone();
         let body = body.into_inner();
-        match blocking(move || ci.report(&body.kind, &body.id, &body.report)).await {
+        match Answer::blocking(move || ci.report(&body.kind, &body.id, &body.report)).await {
             Ok(stop) => HttpResponse::Ok().json(json!({ "stop": stop })),
-            Err(e) => failed(&e),
+            Err(e) => Answer::failed(&e),
         }
     }
 }

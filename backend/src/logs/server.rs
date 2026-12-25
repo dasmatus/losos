@@ -1,578 +1,140 @@
 //! The log reader's HTTP side, on the Unix socket only nginx (its group)
-//! and root may open.
+//! and root may open: the routes, and what the reader knows at start.
 //!
-//! * `/api/logs/graphql` ([`super::graph`]) and `GET /api/logs/download`:
-//!   the lines, and the same as a file, for Settings › Logs (screens/settings/pane-logs.tsx). nginx asks
-//!   LosOS Login first and passes the person on, as for the rest of /api/.
-//! * `GET /basic/settings/logs`, `…/download`, `POST …/key`: the same pane
-//!   for a browser without JavaScript, and a sign-in with the spare key of
-//!   its own, because lososd draws every other such page and this one has
-//!   to work while lososd does not.
-//! * `GET /internal/logs/excerpt`: a few lines as text for lososd's problem
-//!   reports. nginx never forwards it: every request nginx sends carries
-//!   `X-Losos-Front`, and this route refuses those.
-//!
-//! The journal, redaction, search and the two JSON and text routes are
-//! `losos-logs` from losos-project/common; this file is LosOS's sign-in
-//! ([`Spare`], its [`Gate`]), the actix glue and the page without
-//! JavaScript.
-//!
-//! Who may read: the spare key, or a person nginx names whom LosOS Login
-//! puts in `losos-admins` (lososd's answer for `/api/me` when it gives
-//! one). The headers are believed because only nginx and root can open the
-//! socket, and nginx sets them on every request it sends here.
+//! The journal, redaction, search and the JSON and text routes are
+//! `losos-logs` from losos-project/common; the rules of the sign-in and of
+//! the page without JavaScript are `losos_logs_core`'s.
 
 use super::graph::{Api, Graph};
-use super::lososd::{Answer, Lososd};
-use actix_web::http::header;
-use actix_web::{web, HttpRequest, HttpResponse};
-use losos_logs::{Access, Gate, Limit, Logs, Page, Query, Reply, Request};
-use losos_page::html::{el, Html};
-use losos_page::i18n::{Locale, Messages};
-use losos_page::logs::{self as pane, Source};
-use losos_page::nav::{self, Me};
-use losos_page::shell::{self, Assets, Frame, Person, Prefs};
-use losos_page::ui;
+use super::lososd::Lososd;
+use actix_web::{web, HttpRequest, HttpResponse, HttpResponseBuilder};
+use losos_logs::{Catalogue, Journal, Logs};
+use losos_logs_core::Caller;
+use losos_page::logs::PATH;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
+mod files;
+mod key;
+mod page;
 mod shape;
+mod spare;
+#[cfg(test)]
+pub(super) mod tests;
 
-/// The group LosOS Login puts administrators in (`crate::people::ADMINS`).
-const ADMINS: &str = crate::people::ADMINS;
+use files::Files;
+use key::KeyPage;
+use page::LogPage;
 
-/// The script page's address of the pane.
-const SCRIPT_PATH: &str = "/settings/logs";
-
-/// The source the pane shows when a request names none.
-pub const DEFAULT_UNIT: &str = "lososd";
-
-/// LosOS's sign-in for the logs: the spare key, or the person nginx names.
-pub struct Spare {
-    /// The spare key's credential, read on every request.
-    pub token_file: Option<PathBuf>,
-    /// nginx asks LosOS Login and names the person (`modules/identity.nix`).
-    pub identity: bool,
-}
+pub use spare::Spare;
 
 /// Everything the reader knows at start.
 pub struct Reader {
     /// The journal, its unit list and the spare key as the sign-in.
-    pub logs: Logs<Spare>,
-    pub lososd: Option<Lososd>,
+    logs: Logs<Spare>,
+    lososd: Option<Lososd>,
     /// The built admin page (losos-admin-ui): its catalogue and stylesheet.
-    pub ui_dir: Option<PathBuf>,
+    ui_dir: Option<PathBuf>,
     /// The sidebar has Office (`losos.office.folder`).
-    pub office: bool,
+    office: bool,
     /// The GraphQL API's schema ([`Graph::schema`]).
-    pub graph: Api,
-}
-
-/// Who is asking.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Caller {
-    Spare,
-    Person { name: String, groups: String },
-    Nobody,
-}
-
-impl Caller {
-    /// Whether LosOS Login's groups make them an administrator.
-    fn admin_by_groups(&self) -> bool {
-        match self {
-            Caller::Spare => true,
-            Caller::Person { groups, .. } => groups.split(',').any(|g| g.trim() == ADMINS),
-            Caller::Nobody => false,
-        }
-    }
-}
-
-fn header<'a>(req: &'a HttpRequest, name: &str) -> &'a str {
-    req.headers()
-        .get(name)
-        .and_then(|v| v.to_str().ok())
-        .map_or("", str::trim)
-}
-
-fn same(given: &[u8], kept: &[u8]) -> bool {
-    given.len() == kept.len()
-        && given
-            .iter()
-            .zip(kept)
-            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
-            == 0
-}
-
-impl Spare {
-    fn token(&self) -> Option<String> {
-        let path = self.token_file.as_ref()?;
-        let token = std::fs::read_to_string(path).ok()?;
-        let token = token.trim();
-        (!token.is_empty()).then(|| token.to_string())
-    }
-
-    fn key_opens(&self, key: &str) -> bool {
-        self.token()
-            .is_some_and(|t| same(t.as_bytes(), key.trim().as_bytes()))
-    }
-
-    /// Who `req` is from.
-    #[must_use]
-    pub fn caller(&self, req: &Request) -> Caller {
-        let auth = req.header("authorization");
-        if let Some(key) = auth
-            .split_once(' ')
-            .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
-            .map(|(_, key)| key)
-        {
-            if self.key_opens(key) {
-                return Caller::Spare;
-            }
-        }
-        let name = req.header("remote-user");
-        if self.identity && !name.is_empty() {
-            return Caller::Person {
-                name: name.to_string(),
-                groups: req.header("remote-groups").to_string(),
-            };
-        }
-        Caller::Nobody
-    }
-}
-
-impl Gate for Spare {
-    fn access(&self, req: &Request) -> Access {
-        match self.caller(req) {
-            Caller::Nobody => Access::Nobody,
-            c if c.admin_by_groups() => Access::Admin,
-            _ => Access::Refused,
-        }
-    }
-
-    fn secrets(&self) -> Vec<String> {
-        self.token().into_iter().collect()
-    }
-}
-
-/// `f` over the reader on a blocking thread: journalctl runs there.
-async fn blocking<T: Send + 'static>(
-    r: &web::Data<Reader>,
-    work: impl FnOnce(&Reader) -> T + Send + 'static,
-) -> Result<T, String> {
-    let r = Arc::clone(r);
-    web::block(move || work(&r))
-        .await
-        .map_err(|e| e.to_string())
-}
-
-/// A route of the common reader, answered on a blocking thread.
-async fn answer(
-    r: web::Data<Reader>,
-    req: HttpRequest,
-    route: fn(&Logs<Spare>, &Request) -> Reply,
-) -> HttpResponse {
-    let q = Reader::request_of(&req);
-    match blocking(&r, move |r| route(&r.logs, &q)).await {
-        Ok(reply) => Reader::respond(reply),
-        Err(e) => no_store(HttpResponse::InternalServerError()).body(format!("{e}\n")),
-    }
+    graph: Api,
 }
 
 impl Reader {
+    /// The source the pane shows when a request names none.
+    #[must_use]
+    pub fn default_unit() -> &'static str {
+        "lososd"
+    }
+
+    /// lososd's own log alone, for a box with no usable unit list.
+    #[must_use]
+    pub fn lososd_alone() -> Catalogue {
+        Catalogue::single(Self::default_unit(), "lososd.service")
+    }
+
+    #[must_use]
+    pub fn new(journal: Journal, catalogue: Catalogue, gate: Spare, graph: Api) -> Self {
+        Self {
+            logs: Logs::new(journal, catalogue, gate, Self::default_unit()),
+            lososd: None,
+            ui_dir: None,
+            office: false,
+            graph,
+        }
+    }
+
+    /// lososd says who is signed in, while it runs.
+    #[must_use]
+    pub fn asking(self, lososd: Option<Lososd>) -> Self {
+        Self { lososd, ..self }
+    }
+
+    /// The page without JavaScript takes its text and styles from `ui_dir`.
+    #[must_use]
+    pub fn drawing(self, ui_dir: Option<PathBuf>, office: bool) -> Self {
+        Self {
+            ui_dir,
+            office,
+            ..self
+        }
+    }
+
+    /// The routes, for an `App`.
+    ///
+    /// `/api/logs/*` is Settings › Logs; under [`PATH`] is the same pane
+    /// for a browser without JavaScript; `/internal/logs/excerpt` is for
+    /// lososd's problem reports, and refuses what nginx forwards.
+    pub fn routes(cfg: &mut web::ServiceConfig) {
+        cfg.route("/api/logs/graphql", web::get().to(Graph::serve))
+            .route("/api/logs/graphql", web::post().to(Graph::serve))
+            .route("/api/logs/download", web::get().to(Files::download))
+            .route(PATH, web::get().to(LogPage::view))
+            .route(
+                &format!("{PATH}/download"),
+                web::get().to(LogPage::download),
+            )
+            .route(&format!("{PATH}/key"), web::post().to(KeyPage::sign_in))
+            .route("/internal/logs/excerpt", web::get().to(Files::excerpt))
+            .route("/health", web::get().to(|| async { "ok" }));
+    }
+
+    pub(super) fn logs(&self) -> &Logs<Spare> {
+        &self.logs
+    }
+
+    pub(super) fn graph(&self) -> &Api {
+        &self.graph
+    }
+
+    fn gate(&self) -> &Spare {
+        self.logs.gate()
+    }
+
     fn caller(&self, req: &HttpRequest) -> Caller {
-        self.logs.gate().caller(&Self::request_of(req))
+        self.gate().caller(&Self::request_of(req))
     }
 
-    fn identity(&self) -> bool {
-        self.logs.gate().identity
+    /// `work` over the reader on a blocking thread: journalctl runs there.
+    async fn blocking<T: Send + 'static>(
+        reader: &web::Data<Self>,
+        work: impl FnOnce(&Self) -> T + Send + 'static,
+    ) -> Result<T, String> {
+        let reader = Arc::clone(reader);
+        let done = web::block(move || work(&reader)).await;
+        done.map_err(|busy| busy.to_string())
     }
 
-    /// The headers lososd needs to know the same person.
-    fn as_caller(&self, req: &HttpRequest, caller: &Caller) -> Vec<(&'static str, String)> {
-        let mut h = vec![("X-Real-IP", header(req, "x-real-ip").to_string())];
-        match caller {
-            Caller::Spare => {
-                if let Some(t) = self.logs.gate().token() {
-                    h.push(("Authorization", format!("Bearer {t}")));
-                }
-            }
-            Caller::Person { name, groups } => {
-                h.push(("Remote-User", name.clone()));
-                h.push(("Remote-Groups", groups.clone()));
-            }
-            Caller::Nobody => {}
-        }
-        h
+    fn no_store(mut builder: HttpResponseBuilder) -> HttpResponseBuilder {
+        use actix_web::http::header;
+        builder
+            .insert_header((header::CACHE_CONTROL, "no-store"))
+            .insert_header((header::X_CONTENT_TYPE_OPTIONS, "nosniff"));
+        builder
     }
 
-    fn ui_file(&self, name: &str) -> Option<Vec<u8>> {
-        std::fs::read(self.ui_dir.as_ref()?.join(name)).ok()
-    }
-
-    fn messages(&self, locale: Locale) -> Messages {
-        for l in [locale, Locale::En] {
-            if let Some(bytes) = self.ui_file(&format!("basic/messages.{}.json", l.code())) {
-                return Messages::parse(l, &bytes);
-            }
-        }
-        Messages::from_pairs(locale, &[])
-    }
-
-    fn assets(&self) -> Assets {
-        self.ui_file("index.html")
-            .map_or_default(|b| Assets::from_index(&String::from_utf8_lossy(&b)))
-    }
-
-    fn sources(&self, m: Option<&Messages>) -> Vec<Source> {
-        self.logs
-            .catalogue()
-            .ids()
-            .into_iter()
-            .map(|id| Source {
-                label: m.map_or_else(|| id.clone(), |m| m.t(&format!("logs.source.{id}"))),
-                id,
-            })
-            .collect()
+    fn broken(why: &str) -> HttpResponse {
+        Self::no_store(HttpResponse::InternalServerError()).body(format!("{why}\n"))
     }
 }
-
-async fn search(r: &web::Data<Reader>, q: Query) -> Result<Page, String> {
-    blocking(r, move |r| r.logs.search(&q)).await?
-}
-
-fn no_store(mut b: actix_web::HttpResponseBuilder) -> actix_web::HttpResponseBuilder {
-    b.insert_header((header::CACHE_CONTROL, "no-store"))
-        .insert_header(("x-content-type-options", "nosniff"));
-    b
-}
-
-/// The routes, for an `App`.
-pub fn routes(cfg: &mut web::ServiceConfig) {
-    cfg.route("/api/logs/graphql", web::get().to(Graph::serve))
-        .route("/api/logs/graphql", web::post().to(Graph::serve))
-        .route("/api/logs/download", web::get().to(api_download))
-        .route(pane::PATH, web::get().to(page_view))
-        .route(
-            &format!("{}/download", pane::PATH),
-            web::get().to(page_download),
-        )
-        .route(&format!("{}/key", pane::PATH), web::post().to(page_key))
-        .route("/internal/logs/excerpt", web::get().to(excerpt))
-        .route("/health", web::get().to(|| async { "ok" }));
-}
-
-// ── The script page's API and lososd's problem reports ──────────────────
-
-async fn api_download(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
-    answer(r, req, Logs::api_download).await
-}
-
-async fn excerpt(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
-    answer(r, req, Logs::excerpt).await
-}
-
-/// The lines as a file, for someone already let in.
-async fn download(r: &web::Data<Reader>, req: &HttpRequest) -> HttpResponse {
-    let query = req.query_string().to_string();
-    match blocking(r, move |r| r.logs.download(&query)).await {
-        Ok(reply) => Reader::respond(reply),
-        Err(e) => no_store(HttpResponse::InternalServerError()).body(format!("{e}\n")),
-    }
-}
-
-// ── The page without JavaScript ─────────────────────────────────────────
-
-/// What lososd says about the person, or that it does not answer.
-struct Asked {
-    up: bool,
-    me: Me,
-    pins: Option<Vec<shell::NavEntry>>,
-}
-
-async fn ask_lososd(
-    r: &web::Data<Reader>,
-    req: &HttpRequest,
-    caller: &Caller,
-    m: &Messages,
-) -> Asked {
-    let fallback = || match caller {
-        Caller::Spare => Me {
-            spare_key: true,
-            admin: true,
-            ..Me::default()
-        },
-        Caller::Person { name, .. } => Me {
-            name: Some(name.clone()),
-            admin: caller.admin_by_groups(),
-            ..Me::default()
-        },
-        Caller::Nobody => Me::default(),
-    };
-    let Some(lososd) = r.lososd.clone() else {
-        return Asked {
-            up: false,
-            me: fallback(),
-            pins: None,
-        };
-    };
-    let headers = r.as_caller(req, caller);
-    let asked = web::block(move || {
-        let h: Vec<(&str, String)> = headers.iter().map(|(k, v)| (*k, v.clone())).collect();
-        let me = lososd.get("/api/me", &h);
-        let pins = matches!(me, Answer::Json(_)).then(|| lososd.get("/api/pins", &h));
-        (me, pins)
-    })
-    .await;
-    match asked {
-        Ok((Answer::Json(v), pins)) => {
-            let me = Me::from_json(&v);
-            let known = me.name.is_some() || me.spare_key;
-            Asked {
-                up: true,
-                me: if known { me } else { fallback() },
-                pins: match pins {
-                    Some(Answer::Json(p))
-                        if known && v["locked"].as_array().is_none_or(std::vec::Vec::is_empty) =>
-                    {
-                        Some(nav::pins(&p, m))
-                    }
-                    _ => None,
-                },
-            }
-        }
-        Ok((Answer::Status(_), _)) => Asked {
-            up: true,
-            me: fallback(),
-            pins: None,
-        },
-        _ => Asked {
-            up: false,
-            me: fallback(),
-            pins: None,
-        },
-    }
-}
-
-struct PageCtx {
-    m: Messages,
-    prefs: Prefs,
-    assets: Assets,
-    here: String,
-}
-
-fn page_ctx(r: &Reader, req: &HttpRequest) -> PageCtx {
-    let prefs = Prefs::parse(header(req, "x-losos-basic-prefs"));
-    let locale = prefs
-        .lang
-        .unwrap_or_else(|| Locale::from_accept_language(header(req, "accept-language")));
-    let q = req.query_string();
-    PageCtx {
-        m: r.messages(locale),
-        prefs,
-        assets: r.assets(),
-        here: if q.is_empty() {
-            pane::PATH.to_string()
-        } else {
-            format!("{}?{q}", pane::PATH)
-        },
-    }
-}
-
-fn html(status: u16, body: Html) -> HttpResponse {
-    no_store(HttpResponse::build(
-        actix_web::http::StatusCode::from_u16(status).unwrap_or(actix_web::http::StatusCode::OK),
-    ))
-    .content_type("text/html; charset=utf-8")
-    .body(body.into_string())
-}
-
-fn sign_in_page(c: &PageCtx, login: bool, wrong: bool) -> HttpResponse {
-    let title = c.m.t("logs.signIn.title");
-    let frame = Frame {
-        m: &c.m,
-        assets: &c.assets,
-        prefs: &c.prefs,
-        here: &c.here,
-        title: &title,
-        person: None,
-        nav: &[],
-        tabs: nav::TABS,
-        rail_moved: false,
-        refresh: None,
-        pins: None,
-        page: None,
-        box_name: None,
-    };
-    html(
-        401,
-        shell::page(&frame, pane::sign_in(&c.m, &c.here, wrong, login)),
-    )
-}
-
-async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
-    let mut c = page_ctx(&r, &req);
-    let caller = r.caller(&req);
-    let asked = ask_lososd(&r, &req, &caller, &c.m).await;
-    if caller == Caller::Nobody {
-        return sign_in_page(&c, asked.up && r.identity(), false);
-    }
-    let me = asked.me;
-    if asked.up {
-        c.assets
-            .styles
-            .push(format!("/basic/counts.css?lang={}", c.m.locale.code()));
-    }
-    let nav = nav::nav(&me, &c.m, SCRIPT_PATH, r.office && !me.locked);
-    let person: Person = me.person(&c.m);
-    let title = c.m.t("settings.panes.logs.label");
-    let header = ui::pane_header(&title, &c.m.t("settings.panes.logs.summary"));
-
-    if !me.admin {
-        let frame = Frame {
-            m: &c.m,
-            assets: &c.assets,
-            prefs: &c.prefs,
-            here: &c.here,
-            title: &title,
-            person: Some(&person),
-            nav: &nav,
-            tabs: nav::TABS,
-            rail_moved: false,
-            refresh: None,
-            pins: asked.pins.as_deref(),
-            page: None,
-            box_name: None,
-        };
-        return html(403, shell::page(&frame, header.with(pane::denied(&c.m))));
-    }
-
-    let (wanted, mut error) = match r.logs.params(req.query_string(), Limit::Page) {
-        Ok(wanted) => (wanted, None),
-        Err(_) => (
-            r.logs
-                .params("", Limit::Page)
-                .unwrap_or_else(|_| unreachable!()),
-            Some(c.m.t("logs.badFilter")),
-        ),
-    };
-    let mut lines = Vec::new();
-    let mut older = None;
-    match wanted.query(r.logs.catalogue()) {
-        Ok(query) => match search(&r, query).await {
-            Ok(page) => {
-                lines = page.entries.iter().map(Reader::line).collect();
-                older = page.older;
-            }
-            Err(e) => error = Some(e),
-        },
-        Err(_) => error = Some(c.m.t("logs.badFilter")),
-    }
-    let sources = r.sources(Some(&c.m));
-    let shown = Reader::shown(&wanted.filter);
-    let body = pane::pane(&pane::Pane {
-        m: &c.m,
-        filter: &shown,
-        sources: &sources,
-        lines: &lines,
-        older: older.as_deref(),
-        lososd_down: !asked.up,
-        error: error.as_deref(),
-    });
-    let frame = Frame {
-        m: &c.m,
-        assets: &c.assets,
-        prefs: &c.prefs,
-        here: &c.here,
-        title: &title,
-        person: Some(&person),
-        nav: &nav,
-        tabs: nav::TABS,
-        rail_moved: false,
-        refresh: wanted.filter.follow.then_some(5),
-        pins: asked.pins.as_deref(),
-        page: None,
-        box_name: None,
-    };
-    let main = Html::from(
-        el("div")
-            .attr("data-pane", "logs")
-            .child(header)
-            .child(body),
-    );
-    html(200, shell::page(&frame, main))
-}
-
-async fn page_download(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
-    let caller = r.caller(&req);
-    if caller == Caller::Nobody {
-        return no_store(HttpResponse::SeeOther())
-            .insert_header((header::LOCATION, pane::PATH))
-            .finish();
-    }
-    // lososd's word, when it gives one, on whether they are an administrator.
-    let m = Messages::from_pairs(Locale::En, &[]);
-    let asked = ask_lososd(&r, &req, &caller, &m).await;
-    if !asked.me.admin {
-        return no_store(HttpResponse::Forbidden()).body("administrators only\n");
-    }
-    download(&r, &req).await
-}
-
-/// Where a sign-in may go on to: this page, never another one.
-fn back(next: &str) -> String {
-    if next == pane::PATH
-        || (next.starts_with(&format!("{}?", pane::PATH)) && !next.contains(['\r', '\n']))
-    {
-        next.to_string()
-    } else {
-        pane::PATH.to_string()
-    }
-}
-
-async fn page_key(r: web::Data<Reader>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    // A form on another site cannot sign anyone in here.
-    if !matches!(header(&req, "sec-fetch-site"), "" | "same-origin" | "none") {
-        return no_store(HttpResponse::Forbidden()).body("cross-site\n");
-    }
-    let mut next = String::new();
-    let mut key = String::new();
-    for (k, v) in url::form_urlencoded::parse(&body) {
-        match &*k {
-            "next" => next = v.into_owned(),
-            "key" => key = v.into_owned(),
-            _ => {}
-        }
-    }
-    let next = back(&next);
-    if !key.is_empty() && r.logs.gate().key_opens(&key) {
-        // The cookie the other pages without JavaScript read
-        // (backend/plugins/basic/src/web.rs, `spare_cookie`).
-        return no_store(HttpResponse::SeeOther())
-            .insert_header((header::LOCATION, next))
-            .insert_header((
-                header::SET_COOKIE,
-                format!(
-                    "losos_spare={}; Path=/basic; Secure; HttpOnly; SameSite=Strict",
-                    key.trim()
-                ),
-            ))
-            .finish();
-    }
-    actix_web::rt::time::sleep(Duration::from_secs(1)).await;
-    let mut c = page_ctx(&r, &req);
-    c.here = next;
-    let up = match &r.lososd {
-        Some(l) => {
-            let l = l.clone();
-            web::block(move || l.get("/api/health", &[]) != Answer::Down)
-                .await
-                .unwrap_or(false)
-        }
-        None => false,
-    };
-    sign_in_page(&c, up && r.identity(), true)
-}
-
-#[cfg(test)]
-pub(super) mod tests;

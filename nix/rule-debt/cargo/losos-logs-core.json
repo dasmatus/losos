@@ -1,8 +1,0 @@
-{
-  "backend/logs-core/src/answer.rs": {
-    "inline-test": 1
-  },
-  "backend/logs-core/src/question.rs": {
-    "inline-test": 1
-  }
-}

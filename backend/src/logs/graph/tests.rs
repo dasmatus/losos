@@ -1,5 +1,5 @@
-use crate::logs::server::routes;
 use crate::logs::server::tests::{reader, SpareKey};
+use crate::logs::server::Reader;
 use actix_web::test::{self, TestRequest};
 use actix_web::App;
 use serde_json::{json, Value};
@@ -17,7 +17,7 @@ fn asking(query: &str) -> TestRequest {
 }
 
 async fn send(dir: &std::path::Path, request: TestRequest) -> (u16, Value) {
-    let app = test::init_service(App::new().app_data(reader(dir)).configure(routes)).await;
+    let app = test::init_service(App::new().app_data(reader(dir)).configure(Reader::routes)).await;
     let response = test::call_service(&app, request.to_request()).await;
     let status = response.status().as_u16();
     let body = test::read_body(response).await;

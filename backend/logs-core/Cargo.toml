@@ -1,15 +1,17 @@
-# The log reader's rules, apart from its HTTP side and its question to lososd
-# over the loopback (backend/src/logs/).
+# The log reader's rules, apart from its HTTP side, the journal and its
+# question to lososd over the loopback (backend/src/logs/).
 [package]
 name = "losos-logs-core"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 authors.workspace = true
-description = "The log reader's question to lososd and how it reads the answer"
+description = "Who may read a LosOS box's log, its page without JavaScript, and what it asks lososd"
 license.workspace = true
 
 [dependencies]
+losos-page = { workspace = true }
+losos-people-core = { path = "../people-core" }
 serde_json = { workspace = true, features = ["preserve_order"] }
 
 [lints]
