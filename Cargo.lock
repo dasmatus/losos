@@ -7512,7 +7512,7 @@ dependencies = [
 
 [[package]]
 name = "losos-t3-agent"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "inotify",
@@ -7526,7 +7526,7 @@ dependencies = [
 
 [[package]]
 name = "losos-t3-core"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "hmac 0.13.0",
  "serde",
