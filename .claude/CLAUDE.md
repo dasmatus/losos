@@ -59,8 +59,8 @@ path rule, also read by LosOS Desktop's network machine), `backend/documents-cor
 (the rules of calendars, contacts, apps, pins, picture settings
 and profiles, `no_std`), `backend/password-rules-core` (the language of an
 administrator's password rules on Rhai, `no_std`, also built for wasm32), `backend/{agents,edge,
-market,mesh,owner}-core` (lososd's rules with no I/O, `no_std`; `backend/src/`
-does the files, sockets and clocks around them), `backend/{cloud,office,
+market,mcp,mesh,owner}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
+`mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
 search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
 `backend/convert` (number conversions they share), `backend/hivemind`
@@ -538,7 +538,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (cloud words + git grep + the person's JMAP + the ring), every hit
   graded. No-gos are a guard, not a prompt alone: no sudo/shell, no
   market or storage trades, nothing on disk in `notshared`'s
-  directories. `losos-mcp` (`backend/src/bin/losos-mcp.rs`) exposes the
+  directories. `losos-mcp` (`backend/src/bin/losos-mcp.rs`, its rules in
+  `backend/mcp-core`) exposes the
   box's features as one stateless MCP server (JSON-RPC over stdio, each
   tool a field of `/api/graphql`, `LOSOS_MCP_TOKEN`); web search and browser
   actions go through native tool calling on the self-hosted Unsloth
@@ -1528,7 +1529,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   with two of three keys (buyer's box, seller's box, the edge's releaser), so
   the registrar alone can move nothing; its RPC URLs and releaser key arrive
   by `LoadCredentialEncrypted=`, and a missing blob reads `unsealed` (503 for
-  that network). The box sends its UUID (`backend/src/boxid.rs`, a SHA-256
+  that network). The box sends its UUID (`backend/state-core/src/box_id.rs`, a SHA-256
   derivative of the recovery code — never the code itself) with its payout
   address and coin keys.
 - **Any edge opens sharing; only an *official* edge opens the market.**
