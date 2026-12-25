@@ -300,7 +300,7 @@
     "admin-ui/tui/src/agents/mod.rs": 1028,
     "admin-ui/tui/src/bfs.rs": 301,
     "admin-ui/tui/src/cli.rs": 271,
-    "admin-ui/tui/src/commands.rs": 1608,
+    "admin-ui/tui/src/commands.rs": 1603,
     "admin-ui/tui/src/computer.rs": 505,
     "admin-ui/tui/src/discover.rs": 250,
     "admin-ui/tui/src/http.rs": 227,

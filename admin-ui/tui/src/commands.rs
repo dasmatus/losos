@@ -55,6 +55,7 @@ mod login_token;
 #[cfg(not(target_arch = "wasm32"))]
 mod lsp;
 mod mcp;
+mod self_update;
 mod sync;
 use crate::vault::{
     group_fingerprint, normalize_url, same_fingerprint, HostKind, HostRecord, Vault,
@@ -228,14 +229,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                 .dry_run(dry_run)
                 .done(),
         ),
-        Some(Command::SelfUpdate { check, tag, force }) => crate::self_update::Update::run(
-            io,
-            &crate::self_update::Options::build()
-                .check(check)
-                .tag(tag)
-                .force(force)
-                .done(),
-        ),
+        Some(Command::SelfUpdate { check, tag, force }) => io.self_update(check, tag, force),
         Some(Command::Mcp) => io.mcp(host.as_deref()),
         #[cfg(not(target_arch = "wasm32"))]
         Some(Command::Lsp) => io.lsp(chosen),
@@ -290,13 +284,14 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                     | Command::Bfs { .. }
                     | Command::SelfUpdate { .. }
                     | Command::Mcp
-                    | Command::Lsp
                     | Command::Agents {
                         command:
                             None
                             | Some(AgentsCommand::List | AgentsCommand::Hint | AgentsCommand::Call(_)),
                     },
                 ) => unreachable!("handled above"),
+                #[cfg(not(target_arch = "wasm32"))]
+                Some(Command::Lsp) => unreachable!("handled above"),
             }
         }
     }

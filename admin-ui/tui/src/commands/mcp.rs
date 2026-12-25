@@ -1,5 +1,7 @@
 //! `losos mcp`: the companion's tools, as an AI tool starts them.
 
+use std::collections::HashMap;
+
 use super::{kept_companion, Io};
 use crate::agents::companion;
 use crate::agents::mcp::Server;
@@ -10,9 +12,9 @@ impl Io {
     /// Where the session bus is when nothing says: `$XDG_RUNTIME_DIR/bus`, or
     /// `/run/user/<uid>/bus`, where systemd puts it.
     #[cfg(unix)]
-    fn session_bus(&self) -> Option<String> {
+    fn session_bus(env: &HashMap<String, String>) -> Option<String> {
         use std::os::unix::fs::MetadataExt;
-        let dir = if let Some(dir) = self.env.get("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()) {
+        let dir = if let Some(dir) = env.get("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()) {
             std::path::PathBuf::from(dir)
         } else {
             let uid = std::fs::metadata("/proc/self").ok()?.uid();
@@ -25,7 +27,7 @@ impl Io {
     /// The session bus is a unix-socket address; the wasm32/browser leg has no
     /// D-Bus session. Window-side ownership lives outside the tui crate.
     #[cfg(not(unix))]
-    fn session_bus(&self) -> Option<String> {
+    fn session_bus(_env: &HashMap<String, String>) -> Option<String> {
         None
     }
 
@@ -35,7 +37,7 @@ impl Io {
         // HOME, PATH and little else), none saying where the session bus (the
         // keychain's way) is: it is where systemd puts it. Nothing else runs yet.
         if self.var("DBUS_SESSION_BUS_ADDRESS").is_none() {
-            if let Some(bus) = self.session_bus() {
+            if let Some(bus) = Self::session_bus(&self.env) {
                 tracing::debug!(%bus, "no session bus in the environment");
                 std::env::set_var("DBUS_SESSION_BUS_ADDRESS", &bus);
                 self.env.insert("DBUS_SESSION_BUS_ADDRESS".into(), bus);

@@ -9,6 +9,7 @@ mod names;
 mod offer;
 mod place;
 mod reader;
+mod snippet;
 mod suggest;
 mod types;
 
