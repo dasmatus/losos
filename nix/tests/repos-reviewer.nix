@@ -139,7 +139,7 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = ''
+  testScript = import ./repos/graph.nix + ''
     import json
 
     start_all()
@@ -150,56 +150,44 @@ pkgs.testers.nixosTest {
 
     git_admin = box.succeed("cat /var/lib/losos-repos/admin-token").strip()
 
-    def forge(method, path, body=None, token=None):
-        args = f"-s -o /tmp/forge -w '%{{http_code}}' -X {method}"
-        args += f" -H 'Authorization: token {token or git_admin}'"
-        if body is not None:
-            box.succeed(f"cat > /tmp/body <<'EOF'\n{json.dumps(body)}\nEOF")
-            args += " -H 'Content-Type: application/json' --data-binary @/tmp/body"
-        code = int(box.succeed(f"curl {args} http://127.0.0.1:3000/api/v1{path}"))
-        out = box.succeed("cat /tmp/forge")
-        try:
-            return code, json.loads(out)
-        except ValueError:
-            return code, out
+    def forge(field, given=None, token=None):
+        """A field of LosOS Repos on its loopback port: (status, value)."""
+        return repos_ask(box, field, given, token=token or git_admin)
 
     def account(login, admin):
-        code, body = forge("PUT", f"/admin/users/{login}",
-                           {"full_name": login.title(), "email": f"{login}@example.org", "admin": admin})
+        code, body = forge("adminAccountEnsure",
+                           {"login": login, "input": {"full_name": login.title(), "email": f"{login}@example.org", "admin": admin}})
         assert code == 200, (code, body)
-        code, body = forge("POST", f"/admin/users/{login}/tokens",
-                           {"name": "laptop", "scopes": ["all"], "replace": True})
-        assert code == 201, (code, body)
+        code, body = forge("adminTokenCreate", {"login": login, "input": {"name": "laptop", "scopes": ["all"], "replace": True}})
+        assert code == 200, (code, body)
         return body["token"]
 
     matus = account("matus", True)
     jana = account("jana", False)
-    REPO = "/repos/matus/backup"
+    REPO = "matus/backup"
 
     def bot_reviews(n):
-        code, all = forge("GET", f"{REPO}/pulls/{n}/reviews", token=jana)
+        code, all = forge("reviews", repos_at(REPO, number=n), token=jana)
         assert code == 200, (code, all)
         return [r for r in all if r["user"]["login"] == "losos-reviewer"]
 
     def wait_reviews(n, count):
         box.wait_until_succeeds(
-            f"curl -fsS -H 'Authorization: token {jana}' "
-            f"http://127.0.0.1:3000/api/v1{REPO}/pulls/{n}/reviews"
-            f" | jq -e '[.[] | select(.user.login == \"losos-reviewer\")] | length >= {count}'",
+            repos_curl("reviews", repos_at(REPO, number=n), token=jana)
+            + f" | jq -e '[.data.reviews[] | select(.user.login == \"losos-reviewer\")] | length >= {count}'",
             timeout=300,
         )
         return bot_reviews(n)
 
     with subtest("AI review is off until a repository administrator turns it on"):
-        code, repo = forge("POST", "/user/repos",
-                           {"name": "backup", "private": True, "auto_init": True}, token=matus)
-        assert code == 201, (code, repo)
+        code, repo = forge("repoCreate", {"input": {"name": "backup", "private": True, "auto_init": True}}, token=matus)
+        assert code == 200, (code, repo)
         assert repo["ai_review"] is False, repo
-        code, _ = forge("PUT", f"{REPO}/collaborators/jana", {"permission": "write"}, token=matus)
+        code, _ = forge("collaboratorSet", repos_at(REPO, login="jana", input={"permission": "write"}), token=matus)
         assert code in (200, 204), code
-        code, _ = forge("PUT", f"{REPO}/ai-review", {"enabled": True}, token=jana)
+        code, _ = forge("aiReviewSet", repos_at(REPO, input={"enabled": True}), token=jana)
         assert code == 403, code
-        code, setting = forge("PUT", f"{REPO}/ai-review", {"enabled": True}, token=matus)
+        code, setting = forge("aiReviewSet", repos_at(REPO, input={"enabled": True}), token=matus)
         assert code == 200, (code, setting)
         assert setting["enabled"] and setting["available"], setting
         assert setting["model"] == "${model}", setting
@@ -213,19 +201,17 @@ pkgs.testers.nixosTest {
             " && git add . && git -c user.name=Jana -c user.email=jana@x commit -qm 'Back up the data folder'"
             " && git push -q -u origin nightly"
         )
-        code, pr = forge("POST", f"{REPO}/pulls",
-                         {"title": "Back up the data folder", "head": "nightly", "base": "main"},
-                         token=jana)
-        assert code == 201, (code, pr)
+        code, pr = forge("pullCreate",
+                         repos_at(REPO, input={"title": "Back up the data folder", "head": "nightly", "base": "main"}), token=jana)
+        assert code == 200, (code, pr)
         n = pr["number"]
         head = pr["head"]["sha"]
 
         # Progress shows while it works: the stand-in reads at the real
         # model's pace on two cores.
         box.wait_until_succeeds(
-            f"curl -fsS -H 'Authorization: token {jana}' "
-            f"http://127.0.0.1:3000/api/v1{REPO}/pulls/{n}/ai-review"
-            " | jq -e '.state == \"reviewing\" or .state == \"done\"'",
+            repos_curl("aiReview", repos_at(REPO, number=n), token=jana)
+            + " | jq -e '.data.aiReview.state | . == \"reviewing\" or . == \"done\"'",
             timeout=120,
         )
 
@@ -238,19 +224,19 @@ pkgs.testers.nixosTest {
         assert "| `prune.sh` | Adds a script to prune old data directories" in body, body
         assert "Reviewed on this box by ${model}. The code did not leave it." in body, body
 
-        code, lines = forge("GET", f"{REPO}/pulls/{n}/comments", token=jana)
+        code, lines = forge("lineComments", repos_at(REPO, number=n), token=jana)
         at = [(c["path"], c["line"]) for c in lines]
         assert at == [("backup.py", 4), ("prune.sh", 6)], at
         assert all(c["user"]["login"] == "losos-reviewer" for c in lines), lines
         assert "Default to `None`" in lines[0]["body"], lines[0]
         assert '```suggestion\n  rm -rf "$TARGET/$d"\n```' in lines[1]["body"], lines[1]
 
-        code, statuses = forge("GET", f"{REPO}/commits/{head}/statuses", token=jana)
+        code, statuses = forge("checks", repos_at(REPO, sha=head), token=jana)
         mine = [s for s in statuses["statuses"] if s["context"] == "LosOS Reviewer"]
         assert mine and mine[0]["state"] == "success", statuses
         assert mine[0]["description"] == "Left 2 comments", mine
         assert mine[0]["targetUrl"] == f"/repos/matus/backup/pulls/{n}/files", mine
-        code, progress = forge("GET", f"{REPO}/pulls/{n}/ai-review", token=jana)
+        code, progress = forge("aiReview", repos_at(REPO, number=n), token=jana)
         assert progress["state"] == "done" and progress["filesTotal"] == 3, progress
 
     with subtest("Every question stays on loopback with the builder's context size"):
@@ -266,13 +252,12 @@ pkgs.testers.nixosTest {
 
     with subtest("People reply to its comments, resolve them, and ask it again"):
         first = lines[0]["id"]
-        code, reply = forge("POST", f"{REPO}/pulls/{n}/comments",
-                            {"in_reply_to": first, "body": "Fixed, thanks."}, token=jana)
-        assert code == 201, (code, reply)
-        code, resolved = forge("PATCH", f"{REPO}/pulls/comments/{first}", {"resolved": True}, token=jana)
+        code, reply = forge("lineCommentReply",
+                            repos_at(REPO, number=n, input={"in_reply_to": first, "body": "Fixed, thanks."}), token=jana)
+        assert code == 200, (code, reply)
+        code, resolved = forge("lineCommentResolve", repos_at(REPO, id=first, input={"resolved": True}), token=jana)
         assert code == 200 and resolved["resolved"], (code, resolved)
-        code, doc = forge("POST", f"{REPO}/pulls/{n}/requested_reviewers",
-                          {"reviewers": ["losos-reviewer"]}, token=jana)
+        code, doc = forge("reviewersRequest", repos_at(REPO, number=n, input={"reviewers": ["losos-reviewer"]}), token=jana)
         assert code == 200, (code, doc)
         reviews = wait_reviews(n, 2)
         assert "since the last review" not in reviews[1]["body"], reviews[1]
@@ -288,7 +273,7 @@ pkgs.testers.nixosTest {
         assert "looked at 1 of 1 changed file" in reviews[2]["body"], reviews[2]
 
     with subtest("Turned off, it reviews nothing and cannot be asked"):
-        code, _ = forge("PUT", f"{REPO}/ai-review", {"enabled": False}, token=matus)
+        code, _ = forge("aiReviewSet", repos_at(REPO, input={"enabled": False}), token=matus)
         assert code == 200
         before = len(box.succeed("cat /tmp/ollama-requests.jsonl").splitlines())
         box.succeed(
@@ -299,8 +284,7 @@ pkgs.testers.nixosTest {
         box.sleep(5)
         assert len(box.succeed("cat /tmp/ollama-requests.jsonl").splitlines()) == before
         assert len(bot_reviews(n)) == 3
-        code, doc = forge("POST", f"{REPO}/pulls/{n}/requested_reviewers",
-                          {"reviewers": ["losos-reviewer"]}, token=jana)
+        code, doc = forge("reviewersRequest", repos_at(REPO, number=n, input={"reviewers": ["losos-reviewer"]}), token=jana)
         assert code == 422, (code, doc)
   '';
 }

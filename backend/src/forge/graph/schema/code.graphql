@@ -1,0 +1,126 @@
+# The files, the branches, the commits, their checks and the worktrees.
+
+extend type Query {
+  "The branches, the default one first."
+  branches(owner: String!, repo: String!): [Branch!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/branches")
+  "The top folder at `ref`, or on the default branch."
+  rootFolder(owner: String!, repo: String!, ref: String): Contents! @route(is: "GET /api/v1/repos/{owner}/{repo}/contents")
+  "The folder or the file at `path`."
+  contents(owner: String!, repo: String!, path: String!, ref: String): Contents! @route(is: "GET /api/v1/repos/{owner}/{repo}/contents/{path:.*}")
+  "The README of the top folder."
+  readme(owner: String!, repo: String!, ref: String): Contents! @route(is: "GET /api/v1/repos/{owner}/{repo}/readme")
+  "The commits up to `sha`, a branch or a commit, newest first."
+  commits(owner: String!, repo: String!, sha: String, limit: Int): [Commit!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/commits")
+  "Every check on a commit."
+  checks(owner: String!, repo: String!, sha: String!): Checks! @route(is: "GET /api/v1/repos/{owner}/{repo}/commits/{sha}/statuses")
+  "The worktrees people marked in the repository."
+  worktrees(owner: String!, repo: String!): [Worktree!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/worktrees")
+}
+
+extend type Mutation {
+  "Sets a check on a commit."
+  checkSet(owner: String!, repo: String!, sha: String!, input: CheckInput!): Checks! @route(is: "POST /api/v1/repos/{owner}/{repo}/statuses/{sha}")
+  "Marks a branch as the worktree of one of the caller's computers."
+  worktreeMark(owner: String!, repo: String!, input: WorktreeInput!): Worktree! @route(is: "PUT /api/v1/repos/{owner}/{repo}/worktrees")
+  "Forgets a worktree's mark; the branch stays."
+  worktreeForget(owner: String!, repo: String!, id: Int!): Boolean! @route(is: "DELETE /api/v1/repos/{owner}/{repo}/worktrees/{id}")
+}
+
+type Branch {
+  name: String!
+  default: Boolean!
+  commit: BranchCommit!
+}
+
+type BranchCommit {
+  sha: String!
+  subject: String
+  date: String
+  author: String
+}
+
+"A folder, which has `entries`, or a file, which has the rest."
+type Contents {
+  "`dir`, `file` or `symlink`."
+  type: String!
+  path: String!
+  "None in a repository with no commit."
+  commit: String
+  entries: [Entry!]
+  name: String
+  sha: String
+  size: Float
+  binary: Boolean
+  "Whether the file is longer than what is here."
+  truncated: Boolean
+  text: String
+  "A binary file's bytes in Base64."
+  content: String
+}
+
+type Entry {
+  name: String!
+  path: String!
+  "`dir`, `file`, `symlink` or `submodule`."
+  type: String!
+  sha: String!
+  "None for a folder."
+  size: Float
+}
+
+type Commit {
+  sha: String!
+  author: CommitAuthor!
+  date: String!
+  subject: String!
+  body: String!
+}
+
+type CommitAuthor {
+  name: String!
+  email: String!
+}
+
+type Checks {
+  "What the checks add up to: `none`, `pending`, `success` or `failure`."
+  state: String!
+  statuses: [Check!]!
+}
+
+type Check {
+  context: String!
+  "`pending`, `running`, `success`, `failure`, `error`, `cancelled` or `warning`."
+  state: String!
+  description: String!
+  targetUrl: String!
+  creator: String!
+  created: String!
+  updated: String!
+}
+
+type Worktree {
+  id: Int!
+  owner: Login!
+  computer: String!
+  name: String!
+  branch: String!
+  head: String!
+  branch_exists: Boolean!
+  "The branch has moved on from this checkout."
+  behind_branch: Boolean!
+  updated_at: String!
+}
+
+input CheckInput {
+  "`pending`, `running`, `success`, `failure`, `error`, `cancelled` or `warning`."
+  state: String!
+  context: String
+  description: String
+  targetUrl: String
+}
+
+input WorktreeInput {
+  name: String!
+  computer: String
+  branch: String!
+}

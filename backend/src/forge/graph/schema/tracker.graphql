@@ -1,0 +1,123 @@
+# The issue tracker's front page, its views and the inbox.
+
+extend type Query {
+  "The projects, the views and the people, for the tracker's front page."
+  trackerHome: TrackerHome! @route(is: "GET /api/v1/tracker")
+  "The caller's views and the shared ones."
+  trackerViews: [TrackerView!]! @route(is: "GET /api/v1/tracker/views")
+  "What happened to the issues the caller follows."
+  trackerInbox: TrackerInbox! @route(is: "GET /api/v1/tracker/inbox")
+}
+
+extend type Mutation {
+  "Saves a view."
+  viewCreate(input: ViewInput!): TrackerView! @route(is: "POST /api/v1/tracker/views")
+  "Changes a view; what is left out stays."
+  viewEdit(id: Int!, input: ViewInput!): TrackerView! @route(is: "PATCH /api/v1/tracker/views/{id}")
+  "Deletes a view."
+  viewDelete(id: Int!): Boolean! @route(is: "DELETE /api/v1/tracker/views/{id}")
+  "Marks what is in the inbox as read, or as not read."
+  inboxRead(input: InboxReadInput!): Unread! @route(is: "POST /api/v1/tracker/inbox/read")
+}
+
+type TrackerHome {
+  "The caller's login; none for a visitor."
+  me: String
+  projects: [Project!]!
+  views: [TrackerView!]!
+  unread: Int!
+  assigned: Int!
+  people: [TrackerPerson!]!
+  "Whether the box's code model helps with issues."
+  ai: Boolean!
+  "The box's date."
+  today: String!
+}
+
+type TrackerPerson {
+  login: String!
+  fullName: String!
+}
+
+type TrackerView {
+  id: Int!
+  owner: String!
+  name: String!
+  query: ViewQuery!
+  "`list` or `board`."
+  layout: String!
+  groupBy: String!
+  shared: Boolean!
+  created: String!
+}
+
+"What a view shows; an empty list or nothing does not narrow it."
+type ViewQuery {
+  project: [String!]
+  category: [String!]
+  state: [Int!]
+  assignee: [String!]
+  creator: [String!]
+  priority: [Int!]
+  label: [String!]
+  cycle: [String!]
+  parent: String
+  due: String
+  q: String
+  sort: String
+  key: [String!]
+  limit: Int
+}
+
+type TrackerInbox {
+  items: [InboxItem!]!
+  unread: Int!
+}
+
+type InboxItem {
+  id: Int!
+  ticketId: Int!
+  "`assigned`, `mention`, `comment`, `state` or `link`."
+  kind: String!
+  actor: String!
+  detail: JSON
+  created: String!
+  read: Boolean!
+  issue: TrackerIssue!
+}
+
+type Unread {
+  unread: Int!
+}
+
+input ViewInput {
+  name: String
+  query: ViewQueryInput
+  layout: String
+  groupBy: String
+  shared: Boolean
+}
+
+input ViewQueryInput {
+  project: [String!]
+  category: [String!]
+  state: [Int!]
+  assignee: [String!]
+  creator: [String!]
+  priority: [Int!]
+  label: [String!]
+  cycle: [String!]
+  parent: String
+  due: String
+  q: String
+  sort: String
+  key: [String!]
+  limit: Int
+}
+
+input InboxReadInput {
+  "The items; all of them when left out."
+  ids: [Int!]
+  "Read when left out."
+  read: Boolean
+}

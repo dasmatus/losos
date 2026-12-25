@@ -19,19 +19,20 @@ box.wait_for_open_port(3000)
 boot(laptop)
 laptop.wait_for_unit("socks.service")
 
-def call(path, cookie=None, method="GET", data=None, token=None, local=False):
-    url = f"http://127.0.0.1:3000/api/v1{path}" if local else f"{BASE}{path}"
-    args = f"-sk -X {method} -w '\\n%{{http_code}}' '{url}'"
+def seed(field, given, token):
+    return repos_ok(box, field, given, token=token)
+
+def call(path, cookie=None, method="GET", data=None, token=None):
+    args = f"-sk -X {method} -w '\\n%{{http_code}}' '{BASE}{path}'"
     if cookie:
         args += f" -H 'Cookie: {cookie}'"
     if token:
         args += f" -H 'Authorization: {token}'"
     if data is not None:
         args += " -H 'Content-Type: application/json' --data-binary @/tmp/body"
-    machine = box if local else laptop
     if data is not None:
-        machine.succeed(f"cat > /tmp/body <<'EOF'\n{data if isinstance(data, str) else json.dumps(data)}\nEOF")
-    body, code = machine.succeed(f"curl {args}").rsplit("\n", 1)
+        laptop.succeed(f"cat > /tmp/body <<'EOF'\n{data if isinstance(data, str) else json.dumps(data)}\nEOF")
+    body, code = laptop.succeed(f"curl {args}").rsplit("\n", 1)
     assert int(code) < 300, (method, path, code, body)
     return json.loads(body) if body.strip() else None
 
@@ -74,14 +75,14 @@ with subtest("Matus's files, repositories and issues"):
             f"curl -sk -X PUT --data-binary @/tmp/{name} -H 'Cookie: {matus}'"
             f" '{BASE}/cloud/api/files/content?path={name}' -o /dev/null -w '%{{http_code}}' | grep -q '^2'"
         )
-    admin = "token " + box.succeed("cat /var/lib/losos-repos/admin-token").strip()
-    call("/admin/users/notshared", method="PUT", data={"full_name": "Matus", "email": "matus@mattbox.local"}, token=admin, local=True)
-    owner = "token " + call("/admin/users/notshared/tokens", method="POST", token=admin, local=True,
-                            data={"name": "seed", "scopes": ["write:repository", "write:issue", "read:user"], "replace": True})["token"]
+    admin = box.succeed("cat /var/lib/losos-repos/admin-token").strip()
+    seed("adminAccountEnsure", {"login": "notshared", "input": {"full_name": "Matus", "email": "matus@mattbox.local"}}, token=admin)
+    owner = seed("adminTokenCreate",
+                 {"login": "notshared", "input": {"name": "seed", "scopes": ["write:repository", "write:issue", "read:user"], "replace": True}}, token=admin)["token"]
     for repo in ("garden-planner", "quiet-notes"):
-        call("/user/repos", method="POST", token=owner, local=True, data={"name": repo, "private": True})
+        seed("repoCreate", {"input": {"name": repo, "private": True}}, token=owner)
     git = "git -c user.name=Matus -c user.email=matus@mattbox.local"
-    url = f"http://x:{owner.split()[1]}@127.0.0.1:3000/notshared"
+    url = f"http://x:{owner}@127.0.0.1:3000/notshared"
     box.succeed(
         "mkdir -p /tmp/g && cd /tmp/g && git init -q -b main && echo '# Garden' > README.md && git add -A"
         f" && {git} commit -qm 'Start' && {git} push -q {url}/garden-planner.git main"
@@ -89,10 +90,9 @@ with subtest("Matus's files, repositories and issues"):
         " && git checkout -qb watering && echo 'Water at six.' >> README.md && git add -A"
         f" && {git} commit -qm 'Water at six' && {git} push -q {url}/garden-planner.git watering"
     )
-    call("/repos/notshared/garden-planner/pulls", method="POST", token=owner, local=True,
-         data={"title": "Water the beds at six", "head": "watering", "base": "main", "body": ""})
-    call("/tracker/projects", method="POST", token=owner, local=True, data={"name": "Garden", "key": "GAR"})
+    seed("pullCreate",
+         repos_at("notshared/garden-planner", input={"title": "Water the beds at six", "head": "watering", "base": "main", "body": ""}), token=owner)
+    seed("projectCreate", {"input": {"name": "Garden", "key": "GAR"}}, token=owner)
     for title in ("Fix the rain barrel tap", "Order compost"):
-        call("/tracker/issues", method="POST", token=owner, local=True,
-             data={"project": "GAR", "title": title, "assignee": "notshared"})
+        seed("issueCreate", {"input": {"project": "GAR", "title": title, "assignee": "notshared"}}, token=owner)
 

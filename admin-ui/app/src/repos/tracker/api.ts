@@ -1,8 +1,12 @@
-/* The issue tracker's half of LosOS Repos's API, /git/api/v1/tracker/
- * (backend/src/forge/tracker/api.rs). An issue is named by its key
+/* The issue tracker's half of LosOS Repos's GraphQL API
+ * (backend/src/forge/graph/schema/). An issue is named by its key
  * (`LOS-12`) and a project by its key (`LOS`) everywhere. */
 
-import { call } from "../api";
+import * as projects from "@/graph/repos/projects";
+import * as home from "@/graph/repos/tracker";
+import * as issues from "@/graph/repos/tracker-issues";
+import * as talk from "@/graph/repos/tracker-talk";
+import * as workflow from "@/graph/repos/workflow";
 
 export type Category = "backlog" | "unstarted" | "started" | "done" | "canceled";
 
@@ -53,8 +57,8 @@ export interface Project {
   states: WorkflowState[];
   labels: Label[];
   cycles: Cycle[];
-  counts?: { total: number; open: number; started: number };
-  members?: { login: string; role: Role }[];
+  counts?: { total: number; open: number; started: number } | null;
+  members?: { login: string; role: Role }[] | null;
 }
 
 export interface Issue {
@@ -142,7 +146,7 @@ export interface IssueDetail extends Omit<Issue, "comments" | "children"> {
   activity: Activity[];
   relations: Relation[];
   links: Link[];
-  parent?: Summary;
+  parent?: Summary | null;
   subscribers: string[];
   subscribed: boolean;
   permission: Permission;
@@ -220,56 +224,46 @@ export interface Fields {
   repo?: string;
 }
 
-const e = encodeURIComponent;
-
-function query(f: Filter): string {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) {
-    if (v === undefined || v === "") continue;
-    if (Array.isArray(v)) {
-      if (v.length > 0) q.set(k, v.join(","));
-    } else q.set(k, String(v));
-  }
-  const s = q.toString();
-  return s === "" ? "" : `?${s}`;
+/** The filter as the API's arguments: a list is text with commas between,
+ *  anything else keeps its type. */
+function given(filter: Filter & { limit?: number }): Parameters<typeof issues.trackerIssues>[0] {
+  const sent = Object.entries(filter).map(([name, value]) => [name, Array.isArray(value) ? value.join(",") : value] as const);
+  return Object.fromEntries(sent.filter(([, value]) => value != null && value !== ""));
 }
 
 export const tracker = {
-  home: (signal?: AbortSignal) => call<Home>("GET", "/tracker", undefined, signal),
+  home: (signal?: AbortSignal) => home.trackerHome<Home>({ signal }),
   issues: (filter: Filter, signal?: AbortSignal) =>
-    call<{ issues: Issue[] }>("GET", `/tracker/issues${query(filter)}`, undefined, signal).then((r) => r.issues),
-  issue: (key: string, signal?: AbortSignal) => call<IssueDetail>("GET", `/tracker/issues/${e(key)}`, undefined, signal),
-  create: (fields: Fields) => call<IssueDetail>("POST", "/tracker/issues", fields),
-  edit: (key: string, fields: Fields) => call<IssueDetail>("PATCH", `/tracker/issues/${e(key)}`, fields),
-  bulk: (keys: string[], change: Fields) => call<{ changed: string[] }>("POST", "/tracker/issues/bulk", { keys, change }),
-  remove: (key: string) => call<null>("DELETE", `/tracker/issues/${e(key)}`),
-  comment: (key: string, body: string) => call<Comment>("POST", `/tracker/issues/${e(key)}/comments`, { body }),
-  editComment: (id: number, body: string) => call<null>("PATCH", `/tracker/comments/${id}`, { body }),
-  removeComment: (id: number) => call<null>("DELETE", `/tracker/comments/${id}`),
-  relate: (key: string, kind: RelationKind, other: string) =>
-    call<null>("POST", `/tracker/issues/${e(key)}/relations`, { kind, other }),
-  unrelate: (id: number) => call<null>("DELETE", `/tracker/relations/${id}`),
-  follow: (key: string, on: boolean) => call<null>(on ? "PUT" : "DELETE", `/tracker/issues/${e(key)}/subscription`),
-  ai: (key: string, task: "breakdown" | "summary") =>
-    call<{ text: string; items: string[] }>("POST", `/tracker/issues/${e(key)}/ai`, { task }),
-  project: (key: string, signal?: AbortSignal) => call<Project>("GET", `/tracker/projects/${e(key)}`, undefined, signal),
+    issues.trackerIssues<{ issues: Issue[] }>(given(filter), { signal }).then((found) => found.issues),
+  issue: (key: string, signal?: AbortSignal) => issues.trackerIssue<IssueDetail>({ key }, { signal }),
+  create: (input: Fields) => issues.issueCreate<IssueDetail>({ input }),
+  edit: (key: string, input: Fields) => issues.issueEdit<IssueDetail>({ key, input }),
+  bulk: (keys: string[], change: Fields) => issues.issuesEdit({ input: { keys, change } }),
+  remove: (key: string) => issues.issueDelete({ key }),
+  comment: (key: string, body: string) => talk.issueCommentCreate<Comment>({ key, input: { body } }),
+  editComment: (id: number, body: string) => talk.issueCommentEdit({ id, input: { body } }),
+  removeComment: (id: number) => talk.issueCommentDelete({ id }),
+  relate: (key: string, kind: RelationKind, other: string) => talk.issueRelate({ key, input: { kind, other } }),
+  unrelate: (id: number) => talk.issueUnrelate({ id }),
+  follow: (key: string, on: boolean) => (on ? talk.issueFollow({ key }) : talk.issueUnfollow({ key })),
+  ai: (key: string, task: "breakdown" | "summary") => issues.issueAi({ key, input: { task } }),
+  project: (key: string, signal?: AbortSignal) => projects.project<Project>({ key }, { signal }),
   repoProject: (owner: string, repo: string, signal?: AbortSignal) =>
-    call<Project>("GET", `/tracker/repos/${e(owner)}/${e(repo)}`, undefined, signal),
-  createProject: (fields: { name: string; key?: string; description?: string; visibility?: string; repo?: string }) =>
-    call<Project>("POST", "/tracker/projects", fields),
-  editProject: (key: string, fields: { name?: string; description?: string; visibility?: string; archived?: boolean }) =>
-    call<Project>("PATCH", `/tracker/projects/${e(key)}`, fields),
-  addCycle: (key: string, cycle: { name: string; starts: string; ends: string }) =>
-    call<Cycle>("POST", `/tracker/projects/${e(key)}/cycles`, cycle),
-  saveView: (view: { name: string; query: Filter; layout: Layout; groupBy: GroupBy; shared?: boolean }) =>
-    call<View>("POST", "/tracker/views", view),
-  removeView: (id: number) => call<null>("DELETE", `/tracker/views/${id}`),
-  inbox: (signal?: AbortSignal) =>
-    call<{ items: InboxItem[]; unread: number }>("GET", "/tracker/inbox", undefined, signal),
-  markRead: (ids?: number[], read = true) => call<{ unread: number }>("POST", "/tracker/inbox/read", { ids, read }),
+    projects.repoProject<Project>({ owner, repo }, { signal }),
+  createProject: (input: { name: string; key?: string; description?: string; visibility?: string; repo?: string }) =>
+    projects.projectCreate<Project>({ input }),
+  editProject: (key: string, input: { name?: string; description?: string; visibility?: string; archived?: boolean }) =>
+    projects.projectEdit<Project>({ key, input }),
+  addCycle: (key: string, input: { name: string; starts: string; ends: string }) =>
+    workflow.cycleCreate<Cycle>({ key, input }),
+  saveView: (input: { name: string; query: Filter; layout: Layout; groupBy: GroupBy; shared?: boolean }) =>
+    home.viewCreate<View>({ input }),
+  removeView: (id: number) => home.viewDelete({ id }),
+  inbox: (signal?: AbortSignal) => home.trackerInbox<{ items: InboxItem[]; unread: number }>({ signal }),
+  markRead: (ids?: number[], read = true) => home.inboxRead({ input: ids === undefined ? { read } : { ids, read } }),
   /** A calendar file of one issue's due date, or of everything given to me. */
   calendarUrl: (key?: string) =>
-    key === undefined ? "/repos/api/v1/tracker/calendar.ics" : `/repos/api/v1/tracker/issues/${e(key)}/calendar.ics`,
+    key === undefined ? "/repos/api/v1/tracker/calendar.ics" : `/repos/api/v1/tracker/issues/${encodeURIComponent(key)}/calendar.ics`,
 };
 
 export const CATEGORY_ORDER: Category[] = ["backlog", "unstarted", "started", "done", "canceled"];
