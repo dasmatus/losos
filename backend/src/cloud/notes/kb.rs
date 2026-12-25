@@ -18,10 +18,10 @@ use crate::cloud::api::{error, store_error};
 use crate::cloud::auth::Who;
 use crate::cloud::dav::{read_body, serve_file, Served};
 use crate::cloud::store::{join, Store, StoreError};
-use crate::cloud::Cloud;
+use crate::cloud::{tables::Tables, Cloud};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -84,7 +84,7 @@ pub struct Site {
     pub created: i64,
 }
 
-fn row_site(row: &rusqlite::Row<'_>) -> rusqlite::Result<Site> {
+fn row_site(row: &losos_db::Row<'_>) -> losos_db::Result<Site> {
     Ok(Site {
         id: row.get(0)?,
         owner: row.get(1)?,
@@ -161,7 +161,7 @@ pub(crate) fn list(store: &Store, owner: &str) -> Result<Vec<Site>, StoreError> 
             "SELECT {COLUMNS} FROM knowledge_bases WHERE owner = ?1 ORDER BY title COLLATE NOCASE"
         ))?;
         let rows = stmt.query_map(params![owner], row_site)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
     })?;
     Ok(sites.into_iter().map(|s| s.with_folder(store)).collect())
 }
@@ -173,7 +173,7 @@ pub(crate) fn all(store: &Store) -> Result<Vec<Site>, StoreError> {
             "SELECT {COLUMNS} FROM knowledge_bases ORDER BY title COLLATE NOCASE"
         ))?;
         let rows = stmt.query_map([], row_site)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
     })?;
     Ok(sites.into_iter().map(|s| s.with_folder(store)).collect())
 }
@@ -271,7 +271,7 @@ pub(crate) fn create(
     };
     let base = slug_for(&title);
     let id = store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         let taken: bool = tx
             .query_row(
                 "SELECT 1 FROM knowledge_bases WHERE folder_id = ?1",
@@ -455,7 +455,7 @@ pub async fn api(
         // Stopping always works, mesh or not.
         ("DELETE", [id]) => match id.parse::<i64>() {
             Ok(id) => match remove(store, login, id) {
-                Ok(()) => HttpResponse::Ok().json(json!({})),
+                Ok(()) => HttpResponse::NoContent().finish(),
                 Err(e) => store_error(&e),
             },
             Err(_) => store_error(&StoreError::NotFound),

@@ -22,7 +22,7 @@ declare global {
   }
 }
 
-const folder = Bun.env.LOSOS_STORE_TEMPLATES ?? `${import.meta.dir}/../../../backend/src/store/templates`;
+const folder = Bun.env.LOSOS_STORE_TEMPLATES ?? `${import.meta.dir}/../../../backend/store-core/src/templates`;
 const source = await Bun.file(`${folder}/din-5008-form-b.tmplt`).text();
 
 const { origin, close: closeServer } = await serve({ csp: true });

@@ -1,17 +1,24 @@
 /* The television's app screens read the same same-origin APIs the desk does,
- * but never through the desk's clients: cloud.call reloads the page on 401
- * (src/cloud/api.ts) and git.call runs the shell's signed-out hook
- * (src/repos/api.ts). Neither belongs on a screen whose whole point is to stay
- * put when a remote is in someone's hand.
+ * but never the way the desk does: its calls to LosOS Cloud reload the page on
+ * a 401 (src/cloud/api.ts), and this screen's whole point is to stay put when
+ * a remote is in someone's hand. LosOS Cloud and LosOS Repos are asked through
+ * their GraphQL functions with the session alone, which leaves the desk's
+ * signed-out hooks be.
  *
- * Every request here is a plain GET with the session cookie, an explicit JSON
- * Accept, no cache and an AbortController from the caller. A refused session
- * becomes a `signedOut` state the screen draws as a static panel; it never
- * navigates away. Types come from the clients as types only — no runtime code
- * is shared with them. */
+ * Every other request here is a plain GET with the session cookie, an
+ * explicit JSON Accept, no cache and an AbortController from the caller. A
+ * refused session becomes a `signedOut` state the screen draws as a static
+ * panel; it never navigates away. */
 
 import * as React from "react";
+import { myRepos, repoSearch } from "@/graph/repos/repos";
+import { trackerHome } from "@/graph/repos/tracker";
+import { trackerIssues } from "@/graph/repos/tracker-issues";
+import { GitError } from "@/repos/ask";
 import type { Entry, Photo } from "@/cloud/api";
+import { CloudError } from "@/cloud/error";
+import { folder } from "@/graph/cloud/files";
+import { photos } from "@/graph/cloud/photos";
 import type { Repo } from "@/repos/api";
 import type { Home as TrackerHome, Issue, WorkflowState } from "@/repos/tracker/api";
 import type { SettingsResponse } from "@/lib/api";
@@ -48,19 +55,41 @@ export async function tvGet<T>(url: string, signal?: AbortSignal): Promise<TvLoa
   }
 }
 
+/** One question to LosOS Cloud, reduced the same way. */
+async function tvAsk<T>(asked: Promise<T>, signal?: AbortSignal): Promise<TvLoad<T>> {
+  try {
+    return { state: "ready", data: await asked };
+  } catch (error) {
+    if (signal?.aborted === true) throw error;
+    const status = error instanceof CloudError ? error.status : 0;
+    return status === 401 || status === 403 ? { state: "signedOut" } : { state: "error", status };
+  }
+}
+
+/** What LosOS Repos answered, reduced to the same four states. */
+async function tvRead<T>(asked: Promise<T>): Promise<TvLoad<T>> {
+  try {
+    return { state: "ready", data: await asked };
+  } catch (error) {
+    if (!(error instanceof GitError)) throw error;
+    if (error.status === 401 || error.status === 403) return { state: "signedOut" };
+    return { state: "error", status: error.status };
+  }
+}
+
 export interface TvFilesData {
   readonly entries: readonly Entry[];
 }
 
 export const tvFiles = (signal?: AbortSignal): Promise<TvLoad<TvFilesData>> =>
-  tvGet<TvFilesData>(`/cloud/api/files?path=${encodeURIComponent("")}`, signal);
+  tvAsk(folder({ path: "" }, { signal, quiet: true }), signal);
 
 export interface TvPhotosData {
   readonly photos: readonly Photo[];
 }
 
 export const tvPhotos = (signal?: AbortSignal): Promise<TvLoad<TvPhotosData>> =>
-  tvGet<TvPhotosData>("/cloud/api/photos", signal);
+  tvAsk(photos({ signal, quiet: true }), signal);
 
 export interface TvReposData {
   readonly repos: readonly Repo[];
@@ -72,12 +101,12 @@ export interface TvReposData {
  *  the public index, so the screen still shows something true when it can;
  *  a refused index is a plain signed-out state. */
 export async function tvRepos(signal?: AbortSignal): Promise<TvLoad<TvReposData>> {
-  const mine = await tvGet<readonly Repo[]>("/repos/api/v1/user/repos", signal);
+  const mine = await tvRead(myRepos<readonly Repo[]>({ signal, sessionOnly: true }));
   if (mine.state === "ready") return { state: "ready", data: { repos: mine.data, guest: false } };
   if (mine.state === "loading") return { state: "loading" };
   if (mine.state === "error") return { state: "error", status: mine.status };
 
-  const guest = await tvGet<{ data: readonly Repo[] }>("/repos/api/v1/repos/search?limit=200", signal);
+  const guest = await tvRead(repoSearch<{ data: readonly Repo[] }>({ limit: 200 }, { signal, sessionOnly: true }));
   if (guest.state === "ready") return { state: "ready", data: { repos: guest.data.data, guest: true } };
   if (guest.state === "loading") return { state: "loading" };
   if (guest.state === "error") return { state: "error", status: guest.status };
@@ -94,9 +123,9 @@ export interface TvIssuesData {
  *  Both have to answer before a column can be named, so a missing half is a
  *  single error rather than a half-drawn board. */
 export async function tvIssues(signal?: AbortSignal): Promise<TvLoad<TvIssuesData>> {
-  const home = await tvGet<TrackerHome>("/repos/api/v1/tracker", signal);
+  const home = await tvRead(trackerHome<TrackerHome>({ signal, sessionOnly: true }));
   if (home.state !== "ready") return home;
-  const list = await tvGet<{ issues: readonly Issue[] }>("/repos/api/v1/tracker/issues?sort=manual", signal);
+  const list = await tvRead(trackerIssues<{ issues: readonly Issue[] }>({ sort: "manual" }, { signal, sessionOnly: true }));
   if (list.state !== "ready") return list;
 
   const seen = new Set<number>();

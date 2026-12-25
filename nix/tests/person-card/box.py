@@ -12,7 +12,7 @@ PASSWORD = "Correct-Horse-Battery-9"
 EVA_PASSWORD = "Eva-Long-Password-3"
 PICTURES = "/etc/losos-test/pictures"
 
-box.start()
+boot(box)
 box.wait_for_unit("lososd.service")
 box.wait_for_open_port(8082)
 for unit in ("nginx", "losos-chat", "losos-mail", "losos-cloud", "losos-forum"):
@@ -21,7 +21,7 @@ box.succeed(
     f"mkdir -p {GATE} && printf 'LOSOS_EDGE_PATH_URL=https://edge.test\\nLOSOS_EDGE_PATH_TIER=tertiary\\n'"
     f" > {GATE}/edge-path.env"
 )
-laptop.start()
+boot(laptop)
 laptop.wait_for_unit("socks.service")
 
 def ask(path, cookie=None, method="GET", data=None, token=None, upload=None):

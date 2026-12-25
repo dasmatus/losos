@@ -1,0 +1,65 @@
+# Accounts and their tokens.
+
+extend type Query {
+  "The account the caller is."
+  me: Account! @route(is: "GET /api/v1/user")
+  "The caller's tokens, without their values."
+  myTokens: [Token!]! @route(is: "GET /api/v1/user/tokens")
+  "An account by its login."
+  account(login: String!): Account! @route(is: "GET /api/v1/users/{login}")
+}
+
+extend type Mutation {
+  "Makes a token; the answer is the only one that has its value."
+  tokenCreate(input: TokenInput!): NewToken! @route(is: "POST /api/v1/user/tokens")
+  "Deletes one of the caller's tokens, by its name or its id."
+  tokenDelete(id: String!): Boolean! @route(is: "DELETE /api/v1/user/tokens/{id}")
+}
+
+type Account {
+  id: Int!
+  login: String!
+  full_name: String!
+  "Empty unless the caller is this account or an administrator."
+  email: String!
+  is_admin: Boolean!
+  is_bot: Boolean!
+  "The chat address of a person of another box."
+  matrix_id: String
+  created: String!
+}
+
+"An account as another object names it."
+type Login {
+  login: String!
+  is_bot: Boolean
+  full_name: String
+}
+
+type Token {
+  id: Int!
+  name: String!
+  scopes: [String!]!
+  last_eight: String!
+  created: String!
+  last_used: String
+}
+
+type NewToken {
+  id: Int!
+  name: String!
+  scopes: [String!]!
+  last_eight: String!
+  created: String!
+  last_used: String
+  "The token itself."
+  token: String!
+}
+
+input TokenInput {
+  name: String!
+  "`read:repository`, `write:issue` and their like."
+  scopes: [String!]!
+  "Take the place of a token of the same name."
+  replace: Boolean
+}

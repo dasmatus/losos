@@ -35,7 +35,10 @@ fn a_home_with_files_already_on_disk_is_scanned_on_first_use() {
 fn a_background_job_waits_for_the_servers_write() {
     let dir = tempfile::tempdir().unwrap();
     drop(Store::open(dir.path()).unwrap());
-    let server = Connection::open(dir.path().join("cloud.db")).unwrap();
+    let server = losos_db::Open::new()
+        .shared()
+        .at(&dir.path().join("cloud.db"))
+        .unwrap();
     server.execute_batch("BEGIN IMMEDIATE").unwrap();
     let done = std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(300));

@@ -283,18 +283,39 @@ Traefik neotvára. API Traefiku a jeho metriky Prometheus odpovedajú na
 `127.0.0.1:${losos.apps.traefikPort}` (8089), kde ich plugin štatistík
 v lososd raz za minútu číta pre `GET /api/statistics`.
 
+**API aplikácie LosOS Cloud** (`backend/src/cloud/graph/`, schéma v
+`backend/graphql-cloud/`). Stránky si údaje pýtajú na `/cloud/api/graphql`.
+Každé koreňové pole pomenúva jednu z vlastných trás služby a volá ju vnútri
+procesu v mene človeka, ktorý sa pýta, takže o tom, čo smie, rozhoduje iba
+táto trasa. Zvonka tieto trasy vracajú 404. Tie, ktoré zostávajú otvorené,
+vymenúva `kept.json` aj s dôvodom: obsah súborov a obrázkov, nahrávanie
+súborov na import, exporty a WebSocket živého editora. Znalostné bázy
+odpovedajú na `/kb/api/graphql` a tá, ktorá je zverejnená pre každého,
+nevyžaduje prihlásenie. Priečinok z `losos.office.folder` odpovedá na
+`/office/api/graphql`, iba v lokálnej sieti. Keď trasa pole odmietne,
+odpoveď je HTTP 200 a stav, ktorý trasa vrátila, je v
+`errors[].extensions.status`. Ak nie je nikto prihlásený, LosOS Cloud aj
+priečinok Office vrátia 401. WebDAV, CalDAV, CardDAV a adresy, ktoré poznajú
+aplikácie pre počítač a telefón, sem nepatria: tieto programy ovládajú iba
+tieto štandardy.
+
 **LosOS Repos** (`modules/repos.nix`, `backend/src/forge/`, binárka
 `losos-repos` z crate lososd). Git server zariadenia, pod vlastným
 používateľom. Smart HTTP gitu (`git-upload-pack` a `git-receive-pack
 --stateless-rpc`, vrátane protokolu v2) prúdi oboma smermi, účty, tokeny a
-záznamy repozitárov sú jeden súbor SQLite a repozitáre sú holé pod
+záznamy
+repozitárov sú v jednom súbore, z ktorého číta a do ktorého zapisuje engine
+Turso priamo v serveri, a repozitáre sú holé pod
 `/var/lib/losos-repos/repositories/<owner>/<name>.git`. Počúva dvakrát: na
 `/run/losos-repos/http.sock`, ktorý smie otvoriť iba nginx a ktorý je jediné
 miesto, kde prijíma človeka, ktorého LosOS Login uvedie v hlavičkách
 `X-Losos-Cloud-*`, a na `127.0.0.1:3000` iba pre tokeny, kde lososd drží
 repozitár konfigurácie a vyrába tokeny počítačov. Token je uložený ako
 jeho SHA-256 a má rozsahy. Issues, pull requesty, komentáre, štítky a
-prílohy sú v tom istom súbore a číta ich `/api/v1/repos/…`.
+prílohy sú v tom istom súbore. Stránky a programy to všetko čítajú a menia
+cez GraphQL, požiadavkou POST na `/repos/api/graphql`. Pod `/repos/api/v1/`
+ostáva niekoľko obyčajných adries: verzia, prílohy, obrázky wiki, kalendáre
+a prihlásenie účtom Matrix.
 
 `admin-ui/design-system/` (`tokens.css` a `losos.css`, plus obalový balík
 `react/` pre claude.ai/design) je iba pre vývojársky stroj a už sa vôbec

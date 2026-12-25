@@ -2,27 +2,35 @@ use super::{
     params, Connection, Error, Migration, Mutex, MutexGuard, OptionalExtension, Path, Result,
     Store, Text,
 };
+use losos_db::{Open, Transaction, TransactionBehavior};
 use std::sync::PoisonError;
+use std::time::Duration;
 
 impl Store {
-    /// Opens (or makes) the file and brings its schema up to date.
+    /// Opens (or makes) the file and brings its schema up to date. A file an
+    /// older build kept with SQLite is taken over first. It is opened shared
+    /// so that the backup can copy it while the Forum runs.
     /// # Errors
     /// When the work it names fails; the error says why.
     pub fn open(path: &Path) -> Result<Store> {
-        let conn = Connection::open(path)?;
-        Store::init(conn)
+        let open = Open::new().shared().wait(Duration::from_secs(5));
+        open.carry(path)?;
+        Store::init(open.at(path)?)
+    }
+
+    /// Begins changes that belong together, with the right to write.
+    pub(super) fn begin(db: &mut Connection) -> Result<Transaction<'_>> {
+        Ok(db.transaction_with_behavior(TransactionBehavior::Immediate)?)
     }
 
     pub(super) fn init(mut conn: Connection) -> Result<Store> {
-        conn.execute_batch(
-            "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;",
-        )?;
+        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
         let have: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         let have = usize::try_from(have).unwrap_or(0);
         for (n, step) in Migration::all().into_iter().enumerate().skip(have) {
-            let tx = conn.transaction()?;
+            let tx = Store::begin(&mut conn)?;
             tx.execute_batch(step.sql())?;
-            tx.pragma_update(None, "user_version", i64::try_from(n + 1).unwrap_or(0))?;
+            tx.pragma_update("user_version", i64::try_from(n + 1).unwrap_or(0))?;
             tx.commit()?;
         }
         Ok(Store {

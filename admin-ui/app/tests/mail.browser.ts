@@ -203,9 +203,9 @@ async function open({
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__violations.push(e.violatedDirective));
   });
-  // The rest of the shell (pins, the look, the claim) gets empty answers.
-  await page.route('**/api/**', (route) => json(route, 200, {}));
+  await page.route('**/api/**', (route) => json(route, 200, {})); // the rest of the shell
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
+  await page.route('**/cloud/api/contacts', (route) => json(route, 200, { contacts: [] }));
   await page.route('**/api/me', (route) => (me ? json(route, 200, me) : json(route, 401, { error: 'unauthorized' })));
   await page.route('**/api/profiles', (route) =>
     json(route, 200, {

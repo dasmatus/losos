@@ -1,7 +1,8 @@
 # GraphQL and adding a route
 
 lososd serves its JSON routes as GraphQL at `/api/graphql`. Each root field
-calls one route. [Decision 0005](decisions/0005-graphql-over-the-routes.md)
+calls one route. LosOS Repos has a schema of its own, at the
+[end of this page](#add-a-losos-repos-route). [Decision 0005](decisions/0005-graphql-over-the-routes.md)
 says why, and [the handbook](../handbook/docs/reference/api.md) shows how to
 call it.
 
@@ -86,3 +87,45 @@ it needs no line in `sections.json`, `agents.json` or `kept.json`.
 
 A change to a `.graphql` file runs CI's Rust, evaluation and web UI lanes. A
 change to `backend/graph` runs the Rust lane.
+
+## LosOS Cloud, knowledge bases and Office
+
+Three more endpoints work the same way, each over its own service's routes:
+
+| Endpoint | Schema and `kept.json` | Who may ask |
+| --- | --- | --- |
+| `/cloud/api/graphql` | `backend/graphql-cloud/` | the person signed in, or an app password |
+| `/kb/api/graphql` | `backend/graphql-kb/` | anyone |
+| `/office/api/graphql` | `backend/graphql-office/` | the person signed in, on the local network |
+
+Someone not signed in gets 4 calls, 200 fields, 300,000 values and 64 KiB a
+request, and no introspection.
+
+`backend/src/cloud/graph/` calls the routes inside the process. From outside
+it answers 404 to every route that is not in `kept.json`. A new route needs a
+field or a line there, and no test notices one that has neither. A new
+`.graphql` file also goes into the list in `backend/src/cloud/graph.rs`, or
+in `backend/src/office/host.rs` for the folder.
+
+After any schema change, the box's included, run `bun run graph` in
+`admin-ui/app` and commit `src/graph/`. A unit test fails when it is out of
+date.
+
+## Add a LosOS Repos route
+
+LosOS Repos, its issue tracker and LosOS Wiki have a schema of their own in
+`backend/src/forge/graph/schema/`, served at `/repos/api/graphql`. The rules
+for writing a field are the same. The routes behind it have no address of
+their own: `backend/src/forge/graph/door.rs` calls them inside the process,
+as whoever asked.
+
+1. Write the route under `backend/src/forge/`. It decides who may call it.
+2. Give it a field in the schema. If it needs an address, because it answers
+   file bytes for example, put it in `backend/src/forge/graph/kept.rs` and
+   its reason in `kept.json` beside it.
+3. Run `bun run graph` in `admin-ui/app`, which writes the pages' client in
+   `src/graph/`.
+
+```sh
+cargo test --manifest-path backend/Cargo.toml --lib forge::graph
+```

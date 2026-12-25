@@ -1,0 +1,57 @@
+"A folder of notes, as Obsidian reads one."
+type Vault {
+  "The folder, from the person's home; empty on a knowledge base."
+  root: String!
+  name: String!
+  folderId: Int!
+  notes: [Note!]!
+  "JSON Canvas files, with the links their cards make."
+  canvases: [Note!]!
+  files: [Attachment!]!
+  folders: [String!]!
+}
+
+type Note {
+  id: Int!
+  "From the vault's folder."
+  path: String!
+  "Bytes."
+  size: Float!
+  "Unix seconds."
+  mtime: Float!
+  etag: String!
+  "The `title` property, if it has one."
+  title: String
+  aliases: [String!]!
+  "Without the `#`."
+  tags: [String!]!
+  links: [NoteLink!]!
+  "Never shown on a knowledge base."
+  private: Boolean!
+}
+
+type NoteLink {
+  target: String!
+  "Shown inside the note instead of linked."
+  embed: Boolean!
+}
+
+"A file in a vault that is not a note."
+type Attachment {
+  id: Int!
+  path: String!
+  mime: String!
+  "Bytes."
+  size: Float!
+}
+
+type NoteHits {
+  hits: [NoteHit!]!
+}
+
+type NoteHit {
+  path: String!
+  "From 0."
+  line: Int!
+  text: String!
+}

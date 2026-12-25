@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use losos_jobs::{Next, Record, Seen};
+use losos_jobs::{Next, Record};
 
 use super::{JobEngine, Store};
 use crate::docker::{Account, Daemon};
@@ -11,15 +11,12 @@ use crate::docker::{Account, Daemon};
 /// The clock of the pass.
 enum Every {
     Pass,
-    /// How long a new job's service may take to appear.
-    Appear,
 }
 
 impl Every {
     fn seconds(&self) -> u64 {
         match self {
             Self::Pass => 5,
-            Self::Appear => 60,
         }
     }
 }
@@ -94,10 +91,10 @@ impl<Any: JobEngine> Jobs<Any> {
         }
         let seen = if there {
             self.engine.look(&job.id)?
-        } else if now < job.created_at + Every::Appear.seconds() {
-            return Ok(());
+        } else if let Some(lost) = job.missing(now) {
+            lost
         } else {
-            Seen::lost()
+            return Ok(());
         };
         let late = job.past_limit(now);
         if let Next::End(_) = job.look(&seen, now) {

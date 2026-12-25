@@ -349,7 +349,7 @@
       "constant": 2
     },
     "admin-ui/app/src/lib/api.ts": {
-      "constant": 19
+      "constant": 17
     },
     "admin-ui/app/src/lib/apps.ts": {
       "constant": 9
@@ -527,7 +527,7 @@
       "constant": 1
     },
     "admin-ui/app/src/repos/api.ts": {
-      "constant": 2
+      "constant": 1
     },
     "admin-ui/app/src/repos/diff.tsx": {
       "constant": 2
@@ -564,7 +564,7 @@
       "constant": 1
     },
     "admin-ui/app/src/screens/Office.tsx": {
-      "constant": 2
+      "constant": 1
     },
     "admin-ui/app/src/screens/Sheets.tsx": {
       "constant": 11

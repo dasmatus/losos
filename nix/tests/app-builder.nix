@@ -170,7 +170,7 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = ''
+  testScript = import ./repos/graph.nix + ''
     import json
 
     BOX = "https://mattbox.local"
@@ -263,9 +263,7 @@ pkgs.testers.nixosTest {
             ))["app"]
 
         with subtest("the saved app is in a private repository of its own on LosOS Repos"):
-            repo = json.loads(box.succeed(
-                f"curl -sf -H 'Authorization: token {GIT_ADMIN}' 127.0.0.1:3000/api/v1/repos/notshared/app-chores"
-            ))
+            repo = repos_ok(box, "repo", repos_at("notshared/app-chores"), token=GIT_ADMIN)
             assert repo["private"] is True, repo
             local = box.succeed("git --git-dir /var/lib/losos/user-apps/u1.git rev-parse main").strip()
             assert remote_head() == local, (remote_head(), local)
@@ -278,12 +276,9 @@ pkgs.testers.nixosTest {
             assert app_now()["repo"] == {"name": "notshared/app-chores", "state": "synced"}, app_now()["repo"]
 
         with subtest("a change pushed from a clone on the laptop becomes the app"):
-            out = box.succeed(
-                f"curl -sf -X POST -H 'Authorization: token {GIT_ADMIN}' -H 'Content-Type: application/json' "
-                "-d '{\"name\": \"laptop\", \"scopes\": [\"write:repository\", \"read:user\"], \"replace\": true}' "
-                "127.0.0.1:3000/api/v1/admin/users/notshared/tokens"
-            )
-            git_token = json.loads(out)["token"]
+            wanted = {"name": "laptop", "scopes": ["write:repository", "read:user"], "replace": True}
+            made = repos_ok(box, "adminTokenCreate", {"login": "notshared", "input": wanted}, token=GIT_ADMIN)
+            git_token = made["token"]
             git = "git -c http.sslVerify=false -c user.name=Matus -c user.email=matus@laptop"
             laptop.succeed(
                 f"GIT_TERMINAL_PROMPT=0 {git} clone -q https://x:{git_token}@mattbox.local/repos/notshared/app-chores.git /tmp/app"

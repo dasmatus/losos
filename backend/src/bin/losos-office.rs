@@ -1,19 +1,15 @@
 //! `losos-office` — native LosOS Office over a plain folder.
 //!
-//! Serves the folder UI's `/office/api/*` routes (list/open/extensions)
-//! for `losos.office.folder`. Legacy Collabora/WOPI integration has been
-//! removed; legacy formats are handled as native import targets.
+//! Serves the folder page's API at `/office/api/` for `losos.office.folder`
+//! (`src/office/host.rs`). Legacy formats are handled as native import
+//! targets.
 
-use actix_web::{App, HttpServer};
 use anyhow::Context;
 use clap::Parser;
-use losos_ctl::office::actix::{folder_routes, session_routes, Sessions};
 use losos_ctl::office::archive::{self, Kind};
 use losos_ctl::office::extension;
-use losos_ctl::office::store::DirStore;
-use std::os::unix::fs::PermissionsExt;
+use losos_ctl::office::host::Host;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Arc;
 
 #[derive(Parser)]
 #[command(version, about = "Native LosOS Office over a folder")]
@@ -47,24 +43,8 @@ fn main() -> anyhow::Result<()> {
 
     let root = cli.root.clone().context("--root is required")?;
     let socket = cli.socket.clone().context("--socket is required")?;
-    let folder = Arc::new(DirStore::new(&root));
-    let sessions = Arc::new(Sessions::new(folder.clone()));
-
-    let _ = std::fs::remove_file(&socket);
-    actix_web::rt::System::new().block_on(async move {
-        let socket = socket.clone();
-        let server = HttpServer::new(move || {
-            App::new()
-                .configure(session_routes("/office/api", sessions.clone()))
-                .configure(folder_routes("/office/api", folder.clone()))
-        })
-        .workers(1)
-        .bind_uds(&socket)?;
-        std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o660))?;
-        tracing::info!(root = %root.display(), "native office host up");
-        server.run().await?;
-        Ok(())
-    })
+    actix_web::rt::System::new().block_on(Host::new(&root).serve(&socket))?;
+    Ok(())
 }
 
 /// A picture `relative` name read with plain `std::fs`, refusing `..`,

@@ -1,6 +1,6 @@
 # nixos-test-vms config for the Storage page's Combined storage section
 # (admin-ui/app/src/screens/settings/mesh-storage.tsx, GET /api/hive/storage,
-# backend/volumes/src/survey.rs).
+# backend/volumes-core/src/survey.rs).
 #
 # Three boxes pair and form one Swarm (swarm-box.nix), each sharing its
 # storage. alpha also serves the admin pages, and a laptop on the LAN has

@@ -24,7 +24,7 @@ use crate::cloud::Cloud;
 use actix_web::http::{header, StatusCode};
 use actix_web::{web, HttpRequest, HttpResponse};
 use futures_util::StreamExt;
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 use std::collections::HashMap;
 use std::io::Write;
 use std::sync::{Mutex, PoisonError};

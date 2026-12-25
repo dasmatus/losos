@@ -6,9 +6,9 @@ use crate::setup::Secret;
 use crate::windows::{Account, Status, Windows};
 use std::sync::PoisonError;
 
-impl Account {
+impl People {
     /// Everyone in the file, as the Windows shares need them.
-    pub(super) fn everyone(doc: &Document) -> Vec<Account> {
+    pub(super) fn windows_accounts(doc: &Document) -> Vec<Account> {
         doc.users
             .iter()
             .map(|(name, record)| Account {
@@ -20,9 +20,7 @@ impl Account {
             })
             .collect()
     }
-}
 
-impl People {
     /// The same file, with the Windows shares kept by `windows`.
     #[must_use]
     pub fn with_windows(mut self, windows: Windows) -> People {
@@ -56,7 +54,7 @@ impl People {
             return Ok(None);
         };
         let _one = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        Ok(Account::everyone(&self.read()?)
+        Ok(Self::windows_accounts(&self.read()?)
             .into_iter()
             .find(|account| account.name == name)
             .map(|account| windows.status(&account)))
@@ -67,7 +65,7 @@ impl People {
     pub(crate) fn sync_windows(&self) -> anyhow::Result<()> {
         if let Some(windows) = &self.windows {
             let _one = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-            windows.sync(&Account::everyone(&self.read()?))?;
+            windows.sync(&Self::windows_accounts(&self.read()?))?;
         }
         Ok(())
     }
@@ -75,7 +73,7 @@ impl People {
     /// `secret` is `name`'s password in `doc`: Windows may take it too.
     pub(super) fn learn_windows(&self, doc: &Document, name: &str, secret: &Secret) {
         if let Some(windows) = &self.windows {
-            let everyone = Account::everyone(doc);
+            let everyone = Self::windows_accounts(doc);
             if let Some(account) = everyone.iter().find(|account| account.name == name) {
                 windows.learn(account, secret, &everyone);
             }

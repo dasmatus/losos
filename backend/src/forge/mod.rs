@@ -9,7 +9,7 @@
 //! The layout on disk is stable, so `losos-search`'s `git grep` and the
 //! backup read it the same way: one bare repository per project at
 //! `<state>/repositories/<owner>/<name>.git`, both names lower case. What
-//! git does not keep (accounts, tokens, who may see what) is one SQLite file,
+//! git does not keep (accounts, tokens, who may see what) is one file,
 //! `<state>/git.db`.
 //!
 //! Git itself moves the data. `git upload-pack` and `git receive-pack` with
@@ -38,6 +38,7 @@ pub mod db;
 pub mod events;
 pub mod fail;
 pub mod gitcmd;
+mod graph;
 pub mod internal;
 pub mod matrix;
 #[cfg(test)]

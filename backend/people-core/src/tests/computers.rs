@@ -60,7 +60,7 @@ fn cloud_answers_mean_what_the_client_needs() {
 fn git_answers_mean_what_the_client_needs() {
     let ok = r#"{"id":2,"name":"LosOS on laptop","token":"e617fd66","last_eight":"e617fd66","scopes":["read:user","write:repository"]}"#;
     assert_eq!(
-        Minted::token(201, ok),
+        Minted::token(200, ok),
         Minted::Credential("e617fd66".into())
     );
     assert!(matches!(Minted::token(201, "{}"), Minted::Unavailable(_)));

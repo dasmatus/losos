@@ -75,13 +75,10 @@
     "em-dash": 1
   },
   "backend/src/tag.rs": {
-    "em-dash": 10
+    "em-dash": 6
   },
   "backend/src/tag/mcps.rs": {
-    "em-dash": 2
-  },
-  "backend/src/tag/queue.rs": {
-    "em-dash": 5
+    "em-dash": 1
   },
   "backend/src/version.rs": {
     "em-dash": 1

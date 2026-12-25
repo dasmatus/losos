@@ -38,7 +38,7 @@ const fullPatterns = [
   "flake.lock",
   "devenv.nix", "devenv.yaml", "devenv.lock",
   "nix/fast-build.nix",
-  "Cargo.toml", "Cargo.lock", "nix/rust-workspace.nix", // the Rust workspace
+  "Cargo.toml", "Cargo.lock", "nix/rust-workspace.nix", "nix/cargo-vendor.nix", "nix/cargo-git-hashes.json",
 ];
 
 const bunWorkspace = ["package.json", "bun.lock", "bunfig.toml"]; // what nix/bun-deps.nix installs
@@ -78,7 +78,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "admin-ui/tui/*",
     "admin-ui/lab/*", "admin-ui/app/pin-gate/*", "admin-ui/app/src-tauri/*",
     "tools/speedrun/*", "tools/cargo-losos-rules/*", "nix/cargo-rules.json", "nix/rule-debt/cargo/*",
-    "modules/overrides.nix",
+    "modules/overrides.nix", "nix/tests/cloud-old-tables/*",
     ...tuiReads,
     // The crate manifest: devenv and the hooks take their crate lists from
     // it, so a changed list wants the crates re-linted.
@@ -122,7 +122,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/access/*", "backend/access-core/*", "backend/graph/*",
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
-    "backend/password-rules.json", "backend/graphql/*", "backend/src/*.graphql", "modules/options.nix",
+    "backend/graphql*", "backend/src/*.graphql", "edge/graph/graphql-manage/*", "backend/password-rules.json", "modules/options.nix",
     "nix/options-doc.nix", "nix/ringtone/*", "nix/slop-sans/*",
     "nix/tests/admin-ui.nix",
     "nix/tests/fonts.nix",
@@ -172,9 +172,9 @@ const lanePatterns: Record<Lane, string[]> = {
     "modules/cloud.nix",
     "modules/windows.nix",
     "modules/config-repo.nix",
-    "backend/src/cloud/*", "backend/cloud-core/*", "backend/convert/*",
-    "backend/src/windows.rs",
-    "backend/src/people.rs", "backend/people-core/*",
+    "backend/src/cloud/*", "backend/graphql-cloud/*", "backend/cloud-core/*", "backend/convert/*",
+    "backend/src/windows.rs", "backend/src/windows/*", "backend/windows-core/*",
+    "backend/src/people.rs", "backend/people-core/*", "backend/documents-core/*",
     "backend/src/setup.rs",
     "backend/src/signin.rs",
     "backend/src/login.rs", "backend/sign-in-core/*",
@@ -203,7 +203,7 @@ const prLanePatterns: Partial<Record<Lane, string[]>> = {
     "handbook/*",
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
-    "backend/password-rules.json", "backend/graphql/*", "backend/src/*.graphql", "modules/options.nix",
+    "backend/graphql*", "backend/src/*.graphql", "edge/graph/graphql-manage/*", "backend/password-rules.json", "modules/options.nix",
     "nix/options-doc.nix", "nix/slop-sans/*",
     "nix/tests/admin-ui.nix",
     "nix/tests/fonts.nix",
