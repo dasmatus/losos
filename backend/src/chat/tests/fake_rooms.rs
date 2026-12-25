@@ -2,7 +2,8 @@
 
 use super::super::*;
 use super::fake::FakeState;
-use super::{AS, SERVER};
+use super::Known;
+use serde_json::json;
 
 impl FakeState {
     /// Profiles, OpenID, rooms and events.
@@ -35,7 +36,7 @@ impl FakeState {
                 }
             }
             ("POST", p) if p.ends_with("/openid/request_token") => {
-                assert_eq!(token, AS);
+                assert_eq!(token, Known::ServiceToken.text());
                 let user = path
                     .split("user_id=")
                     .nth(1)
@@ -45,13 +46,13 @@ impl FakeState {
                 assert!(p.contains(&user.replace('@', "%40").replace(':', "%3A")));
                 Self::ok(
                     json!({ "access_token": format!("openid-{user}"), "token_type": "Bearer",
-                           "matrix_server_name": SERVER, "expires_in": 3600 }),
+                           "matrix_server_name": Known::Server.text(), "expires_in": 3600 }),
                 )
             }
             ("POST", "/_matrix/client/v3/createRoom") => {
-                assert_eq!(token, AS);
+                assert_eq!(token, Known::ServiceToken.text());
                 self.next += 1;
-                let room = format!("!room{}:{SERVER}", self.next);
+                let room = format!("!room{}:mattbox.local", self.next);
                 self.events
                     .insert(room.clone(), json!({ "as": path, "body": body }));
                 Self::ok(json!({ "room_id": room }))

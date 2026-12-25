@@ -1,7 +1,7 @@
 /* The LosOS components an app is written with.
  *
- * An app the builder writes (backend/src/builder-app-prompt.md) or an owner
- * types is one React component that uses these by name: the box binds them
+ * An app the builder writes (backend/ai-core/src/builder/app-prompt.md) or an
+ * owner types is one React component that uses these by name: the box binds them
  * before the app's code runs (documents-core's app_source/names.rs). They are
  * deliberately few and plain, with the props a small model guesses right:
  * a label on every field, `onChange` with the browser's own event, `tone`

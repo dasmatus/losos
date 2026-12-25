@@ -2,9 +2,11 @@
 
 use super::*;
 
+mod older;
+
 impl Store {
     pub(crate) fn in_memory() -> anyhow::Result<Store> {
-        Self::migrate(Connection::open_in_memory()?)
+        Self::migrate(losos_db::Connection::open_in_memory()?)
     }
 }
 
