@@ -32,8 +32,9 @@ pub struct Shelf {
     pub(crate) held: Mutex<Copies>,
 }
 
-/// The copies in use, by volume.
-pub(crate) type Copies = HashMap<String, Arc<Mutex<Held>>>;
+/// The copies in use, by volume, each with its volume's id. The id never
+/// changes, so asking for it waits for nobody who uses the copy.
+pub(crate) type Copies = HashMap<String, (String, Arc<Mutex<Held>>)>;
 
 impl Shelf {
     /// How long a writer may be silent before another box takes over.
@@ -70,7 +71,7 @@ impl Shelf {
     }
 
     /// The names of the volumes with a copy here.
-    fn names(&self) -> anyhow::Result<Vec<String>> {
+    pub(crate) fn names(&self) -> anyhow::Result<Vec<String>> {
         let mut names = Vec::new();
         for entry in std::fs::read_dir(&self.root)? {
             let file = entry?.file_name();
@@ -93,7 +94,7 @@ impl Shelf {
         held: &mut Copies,
         name: &str,
     ) -> anyhow::Result<Option<Arc<Mutex<Held>>>> {
-        if let Some(found) = held.get(name) {
+        if let Some((_, found)) = held.get(name) {
             return Ok(Some(found.clone()));
         }
         let file = self.file(name);
@@ -101,8 +102,9 @@ impl Shelf {
             return Ok(None);
         }
         let store = Store::open(&file)?;
+        let id = store.meta()?.record.id;
         let copy = Arc::new(Mutex::new(Held::new(store, Some(Instant::now()))));
-        held.insert(name.to_string(), copy.clone());
+        held.insert(name.to_string(), (id, copy.clone()));
         Ok(Some(copy))
     }
 
@@ -137,7 +139,7 @@ impl Shelf {
             .into()),
             Request::Deleted { .. } => Ok(Reply::Missing.into()),
             Request::Create { record } => self.create(&record).map(Message::from),
-            Request::Remove { volume } => self.remove(peer, &volume).map(Message::from),
+            Request::Remove { volume } => self.remove(&volume).map(Message::from),
             other => {
                 let Some(volume) = other.volume() else {
                     anyhow::bail!("a request with no volume");

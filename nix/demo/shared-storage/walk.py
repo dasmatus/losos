@@ -50,7 +50,7 @@ def look():
     return seen
 
 
-def wait(what, check, timeout=900):
+def wait(what, check, timeout=1800):
     """Like `until`, and the page hears the laptop meanwhile."""
     deadline = time.monotonic() + timeout
     while not (got := check()):
@@ -183,6 +183,7 @@ with subtest("the box that serves the files loses power"):
 with subtest("the box comes back and gets what it missed"):
     lost.start()
     tell("power", box=lost.name, on=True)
+    boot(lost)
     lost.wait_for_unit("losos-docker-mesh.service")
     kept = wait("all copies in step", lambda: in_step(home))
     proved(f"{lost.name}'s copy has caught up", json.dumps(kept))

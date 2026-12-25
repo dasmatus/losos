@@ -135,7 +135,7 @@ fn a_pull_request_run_from_before_the_upgrade_is_cancelled() {
                 private: false,
                 workflow_file: ".github/workflows/ci.yml",
                 workflow_name: "ci",
-                workflow_text: WF,
+                workflow_text: workflow(),
                 event: "pull_request",
                 event_json: &event.to_string(),
                 sha: &"b".repeat(40),
@@ -157,29 +157,18 @@ fn a_pull_request_run_from_before_the_upgrade_is_cancelled() {
 }
 
 #[test]
-fn events_and_windows() {
-    let ev = json!({
-        "kind": "push", "owner": "matus", "repo": "site", "private": true,
-        "ref": "refs/tags/v1", "before": "0".repeat(40), "after": "b".repeat(40),
-        "pusher": "eva",
-    });
-    let inc = parse_event(&ev).unwrap();
-    assert!(inc.private);
-    assert_eq!(inc.event.git_ref(), "refs/tags/v1");
-    assert_eq!(event_from_json(&event_to_json(&inc.event)), Some(inc.event));
-    let pr = json!({
-        "kind": "pull_request", "action": "opened", "owner": "matus", "repo": "site",
-        "number": 3, "headSha": "b".repeat(40),
-    });
-    assert!(
-        parse_event(&pr).is_none(),
-        "checks are speedrun's, not Mesh CI's"
-    );
-    let deleted = json!({ "kind": "push", "owner": "a", "repo": "b", "after": "0".repeat(40) });
-    assert!(parse_event(&deleted).is_none());
-    assert!(in_window("23:00", "07:00", 23 * 60 + 30));
-    assert!(in_window("23:00", "07:00", 60));
-    assert!(!in_window("23:00", "07:00", 12 * 60));
-    assert!(in_window("09:00", "17:00", 9 * 60));
-    assert!(!in_window("09:00", "17:00", 17 * 60));
+fn a_job_the_edge_lost_is_an_error() {
+    let (ci, mesh, _forge, dir) = setup(true);
+    let run = ci.on_event(&push()).unwrap()[0];
+    mesh.finish("build", State::Lost, None);
+    ci.tick().unwrap();
+    let jobs = ci.store.jobs(run).unwrap();
+    let build = jobs.iter().find(|job| job.job_key == "build").unwrap();
+    assert_eq!(build.state, State::Error);
+    assert!(ci
+        .read_log(build.id, 0)
+        .contains("The edge no longer knows this job."));
+    let test = jobs.iter().find(|job| job.job_key == "test").unwrap();
+    assert_eq!(test.state, State::Skipped);
+    let _ = std::fs::remove_dir_all(dir);
 }

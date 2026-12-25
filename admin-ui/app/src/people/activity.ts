@@ -1,3 +1,5 @@
+import { chatSharedRooms } from "@/graph/box/chat";
+import { mailWith as exchanged } from "@/graph/box/mail";
 import { call, type MailSummary, type RequestOptions } from "@/lib/api";
 import type { Met } from "./who";
 
@@ -12,7 +14,7 @@ export interface SharedRoom {
   direct: boolean;
   at: number | null;
   /** The last thing they wrote, which only Chat's own page can read. */
-  said?: string;
+  said?: string | null;
 }
 
 /** Something they wrote in LosOS Forum or on their blog. */
@@ -27,15 +29,15 @@ export interface Written {
 
 export async function sharedRooms(met: Met, options: RequestOptions): Promise<SharedRoom[]> {
   if (met.name === null) return [];
-  const answer = await call<{ rooms: SharedRoom[] }>(`/api/chat/rooms?with=${encodeURIComponent(met.name)}`, options);
+  const answer = await chatSharedRooms<{ rooms: SharedRoom[] }>({ with: met.name }, options);
   return answer.rooms;
 }
 
 export async function mailWith(met: Met, options: RequestOptions): Promise<MailSummary[]> {
   const address = met.address ?? (met.name === null ? met.emails[0] : undefined);
   if (address === undefined && met.name === null) return [];
-  const who = new URLSearchParams(address === undefined ? { person: met.name ?? "" } : { address });
-  const answer = await call<{ messages: MailSummary[] }>(`/api/mail/with?${who.toString()}`, options);
+  const who = address === undefined ? { person: met.name } : { address };
+  const answer = await exchanged<{ messages: MailSummary[] }>(who, options);
   return answer.messages;
 }
 

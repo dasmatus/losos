@@ -20,7 +20,11 @@ impl Sfu {
             return;
         }
         tracing::info!("{user} declined call {}", call.0);
-        for client in self.clients.iter().filter(|client| &client.call == call) {
+        for client in self
+            .clients
+            .iter()
+            .filter(|client| &client.seat.call == call)
+        {
             let _ = client.out.send(ServerMsg::Declined {
                 user: user.to_string(),
             });

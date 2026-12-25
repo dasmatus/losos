@@ -2009,7 +2009,7 @@
       "GET /api/store/installed": {
         "auth": true,
         "out": "storeInstalledList",
-        "note": "Everything installed from the store, newest append last, from /var/lib/losos/store/store.json. Anyone signed in."
+        "note": "Everything installed from the store, newest append last, from /var/lib/losos/store/store.json, without the values an item was given. Anyone signed in."
       },
       "POST /api/store/install": {
         "auth": true,
@@ -2239,17 +2239,18 @@
         "auth": true,
         "in": "{\"path\": \"Images/router.qcow2\", \"name\": \"<1-40 printable characters>\", \"efi\"?: true}",
         "out": "202 and the GET's answer, once the copy has started",
-        "note": "Copy a QCOW2 out of the caller's own LosOS Cloud files (the owner's for the spare key) to the edge as an image of this box's own. lososd reads it from LosOS Cloud's socket as that person and streams it to the edge, so closing the page does not stop it. One copy at a time. 400 the file is gone, 409 another copy runs or the box does not share, 413 over the edge's size limit, 415 not a QCOW2. Audited."
+        "note": "Copy a QCOW2 out of the caller's own LosOS Cloud files (the owner's for the spare key) to the edge as an image of this box's own. lososd reads it from LosOS Cloud's socket as that person and streams it to the edge, so closing the page does not stop it. One copy at a time. 400 the file is gone or the name is no image name, 409 another copy runs, three images are kept already, the box does not share or no official edge is in reach, 413 over the edge's size limit, 415 not a QCOW2. Audited."
       },
       "GET /api/vms/images/cloud": {
         "auth": true,
-        "out": "{\"copy\": null | {\"name\", \"size\", \"sent\", \"state\": \"copying|stored|failed\", \"upload_id\": \"upl_...\"|null, \"error\": \"...\"|null}}",
+        "out": "{\"copy\": null | {\"id\", \"name\", \"size\", \"sent\", \"state\": \"copying|stopping|stored|failed\", \"upload_id\": \"upl_...\"|null, \"error\": \"...\"|null}}",
         "note": "The running copy, or the last one until it is dismissed or lososd restarts. The file's place in LosOS Cloud is not in it."
       },
       "DELETE /api/vms/images/cloud": {
         "auth": true,
-        "out": "{\"copy\": null}",
-        "note": "Call the running copy off, which removes what reached the edge, or dismiss one that ended. Audited."
+        "in": "query string id=<the copy's id>",
+        "out": "the GET's answer",
+        "note": "Call the copy with that id off, or dismiss it once it ended, which answers with the end it had. A copy called off reads \"stopping\" until what reached the edge is removed, then null. Another copy is left alone. Everyone in the market section may call it, whoever started the copy. Audited."
       },
       "GET /api/lab/order": {
         "auth": true,

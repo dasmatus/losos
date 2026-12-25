@@ -148,3 +148,19 @@ fn a_state_document_has_exactly_the_aggregate_shape() {
     let doc = serde_json::to_value(&state).unwrap();
     assert_eq!(doc, serde_json::json!({"installed": [], "shares": []}));
 }
+
+#[test]
+fn the_list_leaves_out_what_an_item_was_set_up_with() {
+    let mut f = crate::fake::FakeLosos::new();
+    let kept: StoreInstalled = serde_json::from_value(serde_json::json!({
+        "id": "ins-1", "itemId": "service:redis", "kind": "service", "name": "Redis",
+        "source": "Docker Hub", "publisher": "redis", "installRef": "redis:8",
+        "target": "box", "values": { "REDIS_USER": "eva" }, "installedAt": "2026-01-01T00:00:00Z",
+    }))
+    .unwrap();
+    f.store.installed = vec![kept.clone()];
+    let listed = StoreInstalledList::shown_to(&mut f, "eva").unwrap();
+    assert_eq!(listed.items[0].name, "Redis");
+    assert_eq!(listed.items[0].values, None);
+    assert_eq!(f.store.installed, [kept], "the box still has them");
+}

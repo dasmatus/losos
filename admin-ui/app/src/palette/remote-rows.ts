@@ -5,10 +5,8 @@ import type { MessageKey } from "@/lib/i18n";
 import type { useT } from "@/lib/i18n-react";
 import type { Item } from "./items";
 import { rank } from "./match";
+import type { Note } from "./row";
 import type { Remote } from "./sources";
-
-/** A line in place of, or under, the rows: still looking, or why not. */
-export type Note = { text: string; busy: boolean } | null;
 
 /* A remote group's rows. An answer to an earlier query stays on screen
  * while the next is on its way, narrowed to what is typed now, so the list
