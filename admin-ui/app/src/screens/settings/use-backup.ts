@@ -179,7 +179,7 @@ export function useBackup(enabled: boolean): BackupData {
 export function useSecondsLeft(state: BackupState): number | null {
   const [now, setNow] = React.useState(() => Date.now());
   const left =
-    state.kind === "ready" && state.view.erase?.secondsLeft !== undefined
+    state.kind === "ready" && state.view.erase?.secondsLeft != null
       ? state.view.erase.secondsLeft
       : null;
   React.useEffect(() => {

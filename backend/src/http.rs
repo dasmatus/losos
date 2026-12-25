@@ -35,8 +35,11 @@ use anyhow::Context;
 use std::path::Path;
 use std::time::Instant;
 
+use guesses::Guesses;
+
 mod chat_sso;
 mod edge_refusal;
+mod guesses;
 mod market_jobs;
 mod password_rules;
 mod plugin_route;
@@ -60,6 +63,7 @@ mod together;
 mod vm_image_copy;
 mod vm_images;
 mod vms;
+mod windows;
 /// Default loopback port, unless `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
@@ -88,6 +92,8 @@ struct Api {
     throttle: Throttle,
     /// Wrong passwords at device setup, per address (`post_device`).
     passwords: Throttle,
+    /// Tries at a secret by known callers (`guesses`).
+    guesses: Throttle,
     audit: Audit,
     /// The last claim answered, so a reply lost to a proxy timeout can be
     /// given again to the same password (`crate::receipt`).
@@ -1167,6 +1173,11 @@ async fn post_schizo(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             },
         };
         let was_on = api.schizo.on();
+        // The code may not be the password, so the answer tells the two apart.
+        let tried = duress.as_ref().filter(|_| on && full);
+        if let Some(Err(wait)) = tried.map(|_| Guesses::Password(&owner.name).spend(&api)) {
+            return *wait;
+        }
         let is_password = |code: &crate::setup::Secret| {
             api.people.check_password(&owner.name, code).unwrap_or(true)
         };
@@ -1328,7 +1339,15 @@ async fn post_login_device_duress(
             r#"body must be JSON: {"code": "..."}"#,
         );
     };
-    match api.schizo.report(&id, &code, crate::login::now()) {
+    let guesses = Guesses::Code(&id);
+    if let Err(wait) = guesses.spend(&api) {
+        return *wait;
+    }
+    let reported = api.schizo.report(&id, &code, crate::login::now());
+    if !matches!(reported, Ok(crate::schizo::Reported::Wrong) | Err(_)) {
+        guesses.found(&api);
+    }
+    match reported {
         Ok(crate::schizo::Reported::Wipe) => {
             // Every other computer of the owner's hears of it at its next
             // check-in. What the box itself removes of the owner's is not
@@ -1342,8 +1361,6 @@ async fn post_login_device_duress(
         // The same answer as a right code that came too late: whoever holds
         // the token learns nothing about the code from it.
         Ok(crate::schizo::Reported::Wrong) => {
-            api.throttle
-                .record_failure(&remote_addr(&req), Instant::now());
             HttpResponse::Ok().json(serde_json::json!({ "wipe": false }))
         }
         Err(e) => error_response(&e),
@@ -2511,80 +2528,6 @@ async fn post_moderation_unsuspend(
         {
             Ok(()) => {
                 HttpResponse::Ok().json(serde_json::json!({ "name": name, "suspended": null }))
-            }
-            Err(e) => error_response(&e),
-        }
-    })
-}
-
-/// The caller's Windows sign-in, for `GET` and `POST /api/windows`.
-fn windows_answer(api: &Api, name: &str) -> HttpResponse {
-    let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-    match api.people.windows_status(name) {
-        Ok(None) => HttpResponse::Ok().json(serde_json::json!({ "on": false })),
-        Ok(Some(status)) => HttpResponse::Ok().json(serde_json::json!({
-            "on": true,
-            "ready": status.ready,
-            "held": status.held,
-            "share": status.share,
-            "host": host.trim(),
-        })),
-        Err(e) => error_response(&e),
-    }
-}
-
-/// `GET /api/windows`: whether the box's Windows shares are on
-/// (`crate::windows`), and whether Windows takes the caller's LosOS
-/// password yet.
-async fn get_windows(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded_as(&api, &req, "/api/windows", false, |who| {
-        match who.person() {
-            Some(person) => windows_answer(&api, &person.name),
-            None => HttpResponse::Ok().json(serde_json::json!({ "on": api.people.windows_on() })),
-        }
-    })
-}
-
-/// `POST /api/windows`: `{"password"}`. A person whose password this daemon
-/// has not seen in the clear since the shares came on types it once, and
-/// Windows takes it from then on.
-async fn post_windows(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    let remote = remote_addr(&req);
-    guarded_as(&api, &req, "/api/windows", true, |who| {
-        let Some(person) = who.person() else {
-            return err(
-                StatusCode::CONFLICT,
-                "the spare key has no account of its own",
-            );
-        };
-        if !api.people.windows_on() {
-            return err(StatusCode::CONFLICT, "the Windows share is off");
-        }
-        let Some(password) = serde_json::from_slice::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|d| {
-                d.get("password")
-                    .and_then(|p| p.as_str())
-                    .map(str::to_string)
-            })
-        else {
-            return err(
-                StatusCode::BAD_REQUEST,
-                r#"body must be JSON: {"password": "..."}"#,
-            );
-        };
-        let secret = match crate::signin::validate_candidate(&password) {
-            Ok(s) => s,
-            Err(e) => return err(StatusCode::BAD_REQUEST, &e),
-        };
-        match api.people.check_password(&person.name, &secret) {
-            Ok(true) => windows_answer(&api, &person.name),
-            Ok(false) => {
-                api.throttle.record_failure(&remote, Instant::now());
-                HttpResponse::Forbidden().json(serde_json::json!({
-                    "error": "that is not your password",
-                    "wrongPassword": true,
-                }))
             }
             Err(e) => error_response(&e),
         }
@@ -7104,7 +7047,9 @@ impl Principal {
 async fn get_store_installed(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/installed", false, |who| {
         let viewer = who.cloud_user();
-        run(&api, |b| store_value(crate::store::installed(b, &viewer)))
+        run(&api, |b| {
+            store_value(crate::store::StoreInstalledList::shown_to(b, &viewer))
+        })
     })
 }
 
@@ -7234,6 +7179,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             token,
             throttle: Throttle::default(),
             passwords: Throttle::default(),
+            guesses: Throttle::default(),
             audit: Audit,
             claims: std::sync::Mutex::new(crate::receipt::Receipts::default()),
             access: crate::access::Access::from_env(),
@@ -7295,6 +7241,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .configure(Routes::store)
                 .configure(Routes::box_settings)
                 .configure(Routes::people)
+                .configure(Routes::windows)
                 .configure(Routes::devices)
                 .configure(Routes::market)
                 .configure(Routes::machines)

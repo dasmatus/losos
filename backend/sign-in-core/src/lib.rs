@@ -15,11 +15,14 @@ pub mod page;
 pub mod redirect;
 pub mod request_path;
 pub mod rules;
+pub mod standing;
 pub mod throttle;
 pub mod token;
 
 #[cfg(test)]
 mod counting_random;
+#[cfg(test)]
+mod standing_tests;
 #[cfg(test)]
 mod throttle_tests;
 

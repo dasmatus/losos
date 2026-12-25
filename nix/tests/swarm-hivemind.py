@@ -97,6 +97,26 @@ with subtest("a box whose Swarm key is gone joins again by itself"):
     # the managers clear that nameless entry after five minutes.
     until("only living entries", lambda: len(nodes_seen(alpha)) == 3)
 
+with subtest("a box whose Docker hangs while it leaves its Swarm comes back by itself"):
+    # Docker can hang when a network is read while it leaves (leave.rs); ask
+    # all the time, so that it is likely to. Hung or not, gamma ends up in.
+    mesh = gamma.succeed(f"{docker} network inspect losos-mesh --format '{{{{.Id}}}}'").strip()
+    asks = f"http://docker/networks/{mesh}?ask=[1-1000000]"
+    gamma.succeed(
+        "for n in 1 2 3 4; do systemd-run --quiet --unit=ask-$n"
+        f" $(command -v curl) -s -o /dev/null --unix-socket /run/losos-docker/mesh/docker.sock '{asks}'; done"
+    )
+    token = "$(systemd-creds decrypt --name=admin-token /etc/credstore.encrypted/admin-token -)"
+    print(gamma.execute(
+        f"curl -sS --max-time 180 -X POST -H \"Authorization: Bearer {token}\""
+        " http://127.0.0.1:8082/api/swarm/leave"
+    )[1])
+    gamma.execute("systemctl stop 'ask-*'")
+    print("hung:", gamma.execute("journalctl -u lososd -o cat | grep 'restarting docker-mesh'")[1])
+    gamma.wait_until_succeeds(f"{docker} info --format '{{{{.Swarm.ControlAvailable}}}}' | grep -qx true", 900)
+    # The entry it left counts as a manager until it is cleared.
+    until("three managers again", lambda: formed() and len(nodes_seen(alpha)) == 3)
+
 with subtest("a box switched off: the Swarm moves its task and keeps answering"):
     task = alpha.succeed(f"{docker} service ps web -f desired-state=running --format '{{{{.Node}}}}'").strip()
     victim = next(n for n in boxes if n.name == task)

@@ -75,7 +75,8 @@ impl DirectoryToken {
     }
 
     /// The id part of a well-formed token.
-    pub(crate) fn id(token: &str) -> Option<&str> {
+    #[must_use]
+    pub fn id(token: &str) -> Option<&str> {
         let (id, secret) = token.strip_prefix(Self::prefix())?.split_once('_')?;
         let is_hex = |text: &str, digits: usize| {
             text.len() == digits

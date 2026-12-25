@@ -1,4 +1,5 @@
-import { call, type Profile, type RequestOptions } from "@/lib/api";
+import { accountPageUpdate, profileRead } from "@/graph/box/profiles";
+import type { Profile, RequestOptions } from "@/lib/api";
 import type { Repo } from "@/repos/api";
 
 /* A person's own profile page (backend/documents-core/src/profiles/page.rs): what they are
@@ -27,7 +28,7 @@ export interface ProfilePage {
 }
 
 /** A profile as an older box answers it has no `page`. */
-export type PagedProfile = Profile & { page?: ProfilePage };
+export type PagedProfile = Profile & { page?: ProfilePage | null };
 
 /** Every part a page can have, and the most of each (page.rs). */
 export const allShowcases: readonly Showcase[] = ["accolades", "words", "forum", "repos"];
@@ -40,16 +41,12 @@ export const emptyPage: ProfilePage = {
 };
 
 export function pagedProfile(name: string, options: RequestOptions = {}): Promise<PagedProfile> {
-  return call<PagedProfile>(`/api/profiles/${encodeURIComponent(name)}`, options);
+  return profileRead<PagedProfile>({ name }, options);
 }
 
 /** Change the reader's own page; what is left out stays as it is. */
 export function savePage(change: Partial<ProfilePage>): Promise<PagedProfile> {
-  return call<PagedProfile>("/api/account/page", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(change),
-  });
+  return accountPageUpdate<PagedProfile>({ input: change });
 }
 
 /** The account a person's repositories are under: the box's owner has the
