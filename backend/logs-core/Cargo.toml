@@ -6,7 +6,7 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 authors.workspace = true
-description = "The rules of the log reader: who may read, and what lososd answered"
+description = "The log reader's question to lososd and how it reads the answer"
 license.workspace = true
 
 [dependencies]
