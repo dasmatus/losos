@@ -35,9 +35,9 @@ impl Explorer {
     }
 
     fn connect(pass: &Pass<'_>) -> Result<Explorer, Refused> {
-        let at = &pass.folder.at;
+        let at = pass.folder().at();
         std::fs::create_dir_all(at)?;
-        let account = format!("{} {}", pass.credential.user, pass.credential.url);
+        let account = format!("{} {}", pass.credential().user(), pass.credential().url());
         let id = SyncRootIdBuilder::new("LosOS")
             .user_security_id(SecurityId::current_user()?)
             .account_name(account.replace('!', "_"))
@@ -53,20 +53,20 @@ impl Explorer {
                 .with_path(at)?;
             id.register(info)?;
         }
-        let answers = Answers {
-            local: Local::new(at.clone()),
-            remote: Remote::new(pass.credential, pass.pin),
-            state: pass.folder.state.clone(),
-        };
+        let answers = Answers::new(
+            Local::new(at.clone()),
+            Remote::new(pass.credential(), pass.pin()),
+            pass.folder().state().clone(),
+        );
         let held = Session::new().connect(at, answers)?;
         let shown = Explorer { id, held };
         let base = shown.base();
-        shown.mark(base.agreed.keys());
+        shown.mark(base.agreed().keys());
         Ok(shown)
     }
 
     fn base(&self) -> Base {
-        Base::load(&self.held.filter().state)
+        Base::load(self.held.filter().state())
     }
 
     /// Mark the files and folders at `paths` as the same on the box, those
@@ -78,11 +78,11 @@ impl Explorer {
         }
         let base = self.base();
         for path in paths {
-            let Some(agreed) = base.agreed.get(path) else {
+            let Some(agreed) = base.agreed().get(path) else {
                 continue;
             };
             if self.same(path, agreed) {
-                if let Err(error) = Explorer::marked(&self.held.filter().local.at(path), path) {
+                if let Err(error) = Explorer::marked(&self.held.filter().local().at(path), path) {
                     tracing::debug!(path, %error, "not marked");
                 }
             }
@@ -90,9 +90,9 @@ impl Explorer {
     }
 
     fn same(&self, path: &str, agreed: &Agreed) -> bool {
-        match self.held.filter().local.look(path) {
-            Ok(Some(Here::File(stamp))) => !agreed.folder && stamp == agreed.stamp,
-            Ok(Some(Here::Folder)) => agreed.folder,
+        match self.held.filter().local().look(path) {
+            Ok(Some(Here::File(stamp))) => !agreed.folder() && stamp == *agreed.stamp(),
+            Ok(Some(Here::Folder)) => agreed.folder(),
             _ => false,
         }
     }
@@ -127,8 +127,8 @@ impl Explorer {
     /// Windows deletes the ones it does not have when a folder is let go.
     pub(in crate::sync) fn end(self) {
         let base = self.base();
-        let local = &self.held.filter().local;
-        for (path, _) in base.agreed.iter().filter(|(_, agreed)| !agreed.folder) {
+        let local = self.held.filter().local();
+        for (path, _) in base.agreed().iter().filter(|(_, agreed)| !agreed.folder()) {
             if let Err(error) = Explorer::whole(&local.at(path)) {
                 tracing::warn!(path, %error, "still on the box, so the folder stays in File Explorer");
                 return;

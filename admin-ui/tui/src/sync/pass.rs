@@ -15,7 +15,7 @@ use crate::tr;
 
 /// What a pass came to.
 #[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
-#[fields(get(skipped, again))]
+#[fields(get(settled, skipped, again))]
 pub struct Report {
     changed: usize,
     /// The paths both sides now have the same at.
@@ -28,7 +28,7 @@ pub struct Report {
 
 /// A pass, ready to run.
 #[derive(losos_fields::Fields)]
-#[fields(get(folder), build)]
+#[fields(get(folder, credential, pin), build)]
 pub struct Pass<'a> {
     folder: &'a Folder,
     credential: &'a Credential,

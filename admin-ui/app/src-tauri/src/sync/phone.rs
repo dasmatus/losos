@@ -26,7 +26,7 @@ impl Sync {
         std::thread::spawn(move || {
             Sync::tell_system(&shown, "startSyncing");
             if let Err(problem) = own.watch(|| true, |_| {}) {
-                eprintln!("losos: {}", problem.message);
+                eprintln!("losos: {}", problem.message());
             }
         });
     }

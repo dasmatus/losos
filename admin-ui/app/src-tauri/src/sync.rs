@@ -37,8 +37,8 @@ impl Sync {
     pub(crate) fn start(window: &WebviewWindow) {
         #[cfg(mobile)]
         for kept in saved::load(&window.state::<Shared>().boxes) {
-            if let Ok(syncing) = Sync::with(window.app_handle(), &kept.url) {
-                if syncing.folder.wanted() {
+            if let Ok(syncing) = Sync::with(window.app_handle(), kept.url()) {
+                if syncing.folder().wanted() {
                     Sync::keep_going(window, &syncing);
                 }
             }
