@@ -2,6 +2,7 @@
 
 use alloc::string::{String, ToString as _};
 use alloc::vec::Vec;
+use losos_states::State;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
@@ -17,14 +18,14 @@ pub enum Swarm {
     /// A manager, with the tokens that let another engine join.
     Manager { cluster: String, join: SwarmJoin },
     /// Joining, leaving or failed: Docker's own word for it.
-    Other { word: String },
+    Other { word: State },
 }
 
 impl Swarm {
     /// Whether the engine waits for its Swarm's unlock key.
     #[must_use]
     pub fn is_locked(&self) -> bool {
-        matches!(self, Self::Other { word } if word == "locked")
+        matches!(self, Self::Other { word } if *word == State::Locked)
     }
 
     /// Where the engine stands by its `/info`. A manager is asked for its
@@ -38,12 +39,12 @@ impl Swarm {
     ) -> Result<Self, Refusal> {
         let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
         let node = &info["Swarm"];
-        let word = text(&node["LocalNodeState"]);
+        let word = State::read(node["LocalNodeState"].as_str().unwrap_or_default());
         let cluster = text(&node["Cluster"]["ID"]);
-        if word == "inactive" {
+        if word == State::Inactive {
             return Ok(Self::Alone);
         }
-        if word != "active" {
+        if word != State::Active {
             return Ok(Self::Other { word });
         }
         if node["ControlAvailable"].as_bool() != Some(true) {
@@ -66,7 +67,7 @@ impl Swarm {
 }
 
 /// What an engine needs to join a Swarm: a manager and a token.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SwarmJoin {
     /// Managers' addresses, `host:2377`.

@@ -446,7 +446,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `POST /api/apps/compose`, the box's own `losos.apps.builtin`) run on
   `notshared`'s rootless Docker as Swarm stacks, `app-<name>`, no other box
   needed; Helm and the chart search are gone, and a chart an older
-  box installed is only removable. `losos-app-shape` (`compose.rs`) puts
+  box installed is only removable. `losos-app-shape` (`apps-core`) puts
   every service on the host network without root, turns volumes into
   folders in that user's data domain and refuses privileges. Each one's
   Compose file is committed, as `notshared`, to that user's own Git repo

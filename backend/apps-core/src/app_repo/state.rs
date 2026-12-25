@@ -1,9 +1,7 @@
 //! How an app's repository stands with LosOS Repos.
 
-use alloc::{
-    format,
-    string::{String, ToString},
-};
+use alloc::{format, string::String};
+use losos_states::State;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -14,9 +12,8 @@ pub struct RepoState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// `synced`, `local` (LosOS Repos is off or not reached yet), `diverged`
-    /// (both sides moved; nothing is touched) or `refused` (a push the checks
-    /// turned down).
-    pub state: String,
+    /// (both sides moved) or `refused` (the checks turned a push down).
+    pub state: State,
     /// The sentence the app's page shows for anything but `synced`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub detail: String,
@@ -24,10 +21,10 @@ pub struct RepoState {
 
 impl RepoState {
     #[must_use]
-    pub fn new(name: Option<String>, state: &str, detail: impl Into<String>) -> Self {
+    pub fn new(name: Option<String>, state: State, detail: impl Into<String>) -> Self {
         Self {
             name,
-            state: state.to_string(),
+            state,
             detail: detail.into(),
         }
     }

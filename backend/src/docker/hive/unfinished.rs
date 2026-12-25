@@ -4,6 +4,7 @@
 //! box stays outside until someone lets it leave.
 
 use super::super::Swarm;
+use losos_states::State;
 use std::cell::Cell;
 
 /// What became of a join Docker did not finish in time.
@@ -34,7 +35,7 @@ impl Unfinished {
             self.failed_at.set(None);
             return false;
         };
-        if !self.joining.get() || word != "error" {
+        if !self.joining.get() || *word != State::Error {
             self.failed_at.set(None);
             return false;
         }

@@ -8,7 +8,7 @@ use serde_json::Value;
 use thiserror::Error;
 
 /// A daemon's answer: its status, and its body as JSON, null when empty.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Reply {
     pub status: u16,
     pub body: Value,
