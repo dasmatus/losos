@@ -28,7 +28,8 @@ export type Block =
 
 /* A list line. A class slot, not a module constant (the house rule). */
 class Lines {
-  static readonly list = /^(\s*)([-*+]|\d{1,9}[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
+  static readonly #list = /^(\s*)([-*+]|\d{1,9}[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
+  static get list() { return Lines.#list; }
 }
 
 export function parse(src: string): Block[] {

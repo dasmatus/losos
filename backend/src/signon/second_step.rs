@@ -3,6 +3,7 @@
 
 use super::audit::Event;
 use super::factor::pending::Purpose;
+use super::factor::rows::AppRow;
 use super::factor::totp::Totp;
 use super::passkey::assert::Asserted;
 use super::passkey::options::Options;
@@ -17,11 +18,12 @@ use crate::ring_crypto::RingCrypto;
 use serde_json::Value;
 
 /// Whose session waits at the second step, and what they can answer with.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Waiting {
-    pub name: String,
-    pub app: bool,
-    pub passkeys: bool,
+    name: String,
+    app: bool,
+    passkeys: bool,
 }
 
 impl Service {
@@ -31,7 +33,7 @@ impl Service {
     /// When the store fails: whoever asks must then not let anyone pass who
     /// would have been asked for a second step.
     pub fn has_factor(&self, name: &str) -> anyhow::Result<bool> {
-        self.store
+        self.store()
             .rows(|rows| rows.any(name))
             .inspect_err(|e| tracing::error!(error = %e, "reading second factors"))
     }
@@ -41,20 +43,20 @@ impl Service {
     #[must_use]
     pub fn waiting(&self, token: &Token, now: u64) -> Option<Waiting> {
         let (session, person) = self.live(token, now)?;
-        let marked = person.groups.iter().any(|g| g == TWO_FACTOR);
-        let summary = self.store.rows(|rows| rows.summary(&person.name)).ok()?;
-        let holds = summary.app || !summary.passkeys.is_empty();
-        (session.level < Level::TwoFactor && (marked || holds)).then_some(Waiting {
-            name: person.name,
-            app: summary.app,
-            passkeys: !summary.passkeys.is_empty(),
+        let marked = person.groups().iter().any(|g| g == TWO_FACTOR);
+        let summary = self.store().rows(|rows| rows.summary(person.name())).ok()?;
+        let holds = summary.app() || !summary.passkeys().is_empty();
+        (session.level() < Level::TwoFactor && (marked || holds)).then_some(Waiting {
+            name: person.into_name(),
+            app: summary.app(),
+            passkeys: !summary.passkeys().is_empty(),
         })
     }
 
     /// Note a wrong answer for `name` from `address`.
     fn wrong(&self, name: &str, address: &str, now: u64) -> Refusal {
         let banned = self
-            .throttle
+            .throttle()
             .fail(&[Key::Inside(name), Key::Address(address)], now);
         let event = if banned {
             Event::Banned
@@ -66,8 +68,8 @@ impl Service {
     }
 
     fn passed(&self, token: &Token, name: &str, address: &str) -> Result<(), Refusal> {
-        self.throttle.succeed(Key::Inside(name));
-        self.store.raise(token, Level::TwoFactor).map_err(|e| {
+        self.throttle().succeed(Key::Inside(name));
+        self.store().raise(token, Level::TwoFactor).map_err(|e| {
             tracing::error!(error = %e, "raising a session");
             Refusal::Wrong
         })?;
@@ -88,20 +90,20 @@ impl Service {
     ) -> Result<(), Refusal> {
         let waiting = self.waiting(token, now).ok_or(Refusal::Wrong)?;
         let name = waiting.name;
-        if self.throttle.banned(&[Key::Inside(&name)], now) {
+        if self.throttle().banned(&[Key::Inside(&name)], now) {
             Event::WhileBanned.record(&name, address);
             return Err(Refusal::Banned);
         }
-        let row = self.store.rows(|rows| rows.app(&name)).ok().flatten();
+        let row = self.store().rows(|rows| rows.app(&name)).ok().flatten();
         let secret = row
             .as_ref()
-            .zip(self.seal.as_ref())
-            .and_then(|(row, seal)| seal.open(&name, &row.sealed));
+            .zip(self.seal().as_ref())
+            .and_then(|(row, seal)| seal.open(&name, row.sealed()));
         let step = secret.and_then(|secret| {
-            Totp::from_bytes(secret).check(code, now, row.as_ref().and_then(|r| r.used_step))
+            Totp::from_bytes(secret).check(code, now, row.as_ref().and_then(AppRow::used_step))
         });
         let accepted = step.is_some_and(|step| {
-            self.store
+            self.store()
                 .rows(|rows| rows.use_step(&name, step))
                 .unwrap_or(false)
         });
@@ -118,14 +120,14 @@ impl Service {
         let party = Party::of(host)?;
         let waiting = self.waiting(token, now)?;
         let ids: Vec<Vec<u8>> = self
-            .store
+            .store()
             .rows(|rows| rows.passkeys(&waiting.name))
             .ok()?
             .into_iter()
-            .map(|key| key.id)
+            .map(|key| key.id().clone())
             .filter(|id| {
-                self.store
-                    .rows(|rows| rows.serves(id, &party.id))
+                self.store()
+                    .rows(|rows| rows.serves(id, party.id()))
                     .unwrap_or(false)
             })
             .collect();
@@ -133,7 +135,7 @@ impl Service {
             digest: token.digest(),
             name: waiting.name,
         };
-        let challenge = self.pending.challenge(purpose, now).ok()?;
+        let challenge = self.pending().challenge(purpose, now).ok()?;
         Some(Options::get(&party, &challenge, &ids))
     }
 
@@ -158,30 +160,30 @@ impl Service {
             digest: token.digest(),
             name: name.clone(),
         };
-        if self.pending.take(&asserted.challenge, now) != Some(expected) {
+        if self.pending().take(asserted.challenge(), now) != Some(expected) {
             return Err(self.wrong(&name, address, now));
         }
         let stored = self
-            .store
-            .rows(|rows| rows.passkey(&asserted.id))
+            .store()
+            .rows(|rows| rows.passkey(asserted.id()))
             .ok()
             .flatten();
         let stored = stored.filter(|key| {
-            key.name == name
+            *key.name() == name
                 && self
-                    .store
-                    .rows(|rows| rows.serves(&key.id, &party.id))
+                    .store()
+                    .rows(|rows| rows.serves(key.id(), party.id()))
                     .unwrap_or(false)
         });
-        let count = stored
-            .as_ref()
-            .and_then(|key| asserted.verify(&RingCrypto, &party, &key.cose, key.sign_count, false));
+        let count = stored.as_ref().and_then(|key| {
+            asserted.verify(&RingCrypto, &party, key.cose(), key.sign_count(), false)
+        });
         let Some((key, count)) = stored.zip(count) else {
             return Err(self.wrong(&name, address, now));
         };
         if let Err(e) = self
-            .store
-            .rows(|rows| rows.touch_passkey(&key.id, count, now))
+            .store()
+            .rows(|rows| rows.touch_passkey(key.id(), count, now))
         {
             tracing::error!(error = %e, "counting a passkey's use");
         }

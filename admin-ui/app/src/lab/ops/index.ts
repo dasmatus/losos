@@ -8,17 +8,21 @@ import { FileOps } from "./files";
 import { RoomOps } from "./room";
 
 export class Ops {
-  readonly cards: CardOps;
-  readonly arrange: ArrangeOps;
-  readonly room: RoomOps;
-  readonly files: FileOps;
+  readonly #cards: CardOps;
+  get cards() { return this.#cards; }
+  readonly #arrange: ArrangeOps;
+  get arrange() { return this.#arrange; }
+  readonly #room: RoomOps;
+  get room() { return this.#room; }
+  readonly #files: FileOps;
+  get files() { return this.#files; }
 
   constructor(s: DiagramStore) {
-    this.cards = new CardOps(s);
-    this.arrange = new ArrangeOps(s, this.cards);
-    this.room = new RoomOps(s);
-    this.files = new FileOps(s, this.room);
-    this.room.load = (text, name) => this.files.load(text, name);
+    this.#cards = new CardOps(s);
+    this.#arrange = new ArrangeOps(s, this.#cards);
+    this.#room = new RoomOps(s);
+    this.#files = new FileOps(s, this.#room);
+    this.#room.load = (text, name) => this.#files.load(text, name);
   }
 }
 

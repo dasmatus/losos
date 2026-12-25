@@ -19,44 +19,47 @@
 //! ([`Limit`]) keep one app from filling `/persist`. Those rules are
 //! `losos_documents_core::user_apps`; the commands are here.
 
+use losos_documents_core::user_apps::Invalid;
 use losos_states::State;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::losos::Losos;
 
-pub use losos_documents_core::user_apps::{AppData, DataOp, Draft, Invalid, Limit, Name};
+pub use losos_documents_core::user_apps::{AppData, DataOp, Draft, Limit, Name};
 
 /// One app.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(name, summary, prompt, source, code))]
 pub struct UserApp {
-    pub id: String,
-    pub name: String,
+    id: String,
+    name: String,
     #[serde(default)]
-    pub summary: Option<String>,
+    summary: Option<String>,
     /// What the owner asked the builder for, when the builder wrote it.
     #[serde(default)]
-    pub prompt: Option<String>,
+    prompt: Option<String>,
     /// The JSX the owner keeps and edits.
-    pub source: String,
+    source: String,
     /// The script the frame runs, compiled from `source`.
-    pub code: String,
+    code: String,
     #[serde(rename = "createdAt")]
-    pub created_at: u64,
+    created_at: u64,
     #[serde(rename = "updatedAt")]
-    pub updated_at: u64,
+    updated_at: u64,
     /// Its repository on LosOS Repos and how that stands (`crate::app_repo`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub repo: Option<crate::app_repo::RepoState>,
+    repo: Option<crate::app_repo::RepoState>,
 }
 
 /// Every app, in the order they were made.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(apps))]
 pub struct UserApps {
     #[serde(default)]
-    pub apps: Vec<UserApp>,
+    apps: Vec<UserApp>,
     #[serde(default = "one", rename = "nextId")]
-    pub next_id: u64,
+    next_id: u64,
 }
 
 fn one() -> u64 {
@@ -73,7 +76,7 @@ impl Default for UserApps {
 }
 
 fn invalid<T>(message: impl Into<String>) -> anyhow::Result<T> {
-    Err(anyhow::Error::new(Invalid(message.into())))
+    Err(anyhow::Error::new(Invalid::new(message.into())))
 }
 
 fn listed(app: &UserApp) -> Value {
@@ -110,16 +113,16 @@ pub(crate) fn cmd_get<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Option<Va
 pub(crate) fn cmd_check(source: &str) -> anyhow::Result<Value> {
     Draft::check_size(source)?;
     let checked = crate::jsx::check(source);
-    Ok(json!({ "code": checked.code, "problems": checked.problems }))
+    Ok(json!({ "code": checked.code(), "problems": checked.problems() }))
 }
 
 /// What a save or a pushed version must pass: a name, a size, and a source
 /// that compiles. The sentence is what the owner reads.
 fn validate(name: &str, source: &str) -> Result<crate::jsx::Checked, String> {
-    Draft::check(name, source).map_err(|refused| refused.0)?;
+    Draft::check(name, source).map_err(Invalid::into_reason)?;
     let checked = crate::jsx::check(source);
-    if checked.code.is_none() {
-        let first = checked.problems.first().cloned().unwrap_or_default();
+    if checked.code().is_none() {
+        let first = checked.problems().first().cloned().unwrap_or_default();
         return Err(format!("the app does not compile. {first}"));
     }
     Ok(checked)
@@ -131,29 +134,29 @@ fn validate(name: &str, source: &str) -> Result<crate::jsx::Checked, String> {
 /// # Errors
 /// When the source does not compile or the app cannot be saved.
 pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
-    let name = draft.name.trim();
-    let checked = match validate(name, &draft.source) {
+    let name = draft.name().trim();
+    let checked = match validate(name, draft.source()) {
         Ok(c) => c,
         Err(sentence) => return invalid(sentence),
     };
-    let code = checked.code.clone().unwrap_or_default();
+    let code = checked.code().clone().unwrap_or_default();
     let summary = draft
-        .summary
+        .summary()
         .as_deref()
         .and_then(crate::builder::Summary::clean)
         .map(|s| s.chars().take(Limit::SummaryChars.size()).collect());
     let prompt = draft
-        .prompt
+        .prompt()
         .as_ref()
         .map(|p| crate::builder::Limit::PromptChars.cut(p));
     let now = l.now();
     let mut apps = l.load_user_apps()?;
-    let app = if let Some(id) = &draft.id {
+    let app = if let Some(id) = draft.id() {
         let Some(existing) = apps.apps.iter_mut().find(|a| &a.id == id) else {
             return invalid("there is no app with that id on this box");
         };
         existing.name = name.to_string();
-        existing.source.clone_from(&draft.source);
+        existing.source.clone_from(draft.source());
         existing.code = code;
         if summary.is_some() {
             existing.summary = summary;
@@ -173,7 +176,7 @@ pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
             name: name.to_string(),
             summary,
             prompt,
-            source: draft.source.clone(),
+            source: draft.source().clone(),
             code,
             created_at: now,
             updated_at: now,
@@ -188,17 +191,17 @@ pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
     // the next sync, which the HTTP layer asks for at once. A commit that
     // fails costs the history one step, not the save: the next sync commits
     // whatever the app is then.
-    if let Err(e) = commit_save(l, &app, &checked.problems) {
+    if let Err(e) = commit_save(l, &app, checked.problems()) {
         tracing::warn!(app = %app.id, error = ?e, "could not commit the app's version");
     }
-    Ok(json!({ "app": app, "problems": checked.problems }))
+    Ok(json!({ "app": app, "problems": checked.problems() }))
 }
 
 /// `DELETE /api/user-apps/{id}`: the app and its data. Idempotent.
 /// # Errors
 /// When the app or its data cannot be removed.
 pub fn cmd_delete<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Value> {
-    if !Name(id).is_app_id() {
+    if !Name::new(id).is_app_id() {
         return invalid("that is not an app id");
     }
     let mut apps = l.load_user_apps()?;
@@ -242,9 +245,9 @@ pub fn cmd_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     for app in &mut apps.apps {
         let before = app.clone();
         if let Err(e) = sync_one(l, app, remote.as_ref(), &mut taken) {
-            let name = app.repo.as_ref().and_then(|r| r.name.clone());
+            let name = app.repo.as_ref().and_then(|r| r.name().clone());
             let detail = if let Some(not_up) = e.downcast_ref::<crate::config_repo::NotUp>() {
-                format!("{}. The box tries again in half a minute.", not_up.0)
+                format!("{}. The box tries again in half a minute.", not_up.value())
             } else {
                 tracing::warn!(app = %app.id, error = ?e, "could not sync the app's repository");
                 format!("The box could not sync it with LosOS Repos: {e}")
@@ -289,14 +292,14 @@ fn sync_one<L: Losos>(
         ));
         return Ok(());
     };
-    let name = if let Some(name) = app.repo.as_ref().and_then(|r| r.name.clone()) {
+    let name = if let Some(name) = app.repo.as_ref().and_then(|r| r.name().clone()) {
         name
     } else {
         let full = make_repo(l, app, remote, taken)?;
         app.repo = Some(RepoState::new(Some(full.clone()), State::Local, ""));
         full
     };
-    let url = format!("{}/{name}.git", remote.git_url.trim_end_matches('/'));
+    let url = format!("{}/{name}.git", remote.git_url().trim_end_matches('/'));
     let local = l
         .app_repo_head(&app.id)?
         .ok_or_else(|| anyhow::anyhow!("the app's repository has no commit after one was made"))?;
@@ -312,7 +315,7 @@ fn sync_one<L: Losos>(
     let state = match Plan::of(&local, fetched.as_deref(), remote_ahead, local_ahead) {
         // A refusal stays on the page until the next version lands.
         Plan::Nothing => match was {
-            Some(r) if r.state == State::Refused => r,
+            Some(r) if *r.state() == State::Refused => r,
             _ => RepoState::new(Some(name), State::Synced, ""),
         },
         Plan::Push => {
@@ -342,7 +345,7 @@ fn make_repo<L: Losos>(
     if taken.is_none() {
         crate::losos::ensure_owner(l, remote)?;
         let (status, body) = l.git_request(&GitOp::ListRepos {
-            login: remote.owner.clone(),
+            login: remote.owner().clone(),
         })?;
         let names = match Answer::read(status, &body) {
             Answer::Ok(Value::Array(repos)) => repos
@@ -353,7 +356,7 @@ fn make_repo<L: Losos>(
             Answer::Ok(_) => Vec::new(),
             Answer::Missing => {
                 return Err(
-                    NotUp("The owner's account on LosOS Repos is not made yet".into()).into(),
+                    NotUp::new("The owner's account on LosOS Repos is not made yet".into()).into(),
                 )
             }
             Answer::Exists | Answer::Refused { .. } => {
@@ -365,20 +368,22 @@ fn make_repo<L: Losos>(
     let names = taken.as_mut().expect("filled above");
     let short = crate::app_repo::RepoName::of(&app.name, names);
     let (status, body) = l.git_request(&GitOp::EnsureAppRepo {
-        owner: remote.owner.clone(),
+        owner: remote.owner().clone(),
         name: short.clone(),
     })?;
     match Answer::read(status, &body) {
         Answer::Ok(_) | Answer::Exists => {}
         Answer::Missing => {
-            return Err(NotUp("The owner's account on LosOS Repos is not made yet".into()).into())
+            return Err(
+                NotUp::new("The owner's account on LosOS Repos is not made yet".into()).into(),
+            )
         }
         Answer::Refused { status, message } => {
             anyhow::bail!("LosOS Repos would not make the repository ({status}): {message}")
         }
     }
     names.push(short.clone());
-    Ok(format!("{}/{short}", remote.owner))
+    Ok(format!("{}/{short}", remote.owner()))
 }
 
 /// A clone pushed ahead: check its version and run it, or put the app back
@@ -394,23 +399,24 @@ fn take<L: Losos>(
     let source = l.app_repo_show(&app.id, sha, Kept::Source.as_str())?;
     let meta = l.app_repo_show(&app.id, sha, Kept::Meta.as_str())?;
     let verdict = Pushed::read(&AppVersion::of(app), source, meta).and_then(|pushed| {
-        let trimmed = pushed.name.trim().to_string();
-        validate(&trimmed, &pushed.source).map(|checked| (pushed, trimmed, checked))
+        let trimmed = pushed.name().trim().to_string();
+        validate(&trimmed, pushed.source()).map(|checked| (pushed, trimmed, checked))
     });
     l.app_repo_set_head(&app.id, sha)?;
     match verdict {
         Ok((pushed, trimmed, checked)) => {
             app.name = trimmed;
             app.summary = pushed
-                .summary
+                .summary()
                 .as_deref()
                 .and_then(crate::builder::Summary::clean)
                 .map(|s| s.chars().take(Limit::SummaryChars.size()).collect());
             app.prompt = pushed
-                .prompt
-                .map(|p| crate::builder::Limit::PromptChars.cut(&p));
-            app.source = pushed.source;
-            app.code = checked.code.unwrap_or_default();
+                .prompt()
+                .as_ref()
+                .map(|p| crate::builder::Limit::PromptChars.cut(p));
+            app.source.clone_from(pushed.source());
+            app.code = checked.code().clone().unwrap_or_default();
             app.updated_at = l.now();
             tracing::info!(app = %app.id, sha, "took a version pushed to the app's repository");
             // The box writes losos-app.json its own way; when that differs
@@ -440,7 +446,7 @@ fn take<L: Losos>(
 }
 
 fn known<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<bool> {
-    Ok(Name(id).is_app_id() && l.load_user_apps()?.apps.iter().any(|a| a.id == id))
+    Ok(Name::new(id).is_app_id() && l.load_user_apps()?.apps.iter().any(|a| a.id == id))
 }
 
 /// `GET /api/user-apps/{id}/data`: everything the app keeps, or `None` for
@@ -453,8 +459,8 @@ pub fn cmd_data<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Option<Value>> 
     }
     let data = l.load_app_data(id)?;
     Ok(Some(json!({
-        "collections": data.collections,
-        "stored": data.stored,
+        "collections": data.collections(),
+        "stored": data.stored(),
     })))
 }
 
@@ -474,387 +480,4 @@ pub fn cmd_data_op<L: Losos>(l: &mut L, id: &str, op: &DataOp) -> anyhow::Result
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::fake::FakeLosos;
-    #[cfg(test)]
-    mod data_ops;
-
-    const SOURCE: &str = "function App() { const notes = useCollection('notes'); return <Page title=\"Notes\">{notes.items.length}</Page>; }";
-
-    fn draft(name: &str, source: &str) -> Draft {
-        Draft {
-            id: None,
-            name: name.into(),
-            summary: Some("Notes.".into()),
-            prompt: Some("a notes app".into()),
-            source: source.into(),
-        }
-    }
-    fn message(e: &anyhow::Error) -> String {
-        e.downcast_ref::<Invalid>().expect("an Invalid").0.clone()
-    }
-
-    /// A fake LosOS Repos that has the owner, lists `existing` as theirs and
-    /// makes any app repository asked for.
-    fn with_git(existing: &[&str]) -> FakeLosos {
-        let mut l = FakeLosos::default().with_config_repo();
-        let repos: Vec<Value> = existing.iter().map(|n| json!({ "name": n })).collect();
-        l.git_routes.insert(
-            "accountRepos notshared".to_string(),
-            (200, Value::Array(repos).to_string()),
-        );
-        for name in ["app-notes", "app-notes-2", "app-chores"] {
-            l.git_routes.insert(
-                format!("adminRepoEnsure notshared/{name}"),
-                (201, format!(r#"{{"name": "{name}"}}"#)),
-            );
-        }
-        l
-    }
-    const URL: &str = "http://127.0.0.1:3000/notshared/app-notes-2.git";
-
-    fn head_files(l: &FakeLosos, id: &str) -> std::collections::BTreeMap<String, String> {
-        let head = &l.app_heads[id];
-        l.app_commits[head].files.clone()
-    }
-    #[test]
-    fn every_save_is_a_commit_and_the_first_one_has_the_readme() {
-        let mut l = FakeLosos::default();
-        cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        let first = l.app_heads["u1"].clone();
-        let c = &l.app_commits[&first];
-        assert_eq!(c.subject, "Make Notes");
-        assert!(c.body.contains("> a notes app"), "{}", c.body);
-        assert_eq!(c.files["app.jsx"], SOURCE);
-        assert!(c.files["README.md"].starts_with("# Notes"));
-        let mut next = draft(
-            "Notes",
-            "function App() { return <Page title=\"Notes\" />; }",
-        );
-        next.id = Some("u1".into());
-        cmd_put(&mut l, &next).unwrap();
-        let second = &l.app_commits[&l.app_heads["u1"]];
-        assert_eq!(second.subject, "Change Notes");
-        assert_eq!(second.parent.as_deref(), Some(first.as_str()));
-        assert!(second.files.contains_key("README.md"), "the README is kept");
-        // Saving the same thing again makes no commit.
-        cmd_put(&mut l, &next).unwrap();
-        assert_eq!(l.app_commits.len(), 2);
-        cmd_delete(&mut l, "u1").unwrap();
-        assert!(!l.app_heads.contains_key("u1"));
-    }
-    #[test]
-    fn with_git_off_the_versions_stay_on_the_box() {
-        let mut l = FakeLosos::default();
-        cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        let out = cmd_sync(&mut l).unwrap();
-        assert_eq!(out["apps"][0]["repo"]["state"], "local");
-        assert_eq!(out["apps"][0]["repo"]["url"], Value::Null);
-        assert_eq!(l.app_pushes, [] as [std::string::String; 0]);
-        assert_eq!(l.git_calls, [] as [std::string::String; 0]);
-    }
-    #[test]
-    fn a_saved_app_gets_a_private_repository_with_a_free_name_and_is_pushed() {
-        let mut l = with_git(&["losos-config", "app-notes"]);
-        cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        let out = cmd_sync(&mut l).unwrap();
-        assert_eq!(out["apps"][0]["repo"]["state"], "synced", "{out}");
-        assert_eq!(out["apps"][0]["repo"]["name"], "notshared/app-notes-2");
-        assert_eq!(
-            out["apps"][0]["repo"]["url"],
-            "/repos/notshared/app-notes-2"
-        );
-        assert!(l
-            .git_calls
-            .contains(&"adminRepoEnsure notshared/app-notes-2".to_string()));
-        assert_eq!(l.app_remotes[URL], l.app_heads["u1"]);
-        // Kept: the next sync neither lists nor makes anything, nor pushes.
-        let calls = l.git_calls.len();
-        let out = cmd_sync(&mut l).unwrap();
-        assert_eq!(l.git_calls.len(), calls);
-        assert_eq!(l.app_pushes.len(), 1);
-        assert_eq!(out["apps"][0]["repo"]["state"], "synced");
-    }
-    #[test]
-    fn a_pushed_version_that_passes_the_checks_becomes_the_app() {
-        let mut l = with_git(&["app-notes"]);
-        cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        cmd_sync(&mut l).unwrap();
-        let new_source = "function App() { return <Page title=\"Shopping\" />; }";
-        let meta = r#"{"name": "Shopping", "summary": "What to buy."}"#;
-        let pushed = l.push_from_clone(
-            URL,
-            &[
-                ("app.jsx", new_source.to_string()),
-                ("losos-app.json", meta.to_string()),
-                ("notes.md", "mine".to_string()),
-            ],
-        );
-        let out = cmd_sync(&mut l).unwrap();
-        assert_eq!(out["apps"][0]["repo"]["state"], "synced", "{out}");
-        let app = &l.user_apps.apps[0];
-        assert_eq!(app.name, "Shopping");
-        assert_eq!(app.summary.as_deref(), Some("What to buy."));
-        assert_eq!(app.source, new_source);
-        assert!(app.code.contains("Shopping"));
-        // The box rewrote losos-app.json its own way, on top of the push,
-        // and kept the owner's own file.
-        let head = l.app_heads["u1"].clone();
-        assert_eq!(
-            l.app_commits[&head].parent.as_deref(),
-            Some(pushed.as_str())
-        );
-        assert_eq!(
-            l.app_commits[&head].subject,
-            "Keep Shopping as the box has it"
-        );
-        assert_eq!(head_files(&l, "u1")["notes.md"], "mine");
-        assert_eq!(l.app_remotes[URL], head);
-        // The data is the app's still.
-        assert!(cmd_data(&mut l, "u1").unwrap().is_some());
-    }
-
-    #[test]
-    fn a_pushed_version_that_does_not_compile_is_answered_and_the_app_kept() {
-        let mut l = with_git(&["app-notes"]);
-        cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        cmd_sync(&mut l).unwrap();
-        let pushed = l.push_from_clone(
-            URL,
-            &[("app.jsx", "function App() { return <p>; }".to_string())],
-        );
-        let out = cmd_sync(&mut l).unwrap();
-        assert_eq!(out["apps"][0]["repo"]["state"], "refused", "{out}");
-        let detail = out["apps"][0]["repo"]["detail"].as_str().unwrap();
-        assert!(
-            detail.contains(&pushed[..7]) && detail.contains("does not compile"),
-            "{detail}"
-        );
-        assert_eq!(
-            l.user_apps.apps[0].source, SOURCE,
-            "the app is kept as it was"
-        );
-        let head = l.app_heads["u1"].clone();
-        let answer = &l.app_commits[&head];
-        assert_eq!(answer.subject, "Keep Notes as it was");
-        assert_eq!(
-            answer.parent.as_deref(),
-            Some(pushed.as_str()),
-            "one line of history"
-        );
-        assert_eq!(answer.files["app.jsx"], SOURCE);
-        assert_eq!(l.app_remotes[URL], head, "the answer is pushed");
-        // The refusal stays on the page until a new version lands.
-        let out = cmd_sync(&mut l).unwrap();
-        assert_eq!(out["apps"][0]["repo"]["state"], "refused");
-        let mut next = draft(
-            "Notes",
-            "function App() { return <Page title=\"Notes 2\" />; }",
-        );
-        next.id = Some("u1".into());
-        cmd_put(&mut l, &next).unwrap();
-        let out = cmd_sync(&mut l).unwrap();
-        assert_eq!(out["apps"][0]["repo"]["state"], "synced");
-    }
-
-    #[test]
-    fn both_sides_moving_is_reported_and_nothing_touched() {
-        let mut l = with_git(&["app-notes"]);
-        cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        cmd_sync(&mut l).unwrap();
-        let pushed = l.push_from_clone(URL, &[("notes.md", "x".to_string())]);
-        let mut next = draft(
-            "Notes",
-            "function App() { return <Page title=\"Mine\" />; }",
-        );
-        next.id = Some("u1".into());
-        cmd_put(&mut l, &next).unwrap();
-        let out = cmd_sync(&mut l).unwrap();
-        assert_eq!(out["apps"][0]["repo"]["state"], "diverged", "{out}");
-        assert_eq!(l.app_remotes[URL], pushed);
-        assert!(l.user_apps.apps[0].source.contains("Mine"));
-    }
-
-    #[test]
-    fn git_not_up_leaves_the_app_local_and_tries_again() {
-        let mut l = with_git(&["app-notes"]);
-        cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        l.set_quirk(crate::fake::Quirk::AppRemoteDown, true);
-        let out = cmd_sync(&mut l).unwrap();
-        assert_eq!(out["apps"][0]["repo"]["state"], "local");
-        assert_eq!(
-            out["apps"][0]["repo"]["name"], "notshared/app-notes-2",
-            "the name is kept"
-        );
-        assert!(out["apps"][0]["repo"]["detail"]
-            .as_str()
-            .unwrap()
-            .contains("tries again"));
-        l.set_quirk(crate::fake::Quirk::AppRemoteDown, false);
-        let out = cmd_sync(&mut l).unwrap();
-        assert_eq!(out["apps"][0]["repo"]["state"], "synced");
-        assert_eq!(
-            l.git_calls
-                .iter()
-                .filter(|c| c.starts_with("adminRepoEnsure notshared/app-"))
-                .count(),
-            1,
-            "the repository is made once"
-        );
-    }
-
-    #[test]
-    fn an_app_from_before_its_repository_gets_its_first_commit_on_the_next_sync() {
-        let mut l = FakeLosos::default();
-        cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        l.app_heads.clear();
-        cmd_sync(&mut l).unwrap();
-        let head = &l.app_commits[&l.app_heads["u1"]];
-        assert_eq!(head.subject, "Make Notes");
-        assert!(head.files.contains_key("README.md"));
-    }
-
-    #[test]
-    fn an_app_is_saved_compiled_and_listed_without_its_code() {
-        let mut l = FakeLosos::default();
-        let saved = cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        assert_eq!(saved["app"]["id"], "u1");
-        assert!(saved["app"]["code"]
-            .as_str()
-            .unwrap()
-            .contains("window.LosOS.mount(App)"));
-        assert_eq!(saved["problems"], json!([]));
-        let list = cmd_list(&mut l).unwrap();
-        assert_eq!(list["apps"][0]["name"], "Notes");
-        assert!(list["apps"][0].get("code").is_none());
-        let one = cmd_get(&mut l, "u1").unwrap().unwrap();
-        assert_eq!(one["app"]["source"], SOURCE);
-    }
-
-    #[test]
-    fn a_new_version_keeps_the_id_and_the_data() {
-        let mut l = FakeLosos::default();
-        cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        let add =
-            DataOp::parse(&json!({"op": "add", "collection": "notes", "value": {"text": "milk"}}))
-                .unwrap();
-        cmd_data_op(&mut l, "u1", &add).unwrap();
-        let mut next = draft("Notes 2", SOURCE);
-        next.id = Some("u1".into());
-        let saved = cmd_put(&mut l, &next).unwrap();
-        assert_eq!(saved["app"]["id"], "u1");
-        assert_eq!(saved["app"]["name"], "Notes 2");
-        let data = cmd_data(&mut l, "u1").unwrap().unwrap();
-        assert_eq!(data["collections"]["notes"][0]["text"], "milk");
-    }
-
-    #[test]
-    fn source_that_does_not_compile_is_refused_with_the_line() {
-        let mut l = FakeLosos::default();
-        let e = cmd_put(
-            &mut l,
-            &draft("Broken", "function App() { return <Page>; }"),
-        )
-        .unwrap_err();
-        assert!(
-            message(&e).starts_with("the app does not compile. Line 1"),
-            "{}",
-            message(&e)
-        );
-        assert_eq!(
-            cmd_list(&mut l).unwrap()["apps"]
-                .as_array()
-                .unwrap()
-                .as_slice()
-                .len(),
-            0
-        );
-    }
-
-    #[test]
-    fn source_with_problems_is_saved_and_the_problems_returned() {
-        let mut l = FakeLosos::default();
-        let saved = cmd_put(
-            &mut l,
-            &draft(
-                "Grid",
-                "function App() { return <Page><DataGrid /></Page>; }",
-            ),
-        )
-        .unwrap();
-        assert!(saved["problems"][0].as_str().unwrap().contains("DataGrid"));
-    }
-
-    #[test]
-    fn names_and_counts_are_bounded() {
-        let mut l = FakeLosos::default();
-        assert_eq!(
-            message(&cmd_put(&mut l, &draft(" ", SOURCE)).unwrap_err()),
-            "give the app a name"
-        );
-        for i in 0..Limit::Apps.size() {
-            cmd_put(&mut l, &draft(&format!("App {i}"), SOURCE)).unwrap();
-        }
-        let e = cmd_put(&mut l, &draft("One more", SOURCE)).unwrap_err();
-        assert!(message(&e).contains("at most 24 apps"));
-    }
-
-    #[test]
-    fn data_is_added_updated_replaced_removed_and_kept_per_app() {
-        let mut l = FakeLosos::default();
-        cmd_put(&mut l, &draft("A", SOURCE)).unwrap();
-        cmd_put(&mut l, &draft("B", SOURCE)).unwrap();
-        let op = |doc: Value| DataOp::parse(&doc).unwrap();
-        let added = cmd_data_op(&mut l, "u1", &op(json!({"op": "add", "collection": "notes", "value": {"text": "milk", "done": false}}))).unwrap().unwrap();
-        let id = added["item"]["id"].as_str().unwrap().to_string();
-        assert!(added["item"]["createdAt"].is_u64());
-        let updated = cmd_data_op(&mut l, "u1", &op(json!({"op": "update", "collection": "notes", "id": id, "value": {"done": true, "id": "x"}}))).unwrap().unwrap();
-        assert_eq!(updated["item"]["done"], true);
-        assert_eq!(updated["item"]["id"], id.as_str(), "the id is the box's");
-        cmd_data_op(
-            &mut l,
-            "u1",
-            &op(json!({"op": "set", "key": "count", "value": 3})),
-        )
-        .unwrap();
-        let replaced = cmd_data_op(&mut l, "u1", &op(json!({"op": "replace", "collection": "cards", "items": [{"id": "keep", "t": 1}, {"t": 2}]}))).unwrap().unwrap();
-        assert_eq!(replaced["items"][0]["id"], "keep");
-        assert!(replaced["items"][1]["id"]
-            .as_str()
-            .unwrap()
-            .starts_with('i'));
-        let data = cmd_data(&mut l, "u1").unwrap().unwrap();
-        assert_eq!(data["stored"]["count"], 3);
-        assert_eq!(data["collections"]["notes"][0]["done"], true);
-        assert_eq!(
-            cmd_data(&mut l, "u2").unwrap().unwrap()["collections"],
-            json!({})
-        );
-        let removed = cmd_data_op(
-            &mut l,
-            "u1",
-            &op(json!({"op": "remove", "collection": "notes", "id": id})),
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(removed["removed"], true);
-        assert_eq!(
-            cmd_data(&mut l, "u1").unwrap().unwrap()["collections"]["notes"],
-            json!([])
-        );
-    }
-
-    #[test]
-    fn data_of_an_app_the_box_does_not_have_is_none_and_deleting_drops_it() {
-        let mut l = FakeLosos::default();
-        let add = DataOp::parse(&json!({"op": "add", "collection": "notes", "value": {}})).unwrap();
-        assert!(cmd_data_op(&mut l, "u1", &add).unwrap().is_none());
-        cmd_put(&mut l, &draft("A", SOURCE)).unwrap();
-        cmd_data_op(&mut l, "u1", &add).unwrap();
-        assert_eq!(cmd_delete(&mut l, "u1").unwrap()["deleted"], true);
-        assert!(cmd_data(&mut l, "u1").unwrap().is_none());
-        assert!(l.app_data.is_empty());
-        assert_eq!(cmd_delete(&mut l, "u1").unwrap()["deleted"], false);
-    }
-}
+mod tests;

@@ -7,9 +7,11 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 /// One question: the field and its arguments.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(crate) struct Question<'a> {
-    pub(crate) field: &'a str,
-    pub(crate) given: Value,
+    field: &'a str,
+    given: Value,
 }
 
 /// `Query` or `Mutation`, the field's arguments and its type's name.

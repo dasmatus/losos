@@ -13,6 +13,7 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 mod accounts;
+mod replies;
 mod tokens;
 
 /// Each entry runs once, in order, inside one transaction with the version
@@ -236,36 +237,36 @@ const REPO_COLS: &str = "r.id, r.owner_id, u.login, r.name, r.description, r.pri
      r.default_branch, r.fork_of, r.created, r.updated, r.visibility, r.chat_room";
 
 fn user_row(row: &losos_db::Row<'_>) -> losos_db::Result<User> {
-    Ok(User {
-        id: row.get(0)?,
-        login: row.get(1)?,
-        full_name: row.get(2)?,
-        email: row.get(3)?,
-        is_admin: row.get(4)?,
-        created: row.get(5)?,
-        is_bot: row.get(6)?,
-        matrix_id: row.get(7)?,
-    })
+    Ok(User::build()
+        .id(row.get(0)?)
+        .login(row.get(1)?)
+        .full_name(row.get(2)?)
+        .email(row.get(3)?)
+        .is_admin(row.get(4)?)
+        .created(row.get(5)?)
+        .is_bot(row.get(6)?)
+        .matrix_id(row.get(7)?)
+        .done())
 }
 
 fn repo_row(row: &losos_db::Row<'_>) -> losos_db::Result<Repo> {
-    Ok(Repo {
-        id: row.get(0)?,
-        owner_id: row.get(1)?,
-        owner: row.get(2)?,
-        name: row.get(3)?,
-        description: row.get(4)?,
-        private: row.get(5)?,
-        visibility: {
+    Ok(Repo::build()
+        .id(row.get(0)?)
+        .owner_id(row.get(1)?)
+        .owner(row.get(2)?)
+        .name(row.get(3)?)
+        .description(row.get(4)?)
+        .private(row.get(5)?)
+        .visibility({
             let v: String = row.get(10)?;
             Visibility::parse(&v).unwrap_or(Visibility::Private)
-        },
-        default_branch: row.get(6)?,
-        fork_of: row.get(7)?,
-        created: row.get(8)?,
-        updated: row.get(9)?,
-        chat_room: row.get(11)?,
-    })
+        })
+        .default_branch(row.get(6)?)
+        .fork_of(row.get(7)?)
+        .created(row.get(8)?)
+        .updated(row.get(9)?)
+        .chat_room(row.get(11)?)
+        .done())
 }
 
 const ISSUE_COLS: &str = "i.id, i.repo_id, i.number, COALESCE(u.login, i.poster_name), i.title, \
@@ -274,29 +275,29 @@ const ISSUE_COLS: &str = "i.id, i.repo_id, i.number, COALESCE(u.login, i.poster_
      (SELECT m.login FROM users m WHERE m.id = i.merged_by), i.merged_at";
 
 fn issue_row(row: &losos_db::Row<'_>) -> losos_db::Result<Issue> {
-    Ok(Issue {
-        id: row.get(0)?,
-        repo_id: row.get(1)?,
-        number: row.get(2)?,
-        poster: row.get(3)?,
-        title: row.get(4)?,
-        body: row.get(5)?,
-        closed: row.get(6)?,
-        is_pull: row.get(7)?,
-        head_branch: row.get(8)?,
-        base_branch: row.get(9)?,
-        merged: row.get(10)?,
-        merge_commit: row.get(11)?,
-        created: row.get(12)?,
-        updated: row.get(13)?,
-        closed_at: row.get(14)?,
-        head_sha: row.get(15)?,
-        base_sha: row.get(16)?,
-        merged_by: row.get(17)?,
-        merged_at: row.get(18)?,
-        labels: Vec::new(),
-        assignees: Vec::new(),
-    })
+    Ok(Issue::build()
+        .id(row.get(0)?)
+        .repo_id(row.get(1)?)
+        .number(row.get(2)?)
+        .poster(row.get(3)?)
+        .title(row.get(4)?)
+        .body(row.get(5)?)
+        .closed(row.get(6)?)
+        .is_pull(row.get(7)?)
+        .head_branch(row.get(8)?)
+        .base_branch(row.get(9)?)
+        .merged(row.get(10)?)
+        .merge_commit(row.get(11)?)
+        .created(row.get(12)?)
+        .updated(row.get(13)?)
+        .closed_at(row.get(14)?)
+        .head_sha(row.get(15)?)
+        .base_sha(row.get(16)?)
+        .merged_by(row.get(17)?)
+        .merged_at(row.get(18)?)
+        .labels(Vec::new())
+        .assignees(Vec::new())
+        .done())
 }
 
 /// SHA-256 of a token, hex. Tokens are 160 random bits, so a plain hash is
@@ -324,11 +325,6 @@ impl Store {
         let file = Open::new().shared().wait(std::time::Duration::from_secs(5));
         file.carry(path)?;
         Store::init(file.at(path)?)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn in_memory() -> anyhow::Result<Store> {
-        Store::init(Connection::open_in_memory()?)
     }
 
     fn init(mut conn: Connection) -> anyhow::Result<Store> {
@@ -552,7 +548,7 @@ impl Store {
             );
             match inserted {
                 Err(e) if e.is_unique() => {
-                    return Err(Exists(format!("a repository named \"{name}\"")).into())
+                    return Err(Exists::new(format!("a repository named \"{name}\"")).into())
                 }
                 other => other?,
             };
@@ -579,7 +575,7 @@ impl Store {
             );
             match renamed {
                 Err(e) if e.is_unique() => {
-                    return Err(Exists(format!("a repository named \"{name}\"")).into())
+                    return Err(Exists::new(format!("a repository named \"{name}\"")).into())
                 }
                 other => other?,
             };
@@ -698,23 +694,25 @@ impl Store {
             "SELECT l.id, l.name, l.color, l.description FROM issue_labels il
              JOIN labels l ON l.id = il.label_id WHERE il.issue_id = ?1 ORDER BY l.name",
         )?;
-        issue.labels = stmt
-            .query_map([issue.id], |r| {
-                Ok(Label {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    color: r.get(2)?,
-                    description: r.get(3)?,
-                })
+        issue.set_labels(
+            stmt.query_map([issue.id()], |r| {
+                Ok(Label::build()
+                    .id(r.get(0)?)
+                    .name(r.get(1)?)
+                    .color(r.get(2)?)
+                    .description(r.get(3)?)
+                    .done())
             })?
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<_, _>>()?,
+        );
         let mut stmt = conn.prepare(
             "SELECT u.login FROM issue_assignees a JOIN users u ON u.id = a.user_id
              WHERE a.issue_id = ?1 ORDER BY u.lower_login",
         )?;
-        issue.assignees = stmt
-            .query_map([issue.id], |r| r.get(0))?
-            .collect::<Result<_, _>>()?;
+        issue.set_assignees(
+            stmt.query_map([issue.id()], |r| r.get(0))?
+                .collect::<Result<_, _>>()?,
+        );
         Ok(issue)
     }
 
@@ -728,7 +726,7 @@ impl Store {
              ORDER BY i.number DESC"
         ))?;
         let rows: Vec<Issue> = stmt
-            .query_map(params![repo_id, filter.closed, filter.pulls], issue_row)?
+            .query_map(params![repo_id, filter.closed(), filter.pulls()], issue_row)?
             .collect::<Result<_, _>>()?;
         rows.into_iter()
             .map(|i| Store::fill_issue(&conn, i))
@@ -773,13 +771,13 @@ impl Store {
              WHERE c.issue_id = ?1 ORDER BY c.created, c.id",
         )?;
         let rows = stmt.query_map([issue_id], |r| {
-            Ok(Comment {
-                id: r.get(0)?,
-                poster: r.get(1)?,
-                body: r.get(2)?,
-                created: r.get(3)?,
-                updated: r.get(4)?,
-            })
+            Ok(Comment::build()
+                .id(r.get(0)?)
+                .poster(r.get(1)?)
+                .body(r.get(2)?)
+                .created(r.get(3)?)
+                .updated(r.get(4)?)
+                .done())
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -790,12 +788,12 @@ impl Store {
             "SELECT id, name, color, description FROM labels WHERE repo_id = ?1 ORDER BY name",
         )?;
         let rows = stmt.query_map([repo_id], |r| {
-            Ok(Label {
-                id: r.get(0)?,
-                name: r.get(1)?,
-                color: r.get(2)?,
-                description: r.get(3)?,
-            })
+            Ok(Label::build()
+                .id(r.get(0)?)
+                .name(r.get(1)?)
+                .color(r.get(2)?)
+                .description(r.get(3)?)
+                .done())
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -810,14 +808,14 @@ impl Store {
                 [uuid],
                 |r| {
                     Ok((
-                        Attachment {
-                            uuid: r.get(0)?,
-                            issue_id: r.get(1)?,
-                            comment_id: r.get(2)?,
-                            name: r.get(3)?,
-                            size: r.get(4)?,
-                            created: r.get(5)?,
-                        },
+                        Attachment::build()
+                            .uuid(r.get(0)?)
+                            .issue_id(r.get(1)?)
+                            .comment_id(r.get(2)?)
+                            .name(r.get(3)?)
+                            .size(r.get(4)?)
+                            .created(r.get(5)?)
+                            .done(),
                         r.get(6)?,
                     ))
                 },
@@ -832,14 +830,14 @@ impl Store {
              WHERE issue_id = ?1 ORDER BY created, id",
         )?;
         let rows = stmt.query_map([issue_id], |r| {
-            Ok(Attachment {
-                uuid: r.get(0)?,
-                issue_id: r.get(1)?,
-                comment_id: r.get(2)?,
-                name: r.get(3)?,
-                size: r.get(4)?,
-                created: r.get(5)?,
-            })
+            Ok(Attachment::build()
+                .uuid(r.get(0)?)
+                .issue_id(r.get(1)?)
+                .comment_id(r.get(2)?)
+                .name(r.get(3)?)
+                .size(r.get(4)?)
+                .created(r.get(5)?)
+                .done())
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -850,15 +848,15 @@ const REVIEW_COLS: &str = "r.id, r.issue_id, COALESCE(u.login, r.reviewer_name),
 
 fn review_row(row: &losos_db::Row<'_>) -> losos_db::Result<Review> {
     let state: String = row.get(3)?;
-    Ok(Review {
-        id: row.get(0)?,
-        issue_id: row.get(1)?,
-        reviewer: row.get(2)?,
-        state: ReviewState::parse(&state).unwrap_or(ReviewState::Commented),
-        body: row.get(4)?,
-        commit_id: row.get(5)?,
-        created: row.get(6)?,
-    })
+    Ok(Review::build()
+        .id(row.get(0)?)
+        .issue_id(row.get(1)?)
+        .reviewer(row.get(2)?)
+        .state(ReviewState::parse(&state).unwrap_or(ReviewState::Commented))
+        .body(row.get(4)?)
+        .commit_id(row.get(5)?)
+        .created(row.get(6)?)
+        .done())
 }
 
 const LINE_COLS: &str =
@@ -868,21 +866,21 @@ const LINE_COLS: &str =
 
 fn line_row(row: &losos_db::Row<'_>) -> losos_db::Result<LineComment> {
     let side: String = row.get(7)?;
-    Ok(LineComment {
-        id: row.get(0)?,
-        issue_id: row.get(1)?,
-        review_id: row.get(2)?,
-        reply_to: row.get(3)?,
-        poster: row.get(4)?,
-        path: row.get(5)?,
-        line: row.get(6)?,
-        side: Side::parse(&side).unwrap_or(Side::New),
-        commit_id: row.get(8)?,
-        body: row.get(9)?,
-        resolved: row.get(10)?,
-        resolved_by: row.get(11)?,
-        created: row.get(12)?,
-    })
+    Ok(LineComment::build()
+        .id(row.get(0)?)
+        .issue_id(row.get(1)?)
+        .review_id(row.get(2)?)
+        .reply_to(row.get(3)?)
+        .poster(row.get(4)?)
+        .path(row.get(5)?)
+        .line(row.get(6)?)
+        .side(Side::parse(&side).unwrap_or(Side::New))
+        .commit_id(row.get(8)?)
+        .body(row.get(9)?)
+        .resolved(row.get(10)?)
+        .resolved_by(row.get(11)?)
+        .created(row.get(12)?)
+        .done())
 }
 
 impl Store {
@@ -1011,7 +1009,7 @@ impl Store {
         };
         self.comments(issue_id)?
             .into_iter()
-            .find(|c| c.id == id)
+            .find(|c| c.id() == id)
             .ok_or_else(|| anyhow::anyhow!("comment {id} vanished"))
     }
 
@@ -1047,11 +1045,11 @@ impl Store {
                         issue_id,
                         id,
                         reviewer_id,
-                        c.path,
-                        c.line,
-                        c.side.as_str(),
+                        c.path(),
+                        c.line(),
+                        c.side().as_str(),
                         commit_id,
-                        c.body,
+                        c.body(),
                         now
                     ],
                 )?;
@@ -1069,7 +1067,7 @@ impl Store {
         };
         self.reviews(issue_id)?
             .into_iter()
-            .find(|r| r.id == id)
+            .find(|r| r.id() == id)
             .ok_or_else(|| anyhow::anyhow!("review {id} vanished"))
     }
 
@@ -1109,42 +1107,6 @@ impl Store {
             .optional()?)
     }
 
-    /// An answer in the thread `reply_to` starts (or belongs to): same
-    /// file, line and commit, no review of its own.
-    pub(crate) fn reply_review_comment(
-        &self,
-        reply_to: i64,
-        poster_id: i64,
-        body: &str,
-    ) -> anyhow::Result<LineComment> {
-        let parent = self
-            .review_comment(reply_to)?
-            .ok_or_else(|| anyhow::anyhow!("no line comment {reply_to}"))?;
-        let root = parent.reply_to.unwrap_or(parent.id);
-        let id = {
-            let conn = self.conn();
-            conn.execute(
-                "INSERT INTO review_comments (issue_id, reply_to, poster_id, path, line, side,
-                                              commit_id, body, created)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                params![
-                    parent.issue_id,
-                    root,
-                    poster_id,
-                    parent.path,
-                    parent.line,
-                    parent.side.as_str(),
-                    parent.commit_id,
-                    body,
-                    super::now()
-                ],
-            )?;
-            conn.last_insert_rowid()
-        };
-        self.review_comment(id)?
-            .ok_or_else(|| anyhow::anyhow!("line comment {id} vanished"))
-    }
-
     /// Mark a thread (named by any of its comments) resolved or open again.
     pub(crate) fn set_resolved(
         &self,
@@ -1155,7 +1117,7 @@ impl Store {
         let Some(c) = self.review_comment(comment_id)? else {
             anyhow::bail!("no line comment {comment_id}");
         };
-        let root = c.reply_to.unwrap_or(c.id);
+        let root = c.reply_to().unwrap_or(c.id());
         self.conn().execute(
             "UPDATE review_comments SET resolved = ?2,
                     resolved_by = CASE WHEN ?2 THEN ?3 ELSE NULL END
@@ -1206,8 +1168,8 @@ impl Store {
     pub(crate) fn ensure_bot(&self, login: &str, full_name: &str) -> anyhow::Result<User> {
         let user = self.ensure_user(login, full_name, "")?;
         self.conn()
-            .execute("UPDATE users SET is_bot = 1 WHERE id = ?1", [user.id])?;
-        self.user_by_id(user.id)?
+            .execute("UPDATE users SET is_bot = 1 WHERE id = ?1", [user.id()])?;
+        self.user_by_id(user.id())?
             .ok_or_else(|| anyhow::anyhow!("the account {login} vanished"))
     }
 
@@ -1243,16 +1205,16 @@ impl Store {
              WHERE w.repo_id = ?1 ORDER BY w.updated DESC, w.id DESC",
         )?;
         let rows = stmt.query_map([repo_id], |r| {
-            Ok(Worktree {
-                id: r.get(0)?,
-                repo_id: r.get(1)?,
-                owner: r.get(2)?,
-                computer: r.get(3)?,
-                name: r.get(4)?,
-                branch: r.get(5)?,
-                head: r.get(6)?,
-                updated: r.get(7)?,
-            })
+            Ok(Worktree::build()
+                .id(r.get(0)?)
+                .repo_id(r.get(1)?)
+                .owner(r.get(2)?)
+                .computer(r.get(3)?)
+                .name(r.get(4)?)
+                .branch(r.get(5)?)
+                .head(r.get(6)?)
+                .updated(r.get(7)?)
+                .done())
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -1265,6 +1227,8 @@ impl Store {
     }
 }
 
+#[cfg(test)]
+mod in_memory;
 #[cfg(test)]
 mod old_file_tests;
 #[cfg(test)]

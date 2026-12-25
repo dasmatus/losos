@@ -27,12 +27,13 @@ use std::path::PathBuf;
 /// palette (`/auth/tokens.css`), the salmon (`/auth/salmon.png`), and the
 /// admin pages' pixel field (`/auth/field.js`) with its still frame
 /// (`/auth/pixels.svg`).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(build)]
 pub struct Assets {
-    pub tokens: Option<PathBuf>,
-    pub logo: Option<PathBuf>,
-    pub field: Option<PathBuf>,
-    pub still: Option<PathBuf>,
+    tokens: Option<PathBuf>,
+    logo: Option<PathBuf>,
+    field: Option<PathBuf>,
+    still: Option<PathBuf>,
 }
 
 /// The page's query.
@@ -85,8 +86,8 @@ impl SignInPage {
         let target = query
             .rd
             .as_deref()
-            .and_then(|t| Target::check(t, &asked.host));
-        let token = asked.token.clone();
+            .and_then(|t| Target::check(t, asked.host()));
+        let token = asked.token().clone();
         let found = web::block(move || {
             let now = Asked::now();
             let verdict = service.check(token.as_ref(), "/", now);
@@ -96,22 +97,20 @@ impl SignInPage {
         .await
         .ok();
         let (verdict, waiting) = found.unzip();
-        if verdict.is_some_and(|v| v.decision == Decision::Allow) {
+        if verdict.is_some_and(|v| v.decision() == Decision::Allow) {
             return Self::guarded(HttpResponse::SeeOther())
                 .insert_header(("Location", Self::after(target.as_ref())))
                 .finish();
         }
         let target = target.map(|t| t.as_str().to_owned());
         if let Some(waiting) = waiting.flatten() {
-            return Self::second_step(HttpResponse::Ok(), &asked.host, target, &waiting, None);
+            return Self::second_step(HttpResponse::Ok(), asked.host(), target, &waiting, None);
         }
         let proof = FormProof::of(&req);
-        let page = Page {
-            host: asked.host,
-            target,
-            proof: proof.field(),
-            ..Page::default()
-        };
+        let page = Page::default()
+            .with_host(asked.into_host())
+            .with_target(target)
+            .with_proof(proof.field());
         proof.keep(Self::html(HttpResponse::Ok(), page.render()))
     }
 
@@ -129,26 +128,23 @@ impl SignInPage {
             proof: shown,
             rd,
         } = form.into_inner();
-        let target = rd.as_deref().and_then(|t| Target::check(t, &asked.host));
+        let target = rd.as_deref().and_then(|t| Target::check(t, asked.host()));
         let proof = FormProof::of(&req);
-        let mut page = Page {
-            host: asked.host.clone(),
-            target: target.as_ref().map(|t| t.as_str().to_owned()),
-            name: username.clone(),
-            notice: Some(Notice::Foreign),
-            proof: proof.field(),
-        };
-        if !Self::own_form(&req, &asked.host, shown.as_deref()) {
+        let mut page = Page::build()
+            .host(asked.host().clone())
+            .target(target.as_ref().map(|t| t.as_str().to_owned()))
+            .name(username.clone())
+            .notice(Some(Notice::Foreign))
+            .proof(proof.field())
+            .done();
+        if !Self::own_form(&req, asked.host(), shown.as_deref()) {
             return proof.keep(Self::html(HttpResponse::Forbidden(), page.render()));
         }
         let remember = remember.is_some();
-        let (address, browser) = (asked.address.clone(), asked.browser.clone());
+        let (address, browser) = (asked.address().clone(), asked.browser().clone());
         let outcome = web::block(move || {
             let now = Asked::now();
-            let origin = Origin {
-                address: &address,
-                browser: browser.as_ref(),
-            };
+            let origin = Origin::new(&address, browser.as_ref());
             let token = service.sign_in(&username, &password, origin, remember, now)?;
             let browser = service.greet_browser(browser, &username, now);
             let waiting = service.waiting(&token, now).is_some();
@@ -156,7 +152,7 @@ impl SignInPage {
         })
         .await;
         let Ok(Ok((token, browser, waiting))) = outcome else {
-            page.notice = Some(Notice::Refused);
+            page.set_notice(Some(Notice::Refused));
             return proof.keep(Self::html(HttpResponse::Unauthorized(), page.render()));
         };
         let lasting = remember.then(|| Lifetime::Remember.seconds());

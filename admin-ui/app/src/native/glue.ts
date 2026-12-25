@@ -13,13 +13,15 @@ export interface Problem {
 }
 
 export class GlueError extends Error {
-  readonly code: string;
-  readonly help: string | null;
+  readonly #code: string;
+  get code() { return this.#code; }
+  readonly #help: string | null;
+  get help() { return this.#help; }
   constructor(problem: Problem) {
     super(problem.message);
     this.name = "GlueError";
-    this.code = problem.code;
-    this.help = problem.help ?? null;
+    this.#code = problem.code;
+    this.#help = problem.help ?? null;
   }
 }
 

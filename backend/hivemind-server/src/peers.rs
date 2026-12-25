@@ -19,7 +19,7 @@ impl Index {
             match self.pin(peer).await {
                 Err(e) if tries < 40 => {
                     tries += 1;
-                    eprintln!("<5>hivemind: pinning {} waits ({e:?})", peer.name);
+                    eprintln!("<5>hivemind: pinning {} waits ({e:?})", peer.name());
                     tokio::time::sleep(std::time::Duration::from_millis(250)).await;
                 }
                 done => return done,
@@ -30,12 +30,16 @@ impl Index {
     async fn pin(&self, peer: &Peer) -> Result<(), IndexError> {
         let sql = "INSERT INTO peers (box, public, url) VALUES (?1, ?2, ?3) \
                    ON CONFLICT(box) DO UPDATE SET public = ?2, url = ?3";
-        self.conn
+        self.conn()
             .lock()
             .await
             .execute(
                 sql,
-                (peer.name.as_str(), peer.public.clone(), peer.url.as_str()),
+                (
+                    peer.name().as_str(),
+                    peer.public().clone(),
+                    peer.url().as_str(),
+                ),
             )
             .await?;
         Ok(())
@@ -46,7 +50,7 @@ impl Index {
     /// # Errors
     /// Turso's.
     pub async fn peer(&self, name: &str) -> Result<Option<Peer>, IndexError> {
-        Ok(self.peers().await?.into_iter().find(|p| p.name == name))
+        Ok(self.peers().await?.into_iter().find(|p| *p.name() == name))
     }
 
     /// Every paired box.
@@ -54,14 +58,14 @@ impl Index {
     /// # Errors
     /// Turso's.
     pub async fn peers(&self) -> Result<Vec<Peer>, IndexError> {
-        let conn = self.conn.lock().await;
+        let conn = self.conn().lock().await;
         let mut rows = conn.query("SELECT box, public, url FROM peers", ()).await?;
         let mut out = Vec::new();
         while let Some(row) = rows.next().await? {
             if let (Value::Text(name), Value::Blob(public), Value::Text(url)) =
                 (row.get_value(0)?, row.get_value(1)?, row.get_value(2)?)
             {
-                out.push(Peer { name, public, url });
+                out.push(Peer::build().name(name).public(public).url(url).done());
             }
         }
         Ok(out)

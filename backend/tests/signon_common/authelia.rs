@@ -50,15 +50,17 @@ fn tables() -> &'static str {
 }
 
 /// One passkey row to write.
+#[derive(losos_fields::Fields)]
+#[fields(get(label, legacy), set(label, legacy), build)]
 pub(crate) struct AutheliaPasskey<'a> {
-    pub(crate) rp_id: &'a str,
-    pub(crate) name: &'a str,
-    pub(crate) label: &'a str,
-    pub(crate) id: &'a [u8],
-    pub(crate) cose: &'a [u8],
-    pub(crate) sign_count: u32,
-    pub(crate) handle: Option<&'a str>,
-    pub(crate) legacy: bool,
+    rp_id: &'a str,
+    name: &'a str,
+    label: &'a str,
+    id: &'a [u8],
+    cose: &'a [u8],
+    sign_count: u32,
+    handle: Option<&'a str>,
+    legacy: bool,
 }
 
 /// Authelia's database at a path, with its key.

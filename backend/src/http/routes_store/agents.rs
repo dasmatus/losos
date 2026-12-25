@@ -7,7 +7,7 @@ use actix_web::{web, HttpRequest, HttpResponse};
 use serde_json::{json, Value};
 
 use crate::agents::{GrantFile, Grants, Tool};
-use crate::http::{err, guarded_as, Api, Principal};
+use crate::http::{err, Api, Guard, Principal};
 
 /// The routes of the agents' tools.
 pub(in crate::http) struct AgentTools;
@@ -41,10 +41,10 @@ impl AgentTools {
     /// document in its `_meta`. A tool is listed when the caller may call it; the box
     /// still checks every call, so the list is advice.
     fn list(api: &Api, req: &HttpRequest) -> HttpResponse {
-        guarded_as(api, req, "/api/agents/tools", false, |who| {
+        Guard::guarded_as(api, req, "/api/agents/tools", false, |who| {
             let catalogue = crate::graph_text::GraphText::catalogue();
             let tools: Vec<_> = catalogue
-                .tools
+                .tools()
                 .iter()
                 .filter(|tool| AgentTools::may(who, tool))
                 .map(Tool::listing)
@@ -55,19 +55,20 @@ impl AgentTools {
 
     /// Whether `who` reaches `tool`'s route, as the guard would decide it.
     fn may(who: &Principal, tool: &Tool) -> bool {
-        let section = crate::sections::section(&tool.method, &tool.path);
+        let section = crate::sections::section(tool.method(), tool.path());
         match who {
             Principal::Spare => true,
-            Principal::Edge => crate::sections::edge_allows(&tool.method, section),
+            Principal::Edge => crate::sections::edge_allows(tool.method(), section),
             Principal::Companion(person) => {
-                let grants = GrantFile::from_env().of(&person.name);
-                grants.check(Some(tool), Some(&tool.name)).is_ok()
+                let grants = GrantFile::from_env().of(person.name());
+                grants.check(Some(tool), Some(tool.name())).is_ok()
                     && AgentTools::may(&Principal::Person(person.clone()), tool)
             }
             Principal::Person(person) => {
-                let guest = person.groups.iter().any(|g| g == crate::roles::GUESTS);
-                crate::sections::allows(person, &tool.method, section)
-                    && (!guest || crate::sections::guest_allows(&tool.method, &tool.path, section))
+                let guest = person.groups().iter().any(|g| g == crate::roles::GUESTS);
+                crate::sections::allows(person, tool.method(), section)
+                    && (!guest
+                        || crate::sections::guest_allows(tool.method(), tool.path(), section))
             }
             Principal::Backups(_) | Principal::Directory(_) => false,
         }
@@ -76,9 +77,9 @@ impl AgentTools {
     /// `GET /api/agents/grants`: what the person lets their AI tools do,
     /// `{"write", "admin", "secure"}`.
     fn grants(api: &Api, req: &HttpRequest) -> HttpResponse {
-        guarded_as(api, req, "/api/agents/grants", false, |who| match who {
+        Guard::guarded_as(api, req, "/api/agents/grants", false, |who| match who {
             Principal::Person(person) => {
-                HttpResponse::Ok().json(GrantFile::from_env().of(&person.name))
+                HttpResponse::Ok().json(GrantFile::from_env().of(person.name()))
             }
             _ => err(StatusCode::FORBIDDEN, "only a person grants their AI tools"),
         })
@@ -88,7 +89,7 @@ impl AgentTools {
     /// person's own; what the body leaves out stays. Never from the AI
     /// tools themselves, and `admin` only for an administrator.
     fn grant(api: &Api, req: &HttpRequest, body: &[u8]) -> HttpResponse {
-        guarded_as(api, req, "/api/agents/grants", true, |who| {
+        Guard::guarded_as(api, req, "/api/agents/grants", true, |who| {
             let Principal::Person(person) = who else {
                 return err(StatusCode::FORBIDDEN, "only a person grants their AI tools");
             };
@@ -99,7 +100,7 @@ impl AgentTools {
                 );
             };
             let file = GrantFile::from_env();
-            let mut grants = file.of(&person.name);
+            let mut grants = file.of(person.name());
             // A key that is null counts as left out.
             for (key, value) in asked.iter().filter(|(_, value)| !value.is_null()) {
                 let (Some(on), Some(slot)) = (value.as_bool(), AgentTools::slot(&mut grants, key))
@@ -108,10 +109,10 @@ impl AgentTools {
                 };
                 *slot = on;
             }
-            if grants.admin && !person.is_admin() {
+            if grants.admin() && !person.is_admin() {
                 return err(StatusCode::FORBIDDEN, "only an administrator grants admin");
             }
-            match file.set(&person.name, grants) {
+            match file.set(person.name(), grants) {
                 Ok(()) => HttpResponse::Ok().json(grants),
                 Err(_) => err(
                     StatusCode::INTERNAL_SERVER_ERROR,
@@ -124,9 +125,9 @@ impl AgentTools {
     /// The grant `key` names, to set.
     fn slot<'a>(grants: &'a mut Grants, key: &str) -> Option<&'a mut bool> {
         match key {
-            "write" => Some(&mut grants.write),
-            "admin" => Some(&mut grants.admin),
-            "secure" => Some(&mut grants.secure),
+            "write" => Some(grants.write_mut()),
+            "admin" => Some(grants.admin_mut()),
+            "secure" => Some(grants.secure_mut()),
             _ => None,
         }
     }

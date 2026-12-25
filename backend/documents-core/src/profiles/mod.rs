@@ -18,7 +18,7 @@ mod stored;
 #[cfg(test)]
 mod tests;
 
-pub use accent::Accent;
+pub use accent::{Accent, AccentChange};
 pub use crop::Crop;
 pub use details::Details;
 pub use document::{Document, Replaced, Taken};

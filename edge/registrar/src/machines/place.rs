@@ -15,12 +15,13 @@ enum Slots {
 
 /// One replica's place, kept with its order from before it is made until
 /// its month runs out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Place {
     /// The slot on the hosting box.
-    pub slot: u16,
+    slot: u16,
     /// The edge's loopback port of that slot's tunnel service.
-    pub edge_port: u16,
+    edge_port: u16,
 }
 
 impl Place {
@@ -50,10 +51,11 @@ impl Place {
 }
 
 /// The places in use, to find free ones from.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, losos_fields::Fields)]
+#[fields(edit, new)]
 pub struct Places {
     /// `(box, place)` of every machine that is not switched off.
-    pub taken: Vec<(String, Place)>,
+    taken: Vec<(String, Place)>,
 }
 
 impl Places {

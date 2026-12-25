@@ -21,13 +21,13 @@ impl Blogs {
             .collect();
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
-        let main = page::Views::blogs(&c.m, &cx, &rows);
+        cx.set_closed(closed.as_deref());
+        let main = page::Views::blogs(c.m(), &cx, &rows);
         Frames::render(
             &f,
             &req,
             &c,
-            &c.m.t("blog.title"),
+            &c.m().t("blog.title"),
             "blog",
             StatusCode::OK,
             main,
@@ -75,13 +75,9 @@ impl Blogs {
             })
             .await;
             return match found {
-                Ok((display, public)) => Blogs::activity_json(
-                    &Actor {
-                        origin: &origin,
-                        name: &name,
-                    }
-                    .document(&display, &public),
-                ),
+                Ok((display, public)) => {
+                    Blogs::activity_json(&Actor::new(&origin, &name).document(&display, &public))
+                }
                 Err(_) => HttpResponse::NotFound().finish(),
             };
         }
@@ -108,17 +104,17 @@ impl Blogs {
             .collect();
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
+        cx.set_closed(closed.as_deref());
         let shown = Views::label(&f, &name);
-        let blog = page::BlogPage {
-            name: &name,
-            label: &shown,
-            articles: &views,
-            handle: handle.as_deref(),
-            page: page_n,
-            more: store::Limit::fills_page(articles.len()),
-        };
-        let main = page::Views::blog(&c.m, &cx, &blog);
+        let blog = page::BlogPage::build()
+            .name(&name)
+            .label(&shown)
+            .articles(&views)
+            .handle(handle.as_deref())
+            .page(page_n)
+            .more(store::Limit::fills_page(articles.len()))
+            .done();
+        let main = page::Views::blog(c.m(), &cx, &blog);
         Frames::render(&f, &req, &c, &shown, "blog", StatusCode::OK, main).await
     }
 
@@ -141,14 +137,11 @@ impl Blogs {
             return HttpResponse::NotFound().finish();
         }
         let base = f.federating().unwrap_or_else(|| Blogs::origin(&req));
-        let feed = Feed {
-            blog: Actor {
-                origin: &base,
-                name: &name,
-            },
-            display: &display,
-            articles: &articles,
-        };
+        let feed = Feed::build()
+            .blog(Actor::new(&base, &name))
+            .display(&display)
+            .articles(&articles)
+            .done();
         HttpResponse::Ok()
             .content_type("application/atom+xml; charset=utf-8")
             .body(feed.atom(losos_page::html::escape))

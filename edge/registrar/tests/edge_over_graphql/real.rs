@@ -27,8 +27,8 @@ impl Front {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let front = Front {
             base: format!("http://{}", listener.local_addr().unwrap()),
-            behind: edge.base.clone(),
-            client: edge.client.clone(),
+            behind: edge.base().clone(),
+            client: edge.client().clone(),
             asked: Arc::default(),
         };
         let routes = Router::new()
@@ -97,7 +97,7 @@ async fn a_local_edge_relays_its_box_through_a_real_edge() {
         known.contains("mattbox.example")
     };
     assert!(hub.wait_for(relayed).await, "{:?}", front.asked);
-    let file = spoke.dir.join("uplink-tunnel.json");
+    let file = spoke.dir().join("uplink-tunnel.json");
     let tunnel = || std::fs::read_to_string(&file).unwrap_or_default();
     assert!(spoke.wait_for(|| tunnel().contains("acme.mattbox")).await);
     let asked = front.asked.lock().unwrap().clone();

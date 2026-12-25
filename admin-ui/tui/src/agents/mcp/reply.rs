@@ -49,7 +49,7 @@ impl Reply {
     }
 
     pub(super) fn problem_text(problem: &crate::problem::Problem) -> String {
-        match &problem.help {
+        match problem.hint() {
             Some(help) => format!("{problem} {help}"),
             None => problem.to_string(),
         }
@@ -61,12 +61,12 @@ impl Reply {
         if !answer.ok() {
             return Reply::tool_error(&answer.error_text());
         }
-        let off = answer.body.get("available") == Some(&Value::Bool(false));
-        let text = match &answer.body {
+        let off = answer.body().get("available") == Some(&Value::Bool(false));
+        let text = match answer.body() {
             Value::String(text) => text.clone(),
             body => serde_json::to_string_pretty(body).unwrap_or_default(),
         };
-        Reply::tool(&text, Some(answer.body), off)
+        Reply::tool(&text, Some(answer.into_body()), off)
     }
 
     /// What `initialize` tells the agent about the server as a whole.

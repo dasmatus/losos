@@ -26,15 +26,18 @@ function along(lane: Point[], way: number): Point {
 /** One office's day: its files, its internet line, the letter and the new
  * colleague, each at its hour of the scroll. */
 class OfficeDay {
-  readonly svg: SVGSVGElement;
-  readonly rented: boolean;
+  readonly #svg: SVGSVGElement;
+  readonly #rented: boolean;
 
+  readonly #office: Office;
+  get office() { return this.#office; }
   constructor(
     root: HTMLElement,
-    readonly office: Office,
+    office: Office,
   ) {
-    this.svg = part<SVGSVGElement>(root, office);
-    this.rented = office === Office.Rented;
+    this.#office = office;
+    this.#svg = part<SVGSVGElement>(root, office);
+    this.#rented = office === Office.Rented;
   }
 
   draw(at: number): void {
@@ -45,19 +48,19 @@ class OfficeDay {
   }
 
   cutTheLine(cut: number): void {
-    const dead = this.rented ? cut : 0;
-    parts(this.svg, 'cut').forEach((one) => fade(one, cut));
-    parts(this.svg, 'lost').forEach((one) => fade(one, dead));
-    parts(this.svg, 'work').forEach((one) => fade(one, 1 - dead));
-    parts(this.svg, 'screen').forEach((one) => one.setAttribute('fill', dead > 0.5 ? '#3b4a55' : 'var(--accent)'));
-    parts(this.svg, 'sheet').forEach((one) => one.setAttribute('visibility', dead > 0.5 ? 'hidden' : 'visible'));
+    const dead = this.#rented ? cut : 0;
+    parts(this.#svg, 'cut').forEach((one) => fade(one, cut));
+    parts(this.#svg, 'lost').forEach((one) => fade(one, dead));
+    parts(this.#svg, 'work').forEach((one) => fade(one, 1 - dead));
+    parts(this.#svg, 'screen').forEach((one) => one.setAttribute('fill', dead > 0.5 ? '#3b4a55' : 'var(--accent)'));
+    parts(this.#svg, 'sheet').forEach((one) => one.setAttribute('visibility', dead > 0.5 ? 'hidden' : 'visible'));
   }
 
   bringTheOrder(at: number): void {
-    const letter = part(this.svg, 'order');
+    const letter = part(this.#svg, 'order');
     const come = smooth(span(at, 0.5, 0.58));
     const lean = 1 - come;
-    if (this.rented) put(letter, mix(-140, 262, come), mix(90, 146, come), `rotate(${lean * -14}) scale(1.35)`);
+    if (this.#rented) put(letter, mix(-140, 262, come), mix(90, 146, come), `rotate(${lean * -14}) scale(1.35)`);
     else put(letter, mix(760, 576, come), mix(300, 350, come), `rotate(${lean * 14}) scale(1.35)`);
     fade(letter, Math.min(come * 8, 1 - span(at, 0.65, 0.68)));
   }
@@ -65,15 +68,15 @@ class OfficeDay {
   /** Files go back and forth all day. While the order stands, the rented
    * office's files leave for whoever sent it. */
   moveFiles(at: number): void {
-    const taken = this.rented && at > 0.55 && at < 0.68;
-    parts(this.svg, 'sheet').forEach((sheet, index) => {
+    const taken = this.#rented && at > 0.55 && at < 0.68;
+    parts(this.#svg, 'sheet').forEach((sheet, index) => {
       const way = (at * (taken ? 26 : 22) + index / 4) % 1;
       if (taken) {
         put(sheet, mix(370, 690, way), 146 - Math.sin(way * 3) * 26, 'scale(.95)');
         fade(sheet, Math.min(1 - span(at, 0.65, 0.68), way * 6));
         return;
       }
-      const [x, y] = along(lanes[this.office][index % 2], index < 2 ? way : 1 - way);
+      const [x, y] = along(lanes[this.#office][index % 2], index < 2 ? way : 1 - way);
       put(sheet, x, y + 12, 'scale(.68)');
       fade(sheet, Math.min(1, way * 8, (1 - way) * 8));
     });
@@ -81,10 +84,10 @@ class OfficeDay {
 
   welcome(at: number): void {
     const here = smooth(span(at, 0.67, 0.725));
-    const colleague = part(this.svg, 'colleague');
+    const colleague = part(this.#svg, 'colleague');
     put(colleague, (1 - here) * 160, 0);
     fade(colleague, here);
-    parts(this.svg, 'badge').forEach((one, index) => {
+    parts(this.#svg, 'badge').forEach((one, index) => {
       fade(one, smooth(span(at, 0.69 + index * 0.012, 0.715 + index * 0.012)));
     });
   }

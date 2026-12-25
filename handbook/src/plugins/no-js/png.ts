@@ -28,11 +28,14 @@ function chunk(name: string, body: Uint8Array): Uint8Array {
 /** Writes PNGs of at most 256 colours, and animated ones (APNG), which
  * loop forever. Bun has no picture encoder, and this is all of one. */
 export class Png {
-  constructor(readonly colours: Rgba[]) {}
+  readonly #colours: Rgba[];
+  constructor(colours: Rgba[]) {
+    this.#colours = colours;
+  }
 
   /** The bits a cell takes: PNG allows 1, 2, 4 and 8. */
   get depth(): number {
-    return [1, 2, 4, 8].find((bits) => 2 ** bits >= this.colours.length)!;
+    return [1, 2, 4, 8].find((bits) => 2 ** bits >= this.#colours.length)!;
   }
 
   packed(cells: Uint8Array, wide: number, high: number): Uint8Array {
@@ -53,8 +56,8 @@ export class Png {
     const parts = [
       new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
       chunk('IHDR', joined(bytes(wide, high), new Uint8Array([this.depth, 3, 0, 0, 0]))),
-      chunk('PLTE', new Uint8Array(this.colours.flatMap(([red, green, blue]) => [red, green, blue]))),
-      chunk('tRNS', new Uint8Array(this.colours.map(([, , , alpha]) => Math.round(alpha * 255)))),
+      chunk('PLTE', new Uint8Array(this.#colours.flatMap(([red, green, blue]) => [red, green, blue]))),
+      chunk('tRNS', new Uint8Array(this.#colours.map(([, , , alpha]) => Math.round(alpha * 255)))),
     ];
     if (frames.length > 1) parts.push(chunk('acTL', bytes(frames.length, 0)));
     let order = 0;

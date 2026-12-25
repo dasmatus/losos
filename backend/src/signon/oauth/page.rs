@@ -64,20 +64,20 @@ impl DevicePage {
         service: web::Data<Service>,
         back: &str,
     ) -> Result<(String, Level), Box<HttpResponse>> {
-        let token = asked.token.clone();
+        let token = asked.token().clone();
         let verdict =
             web::block(move || service.check(token.as_ref(), "/auth/device", Asked::now()))
                 .await
                 .map_err(|_| Box::new(HttpResponse::ServiceUnavailable().finish()))?;
-        let (Some(person), Some(session)) = (verdict.person, verdict.session) else {
+        let (Some(person), Some(session)) = (verdict.person(), verdict.session()) else {
             return Err(Box::new(Self::away(&Approval::sign_in(back))));
         };
-        match Approval::of(&person.groups, session.level) {
-            Approval::Allowed => Ok((person.name, session.level)),
+        match Approval::of(person.groups(), session.level()) {
+            Approval::Allowed => Ok((person.name().clone(), session.level())),
             Approval::Locked => Err(Box::new(Self::html(
                 HttpResponse::Forbidden(),
                 &Screen::Locked,
-                &asked.host,
+                asked.host(),
             ))),
             Approval::SecondStep => Err(Box::new(Self::away(&Approval::second_step(back)))),
         }
@@ -101,7 +101,7 @@ impl DevicePage {
             .ok()
             .flatten();
         let screen = waiting.map_or(Screen::Enter { unknown: given }, Screen::Ask);
-        Self::html(HttpResponse::Ok(), &screen, &asked.host)
+        Self::html(HttpResponse::Ok(), &screen, asked.host())
     }
 
     /// Keep the person's answer.
@@ -112,8 +112,8 @@ impl DevicePage {
         oauth: web::Data<Oauth>,
     ) -> HttpResponse {
         let asked = Asked::of(&req);
-        if !SignInPage::same_site(&req, &asked.host) {
-            return Self::html(HttpResponse::Forbidden(), &Screen::Foreign, &asked.host);
+        if !SignInPage::same_site(&req, asked.host()) {
+            return Self::html(HttpResponse::Forbidden(), &Screen::Foreign, asked.host());
         }
         let Choice { user_code, verdict } = form.into_inner();
         let (name, level) = match Self::gate(&asked, service, &Self::back(&user_code)).await {
@@ -126,7 +126,7 @@ impl DevicePage {
             let waiting = oauth.waiting(&user_code, now)?;
             oauth
                 .decide(&user_code, (&name, level), approve, now)
-                .then_some(waiting.client_name)
+                .then(|| waiting.client_name().clone())
         })
         .await
         .ok()
@@ -138,6 +138,6 @@ impl DevicePage {
             },
             None => Screen::Enter { unknown: true },
         };
-        Self::html(HttpResponse::Ok(), &screen, &asked.host)
+        Self::html(HttpResponse::Ok(), &screen, asked.host())
     }
 }

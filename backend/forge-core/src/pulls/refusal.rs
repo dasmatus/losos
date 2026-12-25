@@ -17,11 +17,12 @@ pub enum Why {
 }
 
 /// A refusal and the sentence the person reads.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(get(message), copy(why), take(message))]
 #[error("{message}")]
 pub struct Refusal {
-    pub why: Why,
-    pub message: String,
+    why: Why,
+    message: String,
 }
 
 impl Refusal {

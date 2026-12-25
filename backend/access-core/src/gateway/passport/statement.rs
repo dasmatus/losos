@@ -15,14 +15,15 @@ enum Most {
 }
 
 /// What the owner signed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(url, edge_key, owner_payouts), take(url), build)]
 pub struct Statement {
-    pub url: String,
+    url: String,
     /// The gateway's Ed25519 public key, 64 lower-case hex characters.
-    pub edge_key: String,
+    edge_key: String,
     /// Network name to the owner's payout address there.
-    pub owner_payouts: BTreeMap<String, String>,
-    pub not_after: i64,
+    owner_payouts: BTreeMap<String, String>,
+    not_after: i64,
 }
 
 impl Statement {
@@ -145,7 +146,7 @@ impl Statement {
                 let (network, address) = rest.split_once(": ").ok_or_else(|| {
                     Self::bad("an owner-payout line needs a network and an address")
                 })?;
-                if !Payout::network_ok(network) || !(Payout { network, address }).address_ok() {
+                if !Payout::network_ok(network) || !(Payout::new(network, address)).address_ok() {
                     return Err(Self::bad(format!(
                         "not a payout address on {network}: {address}"
                     )));

@@ -76,19 +76,25 @@ impl Signed {
 }
 
 /// The cookie's fields.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(account, login, since, lost),
+    copy(step, signed),
+    set,
+    edit(account, login, since)
+)]
 pub(crate) struct Progress {
-    pub(crate) step: Step,
+    step: Step,
     /// The LosOS Cloud account, once this browser has claimed the box.
-    pub(crate) account: Option<String>,
+    account: Option<String>,
     /// The name made on LosOS Login with it.
-    pub(crate) login: Option<String>,
-    pub(crate) signed: Option<Signed>,
+    login: Option<String>,
+    signed: Option<Signed>,
     /// When the wait for the box to take a password began, in seconds.
-    pub(crate) since: Option<u64>,
+    since: Option<u64>,
     /// The claim was sent and its answer never came: the box may have an
     /// owner by now, and tells this browser so for the same password.
-    pub(crate) lost: bool,
+    lost: bool,
 }
 
 impl Progress {

@@ -26,14 +26,15 @@ impl Known {
 }
 
 /// One person as the people file has them.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(name, display_name, hash), set(disabled), build)]
 pub struct Account {
-    pub name: String,
-    pub display_name: String,
-    pub groups: Vec<String>,
-    pub disabled: bool,
+    name: String,
+    display_name: String,
+    groups: Vec<String>,
+    disabled: bool,
     /// The argon2id hash LosOS Login checks.
-    pub hash: String,
+    hash: String,
 }
 
 impl Account {
@@ -68,13 +69,14 @@ impl Account {
 }
 
 /// The groups of the people file that decide about a share.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Groups<'names> {
     /// The owner of the box is in this one.
-    pub owner: &'names str,
+    owner: &'names str,
     /// Whoever is in one of these signs in with a second step, which NTLM
     /// cannot ask for, or is held to their own account by a rule.
-    pub marks: &'names [&'names str],
+    marks: &'names [&'names str],
 }
 
 impl Groups<'_> {
@@ -104,26 +106,18 @@ impl Groups<'_> {
 }
 
 /// What the Account pane shows a person about their Windows sign-in.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get, build)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     /// Whether Windows takes their LosOS password now.
-    pub ready: bool,
+    ready: bool,
     /// Whether the share stays closed to them however often the box sees
     /// their password: a second step at sign-in, or a hold.
-    pub held: bool,
+    held: bool,
     /// The share's name, under `\\<box>\`.
-    pub share: String,
+    share: String,
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn names_smb_conf_keeps_for_itself_get_a_suffix() {
-        assert_eq!(Account::share_name("homes"), "homes-files");
-        assert_eq!(Account::share_name("global"), "global-files");
-        assert_eq!(Account::share_name("eva"), "eva");
-    }
-}
+mod tests;

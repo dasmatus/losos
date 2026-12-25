@@ -55,7 +55,7 @@ impl Registry {
             if !key.ends_with(".description") {
                 continue;
             }
-            if let Some(value) = Script(rest).quoted("': '") {
+            if let Some(value) = Script::new(rest).quoted("': '") {
                 out.insert(key.to_string(), value);
             }
             rest = &rest[quote_end..];
@@ -76,7 +76,7 @@ impl Registry {
         body[start..]
             .split("\n  {\n")
             .skip(1)
-            .filter_map(|chunk| Self::item(Script(chunk), descriptions, &taken))
+            .filter_map(|chunk| Self::item(Script::new(chunk), descriptions, &taken))
             .filter(LocalOnly::takes)
             .collect()
     }
@@ -95,31 +95,37 @@ impl Registry {
         let publisher = entry
             .quoted("    publisher: '")
             .unwrap_or_else(|| "OpenChamber".into());
-        Some(StoreItem {
-            id: StoreItem::id_for("mcp:openchamber", &id),
-            kind: StoreKind::Mcp,
-            name,
-            summary: descriptions
-                .get(&format!("integrationsCatalog.entry.{id}.description"))
-                .cloned()
-                .unwrap_or_else(|| format!("An MCP server published by {publisher}.")),
-            source: "OpenChamber integrations".into(),
-            publisher,
-            verified: Some(entry.0.contains("verified: true")),
-            category: entry
-                .array("    categories")
-                .and_then(|list| list.quoted(""))
-                .or_else(|| Some("integrations".into())),
-            install_ref,
-            icon_url: None,
-        })
+        Some(
+            StoreItem::build()
+                .id(StoreItem::id_for("mcp:openchamber", &id))
+                .kind(StoreKind::Mcp)
+                .name(name)
+                .summary(
+                    descriptions
+                        .get(&format!("integrationsCatalog.entry.{id}.description"))
+                        .cloned()
+                        .unwrap_or_else(|| format!("An MCP server published by {publisher}.")),
+                )
+                .source("OpenChamber integrations".into())
+                .publisher(publisher)
+                .verified(Some(entry.value().contains("verified: true")))
+                .category(
+                    entry
+                        .array("    categories")
+                        .and_then(|list| list.quoted(""))
+                        .or_else(|| Some("integrations".into())),
+                )
+                .install_ref(install_ref)
+                .icon_url(None)
+                .done(),
+        )
     }
 
     /// How the entry's MCP is installed; `None` when it has none. A local
     /// command comes before a remote URL: an entry that can run on the box
     /// stays even if it also advertises a hosted endpoint.
     fn install_ref(entry: Script<'_>, id: &str) -> Option<String> {
-        let components = entry.array("    components")?.0;
+        let components = entry.array("    components")?.value();
         let has_mcp = components
             .split("kind: '")
             .skip(1)
@@ -127,11 +133,11 @@ impl Registry {
         if !has_mcp {
             return None;
         }
-        let component = Script(components.split("kind: 'mcp'").nth(1).unwrap_or(""));
+        let component = Script::new(components.split("kind: 'mcp'").nth(1).unwrap_or(""));
         let local = component
             .array("command")
             .map(|list| {
-                list.0
+                list.value()
                     .split(',')
                     .filter_map(Script::array_item)
                     .collect::<Vec<_>>()

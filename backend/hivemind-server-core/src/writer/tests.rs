@@ -8,9 +8,6 @@ use super::WriterId;
 /// version vectors it already wrote.
 #[test]
 fn a_key_keeps_its_id() {
-    let public = SignPublic {
-        ecdsa: vec![1; 33],
-        mldsa: vec![2; 8],
-    };
+    let public = SignPublic::new(vec![1; 33], vec![2; 8]);
     assert_eq!(WriterId::of(&public), 11_286_419_509_640_488_787);
 }

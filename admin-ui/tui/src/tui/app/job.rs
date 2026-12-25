@@ -1,6 +1,7 @@
 //! The jobs a pane's button starts: one call to the host each, and what
 //! to say and fetch again once it answers.
 
+use crate::problem::Problem;
 use serde_json::{json, Value};
 
 use super::super::model::Job;
@@ -17,11 +18,12 @@ impl Job {
     /// # Errors
     /// When the host refuses the job or cannot be reached.
     pub fn run(&self, transport: &dyn Transport) -> Result<(Option<String>, Vec<Read>), String> {
-        let post = |path: &str, body: Value| transport.post(path, body).map_err(|p| p.message);
+        let post =
+            |path: &str, body: Value| transport.post(path, body).map_err(Problem::into_message);
         let mutate = |ask: Ask, variables: Value| {
             transport
                 .mutate(ask, variables)
-                .map_err(|problem| problem.message)
+                .map_err(Problem::into_message)
         };
         Ok(match self {
             // The app runs this one itself: it writes to this computer.

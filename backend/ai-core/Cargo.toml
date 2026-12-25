@@ -11,6 +11,7 @@ description = "The rules of LosOS's AI features: the switches, Build with AI and
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 serde.workspace = true
 serde_json.workspace = true
 # What an MCP server's address is, read the way lososd's curl reads it.

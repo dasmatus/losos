@@ -5,9 +5,10 @@ use losos_docker_core::{Overlay, Reply};
 use std::path::PathBuf;
 
 /// One account's daemon, reached at its socket.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Daemon {
-    pub socket: PathBuf,
+    socket: PathBuf,
 }
 
 impl Daemon {
@@ -45,7 +46,7 @@ impl Engine for Daemon {
     }
 
     fn swarm_join(&self, join: &SwarmJoin, advertise: &str) -> anyhow::Result<()> {
-        self.swarm_join_token(&join.managers, &join.worker_token, advertise)
+        self.swarm_join_token(join.managers(), join.worker_token(), advertise)
     }
 
     fn swarm_nodes(&self) -> anyhow::Result<Vec<SwarmNode>> {

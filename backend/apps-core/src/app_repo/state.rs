@@ -6,17 +6,18 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 /// Kept with the app, and shown on its page.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(name, state), edit(state))]
 pub struct RepoState {
     /// `owner/name` on LosOS Repos, once lososd has picked the name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
+    name: Option<String>,
     /// `synced`, `local` (LosOS Repos is off or not reached yet), `diverged`
     /// (both sides moved) or `refused` (the checks turned a push down).
-    pub state: State,
+    state: State,
     /// The sentence the app's page shows for anything but `synced`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub detail: String,
+    detail: String,
 }
 
 impl RepoState {

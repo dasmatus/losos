@@ -15,12 +15,13 @@ use super::{Algorithm, Key, Public, Tag, TpmError};
 /// A secret only one TPM can open, and only with one object loaded: the
 /// proof that a gateway's attestation key lives in the TPM whose endorsement
 /// key the maker certified.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take, new)]
 pub struct Credential {
     /// `TPM2B_ID_OBJECT`.
-    pub id_object: Vec<u8>,
+    id_object: Vec<u8>,
     /// `TPM2B_ENCRYPTED_SECRET`.
-    pub encrypted_secret: Vec<u8>,
+    encrypted_secret: Vec<u8>,
 }
 
 impl Credential {
@@ -56,7 +57,7 @@ impl Credential {
             .map_err(|_| TpmError::Crypto("RSA-OAEP failed"))?;
 
         let sym_key = Self::kdfa(&seed, "STORAGE", name, 128);
-        let mut enc_identity = Sized2b(secret).to_vec();
+        let mut enc_identity = Sized2b::new(secret).to_vec();
         cfb_mode::Encryptor::<aes::Aes128>::new_from_slices(&sym_key, &[0u8; 16])
             .expect("KDFa gives a 16-byte key")
             .encrypt(&mut enc_identity);
@@ -67,11 +68,11 @@ impl Credential {
         mac.update(name);
         let outer = mac.finalize().into_bytes();
 
-        let mut id_object = Sized2b(&outer).to_vec();
+        let mut id_object = Sized2b::new(&outer).to_vec();
         id_object.extend_from_slice(&enc_identity);
         Ok(Credential {
-            id_object: Sized2b(&id_object).to_vec(),
-            encrypted_secret: Sized2b(&encrypted_seed).to_vec(),
+            id_object: Sized2b::new(&id_object).to_vec(),
+            encrypted_secret: Sized2b::new(&encrypted_seed).to_vec(),
         })
     }
 
@@ -83,11 +84,11 @@ impl Credential {
             exponent,
             symmetric,
             ..
-        } = &ek.key
+        } = ek.key()
         else {
             return Err(TpmError::Unsupported("an endorsement key that is not RSA"));
         };
-        if ek.name_alg != Algorithm::Sha256.id() {
+        if ek.name_alg() != Algorithm::Sha256.id() {
             return Err(TpmError::Unsupported(
                 "an endorsement key not named by SHA-256",
             ));
@@ -142,8 +143,8 @@ impl Credential {
         {
             return Err(TpmError::Malformed("not a credential file"));
         }
-        let id_object = Sized2b(reader.sized()?).to_vec();
-        let encrypted_secret = Sized2b(reader.sized()?).to_vec();
+        let id_object = Sized2b::new(reader.sized()?).to_vec();
+        let encrypted_secret = Sized2b::new(reader.sized()?).to_vec();
         reader.done()?;
         Ok(Credential {
             id_object,

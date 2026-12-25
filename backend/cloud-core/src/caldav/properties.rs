@@ -44,17 +44,18 @@ impl Properties {
         let mut response = Response::new(self.at);
         match request {
             PropRequest::PropName => {
-                response.found = self
-                    .all
-                    .into_iter()
-                    .map(|(name, _)| (name, String::new()))
-                    .collect();
+                response.set_found(
+                    self.all
+                        .into_iter()
+                        .map(|(name, _)| (name, String::new()))
+                        .collect(),
+                );
             }
             PropRequest::AllProp(include) => {
-                response.found = self.all;
+                response.set_found(self.all);
                 for name in include {
                     if let Some(value) = lazy(name) {
-                        response.found.push((name.clone(), value));
+                        response.found_mut().push((name.clone(), value));
                     }
                 }
             }

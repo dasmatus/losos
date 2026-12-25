@@ -17,9 +17,9 @@ impl SwarmNode {
         nodes
             .iter()
             .filter(|node| {
-                node.status == State::Down
+                *node.status() == State::Down
                     && nodes.iter().any(|other| {
-                        other.hostname == node.hostname && other.status == State::Ready
+                        *other.hostname() == *node.hostname() && *other.status() == State::Ready
                     })
             })
             .cloned()
@@ -40,7 +40,7 @@ impl SwarmNode {
                 old && !node["ManagerStatus"].is_object()
             })
             .map(Self::of)
-            .filter(|node| node.hostname.is_empty() && node.status == State::Unknown)
+            .filter(|node| node.hostname().is_empty() && *node.status() == State::Unknown)
             .collect()
     }
 }

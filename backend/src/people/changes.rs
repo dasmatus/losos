@@ -71,13 +71,15 @@ impl People {
         let hash = hash_password(secret)?;
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
-        doc.add(&NewAccount {
-            name,
-            display_name,
-            email,
-            hash: &hash,
-            groups,
-        })?;
+        doc.add(
+            &NewAccount::build()
+                .name(name)
+                .display_name(display_name)
+                .email(email)
+                .hash(&hash)
+                .groups(groups)
+                .done(),
+        )?;
         self.write(&doc)?;
         self.learn_windows(&doc, name, secret);
         Ok(())

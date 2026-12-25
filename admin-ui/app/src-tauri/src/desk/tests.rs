@@ -1,10 +1,7 @@
 use super::*;
 
 fn place(url: &str) -> Place {
-    Place {
-        url: url.into(),
-        pin: Some("ab".into()),
-    }
+    Place::new(url.into(), Some("ab".into()))
 }
 
 #[test]

@@ -74,7 +74,7 @@ impl Maker {
             &exe,
             &machine(Some(self.key())),
         );
-        let refused = ran.err().map(|problem| problem.code.to_string());
+        let refused = ran.err().map(|problem| problem.code().to_string());
         (std::fs::read(&exe).unwrap(), refused)
     }
 }

@@ -319,13 +319,13 @@
       "constant": 5
     },
     "admin-ui/app/src/games/bricks.ts": {
-      "constant": 16
+      "constant": 13
     },
     "admin-ui/app/src/games/cabinet.ts": {
       "constant": 4
     },
     "admin-ui/app/src/games/eel.ts": {
-      "constant": 10
+      "constant": 8
     },
     "admin-ui/app/src/games/merge.ts": {
       "constant": 5

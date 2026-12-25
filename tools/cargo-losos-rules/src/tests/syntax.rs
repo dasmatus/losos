@@ -6,7 +6,7 @@ use crate::syntax::SyntaxCheck;
 fn rules(source: &str) -> Vec<Rule> {
     SyntaxCheck::check(&syn::parse_file(source).expect("parses"), false)
         .into_iter()
-        .map(|finding| finding.rule)
+        .map(|finding| finding.rule())
         .collect()
 }
 

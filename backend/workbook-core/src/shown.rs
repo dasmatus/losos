@@ -3,14 +3,15 @@
 use serde_json::Value;
 
 /// The parts of a sheet's field that CSV and the exports need.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(get(name, number), build)]
 pub struct ShownField<'a> {
     /// The name its owner gave it.
-    pub name: &'a str,
+    name: &'a str,
     /// The column the grid's rows keep it under.
-    pub column: &'a str,
+    column: &'a str,
     /// Whether the field holds numbers.
-    pub number: bool,
+    number: bool,
 }
 
 impl ShownField<'_> {

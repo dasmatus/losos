@@ -56,7 +56,7 @@ fn a_log_parses_replays_and_names_its_programs() {
     for d in [[1u8; 32], [2; 32], [3; 32], [4; 32]] {
         pcr = pcr.extend(&d);
     }
-    assert_eq!(EventLog(&events).replay(4), pcr.0);
+    assert_eq!(EventLog(&events).replay(4), pcr.value());
 }
 
 #[test]

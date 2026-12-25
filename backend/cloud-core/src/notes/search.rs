@@ -5,13 +5,14 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use serde::Serialize;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "camelCase")]
 pub struct Hit {
-    pub path: String,
+    path: String,
     /// From 0, in the file.
-    pub line: usize,
-    pub text: String,
+    line: usize,
+    text: String,
 }
 
 /// A search under way: the words asked for and what the notes read so far

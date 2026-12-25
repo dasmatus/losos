@@ -91,7 +91,7 @@ impl Chunking for [u8] {
         let mut hasher = blake3::Hasher::new();
         hasher.update(b"C");
         hasher.update(self);
-        ObjectId(*hasher.finalize().as_bytes())
+        ObjectId::new(*hasher.finalize().as_bytes())
     }
 
     fn chunk_data(&self) -> Vec<(ObjectId, Vec<u8>)> {

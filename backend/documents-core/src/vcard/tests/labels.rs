@@ -8,8 +8,15 @@ use crate::vcard::Parsed;
 /// The labels of the phones in one card of these lines.
 fn labels(lines: &str) -> Vec<String> {
     let card = format!("BEGIN:VCARD\nFN:Eva\n{lines}END:VCARD\n");
-    let contact = Parsed::read(card.as_bytes()).cards.remove(0).contact;
-    contact.phones.into_iter().map(|tel| tel.label).collect()
+    let contact = Parsed::read(card.as_bytes())
+        .cards_mut()
+        .remove(0)
+        .into_contact();
+    contact
+        .phones()
+        .iter()
+        .map(|tel| tel.label().clone())
+        .collect()
 }
 
 #[test]

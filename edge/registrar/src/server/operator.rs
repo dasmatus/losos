@@ -6,7 +6,10 @@
 //! talks to, behind the same GitHub gate as the certificate push: the edge
 //! has no web UI to make a token from.
 
+mod tokens;
+
 use std::sync::Arc;
+pub(super) use tokens::Tokens;
 
 use axum::body::Bytes;
 use axum::extract::State;
@@ -45,8 +48,8 @@ pub(super) async fn host_key(State(st): State<AppState>) -> Response {
         return off();
     };
     Json(serde_json::json!({
-        "fingerprint": op.host.fingerprint(),
-        "publicKey": op.host.armored_public(),
+        "fingerprint": op.host().fingerprint(),
+        "publicKey": op.host().armored_public(),
     }))
     .into_response()
 }
@@ -61,11 +64,11 @@ pub(super) async fn call(State(st): State<AppState>, body: Bytes) -> Response {
         let op = Arc::clone(&op);
         tokio::task::spawn_blocking(move || {
             let now = losos_access::now_secs();
-            let opened = losos_access::open(&op.host, &op.ring, &body, &op.replay, now)?;
-            let token = op.tokens.authenticate(
-                &opened.request.token,
-                &opened.signer.fingerprint,
-                &opened.request.method,
+            let opened = losos_access::open(op.host(), op.ring(), &body, op.replay(), now)?;
+            let token = op.tokens().authenticate(
+                opened.request().token(),
+                opened.signer().fingerprint(),
+                opened.request().method(),
                 now,
             )?;
             Ok::<_, Refusal>((opened, token))
@@ -84,20 +87,23 @@ pub(super) async fn call(State(st): State<AppState>, body: Bytes) -> Response {
         }
     };
 
-    let r = &opened.request;
+    let r = opened.request();
     let (status, answer) = match crate::operator::route(&opened) {
-        Err(NotServed { status, message }) => (status, serde_json::json!({ "error": message })),
+        Err(refused) => (
+            refused.status(),
+            serde_json::json!({ "error": refused.message() }),
+        ),
         Ok(call) => run(&st, &op, call).await,
     };
     tracing::info!(
         target: Action::Authenticate.target(),
         "terminal call {} {} {} by token {} ({}): {status}",
-        r.method, r.path, opened.signer.fingerprint, token.id, token.name
+        r.method(), r.path(), opened.signer().fingerprint(), token.id(), token.name()
     );
 
-    let nonce = r.nonce.clone();
+    let nonce = r.nonce().clone();
     let sealed = tokio::task::spawn_blocking(move || {
-        losos_access::seal(&op.host, &opened.signer, &nonce, status, answer)
+        losos_access::Seal::seal(op.host(), opened.signer(), &nonce, status, answer)
     })
     .await;
     match sealed {
@@ -121,7 +127,7 @@ pub(super) async fn call(State(st): State<AppState>, body: Bytes) -> Response {
 }
 
 async fn run(st: &AppState, op: &Operator, call: Call) -> (u16, serde_json::Value) {
-    let err = |e: NotServed| (e.status, serde_json::json!({ "error": e.message }));
+    let err = |e: NotServed| (e.status(), serde_json::json!({ "error": e.message() }));
     match call {
         Call::Overview => (200, overview(st).await),
         Call::Reconcile => {
@@ -133,14 +139,14 @@ async fn run(st: &AppState, op: &Operator, call: Call) -> (u16, serde_json::Valu
             Err(e) => err(e),
         },
         Call::SetSecret { name, value } => match op.set_secret(&name, &value).await {
-            Ok(out) if out.ok => {
+            Ok(out) if out.ok() => {
                 tracing::info!(target: Action::Authenticate.target(), "credential {name} sealed from the terminal");
                 (
                     200,
-                    serde_json::json!({ "name": name, "sealed": true, "report": out.output }),
+                    serde_json::json!({ "name": name, "sealed": true, "report": out.output() }),
                 )
             }
-            Ok(out) => (400, serde_json::json!({ "error": out.output })),
+            Ok(out) => (400, serde_json::json!({ "error": out.output() })),
             Err(e) => err(e),
         },
         Call::Releaser => match &st.market {
@@ -169,7 +175,7 @@ async fn new_releaser(st: &AppState, op: &Operator, replace: bool) -> (u16, serd
         return no_evm();
     }
     match op.is_sealed(RELEASER_SECRET).await {
-        Err(e) => return (e.status, serde_json::json!({ "error": e.message })),
+        Err(e) => return (e.status(), serde_json::json!({ "error": e.message() })),
         Ok(true) if !replace => {
             return (
                 409,
@@ -185,7 +191,7 @@ async fn new_releaser(st: &AppState, op: &Operator, replace: bool) -> (u16, serd
         Err(e) => return (500, serde_json::json!({ "error": e.to_string() })),
     };
     match op.set_secret(RELEASER_SECRET, &hex).await {
-        Ok(out) if out.ok => {
+        Ok(out) if out.ok() => {
             let address = releaser.address_hex();
             let solana = st
                 .market
@@ -205,12 +211,12 @@ async fn new_releaser(st: &AppState, op: &Operator, replace: bool) -> (u16, serd
                     "address": address,
                     "solanaAddress": solana,
                     "replaced": replace,
-                    "report": out.output,
+                    "report": out.output(),
                 }),
             )
         }
-        Ok(out) => (500, serde_json::json!({ "error": out.output })),
-        Err(e) => (e.status, serde_json::json!({ "error": e.message })),
+        Ok(out) => (500, serde_json::json!({ "error": out.output() })),
+        Err(e) => (e.status(), serde_json::json!({ "error": e.message() })),
     }
 }
 
@@ -219,14 +225,14 @@ async fn new_releaser(st: &AppState, op: &Operator, replace: bool) -> (u16, serd
 async fn overview(st: &AppState) -> serde_json::Value {
     let snap = st.reg.export().await;
     let tenants: Vec<serde_json::Value> = snap
-        .tenants
+        .tenants()
         .iter()
         .map(|(id, t)| {
             serde_json::json!({
                 "id": id,
-                "hostname": t.hostname,
-                "seenAgoSecs": t.seen_ago_secs,
-                "via": t.via,
+                "hostname": t.hostname(),
+                "seenAgoSecs": t.seen_ago_secs(),
+                "via": t.via(),
             })
         })
         .collect();
@@ -251,7 +257,7 @@ async fn overview(st: &AppState) -> serde_json::Value {
         .and_then(|r| r.last.lock().ok().map(|l| l.len()));
     let domains = match &st.domains {
         None => None,
-        Some(d) => Some(d.snapshot().await.claims.len()),
+        Some(d) => Some(d.snapshot().await.claims().len()),
     };
     serde_json::json!({
         "health": true,
@@ -262,16 +268,17 @@ async fn overview(st: &AppState) -> serde_json::Value {
         "routes": routes,
         "domains": domains,
         "optIns": {
-            "mesh": st.opts.mesh_agent_token_file.is_some(),
+            "mesh": st.opts.mesh_agent_token_file().is_some(),
             "market": st.market.is_some(),
             "domains": st.domains.is_some(),
             "enrolment": st.enrolment.is_some(),
-            "uplink": st.opts.uplink.is_some(),
+            "uplink": st.opts.uplink().is_some(),
         },
     })
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, losos_fields::Fields)]
+#[fields(build)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct NewToken {
     name: String,
@@ -311,69 +318,9 @@ async fn gated(
     };
     let _one_at_a_time = st.push_lock.lock().await;
     match github_operator(st, headers, what).await {
-        Ok((user, _)) => f(op, &user.login),
+        Ok((user, _)) => f(op, user.login()),
         Err(refused) => *refused,
     }
-}
-
-/// `POST /operator/tokens`: `{name, fingerprint, scope, expiresInDays}` to
-/// `{token, record}`, as the box's `/api/access/tokens`.
-pub(super) async fn create_token(
-    State(st): State<AppState>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Response {
-    let req: NewToken = match serde_json::from_slice(&body) {
-        Ok(r) => r,
-        Err(e) => {
-            return plain(
-                400,
-                format!("expected {{name, fingerprint, scope, expiresInDays}}: {e}"),
-            )
-        }
-    };
-    gated(&st, &headers, "token create", |op, login| {
-        let new = losos_access::NewToken {
-            name: &req.name,
-            fingerprint: &req.fingerprint,
-            scope: req.scope,
-            expires_in_days: req.expires_in_days,
-            owner: None,
-        };
-        match op.tokens.create(&op.ring, &new, losos_access::now_secs()) {
-            Ok((token, record)) => {
-                tracing::info!(
-                    target: Action::Authenticate.target(),
-                    "terminal token {} ({}) made by {login}",
-                    record.id, record.name
-                );
-                Json(serde_json::json!({ "token": token, "record": record })).into_response()
-            }
-            Err(e) => token_error(e),
-        }
-    })
-    .await
-}
-
-/// `POST /operator/tokens/list`: `{tokens, keys, hostKey}`, no hashes. A
-/// POST so the GitHub token never sits in a GET a proxy might log.
-pub(super) async fn list_tokens(State(st): State<AppState>, headers: HeaderMap) -> Response {
-    gated(&st, &headers, "token list", |op, _| {
-        match op.tokens.list() {
-            Ok(tokens) => Json(serde_json::json!({
-                "hostKey": { "fingerprint": op.host.fingerprint() },
-                "keys": op.ring.keys().iter().map(|k| serde_json::json!({
-                    "fingerprint": k.fingerprint,
-                    "userIds": k.user_ids,
-                    "created": k.created,
-                })).collect::<Vec<_>>(),
-                "tokens": tokens,
-            }))
-            .into_response(),
-            Err(e) => token_error(e),
-        }
-    })
-    .await
 }
 
 /// `POST /operator/tokens/revoke`: `{id}`.
@@ -386,7 +333,7 @@ pub(super) async fn revoke_token(
         Ok(r) => r,
         Err(e) => return plain(400, format!("expected {{id}}: {e}")),
     };
-    gated(&st, &headers, "token revoke", |op, login| match op.tokens.revoke(&req.id) {
+    gated(&st, &headers, "token revoke", |op, login| match op.tokens().revoke(&req.id) {
         Ok(()) => {
             tracing::info!(target: Action::Authenticate.target(), "terminal token {} revoked by {login}", req.id);
             Json(serde_json::json!({ "revoked": true })).into_response()

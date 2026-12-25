@@ -20,9 +20,13 @@ fn a_current_signed_assertion_validates_and_carries_preferences() {
     let wire = signed(&claims, &pair);
 
     let checked = Assertion::verify(&wire, &public, 1_000).unwrap();
-    assert_eq!(checked.claims.subject, "@eva:home.example");
+    assert_eq!(*checked.claims().subject(), "@eva:home.example");
     assert_eq!(
-        checked.claims.preferences.get("theme").map(String::as_str),
+        checked
+            .claims()
+            .preferences()
+            .get("theme")
+            .map(String::as_str),
         Some("dark")
     );
     assert_eq!(Word::Header.as_str(), "x-losos-vouched-assertion");
@@ -56,7 +60,7 @@ fn an_expired_assertion_is_refused() {
 fn a_subject_from_another_server_is_refused() {
     let (pair, public) = key_pair();
     let mut bad = claims();
-    bad.subject = "@eva:elsewhere.example".into();
+    bad.set_subject("@eva:elsewhere.example".into());
     let wire = signed(&bad, &pair);
 
     assert_eq!(
@@ -69,15 +73,15 @@ fn a_subject_from_another_server_is_refused() {
 fn a_stale_assertion_cannot_restore_removed_groups() {
     let (pair, public) = key_pair();
     let mut old = claims();
-    old.sequence = 3;
+    old.set_sequence(3);
     let wire = signed(&old, &pair);
     let existing = BTreeMap::from([(
         "eva".to_string(),
-        Existing {
-            groups: vec!["losos-backup".to_string()],
-            sequence: 4,
-            disabled: false,
-        },
+        Existing::build()
+            .groups(vec!["losos-backup".to_string()])
+            .sequence(4)
+            .disabled(false)
+            .done(),
     )]);
 
     assert_eq!(
@@ -90,7 +94,7 @@ fn a_stale_assertion_cannot_restore_removed_groups() {
 fn an_owner_name_is_not_a_federated_account() {
     let (pair, public) = key_pair();
     let mut bad = claims();
-    bad.subject = "@losos-owner:home.example".into();
+    bad.set_subject("@losos-owner:home.example".into());
     let wire = signed(&bad, &pair);
 
     assert_eq!(
@@ -103,7 +107,7 @@ fn an_owner_name_is_not_a_federated_account() {
 fn a_reserved_name_is_not_a_federated_account() {
     let (pair, public) = key_pair();
     let mut bad = claims();
-    bad.subject = "@notshared:home.example".into();
+    bad.set_subject("@notshared:home.example".into());
     let wire = signed(&bad, &pair);
 
     assert_eq!(
@@ -118,11 +122,11 @@ fn taking_the_last_administrator_away_is_refused() {
     let wire = signed(&claims(), &pair);
     let existing = BTreeMap::from([(
         "eva".to_string(),
-        Existing {
-            groups: vec!["losos-admins".to_string()],
-            sequence: 1,
-            disabled: false,
-        },
+        Existing::build()
+            .groups(vec!["losos-admins".to_string()])
+            .sequence(1)
+            .disabled(false)
+            .done(),
     )]);
 
     assert_eq!(
@@ -135,7 +139,7 @@ fn taking_the_last_administrator_away_is_refused() {
 fn an_admin_group_from_an_issuer_is_refused() {
     let (pair, public) = key_pair();
     let mut bad = claims();
-    bad.groups = vec!["losos-admins".into()];
+    bad.set_groups(vec!["losos-admins".into()]);
     let wire = signed(&bad, &pair);
 
     assert_eq!(

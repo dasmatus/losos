@@ -19,10 +19,10 @@ fn registered(edge: &Edge) -> bool {
 async fn a_box_outlives_its_ttl_while_requests_are_turned_away() {
     let ttl = Duration::from_secs(2);
     let edge = Edge::start_custom("graph-shed", &boxes(), move |opts, _| {
-        opts.heartbeat_ttl = ttl;
+        opts.set_heartbeat_ttl(ttl);
     })
     .await;
-    let address = edge.base.trim_start_matches("http://").to_string();
+    let address = edge.base().trim_start_matches("http://").to_string();
     let mut slow = Vec::new();
     for _ in 0..64 {
         slow.push(stalled(&address).await);

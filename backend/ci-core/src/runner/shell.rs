@@ -8,10 +8,11 @@ use alloc::vec::Vec;
 use serde_json::Value;
 
 /// A command line with `{0}` for the script, and the script's extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(extension))]
 pub struct Shell<'a> {
     template: &'a str,
-    pub extension: &'static str,
+    extension: &'static str,
 }
 
 impl<'a> Shell<'a> {

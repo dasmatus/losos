@@ -12,10 +12,12 @@ use losos_page::icons;
 use losos_page::setup_icons::SetupIcon;
 use losos_page::ui;
 
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Keep<'a> {
-    pub(crate) messages: &'a Messages,
-    pub(crate) back: Option<Step>,
-    pub(crate) forward: Step,
+    messages: &'a Messages,
+    back: Option<Step>,
+    forward: Step,
 }
 
 impl Keep<'_> {
@@ -65,7 +67,7 @@ impl Keep<'_> {
     /// What is printed in place of the page (wizard.css).
     fn sheet(&self, key: &str, name: &str, now: u64) -> El {
         let messages = self.messages;
-        let day = LongDate::of_seconds(now).text(messages.locale);
+        let day = LongDate::of_seconds(now).text(messages.locale());
         let words = |part: &str| messages.t(&format!("wizard.signin.key.{part}"));
         el("section")
             .class("wizard-print-sheet hidden print:block")

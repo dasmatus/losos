@@ -13,41 +13,41 @@ use crate::vault::{HostKind, HostRecord};
 
 /// A pinned host, the key that signs for it, and the connection to it.
 pub struct Session {
-    pub url: String,
-    pub kind: HostKind,
-    pub host_key: SeededKey,
+    url: String,
+    kind: HostKind,
+    host_key: SeededKey,
     /// 40 hex, upper case: what goes into the envelope's `host`.
-    pub host_fingerprint: String,
-    pub token: String,
-    pub user: Unlocked,
-    pub http: Http,
+    host_fingerprint: String,
+    token: String,
+    user: Unlocked,
+    http: Http,
     /// The box's edge address, tried when its own address cannot be
     /// reached at all, with a client that takes only a certificate the web
     /// trusts (`HostRecord::edge_url`).
-    pub away: Option<(String, Http)>,
+    away: Option<(String, Http)>,
 }
 
 impl Session {
     /// # Errors
     /// When the host's key cannot be read.
     pub fn new(record: &HostRecord, user: Unlocked, http: Http) -> Result<Session> {
-        let host_key = SeededKey::from_armored(&record.public_key)
+        let host_key = SeededKey::from_armored(record.public_key())
             .map_err(|_| Problem::new("losos::pin", tr!("tui.host.pinBroken")))?;
-        if !crate::vault::same_fingerprint(&host_key.fingerprint, &record.fingerprint) {
+        if !crate::vault::same_fingerprint(host_key.fingerprint(), record.fingerprint()) {
             return Err(Problem::new("losos::pin", tr!("tui.host.pinBroken")));
         }
         Ok(Session {
-            url: record.url.clone(),
-            kind: record.kind,
-            host_fingerprint: host_key.fingerprint.clone(),
+            url: record.url().clone(),
+            kind: record.kind(),
+            host_fingerprint: host_key.fingerprint().clone(),
             host_key,
-            token: record.token.clone(),
+            token: record.token().clone(),
             user,
             http,
             away: record
-                .edge_url
+                .edge_url()
                 .clone()
-                .filter(|_| record.kind == HostKind::Box)
+                .filter(|_| record.kind() == HostKind::Box)
                 .map(|url| (url, Http::new(Trust::Public))),
         })
     }
@@ -62,16 +62,16 @@ impl Session {
         ts: i64,
         nonce: &str,
     ) -> Result<String> {
-        let request = Request {
-            v: 1,
-            host: self.host_fingerprint.clone(),
-            token: self.token.clone(),
-            method: method.to_ascii_uppercase(),
-            path: path.to_string(),
-            ts,
-            nonce: nonce.to_string(),
-            body,
-        };
+        let request = Request::build()
+            .v(1)
+            .host(self.host_fingerprint.clone())
+            .token(self.token.clone())
+            .method(method.to_ascii_uppercase())
+            .path(path.to_string())
+            .ts(ts)
+            .nonce(nonce.to_string())
+            .body(body)
+            .done();
         seal_call(&self.user, &self.host_key, &request)
             .map_err(|e| Problem::new("losos::seal", e.to_string()))
     }
@@ -87,13 +87,13 @@ impl Session {
             };
             Problem::new("losos::envelope", crate::i18n::t(key))
         })?;
-        if !answer.nonce.eq_ignore_ascii_case(nonce) {
+        if !answer.nonce().eq_ignore_ascii_case(nonce) {
             return Err(Problem::new(
                 "losos::envelope",
                 tr!("tui.envelope.wrongNonce"),
             ));
         }
-        Ok((answer.status, answer.body))
+        Ok((answer.status(), answer.into_body()))
     }
 }
 
@@ -130,11 +130,11 @@ impl Transport for Session {
                 other => other.map_err(|e| unreachable(&self.url, e))?,
             };
         if response
-            .content_type
+            .content_type()
             .to_ascii_lowercase()
             .starts_with(PGP_TYPE)
         {
-            let (status, body) = self.open(&response.body, &nonce)?;
+            let (status, body) = self.open(response.body(), &nonce)?;
             tracing::debug!(status, "sealed answer");
             return Ok(Answer {
                 status,
@@ -142,11 +142,12 @@ impl Transport for Session {
                 sealed: true,
             });
         }
-        tracing::debug!(status = response.status, "plain answer");
+        tracing::debug!(status = response.status(), "plain answer");
         // An HTML error page from a proxy: keep the text.
-        let body = serde_json::from_str(&response.body).unwrap_or(Value::String(response.body));
+        let body =
+            serde_json::from_str(response.body()).unwrap_or(Value::String(response.body().clone()));
         Ok(Answer {
-            status: response.status,
+            status: response.status(),
             body,
             sealed: false,
         })

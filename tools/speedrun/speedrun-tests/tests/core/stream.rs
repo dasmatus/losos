@@ -10,8 +10,8 @@ use tear_pbt::prelude::*;
 fn fast_export_streams_parse_to_what_was_written() {
     property(stream_case(), |_cx, case| {
         let items = (render(&case)).parse_git_stream().unwrap();
-        prop_assert_eq!(items.len(), case.blobs.len() + 2);
-        for (n, blob) in case.blobs.iter().enumerate() {
+        prop_assert_eq!(items.len(), case.blobs().len() + 2);
+        for (n, blob) in case.blobs().iter().enumerate() {
             match &items[n] {
                 ExportItem::Blob { mark, data } => {
                     prop_assert_eq!(*mark, n as u64 + 1);
@@ -20,22 +20,22 @@ fn fast_export_streams_parse_to_what_was_written() {
                 other => panic!("blob expected: {other:?}"),
             }
         }
-        match &items[case.blobs.len()] {
+        match &items[case.blobs().len()] {
             ExportItem::Commit {
                 changes, author, ..
             } => {
-                prop_assert_eq!(author.as_ref().unwrap().time, 1_700_000_000);
+                prop_assert_eq!(author.as_ref().unwrap().time(), 1_700_000_000);
                 let mut want: Vec<GitChange> = case
-                    .paths
+                    .paths()
                     .iter()
                     .enumerate()
                     .map(|(n, p)| GitChange::Modify {
                         mode: Mode::File,
-                        blob_mark: (n % case.blobs.len() + 1) as u64,
+                        blob_mark: (n % case.blobs().len() + 1) as u64,
                         path: p.clone(),
                     })
                     .collect();
-                if let Some(sha) = &case.gitlink {
+                if let Some(sha) = case.gitlink() {
                     want.push(GitChange::Gitlink {
                         sha: sha.clone().try_into().unwrap(),
                         path: "sub".into(),
@@ -44,20 +44,20 @@ fn fast_export_streams_parse_to_what_was_written() {
                 want.push(GitChange::Inline {
                     mode: Mode::File,
                     path: "in.txt".into(),
-                    data: case.inline.clone(),
+                    data: case.inline().clone(),
                 });
                 prop_assert_eq!(changes, &want);
             }
             other => panic!("commit expected: {other:?}"),
         }
-        match &items[case.blobs.len() + 1] {
+        match &items[case.blobs().len() + 1] {
             ExportItem::Commit {
                 from,
                 merges,
                 changes,
                 ..
             } => {
-                let c1 = case.blobs.len() as u64 + 1;
+                let c1 = case.blobs().len() as u64 + 1;
                 prop_assert_eq!(*from, Some(c1));
                 prop_assert_eq!(merges, &[c1]);
                 prop_assert_eq!(changes.len(), 1);

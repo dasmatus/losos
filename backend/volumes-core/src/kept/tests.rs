@@ -7,23 +7,23 @@ use crate::record::Record;
 use crate::state::State;
 
 fn record() -> Record {
-    Record {
-        name: "mesh.my.db".into(),
-        id: "a1".into(),
-        blocks: 16,
-        boxes: ["alpha", "beta", "gamma"].map(String::from).to_vec(),
-    }
+    Record::build()
+        .name("mesh.my.db".into())
+        .id("a1".into())
+        .blocks(16)
+        .boxes(["alpha", "beta", "gamma"].map(String::from).to_vec())
+        .done()
 }
 
 fn copies(told: &[(&str, i64)]) -> BTreeMap<String, State> {
     let copy = |(name, version): &(&str, i64)| {
-        let state = State {
-            record: record(),
-            version: Version(*version),
-            epoch: 1,
-            promised: "alpha".into(),
-            writer: Some("alpha".into()),
-        };
+        let state = State::build()
+            .record(record())
+            .version(Version::new(*version))
+            .epoch(1)
+            .promised("alpha".into())
+            .writer(Some("alpha".into()))
+            .done();
         ((*name).to_string(), state)
     };
     told.iter().map(copy).collect()

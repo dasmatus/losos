@@ -11,11 +11,12 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 /// A converted document ready to be packed and written.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Native {
     /// The file name to create it under.
-    pub name: String,
-    pub package: Package,
+    name: String,
+    package: Package,
 }
 
 impl Native {
@@ -34,12 +35,12 @@ impl Native {
         let media: Vec<(String, Vec<u8>)> = SentMedia::decode(media)?;
         let kind = Kind::from_target(Capabilities::native().import_target(ext));
         let name = Self::file_name(source_name, kind);
-        let package = Package {
-            kind,
-            name: FileName::stem(&name).to_string(),
-            document: body.to_string(),
-            media,
-        };
+        let package = Package::build()
+            .kind(kind)
+            .name(FileName::stem(&name).to_string())
+            .document(body.to_string())
+            .media(media)
+            .done();
         Ok(Native { name, package })
     }
 

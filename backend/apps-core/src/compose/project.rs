@@ -9,20 +9,21 @@ use serde_json::Value;
 /// the account's uid, with no capabilities, its data in
 /// `/home/<account>/data/apps/<name>`, and reaches the others at
 /// `127.0.0.1` by their names (`extra_hosts`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Project {
     /// The services, and the files its secrets and configs come from.
-    pub compose: Value,
+    compose: Value,
     /// Folders in the user's data domain to make.
-    pub dirs: Vec<String>,
+    dirs: Vec<String>,
     /// Services that hold a port, so an update stops the old one first.
-    pub listeners: BTreeSet<String>,
+    listeners: BTreeSet<String>,
     /// Every TCP port a service listens on.
-    pub ports: Vec<u16>,
+    ports: Vec<u16>,
     /// The one the page links to.
-    pub primary: Option<u16>,
+    primary: Option<u16>,
     /// Image archives in the Nix store, loaded before the stack starts.
-    pub images: Vec<String>,
+    images: Vec<String>,
 }
 
 impl Project {
@@ -32,7 +33,7 @@ impl Project {
     /// # Errors
     /// It asks for what apps here cannot have: a folder of the box, a build.
     pub fn shape(doc: Value, ctx: &ShapeCtx, shipped_files: &[String]) -> Result<Self, Refusal> {
-        SocketScan(&doc).check()?;
+        SocketScan::new(&doc).check()?;
         Shaper::shape(doc, ctx, shipped_files)
     }
 }

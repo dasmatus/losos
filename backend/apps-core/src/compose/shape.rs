@@ -66,7 +66,7 @@ impl<'a> Shaper<'a> {
             .get("port")
             .map(|port| {
                 Scalar::port(port)
-                    .ok_or_else(|| Refusal("x-losos.port must be a port number.".into()))
+                    .ok_or_else(|| Refusal::new("x-losos.port must be a port number.".into()))
             })
             .transpose()?;
         let images = ImageArchives::read(&meta)?;
@@ -74,7 +74,7 @@ impl<'a> Shaper<'a> {
         let mut shaper = Shaper {
             ctx,
             shipped_files,
-            root: ctx.run_as.data_root(&ctx.release),
+            root: ctx.run_as().data_root(ctx.release()),
             named: Self::named_volumes(&top)?,
             shared_files: BTreeMap::new(),
             service_names: Vec::new(),
@@ -95,18 +95,18 @@ impl<'a> Shaper<'a> {
         dirs.sort();
         dirs.dedup();
         let shares = |kind: &str| json!(shaper.shared_files.get(kind).cloned().unwrap_or_default());
-        Ok(Project {
-            compose: json!({
+        Ok(Project::build()
+            .compose(json!({
                 "services": out,
                 "secrets": shares("secrets"),
                 "configs": shares("configs"),
-            }),
-            dirs,
-            listeners,
-            ports: all,
-            primary,
-            images,
-        })
+            }))
+            .dirs(dirs)
+            .listeners(listeners)
+            .ports(all)
+            .primary(primary)
+            .images(images)
+            .done())
     }
 
     /// Refuse a top-level key apps here cannot have.
@@ -178,7 +178,7 @@ impl<'a> Shaper<'a> {
             return Refusal::because(format!("The compose file names a strange service ({bad})."));
         }
         // Swarm calls it `<stack>_<service>`, in 63 characters at most.
-        let room = 62 - StackPlace::of(&self.ctx.release).name().len();
+        let room = 62 - StackPlace::of(self.ctx.release()).name().len();
         if let Some(long) = self.service_names.iter().find(|name| name.len() > room) {
             return Refusal::because(format!(
                 "The service name {long} is too long: this app's may have {room} characters."

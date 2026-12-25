@@ -99,10 +99,11 @@ impl Rule {
 }
 
 /// A rule broken once, with what broke it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(what), copy(rule), edit(rule), take(what))]
 pub(crate) struct Finding {
-    pub(crate) rule: Rule,
-    pub(crate) what: String,
+    rule: Rule,
+    what: String,
 }
 
 impl Finding {

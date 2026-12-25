@@ -1,5 +1,7 @@
 //! BIFF8, the records inside an `.xls`: shared strings, sheets and cells.
 
+mod sheets;
+
 use super::budget::Budget;
 use super::bytes::Le;
 use super::imported::{Grid, Imported};
@@ -34,8 +36,8 @@ impl<'a> Biff<'a> {
             current: 0,
             budget,
         };
-        for Record { id, data } in &records {
-            biff.record(*id, data)?;
+        for record in &records {
+            biff.record(record.id(), record.data())?;
         }
         Ok(biff.sheets())
     }
@@ -45,8 +47,9 @@ impl<'a> Biff<'a> {
         let mut names = Vec::new();
         let mut sst_raw: Vec<u8> = Vec::new();
         let mut in_sst = false;
-        for Record { id, data } in records {
-            match *id {
+        for record in records {
+            let data = record.data();
+            match record.id() {
                 0x003C if in_sst => sst_raw.extend_from_slice(data),
                 0x00FC => {
                     in_sst = true;
@@ -67,7 +70,7 @@ impl<'a> Biff<'a> {
     fn shared(sst_raw: &[u8]) -> Result<Vec<Value>, String> {
         let mut shared = Vec::new();
         if !sst_raw.is_empty() {
-            let total = Le(sst_raw).u32(0)? as usize;
+            let total = Le::new(sst_raw).u32(0)? as usize;
             let mut at = 4usize;
             for _ in 0..total.min(ExcelLimit::Rows.count()) {
                 let (text, used) = BiffText::read(sst_raw, at)?;
@@ -83,44 +86,59 @@ impl<'a> Biff<'a> {
 
     /// One record: a new sheet, or a cell of the current one.
     fn record(&mut self, id: u16, data: &[u8]) -> Result<(), String> {
-        if id == 0x0809 && Le(data).u16(2)? == 0x0010 {
+        if id == 0x0809 && Le::new(data).u16(2)? == 0x0010 {
             self.current = self.grids.len();
             self.grids.push(Grid::new());
             return Ok(());
         }
         match id {
             0x00FD => {
-                let (row, col) = (Le(data).u16(0)? as usize, Le(data).u16(2)? as usize);
-                let text = self.shared.get(Le(data).u32(6)? as usize);
+                let (row, col) = (
+                    Le::new(data).u16(0)? as usize,
+                    Le::new(data).u16(2)? as usize,
+                );
+                let text = self.shared.get(Le::new(data).u32(6)? as usize);
                 let value = text.map_or(Ok(Value::Null), |text| self.budget.copy_value(text))?;
                 self.put(row, col, value)?;
             }
             0x0203 => {
-                let (row, col) = (Le(data).u16(0)? as usize, Le(data).u16(2)? as usize);
-                self.put(row, col, Value::from(f64::from_bits(Le(data).u64(6)?)))?;
+                let (row, col) = (
+                    Le::new(data).u16(0)? as usize,
+                    Le::new(data).u16(2)? as usize,
+                );
+                self.put(row, col, Value::from(f64::from_bits(Le::new(data).u64(6)?)))?;
             }
             0x027E => {
-                let (row, col) = (Le(data).u16(0)? as usize, Le(data).u16(2)? as usize);
-                self.put(row, col, Rk::value(Le(data).u32(6)?))?;
+                let (row, col) = (
+                    Le::new(data).u16(0)? as usize,
+                    Le::new(data).u16(2)? as usize,
+                );
+                self.put(row, col, Rk::value(Le::new(data).u32(6)?))?;
             }
             0x00BD => {
-                let row = Le(data).u16(0)? as usize;
-                let first = Le(data).u16(2)? as usize;
-                let last = Le(data).u16(4)? as usize;
+                let row = Le::new(data).u16(0)? as usize;
+                let first = Le::new(data).u16(2)? as usize;
+                let last = Le::new(data).u16(4)? as usize;
                 for col in first..=last.min(first + ExcelLimit::Cols.count() - 1) {
-                    if let Ok(v) = Le(data).u32(6 + (col - first) * 6 + 2) {
+                    if let Ok(v) = Le::new(data).u32(6 + (col - first) * 6 + 2) {
                         self.put(row, col, Rk::value(v))?;
                     }
                 }
             }
             0x0204 => {
-                let (row, col) = (Le(data).u16(0)? as usize, Le(data).u16(2)? as usize);
+                let (row, col) = (
+                    Le::new(data).u16(0)? as usize,
+                    Le::new(data).u16(2)? as usize,
+                );
                 let (text, _) = BiffText::read(data, 6)?;
                 let value = Value::String(self.budget.copy(&text)?);
                 self.put(row, col, value)?;
             }
             0x0205 => {
-                let (row, col) = (Le(data).u16(0)? as usize, Le(data).u16(2)? as usize);
+                let (row, col) = (
+                    Le::new(data).u16(0)? as usize,
+                    Le::new(data).u16(2)? as usize,
+                );
                 let (byte, kind) = (
                     data.get(6).copied().unwrap_or(0),
                     data.get(7).copied().unwrap_or(0),
@@ -133,8 +151,11 @@ impl<'a> Biff<'a> {
                 self.put(row, col, value)?;
             }
             0x0006 => {
-                let (row, col) = (Le(data).u16(0)? as usize, Le(data).u16(2)? as usize);
-                let bits = Le(data).u64(6)?;
+                let (row, col) = (
+                    Le::new(data).u16(0)? as usize,
+                    Le::new(data).u16(2)? as usize,
+                );
+                let bits = Le::new(data).u64(6)?;
                 let cached = if bits & 0xFFFF_0000_0000_0000 == 0xFFFF_0000_0000_0000 {
                     Value::Null
                 } else {
@@ -161,23 +182,6 @@ impl<'a> Biff<'a> {
             .or_default()
             .insert(col, value);
         Ok(())
-    }
-
-    /// Each grid as a sheet: its first row the headers.
-    fn sheets(self) -> Vec<Imported> {
-        let Biff {
-            names, mut grids, ..
-        } = self;
-        grids.truncate(ExcelLimit::Sheets.count());
-        let mut out = Vec::new();
-        for (index, grid) in grids.into_iter().enumerate() {
-            let name = names
-                .get(index)
-                .cloned()
-                .unwrap_or_else(|| format!("Sheet {}", index + 1));
-            out.push(Imported::from_grid(name, grid));
-        }
-        out
     }
 }
 

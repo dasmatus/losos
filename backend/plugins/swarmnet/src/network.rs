@@ -6,11 +6,12 @@ use core::net::IpAddr;
 use serde_json::Value;
 
 /// An overlay network this daemon takes part in.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Network {
-    pub name: String,
+    name: String,
     /// The LAN addresses of the boxes on it, this one's too.
-    pub boxes: Vec<IpAddr>,
+    boxes: Vec<IpAddr>,
 }
 
 impl Network {

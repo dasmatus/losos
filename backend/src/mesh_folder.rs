@@ -58,11 +58,13 @@ impl MeshFolder {
             else {
                 continue;
             };
-            copies.push(MeshCopy {
-                box_name: box_name.to_string(),
-                text,
-                seal: self.read(&Self::path(box_name, Seal::path()))?,
-            });
+            copies.push(
+                MeshCopy::build()
+                    .box_name(box_name.to_string())
+                    .text(text)
+                    .seal(self.read(&Self::path(box_name, Seal::path()))?)
+                    .done(),
+            );
         }
         Ok(copies)
     }
@@ -71,12 +73,12 @@ impl MeshFolder {
     /// # Errors
     /// When hivemind refuses a write or does not answer.
     pub fn publish(&self, copy: &MeshCopy) -> anyhow::Result<()> {
-        let seal = copy.seal.as_deref().unwrap_or_default();
+        let seal = copy.seal().as_deref().unwrap_or_default();
         for (file, body) in [
-            (MirrorPath::Overrides.as_str(), copy.text.as_str()),
+            (MirrorPath::Overrides.as_str(), copy.text().as_str()),
             (Seal::path(), seal),
         ] {
-            self.write(&Self::path(&copy.box_name, file), body)?;
+            self.write(&Self::path(copy.box_name(), file), body)?;
         }
         Ok(())
     }
@@ -118,7 +120,7 @@ impl MeshFolder {
     /// One command on the control socket, and what hivemind answered.
     fn ask(&self, command: &str, words: &[&str]) -> anyhow::Result<Answer> {
         let mut stream = UnixStream::connect(&self.socket).map_err(|e| {
-            crate::config_repo::NotUp(format!("hivemind does not answer on its socket ({e})"))
+            crate::config_repo::NotUp::new(format!("hivemind does not answer on its socket ({e})"))
         })?;
         // A gather dials every paired box; each one waits at most a few seconds.
         stream.set_read_timeout(Some(Duration::from_secs(120)))?;

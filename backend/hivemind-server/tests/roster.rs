@@ -31,14 +31,14 @@ async fn peers_lists_each_paired_box_with_its_address_and_key() {
     let answer = home.ask("peers").await;
     let words: Vec<&str> = answer.split('\t').collect();
     assert_eq!(words.len(), 7, "{answer}");
-    assert_eq!((words[1], words[2]), ("a.local", a.url.as_str()));
-    assert_eq!((words[4], words[5]), ("b.local", b.url.as_str()));
+    assert_eq!((words[1], words[2]), ("a.local", a.url().as_str()));
+    assert_eq!((words[4], words[5]), ("b.local", b.url().as_str()));
     for key in [words[3], words[6]] {
         assert_eq!(key.len(), 64);
         assert!(key.bytes().all(|c| c.is_ascii_hexdigit()));
     }
     assert_ne!(words[3], words[6]);
-    let written = std::fs::read_dir(&home.objects).map_or(0, Iterator::count);
+    let written = std::fs::read_dir(home.objects()).map_or(0, Iterator::count);
     assert_eq!(written, 0, "listing and pairing write no objects");
 }
 
@@ -46,7 +46,7 @@ async fn peers_lists_each_paired_box_with_its_address_and_key() {
 async fn ask_sends_one_line_and_exits_by_the_answer() {
     let dir = tempfile::tempdir().expect("dir");
     let home = Running::start(dir.path(), "home.local").await;
-    let control = home.control.to_string_lossy().into_owned();
+    let control = home.control().to_string_lossy().into_owned();
     let run = move |words: Vec<String>| {
         let control = control.clone();
         tokio::task::spawn_blocking(move || {

@@ -23,11 +23,11 @@ impl Homeserver for Room {
             Some("m.room.name") => json!({ "name": "Kitchen" }),
             other => panic!("asked for {other:?}"),
         };
-        Ok(Reply {
-            status: 200,
-            headers: Vec::new(),
-            body,
-        })
+        Ok(Reply::build()
+            .status(200)
+            .headers(Vec::new())
+            .body(body)
+            .done())
     }
 }
 
@@ -50,10 +50,7 @@ impl Room {
 }
 
 fn sign(caller: &str, room: Option<&str>) -> Sign {
-    Sign {
-        caller_name: caller.into(),
-        room_name: room.map(str::to_owned),
-    }
+    Sign::new(caller.into(), room.map(str::to_owned))
 }
 
 #[test]

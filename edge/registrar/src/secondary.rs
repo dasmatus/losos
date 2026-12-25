@@ -37,6 +37,8 @@
 //! and the enrolment of a peer's boxes are in `server.rs`, beside the state
 //! they need.
 
+mod faults;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
@@ -44,7 +46,7 @@ use ring::hmac;
 use serde::{Deserialize, Serialize};
 
 use crate::identity::{from_hex, to_hex};
-use crate::relay::{dns_label, dns_name, MAX_RELAYED};
+use crate::relay::{dns_label, dns_name};
 
 /// Where a peer gateway is synced with.
 pub const SYNC_ROUTE: &str = "/cluster/secondary/sync";
@@ -64,106 +66,68 @@ const MAC_CONTEXT: &[u8] = b"losos-secondary-v1\n";
 /// gateway belongs to, its own name in it, the shared secret and the peers it
 /// was told about. Absent means the gateway is in no secondary cluster, and
 /// nothing is synced.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, take(name, member), build)]
 pub struct ClusterFile {
-    pub name: String,
+    name: String,
     /// This edge gateway's name in the cluster (its host name).
-    pub member: String,
-    pub secret: String,
+    member: String,
+    secret: String,
     /// Registrar URLs of the gateways this one was joined through. The
     /// founder's list is empty: it learns the others when they first sync.
     #[serde(default)]
-    pub peers: Vec<String>,
-}
-
-impl ClusterFile {
-    /// Why the file cannot be used, or `None`.
-    #[must_use]
-    pub fn fault(&self) -> Option<&'static str> {
-        if !dns_label(&self.name) {
-            Some("the cluster name is not a DNS label")
-        } else if !dns_label(&self.member) {
-            Some("the member name is not a DNS label")
-        } else if self.secret.len() < MIN_SECRET_LEN
-            || !self.secret.bytes().all(|b| b.is_ascii_hexdigit())
-        {
-            Some("the secret is not at least 32 hex characters")
-        } else if self.peers.iter().any(|p| !plain_url(p)) {
-            Some("a peer is not an http(s) URL")
-        } else {
-            None
-        }
-    }
+    peers: Vec<String>,
 }
 
 /// The secondary half of `serve`'s options (`--secondary-file`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(file, self_url, self_tunnel), copy(interval), build)]
 pub struct SecondaryOpts {
     /// Where the [`ClusterFile`] is. Re-read every pass, so writing or
     /// removing it needs no restart.
-    pub file: String,
+    file: String,
     /// This edge gateway's registrar URL as its peers and boxes reach it
     /// (`losos.edgeGateway.lan.url`).
-    pub self_url: String,
+    self_url: String,
     /// Where this edge gateway's tunnel listens (`losos.edgeGateway.lan.tunnelEndpoint`).
-    pub self_tunnel: String,
+    self_tunnel: String,
     /// How often peers are synced. Well under the heartbeat TTL.
-    pub interval: Duration,
+    interval: Duration,
 }
 
 /// One box in a [`SyncMsg`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(id, hostname, token), build)]
 pub struct SyncBox {
-    pub id: String,
-    pub hostname: String,
+    id: String,
+    hostname: String,
     /// The token the box enrolled with. Empty for a box the sender knows
     /// from its operator's whitelist rather than from enrolment: that row is
     /// the sender's operator's, not the cluster's.
     #[serde(default)]
-    pub token: String,
+    token: String,
     /// Seconds since the sender last heard the box, when it is live there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub seen_ago_secs: Option<u64>,
+    seen_ago_secs: Option<u64>,
 }
 
 /// What gateways of one cluster tell each other every pass.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(member, boxes, peers), build)]
 pub struct SyncMsg {
-    pub cluster: String,
-    pub member: String,
+    cluster: String,
+    member: String,
     /// The sender's registrar URL.
-    pub url: String,
+    url: String,
     /// The sender's tunnel endpoint, `host:port`.
-    pub tunnel: String,
+    tunnel: String,
     /// The sender's clock, Unix seconds.
-    pub at: u64,
-    pub boxes: Vec<SyncBox>,
+    at: u64,
+    boxes: Vec<SyncBox>,
     /// Every peer URL the sender knows, so a gateway joined through one
     /// peer meets the rest.
     #[serde(default)]
-    pub peers: Vec<String>,
-}
-
-impl SyncMsg {
-    /// Why a received message is not taken, or `None`.
-    #[must_use]
-    pub fn fault(&self, own: &ClusterFile, now: u64) -> Option<&'static str> {
-        if self.cluster != own.name {
-            Some("it is for another cluster")
-        } else if self.member == own.member {
-            Some("it carries this edge gateway's own name")
-        } else if !dns_label(&self.member) {
-            Some("the member name is not a DNS label")
-        } else if !plain_url(&self.url) {
-            Some("the sender's URL is not an http(s) URL")
-        } else if !fresh(self.at, now) {
-            Some("its clock is more than five minutes from this edge gateway's")
-        } else if self.boxes.len() > MAX_RELAYED {
-            Some("it lists more boxes than a gateway serves")
-        } else {
-            None
-        }
-    }
+    peers: Vec<String>,
 }
 
 /// The tier of one connection. Which one a link is follows from the two
@@ -203,39 +167,47 @@ impl Role {
 
 /// What a box (or a person with curl) reads from `GET /cluster/secondary`.
 /// No secret, no token.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(official_cluster, officials),
+    set(cluster, member),
+    edit(gateways),
+    with(role, tier, main, official_cluster, officials),
+    take(officials)
+)]
 pub struct Info {
     /// What this edge is to a box, and so which tier the box's link is.
-    pub role: Role,
+    role: Role,
     /// The tier of the box links this edge serves (`role.box_tier()`), given
     /// so a reader need not know the rule.
-    pub tier: Option<Tier>,
+    tier: Option<Tier>,
     /// The cluster this edge gateway belongs to; `None` when it is in none.
-    pub cluster: Option<String>,
+    cluster: Option<String>,
     /// This edge gateway's name in it.
-    pub member: Option<String>,
+    member: Option<String>,
     /// The gateways of the cluster that are answering, this one first.
-    pub gateways: Vec<GatewayView>,
+    gateways: Vec<GatewayView>,
     /// Whether this edge gateway relays to a hub, i.e. holds a primary link into
     /// the main cluster.
-    pub main: bool,
+    main: bool,
     /// The official cluster an official edge sits in (`crate::official`).
     #[serde(
         default,
         rename = "officialCluster",
         skip_serializing_if = "Option::is_none"
     )]
-    pub official_cluster: Option<String>,
+    official_cluster: Option<String>,
     /// The official edges it lists, its own cluster's and the others'.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub officials: Vec<crate::official::OfficialPeer>,
+    officials: Vec<crate::official::OfficialPeer>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(member, url), build)]
 pub struct GatewayView {
-    pub member: String,
-    pub url: String,
-    pub tunnel: String,
+    member: String,
+    url: String,
+    tunnel: String,
 }
 
 /// `http://` or `https://`, a host, nothing else a client would read as
@@ -432,158 +404,4 @@ pub fn holder_is_mine(mine: (Instant, &str), theirs: (Instant, &str)) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const SECRET: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-
-    fn file(member: &str, peers: &[&str]) -> ClusterFile {
-        ClusterFile {
-            name: "office".into(),
-            member: member.into(),
-            secret: SECRET.into(),
-            peers: peers.iter().map(|p| (*p).to_string()).collect(),
-        }
-    }
-
-    fn msg(member: &str, url: &str, boxes: Vec<SyncBox>, at: u64) -> SyncMsg {
-        SyncMsg {
-            cluster: "office".into(),
-            member: member.into(),
-            url: url.into(),
-            tunnel: format!("{member}.local:2333"),
-            at,
-            boxes,
-            peers: vec![],
-        }
-    }
-
-    fn seen(id: &str, ago: u64) -> SyncBox {
-        SyncBox {
-            id: id.into(),
-            hostname: format!("{id}.acme.losos.cfd"),
-            token: "t".repeat(40),
-            seen_ago_secs: Some(ago),
-        }
-    }
-
-    #[test]
-    fn the_file_must_name_a_cluster_a_member_and_a_real_secret() {
-        assert_eq!(file("gw-a", &["http://gw-b.local:8443"]).fault(), None);
-        let mut f = file("gw-a", &[]);
-        f.secret = "short".into();
-        assert!(f.fault().unwrap().contains("secret"));
-        let mut f = file("gw-a", &[]);
-        f.name = "Office Two".into();
-        assert!(f.fault().unwrap().contains("cluster name"));
-        assert!(file("gw-a", &["javascript:alert(1)"])
-            .fault()
-            .unwrap()
-            .contains("peer"));
-    }
-
-    #[test]
-    fn a_message_is_taken_only_with_the_secret_and_a_close_clock() {
-        let body = br#"{"cluster":"office"}"#;
-        let m = mac(SECRET, body);
-        assert!(verify_mac(SECRET, body, &m));
-        assert!(!verify_mac(SECRET, br#"{"cluster":"other"}"#, &m));
-        assert!(!verify_mac(&"f".repeat(64), body, &m));
-        assert!(!verify_mac(SECRET, body, "not hex"));
-
-        let own = file("gw-a", &[]);
-        let now = 1_000_000;
-        assert_eq!(
-            msg("gw-b", "http://gw-b.local:8443", vec![], now).fault(&own, now),
-            None
-        );
-        assert!(msg("gw-b", "http://gw-b.local:8443", vec![], now - 301)
-            .fault(&own, now)
-            .unwrap()
-            .contains("clock"));
-        assert!(msg("gw-a", "http://gw-a.local:8443", vec![], now)
-            .fault(&own, now)
-            .unwrap()
-            .contains("own name"));
-        let mut other = msg("gw-b", "http://gw-b.local:8443", vec![], now);
-        other.cluster = "lab".into();
-        assert!(other.fault(&own, now).unwrap().contains("another cluster"));
-    }
-
-    #[test]
-    fn the_gateway_that_heard_a_box_last_relays_it() {
-        let peers = Peers::default();
-        let now = Instant::now();
-        // gw-b heard box1 2 s ago and box2 60 s ago.
-        peers.record(
-            &msg(
-                "gw-b",
-                "http://gw-b.local:8443",
-                vec![seen("box1", 2), seen("box2", 60)],
-                0,
-            ),
-            "http://gw-a.local:8443",
-            now,
-        );
-        let ten_ago = now.checked_sub(Duration::from_secs(10)).unwrap();
-        // gw-a heard both 10 s ago: box2 is gw-a's, box1 is gw-b's.
-        assert!(!peers.holds("gw-a", "box1", ten_ago));
-        assert!(peers.holds("gw-a", "box2", ten_ago));
-        // A box no peer has heard is held by whoever has it.
-        assert!(peers.holds("gw-a", "box3", ten_ago));
-        // A tie goes to the lower name, from either side.
-        assert!(holder_is_mine((now, "gw-a"), (now, "gw-b")));
-        assert!(!holder_is_mine((now, "gw-b"), (now, "gw-a")));
-    }
-
-    #[test]
-    fn peers_are_learned_from_messages_and_never_include_this_gateway() {
-        let peers = Peers::default();
-        let own = file("gw-b", &["http://gw-a.local:8443"]);
-        let self_url = "http://gw-b.local:8443";
-        assert_eq!(peers.urls(&own, self_url), ["http://gw-a.local:8443"]);
-        let mut m = msg("gw-a", "http://gw-a.local:8443", vec![], 0);
-        m.peers = vec![
-            "http://gw-c.local:8443".into(),
-            self_url.into(),
-            "file:///etc/passwd".into(),
-        ];
-        peers.record(&m, self_url, Instant::now());
-        assert_eq!(
-            peers.urls(&own, self_url),
-            ["http://gw-a.local:8443", "http://gw-c.local:8443"]
-        );
-        assert_eq!(peers.members(), ["gw-a"]);
-        let alive = peers.alive(Duration::from_secs(30), Instant::now());
-        assert_eq!(alive.len(), 1);
-        assert_eq!(alive[0].tunnel, "gw-a.local:2333");
-        // Another cluster's file starts the table over.
-        let mut moved = own.clone();
-        moved.name = "lab".into();
-        assert_eq!(peers.urls(&moved, self_url), ["http://gw-a.local:8443"]);
-        assert_eq!(peers.members(), [] as [std::string::String; 0]);
-    }
-
-    #[test]
-    fn only_a_box_with_a_name_and_a_token_is_enrolled_from_a_peer() {
-        assert!(enrollable(&seen("box1", 1)));
-        let mut b = seen("box1", 1);
-        b.token = String::new();
-        assert!(!enrollable(&b));
-        let mut b = seen("Box.One", 1);
-        b.token = "x".repeat(40);
-        assert!(!enrollable(&b));
-    }
-
-    #[test]
-    fn the_tier_follows_from_the_two_ends() {
-        assert_eq!(Role::Gateway.box_tier(), Tier::Secondary);
-        assert_eq!(Role::Hub.box_tier(), Tier::Tertiary);
-        assert_eq!(
-            serde_json::to_string(&Tier::Primary).unwrap(),
-            "\"primary\""
-        );
-        let info: Info = serde_json::from_str(r#"{"role":"gateway","tier":"secondary","cluster":null,"member":null,"gateways":[],"main":false}"#).unwrap();
-        assert_eq!(info.role, Role::Gateway);
-    }
-}
+mod tests;

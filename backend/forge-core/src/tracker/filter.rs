@@ -16,48 +16,51 @@ mod when;
 pub use query::FilterQuery;
 
 /// Every field narrows the list; one left out does not. Lists are any of.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, losos_fields::Fields)]
+#[fields(get(project, limit))]
 #[serde(rename_all = "camelCase", default)]
 pub struct Filter {
     /// Project keys.
-    pub project: Vec<String>,
+    project: Vec<String>,
     /// Categories: `backlog`, `unstarted`, `started`, `done`, `canceled`;
     /// `active` is the first three.
-    pub category: Vec<String>,
+    category: Vec<String>,
     /// State ids.
-    pub state: Vec<i64>,
+    state: Vec<i64>,
     /// Logins; `me`, and `none` for nobody.
-    pub assignee: Vec<String>,
-    pub creator: Vec<String>,
+    assignee: Vec<String>,
+    creator: Vec<String>,
     /// 0 to 4.
-    pub priority: Vec<i64>,
+    priority: Vec<i64>,
     /// Label names, any of them.
-    pub label: Vec<String>,
+    label: Vec<String>,
     /// Cycle ids; `current`, and `none` for no cycle.
-    pub cycle: Vec<String>,
+    cycle: Vec<String>,
     /// A parent's key: its sub-issues. `none`: issues with no parent.
-    pub parent: Option<String>,
+    parent: Option<String>,
     /// `overdue`, `week` (due in the next seven days) or `any`.
-    pub due: Option<String>,
+    due: Option<String>,
     /// Words in the title or description, or a key.
     #[serde(rename = "q")]
-    pub words: Option<String>,
+    words: Option<String>,
     /// `manual` (the default), `priority`, `updated`, `created`, `due`.
-    pub sort: Option<String>,
+    sort: Option<String>,
     /// Issue keys: these issues only (the sidebar's pins).
-    pub key: Vec<String>,
+    key: Vec<String>,
     /// At most this many, after sorting.
-    pub limit: Option<usize>,
+    limit: Option<usize>,
 }
 
 /// What a filter is matched against beside the issue.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Context<'a> {
     /// The caller's login, for `me`.
-    pub me: Option<&'a str>,
+    me: Option<&'a str>,
     /// Today, `YYYY-MM-DD`.
-    pub today: &'a str,
+    today: &'a str,
     /// Every cycle of the projects in the list.
-    pub cycles: &'a [Cycle],
+    cycles: &'a [Cycle],
 }
 
 impl Filter {
@@ -67,11 +70,16 @@ impl Filter {
         if !self.project.is_empty() && !self.project.iter().any(|k| k == project_key) {
             return false;
         }
-        if !self.key.is_empty() && !self.key.iter().any(|k| k.eq_ignore_ascii_case(&ticket.key)) {
+        if !self.key.is_empty()
+            && !self
+                .key
+                .iter()
+                .any(|k| k.eq_ignore_ascii_case(ticket.key()))
+        {
             return false;
         }
         if !self.category.is_empty() {
-            let c = ticket.state.category;
+            let c = ticket.state().category();
             let hit = self.category.iter().any(|want| match want.as_str() {
                 "active" => !c.closed(),
                 "open" => !c.closed() && c != Category::Backlog,
@@ -81,7 +89,7 @@ impl Filter {
                 return false;
             }
         }
-        if !self.state.is_empty() && !self.state.contains(&ticket.state.id) {
+        if !self.state.is_empty() && !self.state.contains(&ticket.state().id()) {
             return false;
         }
         let person = |want: &[String], who: Option<&str>| {
@@ -92,20 +100,22 @@ impl Filter {
                     login => who.is_some_and(|x| x.eq_ignore_ascii_case(login)),
                 })
         };
-        if !person(&self.assignee, ticket.assignee.as_deref()) {
+        if !person(&self.assignee, ticket.assignee().as_deref()) {
             return false;
         }
-        if !person(&self.creator, Some(ticket.creator.as_str())) {
+        if !person(&self.creator, Some(ticket.creator().as_str())) {
             return false;
         }
-        if !self.priority.is_empty() && !self.priority.contains(&ticket.priority) {
+        if !self.priority.is_empty() && !self.priority.contains(&ticket.priority()) {
             return false;
         }
         if !self.label.is_empty()
-            && !self
-                .label
-                .iter()
-                .any(|l| ticket.labels.iter().any(|x| x.name.eq_ignore_ascii_case(l)))
+            && !self.label.iter().any(|l| {
+                ticket
+                    .labels()
+                    .iter()
+                    .any(|x| x.name().eq_ignore_ascii_case(l))
+            })
         {
             return false;
         }

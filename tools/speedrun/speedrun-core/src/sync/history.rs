@@ -17,7 +17,7 @@ pub trait History: Store + Sized {
             if !seen.insert(id) {
                 continue;
             }
-            stack.extend(self.commit_of(&id)?.parents);
+            stack.extend(self.commit_of(&id)?.parents());
         }
         Ok(seen)
     }
@@ -37,7 +37,7 @@ pub trait History: Store + Sized {
                 return Ok(true);
             }
             if seen.insert(id) {
-                for p in self.commit_of(&id)?.parents.iter().rev() {
+                for p in self.commit_of(&id)?.parents().iter().rev() {
                     stack.push(*p);
                 }
             }
@@ -62,7 +62,7 @@ pub trait History: Store + Sized {
             if a_ancestors.contains(&id) {
                 return Ok(Some(id));
             }
-            queue.extend(self.commit_of(&id)?.parents);
+            queue.extend(self.commit_of(&id)?.parents());
         }
         Ok(None)
     }

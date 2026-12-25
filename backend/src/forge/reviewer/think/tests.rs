@@ -42,15 +42,15 @@ EOF
     }
 
     fn config_thinking(&self, thinking: bool) -> Ollama {
-        Ollama {
-            config: Config {
-                url: "http://127.0.0.1:11434".into(),
-                model: "qwen3.5:0.8b".into(),
-                context: 12288,
-                curl: self.dir.path().join("curl").to_string_lossy().into_owned(),
-                thinking,
-            },
-        }
+        Ollama::new(
+            Config::build()
+                .url("http://127.0.0.1:11434".into())
+                .model("qwen3.5:0.8b".into())
+                .context(12288)
+                .curl(self.dir.path().join("curl").to_string_lossy().into_owned())
+                .thinking(thinking)
+                .done(),
+        )
     }
 
     fn body(&self, index: usize) -> serde_json::Value {

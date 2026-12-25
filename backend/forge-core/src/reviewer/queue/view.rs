@@ -5,15 +5,16 @@ use serde_json::{json, Value};
 use super::{Job, JobState};
 
 /// The latest review of a pull request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct PullReview<'a> {
     /// The repository asked for reviews.
-    pub enabled: bool,
+    enabled: bool,
     /// The box has a code model and LosOS Reviewer is on.
-    pub available: bool,
-    pub job: Option<&'a Job>,
+    available: bool,
+    job: Option<&'a Job>,
     /// How many reviews wait before this one.
-    pub ahead: i64,
+    ahead: i64,
 }
 
 impl PullReview<'_> {
@@ -23,7 +24,7 @@ impl PullReview<'_> {
             (_, _, false) => "unavailable",
             (None, false, _) => "off",
             (None, true, _) => "idle",
-            (Some(job), _, _) => match job.state {
+            (Some(job), _, _) => match job.state() {
                 JobState::Queued => "queued",
                 JobState::Reviewing => "reviewing",
                 JobState::Done => "done",
@@ -41,16 +42,16 @@ impl PullReview<'_> {
             "enabled": self.enabled,
             "available": self.available,
             "state": self.state(),
-            "reason": job.map(|j| j.reason),
-            "head": job.map(|j| j.head.clone()),
-            "filesDone": job.map_or(0, |j| j.files_done),
-            "filesTotal": job.map_or(0, |j| j.files_total),
-            "comments": job.map_or(0, |j| j.comments),
+            "reason": job.map(Job::reason),
+            "head": job.map(|j| j.head().clone()),
+            "filesDone": job.map_or(0, Job::files_done),
+            "filesTotal": job.map_or(0, Job::files_total),
+            "comments": job.map_or(0, Job::comments),
             "ahead": self.ahead,
-            "reviewId": job.and_then(|j| j.review_id),
-            "error": job.and_then(|j| j.error.clone()),
-            "started": job.and_then(|j| j.started.clone()),
-            "finished": job.and_then(|j| j.finished.clone()),
+            "reviewId": job.and_then(Job::review_id),
+            "error": job.and_then(|j| j.error().clone()),
+            "started": job.and_then(|j| j.started().clone()),
+            "finished": job.and_then(|j| j.finished().clone()),
         })
     }
 }

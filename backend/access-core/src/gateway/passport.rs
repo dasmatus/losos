@@ -24,12 +24,15 @@ pub enum PassportError {
 }
 
 /// The person behind a passport, as their key names them.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, losos_fields::Fields,
+)]
+#[fields(get, new)]
 pub struct Owner {
     /// Upper-case hex, no spaces.
-    pub fingerprint: String,
+    fingerprint: String,
     /// The primary user id, `Name <email>` as the owner wrote it.
-    pub user_id: String,
+    user_id: String,
 }
 
 #[cfg(test)]

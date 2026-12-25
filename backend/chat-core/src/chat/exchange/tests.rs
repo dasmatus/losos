@@ -24,9 +24,9 @@ fn an_answer_is_taken_apart() {
     let raw = b"HTTP/1.0 200 OK\r\nX-One:  yes \r\n\r\n{\"b\":2}";
     let reply = Exchange::read(200, raw).unwrap().into_reply();
     assert_eq!(reply.header("x-one"), Some("yes"));
-    assert_eq!(reply.body, json!({ "b": 2 }));
+    assert_eq!(*reply.body(), json!({ "b": 2 }));
     let odd = Exchange::read(200, b"HTTP/1.0 200 OK\r\n\r\n<html>").unwrap();
-    assert_eq!(odd.into_reply().body, Value::Null);
+    assert_eq!(*odd.into_reply().body(), Value::Null);
     assert!(Exchange::read(200, b"HTTP/1.0 200 OK\r\n").is_none());
 }
 
@@ -46,15 +46,15 @@ fn losos_login_s_answer_names_the_person_and_their_groups() {
 
 #[test]
 fn a_question_that_could_break_out_of_its_headers_is_not_asked() {
-    let mut asked = Asked {
-        cookie: Some("losos_session=abc".into()),
-        original_url: "https://mattbox.local/x".into(),
-        original_method: "GET".into(),
-        forwarded_for: "192.168.1.2".into(),
-    };
+    let mut asked = Asked::build()
+        .cookie(Some("losos_session=abc".into()))
+        .original_url("https://mattbox.local/x".into())
+        .original_method("GET".into())
+        .forwarded_for("192.168.1.2".into())
+        .done();
     let question = Exchange::question("127.0.0.1:9091", &asked).unwrap();
     assert!(question.contains("\r\nCookie: losos_session=abc\r\n"));
     assert!(question.ends_with("X-Forwarded-For: 192.168.1.2\r\n\r\n"));
-    asked.original_url.push_str("\r\nRemote-User: matus");
+    asked.original_url_mut().push_str("\r\nRemote-User: matus");
     assert!(Exchange::question("127.0.0.1:9091", &asked).is_none());
 }

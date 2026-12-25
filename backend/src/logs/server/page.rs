@@ -25,7 +25,7 @@ impl LogPage {
             let login = asked.up() && reader.gate().identity();
             return Self::html(StatusCode::UNAUTHORIZED, screen.sign_in(login, false));
         }
-        if !asked.me().admin {
+        if !asked.me().admin() {
             let denied = screen.denied(&asked, reader.office);
             return Self::html(StatusCode::FORBIDDEN, denied);
         }
@@ -45,7 +45,7 @@ impl LogPage {
         // lososd's word, when it gives one, on whether they are an administrator.
         let wordless = Messages::from_pairs(Locale::En, &[]);
         let asked = Self::ask(&reader, &req, &caller, &wordless).await;
-        if !asked.me().admin {
+        if !asked.me().admin() {
             return Reader::no_store(HttpResponse::Forbidden()).body("administrators only\n");
         }
         Files::unchecked(&reader, &req).await

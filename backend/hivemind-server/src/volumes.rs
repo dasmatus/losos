@@ -71,7 +71,7 @@ impl Service {
             return;
         };
         while let Some(asked) = Wait::Quiet.within(session.recv_bytes()).await {
-            let peer = session.peer.clone();
+            let peer = session.peer().clone();
             let Ok(answer) = self.volume_answer(peer, &asked).await else {
                 return;
             };
@@ -84,12 +84,12 @@ impl Service {
     /// The answer to one encoded request from the box `peer`.
     async fn volume_answer(&self, caller: String, asked: &[u8]) -> anyhow::Result<Vec<u8>> {
         let asked = Message::<Request>::decode(asked)?;
-        if asked.head == Request::About {
+        if *asked.head() == Request::About {
             let about = self.about().await?;
             return Message::from(Reply::About(about)).encode();
         }
-        let Some(copies) = self.shelf.clone() else {
-            let none = match asked.head {
+        let Some(copies) = self.shelf().clone() else {
+            let none = match asked.head() {
                 Request::Find { .. } => Reply::Found { state: None },
                 Request::List => Reply::Volumes { records: vec![] },
                 _ => Reply::Refused {
@@ -102,16 +102,21 @@ impl Service {
     }
 
     async fn about(&self) -> anyhow::Result<About> {
-        let peers = self.index.peers().await;
+        let peers = self.index().peers().await;
         let peers = peers.map_err(|_| anyhow::anyhow!("the index does not answer"))?;
-        let copies = self.shelf.as_deref();
-        Ok(About {
-            name: self.name.clone(),
-            peers: peers.into_iter().map(|peer| peer.name).collect(),
-            shares: self.standby && copies.is_some(),
-            free: copies.map_or(0, Shelf::free),
-            used: copies.map_or(0, Shelf::used),
-        })
+        let copies = self.shelf().as_deref();
+        Ok(About::build()
+            .name(self.name().clone())
+            .peers(
+                peers
+                    .into_iter()
+                    .map(super::peers::Peer::into_name)
+                    .collect(),
+            )
+            .shares(self.standby() && copies.is_some())
+            .free(copies.map_or(0, Shelf::free))
+            .used(copies.map_or(0, Shelf::used))
+            .done())
     }
 
     /// Answer the volume service on `listener` until the process ends.
@@ -134,7 +139,7 @@ impl Service {
         loop {
             let asked = Framed::take(&mut stream).await.ok()?;
             let answer = if to.is_empty() {
-                self.volume_answer(self.name.clone(), &asked).await
+                self.volume_answer(self.name().clone(), &asked).await
             } else {
                 Box::pin(self.ask_volumes(&mut link, &to, &asked))
                     .await

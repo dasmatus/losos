@@ -50,13 +50,13 @@ impl Act {
         // A child's report is hidden without opening where the app can hide
         // it, and otherwise only closed once it has gone to the police; it is
         // never dismissed, and held mail of that kind is never let go.
-        let child = report.reason == Reason::Child;
-        let why = match (report.state, self) {
-            (State::Hidden, Act::Release) if report.app == App::Mail && !child => return Ok(()),
+        let child = report.reason() == Reason::Child;
+        let why = match (report.state(), self) {
+            (State::Hidden, Act::Release) if report.app() == App::Mail && !child => return Ok(()),
             (_, Act::Release) => "only held mail can be let go",
-            (State::Open, Act::Hide) if report.app.can_hide() => return Ok(()),
+            (State::Open, Act::Hide) if report.app().can_hide() => return Ok(()),
             (State::Open, Act::Hide) => "this app cannot hide things from here yet",
-            (State::Open, Act::Resolve) if child && report.app.can_hide() => {
+            (State::Open, Act::Resolve) if child && report.app().can_hide() => {
                 "hide it without opening it"
             }
             (State::Open, Act::Dismiss) if child => {

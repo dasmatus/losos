@@ -29,7 +29,7 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
 }
 
 fn dir_of(state: &State, repo: &Repo) -> PathBuf {
-    state.config.repo_path(&repo.owner, &repo.name)
+    state.config().repo_path(repo.owner(), repo.name())
 }
 
 #[derive(Deserialize)]
@@ -41,11 +41,11 @@ struct RefQuery {
 
 /// The commit a `ref` query names, or `None` for an empty repository.
 fn commit_for(state: &State, repo: &Repo, rev: Option<&str>) -> Result<Option<String>, Fail> {
-    let rev = rev.unwrap_or(&repo.default_branch);
+    let rev = rev.unwrap_or(repo.default_branch());
     if !RefName::is_askable(rev) {
         return Err(Fail::not_found("branch"));
     }
-    Ok(state.git.commit_of(&dir_of(state, repo), rev)?)
+    Ok(state.git().commit_of(&dir_of(state, repo), rev)?)
 }
 
 fn readable(req: &HttpRequest, state: &State, owner: &str, name: &str) -> Result<Repo, Fail> {
@@ -64,27 +64,29 @@ async fn branches(
     let repo = readable(&req, &state, &path.0, &path.1)?;
     let dir = dir_of(&state, &repo);
     let mut found = Vec::new();
-    for r in state.git.refs(&dir)? {
-        if r.name.starts_with("refs/heads/") {
-            let last = state.git.log(&dir, None, &r.sha, 1)?.into_iter().next();
+    for r in state.git().refs(&dir)? {
+        if r.name().starts_with("refs/heads/") {
+            let last = state.git().log(&dir, None, r.sha(), 1)?.into_iter().next();
             found.push((r, last));
         }
     }
     let rows = found.iter().filter_map(|(r, last)| {
-        let name = r.name.strip_prefix("refs/heads/")?;
-        Some(BranchRow {
-            name,
-            default: name == repo.default_branch,
-            sha: &r.sha,
-            last: last.as_ref().map(CommitRow::from),
-        })
+        let name = r.name().strip_prefix("refs/heads/")?;
+        Some(
+            BranchRow::build()
+                .name(name)
+                .default(name == *repo.default_branch())
+                .sha(r.sha())
+                .last(last.as_ref().map(CommitRow::from))
+                .done(),
+        )
     });
     Ok(HttpResponse::Ok().json(BranchRow::listed(rows.collect())))
 }
 
 fn entry_at(state: &State, repo: &Repo, commit: &str, path: &str) -> Result<Value, Fail> {
     let dir = dir_of(state, repo);
-    let entries = state.git.ls_tree(&dir, commit, path)?;
+    let entries = state.git().ls_tree(&dir, commit, path)?;
     let rows: Vec<TreeRow<'_>> = entries.iter().map(TreeRow::from).collect();
     if !TreeRow::is_file_at(&rows, path) {
         if rows.is_empty() && !path.is_empty() {
@@ -92,7 +94,9 @@ fn entry_at(state: &State, repo: &Repo, commit: &str, path: &str) -> Result<Valu
         }
         return Ok(TreeRow::folder(&rows, Some(commit), path));
     }
-    let (bytes, size) = state.git.blob(&dir, rows[0].oid, TreeRow::most_shown())?;
+    let (bytes, size) = state
+        .git()
+        .blob(&dir, rows[0].oid(), TreeRow::most_shown())?;
     Ok(rows[0].file(commit, &bytes, size))
 }
 
@@ -133,12 +137,12 @@ async fn readme(
     let commit = commit_for(&state, &repo, query.rev.as_deref())?
         .ok_or_else(|| Fail::not_found("README"))?;
     let dir = dir_of(&state, &repo);
-    let entries = state.git.ls_tree(&dir, &commit, "")?;
+    let entries = state.git().ls_tree(&dir, &commit, "")?;
     let pick = entries
         .iter()
-        .find(|e| e.kind == "blob" && RepoPath::is_readme(&e.name))
+        .find(|e| e.kind() == "blob" && RepoPath::is_readme(e.name()))
         .ok_or_else(|| Fail::not_found("README"))?;
-    Ok(HttpResponse::Ok().json(entry_at(&state, &repo, &commit, &pick.path)?))
+    Ok(HttpResponse::Ok().json(entry_at(&state, &repo, &commit, pick.path())?))
 }
 
 #[derive(Deserialize)]
@@ -159,7 +163,7 @@ async fn commits(
         return Ok(HttpResponse::Ok().json(Vec::<Value>::new()));
     };
     let list: Vec<Value> = state
-        .git
+        .git()
         .log(
             &dir_of(&state, &repo),
             None,

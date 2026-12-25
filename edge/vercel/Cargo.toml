@@ -13,6 +13,7 @@ description = "losos edge registrar as a Vercel Function: the master-proxy contr
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../../backend/fields" }
 losos-registrar = { path = "../registrar" }
 # `axum` turns on `vercel_runtime::axum::VercelLayer`, which drives an axum
 # router from Vercel's function bridge; the runtime itself speaks HTTP/1 to

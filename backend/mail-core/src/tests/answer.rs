@@ -25,11 +25,11 @@ impl Answer {
     }
 
     pub(super) fn ok(body: &Value) -> Response {
-        Response {
-            status: 200,
-            content_type: "application/json".into(),
-            body: serde_json::to_vec(body).unwrap(),
-        }
+        Response::build()
+            .status(200)
+            .content_type("application/json".into())
+            .body(serde_json::to_vec(body).unwrap())
+            .done()
     }
 }
 
@@ -54,12 +54,12 @@ impl Script {
 
     pub(super) fn paths(&self) -> Vec<String> {
         let asked = self.asked.lock().unwrap();
-        asked.iter().map(|req| req.path.clone()).collect()
+        asked.iter().map(|req| req.path().clone()).collect()
     }
 
     pub(super) fn body(&self, at: usize) -> String {
         let asked = self.asked.lock().unwrap();
-        String::from_utf8(asked[at].body.clone().unwrap()).unwrap()
+        String::from_utf8(asked[at].body().clone().unwrap()).unwrap()
     }
 
     pub(super) fn calls(&self, at: usize) -> Value {

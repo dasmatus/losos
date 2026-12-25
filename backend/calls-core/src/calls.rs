@@ -78,9 +78,9 @@ impl<Now: Moment> Calls<Now> {
         if let Some((going, call)) = self
             .held
             .iter_mut()
-            .find(|(_, call)| call.room == room && call.emptied.is_none())
+            .find(|(_, call)| *call.room() == room && call.emptied().is_none())
         {
-            call.invited = invited;
+            call.set_invited(invited);
             return Ok((going.clone(), false));
         }
         if self.held.len() >= Limits::calls() {
@@ -88,17 +88,17 @@ impl<Now: Moment> Calls<Now> {
         }
         self.held.insert(
             id.clone(),
-            Call {
-                room: room.to_owned(),
-                creator,
-                invited,
-                video,
-                created: now,
-                emptied: None,
-                members: BTreeMap::new(),
-                live: None,
-                invites: BTreeMap::new(),
-            },
+            Call::build()
+                .room(room.to_owned())
+                .creator(creator)
+                .invited(invited)
+                .video(video)
+                .created(now)
+                .emptied(None)
+                .members(BTreeMap::new())
+                .live(None)
+                .invites(BTreeMap::new())
+                .done(),
         );
         Ok((id, true))
     }
@@ -119,21 +119,21 @@ impl<Now: Moment> Calls<Now> {
             return Err(Refusal::BadDevice);
         }
         let call = self.held.get_mut(id).ok_or(Refusal::NoSuchCall)?;
-        if !call.invited.contains(&user) {
+        if !call.invited().contains(&user) {
             return Err(Refusal::NotInvited);
         }
-        if call.members.len() >= Limits::members() {
+        if call.members().len() >= Limits::members() {
             return Err(Refusal::Full);
         }
-        call.emptied = None;
-        call.members.insert(
+        call.set_emptied(None);
+        call.members_mut().insert(
             pid,
-            Member {
-                user,
-                device: device.to_owned(),
-                guest: None,
-                agent: false,
-            },
+            Member::build()
+                .user(user)
+                .device(device.to_owned())
+                .guest(None)
+                .agent(false)
+                .done(),
         );
         Ok(call)
     }
@@ -141,8 +141,8 @@ impl<Now: Moment> Calls<Now> {
     /// Mark `pid`, just admitted, as an agent of the person it speaks as.
     pub fn mark_agent(&mut self, id: &CallId, pid: ParticipantId) {
         let call = self.held.get_mut(id);
-        if let Some(member) = call.and_then(|call| call.members.get_mut(&pid)) {
-            member.agent = true;
+        if let Some(member) = call.and_then(|call| call.members_mut().get_mut(&pid)) {
+            member.set_agent(true);
         }
     }
 
@@ -157,13 +157,13 @@ impl<Now: Moment> Calls<Now> {
         let (id, call) = self
             .held
             .iter_mut()
-            .find(|(_, call)| call.members.contains_key(&pid))?;
-        call.members.remove(&pid);
-        if call.live == Some(pid) {
-            call.live = None;
+            .find(|(_, call)| call.members().contains_key(&pid))?;
+        call.members_mut().remove(&pid);
+        if *call.live() == Some(pid) {
+            call.set_live(None);
         }
-        if call.members.is_empty() {
-            call.emptied = Some(now);
+        if call.members().is_empty() {
+            call.set_emptied(Some(now));
         }
         Some(id.clone())
     }

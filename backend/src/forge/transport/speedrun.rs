@@ -45,13 +45,13 @@ impl SpeedrunCalls {
             .arg("--git-dir")
             .arg(dir)
             .env("RUST_LOG", "error")
-            .env("PATH", Stores(&state.config).tool_path());
+            .env("PATH", Stores::new(state.config()).tool_path());
         cmd
     }
 
     async fn refs(req: HttpRequest, path: RepoPath, state: web::Data<State>) -> HttpResponse {
         let (owner, repo) = path.into_inner();
-        let Some(bin) = state.config.speedrun.clone() else {
+        let Some(bin) = state.config().speedrun.clone() else {
             return Self::git_only();
         };
         let dir = match authorize(&req, &state, &owner, &repo, Service::UploadPack, false) {
@@ -92,27 +92,4 @@ impl SpeedrunCalls {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::super::test_box::state_at;
-    use super::*;
-    use std::ffi::OsStr;
-
-    #[test]
-    fn speedrun_is_asked_a_verb_and_nothing_from_the_request() {
-        let tmp = tempfile::tempdir().unwrap();
-        let state = state_at(tmp.path());
-        let dir = state.config.repo_path("matus", "notes");
-        let cmd = SpeedrunCalls::serve(&state, Path::new("speedrun"), Verb::Receive, &dir);
-        let args: Vec<&OsStr> = cmd.as_std().get_args().collect();
-        let store = Stores::beside(&dir);
-        let want: [&OsStr; 6] = [
-            "serve".as_ref(),
-            "receive".as_ref(),
-            "--store".as_ref(),
-            store.as_os_str(),
-            "--git-dir".as_ref(),
-            dir.as_os_str(),
-        ];
-        assert_eq!(args, want);
-    }
-}
+mod tests;

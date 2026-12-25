@@ -25,37 +25,44 @@ impl Scope {
 }
 
 /// One token as stored.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(id, fingerprint, expires, last_used, sha256),
+    copy(scope),
+    set(last_used),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenRecord {
-    pub id: String,
-    pub name: String,
-    pub fingerprint: String,
-    pub scope: Scope,
-    pub created: i64,
-    pub expires: Option<i64>,
-    pub last_used: Option<i64>,
-    pub sha256: String,
+    id: String,
+    name: String,
+    fingerprint: String,
+    scope: Scope,
+    created: i64,
+    expires: Option<i64>,
+    last_used: Option<i64>,
+    sha256: String,
     /// Who made it: the person signed in to the web UI when it was minted.
     /// A call with it runs as that person, with their groups. `None` for a
     /// token made with the spare key, which runs as the spare key does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owner: Option<String>,
+    owner: Option<String>,
 }
 
 /// One token as the web UI sees it: everything but the hash.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get(id, name, fingerprint, expires, last_used, owner))]
 #[serde(rename_all = "camelCase")]
 pub struct TokenView {
-    pub id: String,
-    pub name: String,
-    pub fingerprint: String,
-    pub scope: Scope,
-    pub created: i64,
-    pub expires: Option<i64>,
-    pub last_used: Option<i64>,
+    id: String,
+    name: String,
+    fingerprint: String,
+    scope: Scope,
+    created: i64,
+    expires: Option<i64>,
+    last_used: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub owner: Option<String>,
+    owner: Option<String>,
 }
 
 impl From<&TokenRecord> for TokenView {

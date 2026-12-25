@@ -70,14 +70,14 @@ impl<'a> Between<'a> {
 
     /// The newest of the messages found that are with that very address.
     pub(crate) fn read(&self, resp: &Value) -> Result<Vec<Summary>, Refused> {
-        let mut messages = Page::read(resp, 0)?.messages;
+        let mut messages = Page::read(resp, 0)?.into_messages();
         messages.retain(|message| self.is_with(message));
         messages.truncate(Most::Shown.count());
         Ok(messages)
     }
 
     fn is_with(&self, message: &Summary) -> bool {
-        let mut everyone = message.from.iter().chain(&message.to);
-        everyone.any(|who| who.email.eq_ignore_ascii_case(self.address))
+        let mut everyone = message.from().iter().chain(message.to());
+        everyone.any(|who| who.email().eq_ignore_ascii_case(self.address))
     }
 }

@@ -56,7 +56,7 @@ fn keys_have_one_written_form() {
     assert!(BoxKeys::parse("0x0000000000000000000000000000000000000000", None).is_err());
     assert!(BoxKeys::parse("0x12", None).is_err());
     // A program address is off the curve, so no one holds its key.
-    let pda = crate::solana_escrow::find_program_address(&[b"box"], &[1u8; 32]).0;
+    let pda = crate::solana_escrow::Addresses::find_program_address(&[b"box"], &[1u8; 32]).0;
     let pda = crate::solana::base58_encode(&pda);
     assert!(BoxKeys::parse("0xabcdef0123456789abcdef0123456789abcdef01", Some(&pda)).is_err());
     let pair = ring::signature::Ed25519KeyPair::from_seed_unchecked(&[3u8; 32]).unwrap();

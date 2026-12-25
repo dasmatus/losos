@@ -9,54 +9,57 @@ use super::Fees;
 
 /// The gateway's settings file, measured into PCR 15 before anything else
 /// on the gateway runs. The box hashes the exact text it is sent.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set(edge), edit(edge), take(edge), build)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
-    pub version: u32,
-    pub passport: PassportFields,
-    pub fees: Fees,
+    version: u32,
+    passport: PassportFields,
+    fees: Fees,
     /// The edge's own settings, chosen by its owner rather than baked into
     /// the published image. Absent in a file written before they existed,
     /// and never written when empty, so such a file keeps its bytes and its
     /// PCR 15 value.
     #[serde(default, skip_serializing_if = "EdgeSettings::is_empty")]
-    pub edge: EdgeSettings,
+    edge: EdgeSettings,
 }
 
 /// The owner's settings for the edge itself. Every field is optional: one
 /// left out keeps the published image's default.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, with)]
 #[serde(deny_unknown_fields)]
 pub struct EdgeSettings {
     /// How long a box may stay silent before its routes go, in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub heartbeat_ttl_secs: Option<u64>,
+    heartbeat_ttl_secs: Option<u64>,
     /// How often the edge re-checks its routes, in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reconcile_interval_secs: Option<u64>,
+    reconcile_interval_secs: Option<u64>,
     #[serde(default, skip_serializing_if = "MarketSettings::is_empty")]
-    pub market: MarketSettings,
+    market: MarketSettings,
 }
 
 /// The owner's market settings on this edge.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, with(fee_bps, currency, direct_pay), parts)]
 #[serde(deny_unknown_fields)]
 pub struct MarketSettings {
     /// The operator's fee on a market order, in basis points.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fee_bps: Option<u32>,
+    fee_bps: Option<u32>,
     /// The most a coin payment's network fee may be, in basis points.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub coin_fee_limit_bps: Option<u32>,
+    coin_fee_limit_bps: Option<u32>,
     /// How long a box may be offline before its buyers are refunded, in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub offline_refund_after_secs: Option<u64>,
+    offline_refund_after_secs: Option<u64>,
     /// The market's currency, lower-case ISO 4217.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub currency: Option<String>,
+    currency: Option<String>,
     /// Pay sellers directly instead of through the platform.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub direct_pay: Option<bool>,
+    direct_pay: Option<bool>,
 }
 
 impl MarketSettings {
@@ -112,13 +115,14 @@ impl EdgeSettings {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, take(key), build)]
 #[serde(deny_unknown_fields)]
 pub struct PassportFields {
     /// The statement's exact text ([`Statement::render`]).
-    pub statement: String,
+    statement: String,
     /// The owner's armored detached signature over it.
-    pub signature: String,
+    signature: String,
     /// The owner's armored public key.
-    pub key: String,
+    key: String,
 }

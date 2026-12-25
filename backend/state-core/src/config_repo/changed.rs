@@ -37,17 +37,19 @@ impl Taken {
 
 /// One path that differs between two commits, with its mode in the newer one
 /// (`000000` when the newer commit deletes it).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(new)]
 pub struct ChangedPath {
     /// The path in the repository.
-    pub path: String,
+    path: String,
     /// Git's six digits.
-    pub mode: String,
+    mode: String,
 }
 
 /// Every path that differs between the box's commit and a pushed one.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Changes(pub Vec<ChangedPath>);
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Changes(Vec<ChangedPath>);
 
 impl Changes {
     /// Read `git diff --raw --no-renames -z` output: a `:old new sha sha X`

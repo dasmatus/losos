@@ -269,7 +269,7 @@ fn run(cloud: &Cloud, watcher: &mut Watcher) {
         for (owner, path) in pending.take() {
             for scanned in scan_up(&cloud.store, &owner, &path) {
                 if let Ok(entry) = cloud.store.stat(&owner, &scanned) {
-                    if !entry.dir {
+                    if !entry.dir() {
                         cloud.changed(&owner, &entry);
                     }
                 }

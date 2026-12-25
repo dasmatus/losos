@@ -13,15 +13,16 @@ pub trait Searched {
 }
 
 /// The parsed query.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(props, scope, limit))]
 pub struct Query {
-    pub props: PropRequest,
-    pub scope: String,
-    pub depth_one: bool,
-    pub cond: Option<Element>,
-    pub order: Vec<(Name, bool)>,
-    pub limit: usize,
-    pub offset: usize,
+    props: PropRequest,
+    scope: String,
+    depth_one: bool,
+    cond: Option<Element>,
+    order: Vec<(Name, bool)>,
+    limit: usize,
+    offset: usize,
 }
 
 impl Query {
@@ -55,7 +56,7 @@ impl Query {
         let from = basic
             .find(&[(dav, "from"), (dav, "scope")])
             .ok_or("no scope")?;
-        let scope = Self::scope(from, login, clean)?;
+        let scope = Self::scope_of(from, login, clean)?;
         let order = basic.child(dav, "orderby").map_or_default(Self::order);
         let limit = basic.child(dav, "limit");
         let number = |space: Namespace, local: &str| {
@@ -71,7 +72,7 @@ impl Query {
                 .is_some_and(|depth| depth.deep_text() == "1"),
             cond: basic
                 .child(dav, "where")
-                .and_then(|condition| condition.children.first().cloned()),
+                .and_then(|condition| condition.children().first().cloned()),
             order,
             limit: number(Namespace::Dav, "nresults")
                 .unwrap_or(Self::most())
@@ -82,7 +83,7 @@ impl Query {
 
     /// The folder a `<d:scope>` names: `/files/<login>/sub`, with or
     /// without the `/remote.php/dav` prefix.
-    fn scope(
+    fn scope_of(
         from: &Element,
         login: &str,
         clean: impl Fn(&str) -> Option<String>,
@@ -116,12 +117,12 @@ impl Query {
     /// Run the query over a set of entries.
     #[must_use]
     pub fn run<Entry: Searched>(&self, entries: Vec<Entry>, http_date: HttpDate) -> Vec<Entry> {
-        let matcher = Matcher { http_date };
+        let matcher = Matcher::new(http_date);
         let mut hits: Vec<Entry> = entries
             .into_iter()
             .filter(|entry| {
                 let row = entry.row();
-                let in_scope = !self.depth_one || row.parent == Some(self.scope.as_str());
+                let in_scope = !self.depth_one || row.parent() == Some(self.scope.as_str());
                 in_scope
                     && self
                         .cond

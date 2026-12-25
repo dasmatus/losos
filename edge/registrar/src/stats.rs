@@ -42,9 +42,9 @@ const QUIET_ENTRYPOINTS: [&str; 2] = ["metrics", "traefik"];
 /// One sample line of the Prometheus text format.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sample {
-    pub name: String,
-    pub labels: Vec<(String, String)>,
-    pub value: f64,
+    name: String,
+    labels: Vec<(String, String)>,
+    value: f64,
 }
 
 impl Sample {

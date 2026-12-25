@@ -19,34 +19,37 @@ pub enum Showcase {
 }
 
 /// Something they are proud of, serious or not, in their own words.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 #[serde(deny_unknown_fields)]
 pub struct Accolade {
     /// One emoji, drawn as its medal.
-    pub emblem: String,
-    pub title: String,
+    emblem: String,
+    title: String,
     #[serde(default)]
-    pub note: String,
+    note: String,
 }
 
 /// The showcase that holds whatever they want to say.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit(body), new)]
 #[serde(deny_unknown_fields)]
 pub struct Words {
     #[serde(default)]
-    pub title: String,
+    title: String,
     #[serde(default)]
-    pub body: String,
+    body: String,
 }
 
 /// The page as it is kept and as every reader gets it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set)]
 #[serde(default)]
 pub struct Page {
     /// The order is theirs; the first three are on the small card.
-    pub accolades: Vec<Accolade>,
-    pub words: Words,
-    pub showcases: Vec<Showcase>,
+    accolades: Vec<Accolade>,
+    words: Words,
+    showcases: Vec<Showcase>,
 }
 
 impl Default for Page {

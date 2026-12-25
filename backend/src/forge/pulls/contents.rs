@@ -17,7 +17,7 @@ impl Contents {
         state: &State,
     ) -> Answer {
         let asked = Asked::find(req, state, (&path.0, &path.1, path.2), false)?;
-        let commits = asked.pulls().commits(&asked.pull)?;
+        let commits = asked.pulls().commits(asked.pull())?;
         Ok(HttpResponse::Ok().json(Views::commits(&commits)))
     }
 
@@ -26,15 +26,12 @@ impl Contents {
         path: web::Path<(String, String, i64)>,
         state: web::Data<State>,
     ) -> Answer {
-        let Asked { repo, pull, .. } =
-            Asked::find(&req, &state, (&path.0, &path.1, path.2), false)?;
+        let (_, repo, pull, _, _) =
+            Asked::find(&req, &state, (&path.0, &path.1, path.2), false)?.into_parts();
         let files = web::block({
             let state = state.clone();
             move || {
-                let pulls = Pulls {
-                    state: &state,
-                    repo: &repo,
-                };
+                let pulls = Pulls::new(&state, &repo);
                 pulls.diff(&pull)
             }
         })
@@ -54,15 +51,12 @@ impl Contents {
         let (_, repo, _) = Asked::repository(&req, &state, "repository", false, named)?;
         let branches = Branches::compared(&path.2)?;
         let at = |branch: &str| -> Result<(String, String), Fail> {
-            let pulls = Pulls {
-                state: &state,
-                repo: &repo,
-            };
+            let pulls = Pulls::new(&state, &repo);
             let commit = pulls.commit(branch)?;
             let commit = commit.ok_or_else(|| Fail::not_found("branch"))?;
             Ok((branch.to_string(), commit))
         };
-        let (base, head) = (at(branches.base)?, at(branches.head)?);
+        let (base, head) = (at(branches.base())?, at(branches.head())?);
         let compared = web::block(move || Self::comparison(&state, &repo, base, head))
             .await
             .map_err(|error| Fail::from(anyhow::anyhow!("{error}")))??;
@@ -75,8 +69,8 @@ impl Contents {
         base: (String, String),
         head: (String, String),
     ) -> anyhow::Result<Comparison> {
-        let pulls = Pulls { state, repo };
-        let (git, dir) = (&state.git, pulls.dir());
+        let pulls = Pulls::new(state, repo);
+        let (git, dir) = (state.git(), pulls.dir());
         let merge_base = git.merge_base(&dir, &base.1, &head.1)?;
         let (ahead, behind) = git.ahead_behind(&dir, &base.1, &head.1)?;
         let commits = pulls.commits_between(Some(&base.1), &head.1)?;
@@ -86,15 +80,15 @@ impl Contents {
             Some(_) => Some(git.merge_tree(&dir, &base.1, &head.1)?),
             None => None,
         };
-        Ok(Comparison {
-            base,
-            head,
-            merge_base,
-            ahead,
-            behind,
-            mergeable: Standing::merges(tried.as_ref()),
-            commits,
-            files,
-        })
+        Ok(Comparison::build()
+            .base(base)
+            .head(head)
+            .merge_base(merge_base)
+            .ahead(ahead)
+            .behind(behind)
+            .mergeable(Standing::merges(tried.as_ref()))
+            .commits(commits)
+            .files(files)
+            .done())
     }
 }

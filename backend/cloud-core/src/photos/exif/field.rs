@@ -6,12 +6,13 @@ use alloc::string::{String, ToString};
 use serde::{Deserialize, Serialize};
 
 /// One tag as a person reads it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct Field {
     /// `picture`, `camera`, `place` or `other`.
-    pub group: String,
-    pub name: String,
-    pub value: String,
+    group: String,
+    name: String,
+    value: String,
 }
 
 /// The part of the EXIF block a tag is in.

@@ -35,12 +35,12 @@ impl Limit {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Shipping {
-    pub name: String,
-    pub street: String,
-    pub city: String,
-    pub postal: String,
+    name: String,
+    street: String,
+    city: String,
+    postal: String,
     /// ISO 3166-1 alpha-2, one of the catalogue's countries.
-    pub country: String,
+    country: String,
 }
 
 impl Shipping {
@@ -66,53 +66,56 @@ impl Shipping {
 }
 
 /// The transfer that paid a hardware order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(tx))]
 pub struct HardwarePayment {
-    pub tx: String,
-    pub network: String,
-    pub paid_at: u64,
+    tx: String,
+    network: String,
+    paid_at: u64,
 }
 
 /// One hardware order, as the ledger keeps it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(paid))]
 pub struct HardwareOrder {
-    pub buyer: String,
-    pub lines: Vec<Line>,
+    buyer: String,
+    lines: Vec<Line>,
     /// Minor units of `currency`, priced by the edge.
-    pub amount: u64,
-    pub currency: String,
-    pub ship: Shipping,
+    amount: u64,
+    currency: String,
+    ship: Shipping,
     /// The EVM address the payment comes from.
-    pub from: String,
-    pub created_at: u64,
+    from: String,
+    created_at: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub paid: Option<HardwarePayment>,
+    paid: Option<HardwarePayment>,
 }
 
 /// `POST /market/hardware/orders`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(build)]
 #[serde(deny_unknown_fields)]
 pub struct NewHardwareOrder {
-    pub items: Vec<Line>,
-    pub ship: Shipping,
-    pub from: String,
+    items: Vec<Line>,
+    ship: Shipping,
+    from: String,
 }
 
 /// What to pay and where: a plain USDC transfer to `treasury` on one of
 /// the chains.
 #[derive(Debug, Serialize)]
 pub struct HardwareInvoice {
-    pub order_id: String,
-    pub amount: u64,
-    pub currency: String,
-    pub chains: Vec<ChainPublic>,
+    order_id: String,
+    amount: u64,
+    currency: String,
+    chains: Vec<ChainPublic>,
 }
 
 /// `POST /market/hardware/pay`'s answer.
 #[derive(Debug, Serialize)]
 pub struct HardwareReceipt {
-    pub order_id: String,
-    pub paid: bool,
+    order_id: String,
+    paid: bool,
 }
 
 impl MarketState {

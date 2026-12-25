@@ -2,8 +2,10 @@
 
 use alloc::{collections::BTreeSet, string::String, string::ToString, vec::Vec};
 
+#[derive(losos_fields::Fields)]
+#[fields(get(paths))]
 pub(crate) struct Changed<'a> {
-    pub(crate) paths: &'a [String],
+    paths: &'a [String],
     exts: BTreeSet<String>,
     names: BTreeSet<String>,
 }

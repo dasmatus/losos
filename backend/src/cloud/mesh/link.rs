@@ -23,13 +23,15 @@
 //! dials that name itself and takes the key it finds there; a box that
 //! claims another box's name fails that check.
 
+mod detach;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 pub use losos_cloud_core::mesh::Frame;
-use losos_cloud_core::mesh::{DocFrame, Early, Handshake, Hello, Packet, Proof, Refusal};
+use losos_cloud_core::mesh::{DocFrame, Early, Handshake, Packet, Proof, Refusal};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot, watch};
 
@@ -65,9 +67,9 @@ async fn recv(rx: &mut mpsc::Receiver<Frame>) -> Result<Handshake, MeshError> {
 
 /// Tell the dialler why not, and hand back the error.
 async fn refuse(tx: &mpsc::Sender<Frame>, refusal: Refusal) -> MeshError {
-    let reason = refusal.reason.into();
+    let reason = refusal.reason().into();
     let _ = send(tx, &Handshake::Refused { reason }).await;
-    refusal.error
+    refusal.into_error()
 }
 
 /// The dialler's side. `to` is the name that was dialled.
@@ -87,18 +89,18 @@ pub(crate) async fn client_handshake(
     };
     send(tx, &hello).await?;
     let welcome = recv(rx).await?.into_welcome(to)?;
-    let proof = Proof {
-        client_nonce: &nonce,
-        server_nonce: &welcome.nonce,
-        client: &mesh.name,
-        server: to,
-    };
-    if !identity::verify(&welcome.key, &proof.by_server(), &welcome.signature) {
+    let proof = Proof::build()
+        .client_nonce(&nonce)
+        .server_nonce(welcome.nonce())
+        .client(&mesh.name)
+        .server(to)
+        .done();
+    if !identity::verify(welcome.key(), &proof.by_server(), welcome.signature()) {
         return Err(MeshError::BadSignature);
     }
     match mesh
         .db
-        .pin(to, &welcome.key)
+        .pin(to, welcome.key())
         .map_err(|_| MeshError::Store)?
     {
         Pin::New | Pin::Same => {}
@@ -115,17 +117,18 @@ pub(crate) async fn server_handshake(
     wire: &mut Wire,
 ) -> Result<String, MeshError> {
     let (tx, rx) = wire;
-    let Hello { from, key, nonce } = match recv(rx).await?.into_hello(&mesh.name) {
+    let (from, key, nonce) = match recv(rx).await?.into_hello(&mesh.name) {
         Ok(hello) => hello,
         Err(refusal) => return Err(refuse(tx, refusal).await),
-    };
+    }
+    .into_parts();
     let mine = identity::nonce();
-    let proof = Proof {
-        client_nonce: &nonce,
-        server_nonce: &mine,
-        client: &from,
-        server: &mesh.name,
-    };
+    let proof = Proof::build()
+        .client_nonce(&nonce)
+        .server_nonce(&mine)
+        .client(&from)
+        .server(&mesh.name)
+        .done();
     let welcome = Handshake::Welcome {
         from: mesh.name.clone(),
         key: mesh.identity.public(),
@@ -159,9 +162,11 @@ struct Attached {
 }
 
 /// An open link to another box.
+#[derive(losos_fields::Fields)]
+#[fields(get(peer))]
 pub struct Link {
     /// The other box's name, checked by the handshake.
-    pub peer: String,
+    peer: String,
     out: mpsc::Sender<Frame>,
     pending: Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>,
     next: AtomicU64,
@@ -266,9 +271,9 @@ impl Link {
         if docs.contains_key(name) {
             return;
         }
-        let (peer, rx) = doc.room.join(access);
+        let (peer, rx) = doc.room().join(access);
         for frame in lock(&self.early).take(name) {
-            let _ = doc.room.receive(peer, &frame);
+            let _ = doc.room().receive(peer, &frame);
         }
         let task = tokio::spawn(self.clone().forward(name.to_string(), rx)).abort_handle();
         docs.insert(
@@ -291,37 +296,14 @@ impl Link {
     pub fn set_access(&self, name: &str, access: Access) {
         if let Some(a) = lock(&self.docs).get_mut(name) {
             a.access = access;
-            a.doc.room.set_access(a.peer, access);
-        }
-    }
-
-    /// Stop carrying a document.
-    pub fn detach(&self, name: &str) {
-        if let Some(a) = lock(&self.docs).remove(name) {
-            a.task.abort();
-            a.doc.room.leave(a.peer);
-        }
-    }
-
-    /// Every document whose name starts with `share/`.
-    pub fn detach_share(&self, share: &str) {
-        let names: Vec<String> = lock(&self.docs)
-            .keys()
-            .filter(|k| DocFrame::is_of(k, share))
-            .cloned()
-            .collect();
-        for n in names {
-            self.detach(&n);
+            a.doc.room().set_access(a.peer, access);
         }
     }
 
     async fn forward(self: Arc<Self>, name: String, mut rx: mpsc::Receiver<Vec<u8>>) {
         loop {
             while let Some(m) = rx.recv().await {
-                let message = DocFrame {
-                    name: &name,
-                    payload: &m,
-                };
+                let message = DocFrame::new(&name, &m);
                 let frame = Frame::Binary(message.encode());
                 if self.out.send(frame).await.is_err() {
                     return;
@@ -334,7 +316,7 @@ impl Link {
             if self.is_closed() {
                 return;
             }
-            let (peer, next) = a.doc.room.join(a.access);
+            let (peer, next) = a.doc.room().join(a.access);
             a.peer = peer;
             rx = next;
         }
@@ -355,10 +337,10 @@ impl Link {
                     let Some(message) = DocFrame::decode(&b) else {
                         continue;
                     };
-                    let name = message.name;
+                    let name = message.name();
                     let target = lock(&self.docs).get(name).map(|a| (a.doc.clone(), a.peer));
                     if let Some((doc, peer)) = target {
-                        if let Err(e) = doc.room.receive(peer, message.payload) {
+                        if let Err(e) = doc.room().receive(peer, message.payload()) {
                             tracing::warn!(peer = %self.peer, doc = name, error = %e, "mesh: refused a document message");
                         }
                     } else {

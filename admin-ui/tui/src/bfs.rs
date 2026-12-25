@@ -15,6 +15,9 @@
 //! reuses the first one's downloads. The finished ISO is copied out to
 //! `--out-dir`. `--no-container` builds with the machine's own `nix`.
 
+mod engine;
+
+pub use engine::Engine;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command as Process, Stdio};
 
@@ -106,59 +109,6 @@ pub fn is_local(flake: &str) -> bool {
     flake.starts_with('/') || flake.starts_with('.') || flake.starts_with("path:")
 }
 
-/// The engine to use: `LOSOS_BFS_ENGINE` when set, else the first of
-/// [`ENGINES`] found on `path` (a `PATH` value).
-#[must_use]
-pub fn find_engine(forced: Option<&str>, path: Option<&str>) -> Option<String> {
-    if let Some(f) = forced.filter(|f| !f.trim().is_empty()) {
-        return Some(f.to_string());
-    }
-    let path = path?;
-    ENGINES.iter().find_map(|name| {
-        std::env::split_paths(path)
-            .map(|dir| dir.join(name))
-            .find(|p| p.is_file())
-            .map(|p| p.display().to_string())
-    })
-}
-
-/// The engine's arguments, without its name: one throwaway container of
-/// `image` with the store volume, `out_dir` at `/out`, and a local flake
-/// (`local_src`, absolute) read-only at `/src`.
-#[must_use]
-pub fn container_args(
-    image: &str,
-    edge: bool,
-    flake: &str,
-    local_src: Option<&str>,
-    out_dir: &str,
-) -> Vec<String> {
-    let mut args: Vec<String> = ["run", "--rm", "-v"]
-        .iter()
-        .map(|s| (*s).to_string())
-        .collect();
-    args.push(format!("{STORE_VOLUME}:/nix"));
-    args.push("-v".to_string());
-    args.push(format!("{out_dir}:/out:Z"));
-    let flake = match local_src {
-        Some(src) => {
-            args.push("-v".to_string());
-            args.push(format!("{src}:/src:ro,Z"));
-            "path:/src".to_string()
-        }
-        None => flake.to_string(),
-    };
-    args.extend([
-        image.to_string(),
-        "sh".to_string(),
-        "-c".to_string(),
-        CONTAINER_SCRIPT.to_string(),
-        "bfs".to_string(),
-        format!("{flake}#{}", attr(edge)),
-    ]);
-    args
-}
-
 /// Which flake: the flag, then `LOSOS_BFS_FLAKE`, then the published one.
 #[must_use]
 pub fn flake(flag: Option<&str>, env: Option<&str>) -> String {
@@ -168,15 +118,16 @@ pub fn flake(flag: Option<&str>, env: Option<&str>) -> String {
 }
 
 /// What `losos bfs` was asked for.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Request {
     /// `--edge`: `true` builds the installer whose boxes can use an edge.
-    pub edge: bool,
-    pub flake: Option<String>,
-    pub out_link: Option<String>,
-    pub out_dir: Option<String>,
-    pub no_container: bool,
-    pub dry_run: bool,
+    edge: bool,
+    flake: Option<String>,
+    out_link: Option<String>,
+    out_dir: Option<String>,
+    no_container: bool,
+    dry_run: bool,
 }
 
 impl Default for Request {
@@ -199,7 +150,7 @@ impl Default for Request {
 pub fn run(io: &mut Io, req: &Request) -> Result<u8> {
     let flake = flake(
         req.flake.as_deref(),
-        io.env.get("LOSOS_BFS_FLAKE").map(String::as_str),
+        io.env().get("LOSOS_BFS_FLAKE").map(String::as_str),
     );
     let which = if req.edge {
         tr!("tui.bfs.withEdge")
@@ -207,7 +158,7 @@ pub fn run(io: &mut Io, req: &Request) -> Result<u8> {
         tr!("tui.bfs.edgeless")
     };
     let _ = writeln!(
-        io.out,
+        io.out_mut(),
         "{}",
         tr!("tui.bfs.building", which = which, flake = &flake)
     );
@@ -217,7 +168,7 @@ pub fn run(io: &mut Io, req: &Request) -> Result<u8> {
             .chain(args.iter().map(String::as_str))
             .map(quote)
             .collect();
-        let _ = writeln!(io.out, "{}", shown.join(" "));
+        let _ = writeln!(io.out_mut(), "{}", shown.join(" "));
         return Ok(0);
     }
     if let Some(dir) = &out_dir {
@@ -269,7 +220,7 @@ pub fn run(io: &mut Io, req: &Request) -> Result<u8> {
     }
     match last {
         Some(path) => {
-            let _ = writeln!(io.out, "{}", tr!("tui.bfs.done", path = path));
+            let _ = writeln!(io.out_mut(), "{}", tr!("tui.bfs.done", path = path));
             Ok(0)
         }
         None => Err(Problem::new("losos::bfs", tr!("tui.bfs.noPath"))),
@@ -282,7 +233,7 @@ impl Request {
     fn command(&self, io: &Io, flake: &str) -> Result<(String, Vec<String>, Option<String>)> {
         Ok(if self.no_container {
             let nix = io
-                .env
+                .env()
                 .get("LOSOS_NIX")
                 .filter(|v| !v.trim().is_empty())
                 .cloned()
@@ -293,16 +244,16 @@ impl Request {
                 None,
             )
         } else {
-            let engine = find_engine(
-                io.env.get("LOSOS_BFS_ENGINE").map(String::as_str),
-                io.env.get("PATH").map(String::as_str),
+            let engine = Engine::find_engine(
+                io.env().get("LOSOS_BFS_ENGINE").map(String::as_str),
+                io.env().get("PATH").map(String::as_str),
             )
             .ok_or_else(|| {
                 Problem::new("losos::bfs", tr!("tui.bfs.noEngine"))
                     .help(tr!("tui.bfs.noEngineHelp"))
             })?;
             let image = io
-                .env
+                .env()
                 .get("LOSOS_BFS_IMAGE")
                 .filter(|v| !v.trim().is_empty())
                 .cloned()
@@ -310,7 +261,7 @@ impl Request {
             let out_dir = absolute(self.out_dir.as_deref().unwrap_or("."));
             let local =
                 is_local(flake).then(|| absolute(flake.strip_prefix("path:").unwrap_or(flake)));
-            let args = container_args(&image, self.edge, flake, local.as_deref(), &out_dir);
+            let args = Engine::container_args(&image, self.edge, flake, local.as_deref(), &out_dir);
             (engine, args, Some(out_dir))
         })
     }

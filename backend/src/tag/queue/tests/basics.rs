@@ -19,6 +19,6 @@ fn an_ask_id_is_checked() {
 #[test]
 fn a_job_knows_where_it_came_from() {
     let mention = Fresh::ask("eva", "tag-losos-tag", Origin::Mention, "hi");
-    assert_eq!(mention.state, losos_states::State::Queued);
-    assert_eq!(mention.handoffs, 0);
+    assert_eq!(mention.state(), losos_states::State::Queued);
+    assert_eq!(mention.handoffs(), 0);
 }

@@ -3,8 +3,9 @@
 use alloc::string::String;
 
 /// Such a text, as it came.
-#[derive(Debug, Clone, Copy)]
-pub struct PlainText<'a>(pub &'a str);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct PlainText<'a>(&'a str);
 
 impl PlainText<'_> {
     /// The text without control characters, line breaks and tabs aside, at
@@ -25,13 +26,4 @@ impl PlainText<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn control_characters_go_and_lines_stay() {
-        assert_eq!(PlainText("a\u{7}\n\tb\u{1b}c").bounded(9), "a\n\tbc");
-        assert_eq!(PlainText("ééé").bounded(2), "éé");
-        assert!(PlainText("a\n").has_control() && !PlainText("a b").has_control());
-    }
-}
+mod tests;

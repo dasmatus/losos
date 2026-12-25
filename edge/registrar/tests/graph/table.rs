@@ -104,7 +104,7 @@ fn every_route_is_a_field_or_kept_with_its_reason() {
         .schema()
         .routes()
         .iter()
-        .map(|(_, route)| format!("{} {}", route.method, route.pattern))
+        .map(|(_, route)| format!("{} {}", route.method(), route.pattern()))
         .collect();
     assert_eq!(
         fields.len(),

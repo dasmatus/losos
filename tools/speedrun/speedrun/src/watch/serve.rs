@@ -24,15 +24,15 @@ impl Repo {
     /// Run the watcher for this worktree, or start one in the background,
     /// or stop the one that runs.
     pub(crate) fn watch(&self, background: bool, stop: bool) -> Result<()> {
-        let meta = self.meta_dir(&self.workspace);
+        let meta = self.meta_dir(self.workspace());
         let socket = WatchFile::Socket.under(&meta);
         let running = UnixStream::connect(&socket).ok();
         if stop {
             if let Some(mut s) = running {
                 s.write_all(b"stop\n")?;
-                out!("stopped the watcher of '{}'", self.workspace);
+                out!("stopped the watcher of '{}'", self.workspace());
             } else {
-                out!("no watcher runs for '{}'", self.workspace);
+                out!("no watcher runs for '{}'", self.workspace());
             }
             return Ok(());
         }
@@ -42,7 +42,7 @@ impl Repo {
         if background {
             let child = Command::new(std::env::current_exe()?)
                 .arg("watch")
-                .current_dir(&self.root)
+                .current_dir(self.root())
                 .process_group(0)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
@@ -56,7 +56,7 @@ impl Repo {
             }
             out!(
                 "watching {} in the background (pid {})",
-                self.root.display(),
+                self.root().display(),
                 child.id()
             );
             return Ok(());
@@ -67,22 +67,24 @@ impl Repo {
         let inotify = inotify::Inotify::init()?;
         let _ = fs::remove_file(&socket);
         let listener = UnixListener::bind(&socket)?;
-        let watcher = Arc::new(Watcher {
-            root: self.root.clone(),
-            cookies,
-            record: Mutex::new(Changes::new()),
-            seen: Condvar::new(),
-        });
+        let watcher = Arc::new(
+            Watcher::build()
+                .root(self.root().clone())
+                .cookies(cookies)
+                .record(Mutex::new(Changes::new()))
+                .seen(Condvar::new())
+                .done(),
+        );
         let events = Arc::clone(&watcher);
         std::thread::spawn(move || events.run_events(inotify));
-        out!("watching {}", self.root.display());
+        out!("watching {}", self.root().display());
         for stream in listener.incoming().flatten() {
             if matches!(watcher.serve_one(&stream), Some(Request::Stop)) {
                 break;
             }
         }
         let _ = fs::remove_file(&socket);
-        let _ = fs::remove_dir_all(&watcher.cookies);
+        let _ = fs::remove_dir_all(watcher.cookies());
         Ok(())
     }
 }
@@ -107,22 +109,22 @@ impl Watcher {
 
     /// The record's answer once the event thread has seen a fresh cookie.
     fn answer_after_cookie(&self, since: Option<Token>) -> Option<Vec<u8>> {
-        let mut record = self.record.lock().unwrap_or_else(PoisonError::into_inner);
-        record.cookie_count += 1;
-        let name = format!("{}", record.cookie_count);
-        let path = self.cookies.join(&name);
+        let mut record = self.record().lock().unwrap_or_else(PoisonError::into_inner);
+        *record.cookie_count_mut() += 1;
+        let name = format!("{}", record.cookie_count());
+        let path = self.cookies().join(&name);
         fs::write(&path, b"").ok()?;
         let limit = std::time::Duration::from_millis(AskLimit::Millis as u64);
         let deadline = std::time::Instant::now() + limit;
-        while !record.cookies.contains(&name) {
+        while !record.cookies().contains(&name) {
             let left = deadline.checked_duration_since(std::time::Instant::now())?;
             record = self
-                .seen
+                .seen()
                 .wait_timeout(record, left)
                 .unwrap_or_else(PoisonError::into_inner)
                 .0;
         }
-        record.cookies.remove(&name);
+        record.cookies_mut().remove(&name);
         let _ = fs::remove_file(&path);
         Some(record.answer(since).to_bytes())
     }

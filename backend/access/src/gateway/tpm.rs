@@ -60,17 +60,13 @@ pub fn make_credential(
     rng: &mut impl CryptoRng,
 ) -> Result<(Vec<u8>, Vec<u8>), TpmError> {
     let made = Credential::make(ek, name, secret, rng)?;
-    Ok((made.id_object, made.encrypted_secret))
+    Ok((made.id_object().clone(), made.into_encrypted_secret()))
 }
 
 /// The two blobs in the file `tpm2_activatecredential -i` reads.
 #[must_use]
 pub fn credential_file(id_object: &[u8], encrypted_secret: &[u8]) -> Vec<u8> {
-    Credential {
-        id_object: id_object.to_vec(),
-        encrypted_secret: encrypted_secret.to_vec(),
-    }
-    .to_file()
+    Credential::new(id_object.to_vec(), encrypted_secret.to_vec()).to_file()
 }
 
 /// Split a `tpm2_makecredential -o` file into its two blobs.
@@ -79,14 +75,14 @@ pub fn credential_file(id_object: &[u8], encrypted_secret: &[u8]) -> Vec<u8> {
 /// Why the TPM's bytes do not hold.
 pub fn parse_credential_file(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>), TpmError> {
     let read = Credential::from_file(bytes)?;
-    Ok((read.id_object, read.encrypted_secret))
+    Ok((read.id_object().clone(), read.into_encrypted_secret()))
 }
 
 /// A `TPMT_SIGNATURE` made with ECDSA over SHA-256: `r` and `s`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Signature {
-    pub r: Vec<u8>,
-    pub s: Vec<u8>,
+    r: Vec<u8>,
+    s: Vec<u8>,
 }
 
 impl Signature {
@@ -95,7 +91,7 @@ impl Signature {
     /// # Errors
     /// Why the TPM's bytes do not hold.
     pub fn parse(bytes: &[u8]) -> Result<Signature, TpmError> {
-        let (r, s) = QuoteSignature::parse(bytes)?.scalars;
+        let (r, s) = QuoteSignature::parse(bytes)?.into_scalars();
         Ok(Signature { r, s })
     }
 }
@@ -106,16 +102,13 @@ impl Signature {
 /// # Errors
 /// Why the TPM's bytes do not hold.
 pub fn verify_quote(ak: &Public, attest: &[u8], sig: &Signature) -> Result<(), TpmError> {
-    QuoteSignature {
-        scalars: (sig.r.clone(), sig.s.clone()),
-    }
-    .verify(ak, attest)
+    QuoteSignature::new((sig.r.clone(), sig.s.clone())).verify(ak, attest)
 }
 
 /// One PCR extend in the SHA-256 bank.
 #[must_use]
 pub fn extend(pcr: &[u8; 32], digest: &[u8]) -> [u8; 32] {
-    Pcr(*pcr).extend(digest).0
+    Pcr::new(*pcr).extend(digest).value()
 }
 
 /// The digest a quote carries over `values`, in index order.

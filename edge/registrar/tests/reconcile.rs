@@ -220,7 +220,7 @@ async fn the_zero_tenant_state_routes_nothing() {
         .expect("tunnel.json is written at startup");
     let tunnel: losos_registrar::tunnel::ServerFile =
         serde_json::from_str(&tunnel).expect("a tunnel file");
-    assert!(tunnel.services.is_empty(), "got: {tunnel:?}");
+    assert!(tunnel.services().is_empty(), "got: {tunnel:?}");
 
     assert_eq!(
         edge.register("mattbox", "mattbox.losos.cfd", GOOD_TOKEN)
@@ -260,8 +260,8 @@ async fn traefik_reads_the_routes_and_the_offline_page_from_the_provider_listene
     )
     .await;
     let get = |path: &str| {
-        let url = format!("{}{path}", edge.provider_base);
-        let client = edge.client.clone();
+        let url = format!("{}{path}", edge.provider_base());
+        let client = edge.client().clone();
         async move {
             client
                 .get(url)
@@ -294,7 +294,7 @@ async fn traefik_reads_the_routes_and_the_offline_page_from_the_provider_listene
     assert_eq!(errors["query"], "/offline/{status}");
     assert_eq!(
         doc["http"]["services"]["losos_offline"]["loadBalancer"]["servers"][0]["url"],
-        edge.provider_base.as_str()
+        edge.provider_base().as_str()
     );
 
     let r = get("/offline/504").await;

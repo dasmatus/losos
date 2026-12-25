@@ -29,7 +29,7 @@ impl AdminAct {
         if admin {
             Ok(())
         } else {
-            Err(Forbidden(self.sentence().into()))
+            Err(Forbidden::new(self.sentence().into()))
         }
     }
 }

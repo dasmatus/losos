@@ -105,18 +105,18 @@ async fn only_a_server_that_takes_the_password_answers() {
     let watched = ["right", "wrong"].map(|password| watched(password, edge_port));
     let door = super::Door::new().expect("a client");
     let answers = door.ask_all(&watched).await;
-    assert_eq!(answers.by_order.get("right"), Some(&true));
-    assert_eq!(answers.by_order.get("wrong"), Some(&false));
-    assert!(!answers.shut, "both were reached");
+    assert_eq!(answers.by_order().get("right"), Some(&true));
+    assert_eq!(answers.by_order().get("wrong"), Some(&false));
+    assert!(!answers.shut(), "both were reached");
 }
 
 fn watched(password: &str, edge_port: u16) -> Watched {
-    Watched {
-        order_id: password.to_string(),
-        berth: Berth(Place { slot: 0, edge_port }),
-        password: password.to_string(),
-        answered: true,
-    }
+    Watched::build()
+        .order_id(password.to_string())
+        .berth(Berth::new(Place::new(0, edge_port)))
+        .password(password.to_string())
+        .answered(true)
+        .done()
 }
 
 /// A port that answers every request with `status` and `headers`.
@@ -147,6 +147,6 @@ async fn a_server_that_cannot_read_its_disk_or_points_elsewhere_does_not_answer(
     let watched = ports.map(|(name, port)| watched(name, port));
     let door = super::Door::new().expect("a client");
     let answers = door.ask_all(&watched).await;
-    let up = ["well", "broken", "away"].map(|name| answers.by_order[name]);
+    let up = ["well", "broken", "away"].map(|name| answers.by_order()[name]);
     assert_eq!(up, [true, false, false]);
 }

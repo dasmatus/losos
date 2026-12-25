@@ -27,7 +27,7 @@ impl Daemon {
     /// Whether this daemon's socket is there to ask.
     #[must_use]
     pub fn is_up(&self) -> bool {
-        self.socket.exists() && self.swarm().is_ok()
+        self.socket().exists() && self.swarm().is_ok()
     }
 
     fn mesh_unit(verb: &str) -> anyhow::Result<()> {
@@ -45,7 +45,7 @@ impl Daemon {
     pub(super) fn restart_mesh(&self) -> anyhow::Result<()> {
         tracing::warn!(
             "swarm: restarting docker-mesh, {} stopped its Swarm",
-            self.socket.display()
+            self.socket().display()
         );
         Self::mesh_unit("restart")
     }

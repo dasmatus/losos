@@ -25,10 +25,13 @@ impl FileStore {
     }
 
     fn path(&self, id: &ObjectId) -> PathBuf {
-        let hex = id.0.iter().fold(String::with_capacity(64), |mut out, b| {
-            let _ = write!(out, "{b:02x}");
-            out
-        });
+        let hex = id
+            .bytes()
+            .iter()
+            .fold(String::with_capacity(64), |mut out, b| {
+                let _ = write!(out, "{b:02x}");
+                out
+            });
         self.dir.join(&hex[..2]).join(&hex[2..])
     }
 

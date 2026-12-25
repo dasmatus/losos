@@ -9,11 +9,9 @@ const W = 320;
 const H = 200;
 const COLS = 8;
 const ROWS = 5;
-const BRICK_W = 34;
-const BRICK_H = 10;
-const BRICK_GAP = 4;
+enum Brick { Width = 34, Height = 10, Gap = 4 }
 const WALL_TOP = 26;
-const WALL_LEFT = (W - (COLS * BRICK_W + (COLS - 1) * BRICK_GAP)) / 2;
+const WALL_LEFT = (W - (COLS * Brick.Width + (COLS - 1) * Brick.Gap)) / 2;
 const PADDLE_W = 52;
 const PADDLE_H = 6;
 const PADDLE_Y = H - 16;
@@ -23,7 +21,8 @@ const START_SPEED = 170;
 const BALLS = 3;
 
 class Bricks implements Game {
-  phase: Phase = "idle";
+  #phase: Phase = "idle";
+  get phase() { return this.#phase; }
   private paddle = W / 2;
   private steer = 0;
   private held = new Set<string>();
@@ -50,7 +49,7 @@ class Bricks implements Game {
 
   restart() {
     this.reset();
-    this.phase = "playing";
+    this.#phase = "playing";
   }
 
   private speed() {
@@ -58,8 +57,8 @@ class Bricks implements Game {
   }
 
   private serve() {
-    if (this.phase === "idle") this.phase = "playing";
-    if (this.phase !== "playing" || this.served) return;
+    if (this.#phase === "idle") this.#phase = "playing";
+    if (this.#phase !== "playing" || this.served) return;
     this.served = true;
     const angle = -Math.PI / 2 + (this.host.random() - 0.5) * 0.8;
     this.ball.vx = Math.cos(angle) * this.speed();
@@ -73,7 +72,7 @@ class Bricks implements Game {
     }
     if (key === "ArrowLeft" || key === "ArrowRight" || key === "a" || key === "d" || key === "A" || key === "D") {
       this.held.add(key.toLowerCase());
-      if (this.phase === "idle") this.phase = "playing";
+      if (this.#phase === "idle") this.#phase = "playing";
       return true;
     }
     return false;
@@ -99,7 +98,7 @@ class Bricks implements Game {
   }
 
   step(dt: number) {
-    if (this.phase !== "playing") return;
+    if (this.#phase !== "playing") return;
     const left = this.held.has("arrowleft") || this.held.has("a");
     const right = this.held.has("arrowright") || this.held.has("d");
     this.steer = (right ? 1 : 0) - (left ? 1 : 0);
@@ -113,7 +112,7 @@ class Bricks implements Game {
 
     // Small steps, so a fast ball cannot pass through a brick.
     const parts = Math.ceil((Math.hypot(this.ball.vx, this.ball.vy) * dt) / 3);
-    for (let i = 0; i < parts && this.phase === "playing" && this.served; i++) this.move(dt / parts);
+    for (let i = 0; i < parts && this.#phase === "playing" && this.served; i++) this.move(dt / parts);
   }
 
   private move(dt: number) {
@@ -149,7 +148,7 @@ class Bricks implements Game {
       this.balls -= 1;
       this.served = false;
       if (this.balls <= 0) {
-        this.phase = "over";
+        this.#phase = "over";
         this.host.over(this.points);
       }
       return;
@@ -157,15 +156,15 @@ class Bricks implements Game {
 
     for (let i = 0; i < this.wall.length; i++) {
       if (!this.wall[i]) continue;
-      const bx = WALL_LEFT + (i % COLS) * (BRICK_W + BRICK_GAP);
-      const by = WALL_TOP + Math.floor(i / COLS) * (BRICK_H + BRICK_GAP);
-      const nx = Math.max(bx, Math.min(b.x, bx + BRICK_W));
-      const ny = Math.max(by, Math.min(b.y, by + BRICK_H));
+      const bx = WALL_LEFT + (i % COLS) * (Brick.Width + Brick.Gap);
+      const by = WALL_TOP + Math.floor(i / COLS) * (Brick.Height + Brick.Gap);
+      const nx = Math.max(bx, Math.min(b.x, bx + Brick.Width));
+      const ny = Math.max(by, Math.min(b.y, by + Brick.Height));
       if ((b.x - nx) ** 2 + (b.y - ny) ** 2 > BALL_R * BALL_R) continue;
       this.wall[i] = false;
       // Bounce on the side it came through: the shallower overlap.
-      const overlapX = Math.min(b.x + BALL_R - bx, bx + BRICK_W - (b.x - BALL_R));
-      const overlapY = Math.min(b.y + BALL_R - by, by + BRICK_H - (b.y - BALL_R));
+      const overlapX = Math.min(b.x + BALL_R - bx, bx + Brick.Width - (b.x - BALL_R));
+      const overlapY = Math.min(b.y + BALL_R - by, by + Brick.Height - (b.y - BALL_R));
       if (overlapX < overlapY) b.vx = -b.vx;
       else b.vy = -b.vy;
       // The top rows are worth more.
@@ -188,7 +187,7 @@ class Bricks implements Game {
       const row = Math.floor(i / COLS);
       ctx.globalAlpha = 1 - row * 0.15;
       ctx.fillStyle = p.accent;
-      roundRect(ctx, WALL_LEFT + (i % COLS) * (BRICK_W + BRICK_GAP), WALL_TOP + row * (BRICK_H + BRICK_GAP), BRICK_W, BRICK_H, 3);
+      roundRect(ctx, WALL_LEFT + (i % COLS) * (Brick.Width + Brick.Gap), WALL_TOP + row * (Brick.Height + Brick.Gap), Brick.Width, Brick.Height, 3);
       ctx.fill();
     }
     ctx.globalAlpha = 1;

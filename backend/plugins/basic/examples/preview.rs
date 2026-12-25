@@ -36,14 +36,9 @@ impl Host for Preview {
             "/api/storage" => {
                 json!({"totalBytes": 250_000_000_000u64, "usedBytes": 61_000_000_000u64, "reserveBytes": 24_000_000_000u64})
             }
-            _ => {
-                return Answer {
-                    status: 404,
-                    json: Value::Null,
-                }
-            }
+            _ => return Answer::new(404, Value::Null),
         };
-        Answer { status: 200, json }
+        Answer::new(200, json)
     }
 
     fn login(
@@ -54,10 +49,8 @@ impl Host for Preview {
         _s: Option<&str>,
         _b: Option<&Value>,
     ) -> Option<LoginAnswer> {
-        (path == "health" && self.state != "login-down").then(|| LoginAnswer {
-            status: 200,
-            ..LoginAnswer::default()
-        })
+        (path == "health" && self.state != "login-down")
+            .then(|| LoginAnswer::default().with_status(200))
     }
 
     fn key_opens(&mut self, _key: &str) -> bool {

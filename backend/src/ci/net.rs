@@ -6,19 +6,19 @@
 mod artifacts;
 mod config;
 mod git;
+mod unix;
 
 pub use git::Git;
 pub use losos_ci_core::edge::{Claimed, EdgeJob, EdgeSpec, RepoInfo, Report};
+pub(crate) use unix::Unix;
 
 use crate::edge_call::EdgeCall;
 use anyhow::Context;
-use losos_ci_core::edge::{Answer, Head, Request};
+use losos_ci_core::edge::{Answer, Request};
 use losos_edge_graph::Who;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::path::PathBuf;
 
 /// The edge's queue.
 pub trait Mesh: Send + Sync {
@@ -70,24 +70,27 @@ pub trait Forge: Send + Sync {
 // ── the edge, by curl ─────────────────────────────────────────────────────
 
 /// Where the edge is and who this box is to it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(appliance_id))]
 pub struct EdgeConfig {
     /// lososd's choice of edge (`/run/losos/edge-path.env`), read on every
     /// call because it changes when the box finds a LAN edge.
-    pub path_file: PathBuf,
+    path_file: PathBuf,
     /// lososd's marker for "no edge in reach".
-    pub none_file: PathBuf,
+    none_file: PathBuf,
     /// The configured registrar, when the path file is not there yet.
-    pub registrar_url: String,
-    pub appliance_id: String,
+    registrar_url: String,
+    appliance_id: String,
     /// The box's proxy token, as a systemd credential. `None` on a box
     /// with no edge configured: everything runs at home.
-    pub token_file: Option<PathBuf>,
+    token_file: Option<PathBuf>,
     curl: PathBuf,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Edge {
-    pub config: EdgeConfig,
+    config: EdgeConfig,
 }
 
 /// The largest answer the edge gives: a claim with a 24 MiB archive in
@@ -107,7 +110,7 @@ impl Edge {
         .within(timeout.into())
         .at_most(MAX_EDGE_ANSWER);
         let (code, body) = call.run("POST", path, Some(body))?;
-        Ok(Answer { code, body })
+        Ok(Answer::new(code, body))
     }
 
     fn ok(&self, path: &str, body: Value, timeout: u32) -> anyhow::Result<Vec<u8>> {
@@ -115,7 +118,7 @@ impl Edge {
         if !answer.is_success() {
             anyhow::bail!(answer.refusal(path));
         }
-        Ok(answer.body)
+        Ok(answer.into_body())
     }
 }
 
@@ -145,13 +148,13 @@ impl Mesh for Edge {
     fn cancel(&self, id: &str) -> anyhow::Result<()> {
         let answer = self.post("/ci/cancel", json!({ "id": id }), 30)?;
         // Gone already is cancelled enough.
-        if answer.is_success() || answer.code == 404 {
+        if answer.is_success() || answer.code() == 404 {
             Ok(())
         } else {
             anyhow::bail!(
                 "the edge answered {}: {}",
-                answer.code,
-                String::from_utf8_lossy(&answer.body)
+                answer.code(),
+                String::from_utf8_lossy(answer.body())
             )
         }
     }
@@ -163,9 +166,9 @@ impl Mesh for Edge {
             json!({ "foreign": foreign, "wait": wait }),
             wait + 60,
         )?;
-        match answer.code {
+        match answer.code() {
             204 => Ok(None),
-            200 => Ok(Some(serde_json::from_slice(&answer.body)?)),
+            200 => Ok(Some(serde_json::from_slice(answer.body())?)),
             _ => anyhow::bail!(answer.refusal("a claim")),
         }
     }
@@ -185,49 +188,6 @@ impl Mesh for Edge {
     fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>> {
         self.take(id, name)
     }
-}
-
-// ── LosOS Repos, over its internal socket ────────────────────────────────────
-
-/// One HTTP/1.0 exchange over a Unix socket: the answer's status and body.
-pub(crate) fn unix_http(
-    socket: &Path,
-    method: &str,
-    path: &str,
-    content_type: Option<&str>,
-    body: &[u8],
-    max: u64,
-    timeout: Duration,
-) -> anyhow::Result<(u16, Vec<u8>)> {
-    let headers: Vec<(&str, &str)> = content_type.map_or_default(|ct| vec![("Content-Type", ct)]);
-    unix_http_with(socket, method, path, &headers, body, max, timeout)
-}
-
-/// [`unix_http`] with headers of the caller's. Names and values must hold
-/// no line break; the callers pass fixed names and checked values.
-pub(crate) fn unix_http_with(
-    socket: &Path,
-    method: &str,
-    path: &str,
-    headers: &[(&str, &str)],
-    body: &[u8],
-    max: u64,
-    timeout: Duration,
-) -> anyhow::Result<(u16, Vec<u8>)> {
-    let head = Head::text(method, path, headers, body.len()).map_err(anyhow::Error::msg)?;
-    let mut stream = std::os::unix::net::UnixStream::connect(socket)
-        .with_context(|| format!("connecting to {}", socket.display()))?;
-    stream.set_read_timeout(Some(timeout))?;
-    stream.set_write_timeout(Some(timeout))?;
-    stream.write_all(head.as_bytes())?;
-    stream.write_all(body)?;
-    let mut raw = Vec::new();
-    (&mut stream).take(max + 64 * 1024).read_to_end(&mut raw)?;
-    let Answer { code, body } = Answer::of_http(raw).map_err(anyhow::Error::msg)?;
-    if body.len() as u64 > max {
-        return Err(std::io::Error::from(std::io::ErrorKind::FileTooLarge).into());
-    }
-    Ok((code, body))
 }
 
 #[cfg(test)]

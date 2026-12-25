@@ -11,6 +11,7 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+losos-fields = { path = "../../fields" }
 losos-plugin.workspace = true
 # The same reader the build compiles the default pages with
 # (admin-ui/app/pages.ts), so a page that saves here draws there.

@@ -207,10 +207,10 @@ async fn an_unreachable_store_fails_the_request_rather_than_forgetting() {
         .expect("bind");
     let port = listener.local_addr().expect("addr").port();
     drop(listener);
-    let store = PgStore::new(&StoreSettings {
-        url: format!("postgres://losos:losos@127.0.0.1:{port}/losos?sslmode=disable"),
-        key: "losos:test".to_string(),
-    })
+    let store = PgStore::new(&StoreSettings::new(
+        format!("postgres://losos:losos@127.0.0.1:{port}/losos?sslmode=disable"),
+        "losos:test".to_string(),
+    ))
     .expect("a closed port is still a valid connection string");
 
     let dir = TempDir::new();

@@ -20,11 +20,11 @@ async fn only_a_standby_holds_a_certificate() {
         let index = Index::open(&dir.path().join("index.db"))
             .await
             .expect("index");
-        let boxes = Boxes {
-            root: dir.path().join("objects"),
-            index: &index,
-            standby,
-        };
+        let boxes = Boxes::build()
+            .root(dir.path().join("objects"))
+            .index(&index)
+            .standby(standby)
+            .done();
         boxes.handle("home.local", cert(10)).await.expect("cert");
         let held = dir.path().join("tls-held/home.losos.cfd");
         assert_eq!(held.join("key.pem").exists(), standby);

@@ -10,12 +10,14 @@ use actix_web::{HttpRequest, HttpResponse};
 use losos_forge_core::pulls::Rights;
 
 /// It, its repository, the caller and what they may do there.
+#[derive(losos_fields::Fields)]
+#[fields(get(state, repo, pull, caller), copy(permission), edit(state), parts)]
 pub(super) struct Asked<'a> {
-    pub(super) state: &'a State,
-    pub(super) repo: Repo,
-    pub(super) pull: Issue,
-    pub(super) caller: Caller,
-    pub(super) permission: Permission,
+    state: &'a State,
+    repo: Repo,
+    pull: Issue,
+    caller: Caller,
+    permission: Permission,
 }
 
 impl<'a> Asked<'a> {
@@ -50,9 +52,9 @@ impl<'a> Asked<'a> {
         need_scope(&caller, "issue", write)?;
         let (repo, permission) = find_repo(state, &caller, owner, name)?;
         let pull = state
-            .store
-            .issue(repo.id, number)?
-            .filter(|issue| issue.is_pull)
+            .store()
+            .issue(repo.id(), number)?
+            .filter(Issue::is_pull)
             .ok_or_else(|| Fail::not_found("pull request"))?;
         Ok(Asked {
             state,
@@ -68,24 +70,18 @@ impl<'a> Asked<'a> {
     }
 
     pub(super) fn rights<'p>(&self, person: &'p User) -> Rights<'p> {
-        Rights {
-            login: &person.login,
-            permission: self.permission,
-        }
+        Rights::new(person.login(), self.permission)
     }
 
     pub(super) fn pulls(&self) -> Pulls<'_> {
-        Pulls {
-            state: self.state,
-            repo: &self.repo,
-        }
+        Pulls::new(self.state, &self.repo)
     }
 
     /// The pull request as it is now, after a change.
     pub(super) fn again(&self) -> Result<Issue, Fail> {
         self.state
-            .store
-            .issue(self.repo.id, self.pull.number)?
+            .store()
+            .issue(self.repo.id(), self.pull.number())?
             .ok_or_else(|| Fail::not_found("pull request"))
     }
 

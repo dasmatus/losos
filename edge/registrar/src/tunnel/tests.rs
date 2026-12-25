@@ -22,8 +22,8 @@ fn the_identity_is_made_once_and_kept() {
     use std::os::unix::fs::PermissionsExt;
     let dir = std::env::temp_dir().join(format!("losos-tunnel-id-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let first = load_or_make_identity(&dir).unwrap().pin();
-    let again = load_or_make_identity(&dir).unwrap().pin();
+    let first = TunnelIdentity::load_or_make_identity(&dir).unwrap().pin();
+    let again = TunnelIdentity::load_or_make_identity(&dir).unwrap().pin();
     assert_eq!(first, again);
     let written = std::fs::read_to_string(dir.join("pin")).unwrap();
     assert_eq!(written.trim(), first);

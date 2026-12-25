@@ -1,39 +1,36 @@
 use super::*;
 
 fn person(name: &str, admin: bool) -> Person {
-    Person {
-        name: name.into(),
-        admin,
-    }
+    Person::new(name.into(), admin)
 }
 
 fn topic(replies: i64, locked: bool, reference: Option<&str>) -> Topic {
-    Topic {
-        id: 1,
-        category: "general".into(),
-        title: "x".into(),
-        author: "eva".into(),
-        created: 0,
-        bumped: 0,
-        pinned: false,
-        locked,
-        replies,
-        reference: reference.map(Into::into),
-        url: None,
-    }
+    Topic::build()
+        .id(1)
+        .category("general".into())
+        .title("x".into())
+        .author("eva".into())
+        .created(0)
+        .bumped(0)
+        .pinned(false)
+        .locked(locked)
+        .replies(replies)
+        .reference(reference.map(Into::into))
+        .url(None)
+        .done()
 }
 
 fn post(remote: Option<&str>) -> Post {
-    Post {
-        id: 1,
-        topic: 1,
-        author: "eva".into(),
-        body: "b".into(),
-        html: "b".into(),
-        created: 0,
-        edited: None,
-        remote: remote.map(Into::into),
-    }
+    Post::build()
+        .id(1)
+        .topic(1)
+        .author("eva".into())
+        .body("b".into())
+        .html("b".into())
+        .created(0)
+        .edited(None)
+        .remote(remote.map(Into::into))
+        .done()
 }
 
 #[test]
@@ -100,5 +97,5 @@ fn the_first_post_is_the_topic_except_in_a_channel() {
     assert!(!Rights::takes_topic(5, 4, &plain));
     let channel = topic(0, false, Some("channel:lounge"));
     assert!(!Rights::takes_topic(4, 4, &channel));
-    assert!(Rights::raised(&person("eva", false)).admin);
+    assert!(Rights::raised(&person("eva", false)).admin());
 }

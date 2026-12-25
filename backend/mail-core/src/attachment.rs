@@ -15,19 +15,20 @@ use crate::fields::Fields;
 use crate::{Id, Limit, Refused, Response};
 
 /// A file attached to a message.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "camelCase")]
 pub struct Attachment {
-    pub blob_id: String,
-    pub name: String,
+    blob_id: String,
+    name: String,
     #[serde(rename = "type")]
-    pub kind: String,
-    pub size: u64,
+    kind: String,
+    size: u64,
 }
 
 impl Attachment {
     pub(crate) fn read(part: &Value) -> Option<Attachment> {
-        let fields = Fields(part);
+        let fields = Fields::new(part);
         Some(Attachment {
             blob_id: fields.text("blobId")?.to_string(),
             name: fields
@@ -46,11 +47,12 @@ impl Attachment {
 
 /// A file the person attached: from their computer, or from LosOS Cloud,
 /// which the page read with their own session before sending.
-#[derive(Clone, PartialEq, Default)]
+#[derive(Clone, PartialEq, Default, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Upload {
-    pub name: String,
-    pub kind: String,
-    pub data: Vec<u8>,
+    name: String,
+    kind: String,
+    data: Vec<u8>,
 }
 
 impl fmt::Debug for Upload {
@@ -83,7 +85,7 @@ impl Upload {
         let mut total = 0usize;
         let mut files = Vec::with_capacity(list.len());
         for item in list {
-            let fields = Fields(item);
+            let fields = Fields::new(item);
             let data = fields.text("data").and_then(|d| STANDARD.decode(d).ok());
             let Some(data) = data else {
                 return Err(Refused::new(400, "an attachment's data is not base64"));
@@ -153,7 +155,7 @@ impl Upload {
             blob_id,
             name: self.name.clone(),
             kind: self.kind.clone(),
-            size: Fields(&uploaded.0)
+            size: Fields::new(&uploaded.0)
                 .number("size")
                 .unwrap_or(self.data.len() as u64),
         })
@@ -167,8 +169,8 @@ impl Uploaded {
     /// # Errors
     /// When the server refused the upload.
     pub fn read(resp: &Response) -> Result<Uploaded, Refused> {
-        if !(200..300).contains(&resp.status) {
-            tracing::warn!(status = resp.status, "the mail server refused an upload");
+        if !(200..300).contains(&resp.status()) {
+            tracing::warn!(status = resp.status(), "the mail server refused an upload");
             return Err(Refused::odd("upload"));
         }
         resp.json("upload JSON").map(Uploaded)
@@ -178,7 +180,7 @@ impl Uploaded {
     /// # Errors
     /// When the answer names none.
     pub fn blob(&self) -> Result<&str, Refused> {
-        Fields(&self.0)
+        Fields::new(&self.0)
             .text("blobId")
             .ok_or_else(|| Refused::odd("upload blobId"))
     }

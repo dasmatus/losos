@@ -1,10 +1,11 @@
 //! The hours of a day a box shares its processor.
 
 /// Two times of day, `HH:MM`. The window may run over midnight.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Window<'a> {
-    pub start: &'a str,
-    pub end: &'a str,
+    start: &'a str,
+    end: &'a str,
 }
 
 impl Window<'_> {

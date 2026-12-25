@@ -35,7 +35,7 @@ impl Store {
     /// The file is there and cannot be read.
     pub fn all(&self) -> anyhow::Result<Vec<Record>> {
         let mut jobs: Vec<Record> = self.read()?.into_values().collect();
-        jobs.sort_by_key(|job| std::cmp::Reverse(job.created_at));
+        jobs.sort_by_key(|job| std::cmp::Reverse(job.created_at()));
         Ok(jobs)
     }
 

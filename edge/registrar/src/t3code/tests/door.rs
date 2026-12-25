@@ -18,8 +18,8 @@ async fn until_free(edge: &Edge, id: &str) {
 #[tokio::test]
 async fn a_session_reaches_the_calmest_box_and_bytes_pass_both_ways() {
     let edge = Edge::start(&[("busy", Worker::Echo), ("calm", Worker::Echo)]).await;
-    edge.code.note("busy", Some(90));
-    edge.code.note("calm", Some(10));
+    edge.code().note("busy", Some(90));
+    edge.code().note("calm", Some(10));
     // The shim need not wait for the answer before it sends.
     let (mut shim, answer) = edge.ask("{\"key\":\"site codex\"}\nfirst ").await;
     assert_eq!(answer, r#"{"box":"calm"}"#);
@@ -42,7 +42,7 @@ async fn boxes_that_are_gone_silent_or_strangers_are_passed_over() {
     ])
     .await;
     for (id, load) in [("gone", 1), ("silent", 2), ("stranger", 3), ("good", 400)] {
-        edge.code.note(id, Some(load));
+        edge.code().note(id, Some(load));
     }
     let start = Instant::now();
     let (_shim, answer) = edge.ask("{\"key\":\"k\"}\n").await;
@@ -68,7 +68,7 @@ async fn a_worker_with_the_wrong_secret_gets_no_session() {
 #[tokio::test]
 async fn with_no_box_connected_the_shim_hears_why() {
     let edge = Edge::start(&[("den", Worker::Echo)]).await;
-    edge.code.assign(&mut []);
+    edge.code().assign(&mut []);
     let (_shim, answer) = edge.ask("{\"key\":\"k\"}\n").await;
     assert!(answer.contains("is connected to this edge"), "{answer}");
 }
@@ -106,9 +106,9 @@ async fn a_full_door_says_so_and_opens_again() {
 #[tokio::test]
 async fn the_socket_is_for_its_group_and_takes_an_old_ones_place() {
     let edge = Edge::start(&[("den", Worker::Echo)]).await;
-    let socket = edge.code.opts.socket().to_path_buf();
+    let socket = edge.code().opts.socket().to_path_buf();
     let mode = std::fs::metadata(&socket).expect("a socket").permissions();
     assert_eq!(mode.mode() & 0o777, 0o660);
-    let again = crate::t3code::T3Code::open(&edge.code.opts);
+    let again = crate::t3code::T3Code::open(&edge.code().opts);
     assert!(again.is_ok(), "a leftover socket stops the edge");
 }

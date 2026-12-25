@@ -31,12 +31,12 @@ async fn a_candidate_fetches_one_file_over_the_link() {
         Signer::generate().expect("b"),
     );
     let master = [9u8; 32];
-    let mut home = Hive {
-        key: PersonKey::from_master(&master),
-        cipher: Aes256Gcm,
-        store: MemStore::default(),
-        me: 1,
-    };
+    let mut home = Hive::build()
+        .key(PersonKey::from_master(&master))
+        .cipher(Aes256Gcm)
+        .store(MemStore::default())
+        .me(1)
+        .done();
     let empty = home.empty_tree().expect("root");
     let body = b"the plan, version two".repeat(500);
     let id = home.write_file(&body).expect("write");
@@ -56,10 +56,7 @@ async fn a_candidate_fetches_one_file_over_the_link() {
     let home_pub = home_key.public();
     let cand_pub = cand_key.public();
     let server = tokio::spawn(async move {
-        let me = Me {
-            name: "home.local",
-            signer: &home_key,
-        };
+        let me = Me::new("home.local", &home_key);
         let mut s = Session::answer(ws_home, &me, |n| {
             (n == "cand.local").then(|| cand_pub.clone())
         })
@@ -68,7 +65,7 @@ async fn a_candidate_fetches_one_file_over_the_link() {
         while let Ok(Frame::Want { person, ids }) = s.recv().await {
             let objects = ids
                 .iter()
-                .map(|i| (*i, home.store.get(i).expect("held")))
+                .map(|i| (*i, home.store().get(i).expect("held")))
                 .collect();
             s.send(&Frame::Objects { person, objects })
                 .await
@@ -77,20 +74,17 @@ async fn a_candidate_fetches_one_file_over_the_link() {
     });
 
     let dir = tempfile::tempdir().expect("dir");
-    let me = Me {
-        name: "cand.local",
-        signer: &cand_key,
-    };
+    let me = Me::new("cand.local", &cand_key);
     let mut link = Session::dial(ws_cand, &me, "home.local", &home_pub)
         .await
         .expect("dial");
     let store = FileStore::new(dir.path(), "ab12");
-    let mut cand = Hive {
-        key: PersonKey::from_master(&master),
-        cipher: Aes256Gcm,
-        store,
-        me: 2,
-    };
+    let mut cand = Hive::build()
+        .key(PersonKey::from_master(&master))
+        .cipher(Aes256Gcm)
+        .store(store)
+        .me(2)
+        .done();
     let mut walk = Walk::new(root, Scope::Path(vec!["plan.md".into()]));
     loop {
         let ids = walk.wants(&cand).expect("walk");
@@ -114,10 +108,10 @@ async fn a_candidate_fetches_one_file_over_the_link() {
         .lookup(&root, &["plan.md"])
         .expect("lookup")
         .expect("there");
-    assert_eq!(cand.read_file(&entry.id).expect("read"), body);
+    assert_eq!(cand.read_file(&entry.id()).expect("read"), body);
     drop(link);
     server.await.expect("server");
-    cand.store.drop_all().expect("drop");
+    cand.store().drop_all().expect("drop");
     assert!(!dir.path().join("ab12").exists());
 }
 
@@ -130,16 +124,10 @@ async fn an_unpaired_box_cannot_open_a_link() {
     let home_pub = home_key.public();
     let (ws_s, ws_home) = Pipe::pair().await;
     let server = tokio::spawn(async move {
-        let me = Me {
-            name: "home.local",
-            signer: &home_key,
-        };
+        let me = Me::new("home.local", &home_key);
         Session::answer(ws_home, &me, |_| None).await.is_err()
     });
-    let me = Me {
-        name: "stranger.local",
-        signer: &stranger,
-    };
+    let me = Me::new("stranger.local", &stranger);
     let dialled = Session::dial(ws_s, &me, "home.local", &home_pub).await;
     assert!(dialled.is_err());
     assert!(server.await.expect("server"));

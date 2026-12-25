@@ -17,12 +17,12 @@ impl BareBuild {
     /// The `no_std` libraries whose manifest names no std dependency.
     pub(crate) fn of(workspace: &Workspace) -> BareBuild {
         let names = workspace
-            .packages
+            .packages()
             .iter()
             .filter(|member| {
                 member.has_library() && member.std_reason().is_none() && member.std_link().is_none()
             })
-            .map(|member: &Member| member.name.clone())
+            .map(|member: &Member| member.name().clone())
             .collect();
         BareBuild { names }
     }

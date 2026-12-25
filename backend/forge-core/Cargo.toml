@@ -14,6 +14,7 @@ license.workspace = true
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 libm = "0.2"
+losos-fields = { path = "../fields" }
 losos-states = { workspace = true }
 losos-visibility = { path = "../visibility" }
 serde = { workspace = true }

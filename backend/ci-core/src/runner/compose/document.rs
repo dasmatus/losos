@@ -11,33 +11,37 @@ use alloc::vec::Vec;
 use serde_json::{json, Map, Value};
 
 /// The job's folders on the host.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Mounts {
-    pub workspace: String,
-    pub temp: String,
-    pub actions: String,
-    pub home: String,
+    workspace: String,
+    temp: String,
+    actions: String,
+    home: String,
     /// The agent's, which only the job's own container sees.
-    pub agent: String,
+    agent: String,
 }
 
 /// A job's containers, by the job's name.
+#[derive(losos_fields::Fields)]
+#[fields(get(name, limits), build)]
 pub struct Project<'a> {
-    pub name: &'a str,
-    pub mounts: &'a Mounts,
-    pub inside: &'a Inside,
-    pub limits: &'a Limits,
+    name: &'a str,
+    mounts: &'a Mounts,
+    inside: &'a Inside,
+    limits: &'a Limits,
     /// Whether the steps get the box's own store, for its node.
-    pub store: bool,
+    store: bool,
 }
 
 /// What a workflow says about the containers: the image, and its
 /// `container` and `services`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(get(services), build)]
 pub struct JobSpec<'a> {
-    pub image: &'a str,
-    pub container: &'a Value,
-    pub services: &'a Value,
+    image: &'a str,
+    container: &'a Value,
+    services: &'a Value,
 }
 
 impl Project<'_> {
@@ -62,10 +66,10 @@ impl Project<'_> {
     pub(super) fn volumes(&self) -> Vec<Value> {
         let mount = |host: &str, inside: &str| json!(format!("{host}:{inside}"));
         let mut volumes = vec![
-            mount(&self.mounts.workspace, &self.inside.workspace),
-            mount(&self.mounts.temp, &self.inside.temp),
-            mount(&self.mounts.actions, &self.inside.actions),
-            mount(&self.mounts.home, &self.inside.home),
+            mount(&self.mounts.workspace, self.inside.workspace()),
+            mount(&self.mounts.temp, self.inside.temp()),
+            mount(&self.mounts.actions, self.inside.actions()),
+            mount(&self.mounts.home, self.inside.home()),
         ];
         if self.store {
             // The box's own node, whatever the image has; no secret in it. An overlay:
@@ -115,7 +119,7 @@ impl Project<'_> {
             "entrypoint",
             json!(["/bin/sh", format!("{}/agent.sh", Agent::dir())]),
         );
-        job.set("working_dir", json!(self.inside.workspace));
+        job.set("working_dir", json!(self.inside.workspace()));
         let mut volumes = self.volumes();
         volumes.push(json!(format!("{}:{}", self.mounts.agent, Agent::dir())));
         job.set("volumes", Value::Array(volumes));
@@ -127,7 +131,7 @@ impl Project<'_> {
                 .collect();
             job.set("extra_hosts", Value::Array(hosts));
         }
-        job.set("environment", json!({ "HOME": self.inside.home }));
+        job.set("environment", json!({ "HOME": self.inside.home() }));
         job.add_env(Service::env_of(spec.container.get("env")));
         job.add_options(spec.container, log);
         job.finish()

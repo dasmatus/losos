@@ -21,8 +21,9 @@ mod signon_common;
 async fn a_passkey_is_added_then_signs_in_alone_and_as_a_second_step() {
     let dir = tempfile::tempdir().expect("dir");
     let eva = Eva::on(&dir, &[]);
-    let app = init_service(App::new().configure(|c| Route::register(c, eva.service))).await;
-    let first = json!({ "username": "eva", "password": eva.password });
+    let app =
+        init_service(App::new().configure(|c| Route::register(c, eva.service().clone()))).await;
+    let first = json!({ "username": "eva", "password": eva.password() });
     let (_, _, cookie) = call(
         &app,
         ask(TestRequest::post().uri("/auth/api/firstfactor"), "")
@@ -30,7 +31,7 @@ async fn a_passkey_is_added_then_signs_in_alone_and_as_a_second_step() {
             .to_request(),
     )
     .await;
-    let right = json!({ "password": eva.password });
+    let right = json!({ "password": eva.password() });
     call(
         &app,
         ask(

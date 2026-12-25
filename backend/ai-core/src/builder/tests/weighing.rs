@@ -5,7 +5,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use super::Given;
-use crate::builder::{Attempt, Best, Compiled, Fault, Kind, Request, Streamed};
+use crate::builder::{Attempt, Best, Compiled, Fault, Kind, Request};
 
 /// Answers of a build of an app.
 struct Tried;
@@ -21,10 +21,10 @@ impl Tried {
         let answer = Given::streamed("```jsx\nfunction App() {}\n```\nName: List");
         Attempt::judge(Kind::App, answer, Given::name_chars(), |source| {
             assert_eq!(source, "function App() {}");
-            Compiled {
-                code: code.map(Into::into),
-                problems: problems.iter().map(|text| (*text).into()).collect(),
-            }
+            Compiled::new(
+                code.map(Into::into),
+                problems.iter().map(|text| (*text).into()).collect(),
+            )
         })
     }
 
@@ -50,7 +50,7 @@ fn an_app_that_passes_the_check_is_tried_and_one_that_does_not_is_not() {
     assert_eq!(wrong.to_try(&findings), None);
 
     let nothing = Tried::nothing();
-    assert_eq!(nothing.made, Err(Fault::NoApp));
+    assert_eq!(*nothing.made(), Err(Fault::NoApp));
     assert!(nothing.findings(&req)[0].contains("no ```jsx code block"));
 }
 
@@ -62,10 +62,7 @@ fn an_example_sent_back_is_a_finding() {
         Kind::App,
         Given::streamed(disk),
         Given::name_chars(),
-        |_| Compiled {
-            code: Some("ok()".into()),
-            problems: vec![],
-        },
+        |_| Compiled::new(Some("ok()".into()), vec![]),
     );
     let findings = attempt.findings(&Tried::request());
     assert_eq!(
@@ -81,7 +78,7 @@ fn a_worse_answer_is_dropped_and_an_equal_one_takes_over() {
     assert!(best.is_empty());
     let one = vec![String::from("one")];
     let repair = best.weigh(&req, 0, Tried::app(None, &["one"]), one.clone());
-    assert!(repair.unwrap().note.contains("- one\n"));
+    assert!(repair.unwrap().note().contains("- one\n"));
     // It compiles, so it wins with more mistakes.
     let two = vec![String::from("one"), String::from("two")];
     best.weigh(&req, 1, Tried::app(Some("a()"), &[]), two.clone());
@@ -91,8 +88,11 @@ fn a_worse_answer_is_dropped_and_an_equal_one_takes_over() {
     let last = best.weigh(&req, 3, Tried::app(Some("b()"), &[]), two);
     assert_eq!(last, None);
     let kept = best.into_kept().unwrap();
-    assert_eq!(kept.findings, ["one", "two"]);
-    assert_eq!(kept.attempt.made.unwrap().code.as_deref(), Some("b()"));
+    assert_eq!(*kept.findings(), ["one", "two"]);
+    assert_eq!(
+        kept.attempt().made().as_ref().unwrap().code().as_deref(),
+        Some("b()")
+    );
 }
 
 #[test]
@@ -105,15 +105,12 @@ fn nothing_found_wrong_ends_the_loop_and_a_repeating_answer_goes_back() {
     );
     let looped = Attempt::judge(
         Kind::App,
-        Streamed {
-            looped: true,
-            ..Given::streamed("```jsx\na\na\n")
-        },
+        Given::streamed("```jsx\na\na\n").with_looped(true),
         Given::name_chars(),
         |_| Compiled::default(),
     );
     assert_eq!(looped.findings(&req), Vec::<String>::new());
     assert_eq!(looped.to_try(&[]), None);
     let repair = best.weigh(&req, 0, looped, vec![]).unwrap();
-    assert!(repair.note.starts_with("Your answer repeated"));
+    assert!(repair.note().starts_with("Your answer repeated"));
 }

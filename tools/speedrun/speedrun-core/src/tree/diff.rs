@@ -23,13 +23,15 @@ pub(crate) trait DiffTrees: Store + Sized {
         // no child object needs reading at all.
         if let (Some((om, oid)), Some((nm, nid))) = (old, new) {
             if om != Mode::Dir && nm != Mode::Dir {
-                out.push(PathChange {
-                    path: prefix.to_string(),
-                    kind: ChangeKind::Modified,
-                    old: Some(oid),
-                    new: Some(nid),
-                    new_mode: Some(nm),
-                });
+                out.push(
+                    PathChange::build()
+                        .path(prefix.to_string())
+                        .kind(ChangeKind::Modified)
+                        .old(Some(oid))
+                        .new(Some(nid))
+                        .new_mode(Some(nm))
+                        .done(),
+                );
                 return Ok(());
             }
         }
@@ -56,27 +58,32 @@ pub(crate) trait DiffTrees: Store + Sized {
         while i < oe.len() || j < ne.len() {
             let (oent, nent) = (oe.get(i), ne.get(j));
             match (oent, nent) {
-                (Some(a), Some(b)) if a.name == b.name => {
-                    if a.mode != b.mode || a.id != b.id {
-                        let path = prefix.join_path(&a.name);
-                        self.diff_rec(Some((a.mode, a.id)), Some((b.mode, b.id)), &path, out)?;
+                (Some(a), Some(b)) if *a.name() == *b.name() => {
+                    if a.mode() != b.mode() || a.id() != b.id() {
+                        let path = prefix.join_path(a.name());
+                        self.diff_rec(
+                            Some((a.mode(), a.id())),
+                            Some((b.mode(), b.id())),
+                            &path,
+                            out,
+                        )?;
                     }
                     i += 1;
                     j += 1;
                 }
-                (Some(a), Some(b)) if a.name < b.name => {
-                    let path = prefix.join_path(&a.name);
-                    self.diff_rec(Some((a.mode, a.id)), None, &path, out)?;
+                (Some(a), Some(b)) if *a.name() < *b.name() => {
+                    let path = prefix.join_path(a.name());
+                    self.diff_rec(Some((a.mode(), a.id())), None, &path, out)?;
                     i += 1;
                 }
                 (Some(a), None) => {
-                    let path = prefix.join_path(&a.name);
-                    self.diff_rec(Some((a.mode, a.id)), None, &path, out)?;
+                    let path = prefix.join_path(a.name());
+                    self.diff_rec(Some((a.mode(), a.id())), None, &path, out)?;
                     i += 1;
                 }
                 (_, Some(b)) => {
-                    let path = prefix.join_path(&b.name);
-                    self.diff_rec(None, Some((b.mode, b.id)), &path, out)?;
+                    let path = prefix.join_path(b.name());
+                    self.diff_rec(None, Some((b.mode(), b.id())), &path, out)?;
                     j += 1;
                 }
                 (None, None) => break,
@@ -117,35 +124,41 @@ pub(crate) trait DiffTrees: Store + Sized {
             match ord {
                 Less => {
                     let (p, e) = oi.next().unwrap();
-                    out.push(PathChange {
-                        path: p.clone(),
-                        kind: ChangeKind::Deleted,
-                        old: Some(e.1),
-                        new: None,
-                        new_mode: None,
-                    });
+                    out.push(
+                        PathChange::build()
+                            .path(p.clone())
+                            .kind(ChangeKind::Deleted)
+                            .old(Some(e.1))
+                            .new(None)
+                            .new_mode(None)
+                            .done(),
+                    );
                 }
                 Greater => {
                     let (p, e) = ni.next().unwrap();
-                    out.push(PathChange {
-                        path: p.clone(),
-                        kind: ChangeKind::Added,
-                        old: None,
-                        new: Some(e.1),
-                        new_mode: Some(e.0),
-                    });
+                    out.push(
+                        PathChange::build()
+                            .path(p.clone())
+                            .kind(ChangeKind::Added)
+                            .old(None)
+                            .new(Some(e.1))
+                            .new_mode(Some(e.0))
+                            .done(),
+                    );
                 }
                 Equal => {
                     let (p, o) = oi.next().unwrap();
                     let (_, n) = ni.next().unwrap();
                     if o != n {
-                        out.push(PathChange {
-                            path: p.clone(),
-                            kind: ChangeKind::Modified,
-                            old: Some(o.1),
-                            new: Some(n.1),
-                            new_mode: Some(n.0),
-                        });
+                        out.push(
+                            PathChange::build()
+                                .path(p.clone())
+                                .kind(ChangeKind::Modified)
+                                .old(Some(o.1))
+                                .new(Some(n.1))
+                                .new_mode(Some(n.0))
+                                .done(),
+                        );
                     }
                 }
             }

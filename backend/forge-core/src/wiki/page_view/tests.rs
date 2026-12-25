@@ -7,14 +7,14 @@ fn a_page_comes_with_its_frame_and_its_changes() {
     let file = ("guides/Set-up.md".into(), "bb".into(), 5);
     let pages = Pages::among(vec![file]);
     let page = pages.named("guides/Set-up").unwrap();
-    let commit = Commit {
-        sha: "cc".into(),
-        author_name: "Eva".into(),
-        author_email: "eva@box".into(),
-        date: "2026-01-02".into(),
-        subject: "Add Set up".into(),
-        body: String::new(),
-    };
+    let commit = Commit::build()
+        .sha("cc".into())
+        .author_name("Eva".into())
+        .author_email("eva@box".into())
+        .date("2026-01-02".into())
+        .subject("Add Set up".into())
+        .body(String::new())
+        .done();
     let change =
         json!({ "sha": "cc", "date": "2026-01-02", "author": "Eva", "subject": "Add Set up" });
     let history = [commit];

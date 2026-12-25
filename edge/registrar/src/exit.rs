@@ -20,6 +20,7 @@
 //! SHA-256 digests only. A preshared key, when the computer sends one, is
 //! kept apart from both (`preshared`).
 
+pub use addresses::Addresses;
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -36,6 +37,7 @@ use tokio::sync::Mutex;
 
 use crate::action::Action;
 
+mod addresses;
 mod preshared;
 use preshared::Preshared;
 
@@ -44,33 +46,34 @@ pub const PEERS_FILE: &str = "peers.json";
 
 /// `serve --exit-dir DIR --exit-subnet CIDR --exit-endpoint HOST:PORT
 /// --exit-public-key-file FILE [--exit-onion-file FILE] [--exit-onion-port N]`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(onion_file, onion_port), copy(subnet), build)]
 pub struct ExitOpts {
-    pub dir: String,
+    dir: String,
     /// The interface's network; the edge is its first address.
-    pub subnet: (Ipv4Addr, u8),
+    subnet: (Ipv4Addr, u8),
     /// Where a peer dials the edge's `WireGuard` port, as the peer writes it in
     /// its `Endpoint =`: the edge's public name or address.
-    pub endpoint: String,
+    endpoint: String,
     /// `wg pubkey` of the interface's private key, which the registrar never
     /// sees.
-    pub public_key_file: String,
+    public_key_file: String,
     /// Tor's `hostname` file for the onion service `exit-socks` answers on;
     /// `None` when the edge offers no exit over Tor.
-    pub onion_file: Option<String>,
+    onion_file: Option<String>,
     /// The port on that onion address.
-    pub onion_port: u16,
+    onion_port: u16,
 }
 
 /// One enrolled computer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Peer {
     /// Its `WireGuard` public key, base64.
-    pub public_key: String,
+    public_key: String,
     /// Its one address on the interface.
-    pub address: Ipv4Addr,
+    address: Ipv4Addr,
     /// SHA-256 of its SOCKS password, hex.
-    pub secret_sha256: String,
+    secret_sha256: String,
 }
 
 /// `peers.json`: tenant id → peer.
@@ -106,23 +109,23 @@ impl From<serde_json::Error> for ExitError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Enrolled {
     /// Its address, with the subnet's prefix for the interface.
-    pub address: String,
-    pub server_public_key: String,
-    pub endpoint: String,
+    address: String,
+    server_public_key: String,
+    endpoint: String,
     /// What to route into the tunnel: everything.
-    pub allowed_ips: Vec<String>,
+    allowed_ips: Vec<String>,
     /// The edge's onion address and port for the SOCKS5 exit, when it has
     /// one, and the credentials it asks for there.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub onion: Option<String>,
-    pub onion_port: u16,
-    pub socks_username: String,
-    pub socks_password: String,
+    onion: Option<String>,
+    onion_port: u16,
+    socks_username: String,
+    socks_password: String,
     /// Whether the edge put the preshared key the computer sent on its
     /// peer. An older edge leaves it out, and the computer then must not
     /// set one either, or no handshake completes.
     #[serde(default)]
-    pub preshared: bool,
+    preshared: bool,
 }
 
 /// The exit's store: one writer at a time, through the registrar.
@@ -198,7 +201,7 @@ impl Exit {
         }
         let address = match peers.get(id) {
             Some(p) => p.address,
-            None => allocate(&peers, self.opts.subnet).ok_or(ExitError::Full)?,
+            None => Addresses::allocate(&peers, self.opts.subnet).ok_or(ExitError::Full)?,
         };
         // Before peers.json: its change is what puts the peer on the interface.
         let preshared = self.preshared.set(id, preshared_key).await?;
@@ -255,31 +258,6 @@ async fn store(path: &Path, peers: &Peers) -> Result<(), ExitError> {
     Ok(())
 }
 
-/// The lowest free address of the subnet, past the edge's own first one.
-#[must_use]
-pub fn allocate(peers: &Peers, (network, prefix): (Ipv4Addr, u8)) -> Option<Ipv4Addr> {
-    let base = u32::from(network);
-    let size = 1u64 << (32 - u32::from(prefix.min(30)));
-    let taken: std::collections::HashSet<Ipv4Addr> = peers.values().map(|p| p.address).collect();
-    // 0 is the network, 1 the edge, size-1 the broadcast.
-    (2..size - 1)
-        .filter_map(|i| u32::try_from(i).ok())
-        .map(|i| Ipv4Addr::from(base.wrapping_add(i)))
-        .find(|a| !taken.contains(a))
-}
-
-/// `10.153.0.0/16`, with no host bits set.
-pub(crate) fn parse_subnet(s: &str) -> Option<(Ipv4Addr, u8)> {
-    let (addr, prefix) = s.split_once('/')?;
-    let addr: Ipv4Addr = addr.parse().ok()?;
-    let prefix: u8 = prefix.parse().ok()?;
-    if !(8..=30).contains(&prefix) {
-        return None;
-    }
-    let mask = u32::MAX << (32 - prefix);
-    (u32::from(addr) & !mask == 0).then_some((addr, prefix))
-}
-
 /// A `WireGuard` public key: 32 bytes, in standard base64 with padding.
 #[must_use]
 pub fn wireguard_key(s: &str) -> bool {
@@ -297,11 +275,12 @@ fn sha256_hex(bytes: &[u8]) -> String {
 // ── exit-socks: the exit over Tor ─────────────────────────────────────────
 
 /// `exit-socks --listen ADDR --peers FILE`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(listen), new)]
 pub struct SocksOpts {
     /// Loopback: Tor's onion service delivers here, and nothing else should.
-    pub listen: String,
-    pub peers_file: String,
+    listen: String,
+    peers_file: String,
 }
 
 /// How long a client has to finish its handshake, and a destination to

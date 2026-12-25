@@ -75,7 +75,7 @@ impl Models {
         let mut found = Vec::new();
         let scale = (SIDE.single() / longest).min(1.0);
         let small = shrink(img, scale);
-        found.extend(self.look(&small, View { scale, at: (0, 0) })?);
+        found.extend(self.look(&small, View::new(scale, (0, 0)))?);
         if longest > 1.5 * SIDE.single() {
             let scale = (2.0 * SIDE.single() / longest).min(1.0);
             let big = shrink(img, scale);
@@ -91,7 +91,7 @@ impl Models {
                             .min(big.height() - y),
                     )
                     .to_image();
-                    found.extend(self.look(&tile, View { scale, at: (x, y) })?);
+                    found.extend(self.look(&tile, View::new(scale, (x, y)))?);
                 }
             }
         }
@@ -126,19 +126,20 @@ impl Models {
                 .copied()
                 .collect())
         };
-        let maths = Maths {
-            sqrt: f32::sqrt,
-            exp: f32::exp,
-        };
+        let maths = Maths::new(f32::sqrt, f32::exp);
         let mut found = Vec::new();
         for stride in Head::strides() {
-            let head = Head {
-                stride,
-                scores: &get(&format!("cls_{stride}"))?,
-                objects: &get(&format!("obj_{stride}"))?,
-                boxes: &get(&format!("bbox_{stride}"))?,
-                points: &get(&format!("kps_{stride}"))?,
-            };
+            let scores = get(&format!("cls_{stride}"))?;
+            let objects = get(&format!("obj_{stride}"))?;
+            let boxes = get(&format!("bbox_{stride}"))?;
+            let points = get(&format!("kps_{stride}"))?;
+            let head = Head::build()
+                .stride(stride)
+                .scores(&scores)
+                .objects(&objects)
+                .boxes(&boxes)
+                .points(&points)
+                .done();
             found.extend(head.faces(&view, maths));
         }
         Ok(found)
@@ -146,7 +147,7 @@ impl Models {
 
     /// The face's 128 numbers, of length one.
     pub(crate) fn embed(&self, img: &RgbImage, face: &Found) -> TractResult<Vec<f32>> {
-        let input = align(img, &face.points);
+        let input = align(img, &face.points());
         let out = self.embed.run(tvec!(Tensor::from(input).into()))?;
         let v: Vec<f32> = out[0]
             .to_plain_array_view::<f32>()?
@@ -207,7 +208,6 @@ pub(crate) fn normalised(numbers: Vec<f32>) -> Vec<f32> {
     Embedding::normalised(numbers, f32::sqrt)
 }
 
-/// The cosine of two vectors of length one.
 pub(crate) fn cosine(one: &[f32], other: &[f32]) -> f32 {
     Embedding::cosine(one, other)
 }

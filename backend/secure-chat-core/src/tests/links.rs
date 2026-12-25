@@ -11,7 +11,7 @@ fn connect_joins_group_links_with_sent_invitation() {
         .unwrap()
         .to_string();
     bridge
-        .connect("alice", "Alice", Typed(&link).link().unwrap())
+        .connect("alice", "Alice", Typed::new(&link).link().unwrap())
         .unwrap();
     let commands = transport.recorded();
     assert_eq!(commands[0], "/_user 3");
@@ -32,14 +32,14 @@ fn connect_accepts_sent_confirmation_and_contact_already_exists() {
         .connect(
             "alice",
             "Alice",
-            Typed("https://smp6.simplex.im/i#x").link().unwrap(),
+            Typed::new("https://smp6.simplex.im/i#x").link().unwrap(),
         )
         .unwrap();
     bridge
         .connect(
             "alice",
             "Alice",
-            Typed("https://smp6.simplex.im/i#x").link().unwrap(),
+            Typed::new("https://smp6.simplex.im/i#x").link().unwrap(),
         )
         .unwrap();
 }
@@ -59,7 +59,7 @@ fn valid_links_accepted() {
         "simplex:/g#x",
         "simplex:/invitation#/?v=6-8",
     ] {
-        assert!(Typed(link).is_link(), "link {link:?} was refused");
+        assert!(Typed::new(link).is_link(), "link {link:?} was refused");
     }
 }
 
@@ -88,7 +88,7 @@ fn invalid_links_refused() {
     ]);
 
     for link in &invalid {
-        let result = Typed(link).link();
+        let result = Typed::new(link).link();
         assert!(
             matches!(result, Err(Error::Invalid(_))),
             "link {link:?} was not refused"

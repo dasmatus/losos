@@ -6,9 +6,10 @@ use alloc::format;
 use alloc::string::String;
 
 /// An Apply the gate turned down, with the sentence for the owner.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(names(value), get, take, new)]
 #[error("{0}")]
-pub struct Rejected(pub String);
+pub struct Rejected(String);
 
 impl OptionsDoc {
     /// Check every assignment in an Apply, which `nixos-rebuild` evaluates
@@ -17,7 +18,7 @@ impl OptionsDoc {
     /// # Errors
     /// When an assignment is refused, naming its key.
     pub fn check_body(&self, body: &str) -> Result<(), Rejected> {
-        Overrides(body)
+        Overrides::new(body)
             .assignments()
             .iter()
             // An older box's line for something it no longer has: the write

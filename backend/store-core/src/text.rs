@@ -33,9 +33,9 @@ impl Text {
     /// # Errors
     /// The text is not such an id.
     pub fn id(raw: &str) -> Result<String, Invalid> {
-        let text = Self::clean(raw, 220).ok_or_else(|| Invalid("not a usable id".into()))?;
+        let text = Self::clean(raw, 220).ok_or_else(|| Invalid::new("not a usable id".into()))?;
         if !text.chars().all(Self::names_well) || text.starts_with('.') || text.contains("..") {
-            return Err(Invalid("not a usable id".into()));
+            return Err(Invalid::new("not a usable id".into()));
         }
         Ok(text)
     }
@@ -46,13 +46,13 @@ impl Text {
     }
 
     pub(crate) fn slug(raw: &str) -> Result<String, Invalid> {
-        let text =
-            Self::clean(raw, 48).ok_or_else(|| Invalid("assistantSlug is not usable".into()))?;
+        let text = Self::clean(raw, 48)
+            .ok_or_else(|| Invalid::new("assistantSlug is not usable".into()))?;
         if !text
             .chars()
             .all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-')
         {
-            return Err(Invalid(
+            return Err(Invalid::new(
                 "assistantSlug is lowercase letters, digits and dashes".into(),
             ));
         }
@@ -60,13 +60,14 @@ impl Text {
     }
 
     pub(crate) fn repo_url(raw: &str) -> Result<String, Invalid> {
-        let text = Self::clean(raw, 300).ok_or_else(|| Invalid("repoUrl is not usable".into()))?;
+        let text =
+            Self::clean(raw, 300).ok_or_else(|| Invalid::new("repoUrl is not usable".into()))?;
         let lower = text.to_ascii_lowercase();
         if !["https://", "http://", "ssh://", "git://", "git@"]
             .iter()
             .any(|start| lower.starts_with(start))
         {
-            return Err(Invalid(
+            return Err(Invalid::new(
                 "repoUrl must be an https, ssh, git or git@ address".into(),
             ));
         }
@@ -84,7 +85,7 @@ impl Text {
 
     pub(crate) fn id_field(doc: &Value, key: &str) -> Result<String, Invalid> {
         let raw =
-            Self::field(doc, key).ok_or_else(|| Invalid(format!("{key} must be a string")))?;
-        Self::id(&raw).map_err(|error| Invalid(format!("{key}: {error}")))
+            Self::field(doc, key).ok_or_else(|| Invalid::new(format!("{key} must be a string")))?;
+        Self::id(&raw).map_err(|error| Invalid::new(format!("{key}: {error}")))
     }
 }

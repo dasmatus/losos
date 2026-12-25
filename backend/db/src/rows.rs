@@ -7,12 +7,14 @@ use std::rc::Rc;
 
 /// An answer being read. Dropping it lets go of the read it holds; what a
 /// changing statement still had to do is done first.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Rows<'stmt> {
-    pub(crate) inner: turso::Rows,
-    pub(crate) statement: &'stmt mut turso::Statement,
-    pub(crate) names: Rc<[String]>,
-    pub(crate) changes: bool,
-    pub(crate) ended: bool,
+    inner: turso::Rows,
+    statement: &'stmt mut turso::Statement,
+    names: Rc<[String]>,
+    changes: bool,
+    ended: bool,
 }
 
 impl<'stmt> Rows<'stmt> {
@@ -38,11 +40,13 @@ impl<'stmt> Rows<'stmt> {
         let values = (0..found.column_count())
             .map(|place| found.get_value(place).map(Value::from))
             .collect::<std::result::Result<_, _>>()?;
-        Ok(Some(Row {
-            values,
-            names: Rc::clone(&self.names),
-            held: PhantomData,
-        }))
+        Ok(Some(
+            Row::build()
+                .values(values)
+                .names(Rc::clone(&self.names))
+                .held(PhantomData)
+                .done(),
+        ))
     }
 }
 
@@ -59,9 +63,11 @@ impl Drop for Rows<'_> {
 }
 
 /// [`Rows`] through a function.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct MappedRows<'stmt, Read> {
-    pub(crate) rows: Rows<'stmt>,
-    pub(crate) read: Read,
+    rows: Rows<'stmt>,
+    read: Read,
 }
 
 impl<Out, Fail, Read> Iterator for MappedRows<'_, Read>

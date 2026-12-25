@@ -15,14 +15,14 @@ impl Store<'_> {
     pub(super) fn landing(&self) -> Html {
         let m = self.messages();
         let mut out = Html::new();
-        if !self.shelf.apps.is_empty() {
+        if !self.shelf.apps().is_empty() {
             out.push(Self::section(
                 &m.t("install.installed"),
                 Html::new(),
                 self.apps(),
             ));
         }
-        let all = if self.ctx.me.admin {
+        let all = if self.ctx.me().admin() {
             StoreView::Services
         } else {
             StoreView::Mcp
@@ -45,7 +45,7 @@ impl Store<'_> {
             (&m.t("store.col.account"), "max-md:hidden"),
         ])
         .with_actions(&m.t("store.col.actions"));
-        for app in &self.shelf.apps {
+        for app in self.shelf.apps() {
             table.push(self.app(app));
         }
         table.drawn("box-apps")
@@ -102,7 +102,7 @@ impl Store<'_> {
             return None;
         }
         let port = app["frontPort"].as_u64()?;
-        let host = self.asked.origin.split("://").nth(1)?;
+        let host = self.asked.origin().split("://").nth(1)?;
         let name = match host.rsplit_once(':') {
             Some((name, digits)) if digits.bytes().all(|byte| byte.is_ascii_digit()) => name,
             _ => host,
@@ -113,7 +113,12 @@ impl Store<'_> {
     /// Asks before an app is removed, and says what stays.
     pub(super) fn remove_dialog(&self, release: &str) -> Html {
         let m = self.messages();
-        let Some(app) = self.shelf.apps.iter().find(|app| app["release"] == release) else {
+        let Some(app) = self
+            .shelf
+            .apps()
+            .iter()
+            .find(|app| app["release"] == release)
+        else {
             return Html::new();
         };
         let account = app["runAs"].as_str().unwrap_or("notshared");
@@ -136,7 +141,7 @@ impl Store<'_> {
     pub(super) fn dialog_form(&self, field: &str, value: &str, inner: Html) -> Html {
         let form = el("form")
             .attr("method", "post")
-            .attr("action", &self.asked.view.href())
+            .attr("action", &self.asked.view().href())
             .attr("data-testid", &format!("store-{field}-dialog"))
             .child(ui::hidden(field, value))
             .child(inner);
@@ -147,7 +152,7 @@ impl Store<'_> {
     pub(super) fn footer(&self, testid: &str, look: Variant, words: &str) -> Html {
         ui::dialog_footer()
             .child(
-                ui::link_button(&self.asked.view.href(), Variant::Ghost, Size::Md)
+                ui::link_button(&self.asked.view().href(), Variant::Ghost, Size::Md)
                     .text(&self.messages().t("store.cancel")),
             )
             .child(

@@ -72,7 +72,7 @@ fn a_status_through_the_watcher_leaves_nothing_for_a_full_walk() {
     ));
     property(gens::vec(edit, 1..=24), |_cx, edits| {
         let dir = TempDir::new("watch");
-        let w = dir.0.join("w");
+        let w = dir.value().join("w");
         fs::create_dir_all(&w).unwrap();
         ok(&w, &["init"]);
         for i in 0..4 {

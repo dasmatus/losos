@@ -7,16 +7,16 @@ use losos_states::State;
 async fn a_box_that_cancels_its_jobs_makes_room_out_of_its_own() {
     let bench = Bench::open().await;
     let theirs = bench.submit("boxb").await.unwrap();
-    bench.ci.cancel("boxb", &theirs).await.unwrap();
+    bench.ci().cancel("boxb", &theirs).await.unwrap();
     let first = bench.submit("boxa").await.unwrap();
-    bench.ci.cancel("boxa", &first).await.unwrap();
+    bench.ci().cancel("boxa", &first).await.unwrap();
     let mut last = first.clone();
     for _ in 0..QueueLimit::KeptPerBox as usize {
         tokio::time::advance(std::time::Duration::from_millis(1)).await;
         last = bench.submit("boxa").await.unwrap();
-        bench.ci.cancel("boxa", &last).await.unwrap();
+        bench.ci().cancel("boxa", &last).await.unwrap();
     }
-    let kept = bench.ci.jobs.lock().await.len();
+    let kept = bench.ci().jobs.lock().await.len();
     assert_eq!(kept, QueueLimit::KeptPerBox as usize + 1);
     assert_eq!(bench.view("boxa", &first).await.state, State::Lost);
     assert_eq!(bench.view("boxa", &last).await.state, State::Cancelled);
@@ -34,7 +34,7 @@ async fn a_full_queue_forgets_finished_jobs_and_never_open_ones() {
         opened += 1;
     }
     let done = bench.submit("busy").await.unwrap();
-    bench.ci.cancel("busy", &done).await.unwrap();
+    bench.ci().cancel("busy", &done).await.unwrap();
     bench.submit("late").await.unwrap();
     assert_eq!(bench.view("busy", &done).await.state, State::Lost);
     assert!(matches!(bench.submit("later").await, Err(CiError::Full(_))));

@@ -8,6 +8,7 @@ use alloc::{format, vec, vec::Vec};
 use losos_plugin::{http, Caller, Clock, Config, Dispatch, Fs, Request};
 use serde_json::Value;
 
+mod answer;
 mod direct;
 mod login;
 mod named;
@@ -15,31 +16,20 @@ pub use direct::Direct;
 pub(crate) use named::Named;
 
 /// One answer from lososd: its status and its JSON (or `Null`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Answer {
-    pub status: u16,
-    pub json: Value,
-}
-
-impl Answer {
-    #[must_use]
-    pub fn ok(&self) -> bool {
-        (200..300).contains(&self.status)
-    }
-
-    /// The JSON when the call went through.
-    #[must_use]
-    pub fn value(self) -> Option<Value> {
-        self.ok().then_some(self.json)
-    }
+    status: u16,
+    json: Value,
 }
 
 /// An answer from LosOS Login, with the cookies it set.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, losos_fields::Fields)]
+#[fields(get, edit(cookies), with(status, cookies), build)]
 pub struct LoginAnswer {
-    pub status: u16,
-    pub json: Value,
-    pub cookies: Vec<String>,
+    status: u16,
+    json: Value,
+    cookies: Vec<String>,
 }
 
 pub trait Host {
@@ -74,7 +64,7 @@ pub trait Host {
 
     /// One of lososd's routes, not as the caller of this page.
     fn direct(&mut self, ask: &Direct<'_>) -> Answer {
-        self.call(ask.method, ask.path, None, &[])
+        self.call(ask.method(), ask.path(), None, &[])
     }
 
     /// The box's own word on its name and certificate (modules/setup.nix).
@@ -93,11 +83,12 @@ pub trait Host {
 }
 
 /// Where the browser's request came from, as nginx said.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(host, proto), set(host), with(host), build)]
 pub struct Forwarded {
-    pub host: String,
-    pub proto: String,
-    pub address: String,
+    host: String,
+    proto: String,
+    address: String,
 }
 
 impl Forwarded {
@@ -108,8 +99,10 @@ impl Forwarded {
 }
 
 /// The box itself.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Real {
-    pub caller: Caller,
+    caller: Caller,
 }
 
 impl Host for Real {

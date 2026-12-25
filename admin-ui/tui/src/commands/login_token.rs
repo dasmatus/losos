@@ -24,10 +24,7 @@ impl Io {
     ) -> Result<(String, String)> {
         let choices = keys
             .iter()
-            .map(|k| KeyChoice {
-                fingerprint: k.fingerprint().to_string(),
-                user_ids: k.user_ids().to_vec(),
-            })
+            .map(|k| KeyChoice::new(k.fingerprint().to_string(), k.user_ids().to_vec()))
             .collect();
         let mut screen = Login::new(
             url.to_string(),
@@ -38,10 +35,10 @@ impl Io {
             key_fingerprint,
         );
         term::run(&mut screen, theme)?;
-        let Some(Some(answer)) = screen.outcome else {
+        let Some(Some(answer)) = screen.outcome() else {
             return Err(Problem::cancelled());
         };
-        Ok((answer.token, answer.key_fingerprint))
+        Ok((answer.token().clone(), answer.key_fingerprint().clone()))
     }
 
     /// A script: the fingerprint is confirmed on the command line, the token

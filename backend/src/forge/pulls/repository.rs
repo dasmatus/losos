@@ -11,30 +11,28 @@ use serde_json::Value;
 use std::path::PathBuf;
 
 /// The pull requests of one repository.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(get, edit(state), new)]
 pub(super) struct Pulls<'a> {
-    pub(super) state: &'a State,
-    pub(super) repo: &'a Repo,
+    state: &'a State,
+    repo: &'a Repo,
 }
 
 impl Pulls<'_> {
     /// How reviews and comments are shown, with LosOS Reviewer's name.
     pub(super) fn views() -> Views<'static> {
-        Views {
-            bot_login: Bot::login(),
-            bot_name: Bot::name(),
-        }
+        Views::new(Bot::login(), Bot::name())
     }
 
     pub(super) fn dir(&self) -> PathBuf {
         self.state
-            .config
-            .repo_path(&self.repo.owner, &self.repo.name)
+            .config()
+            .repo_path(self.repo.owner(), self.repo.name())
     }
 
     /// The commit `branch` is at, `None` when it is gone.
     pub(super) fn commit(&self, branch: &str) -> anyhow::Result<Option<String>> {
-        self.state.git.commit_of(&self.dir(), branch)
+        self.state.git().commit_of(&self.dir(), branch)
     }
 
     pub(super) fn ends(&self, pull: &Issue) -> anyhow::Result<Ends> {
@@ -45,24 +43,26 @@ impl Pulls<'_> {
             Some(branch) => self.commit(branch),
             None => Ok(None),
         };
-        Ok(Ends {
-            head: at(pull.head_branch.as_deref())?,
-            base: at(pull.base_branch.as_deref())?,
-        })
+        Ok(Ends::new(
+            at(pull.head_branch().as_deref())?,
+            at(pull.base_branch().as_deref())?,
+        ))
     }
 
     fn standing(&self, pull: &Issue) -> anyhow::Result<Standing> {
-        let (git, dir) = (&self.state.git, self.dir());
+        let (git, dir) = (self.state.git(), self.dir());
         let ends = self.ends(pull)?;
         let mut standing = Standing::at(ends.clone());
         let Some((head, base)) = ends.both() else {
             return Ok(standing);
         };
-        standing.merge_base = git.merge_base(&dir, base, head)?;
-        (standing.ahead, standing.behind) = git.ahead_behind(&dir, base, head)?;
-        if !pull.closed {
-            standing.fast_forward = git.is_ancestor(&dir, base, head)?;
-            let tried = match standing.merge_base {
+        standing.set_merge_base(git.merge_base(&dir, base, head)?);
+        let (ahead, behind) = git.ahead_behind(&dir, base, head)?;
+        standing.set_ahead(ahead);
+        standing.set_behind(behind);
+        if !pull.closed() {
+            standing.set_fast_forward(git.is_ancestor(&dir, base, head)?);
+            let tried = match standing.merge_base() {
                 Some(_) => Some(git.merge_tree(&dir, base, head)?),
                 None => None,
             };
@@ -73,7 +73,7 @@ impl Pulls<'_> {
 
     /// The diff a pull request shows: its head against where it left the base.
     pub(super) fn diff(&self, pull: &Issue) -> anyhow::Result<Vec<FileDiff>> {
-        let (git, dir) = (&self.state.git, self.dir());
+        let (git, dir) = (self.state.git(), self.dir());
         let ends = self.ends(pull)?;
         let Some((head, base)) = ends.both() else {
             return Ok(Vec::new());
@@ -85,10 +85,10 @@ impl Pulls<'_> {
     /// Its commits, oldest first, the order they were written in.
     pub(super) fn commits(&self, pull: &Issue) -> anyhow::Result<Vec<Commit>> {
         let ends = self.ends(pull)?;
-        let Some(head) = ends.head else {
+        let Some(head) = ends.head() else {
             return Ok(Vec::new());
         };
-        self.commits_between(ends.base.as_deref(), &head)
+        self.commits_between(ends.base().as_deref(), head)
     }
 
     /// The commits of `head` that `base` lacks, oldest first.
@@ -97,40 +97,40 @@ impl Pulls<'_> {
         base: Option<&str>,
         head: &str,
     ) -> anyhow::Result<Vec<Commit>> {
-        let git = &self.state.git;
+        let git = self.state.git();
         let mut list = git.log(&self.dir(), base, head, History::longest())?;
         list.reverse();
         Ok(list)
     }
 
     fn reviewers(&self, pull: &Issue) -> anyhow::Result<Value> {
-        let store = &self.state.store;
-        let latest = Verdicts::latest(&store.reviews(pull.id)?);
-        let requested = store.review_requests(pull.id)?;
+        let store = self.state.store();
+        let latest = Verdicts::latest(&store.reviews(pull.id())?);
+        let requested = store.review_requests(pull.id())?;
         // A reviewer who answered is still a person or a program.
         latest.json(&requested, |login| {
-            Ok(store.user(login)?.is_some_and(|user| user.is_bot))
+            Ok(store.user(login)?.is_some_and(|user| user.is_bot()))
         })
     }
 
     /// The pull request as its page reads it, for a reader with `permission`.
     pub(super) fn json(&self, pull: &Issue, permission: Permission) -> anyhow::Result<Value> {
-        let store = &self.state.store;
+        let store = self.state.store();
         let standing = self.standing(pull)?;
         let reviewers = self.reviewers(pull)?;
-        let worktree = match pull.head_branch.as_deref() {
-            Some(branch) => Views::worktree(&store.worktrees(self.repo.id)?, Some(branch)),
+        let worktree = match pull.head_branch().as_deref() {
+            Some(branch) => Views::worktree(&store.worktrees(self.repo.id())?, Some(branch)),
             None => Value::Null,
         };
-        let page = PullPage {
-            pull,
-            standing,
-            reviewers,
-            worktree,
-            comments: store.comments(pull.id)?.len(),
-            review_comments: store.review_comments(pull.id)?.len(),
-            permission,
-        };
+        let page = PullPage::build()
+            .pull(pull)
+            .standing(standing)
+            .reviewers(reviewers)
+            .worktree(worktree)
+            .comments(store.comments(pull.id())?.len())
+            .review_comments(store.review_comments(pull.id())?.len())
+            .permission(permission)
+            .done();
         let base = api::base(self.state);
         Ok(page.json(IssueViews::issue(&base, self.repo, pull, &[])))
     }

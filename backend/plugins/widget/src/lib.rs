@@ -32,15 +32,17 @@ pub const ENTRY_FILE: &str = "index.html";
 pub const FILE_KINDS: &[&str] = &["html", "css", "js", "mjs", "json", "svg", "txt", "md"];
 
 /// A request the owner can act on: the field that was wrong, in a sentence.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(names(reason), get, new)]
 #[error("{0}")]
-pub struct Invalid(pub String);
+pub struct Invalid(String);
 
 /// One file of a widget.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set(content), new)]
 pub struct WidgetFile {
-    pub name: String,
-    pub content: String,
+    name: String,
+    content: String,
 }
 
 impl WidgetFile {

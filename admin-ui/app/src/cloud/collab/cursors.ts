@@ -9,10 +9,11 @@
  * the same character while text moves around it. */
 
 import { Annotation, RangeSet, type Range } from "@codemirror/state";
-import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import * as Y from "yjs";
 import type { Awareness } from "y-protocols/awareness";
 import { ACCENTS, accentFor, nameOf, type Accent } from "./people";
+import { Caret } from "./caret";
 
 /** What each editor says about itself in awareness. */
 export interface PresenceUser {
@@ -40,36 +41,6 @@ const remoteChanged = Annotation.define<null>();
 function accentOf(user: PresenceUser | undefined): Accent {
   const a = user?.accent;
   return a !== undefined && (ACCENTS as readonly string[]).includes(a) ? a : accentFor(nameOf(user?.address ?? ""));
-}
-
-class Caret extends WidgetType {
-  constructor(
-    readonly accent: Accent,
-    readonly name: string,
-  ) {
-    super();
-  }
-
-  override toDOM(): HTMLElement {
-    const caret = document.createElement("span");
-    caret.className = `cm-who-caret cm-who-${this.accent}`;
-    caret.setAttribute("aria-hidden", "true");
-    // Zero-width joiners keep the caret from breaking the line around it.
-    caret.append("⁠");
-    const label = document.createElement("span");
-    label.className = "cm-who-name";
-    label.textContent = this.name;
-    caret.append(label, "⁠");
-    return caret;
-  }
-
-  override eq(other: Caret): boolean {
-    return other.accent === this.accent && other.name === this.name;
-  }
-
-  override ignoreEvent(): boolean {
-    return true;
-  }
 }
 
 function plugin(ytext: Y.Text, awareness: Awareness) {

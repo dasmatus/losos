@@ -16,18 +16,12 @@ async fn written(r: &Rig, asker: Option<&str>, name: &str) -> (Value, Vec<Value>
 pub(super) async fn a_persons_card_lists_what_they_wrote() {
     let r = rig();
     let store = &r.forum.store;
-    let eva = Person {
-        name: "eva".into(),
-        admin: false,
-    };
-    let ana = Person {
-        name: "ana".into(),
-        admin: false,
-    };
+    let eva = Person::build().name("eva".into()).admin(false).done();
+    let ana = Person::build().name("ana".into()).admin(false).done();
     let topic = store
         .start_topic(&eva, "general", "Garden", "Who  has\na rake?")
         .unwrap();
-    store.reply(&ana, topic.id, "I do").unwrap();
+    store.reply(&ana, topic.id(), "I do").unwrap();
     store.say(&ana, "lounge", "Morning").unwrap();
     store
         .publish(&ana, None, "Trip plan", "Where we go", "# Trip")
@@ -48,7 +42,7 @@ pub(super) async fn a_persons_card_lists_what_they_wrote() {
     assert_eq!(items.len(), 1, "the first post is the topic: {items:?}");
     assert_eq!(items[0]["kind"], "topic");
     assert_eq!(items[0]["excerpt"], "Who has a rake?");
-    assert_eq!(items[0]["url"], format!("/forum/t/{}", topic.id));
+    assert_eq!(items[0]["url"], format!("/forum/t/{}", topic.id()));
 
     let (_, items) = written(&r, Some("eva"), "ana").await;
     let mut seen: Vec<(&str, &str)> = items
@@ -56,7 +50,7 @@ pub(super) async fn a_persons_card_lists_what_they_wrote() {
         .map(|i| (i["kind"].as_str().unwrap(), i["url"].as_str().unwrap()))
         .collect();
     seen.sort_unstable();
-    let thread = format!("/forum/t/{}", topic.id);
+    let thread = format!("/forum/t/{}", topic.id());
     assert_eq!(
         seen,
         [

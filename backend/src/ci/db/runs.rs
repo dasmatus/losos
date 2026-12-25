@@ -17,7 +17,7 @@ impl Store {
         let number: i64 = conn.query_row(
             "SELECT COALESCE(MAX(number), 0) + 1 FROM runs
              WHERE owner = ?1 AND repo = ?2 AND workflow_file = ?3",
-            params![new.owner, new.repo, new.workflow_file],
+            params![new.owner(), new.repo(), new.workflow_file()],
             |row| row.get(0),
         )?;
         let now = Self::now();
@@ -27,19 +27,19 @@ impl Store {
                number, event, event_json, sha, git_ref, title, actor, state, message, created, finished)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
-                new.owner,
-                new.repo,
-                new.private,
-                new.workflow_file,
-                new.workflow_name,
-                new.workflow_text,
+                new.owner(),
+                new.repo(),
+                new.private(),
+                new.workflow_file(),
+                new.workflow_name(),
+                new.workflow_text(),
                 number,
-                new.event,
-                new.event_json,
-                new.sha,
-                new.git_ref,
-                new.title,
-                new.actor,
+                new.event(),
+                new.event_json(),
+                new.sha(),
+                new.git_ref(),
+                new.title(),
+                new.actor(),
                 state.as_str(),
                 message,
                 now,

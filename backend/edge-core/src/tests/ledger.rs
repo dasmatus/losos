@@ -8,9 +8,7 @@ use std::vec::Vec;
 
 #[test]
 fn the_ledger_file_keeps_its_shape() {
-    let ledger = Ledger {
-        disabled: vec![disabled_entry()],
-    };
+    let ledger = Ledger::new(vec![disabled_entry()]);
     let text = serde_json::to_string(&ledger).unwrap();
     assert!(text.contains("\"ekId\""), "{text}");
     assert_eq!(serde_json::from_str::<Ledger>(&text).unwrap(), ledger);
@@ -34,13 +32,13 @@ fn a_disabled_gateway_that_does_not_answer_is_not_dialled() {
         let held = PathEnv::path(&env(name)).unwrap();
         let bans = ledger.banning_held(Bans::default(), Some(&held));
         let mut status = EdgeStatus::found(Vec::new(), true, None);
-        status.route(&PathRule {
-            hold: Some(&held),
-            bans: Some(&bans),
-            ..PathRule::default()
-        });
-        assert_eq!(status.path.is_some(), stays, "{name}");
-        assert_eq!(status.held.is_some(), stays, "{name}");
+        status.route(
+            &PathRule::default()
+                .with_hold(Some(&held))
+                .with_bans(Some(&bans)),
+        );
+        assert_eq!(status.path().is_some(), stays, "{name}");
+        assert_eq!(status.held().is_some(), stays, "{name}");
     }
     assert_eq!(ledger.banning_held(Bans::default(), None), Bans::default());
 }

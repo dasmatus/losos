@@ -6,17 +6,18 @@ use super::reader::Reader;
 use super::{Tag, TpmError};
 
 /// A `TPMS_ATTEST` of a quote: what the TPM vouched for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(extra_data, reset_count, selection, pcr_digest), build)]
 pub struct Attest {
     /// The caller's qualifying data, echoed: a box puts its nonce here.
-    pub extra_data: Vec<u8>,
+    extra_data: Vec<u8>,
     /// Boots since the TPM was made, and restarts since this boot.
-    pub reset_count: u32,
-    pub restart_count: u32,
+    reset_count: u32,
+    restart_count: u32,
     /// The PCRs quoted, per bank: `(hash, indices)`.
-    pub selection: Vec<(u16, Vec<u8>)>,
+    selection: Vec<(u16, Vec<u8>)>,
     /// The hash of the quoted PCR values, concatenated in index order.
-    pub pcr_digest: Vec<u8>,
+    pcr_digest: Vec<u8>,
 }
 
 impl Attest {

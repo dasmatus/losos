@@ -11,11 +11,11 @@ use crate::web;
 /// address and the veil over it, or `None` for the plain ground.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Backdrop {
-    pub url: String,
+    url: String,
     /// Percent, 20 to 90.
-    pub veil: u8,
+    veil: u8,
     /// A GIF, which plays.
-    pub moving: bool,
+    moving: bool,
 }
 
 impl Backdrop {

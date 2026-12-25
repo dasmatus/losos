@@ -68,21 +68,21 @@ impl Sync {
             let usual = Sync::usual(app).map_err(lost)?;
             Folder::within(&private.join("sync"), url, None, &usual)?
         };
-        Ok(Syncing {
-            url: url.to_string(),
-            folder,
-            keychain: Own::keychain(&private),
-        })
+        Ok(Syncing::build()
+            .url(url.to_string())
+            .folder(folder)
+            .keychain(Own::keychain(&private))
+            .done())
     }
 
     fn here(window: &WebviewWindow) -> Option<(Place, Syncing)> {
         let (place, _) = window.state::<Desk>().place()?;
-        let syncing = Sync::with(window.app_handle(), &place.url).ok()?;
+        let syncing = Sync::with(window.app_handle(), place.url()).ok()?;
         Some((place, syncing))
     }
 
     fn status(window: &WebviewWindow) -> Option<Status> {
-        Some(Sync::here(window)?.1.folder.status())
+        Some(Sync::here(window)?.1.folder().status())
     }
 
     /// Put the state into the page, when it is one of the open box.
@@ -93,18 +93,18 @@ impl Sync {
         if !window.url().is_ok_and(|page| place.has(&page)) {
             return;
         }
-        let status = syncing.folder.status();
-        let said = Sync::said(&status, syncing.folder.wanted());
+        let status = syncing.folder().status();
+        let said = Sync::said(&status, syncing.folder().wanted());
         let _ = window.eval(format!("window.__LOSOS_APP__?.sync({said})"));
         Menus::sync(window, &said);
     }
 
     /// What the page is told: whether syncing is on, its state and its line.
     fn said(status: &Status, on: bool) -> serde_json::Value {
-        let why = status.detail.iter().chain(&status.skipped);
+        let why = status.detail().iter().chain(status.skipped());
         json!({
             "on": on,
-            "state": if on && status.stage == Stage::Off { Stage::Syncing } else { status.stage },
+            "state": if on && status.stage() == Stage::Off { Stage::Syncing } else { status.stage() },
             "label": if on { status.line() } else { losos::tr!("tui.sync.turnOn") },
             "detail": why.map(String::as_str).collect::<Vec<_>>().join("\n"),
         })
@@ -117,7 +117,7 @@ impl Sync {
             let turned = if Setup::published() {
                 let switch = if on { "on" } else { "off" };
                 Setup::work(&window).and_then(|work| {
-                    let url = work.place.url.clone();
+                    let url = work.place().url().clone();
                     work.drive(&["sync", "background", switch, "--host", &url])
                 })
             } else {
@@ -136,16 +136,16 @@ impl Sync {
         let nowhere = || Failure::new("losos::app::nowhere", "No box is open");
         let (place, syncing) = Sync::here(window).ok_or_else(nowhere)?;
         if !on {
-            syncing.folder.want(false)?;
+            syncing.folder().want(false)?;
             return Sync::rest(window, &syncing);
         }
-        let session = Session::of(window, &place.url)
+        let session = Session::of(window, place.url())
             .ok_or_else(|| Failure::new("losos::app::session", "Sign in to the box first"))?;
-        let signed_in = Window {
-            url: &place.url,
-            pin: place.pin.as_deref(),
-            session: &session,
-        };
+        let signed_in = Window::build()
+            .url(place.url())
+            .pin(place.pin().as_deref())
+            .session(&session)
+            .done();
         syncing.ask(&signed_in, &Sync::device(window))?;
         Sync::keep_going(window, &syncing);
         Ok(())
@@ -153,7 +153,7 @@ impl Sync {
 
     /// Show the folder in the system's own file manager.
     pub(crate) fn open(window: &WebviewWindow) -> Result<(), Failure> {
-        let folder: Option<PathBuf> = Sync::here(window).map(|(_, own)| own.folder.at);
+        let folder: Option<PathBuf> = Sync::here(window).map(|(_, own)| own.folder().at().clone());
         folder.map_or(Ok(()), |at| Sync::show(window, &at))
     }
 }

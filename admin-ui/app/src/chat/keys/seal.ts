@@ -40,7 +40,8 @@ export class SealError extends Error {}
 
 export class KeySeal {
   /** The HKDF info; a new format gets a new one. */
-  static readonly info = new TextEncoder().encode("LosOS chat keys v1");
+  static readonly #info = new TextEncoder().encode("LosOS chat keys v1");
+  static get info() { return KeySeal.#info; }
 
   /** 32 random bytes: the PRF input, and HKDF's salt. */
   static salt(): Bytes {
@@ -50,7 +51,7 @@ export class KeySeal {
   /** The AES-GCM key from a passkey's PRF output and the seal's salt. */
   static async aesKey(prf: Bytes, salt: Bytes): Promise<CryptoKey> {
     const base = await crypto.subtle.importKey("raw", prf, "HKDF", false, ["deriveKey"]);
-    return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: KeySeal.info }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: KeySeal.#info }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   }
 
   /** What the tag also covers: who, where and with which passkey. */

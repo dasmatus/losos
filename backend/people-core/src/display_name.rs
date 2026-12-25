@@ -17,10 +17,10 @@ impl DisplayName {
     pub fn checked(name: &str) -> Result<DisplayName, BadDetails> {
         let name = name.trim();
         if name.is_empty() || name.chars().count() > 100 {
-            return Err(BadDetails("a name is 1 to 100 characters".into()));
+            return Err(BadDetails::new("a name is 1 to 100 characters".into()));
         }
         if name.chars().any(char::is_control) {
-            return Err(BadDetails("a name is one line of text".into()));
+            return Err(BadDetails::new("a name is one line of text".into()));
         }
         Ok(DisplayName(name.to_string()))
     }
@@ -32,7 +32,7 @@ impl Document {
     /// # Errors
     /// When nobody has that name.
     pub fn set_display_name(&mut self, name: &str, shown: DisplayName) -> Result<(), Refused> {
-        self.known(name)?.displayname = shown.0;
+        self.known(name)?.set_displayname(shown.0);
         Ok(())
     }
 }

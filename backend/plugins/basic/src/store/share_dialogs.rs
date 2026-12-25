@@ -68,7 +68,7 @@ impl Store<'_> {
     /// Asks for a share, or shows the one that was read.
     pub(super) fn open_dialog(&self) -> Html {
         let m = self.messages();
-        if let Some(share) = &self.shelf.opened {
+        if let Some(share) = self.shelf.opened() {
             let inner = ui::dialog_header(
                 "store-dialog",
                 &m.t("storeSharing.import.previewTitle"),
@@ -78,7 +78,7 @@ impl Store<'_> {
             .with(self.close());
             return ui::dialog("w-[min(34rem,calc(100vw-2rem))]", "store-dialog", inner);
         }
-        let typed = self.asked.open.as_deref().unwrap_or_default();
+        let typed = self.asked.open().as_deref().unwrap_or_default();
         let wrong = (!typed.is_empty()).then(|| {
             let why = if self.asked.token().is_some() {
                 "storeSharing.import.failed"
@@ -97,7 +97,7 @@ impl Store<'_> {
         let form = el("form")
             .attr("method", "get")
             .attr("action", &losos_page::shell::href("/apps"))
-            .child(ui::hidden("view", self.asked.view.id()))
+            .child(ui::hidden("view", self.asked.view().id()))
             .child(ui::dialog_header(
                 "store-dialog",
                 &m.t("storeSharing.open"),
@@ -158,7 +158,7 @@ impl Store<'_> {
     fn close(&self) -> Html {
         ui::dialog_footer()
             .child(
-                ui::link_button(&self.asked.view.href(), Variant::Primary, Size::Md)
+                ui::link_button(&self.asked.view().href(), Variant::Primary, Size::Md)
                     .text(&self.messages().t("store.close")),
             )
             .into()

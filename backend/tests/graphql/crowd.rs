@@ -17,9 +17,9 @@ fn a_crowd_larger_than_the_workers_is_answered() {
     std::thread::scope(|scope| {
         let ask = || {
             let reply = daemon.ask(&[("Authorization", &spare)], &query);
-            assert_eq!(reply.status, 200, "{reply:?}");
-            assert!(reply.body["errors"].is_null(), "{reply:?}");
-            assert_eq!(reply.body["data"].as_object().unwrap().len(), 32);
+            assert_eq!(reply.status(), 200, "{reply:?}");
+            assert!(reply.body()["errors"].is_null(), "{reply:?}");
+            assert_eq!(reply.body()["data"].as_object().unwrap().len(), 32);
         };
         for _ in 0..48 {
             scope.spawn(ask);

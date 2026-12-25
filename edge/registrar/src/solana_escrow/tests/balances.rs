@@ -57,18 +57,18 @@ fn balances_and_taps_decode_as_the_program_writes_them() {
     );
     assert_eq!(
         closed.chain(),
-        ChainTap {
-            buyer: [2; 32],
-            seller: [3; 32],
-            rate: 1_000_000,
-            fee_bps: 400,
-            settled_at: 1_800_000_000,
-            closed_at: Some(1_800_003_600),
-        }
+        ChainTap::build()
+            .buyer([2; 32])
+            .seller([3; 32])
+            .rate(1_000_000)
+            .fee_bps(400)
+            .settled_at(1_800_000_000)
+            .closed_at(Some(1_800_003_600))
+            .done()
     );
     let open = TapData::read(&hex(open_wire)).unwrap();
     assert_eq!(open.closed_at, None);
-    assert_eq!(open.chain().closed_at, None);
+    assert_eq!(open.chain().closed_at(), None);
     // Not a balance or a tap: the wrong length, tag or closed flag.
     assert_eq!(BalanceData::read(&hex(open_wire)), None);
     assert_eq!(TapData::read(&hex(balance_wire)), None);

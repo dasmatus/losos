@@ -44,7 +44,7 @@ fn the_windows_session_makes_one_password_and_it_is_kept() {
     assert!(seen.contains(r#""only":"cloud""#), "{seen}");
     let kept = syncing.kept().unwrap().unwrap();
     assert_eq!(
-        (&*kept.credential.user, &*kept.credential.secret),
+        (&**kept.credential.user(), &**kept.credential.secret()),
         ("eva", "one-two")
     );
     assert!(syncing.folder.wanted());
@@ -55,6 +55,6 @@ fn nothing_is_synced_without_a_password() {
     let dir = tempfile::tempdir().unwrap();
     let syncing = syncing(dir.path(), "http://127.0.0.1:9");
     let refused = syncing.watch(|| true, |_| {}).unwrap_err();
-    assert_eq!(refused.code, "losos::sync::password");
+    assert_eq!(refused.code(), "losos::sync::password");
     assert!(!dir.path().join("LosOS").exists());
 }

@@ -5,7 +5,7 @@ use super::super::{Report, State, MAX_LOG_BYTES};
 async fn a_job_named_twice_is_answered_once() {
     let bench = Bench::open().await;
     let id = bench.submit("boxa").await.unwrap();
-    let views = bench.ci.jobs("boxa", &vec![(id.clone(), 0); 256]).await;
+    let views = bench.ci().jobs("boxa", &vec![(id.clone(), 0); 256]).await;
     assert_eq!(views.len(), 1);
     assert_eq!(views[0].id, id);
 }
@@ -24,7 +24,7 @@ async fn long_logs_come_in_several_answers_and_whole() {
             exit_code: Some(0),
             outputs: serde_json::json!({ "size": "12" }).as_object().cloned(),
         };
-        bench.ci.update("boxb", &id, end).await.unwrap();
+        bench.ci().update("boxb", &id, end).await.unwrap();
         asked.push((id, 0));
     }
     // As a box asks: each job until it reads that it is over, from the
@@ -32,7 +32,7 @@ async fn long_logs_come_in_several_answers_and_whole() {
     let mut read = 0;
     let mut answers = 0;
     while !asked.is_empty() {
-        let views = bench.ci.jobs("boxa", &asked).await;
+        let views = bench.ci().jobs("boxa", &asked).await;
         let carried: usize = views.iter().map(|view| view.log.len()).sum();
         assert!(carried <= 4 * MAX_LOG_BYTES);
         read += carried;
@@ -54,9 +54,9 @@ async fn long_logs_come_in_several_answers_and_whole() {
 #[tokio::test(start_paused = true)]
 async fn a_box_asks_one_question_at_a_time() {
     let bench = Bench::open().await;
-    let asking = bench.ci.ask("boxa").unwrap();
-    assert!(bench.ci.ask("boxa").is_none());
-    assert!(bench.ci.ask("boxb").is_some());
+    let asking = bench.ci().ask("boxa").unwrap();
+    assert!(bench.ci().ask("boxa").is_none());
+    assert!(bench.ci().ask("boxb").is_some());
     drop(asking);
-    assert!(bench.ci.ask("boxa").is_some());
+    assert!(bench.ci().ask("boxa").is_some());
 }

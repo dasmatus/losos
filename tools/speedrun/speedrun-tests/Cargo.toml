@@ -13,5 +13,8 @@ license = "AGPL-3.0-or-later"
 speedrun-core = { path = "../speedrun-core" }
 tear-pbt = { git = "https://github.com/anomalyco/tear", rev = "75c3f47dec1b02584140ee106148832420140ce3" }
 
+[dependencies]
+losos-fields = { path = "../../../backend/fields" }
+
 [lints]
 workspace = true

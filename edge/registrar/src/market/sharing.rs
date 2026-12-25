@@ -22,17 +22,17 @@ impl Sharing {
         Self {
             storage: windows
                 .iter()
-                .filter(|(_, w)| w.host_storage)
+                .filter(|(_, w)| w.host_storage())
                 .map(|(k, _)| k.clone())
                 .collect(),
             compute: windows
                 .iter()
-                .filter(|(_, w)| w.share_compute)
+                .filter(|(_, w)| w.share_compute())
                 .map(|(k, _)| k.clone())
                 .collect(),
             vms: windows
                 .iter()
-                .filter(|(_, w)| w.host_vms)
+                .filter(|(_, w)| w.host_vms())
                 .map(|(k, _)| k.clone())
                 .collect(),
         }

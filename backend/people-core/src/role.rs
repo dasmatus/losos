@@ -53,10 +53,11 @@ impl Role {
 }
 
 /// A person's role, and the custom role they hold, if any.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(custom), copy(role))]
 pub struct Standing {
-    pub role: Role,
-    pub custom: Option<String>,
+    role: Role,
+    custom: Option<String>,
 }
 
 impl Standing {

@@ -12,10 +12,12 @@ use alloc::vec::Vec;
 use serde_json::{Map, Value};
 
 /// A parsed document: its cards and arrows as JSON, before any is checked.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit, take(extra), build)]
 pub(crate) struct Parsed {
-    pub nodes: Vec<Value>,
-    pub edges: Vec<Value>,
-    pub extra: Map<String, Value>,
+    nodes: Vec<Value>,
+    edges: Vec<Value>,
+    extra: Map<String, Value>,
 }
 
 impl Parsed {
@@ -51,7 +53,7 @@ impl Parsed {
         let nodes: Vec<Node> = self.nodes.iter().filter_map(Node::read).collect();
         let refs: Vec<&Node> = nodes.iter().collect();
         crate::bounds::Bounds::of(&refs)
-            .map_or((0.0, 0.0), |b| (b.right - b.left, b.bottom - b.top))
+            .map_or((0.0, 0.0), |b| (b.right() - b.left(), b.bottom() - b.top()))
     }
 }
 
@@ -129,21 +131,24 @@ impl Node {
             f.num("height")?.clamp(1.0, 1e6),
         );
         let mut n = Node::blank(f.id()?, kind, at, size);
-        n.color = f.text("color").filter(|c| Color::valid(c));
-        n.text = f.text("text").or(n.text);
-        n.file = f.text("file");
-        n.subpath = f.text("subpath");
-        n.url = f.text("url");
-        n.label = f.text("label");
-        n.background = f.text("background");
-        n.background_style = f.text("backgroundStyle");
-        n.style = f.object("styleAttributes");
-        n.losos = f.object("losos");
-        n.extra = m
-            .iter()
-            .filter(|(k, _)| !Keys::node(k))
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
+        n.set_color(f.text("color").filter(|c| Color::valid(c)));
+        if let Some(text) = f.text("text") {
+            n.set_text(Some(text));
+        }
+        n.set_file(f.text("file"));
+        n.set_subpath(f.text("subpath"));
+        n.set_url(f.text("url"));
+        n.set_label(f.text("label"));
+        n.set_background(f.text("background"));
+        n.set_background_style(f.text("backgroundStyle"));
+        n.set_style(f.object("styleAttributes"));
+        n.set_losos(f.object("losos"));
+        n.set_extra(
+            m.iter()
+                .filter(|(k, _)| !Keys::node(k))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        );
         Some(n)
     }
 }
@@ -155,19 +160,20 @@ impl Edge {
         let mut e = Edge::between(f.id()?, &f.text("fromNode")?, &f.text("toNode")?);
         let side = |k: &str| f.text(k).filter(|s| Side::parse(s).is_some());
         let end = |k: &str| f.text(k).filter(|s| End::valid(s));
-        e.from_side = side("fromSide");
-        e.to_side = side("toSide");
-        e.from_end = end("fromEnd");
-        e.to_end = end("toEnd");
-        e.color = f.text("color").filter(|c| Color::valid(c));
-        e.label = f.text("label");
-        e.style = f.object("styleAttributes");
-        e.losos = f.object("losos");
-        e.extra = m
-            .iter()
-            .filter(|(k, _)| !Keys::edge(k))
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect();
+        e.set_from_side(side("fromSide"));
+        e.set_to_side(side("toSide"));
+        e.set_from_end(end("fromEnd"));
+        e.set_to_end(end("toEnd"));
+        e.set_color(f.text("color").filter(|c| Color::valid(c)));
+        e.set_label(f.text("label"));
+        e.set_style(f.object("styleAttributes"));
+        e.set_losos(f.object("losos"));
+        e.set_extra(
+            m.iter()
+                .filter(|(k, _)| !Keys::edge(k))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        );
         Some(e)
     }
 }

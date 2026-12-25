@@ -41,21 +41,23 @@ impl Page {
     /// The workflows of a commit that have a Run button.
     fn startable(ci: &Ci, who: &Asker, asked: &RepoQuery) -> Asked {
         let (owner, repo) = (&asked.owner, &asked.repo);
-        let info = ci.forge.info(owner, repo, who.account(), &asked.git_ref)?;
+        let info = ci
+            .forge()
+            .info(owner, repo, who.account(), &asked.git_ref)?;
         let rights = who.rights(Some(&info));
         if let Err(why) = rights.to_read(Denied::NoRepository) {
             return Ok(Err(why));
         }
-        let list = match &info.sha {
-            Some(sha) => Ci::dispatchable(&ci.forge.archive(owner, repo, sha)?),
+        let list = match info.sha() {
+            Some(sha) => Ci::dispatchable(&ci.forge().archive(owner, repo, sha)?),
             None => Vec::new(),
         };
         let list = list
             .into_iter()
             .map(|(file, name)| json!({ "file": file, "name": name }));
         Ok(Ok(json!({
-            "ref": info.r#ref,
-            "sha": info.sha,
+            "ref": info.r#ref(),
+            "sha": info.sha(),
             "canRun": rights.can_write(),
             "workflows": list.collect::<Value>(),
         })))

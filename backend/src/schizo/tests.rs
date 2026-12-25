@@ -50,7 +50,7 @@ fn the_code_is_kept_as_a_hash_and_starts_the_order_that_waits() {
     let kept = std::fs::metadata(dir.path().join("schizo.json")).unwrap();
     assert_eq!(kept.permissions().mode() & 0o777, 0o600);
     let hash = check_in(&schizo, "a", 6)
-        .duress
+        .into_duress()
         .expect("the hash, while full");
     assert!(crate::people::verify_password(&hash, &code("482916")));
     check_in(&schizo, "c", 6);
@@ -58,7 +58,10 @@ fn the_code_is_kept_as_a_hash_and_starts_the_order_that_waits() {
     assert_eq!(report("000000"), Reported::Wrong);
     assert_eq!(report("482916"), Reported::Wipe);
     assert_eq!(report("482916"), Reported::Already);
-    let order = check_in(&schizo, "c", 8).wipe.expect("the order waited");
+    let order = check_in(&schizo, "c", 8)
+        .wipe()
+        .clone()
+        .expect("the order waited");
     assert!(order.starts_with("wipe_") && order.len() == 21, "{order}");
     assert_eq!(schizo.waiting().unwrap(), ["c"]);
     assert!(schizo.ack("c", &order, 9).unwrap());

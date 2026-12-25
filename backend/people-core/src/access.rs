@@ -31,13 +31,13 @@ impl Document {
     /// # Errors
     /// When nobody has that name.
     pub fn ensure_group(&mut self, name: &str, group: &str) -> anyhow::Result<bool> {
-        let Some(record) = self.users.get_mut(name) else {
+        let Some(record) = self.users_mut().get_mut(name) else {
             bail!("{name} has no account");
         };
-        if record.groups.iter().any(|held| held == group) {
+        if record.groups().iter().any(|held| held == group) {
             return Ok(false);
         }
-        record.groups.push(group.to_string());
+        record.groups_mut().push(group.to_string());
         Ok(true)
     }
 
@@ -45,17 +45,17 @@ impl Document {
     /// for a person it leaves out), and say whether anything changed.
     pub fn set_marks(&mut self, marks: &BTreeMap<String, Vec<&'static str>>) -> bool {
         let mut changed = false;
-        for (name, record) in &mut self.users {
+        for (name, record) in self.users_mut() {
             let want = marks.get(name).map_or(&[][..], Vec::as_slice);
             let mut next: Vec<String> = record
-                .groups
+                .groups()
                 .iter()
                 .filter(|group| !Group::is_mark(group))
                 .cloned()
                 .collect();
             next.extend(want.iter().map(ToString::to_string));
-            if next != record.groups {
-                record.groups = next;
+            if next != *record.groups() {
+                record.set_groups(next);
                 changed = true;
             }
         }

@@ -22,7 +22,7 @@ impl Look {
     pub fn read(cookie: &str, languages: &str, query: &str) -> Self {
         let prefs = Prefs::parse(cookie);
         let locale = prefs
-            .lang
+            .lang()
             .unwrap_or_else(|| Locale::from_accept_language(languages));
         let here = if query.is_empty() {
             PATH.to_owned()

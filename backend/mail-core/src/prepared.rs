@@ -14,14 +14,15 @@ use crate::{Answers, Folders, Refused};
 
 /// The person's identity, the folders a message goes through, and the
 /// threading headers of the message answered.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get(identity, drafts, sent, message_id), build)]
 pub struct Prepared {
-    pub identity: Option<String>,
-    pub drafts: String,
-    pub sent: String,
+    identity: Option<String>,
+    drafts: String,
+    sent: String,
     /// `Message-ID`s of the answered message, and its references.
-    pub message_id: Vec<String>,
-    pub references: Vec<String>,
+    message_id: Vec<String>,
+    references: Vec<String>,
 }
 
 impl Prepared {
@@ -45,16 +46,16 @@ impl Prepared {
     /// # Errors
     /// When the server refused, or a folder is missing.
     pub fn read(resp: &Value, address: &str) -> Result<Prepared, Refused> {
-        let identity = Fields(Answers(resp).of("Identity/get", "i")?)
+        let identity = Fields::new(Answers::new(resp).of("Identity/get", "i")?)
             .list("list")
             .and_then(|a| {
                 a.iter().find(|i| {
-                    Fields(i)
+                    Fields::new(i)
                         .text("email")
                         .is_some_and(|e| e.eq_ignore_ascii_case(address))
                 })
             })
-            .and_then(|i| Fields(i).text("id"))
+            .and_then(|i| Fields::new(i).text("id"))
             .map(str::to_string);
         let boxes = Folders::read(resp)?;
         let drafts = boxes
@@ -74,7 +75,7 @@ impl Prepared {
 
     /// One list of ids on the message answered; empty when there is none.
     fn answered(resp: &Value, key: &str) -> Vec<String> {
-        Fields(resp)
+        Fields::new(resp)
             .list("methodResponses")
             .and_then(|calls| {
                 calls
@@ -82,7 +83,7 @@ impl Prepared {
                     .find(|c| c.get(2).and_then(Value::as_str) == Some("r"))
             })
             .and_then(|c| c.pointer("/1/list/0"))
-            .and_then(|m| Fields(m).list(key))
+            .and_then(|m| Fields::new(m).list(key))
             .map_or_default(|a| {
                 a.iter()
                     .filter_map(Value::as_str)

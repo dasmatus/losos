@@ -34,7 +34,7 @@ impl Shaper<'_> {
                 "The service {name} names no image. Apps here are not built on the box."
             ));
         }
-        let labels = Labels::kept(name, shaped.remove("labels"), &self.ctx.release)?;
+        let labels = Labels::kept(name, shaped.remove("labels"), self.ctx.release())?;
         shaped.insert("labels".into(), labels);
         self.harden(&mut shaped);
         Ok(shaped)
@@ -42,7 +42,7 @@ impl Shaper<'_> {
 
     /// The settings every service gets, whatever it asked for.
     fn harden(&self, service: &mut Map<String, Value>) {
-        let uid = self.ctx.run_as.uid();
+        let uid = self.ctx.run_as().uid();
         service.insert("user".into(), json!(format!("{uid}:{uid}")));
         service.insert("cap_drop".into(), json!(["ALL"]));
         let hosts: Vec<String> = self

@@ -15,13 +15,14 @@ use serde_json::Value;
 const KNOWN: &str = include_str!("../known.json");
 
 /// A documented problem: where the handbook explains it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(id, page))]
 pub struct Known {
-    pub id: String,
+    id: String,
     /// The page under the handbook's root, `troubleshooting/out-of-room`.
-    pub page: String,
+    page: String,
     /// The page's title in English, Slovak and German.
-    pub title: [String; 3],
+    title: [String; 3],
 }
 
 impl Known {

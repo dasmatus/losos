@@ -64,19 +64,19 @@ impl Caller {
     }
 
     /// The request `call` is, or `None` when it spells no address.
-    fn request(self, call: Call) -> Option<Request> {
-        let (kind, sent) = match call.payload {
+    fn request(self, call: &Call) -> Option<Request> {
+        let (kind, sent) = match call.payload() {
             Payload::None => (None, Vec::new()),
             Payload::Json(input) => {
-                let input = Caller::given(input).to_string();
+                let input = Caller::given(input.clone()).to_string();
                 (Some("application/json"), input.into_bytes())
             }
-            Payload::Text(text) => (Some("text/plain; charset=utf-8"), text.into_bytes()),
+            Payload::Text(text) => (Some("text/plain; charset=utf-8"), text.clone().into_bytes()),
         };
         let mut request = Request::with_payload(actix_http::Payload::from(sent));
         let head = request.head_mut();
-        head.method = Method::from_bytes(call.method.as_bytes()).ok()?;
-        head.uri = call.target.parse::<Uri>().ok()?;
+        head.method = Method::from_bytes(call.method().as_bytes()).ok()?;
+        head.uri = call.target().parse::<Uri>().ok()?;
         head.peer_addr = self.peer;
         head.headers = self.headers;
         if let Some(kind) = kind {
@@ -97,7 +97,7 @@ impl Inner {
 
     /// What the route `call` names answers `caller`.
     pub(super) async fn answer(&self, call: Call, caller: Caller) -> Answer {
-        let Some(request) = caller.request(call) else {
+        let Some(request) = caller.request(&call) else {
             return Inner::failed(400, "badRequest", "an argument does not fit in the route");
         };
         let routes = self.routes.get_or_try_init(|| async {
@@ -117,10 +117,7 @@ impl Inner {
         let kind = response.headers().get(header::CONTENT_TYPE);
         let text = kind.is_some_and(|kind| kind.as_bytes().starts_with(b"text/"));
         match body::to_bytes(response.into_body()).await {
-            Ok(bytes) => Answer {
-                status,
-                body: Inner::read(status, text, &bytes),
-            },
+            Ok(bytes) => Answer::new(status, Inner::read(status, text, &bytes)),
             Err(_) => Inner::failed(500, "internal", "the answer broke off"),
         }
     }
@@ -139,9 +136,6 @@ impl Inner {
     }
 
     fn failed(status: u16, code: &str, message: &str) -> Answer {
-        Answer {
-            status,
-            body: json!({ "error": message, "code": code }),
-        }
+        Answer::new(status, json!({ "error": message, "code": code }))
     }
 }

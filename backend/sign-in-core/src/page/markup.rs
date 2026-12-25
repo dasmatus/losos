@@ -7,19 +7,20 @@ use alloc::string::String;
 use core::fmt::Write;
 
 /// What the page shows beside its form.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(set(notice), with(host, target, proof), build)]
 pub struct Page {
     /// The name the box was opened by.
-    pub host: String,
+    host: String,
     /// Where to go after signing in, already checked.
-    pub target: Option<String>,
+    target: Option<String>,
     /// The name typed last time, kept after a refusal.
-    pub name: String,
+    name: String,
     /// A line to show above the form.
-    pub notice: Option<Notice>,
+    notice: Option<Notice>,
     /// What shows that the form comes from this page
     /// (`form_proof`).
-    pub proof: String,
+    proof: String,
 }
 
 /// Why the form is shown again.

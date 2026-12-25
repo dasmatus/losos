@@ -27,22 +27,22 @@ fn pack_plain_collapses_nested_paths_and_rewrites_the_document() {
     assert!(asked.contains(&"photos/camp.jpg".to_string()));
     let pkg = unpack(&bytes).unwrap();
     // Nested `images/tent.png` collapses to `tent.png`.
-    assert_eq!(pkg.media.len(), 2);
-    assert!(pkg.media.iter().any(|(n, _)| n == "tent.png"), "{pkg:?}");
-    assert!(pkg.media.iter().any(|(n, _)| n == "camp.jpg"), "{pkg:?}");
+    assert_eq!(pkg.media().len(), 2);
+    assert!(pkg.media().iter().any(|(n, _)| n == "tent.png"), "{pkg:?}");
+    assert!(pkg.media().iter().any(|(n, _)| n == "camp.jpg"), "{pkg:?}");
     // The document is rewritten to the archive names.
     assert!(
-        pkg.document.contains("src=\"tent.png\""),
+        pkg.document().contains("src=\"tent.png\""),
         "{}",
-        pkg.document
+        pkg.document()
     );
     assert!(
-        pkg.document.contains("src=\"camp.jpg\""),
+        pkg.document().contains("src=\"camp.jpg\""),
         "{}",
-        pkg.document
+        pkg.document()
     );
-    assert!(!pkg.document.contains("images/"), "{}", pkg.document);
-    assert!(!pkg.document.contains("photos/"), "{}", pkg.document);
+    assert!(!pkg.document().contains("images/"), "{}", pkg.document());
+    assert!(!pkg.document().contains("photos/"), "{}", pkg.document());
 }
 
 #[test]
@@ -56,17 +56,17 @@ fn pack_plain_leaves_a_missing_picture_as_is() {
     })
     .unwrap();
     let pkg = unpack(&bytes).unwrap();
-    assert_eq!(pkg.media, vec![("here.png".to_string(), vec![1, 2, 3])]);
+    assert_eq!(*pkg.media(), vec![("here.png".to_string(), vec![1, 2, 3])]);
     // The missing picture is left as is.
     assert!(
-        pkg.document.contains("src=\"gone.png\""),
+        pkg.document().contains("src=\"gone.png\""),
         "{}",
-        pkg.document
+        pkg.document()
     );
     assert!(
-        pkg.document.contains("src=\"here.png\""),
+        pkg.document().contains("src=\"here.png\""),
         "{}",
-        pkg.document
+        pkg.document()
     );
 }
 
@@ -83,16 +83,20 @@ fn pack_plain_numbers_two_sources_sharing_a_last_component() {
     let pkg = unpack(&bytes).unwrap();
     // `a/x.png` and `b/x.png` become `x.png` and `x (2).png`.
     assert_eq!(
-        pkg.media,
+        *pkg.media(),
         vec![
             ("x (2).png".to_string(), vec![2]),
             ("x.png".to_string(), vec![1]),
         ]
     );
-    assert!(pkg.document.contains("src=\"x.png\""), "{}", pkg.document);
     assert!(
-        pkg.document.contains("src=\"x (2).png\""),
+        pkg.document().contains("src=\"x.png\""),
         "{}",
-        pkg.document
+        pkg.document()
+    );
+    assert!(
+        pkg.document().contains("src=\"x (2).png\""),
+        "{}",
+        pkg.document()
     );
 }

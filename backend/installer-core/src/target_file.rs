@@ -22,23 +22,25 @@ pub enum Firmware {
 
 /// A Tang server as the target file names it. Whoever parsed it refused
 /// anything that could end the string.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct TangServer<'a> {
-    pub url: &'a str,
-    pub thumbprint: &'a str,
+    url: &'a str,
+    thumbprint: &'a str,
     /// Needed on its own, beside any one of the others: the box's edge.
-    pub required: bool,
+    required: bool,
 }
 
 /// What `modules/install-target.nix` says.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct TargetFile<'a> {
-    pub drives: &'a [String],
-    pub tpm: bool,
-    pub tang: Vec<TangServer<'a>>,
-    pub firmware: Firmware,
+    drives: &'a [String],
+    tpm: bool,
+    tang: Vec<TangServer<'a>>,
+    firmware: Firmware,
     /// The owner's GPG public keys, armoured, checked by [`GpgKey::fault`].
-    pub gpg_keys: &'a [String],
+    gpg_keys: &'a [String],
 }
 
 impl TargetFile<'_> {

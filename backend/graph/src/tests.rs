@@ -28,17 +28,17 @@ impl Carrier for Recorder {
 impl Recorder {
     fn new(status: u16, body: Value) -> Recorder {
         Recorder {
-            answer: Answer { status, body },
+            answer: Answer::new(status, body),
             calls: Arc::default(),
         }
     }
 
     async fn ask(&self, query: &str, variables: Value) -> Value {
-        let asked = Asked {
-            query: query.to_string(),
-            variables,
-            operation_name: None,
-        };
+        let asked = Asked::build()
+            .query(query.to_string())
+            .variables(variables)
+            .operation_name(None)
+            .done();
         let schema = Schema::parse(include_str!("tests/box.graphql")).unwrap();
         let response = schema.run(asked, Box::new(self.clone())).await;
         serde_json::to_value(response).unwrap()
@@ -69,7 +69,7 @@ async fn a_query_picks_fields_out_of_the_routes_json() {
             { "name": "sda", "extra": { "any": [1] } }, { "name": "sdb", "extra": null },
         ]}}})
     );
-    assert_eq!(recorder.only_call().target, "/api/state");
+    assert_eq!(*recorder.only_call().target(), "/api/state");
 }
 
 #[tokio::test]

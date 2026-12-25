@@ -30,7 +30,7 @@ fn a_proppatch_keeps_values_and_order() {
     match &changes[0] {
         PropChange::Set(e) => {
             assert!(e.is(OC, "favorite"));
-            assert_eq!(e.text, "1");
+            assert_eq!(*e.text(), "1");
         }
         PropChange::Remove(_) => panic!(),
     }
@@ -40,7 +40,7 @@ fn a_proppatch_keeps_values_and_order() {
 #[test]
 fn entities_resolve_and_doctypes_are_refused() {
     let e = parse(r#"<a xmlns="urn:a">x &amp; y &#233;&#x41;</a>"#).unwrap();
-    assert_eq!(e.text, "x & y éA");
+    assert_eq!(*e.text(), "x & y éA");
     assert!(parse(r#"<!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>"#).is_err());
     assert!(parse("<a><b></a>").is_err());
     assert!(parse("").is_err());
@@ -49,15 +49,15 @@ fn entities_resolve_and_doctypes_are_refused() {
 #[test]
 fn inner_xml_is_kept_for_dead_properties() {
     let e = parse(r#"<a xmlns="urn:a"><b>1</b><c/></a>"#).unwrap();
-    assert_eq!(e.inner_xml, "<b>1</b><c/>");
+    assert_eq!(*e.inner_xml(), "<b>1</b><c/>");
 }
 
 #[test]
 fn multistatus_writes_found_and_missing() {
     let mut r = Response::new("/remote.php/dav/files/a/x y".into());
-    r.found
+    r.found_mut()
         .push((Name::new(DAV, "getetag"), "&quot;1&quot;".into()));
-    r.missing.push(Name::new("urn:x", "odd"));
+    r.missing_mut().push(Name::new("urn:x", "odd"));
     let out = multistatus(&[r]);
     assert!(out.contains("<d:href>/remote.php/dav/files/a/x y</d:href>"));
     assert!(out.contains("<d:getetag>&quot;1&quot;</d:getetag>"));

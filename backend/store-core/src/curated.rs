@@ -31,7 +31,7 @@ impl Named {
         .find(|(prefix, _)| id.starts_with(prefix))
         .map(|(_, named)| named)
         .or_else(|| (id.starts_with("tag-") || id.contains(':')).then_some(Self::Config))
-        .ok_or_else(|| Invalid("unknown catalog item".into()))
+        .ok_or_else(|| Invalid::new("unknown catalog item".into()))
     }
 
     /// The row checked in with the box for `id`. A curated id stays
@@ -51,7 +51,7 @@ impl Named {
             Self::Mcp | Self::Service | Self::Skill => Vec::new(),
         };
         rows.into_iter()
-            .find(|item| item.id == id)
+            .find(|item| *item.id() == id)
             .ok_or_else(Invalid::not_offered)
     }
 }

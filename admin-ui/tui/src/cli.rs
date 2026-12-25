@@ -3,9 +3,9 @@
 //! the command from the types below, and [`localized`] puts the catalogue's
 //! sentences on it before it parses anything.
 
-use clap::{ArgAction, Args, CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{ArgAction, Args, FromArgMatches, Parser, Subcommand};
+pub use words::Words;
 
-use crate::i18n::t;
 use crate::VERSION;
 
 mod auth;
@@ -15,16 +15,17 @@ mod edge;
 mod graph;
 mod help;
 mod sync;
+mod words;
 
 pub use auth::AuthCommand;
 pub use computer::{CloudCommand, ReposCommand};
 pub use credentials::CredentialsCommand;
 pub use edge::{EdgeCommand, EscrowCommand, SecretCommand};
 pub use graph::GraphArgs;
-use help::Help;
 pub use sync::{Switch, SyncArgs, SyncCommand};
 
-#[derive(Debug, Parser)]
+#[derive(Debug, Parser, losos_fields::Fields)]
+#[fields(get, take(command))]
 #[command(
     name = "losos",
     version = VERSION,
@@ -35,32 +36,33 @@ pub use sync::{Switch, SyncArgs, SyncCommand};
 )]
 pub struct Cli {
     #[command(subcommand)]
-    pub command: Option<Command>,
+    command: Option<Command>,
 
     /// The host to open, as `losos open` takes it.
     #[arg(value_name = "URL")]
-    pub url: Option<String>,
+    url: Option<String>,
 
     #[command(flatten)]
-    pub global: Global,
+    global: Global,
 }
 
-#[derive(Debug, Clone, Args)]
+#[derive(Debug, Clone, Args, losos_fields::Fields)]
+#[fields(get(host, theme, events, verbose), edit(host))]
 pub struct Global {
     #[arg(long, global = true, value_name = "URL")]
-    pub host: Option<String>,
+    host: Option<String>,
 
     #[arg(long, global = true, value_name = "en|sk|de")]
-    pub lang: Option<String>,
+    lang: Option<String>,
 
     #[arg(long, global = true, value_name = "dark|light", value_parser = ["dark", "light"], hide_possible_values = true)]
-    pub theme: Option<String>,
+    theme: Option<String>,
 
     #[arg(long = "json", global = true)]
-    pub events: bool,
+    events: bool,
 
     #[arg(short, long, global = true, action = ArgAction::Count)]
-    pub verbose: u8,
+    verbose: u8,
 
     #[arg(short = 'h', long, global = true, action = ArgAction::Help)]
     help: Option<bool>,
@@ -237,70 +239,13 @@ pub enum CiCommand {
     },
 }
 
-fn localize(mut cmd: clap::Command, path: &[&str]) -> clap::Command {
-    if let Some((_, key)) = Help::about().iter().find(|(p, _)| *p == path) {
-        cmd = cmd.about(t(key));
-    }
-    let ids: Vec<String> = cmd
-        .get_arguments()
-        .map(|a| a.get_id().to_string())
-        .collect();
-    for id in ids {
-        if let Some(key) = Help::arg_help(path, &id) {
-            let options = t("tui.help.options");
-            cmd = cmd.mut_arg(id, |a| {
-                let a = a.help(t(key));
-                if a.is_positional() {
-                    a.help_heading(t("tui.help.arguments"))
-                } else {
-                    a.help_heading(options)
-                }
-            });
-        }
-    }
-    let names: Vec<String> = cmd
-        .get_subcommands()
-        .map(|s| s.get_name().to_string())
-        .collect();
-    for name in names {
-        let mut sub_path = path.to_vec();
-        sub_path.push(&name);
-        let sub_path: Vec<&str> = sub_path.clone();
-        cmd = cmd.mut_subcommand(&name, |s| localize(s, &sub_path));
-    }
-    cmd.subcommand_help_heading(t("tui.help.commands"))
-        .help_template(format!(
-            "{{about-with-newline}}\n{}: {{usage}}\n\n{{all-args}}{{after-help}}",
-            t("tui.help.usage")
-        ))
-}
-
-/// The command with the catalogue's words on it.
-#[must_use]
-pub fn localized() -> clap::Command {
-    // The second line of the root's usage lines up under the first, after
-    // the heading in whichever language it is.
-    with_usage_heading(t("tui.help.usage").chars().count())
-}
-
-/// The command, with the root's second usage line indented for a heading
-/// `heading` characters wide. Help uses the catalogue's heading; clap's
-/// error messages always say "Usage:".
-fn with_usage_heading(heading: usize) -> clap::Command {
-    let indent = " ".repeat(heading + 2);
-    localize(Cli::command(), &[])
-        .override_usage(format!("losos [OPTIONS] [URL]\n{indent}losos <COMMAND>"))
-        .about(t("tui.help.what"))
-        .after_help(format!("{}\n{}", t("tui.help.keychain"), t("tui.help.ci")))
-}
-
 /// Parse `args` (the program's name first) with the localized command.
 /// # Errors
 /// When `args` do not parse, or ask for help or the version.
 pub fn parse(args: &[String]) -> Result<Cli, clap::Error> {
     use clap::error::ErrorKind;
-    let for_errors = || with_usage_heading("Usage".len());
-    let matches = match localized().try_get_matches_from(args) {
+    let for_errors = || Words::with_usage_heading("Usage".len());
+    let matches = match Words::localized().try_get_matches_from(args) {
         Ok(matches) => matches,
         Err(e) if matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) => {
             return Err(e)

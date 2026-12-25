@@ -8,7 +8,7 @@ impl FakeLosos {
     #[must_use]
     pub fn without_edge(mut self) -> Self {
         let mut status = crate::edge::EdgeStatus::found(Vec::new(), true, None);
-        status.checked_at = Some(1);
+        status.set_checked_at(Some(1));
         self.edge = status;
         self.set_quirk(super::Quirk::EdgeScanning, false);
         self
@@ -26,11 +26,11 @@ impl FakeLosos {
     /// company network finds, its link secondary.
     #[must_use]
     pub fn with_local_gateway(mut self) -> Self {
-        for e in &mut self.edge.edges {
-            e.official = false;
-            e.tier = crate::edge::Tier::Secondary;
+        for e in self.edge.edges_mut() {
+            e.set_official(false);
+            e.set_tier(crate::edge::Tier::Secondary);
         }
-        self.edge = crate::edge::EdgeStatus::found(self.edge.edges.clone(), true, None);
+        self.edge = crate::edge::EdgeStatus::found(self.edge.edges().clone(), true, None);
         self
     }
 
@@ -38,10 +38,10 @@ impl FakeLosos {
     /// Sharing is allowed through it, trading is not.
     #[must_use]
     pub fn with_company_edge(mut self) -> Self {
-        for e in &mut self.edge.edges {
-            e.official = false;
+        for e in self.edge.edges_mut() {
+            e.set_official(false);
         }
-        self.edge.official = false;
+        self.edge.set_official(false);
         self
     }
 
@@ -54,13 +54,15 @@ impl FakeLosos {
     /// that answers "exists" for the owner and the repository.
     #[must_use]
     pub fn with_config_repo(mut self) -> Self {
-        self.repo = Some(crate::config_repo::RepoConfig {
-            owner: "notshared".to_string(),
-            name: "losos-config".to_string(),
-            git_url: "http://127.0.0.1:3000".to_string(),
-            token_file: "/var/lib/losos-repos/admin-token".to_string(),
-            remote_url: None,
-        });
+        self.repo = Some(
+            crate::config_repo::RepoConfig::build()
+                .owner("notshared".to_string())
+                .name("losos-config".to_string())
+                .git_url("http://127.0.0.1:3000".to_string())
+                .token_file("/var/lib/losos-repos/admin-token".to_string())
+                .remote_url(None)
+                .done(),
+        );
         self.git_routes.insert(
             "adminAccountEnsure notshared".to_string(),
             (200, r#"{"id": 2, "login": "notshared"}"#.to_string()),
@@ -80,28 +82,33 @@ impl FakeLosos {
     /// Put `copy` in the folder in place of its box's earlier one; its sha.
     pub fn mesh_put(&mut self, copy: crate::mesh_folder::MeshCopy) -> String {
         let sha = copy.sha();
-        self.mesh_copies.retain(|c| c.box_name != copy.box_name);
+        self.mesh_copies
+            .retain(|c| *c.box_name() != *copy.box_name());
         self.mesh_copies.push(copy);
         sha
     }
 
     /// Put `text` in the folder as the trusted peer's copy, signed at `at`.
     pub fn mesh_signed(&mut self, text: &str, at: i64) -> String {
-        self.mesh_put(crate::mesh_folder::MeshCopy {
-            box_name: "peer".to_string(),
-            text: text.to_string(),
-            seal: Some(Self::peer_key().seal(text, "peer", at)),
-        })
+        self.mesh_put(
+            crate::mesh_folder::MeshCopy::build()
+                .box_name("peer".to_string())
+                .text(text.to_string())
+                .seal(Some(Self::peer_key().seal(text, "peer", at)))
+                .done(),
+        )
     }
 
     /// A box with the mesh's folder; it is empty until a test puts copies there.
     #[must_use]
     pub fn with_mesh(mut self) -> Self {
-        self.mesh = Some(crate::autoprovision::Mesh {
-            control: "/run/losos-hivemind/control.sock".to_string(),
-            box_name: "mattbox".to_string(),
-            trusted: vec![Self::peer_key().public()],
-        });
+        self.mesh = Some(
+            crate::autoprovision::Mesh::build()
+                .control("/run/losos-hivemind/control.sock".to_string())
+                .box_name("mattbox".to_string())
+                .trusted(vec![Self::peer_key().public()])
+                .done(),
+        );
         self.mesh_key_hex = Some("11".repeat(32));
         self
     }

@@ -1,10 +1,11 @@
 //! The box a window is at.
 
 /// The box's address and the certificate it is held to.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(pin), new)]
 pub(crate) struct Place {
-    pub(crate) url: String,
-    pub(crate) pin: Option<String>,
+    url: String,
+    pin: Option<String>,
 }
 
 impl Place {

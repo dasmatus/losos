@@ -13,14 +13,15 @@ use super::model::{Reply, ToolCall};
 use super::PlainText;
 
 /// One ask's rounds.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(build)]
 pub struct ToolLoop<'a> {
     /// How many rounds may call tools.
-    pub most_rounds: u8,
+    most_rounds: u8,
     /// The functions the model is offered.
-    pub tools: &'a [Value],
+    tools: &'a [Value],
     /// Told what the turn is doing.
-    pub say: &'a dyn Fn(&str),
+    say: &'a dyn Fn(&str),
 }
 
 impl ToolLoop<'_> {
@@ -58,16 +59,16 @@ impl ToolLoop<'_> {
             let is_last = round == self.most_rounds;
             let offered = if is_last { &[] } else { self.tools };
             let reply = chat(&messages, offered, self.say)?;
-            total.thinking.push_str(&reply.thinking);
-            total.answer = reply.answer;
-            if is_last && !reply.tool_calls.is_empty() {
+            total.thinking_mut().push_str(reply.thinking());
+            total.set_answer(reply.answer().clone());
+            if is_last && !reply.tool_calls().is_empty() {
                 (self.say)("is finishing without more tools");
             }
-            if is_last || reply.tool_calls.is_empty() {
+            if is_last || reply.tool_calls().is_empty() {
                 break;
             }
-            total.used_tools = true;
-            messages.extend(Self::results(&reply.tool_calls, &run_tool));
+            total.set_used_tools(true);
+            messages.extend(Self::results(reply.tool_calls(), &run_tool));
         }
         Ok(total)
     }
@@ -83,17 +84,17 @@ impl ToolLoop<'_> {
         let mut budget = McpLimit::ToolTextChars.count();
         for call in calls {
             called.push(json!({
-                "id": call.id,
+                "id": call.id(),
                 "type": "function",
-                "function": { "name": call.name, "arguments": call.arguments },
+                "function": { "name": call.name(), "arguments": call.arguments() },
             }));
             let text = run_tool(call)
-                .unwrap_or_else(|why| format!("the tool {} could not run: {why}", call.name));
-            let content = PlainText(&text).bounded(budget);
+                .unwrap_or_else(|why| format!("the tool {} could not run: {why}", call.name()));
+            let content = PlainText::new(&text).bounded(budget);
             budget = budget.saturating_sub(content.chars().count());
             answers.push(json!({
-                "role": "tool", "tool_call_id": call.id,
-                "name": call.name, "content": content,
+                "role": "tool", "tool_call_id": call.id(),
+                "name": call.name(), "content": content,
             }));
         }
         let mut messages =
@@ -104,78 +105,4 @@ impl ToolLoop<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use alloc::string::ToString;
-    use core::cell::RefCell;
-
-    fn asking(names: &[&str]) -> Reply {
-        let calls = names.iter().map(|name| ToolCall {
-            id: (*name).into(),
-            name: (*name).into(),
-            arguments: "{}".into(),
-        });
-        Reply {
-            thinking: "hm".into(),
-            tool_calls: calls.collect(),
-            ..Reply::default()
-        }
-    }
-
-    #[test]
-    fn results_go_back_after_the_call_that_asked_for_them() {
-        let rounds = ToolLoop {
-            most_rounds: 4,
-            tools: &[json!({})],
-            say: &|_| {},
-        };
-        let run_tool = |call: &ToolCall| match call.name.as_str() {
-            "long" => Ok("x".repeat(7_999)),
-            "good" => Ok("pong".into()),
-            _ => Err("no".to_string()),
-        };
-        let seen = RefCell::new(Vec::new());
-        let reply = rounds.run(ToolLoop::opening("hi"), run_tool, |messages, _, _| {
-            seen.borrow_mut().push(messages.to_vec());
-            Ok(match messages.len() {
-                2 => asking(&["bad", "good"]),
-                5 => asking(&["long", "good"]),
-                _ => Reply {
-                    answer: "done".into(),
-                    ..Reply::default()
-                },
-            })
-        });
-        let reply = reply.unwrap();
-        assert_eq!((&*reply.answer, &*reply.thinking), ("done", "hmhm"));
-        assert!(reply.used_tools && reply.tool_calls.is_empty());
-        let last = seen.borrow().last().unwrap().clone();
-        assert_eq!(last[2]["tool_calls"][1]["function"]["name"], "good");
-        assert_eq!(last[3]["content"], "the tool bad could not run: no");
-        assert_eq!(last[4]["content"], "pong");
-        // One round's answers share a budget of 8,000 characters.
-        assert_eq!(last[7]["content"], "p");
-    }
-
-    #[test]
-    fn the_last_round_has_no_tools() {
-        let said = RefCell::new(Vec::new());
-        let offered = RefCell::new(Vec::new());
-        let rounds = ToolLoop {
-            most_rounds: 2,
-            tools: &[json!({})],
-            say: &|step| said.borrow_mut().push(step.to_string()),
-        };
-        let reply = rounds.run(
-            Vec::new(),
-            |_| Ok(String::new()),
-            |_, tools, _| {
-                offered.borrow_mut().push(tools.len());
-                Ok(asking(&["again"]))
-            },
-        );
-        assert_eq!(reply.unwrap().tool_calls, [] as [ToolCall; 0]);
-        assert_eq!(*offered.borrow(), [1, 1, 0]);
-        assert_eq!(*said.borrow(), ["is finishing without more tools"]);
-    }
-}
+mod tests;

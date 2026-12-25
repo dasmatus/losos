@@ -102,8 +102,8 @@ impl FirstCommit {
     #[must_use]
     pub fn by(owner: &User) -> Signature {
         let mut signature = Signature::of(owner);
-        if owner.email.is_empty() {
-            signature.email = format!("{}@localhost", owner.login);
+        if owner.email().is_empty() {
+            signature.set_email(format!("{}@localhost", owner.login()));
         }
         signature
     }

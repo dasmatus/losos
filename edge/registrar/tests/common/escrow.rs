@@ -158,8 +158,8 @@ pub async fn box_pass(client: &reqwest::Client, base: &str) -> usize {
 pub async fn pay(edge: &Edge, chain: &Chain, invoice: &Value, seller: &str, deposit: u8) {
     let tx = format!("0x{}", hex(&[deposit; 32]));
     chain.set(|c| {
-        let block = c.head - 1;
-        c.receipts
+        let block = c.head() - 1;
+        c.receipts_mut()
             .insert(tx.clone(), receipt(invoice, seller, block, deposit));
     });
     let body = json!({ "order_id": invoice["order_id"], "tx": tx });

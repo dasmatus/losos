@@ -53,11 +53,8 @@ impl Graph {
     }
 
     async fn run(forum: web::Data<Forum>, req: &HttpRequest, asked: Asked) -> HttpResponse {
-        let caller = Arc::new(Caller {
-            who: forum.person(req),
-            cross_site: Forms::cross_site(req),
-        });
-        let allowed = if caller.who.is_some() {
+        let caller = Arc::new(Caller::new(forum.person(req), Forms::cross_site(req)));
+        let allowed = if caller.who().is_some() {
             Allowance::known()
         } else {
             Allowance::anyone()
@@ -90,10 +87,8 @@ impl Carrier for Inside {
         let (forum, caller) = (self.forum.clone(), Arc::clone(&self.caller));
         let work = web::block(move || Route::answer(&forum, &caller, &call));
         Box::pin(async move {
-            work.await.unwrap_or_else(|e| Answer {
-                status: 500,
-                body: json!({ "error": e.to_string() }),
-            })
+            work.await
+                .unwrap_or_else(|e| Answer::new(500, json!({ "error": e.to_string() })))
         })
     }
 }

@@ -15,7 +15,7 @@ impl Tag {
     ) -> Result<(), String> {
         self.state().model_allowed(admin, &next, |model| {
             let default = Unsloth::from_env(None).ok()?;
-            if default.at.model == model {
+            if *default.at().model() == model {
                 return Some(true);
             }
             Unsloth::from_env(Some(model)).ok()?.has_model()

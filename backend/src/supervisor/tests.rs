@@ -4,13 +4,13 @@ use super::*;
 fn the_rebuild_unit_inherits_the_daemons_path() {
     // Without it PID 1 starts nixos-rebuild with systemd's compiled-in
     // PATH, which has no nix and no git on NixOS.
-    let paths = Paths {
-        state_dir: "/var/lib/losos".into(),
-        overrides_file: "/etc/nixos/modules/overrides.nix".into(),
-        flake_ref: "/etc/nixos#install".to_string(),
-        config_dir: "/etc/nixos".into(),
-        options_file: "/etc/losos/options.json".into(),
-    };
+    let paths = Paths::build()
+        .state_dir("/var/lib/losos".into())
+        .overrides_file("/etc/nixos/modules/overrides.nix".into())
+        .flake_ref("/etc/nixos#install".to_string())
+        .config_dir("/etc/nixos".into())
+        .options_file("/etc/losos/options.json".into())
+        .done();
     let args = launch_args(&paths, "20260821-1");
     assert!(args.contains(&"--setenv=PATH".to_string()), "{args:?}");
     // Every systemd-run option comes before the command, or systemd-run

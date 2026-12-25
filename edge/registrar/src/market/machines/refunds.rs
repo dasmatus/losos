@@ -2,7 +2,7 @@
 
 use crate::machines::Place;
 use crate::market::{Escrow, EscrowStep, Kind, MarketState, Order};
-use crate::slots::{refund_offline, refund_undelivered, Presence};
+use crate::slots::{refund_undelivered, Presence, Refunds};
 
 /// Ten days into a slot of thirty, with the seller offline for two of them.
 struct OfflineSeller {
@@ -24,11 +24,11 @@ impl OfflineSeller {
         .expect("an order an older edge wrote");
         let mut state = MarketState::default();
         state.orders.insert(order.id.clone(), order);
-        let away = Presence {
-            seen_at: Some(9 * day),
-            streak: 2 * day,
-            offline: 2 * day,
-        };
+        let away = Presence::build()
+            .seen_at(Some(9 * day))
+            .streak(2 * day)
+            .offline(2 * day)
+            .done();
         state.presence.insert("seller".into(), away);
         Self {
             state,
@@ -37,7 +37,7 @@ impl OfflineSeller {
     }
 
     fn pass(&mut self) -> Escrow {
-        refund_offline(&mut self.state, self.now, 24 * 60 * 60);
+        Refunds::refund_offline(&mut self.state, self.now, 24 * 60 * 60);
         refund_undelivered(&mut self.state, self.now);
         self.state.orders["ord"].escrow.clone().expect("escrow")
     }
@@ -57,11 +57,8 @@ fn a_machine_that_ran_until_its_box_went_away_is_split() {
     let mut sale = OfflineSeller::new();
     let order = sale.state.orders.get_mut("ord").expect("the order");
     let vm = order.vm.as_mut().expect("a machine order");
-    vm.ran = true;
-    vm.places = vec![Place {
-        slot: 0,
-        edge_port: 24000,
-    }];
+    vm.set_ran(true);
+    vm.set_places(vec![Place::new(0, 24000)]);
     let escrow = sale.pass();
     assert_eq!(escrow.step, EscrowStep::Split);
     assert_eq!(escrow.refund, Some(2_200));

@@ -81,11 +81,11 @@ fn main() -> anyhow::Result<()> {
             let cloud = Cloud::open(&cli.root, Config::default())?;
             let owners = match owner {
                 Some(o) => vec![o],
-                None => cloud.store.owners()?,
+                None => cloud.store().owners()?,
             };
             for o in owners {
-                cloud.store.ensure_home(&o)?;
-                let n = cloud.store.scan(&o)?;
+                cloud.store().ensure_home(&o)?;
+                let n = cloud.store().scan(&o)?;
                 println!("{o}: {n} changes");
             }
             Ok(())
@@ -106,14 +106,19 @@ fn main() -> anyhow::Result<()> {
             let r = cloud::photos::index::run(&store, faces, &owners)?;
             println!(
                 "{} photos read, {} faces, {} would not open, {} people",
-                r.photos, r.faces, r.broken, r.people
+                r.photos(),
+                r.faces(),
+                r.broken(),
+                r.people()
             );
             Ok(())
         }
         Cmd::AppPassword { login, name } => {
             let cloud = Cloud::open(&cli.root, Config::default())?;
-            cloud.store.ensure_home(&login)?;
-            let (_, pw) = cloud.auth.new_app_password(&cloud.store, &login, &name)?;
+            cloud.store().ensure_home(&login)?;
+            let (_, pw) = cloud
+                .auth()
+                .new_app_password(cloud.store(), &login, &name)?;
             println!("{pw}");
             Ok(())
         }

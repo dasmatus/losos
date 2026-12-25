@@ -147,7 +147,7 @@ pub fn remove(who: &str, admin: bool, slug: &str) -> Result<(), String> {
 fn exchange(entry: &McpEntry, method: &str, params: &Value) -> Result<Value, String> {
     entry.checked(&Dns::lookup)?;
     let init = Rpc::initialize(crate::version::VERSION);
-    match &entry.transport {
+    match entry.transport() {
         Transport::Stdio { .. } => {
             let session = stdio::StdioSession::open(entry)?;
             let _ = session.request(&init)?;
@@ -155,7 +155,7 @@ fn exchange(entry: &McpEntry, method: &str, params: &Value) -> Result<Value, Str
             session.request(&Rpc::call(method, params))
         }
         Transport::Http { url } => {
-            let server = http::HttpServer(url);
+            let server = http::HttpServer::new(url);
             let (_, session) = server.request(&init, None)?;
             let _ = server.request(&Rpc::initialized(), session.as_deref())?;
             let (answer, _) = server.request(&Rpc::call(method, params), session.as_deref())?;
@@ -176,7 +176,7 @@ pub fn list_tools(entry: &McpEntry) -> Result<Vec<Value>, String> {
 /// # Errors
 /// The reason, when the call fails or the tool says `isError`.
 pub fn call_tool(entry: &McpEntry, name: &str, arguments: &Value) -> Result<String, String> {
-    let params = ToolAsk { name, arguments }.params()?;
+    let params = ToolAsk::new(name, arguments).params()?;
     ToolAnswer::text(&exchange(entry, "tools/call", &params)?)
 }
 

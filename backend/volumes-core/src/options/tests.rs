@@ -19,12 +19,12 @@ fn sizes_and_copies_are_read() {
 
 #[test]
 fn a_volume_that_is_there_has_to_be_as_asked_for() {
-    let there = Record {
-        name: "db".into(),
-        id: "1".into(),
-        blocks: 16_384,
-        boxes: ["a", "b", "c"].map(Into::into).into(),
-    };
+    let there = Record::build()
+        .name("db".into())
+        .id("1".into())
+        .blocks(16_384)
+        .boxes(["a", "b", "c"].map(Into::into).into())
+        .done();
     let suit = |name: &str, value: &str| {
         let asked = parse(name, value).expect("options");
         asked.suit("db", &there).map_err(|error| error.to_string())

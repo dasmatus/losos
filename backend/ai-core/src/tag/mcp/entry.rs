@@ -22,25 +22,26 @@ pub enum Transport {
 
 /// One registered MCP server. No secrets, by construction and by
 /// [`McpEntry::checked`]: a server reads them from its own credentials.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set, with(transport, owner), build)]
 pub struct McpEntry {
     /// The slug an assistant names and the tool namespace uses.
-    pub slug: String,
+    slug: String,
     /// The name people see.
-    pub display: String,
+    display: String,
     /// How the box reaches it.
-    pub transport: Transport,
+    transport: Transport,
     /// A disabled entry is never advertised or called.
     #[serde(default = "McpEntry::starts_enabled")]
-    pub enabled: bool,
+    enabled: bool,
     /// Who registered it; `everyone` is the box's own.
     #[serde(default)]
-    pub owner: String,
+    owner: String,
     /// Assistants that may call it without naming it in their own `mcps`:
     /// the one a store add-on was installed into, or `*` for an add-on
     /// installed on the whole box. Only store manifests set it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub granted: Vec<String>,
+    granted: Vec<String>,
 }
 
 impl McpEntry {
@@ -64,22 +65,14 @@ impl McpEntry {
     /// # Errors
     /// The reason, when the entry is refused.
     pub fn well_formed(&self) -> Result<(), String> {
-        Slug {
-            name: &self.slug,
-            what: "an MCP's slug",
-        }
-        .check()?;
+        Slug::new(&self.slug, "an MCP's slug").check()?;
         let most = usize::from(Self::most_granted());
         if self.granted.len() > most {
             return Err(format!("an MCP names at most {most} assistants"));
         }
         for assistant in &self.granted {
             if assistant != Grant::EveryAssistant.as_str() {
-                Slug {
-                    name: assistant,
-                    what: "an assistant granted an MCP",
-                }
-                .check()?;
+                Slug::new(assistant, "an assistant granted an MCP").check()?;
             }
         }
         let most = McpLimit::LabelChars.count();
@@ -101,7 +94,7 @@ impl McpEntry {
         let known = command.starts_with('/') || matches!(command, "socat" | "losos-mcp");
         if !known
             || command.chars().count() > McpLimit::CommandChars.count()
-            || PlainText(command).has_control()
+            || PlainText::new(command).has_control()
         {
             return Err("a local MCP is an absolute path or a known command".into());
         }
@@ -110,7 +103,8 @@ impl McpEntry {
             return Err(format!("a local MCP takes at most {most} arguments"));
         }
         for arg in args {
-            if arg.chars().count() > McpLimit::ArgChars.count() || PlainText(arg).has_control() {
+            if arg.chars().count() > McpLimit::ArgChars.count() || PlainText::new(arg).has_control()
+            {
                 return Err("an MCP argument has no control characters".into());
             }
             if Self::is_secretish(arg) {

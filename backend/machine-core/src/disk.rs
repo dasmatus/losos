@@ -12,9 +12,11 @@ use crate::room::Room;
 use crate::spec::Spec;
 
 /// The making of one machine's disk.
+#[derive(losos_fields::Fields)]
+#[fields(get, new)]
 pub struct DiskPlan<'a> {
-    pub spec: &'a Spec,
-    pub paths: &'a Paths,
+    spec: &'a Spec,
+    paths: &'a Paths,
 }
 
 impl DiskPlan<'_> {
@@ -29,10 +31,7 @@ impl DiskPlan<'_> {
     /// box keeps. One that does not fit never runs: its buyer is paid back.
     #[must_use]
     pub fn held(&self) -> Room {
-        Room {
-            whole: self.room().saturating_mul(2),
-            spare: 8 << 30,
-        }
+        Room::new(self.room().saturating_mul(2), 8 << 30)
     }
 
     /// Ask what the fetched image is, for [`Self::format`].
@@ -72,7 +71,7 @@ impl DiskPlan<'_> {
     }
 
     fn bytes(&self) -> u64 {
-        self.spec.disk_gib << 30
+        self.spec.disk_gib() << 30
     }
 
     /// The image's format, when it is one that stands alone. One that names

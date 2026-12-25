@@ -39,7 +39,7 @@ impl Dice {
 
 impl Run {
     async fn step(&mut self) {
-        let name = format!("box{}", self.dice.roll(self.mesh.hosts.len() as u64));
+        let name = format!("box{}", self.dice.roll(self.mesh.hosts().len() as u64));
         match self.dice.roll(10) {
             0 | 1 => self.mesh.cut(&name, true),
             2..=4 => self.mesh.cut(&name, false),

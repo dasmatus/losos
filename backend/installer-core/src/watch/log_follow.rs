@@ -8,10 +8,11 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// What a stretch of the log told: the last progress in it, and its lines.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(lines), copy(measure))]
 pub struct LogNews {
-    pub measure: Option<Measure>,
-    pub lines: Vec<String>,
+    measure: Option<Measure>,
+    lines: Vec<String>,
 }
 
 /// How far a log was read, and the line it was in the middle of.

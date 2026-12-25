@@ -18,9 +18,9 @@
 use crate::io_backend::{read_state, write_state, IoLosos, Paths};
 use crate::model::RebuildState;
 use losos_state_core::rebuild::{Outcome, RebuildUnit};
-use losos_unit_watch::{End, LogBound, Patience, Record, Systemd, Tail, Watch};
-use std::path::Path;
+use losos_unit_watch::{End, LogBound, Patience, Record, Systemd, Watch};
 use std::thread::JoinHandle;
+pub use tail::LogTail;
 
 pub use losos_unit_watch::{Poll, Units};
 pub use output::Output;
@@ -31,18 +31,6 @@ pub const LOG_LINE_CAP: u64 = LogBound::LineChars.value();
 pub const LOG_WINDOW: u64 = LogBound::WindowBytes.value();
 /// Consecutive unreadable polls tolerated before the unit counts as gone.
 pub const MAX_UNKNOWN_POLLS: u32 = Patience::UnknownPolls.count();
-
-/// Last non-empty line of `lines`, trimmed and capped.
-#[must_use]
-pub fn last_log_line(lines: &[String]) -> String {
-    Tail::last_line(lines)
-}
-
-/// Last non-empty line of the log at `path`, reading only its end.
-#[must_use]
-pub fn log_tail(path: &Path) -> String {
-    Tail::of_file(path)
-}
 
 /// Interpret one `systemctl show --value -p ActiveState -p ExecMainStatus`
 /// invocation. `None` is an invocation that could not be run at all.
@@ -66,7 +54,7 @@ pub fn rebuilds(paths: &Paths) -> Systemd {
         prefix: RebuildUnit::prefix().to_string(),
         description: "losos rebuild".to_string(),
         log: None,
-        command: RebuildUnit::command(&paths.flake_ref)
+        command: RebuildUnit::command(paths.flake_ref())
             .map(str::to_string)
             .to_vec(),
     }
@@ -90,13 +78,13 @@ pub fn launch_args(paths: &Paths, job: &str) -> Vec<String> {
 /// **The caller must hold the state lock.** This is a read-modify-write of
 /// `state.json`, and running it unlocked is how a finishing rebuild used to
 /// clobber the record of the one queued a moment earlier.
-fn finish_locked(paths: &Paths, job: &str, end: Outcome) {
+fn finish_locked(paths: &Paths, job: &str, end: &Outcome) {
     let mut state = read_state(&paths.state_file());
-    match state.rebuild.as_mut() {
-        Some(rb) if rb.job == job => {
-            rb.state = end.state;
-            rb.progress = end.progress;
-            rb.message = end.message;
+    match state.rebuild_mut().as_mut() {
+        Some(rb) if *rb.job() == job => {
+            rb.set_state(end.state());
+            rb.set_progress(end.progress());
+            rb.set_message(end.message().clone());
         }
         _ => {
             tracing::debug!(
@@ -106,7 +94,11 @@ fn finish_locked(paths: &Paths, job: &str, end: Outcome) {
             return;
         }
     }
-    tracing::info!(job, state = end.state.as_str(), "rebuild outcome recorded");
+    tracing::info!(
+        job,
+        state = end.state().as_str(),
+        "rebuild outcome recorded"
+    );
     if let Err(e) = write_state(&paths.state_file(), &state) {
         tracing::warn!(job, error = %e, "could not record rebuild outcome");
     }
@@ -124,25 +116,25 @@ impl<O: Output> Record for Rebuilds<O> {
             End::Exited(code) => Outcome::exited(code, &self.1.reason(job)),
         };
         let _guard = self.0.lock_state();
-        finish_locked(&self.0.paths, job, outcome);
+        finish_locked(self.0.paths(), job, &outcome);
     }
 
     /// Runs inside the state lock in production, which is not reentrant.
     fn launch_failed(&self, job: &str, detail: &str) {
         finish_locked(
-            &self.0.paths,
+            self.0.paths(),
             job,
-            Outcome::failed(format!("failed to start rebuild: {detail}")),
+            &Outcome::failed(format!("failed to start rebuild: {detail}")),
         );
     }
 
     fn in_flight(&self) -> Option<String> {
-        let rb = read_state(&self.0.paths.state_file()).rebuild?;
-        if rb.state != RebuildState::Building {
+        let rb = read_state(&self.0.paths().state_file()).into_rebuild()?;
+        if rb.state() != RebuildState::Building {
             return None;
         }
-        tracing::info!(job = %rb.job, "re-attaching to in-flight rebuild");
-        Some(rb.job)
+        tracing::info!(job = %rb.job(), "re-attaching to in-flight rebuild");
+        Some(rb.into_job())
     }
 }
 
@@ -160,7 +152,7 @@ pub fn watch_unit<U: Units + Output>(backend: &IoLosos, job: &str, units: &mut U
 pub(crate) fn spawn_rebuild(backend: &IoLosos, job: &str) -> anyhow::Result<()> {
     // The handle is dropped, which detaches the watcher: it outlives the
     // command that queued the rebuild by design.
-    spawn_rebuild_with(backend, job, rebuilds(&backend.paths)).map(|_| ())
+    spawn_rebuild_with(backend, job, rebuilds(backend.paths())).map(|_| ())
 }
 
 /// [`spawn_rebuild`] over an explicit [`Units`]. Returns the watcher's
@@ -184,7 +176,7 @@ pub fn spawn_rebuild_with<U: Units + Output>(
 /// thread. Without this, `state.json` would say `building` forever.
 pub fn start_supervisor(backend: &IoLosos) {
     // Detached on purpose: nothing here waits for the rebuild.
-    let _ = start_supervisor_with(backend, rebuilds(&backend.paths));
+    let _ = start_supervisor_with(backend, rebuilds(backend.paths()));
 }
 
 /// [`start_supervisor`] over an explicit [`Units`]. `None` means the state
@@ -198,5 +190,6 @@ pub fn start_supervisor_with<U: Units + Output>(
 }
 
 mod output;
+mod tail;
 #[cfg(test)]
 mod tests;

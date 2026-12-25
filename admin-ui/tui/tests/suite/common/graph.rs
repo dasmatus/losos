@@ -20,15 +20,15 @@ struct Table<R> {
 
 impl<R: Fn(&str, &str, &Value) -> (u16, Value) + Send + Sync> Carrier for Table<R> {
     fn carry(&self, call: Call) -> Carried {
-        let sent = match call.payload {
+        let sent = match call.payload() {
             Payload::None => Value::Null,
-            Payload::Json(body) => body,
-            Payload::Text(text) => Value::String(text),
+            Payload::Json(body) => body.clone(),
+            Payload::Text(text) => Value::String(text.clone()),
         };
-        let (status, body) = (self.route)(&call.method, &call.target, &sent);
-        let made = (call.method, call.target, sent);
+        let (status, body) = (self.route)(call.method(), call.target(), &sent);
+        let made = (call.method().clone(), call.target().clone(), sent);
         self.calls.lock().unwrap().push(made);
-        Box::pin(std::future::ready(Answer { status, body }))
+        Box::pin(std::future::ready(Answer::new(status, body)))
     }
 }
 

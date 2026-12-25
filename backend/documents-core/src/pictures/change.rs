@@ -8,11 +8,12 @@ use serde_json::Value;
 use super::Blur;
 
 /// What to change. Each field is optional.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(nudity_check, details_check), copy(blur), with, build)]
 pub struct Change {
-    pub blur: Option<Blur>,
-    pub nudity_check: Option<bool>,
-    pub details_check: Option<bool>,
+    blur: Option<Blur>,
+    nudity_check: Option<bool>,
+    details_check: Option<bool>,
 }
 
 impl Change {

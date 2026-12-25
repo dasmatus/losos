@@ -68,16 +68,16 @@ impl Graph {
     }
 
     fn read(reply: &Reply) -> Answer {
-        Answer {
-            status: reply.status,
-            body: serde_json::from_str(&reply.body).unwrap_or(Value::Null),
-        }
+        Answer::new(
+            reply.status,
+            serde_json::from_str(&reply.body).unwrap_or(Value::Null),
+        )
     }
 }
 
 impl Carrier for Graph {
     fn carry(&self, call: Call) -> Carried {
-        let query = call.target.split_once('?').map_or("", |(_, query)| query);
+        let query = call.target().split_once('?').map_or("", |(_, query)| query);
         let (reader, request) = (self.reader.clone(), self.request(query));
         Box::pin(async move {
             // Never closed, so a turn always comes.
@@ -91,10 +91,7 @@ impl Carrier for Graph {
             };
             let lines = web::block(read).await;
             lines.map_or_else(
-                |busy| Answer {
-                    status: 503,
-                    body: json!({ "error": busy.to_string() }),
-                },
+                |busy| Answer::new(503, json!({ "error": busy.to_string() })),
                 |reply| Graph::read(&reply),
             )
         })

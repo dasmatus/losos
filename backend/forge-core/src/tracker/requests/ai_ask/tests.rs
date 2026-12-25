@@ -33,8 +33,8 @@ fn only_a_breakdown_has_steps() {
 #[test]
 fn a_summary_reads_the_last_twenty_comments_in_order() {
     let mut ticket = Sample::ticket(4);
-    ticket.title = "Disk".into();
-    ticket.body = "x".repeat(2500);
+    ticket.set_title("Disk".into());
+    ticket.set_body("x".repeat(2500));
     let comments: Vec<Comment> = (1..=21)
         .map(|id| Sample::comment(id, &format!("said {id}")))
         .collect();
@@ -50,8 +50,8 @@ fn a_summary_reads_the_last_twenty_comments_in_order() {
 #[test]
 fn a_breakdown_is_asked_of_the_issue_alone() {
     let mut ticket = Sample::ticket(4);
-    ticket.title = "Disk".into();
-    ticket.body = "Full.".into();
+    ticket.set_title("Disk".into());
+    ticket.set_body("Full.".into());
     let prompt = ask("breakdown").prompt(&ticket, &[]).unwrap();
     assert_eq!(
         (prompt.user.as_str(), prompt.max_tokens),

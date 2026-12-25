@@ -91,7 +91,7 @@ impl Frame {
                 w.bytes(key);
             }
         }
-        w.0
+        w.into_value()
     }
 
     /// A person id as a peer may send it: 1 to 64 lowercase hex digits,
@@ -111,7 +111,7 @@ impl Frame {
     /// [`Error::Malformed`] when `bytes` is not one whole frame, or names
     /// a person id that is not lowercase hex.
     pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        let mut r = Reader(bytes);
+        let mut r = Reader::new(bytes);
         let tag = r.byte()?;
         if tag == Tag::Cert as u8 {
             let name = HostName::check(r.bytes()?)?;

@@ -3,8 +3,9 @@
 use super::Limit;
 
 /// A name a request carried, to be checked.
-#[derive(Debug, Clone, Copy)]
-pub struct Name<'a>(pub &'a str);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Name<'a>(&'a str);
 
 impl Name<'_> {
     /// An app's id as the box makes them: `u` and digits.

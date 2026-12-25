@@ -28,7 +28,7 @@ impl HivePlugin {
         let Some(typed) = Typed::from_body(&req.json_value()) else {
             return Response::error(400, "an address and a 20-character code are needed");
         };
-        match Service::ask(&["pair-type", &typed.url, &typed.code]) {
+        match Service::ask(&["pair-type", typed.url(), typed.code()]) {
             Ok(words) => Response::ok(&serde_json::json!({ "name": words.first() })),
             Err(why) => Response::error(why.status(), why.message()),
         }
