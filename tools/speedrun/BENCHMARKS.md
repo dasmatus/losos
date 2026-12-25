@@ -5,11 +5,12 @@ hyperfine 2.0.0 on the LosOS tree (6,254 files, 777 MB) and its full history
 time, then speedrun's, at that percentile of the runs. speedrun is faster
 than git in every cell.
 
-Warm runs follow one warmup run. Cold runs drop the page cache
-(`sync; echo 3 > /proc/sys/vm/drop_caches`) before every run, binaries
-included. speedrun was installed in `/usr/bin` beside git: a cold run pays a
-disk read for every directory on the binary's path, and running speedrun from
-`speedrun/target/release` cost it about a millisecond that git did not pay.
+Warm runs follow one warmup run. Cold runs drop the page cache (`sync; echo 3 >
+/proc/sys/vm/drop_caches`) before every run, binaries included. speedrun was
+installed in `/usr/bin` beside git: a cold run needs a disk read for every
+directory on the binary's path, and running speedrun from
+`speedrun/target/release` added about a millisecond that git's runs did not
+have.
 
 ## Everyday commands
 
@@ -78,9 +79,9 @@ disk (traced to the write itself, not speedrun's work).
 
 ## Whole-repository commands
 
-Ten runs each (five for the imports), so p98 and p99 are the slowest run.
-These ran on the build before the last read-ahead changes, from
-`speedrun/target/release`; none of those changes touch these paths.
+Ten runs each (five for the imports), so p98 and p99 are the slowest run. These
+ran on the build before the last read-ahead changes, from
+`speedrun/target/release`; none of those changes affect these commands.
 
 | command | mode | runs | p25 | p50 | p98 | p99 |
 |---|---|---|---|---|---|---|
@@ -106,9 +107,9 @@ and the imports (1.4 GiB each).
 
     BENCH_HIST=/path/to/full/clone BENCH_OUT=/tmp/hf ./bench-hyperfine.sh /usr/bin/speedrun
 
-`BENCH_ONLY="log diff"` runs only the named rows, `BENCH_WATCH=1` runs
-speedrun with its watcher on; `BENCH_RUNS`,
-`BENCH_COLD_RUNS`, `BENCH_MID_RUNS` and `BENCH_SLOW_RUNS` set the run counts.
-Cold rows need root. A p99 over 100 cold runs is the slowest run or two, so a
-single stall of the VM's disk can decide it: rerun with more cold runs
-before reading a lost tail as a regression.
+`BENCH_ONLY="log diff"` runs only the named rows, `BENCH_WATCH=1` runs speedrun
+with its watcher on; `BENCH_RUNS`, `BENCH_COLD_RUNS`, `BENCH_MID_RUNS` and
+`BENCH_SLOW_RUNS` set the run counts. Cold rows need root. A p99 over 100 cold
+runs is the slowest run or two, so a single stall of the VM's disk can decide
+it: rerun with more cold runs before treating a p98 or p99 slower than git's as
+a regression.

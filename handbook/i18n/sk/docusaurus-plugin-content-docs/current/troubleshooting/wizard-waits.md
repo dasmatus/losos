@@ -31,7 +31,7 @@ a pokračuje sama.
 2. **Po pätnástich minútach** vytiahnite napájanie, aby sa zariadenie
    reštartovalo, a sprievodcu otvorte znova. Prvé spustenie LosOS Cloud sa
    dá po reštarte zopakovať.
-3. **Zariadeniu, ktoré sa tam nedostane** ani po reštarte, len zriedka chýba
+3. **Zariadeniu, ktoré čaká** aj po reštarte, len zriedka chýba
    sieť, pretože nič nesťahuje a všetko je na zariadení. Zvyčajne má plný
    disk alebo zlyhanú inštaláciu. Ak sa správcovské stránky otvárajú,
    skontrolujte panel Úložisko, inak preinštalujte.
@@ -40,4 +40,4 @@ a pokračuje sama.
 
 Zostavenia spred 6. októbra 2026 mohli nechať panel na stave „spúšťa sa“ aj
 potom, čo bol LosOS Cloud pripravený. Opravil to pull request #62. Ak po
-opätovnom načítaní stránka hneď pokračuje, narazili ste na ňu.
+opätovnom načítaní stránka hneď pokračuje, vaše zariadenie malo túto chybu.

@@ -19,24 +19,22 @@ Démon beží bez roota, ako systémový používateľ vytvorený len preň:
 
 ## Prečo samostatný používateľ
 
-Používateľ démona nie je účet. Nemá domovský priečinok, heslo ani
-prihlasovací shell a nevlastní nič okrem úložiska obrazov v
-`/var/lib/losos-docker/<účet>`. Kontajner beží ako tento používateľ alebo ako
-jedno z jeho sub-id (od 500000, 600000 a 700000), nikdy ako root. Proces,
-ktorý unikne z kontajnera, skončí u používateľa, ktorý nemôže čítať súbory
-účtu.
+Používateľ démona nie je účet. Nemá domovský priečinok, heslo ani prihlasovací
+shell a nevlastní nič okrem úložiska obrazov v `/var/lib/losos-docker/<účet>`.
+Kontajner beží ako tento používateľ alebo ako jedno z jeho sub-id (od 500000,
+600000 a 700000), nikdy ako root. Proces, ktorý unikne z kontajnera, beží ako
+používateľ, ktorý nemôže čítať súbory účtu.
 
-## Hovorí s ním len lososd
+## Pripája sa k nemu len lososd
 
 Socket je `/run/losos-docker/<účet>/docker.sock`, v priečinku s právami 700,
 ktorý patrí používateľovi démona. Otvoriť ho môže len tento používateľ a root.
-lososd beží ako root, takže je jedinou cestou dnu. K démonovi sa nedostane
-žiadna aplikácia, skupina ani port TCP a nedostane sa k nemu ani samotný účet.
-Jedinou výnimkou je vlastný [plugin zariadenia pre porty](#zverejnené-porty),
-ktorý beží v démonovi.
-[Formát aplikácií](app-format.md) odmietne každý súbor Compose, ktorý
-menuje socket alebo adresu kontajnerového nástroja, takže aplikácia oň
-nemôže požiadať.
+lososd beží ako root a je jediným programom, ktorý sa k nemu pripája zvonka.
+Používa ho aj vlastný [plugin zariadenia pre porty](#publikované-porty), ktorý
+beží v démonovi. K démonovi sa nedostane žiadna aplikácia, skupina ani port TCP
+a nedostane sa k nemu ani samotný účet. [Formát aplikácií](app-format.md)
+odmietne každý súbor Compose, ktorý menuje socket alebo adresu kontajnerového
+nástroja, takže aplikácia oň nemôže požiadať.
 
 ## Sieť
 
@@ -48,23 +46,23 @@ Swarmu, Swarm pridá pripojiteľnú prekryvnú sieť `losos-mesh` na komunikáci
 medzi zariadeniami a Swarm môže mať vedľa nej ďalšie. Ako fungujú bez roota,
 je v časti [Swarm](#siete-swarmu-bez-roota).
 
-## Zverejnené porty
+## Publikované porty
 
 Firewall zariadenia otvorí port pre LAN, kým ho kontajner alebo služba Swarmu
-zverejňuje (`docker run --network front -p 8080:80`, `docker service
+publikuje (`docker run --network front -p 8080:80`, `docker service
 create --publish 8080:80`), a zavrie ho, keď port zmizne. Pre port netreba nič nastavovať.
 Zatvorené ostávajú tri druhy portov:
 
-- port zverejnený na `127.0.0.1`, ktorý je len pre daný Docker;
-- port, na ktorom kontajner v sieti hostiteľa počúva, ale nezverejňuje ho;
+- port publikovaný na `127.0.0.1`, ktorý je len pre daný Docker;
+- port, na ktorom kontajner v sieti hostiteľa počúva, ale nepublikuje ho;
 - každý port Swarmu siete mesh na zariadení, ktoré používa edge, lebo o tom, čo
-  sa tam zverejní, môže rozhodovať prevádzkovateľ edge. Zatvorené ostanú, aj keď
+  sa tam publikuje, môže rozhodovať prevádzkovateľ edge. Zatvorené ostanú, aj keď
   tunel neskôr vypnete.
 
 Docker bez roota nesmie meniť firewall zariadenia, preto sa o prácu delia dve
 časti. V každom démonovi beží
 [spravovaný plugin Dockera](https://docs.docker.com/engine/extend/)
-`losos/ports`. Číta zoznam zverejnených portov démona a každé dve sekundy ho
+`losos/ports`. Číta zoznam publikovaných portov démona a každé dve sekundy ho
 ohlási. Nemá žiadne oprávnenia (capabilities) a má vlastný profil AppArmor. Na
 zariadení hlásenie prijíma služba `losos-docker-ports` a port otvorí, len ak na
 ňom počúva démon daného účtu a žiadny iný program. Kontajner preto nikdy
@@ -94,10 +92,10 @@ Podmane ako `notshared`.
 PostgreSQL, Redis, MariaDB a MySQL z Docker Hubu bežia ako databázový
 používateľ z vlastného obrazu. Zariadenie overí, že odpovedajú, skôr než ich
 označí za spustené, a heslo im odovzdá ako tajomstvo Swarmu. Pri každom inom
-obraze použije kontrolu stavu, ktorú prináša obraz, ak nejakú má, a hodnoty,
-ktoré ste zadali, sú nastavenia služby. Obraz, ktorý musí štartovať ako root s
-právami navyše, napríklad `nginx`, tu nebeží.
-`nix/tests/store-docker.nix` takto spustí službu a databázu.
+obraze použije vlastnú kontrolu stavu obrazu, ak ju obraz má, a hodnoty, ktoré
+ste zadali, sú nastavenia služby. Obraz, ktorý musí štartovať ako root s
+právami navyše, napríklad `nginx`, tu nebeží. `nix/tests/store-docker.nix`
+takto spustí službu a databázu.
 
 ![Obchod so zobrazením systémových služieb: nainštalovaný Jellyfin spolu s Home Assistant, Paperless-ngx a Immich pripravenými na inštaláciu.](@site/docs/img/store-services-sk.png)
 
@@ -106,8 +104,8 @@ právami navyše, napríklad `nginx`, tu nebeží.
 Aplikácie ([Formát aplikácií](app-format.md)) a služby z obchodu sú stacky:
 Docker každého účtu je Swarm s jedným zariadením na loopback portoch 2471 až
 2473 a `losos-stack` mu pošle jeden stack na aplikáciu. Swarm ho potom spustí
-po každom reštarte, nahradí službu, ktorá spadne, a uchováva jej tajomstvá a
-konfigurácie. Aktualizácia, ktorá nefunguje, sa vráti na predchádzajúcu
+po každom reštarte, nahradí službu, ktorá sa zastaví, a uchováva jej tajomstvá
+a konfigurácie. Aktualizácia, ktorá nefunguje, sa vráti na predchádzajúcu
 verziu. `losos-stack` najprv stiahne obrazy a počká, kým každá služba beží
 ustálene, takže neúspešná inštalácia povie prečo.
 
@@ -116,43 +114,42 @@ ustálene, takže neúspešná inštalácia povie prečo.
 
 ## KVM
 
-Ak má box `/dev/kvm`, démon predvolene spúšťa kontajnery v KVM: crun,
-zavolaný ako `krun`, spustí každý kontajner ako malý vlastný virtuálny
-stroj (libkrun) s procesmi kontajnera vnútri. Proces, ktorý z kontajnera
-unikne, skončí v jadre toho stroja, nie v jadre boxu. Sokety stroja sa
-prenášajú do sieťového menného priestoru démona, takže služba na sieti
-hostiteľa stále odpovedá na adresách boxu. Stroj služby z obchodu dostane
-jeden virtuálny procesor a najviac 512 MiB pamäte a box mu stránku pridelí,
-až keď ju stroj použije.
+Ak má box `/dev/kvm`, démon predvolene spúšťa kontajnery v KVM: crun, zavolaný
+ako `krun`, spustí každý kontajner ako malý vlastný virtuálny stroj (libkrun)
+s procesmi kontajnera vnútri. Proces, ktorý z kontajnera unikne, beží na jadre
+toho stroja, nie na jadre boxu. Sokety stroja sa otvárajú v sieťovom mennom
+priestore démona, takže služba na sieti hostiteľa stále odpovedá na adresách
+boxu. Stroj služby z obchodu dostane jeden virtuálny procesor a najviac 512
+MiB pamäte a box mu stránku pridelí, až keď ju stroj použije.
 
 Box bez `/dev/kvm` (starší procesor alebo virtuálny stroj bez vnorenej
 virtualizácie) spúšťa kontajnery cez runc ako doteraz, rovnako ako box v
 emulátore, napríklad v QEMU bez KVM, ktorého `/dev/kvm` stroj libkrun
-nespustí. Modul KVM procesora sa môže načítať chvíľu po štarte démona;
-démon naň počká a raz sa reštartuje, aby ho prevzal.
-`losos.docker.kvm = false` ponechá runc všade. `docker info` ukáže, ktorý
-runtime démon zvolil.
+nespustí. Modul KVM procesora sa môže načítať chvíľu po štarte démona; démon
+naň počká a raz sa reštartuje, aby ho použil. `losos.docker.kvm = false`
+ponechá runc všade. `docker info` ukáže, ktorý runtime démon používa.
 
 VMM, ktorý libkrun spúšťa, je vlastný proces kontajnera. Ostáva v menných
-priestoroch kontajnera, beží ako `docker-<account>` bez oprávnení (capabilities)
-a bez nových privilégií, pod filtrom seccomp od Dockeru a vidí len súbory
-kontajnera a jeho `/data`. Vnorená virtualizácia ostáva vypnutá. Jednotka
-celého démona povoľuje zo zariadení len `/dev/kvm` a `/dev/net/tun`, necháva
-`/usr`, `/boot` a `/etc` len na čítanie, zatvára moduly jadra, log jadra a
-hodiny a povoľuje len sokety Unix, IP a netlink.
+priestoroch kontajnera, beží ako `docker-<account>` bez oprávnení
+(capabilities) a bez nových privilégií, pod filtrom seccomp od Dockeru a vidí
+len súbory kontajnera a jeho `/data`. Vnorená virtualizácia ostáva vypnutá.
+Jednotka celého démona povoľuje zo zariadení len `/dev/kvm` a `/dev/net/tun`,
+necháva `/usr`, `/boot` a `/etc` len na čítanie, blokuje prístup k modulom
+jadra, logu jadra a hodinám a povoľuje len sokety Unix, IP a netlink.
 
 ## AppArmor
 
 Každý kontajner beží pod profilom AppArmor, ktorý vynucuje jadro, navyše k
-menným priestorom a filtru seccomp od Dockeru. Kontajner sa z neho nevyviaže a
+menným priestorom a filtru seccomp od Dockeru. Kontajner ho nemôže vypnúť a
 privilegovaný kontajner má ten istý profil. Profil odmieta:
 
 - pripájanie súborových systémov a vlastné používateľské menné priestory;
-- zápis do prepínačov jadra v `/proc` a `/sys` a čítanie jeho kľúčov a
+- zápis do nastavení jadra v `/proc` a `/sys` a čítanie jeho kľúčov a
   symbolov;
 - surovú pamäť a celé disky;
 - soket kontajnerového démona;
-- paketové sokety, takže kontajner nemôže odpočúvať sieť, ktorú zdieľa;
+- paketové sokety, takže kontajner nemôže zachytávať prevádzku siete, ktorú
+  zdieľa;
 - každé oprávnenie (capability) mimo predvolenej sady Dockeru a signály či
   trasovanie smerom k procesu mimo kontajnera.
 
@@ -160,9 +157,9 @@ Vlastné súbory a programy kontajnera, TCP, UDP a sokety Unix ostávajú bez
 obmedzenia.
 
 Rootless Docker to sám nedokáže, lebo nesmie nahrať profil do jadra. Box
-nahráva profily pri štarte ako root a malý medzičlánok pred runtime kontajnerov
-zapíše názov profilu do konfigurácie každého nového kontajnera. Ak profil
-chýba, kontajner sa nespustí.
+nahráva profily pri štarte ako root a malý program, ktorý beží pred runtime
+kontajnerov, zapíše názov profilu do konfigurácie každého nového kontajnera.
+Ak profil chýba, kontajner sa nespustí.
 
 Profily sú dva. `losos-container` je pre kontajner pod runc.
 `losos-container-vm` je pre monitor kontajnera v KVM: programy kontajnera bežia
@@ -186,12 +183,12 @@ správcovi rovnako ako ktorýkoľvek port kontajnera.
 Staršie verzie púšťali Swarm siete mesh v `docker-notshared`. Zariadenie ho po
 aktualizácii raz presunie do `docker-mesh`: zostane pripojené a brána si
 ponechá svoje služby aj pripájacie tokeny. Obrazy sa stiahnu znova.
-Zariadenie, ktoré medzitým mesh opustilo, starý stav odloží, aby aplikácie
-vlastníka dostali vlastný Swarm.
+Zariadenie, ktoré medzitým mesh opustilo, premenuje priečinok so starým stavom
+na `swarm.old`, aby aplikácie vlastníka dostali vlastný Swarm.
 
-Swarm prináša vlastnú infraštruktúru:
+Swarm obsahuje:
 
-- **vstavanú routing mesh** na vstupnej prekryvnej sieti, takže zverejnený
+- **vstavanú routing mesh** na vstupnej prekryvnej sieti, takže publikovaný
   port služby odpovedá na každom zariadení Swarmu;
 - **vstavaný load balancer** (virtuálna IP a interné DNS vyhľadávanie služieb),
   ktorý rozdeľuje požiadavky medzi zdravé repliky služby;
@@ -202,10 +199,10 @@ Swarm prináša vlastnú infraštruktúru:
 
 Swarm používa porty 2377/tcp (správca) a 7946/tcp a 7946/udp (gossip).
 Prekryvné siete medzi zariadeniami idú cez 4790/udp a na 4790/tcp si
-zariadenia navzájom ukazujú verejný kľúč. Zariadenie mimo siete mesh spustí
+zariadenia navzájom posielajú verejný kľúč. Zariadenie mimo siete mesh spustí
 `docker-mesh` a otvorí tieto porty, až keď založí Swarm alebo sa k nejakému
-pripojí. Porty, ktoré služba
-zverejní, otvorí firewall zariadenia sám ([Zverejnené porty](#zverejnené-porty)).
+pripojí. Porty, ktoré služba publikuje, otvorí firewall zariadenia sám
+([Publikované porty](#publikované-porty)).
 
 Zariadenie môže spustiť alebo sa pripojiť k Swarmu v LAN bez edge brány, cez
 **Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm` v lososd:
@@ -221,38 +218,39 @@ bežia, komu patria a kto môže otvoriť ich sockety. Potom spojí dvoch démon
 
 ### Siete Swarmu bez roota
 
-Jadro dovolí Dockeru bez roota menej, než Swarm potrebuje. Pomôžu mu dve veci.
+Jadro dovolí Dockeru bez roota menej, než Swarm potrebuje. Zariadenie preto
+používa dva iné mechanizmy.
 
 **Rozdeľovanie záťaže.** Docker zvyčajne rozdeľuje požiadavky cez IPVS, ktoré
 smie nastaviť iba root zariadenia. Tunajší démoni namiesto toho používajú
 nftables (`--firewall-backend=nftables`), ktoré fungujú aj v ich vlastných
-menných priestoroch. Požiadavka na adresu služby alebo na jej zverejnený port
-na ktoromkoľvek zariadení Swarmu ide na náhodne vybranú úlohu služby. Keď úlohy
-pribudnú alebo zmiznú, Docker pravidlá hneď zmení.
+menných priestoroch. Požiadavka na adresu služby alebo na jej publikovaný port
+na ktoromkoľvek zariadení Swarmu ide na náhodne vybranú úlohu služby. Keď sa
+úlohy spustia alebo zastavia, Docker pravidlá hneď zmení.
 
 **Cesta medzi zariadeniami.** Každé zariadenie si vytvorí kľúč WireGuard a
-drží ho pri svojich ostatných [prístupových údajoch](../reference/credentials.md).
-`losos-swarm-link` vytvorí sieťové rozhranie na zariadení a presunie ho do
-menného priestoru démona, ktorý je v sieti mesh. Prevádzka všetkých
-prekryvných sietí ide cez neho šifrovaná. Kľúče ostatných zariadení nájde
-plugin `swarmnet` v lososd a `losos-swarm-net@mesh` ich rozhraniu odovzdá
-zvnútra menných priestorov démona. Adresa zariadenia je tam začiatok
-SHA-256 jeho verejného kľúča. Swarm svojim členom oznamuje adresy ostatných,
-takže cudzí kľúč k žiadnej nepasuje a je odmietnutý. Sieť s `--opt encrypted`
-funguje tiež a šifruje ju WireGuard. Paket pre takúto sieť, ktorý neprišiel cez
-toto rozhranie, Docker naďalej zahodí.
+drží ho pri svojich ostatných [prístupových
+údajoch](../reference/credentials.md). `losos-swarm-link` vytvorí sieťové
+rozhranie na zariadení a presunie ho do menného priestoru démona, ktorý je v
+sieti mesh. Prevádzka všetkých prekryvných sietí ide cez neho šifrovaná. Kľúče
+ostatných zariadení nájde plugin `swarmnet` v lososd a `losos-swarm-net@mesh`
+ich na rozhraní nastaví zvnútra menných priestorov démona. Adresa zariadenia
+je tam začiatok SHA-256 jeho verejného kľúča. Swarm svojim členom oznamuje
+adresy ostatných, takže cudzí kľúč žiadnej nezodpovedá a je odmietnutý. Sieť s
+`--opt encrypted` funguje tiež a šifruje ju WireGuard. Paket pre takúto sieť,
+ktorý neprišiel cez toto rozhranie, Docker naďalej zahodí.
 
 Mená nepotrebujú nič navyše: `web` je adresa služby a `tasks.web` sú adresy
 jej úloh, na každom zariadení s kontajnerom v danej sieti.
 
-`GET /api/swarm/net` ukáže, čo plugin vidí: prekryvné siete každého démona,
+`GET /api/swarm/net` ukáže, čo plugin našiel: prekryvné siete každého démona,
 zariadenia v každej z nich, zariadenia, na ktoré šifrovaná cesta dosiahne, a
 tie, na ktoré ešte čaká.
 
 `nix/tests/swarm-net.nix` spustí tri zariadenia a toto všetko overí zo
 zariadenia, na ktorom nebeží žiadna úloha služby: mená, obe úlohy na
-zverejnenom porte každého zariadenia, nič čitateľné na sieti, reštartovaného
-démona a vypnuté zariadenie.
+publikovanom porte každého zariadenia, nič čitateľné v sieťovej prevádzke,
+reštartovaného démona a vypnuté zariadenie.
 
 [Edge brána](../types/official-edge.md), ktorá spravuje Swarm, nemá lososd,
 a teda ani šifrovanú cestu: prekryvné siete siahajú od zariadenia k zariadeniu,
@@ -260,31 +258,31 @@ nie na samotnú bránu.
 
 ### Pripojenie cez hivemind
 
-Box v sieti (`losos.cluster.enable`) si svoj Swarm zostaví aj sám, s boxmi,
-s ktorými je spárovaný cez [Hivemind](hivemind.md), bez edge a bez
-vpisovania tokenu. Každých 20 sekúnd lososd zapíše ponuku boxu do vlastného
-priečinka hivemindu: v ktorom Swarme je, jeho správcov a pri správcovi aj
-tokeny na pripojenie. Ponuka je podpísaná kľúčom boxu pre sieť, tým istým,
-ktorým sa podpisuje konfigurácia siete, a box prijme len ponuky podpísané
-kľúčom, ktorému dôveruje (`losos.autoprovision.trustedKeys`), a podpísané
-za posledné tri minúty. Box, ktorý nie je v žiadnom Swarme, sa pripojí k
-Swarmu boxu s najnižším menom: ako správca, kým nie sú pripravení traja
-správcovia, potom ako pracovník. Keď žiadny Swarm ponúknutý nie je, jeden
-založí box s najnižším menom. Boxy, ktoré si každý založili vlastný Swarm
-skôr, než o sebe vedeli, skončia v jednom: box sám vo Swarme bez služieb ho
-opustí a pripojí sa k väčšiemu Swarmu, pri rovnakej veľkosti k Swarmu boxu
-s najnižším menom. Swarm s druhým boxom alebo so službou sa nikdy nepresúva.
-Správcovia tiež odstránia mŕtvy záznam, ktorý po sebe nechá box, keď sa jeho
-pripojenie zastaví v polovici, takže sa nikdy nezapočíta do kvóra správcov.
-Keď zostanú menej ako traja správcovia, ich vedúci povýši pracovníka s
-najnižším menom, ktorého box ponúkol svoj uzol, aby mal Swarm znova troch.
+Box v sieti (`losos.cluster.enable`) si svoj Swarm zostaví aj sám, s boxmi, s
+ktorými je spárovaný cez [Hivemind](hivemind.md), bez edge a bez vpisovania
+tokenu. Každých 20 sekúnd lososd zapíše ponuku boxu do vlastného priečinka
+hivemindu: v ktorom Swarme je, jeho správcov a pri správcovi aj tokeny na
+pripojenie. Ponuka je podpísaná kľúčom boxu pre sieť, tým istým, ktorým sa
+podpisuje konfigurácia siete, a box prijme len ponuky podpísané kľúčom,
+ktorému dôveruje (`losos.autoprovision.trustedKeys`), a podpísané za posledné
+tri minúty. Box, ktorý nie je v žiadnom Swarme, sa pripojí k Swarmu boxu s
+najnižším menom: ako správca, kým nie sú pripravení traja správcovia, potom
+ako pracovník. Keď žiadny Swarm ponúknutý nie je, jeden založí box s najnižším
+menom. Boxy, ktoré si každý založili vlastný Swarm skôr, než dostali ponuku
+toho druhého, skončia v jednom: box sám vo Swarme bez služieb ho opustí a
+pripojí sa k väčšiemu Swarmu, pri rovnakej veľkosti k Swarmu boxu s najnižším
+menom. Swarm s druhým boxom alebo so službou box takto nikdy neopustí.
+Správcovia tiež odstránia nepoužívaný záznam, ktorý po sebe nechá box, keď sa
+jeho pripojenie zastaví v polovici, takže sa nikdy nezapočíta do kvóra
+správcov. Keď zostanú menej ako traja správcovia, ich vedúci povýši pracovníka
+s najnižším menom, ktorého box ponúkol svoj uzol, aby mal Swarm znova troch.
 Správca, ktorý je len vypnutý, sa stále počíta.
 
-`nix/tests/swarm-hivemind.nix` spustí tri boxy, ktoré sa spárujú cez
-hivemind a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých
-troch beží služba a jeden box sa vypne, kým Swarm presunie jeho úlohu na
-živý box. Táto služba nemá žiadne dáta. Služba, ktorá ich má, ich môže mať na
-[zväzku s kópiami na viacerých boxoch](docker-volumes.md).
+`nix/tests/swarm-hivemind.nix` spustí tri boxy, ktoré sa spárujú cez hivemind
+a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých troch beží
+služba a jeden box sa vypne, kým Swarm presunie jeho úlohu na zapnutý box.
+Táto služba nemá žiadne dáta. Služba, ktorá ich má, ich môže mať na [zväzku s
+kópiami na viacerých boxoch](docker-volumes.md).
 
 [Úloha](../manual/jobs) je služba, ktorá raz prebehne na jednom boxe. lososd ju
 spustí, prečíta jej výstup a odstráni ju.
@@ -293,30 +291,30 @@ spustí, prečíta jej výstup a odstráni ju.
 
 Ponuka boxu tiež menuje jeho uzol Swarmu a tri štítky: `losos.box` (jeho
 meno), `losos.kvm` (či jeho kontajnery štartujú v hosťovi KVM) a
-`losos.sharing` (či zdieľa svoje úložisko). Uzol môže meniť len správca,
-takže každý správca nastaví štítky každého boxu podľa jeho ponuky a stack
-môže umiestniť službu podmienkou ako `node.labels.losos.sharing == true`.
-Ponuka boxu platí len pre uzol, ktorého vlastný Docker nesie meno toho boxu,
-takže žiadny box nemôže vyprázdniť ani preznačiť iný. Všetky ostatné štítky
+`losos.sharing` (či zdieľa svoje úložisko). Uzol môže meniť len správca, takže
+každý správca nastaví štítky každého boxu podľa jeho ponuky a stack môže
+umiestniť službu podmienkou ako `node.labels.losos.sharing == true`. Ponuka
+boxu platí len pre uzol, ktorého vlastný Docker má meno toho boxu, takže
+žiadny box nemôže vyprázdniť ani preznačiť iný. Všetky ostatné štítky
 zostávajú, ako sú.
 
-Skôr než box pôjde dolu, pri nočnom reštarte alebo vymazaní, sa vyprázdni.
+Skôr než sa box vypne, pri nočnom reštarte alebo vymazaní, sa vyprázdni.
 Jednotka `losos-swarm-drain` pri vypínaní čaká: požiada lososd, aby označil
 ponuku boxu ako vyprázdňovanú, správca nastaví uzol na `drain` a Swarm
-presunie jeho úlohy na iné boxy. Keď na boxe už nebeží žiadna úloha, lososd
-to oznámi a vypínanie pokračuje, najneskôr po dvoch minútach. Keď je box
-späť, jeho ponuka znova žiada `active`.
+presunie jeho úlohy na iné boxy. Keď na boxe už nebeží žiadna úloha, lososd to
+oznámi a vypínanie pokračuje, najneskôr po dvoch minútach. Keď je box späť,
+jeho ponuka znova žiada `active`.
 
-Na bráne edge so zapnutou sieťou mesh drží `losos-mesh-window` okno
-výpočtov, ktoré každý box nastavil: každú minútu prečíta okná, ktoré boxy
-poslali, a uzol každého boxu označí `losos.window=open` v jeho okne, kým
-vlastník zdieľa výpočty a je preč, inak `losos.window=closed`. Práca, ktorá
-sa drží okna, sa umiestňuje podmienkou `node.labels.losos.window == open` a
-Swarm ju zastaví, keď sa štítok zmení na `closed`. Služba platená celý deň,
+Na bráne edge so zapnutou sieťou mesh drží `losos-mesh-window` okno výpočtov,
+ktoré každý box nastavil: každú minútu prečíta okná, ktoré boxy poslali, a
+uzol každého boxu označí `losos.window=open` v jeho okne, kým vlastník zdieľa
+výpočty a je preč, inak `losos.window=closed`. Práca, ktorá smie bežať len v
+okne, sa umiestňuje podmienkou `node.labels.losos.window == open` a Swarm ju
+zastaví, keď sa štítok zmení na `closed`. Služba platená 24 hodín denne,
 napríklad prenajatý stroj, takú podmienku nemá a beží ďalej. Okno sa číta v
 časovom pásme boxu a okno, ktoré sa nedá prečítať, znamená `closed`. Brána
-nájde uzol boxu podľa štítku démona `losos.node`, ktorý `docker-mesh` nesie
-s menom uzla boxu v sieti mesh. lososd ponechá každý štítok, ktorý sám
+nájde uzol boxu podľa štítku démona `losos.node`, ktorý `docker-mesh` nastaví
+na meno uzla boxu v sieti mesh. lososd ponechá každý štítok, ktorý sám
 nenastavuje, takže box štítok od brány nikdy nezruší. Box v Swarme brány sa
 nevyprázdňuje: môže to urobiť len správca, a tým je brána.
 
@@ -334,10 +332,10 @@ Kľúč vytvorí Docker. lososd zapne autolock v každom Swarme, ktorý tento bo
 spravuje, a kľúč zapečatí ako prihlasovací údaj `swarm-unlock-key`
 ([Prihlasovacie údaje](../reference/credentials.md)), do TPM, ak ho box má. Po
 reštarte, páde alebo aktualizácii ho démonovi dá do niekoľkých sekúnd. Ak sa
-kľúč nedá zapečatiť, autolock sa zase vypne, takže Swarm nikdy nie je
-zamknutý kľúčom, ktorý nikde nie je. Všetci manageri Swarmu majú jeden
-spoločný kľúč a každý si zapečatí svoju kópiu. Worker kópiu Swarmu nemá, takže
-nemá čo zamykať. Brána, ktorá spravuje Swarm, robí to isté bez lososd, v
+kľúč nedá zapečatiť, autolock sa zase vypne, takže Swarm nikdy nie je zamknutý
+kľúčom, ktorý nie je nikde uložený. Všetci manageri Swarmu majú jeden spoločný
+kľúč a každý si zapečatí svoju kópiu. Worker kópiu Swarmu nemá, takže nemá čo
+zamykať. Brána, ktorá spravuje Swarm, robí to isté bez lososd, v
 `losos-mesh-swarm`.
 
 Povýšený worker sa stane managerom, až keď sa ostatní dostanú na jeho port 2377.
@@ -348,11 +346,11 @@ znova, potom čaká vždy dlhšie, najviac desať minút.
 Ak sa kľúč stratí, napríklad preto, že niekto vymazal TPM, kópiu tohto boxu už
 nič neotvorí. To isté platí, ak pri prvom zamknutí Swarmu vypadne prúd v
 chvíli, keď Docker kľúč už vytvoril a lososd ho ešte nezapečatil. Keď
-spárovaný box ponúka Swarm, box sa svojej zamknutej kópie
-vzdá a pripojí sa znova ako nový uzol. Box, ktorý je sám, ostane zamknutý.
-**Nastavenia → Mesh → Docker Swarm** to ukáže a môžete tam Swarm opustiť a
-vytvoriť nový; služby toho starého sú preč. Aj pri bráne v tomto stave musí
-nový Swarm vytvoriť jej prevádzkovateľ.
+spárovaný box ponúka Swarm, box svoju zamknutú kópiu zahodí a pripojí sa znova
+ako nový uzol. Box, ktorý je sám, ostane zamknutý. **Nastavenia → Mesh →
+Docker Swarm** to ukáže a môžete tam Swarm opustiť a vytvoriť nový; služby
+toho starého sú preč. Aj pri bráne v tomto stave musí nový Swarm vytvoriť jej
+prevádzkovateľ.
 
 Swarmy z jedného boxu, v ktorých bežia aplikácie a služby z obchodu
 ([Stacky](#stacky)), takto zamknuté nie sú. Sú na zašifrovanom zväzku boxu ako
@@ -366,11 +364,12 @@ reštarte démona, po páde aj po reštarte boxu.
 
 Každý používateľ démona má od štartu používateľského správcu systemd a Docker
 si od neho pre každý kontajner pýta scope (ovládač cgroup `systemd`). Scope
-nesie vlastné limity pamäte, CPU a procesov kontajnera, takže
+nastavuje vlastné limity pamäte, CPU a procesov kontajnera, takže
 `docker service create --limit-memory 64m --limit-cpu 0.25 --limit-pids 40`
-drží každú úlohu v jej limitoch: úloha, ktorá prekročí pamäť, sa ukončí, a
-úloha, ktorá chce celé jadro, dostane štvrtinu. Kontajner bez limitov môže
-použiť všetko, čo box má. Limity `cpuset` (viazanie na jadrá) nie sú dostupné.
+ich uplatní na každú úlohu: úloha, ktorá prekročí pamäť, sa ukončí, a úloha,
+ktorá sa pokúsi použiť celé jadro, dostane štvrtinu. Kontajner bez limitov
+môže použiť všetko, čo box má. Limity `cpuset` (viazanie na jadrá) nie sú
+dostupné.
 
 Používateľský správca beží pod rovnakými pravidlami pre zariadenia a v
 rovnakom sandboxe ako démon. Keď je démon zabitý, skončia s ním aj jeho

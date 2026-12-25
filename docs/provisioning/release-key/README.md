@@ -2,8 +2,8 @@
 
 The terminal client `losos` is downloaded from this repository's GitHub
 releases. Its SHA-256 sits on the same page, so whoever can change a release
-can change both. The release key closes that: `losos self-update`, the LosOS
-app and `install.mjs` carry its public half and refuse a release that is not
+can change both. The release key prevents that: `losos self-update`, the LosOS
+app and `install.mjs` contain its public half and refuse a release that is not
 signed with it.
 
 The public half is in `admin-ui/tui/release-key.pem`. The steps below made it,
@@ -58,8 +58,8 @@ gh workflow run cli-release.yml --repo dasmatus/losos --ref main -f tag=v0.8.0
 
 The signature is over `losos-linux-x86_64-<tag>.sha256` and is published
 beside it as `losos-linux-x86_64-<tag>.sha256.sig`, 64 raw bytes. That file
-names the program with its tag, so an old signed release cannot be passed
-off as a newer one. To check one by hand:
+names the program with its tag, so an old signed release cannot be presented as
+a newer one. To check one by hand:
 
 ```sh
 openssl pkeyutl -verify -pubin -inkey losos-release.pem -rawin \

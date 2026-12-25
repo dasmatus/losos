@@ -50,8 +50,8 @@ drückst.
    Das Widget **Änderungen** auf der Übersicht listet diese Jobs und ob
    jeder übernommen wurde.
 3. Die Box wechselt auf das neue System. Manche Änderungen starten den
-   Steuerdienst der Box mittendrin neu. Der Dienst nimmt den Job von selbst
-   wieder auf.
+   Steuerdienst der Box mittendrin neu. Der Dienst setzt den Job danach von
+   selbst fort.
 4. Eine Benachrichtigung sagt *Änderungen angewendet* oder *Die Änderungen
    konnten nicht angewendet werden*, mit dem Grund, den die Box genannt hat.
 
@@ -59,13 +59,13 @@ drückst.
 
 ![Der Bereich Historie: Jede angewendete Änderung, jeder Moduswechsel und jedes Zurücksetzen ist ein Commit in der eigenen Beschreibung der Box, die neuesten zuerst.](@site/docs/img/settings-history-de.png)
 
-- **Name**: Die Box hört auf `<name>.local`, und die Apps verteilen Links
-  auf diesen Namen. Nach einer Umbenennung erreichst du die Box unter dem
-  neuen Namen oder unter ihrer IP-Adresse, die sich nicht ändert.
-  Eine neue Box kommt mit einem gezogenen Namen wie `quiet-losos`; ein
-  Name, den du hier setzt, bleibt für immer.
-- **Verbindung verschlüsseln**: Ist das aus, spricht die Box nur einfaches
-  HTTP, und der Schritt mit dem Zertifikat und die Passkeys fallen mit weg.
+- **Name**: Die Box antwortet auf `<name>.local`, und die Apps erzeugen Links
+  mit diesem Namen. Nach einer Umbenennung erreichst du die Box unter dem neuen
+  Namen oder unter ihrer IP-Adresse, die sich nicht ändert. Eine neue Box kommt
+  mit einem gezogenen Namen wie `quiet-losos`; ein Name, den du hier setzt,
+  bleibt für immer.
+- **Verbindung verschlüsseln**: Ist das aus, nutzt die Box nur einfaches HTTP,
+  und der Schritt mit dem Zertifikat und die Passkeys sind nicht verfügbar.
 
 ## Einstellungen, die nicht Nix sind \{#settings-that-are-not-nix}
 
@@ -73,15 +73,15 @@ Zwei Dinge auf den Admin-Seiten wirken sofort, ohne Neuaufbau, weil sie
 Dokumente sind, die die Box aufbewahrt, und nicht Teile ihrer Beschreibung:
 
 - **Aussehen**, also das Hintergrundbild, der Schleier und die von Hand
-  geschriebenen Widgets. Der Steuerdienst der Box bewahrt es auf, sodass
-  jeder Browser dasselbe sieht.
+  geschriebenen Widgets. Der Steuerdienst der Box bewahrt es auf, sodass jeder
+  Browser dasselbe zeigt.
 - **Dein Board** mit Widgets. Der Browser, in dem du es angeordnet hast,
   bewahrt es auf.
 
 ## Die vollständige Liste \{#the-full-list}
 
 Die [Tabelle von Einstellungen zu Optionen](../reference/settings-to-options)
-ordnet jedem Feld der Bereiche die Nix-Option dahinter zu, für den Tag, an
-dem du etwas ändern willst, das die Bereiche nicht anbieten.
+ordnet jedem Feld der Bereiche die Nix-Option zu, die es setzt. Nutze sie, wenn
+du etwas ändern willst, das die Bereiche nicht anbieten.
 
-![Der Bereich Erweitert: jede losos-Option mit ihrem aktuellen Wert und einem passenden Editor, und Links zu den Bereichen, denen die gängigen gehören.](@site/docs/img/settings-advanced-de.png)
+![Der Bereich Erweitert: jede losos-Option mit ihrem aktuellen Wert und einem passenden Editor, und Links zu den Bereichen, die die gängigen bearbeiten.](@site/docs/img/settings-advanced-de.png)

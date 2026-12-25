@@ -25,7 +25,7 @@ klont und pusht mit einem eigenen Token, das git als Passwort abfragt:
 `losos repos setup` erstellt eines ([Der Terminal-Client](terminal)). Die
 eigene Konfiguration der Box ist das private Repository
 `notshared/losos-config` ([Administration](../in-depth/administration)).
-Clone-Adressen folgen der Adresse, über die du die Box erreicht hast.
+Clone-Adressen verwenden die Adresse, unter der du die Box geöffnet hast.
 Schalte es im Bereich
 **Store** ab, wenn die Box nicht für Code gedacht ist.
 
@@ -34,7 +34,7 @@ Schalte es im Bereich
 Eine Tabelle, die zugleich eine Datenbank ist, unter
 `https://<Adresse>/sheets`. Eine `mdx`-Spalte wird mit dem Sanitizer des Geräts gerendert.
 Excel-Dateien lassen sich importieren, und eine Arbeitsmappe wird als
-`.sheets`-Datei (tar.xz) übertragen. Details unter [LosOS Sheets](sheets).
+`.sheets`-Datei (tar.xz) exportiert. Details unter [LosOS Sheets](sheets).
 
 ## Der Bereich Store \{#the-apps-pane}
 
@@ -85,7 +85,7 @@ laufen immer als `notshared`.
 Add-ons kommen aus der Community, deshalb werden sie nur installiert und
 ausgeführt, solange die Box einen offiziellen Edge direkt erreicht. Hinter
 einem lokalen Edge-Gateway oder ganz ohne Edge kannst du die Liste ansehen,
-aber **Installieren** wartet, und die Assistenten rufen bereits installierte
+aber nichts daraus installieren, und die Assistenten rufen bereits installierte
 Add-ons nicht auf. Dienste und Skills brauchen den Edge nicht.
 
 ## Einstellungen für alle \{#settings-for-everyone}
@@ -159,7 +159,7 @@ die du beschreibst und die KI auf der Box schreibt
 auf der Seite Store. **App erstellen** öffnet den Editor: Beschreibe die App
 im Tab **Mit KI bauen** oder schreibe ihren Code im Tab **Code**. Die
 Vorschau daneben ist die echte App, du kannst sie also vor dem Speichern
-benutzen. Was du dort eingibst, vergisst sie; die gespeicherte App behält
+benutzen. Was du dort eingibst, speichert sie nicht; die gespeicherte App behält
 ihre Daten auf der Box.
 
 Jede gespeicherte App hat eine eigene Seite. Eine App ist eine

@@ -1,0 +1,12 @@
+{
+  "admin-ui/app/build.ts": {
+    "node-api": 2,
+    "em-dash": 2
+  },
+  "admin-ui/app/dev.ts": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/precache.ts": {
+    "node-api": 1
+  }
+}

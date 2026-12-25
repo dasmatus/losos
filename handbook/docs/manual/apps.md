@@ -23,14 +23,16 @@ account in it from their first visit, under the same name. A computer clones
 and pushes with a token of its own, which git asks for as the password:
 `losos repos setup` makes one ([The terminal client](terminal)). The box's own
 configuration is the private repository `notshared/losos-config`
-([Administration](../in-depth/administration)). Clone addresses follow the
-address you reached the box by. Turn it off in the **Store** pane if the box is not for code.
+([Administration](../in-depth/administration)). Clone addresses use the address
+you opened the box with. Turn it off in the **Store** pane if the box is not
+for code.
 
 ## LosOS Sheets
 
 A spreadsheet that is also a database, at `https://<address>/sheets`. An
-`mdx` column renders with the box's sanitizer. Excel files import, and a workbook
-travels as a `.sheets` (tar.xz) file. [LosOS Sheets](sheets) has the details.
+`mdx` column renders with the box's sanitizer. Excel files import, and a
+workbook is exported as a `.sheets` (tar.xz) file. [LosOS Sheets](sheets) has
+the details.
 
 ## The Store pane \{#the-apps-pane}
 
@@ -77,14 +79,14 @@ Add-ons always run as `notshared`.
 
 Add-ons come from the community, so they install and run only while the box
 reaches an official edge directly. Behind a local edge gateway, or with no
-edge at all, you can look through the list, but **Install** waits and the
-assistants do not call the add-ons already installed. Services and skills do
-not need the edge.
+edge at all, you can look through the list, but you cannot install from it, and
+the assistants do not call the add-ons already installed. Services and skills
+do not need the edge.
 
 ## Settings for everyone
 
-At the foot of the Store's first page, LosOS Cloud and LosOS Repos each have a
-fold with the settings that hold for every account in that app.
+At the end of the Store's first page, LosOS Cloud and LosOS Repos each have a
+collapsible section with the settings that hold for every account in that app.
 
 For LosOS Cloud: how many days the trash keeps a deleted file. An empty
 field keeps it for 30 days.
@@ -148,7 +150,7 @@ that you describe and the AI on the box writes
 apps** on the Store page. **Make an app** opens the editor. Describe the app
 on the **Build with AI** tab, or write its code on the **Code** tab. The
 preview beside it is the real app, so you can use it before you save it.
-It forgets what you enter; the saved app keeps its data on the box.
+It does not store what you enter; the saved app keeps its data on the box.
 
 Each saved app has its own page. An app is one React component built from
 the LosOS components, which the box checks and compiles when you save. It
