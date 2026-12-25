@@ -10,6 +10,7 @@ use super::auth::Caller;
 use super::server::{Fail, State};
 use super::statuses::{self, NewStatus};
 use actix_web::{web, HttpResponse};
+use losos_forge_core::paths::{CommitId, RefName};
 use serde::Deserialize;
 
 type Answer = Result<HttpResponse, Fail>;
@@ -32,12 +33,12 @@ fn repo_and_sha(
     name: &str,
     sha: &str,
 ) -> Result<(super::db::Repo, String), Fail> {
-    if !statuses::is_sha(sha) {
+    if !CommitId::is_sha1(sha) {
         return Err(Fail::bad("A commit is 40 hex characters."));
     }
     let repo = state
         .store
-        .repo(owner, super::names::strip_git(name))?
+        .repo(owner, losos_forge_core::Names::strip_git(name))?
         .ok_or_else(|| Fail::not_found("repository"))?;
     Ok((repo, sha.to_ascii_lowercase()))
 }
@@ -77,7 +78,7 @@ async fn post_status(
         return Err(Fail::bad(why));
     }
     statuses::set(&state.store, repo.id, &sha, &body, "LosOS CI")?;
-    super::events::status(&repo, &sha, &body.context, &body.state, &body.description);
+    super::events::status(&repo, &sha, &body.context, body.state, &body.description);
     Ok(HttpResponse::NoContent().finish())
 }
 
@@ -102,24 +103,15 @@ async fn info(
     let (owner, name) = path.into_inner();
     let repo = state
         .store
-        .repo(&owner, super::names::strip_git(&name))?
+        .repo(&owner, losos_forge_core::Names::strip_git(&name))?
         .ok_or_else(|| Fail::not_found("repository"))?;
     let caller = match state.store.user(query.user.trim())? {
         Some(user) if !query.user.trim().is_empty() => Caller::person(user),
         _ => Caller::nobody(),
     };
-    let permission = caller.permission(&state.store, &repo)?;
-    let wanted = match query.git_ref.trim() {
-        "" => format!("refs/heads/{}", repo.default_branch),
-        r if r.starts_with("refs/") => r.to_string(),
-        r => format!("refs/heads/{r}"),
-    };
-    // A ref, never an option or a revision expression.
-    let sha = if wanted
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || "/._-".contains(c))
-        && !wanted.contains("..")
-    {
+    let permission = state.store.permission_of(&caller, &repo)?;
+    let wanted = RefName::wanted(&query.git_ref, &repo.default_branch);
+    let sha = if RefName::is_plain(&wanted) {
         let dir = state.config.repo_path(&repo.owner, &repo.name);
         let out = state
             .git
@@ -132,17 +124,9 @@ async fn info(
             .output()
             .await?;
         let sha = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        (out.status.success() && statuses::is_sha(&sha)).then_some(sha)
+        (out.status.success() && CommitId::is_sha1(&sha)).then_some(sha)
     } else {
         None
     };
-    Ok(HttpResponse::Ok().json(serde_json::json!({
-        "owner": repo.owner,
-        "name": repo.name,
-        "private": repo.private,
-        "defaultBranch": repo.default_branch,
-        "permission": permission,
-        "ref": wanted,
-        "sha": sha,
-    })))
+    Ok(HttpResponse::Ok().json(repo.info(permission, &wanted, sha.as_deref())))
 }

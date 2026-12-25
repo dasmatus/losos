@@ -806,7 +806,7 @@ fn clean_name(raw: &str) -> Option<String> {
     let name: String = name
         .trim_matches(['"', '\'', '.'])
         .chars()
-        .take(crate::user_apps::MAX_NAME_CHARS)
+        .take(crate::user_apps::Limit::NameChars.size())
         .collect();
     Some(name.trim().to_string()).filter(|n| !n.is_empty())
 }

@@ -1,5 +1,5 @@
 //! The native `.sheets` file: a tar.xz with exactly three regular members —
-//! `manifest.json`, `workbook.db` (the SQLite/libSQL database) and
+//! `manifest.json`, `workbook.db` (the database, in SQLite's format) and
 //! `document.mdx` (the MDX cells). A hostile archive is refused before any
 //! of it is written: fixed member names, no absolute or parent paths, no
 //! links or directories, caps on input, output, entry count and entry size,
@@ -128,7 +128,7 @@ pub fn export_workbook(root: &Path, id: &str, out: &Path) -> Result<(), String> 
         }
     }
     let manifest = Manifest::new(name, sheets.iter().map(|s| s.id.clone()).collect()).to_bytes()?;
-    let db = store.into_bytes()?;
+    let db = store.to_bytes()?;
     let mut builder = tar::Builder::new(Vec::new());
     tar_member("manifest.json", &manifest, &mut builder)?;
     tar_member("workbook.db", &db, &mut builder)?;
@@ -188,13 +188,13 @@ pub fn import_sheets(path: &Path, root: &Path) -> Result<store::Workbook, String
         MdxDocument::check_rendered(html.unwrap_or_default())?;
     }
     let id = store::new_id();
-    store::install_database(root, &id, db)?;
-    let mut store = Store::open(root, &id)?;
-    store.apply_mdx_document(document)?;
-    Ok(store::Workbook {
-        id,
-        name: store.name()?,
-    })
+    let file = store::WorkbookFile::of(root, &id)?.install(db)?;
+    let filled = Store::open(root, &id).and_then(|mut store| {
+        store.apply_mdx_document(document)?;
+        store.name()
+    });
+    let name = filled.inspect_err(|_| file.forget())?;
+    Ok(store::Workbook { id, name })
 }
 
 /// Splits the generated MDX document into `(sheet, column, row, source)`,

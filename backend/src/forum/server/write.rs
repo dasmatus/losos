@@ -104,13 +104,7 @@ impl Writing {
         .await
         {
             Ok((p, count)) => {
-                let last = (usize::try_from(count).unwrap_or(1).saturating_sub(1))
-                    / store::Limit::Page.size();
-                let page_q = if last == 0 {
-                    String::new()
-                } else {
-                    format!("?page={last}")
-                };
+                let page_q = store::Limit::last_page_query(count);
                 Forms::see_other(&format!("{}{page_q}#p{}", page::Links::topic(id), p.id))
             }
             Err(e) => Forms::back(&page::Links::topic(id), Err(e)),
@@ -128,13 +122,8 @@ impl Writing {
             Err(r) => return *r,
         };
         let id = path.into_inner();
-        let form = form.into_inner();
-        let flag = |v: Option<String>| v.map(|v| v == "1");
-        let result = Forms::blocking(&f, move |f| {
-            f.store
-                .moderate(&who, id, flag(form.pinned), flag(form.locked))
-        })
-        .await;
+        let (pinned, locked) = form.flags();
+        let result = Forms::blocking(&f, move |f| f.store.moderate(&who, id, pinned, locked)).await;
         Forms::back(&page::Links::topic(id), result.map(|_| "saved"))
     }
 
