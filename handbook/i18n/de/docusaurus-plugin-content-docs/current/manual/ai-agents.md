@@ -10,11 +10,11 @@ Der Terminal-Client findet die KI-Werkzeuge auf deinem Computer und kann
 den **LosOS-Begleiter** in sie einbauen. Mit dem Begleiter kann ein
 Werkzeug deine Dateien in LosOS Cloud und deine Repositories in LosOS Repos
 durchsehen, sodass du es nach deinen eigenen Notizen und deinem Code fragen
-kannst, und auf der Box mehr tun, wenn du es erlaubst. Am Anfang schaut er
+kannst, und auf der Box mehr tun, wenn du es erlaubst. Standardmäßig liest er
 nur.
 
-Das läuft auf deinem Computer, im Terminal-Client, weil die Admin-Seiten
-nicht in deinen Computer sehen. Der Begleiter meldet sich mit LosOS Login
+Das läuft auf deinem Computer, im Terminal-Client, weil die Admin-Seiten keinen
+Zugriff auf deinen Computer haben. Der Begleiter meldet sich mit LosOS Login
 an, der Anmeldung der Box selbst, in deinem Browser.
 
 ## Welche Werkzeuge
@@ -65,7 +65,7 @@ losos agents install claude-code zed --yes
 War dieser Computer noch nie mit der Box verbunden, zeigt der Client den
 Fingerabdruck des Zertifikats der Box. Vergleiche ihn mit dem, den dein
 Browser für die Box zeigt, und sag ja, wenn sie übereinstimmen. Von da an
-spricht der Begleiter nur mit einer Box mit diesem Zertifikat.
+verbindet sich der Begleiter nur mit einer Box mit diesem Zertifikat.
 
 Dann meldet sich der Begleiter an. Der Client zeigt einen Link und einen
 Code:
@@ -105,8 +105,8 @@ deinen KI-Werkzeugen Änderungen erlaubst; bis dahin antwortet die Box,
 dass deine KI-Werkzeuge nur lesen. Ein Werkzeug, das sich nicht rückgängig
 machen lässt, etwa eine Datei löschen oder eine Mail senden, braucht
 zusätzlich jedes Mal dein Ja: Das KI-Werkzeug muss dich fragen und das
-Werkzeug beim Aufruf nennen. Supersichere Nachrichten bleiben für
-KI-Werkzeuge zu, bis du auch sie öffnest.
+Werkzeug beim Aufruf nennen. Auf supersichere Nachrichten haben KI-Werkzeuge
+keinen Zugriff, bis du auch das erlaubst.
 
 Manches ist nie ein Werkzeug: Zugangstokens und App-Passwörter erstellen,
 Passwörter und Anmeldung, der Wiederherstellungscode und das, was deine
@@ -122,10 +122,10 @@ diese Person es erlaubt.
 
 ## Warum das sicher ist
 
-Der Begleiter sieht dein Passwort nie. Du gibst es in deinem Browser bei
-LosOS Login ein, und LosOS Login gibt dem Begleiter zwei Tokens: eines
-öffnet die Box für eine Stunde, das andere holt danach ein neues Paar.
-Wird der Begleiter 30 Tage lang nicht benutzt, muss er sich neu anmelden.
+Der Begleiter bekommt dein Passwort nie. Du gibst es in deinem Browser bei
+LosOS Login ein, und LosOS Login gibt dem Begleiter zwei Tokens: eines gibt für
+eine Stunde Zugriff auf die Box, das andere holt danach ein neues Paar. Wird
+der Begleiter 30 Tage lang nicht benutzt, muss er sich neu anmelden.
 
 Die Box prüft jeden Aufruf mit diesen Tokens gegen das, was du erlaubt
 hast, also erreicht der Begleiter nichts, was du ihm nicht freigegeben
@@ -145,6 +145,6 @@ losos agents remove
 
 Es fragt nach jedem Werkzeug, in dem der Begleiter ist, entfernt ihn und
 setzt jede Einstellungsdatei zurück, wie sie war. Ist der Begleiter in
-keinem Werkzeug mehr, meldet der Client ihn ab: Er gibt beide Tokens an
-LosOS Login zurück und vergisst sie. Die Box nimmt sie spätestens nach
-einer Minute nicht mehr an.
+keinem Werkzeug mehr, meldet der Client ihn ab: Er widerruft beide Tokens bei
+LosOS Login und löscht sie aus dem Schlüsselbund. Die Box nimmt sie spätestens
+nach einer Minute nicht mehr an.

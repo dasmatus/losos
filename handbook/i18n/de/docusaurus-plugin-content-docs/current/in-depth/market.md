@@ -41,14 +41,14 @@ bezahlt eine Box für den Speicher und die Rechenleistung, die sie zum Mesh
 beiträgt. Er ist kein eigenständiges Produkt. Eine Box kann Speicher nur
 anbieten, solange ihr Node im Mesh eingetragen ist, und Rechenleistung nur,
 solange sie zusätzlich Rechenleistung teilt (`losos.cluster.shareCompute`).
-Hörst du auf zu teilen, verschwinden deine Angebote sofort aus dem Regal. Sie
-kehren zurück, wenn du wieder teilst, und bereits bezahlte Bestellungen sind
-nicht betroffen.
+Hörst du auf zu teilen, bietet die Edge deine Angebote sofort nicht mehr an.
+Sie bietet sie wieder an, wenn du wieder teilst, und bereits bezahlte
+Bestellungen sind nicht betroffen.
 
-## Wie das Geld fließt {#how-the-money-moves}
+## Wie gezahlt wird {#how-the-money-moves}
 
-Geld berührt nie eine LosOS-Box. Käufer zahlen auf eine dieser Arten, je
-nachdem, was die Edge erlaubt:
+Zahlungen laufen nie über eine LosOS-Box. Käufer zahlen auf eine dieser Arten,
+je nachdem, was die Edge erlaubt:
 
 - **USDC auf Solana, Base, Arbitrum One oder OP Mainnet.** Die Zahlung geht
   in einen Escrow: das Programm `losos-escrow` auf Solana, den Vertrag
@@ -94,7 +94,7 @@ Plattform 0.80 und dem Verkäufer 19.20. Der konfigurierte Wert ist auf 2000
 Eine bezahlte Bestellung kauft einen Zeitraum: einen Monat Speicher,
 Rechenleistung oder eine Maschine. Die Edge hält das Geld des Käufers für
 diesen Zeitraum zurück und beobachtet die Box des Verkäufers, solange er
-läuft, sodass keine Seite mit dem Anteil der anderen davongehen kann.
+läuft, sodass keine Seite den Anteil der anderen behalten kann.
 
 - **Der Verkäufer kann das Angebot nicht zurückziehen.** Solange auf einem
   Angebot der Zeitraum eines Käufers läuft, ist Nicht mehr verkaufen
@@ -103,7 +103,7 @@ läuft, sodass keine Seite mit dem Anteil der anderen davongehen kann.
 - **Die Edge prüft, ob die Box da ist.** Sie fragt das Mesh bei jedem
   Reconcile-Durchlauf, ob der Node des Verkäufers `Ready` ist, und nimmt den
   Heartbeat der Box, wo sie kein Mesh fragen kann. Zeit, in der die Edge
-  selbst ausgefallen oder zu beschäftigt zum Nachsehen war, zählt nie gegen
+  selbst ausgefallen oder zu beschäftigt zum Prüfen war, zählt nie gegen
   den Verkäufer.
 - **Ist die Box offline, bekommt der Käufer Geld zurück.** Ist die Box des
   Verkäufers während des Zeitraums 24 Stunden am Stück oder insgesamt 48
@@ -115,21 +115,20 @@ läuft, sodass keine Seite mit dem Anteil der anderen davongehen kann.
   Box kann im Mesh sein und trotzdem nicht liefern, was sie verkauft hat.
   Deshalb fragt die Edge den Server vor dem Volume bei jedem
   Reconcile-Durchlauf, mit einer signierten Anfrage durch den Tunnel der Box,
-  und zwar ab dem ersten Mal, dass dieser Server geantwortet hat. Schweigt er
-  24 Stunden am Stück oder insgesamt 48 Stunden, endet der Zeitraum dort, und
-  der Käufer bekommt den nicht gelieferten Anteil zurück, genau wie bei einer
-  Box, die offline ist. Zeit, in der die Edge nicht nachsehen konnte, weil sie
-  oder ihr eigener Tunnel ausgefallen war, zählt gegen niemanden.
+  und zwar ab dem ersten Mal, dass dieser Server geantwortet hat. Antwortet er
+  24 Stunden am Stück oder insgesamt 48 Stunden nicht, endet der Zeitraum dort,
+  und der Käufer bekommt den nicht gelieferten Anteil zurück, genau wie bei
+  einer Box, die offline ist. Zeit, in der die Edge nicht prüfen konnte,
+  weil sie oder ihr eigener Tunnel ausgefallen war, zählt gegen niemanden.
 - **Nichts eingerichtet, nichts bezahlt.** Ist das Gekaufte nicht innerhalb
   von 23 Stunden nach der Zahlung eingerichtet, bekommt der Käufer alles
   zurück.
 - **Der Verkäufer wird bezahlt, wenn der Zeitraum endet.** Die Gruppe
   Einnahmen im Markt-Bereich zeigt, was gehalten wird, was bereit ist und was
-  unterwegs ist. Auszahlen schickt sofort, was bereit ist, und ist
-  ausgegraut, bis ein Zeitraum endet. Die Edge zahlt auch von selbst aus,
-  einen Tag nach dem Ende jedes Zeitraums, und immer früh genug, dass ein
-  USDC-Käufer keine Einzahlung für einen gelieferten Zeitraum zurückholen
-  kann.
+  gerade gesendet wird. Auszahlen schickt sofort, was bereit ist, und ist
+  ausgegraut, bis ein Zeitraum endet. Die Edge zahlt auch von selbst aus, einen
+  Tag nach dem Ende jedes Zeitraums, und immer früh genug, dass ein USDC-Käufer
+  keine Einzahlung für einen gelieferten Zeitraum zurückholen kann.
 - **Der Käufer kann einen Zeitraum, der geliefert wird, nicht kündigen** und
   keine Erstattung anstoßen. Das tun nur die Prüfungen der Edge.
 
@@ -157,19 +156,19 @@ entfernt hat, denn das Volume belegt nach Monatsende weiterhin Platz auf der
 Platte des Verkäufers.
 
 - **Speicher.** Die Edge legt pro Bestellung einen Docker-Swarm-Dienst an
-  (`rest-ord-...`), fest auf der Box des Verkäufers: restics eigenen
-  `rest-server` auf einem neuen Volume (`ord-...`) des
-  [Treibers `losos`](/in-depth/docker-volumes.md), so groß wie gekauft, in
-  einer Kopie. Das läuft nach jedem Reconcile-Durchlauf und direkt nachdem die
-  Zahlung bestätigt ist. Eine Box hält bis zu 16 Speicherbestellungen
-  gleichzeitig, jede mit höchstens 4096 GiB. Eine abgelaufene Bestellung zählt
-  mit, bis der Betreiber ihren Dienst entfernt. Die Edge verkauft Speicher nur
-  auf einer Box, deren Besitzer Speicher teilt.
+  (`rest-ord-...`), der nur auf der Box des Verkäufers laufen darf: restics
+  eigenen `rest-server` auf einem neuen Volume (`ord-...`) des [Treibers
+  `losos`](/in-depth/docker-volumes.md), so groß wie gekauft, in einer Kopie.
+  Das läuft nach jedem Reconcile-Durchlauf und direkt nachdem die Zahlung
+  bestätigt ist. Eine Box hält bis zu 16 Speicherbestellungen gleichzeitig,
+  jede mit höchstens 4096 GiB. Eine abgelaufene Bestellung zählt mit, bis der
+  Betreiber ihren Dienst entfernt. Die Edge verkauft Speicher nur auf einer
+  Box, deren Besitzer Speicher teilt.
 
   Der Dienst läuft als Benutzer `nobody`, mit einem nur lesbaren System und
   ohne besondere Rechte. Sein Image gehört zu LosOS, es wird also nichts
   heruntergeladen. Die Edge erreicht ihn durch den Tunnel des Verkäufers, und
-  die Box öffnet dafür keinen Port. Das einzige Konto, das der Dienst kennt,
+  die Box öffnet dafür keinen Port. Das einzige Konto, das der Dienst annimmt,
   ist das der Edge, mit einem Passwort nur für diese Bestellung, das als
   Swarm-Secret übergeben wird. Andere Boxen im Netz des Verkäufers öffnen ihn
   also nicht.
@@ -178,20 +177,19 @@ Platte des Verkäufers.
   Bestellung erst als erfüllt, wenn der Server der Edge durch den Tunnel
   geantwortet hat. Die Kontoansicht meldet das als bereites Volume, und
   `volume_ok` sagt, ob er auf die letzte Prüfung geantwortet hat. Die Edge
-  notiert den Platz der Bestellung, bevor sie Swarm um etwas bittet, und
+  notiert den Platz der Bestellung, bevor sie etwas von Swarm anfordert, und
   findet ihn wieder, wenn sie mittendrin angehalten wurde. Einen Server, der
   bis zur Rückzahlung an den Käufer nicht geantwortet hat, entfernt sie, und
   der Platz des Verkäufers ist wieder frei.
 - **Backups auf gekauftem Speicher.** Die Box des Käufers kann ihre Backups
   auf einer Speicherbestellung ablegen (Einstellungen, Backup). Sie
-  verschlüsselt mit restic bei sich und spricht mit
-  `/market/storage/<order>/` auf der Edge über restics REST-Protokoll. Die
-  Edge öffnet diesen Pfad nur für einen Schlüssel, den sie als SHA-256-Hash
-  speichert. Die Box des Käufers setzt ihn mit `POST /market/storage-door`
-  und leitet ihn aus ihrem Wiederherstellungscode und der Bestell-ID ab.
-  Eine neue Box mit demselben Wiederherstellungscode erreicht also dasselbe
-  Volume, und die Edge und die Box des Verkäufers sehen nur restics
-  Chiffretext.
+  verschlüsselt mit restic bei sich und sendet Anfragen an
+  `/market/storage/<order>/` auf der Edge über restics REST-Protokoll. Die Edge
+  öffnet diesen Pfad nur für einen Schlüssel, den sie als SHA-256-Hash
+  speichert. Die Box des Käufers setzt ihn mit `POST /market/storage-door` und
+  leitet ihn aus ihrem Wiederherstellungscode und der Bestell-ID ab. Eine neue
+  Box mit demselben Wiederherstellungscode erreicht also dasselbe Volume, und
+  die Edge und die Box des Verkäufers bekommen nur restics Chiffretext.
 - **Rechenleistung.** Ein Guthaben in vCPU-Stunden, aufgeführt unter
   `entitlements`. Ein bezahlter [Job](../manual/jobs)
   (`POST /market/compute/rent` mit `paid`) nimmt vor dem Start seinen
@@ -206,31 +204,32 @@ Platte des Verkäufers.
 Grenzen, die du kennen solltest:
 
 - Es gibt eine Kopie, auf der Box des Verkäufers. Geht deren Platte kaputt,
-  sind die Backups darauf weg, und der Käufer bekommt den Anteil des Monats
-  zurück, der nicht geliefert wurde.
+  sind die Backups darauf verloren, und der Käufer bekommt den Anteil des
+  Monats zurück, der nicht geliefert wurde.
 - Der einzige Weg zum Volume ist der Backup-Pfad oben. Nichts anderes hängt
   es ein.
-- Wenn ein Monat endet, wird der Server gestoppt, sein Passwort verworfen und
-  die Backup-Tür geschlossen. Das Volume bleibt auf der Platte des Verkäufers,
-  denn es enthält die Daten des Käufers, und seine GiB bleiben verkauft,
-  sodass derselbe Platz nie zweimal verkauft wird. Der Betreiber der Edge
-  beendet das, indem er auf der Edge als root
+- Wenn ein Monat endet, wird der Server gestoppt, sein Passwort gelöscht, und
+  die Edge lehnt Anfragen an den Backup-Pfad ab. Das Volume bleibt auf der
+  Platte des Verkäufers, denn es enthält die Daten des Käufers, und seine GiB
+  bleiben verkauft, sodass derselbe Platz nie zweimal verkauft wird. Der
+  Betreiber der Edge beendet das, indem er auf der Edge als root
   `DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker service rm rest-ord-...`
-  ausführt. Der nächste Reconcile-Durchlauf gibt die Einheiten dann wieder in
-  den Verkauf. Das Volume selbst liegt auf der Box des Verkäufers, und kein
-  Befehl auf der Edge löscht es: Es belegt dort weiter Platz.
+  ausführt. Der nächste Reconcile-Durchlauf gibt die Einheiten
+  dann wieder in den Verkauf. Das Volume selbst liegt auf der Box des
+  Verkäufers, und kein Befehl auf der Edge löscht es: Es belegt dort weiter
+  Platz.
 :::
 
 ## Admin-UI {#admin-ui}
 
 Die Zeile **Markt** liegt unter Mesh in der Seitenleiste, und
 `/settings/market` öffnet sie. Der Bereich beginnt mit dem Schalter für die
-Festplattenfreigabe. Er ist aus dem Bereich Speicher hierher gewandert, weil das Verleihen
-von Festplattenplatz an andere Boxen und die Bezahlung dafür eine einzige
-Entscheidung sind. Darunter folgt, was der Besitzer gekauft hat, mit Ablauf
-und Volume, und das Regal zum Einkaufen. Für den Verkauf gibt es die
-Einrichtung der Auszahlungen (eine USDC-Adresse und ein Bitcoin-, Monero-
-oder Zcash-Schlüssel), die offenen Plattformgebühren aus Coin-Verkäufen, ein
+Festplattenfreigabe. Er wurde aus dem Bereich Speicher hierher verschoben, weil
+das Verleihen von Festplattenplatz an andere Boxen und die Bezahlung dafür eine
+einzige Entscheidung sind. Darunter folgt, was der Besitzer gekauft hat, mit
+Ablauf und Volume, und die Angebote zum Einkaufen. Für den Verkauf gibt es die
+Einrichtung der Auszahlungen (eine USDC-Adresse und ein Bitcoin-, Monero- oder
+Zcash-Schlüssel), die offenen Plattformgebühren aus Coin-Verkäufen, ein
 Angebotsformular und die eigenen Angebote und Verkäufe des Besitzers. Der
 Schalter wird angezeigt, ob die Edge dieser Box den Marktplatz anbietet oder
 nicht, denn er ist eine Einstellung der Box, nicht der Edge.
@@ -242,15 +241,16 @@ nicht, denn er ist eine Einstellung der Box, nicht der Edge.
   nur.
 - Ein Angebot, für das jemand bezahlt hat, zeigt „bezahlt bis“ mit dem
   Datum, und seine Schaltfläche Nicht mehr verkaufen bleibt bis dahin
-  ausgegraut. Jede Bestellung sagt, wo ihr Geld steht: gehalten, unterwegs
-  zum Verkäufer, erstattet oder aufgeteilt, mit dem erstatteten Betrag und
-  dem Grund.
+  ausgegraut. Jede Bestellung zeigt den Stand ihrer Zahlung: gehalten, wird an
+  den Verkäufer gesendet, erstattet oder aufgeteilt, mit dem erstatteten Betrag
+  und dem Grund.
 - Die Gruppe Einnahmen erscheint, sobald ein Verkauf gehalten wird: was für
-  laufende Zeiträume gehalten wird, was bereit ist und was unterwegs ist, mit
-  einer Schaltfläche Auszahlen, die ausgegraut ist, bis ein Zeitraum endet.
+  laufende Zeiträume gehalten wird, was bereit ist und was gerade gesendet
+  wird, mit einer Schaltfläche Auszahlen, die ausgegraut ist, bis ein Zeitraum
+  endet.
 - Eine Zahlung öffnet nie eine andere Seite. Die Wallet im Bereich bezahlt
-  die USDC-Rechnung, und lososd lehnt eine Antwort der Edge ab, die den
-  Browser auf eine Seite schicken will.
+  die USDC-Rechnung, und lososd lehnt eine Antwort der Edge ab, die den Browser
+  auf eine Seite umleiten würde.
 - Die Seiten können die Edge nicht selbst aufrufen, da die CSP der Admin-UI
   `connect-src 'self'` ist. Stattdessen leitet `lososd` weiter:
   `GET /api/market` und
@@ -312,18 +312,18 @@ zeigt, was die echte annimmt.
 
 Die Edge liest den Modus an ihren USDC-Netzen ab: Testnetze betreiben den
 Marktplatz im Testmodus, Live-Netze im Live-Modus, und eine Mischung lehnt
-der Registrar ab. Jede Antwort des Marktplatzes trägt `"mode": "test"` oder
+der Registrar ab. Jede Antwort des Marktplatzes enthält `"mode": "test"` oder
 `"mode": "live"`.
 
 Jeder Modus führt sein eigenes Buch: `market.json` für live und daneben
-`market-test.json` für test. Live gehen heißt, die Live-Netze einzutragen.
-Die Testverkäufer, -angebote und -bestellungen bleiben im Testbuch, das
-Live-Regal beginnt leer, und jeder Verkäufer hinterlegt seine
-Auszahlungsadresse erneut. Trägt man wieder die Testnetze ein, kommt das
-Testbuch so zurück, wie es war. Die Dienste von Testbestellungen
-bleiben auf den Boxen der Verkäufer, bis der Betreiber sie entfernt. Entferne
-sie, bevor es live geht: Sie belegen dort Plätze, von denen das Live-Buch
-nichts weiß.
+`market-test.json` für test. Um in den Live-Modus zu wechseln, trägst du die
+Live-Netze ein. Die Testverkäufer, -angebote und -bestellungen bleiben im
+Testbuch, der Live-Marktplatz beginnt ohne Angebote, und jeder Verkäufer
+hinterlegt seine Auszahlungsadresse erneut. Trägst du wieder die Testnetze ein,
+nutzt die Edge wieder das unveränderte Testbuch. Die Dienste von
+Testbestellungen bleiben auf den Boxen der Verkäufer, bis der Betreiber sie
+entfernt. Entferne sie, bevor du in den Live-Modus wechselst: Sie belegen dort
+Plätze, die das Live-Buch nicht aufführt.
 
 ## Sicherheitseigenschaften {#safety-properties}
 
@@ -340,7 +340,7 @@ nichts weiß.
   die Edge eines hat, sonst mit dem Host-Schlüssel, und erreichen den
   Registrar über `LoadCredentialEncrypted=`. Eine Kopie von `/var` enthält nur
   Chiffretext. Ein fehlender Blob lässt dieses Netz mit 503 antworten.
-- **Der Marktplatz kennt die Box an ihrer UUID, nicht an ihrem
+- **Der Marktplatz identifiziert die Box über ihre UUID, nicht über ihren
   Wiederherstellungscode.** Der Wiederherstellungscode ist ein Zugangsnachweis
   und bleibt auf der Box. Die Box sendet einen daraus abgeleiteten
   Einwegwert, die ersten 16 Bytes von
@@ -349,8 +349,8 @@ nichts weiß.
   zurückgewinnen ließe. Der Registrar prüft, dass es eine kanonische UUID ist.
   Der Browser kann sie nicht wählen, denn lososd fügt sie selbst hinzu.
 - `market.json` hat die Rechte 0600 und wird atomar geschrieben. Eine Datei,
-  die sich nicht parsen lässt, hindert die Edge am Start. Sie als leer zu
-  behandeln, würde vergessen, wer wofür bezahlt hat.
+  die sich nicht parsen lässt, hindert die Edge am Start. Würde sie als leer
+  behandelt, ginge die Aufzeichnung verloren, wer wofür bezahlt hat.
 - Fehler von Chain und RPC bleiben im Journal; Aufrufer erhalten eine feste
   Meldung.
 
@@ -374,9 +374,10 @@ zurückhalten ließe.
 
 Eine Edge läuft auf Live-Netzen oder auf Testnetzen, nie auf beiden, und im
 Modus ihrer Netze. Eine Mischung lehnt der Registrar ab, damit keine
-Testzahlung im Live-Buch landet. Jedes Netz hat einen eigenen RPC-Endpunkt,
-mit systemd-creds versiegelt und nur vom Registrar gelesen. Die Einrichtung
-beschreiben die Betreiberhinweise beim Quellcode (`docs/ci-and-releases.md`).
+Testzahlung ins Live-Buch eingetragen wird. Jedes Netz hat einen eigenen
+RPC-Endpunkt, mit systemd-creds versiegelt und nur vom Registrar gelesen. Die
+Einrichtung beschreiben die Betreiberhinweise beim Quellcode
+(`docs/ci-and-releases.md`).
 
 ### So zahlst du {#how-you-pay}
 
@@ -423,10 +424,10 @@ beschreiben die Betreiberhinweise beim Quellcode (`docs/ci-and-releases.md`).
 Bevor er eine Zahlung auf einem Ethereum-Netz zählt, prüft der Edge, dass der
 RPC-Endpunkt für die Chain dieses Netzes antwortet, dass `LososEscrow`
 Circles USDC dieser Chain einzieht, an die eingestellte Treasury zahlt und
-Anweisungen vom eigenen Schlüssel des Edge annimmt, und dass über der Zahlung
-schon ein Block liegt. `LososEscrow` nimmt höchstens die Hälfte einer
-Zahlung, die feste Teilung bei Maschinen; die genaue Gebühr und Rückgabefrist
-jeder Bestellung prüft der Edge.
+Anweisungen vom eigenen Schlüssel des Edge annimmt, und dass die Chain nach dem
+Block der Zahlung mindestens einen weiteren Block hat. `LososEscrow` nimmt
+höchstens die Hälfte einer Zahlung, die feste Teilung bei Maschinen; die genaue
+Gebühr und Rückgabefrist jeder Bestellung prüft der Edge.
 
 Eine Verkäuferadresse kann USDC empfangen, wenn sie in diesem Netz keinen
 Vertragscode hat oder nur eine Delegation nach EIP-7702, sodass sie ein Konto
@@ -442,18 +443,18 @@ Vertrag zurück. Der Edge zahlt mindestens zwei Tage vorher aus.
 ### Zwei von drei Schlüsseln
 
 Eine gehaltene Zahlung bewegt sich nur, wenn zwei von drei Schlüsseln
-zustimmen: der des Edge, der der Box des Käufers und der der Box des
-Verkäufers. Die Wallet nennt beim Bezahlen die Schlüssel beider Boxen aus
-der Rechnung, und der Edge zählt die Zahlung nur, wenn es die Schlüssel
-sind, die ihm die beiden Boxen gegeben haben. Wann eine Zahlung freigegeben,
-erstattet oder aufgeteilt wird, entscheidet wie bisher der Edge, und dann
-wartet er, bis eine Box zustimmt:
+signieren: der des Edge, der der Box des Käufers und der der Box des
+Verkäufers. Die Wallet nennt beim Bezahlen die Schlüssel beider Boxen aus der
+Rechnung, und der Edge zählt die Zahlung nur, wenn es die Schlüssel sind, die
+ihm die beiden Boxen gegeben haben. Wann eine Zahlung freigegeben, erstattet
+oder aufgeteilt wird, entscheidet wie bisher der Edge, und dann wartet er, bis
+eine Box signiert:
 
-- eine Freigabe braucht die Box des Verkäufers, die nur der Freigabe eines
-  eigenen Verkaufs zustimmt;
-- eine Erstattung oder Aufteilung braucht die Box des Käufers, die nur der
-  Erstattung oder Aufteilung eines eigenen Kaufs zustimmt, oder der
-  vollständigen Rückgabe einer Zahlung, die keine Bestellung genommen hat.
+- eine Freigabe braucht die Box des Verkäufers, die nur die Freigabe eines
+  eigenen Verkaufs signiert;
+- eine Erstattung oder Aufteilung braucht die Box des Käufers, die nur die
+  Erstattung oder Aufteilung eines eigenen Kaufs signiert, oder die
+  vollständige Rückgabe einer Zahlung, die für keine Bestellung gezählt wurde.
 
 Jede Box prüft die Entscheidung vor dem Signieren gegen ihr eigenes Konto,
 und der zweite Schlüssel ist die Transaktion des Edge selbst. Ein
@@ -468,14 +469,14 @@ Ethereum-Netze und einen für Solana ab, meldet beide beim Edge an und
 prüft bei jeder neuen Rechnung, dass sie seinen eigenen als den des Käufers
 nennt. Eine Box fragt den Edge etwa einmal pro Minute nach Entscheidungen,
 die auf sie warten, sodass eine Freigabe ein bis zwei Minuten nach der
-Entscheidung des Edge ankommt.
+Entscheidung des Edge abgeschlossen ist.
 
 Was das nicht abdeckt:
 
 - Edge und Verkäufer zusammen können weiterhin eine Zahlung für einen
   Zeitraum freigeben, der nie geliefert wurde, und Edge und Käufer zusammen
   eine für einen gelieferten erstatten. Die Höhe einer Aufteilung bestimmt
-  der Edge, und die Box des Käufers nimmt sie an.
+  allein der Edge, und die Box des Käufers nimmt sie an.
 - Die Box des Käufers kann den Schlüssel des Verkäufers nicht prüfen, der
   über den Edge zu ihr kommt. Ein Edge, der dort seinen eigenen Schlüssel
   einsetzt, könnte eine Zahlung ohne die Box des Verkäufers an den
@@ -483,8 +484,8 @@ Was das nicht abdeckt:
   Verkäufer.
 - Die übrigen Zahlungsdaten einer neuen Bestellung, die Adresse des
   Verkäufers und die Beträge, kommen ebenfalls über den Edge. Zwei von drei
-  schützt bereits gehaltene Zahlungen, nicht die erste, die ein Edge in
-  fremden Händen verlangt.
+  schützt bereits gehaltene Zahlungen, nicht die erste, die ein von jemand
+  anderem kontrollierter Edge verlangt.
 
 Auf Solana prüft der Edge, dass der Endpunkt den Genesis-Hash des Netzes
 meldet und dass die Konfiguration des Escrow-Programms für die Treasury
@@ -540,7 +541,7 @@ einer eigenen Wallet.
    Partnerschlüssel, und Binance antwortet mit einem Link zu seiner
    Bezahlseite.
 3. Öffne Binance. Dort meldest du dich an, Binance prüft deine Identität,
-   zeigt Kurs und Gebühr und nimmt die Zahlung. LosOS sieht deine Identität
+   zeigt Kurs und Gebühr und nimmt die Zahlung. LosOS erhält deine Identität
    und Zahlungsdaten nie.
 4. Solange er offen ist, fragt der Bereich den Edge alle 15 Sekunden nach
    der Bestellung, und nach einem Neuladen verfolgt er sie bis zu sieben Tage
@@ -580,12 +581,12 @@ Dieselbe Phrase lässt sich in MetaMask, Rabby, Rainbow, Trust Wallet oder
 Phantom importieren, wenn du das Geld ausgeben willst.
 
 :::warning[Eine hier angelegte Wallet bleibt in einem Browser]
-Eine im Markt angelegte Wallet lebt nur in diesem Browser, deshalb fragt der
-Bereich vor dem Anbieten, wohin ihre Verkäufe gehen sollen. Mit ihr wie oben
-signieren, oder „Adresse einer anderen Wallet nehmen“ wählen: die Adresse
-einer Wallet einfügen, die du anderswo hältst, mit dieser Wallet die Nachricht
-signieren, die der Bereich zeigt, und die Signatur einfügen. Der Edge prüft sie
-genauso.
+Eine im Markt angelegte Wallet ist nur in diesem Browser gespeichert, deshalb
+fragt der Bereich vor dem Anbieten, wohin ihre Verkäufe gehen sollen. Mit ihr
+wie oben signieren, oder „Adresse einer anderen Wallet nehmen“ wählen: die
+Adresse einer Wallet einfügen, die du anderswo hältst, mit dieser Wallet die
+Nachricht signieren, die der Bereich zeigt, und die Signatur einfügen. Der Edge
+prüft sie genauso.
 :::
 
 ## Mit Bitcoin zahlen {#paying-with-bitcoin}
@@ -608,10 +609,10 @@ ab. Jede Bestellung bekommt dann aus diesem Schlüssel eine Empfangsadresse,
 die keine andere Bestellung benutzt hat, sodass die Münzen direkt in deine
 Wallet gehen und dort wie jede andere Zahlung erscheinen. Nimm ein Konto nur
 für diese Verkäufe: alles, was an eine Adresse geht, nachdem eine Bestellung
-sie bekommen hat, zählt für diese Bestellung. Wallets schauen
-etwa 20 unbenutzte Adressen voraus; bleiben mehr als 20 Bestellungen
-hintereinander unbezahlt, das Gap-Limit in der Wallet erhöhen, um die
-Zahlungen danach zu sehen.
+sie bekommen hat, zählt für diese Bestellung. Wallets prüfen nur etwa die
+nächsten 20 unbenutzten Adressen; bleiben mehr als 20 Bestellungen
+hintereinander unbezahlt, das Gap-Limit in der Wallet erhöhen, um die Zahlungen
+danach zu sehen.
 
 Die Plattformgebühr wird nicht von einer Bitcoin-Zahlung abgezogen. Der
 ganze Betrag geht an den Verkäufer, und der Edge führt eine laufende Summe
@@ -626,17 +627,17 @@ trotzdem anbieten; Käufer zahlen dann nur in Bitcoin.
 Bei der Bestellung unter „Zahlen mit“ Bitcoin wählen. Der Bereich zeigt den
 Betrag in BTC, die Adresse, einen QR-Code und einen Link, der eine Wallet
 auf dem Computer öffnet. Mit einer beliebigen Wallet zahlen; zurückmelden
-muss man nichts. Der Knoten des Edge sieht die Zahlung ankommen, und der
-Bereich verfolgt sie von gesehen bis bestätigt.
+muss man nichts. Der Knoten des Edge erkennt die Zahlung, und der Bereich zeigt
+ihren Stand von gesehen bis bestätigt.
 
 Der BTC-Betrag ist ein Angebot aus Preisquellen, die übereinstimmen, gültig
 für eine Viertelstunde. Eine Bestätigung zählt eine Bestellung bis 50 $,
-zwei bis 500 $, drei bis 5.000 $ und sechs darüber. Eine zu kleine Zahlung
-sagt, wie viel noch fehlt, und was über den Betrag hinausgeht, bleibt beim
-Verkäufer. Eine Zahlung nach Ablauf des Angebots wird am Preis in diesem
-Moment gemessen: innerhalb von 1 % wird die Bestellung abgeschlossen, sonst
-fragt der Bereich nach der Differenz. Die Bestellung nennt dann Bitcoin als
-Netz und verlinkt die Transaktion auf mempool.space.
+zwei bis 500 $, drei bis 5.000 $ und sechs darüber. Ist eine Zahlung zu klein,
+sagt der Bereich, wie viel noch fehlt, und was über den Betrag hinausgeht,
+bleibt beim Verkäufer. Eine Zahlung nach Ablauf des Angebots wird am Preis in
+diesem Moment gemessen: innerhalb von 1 % wird die Bestellung abgeschlossen,
+sonst fragt der Bereich nach der Differenz. Die Bestellung nennt dann Bitcoin
+als Netz und verlinkt die Transaktion auf mempool.space.
 
 ## Mit Monero zahlen {#paying-with-monero}
 
@@ -651,19 +652,18 @@ ebenso eine Adresse, die für ein anderes Netz gemacht ist als das des Knotens.
 Im Markt zwei Dinge in die Monero-Zeile einfügen: die Hauptadresse deiner
 Wallet, die mit 4 beginnt (für einen Test-Edge mit 5 oder 9), und ihren
 privaten View-Key. Feather, Cake Wallet und die offiziellen Wallets zeigen
-ihn neben dem Seed, bei den Schlüsseln der Wallet. Mit dem View-Key sieht der
-Edge, was an deine Adressen geht, und sonst nichts: ausgeben kann er damit
-nicht. Das Gerät prüft das Paar vor dem Senden und lehnt den Spend-Key mit
-Namen ab, sodass ein versehentlich eingefügter Spend-Key das Gerät nie
-verlässt. Den Seed nie einfügen.
+ihn neben dem Seed, bei den Schlüsseln der Wallet. Mit dem View-Key kann der
+Edge lesen, was an deine Adressen geht, und sonst nichts: ausgeben kann er
+damit nicht. Das Gerät prüft das Paar vor dem Senden und lehnt einen Spend-Key
+mit einer Meldung ab, die ihn als solchen nennt, sodass ein versehentlich
+eingefügter Spend-Key das Gerät nie verlässt. Den Seed nie einfügen.
 
 Der Edge hält für dich eine reine View-Wallet und gibt jeder Bestellung die
 nächste Subadresse des ersten Kontos deiner Wallet, sodass die Münzen direkt
-in deine Wallet gehen. Deine Wallet findet sie auch: Sie schaut auch nach
-Subadressen voraus, die sie noch nicht angezeigt hat. Bleiben mehr als etwa
-200 Bestellungen hintereinander unbezahlt, die Subadress-Vorschau
-(subaddress lookahead) in der Wallet erhöhen, um die Zahlungen danach zu
-sehen.
+in deine Wallet gehen. Deine Wallet findet sie auch: Sie prüft auch
+Subadressen, die sie noch nicht angezeigt hat. Bleiben mehr als etwa 200
+Bestellungen hintereinander unbezahlt, die Subadress-Vorschau (subaddress
+lookahead) in der Wallet erhöhen, um die Zahlungen danach zu sehen.
 
 Wie bei Bitcoin schuldet der Verkäufer die Plattformgebühr separat,
 und die ganze Zahlung geht an den Verkäufer.
@@ -687,28 +687,28 @@ dieselben Bestellungen auch abgeschirmtes Zcash annehmen. Er betreibt keinen Zca
 Mainnet-Server verschiedener Betreiber, und entschlüsselt sie selbst, sodass
 dein Viewing Key den Edge nie verlässt. Eine Zahlung zählt erst, wenn Server
 zweier verschiedener Betreiber sie in einem Block mit demselben Hash zeigen;
-ein Server, der etwas zeigt, das sonst keiner zeigt, wird überstimmt. Ein
-Live-Edge rechnet nur auf Mainnet ab und fragt keinen Server, der ein anderes
-Netz meldet; Testnet und Regtest sind für einen Test-Edge.
+was nur ein einziger Server zeigt, zählt nicht. Ein Live-Edge rechnet nur auf
+Mainnet ab und fragt keinen Server, der ein anderes Netz meldet; Testnet und
+Regtest sind für einen Test-Edge.
 
 ### Für Zcash verkaufen {#selling-for-zcash}
 
 Im Markt den Unified Viewing Key deiner Wallet in die Zcash-Zeile einfügen:
 den vollen, der mit `uview1` beginnt, oder besser den eingehenden, der mit
-`uivk1` beginnt und nur sieht, was ankommt, nichts von dem, was du sendest.
+`uivk1` beginnt und nur zeigt, was ankommt, nichts von dem, was du sendest.
 Der Schlüssel braucht einen Orchard-Teil, den jede seit 2022 angelegte Wallet
-hat. Der Edge behält nur den Incoming Viewing Key dieses Teils, der sieht,
-was ankommt, und nichts ausgeben kann. Gerät und Edge lehnen einen Spending
-Key und eine Seed-Phrase mit Namen ab, sodass ein versehentlich eingefügter
-Schlüssel das Gerät nie verlässt. Der Bereich zeigt die erste Adresse deiner
-Wallet an, damit du siehst, an welche Wallet Bestellungen gehen; den
-Schlüssel selbst zeigt er nie wieder.
+hat. Der Edge behält nur den Incoming Viewing Key dieses Teils, mit dem sich
+lesen lässt, was ankommt, aber nichts ausgeben. Gerät und Edge lehnen einen
+Spending Key und eine Seed-Phrase mit einer Meldung ab, die sagt, was es ist,
+sodass ein versehentlich eingefügter Schlüssel das Gerät nie verlässt. Der
+Bereich zeigt die erste Adresse deiner Wallet an, damit du siehst, an welche
+Wallet Bestellungen gehen; den Schlüssel selbst zeigt er nie wieder.
 
 Jede Bestellung bekommt eine neue abgeschirmte Adresse deiner Wallet: eine
 reine Orchard-Unified-Adresse mit einem Diversifier-Index weit über denen,
 die deine Wallet selbst vergibt. Deine Wallet findet Zahlungen daran von
 selbst, weil sie alles entschlüsselt, was an eine Adresse ihres Schlüssels
-geht. Seit NU6.3 landet eine Zahlung an eine Orchard-Adresse im
+geht. Seit NU6.3 geht eine Zahlung an eine Orchard-Adresse in den
 Ironwood-Pool, der dieselben Schlüssel nutzt; der Edge liest beide.
 
 Wie bei Bitcoin schuldet der Verkäufer die Plattformgebühr separat,
@@ -739,7 +739,7 @@ außerhalb von `hardware.countries` ab. Die Bestellung
 Wallet, die zahlen wird, und antwortet mit dem Betrag und den EVM-Netzen,
 die er annimmt. Die Seite sendet dann eine USDC-Überweisung über diesen
 Betrag von dieser Wallet an die Kasse des Edge, aus der eigenen Wallet der
-Box (ihr Passwort öffnet sie) oder aus einer Wallet im Browser, und
+Box (ihr Passwort entsperrt sie) oder aus einer Wallet im Browser, und
 `POST /market/hardware/pay` prüft sie auf der Chain so wie Coin-Gebühren.
 Eine Überweisung zählt einmal, für eine Bestellung. Eine unbezahlte
 Bestellung verfällt nach sieben Tagen. Der Betreiber versendet nach den
@@ -786,8 +786,8 @@ ihn nicht in Bitcoin, Monero oder Zcash bezahlen. Eine neue Bestellung
 bietet nur USDC an, und eine neue Coin-Zahlung wird mit dem Grund abgelehnt.
 Eine Coin-Zahlung, die schon läuft, wird bis zum Ende verfolgt. USDC
 funktioniert weiter und zahlt mit jedem Verkauf auf die Schuld ein, sodass
-Coin-Zahlungen zurückkommen, sobald sie beglichen ist. Bei einem Verkäufer,
-der nur Coins annimmt, kann bis dahin nicht bestellt werden.
+Käufer wieder in Coins zahlen können, sobald sie beglichen ist. Bei einem
+Verkäufer, der nur Coins annimmt, kann bis dahin nicht bestellt werden.
 
 ## Nicht abgedeckt {#not-covered}
 
@@ -795,11 +795,12 @@ der nur Coins annimmt, kann bis dahin nicht bestellt werden.
   Erstattung, nachdem der Verkäufer bezahlt wurde, ist Sache von Käufer und
   Verkäufer: Der Escrow hat die Zahlung schon freigegeben.
 - **Messung auf die Sekunde.** Ein gemieteter Job wird in ganzen vCPU-Stunden
-  berechnet, ab dem Moment, in dem der Edge ihn zum ersten Mal laufen sah; er
-  schaut alle paar Sekunden nach. Was der Edge beim Rest durchsetzt: Gekaufter
-  Speicher ist auf die Größe seines Volumes begrenzt, die Backup-Tür ist nach
-  Ende der bezahlten Zeit zu (das beschreibt die [Erfüllung](#fulfilment)), und
-  die Replikate einer abgelaufenen Maschine werden gestoppt.
+  berechnet, ab dem Moment, in dem der Edge ihn zum ersten Mal als laufend
+  erkannt hat; er prüft alle paar Sekunden. Was der Edge beim Rest durchsetzt:
+  Gekaufter Speicher ist auf die Größe seines Volumes begrenzt, nach Ende der
+  bezahlten Zeit lehnt der Edge Anfragen an den Backup-Pfad ab (das beschreibt
+  die [Erfüllung](#fulfilment)), und die Replikate einer abgelaufenen Maschine
+  werden gestoppt.
 - **Steuern, Rechnungsstellung und Verkäuferprüfung.** Der Betrieb eines Marktplatzes bringt
   rechtliche Pflichten mit sich, die davon abhängen, wo du tätig bist. Dies
   ist ein Experiment, keine Beratung.

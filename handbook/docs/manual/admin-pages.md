@@ -14,12 +14,12 @@ anything you can change.
 ## The sections
 
 The sidebar on the left holds every place on this page, with the things you
-pinned under them. Collapsed, it shrinks to a rail of icons. On a phone the
-sidebar gives way to a bar along the bottom of the screen, within reach of
-your thumb: the first four places this person may open, then **More**, which
-brings the whole sidebar up from the bottom. Flick it down to close it. Chat
-and Mail come before the box's own places in that order, so a box that runs
-them puts them in the bar ahead of Store and Storage.
+pinned under them. Collapsed, it shows only the icons. On a phone a bar along
+the bottom of the screen replaces the sidebar, within reach of your thumb: the
+first four places this person may open, then **More**, which brings the whole
+sidebar up from the bottom. Flick it down to close it. Chat and Mail come
+before the box's own places in that order, so a box that runs them puts them
+in the bar ahead of Store and Storage.
 
 Which entries you see depends on the box and on your account: an app that is
 not running has no entry, and a person who may not open a pane does not see
@@ -33,16 +33,16 @@ it. A folded entry opens by itself when the page is on one of its entries.
 | **Store**     | The apps on this box with their settings, the store, and the apps installed from it.                                            |
 | **Documents** | On a box that edits a folder of documents, those documents in LosOS Office.                                                     |
 | **Cloud**     | LosOS Cloud, while it runs: files with Notes, Recent, Favorites, Shared with you, Photos, Trash and Devices folded under it.       |
-| **Storage**   | How full the disk is, what is holding the room, and the reserve to claim. On a box in the mesh that is paired with others, administrators also see their **Combined storage**. |
-| **Mesh**      | Joining other boxes, the boxes this one is paired with (**Hive**), the hours this one lends its spare time, **Market** with disk sharing, and **Machines**.                     |
-| **Diagrams**  | LosOS Diagrams: diagrams, plans and boards as cards on an endless canvas, edited together.                                        |
+| **Storage**   | How full the disk is, what uses the space, and the reserve to claim. On a box in the mesh that is paired with others, administrators also see their **Combined storage**. |
+| **Mesh**      | Joining other boxes, the boxes this one is paired with (**Hive**), the hours in which this one may lend what it does not use, **Market** with disk sharing, and **Machines**.                     |
+| **Diagrams**  | LosOS Diagrams: diagrams, plans and boards as cards on a canvas with no fixed size, edited together.                                        |
 | **Wiki**      | LosOS Wiki, every wiki on this box.                                                                                              |
 | **Chat**      | LosOS Chat, while chat runs on the box.                                                                                          |
 | **Mail**      | LosOS Mail, while the box shares its storage.                                                                                    |
 | **Contacts**  | LosOS Contacts, while LosOS Cloud runs.                                                                                          |
 | **Calendar**  | LosOS Calendar, while LosOS Cloud runs.                                                                                          |
 | **Mesh CI**   | Workflows on this box, while Mesh CI runs.                                                                                       |
-| **Settings**  | The panes listed below, folded under one entry. Storage, Mesh and Store sit on their own in the sidebar, not under this one.       |
+| **Settings**  | The panes listed below, folded under one entry. Storage, Mesh and Store have their own entries in the sidebar, not under this one.       |
 
 **Settings** holds these panes, in this order: Network, Look, Hardware,
 Statistics, Security, Your account, Users, Moderation, Access tokens,
@@ -187,20 +187,20 @@ the selection hides it too.
 
 ## Pins
 
-Pin the apps, files, repositories and issues you open most, and they sit under
-**Pinned** in the sidebar. A pin opens in its own app: a file or folder in
-LosOS Cloud, a repository on LosOS Repos, an issue or a project in LosOS Repos's
-[issues](./issues.md), an app on the Overview, or an app
-you installed from the search on its own port. The box keeps the list, so
-every browser you sign in from shows the same pins.
+Pin the apps, files, repositories and issues you open most, and they are
+listed under **Pinned** in the sidebar. A pin opens in its own app: a file or
+folder in LosOS Cloud, a repository on LosOS Repos, an issue or a project in
+LosOS Repos's [issues](./issues.md), an app on the Overview, or an app you
+installed from the search on its own port. The box keeps the list, so every
+browser you sign in from shows the same pins.
 
 - On the Overview, point at an app tile and click the pin at its corner. A
   pinned tile keeps the pin, in colour.
-- On the Store page, **Pin** sits beside each installed app.
-- The pencil beside **Pinned** opens the full list. There you move a pin up
-  or down, unpin it, and pin from four tabs: **Apps**, **Files**, which
-  walks the folders of LosOS Cloud, **Repositories**, and **Issues**, which
-  finds an issue by its words or its key.
+- On the Store page, **Pin** is beside each installed app.
+- The pencil beside **Pinned** opens the full list. There you move a pin up or
+  down, unpin it, and pin from four tabs: **Apps**, **Files**, which lists the
+  folders of LosOS Cloud, **Repositories**, and **Issues**, which finds an
+  issue by its words or its key.
 - On an issue or a project in LosOS Repos, the pin at the top pins it. An
   issue shows its title in the sidebar.
 - Point at a pin in the sidebar and click the crossed-out pin to unpin it.
@@ -244,55 +244,55 @@ itself once the box has joined, and comes back if the box leaves the mesh.
 ## Notifications
 
 Short status messages appear at the top right: a change being applied, a
-change that took, a widget added. A question that needs your answer, such as
-resetting the box or using the reserve, opens a dialog instead. The safe
-choice comes first.
+change that was applied, a widget added. A question that needs your answer,
+such as resetting the box or using the reserve, opens a dialog instead. The
+safe choice comes first.
 
-The bell at the foot of the sidebar keeps what you may need later: errors,
-messages, missed calls and reminders, the end of an Apply, and changes to
-who can sign in, such as a device you signed out. Your own small changes,
-such as a saved profile, only show for a moment. What you can do about a
-notification is an icon on it, both at the top right and under the bell:
-reply, call, open, or the handbook page for an error. Rest the pointer on an
-icon for its name. On a shared computer, each person sees only their own.
+The bell at the bottom of the sidebar keeps what you may need later: errors,
+messages, missed calls and reminders, the end of an Apply, and changes to who
+can sign in, such as a device you signed out. Your own small changes, such as
+a saved profile, only show for a moment. What you can do about a notification
+is an icon on it, both at the top right and under the bell: reply, call, open,
+or the handbook page for an error. Rest the pointer on an icon for its name.
+On a shared computer, each person sees only their own.
 
 ![A settings pane with a change not applied yet: the apply bar at the bottom with Discard and Apply.](../img/settings-apply-bar.png)
 
 ## A game while you wait
 
-Some things take minutes: applying a change, LosOS Cloud setting itself up
-on the first start, LosOS Login starting, an app being installed. While one
-of them runs, **Play while you wait** beside its progress opens a small game
+Some things take minutes: applying a change, LosOS Cloud setting itself up on
+the first start, LosOS Login starting, an app being installed. While one of
+them runs, **Play while you wait** beside its progress opens a small game
 under it, one of five picked at random: Upstream, Eel, Merge, Bricks and
 Pairs. The progress stays on screen above the game. Nothing starts until you
-press a key or tap, there is no sound, and the game pauses when you switch
-to another tab. When the wait is over the game stops and says so, and
-**Close game** puts it away. With "reduce motion" set in your system only
-Merge and Pairs come up, since nothing in them moves between turns. This
-browser keeps your best score for each game.
+press a key or tap, there is no sound, and the game pauses when you switch to
+another tab. When the wait is over the game stops and says so, and **Close
+game** removes it. With "reduce motion" set in your system only Merge and
+Pairs come up, since nothing in them moves between turns. This browser keeps
+your best score for each game.
 
 ## Theme and language
 
 Your menu at the top right, under your name, has **Appearance** ("match the
 browser", light or dark) and **Language** (the browser's, English, Slovak or
-German). It is the same menu on every page of the box: the admin pages,
-LosOS Cloud, Office, Mail, Chat and LosOS Repos. A page you have not signed in
-to keeps both behind one button in its bar. This browser remembers both.
+German). It is the same menu on every page of the box: the admin pages, LosOS
+Cloud, Office, Mail, Chat and LosOS Repos. A page you have not signed in to
+has both in the menu of one button in its bar. This browser stores both.
 
 ![The Overview in German and in the dark theme.](../img/overview-de-dark.png)
 
 ## Sign out
 
-**Sign out** ends your sign-in on LosOS Login too, so the next visit asks
-for your name and password again. If you opened the pages with the spare
-key, it forgets the key in this tab instead, and closing the tab does the
-same. See [Sign-in and the spare key](sign-in-and-spare-key).
+**Sign out** ends your sign-in on LosOS Login too, so the next visit asks for
+your name and password again. If you opened the pages with the spare key, it
+deletes the key from this tab instead, and closing the tab does the same. See
+[Sign-in and the spare key](sign-in-and-spare-key).
 
 ## What the admin pages cannot do
 
-There is no file browser and no terminal. Your files live in LosOS Cloud;
-the **Files** tab of the pins list shows folders only so you can pin from
-them. The box has no shell, so neither do the pages. The box reports on
-itself through the Overview and the Storage, Logs, Problems and About panes.
-When those are not enough, [When something goes wrong](../troubleshooting)
-says what else there is.
+There is no file browser and no terminal. Your files are in LosOS Cloud; the
+**Files** tab of the pins list shows folders only so you can pin from them.
+The box has no shell, so neither do the pages. The box reports on itself
+through the Overview and the Storage, Logs, Problems and About panes. When
+those are not enough, [When something goes wrong](../troubleshooting) says
+what else there is.

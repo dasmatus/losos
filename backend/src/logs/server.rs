@@ -1,8 +1,8 @@
 //! The log reader's HTTP side, on the Unix socket only nginx (its group)
 //! and root may open.
 //!
-//! * `GET /api/logs` and `/api/logs/download`: the lines as JSON and as a
-//!   file, for Settings › Logs (screens/settings/pane-logs.tsx). nginx asks
+//! * `/api/logs/graphql` ([`super::graph`]) and `GET /api/logs/download`:
+//!   the lines, and the same as a file, for Settings › Logs (screens/settings/pane-logs.tsx). nginx asks
 //!   LosOS Login first and passes the person on, as for the rest of /api/.
 //! * `GET /basic/settings/logs`, `…/download`, `POST …/key`: the same pane
 //!   for a browser without JavaScript, and a sign-in with the spare key of
@@ -22,6 +22,7 @@
 //! one). The headers are believed because only nginx and root can open the
 //! socket, and nginx sets them on every request it sends here.
 
+use super::graph::{Api, Graph};
 use super::lososd::{Answer, Lososd};
 use actix_web::http::header;
 use actix_web::{web, HttpRequest, HttpResponse};
@@ -64,6 +65,8 @@ pub struct Reader {
     pub ui_dir: Option<PathBuf>,
     /// The sidebar has Office (`losos.office.folder`).
     pub office: bool,
+    /// The GraphQL API's schema ([`Graph::schema`]).
+    pub graph: Api,
 }
 
 /// Who is asking.
@@ -246,7 +249,8 @@ fn no_store(mut b: actix_web::HttpResponseBuilder) -> actix_web::HttpResponseBui
 
 /// The routes, for an `App`.
 pub fn routes(cfg: &mut web::ServiceConfig) {
-    cfg.route("/api/logs", web::get().to(api_lines))
+    cfg.route("/api/logs/graphql", web::get().to(Graph::serve))
+        .route("/api/logs/graphql", web::post().to(Graph::serve))
         .route("/api/logs/download", web::get().to(api_download))
         .route(pane::PATH, web::get().to(page_view))
         .route(
@@ -259,10 +263,6 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
 }
 
 // ── The script page's API and lososd's problem reports ──────────────────
-
-async fn api_lines(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
-    answer(r, req, Logs::lines).await
-}
 
 async fn api_download(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
     answer(r, req, Logs::api_download).await
@@ -575,4 +575,4 @@ async fn page_key(r: web::Data<Reader>, req: HttpRequest, body: web::Bytes) -> H
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

@@ -1,0 +1,44 @@
+{
+  "backend/sign-in-core/src/crypto.rs": {
+    "open-field": 4
+  },
+  "backend/sign-in-core/src/oauth/client_entry.rs": {
+    "open-field": 2
+  },
+  "backend/sign-in-core/src/oauth/clients.rs": {
+    "open-field": 10
+  },
+  "backend/sign-in-core/src/oauth/waiting.rs": {
+    "open-field": 3
+  },
+  "backend/sign-in-core/src/page/leave_markup.rs": {
+    "open-field": 3
+  },
+  "backend/sign-in-core/src/page/markup.rs": {
+    "open-field": 5
+  },
+  "backend/sign-in-core/src/page/second_markup.rs": {
+    "open-field": 6
+  },
+  "backend/sign-in-core/src/passkey/assert.rs": {
+    "open-field": 3
+  },
+  "backend/sign-in-core/src/passkey/auth_data.rs": {
+    "open-field": 6
+  },
+  "backend/sign-in-core/src/passkey/options.rs": {
+    "open-field": 3
+  },
+  "backend/sign-in-core/src/passkey/party.rs": {
+    "open-field": 1
+  },
+  "backend/sign-in-core/src/passkey/register.rs": {
+    "open-field": 4
+  },
+  "backend/sign-in-core/src/passkey/wire.rs": {
+    "open-field": 10
+  },
+  "backend/sign-in-core/src/standing.rs": {
+    "open-field": 4
+  }
+}

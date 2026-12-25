@@ -12,8 +12,8 @@ mdx:
 ![The Overview for Juraj, with the team's recent files.](../img/overview.png)
 
 The rest of this handbook is for the owner of a box. This chapter is for the
-people who build LosOS, run an edge or cut a release: how the pieces fit
-together, why each one sits where it does, and how to change them.
+people who build LosOS, run an edge or make a release: how the parts work
+together, why each one is where it is, and how to change them.
 
 LosOS is a NixOS appliance for a mini-PC. It runs LosOS Cloud for your own files
 and can lend spare disk and CPU to a mesh of other LosOS boxes. There is no SSH
@@ -53,32 +53,32 @@ directories listed in `modules/impermanence.nix` survive, on an encrypted
 - [Hardening](hardening.md). The default hardening baseline and the opt-in flags.
 - [Boot assessment](boot-assessment.md). GRUB counts a new generation's tries
   and goes back to the last good one by itself.
-- [TPM and the disk key](../reference/tpm.md). What the chip does, and what a box without
-  one gives up.
+- [TPM and the disk key](../reference/tpm.md). What the chip does, and what a
+  box without one lacks.
 - [Security model](../reference/security-model.md). What is and is not defended.
-- [Architecture](architecture.md). How the pieces fit together.
+- [Architecture](architecture.md). How the parts work together.
 
 ## Compared with alternatives
 
 LosOS is a NixOS appliance for a mini-PC, not a general-purpose server. The
-table sets it beside the systems a school project would most naturally pick.
-The LosOS column comes from this repository only: the root `README.md`,
-[What LosOS is](../start/what-is-losos.md), the
-[security model](../reference/security-model.md) and `modules/cluster.nix`.
-The other columns describe each product's general design, not a particular
-release. **This is a qualitative design comparison for a school project, not a
-benchmark**: nothing was measured, and no version-specific features or figures
-are claimed for the alternatives.
+table compares it with the systems a school project would most naturally pick.
+The LosOS column comes from this repository only: the root `README.md`, [What
+LosOS is](../start/what-is-losos.md), the [security
+model](../reference/security-model.md) and `modules/cluster.nix`. The other
+columns describe each product's general design, not a particular release. **This
+is a qualitative design comparison for a school project, not a benchmark**:
+nothing was measured, and no version-specific features or figures are claimed
+for the alternatives.
 
-| Dimension | LosOS | Vanilla NixOS | TrueNAS SCALE | Proxmox VE | OpenMediaVault | Synology / QNAP | Ubuntu Server |
+| Dimension | LosOS | Unmodified NixOS | TrueNAS SCALE | Proxmox VE | OpenMediaVault | Synology / QNAP | Ubuntu Server |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Base and update model** | NixOS appliance built from a flake; it upgrades itself, rebooting nightly at 00:07 and updating at 03:00. The nightly reboot is its self-repair path. | NixOS declarative system; you assemble the appliance yourself and run `nixos-rebuild`. | Debian-based NAS distribution with its own release and update mechanism. | Debian-based virtualisation platform with its own release and update mechanism. | Debian-based NAS distribution with its own update mechanism. | Vendor-maintained appliance OS, updated through the vendor's UI. | General-purpose Ubuntu release, updated with the usual package tooling. |
-| **Root filesystem** | tmpfs, rebuilt from scratch on every boot; only the listed directories survive, on encrypted `/persist`. | Persistent root by default; statelessness is something you would have to build. | Persistent install on disk. | Persistent install on disk. | Persistent install on disk. | Persistent install on internal storage. | Persistent install on disk. |
+| **Base and update model** | NixOS appliance built from a flake; it upgrades itself, rebooting nightly at 00:07 and updating at 03:00. It repairs itself with the nightly reboot. | NixOS declarative system; you assemble the appliance yourself and run `nixos-rebuild`. | Debian-based NAS distribution with its own release and update mechanism. | Debian-based virtualisation platform with its own release and update mechanism. | Debian-based NAS distribution with its own update mechanism. | Vendor-maintained appliance OS, updated through the vendor's UI. | General-purpose Ubuntu release, updated with the usual package tooling. |
+| **Root filesystem** | tmpfs, rebuilt completely on every boot; only the listed directories survive, on encrypted `/persist`. | Persistent root by default; statelessness is something you would have to build. | Persistent install on disk. | Persistent install on disk. | Persistent install on disk. | Persistent install on internal storage. | Persistent install on disk. |
 | **Administration** | Web admin UI at `<host>.local`, reachable only from the LAN. | No UI by default; configured from the shell. | Web UI. | Web UI. | Web UI. | Vendor web UI. | Command line; no web admin UI by default. |
-| **SSH / login shell** | None; nothing on the box needs one. | Available; enable as needed. | Available (SSH is an optional service). | Shell and SSH on the host. | Available (SSH is an optional service). | Optional SSH; the vendor UI is the normal surface. | Shell is the primary interface; SSH is normally enabled. |
+| **SSH / login shell** | None; nothing on the box needs one. | Available; enable as needed. | Available (SSH is an optional service). | Shell and SSH on the host. | Available (SSH is an optional service). | Optional SSH; the vendor UI is the normal interface. | Shell is the primary interface; SSH is normally enabled. |
 | **Shared or replicated storage** | LosOS Cloud (the LosOS app syncs with it) and LosOS Repos on the host; optional mesh disk from the `shared` user, replicated by Hivemind over Docker Swarm's encrypted `losos-mesh` overlay. | Whatever you install; nothing included by default. | ZFS-based NAS storage. | Storage for VM images; sharing is optional. | NAS file shares. | NAS file shares. | No storage service by default; add your own. |
-| **Spare capacity to a mesh** | Yes, optional and gated: spare disk and CPU are lent only inside an owner-set time window and only while the box is idle; a Docker Swarm mesh joins the edge or runs on the LAN for Hivemind-pooled storage and compute. | Not built in; you could write it yourself. | No. | No. | No. | No. | No. |
-| **Target hardware** | Small or repurposed mini-PC; UEFI; TPM 2.0 preferred, but it works without one at the cost of weaker key protection. | Any machine NixOS supports. | Server/NAS-class x86 hardware. | Server-class x86 hardware with virtualisation support. | Small x86 or ARM hardware. | Vendor appliances. | General-purpose servers and cloud instances. |
+| **Spare capacity to a mesh** | Yes, optional and restricted: spare disk and CPU are lent only inside an owner-set time window and only while the box is idle; a Docker Swarm mesh joins the edge or runs on the LAN for Hivemind-pooled storage and compute. | Not built in; you could write it yourself. | No. | No. | No. | No. | No. |
+| **Target hardware** | Small or repurposed mini-PC; UEFI; TPM 2.0 preferred, but it works without one, with weaker key protection. | Any machine NixOS supports. | Server/NAS-class x86 hardware. | Server-class x86 hardware with virtualisation support. | Small x86 or ARM hardware. | Vendor appliances. | General-purpose servers and cloud instances. |
 | **Licence / cost** | AGPL-3.0-or-later; libre software, you supply the hardware. | Open source; no licence fee. | Open source; no licence fee. | Open-source core; optional paid support. | Open source; no licence fee. | Commercial appliance; the OS comes with the hardware. | Open source and free; optional paid support. |
 
 ## What it is not

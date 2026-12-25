@@ -63,7 +63,7 @@ ich odpovede na príspevok prídu ako komentáre pod ním a odpoveď, ktorú jej
 autor zmaže, zmizne aj tu.
 
 Každá požiadavka medzi servermi je podpísaná. Zariadenie prijme aktivitu,
-iba keď jej podpis sedí ku kľúču účtu, od ktorého vraj pochádza, a nikdy
+iba keď jej podpis sedí ku kľúču účtu uvedeného ako odosielateľ, a nikdy
 nesťahuje adresy vo vašej vlastnej sieti v mene niekoho iného.
 
 ## Iné aplikácie

@@ -6,17 +6,17 @@ slug: /manual/without-javascript
 
 # Bez JavaScriptu
 
-Správcovské stránky fungujú aj v prehliadači s vypnutým JavaScriptom.
-Otvorte zariadenie na obvyklej adrese a prehliadač vás pošle na tú istú
-stránku pod `/basic/`: z `https://<adresa>/settings/network` sa stane
-`https://<adresa>/basic/settings/network`. Zariadenie tieto stránky kreslí
-samo a posiela ich ako hotové HTML, s tým istým bočným panelom, hornou
-lištou, farbami a písmom ako obvyklé stránky.
+Správcovské stránky fungujú aj v prehliadači s vypnutým JavaScriptom. Otvorte
+zariadenie na obvyklej adrese a prehliadač vás pošle na tú istú stránku pod
+`/basic/`: z `https://<adresa>/settings/network` sa stane
+`https://<adresa>/basic/settings/network`. Zariadenie tieto stránky vytvára
+samo a posiela ich ako hotové HTML, s tým istým bočným panelom, hornou lištou,
+farbami a písmom ako obvyklé stránky.
 
 Hodí sa to, keď prehliadač blokuje skripty, napríklad cez NoScript alebo
 firemné pravidlá, alebo keď sa obvyklé stránky nenačítajú.
 
-![Prehľad s vypnutým JavaScriptom: bočný panel, meno zariadenia a dlaždice, tak ako ich kreslí obvyklá stránka.](@site/docs/img/without-javascript-sk.png)
+![Prehľad s vypnutým JavaScriptom: bočný panel, meno zariadenia a dlaždice, tak ako ich ukazuje obvyklá stránka.](@site/docs/img/without-javascript-sk.png)
 
 ## Nastavenie nového zariadenia \{#setting-up-a-new-box}
 
@@ -32,9 +32,9 @@ vecí:
 - **Prístupový kľúč (passkey)** potrebuje JavaScript. Pridajte si ho neskôr
   v Nastaveniach.
 
-Ak sa dá, otvorte zariadenie cez `https://`: posledný krok vás potom
-prihlási. Ak zostanete na `http://`, prehliadač pokračuje s náhradným kľúčom
-a zabudne ho, keď ho zatvoríte.
+Ak sa dá, otvorte zariadenie cez `https://`: posledný krok vás potom prihlási.
+Ak zostanete na `http://`, prehliadač pokračuje s náhradným kľúčom a vymaže
+ho, keď prehliadač zatvoríte.
 
 ## Prihlásenie \{#signing-in}
 
@@ -50,8 +50,8 @@ prehliadač, ktorý z neho ešte drží náhradný kľúč.
 
 ## Čo funguje \{#what-works}
 
-- **Prehľad.** Pozdrav, či zariadenie odpovedá, cesta k nedávnym súborom,
-  repozitárom a úlohám a rýchla správa, ktorá otvorí LosOS Chat.
+- **Prehľad.** Pozdrav, či zariadenie odpovedá, odkazy na nedávne súbory,
+  repozitáre a úlohy a rýchla správa, ktorá otvorí LosOS Chat.
 - **Úložisko.** Koľko miesta je obsadeného a voľného a použitie rezervy,
   ktoré sa najprv opýta.
 - **Sieť.** Meno zariadenia, dostupnosť zvonka domácej siete a vaše vlastné
@@ -63,29 +63,29 @@ prehliadač, ktorý z neho ešte drží náhradný kľúč.
   zapnutým JavaScriptom.
 - **Téma, jazyk a bočný panel.** Svetlý, tmavý alebo podľa prehliadača a
   jazyk, vo vašej ponuke vpravo hore, a bočný panel zbalený na ikony.
-  Prehliadač si to pamätá.
+  Prehliadač si to uloží.
 
 Zmena, ktorú urobíte, sa ukáže v lište Použiť na spodku panela, ktorá zmeny
 počíta. **Použiť** zariadenie prestavia ako na obvyklých stránkach a stránka
 sa každých pár sekúnd sama načíta znova, kým prestavba neskončí, a potom
-povie, či vyšla. **Zahodiť** vráti panel späť.
+povie, či vyšla. **Zahodiť** zruší zmeny v paneli.
 
 Stránky, ktoré tu ešte nie sú, napríklad Obchod, Mesh či LosOS Cloud,
 povedia, že potrebujú JavaScript, a nič nemenia.
 
 ## Čo nefunguje \{#what-does-not-work}
 
-- Nástenka s widgetmi na Prehľade. Jej widgety žijú v prehliadači a
-  potrebujú skript.
-- Čokoľvek, čo sa mení pred očami, okrem prestavby. Načítajte stránku znova,
-  aby ste videli, čo sa zmenilo.
+- Nástenka s widgetmi na Prehľade. Jej widgety bežia v prehliadači a potrebujú
+  skript.
+- Čokoľvek, čo sa mení, kým je stránka otvorená, okrem prestavby. Načítajte
+  stránku znova, aby ste videli, čo sa zmenilo.
 
 ## Prečo stránka vyzerá rovnako \{#why-the-page-looks-the-same}
 
 Stránky bez JavaScriptu používajú štýly a texty obvyklých stránok. Ponuky,
 zbalenie bočného panela a dialóg, ktorý sa pýta pred použitím rezervy, sa
-otvárajú a zatvárajú len cez CSS. Oznámenia sa vysunú a samy odídu, tiež cez
-CSS, a ostanú stáť, ak váš systém žiada menej pohybu.
+otvárajú a zatvárajú len cez CSS. Oznámenia sa vysunú a samy zmiznú, tiež cez
+CSS, a zostanú na stránke, ak je váš systém nastavený na obmedzenie pohybu.
 
 ## Táto príručka \{#this-handbook}
 

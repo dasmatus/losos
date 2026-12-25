@@ -8,11 +8,12 @@ slug: /manual/pictures
 
 ![Nastavenia, Vzhľad: pozadia a váš vlastný obrázok.](@site/docs/img/settings-look-sk.png)
 
-Obrázky, ktoré vám iní ľudia pošlú v [Chate](chat) a [Pošte](mail), sú
-skryté, kým ich nestlačíte. Sami rozhodujete, ktorých odosielateľov to
-obíde, a môžete zapnúť upozornenie na nahotu, ktoré beží vo vašom vlastnom
-zariadení. Čísla kariet a dokladov sú v správach zakryté. Táto stránka
-popisuje aj to, čo robiť, keď vám niekto pošle niečo, čo treba nahlásiť.
+Obrázky, ktoré vám iní ľudia pošlú v [Chate](chat) a [Pošte](mail), sú skryté,
+kým ich nestlačíte. Sami rozhodujete, od ktorých odosielateľov sa obrázky
+zobrazia hneď, a môžete zapnúť upozornenie na nahotu, ktoré beží vo vašom
+vlastnom zariadení. Čísla kariet a dokladov sú v správach zakryté. Táto
+stránka popisuje aj to, čo robiť, keď vám niekto pošle niečo, čo treba
+nahlásiť.
 
 ## Skryté obrázky \{#hidden-pictures}
 
@@ -57,16 +58,17 @@ boxe.
 ## Upozornenie na nahotu \{#the-nudity-warning}
 
 **Upozorniť ma na nahotu** zapne malý klasifikátor obrázkov, ktorý beží vo
-vašom prehliadači. Skontroluje každý obrázok v Chate predtým, ako sa
-zobrazí. Ak si myslí, že obrázok môže zobrazovať nahotu, obrázok zostane
-silno rozmazaný a zobrazí ho až **Napriek tomu zobraziť**. Rovnaká kontrola
-prebehne pri obrázku, ktorý sa chystáte poslať, a najprv sa spýta, či ho
-chcete poslať aj tak.
+vašom prehliadači. Skontroluje každý obrázok v Chate predtým, ako sa zobrazí.
+Ak obrázok vyhodnotí ako možnú nahotu, obrázok zostane silno rozmazaný a
+zobrazí ho až **Napriek tomu zobraziť**. Rovnaká kontrola prebehne pri
+obrázku, ktorý sa chystáte poslať, a najprv sa spýta, či ho chcete poslať aj
+tak.
 
 Kontrola beží vo vašom zariadení. Obrázok ani výsledok sa nikdy nedostanú na
-box ani k nikomu inému, nech sa rozhodnete akokoľvek. Klasifikátor sa môže
-mýliť oboma smermi, berte ho ako upozornenie, nie ako filter. Obrázky v
-správach Pošty sa nekontrolujú. Zostávajú skryté, kým ich nezobrazíte.
+box ani k nikomu inému, nech sa rozhodnete akokoľvek. Klasifikátor môže
+upozorniť na obrázok bez nahoty aj prehliadnuť obrázok s nahotou, berte ho ako
+upozornenie, nie ako filter. Obrázky v správach Pošty sa nekontrolujú.
+Zostávajú skryté, kým ich nezobrazíte.
 
 ## Čísla kariet a dokladov \{#card-and-id-numbers}
 
@@ -96,8 +98,8 @@ nikdy jej text ani obrázky, a môžu ju skryť alebo odosielateľa zastaviť.
 
 ![Dialóg Nahlásiť túto správu: sivý rámček o tom, ako osloviť políciu alebo linku pomoci pri sexuálnom obrázku dieťaťa, pod ním časť Povedať moderátorom tohto boxu so zoznamom dôvodov a voliteľnou poznámkou, dole tlačidlá Zavrieť a Poslať moderátorom.](@site/docs/img/chat-report-message-sk.png)
 
-LosOS nikdy nič nenahlasuje sám. Nič na boxe sa nepozerá do vašich správ
-ani obrázkov.
+LosOS nikdy nič nenahlasuje sám. Nič na boxe nečíta vaše správy ani
+nekontroluje vaše obrázky.
 
 ## Ak vám niekto pošle sexuálny obrázok dieťaťa \{#if-you-are-sent-a-sexual-picture-of-a-child}
 

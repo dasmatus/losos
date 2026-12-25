@@ -16,14 +16,14 @@ half and half between the owner of the hosting box and LosOS. The
 machines run as Docker Swarm services, each with its disk on the box that
 hosts it; the edge's registrar sells the replicas and creates the machines.
 
-![The Mesh pane on a box with no edge; Machines sits under Mesh.](../img/mesh-none.png)
+![The Mesh pane on a box with no edge; Machines is under Mesh.](../img/mesh-none.png)
 
 ## Who can use it
 
 The box offers machines, to rent or to host, only while it shares its disk
-with the mesh. A box that does not share sees one greyed sentence and a link
-to the Market pane, where the disk-sharing switch lives. Turn sharing on
-there, apply the change, and the Machines page offers the form.
+with the mesh. On a box that does not share, the page shows one greyed
+sentence and a link to the Market pane, where the disk-sharing switch is. Turn
+sharing on there, apply the change, and the Machines page offers the form.
 
 ## Renting
 

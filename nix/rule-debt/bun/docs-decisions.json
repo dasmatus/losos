@@ -1,0 +1,8 @@
+{
+  "docs/decisions/0001-not-a-cargo-workspace.md": {
+    "em-dash": 3
+  },
+  "docs/decisions/0002-sheets-data-model.md": {
+    "em-dash": 2
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "backend/plugins/problems/src/model.rs": {
+    "open-field": 19
+  },
+  "backend/plugins/problems/src/preview.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "backend/plugins/problems/src/private_names.rs": {
+    "open-field": 1
+  },
+  "backend/plugins/problems/src/stall.rs": {
+    "open-field": 2
+  }
+}
