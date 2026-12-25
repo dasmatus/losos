@@ -299,7 +299,7 @@ pub trait Losos {
     // `crate::pins`: what the picker offers. The pins themselves are the
     // pins plugin's.
     /// One request to LosOS Cloud over its socket
-    /// ([`crate::pins::request_bytes`]): its status and body. `Err` when it
+    /// ([`crate::pins::CloudRequest::bytes`]): its status and body. `Err` when it
     /// could not be asked at all.
     /// # Errors
     /// When LosOS Cloud's socket cannot be reached.

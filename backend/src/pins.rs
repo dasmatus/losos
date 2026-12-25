@@ -16,66 +16,22 @@
 //!   (`modules/cloud.nix`): root can open the socket, and nothing else but
 //!   nginx can.
 //!
-//! Everything here is pure: the request bytes, the `WebDAV` answer, the
-//! chunked body. The socket is [`crate::losos::Losos::cloud_request`].
+//! The request bytes and the reading of the answers are `documents-core`'s,
+//! without std. The socket is [`crate::losos::Losos::cloud_request`].
 
 use crate::losos::Losos;
-use serde::Serialize;
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
-/// Most entries one folder listing returns; the rest are left out and the
-/// answer says so.
-pub const MAX_ENTRIES: usize = 500;
-/// Most repositories one listing returns (one page).
-pub const MAX_REPOS: usize = 50;
-/// Most results one search of LosOS Cloud returns.
-pub const MAX_HITS: usize = 50;
-/// Longest search text, in characters.
-pub const MAX_QUERY_CHARS: usize = 100;
-/// The client name lososd gives LosOS Cloud.
-pub const KEY_CLIENT: &str = "LosOS admin page";
-
-/// A request the owner can fix by sending a different one; the HTTP layer
-/// answers it as a 400 carrying the sentence.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct Invalid(pub String);
-
-fn invalid<T>(message: impl Into<String>) -> anyhow::Result<T> {
-    Err(anyhow::Error::new(Invalid(message.into())))
-}
-
-/// A path inside LosOS Cloud: from the top (`/`), no empty, `.` or `..`
-/// part, nothing that is not printable.
-pub(crate) fn validate_path(path: &str) -> anyhow::Result<()> {
-    if losos_names::cloud_path(path) {
-        Ok(())
-    } else {
-        invalid("That is not a folder in LosOS Cloud.")
-    }
-}
-
-// ── LosOS Repos: the owner's repositories ───────────────────────────────────
-
-/// Search text: printable, at most [`MAX_QUERY_CHARS`]. `None` for none.
-pub(crate) fn validate_query(query: Option<&str>) -> anyhow::Result<Option<String>> {
-    let Some(query) = query.map(str::trim).filter(|q| !q.is_empty()) else {
-        return Ok(None);
-    };
-    if query.chars().count() > MAX_QUERY_CHARS || query.chars().any(char::is_control) {
-        return invalid(format!(
-            "Search for {MAX_QUERY_CHARS} characters at most, on one line."
-        ));
-    }
-    Ok(Some(query.to_string()))
-}
+pub use losos_documents_core::pins::{
+    Asked, CardAnswer, Client, CloudAnswer, CloudRequest, CloudWrite, DavPath, Entry, Invalid,
+    PinLimit, RepoRows,
+};
 
 /// `GET /api/repos/repos[?q=...]`: every repository, or those whose name or
 /// description holds the text.
 pub(crate) fn cmd_git_repos<L: Losos>(l: &mut L, query: Option<&str>) -> anyhow::Result<Value> {
     use crate::config_repo::{Answer, GitOp, NotUp};
-    let query = validate_query(query)?;
+    let query = Asked::query(query)?;
     let unavailable =
         |reason: &str| Ok(json!({ "available": false, "reason": reason, "repos": [] }));
     let Some(repo) = l.config_repo() else {
@@ -94,15 +50,7 @@ pub(crate) fn cmd_git_repos<L: Losos>(l: &mut L, query: Option<&str>) -> anyhow:
     };
     match Answer::read(status, &body) {
         Answer::Ok(doc) => {
-            let mut repos = parse_repos(&doc);
-            if let Some(q) = &query {
-                let q = q.to_lowercase();
-                repos.retain(|r| {
-                    ["name", "description"]
-                        .iter()
-                        .any(|k| r[k].as_str().is_some_and(|v| v.to_lowercase().contains(&q)))
-                });
-            }
+            let repos = RepoRows::read(&doc, query.as_deref());
             Ok(json!({ "available": true, "repos": repos }))
         }
         // No account yet: the reconciler makes it within a minute of LosOS
@@ -110,424 +58,6 @@ pub(crate) fn cmd_git_repos<L: Losos>(l: &mut L, query: Option<&str>) -> anyhow:
         Answer::Missing => unavailable("notUp"),
         other => anyhow::bail!("LosOS Repos refused the repository list: {other:?}"),
     }
-}
-
-/// The rows of a LosOS Repos repository list, sorted by name.
-pub fn parse_repos(doc: &Value) -> Vec<Value> {
-    let mut rows: Vec<Value> = doc
-        .as_array()
-        .map_or_default(Vec::as_slice)
-        .iter()
-        .filter_map(|r| {
-            let name = r.get("name")?.as_str()?;
-            let owner = r.get("owner")?.get("login")?.as_str()?;
-            if !losos_names::repo_part(owner) || !losos_names::repo_part(name) {
-                return None;
-            }
-            Some(json!({
-                "owner": owner,
-                "name": name,
-                "private": r.get("private").and_then(Value::as_bool).unwrap_or(false),
-                "description": r.get("description").and_then(Value::as_str).unwrap_or(""),
-            }))
-        })
-        .take(MAX_REPOS)
-        .collect();
-    rows.sort_by_key(|r| r["name"].as_str().unwrap_or("").to_lowercase());
-    rows
-}
-
-// ── LosOS Cloud: a folder ─────────────────────────────────────────────────
-
-/// One request to LosOS Cloud, as the person it names.
-#[derive(Debug)]
-pub enum CloudRequest<'a> {
-    /// A new app password for `user`'s computer named `device`.
-    MintKey { user: &'a str, device: &'a str },
-    /// One folder, one level deep.
-    List { user: &'a str, path: &'a str },
-    /// Files and folders anywhere whose name holds `query`.
-    Search { user: &'a str, query: &'a str },
-    /// Sign `user` in once, so LosOS Cloud makes their account if it has
-    /// none yet (`crate::cloud_share`).
-    Arrive {
-        user: &'a str,
-        display_name: &'a str,
-    },
-    /// `user`'s address books, one level under their `CardDAV` home.
-    AddressBooks { user: &'a str },
-    /// Every card in the address book at `href`, with its vCard, for the
-    /// keys LosOS Mail looks for (`crate::mail_pgp::vcard_keys`).
-    Cards { user: &'a str, href: &'a str },
-    /// `user`'s contacts that match `query`, for a people picker
-    /// (`crate::contacts`): `want` is `any`, `email`, `matrix` or `mesh`.
-    ContactMatches {
-        user: &'a str,
-        query: &'a str,
-        want: &'a str,
-    },
-    /// A folder or a new file written into a person's files
-    /// (`crate::store::templates::install`).
-    Write(crate::store::templates::install::DavWrite<'a>),
-}
-
-const BOOKS_BODY: &str = concat!(
-    r#"<?xml version="1.0"?>"#,
-    r#"<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"#,
-);
-
-const CARDS_BODY: &str = concat!(
-    r#"<?xml version="1.0"?>"#,
-    r#"<card:addressbook-query xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">"#,
-    "<d:prop><card:address-data/></d:prop>",
-    "</card:addressbook-query>",
-);
-
-const PROPFIND_BODY: &str = concat!(
-    r#"<?xml version="1.0"?>"#,
-    r#"<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">"#,
-    "<d:prop><d:resourcetype/><oc:fileid/><oc:size/></d:prop>",
-    "</d:propfind>",
-);
-
-/// The bytes of one request. HTTP/1.1 with `Connection: close`, so the
-/// answer ends where the socket does. Every request names its person in
-/// the sign-in header (`modules/app-sign-in.nix`), with anything that could
-/// end the line removed.
-pub(crate) fn request_bytes(request: &CloudRequest<'_>) -> Vec<u8> {
-    let clean = |v: &str| v.chars().filter(|c| !c.is_control()).collect::<String>();
-    let person = |user: &str| format!("X-Losos-Cloud-User: {}\r\n", clean(user));
-    let mut out = String::new();
-    match request {
-        CloudRequest::MintKey { user, device } => {
-            out.push_str("GET /ocs/v2.php/core/getapppassword HTTP/1.1\r\n");
-            out.push_str("Host: localhost\r\n");
-            out.push_str(&person(user));
-            out.push_str("OCS-APIRequest: true\r\n");
-            out.push_str("Accept: application/json\r\n");
-            // LosOS Cloud names the app password after the client.
-            let _ = write!(out, "User-Agent: {}\r\n", clean(device));
-            out.push_str("Connection: close\r\n\r\n");
-        }
-        CloudRequest::List { user, path } => {
-            let _ = write!(out, "PROPFIND {} HTTP/1.1\r\n", dav_path(user, path));
-            out.push_str("Host: localhost\r\n");
-            out.push_str(&person(user));
-            out.push_str("Depth: 1\r\n");
-            out.push_str("Content-Type: application/xml; charset=utf-8\r\n");
-            let _ = write!(out, "Content-Length: {}\r\n", PROPFIND_BODY.len());
-            let _ = write!(out, "User-Agent: {KEY_CLIENT}\r\n");
-            out.push_str("Connection: close\r\n\r\n");
-            out.push_str(PROPFIND_BODY);
-        }
-        CloudRequest::Search { user, query } => {
-            let body = search_body(user, query);
-            out.push_str("SEARCH /remote.php/dav/ HTTP/1.1\r\n");
-            out.push_str("Host: localhost\r\n");
-            out.push_str(&person(user));
-            out.push_str("Content-Type: text/xml; charset=utf-8\r\n");
-            let _ = write!(out, "Content-Length: {}\r\n", body.len());
-            let _ = write!(out, "User-Agent: {KEY_CLIENT}\r\n");
-            out.push_str("Connection: close\r\n\r\n");
-            out.push_str(&body);
-        }
-        CloudRequest::AddressBooks { user } => {
-            let _ = write!(
-                out,
-                "PROPFIND /remote.php/dav/addressbooks/users/{}/ HTTP/1.1\r\n",
-                encode_part(user)
-            );
-            out.push_str("Host: localhost\r\n");
-            out.push_str(&person(user));
-            out.push_str("Depth: 1\r\n");
-            out.push_str("Content-Type: application/xml; charset=utf-8\r\n");
-            let _ = write!(out, "Content-Length: {}\r\n", BOOKS_BODY.len());
-            let _ = write!(out, "User-Agent: {KEY_CLIENT}\r\n");
-            out.push_str("Connection: close\r\n\r\n");
-            out.push_str(BOOKS_BODY);
-        }
-        CloudRequest::Cards { user, href } => {
-            let _ = write!(out, "REPORT {} HTTP/1.1\r\n", clean(href));
-            out.push_str("Host: localhost\r\n");
-            out.push_str(&person(user));
-            out.push_str("Depth: 1\r\n");
-            out.push_str("Content-Type: application/xml; charset=utf-8\r\n");
-            let _ = write!(out, "Content-Length: {}\r\n", CARDS_BODY.len());
-            let _ = write!(out, "User-Agent: {KEY_CLIENT}\r\n");
-            out.push_str("Connection: close\r\n\r\n");
-            out.push_str(CARDS_BODY);
-        }
-        CloudRequest::Arrive { user, display_name } => {
-            out.push_str("GET /ocs/v2.php/cloud/user HTTP/1.1\r\n");
-            out.push_str("Host: localhost\r\n");
-            out.push_str(&person(user));
-            let _ = write!(out, "X-Losos-Cloud-Name: {}\r\n", clean(display_name));
-            out.push_str("OCS-APIRequest: true\r\n");
-            let _ = write!(out, "User-Agent: {KEY_CLIENT}\r\n");
-            out.push_str("Connection: close\r\n\r\n");
-        }
-        CloudRequest::ContactMatches { user, query, want } => {
-            let q = url::form_urlencoded::Serializer::new(String::new())
-                .append_pair("q", query)
-                .append_pair("want", want)
-                .finish();
-            let _ = write!(out, "GET /cloud/api/contacts/suggest?{q} HTTP/1.1\r\n");
-            out.push_str("Host: localhost\r\n");
-            out.push_str(&person(user));
-            out.push_str("Accept: application/json\r\n");
-            let _ = write!(out, "User-Agent: {KEY_CLIENT}\r\n");
-            out.push_str("Connection: close\r\n\r\n");
-        }
-        CloudRequest::Write(write) => out.push_str(&write.request()),
-    }
-    out.into_bytes()
-}
-
-/// The text of every `<{tag}>` element in a multistatus LosOS Cloud wrote,
-/// entities undone. LosOS Cloud's own answer, with its own prefixes
-/// (`losos_cloud_core::xml`), so a scan is enough.
-fn dav_texts(xml: &str, tag: &str) -> Vec<String> {
-    let open = format!("<{tag}>");
-    let close = format!("</{tag}>");
-    let mut out = Vec::new();
-    let mut rest = xml;
-    while let Some(at) = rest.find(&open) {
-        let after = &rest[at + open.len()..];
-        let Some(end) = after.find(&close) else { break };
-        out.push(
-            after[..end]
-                .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&quot;", "\"")
-                .replace("&apos;", "'")
-                .replace("&#13;", "\r")
-                .replace("&#xD;", "\r")
-                .replace("&amp;", "&"),
-        );
-        rest = &after[end + close.len()..];
-    }
-    out
-}
-
-/// The address books in a PROPFIND answer for `user`'s `CardDAV` home: every
-/// `href` under it, not the home itself.
-pub(crate) fn parse_address_books(xml: &str, user: &str) -> Vec<String> {
-    let home = format!("/remote.php/dav/addressbooks/users/{}/", encode_part(user));
-    xml.split("<d:response>")
-        .filter(|r| r.contains("addressbook"))
-        .flat_map(|r| dav_texts(r, "d:href"))
-        .filter(|h| h.starts_with(&home) && h.len() > home.len() && !h.contains(".."))
-        .collect()
-}
-
-/// The vCards in an addressbook-query answer.
-pub(crate) fn parse_cards(xml: &str) -> Vec<String> {
-    dav_texts(xml, "card:address-data")
-}
-
-/// A `WebDAV` SEARCH (RFC 5323, as LosOS Cloud speaks it) for names that
-/// hold `query`, anywhere under the owner's files. `%` is the wildcard, so
-/// one typed in the text is dropped rather than matched as one.
-fn search_body(user: &str, query: &str) -> String {
-    let literal = xml_escape(&query.replace('%', ""));
-    let scope = xml_escape(&format!("/files/{user}"));
-    format!(
-        concat!(
-            r#"<?xml version="1.0" encoding="UTF-8"?>"#,
-            r#"<d:searchrequest xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">"#,
-            "<d:basicsearch>",
-            "<d:select><d:prop><d:resourcetype/><oc:fileid/><oc:size/></d:prop></d:select>",
-            "<d:from><d:scope><d:href>{scope}</d:href><d:depth>infinity</d:depth></d:scope></d:from>",
-            "<d:where><d:like><d:prop><d:displayname/></d:prop><d:literal>%{literal}%</d:literal></d:like></d:where>",
-            "<d:orderby/>",
-            "<d:limit><d:nresults>{limit}</d:nresults></d:limit>",
-            "</d:basicsearch>",
-            "</d:searchrequest>",
-        ),
-        scope = scope,
-        literal = literal,
-        limit = MAX_HITS,
-    )
-}
-
-fn xml_escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&apos;")
-}
-
-/// `/remote.php/dav/files/<user>/<path>`, each part percent-encoded.
-pub(crate) fn dav_path(user: &str, path: &str) -> String {
-    let mut out = format!("/remote.php/dav/files/{}", encode_part(user));
-    for part in path.split('/').filter(|p| !p.is_empty()) {
-        out.push('/');
-        out.push_str(&encode_part(part));
-    }
-    out.push('/');
-    out
-}
-
-fn encode_part(part: &str) -> String {
-    let mut out = String::new();
-    for b in part.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-            out.push(b as char);
-        } else {
-            let _ = write!(out, "%{b:02X}");
-        }
-    }
-    out
-}
-
-fn decode_percent(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
-            if let Some(b) = hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                out.push(b);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
-fn decode_entities(text: &str) -> String {
-    text.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
-}
-
-/// Split an HTTP/1.x response into its status and its body, undoing
-/// `Transfer-Encoding: chunked` when the server used it.
-pub(crate) fn split_response(raw: &[u8]) -> Option<(u16, Vec<u8>)> {
-    let status = crate::signin::status_code(raw)?;
-    let end = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
-    let head = String::from_utf8_lossy(&raw[..end]).to_ascii_lowercase();
-    let body = &raw[end + 4..];
-    let chunked = head
-        .lines()
-        .any(|l| l.starts_with("transfer-encoding:") && l.contains("chunked"));
-    Some((
-        status,
-        if chunked {
-            dechunk(body)?
-        } else {
-            body.to_vec()
-        },
-    ))
-}
-
-fn dechunk(mut body: &[u8]) -> Option<Vec<u8>> {
-    let mut out = Vec::new();
-    loop {
-        let line_end = body.windows(2).position(|w| w == b"\r\n")?;
-        let size_text = std::str::from_utf8(&body[..line_end]).ok()?;
-        let size = usize::from_str_radix(size_text.split(';').next()?.trim(), 16).ok()?;
-        body = &body[line_end + 2..];
-        if size == 0 {
-            return Some(out);
-        }
-        out.extend_from_slice(body.get(..size)?);
-        body = body.get(size + 2..)?;
-    }
-}
-
-/// One row of a folder.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Entry {
-    pub name: String,
-    /// From the top of LosOS Cloud, `/Documents/plan.pdf`.
-    pub path: String,
-    pub id: u64,
-    pub folder: bool,
-    pub size: Option<u64>,
-}
-
-/// The inner text of every element named `local` (any namespace prefix).
-fn elements<'a>(xml: &'a str, local: &str) -> Vec<&'a str> {
-    let mut out = Vec::new();
-    let mut rest = xml;
-    while let Some(start) = rest.find('<') {
-        rest = &rest[start + 1..];
-        let Some(close) = rest.find('>') else { break };
-        let tag = &rest[..close];
-        let name = tag
-            .split(|c: char| c.is_whitespace() || c == '/')
-            .next()
-            .unwrap_or("");
-        let bare = name.rsplit(':').next().unwrap_or("");
-        if tag.starts_with('/') || bare != local {
-            continue;
-        }
-        let after = &rest[close + 1..];
-        if tag.ends_with('/') {
-            out.push("");
-            rest = after;
-            continue;
-        }
-        let end_tag = format!("</{name}>");
-        let Some(end) = after.find(&end_tag) else {
-            break;
-        };
-        out.push(&after[..end]);
-        rest = &after[end + end_tag.len()..];
-    }
-    out
-}
-
-/// Read a `WebDAV` multistatus for the folder at `path`: every entry but the
-/// folder itself, folders first, then by name.
-pub(crate) fn parse_multistatus(xml: &str, user: &str, path: &str) -> Vec<Entry> {
-    let marker = format!("/remote.php/dav/files/{user}/");
-    let own = path.trim_matches('/');
-    let mut rows: Vec<Entry> = elements(xml, "response")
-        .into_iter()
-        .filter_map(|response| {
-            let href = decode_percent(&decode_entities(elements(response, "href").first()?.trim()));
-            let at = href.find(&marker)?;
-            let inner = href[at + marker.len()..].trim_matches('/').to_string();
-            if inner == own {
-                return None;
-            }
-            let id = elements(response, "fileid")
-                .into_iter()
-                .find_map(|v| v.trim().parse::<u64>().ok())?;
-            let folder = elements(response, "resourcetype")
-                .first()
-                .is_some_and(|t| !elements(t, "collection").is_empty());
-            let size = elements(response, "size")
-                .into_iter()
-                .find_map(|v| v.trim().parse::<u64>().ok());
-            let name = inner.rsplit('/').next().unwrap_or(&inner).to_string();
-            if name.is_empty() {
-                return None;
-            }
-            Some(Entry {
-                name,
-                path: format!("/{inner}"),
-                id,
-                folder,
-                size,
-            })
-        })
-        .collect();
-    rows.sort_by(|a, b| {
-        b.folder
-            .cmp(&a.folder)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-    });
-    rows
 }
 
 /// `GET /api/cloud/files?path=/...`: one folder. With `q=...` instead, the
@@ -538,9 +68,9 @@ pub(crate) fn cmd_cloud_files<L: Losos>(
     path: &str,
     query: Option<&str>,
 ) -> anyhow::Result<Value> {
-    let query = validate_query(query)?;
+    let query = Asked::query(query)?;
     let path = if query.is_some() { "/" } else { path };
-    validate_path(path)?;
+    Asked::path(path)?;
     let unavailable = |reason: &str| {
         Ok(json!({
             "available": false,
@@ -565,9 +95,9 @@ pub(crate) fn cmd_cloud_files<L: Losos>(
     match status {
         207 => {
             let text = String::from_utf8_lossy(&body);
-            let mut entries = parse_multistatus(&text, user, path);
-            let more = entries.len() > MAX_ENTRIES;
-            entries.truncate(MAX_ENTRIES);
+            let mut entries = Entry::read(&text, user, path);
+            let more = entries.len() > PinLimit::Entries.size();
+            entries.truncate(PinLimit::Entries.size());
             Ok(json!({
                 "available": true,
                 "path": path,
@@ -576,7 +106,7 @@ pub(crate) fn cmd_cloud_files<L: Losos>(
                 "more": more,
             }))
         }
-        404 => invalid("That folder is not in LosOS Cloud any more."),
+        404 => Err(Invalid("That folder is not in LosOS Cloud any more.".to_string()).into()),
         _ => unavailable("notUp"),
     }
 }
