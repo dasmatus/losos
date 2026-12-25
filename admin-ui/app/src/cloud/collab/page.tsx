@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { getProfile, type Profile } from "@/lib/api";
+import { fileAssist } from "@/lib/code-help/blocks";
 import { getLocale, type MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { CloudError, isAbort } from "../api";
@@ -219,13 +220,12 @@ export function EditPage() {
         key={`${file}:${share ?? ""}`}
         file={file}
         {...(share !== undefined ? { share } : {})}
-        me={me}
-        readOnly={readOnly}
+        me={me} readOnly={readOnly}
         label={t("collab.label", { name: meta.name })}
         placeholderText={t("collab.placeholder")}
         onConnection={setConnection}
-        onPresence={setPeople}
-        onEdited={setEdited}
+        onPresence={setPeople} onEdited={setEdited}
+        extensions={fileAssist(meta.name)}
       />
 
       <p className="min-h-5 text-[12.5px] text-muted" data-edited>

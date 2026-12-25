@@ -1,10 +1,12 @@
-import { autocompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import type { Extension } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
-import { NOTE_EXT, baseName, noteName } from "@/notes/links";
+import { EditorView, ViewPlugin } from "@codemirror/view";
+import { suggestions } from "@/components/editor/suggestions";
+import { linkWords, type Known, type Spot } from "@/lib/code-help/links";
+import { NOTE_EXT, noteName } from "@/notes/links";
 import type { Vault } from "@/notes/vault";
+import { cloudSource } from "./api";
 
-/* What Notes adds to the editor: `[[` offers the vault's notes and files,
+/* What Notes adds to the editor: links and tags offer what the vault has,
  * and every change is reported so the page can draw the note beside the
  * text. The vault is read through a getter, since the editor starts once
  * and the vault keeps changing. */
@@ -17,36 +19,30 @@ export function linkName(vault: Vault, path: string): string {
   return same.length > 1 ? path.replace(NOTE_EXT, "") : name;
 }
 
-function notesFor(vault: Vault): Completion[] {
-  const out: Completion[] = [];
-  for (const n of vault.notes) {
-    const name = linkName(vault, n.path);
-    out.push({ label: name, detail: n.path.includes("/") ? n.path.slice(0, n.path.lastIndexOf("/")) : "", type: "text" });
-    for (const alias of n.aliases) out.push({ label: alias, apply: `${name}|${alias}`, detail: name, type: "keyword" });
-  }
-  for (const f of vault.index.files) out.push({ label: baseName(f.path), detail: f.mime, type: "constant" });
-  return out;
+/** What the links and tags of a note can name. */
+export function noteWords(vault: () => Vault | null, note: string): Extension {
+  const heading = async (v: Vault, target: string): Promise<Known> => {
+    const from = v.notes.find((n) => note.endsWith(`/${n.path}`))?.path;
+    const found = v.find(target, from);
+    if (found === null) return {};
+    return { target: await cloudSource(v.index.root).text(found.path) };
+  };
+  const known = (spot: Spot): Known | Promise<Known> => {
+    const v = vault();
+    if (v === null) return {};
+    if (spot.tag !== undefined) return { tags: v.tagCounts().map((one) => one.tag) };
+    if (spot.heading === undefined) return { pages: v.notes, files: v.index.files.map((file) => file.path) };
+    return spot.heading === "" ? {} : heading(v, spot.heading).catch(() => ({}));
+  };
+  return suggestions([linkWords({ known })]);
 }
 
-export function wikilinkCompletion(vault: () => Vault | null): Extension {
-  const source = (context: CompletionContext): CompletionResult | null => {
-    const v = vault();
-    if (v === null) return null;
-    const before = context.matchBefore(/!?\[\[[^\]\n]*$/);
-    if (before === null) return null;
-    const open = before.text.indexOf("[[") + 2;
-    const inner = before.text.slice(open);
-    // Past the name: a heading or an alias is the writer's own.
-    if (inner.includes("|") || inner.includes("#")) return null;
-    const after = context.state.sliceDoc(context.pos, context.pos + 2);
-    const close = after === "]]" ? "" : "]]";
-    return {
-      from: before.from + open,
-      options: notesFor(v).map((c) => ({ ...c, apply: `${typeof c.apply === "string" ? c.apply : c.label}${close}` })),
-      validFor: /^[^\]|#\n]*$/,
-    };
-  };
-  return autocompletion({ override: [source], icons: false });
+/** Hands over the editor once it stands, and null when it goes. */
+export function onView(set: (view: EditorView | null) => void): Extension {
+  return ViewPlugin.define((view) => {
+    set(view);
+    return { destroy: () => set(null) };
+  });
 }
 
 /** Calls `onText` with the whole text after each change. */

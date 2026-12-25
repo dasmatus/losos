@@ -3,7 +3,7 @@
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use core::ops::Range;
 
-use losos_editor_core::{Call, Language, Offers, Sort};
+use losos_editor_core::{Call, Language, Offer, Offers, Sort};
 use serde_json::{json, Value};
 
 use crate::host::Host;
@@ -54,13 +54,18 @@ impl Document {
     }
 
     /// Whether a list is wanted that the editor asked for by itself, after
-    /// `trigger`: a space also stands between any two words, and a dash
-    /// between two numbers.
+    /// `trigger`: a space also stands between any two words, a dash between
+    /// two numbers, and a bracket or a `#` in most code.
     fn wanted(offers: &Offers, trigger: Option<&str>) -> bool {
         let only = |sort| offers.offers().iter().all(|offer| offer.sort() == sort);
+        let linked = [Sort::Page, Sort::Heading, Sort::Tag, Sort::File];
         match trigger {
             Some(" ") => only(Sort::Property),
             Some("-") => only(Sort::Colour),
+            Some("[" | "#") => {
+                let mut sorts = offers.offers().iter().map(Offer::sort);
+                sorts.all(|sort| linked.contains(&sort))
+            }
             _ => true,
         }
     }

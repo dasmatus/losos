@@ -1,6 +1,7 @@
 # Autocomplete, hover, call help and warnings for what people write on a
 # LosOS box: widgets (HTML, CSS, JavaScript), mini-apps (JSX) and pages
-# (MDX). `losos lsp` links it and the admin pages run it as WebAssembly
+# (MDX), for the links and tags of notes and wiki pages, and for the code
+# blocks of a Markdown file. `losos lsp` links it and the admin pages run it as WebAssembly
 # (feature `web`), so both say the same. What the box gives a script is
 # written in `api/*.json`. `wasm-bindgen` is pinned exactly, as in
 # admin-ui/lab/core.
@@ -21,6 +22,7 @@ crate-type = ["cdylib", "rlib"]
 web = ["dep:wasm-bindgen"]
 
 [dependencies]
+losos-cloud-core = { path = "../cloud-core" }
 losos-editor-core = { path = "../editor-core" }
 losos-fields = { path = "../fields" }
 losos-mdx = { workspace = true }
