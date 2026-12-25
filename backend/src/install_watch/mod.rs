@@ -9,6 +9,7 @@ pub use losos_installer_core::watch::measure;
 
 use crate::install_screen::Step;
 use log_tail::LogTailer;
+use losos_installer_core::watch::Address;
 use server::ServerHandle;
 use state::WatchState;
 use std::path::PathBuf;
@@ -77,19 +78,15 @@ impl Watch {
     }
 
     fn watch_port() -> Option<u16> {
-        if let Ok(value) = std::env::var("LOSOS_INSTALL_WATCH_PORT") {
-            return value.parse().ok();
-        }
-        std::env::var_os("LOSOS_INSTALLER_ISO").map(|_| 80)
+        let asked = std::env::var("LOSOS_INSTALL_WATCH_PORT").ok();
+        let on_medium = std::env::var_os("LOSOS_INSTALLER_ISO").is_some();
+        Address::port(asked.as_deref(), on_medium)
     }
 
     /// Start the watcher when the environment asks for it.
     #[must_use]
     pub fn start_from_env(host_name: &str) -> Option<ActiveWatch> {
         let port = Self::watch_port()?;
-        if port == 0 {
-            return None;
-        }
         let ui_dir = std::env::var_os("LOSOS_INSTALL_UI_DIR").map(PathBuf::from);
         let urls = net::Net::browser_urls_for(host_name, port);
         let state = Arc::new(WatchState::new(host_name.to_owned(), urls.clone()));

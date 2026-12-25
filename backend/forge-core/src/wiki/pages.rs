@@ -9,12 +9,35 @@ use alloc::vec::Vec;
 /// One page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Page {
-    pub name: String,
+    name: String,
     /// Its file in the wiki's repository.
-    pub path: String,
+    path: String,
     /// The file's blob.
-    pub oid: String,
-    pub size: i64,
+    oid: String,
+    size: i64,
+}
+
+impl Page {
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    #[must_use]
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// The file's blob.
+    #[must_use]
+    pub fn oid(&self) -> &str {
+        &self.oid
+    }
+
+    #[must_use]
+    pub fn size(&self) -> i64 {
+        self.size
+    }
 }
 
 /// What is drawn around every page, as on GitHub.

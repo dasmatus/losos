@@ -7,15 +7,20 @@ use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct NewToken {
-    pub name: String,
-    pub scopes: Vec<String>,
+    name: String,
+    scopes: Vec<String>,
     /// Replace a token of the same name instead of refusing (a computer set
     /// up a second time).
     #[serde(default)]
-    pub replace: bool,
+    replace: bool,
 }
 
 impl NewToken {
+    #[must_use]
+    pub fn replace(&self) -> bool {
+        self.replace
+    }
+
     /// The name and the scopes it is kept with.
     ///
     /// # Errors

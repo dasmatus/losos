@@ -2,20 +2,21 @@
 //! memory or processor use that spiked while it ran.
 //!
 //! What a report says and how it is sent are `losos-report`'s, the crate
-//! the box's problems plugin uses too (`backend/plugins/report`). This is
-//! the medium's side: the step the install is on, the tools' output kept
-//! in `/run`, a watcher that samples `/proc` once a second, and GitHub
+//! the box's problems plugin uses too (`backend/plugins/report`). What a
+//! spike is and the texts around a report are `losos-installer-core`'s
+//! (`spikes`, `report`). This is the medium's I/O: the tools' output kept
+//! in `/run`, a watcher that reads `/proc` once a second, and GitHub
 //! reached with curl. Nothing leaves the machine until the person installing
 //! has read the report on screen 7 and pressed a key to send it.
 
-use losos_installer_core::output::{CurlConfig, ProcStat, Terminal};
+use losos_installer_core::report::{GitHubCall, Medium, Page, Place, Stop, ToolOutput};
+use losos_installer_core::spikes::{self, Limits, Meter, Sampler, Seen, Stretch};
 use losos_report::install::{self, Process, Resource, Spike};
 use losos_report::{
     Call, Failure, FormFields, Known, Meminfo, Progress, Report, System, SystemFiles, Target,
     Transport,
 };
 use serde_json::Value;
-use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -23,30 +24,26 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// What a failed command's message ends with on the panel.
-pub const TTY2_HINT: &str = "see tty2 for the live command log";
-
 /// The tools' output, kept for a report (`LOSOS_INSTALL_LOG`).
 pub const DEFAULT_LOG: &str = "/run/losos-install/output.log";
 /// The report written for the person to read (`LOSOS_INSTALL_REPORT`).
 pub const DEFAULT_REPORT: &str = "/run/losos-install/report.md";
-/// How many lines of output a report carries.
-pub const LOG_LINES: usize = 300;
-/// The public handbook, for a failure it explains.
-pub const HANDBOOK: &str = "https://losos.dasmat.us/";
 
-/// Where the install is: the step's title, which it is from 1, and how
-/// many there are. The watcher and a failure read it.
-static STEP: Mutex<(String, usize, usize)> = Mutex::new((String::new(), 0, 0));
+/// Where the install is. The watcher and a failure read it.
+static STEP: Mutex<Place> = Mutex::new(Place::before_the_first_step());
 
 /// The install moved on to step `n` of `total`.
 pub fn note_step(title: &str, n: usize, total: usize) {
     if let Ok(mut s) = STEP.lock() {
-        *s = (title.to_owned(), n, total);
+        *s = Place {
+            title: title.to_owned(),
+            number: n,
+            total,
+        };
     }
 }
 
-fn current_step() -> (String, usize, usize) {
+fn current_step() -> Place {
     STEP.lock().map_or_default(|s| s.clone())
 }
 
@@ -78,145 +75,44 @@ pub fn keep_line(line: &str) {
     }
 }
 
-/// The last [`LOG_LINES`] lines of the kept output.
+/// The end of the kept output, as a report carries it.
 #[must_use]
 pub fn read_log() -> Vec<String> {
-    let raw = std::fs::read(log_path()).unwrap_or_default();
-    let lines = Terminal::lines(&String::from_utf8_lossy(&raw));
-    let tail = lines.len().saturating_sub(LOG_LINES);
-    lines[tail..].to_vec()
+    ToolOutput::tail(&std::fs::read(log_path()).unwrap_or_default())
 }
 
 // ── Spikes ──────────────────────────────────────────────────────────────
 
-/// When use counts as a spike: at or over `percent` for `secs` seconds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Threshold {
-    pub percent: u64,
-    pub secs: u64,
-}
+/// A stretch of high use as `losos-report` writes it.
+struct Reported;
 
-fn env_u64(name: &str, default: u64) -> u64 {
-    std::env::var(name)
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(default)
-}
-
-/// Memory at 90 % for 3 s, the processor at 95 % for a minute, unless
-/// `LOSOS_SPIKE_{MEMORY,CPU}_{PERCENT,SECS}` say otherwise. The medium
-/// runs from memory, so a few seconds near the top is already close to a
-/// kill; a busy processor is normal while Nix unpacks, so only a long
-/// stretch counts.
-#[must_use]
-pub fn thresholds() -> (Threshold, Threshold) {
-    (
-        Threshold {
-            percent: env_u64("LOSOS_SPIKE_MEMORY_PERCENT", 90),
-            secs: env_u64("LOSOS_SPIKE_MEMORY_SECS", 3),
-        },
-        Threshold {
-            percent: env_u64("LOSOS_SPIKE_CPU_PERCENT", 95),
-            secs: env_u64("LOSOS_SPIKE_CPU_SECS", 60),
-        },
-    )
-}
-
-/// How many samples a spike keeps: ten minutes, once a second.
-const MAX_SAMPLES: usize = 600;
-
-/// One resource's use, a sample a second, cut into spikes.
-#[derive(Debug, Clone)]
-pub struct Tracker {
-    resource: Resource,
-    threshold: Threshold,
-    open: Option<Spike>,
-    done: Vec<Spike>,
-}
-
-impl Tracker {
-    #[must_use]
-    pub fn new(resource: Resource, threshold: Threshold) -> Tracker {
-        Tracker {
-            resource,
-            threshold,
-            open: None,
-            done: Vec::new(),
+impl Reported {
+    fn spike(stretch: Stretch) -> Spike {
+        Spike {
+            resource: match stretch.resource {
+                spikes::Resource::Memory => Resource::Memory,
+                spikes::Resource::Processor => Resource::Cpu,
+            },
+            peak: stretch.peak,
+            threshold: stretch.threshold,
+            seconds: stretch.seconds,
+            step: stretch.step,
+            top: stretch
+                .top
+                .into_iter()
+                .map(|process| Process {
+                    name: process.name,
+                    rss_mib: process.rss_mib,
+                    cpu_percent: process.cpu_percent,
+                })
+                .collect(),
+            samples: stretch.samples,
         }
     }
 
-    /// Whether the next sample at `percent` would be the peak so far, so
-    /// the caller reads the processes for it.
-    #[must_use]
-    pub fn wants_top(&self, percent: u64) -> bool {
-        percent >= self.threshold.percent && self.open.as_ref().is_none_or(|s| percent > s.peak)
-    }
-
-    /// One second's use, the step it was in, and the processes at that
-    /// second when [`Tracker::wants_top`] asked for them.
-    pub fn sample(&mut self, percent: u64, step: &str, top: Option<Vec<Process>>) {
-        if percent < self.threshold.percent {
-            self.close();
-            return;
-        }
-        let (resource, threshold) = (self.resource, self.threshold.percent);
-        let spike = self.open.get_or_insert_with(|| Spike {
-            resource,
-            peak: 0,
-            threshold,
-            seconds: 0,
-            step: step.to_owned(),
-            top: Vec::new(),
-            samples: Vec::new(),
-        });
-        spike.seconds += 1;
-        if spike.samples.len() < MAX_SAMPLES {
-            spike.samples.push(percent);
-        }
-        if spike.step.is_empty() && !step.is_empty() {
-            step.clone_into(&mut spike.step);
-        }
-        if percent > spike.peak {
-            spike.peak = percent;
-            if !step.is_empty() {
-                step.clone_into(&mut spike.step);
-            }
-            if let Some(top) = top {
-                spike.top = top;
-            }
-        }
-    }
-
-    fn close(&mut self) {
-        let Some(spike) = self.open.take() else {
-            return;
-        };
-        if spike.seconds < self.threshold.secs {
-            return;
-        }
-        // The same resource in the same step is one spike: the highest
-        // peak with what was running then, and the longest stretch.
-        match self
-            .done
-            .iter_mut()
-            .find(|s| s.fingerprint() == spike.fingerprint())
-        {
-            Some(kept) => {
-                let seconds = kept.seconds.max(spike.seconds);
-                if spike.peak > kept.peak {
-                    *kept = spike;
-                }
-                kept.seconds = seconds;
-            }
-            None => self.done.push(spike),
-        }
-    }
-
-    /// The spikes, the one still running included.
-    #[must_use]
-    pub fn finish(mut self) -> Vec<Spike> {
-        self.close();
-        self.done
+    /// Same resource, same step: the same spike.
+    fn fingerprint(stretch: &Stretch) -> String {
+        Self::spike(stretch.clone()).fingerprint()
     }
 }
 
@@ -225,11 +121,11 @@ impl Tracker {
 pub fn memory_percent(meminfo: &str) -> Option<u64> {
     let total = Meminfo(meminfo).field("MemTotal")?;
     let available = Meminfo(meminfo).field("MemAvailable")?;
-    (total > 0).then(|| (total.saturating_sub(available)) * 100 / total)
+    Meter::memory(total, available)
 }
 
-/// Every process now: pid, name, ticks, resident pages.
-fn processes() -> Vec<(u32, String, u64, u64)> {
+/// Every process now.
+fn processes() -> Vec<Seen> {
     let Ok(dir) = std::fs::read_dir("/proc") else {
         return Vec::new();
     };
@@ -237,29 +133,9 @@ fn processes() -> Vec<(u32, String, u64, u64)> {
         .filter_map(|e| {
             let pid: u32 = e.file_name().to_str()?.parse().ok()?;
             let stat = std::fs::read_to_string(e.path().join("stat")).ok()?;
-            let (name, ticks, pages) = ProcStat::process(&stat)?;
-            Some((pid, name, ticks, pages))
+            Seen::from_stat(pid, &stat)
         })
         .collect()
-}
-
-/// The biggest processes by memory or processor, the biggest first.
-fn top(now: &[(u32, String, u64, u64)], before: &HashMap<u32, u64>, by: Resource) -> Vec<Process> {
-    // USER_HZ is 100 and pages are 4 KiB on every x86_64 Linux.
-    let mut list: Vec<Process> = now
-        .iter()
-        .map(|(pid, name, ticks, pages)| Process {
-            name: name.clone(),
-            rss_mib: pages * 4 / 1024,
-            cpu_percent: ticks.saturating_sub(before.get(pid).copied().unwrap_or(*ticks)),
-        })
-        .collect();
-    match by {
-        Resource::Memory => list.sort_by_key(|p| std::cmp::Reverse(p.rss_mib)),
-        Resource::Cpu => list.sort_by_key(|p| std::cmp::Reverse(p.cpu_percent)),
-    }
-    list.truncate(8);
-    list
 }
 
 /// The watcher: a thread that samples memory and processor once a second
@@ -277,38 +153,16 @@ impl Watch {
         let thread = std::thread::Builder::new()
             .name("losos-spikes".into())
             .spawn(move || {
-                let (mem_t, cpu_t) = thresholds();
-                let mut memory = Tracker::new(Resource::Memory, mem_t);
-                let mut cpu = Tracker::new(Resource::Cpu, cpu_t);
                 let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default();
-                let mut last_cpu = ProcStat::cpu_times(&read("/proc/stat"));
-                let mut last_ticks: HashMap<u32, u64> = HashMap::new();
+                let limits = Limits::from_settings(|name| std::env::var(name).ok());
+                let mut sampler = Sampler::new(limits, Reported::fingerprint, &read("/proc/stat"));
                 while !flag.load(Ordering::Relaxed) {
                     std::thread::sleep(Duration::from_secs(1));
-                    let doing = current_step().0;
+                    let doing = current_step().title;
                     let mem = memory_percent(&read("/proc/meminfo")).unwrap_or(0);
-                    let now_cpu = ProcStat::cpu_times(&read("/proc/stat"));
-                    let busy = match (last_cpu, now_cpu) {
-                        (Some((b0, t0)), Some((b1, t1))) if t1 > t0 => (b1 - b0) * 100 / (t1 - t0),
-                        _ => 0,
-                    };
-                    last_cpu = now_cpu;
-                    let high = mem >= mem_t.percent || busy >= cpu_t.percent;
-                    let procs = if high { processes() } else { Vec::new() };
-                    let mem_top = memory
-                        .wants_top(mem)
-                        .then(|| top(&procs, &last_ticks, Resource::Memory));
-                    let cpu_top = cpu
-                        .wants_top(busy)
-                        .then(|| top(&procs, &last_ticks, Resource::Cpu));
-                    memory.sample(mem, &doing, mem_top);
-                    cpu.sample(busy, &doing, cpu_top);
-                    // Each process's ticks, for the next second's shares.
-                    last_ticks = procs.iter().map(|(pid, _, t, _)| (*pid, *t)).collect();
+                    sampler.second(&doing, mem, &read("/proc/stat"), processes);
                 }
-                let mut spikes = memory.finish();
-                spikes.extend(cpu.finish());
-                spikes
+                sampler.finish().into_iter().map(Reported::spike).collect()
             })
             .ok();
         Watch { stop, thread }
@@ -342,8 +196,7 @@ pub fn client_id() -> Option<String> {
 
 fn client_id_in(dir: &Path) -> Option<String> {
     let text = std::fs::read_to_string(dir.join(CLIENT_ID_CREDENTIAL)).ok()?;
-    let id = text.trim();
-    (!id.is_empty()).then(|| id.to_string())
+    Medium::client_id(&text)
 }
 
 /// Where reports go, when this medium can send them.
@@ -362,8 +215,10 @@ pub fn target() -> Option<Target> {
 #[must_use]
 pub fn system() -> System {
     let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default();
-    let mut files = SystemFiles {
-        os_release: read("/etc/os-release"),
+    // The medium stamps its release into the environment as the box does.
+    let release = std::env::var("LOSOS_RELEASE").ok();
+    let files = SystemFiles {
+        os_release: Medium::os_release(read("/etc/os-release"), release.as_deref()),
         cpuinfo: read("/proc/cpuinfo"),
         meminfo: read("/proc/meminfo"),
         vendor: read("/sys/class/dmi/id/sys_vendor"),
@@ -371,12 +226,6 @@ pub fn system() -> System {
         kernel: read("/proc/sys/kernel/osrelease"),
         efi: Path::new("/sys/firmware/efi").exists(),
     };
-    // The medium stamps its release into the environment as the box does.
-    if let Ok(release) = std::env::var("LOSOS_RELEASE") {
-        if !release.is_empty() {
-            files.os_release = format!("IMAGE_VERSION={release}\n{}", files.os_release);
-        }
-    }
     System::from_files(&files, std::env::consts::ARCH)
 }
 
@@ -397,33 +246,18 @@ pub fn journal() -> Vec<String> {
         ])
         .stderr(Stdio::null())
         .output()
-        .map_or_default(|o| {
-            String::from_utf8_lossy(&o.stdout)
-                .lines()
-                .map(str::to_owned)
-                .collect()
-        })
+        .map_or_default(|o| ToolOutput::journal(&o.stdout))
 }
 
 /// What a failed install left: the step it stopped at, the error and the
 /// output.
 #[must_use]
 pub fn failure(message: &str) -> Failure {
-    let (step, n, total) = current_step();
-    // The pointer to tty2 is for the person at the screen; the report
-    // carries the output itself.
-    let message = message
-        .trim_end_matches('.')
-        .trim_end_matches(TTY2_HINT)
-        .trim_end_matches("; ");
+    let place = current_step();
     Failure {
-        step: if step.is_empty() {
-            "Preparing the installer".to_owned()
-        } else {
-            step
-        },
-        position: (n, total),
-        message: message.to_owned(),
+        step: place.name(),
+        position: (place.number, place.total),
+        message: Stop::message(message).to_owned(),
         log: read_log(),
     }
 }
@@ -434,39 +268,25 @@ pub fn documented(failure: &Failure) -> Option<Known> {
     install::documented(failure)
 }
 
-/// The page's address on the public handbook.
-#[must_use]
-pub fn handbook_url(known: &Known) -> String {
-    format!("{HANDBOOK}{}/", known.page)
-}
-
-/// The console the report is read on: 7, which no login takes (tty3 to
-/// tty6 log root in, and a getty starting there would wipe it).
+/// The console the report is read on (`LOSOS_REPORT_TTY`).
 #[must_use]
 pub fn report_tty() -> u32 {
-    std::env::var("LOSOS_REPORT_TTY")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(7)
+    Page::console(std::env::var("LOSOS_REPORT_TTY").ok().as_deref())
 }
 
 /// Writes `report` where the person reads it: the file, and a pager on
 /// screen [`report_tty`] that starts again when it is closed. Scrolling a
 /// console back is gone from the kernel, so a long report needs `less`.
 pub fn show(report: &Report) {
+    let page = Page {
+        title: &report.title,
+        body: &report.body,
+    };
     let path = env_path("LOSOS_INSTALL_REPORT", DEFAULT_REPORT);
-    let _ = std::fs::write(&path, format!("# {}\n\n{}", report.title, report.body));
+    let _ = std::fs::write(&path, page.file());
     let view = path.with_extension("view");
     let n = report_tty();
-    let _ = std::fs::write(
-        &view,
-        format!(
-            "This is the whole report the installer would send to GitHub, in public.\n\
-             Nothing has been sent. Arrows and Page Up/Down scroll; hold Alt and press\n\
-             F1 to go back, then R to send it.\n\n# {}\n\n{}",
-            report.title, report.body
-        ),
-    );
+    let _ = std::fs::write(&view, page.view());
     let Ok(tty) = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
@@ -526,53 +346,34 @@ impl Curl {
         }
         let out = child.wait_with_output().map_err(|e| format!("curl: {e}"))?;
         if !out.status.success() {
-            let why = String::from_utf8_lossy(&out.stderr);
-            return Err(format!(
-                "Could not reach GitHub: {}",
-                why.trim().trim_start_matches("curl: ")
-            ));
+            return Err(GitHubCall::unreachable(&out.stderr));
         }
-        let text = String::from_utf8_lossy(&out.stdout);
-        let (body, status) = text.rsplit_once('\n').unwrap_or(("", &text));
-        let status = status.trim().parse().unwrap_or(0);
-        Ok((status, serde_json::from_str(body).unwrap_or(Value::Null)))
+        Ok(GitHubCall::answer(&out.stdout))
     }
 }
 
 impl Transport for Curl {
     fn call(&mut self, call: &Call) -> Result<(u16, Value), String> {
-        let accept = "header = \"Accept: application/json\"\n";
         match call {
             Call::Form { url, fields } => {
-                let config = format!(
-                    "{accept}data = {}\n",
-                    CurlConfig::quoted(&fields.form_encoded())
-                );
+                let config = GitHubCall::form(&fields.form_encoded());
                 Self::run(std::slice::from_ref(url), &config)
             }
-            Call::Get { url, query, token } => {
-                let config = format!(
-                    "{accept}header = {}\nheader = \"X-GitHub-Api-Version: 2022-11-28\"\n",
-                    CurlConfig::quoted(&format!("Authorization: Bearer {token}"))
-                );
-                Self::run(&[format!("{url}?{}", query.form_encoded())], &config)
-            }
+            Call::Get { url, query, token } => Self::run(
+                &[format!("{url}?{}", query.form_encoded())],
+                &GitHubCall::get(token),
+            ),
             Call::Post { url, body, token } => {
                 // The body can be long; it goes through a file of its own.
                 let file = self.dir.join("send.json");
                 std::fs::write(&file, body.to_string()).map_err(|e| e.to_string())?;
-                let config = format!(
-                    "{accept}header = {}\nheader = \"X-GitHub-Api-Version: 2022-11-28\"\n\
-                     header = \"Content-Type: application/json\"\n",
-                    CurlConfig::quoted(&format!("Authorization: Bearer {token}"))
-                );
                 let result = Self::run(
                     &[
                         "--data-binary".into(),
                         format!("@{}", file.display()),
                         url.clone(),
                     ],
-                    &config,
+                    &GitHubCall::post(token),
                 );
                 let _ = std::fs::remove_file(&file);
                 result
@@ -627,54 +428,45 @@ mod tests {
     #[test]
     fn a_failure_leaves_the_screen_pointer_out() {
         let f = failure(&format!(
-            "/etc/losos/disko-script failed (exit status: 7); {TTY2_HINT}"
+            "/etc/losos/disko-script failed (exit status: 7); {}",
+            Stop::tty2_hint()
         ));
         assert_eq!(f.message, "/etc/losos/disko-script failed (exit status: 7)");
     }
 
     #[test]
-    fn a_short_high_is_no_spike_and_a_long_one_keeps_its_peak() {
-        let t = Threshold {
-            percent: 90,
-            secs: 3,
+    fn a_stretch_is_reported_as_it_was_seen() {
+        let stretch = |step: &str| Stretch {
+            resource: spikes::Resource::Processor,
+            peak: 97,
+            threshold: 95,
+            seconds: 61,
+            step: step.into(),
+            top: vec![spikes::Process {
+                name: "nix".into(),
+                rss_mib: 3000,
+                cpu_percent: 100,
+            }],
+            samples: vec![96, 97],
         };
-        let mut tr = Tracker::new(Resource::Memory, t);
-        for p in [95, 96, 50] {
-            tr.sample(p, "Downloading", None);
-        }
-        assert_eq!(tr.clone().finish(), [] as [losos_report::install::Spike; 0]);
-        let nix = Process {
-            name: "nix".into(),
-            rss_mib: 3000,
-            cpu_percent: 100,
+        let spike = Spike {
+            resource: Resource::Cpu,
+            peak: 97,
+            threshold: 95,
+            seconds: 61,
+            step: "Unpacking".into(),
+            top: vec![Process {
+                name: "nix".into(),
+                rss_mib: 3000,
+                cpu_percent: 100,
+            }],
+            samples: vec![96, 97],
         };
-        for p in [91, 97, 93, 92, 10] {
-            let top = tr.wants_top(p).then(|| vec![nix.clone()]);
-            tr.sample(p, "Installing the system", top);
-        }
-        let spikes = tr.finish();
-        assert_eq!(spikes.len(), 1);
-        assert_eq!(spikes[0].peak, 97);
-        assert_eq!(spikes[0].seconds, 4);
-        assert_eq!(spikes[0].samples, vec![91, 97, 93, 92]);
-        assert_eq!(spikes[0].top, vec![nix]);
-        assert_eq!(spikes[0].step, "Installing the system");
-    }
-
-    #[test]
-    fn the_same_step_twice_is_one_spike_and_one_still_running_counts() {
-        let t = Threshold {
-            percent: 50,
-            secs: 1,
-        };
-        let mut tr = Tracker::new(Resource::Cpu, t);
-        for p in [60, 10, 80, 10, 70, 70] {
-            tr.sample(p, "Unpacking", None);
-        }
-        let spikes = tr.finish();
-        assert_eq!(spikes.len(), 1);
-        assert_eq!(spikes[0].peak, 80);
-        assert_eq!(spikes[0].seconds, 2);
+        assert_eq!(
+            Reported::fingerprint(&stretch("Unpacking")),
+            spike.fingerprint()
+        );
+        assert_eq!(Reported::spike(stretch("Unpacking")), spike);
     }
 
     #[test]

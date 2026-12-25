@@ -1,6 +1,6 @@
 use super::*;
-use crate::accounts::Sample as Account;
-use crate::repos::Sample;
+use crate::accounts::sample::Sample as Account;
+use crate::repos::sample::Sample;
 
 #[test]
 fn someone_from_another_box_is_named_by_address_or_login() {

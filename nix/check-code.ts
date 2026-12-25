@@ -16,7 +16,7 @@ class CodeGates {
       ["nix/check-rules.ts"],
       ["nix/check-tree.ts"],
       ["nix/check-baselines.ts", ...commit],
-      ["test", "./nix/code-rules", "./.github/scripts/pr-text.test.ts"],
+      ["test", "./nix/code-rules", ...["pr-text", "crate-version", "sync-version"].map((name) => `./.github/scripts/${name}.test.ts`)],
     ];
   }
 

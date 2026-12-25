@@ -3,14 +3,15 @@
 use crate::{Swarm, SwarmNode};
 use alloc::string::String;
 use alloc::vec::Vec;
+use losos_states::State;
 use serde::Serialize;
 
 /// What `GET /api/swarm` reports: where the engine stands and who is in it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SwarmStatus {
     pub available: bool,
-    pub state: String,
+    pub state: State,
     pub cluster: Option<String>,
     pub advertise_addr: Option<String>,
     pub managers: Vec<String>,
@@ -20,10 +21,10 @@ pub struct SwarmStatus {
 }
 
 impl SwarmStatus {
-    fn bare(available: bool, state: &str, advertise_addr: Option<String>) -> Self {
+    fn bare(available: bool, state: State, advertise_addr: Option<String>) -> Self {
         Self {
             available,
-            state: state.into(),
+            state,
             cluster: None,
             advertise_addr,
             managers: Vec::new(),
@@ -37,13 +38,13 @@ impl SwarmStatus {
     /// alone, so the page offers to start or join a Swarm.
     #[must_use]
     pub fn idle(advertise_addr: Option<String>) -> Self {
-        Self::bare(true, "alone", advertise_addr)
+        Self::bare(true, State::Alone, advertise_addr)
     }
 
     /// An engine that does not answer.
     #[must_use]
     pub fn unavailable(advertise_addr: Option<String>) -> Self {
-        Self::bare(false, "unavailable", advertise_addr)
+        Self::bare(false, State::Unavailable, advertise_addr)
     }
 
     /// An engine standing at `swarm`, with a manager's tokens only when
@@ -51,15 +52,15 @@ impl SwarmStatus {
     /// question to the engine.
     #[must_use]
     pub fn of(swarm: Swarm, advertise_addr: Option<String>, include_tokens: bool) -> Self {
-        let mut status = Self::bare(true, "", advertise_addr);
+        let mut status = Self::bare(true, State::Unknown, advertise_addr);
         match swarm {
-            Swarm::Alone => status.state = "alone".into(),
+            Swarm::Alone => status.state = State::Alone,
             Swarm::Worker { cluster } => {
-                status.state = "worker".into();
+                status.state = State::Worker;
                 status.cluster = Some(cluster);
             }
             Swarm::Manager { cluster, join } => {
-                status.state = "manager".into();
+                status.state = State::Manager;
                 status.cluster = Some(cluster);
                 status.managers = join.managers;
                 if include_tokens {

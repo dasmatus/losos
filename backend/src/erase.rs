@@ -596,7 +596,7 @@ fn leave_and_reset<L: Losos>(l: &mut L, mut e: Erase) -> anyhow::Result<()> {
     save_erase(l, &e)?;
     let before = l.read_overrides()?;
     // The next owner gets a box with a name of its own, drawn afresh.
-    let defaults = crate::host_name::HostName::pick(&mut rand::rng())
+    let defaults = crate::host_name::HostName::pick(rand::random())
         .write_into(crate::overrides::Overrides::shipped());
     l.write_overrides(&defaults)?;
     crate::losos::commit_settings(l, "Erase", &before, &defaults);

@@ -1114,11 +1114,7 @@
       "long-doc-comment": 2,
       "short-name": 1
     },
-    "backend/src/host_name.rs": {
-      "long-doc-comment": 1
-    },
     "backend/src/host_name/clash.rs": {
-      "long-doc-comment": 1,
       "short-name": 1
     },
     "backend/src/http.rs": {
@@ -1128,8 +1124,8 @@
       "short-name": 18
     },
     "backend/src/install_report.rs": {
-      "constant": 8,
-      "free-function": 22,
+      "constant": 4,
+      "free-function": 18,
       "long-doc-comment": 1
     },
     "backend/src/installer.rs": {
@@ -1138,8 +1134,7 @@
       "short-name": 1
     },
     "backend/src/installer_io.rs": {
-      "constant": 8,
-      "free-function": 17,
+      "free-function": 15,
       "long-doc-comment": 12
     },
     "backend/src/io_backend.rs": {

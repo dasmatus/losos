@@ -16,7 +16,7 @@ GitHub applies this setting to future releases only. Releases already published 
 2. Enter the version, such as `0.7.0` or `0.7.0-rc.1`. Do not reuse a version; the workflow adds the leading `v`.
 3. Choose **stable** or **prerelease**, then run the workflow.
 
-The workflow creates an annotated tag at the current `main` commit, explicitly dispatches the normal CI on that tag (GitHub does not trigger other workflows from a tag push made with `GITHUB_TOKEN`), and asks the version workflow to sync `nix/version.nix` on `main`. CI builds the release media, uploads all GitHub release assets to a draft, and publishes it only after the assets are complete. With release immutability enabled, GitHub locks the published assets and tag.
+The workflow creates an annotated tag at the current `main` commit, explicitly dispatches the normal CI on that tag (GitHub does not trigger other workflows from a tag push made with `GITHUB_TOKEN`), and asks the version workflow to sync `nix/version.nix` and the crates' version on `main`. CI builds the release media, uploads all GitHub release assets to a draft, and publishes it only after the assets are complete. With release immutability enabled, GitHub locks the published assets and tag.
 
 Publication waits for the installer ISO, `losos-ctl`, the registrar and admin UI builds, and the rust gates (`test`, `clippy`, `clippy-wasm`). A failed phone build, Playwright run, discovery leg, eval lint, install VM, or the GitHub Pages copy of the binary cache does not skip publication. Those stay visible on the run; they are not the release.
 

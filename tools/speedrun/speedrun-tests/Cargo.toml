@@ -4,7 +4,7 @@
 # SPEEDRUN_BIN names a binary.
 [package]
 name = "speedrun-tests"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 license = "AGPL-3.0-or-later"

@@ -78,7 +78,7 @@ impl Offer {
             manager_token: Some(join.manager_token.clone()),
             manager_count: nodes
                 .iter()
-                .filter(|node| node.role == "manager" && node.status == "ready")
+                .filter(|node| node.role == "manager" && node.status == losos_states::State::Ready)
                 .count()
                 .max(1),
             nodes: nodes.len().max(1),

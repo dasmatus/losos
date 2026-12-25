@@ -1,5 +1,5 @@
 use super::*;
-use crate::accounts::Sample;
+use crate::accounts::sample::Sample;
 use alloc::string::String;
 use losos_states::State;
 

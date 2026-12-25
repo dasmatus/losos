@@ -10,9 +10,14 @@ use serde_json::{json, Value};
 
 /// The wiki of a repository.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Site<'a>(pub &'a Repo);
+pub struct Site<'a>(&'a Repo);
 
-impl Site<'_> {
+impl<'a> Site<'a> {
+    #[must_use]
+    pub fn of(repo: &'a Repo) -> Site<'a> {
+        Site(repo)
+    }
+
     /// The branch a new wiki starts on.
     #[must_use]
     pub fn first_branch() -> &'static str {
@@ -86,24 +91,6 @@ impl Site<'_> {
             "text": line.map(|found| found.1),
             "html_url": format!("{}/{name}", self.html_url()),
         })
-    }
-
-    #[cfg(test)]
-    pub(super) fn sample() -> Repo {
-        Repo {
-            id: 1,
-            owner_id: 1,
-            owner: "Eva".into(),
-            name: "Garden".into(),
-            description: "Beds".into(),
-            private: true,
-            visibility: crate::records::Visibility::Private,
-            default_branch: "main".into(),
-            fork_of: None,
-            created: String::new(),
-            updated: String::new(),
-            chat_room: None,
-        }
     }
 }
 

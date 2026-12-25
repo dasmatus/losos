@@ -1,5 +1,7 @@
 //! A new issue or a change to one, as the page sends it.
 
+mod getters;
+
 use super::NumberIn;
 use crate::access::Refusal;
 use crate::tracker::Patch;
@@ -11,29 +13,29 @@ use serde::Deserialize;
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct IssueFields {
-    pub project: Option<String>,
-    pub title: Option<String>,
-    pub body: Option<String>,
+    project: Option<String>,
+    title: Option<String>,
+    body: Option<String>,
     /// A state id.
-    pub state: Option<i64>,
+    state: Option<i64>,
     /// The first state of a category: `done`, `started`, ...
-    pub category: Option<String>,
-    pub priority: Option<i64>,
-    pub estimate: Patch<i64>,
+    category: Option<String>,
+    priority: Option<i64>,
+    estimate: Patch<i64>,
     /// A login, `me`, or `null`.
-    pub assignee: Patch<String>,
-    pub cycle: Patch<i64>,
+    assignee: Patch<String>,
+    cycle: Patch<i64>,
     /// A key, or `null`.
-    pub parent: Patch<String>,
-    pub due: Patch<String>,
-    pub sort: Option<f64>,
+    parent: Patch<String>,
+    due: Patch<String>,
+    sort: Option<f64>,
     /// Label names; a missing one is made.
-    pub labels: Option<Vec<String>>,
-    pub add_labels: Vec<String>,
-    pub remove_labels: Vec<String>,
+    labels: Option<Vec<String>>,
+    add_labels: Vec<String>,
+    remove_labels: Vec<String>,
     /// `owner/name`: give a new issue that repository's next number too.
     /// Left out in a project of one repository, that one; `""`, none.
-    pub repo: Option<String>,
+    repo: Option<String>,
 }
 
 impl IssueFields {

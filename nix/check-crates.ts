@@ -17,6 +17,11 @@
 //   (`[lints] workspace = true`), or, until it passes clippy's pedantic set,
 //   says `unsafe_code = "forbid"` under its own `[lints.rust]`
 //   the root carries the one Cargo.lock, and no crate carries its own
+//   every member takes the workspace's version, which is the release in
+//   nix/version.nix, in Cargo.toml, Cargo.lock and the app's tauri.conf.json
+
+import { CrateVersion } from "../.github/scripts/crate-version.ts";
+import { readVersion } from "../.github/scripts/sync-version.ts";
 
 type Crate = { path: string; fmt: boolean; test: boolean; why?: string };
 
@@ -91,6 +96,19 @@ for (const dir of manifestDirs) {
 if (!(await exists("Cargo.lock"))) errors.push("the workspace's Cargo.lock is missing");
 for (const lock of tracked("*Cargo.lock")) {
   if (lock !== "Cargo.lock") errors.push(`${lock}: the workspace has one lock, at the root`);
+}
+
+const release = CrateVersion.fromTag(readVersion(await Bun.file(`${root}nix/version.nix`).text()));
+const shared = CrateVersion.ofWorkspace(rootToml);
+if (shared !== release) errors.push(`Cargo.toml's workspace version is ${shared}, and nix/version.nix says ${release}`);
+const app = CrateVersion.ofApp(await Bun.file(`${root}admin-ui/app/src-tauri/tauri.conf.json`).text());
+if (app !== release) errors.push(`tauri.conf.json says ${app}, and nix/version.nix says ${release}`);
+const locked = CrateVersion.ofLock(await Bun.file(`${root}Cargo.lock`).text());
+for (const dir of manifestDirs) {
+  const toml = await Bun.file(`${root}${dir}/Cargo.toml`).text();
+  if (!CrateVersion.inherits(toml)) errors.push(`${dir}/Cargo.toml needs \`version.workspace = true\``);
+  const name = CrateVersion.packageName(toml);
+  if (locked.get(name) !== release) errors.push(`Cargo.lock has ${name} at ${locked.get(name)}, not ${release}; run \`cargo update --workspace\``);
 }
 
 if (errors.length > 0) {

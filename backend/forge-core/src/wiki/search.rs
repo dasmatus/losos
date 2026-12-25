@@ -43,9 +43,9 @@ impl<'a> Search<'a> {
         let mut hits = Vec::new();
         let mut seen = BTreeSet::new();
         for page in pages.listed() {
-            if PageName::title(&page.name).to_lowercase().contains(&lower) {
-                seen.insert(page.name.as_str());
-                hits.push(site.hit(&page.name, None));
+            if PageName::title(page.name()).to_lowercase().contains(&lower) {
+                seen.insert(page.name());
+                hits.push(site.hit(page.name(), None));
             }
         }
         for (path, line, text) in lines {

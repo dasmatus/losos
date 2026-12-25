@@ -11,15 +11,25 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StateFields {
-    pub name: Option<String>,
-    pub category: Option<String>,
-    pub color: Option<String>,
-    pub position: Option<i64>,
+    name: Option<String>,
+    category: Option<String>,
+    color: Option<String>,
+    position: Option<i64>,
     /// Where a deleted state's issues go.
-    pub into: Option<i64>,
+    into: Option<i64>,
 }
 
 impl StateFields {
+    #[must_use]
+    pub fn color(&self) -> Option<&str> {
+        self.color.as_deref()
+    }
+
+    #[must_use]
+    pub fn position(&self) -> Option<i64> {
+        self.position
+    }
+
     /// The name, trimmed, and the category of a new state.
     ///
     /// # Errors

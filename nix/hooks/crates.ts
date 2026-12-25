@@ -62,7 +62,7 @@ export function hookCratesFor(files: string): string[] {
     }
     if (/^backend\/(states|visibility|plugins\/widget)\//.test(f)) want.add("backend/ai-core");
     if (/^backend\/(states|visibility)\//.test(f)) want.add("backend/forge-core");
-    if (f.startsWith("backend/states/")) want.add("backend/state-core");
+    if (f.startsWith("backend/states/")) for (const c of ["apps", "docker", "state"]) want.add(`backend/${c}-core`);
     // The edge's schema, which the registrar serves and lososd asks, and the
     // crate it is served with.
     if (f.startsWith("backend/graph/")) want.add("edge/graph");
@@ -81,6 +81,8 @@ export function hookCratesFor(files: string): string[] {
       want.add("backend/hivemind-server");
     }
     if (f.startsWith("backend/plugins/") || f.startsWith("backend/db/")) want.add("backend");
+    if (f.startsWith("backend/plugins/names/")) want.add("backend/apps-core");
+    if (f.startsWith("backend/plugins/names/") || f.startsWith("backend/apps-core/")) want.add("backend/store-core");
     if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");
     // Its end-to-end test runs the registrar's own door.
