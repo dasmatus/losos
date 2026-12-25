@@ -121,7 +121,7 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = ''
+  testScript = import ./repos/graph.nix + ''
     import json
     import time
 
@@ -139,18 +139,9 @@ pkgs.testers.nixosTest {
     git_admin = box.succeed("cat /var/lib/losos-repos/admin-token").strip()
     losos_admin = box.succeed("systemd-creds decrypt --name=admin-token /etc/credstore.encrypted/admin-token -").strip()
 
-    def forge(method, path, body=None, token=None):
-        """LosOS Repos's API on its loopback port: (status, JSON or text)."""
-        args = f"-s -o /tmp/forge -w '%{{http_code}}' -X {method}"
-        args += f" -H 'Authorization: token {token or git_admin}'"
-        if body is not None:
-            args += f" -H 'Content-Type: application/json' -d '{json.dumps(body)}'"
-        code = int(box.succeed(f"curl {args} http://127.0.0.1:3000/api/v1{path}"))
-        out = box.succeed("cat /tmp/forge")
-        try:
-            return code, json.loads(out)
-        except ValueError:
-            return code, out
+    def forge(field, given=None, token=None):
+        """A field of LosOS Repos on its loopback port: (status, value)."""
+        return repos_ask(box, field, given, token=token or git_admin)
 
     def lososd(method, path):
         out = box.succeed(
@@ -159,9 +150,9 @@ pkgs.testers.nixosTest {
         return json.loads(out)
 
     def token_for(login, name):
-        code, body = forge("POST", f"/admin/users/{login}/tokens",
-                           {"name": name, "scopes": ["write:repository", "read:user"], "replace": True})
-        assert code == 201, (code, body)
+        code, body = forge("adminTokenCreate",
+                           {"login": login, "input": {"name": name, "scopes": ["write:repository", "read:user"], "replace": True}})
+        assert code == 200, (code, body)
         return body["token"]
 
     def url(token, path):
@@ -178,7 +169,7 @@ pkgs.testers.nixosTest {
         box.succeed(f"test $(stat -c %U {REPOS}/matus/notes.git/HEAD) = losos-repos")
         hooks = box.succeed(f"ls -A {REPOS}/matus/notes.git/hooks").split()
         assert all(h.endswith(".sample") for h in hooks), hooks
-        code, repo = forge("GET", "/repos/matus/notes")
+        code, repo = forge("repo", repos_at("matus/notes"))
         assert code == 200 and repo["default_branch"] == "main", (code, repo)
         # And it is served: the owner clones it through nginx.
         matus = token_for("matus", "laptop")
@@ -196,7 +187,7 @@ pkgs.testers.nixosTest {
         # "waiting" while lososd's own pass is making the first push.
         retry(lambda _: lososd("POST", "/api/config/sync")["sync"]["state"] == "ok")
         assert lososd("GET", "/api/config")["repository"]["viaServer"] is True
-        code, repo = forge("GET", "/repos/notshared/losos-config")
+        code, repo = forge("repo", repos_at("notshared/losos-config"))
         assert code == 200 and repo["private"] is True, (code, repo)
         local = box.succeed("git -C /etc/nixos rev-parse HEAD").strip()
         remote = box.succeed(f"git -c safe.directory='*' -C {REPOS}/notshared/losos-config.git rev-parse main").strip()
@@ -276,8 +267,8 @@ pkgs.testers.nixosTest {
         box.fail("grep -q rogue /etc/nixos/modules/overrides.nix")
 
     with subtest("a large push streams through nginx"):
-        code, repo = forge("POST", "/user/repos", {"name": "photos", "private": True}, token=owner)
-        assert code == 201, (code, repo)
+        code, repo = forge("repoCreate", {"input": {"name": "photos", "private": True}}, token=owner)
+        assert code == 200, (code, repo)
         laptop.succeed(
             "mkdir /tmp/photos && cd /tmp/photos && git init -q -b main"
             " && head -c 48M /dev/urandom > big.bin && git add big.bin"
@@ -297,14 +288,13 @@ pkgs.testers.nixosTest {
         laptop.fail(f"cd /tmp/notes && git push -q {url(matus, 'notshared/photos.git')} main")
         # A push to a repository that does not exist makes none.
         laptop.fail(f"cd /tmp/notes && git push -q {url(owner, 'notshared/nothing.git')} main")
-        assert forge("GET", "/repos/notshared/nothing")[0] == 404
+        assert forge("repo", repos_at("notshared/nothing"))[0] == 404
 
     with subtest("each visibility reads for its people, and only its people push"):
         names = ("closed", "ours", "open")
         for name, vis in zip(names, ("private", "internal", "public")):
-            code, repo = forge("POST", "/user/repos",
-                               {"name": name, "visibility": vis, "auto_init": True}, token=owner)
-            assert code == 201 and repo["visibility"] == vis, (code, repo)
+            code, repo = forge("repoCreate", {"input": {"name": name, "visibility": vis, "auto_init": True}}, token=owner)
+            assert code == 200 and repo["visibility"] == vis, (code, repo)
             assert repo["private"] == (vis != "public"), repo
 
         def reads(token, name):
@@ -323,44 +313,41 @@ pkgs.testers.nixosTest {
         )
         # The API agrees: a visitor through the edge (whose tunnel arrives on
         # loopback) lists the public one only, an account the two the box shares.
-        found = json.loads(box.succeed("curl -fsS http://127.0.0.1/repos/api/v1/repos/search"))
+        found = repos_ok(box, "repoSearch", url="http://127.0.0.1/repos/api/graphql")
         assert [r["full_name"] for r in found["data"]] == ["notshared/open"], found
-        code, mine = forge("GET", "/user/repos", token=matus)
+        code, mine = forge("myRepos", token=matus)
         theirs = sorted(r["name"] for r in mine if r["owner"]["login"] == "notshared")
         assert theirs == ["open", "ours"], mine
         # A visitor reads the public one's code, and of the others not even that
         # they exist; through the edge the page opens, the LAN-only admin does not.
-        laptop.succeed(f"curl -fsS http://{BOX}/git/api/v1/repos/notshared/open/readme | grep -q open")
+        assert "open" in repos_ok(laptop, "readme", repos_at("notshared/open"), url=f"http://{BOX}/repos/api/graphql")["text"]
         status = lambda p: box.succeed(f"curl -s -o /dev/null -w '%{{http_code}}' http://127.0.0.1{p}")
-        assert [status(f"/repos/api/v1/repos/notshared/{n}") for n in ("ours", "closed")] == ["404", "404"]
+        hidden = lambda n: repos_ask(box, "repo", repos_at(f"notshared/{n}"), url="http://127.0.0.1/repos/api/graphql")[0]
+        assert [hidden(n) for n in ("ours", "closed")] == [404, 404]
         assert [status(p) for p in ("/repos/notshared/closed", "/", "/settings", "/api/state")] == ["200", "403", "403", "403"]
         # Changed back: the public one closes to visitors at once.
-        code, repo = forge("PATCH", "/repos/notshared/open", {"visibility": "private"}, token=owner)
+        code, repo = forge("repoEdit", repos_at("notshared/open", input={"visibility": "private"}), token=owner)
         assert code == 200 and repo["visibility"] == "private", (code, repo)
         assert not reads(None, "open") and not reads(matus, "open")
         # The legacy `private` flag still works, and the two saying different things is refused.
-        code, repo = forge("PATCH", "/repos/notshared/open", {"private": False}, token=owner)
+        code, repo = forge("repoEdit", repos_at("notshared/open", input={"private": False}), token=owner)
         assert code == 200 and repo["visibility"] == "public", (code, repo)
-        code, why = forge("PATCH", "/repos/notshared/ours", {"visibility": "public", "private": True}, token=owner)
+        code, why = forge("repoEdit", repos_at("notshared/ours", input={"visibility": "public", "private": True}), token=owner)
         assert code == 422, (code, why)
 
     with subtest("only nginx's socket believes the sign-in headers"):
         named = "-H 'X-Losos-Cloud-User: notshared'"
         # From the LAN, nginx clears them: nobody.
-        code = laptop.succeed(
-            f"curl -s -o /dev/null -w '%{{http_code}}' {named} http://{BOX}/git/api/v1/user"
-        )
-        assert code == "401", code
+        code, _ = repos_ask(laptop, "me", extra=named, url=f"http://{BOX}/repos/api/graphql")
+        assert code == 401, code
         # On the loopback port, whoever sends them: nobody.
-        code = box.succeed(
-            f"curl -s -o /dev/null -w '%{{http_code}}' {named} http://127.0.0.1:3000/api/v1/user"
-        )
-        assert code == "401", code
+        code, _ = repos_ask(box, "me", extra=named)
+        assert code == 401, code
         # The socket opens for nginx's group and root, nobody else.
-        sock = "--unix-socket /run/losos-repos/http.sock http://git/api/v1/user"
-        me = json.loads(box.succeed(f"runuser -u nginx -- curl -fsS {named} {sock}"))
+        sock = {"extra": f"{named} --unix-socket /run/losos-repos/http.sock", "url": "http://git/api/graphql"}
+        me = repos_ok(box, "me", run="runuser -u nginx --", **sock)
         assert me["login"] == "notshared", me
-        box.fail(f"runuser -u nobody -- curl -fsS {named} {sock}")
+        box.fail(repos_curl("me", run="runuser -u nobody --", **sock))
         box.succeed("test $(stat -c %a /run/losos-repos) = 750")
   '';
 }

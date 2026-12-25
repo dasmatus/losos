@@ -41,12 +41,12 @@
       # late import could carry the merge over in the hook's place.
       wait_same_refs("matus/notes", "the push did not reach the speedrun store")
       scopes = ["write:repository", "write:issue", "read:user"]
-      code, made = forge("POST", "/admin/users/matus/tokens", {"name": "merger", "scopes": scopes, "replace": True})
-      assert code == 201, (code, made)
+      code, made = forge("adminTokenCreate", {"login": "matus", "input": {"name": "merger", "scopes": scopes, "replace": True}})
+      assert code == 200, (code, made)
       merger = made["token"]
-      code, pr = forge("POST", "/repos/matus/notes/pulls", {"title": "Side", "head": "side", "base": "main"}, token=merger)
-      assert code == 201, (code, pr)
-      code, merged = forge("POST", f"/repos/matus/notes/pulls/{pr['number']}/merge", {"style": "merge"}, token=merger)
+      code, pr = forge("pullCreate", repos_at("matus/notes", input={"title": "Side", "head": "side", "base": "main"}), token=merger)
+      assert code == 200, (code, pr)
+      code, merged = forge("pullMerge", repos_at("matus/notes", number=pr["number"], input={"style": "merge"}), token=merger)
       assert code == 200, (code, merged)
       # No push follows and nothing restarts, so only the hook can do this.
       box.succeed(f"git -c safe.directory='*' -C {REPOS}/matus/notes.git cat-file -e main:side.md")

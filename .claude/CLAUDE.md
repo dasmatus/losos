@@ -410,7 +410,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   at `/repos/`: nginx serves them, strips `/git` from `/repos/api/` and the
   smart-HTTP paths to the socket. A write with sign-in headers and no
   token is refused when `Sec-Fetch-Site`/`Origin` say another site sent
-  it (`server::cross_site`). `nix/tests/repos.nix` boots it with a laptop.
+  it (`server::cross_site`). Its API is GraphQL at `/repos/api/graphql`, with
+  a schema of its own in `backend/src/forge/graph/schema/`: a new route needs
+  a field there or a reason in `forge/graph/kept.json`
+  (`forge/graph/kept_tests.rs`). `nix/tests/repos.nix` boots it with a laptop.
 - LosOS Wiki (`backend/src/forge/wiki.rs`, `admin-ui/app/src/{wikis,wiki}/`):
   a repository's wiki is `<name>.wiki.git` beside it (`names::repo` refuses
   `.wiki` names, adoption skips them). The repository's people read and write it;

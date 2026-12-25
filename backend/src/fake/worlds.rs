@@ -62,11 +62,11 @@ impl FakeLosos {
             remote_url: None,
         });
         self.git_routes.insert(
-            "PUT /api/v1/admin/users/notshared".to_string(),
+            "adminAccountEnsure notshared".to_string(),
             (200, r#"{"id": 2, "login": "notshared"}"#.to_string()),
         );
         self.git_routes.insert(
-            "PUT /api/v1/admin/users/notshared/repos/losos-config".to_string(),
+            "adminRepoEnsure notshared/losos-config".to_string(),
             (200, r#"{"id": 1, "name": "losos-config"}"#.to_string()),
         );
         self

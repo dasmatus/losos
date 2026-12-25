@@ -2,7 +2,6 @@
 //! the worktree and the pull request it opens.
 
 use super::*;
-use serde_json::Value;
 
 /// The box, its scratch folder and the two people of the review.
 pub(crate) struct Review {
@@ -18,7 +17,7 @@ impl Review {
     fn start() -> Self {
         let dir = scratch("review");
         let s = start(&dir, &[]);
-        let owner = format!("token {}", owner_token(&s, r#""all""#, "all"));
+        let owner = format!("token {}", owner_token(&s, &["all"], "all"));
         let jana_token = person_token(&s, "jana");
         let jana = format!("token {jana_token}");
         let review = Review {
@@ -28,58 +27,38 @@ impl Review {
             jana_token,
             jana,
         };
-        let (status, body) = http(
+        let (status, body) = ask(
             review.s.port,
-            "POST",
-            "/api/v1/user/repos",
+            "repoCreate",
             Some(&review.owner),
-            Some(r#"{"name":"app","private":true,"auto_init":true}"#),
+            json!({ "input": { "name": "app", "private": true, "auto_init": true } }),
         );
-        assert_eq!(status, 201, "{body}");
+        assert_eq!(status, 200, "{body}");
         let (status, _) = review.api(
-            "PUT",
-            "/collaborators/jana",
+            "collaboratorSet",
             &review.owner,
-            Some(r#"{"permission":"write"}"#),
+            json!({ "login": "jana", "input": { "permission": "write" } }),
         );
-        assert!(status == 204 || status == 200, "{status}");
+        assert!(status == 200, "{status}");
         review
     }
 
-    /// A call to the repository's API, its answer as JSON.
-    pub(crate) fn api(
-        &self,
-        method: &str,
-        path: &str,
-        auth: &str,
-        body: Option<&str>,
-    ) -> (u16, Value) {
-        let (status, text) = http(
-            self.s.port,
-            method,
-            &format!("/api/v1/repos/notshared/app{path}"),
-            Some(auth),
-            body,
-        );
-        let doc = if text.trim().is_empty() {
-            Value::Null
-        } else {
-            json(&text)
-        };
-        (status, doc)
+    /// A field of the owner's repository `app`.
+    pub(crate) fn api(&self, field: &str, auth: &str, mut given: Value) -> (u16, Value) {
+        given["owner"] = json!("notshared");
+        given["repo"] = json!("app");
+        ask(self.s.port, field, Some(auth), given)
     }
 
     /// The issue made for the pull request, once it is in `category`.
     pub(crate) fn made(&self, category: &str) -> Value {
         for _ in 0..100 {
-            let (_, list) = http(
+            let (_, list) = ask(
                 self.s.port,
-                "GET",
-                "/api/v1/tracker/issues?q=Back",
+                "trackerIssues",
                 Some(&self.owner),
-                None,
+                json!({ "q": "Back" }),
             );
-            let list = json(&list);
             let found = list["issues"].as_array().and_then(|all| {
                 all.iter()
                     .find(|issue| {
@@ -136,7 +115,7 @@ impl Review {
         .unwrap();
         ok(&git(&wt, &["commit", "-qam", "Back up every night"]));
         ok(&git(&wt, &["push", "-q", "-u", "origin", "fix-backup"]));
-        let (status, list) = self.api("GET", "/worktrees", &self.owner, None);
+        let (status, list) = self.api("worktrees", &self.owner, json!({}));
         assert_eq!(status, 200);
         assert_eq!(list[0]["name"], "backup fix");
         assert_eq!(list[0]["computer"], "laptop");
@@ -147,24 +126,28 @@ impl Review {
 
     /// She opens a pull request; the same one twice is refused. Its number.
     fn open(&self) -> i64 {
-        let new_pr = r#"{"title":"Back up every night","body":"Fixes the backup.","head":"fix-backup","base":"main"}"#;
-        let (status, pr) = self.api("POST", "/pulls", &self.jana, Some(new_pr));
-        assert_eq!(status, 201, "{pr}");
+        let new_pr = &json!({
+            "title": "Back up every night",
+            "body": "Fixes the backup.",
+            "head": "fix-backup",
+            "base": "main",
+        });
+        let (status, pr) = self.api("pullCreate", &self.jana, json!({ "input": new_pr }));
+        assert_eq!(status, 200, "{pr}");
         let number = pr["number"].as_i64().unwrap();
         assert_eq!(pr["mergeable"], true);
         assert_eq!(pr["ahead_by"], 1);
         // It names no issue, so an issue is made for it, In Review.
         assert_eq!(self.made("started")["state"]["name"], "In Review");
         assert_eq!(pr["worktree"]["name"], "backup fix");
-        let (status, _) = self.api("POST", "/pulls", &self.jana, Some(new_pr));
+        let (status, _) = self.api("pullCreate", &self.jana, json!({ "input": new_pr }));
         assert_eq!(status, 409);
-        let pulls = format!("/pulls/{number}");
-        let (status, files) = self.api("GET", &format!("{pulls}/files"), &self.owner, None);
+        let (status, files) = self.api("pullFiles", &self.owner, json!({ "number": number }));
         assert_eq!(status, 200);
         assert_eq!(files[0]["filename"], "README.md");
         assert_eq!(files[0]["additions"], 3);
         assert!(files[0]["patch"].as_str().unwrap().starts_with("@@ "));
-        let (_, commits) = self.api("GET", &format!("{pulls}/commits"), &self.owner, None);
+        let (_, commits) = self.api("pullCommits", &self.owner, json!({ "number": number }));
         assert_eq!(commits[0]["subject"], "Back up every night");
         number
     }

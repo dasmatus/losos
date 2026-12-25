@@ -7,8 +7,8 @@
  *   office   GET /api/options: losos.office.enable is on, or GET
  *            /office/api/files answers JSON (lib/office-folder.ts: a box
  *            that edits a folder of documents, which anyone may ask).
- *   repos    GET /repos/api/v1/user answers in JSON, even with a refusal:
- *            LosOS Repos runs here.
+ *   repos    GET /repos/api/v1/version answers in JSON: LosOS Repos runs
+ *            here.
  *   lend     GET /api/options: the box declares losos.inference.lend.enable.
  *   byName   GET /api/domains: the edge gave this box names.
  *   chat     GET /api/me: `shared` lists chat.
@@ -126,7 +126,7 @@ export function useBoxFeatures(): BoxFeatures {
           // No edge in reach: no names to be paid at.
         });
     }
-    answersJson("/repos/api/v1/user", controller.signal)
+    answersJson("/repos/api/v1/version", controller.signal)
       .then(setRepos)
       .catch(() => {
         // LosOS Repos is off or not answering: no Repos step.
