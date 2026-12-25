@@ -235,8 +235,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   tracing without time, ratatui) with the web UI's panes, catalogue and
   palette, read from `admin-ui/app` by its `build.rs`. It pins a box's
   self-signed certificate by SHA-256 at login. `.#losos-static` (musl) is
-  on every tag's GitHub release (`cli-release.yml`), signed once
-  `admin-ui/tui/release-key.pem` holds a key
+  on every tag's GitHub release (`cli-release.yml`), signed with the
+  key whose public half is `admin-ui/tui/release-key.pem`
   (`docs/provisioning/release-key/`); `admin-ui/tui/install.ts` installs it. Each call is one OpenPGP
   message signed by a key seeded at install (`losos.access.gpgKeys`,
   installer-fixed, never added at runtime) and encrypted to the host's own
