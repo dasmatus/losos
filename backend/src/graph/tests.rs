@@ -103,12 +103,12 @@ async fn a_get_reaches_only_get_routes() {
 }
 
 #[test]
-fn only_a_model_gets_longer_than_two_minutes() {
+fn only_a_model_gets_longer_than_ten_minutes() {
     let schema = Graph::schema();
     let longer: Vec<_> = schema
         .routes()
         .iter()
-        .filter(|(_, route)| Patience::of(&call(&route.method, &route.pattern)).as_secs() != 120)
+        .filter(|(_, route)| Patience::of(&call(&route.method, &route.pattern)).as_secs() != 600)
         .map(|(field, _)| field.as_str())
         .collect();
     assert_eq!(longer, ["marketLlmChat"]);

@@ -18,7 +18,7 @@ extend type Query {
   ): StoreList! @route(is: "GET /api/store/skills")
   "The document templates that come with the box."
   storeTemplates: StoreList! @route(is: "GET /api/store/templates")
-  "What was installed from the store, without settings that may hold secrets."
+  "What was installed from the store, with the settings each was given, which may hold secrets."
   storeInstalled: StoreInstalledList! @route(is: "GET /api/store/installed")
   "What a store share link holds."
   storeShareRead(token: String!): StoreShare! @route(is: "GET /api/store/share/{token}")
