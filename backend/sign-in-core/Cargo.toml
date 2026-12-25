@@ -12,6 +12,7 @@ description = "LosOS Login's sign-in rules, passkey checks and page markup, with
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 losos-people-core = { path = "../people-core" }
 anyhow = { version = "1", default-features = false }
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }

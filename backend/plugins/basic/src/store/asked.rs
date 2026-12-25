@@ -7,20 +7,22 @@ use losos_page::store_view::StoreView;
 use losos_plugin::Request;
 
 /// The query of `/basic/apps`, read.
+#[derive(losos_fields::Fields)]
+#[fields(get(install, remove, share, open, again, origin), copy(view))]
 pub(crate) struct Asked {
-    pub(crate) view: StoreView,
+    view: StoreView,
     /// The catalogue entry whose install dialog is open.
-    pub(super) install: Option<String>,
+    install: Option<String>,
     /// The app whose removal is to be confirmed.
-    pub(super) remove: Option<String>,
+    remove: Option<String>,
     /// The dialog that shares a config.
-    pub(super) share: bool,
+    share: bool,
     /// The share to show: what was pasted, or empty to ask for it.
-    pub(super) open: Option<String>,
+    open: Option<String>,
     /// Read the sources that failed once more.
-    pub(crate) again: bool,
+    again: bool,
     /// Where the browser reached the box, for a share's whole address.
-    pub(super) origin: String,
+    origin: String,
 }
 
 impl Asked {
@@ -33,7 +35,7 @@ impl Asked {
             share: web::query(req, "share").is_some(),
             open: web::query(req, "open"),
             again: web::query(req, "again").is_some(),
-            origin: format!("{}://{}", from.proto, from.host),
+            origin: format!("{}://{}", from.proto(), from.host()),
         }
     }
 

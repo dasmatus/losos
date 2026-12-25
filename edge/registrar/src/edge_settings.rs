@@ -13,7 +13,7 @@
 
 use std::sync::OnceLock;
 
-use losos_access::gateway::check::{EdgeSettings, MarketSettings, Settings};
+use losos_access::gateway::check::{EdgeSettings, Settings};
 use serde_json::{json, Value};
 
 /// The flag values the image started `serve` with, before the measured
@@ -79,42 +79,36 @@ fn set(args: &mut Vec<String>, name: &str, value: String) {
 #[must_use]
 pub fn apply(mut args: Vec<String>, edge: &EdgeSettings) -> (Vec<String>, Vec<&'static str>) {
     let mut took = Vec::new();
-    if let Some(v) = edge.heartbeat_ttl_secs {
+    if let Some(v) = edge.heartbeat_ttl_secs() {
         set(&mut args, "--heartbeat-ttl", format!("{v}s"));
         took.push("heartbeat_ttl_secs");
     }
-    if let Some(v) = edge.reconcile_interval_secs {
+    if let Some(v) = edge.reconcile_interval_secs() {
         set(&mut args, "--reconcile-interval", format!("{v}s"));
         took.push("reconcile_interval_secs");
     }
     let market_on = args.iter().any(|a| a == "--market-fee-bps");
-    let MarketSettings {
-        fee_bps,
-        coin_fee_limit_bps,
-        offline_refund_after_secs,
-        currency,
-        direct_pay,
-    } = &edge.market;
+    let market = edge.market();
     if market_on {
-        if let Some(v) = fee_bps {
+        if let Some(v) = market.fee_bps() {
             set(&mut args, "--market-fee-bps", v.to_string());
             took.push("market.fee_bps");
         }
-        if let Some(v) = coin_fee_limit_bps {
+        if let Some(v) = market.coin_fee_limit_bps() {
             set(&mut args, "--market-coin-fee-limit", v.to_string());
             took.push("market.coin_fee_limit_bps");
         }
-        if let Some(v) = offline_refund_after_secs {
+        if let Some(v) = market.offline_refund_after_secs() {
             set(&mut args, "--market-offline-refund-after", format!("{v}s"));
             took.push("market.offline_refund_after_secs");
         }
-        if let Some(v) = currency {
+        if let Some(v) = market.currency() {
             set(&mut args, "--market-currency", v.clone());
             took.push("market.currency");
         }
-        if let Some(on) = direct_pay {
+        if let Some(on) = market.direct_pay() {
             args.retain(|a| a != "--market-direct-pay");
-            if *on {
+            if on {
                 args.push("--market-direct-pay".to_string());
             }
             took.push("market.direct_pay");
@@ -127,8 +121,8 @@ pub fn apply(mut args: Vec<String>, edge: &EdgeSettings) -> (Vec<String>, Vec<&'
 #[must_use]
 pub fn measured(text: &str) -> Option<EdgeSettings> {
     let settings: Settings = serde_json::from_str(text).ok()?;
-    settings.edge.validate().ok()?;
-    Some(settings.edge)
+    settings.edge().validate().ok()?;
+    Some(settings.into_edge())
 }
 
 /// For `serve`: remember the image's values, then apply the measured file's.
@@ -168,7 +162,7 @@ pub(crate) fn draft(measured_text: &str, edge: EdgeSettings) -> Result<String, S
     edge.validate()?;
     let mut settings: Settings = serde_json::from_str(measured_text)
         .map_err(|e| format!("the measured settings could not be read: {e}"))?;
-    settings.edge = edge;
+    settings.set_edge(edge);
     let mut text = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
     text.push('\n');
     Ok(text)

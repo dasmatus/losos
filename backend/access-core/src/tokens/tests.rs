@@ -5,13 +5,13 @@ use super::*;
 use crate::envelope::Refusal;
 
 fn asked(name: &str, scope: Scope, expires_in_days: Option<u32>) -> NewToken<'_> {
-    NewToken {
-        name,
-        fingerprint: "ab12",
-        scope,
-        expires_in_days,
-        owner: None,
-    }
+    NewToken::build()
+        .name(name)
+        .fingerprint("ab12")
+        .scope(scope)
+        .expires_in_days(expires_in_days)
+        .owner(None)
+        .done()
 }
 
 /// A book with one token, `scope` and `days` given, made at 1000.
@@ -40,16 +40,16 @@ fn a_token_authenticates_only_with_its_own_key() {
     assert!(token.starts_with("losos_pat_"));
     let length = Presented::prefix().len() + Part::Id.hex_len() + 1 + Part::Secret.hex_len();
     assert_eq!((token.len(), length), (59, 59));
-    assert_eq!(view.name, "laptop");
-    assert_eq!(view.fingerprint, "AB12");
-    assert_eq!(view.expires, Some(1000 + 30 * 86_400));
+    assert_eq!(*view.name(), "laptop");
+    assert_eq!(*view.fingerprint(), "AB12");
+    assert_eq!(view.expires(), Some(1000 + 30 * 86_400));
     assert!(ask(&mut book, &token, "ab12", "POST", 2000).is_ok());
     assert_eq!(
         ask(&mut book, &token, "00", "GET", 2000).unwrap_err(),
         Refusal::Token
     );
     // Last used was recorded; the token itself is nowhere in the book.
-    assert_eq!(book.views()[0].last_used, Some(2000));
+    assert_eq!(book.views()[0].last_used(), Some(2000));
     assert!(!serde_json::to_string(book.records())
         .unwrap()
         .contains(&token));
@@ -70,18 +70,22 @@ fn a_wrong_secret_an_expired_or_revoked_token_is_refused() {
     assert_eq!(refused("losos_pat_short_1", "GET", 1000), Refusal::Token);
     assert_eq!(refused(&token, "GET", 1000 + 86_400), Refusal::Token);
     assert_eq!(refused(&token, "POST", 1000), Refusal::Scope);
-    book.revoke(&view.id).unwrap();
+    book.revoke(view.id()).unwrap();
     assert_eq!(
         ask(&mut book, &token, "AB12", "GET", 1000).unwrap_err(),
         Refusal::Token
     );
-    assert_eq!(book.revoke(&view.id), Err(TokenRefusal::NotFound));
+    assert_eq!(book.revoke(view.id()), Err(TokenRefusal::NotFound));
 }
 
 #[test]
 fn last_used_moves_at_most_once_a_minute() {
     let (mut book, token, _) = book(Scope::Read, None);
-    let mut touched = |now| ask(&mut book, &token, "AB12", "get", now).unwrap().touched;
+    let mut touched = |now| {
+        ask(&mut book, &token, "AB12", "get", now)
+            .unwrap()
+            .touched()
+    };
     assert!(touched(2000));
     assert!(!touched(2059));
     assert!(touched(2060));

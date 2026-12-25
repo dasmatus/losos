@@ -63,12 +63,14 @@ impl Board {
         self.steps = steps
             .iter()
             .enumerate()
-            .map(|(index, step)| WatchStep {
-                id: format!("step-{index}"),
-                todo: step.todo.to_owned(),
-                doing: step.doing.to_owned(),
-                status: Self::status_at(index, 0),
-                elapsed_secs: None,
+            .map(|(index, step)| {
+                WatchStep::build()
+                    .id(format!("step-{index}"))
+                    .todo(step.todo().to_owned())
+                    .doing(step.doing().to_owned())
+                    .status(Self::status_at(index, 0))
+                    .elapsed_secs(None)
+                    .done()
             })
             .collect();
         self.current_step = 0;
@@ -104,7 +106,7 @@ impl Board {
         self.activity = activity;
         self.network_wait_secs = network_wait_secs;
         for (index, step) in self.steps.iter_mut().enumerate() {
-            step.status = Self::status_at(index, current);
+            step.set_status(Self::status_at(index, current));
         }
     }
 
@@ -115,11 +117,11 @@ impl Board {
         if trimmed.is_empty() {
             return None;
         }
-        let entry = LogEntry {
-            seq: self.next_seq,
-            elapsed_secs: self.clock.elapsed(now),
-            line: trimmed.to_owned(),
-        };
+        let entry = LogEntry::build()
+            .seq(self.next_seq)
+            .elapsed_secs(self.clock.elapsed(now))
+            .line(trimmed.to_owned())
+            .done();
         self.next_seq = self.next_seq.saturating_add(1);
         self.logs.push_back(entry.clone());
         while self.logs.len() > Self::log_cap() {
@@ -147,7 +149,7 @@ impl Board {
         self.measure = None;
         self.rebooting = rebooting;
         for step in &mut self.steps {
-            step.status = StepStatus::Done;
+            step.set_status(StepStatus::Done);
         }
         self.current_step = self.steps.len();
     }
@@ -162,24 +164,24 @@ impl Board {
     pub fn snapshot(&self, now: Duration) -> WatchSnapshot {
         let mut steps = self.steps.clone();
         for (index, step) in steps.iter_mut().enumerate() {
-            step.elapsed_secs = self.clock.step(index, now);
+            step.set_elapsed_secs(self.clock.step(index, now));
         }
-        WatchSnapshot {
-            status: self.status.clone(),
-            steps,
-            current_step: self.current_step,
-            measure: self.measure,
-            drives: self.drives.clone(),
-            tpm: self.tpm,
-            host_name: self.host_name.clone(),
-            activity: self.activity.clone(),
-            network_wait_secs: self.network_wait_secs,
-            elapsed_secs: self.clock.elapsed(now),
-            error: self.error.clone(),
-            rebooting: self.rebooting,
-            addresses: self.addresses.clone(),
-            logs: self.logs.iter().cloned().collect(),
-        }
+        WatchSnapshot::build()
+            .status(self.status.clone())
+            .steps(steps)
+            .current_step(self.current_step)
+            .measure(self.measure)
+            .drives(self.drives.clone())
+            .tpm(self.tpm)
+            .host_name(self.host_name.clone())
+            .activity(self.activity.clone())
+            .network_wait_secs(self.network_wait_secs)
+            .elapsed_secs(self.clock.elapsed(now))
+            .error(self.error.clone())
+            .rebooting(self.rebooting)
+            .addresses(self.addresses.clone())
+            .logs(self.logs.iter().cloned().collect())
+            .done()
     }
 }
 

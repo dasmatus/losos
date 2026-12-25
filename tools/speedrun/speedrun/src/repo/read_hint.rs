@@ -108,22 +108,22 @@ impl FsStore {
         work: impl FnOnce(&mut FsStore) -> Result<T>,
     ) -> Result<(T, Vec<ObjectId>)> {
         let hint = hint_path.read_hint();
-        self.objects_dir.warm_objects(chosen.chosen(&hint));
+        self.objects_dir().warm_objects(chosen.chosen(&hint));
         work(self).map(|t| (t, hint))
     }
 
     /// Start keeping the id of every object read, for a hint.
     pub(crate) fn record_reads(&mut self) {
-        self.reads = Some(Vec::new());
+        self.set_reads(Some(Vec::new()));
     }
 
     /// The ids read since `record_reads`, in order.
     pub(crate) fn take_reads(&mut self) -> Vec<ObjectId> {
-        self.reads.take().unwrap_or_default()
+        self.reads_mut().take().unwrap_or_default()
     }
 
     pub(crate) fn note_read(&mut self, id: &ObjectId) {
-        if let Some(reads) = &mut self.reads {
+        if let Some(reads) = self.reads_mut() {
             reads.push(*id);
         }
     }

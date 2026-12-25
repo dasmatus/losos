@@ -8,6 +8,7 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+losos-fields = { path = "../../fields" }
 serde = { workspace = true }
 
 [dev-dependencies]

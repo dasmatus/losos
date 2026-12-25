@@ -15,8 +15,11 @@ fn a_wiki_is_cloned_from_beside_its_repository() {
 fn a_reader_may_not_write() {
     assert!(Site::check_writable(Permission::Write).is_ok());
     let refused = Site::check_writable(Permission::Read).unwrap_err();
-    assert_eq!(refused.status, 403);
-    assert_eq!(refused.message, "You may read this wiki but not change it.");
+    assert_eq!(refused.status(), 403);
+    assert_eq!(
+        *refused.message(),
+        "You may read this wiki but not change it."
+    );
 }
 
 #[test]

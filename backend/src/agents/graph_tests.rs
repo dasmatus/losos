@@ -16,12 +16,7 @@ struct Recorder(Arc<Mutex<Vec<Call>>>);
 impl Carrier for Recorder {
     fn carry(&self, call: Call) -> Carried {
         self.0.lock().unwrap().push(call);
-        Box::pin(async {
-            Answer {
-                status: 418,
-                body: json!({ "error": "only recording" }),
-            }
-        })
+        Box::pin(async { Answer::new(418, json!({ "error": "only recording" })) })
     }
 }
 
@@ -63,12 +58,12 @@ fn a_field_is_the_tools_name_in_camel_case() {
 #[test]
 fn every_tool_is_a_field_on_its_own_route() {
     let schema = Schema::parse(GraphText::whole()).unwrap();
-    for tool in &GraphText::catalogue().tools {
-        let field = Tool::field(&tool.name);
+    for tool in GraphText::catalogue().tools() {
+        let field = Tool::field(tool.name());
         let route = schema.routes().iter().find(|(name, _)| *name == field);
-        let (_, route) = route.unwrap_or_else(|| panic!("{} has no field {field}", tool.name));
+        let (_, route) = route.unwrap_or_else(|| panic!("{} has no field {field}", tool.name()));
         assert_eq!(
-            format!("{} {}", route.method, route.pattern),
+            format!("{} {}", route.method(), route.pattern()),
             tool.route(),
             "{field}"
         );
@@ -78,22 +73,22 @@ fn every_tool_is_a_field_on_its_own_route() {
 #[tokio::test]
 async fn every_document_calls_its_route_with_the_listed_arguments() {
     let schema = Schema::parse(GraphText::whole()).unwrap();
-    for tool in &GraphText::catalogue().tools {
+    for tool in GraphText::catalogue().tools() {
         let listing = tool.listing();
         for whole in [true, false] {
             let recorder = Recorder::default();
             let mut variables = Example::object(&listing["inputSchema"], whole);
             variables.as_object_mut().unwrap().remove("confirm");
-            let asked = Asked {
-                query: listing["_meta"]["losos/document"].as_str().unwrap().into(),
-                variables,
-                operation_name: None,
-            };
+            let asked = Asked::build()
+                .query(listing["_meta"]["losos/document"].as_str().unwrap().into())
+                .variables(variables)
+                .operation_name(None)
+                .done();
             let answer = schema.run(asked, Box::new(recorder.clone())).await;
             let calls = recorder.0.lock().unwrap();
-            assert_eq!(calls.len(), 1, "{}: {:?}", tool.name, answer.errors);
-            assert_eq!(calls[0].method, tool.method, "{}", tool.name);
-            assert_eq!(calls[0].pattern, tool.path, "{}", tool.name);
+            assert_eq!(calls.len(), 1, "{}: {:?}", *tool.name(), answer.errors);
+            assert_eq!(calls[0].method(), tool.method(), "{}", *tool.name());
+            assert_eq!(*calls[0].pattern(), *tool.path(), "{}", *tool.name());
         }
     }
 }
@@ -101,14 +96,14 @@ async fn every_document_calls_its_route_with_the_listed_arguments() {
 #[test]
 fn a_documented_body_holds_what_its_input_type_does() {
     let mut seen = 0;
-    for tool in &GraphText::catalogue().tools {
-        let Some(Documented::Schema(documented)) = &tool.documented else {
+    for tool in GraphText::catalogue().tools() {
+        let Some(Documented::Schema(documented)) = tool.documented() else {
             continue;
         };
-        let field = tool.operation.as_ref().unwrap();
-        let typed = &field.arguments["properties"]["input"]["properties"];
+        let field = tool.operation().as_ref().unwrap();
+        let typed = &field.arguments()["properties"]["input"]["properties"];
         for name in documented["properties"].as_object().unwrap().keys() {
-            assert!(typed.get(name).is_some(), "{} has no {name}", tool.name);
+            assert!(typed.get(name).is_some(), "{} has no {name}", tool.name());
         }
         seen += 1;
     }
@@ -117,30 +112,34 @@ fn a_documented_body_holds_what_its_input_type_does() {
 
 #[test]
 fn a_body_in_words_describes_an_input() {
-    for tool in &GraphText::catalogue().tools {
-        let worded = tool.entry.body.is_some();
+    for tool in GraphText::catalogue().tools() {
+        let worded = tool.entry().body().is_some();
         let input = &tool.listing()["inputSchema"]["properties"]["input"];
-        assert!(!worded || input["description"].is_string(), "{}", tool.name);
+        assert!(
+            !worded || input["description"].is_string(),
+            "{}",
+            tool.name()
+        );
     }
 }
 
 #[test]
 fn a_document_reads_only_for_a_tool_that_does() {
-    for tool in &GraphText::catalogue().tools {
-        if tool.operation.as_ref().unwrap().reads {
-            assert_eq!(tool.kind(), Kind::Read, "{}", tool.name);
+    for tool in GraphText::catalogue().tools() {
+        if tool.operation().as_ref().unwrap().reads() {
+            assert_eq!(tool.kind(), Kind::Read, "{}", tool.name());
         }
     }
 }
 
 #[test]
 fn every_path_id_is_a_required_argument() {
-    for tool in &GraphText::catalogue().tools {
+    for tool in GraphText::catalogue().tools() {
         let listing = tool.listing();
         let required = listing["inputSchema"]["required"].as_array().unwrap();
         for param in tool.path_params() {
             let wanted = required.iter().any(|name| name == param);
-            assert!(wanted, "{} needs {param}", tool.name);
+            assert!(wanted, "{} needs {param}", tool.name());
         }
     }
 }

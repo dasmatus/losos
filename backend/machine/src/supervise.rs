@@ -38,13 +38,13 @@ impl Machine {
             made = self.prepare() => made?,
             _ = stop.recv() => return Ok(()),
         }
-        let qemu = Qemu {
-            spec: &self.spec,
-            paths: &self.paths,
-            engine,
-        };
+        let qemu = Qemu::build()
+            .spec(&self.spec)
+            .paths(&self.paths)
+            .engine(engine)
+            .done();
         println!("starting the machine");
-        let mut child = Run(qemu.program())
+        let mut child = Run::new(qemu.program())
             .as_guest()
             .kill_on_drop(true)
             .spawn()
@@ -63,16 +63,10 @@ impl Machine {
         // QEMU makes its socket here; nobody else in the container writes.
         std::fs::set_permissions(run, std::fs::Permissions::from_mode(0o1777))?;
         let paths = &self.paths;
-        let plan = DiskPlan {
-            spec: &self.spec,
-            paths,
-        };
-        Disk { plan }.ready().await?;
-        let plan = SeedPlan {
-            name: &self.spec.name,
-            paths,
-        };
-        Seed { plan }.write().await
+        let plan = DiskPlan::new(&self.spec, paths);
+        Disk::new(plan).ready().await?;
+        let plan = SeedPlan::new(self.spec.name(), paths);
+        Seed::new(plan).write().await
     }
 
     fn engine(&self) -> anyhow::Result<Engine> {
@@ -80,7 +74,7 @@ impl Machine {
             .read(true)
             .write(true)
             .open("/dev/kvm");
-        Engine::of(kvm.is_ok(), self.spec.emulate)
+        Engine::of(kvm.is_ok(), self.spec.emulate())
     }
 
     /// Press the power button and wait. Swarm kills the task when its own

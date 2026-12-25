@@ -5,7 +5,7 @@ use actix_web::error::InternalError;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
-use super::{audit_outcome, err, gate_at, tag_who, Api};
+use super::{err, gate_at, tag_who, Api, Guard};
 use crate::sent::Sent;
 use crate::tag::Assistant;
 
@@ -54,21 +54,21 @@ impl Saving {
             Err(refused) => return *refused,
         };
         let (person, admin) = tag_who(&who);
-        let saving = Saving::of(person, admin, body.into_inner().0);
+        let saving = Saving::of(person, admin, body.into_inner().value().clone());
         let answer = saving.answer(api.clone()).await;
-        audit_outcome(&api, &req, route, &answer, &who);
+        Guard::audit_outcome(&api, &req, route, &answer, &who);
         answer
     }
 
     /// An owner an administrator leaves out is the box's own (`everyone`);
     /// a person always makes their own.
     fn of(person: String, admin: bool, mut next: Assistant) -> Self {
-        if next.owner.is_empty() {
-            next.owner = if admin {
+        if next.owner().is_empty() {
+            next.set_owner(if admin {
                 crate::tag::TagName::Everyone.text().to_string()
             } else {
                 person.clone()
-            };
+            });
         }
         Saving {
             person,
@@ -86,8 +86,8 @@ impl Saving {
     }
 
     fn save(self, api: &Api) -> Result<(), String> {
-        let localpart = crate::tag::TagName::matrix_localpart(&self.next.slug);
-        let display = self.next.display.clone();
+        let localpart = crate::tag::TagName::matrix_localpart(self.next.slug());
+        let display = self.next.display().clone();
         api.tag
             .save_assistant(&self.person, self.admin, self.next)?;
         if let Err(error) = api.chat.ensure_agent(&localpart, &display) {
@@ -98,20 +98,4 @@ impl Saving {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn owner(admin: bool, named: &str) -> String {
-        let body = json!({ "slug": "gardener", "display": "Gardener", "clearance": "internal", "owner": named });
-        let next = serde_json::from_value(body).unwrap();
-        Saving::of("eva".into(), admin, next).next.owner
-    }
-
-    #[test]
-    fn an_owner_left_out_is_the_person_or_the_box() {
-        assert_eq!(owner(false, ""), "eva");
-        assert_eq!(owner(true, ""), crate::tag::TagName::Everyone.text());
-        assert_eq!(owner(true, "adam"), "adam");
-    }
-}
+mod tests;

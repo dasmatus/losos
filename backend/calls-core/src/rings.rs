@@ -59,12 +59,14 @@ impl<Now: Moment, Out: Page> Rings<Now, Out> {
 
     /// Ring `call` once its caller is in it.
     pub fn add(&mut self, call: &CallId, sign: Sign) {
-        if self.rings.iter().all(|ring| &ring.call != call) {
-            self.rings.push(Ring {
-                call: call.clone(),
-                sign,
-                ringing: None,
-            });
+        if self.rings.iter().all(|ring| ring.call() != call) {
+            self.rings.push(
+                Ring::build()
+                    .call(call.clone())
+                    .sign(sign)
+                    .ringing(None)
+                    .done(),
+            );
         }
     }
 
@@ -73,8 +75,8 @@ impl<Now: Moment, Out: Page> Rings<Now, Out> {
         let rings = self
             .rings
             .iter()
-            .filter_map(|ring| ring.ringing.as_ref())
-            .filter(|bell| bell.people.contains(&user))
+            .filter_map(|ring| ring.ringing().as_ref())
+            .filter(|bell| bell.people().contains(&user))
             .map(|bell| bell.info(now))
             .collect();
         out.say(RingMsg::Rings { rings });
@@ -91,9 +93,9 @@ impl<Now: Moment, Out: Page> Rings<Now, Out> {
         let rang = self
             .rings
             .iter_mut()
-            .find(|ring| &ring.call == call)
-            .and_then(|ring| ring.ringing.as_mut())
-            .is_some_and(|bell| bell.people.remove(user));
+            .find(|ring| ring.call() == call)
+            .and_then(|ring| ring.ringing_mut().as_mut())
+            .is_some_and(|bell| bell.people_mut().remove(user));
         if rang {
             self.tell_over(call, user, false);
         }
@@ -105,7 +107,7 @@ impl<Now: Moment, Out: Page> Rings<Now, Out> {
     pub fn follow(&mut self, calls: &Calls<Now>, now: Now) {
         self.pages.retain(|page| !page.out.is_closed());
         for mut ring in core::mem::take(&mut self.rings) {
-            if let Some(call) = calls.get(&ring.call) {
+            if let Some(call) = calls.get(ring.call()) {
                 if self.step(&mut ring, call, now) {
                     self.rings.push(ring);
                 }
@@ -118,26 +120,27 @@ impl<Now: Moment, Out: Page> Rings<Now, Out> {
     /// One ring's step; whether it goes on.
     fn step(&mut self, ring: &mut Ring<Now>, call: &Call<Now>, now: Now) -> bool {
         let inside = |user: &UserId| {
-            let mut people = call.members.values().filter(|member| member.is_person());
-            people.any(|member| &member.user == user)
+            let mut people = call.members().values().filter(|member| member.is_person());
+            people.any(|member| member.user() == user)
         };
-        let Some(bell) = ring.ringing.as_mut() else {
-            if inside(&call.creator) {
+        let subject = ring.call().clone();
+        let Some(bell) = ring.ringing_mut().as_mut() else {
+            if inside(call.creator()) {
                 self.start(ring, call, now);
             }
             return true;
         };
         let answered: Vec<UserId> = bell
-            .people
+            .people()
             .iter()
             .filter(|user| inside(user))
             .cloned()
             .collect();
         for user in &answered {
-            bell.people.remove(user);
-            self.tell_over(&ring.call, user, false);
+            bell.people_mut().remove(user);
+            self.tell_over(&subject, user, false);
         }
-        let (over, nobody) = (now >= bell.until, bell.people.is_empty());
+        let (over, nobody) = (now >= *bell.until(), bell.people().is_empty());
         if over || !call.has_people() {
             self.end(ring);
             return false;
@@ -146,44 +149,46 @@ impl<Now: Moment, Out: Page> Rings<Now, Out> {
     }
 
     fn start(&mut self, ring: &mut Ring<Now>, call: &Call<Now>, now: Now) {
-        let mut people = call.invited.clone();
-        people.retain(|user| call.members.values().all(|member| &member.user != user));
-        people.remove(&call.creator);
-        let bell = Bell {
-            people,
-            until: now + Self::lasts(),
-            info: RingInfo {
-                call: ring.call.0.clone(),
-                room: call.room.clone(),
-                room_name: ring.sign.room_name.clone(),
-                caller: call.creator.to_string(),
-                caller_name: ring.sign.caller_name.clone(),
-                video: call.video,
-                left: 0,
-            },
-        };
+        let mut people = call.invited().clone();
+        people.retain(|user| call.members().values().all(|member| member.user() != user));
+        people.remove(call.creator());
+        let bell = Bell::build()
+            .people(people)
+            .until(now + Self::lasts())
+            .info(
+                RingInfo::build()
+                    .call(ring.call().value().clone())
+                    .room(call.room().clone())
+                    .room_name(ring.sign().room_name().clone())
+                    .caller(call.creator().to_string())
+                    .caller_name(ring.sign().caller_name().clone())
+                    .video(call.video())
+                    .left(0)
+                    .done(),
+            )
+            .done();
         for page in self
             .pages
             .iter()
-            .filter(|page| bell.people.contains(&page.user))
+            .filter(|page| bell.people().contains(&page.user))
         {
             let ring = bell.info(now);
             page.out.say(RingMsg::Ring { ring });
         }
-        ring.ringing = Some(bell);
+        ring.set_ringing(Some(bell));
     }
 
     /// The ring is over, unanswered, for everyone it still rang.
     fn end(&self, ring: &Ring<Now>) {
-        for user in ring.ringing.iter().flat_map(|bell| &bell.people) {
-            self.tell_over(&ring.call, user, true);
+        for user in ring.ringing().iter().flat_map(Bell::people) {
+            self.tell_over(ring.call(), user, true);
         }
     }
 
     fn tell_over(&self, call: &CallId, user: &UserId, missed: bool) {
         for page in self.pages.iter().filter(|page| &page.user == user) {
             page.out.say(RingMsg::Over {
-                call: call.0.clone(),
+                call: call.value().clone(),
                 missed,
             });
         }

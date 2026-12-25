@@ -8,8 +8,9 @@ use crate::fields::Fields;
 use crate::Refused;
 
 /// The answers to one JMAP request.
-#[derive(Clone, Copy)]
-pub struct Answers<'doc>(pub &'doc Value);
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Answers<'doc>(&'doc Value);
 
 impl<'doc> Answers<'doc> {
     /// A JMAP request body of `calls`.
@@ -29,7 +30,7 @@ impl<'doc> Answers<'doc> {
     /// # Errors
     /// When the server refused the call or did not answer it.
     pub fn of(self, name: &str, tag: &str) -> Result<&'doc Value, Refused> {
-        let calls = Fields(self.0)
+        let calls = Fields::new(self.0)
             .list("methodResponses")
             .ok_or_else(|| Refused::odd("no methodResponses"))?;
         for call in calls {
@@ -54,7 +55,7 @@ impl<'doc> Answers<'doc> {
     }
 
     fn refusal(name: &str, args: &Value) -> Refused {
-        let kind = Fields(args).text("type").unwrap_or("");
+        let kind = Fields::new(args).text("type").unwrap_or("");
         tracing::warn!(call = name, kind, ?args, "the mail server refused a call");
         if kind == "notFound" || kind == "invalidArguments" {
             Refused::no_message(404)
@@ -65,7 +66,7 @@ impl<'doc> Answers<'doc> {
 
     /// The one message an `Email/get` asked for.
     pub(crate) fn email(self) -> Result<&'doc Value, Refused> {
-        Fields(self.of("Email/get", "g")?)
+        Fields::new(self.of("Email/get", "g")?)
             .list("list")
             .and_then(|a| a.first())
             .ok_or_else(|| Refused::no_message(404))
@@ -79,9 +80,9 @@ impl<'doc> Answers<'doc> {
             .flat_map(|m| m.values())
             .next()
             .map(|e| {
-                Fields(e)
+                Fields::new(e)
                     .text("description")
-                    .or_else(|| Fields(e).text("type"))
+                    .or_else(|| Fields::new(e).text("type"))
                     .unwrap_or("refused")
                     .to_string()
             })

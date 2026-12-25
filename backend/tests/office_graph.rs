@@ -101,7 +101,7 @@ async fn a_refusal_keeps_its_status_and_code() {
 #[actix_web::test]
 async fn nobody_named_is_nobody_answered() {
     let mut host = Shelf::new();
-    host.person = None;
+    host.set_person(None);
     let query = "{ officeFiles { files { name } } }";
     for (path, body) in [
         ("/office/api/graphql", json!({ "query": query })),

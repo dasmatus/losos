@@ -8,21 +8,23 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 /// `manifest.json`. Unknown fields are ignored for forward compatibility.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(name, media), copy(kind), edit(media), build)]
 pub struct Manifest {
-    pub format: String,
-    pub version: u32,
-    pub kind: Kind,
-    pub name: String,
-    pub media: Vec<MediaEntry>,
+    format: String,
+    version: u32,
+    kind: Kind,
+    name: String,
+    media: Vec<MediaEntry>,
 }
 
 /// One `media/<name>` picture listed in [`Manifest::media`].
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct MediaEntry {
-    pub name: String,
-    pub mime: String,
-    pub size: u64,
+    name: String,
+    mime: String,
+    size: u64,
 }
 
 impl Manifest {

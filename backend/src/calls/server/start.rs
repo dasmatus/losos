@@ -14,14 +14,14 @@ impl Caller {
     /// The room's call, made when it has none: a room holds one at a time.
     /// Only for someone the homeserver says is in the room.
     pub(super) async fn start(&self, asked: CreateCall) -> Result<Value, Refused> {
-        let id = Minted::hex().map(CallId).ok_or_else(Self::stopping)?;
+        let id = Minted::hex().map(CallId::new).ok_or_else(Self::stopping)?;
         // The room's members, as the homeserver names them to this person:
         // someone signed in to the box but not in the room gets no call.
         let (rooms, room, person, token) = (
-            self.state.rooms.clone(),
-            asked.room.clone(),
-            self.user.clone(),
-            asked.token.clone(),
+            self.state().rooms.clone(),
+            asked.room().clone(),
+            self.user().clone(),
+            asked.token().clone(),
         );
         let invited = web::block(move || rooms.joined(&room, &person, &token))
             .await
@@ -29,22 +29,25 @@ impl Caller {
         let (reply, answer) = oneshot::channel();
         let create = Command::Create {
             id,
-            creator: self.user.clone(),
-            room: asked.room.clone(),
+            creator: self.user().clone(),
+            room: asked.room().clone(),
             invited,
-            video: asked.video,
+            video: asked.video(),
             reply,
         };
-        let sent = self.state.commands.send(create).await;
+        let sent = self.state().commands.send(create).await;
         sent.map_err(|_| Self::stopping())?;
         let (call, created) = answer.await.map_err(|_| Self::stopping())??;
-        let creator = &self.user;
+        let creator = self.user();
         if created {
-            tracing::info!("{creator} started call {}", call.0);
-            RingPages::announce(&self.state, call.clone(), creator, asked);
+            tracing::info!("{creator} started call {}", call.value());
+            RingPages::announce(self.state(), call.clone(), creator, asked);
         } else {
-            tracing::info!("{creator} asked for call {}, which their room has", call.0);
+            tracing::info!(
+                "{creator} asked for call {}, which their room has",
+                call.value()
+            );
         }
-        Ok(json!({ "call": call.0, "created": created }))
+        Ok(json!({ "call": call.value(), "created": created }))
     }
 }

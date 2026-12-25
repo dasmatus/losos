@@ -12,41 +12,13 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 use super::form::SettingKey;
 use crate::theme::C;
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get(text), copy(color, bg), set(bold))]
 pub struct Span {
-    pub text: String,
-    pub color: Option<C>,
-    pub bg: Option<C>,
-    pub bold: bool,
-}
-
-impl Span {
-    pub fn raw(text: impl Into<String>) -> Span {
-        Span {
-            text: text.into(),
-            ..Span::default()
-        }
-    }
-
-    pub fn new(text: impl Into<String>, color: C) -> Span {
-        Span {
-            text: text.into(),
-            color: Some(color),
-            ..Span::default()
-        }
-    }
-
-    #[must_use]
-    pub fn bold(mut self) -> Span {
-        self.bold = true;
-        self
-    }
-
-    #[must_use]
-    pub fn on(mut self, bg: C) -> Span {
-        self.bg = Some(bg);
-        self
-    }
+    text: String,
+    color: Option<C>,
+    bg: Option<C>,
+    bold: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,12 +47,13 @@ impl Tone {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(body), build)]
 pub struct ConfirmSpec {
-    pub title: String,
-    pub body: Vec<String>,
-    pub confirm: String,
-    pub cancel: String,
+    title: String,
+    body: Vec<String>,
+    confirm: String,
+    cancel: String,
 }
 
 /// Work a row starts. Each runs off the screen's thread, against the host.
@@ -181,17 +154,18 @@ impl Control {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get(key))]
 pub struct Row {
-    pub key: String,
-    pub title: String,
-    pub detail: Option<String>,
+    key: String,
+    title: String,
+    detail: Option<String>,
     /// Shown on the right.
-    pub value: Option<String>,
-    pub tone: Option<Tone>,
-    pub control: Option<Control>,
+    value: Option<String>,
+    tone: Option<Tone>,
+    control: Option<Control>,
     /// Lines drawn under the row's text, full width (a meter, an hour strip).
-    pub extra: Vec<Vec<Span>>,
+    extra: Vec<Vec<Span>>,
 }
 
 impl Row {
@@ -224,6 +198,12 @@ impl Row {
         self
     }
 
+    /// What the row does.
+    #[must_use]
+    pub const fn does(&self) -> &Option<Control> {
+        &self.control
+    }
+
     #[must_use]
     pub fn control(mut self, control: Control) -> Row {
         self.control = Some(control);
@@ -240,20 +220,20 @@ impl Row {
 /// A notice above a card, with a tone: the web UI's Alert.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notice {
-    pub title: Option<String>,
-    pub text: String,
-    pub tone: Tone,
+    title: Option<String>,
+    text: String,
+    tone: Tone,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Section {
-    pub key: String,
-    pub title: Option<String>,
-    pub notice: Option<Notice>,
-    pub rows: Vec<Row>,
-    pub caption: Option<String>,
+    key: String,
+    title: Option<String>,
+    notice: Option<Notice>,
+    rows: Vec<Row>,
+    caption: Option<String>,
     /// Lines drawn in place of a card (a table, the app grid).
-    pub lines: Vec<Vec<Span>>,
+    lines: Vec<Vec<Span>>,
 }
 
 impl Section {
@@ -308,11 +288,12 @@ impl Section {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get(sections), edit(sections))]
 pub struct PaneModel {
-    pub title: String,
-    pub summary: Option<String>,
-    pub sections: Vec<Section>,
+    title: String,
+    summary: Option<String>,
+    sections: Vec<Section>,
 }
 
 impl PaneModel {
@@ -340,11 +321,12 @@ impl PaneModel {
 
 /// A laid-out line. `row` is the index into the pane's rows when the line
 /// belongs to one, so the cursor can be painted and kept in view.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(spans, row), copy(bg), edit(spans))]
 pub struct Line {
-    pub spans: Vec<Span>,
-    pub bg: C,
-    pub row: Option<usize>,
+    spans: Vec<Span>,
+    bg: C,
+    row: Option<usize>,
 }
 
 impl Line {
@@ -519,6 +501,7 @@ pub fn control_spans(row: &Row) -> Vec<Span> {
 }
 
 mod layout;
+mod span;
 
 #[cfg(test)]
 mod tests;

@@ -23,25 +23,37 @@ impl Mounts {
     /// # Errors
     /// The folder cannot be made or given to the account.
     pub fn admit(&self, account: &Account) -> anyhow::Result<()> {
-        let folder = self.root.join(&account.name);
+        let folder = self.root().join(account.name());
         std::fs::create_dir_all(&folder)?;
         let me = rustix::process::geteuid().as_raw();
-        chown(&folder, Some(me), Some(account.group))?;
+        chown(&folder, Some(me), Some(account.group()))?;
         std::fs::set_permissions(&folder, Permissions::from_mode(0o710))?;
-        let mut rooms = self.rooms.0.lock().unwrap_or_else(PoisonError::into_inner);
-        rooms.insert(account.name.clone());
+        let mut rooms = self
+            .rooms()
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        rooms.insert(account.name().clone());
         Ok(())
     }
 
     /// The account was switched off: whatever of it still runs is refused
     /// from now on, and the next [`Mounts::sweep`] unmounts its volumes.
     pub fn dismiss(&self, account: &str) {
-        let mut rooms = self.rooms.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut rooms = self
+            .rooms()
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         rooms.remove(account);
     }
 
     pub(crate) fn admitted(&self, account: &str) -> bool {
-        let rooms = self.rooms.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let rooms = self
+            .rooms()
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         rooms.contains(account)
     }
 

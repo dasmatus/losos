@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn the_door_secret_is_fixed_by_the_order_and_the_code() {
     let code = "0f8fad5b-d9cb-469f-a165-70867728950e";
-    let door = Door { order: "ord_ab12" };
+    let door = Door::new("ord_ab12");
     let secret = door.secret(code);
     // `printf 'losos-backup-door\nord_ab12\n%s' CODE | sha256sum`, what
     // modules/backup.nix runs.
@@ -12,7 +12,7 @@ fn the_door_secret_is_fixed_by_the_order_and_the_code() {
         "1cb11c44bb92be179a4d77ef9e9a12d4b891e46b9cad95ba2b2d7e35f28b95f2"
     );
     assert_eq!(secret, door.secret(&format!("{code}\n")));
-    assert_ne!(secret, Door { order: "ord_ab13" }.secret(code));
+    assert_ne!(secret, Door::new("ord_ab13").secret(code));
     assert_eq!(Door::key(&secret).len(), 64);
     assert_eq!(
         Door::key("abc"),

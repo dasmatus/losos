@@ -4,16 +4,17 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 /// The mesh folder of this box, and the name it writes there under.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(trusted), build)]
 pub struct Mesh {
     /// The control socket of this box's losos-hivemind, which holds the
     /// mesh's folder.
-    pub control: String,
+    control: String,
     /// The name this box takes in the mesh, and what the subject of a sync
     /// push names.
-    pub box_name: String,
+    box_name: String,
     /// The keys whose signature a take accepts, besides the box's own.
-    pub trusted: Vec<String>,
+    trusted: Vec<String>,
 }
 
 impl Mesh {

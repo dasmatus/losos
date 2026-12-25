@@ -11,13 +11,14 @@ use alloc::vec::Vec;
 use serde_json::{json, Value};
 
 /// What one node should look like, from its box's offer.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct NodeWish {
     /// The box that signed the offer.
-    pub owner: String,
-    pub node: String,
-    pub labels: BTreeMap<String, String>,
-    pub availability: &'static str,
+    owner: String,
+    node: String,
+    labels: BTreeMap<String, String>,
+    availability: &'static str,
 }
 
 impl NodeWish {
@@ -45,13 +46,13 @@ impl NodeWish {
         core::iter::once((own, mine))
             .chain(heard.iter().map(|(name, offer)| (name.as_str(), offer)))
             .filter_map(|(owner, offer)| {
-                let node = offer.node.clone().filter(|id| Self::is_node_id(id))?;
-                let told = offer.labels.iter().filter(|(key, _)| Self::is_told(key));
+                let node = offer.node().clone().filter(|id| Self::is_node_id(id))?;
+                let told = offer.labels().iter().filter(|(key, _)| Self::is_told(key));
                 let mut labels: BTreeMap<String, String> = told
                     .map(|(key, value)| (key.clone(), value.clone()))
                     .collect();
                 labels.insert(Self::box_label().to_owned(), owner.to_owned());
-                let availability = if offer.drain { "drain" } else { "active" };
+                let availability = if offer.drain() { "drain" } else { "active" };
                 Some(Self {
                     owner: owner.to_owned(),
                     node,

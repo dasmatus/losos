@@ -31,7 +31,7 @@ impl Asked {
             return asked;
         };
         let known = Me::from_json(said);
-        if known.name.is_none() && !known.spare_key {
+        if known.name().is_none() && !known.spare_key() {
             return asked;
         }
         asked.me = known;

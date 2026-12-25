@@ -17,7 +17,6 @@ mod lending;
 mod log;
 mod plan;
 mod report;
-mod rows;
 mod start;
 mod stop;
 mod submit;
@@ -43,28 +42,32 @@ pub fn parse_event(body: &Value) -> Option<Incoming> {
 }
 
 /// Where a [`Ci`] lives: its folder, its box and what it lends.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Place {
-    pub dir: PathBuf,
-    pub box_id: String,
-    pub server_url: String,
-    pub private_on_mesh: bool,
-    pub window: Option<(String, String)>,
+    dir: PathBuf,
+    box_id: String,
+    server_url: String,
+    private_on_mesh: bool,
+    window: Option<(String, String)>,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get(store, mesh, forge, box_id, private_on_mesh, window), edit(store))]
 pub struct Ci {
-    pub store: Store,
-    pub mesh: Box<dyn Mesh>,
-    pub forge: Box<dyn Forge>,
+    store: Store,
+    mesh: Box<dyn Mesh>,
+    forge: Box<dyn Forge>,
     /// Logs and archives live here.
-    pub dir: PathBuf,
+    dir: PathBuf,
     /// This box's id on the edge.
-    pub box_id: String,
+    box_id: String,
     /// `https://<box>/git`, the workflows' `github.server_url`.
-    pub server_url: String,
+    server_url: String,
     /// Private repositories' jobs may go to the mesh.
-    pub private_on_mesh: bool,
+    private_on_mesh: bool,
     /// The compute window, for [`Lend::Window`].
-    pub window: Option<(String, String)>,
+    window: Option<(String, String)>,
     /// Box jobs whose run was cancelled while they ran.
     cancel: Mutex<HashSet<i64>>,
     /// When each running desktop job's computer last reported.

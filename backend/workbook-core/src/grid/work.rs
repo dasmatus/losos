@@ -75,11 +75,11 @@ impl GridWork {
             .iter()
             .map(|&(start, end)| self.costs[end] - self.costs[start])
             .sum();
-        let times = refs.others.len() as u64;
+        let times = refs.others().len() as u64;
         let own_cost = self.costs[place + 1] - self.costs[place];
         self.reads_left = self
             .reads_left
-            .checked_sub(1 + refs.own * own_cost + times.saturating_mul(seen))
+            .checked_sub(1 + refs.own() * own_cost + times.saturating_mul(seen))
             .ok_or_else(|| "this sheet's formulas read too many cells".to_string())?;
         Ok(runs)
     }
@@ -97,23 +97,4 @@ impl GridWork {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{GridWork, RowRefs};
-    use serde_json::json;
-
-    #[test]
-    fn reads_and_text_are_charged() {
-        let long = "x".repeat(2048);
-        let rows = [json!({ "_row": 1 }), json!({ "_row": 2, "A": long })];
-        let refs = RowRefs {
-            own: 1,
-            others: [(2, 2)].into(),
-        };
-        // One for the formula, one for its own row, three for the long one.
-        let mut work = GridWork::within(&rows, 5, 4);
-        assert_eq!(work.read(&refs, 0).unwrap(), [(1, 2)]);
-        assert!(work.read(&refs, 0).unwrap_err().contains("too many"));
-        work.made(&json!("text")).unwrap();
-        assert!(work.made(&json!("t")).unwrap_err().contains("too much"));
-    }
-}
+mod tests;

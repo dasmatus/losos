@@ -7,11 +7,12 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 /// One client's entry, as the awareness protocol carries it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(parts, new)]
 pub struct Cursor {
-    pub clock: u32,
+    clock: u32,
     /// `null` for a client that left.
-    pub json: Arc<str>,
+    json: Arc<str>,
 }
 
 /// Everyone's entries, by Yjs client id, with the peer each belongs to.

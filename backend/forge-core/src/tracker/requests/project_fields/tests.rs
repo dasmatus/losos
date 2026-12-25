@@ -32,8 +32,8 @@ fn a_change_is_held_to_the_name_as_sent() {
     assert!(padded.check_edit().is_err());
     let edit = read(r#"{"name":" Yard ","archived":true}"#);
     let edit = edit.edit(Patch::Set(4));
-    assert_eq!((edit.name, edit.archived), (Some("Yard"), Some(true)));
-    assert_eq!((edit.color, edit.lead), (None, Patch::Set(4)));
+    assert_eq!((edit.name(), edit.archived()), (Some("Yard"), Some(true)));
+    assert_eq!((edit.color(), edit.lead()), (None, &Patch::Set(4)));
 }
 
 #[test]

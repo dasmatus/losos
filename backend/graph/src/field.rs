@@ -23,9 +23,9 @@ pub(crate) enum Holds {
 /// A field, ready to be resolved.
 #[derive(Debug, Clone)]
 pub(crate) struct Field {
-    pub(crate) name: Arc<str>,
-    pub(crate) holds: Holds,
-    pub(crate) required: bool,
+    name: Arc<str>,
+    holds: Holds,
+    required: bool,
 }
 
 impl Field {
@@ -78,7 +78,7 @@ impl Field {
             .ok_or_else(|| Self::misasked(Error::new("too many fields in one request")))?;
         let body = answer.into_body()?;
         self.checked(&body)?;
-        trip.budget.pay(&body, context.ctx.field())?;
+        trip.budget().pay(&body, context.ctx.field())?;
         Ok(self.owned(body))
     }
 

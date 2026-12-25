@@ -29,19 +29,19 @@ import { MESSAGES } from "../src/i18n/index.ts";
 
 /** The grey elements of the admin UI's source whose text explains. */
 class HintCheck {
-  readonly grey = /(?<![\w:/-])text-(?:muted|faint)(?![\w-])/;
-  readonly messageKey = /\bt\(\s*["'`]([\w.-]+)["'`]/g;
-  readonly opening = /<([a-z][\w.]*|RowText)\b/g;
-  readonly explaining =
+  readonly #grey = /(?<![\w:/-])text-(?:muted|faint)(?![\w-])/;
+  readonly #messageKey = /\bt\(\s*["'`]([\w.-]+)["'`]/g;
+  readonly #opening = /<([a-z][\w.]*|RowText)\b/g;
+  readonly #explaining =
     /(?:hint|help|detail|summary|intro|lead|note|body|how|why|about|tip|caption|description|desc|explain|private|privacy)\w*$/i;
-  readonly explainingValue =
+  readonly #explainingValue =
     /\{\s*[\w.?!]*?\b(?:hint|help|summary|intro|lead|note|description|desc|explanation)\s*\}/i;
-  readonly catalogue = MESSAGES as Record<string, { en: string | { other: string } }>;
+  readonly #catalogue = MESSAGES as Record<string, { en: string | { other: string } }>;
 
   /** Whether a message explains: an explaining key and a sentence's text. */
   isSentence(key: string): boolean {
-    if (!this.explaining.test(key.split(".").pop() ?? "")) return false;
-    const entry = this.catalogue[key];
+    if (!this.#explaining.test(key.split(".").pop() ?? "")) return false;
+    const entry = this.#catalogue[key];
     if (entry === undefined) return false;
     const text = (typeof entry.en === "string" ? entry.en : entry.en.other).trim();
     return /[.!?…:]["”')]?$/.test(text) || text.split(/\s+/).length >= 4;
@@ -88,7 +88,7 @@ class HintCheck {
 
   findings(file: string, source: string): string[] {
     const out: string[] = [];
-    for (const match of source.matchAll(this.opening)) {
+    for (const match of source.matchAll(this.#opening)) {
       const start = match.index;
       const end = this.tagEnd(source, start);
       const tag = source.slice(start, end + 1);
@@ -97,11 +97,11 @@ class HintCheck {
         if (detail !== undefined) out.push(`${file}:${source.slice(0, start).split("\n").length}: row detail "${detail}" explains: pass it as hint`);
         continue;
       }
-      if (!this.grey.test(tag) || tag.endsWith("/>")) continue;
+      if (!this.#grey.test(tag) || tag.endsWith("/>")) continue;
       const body = this.withoutHints(this.ownText(source, match[1], end));
       const said =
-        [...body.matchAll(this.messageKey)].map((found) => found[1]).find((key) => this.isSentence(key)) ??
-        body.match(this.explainingValue)?.[0];
+        [...body.matchAll(this.#messageKey)].map((found) => found[1]).find((key) => this.isSentence(key)) ??
+        body.match(this.#explainingValue)?.[0];
       if (said === undefined) continue;
       const line = source.slice(0, start).split("\n").length;
       out.push(`${file}:${line}: grey explanation "${said}": put it in a <Hint> (components/hint.tsx)`);

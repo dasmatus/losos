@@ -44,12 +44,12 @@ fn details_change_one_field_at_a_time() {
         &json!({"pronouns": " she/her ", "accent": "rose"}),
     );
     let profile = change(&mut doc, &json!({"about": "Keeps the photos in order."}));
-    assert_eq!(profile.pronouns, "she/her");
-    assert_eq!(profile.accent, Some(Accent::Rose));
-    assert_eq!(profile.about, "Keeps the photos in order.");
+    assert_eq!(*profile.pronouns(), "she/her");
+    assert_eq!(profile.accent(), Some(Accent::Rose));
+    assert_eq!(*profile.about(), "Keeps the photos in order.");
     // null goes back to the colour of the name.
-    assert_eq!(change(&mut doc, &json!({"accent": null})).accent, None);
-    assert_eq!(doc.profile("eva").pronouns, "she/her");
+    assert_eq!(change(&mut doc, &json!({"accent": null})).accent(), None);
+    assert_eq!(*doc.profile("eva").pronouns(), "she/her");
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn a_null_line_is_left_as_it_was() {
     change(&mut doc, &json!({"pronouns": "she/her", "about": "Beans."}));
     let kept = change(&mut doc, &json!({"pronouns": null, "about": "Peas."}));
     assert_eq!(
-        (kept.pronouns.as_str(), kept.about.as_str()),
+        (kept.pronouns().as_str(), kept.about().as_str()),
         ("she/her", "Peas.")
     );
 }

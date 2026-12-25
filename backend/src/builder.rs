@@ -94,12 +94,12 @@ impl Builder {
         if crate::ai::blocked("BUILDER") {
             return None;
         }
-        let settings = Settings {
-            url: std::env::var("LOSOS_BUILDER_URL").ok()?,
-            model: std::env::var("LOSOS_BUILDER_MODEL").ok(),
-            context: std::env::var("LOSOS_BUILDER_CONTEXT").ok(),
-            try_secs: std::env::var("LOSOS_BUILDER_TRY_SECS").ok(),
-        };
+        let settings = Settings::build()
+            .url(std::env::var("LOSOS_BUILDER_URL").ok()?)
+            .model(std::env::var("LOSOS_BUILDER_MODEL").ok())
+            .context(std::env::var("LOSOS_BUILDER_CONTEXT").ok())
+            .try_secs(std::env::var("LOSOS_BUILDER_TRY_SECS").ok())
+            .done();
         Config::read(&settings)
             .inspect_err(|url| {
                 tracing::warn!(%url, "LOSOS_BUILDER_URL is not on loopback; the builder is off");
@@ -116,7 +116,7 @@ impl Builder {
             return Config::off();
         };
         let builds = self.shared.lock().builds.list();
-        let ready = match Ollama(config).models() {
+        let ready = match Ollama::new(config).models() {
             Ok(listed) => config.ready(&listed),
             Err(e) => {
                 tracing::debug!(error = ?e, "the builder's model does not answer");
@@ -147,13 +147,13 @@ impl Builder {
             inner.slot = slot.clone();
             build
         };
-        let run = Run {
-            config,
-            req,
-            id: build.id.clone(),
-            slot,
-            shared: self.shared.clone(),
-        };
+        let run = Run::build()
+            .config(config)
+            .req(req)
+            .id(build.id().clone())
+            .slot(slot)
+            .shared(self.shared.clone())
+            .done();
         std::thread::Builder::new()
             .name("losos-builder".into())
             .spawn(move || run.go())

@@ -49,8 +49,8 @@ impl CycleFields {
     /// round.
     pub fn check_edit(&self, old: &Cycle) -> Result<(), Refusal> {
         Self::check(
-            self.starts.as_deref().unwrap_or(&old.starts),
-            self.ends.as_deref().unwrap_or(&old.ends),
+            self.starts.as_deref().unwrap_or(old.starts()),
+            self.ends.as_deref().unwrap_or(old.ends()),
         )
     }
 

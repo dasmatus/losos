@@ -14,11 +14,11 @@ fn an_app_cannot_write_the_boxs_own_labels() {
     }}))
     .unwrap();
     assert_eq!(
-        p.compose["services"]["web"]["labels"],
+        p.compose()["services"]["web"]["labels"],
         json!({ "com.example.team": "board", "losos.app": "board" })
     );
     assert_eq!(
-        p.compose["services"]["db"]["labels"],
+        p.compose()["services"]["db"]["labels"],
         json!({ "tier": "db", "losos.app": "board" })
     );
 }
@@ -29,7 +29,7 @@ fn labels_that_are_not_text_are_refused() {
         "services": { "web": { "image": "a", "labels": { "n": { "deep": 1 } } } },
     }))
     .unwrap_err();
-    assert!(e.0.contains("label n"), "{e}");
+    assert!(e.value().contains("label n"), "{e}");
     let e = compose(json!({ "services": { "web": { "image": "a", "labels": 3 } } })).unwrap_err();
-    assert!(e.0.contains("labels strangely"), "{e}");
+    assert!(e.value().contains("labels strangely"), "{e}");
 }

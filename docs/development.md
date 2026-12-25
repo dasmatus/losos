@@ -269,6 +269,19 @@ that keep sonner and MediaPipe from violating the CSP. `bun run dev` is
 (`bunfig.toml`), and it proxies the APIs to `LOSOS_API_ORIGIN`. The
 handbook keeps Docusaurus's bundler, which a Docusaurus site cannot swap.
 
+`build.ts` also turns on Bun's React Compiler, which keeps what a component
+drew until something it read has changed. The compiler sees only arguments,
+state and context. A component that reads a variable of a module, the clock,
+`localStorage` or an object that changes in place would go on showing old
+content, so `compiler/` finds those through every function in between and
+marks them `"use no memo"` as they are bundled. The build prints how many it
+compiled. To have a component compiled, read such a value in a hook or take
+it as an argument, and take `t` from `useT()`. A component without `useT()`
+that calls `formatDate` or `explain` calls `useLocale()` itself, because its
+compiled parent does not draw it again. `tests/react-compiler.unit.ts` holds
+both rules. `bun run dev`, the native app's build and `/app-frame/` are not
+compiled.
+
 `nix build .#losos-admin-ui` installs `node_modules` from `bun.lock`
 (`nix/bun-deps.nix`), then runs `bun build.ts`. `bun run test:browser` is the playwright
 check that `.#checks.x86_64-linux.losos-admin-ui` wraps; that check also
@@ -553,7 +566,7 @@ one-line rule, and this is the reasoning behind it.
     network answers 503.
   - The box sends its UUID with its payout address and coin keys, and the edge
     uses it to confirm the box's domains. It is a SHA-256 derivative of the
-    recovery code (`backend/src/boxid.rs`), never the code itself.
+    recovery code (`backend/state-core/src/box_id.rs`), never the code itself.
 - **Any edge enables sharing; only an *official* edge enables the market.**
   lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
   plus an opt-in `losos.proxy.registrarUrl` when set, probed on `/health`).

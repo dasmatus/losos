@@ -6,15 +6,17 @@ use core::fmt::Write;
 use core::net::{IpAddr, Ipv6Addr, SocketAddr};
 
 /// A box of the Swarm: its key and where it is on the LAN.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(copy)]
 pub struct Peer {
-    pub key: Key,
-    pub endpoint: SocketAddr,
+    key: Key,
+    endpoint: SocketAddr,
 }
 
 /// The peers file: one `<key> <address> <endpoint>` line for each box.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Peers(pub Vec<Peer>);
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(list), get)]
+pub struct Peers(Vec<Peer>);
 
 impl Peers {
     /// Read the file back; a line that does not hold together is dropped.

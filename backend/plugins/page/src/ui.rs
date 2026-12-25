@@ -3,8 +3,11 @@
 //! controls and CSS (`basic.css`) where the script page uses a script. Keep the
 //! class strings in step with the components: they make the two look alike.
 
+mod spinner;
+
 use crate::html::{el, El, Html};
 use alloc::{format, string::String};
+pub use spinner::Spinner;
 
 /// A Hugeicon the way @hugeicons/react draws it: `inner` is one of
 /// [`crate::icons`], `size` its width and height in pixels.
@@ -604,21 +607,6 @@ pub fn dialog_footer() -> El {
         .class("flex flex-wrap items-center justify-end gap-2 border-t border-hair px-5 py-3.5")
 }
 
-// ── Motion while something runs ─────────────────────────────────────────
-
-/// components/ui/spinner.tsx.
-#[must_use]
-pub fn spinner(size: u32, label: &str, class: &str) -> Html {
-    el("span")
-        .attr("role", "status")
-        .attr("data-slot", "spinner")
-        .class("inline-flex items-center")
-        .class(class)
-        .child(icon(crate::icons::LOADING_03, size, "animate-spin-slow"))
-        .child(el("span").class("sr-only").text(label))
-        .into()
-}
-
 /// components/ui/progress.tsx's Progress with no value: the sweeping band.
 #[must_use]
 pub fn progress_sweep(label: &str, class: &str) -> Html {
@@ -646,10 +634,12 @@ pub fn log_view(text: &str) -> Html {
 // ── Toasts (components/ui/toaster.tsx) ──────────────────────────────────
 
 /// One confirmation: `tone` is done, success or error.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Toast {
-    pub tone: &'static str,
-    pub title: String,
-    pub body: String,
+    tone: &'static str,
+    title: String,
+    body: String,
 }
 
 /// The confirmations' corner. Each comes in and, a few seconds later,

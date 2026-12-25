@@ -21,7 +21,7 @@ impl EdgeDocument {
         let key = Fingerprint::of(&PublicBytes::encode(public));
         let peers: Vec<String> = peers
             .iter()
-            .map(|peer| format!("\"{}\"", Fingerprint::of(&peer.public)))
+            .map(|peer| format!("\"{}\"", Fingerprint::of(peer.public())))
             .collect();
         format!(
             "{{\"key\":\"{key}\",\"standby\":{standby},\"peers\":[{}]}}\n",
@@ -38,8 +38,8 @@ impl EdgeDocument {
             .filter_map(|key| {
                 let peer = peers
                     .iter()
-                    .find(|peer| Fingerprint::of(&peer.public) == key.trim());
-                peer.map(|peer| peer.name.clone())
+                    .find(|peer| Fingerprint::of(peer.public()) == key.trim());
+                peer.map(|peer| peer.name().clone())
             })
             .collect();
         names.sort();

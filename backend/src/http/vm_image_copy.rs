@@ -3,7 +3,7 @@
 
 use super::vm_images::Ticket;
 use super::vms::bodies::Bodies;
-use super::{audit_outcome, err, error_response, gate_at, guarded, Api, Principal};
+use super::{err, error_response, gate_at, Api, Guard, Principal};
 use crate::vm_upload::cloud_file::CloudFile;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
@@ -51,7 +51,7 @@ impl super::Routes {
     /// `GET /api/vms/images/cloud`: the running copy, or the last one.
     async fn get_image_copy(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         ready(()).await;
-        guarded(&api, &req, "/api/vms/images/cloud", false, || {
+        Guard::guarded(&api, &req, "/api/vms/images/cloud", false, || {
             HttpResponse::Ok().json(api.image_copies.view())
         })
     }
@@ -64,7 +64,7 @@ impl super::Routes {
         which: web::Query<WhichCopy>,
     ) -> HttpResponse {
         ready(()).await;
-        guarded(&api, &req, "/api/vms/images/cloud", true, || {
+        Guard::guarded(&api, &req, "/api/vms/images/cloud", true, || {
             HttpResponse::Ok().json(api.image_copies.stop(&which.id))
         })
     }
@@ -83,7 +83,7 @@ impl super::Routes {
             Err(refused) => return *refused,
         };
         let answer = Self::begin_copy(&api, &who, body.into_inner()).await;
-        audit_outcome(&api, &req, route, &answer, &who);
+        Guard::audit_outcome(&api, &req, route, &answer, &who);
         answer
     }
 

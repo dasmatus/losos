@@ -22,12 +22,12 @@ impl Queue {
     }
 
     fn report() -> Report {
-        Report {
-            log: "building\n".into(),
-            state: Some(State::Failure),
-            exit_code: Some(101),
-            outputs: json!({ "out-put": "1", "none": null }).as_object().cloned(),
-        }
+        Report::build()
+            .log("building\n".into())
+            .state(Some(State::Failure))
+            .exit_code(Some(101))
+            .outputs(json!({ "out-put": "1", "none": null }).as_object().cloned())
+            .done()
     }
 }
 
@@ -47,7 +47,7 @@ fn reports_jobs_and_cancels_go_over_graphql() {
     assert!(edge.update("j1", &Queue::report()).unwrap());
     edge.cancel("j1").unwrap();
     let jobs = edge.jobs(&[("j1".into(), 7)]).unwrap();
-    assert_eq!((jobs[0].log_len, jobs[0].exit_code), (2, None));
+    assert_eq!((jobs[0].log_len(), jobs[0].exit_code()), (2, None));
     assert_eq!(curl.times(Called::Graph), 3);
     assert_eq!(curl.times(Called::Route), 0);
     assert!(!curl.told(Called::Graph).contains("secret-token"));

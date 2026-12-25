@@ -11,10 +11,11 @@ use super::super::TagName;
 use super::{Lookup, McpEntry, McpLimit};
 
 /// The registered servers.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit, new)]
 pub struct Registry {
     #[serde(default)]
-    pub entries: Vec<McpEntry>,
+    entries: Vec<McpEntry>,
 }
 
 impl Registry {
@@ -62,14 +63,16 @@ impl Registry {
     pub fn list(&self, who: &str, admin: bool) -> Vec<&McpEntry> {
         self.entries
             .iter()
-            .filter(|e| admin || e.owner == who || e.owner == TagName::Everyone.text())
+            .filter(|e| admin || *e.owner() == who || *e.owner() == TagName::Everyone.text())
             .collect()
     }
 
     /// One enabled entry by slug.
     #[must_use]
     pub fn find(&self, slug: &str) -> Option<&McpEntry> {
-        self.entries.iter().find(|e| e.slug == slug && e.enabled)
+        self.entries
+            .iter()
+            .find(|e| *e.slug() == slug && e.enabled())
     }
 
     /// Install or replace one entry. The caller's own entry is theirs;
@@ -84,23 +87,23 @@ impl Registry {
         lookup: Lookup<'_>,
     ) -> Result<McpEntry, String> {
         entry.checked(lookup)?;
-        let at = self.entries.iter().position(|e| e.slug == entry.slug);
+        let at = self.entries.iter().position(|e| *e.slug() == *entry.slug());
         if let Some(kept) = at.map(|index| &self.entries[index]) {
             if !kept.editable_by(who, admin) {
-                return Err(format!("not {who}'s MCP: {}", entry.slug));
+                return Err(format!("not {who}'s MCP: {}", entry.slug()));
             }
-            if !admin && entry.owner != kept.owner {
+            if !admin && *entry.owner() != *kept.owner() {
                 return Err("an MCP keeps its maker".into());
             }
         } else if self.entries.len() >= McpLimit::Entries.count() {
             return Err(Self::full());
         }
         let owner = if admin {
-            entry.owner.clone()
+            entry.owner().clone()
         } else {
             who.to_string()
         };
-        let stored = McpEntry { owner, ..entry };
+        let stored = entry.with_owner(owner);
         stored.checked(lookup)?;
         match at {
             Some(index) => self.entries[index] = stored.clone(),
@@ -113,13 +116,13 @@ impl Registry {
     /// # Errors
     /// The reason, when the entry is missing or not the caller's.
     pub fn remove(&mut self, who: &str, admin: bool, slug: &str) -> Result<(), String> {
-        let Some(kept) = self.entries.iter().find(|e| e.slug == slug) else {
+        let Some(kept) = self.entries.iter().find(|e| *e.slug() == slug) else {
             return Err(format!("no such MCP: {slug}"));
         };
         if !kept.editable_by(who, admin) {
             return Err(format!("not {who}'s MCP: {slug}"));
         }
-        self.entries.retain(|e| e.slug != slug);
+        self.entries.retain(|e| *e.slug() != slug);
         Ok(())
     }
 
@@ -129,7 +132,11 @@ impl Registry {
             if self.entries.len() >= McpLimit::Entries.count() {
                 break;
             }
-            if self.entries.iter().all(|kept| kept.slug != entry.slug) {
+            if self
+                .entries
+                .iter()
+                .all(|kept| *kept.slug() != *entry.slug())
+            {
                 self.entries.push(entry);
             }
         }

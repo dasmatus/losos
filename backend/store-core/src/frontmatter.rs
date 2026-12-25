@@ -5,10 +5,11 @@ use alloc::string::String;
 use crate::Text;
 
 /// The two keys of a skill's YAML frontmatter the store shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Frontmatter {
-    pub name: String,
-    pub description: String,
+    name: String,
+    description: String,
 }
 
 impl Frontmatter {

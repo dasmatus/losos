@@ -23,7 +23,7 @@ impl SpeedrunCalls {
     ) -> Result<(PathBuf, Allowed), Box<HttpResponse>> {
         let (owner, repo) = path.into_inner();
         let bin = state
-            .config
+            .config()
             .speedrun
             .clone()
             .ok_or_else(|| Box::new(Self::git_only()))?;
@@ -92,7 +92,10 @@ impl SpeedrunCalls {
             ..
         } = allowed;
         let receive = service == Service::ReceivePack;
-        let before = match (receive && !wiki).then(|| state.git.refs(&dir)).transpose() {
+        let before = match (receive && !wiki)
+            .then(|| state.git().refs(&dir))
+            .transpose()
+        {
             Ok(b) => b,
             Err(e) => return internal(e),
         };
@@ -126,11 +129,11 @@ impl SpeedrunCalls {
             }
             tracing::info!(repo = %dir.display(), "speedrun push");
         });
-        let rest = Answer {
+        let rest = Answer::new(
             stdout,
-            child: Some(child),
-            after: after.map(|f| Box::new(f) as Box<dyn FnOnce() + Send>),
-        }
+            Some(child),
+            after.map(|f| Box::new(f) as Box<dyn FnOnce() + Send>),
+        )
         .into_stream();
         let head = futures_util::stream::iter(
             (!first.is_empty()).then(|| Ok::<_, std::io::Error>(web::Bytes::from(first))),

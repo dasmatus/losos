@@ -18,12 +18,12 @@ impl Repo {
         expected: &ObjectId,
         stat: Option<&StatEntry>,
     ) -> Option<ObjectId> {
-        let abs = self.root.join(rel);
+        let abs = self.root().join(rel);
         let md = fs::symlink_metadata(&abs).ok()?;
         let link = md.file_type().is_symlink();
         if let Some(st) = stat {
             if let Ok((size, mtime_ns, mode)) = md.stat_of(link) {
-                if size == st.size && mtime_ns == st.mtime_ns && mode == st.mode {
+                if size == st.size() && mtime_ns == st.mtime_ns() && mode == st.mode() {
                     return Some(*expected);
                 }
             }

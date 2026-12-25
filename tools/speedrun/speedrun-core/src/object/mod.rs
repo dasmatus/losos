@@ -17,25 +17,27 @@ use crate::hash::ObjectId;
 pub use crate::tag::Tag;
 
 /// One tree entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name), copy(mode, id), build)]
 pub struct TreeEntry {
-    pub name: String,
-    pub mode: Mode,
-    pub id: ObjectId,
+    name: String,
+    mode: Mode,
+    id: ObjectId,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(parents, message, author, time, git), copy(tree), build)]
 pub struct Commit {
-    pub tree: ObjectId,
-    pub parents: Vec<ObjectId>,
-    pub message: String,
-    pub author: String,
+    tree: ObjectId,
+    parents: Vec<ObjectId>,
+    message: String,
+    author: String,
     /// Seconds since the epoch. Supplied by the caller so the core
     /// stays clock-free — and so tests are reproducible.
-    pub time: i64,
+    time: i64,
     /// For a commit from git: its bytes after the `tree` and `parent`
     /// lines, verbatim, so it exports back to the same SHA-1.
-    pub git: Option<Vec<u8>>,
+    git: Option<Vec<u8>>,
 }
 
 /// The four object kinds. Encoding is deterministic binary: a tag

@@ -10,12 +10,13 @@ pub enum Place {
 }
 
 /// Which copies are on disk.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Copies {
     /// One is waiting for an owner.
-    pub waiting: bool,
+    waiting: bool,
     /// One is under the first person's name; `None` while there is nobody.
-    pub owned: Option<bool>,
+    owned: Option<bool>,
 }
 
 impl Copies {
@@ -38,20 +39,4 @@ impl Copies {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Copies, Place};
-
-    #[test]
-    fn one_clone_is_made_and_goes_to_its_owner() {
-        let at = |waiting, owned| Copies { waiting, owned };
-        assert_eq!(at(false, None).missing(), Some(Place::Waiting));
-        assert_eq!(at(false, Some(false)).missing(), Some(Place::Owner));
-        assert_eq!(at(false, Some(true)).missing(), None);
-        assert_eq!(at(true, None).missing(), None);
-        assert_eq!(at(true, Some(false)).missing(), None);
-        assert!(at(true, Some(false)).moves_in());
-        assert!(!at(true, Some(true)).moves_in());
-        assert!(!at(true, None).moves_in());
-        assert!(!at(false, Some(false)).moves_in());
-    }
-}
+mod tests;

@@ -1,3 +1,4 @@
+use super::hunk::Line;
 use alloc::collections::BTreeSet;
 use alloc::format;
 use alloc::string::String;
@@ -34,17 +35,17 @@ index 1111111..2222222 100644
 fn lines_carry_the_head_numbers_and_removed_lines_none() {
     let hunks = Hunk::parse(patch());
     assert_eq!(hunks.len(), 2);
-    let first = &hunks[0].lines;
-    assert_eq!(first[0].new, Some(12));
-    assert_eq!(first[2].kind, Kind::Removed);
-    assert_eq!(first[2].new, None);
-    assert_eq!(first[4].kind, Kind::Added);
-    assert_eq!(first[4].new, Some(14));
-    assert_eq!(first[4].text, "        let a = 3;");
-    assert_eq!(first[5].new, Some(15));
-    let second = &hunks[1].lines;
-    assert_eq!(second[1].new, Some(40));
-    assert_eq!(second[2].new, Some(41));
+    let first = hunks[0].lines();
+    assert_eq!(first[0].number(), Some(12));
+    assert_eq!(first[2].kind(), Kind::Removed);
+    assert_eq!(first[2].number(), None);
+    assert_eq!(first[4].kind(), Kind::Added);
+    assert_eq!(first[4].number(), Some(14));
+    assert_eq!(*first[4].text(), "        let a = 3;");
+    assert_eq!(first[5].number(), Some(15));
+    let second = hunks[1].lines();
+    assert_eq!(second[1].number(), Some(40));
+    assert_eq!(second[2].number(), Some(41));
     assert_eq!(second.len(), 4, "the no-newline marker is not a line");
 }
 
@@ -71,12 +72,16 @@ fn long_hunks_are_cut_with_some_context_and_pieces_stay_small() {
         let _ = writeln!(long, "+line {i}");
     }
     let all = Piece::cut(&Hunk::parse(&long), 20);
-    assert!(all.iter().all(|p| p.lines.len() <= 20));
-    assert_eq!(all[0].lines[0].new, Some(1));
-    assert_eq!(all[1].lines[0].new, Some(18), "three lines before it");
+    assert!(all.iter().all(|p| p.lines().len() <= 20));
+    assert_eq!(all[0].lines()[0].number(), Some(1));
+    assert_eq!(
+        all[1].lines()[0].number(),
+        Some(18),
+        "three lines before it"
+    );
     let added: BTreeSet<u32> = all
         .iter()
-        .flat_map(|p| p.lines.iter().filter_map(|l| l.new))
+        .flat_map(|p| p.lines().iter().filter_map(Line::number))
         .collect();
     assert_eq!(added.len(), 50, "every line is shown");
 }
@@ -96,11 +101,11 @@ fn a_whole_diff_is_cut_into_files() {
         );
     let all = File::all(&diff);
     assert_eq!(all.len(), 3);
-    assert_eq!(all[0].path.as_deref(), Some("src/a.rs"));
-    assert!(all[0].patch.starts_with("@@ -12,7"));
-    assert_eq!(Hunk::parse(&all[0].patch).len(), 2);
-    assert_eq!(all[1].path, None);
-    assert!(all[2].binary);
+    assert_eq!(all[0].path().as_deref(), Some("src/a.rs"));
+    assert!(all[0].patch().starts_with("@@ -12,7"));
+    assert_eq!(Hunk::parse(all[0].patch()).len(), 2);
+    assert_eq!(*all[1].path(), None);
+    assert!(all[2].binary());
 }
 
 #[test]

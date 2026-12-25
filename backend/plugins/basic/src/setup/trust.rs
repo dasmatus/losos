@@ -53,11 +53,13 @@ impl Device {
     }
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Trust<'a> {
-    pub(crate) messages: &'a Messages,
-    pub(crate) facts: &'a Facts,
-    pub(crate) certificate: &'a Certificate,
-    pub(crate) agent: &'a str,
+    messages: &'a Messages,
+    facts: &'a Facts,
+    certificate: &'a Certificate,
+    agent: &'a str,
 }
 
 impl Trust<'_> {
@@ -121,7 +123,7 @@ impl Trust<'_> {
     }
 
     fn download(&self) -> El {
-        ui::link_button(&self.certificate.url, Variant::Outline, Size::Lg)
+        ui::link_button(self.certificate.url(), Variant::Outline, Size::Lg)
             .attr("rel", "noopener")
             .attr("data-testid", "trust-certificate")
             .class("w-fit")
@@ -130,7 +132,7 @@ impl Trust<'_> {
     }
 
     fn actions(&self) -> El {
-        let fqdn = &self.facts.fqdn;
+        let fqdn = self.facts.fqdn();
         let reopen = self
             .messages
             .tv("wizard.trust.reopen", &[("fqdn", fqdn.as_str().into())]);

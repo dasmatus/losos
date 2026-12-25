@@ -7,10 +7,12 @@ use losos_states::State;
 use serde_json::Value;
 
 /// The report open on the page, as the box answered for it.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub struct Reading {
-    pub id: String,
-    pub report: Option<Value>,
-    pub sending: Value,
+    id: String,
+    report: Option<Value>,
+    sending: Value,
 }
 
 impl Reading {

@@ -6,8 +6,9 @@ use crate::hash::ObjectId;
 
 /// An annotated git tag: `target` is the speedrun id it points at,
 /// `raw` the git tag's bytes after its `object` line, verbatim.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(raw), copy(target), new)]
 pub struct Tag {
-    pub target: ObjectId,
-    pub raw: Vec<u8>,
+    target: ObjectId,
+    raw: Vec<u8>,
 }

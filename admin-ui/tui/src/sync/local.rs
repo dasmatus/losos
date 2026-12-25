@@ -92,10 +92,7 @@ impl Local {
             .ok()
             .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
             .unwrap_or_default();
-        Stamp {
-            size: meta.len(),
-            modified: modified.as_nanos().to_string(),
-        }
+        Stamp::new(meta.len(), modified.as_nanos().to_string())
     }
 
     /// How the path looks now, or `None` when nothing is there.
@@ -108,7 +105,7 @@ impl Local {
     }
 
     pub(super) fn seconds(stamp: &Stamp) -> u64 {
-        let nanos: u128 = stamp.modified.parse().unwrap_or_default();
+        let nanos: u128 = stamp.modified().parse().unwrap_or_default();
         u64::try_from(nanos / 1_000_000_000).unwrap_or_default()
     }
 

@@ -40,7 +40,7 @@ impl Desk {
             losos::agents::jsonc::get(&opencode, &["mcp"], "losos")
                 .unwrap()
                 .unwrap(),
-            json!({ "type": "local", "command": [SELF, "mcp", "--host", self.host.url], "enabled": true })
+            json!({ "type": "local", "command": [SELF, "mcp", "--host", self.host.url()], "enabled": true })
         );
         // Cursor and VS Code: files made where there were none.
         assert_eq!(

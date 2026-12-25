@@ -104,22 +104,22 @@ fn a_patch_touches_only_the_named_lines() {
     )
     .unwrap();
     assert_eq!(
-        Overrides(&one).lookup("cloud.trashDays").as_deref(),
+        Overrides::new(&one).lookup("cloud.trashDays").as_deref(),
         Some("30")
     );
     assert_eq!(
-        Overrides(&one).lookup("hostName").as_deref(),
+        Overrides::new(&one).lookup("hostName").as_deref(),
         Some("\"losos\"")
     );
     assert!(one.trim_end().ends_with('}'));
     assert_eq!(
-        Overrides(&one).assignments().len(),
-        Overrides(Overrides::shipped()).assignments().len() + 1
+        Overrides::new(&one).assignments().len(),
+        Overrides::new(Overrides::shipped()).assignments().len() + 1
     );
 
     let two = patch(&one, &[("cloud.trashDays".into(), Some("60".into()))]).unwrap();
     assert_eq!(
-        Overrides(&two).lookup("cloud.trashDays").as_deref(),
+        Overrides::new(&two).lookup("cloud.trashDays").as_deref(),
         Some("60")
     );
     assert_eq!(two.matches("trashDays").count(), 1);

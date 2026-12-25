@@ -30,44 +30,56 @@ impl Phase {
 /// (`/var/lib/losos-erase`) so the next owner of the box, or the same one,
 /// can see it went; counts only, because the domain names belonged to the
 /// previous owner.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(had_edge, domains_removed, listings_closed, left_edge, problems),
+    set(had_edge, left_edge, erased_at),
+    edit(domains_removed, listings_closed, problems)
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Outside {
     /// Whether an edge was configured at all. When false the counts are 0
     /// because there was nothing to do, not because something failed.
-    pub had_edge: bool,
-    pub domains_removed: u32,
-    pub listings_closed: u32,
+    had_edge: bool,
+    domains_removed: u32,
+    listings_closed: u32,
     /// Taken off the edge's registry.
-    pub left_edge: bool,
+    left_edge: bool,
     /// Steps the edge did not confirm, by name (`domains`, `wallet`,
     /// `listings`, `registry`). The erase goes on regardless: the box is going away, and
     /// the owner sees what is left to tidy by hand.
     #[serde(default)]
-    pub problems: Vec<String>,
+    problems: Vec<String>,
     /// Unix seconds, set when the erase reached the wipe.
     #[serde(default)]
-    pub erased_at: u64,
+    erased_at: u64,
 }
 
 /// One erase, persisted in `state.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(backup, deadline, job, outside),
+    copy(phase),
+    set(phase, deadline, job, message, outside),
+    edit(outside),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Erase {
-    pub phase: Phase,
+    phase: Phase,
     /// Whether a backup was asked for.
-    pub backup: bool,
-    pub started_at: u64,
+    backup: bool,
+    started_at: u64,
     /// End of the countdown, set when it starts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub deadline: Option<u64>,
+    deadline: Option<u64>,
     /// The backup job in `backingUp`, the rebuild job in `resetting`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub job: Option<String>,
+    job: Option<String>,
     #[serde(default)]
-    pub message: String,
+    message: String,
     #[serde(default)]
-    pub outside: Outside,
+    outside: Outside,
 }
 
 impl Erase {

@@ -31,14 +31,15 @@ impl Span {
 }
 
 /// What a request says of itself, apart from what it asks for.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(build)]
 pub struct Claims<'a> {
-    pub version: u32,
+    version: u32,
     /// The fingerprint of the server's key the client pinned.
-    pub host: &'a str,
+    host: &'a str,
     /// When it was sent, by the client's clock.
-    pub sent: i64,
-    pub nonce: &'a str,
+    sent: i64,
+    nonce: &'a str,
 }
 
 impl Claims<'_> {

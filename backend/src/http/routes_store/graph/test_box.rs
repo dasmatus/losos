@@ -10,10 +10,12 @@ use super::super::super::{plugin_route, Api, Audit, Routes, Throttle};
 use crate::io_backend::{IoLosos, Paths};
 
 /// A running one.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(in crate::http) struct TestBox {
-    pub(in crate::http) port: u16,
-    pub(in crate::http) dir: std::path::PathBuf,
-    pub(in crate::http) api: web::Data<Api>,
+    port: u16,
+    dir: std::path::PathBuf,
+    api: web::Data<Api>,
 }
 
 impl Drop for TestBox {
@@ -32,16 +34,16 @@ impl TestBox {
         let dir = std::env::temp_dir().join(format!("losos-graph-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("state.json"), state.to_string()).unwrap();
-        let backend = IoLosos::new(Paths {
-            state_dir: dir.clone(),
-            overrides_file: dir.join("overrides.nix"),
-            config_dir: dir.join("config"),
-            ..Paths::from_env()
-        });
+        let backend = IoLosos::new(
+            Paths::from_env()
+                .with_state_dir(dir.clone())
+                .with_overrides_file(dir.join("overrides.nix"))
+                .with_config_dir(dir.join("config")),
+        );
         prepare(&backend);
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
-        let api = web::Data::new(TestBox::api(&dir, backend, port));
+        let api = web::Data::new(TestBox::api_on(&dir, backend, port));
         let shared = api.clone();
         let server = HttpServer::new(move || {
             App::new()
@@ -63,9 +65,9 @@ impl TestBox {
         TestBox { port, dir, api }
     }
 
-    fn api(dir: &std::path::Path, backend: IoLosos, port: u16) -> Api {
+    fn api_on(dir: &std::path::Path, backend: IoLosos, port: u16) -> Api {
         let mut people = crate::people::People::new(dir.join("users.yml"), None);
-        people.headers = true;
+        people.set_headers(true);
         people.share_with_windows(dir);
         let login = crate::login::Login::from_env(people.path());
         let moderation = crate::moderation::Moderation::new(
@@ -122,23 +124,23 @@ impl TestBox {
         path: &str,
         body: &Value,
     ) -> (u16, Value) {
-        let hop = crate::access::Hop {
-            port: self.port,
-            admin_token: None,
-            remote: "127.0.0.1",
-            person: None,
-            passed: headers,
-            terminal: false,
-        };
+        let hop = crate::access::Hop::build()
+            .port(self.port)
+            .admin_token(None)
+            .remote("127.0.0.1")
+            .person(None)
+            .passed(headers)
+            .terminal(false)
+            .done();
         let payload = body.to_string();
-        let call = crate::access::RawCall {
-            method: "POST",
-            path,
-            content_type: Some("application/json"),
-            payload: payload.as_bytes(),
-        };
+        let call = crate::access::RawCall::build()
+            .method("POST")
+            .path(path)
+            .content_type(Some("application/json"))
+            .payload(payload.as_bytes())
+            .done();
         let patience = std::time::Duration::from_secs(60);
         let answer = hop.send_within(&call, patience).await.unwrap();
-        (answer.status, answer.json_or_text())
+        (answer.status(), answer.json_or_text())
     }
 }

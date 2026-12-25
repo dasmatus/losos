@@ -15,6 +15,7 @@ use losos::keychain::MemoryKeychain;
 use losos::vault::{HostKind, HostRecord, Vault};
 use serde_json::{json, Value};
 
+mod detect;
 mod installed;
 mod mcp;
 mod vouched;
@@ -76,7 +77,7 @@ impl Desk {
     }
 
     fn launch(&self) -> Value {
-        json!({ "command": SELF, "args": ["mcp", "--host", self.host.url] })
+        json!({ "command": SELF, "args": ["mcp", "--host", self.host.url()] })
     }
 }
 
@@ -102,7 +103,7 @@ fn desk(tools: &[&str]) -> Desk {
     let me = owner();
     let host = mock(
         false,
-        me.key.armored_public(),
+        me.key().armored_public(),
         Box::new(|method, path, _| match (method, path) {
             ("GET", "/api/me") => (
                 200,
@@ -134,19 +135,21 @@ fn desk(tools: &[&str]) -> Desk {
     // takes the address from this record. Written here so the companion's
     // own device code is the first one this mock counts.
     Vault::new(keychain.clone())
-        .put_host(&HostRecord {
-            url: host.url.clone(),
-            kind: HostKind::Box,
-            fingerprint: host.fingerprint(),
-            public_key: String::new(),
-            token: String::new(),
-            key_fingerprint: String::new(),
-            tls_pin: None,
-            edge_url: None,
-            access_token: Some("authelia_at_kept.sig".into()),
-            refresh_token: Some("authelia_rt_kept.sig".into()),
-            expires_at: Some(9_999_999_999),
-        })
+        .put_host(
+            &HostRecord::build()
+                .url(host.url().clone())
+                .kind(HostKind::Box)
+                .fingerprint(host.fingerprint())
+                .public_key(String::new())
+                .token(String::new())
+                .key_fingerprint(String::new())
+                .tls_pin(None)
+                .edge_url(None)
+                .access_token(Some("authelia_at_kept.sig".into()))
+                .refresh_token(Some("authelia_rt_kept.sig".into()))
+                .expires_at(Some(9_999_999_999))
+                .done(),
+        )
         .unwrap();
     Desk {
         host,
@@ -154,39 +157,6 @@ fn desk(tools: &[&str]) -> Desk {
         client,
         home,
     }
-}
-
-#[test]
-fn the_tools_are_found_by_their_programs_and_their_folders() {
-    let d = desk(&["claude", "codex"]);
-    d.write(".config/zed/settings.json", ZED);
-    std::fs::create_dir_all(d.path(".cursor")).unwrap();
-    let r = d.client.run(&["agents"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    for name in ["Claude Code", "Codex", "Cursor", "Zed"] {
-        assert!(r.out.contains(name), "{name} missing:\n{}", r.out);
-    }
-    for name in ["Gemini CLI", "VS Code", "opencode", "Windsurf"] {
-        assert!(!r.out.contains(name), "{name} is not here:\n{}", r.out);
-    }
-    assert!(r.out.contains("not yet"), "{}", r.out);
-    assert!(r.out.contains("losos agents install"), "{}", r.out);
-    // Looking writes nothing and runs no tool.
-    assert_eq!(d.read(".config/zed/settings.json"), ZED);
-    assert_eq!(d.log(), "");
-
-    // The installer's one line names them, and says nothing once the
-    // companion is in one.
-    let hint = d.client.run(&["agents", "hint"], "");
-    assert!(
-        hint.out.contains("Claude Code, Codex, Cursor, Zed"),
-        "{}",
-        hint.out
-    );
-    let none = desk(&[]);
-    assert_eq!(none.client.run(&["agents", "hint"], "").out, "");
-    let listed = none.client.run(&["agents"], "");
-    assert!(listed.out.contains("No AI tool"), "{}", listed.out);
 }
 
 #[test]
@@ -199,16 +169,16 @@ fn install_puts_the_companion_in_each_tool_and_remove_takes_it_out_again() {
     std::fs::create_dir_all(d.path(".config/Code")).unwrap();
 
     let r = d.client.run(&["agents", "install", "--yes"], "");
-    assert_eq!(r.code, 0, "{}\n{}", r.out, r.err);
+    assert_eq!(r.code(), 0, "{}\n{}", *r.out(), *r.err());
     // The sign-in: a link with the code in it, and the code to compare.
     let link = format!(
         "{}/auth/consent/openid/device-authorization?user_code=WDJBMJHT",
-        d.host.url
+        d.host.url()
     );
-    assert!(r.out.contains(&link), "{}", r.out);
-    assert!(r.out.contains("shows the code WDJBMJHT"), "{}", r.out);
-    assert!(r.out.contains("Signed in."), "{}", r.out);
-    assert_eq!(d.host.login.lock().unwrap().polls, 2);
+    assert!(r.out().contains(&link), "{}", r.out());
+    assert!(r.out().contains("shows the code WDJBMJHT"), "{}", r.out());
+    assert!(r.out().contains("Signed in."), "{}", r.out());
+    assert_eq!(d.host.login().lock().unwrap().polls(), 2);
     for name in [
         "Claude Code",
         "Codex",
@@ -220,10 +190,10 @@ fn install_puts_the_companion_in_each_tool_and_remove_takes_it_out_again() {
         "Zed",
     ] {
         assert!(
-            r.out
+            r.out()
                 .contains(&format!("The LosOS companion is in {name}.")),
             "{name}:\n{}",
-            r.out
+            r.out()
         );
     }
 
@@ -234,28 +204,28 @@ fn install_puts_the_companion_in_each_tool_and_remove_takes_it_out_again() {
     // handed out, and nothing of the owner's.
     let kept = companion::list(d.keychain.as_ref()).unwrap();
     assert_eq!(kept.len(), 1);
-    assert_eq!(kept[0].url, d.host.url);
-    assert_eq!(kept[0].access_token, "authelia_at_1.sig");
-    assert_eq!(kept[0].refresh_token, "authelia_rt_1.sig");
+    assert_eq!(*kept[0].url(), *d.host.url());
+    assert_eq!(*kept[0].access_token(), "authelia_at_1.sig");
+    assert_eq!(*kept[0].refresh_token(), "authelia_rt_1.sig");
     assert!(!d.read(".config/zed/settings.json").contains("authelia_"));
 
     let listed = d.client.run(&["agents"], "");
     assert_eq!(
-        listed.out.matches("companion in").count(),
+        listed.out().matches("companion in").count(),
         8,
         "{}",
-        listed.out
+        *listed.out()
     );
 
     // A second install signs in no second time: the box still takes the
     // kept sign-in.
     let again = d.client.run(&["agents", "install", "zed", "--yes"], "");
-    assert_eq!(again.code, 0, "{}", again.err);
-    assert!(again.out.contains("already"), "{}", again.out);
-    assert_eq!(d.host.login.lock().unwrap().polls, 2);
+    assert_eq!(again.code(), 0, "{}", *again.err());
+    assert!(again.out().contains("already"), "{}", again.out());
+    assert_eq!(d.host.login().lock().unwrap().polls(), 2);
 
     let r = d.client.run(&["agents", "remove", "--yes"], "");
-    assert_eq!(r.code, 0, "{}\n{}", r.out, r.err);
+    assert_eq!(r.code(), 0, "{}\n{}", *r.out(), *r.err());
     // Everything the owner wrote is back as it was.
     assert_eq!(d.read(".config/zed/settings.json"), ZED);
     assert_eq!(d.read(".config/opencode/opencode.jsonc"), OPENCODE);
@@ -277,49 +247,14 @@ fn install_puts_the_companion_in_each_tool_and_remove_takes_it_out_again() {
     // With the companion in no tool, it is signed out: both tokens are
     // handed back to the box and the keychain forgets them.
     assert_eq!(companion::list(d.keychain.as_ref()).unwrap().len(), 0);
-    assert!(r.out.contains("signed out of"), "{}", r.out);
-    let login = d.host.login.lock().unwrap();
-    assert!(login.revoked.contains(&"authelia_rt_1.sig".to_string()));
-    assert!(login.revoked.contains(&"authelia_at_1.sig".to_string()));
-    assert!(login.access.is_empty() && login.refresh.is_none());
+    assert!(r.out().contains("signed out of"), "{}", r.out());
+    let login = d.host.login().lock().unwrap();
+    assert!(login.revoked().contains(&"authelia_rt_1.sig".to_string()));
+    assert!(login.revoked().contains(&"authelia_at_1.sig".to_string()));
+    assert!(login.access().is_empty() && login.refresh().is_none());
     drop(login);
     let listed = d.client.run(&["agents"], "");
-    assert!(!listed.out.contains("companion in"), "{}", listed.out);
-}
-
-#[test]
-fn each_tool_is_asked_about_and_a_no_leaves_it_alone() {
-    let d = desk(&["claude"]);
-    d.write(".config/zed/settings.json", ZED);
-    // Claude Code comes first in the list, then Zed.
-    let r = d.client.run(&["agents", "install"], "y\nn\n");
-    assert_eq!(r.code, 0, "{}\n{}", r.out, r.err);
-    assert!(
-        r.err
-            .contains("Put the LosOS companion in Claude Code? [y/N]"),
-        "{}",
-        r.err
-    );
-    assert!(
-        r.err.contains("Put the LosOS companion in Zed? [y/N]"),
-        "{}",
-        r.err
-    );
-    assert!(r.out.contains("is in Claude Code"), "{}", r.out);
-    assert!(!r.out.contains("is in Zed"), "{}", r.out);
-    assert_eq!(d.read(".config/zed/settings.json"), ZED);
-
-    // No to everything: no sign-in, nothing kept, nothing written.
-    let d = desk(&["claude"]);
-    d.write(".config/zed/settings.json", ZED);
-    let r = d.client.run(&["agents", "install"], "n\n");
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.out.contains("Nothing was changed."), "{}", r.out);
-    assert!(!r.out.contains("LosOS Login"), "{}", r.out);
-    assert_eq!(d.host.login.lock().unwrap().polls, 0);
-    assert_eq!(d.log(), "");
-    assert_eq!(d.read(".config/zed/settings.json"), ZED);
-    assert_eq!(companion::list(d.keychain.as_ref()).unwrap().len(), 0);
+    assert!(!listed.out().contains("companion in"), "{}", listed.out());
 }
 
 #[test]
@@ -330,29 +265,29 @@ fn a_losos_entry_someone_else_wrote_is_left_alone_and_a_failing_tool_is_reported
     d.write(".config/zed/settings.json", ZED);
     d.client.set("FAKE_AGENT_FAIL", "codex");
     let r = d.client.run(&["agents", "install", "--yes"], "");
-    assert_eq!(r.code, 1, "{}\n{}", r.out, r.err);
-    assert!(r.err.contains("did not write"), "{}", r.err);
-    assert!(r.err.contains("exit status 3"), "{}", r.err);
+    assert_eq!(r.code(), 1, "{}\n{}", *r.out(), *r.err());
+    assert!(r.err().contains("did not write"), "{}", r.err());
+    assert!(r.err().contains("exit status 3"), "{}", r.err());
     assert_eq!(d.read(".cursor/mcp.json"), theirs);
     // The others still went in.
-    assert!(r.out.contains("is in Zed"), "{}", r.out);
+    assert!(r.out().contains("is in Zed"), "{}", r.out());
 }
 
 #[test]
 fn a_named_tool_must_be_one_losos_knows_and_a_denied_sign_in_writes_nothing() {
     let d = desk(&[]);
     let r = d.client.run(&["agents", "install", "notepad"], "");
-    assert_eq!(r.code, 1);
-    assert!(r.err.contains("notepad"), "{}", r.err);
-    assert!(r.err.contains("claude-code"), "{}", r.err);
+    assert_eq!(r.code(), 1);
+    assert!(r.err().contains("notepad"), "{}", r.err());
+    assert!(r.err().contains("claude-code"), "{}", r.err());
     // A named app is taken even where nothing gives it away; the sign-in
     // comes before anything is written.
-    d.host.login.lock().unwrap().deny = true;
+    d.host.login().lock().unwrap().set_deny(true);
     let r = d
         .client
         .run(&["agents", "install", "windsurf", "--yes"], "");
-    assert_eq!(r.code, 1);
-    assert!(r.err.contains("denied in the browser"), "{}", r.err);
+    assert_eq!(r.code(), 1);
+    assert!(r.err().contains("denied in the browser"), "{}", r.err());
     assert!(!d.path(".codeium").exists());
     assert_eq!(companion::list(d.keychain.as_ref()).unwrap().len(), 0);
 }
@@ -388,35 +323,41 @@ fn a_box_this_computer_never_logged_in_to_is_held_to_the_certificate_the_person_
         .join(":");
 
     // No: nothing is signed in, nothing is written.
-    let r = client.run(&["agents", "install", "zed", "--host", &host.url], "y\nn\n");
-    assert_eq!(r.code, 1, "{}\n{}", r.out, r.err);
-    assert!(r.out.contains(&shown), "{}", r.out);
-    assert!(r.err.contains("certificate was not taken"), "{}", r.err);
-    assert_eq!(host.login.lock().unwrap().polls, 0);
+    let r = client.run(
+        &["agents", "install", "zed", "--host", host.url()],
+        "y\nn\n",
+    );
+    assert_eq!(r.code(), 1, "{}\n{}", *r.out(), *r.err());
+    assert!(r.out().contains(&shown), "{}", r.out());
+    assert!(r.err().contains("certificate was not taken"), "{}", r.err());
+    assert_eq!(host.login().lock().unwrap().polls(), 0);
     assert_eq!(
         std::fs::read_to_string(home.path().join(".config/zed/settings.json")).unwrap(),
         ZED
     );
 
     // Yes: the companion keeps that certificate and is refused any other.
-    let r = client.run(&["agents", "install", "zed", "--host", &host.url], "y\ny\n");
-    assert_eq!(r.code, 0, "{}\n{}", r.out, r.err);
-    let kept = companion::get(keychain.as_ref(), &host.url)
+    let r = client.run(
+        &["agents", "install", "zed", "--host", host.url()],
+        "y\ny\n",
+    );
+    assert_eq!(r.code(), 0, "{}\n{}", *r.out(), *r.err());
+    let kept = companion::get(keychain.as_ref(), host.url())
         .unwrap()
         .unwrap();
-    assert_eq!(kept.tls_pin.as_deref(), Some(cert.pin().as_str()));
+    assert_eq!(kept.tls_pin().as_deref(), Some(cert.pin().as_str()));
     let lock = home
         .path()
         .join(".local/share/losos/companion/refresh.lock");
-    let link = companion::Link::new(keychain.clone(), &host.url, lock, losos_access::now_secs);
+    let link = companion::Link::new(keychain.clone(), host.url(), lock, losos_access::now_secs);
     assert!(link.get("/api/me").is_ok());
     let mut other = kept.clone();
-    other.tls_pin = Some(crate::common::Cert::new().pin());
+    other.set_tls_pin(Some(crate::common::Cert::new().pin()));
     companion::put(keychain.as_ref(), &other).unwrap();
     let lock = home
         .path()
         .join(".local/share/losos/companion/refresh.lock");
-    let link = companion::Link::new(keychain.clone(), &host.url, lock, losos_access::now_secs);
+    let link = companion::Link::new(keychain.clone(), host.url(), lock, losos_access::now_secs);
     let refused = link.get("/api/me").unwrap_err();
     assert!(
         format!("{refused:?}").contains("different TLS certificate"),

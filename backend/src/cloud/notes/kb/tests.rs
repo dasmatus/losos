@@ -33,14 +33,17 @@ fn write(cloud: &Cloud, owner: &str, path: &str, text: &str) {
 
 #[test]
 fn slugs_are_plain_and_short() {
-    assert_eq!(slug_for("Garden Notes"), "garden-notes");
-    assert_eq!(slug_for("  Poznámky o záhrade! "), "poznamky-o-zahrade");
-    assert_eq!(slug_for("Über Straße"), "uber-strasse");
-    assert_eq!(slug_for("***"), "notes");
-    assert!(slug_for(&"x".repeat(80)).len() <= 48);
-    assert!(valid_slug("garden-notes-2"));
-    assert!(!valid_slug("../etc"));
-    assert!(!valid_slug("A"));
+    assert_eq!(Slugs::slug_for("Garden Notes"), "garden-notes");
+    assert_eq!(
+        Slugs::slug_for("  Poznámky o záhrade! "),
+        "poznamky-o-zahrade"
+    );
+    assert_eq!(Slugs::slug_for("Über Straße"), "uber-strasse");
+    assert_eq!(Slugs::slug_for("***"), "notes");
+    assert!(Slugs::slug_for(&"x".repeat(80)).len() <= 48);
+    assert!(Slugs::valid_slug("garden-notes-2"));
+    assert!(!Slugs::valid_slug("../etc"));
+    assert!(!Slugs::valid_slug("A"));
 }
 
 #[test]
@@ -91,12 +94,12 @@ fn the_index_lists_what_the_reader_may_read() {
     write(&cloud, "bob", "Recipes/Soup.md", "Bean soup.");
     create(&cloud.store, "ann", "Garden", "Garden", Audience::Anyone).unwrap();
     create(&cloud.store, "bob", "Recipes", "Recipes", Audience::Box).unwrap();
-    let who = Who {
-        login: "bob".into(),
-        name: "Bob".into(),
-        email: String::new(),
-        via: crate::cloud::auth::Via::Header,
-    };
+    let who = Who::build()
+        .login("bob".into())
+        .name("Bob".into())
+        .email(String::new())
+        .via(crate::cloud::auth::Via::Header)
+        .done();
     let titles = |v: &serde_json::Value| -> Vec<String> {
         v["sites"]
             .as_array()
@@ -164,8 +167,8 @@ fn private_notes_and_dot_folders_stay_off_the_site() {
     write(&cloud, "ann", "Garden/pic.png", "png");
     let s = create(&cloud.store, "ann", "Garden", "Garden", Audience::Anyone).unwrap();
     let v = published(&cloud, &s).unwrap();
-    let notes: Vec<&str> = v.notes.iter().map(|n| n.path.as_str()).collect();
+    let notes: Vec<&str> = v.notes().iter().map(|n| n.path().as_str()).collect();
     assert_eq!(notes, ["Open.md"]);
-    assert_eq!(v.root, "");
-    assert_eq!(v.files.len(), 1);
+    assert_eq!(*v.root(), "");
+    assert_eq!(v.files().len(), 1);
 }

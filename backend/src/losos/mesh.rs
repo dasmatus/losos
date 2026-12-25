@@ -9,7 +9,7 @@
 
 use super::heal::Commit;
 use super::{gate_overrides, queue_rebuild, Losos, MSG_STARTED};
-use crate::autoprovision::{Mark, Mesh, MeshPlan, SignedCopy};
+use crate::autoprovision::{Mark, Mesh, MeshPlan};
 use crate::config_repo::{NotUp, Stamped, SyncReport};
 use crate::host_name::HostName;
 use crate::model::RebuildState;
@@ -34,8 +34,8 @@ pub(crate) fn cmd_mesh_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         return Ok(json!({ "folder": null }));
     };
     Ok(json!({
-        "folder": mesh.control,
-        "box": mesh.box_name,
+        "folder": mesh.control(),
+        "box": mesh.box_name(),
         "sync": report,
         "mark": l.mesh_mark()?,
     }))
@@ -71,24 +71,19 @@ fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
     let local = HostName::shared_view(&own);
     let head = Head::gather(l, mesh, &local)?;
     let mark = l.mesh_mark()?;
-    let view = head.remote().map(|copy| HostName::shared_view(copy.text));
+    let view = head.remote().map(|copy| HostName::shared_view(copy.text()));
     let remote = head
         .remote()
         .zip(view.as_deref())
-        .map(|(copy, text)| SignedCopy { text, ..copy });
+        .map(|(copy, text)| copy.with_text(text));
     match MeshPlan::decide(&local, remote, mark.as_ref()) {
         MeshPlan::Nothing => {
             let mut short = None;
-            if let Some((_, sha, signed)) = &head.best {
+            if let Some((_, sha, signed)) = head.best() {
                 let old = mark.unwrap_or_default();
-                let at = old.at.max(Some(signed.at));
+                let at = old.at().max(Some(signed.at()));
                 short = Some(sha.get(..10).unwrap_or(sha).to_string());
-                l.save_mesh_mark(&Mark {
-                    sha: sha.clone(),
-                    text: local,
-                    at,
-                    ..old
-                })?;
+                l.save_mesh_mark(&old.with_sha(sha.clone()).with_text(local).with_at(at))?;
             }
             if let Some(why) = head.refusal() {
                 tracing::warn!(reason = %why, "mesh sync: refused a copy in the folder");
@@ -106,7 +101,7 @@ fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
             ))
         }
         MeshPlan::Take => take(l, (&local, &own), &head, mark),
-        MeshPlan::Push => push::Push(mesh).send(l, &local),
+        MeshPlan::Push => push::Push::new(mesh).send(l, &local),
     }
 }
 
@@ -120,8 +115,9 @@ fn take<L: Losos>(
     // running rebuild's back is the one wrong thing this can do.
     let building = l.load_state().map_or(true, |state| {
         state
-            .rebuild
-            .is_some_and(|rb| rb.state == RebuildState::Building)
+            .rebuild()
+            .as_ref()
+            .is_some_and(|rb| rb.state() == RebuildState::Building)
     });
     if building {
         return Ok(Stamped::report(
@@ -130,7 +126,7 @@ fn take<L: Losos>(
         ));
     }
     let now = i64::try_from(l.now()).unwrap_or(i64::MAX);
-    let text = HostName::keep_in(head.remote().map_or("", |copy| copy.text), own);
+    let text = HostName::keep_in(head.remote().map_or("", |copy| copy.text()), own);
     let checked = head
         .check_take(local, now, mark.as_ref())
         .and_then(|signed| gate_overrides(l, &text).map(|()| signed));
@@ -147,24 +143,29 @@ fn take<L: Losos>(
             ));
         }
     };
-    let sha = head.best.as_ref().map_or_default(|(_, sha, _)| sha.clone());
+    let sha = head
+        .best()
+        .as_ref()
+        .map_or_default(|(_, sha, _)| sha.clone());
     let (subject, body) = MeshPlan::take_message();
     l.write_overrides(&text)?;
-    let commit = Commit { subject, body };
+    let commit = Commit::new(subject, body);
     let rebuilt = commit.make_for_a_build(l)?.is_some();
-    l.save_mesh_mark(&Mark {
-        sha,
-        text: HostName::shared_view(&text),
-        pushed_at: mark.and_then(|m| m.pushed_at),
-        at: Some(signed.at),
-    })?;
+    l.save_mesh_mark(
+        &Mark::build()
+            .sha(sha)
+            .text(HostName::shared_view(&text))
+            .pushed_at(mark.and_then(|m| m.pushed_at()))
+            .at(Some(signed.at()))
+            .done(),
+    )?;
     if rebuilt {
         queue_rebuild(l, MSG_STARTED)?;
         return Ok(Stamped::report(
             State::Ok,
             format!(
                 "Took the mesh's configuration, signed by {}; rebuilding.",
-                signed.box_name
+                signed.box_name()
             ),
         ));
     }

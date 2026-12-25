@@ -29,12 +29,12 @@ fn lay_out(dir: &TempDir) -> InferenceOpts {
     let head = tokio::net::UnixListener::bind(dir.join("aa.sock")).expect("the head's socket");
     let app = Router::new().route("/health", get(|| async { "ok" }));
     tokio::spawn(async move { axum::serve(head, app).await });
-    InferenceOpts {
-        models_file: dir.path_str("models.json"),
-        port_range: (42000, 52000),
-        env_dir: dir.path_str(""),
-        socket_dir: dir.path_str(""),
-    }
+    InferenceOpts::build()
+        .models_file(dir.path_str("models.json"))
+        .port_range((42000, 52000))
+        .env_dir(dir.path_str(""))
+        .socket_dir(dir.path_str(""))
+        .done()
 }
 
 async fn start(tag: &str) -> (Edge, Chain) {
@@ -44,7 +44,7 @@ async fn start(tag: &str) -> (Edge, Chain) {
     ];
     let (chain, url) = start_chain().await;
     let edge = Edge::start_market_custom(tag, &boxes, &url, |opts, dir| {
-        opts.inference = Some(lay_out(dir));
+        opts.set_inference(Some(lay_out(dir)));
     })
     .await;
     for (id, name, token) in [
@@ -83,13 +83,15 @@ fn open_taps(chain: &Chain, quote: &Value, payer: &str) {
             let raw = tap["id"].as_str().expect("an id");
             for key in [key, tap_key(payer, raw)] {
                 let said = json!(format!("0x{}", answer.concat()));
-                state.calls.insert(data(taps_data(key)), said);
+                state.calls_mut().insert(data(taps_data(key)), said);
             }
         }
         let balance = json!(format!("0x{}", word_u(50_000_000)));
-        state.calls.insert(data(balances_data(payer)), balance);
+        state
+            .calls_mut()
+            .insert(data(balances_data(payer)), balance);
         let ask = json!(format!("0x{}{}", word_u(1_000_000), word_u(now)));
-        state.calls.insert(data(withdrawals_data(payer)), ask);
+        state.calls_mut().insert(data(withdrawals_data(payer)), ask);
     });
 }
 

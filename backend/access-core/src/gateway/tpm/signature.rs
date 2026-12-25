@@ -9,9 +9,10 @@ use super::{Algorithm, Key, Public, TpmError};
 
 /// A `TPMT_SIGNATURE` made with ECDSA over SHA-256: its two scalars, `r`
 /// and `s`, as the TPM wrote them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take, new)]
 pub struct QuoteSignature {
-    pub scalars: (Vec<u8>, Vec<u8>),
+    scalars: (Vec<u8>, Vec<u8>),
 }
 
 impl QuoteSignature {
@@ -37,7 +38,7 @@ impl QuoteSignature {
     /// # Errors
     /// Why the TPM's bytes do not hold.
     pub fn verify(&self, ak: &Public, attest: &[u8]) -> Result<(), TpmError> {
-        let Key::Ecc { x, y, .. } = &ak.key else {
+        let Key::Ecc { x, y, .. } = ak.key() else {
             return Err(TpmError::Unsupported("an attestation key that is not ECC"));
         };
         let point = p256::Sec1Point::from_affine_coordinates(

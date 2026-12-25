@@ -6,14 +6,15 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// Fields for a new or changed collection; a field left out stays.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(description, color), take(description))]
 pub struct Fields {
-    pub name: Option<String>,
-    pub description: Option<String>,
-    pub color: Option<String>,
-    pub components: Option<String>,
-    pub timezone: Option<String>,
-    pub position: Option<i64>,
+    name: Option<String>,
+    description: Option<String>,
+    color: Option<String>,
+    components: Option<String>,
+    timezone: Option<String>,
+    position: Option<i64>,
 }
 
 impl Fields {
@@ -22,9 +23,9 @@ impl Fields {
     pub fn read(prop: &Element) -> (Fields, Vec<Name>) {
         let mut fields = Fields::default();
         let mut refused = Vec::new();
-        for element in &prop.children {
+        for element in prop.children() {
             let text = element.deep_text();
-            match element.name.known() {
+            match element.name().known() {
                 (Some(Namespace::Dav), "displayname") => fields.name = Some(text),
                 (Some(Namespace::Caldav), "calendar-description")
                 | (Some(Namespace::Carddav), "addressbook-description") => {
@@ -44,7 +45,7 @@ impl Fields {
                     }
                 }
                 (Some(Namespace::Dav), "resourcetype") => {}
-                _ => refused.push(element.name.clone()),
+                _ => refused.push(element.name().clone()),
             }
         }
         (fields, refused)

@@ -6,16 +6,16 @@ use alloc::vec;
 use core::net::IpAddr;
 
 fn at(slug: &str, owner: &str) -> McpEntry {
-    McpEntry {
-        slug: slug.into(),
-        display: "Notes".into(),
-        transport: Transport::Http {
+    McpEntry::build()
+        .slug(slug.into())
+        .display("Notes".into())
+        .transport(Transport::Http {
             url: format!("http://{slug}.lan:9000/mcp"),
-        },
-        enabled: true,
-        owner: owner.into(),
-        granted: Vec::new(),
-    }
+        })
+        .enabled(true)
+        .owner(owner.into())
+        .granted(Vec::new())
+        .done()
 }
 
 fn lan(_: &str, _: u16) -> Result<Vec<IpAddr>, String> {
@@ -47,7 +47,7 @@ fn an_entry_is_its_owners_and_an_administrators() {
     );
     // Whatever maker a person names, a new entry is their own.
     let stored = registry.install("bob", false, at("mine", "eva"), &lan);
-    assert_eq!(stored.unwrap().owner, "bob");
+    assert_eq!(*stored.unwrap().owner(), "bob");
 }
 
 #[test]
@@ -72,7 +72,7 @@ fn a_store_entry_never_replaces_a_registered_one() {
     };
     registry.merge_store(vec![at("notes", "everyone"), at("time", "everyone")]);
     assert_eq!(registry.entries.len(), 2);
-    assert_eq!(registry.find("notes").unwrap().owner, "eva");
+    assert_eq!(*registry.find("notes").unwrap().owner(), "eva");
     let many = (0..80).map(|n| at(&format!("n{n}"), "everyone")).collect();
     registry.merge_store(many);
     assert_eq!(registry.entries.len(), McpLimit::Entries.count());

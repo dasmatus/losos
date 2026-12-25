@@ -11,16 +11,13 @@ impl Doc {
     /// `fake` with the small document losos-state-core tests with.
     pub(super) fn sampled(fake: FakeLosos) -> FakeLosos {
         let text = include_str!("../../../state-core/src/options/tests/sample.json");
-        FakeLosos {
-            options_doc: Some(OptionsDoc::parse(text).unwrap()),
-            ..fake
-        }
+        fake.with_options_doc(Some(OptionsDoc::parse(text).unwrap()))
     }
 
     /// A document declaring every line of the committed overrides, plus two
     /// settings of the apps, so an apply of the default file passes the gate.
     fn site() -> OptionsDoc {
-        let mut options: Vec<Value> = Overrides(Overrides::shipped())
+        let mut options: Vec<Value> = Overrides::new(Overrides::shipped())
             .assignments()
             .into_iter()
             .map(|(key, raw)| {
@@ -44,10 +41,7 @@ impl Doc {
 
 #[test]
 fn the_apps_settings_change_alone_and_rebuild() {
-    let mut f = FakeLosos {
-        options_doc: Some(Doc::site()),
-        ..FakeLosos::new()
-    };
+    let mut f = FakeLosos::new().with_options_doc(Some(Doc::site()));
     let view = cmd_site(&mut f).unwrap();
     let names: Vec<&str> = view["options"]
         .as_array()
@@ -71,14 +65,14 @@ fn the_apps_settings_change_alone_and_rebuild() {
     assert!(out["job"].is_string());
     let body = f.read_overrides().unwrap();
     assert_eq!(
-        Overrides(&body).lookup("cloud.trashDays").as_deref(),
+        Overrides::new(&body).lookup("cloud.trashDays").as_deref(),
         Some("30")
     );
     assert_eq!(
-        Overrides(&body).lookup("hostName").as_deref(),
+        Overrides::new(&body).lookup("hostName").as_deref(),
         Some("\"losos\"")
     );
-    assert!(f.commits.last().unwrap().subject.contains("trashDays"));
+    assert!(f.commits().last().unwrap().subject().contains("trashDays"));
 
     // Anything else is refused by name, and nothing is written.
     for (name, raw) in [
@@ -97,7 +91,7 @@ fn the_apps_settings_change_alone_and_rebuild() {
 
     cmd_site_set(&mut f, &[("cloud.trashDays".into(), None)]).unwrap();
     assert_eq!(
-        Overrides(&f.read_overrides().unwrap()).lookup("cloud.trashDays"),
+        Overrides::new(&f.read_overrides().unwrap()).lookup("cloud.trashDays"),
         None
     );
 }

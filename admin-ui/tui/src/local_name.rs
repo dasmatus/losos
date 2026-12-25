@@ -68,7 +68,7 @@ impl LocalName {
     }
 
     fn read(&self, packet: &[u8]) -> Option<Vec<IpAddr>> {
-        let mut reader = Reader { buf: packet, at: 0 };
+        let mut reader = Reader::new(packet, 0);
         let _id = reader.u16()?;
         if reader.u16()? & 0x8000 == 0 {
             return Some(Vec::new());
@@ -127,7 +127,7 @@ impl LocalName {
             socket.set_read_timeout(Some(left.min(Duration::from_millis(100))))?;
             match socket.recv_from(&mut buf) {
                 Ok((len, from)) => {
-                    let found = Scoped(from).apply(&self.answers(&buf[..len]));
+                    let found = Scoped::new(from).apply(&self.answers(&buf[..len]));
                     if !found.is_empty() {
                         return Ok(found);
                     }

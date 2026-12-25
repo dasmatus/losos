@@ -21,14 +21,14 @@ impl Op {
                 tx,
                 network,
             } => {
-                let tx_ok = if Network(network.as_deref()).is_solana() {
+                let tx_ok = if Network::new(network.as_deref()).is_solana() {
                     Wallet::is_solana_signature(tx)
                 } else {
                     Wallet::is_evm_hash(tx)
                 };
                 if !Name::is_id(order_id) {
                     Err("order_id is not valid")
-                } else if !Network(network.as_deref()).is_well_formed() {
+                } else if !Network::new(network.as_deref()).is_well_formed() {
                     Err("network is not a network name")
                 } else if !tx_ok {
                     Err("tx is not a transaction hash")
@@ -37,9 +37,9 @@ impl Op {
                 }
             }
             Op::FeePay { tx, network } => {
-                if !Network(network.as_deref()).is_well_formed() {
+                if !Network::new(network.as_deref()).is_well_formed() {
                     Err("network is not a network name")
-                } else if Network(network.as_deref()).is_solana() {
+                } else if Network::new(network.as_deref()).is_solana() {
                     Err("coin fees are paid in USDC on an EVM network")
                 } else if !Wallet::is_evm_hash(tx) {
                     Err("tx is not a transaction hash")
@@ -52,9 +52,9 @@ impl Op {
                 params,
                 network,
             } => {
-                if !Network(network.as_deref()).is_well_formed() {
+                if !Network::new(network.as_deref()).is_well_formed() {
                     Err("network is not a network name")
-                } else if !Network(network.as_deref()).relays(method) {
+                } else if !Network::new(network.as_deref()).relays(method) {
                     Err("that chain method is not forwarded")
                 } else if !params.starts_with('[') || params.len() > 8_000 {
                     Err("chain params must be a short array")

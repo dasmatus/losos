@@ -27,22 +27,22 @@ impl Repo {
             |branch: &String| map.get(branch).cloned().unwrap_or_else(|| branch.clone());
         let mut reflink: BTreeMap<ObjectId, PathBuf> = BTreeMap::new();
         for (branch, id) in heads {
-            if workspace(branch) == self.workspace {
-                let tree = store.commit_of(id)?.tree;
+            if workspace(branch) == *self.workspace() {
+                let tree = store.commit_of(id)?.tree();
                 self.checkout_tree(store, tree, Some(prior_files), jobs)?;
-                reflink = store.reflink_registry(&self.root, tree)?;
+                reflink = store.reflink_registry(self.root(), tree)?;
             }
         }
         for (branch, id) in heads {
             let ws = workspace(branch);
-            if ws == self.workspace {
+            if ws == *self.workspace() {
                 continue;
             }
-            let tree = store.commit_of(id)?.tree;
+            let tree = store.commit_of(id)?.tree();
             let view = self.workspace_view(&ws)?;
             let previous = match prior_heads.get(&ws).copied().flatten() {
                 Some(old) => {
-                    let old_tree = store.commit_of(&old)?.tree;
+                    let old_tree = store.commit_of(&old)?.tree();
                     Some(store.flatten_root(&old_tree)?)
                 }
                 None => None,

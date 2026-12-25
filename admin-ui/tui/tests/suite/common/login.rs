@@ -6,27 +6,32 @@ use std::collections::HashMap;
 use serde_json::{json, Value};
 
 /// What the box's `LosOS` Login knows of the companion.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(
+    get(polls, access, clients, refresh, refreshes, revoked, shown),
+    set(deny, refresh, exchanges),
+    edit(shown)
+)]
 pub(crate) struct Login {
     /// The browser says no instead of approving.
-    pub deny: bool,
+    deny: bool,
     /// How often the companion's token endpoint was asked for the device code.
-    pub polls: u32,
+    polls: u32,
     /// The same, for the terminal's own client.
     tui_polls: u32,
     /// Live access tokens.
-    pub access: Vec<String>,
+    access: Vec<String>,
     /// Which client each access token was issued to.
-    pub(super) clients: HashMap<String, String>,
+    clients: HashMap<String, String>,
     /// The one refresh token that still counts.
-    pub refresh: Option<String>,
-    pub refreshes: u32,
+    refresh: Option<String>,
+    refreshes: u32,
     /// Tokens handed back at the revocation endpoint.
-    pub revoked: Vec<String>,
+    revoked: Vec<String>,
     /// Every Bearer token the box was shown, live or not.
-    pub shown: Vec<String>,
+    shown: Vec<String>,
     /// The terminal's token gets the companion one; an older box refuses.
-    pub exchanges: bool,
+    exchanges: bool,
     issued: u32,
 }
 

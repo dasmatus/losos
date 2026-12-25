@@ -4,8 +4,10 @@
  * the theme; a hex colour is the file's and stays as written. */
 
 export class Colors {
-  static readonly presets = ["1", "2", "3", "4", "5", "6"] as const;
-  static readonly hex = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  static readonly #presets = ["1", "2", "3", "4", "5", "6"] as const;
+  static get presets() { return Colors.#presets; }
+  static readonly #hex = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  static get hex() { return Colors.#hex; }
 }
 export type Preset = (typeof Colors.presets)[number];
 

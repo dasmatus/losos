@@ -8,18 +8,15 @@ fn folders() -> Vec<String> {
 }
 
 fn filter() -> Filter {
-    Filter {
-        name: "Eva".into(),
-        enabled: true,
-        match_: Match::All,
-        conditions: vec![Condition {
-            field: Field::From,
-            value: "eva@".into(),
-        }],
-        move_to: Some("i".into()),
-        mark_read: false,
-        flag: true,
-    }
+    Filter::build()
+        .name("Eva".into())
+        .enabled(true)
+        .match_(Match::All)
+        .conditions(vec![Condition::new(Field::From, "eva@".into())])
+        .move_to(Some("i".into()))
+        .mark_read(false)
+        .flag(true)
+        .done()
 }
 
 #[test]
@@ -97,23 +94,15 @@ fn the_script_sets_flags_before_it_files_and_stops() {
 
 #[test]
 fn a_filter_without_a_folder_keeps_the_message() {
-    let f = Filter {
-        match_: Match::Any,
-        conditions: vec![
-            Condition {
-                field: Field::To,
-                value: "team".into(),
-            },
-            Condition {
-                field: Field::Subject,
-                value: "say \"hi\" \\o/".into(),
-            },
-        ],
-        move_to: None,
-        mark_read: true,
-        flag: true,
-        ..filter()
-    };
+    let f = filter()
+        .with_match_(Match::Any)
+        .with_conditions(vec![
+            Condition::new(Field::To, "team".into()),
+            Condition::new(Field::Subject, "say \"hi\" \\o/".into()),
+        ])
+        .with_move_to(None)
+        .with_mark_read(true)
+        .with_flag(true);
     let s = script(&[f], &|_| None);
     assert!(s.contains(r#"if anyof (header :contains ["to", "cc"] "team", header :contains "subject" "say \"hi\" \\o/") {"#), "{s}");
     assert!(s.contains(r#"  addflag ["\\Seen", "\\Flagged"];"#), "{s}");
@@ -128,10 +117,7 @@ fn a_folder_gone_falls_back_to_the_inbox() {
 
 #[test]
 fn filters_that_are_off_ride_in_the_comment_only() {
-    let off = Filter {
-        enabled: false,
-        ..filter()
-    };
+    let off = filter().with_enabled(false);
     let s = script(core::slice::from_ref(&off), &|_| None);
     assert_eq!(s.lines().count(), 1, "{s}");
     assert_eq!(from_script(&s), vec![off]);
@@ -139,13 +125,7 @@ fn filters_that_are_off_ride_in_the_comment_only() {
 
 #[test]
 fn the_filters_come_back_from_the_script() {
-    let fs = vec![
-        filter(),
-        Filter {
-            name: "Line\nbreak".into(),
-            ..filter()
-        },
-    ];
+    let fs = vec![filter(), filter().with_name("Line\nbreak".into())];
     let s = script(&fs, &|_| Some("x".into()));
     assert_eq!(from_script(&s), fs);
     // The name's comment stays on one line.

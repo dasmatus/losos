@@ -2,14 +2,14 @@ use super::*;
 use alloc::vec;
 
 fn state(id: i64, category: Category) -> WorkflowState {
-    WorkflowState {
-        id,
-        project_id: 1,
-        name: category.as_str().into(),
-        category,
-        color: String::new(),
-        position: id,
-    }
+    WorkflowState::build()
+        .id(id)
+        .project_id(1)
+        .name(category.as_str().into())
+        .category(category)
+        .color(String::new())
+        .position(id)
+        .done()
 }
 
 #[test]
@@ -70,12 +70,12 @@ fn labels_are_named_and_taken_off_by_name() {
         Asked::label(""),
         Err("A label is 1 to 50 characters.".into())
     );
-    let known = [Label {
-        id: 7,
-        name: "bug".into(),
-        color: String::new(),
-        description: String::new(),
-    }];
+    let known = [Label::build()
+        .id(7)
+        .name("bug".into())
+        .color(String::new())
+        .description(String::new())
+        .done()];
     let names = vec!["Bug".to_string(), "docs".to_string()];
     assert_eq!(Asked::removed(&known, &names), [7]);
 }

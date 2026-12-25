@@ -51,7 +51,7 @@ impl Walk {
     pub fn wants<S: Store, C: Seal>(&mut self, hive: &Hive<S, C>) -> Result<Vec<ObjectId>, Error> {
         let mut missing = Vec::new();
         while let Some((id, depth)) = self.pending.pop() {
-            if hive.store.has(&id) {
+            if hive.store().has(&id) {
                 let object = hive.get(&id)?;
                 self.expand(&object, depth);
             } else {
@@ -76,7 +76,7 @@ impl Walk {
         sealed: Vec<u8>,
     ) -> Result<(), Error> {
         hive.open(&id, &sealed)?;
-        hive.store.put(id, sealed)
+        hive.store_mut().put(id, sealed)
     }
 
     fn expand(&mut self, object: &Object, depth: usize) {
@@ -87,13 +87,13 @@ impl Walk {
             (Object::File { chunks, .. }, _) => chunks.clone(),
             (Object::Tree(entries), Scope::Everything) => entries
                 .iter()
-                .filter(|e| !e.deleted)
-                .map(|e| e.id)
+                .filter(|e| !e.deleted())
+                .map(super::object::Entry::id)
                 .collect(),
             (Object::Tree(entries), Scope::Path(path)) => path
                 .get(depth)
-                .and_then(|name| entries.iter().find(|e| !e.deleted && e.name == *name))
-                .map(|e| e.id)
+                .and_then(|name| entries.iter().find(|e| !e.deleted() && *e.name() == *name))
+                .map(super::object::Entry::id)
                 .into_iter()
                 .collect(),
         };

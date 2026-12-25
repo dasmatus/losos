@@ -17,6 +17,7 @@ use alloc::string::{String, ToString};
 use alloc::{format, vec, vec::Vec};
 
 mod choose;
+mod described;
 
 use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -43,49 +44,68 @@ pub enum Source {
 }
 
 /// One edge gateway that answered.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(name, url, official, gateway, tunnel, on_network, cluster),
+    copy(source, tier),
+    set(
+        url,
+        source,
+        official,
+        gateway,
+        tunnel,
+        on_network,
+        tier,
+        cluster,
+        official_cluster,
+        latency_ms,
+        version
+    ),
+    with(source),
+    build
+)]
 pub struct Edge {
     /// The advertised instance name (LAN) or the URL's host (configured).
-    pub name: String,
+    name: String,
     /// Base URL of its registrar API, no trailing slash.
-    pub url: String,
-    pub source: Source,
+    url: String,
+    source: Source,
     /// The edge passed every gateway check (see the `gateways` section
     /// below): its TPM shows a published LosOS edge gateway image with its
     /// owner's signed passport and LosOS's fee addresses. Only such an edge
     /// may process trading; any other edge still shares storage.
     #[serde(default)]
-    pub official: bool,
+    official: bool,
     /// What the edge gateway checks concluded, when the edge has a passport to
     /// check. `None` for an edge that shows none and on a box that ships no
     /// anchors to check one against.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gateway: Option<Gateway>,
+    gateway: Option<Gateway>,
     /// Where this edge's tunnel server listens, `host:port`: the advert's
     /// `tunnel=` record (or its host on the default port) for a LAN edge,
     /// `losos.edgeGateway.tunnelEndpoint` for the configured one. `None` when
     /// the box was given no endpoint for it, in which case it can be found
     /// but not tunnelled to.
     #[serde(default)]
-    pub tunnel: Option<String>,
+    tunnel: Option<String>,
     /// Both the registrar and the tunnel endpoint resolve only to addresses
     /// on a network this box is directly attached to ([`on_own_network`]). Only
     /// such an edge may manage the box; one reached through a router, or
     /// advertised on the LAN with addresses elsewhere, never may.
     #[serde(default, rename = "onNetwork")]
-    pub on_network: bool,
+    on_network: bool,
     /// The tier a link from this box to this edge would be ([`Tier`]):
     /// secondary to a local edge gateway, tertiary to an official edge (any edge
     /// that does not say it is a gateway).
     #[serde(default = "Tier::secondary")]
-    pub tier: Tier,
+    tier: Tier,
     /// The secondary cluster the edge belongs to, as it said
     /// (`GET /cluster/secondary`), when it is a gateway in one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cluster: Option<String>,
+    cluster: Option<String>,
     /// The edge's name in that cluster.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub member: Option<String>,
+    member: Option<String>,
     /// The official cluster an official edge sits in: the load balancer in
     /// front of it, which a ban may name as a whole ([`Bans`]).
     #[serde(
@@ -93,17 +113,17 @@ pub struct Edge {
         rename = "officialCluster",
         skip_serializing_if = "Option::is_none"
     )]
-    pub official_cluster: Option<String>,
+    official_cluster: Option<String>,
     /// How long `GET /health` took, in milliseconds, on the scan that
     /// listed this edge. The Mesh pane draws a signal from it. Absent on
     /// a constructed edge that was never probed.
     #[serde(default, rename = "latencyMs", skip_serializing_if = "Option::is_none")]
-    pub latency_ms: Option<u32>,
+    latency_ms: Option<u32>,
     /// What `/health` named as its version, when the body was JSON with
     /// that field. Absent when the edge said only `ok`, which is the
     /// registrar's usual answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
+    version: Option<String>,
 }
 
 /// The tier of a connection (handbook/docs/in-depth/edge-federation.md,
@@ -137,67 +157,30 @@ impl Tier {
 
 /// What an edge says about itself at `GET /cluster/secondary`
 /// (`edge/registrar/src/secondary.rs`, `Info`), the part the box reads.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get, with(gateway, cluster, member), build)]
 pub struct Described {
     /// It says it is a local edge gateway.
-    pub gateway: bool,
-    pub cluster: Option<String>,
-    pub member: Option<String>,
+    gateway: bool,
+    cluster: Option<String>,
+    member: Option<String>,
     /// An official edge's official cluster.
-    pub official_cluster: Option<String>,
+    official_cluster: Option<String>,
     /// The official edges it lists, its own cluster's and the others'.
-    pub officials: Vec<OfficialPeer>,
+    officials: Vec<OfficialPeer>,
 }
 
 /// One official edge as another lists it (`edge/registrar/src/official.rs`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct OfficialPeer {
-    pub cluster: String,
-    pub url: String,
-    pub tunnel: String,
+    cluster: String,
+    url: String,
+    tunnel: String,
 }
 
 /// Most official edges read off one answer.
 pub const MAX_OFFICIALS: usize = 64;
-
-/// Read an edge's `GET /cluster/secondary` answer. `None` for anything that
-/// is not the shape the registrar writes, which leaves the edge classified
-/// by where it was found. Names are kept only when they are DNS labels: they
-/// go into an env file and onto the admin page.
-#[must_use]
-pub fn parse_described(body: &str) -> Option<Described> {
-    let v: Value = serde_json::from_str(body).ok()?;
-    let role = v.get("role")?.as_str()?;
-    let label = |key: &str| {
-        v.get(key)
-            .and_then(Value::as_str)
-            .filter(|s| dns_label(s))
-            .map(str::to_string)
-    };
-    let officials = v
-        .get("officials")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|o| {
-            let peer = OfficialPeer {
-                cluster: o.get("cluster")?.as_str()?.to_string(),
-                url: o.get("url")?.as_str()?.trim_end_matches('/').to_string(),
-                tunnel: o.get("tunnel")?.as_str()?.to_string(),
-            };
-            (dns_label(&peer.cluster) && plain_http_url(&peer.url) && plain_endpoint(&peer.tunnel))
-                .then_some(peer)
-        })
-        .take(MAX_OFFICIALS)
-        .collect();
-    Some(Described {
-        gateway: role == "gateway",
-        cluster: label("cluster"),
-        member: label("member"),
-        official_cluster: label("officialCluster"),
-        officials,
-    })
-}
 
 /// 1 to 63 lowercase letters, digits and inner hyphens.
 #[must_use]
@@ -220,11 +203,12 @@ pub fn cluster_name(s: &str) -> bool {
 }
 
 /// One secondary cluster in reach, as the Mesh pane lists them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(name), new)]
 pub struct ClusterView {
-    pub name: String,
+    name: String,
     /// Its gateways that answered, by name.
-    pub gateways: Vec<String>,
+    gateways: Vec<String>,
 }
 
 /// The edge this box uses, out of everything the scan found: the path
@@ -232,30 +216,37 @@ pub struct ClusterView {
 /// an opt-in configured URL when the LAN has none, and `None` when neither
 /// answered, which is what switches every edge-dependent feature off. There
 /// is no baked-in host: with no advert and no override, the path is none.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(name, url, tunnel, cluster, member, official_cluster),
+    copy(source, tier),
+    edit(url),
+    take(url),
+    build
+)]
 pub struct EdgePath {
-    pub name: String,
-    pub url: String,
-    pub source: Source,
+    name: String,
+    url: String,
+    source: Source,
     /// `host:port` the tunnel dials. Always present: an edge with no
     /// endpoint is never chosen as the path.
-    pub tunnel: String,
+    tunnel: String,
     /// Secondary through a gateway of the box's cluster, tertiary straight
     /// to an official edge.
-    pub tier: Tier,
+    tier: Tier,
     /// The secondary cluster the path runs through; `None` on a tertiary one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cluster: Option<String>,
+    cluster: Option<String>,
     /// The gateway's name in it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub member: Option<String>,
+    member: Option<String>,
     /// The official cluster of an official edge.
     #[serde(
         default,
         rename = "officialCluster",
         skip_serializing_if = "Option::is_none"
     )]
-    pub official_cluster: Option<String>,
+    official_cluster: Option<String>,
 }
 
 impl EdgePath {
@@ -287,71 +278,74 @@ pub fn weight(seed: &str, url: &str) -> [u8; 32] {
 }
 
 /// What [`choose_path`] goes by besides the edges in reach.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, losos_fields::Fields)]
+#[fields(with, build)]
 pub struct PathRule<'a> {
     /// The secondary cluster the box belongs to.
-    pub member_of: Option<&'a str>,
+    member_of: Option<&'a str>,
     /// The registrar URL the box uses now.
-    pub current: Option<&'a str>,
+    current: Option<&'a str>,
     /// The path a live custom domain holds the box to.
-    pub hold: Option<&'a EdgePath>,
+    hold: Option<&'a EdgePath>,
     /// This box's name, which spreads boxes over the official edges.
-    pub seed: &'a str,
-    pub bans: Option<&'a Bans>,
+    seed: &'a str,
+    bans: Option<&'a Bans>,
 }
 
 /// What [`choose_path`] decided.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get, take(path, cluster))]
 pub struct Chosen {
-    pub path: Option<EdgePath>,
+    path: Option<EdgePath>,
     /// The secondary cluster the box belongs to afterwards.
-    pub cluster: Option<String>,
+    cluster: Option<String>,
     /// The banned edge the box left, or a held one it disabled.
-    pub left_banned: Option<String>,
+    left_banned: Option<String>,
 }
 
 /// What the last scan found. The JSON shape is the `GET /api/edge` contract.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set(reachable, official, checked_at, held), edit(edges))]
 pub struct EdgeStatus {
     /// At least one edge answered. The one bit the gate reads.
-    pub reachable: bool,
+    reachable: bool,
     /// At least one *official* edge answered. The one bit the market reads.
     #[serde(default)]
-    pub official: bool,
+    official: bool,
     /// Every edge that answered, LAN first.
-    pub edges: Vec<Edge>,
+    edges: Vec<Edge>,
     /// Whether the LAN could be searched at all. False means resolved's
     /// socket could not be opened or it refused the browse (resolved down,
     /// too old to browse), which the UI says in so many words rather than
     /// claiming the network is empty.
-    pub lan_searched: bool,
+    lan_searched: bool,
     /// The configured URL, when there is one, so the UI can name what was
     /// tried when nothing answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub configured_url: Option<String>,
+    configured_url: Option<String>,
     /// Unix seconds of the scan this describes. `None` before the first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub checked_at: Option<u64>,
+    checked_at: Option<u64>,
     /// The edge the box uses, derived from `edges` by [`choose_path`].
     #[serde(default)]
-    pub path: Option<EdgePath>,
+    path: Option<EdgePath>,
     /// The secondary clusters in reach.
     #[serde(default)]
-    pub clusters: Vec<ClusterView>,
+    clusters: Vec<ClusterView>,
     /// The secondary cluster this box belongs to: the one its owner chose,
     /// or the one it settled in first. Kept while none of its gateways
     /// answers, so a box never moves its own membership.
     #[serde(default)]
-    pub cluster: Option<String>,
+    cluster: Option<String>,
     /// The registrar URL a live custom domain holds this box to, if any. A
     /// box with a domain sticks to the edge that serves it and fails over to
     /// no other gateway or tier, unless that edge or its official cluster is
     /// banned; the hold then follows the box to the edge it moved to.
     #[serde(default)]
-    pub held: Option<String>,
+    held: Option<String>,
     /// The banned edge this box moved off on the last choice, if it did.
     #[serde(default)]
-    pub left_banned: Option<String>,
+    left_banned: Option<String>,
 }
 
 /// The cluster an edge is counted in: the one it named, or for a gateway
@@ -581,18 +575,19 @@ impl EdgeStatus {
 
 /// One resolved DNS-SD instance, out of a `ResolveService` reply
 /// ([`advert_from_resolved`]).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Advert {
-    pub name: String,
+    name: String,
     /// The SRV record's target host, without its final dot.
-    pub host: String,
+    host: String,
     /// One address of that host, as text: IPv4 when it has one.
-    pub address: String,
-    pub port: u16,
+    address: String,
+    port: u16,
     /// The `url=` TXT value, when the edge published one.
-    pub url: Option<String>,
+    url: Option<String>,
     /// The `tunnel=` TXT value, when the edge published one.
-    pub tunnel: Option<String>,
+    tunnel: Option<String>,
 }
 
 impl Advert {
@@ -891,23 +886,25 @@ impl Edge {
 // router in between, and every IPv4 one is private (RFC 1918, link-local).
 
 /// A prefix the box is attached to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(bits), copy(addr), new)]
 pub struct Net {
-    pub addr: IpAddr,
-    pub len: u8,
+    addr: IpAddr,
+    /// How many of its first bits are the prefix.
+    bits: u8,
 }
 
 impl Net {
     #[must_use]
     pub fn contains(&self, ip: IpAddr) -> bool {
         match (self.addr, ip) {
-            (IpAddr::V4(n), IpAddr::V4(a)) if self.len <= 32 => {
-                let mask = u32::MAX.checked_shl(32 - u32::from(self.len)).unwrap_or(0);
+            (IpAddr::V4(n), IpAddr::V4(a)) if self.bits <= 32 => {
+                let mask = u32::MAX.checked_shl(32 - u32::from(self.bits)).unwrap_or(0);
                 u32::from(n) & mask == u32::from(a) & mask
             }
-            (IpAddr::V6(n), IpAddr::V6(a)) if self.len <= 128 => {
+            (IpAddr::V6(n), IpAddr::V6(a)) if self.bits <= 128 => {
                 let mask = u128::MAX
-                    .checked_shl(128 - u32::from(self.len))
+                    .checked_shl(128 - u32::from(self.bits))
                     .unwrap_or(0);
                 u128::from(n) & mask == u128::from(a) & mask
             }
@@ -935,7 +932,7 @@ pub fn parse_proc_route(text: &str) -> Vec<Net> {
             let len = u8::try_from(mask.count_ones()).ok()?;
             (*iface != "lo" && gw == 0 && len > 0).then(|| Net {
                 addr: IpAddr::V4(Ipv4Addr::from(dest)),
-                len,
+                bits: len,
             })
         })
         .collect()
@@ -953,7 +950,7 @@ pub fn parse_if_inet6(text: &str) -> Vec<Net> {
             let len = u8::from_str_radix(len, 16).ok()?;
             (*iface != "lo" && len > 0).then(|| Net {
                 addr: IpAddr::V6(Ipv6Addr::from(addr)),
-                len,
+                bits: len,
             })
         })
         .collect()

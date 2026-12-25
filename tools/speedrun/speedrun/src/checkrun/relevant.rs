@@ -19,7 +19,7 @@ pub(crate) trait JobFiles {
 
 impl JobFiles for CheckJob {
     fn cacheable(&self) -> bool {
-        let base = self.id.split(':').next().unwrap_or(&self.id);
+        let base = self.id().split(':').next().unwrap_or(self.id());
         !matches!(
             base,
             "rust-test" | "go-test" | "make-test" | "python-pytest" | "js-test"
@@ -27,8 +27,8 @@ impl JobFiles for CheckJob {
     }
 
     fn relevant_files(&self, changed: &[String], all: &FileMap) -> Vec<String> {
-        let base = self.id.split(':').next().unwrap_or(&self.id).to_string();
-        let prefix: Option<String> = self.cwd.as_ref().map(|d| format!("{d}/"));
+        let base = self.id().split(':').next().unwrap_or(self.id()).to_string();
+        let prefix: Option<String> = self.cwd().as_ref().map(|d| format!("{d}/"));
         let in_scope = |p: &str| match &prefix {
             Some(pfx) => p.starts_with(pfx.as_str()),
             None => true,
@@ -44,7 +44,7 @@ impl JobFiles for CheckJob {
                 .collect::<Vec<String>>()
         };
         let arg_files: Vec<String> = self
-            .args
+            .args()
             .iter()
             .filter(|a| all.contains_key(a.as_str()))
             .cloned()

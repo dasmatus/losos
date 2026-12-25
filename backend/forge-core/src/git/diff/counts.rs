@@ -7,8 +7,8 @@ use alloc::vec::Vec;
 /// binary one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Counts {
-    pub(super) added: Option<i64>,
-    pub(super) deleted: Option<i64>,
+    added: Option<i64>,
+    deleted: Option<i64>,
 }
 
 impl Counts {

@@ -4,12 +4,13 @@ use alloc::string::{String, ToString};
 
 /// The registrar and this appliance's name and token there. A box with no
 /// edge gateway configured has none.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Config {
     /// `https://register.<domain>`, no trailing slash.
-    pub registrar_url: String,
-    pub appliance_id: String,
-    pub token_file: String,
+    registrar_url: String,
+    appliance_id: String,
+    token_file: String,
 }
 
 impl Config {

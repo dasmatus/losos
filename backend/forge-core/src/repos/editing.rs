@@ -31,7 +31,7 @@ impl EditRepo {
         self.name
             .as_deref()
             .map(str::trim)
-            .filter(|name| *name != repo.name)
+            .filter(|name| *name != *repo.name())
             .map(Names::repo)
             .transpose()
             .map_err(Refusal::bad)
@@ -83,7 +83,7 @@ impl EditRepo {
     /// 422 when there is no such branch.
     pub fn has_branch(refs: &[Ref], branch: &str) -> Result<(), Refusal> {
         let head = Ref::head(branch);
-        if refs.iter().any(|found| found.name == head) {
+        if refs.iter().any(|found| *found.name() == head) {
             Ok(())
         } else {
             Err(Refusal::bad(format!("There is no branch {branch}.")))

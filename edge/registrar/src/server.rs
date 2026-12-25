@@ -48,6 +48,7 @@
 //! `Result<T, E: Diagnostic>`, not for plain `std::error::Error`). It logs and
 //! continues rather than killing the server.
 
+use super::registry::SnapshotTenant;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -95,6 +96,7 @@ mod hardware;
 mod heartbeat;
 mod hosts;
 mod jobs;
+mod passport;
 use heartbeat::HeartbeatReq;
 mod llm;
 mod machines;
@@ -385,19 +387,19 @@ struct ClusterJoinResp {
 /// # Errors
 /// When a listener cannot bind or the edge cannot be built.
 pub async fn run(opts: ServeOpts) -> Result<()> {
-    let listener = TcpListener::bind(&opts.listen)
+    let listener = TcpListener::bind(opts.listen())
         .await
         .into_diagnostic()
-        .with_context(|| format!("bind {}", opts.listen))?;
-    tracing::info!(target: Action::Bind.target(), "listening on {}", opts.listen);
-    let provider = TcpListener::bind(&opts.traefik_provider_listen)
+        .with_context(|| format!("bind {}", opts.listen()))?;
+    tracing::info!(target: Action::Bind.target(), "listening on {}", opts.listen());
+    let provider = TcpListener::bind(opts.traefik_provider_listen())
         .await
         .into_diagnostic()
-        .with_context(|| format!("bind {}", opts.traefik_provider_listen))?;
+        .with_context(|| format!("bind {}", opts.traefik_provider_listen()))?;
     tracing::info!(
         target: Action::Bind.target(),
         "serving Traefik's routes on {}",
-        opts.traefik_provider_listen,
+        opts.traefik_provider_listen(),
     );
     serve(listener, Some(provider), opts, shutdown_signal()).await
 }
@@ -465,7 +467,7 @@ where
     let uplink = app
         .state
         .opts
-        .uplink
+        .uplink()
         .is_some()
         .then(|| tokio::spawn(uplink_loop(app.state.clone())));
     // The secondary cluster's sync talks to the LAN's other gateways; like
@@ -582,7 +584,10 @@ impl App {
 /// # Errors
 /// When the registry or a configured store cannot be opened.
 pub async fn build(opts: ServeOpts) -> Result<App> {
-    let reg = Arc::new(Registry::new(opts.registry_path.clone(), opts.port_range));
+    let reg = Arc::new(Registry::new(
+        opts.registry_path().clone(),
+        opts.port_range(),
+    ));
     // Re-attach before the API opens: restore routes for tenants the edge
     // already knew about so a rebooting edge doesn't drop every appliance.
     reg.load().await.context("load registry")?;
@@ -595,7 +600,7 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
     // The machines' routes come from the open ledger, in the first document
     // too, so a restart does not drop them until the market's first pass.
     if let Some(market) = &state.market {
-        if market.vm_opts().is_some_and(|o| o.domain.is_some()) {
+        if market.vm_opts().is_some_and(|o| o.domain().is_some()) {
             state
                 .discovery
                 .set_vms(Routes::to_machines(&market.vm_routes().await));
@@ -671,7 +676,7 @@ async fn health() -> &'static str {
 /// appliance fetches it before it holds any credential, over the TLS the
 /// edge is fronted with. 404 when the tunnel has not made its certificate yet.
 async fn tunnel_pin(State(st): State<AppState>) -> Response {
-    let Some(path) = &st.opts.tunnel_pin_file else {
+    let Some(path) = st.opts.tunnel_pin_file() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     match tokio::fs::read_to_string(path).await {
@@ -751,113 +756,12 @@ struct PassportQuery {
     nonce: String,
 }
 
-/// `GET /passport?nonce=<hex>` — the measured settings, the edge key's
-/// signature over the nonce, and the TPM's keys (`crate::gateway`). 404 on
-/// an edge that is not a gateway or not claimed yet, 400 for a nonce it will
-/// not sign.
-async fn passport_route(
-    State(st): State<AppState>,
-    axum::extract::Query(q): axum::extract::Query<PassportQuery>,
-) -> Response {
-    let Some(gw) = &st.gateway else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    if !crate::gateway::nonce_ok(&q.nonce) {
-        return (
-            StatusCode::BAD_REQUEST,
-            "nonce must be 32 to 128 hex characters",
-        )
-            .into_response();
-    }
-    match gw.hello(&q.nonce).await {
-        Ok(Some(hello)) => Json(hello).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(e) => {
-            tracing::error!(target: Action::Passport.target(), "the passport cannot be shown: {e}");
-            (
-                StatusCode::SERVICE_UNAVAILABLE,
-                "the gateway's identity is not ready",
-            )
-                .into_response()
-        }
-    }
-}
-
 /// `GET /passport/edge-key` — the Ed25519 public key a passport must name,
 /// 64 hex characters. 404 on an edge that is not a gateway.
 async fn passport_edge_key(State(st): State<AppState>) -> Response {
     match &st.gateway {
         Some(gw) => format!("{}\n", gw.public_key()).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
-    }
-}
-
-/// `POST /passport/attest` — open the box's credential and quote PCRs 4, 11
-/// and 15 (`crate::gateway::Gateway::attest`). One at a time; 503 when the
-/// TPM stays busy.
-async fn passport_attest(
-    State(st): State<AppState>,
-    Json(req): Json<losos_access::gateway::check::AttestRequest>,
-) -> Response {
-    let Some(gw) = &st.gateway else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    if gw.measured().is_none() {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    match gw.attest(req).await {
-        Ok(answer) => Json(answer).into_response(),
-        Err(e @ crate::gateway::AttestError::BadRequest(_)) => {
-            (StatusCode::BAD_REQUEST, e.to_string()).into_response()
-        }
-        Err(e @ crate::gateway::AttestError::Busy) => {
-            (StatusCode::SERVICE_UNAVAILABLE, e.to_string()).into_response()
-        }
-        Err(e) => {
-            tracing::error!(target: Action::Passport.target(), "attestation: {e}");
-            (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
-        }
-    }
-}
-
-/// `POST /passport/settings` — new settings, signed by the owner with
-/// `OpenPGP` (`crate::gateway::Claim`). On success the file is written and
-/// the machine reboots to measure it, so the answer is the last thing this
-/// boot says.
-async fn passport_settings(
-    State(st): State<AppState>,
-    Json(claim): Json<crate::gateway::Claim>,
-) -> Response {
-    let Some(gw) = &st.gateway else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let now = i64::try_from(crate::market::now_secs()).unwrap_or(i64::MAX);
-    match gw.claim(&claim, now) {
-        Ok(owner) => Json(serde_json::json!({
-            "accepted": true,
-            "owner": owner,
-            "rebooting": true,
-        }))
-        .into_response(),
-        // JSON like the manage page's other answers: it shows `error`.
-        Err(e @ crate::gateway::ClaimError::NotTheOwner) => (
-            StatusCode::FORBIDDEN,
-            Json(serde_json::json!({ "error": e.to_string() })),
-        )
-            .into_response(),
-        Err(e @ crate::gateway::ClaimError::Write(_)) => {
-            tracing::error!(target: Action::Passport.target(), "settings: {e}");
-            (
-                StatusCode::INSUFFICIENT_STORAGE,
-                Json(serde_json::json!({ "error": e.to_string() })),
-            )
-                .into_response()
-        }
-        Err(e) => (
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": e.to_string() })),
-        )
-            .into_response(),
     }
 }
 
@@ -894,11 +798,11 @@ async fn github_operator(
             return Err(Box::new(StatusCode::INTERNAL_SERVER_ERROR.into_response()));
         }
     };
-    let gh = crate::provision::Github {
-        oauth_url: String::new(),
-        api_url: st.opts.github_api_url.clone(),
-        client_id: String::new(),
-    };
+    let gh = crate::provision::Github::build()
+        .oauth_url(String::new())
+        .api_url(st.opts.github_api_url().clone())
+        .client_id(String::new())
+        .done();
     let user = match crate::provision::whoami(&st.http, &gh, token).await {
         Ok(u) => u,
         Err(e) => {
@@ -914,18 +818,19 @@ async fn github_operator(
             return Err(Box::new((status, format!("GitHub: {e}")).into_response()));
         }
     };
-    let Some(operator) = operators.find(user.id).cloned() else {
+    let Some(operator) = operators.find(user.id()).cloned() else {
         tracing::warn!(
             target: Action::Passport.target(),
             "{what} refused: {} (GitHub id {}) is not on the operator allowlist",
-            user.login, user.id
+            user.login(), user.id()
         );
         return Err(Box::new(
             (
                 StatusCode::FORBIDDEN,
                 format!(
                     "{} (GitHub id {}) is not on the operator allowlist",
-                    user.login, user.id
+                    user.login(),
+                    user.id()
                 ),
             )
                 .into_response(),
@@ -1038,7 +943,7 @@ async fn enrol_on_first_contact(st: &AppState, req: &RegisterReq) -> Result<(), 
     let Some(enrolment) = &st.enrolment else {
         return Ok(());
     };
-    let tenants = st.tenants.load(&st.opts.tenants_file).await?;
+    let tenants = st.tenants.load(st.opts.tenants_file()).await?;
     if lookup_tenant(st, &tenants, &req.appliance_id)
         .await?
         .is_some()
@@ -1105,51 +1010,55 @@ async fn heartbeat(
     State(st): State<AppState>,
     Json(req): Json<HeartbeatReq>,
 ) -> Result<Response, ApiError> {
-    authenticate(&st, &req.appliance_id, &req.token).await?;
+    authenticate(&st, req.appliance_id(), req.token()).await?;
     // Recorded before the liveness check so the two cannot disagree about
     // which heartbeat this was.
     st.reg
-        .record_idle(&req.appliance_id, req.idle.unwrap_or(false))
+        .record_idle(req.appliance_id(), req.idle().unwrap_or(false))
         .await;
     st.reg
-        .record_llm(&req.appliance_id, req.llm_mib.unwrap_or(0))
+        .record_llm(req.appliance_id(), req.llm_mib().unwrap_or(0))
         .await;
     st.note_load(&req).await;
-    if st.reg.heartbeat(&req.appliance_id).await {
-        remember_pass(&st, &req.appliance_id, req.relay_pass.as_deref());
+    if st.reg.heartbeat(req.appliance_id()).await {
+        remember_pass(&st, req.appliance_id(), req.relay_pass().as_deref());
         if let Some(manage) = &st.manage {
-            manage.record(&req.appliance_id, req.managed);
+            manage.record(req.appliance_id(), req.managed());
         }
         // A box that ends TLS itself: its routes change with what it holds,
         // so the reconciler runs now rather than at its next tick.
-        match st.reg.record_tls(&req.appliance_id, req.tls.clone()).await {
+        match st
+            .reg
+            .record_tls(req.appliance_id(), req.tls().clone())
+            .await
+        {
             Ok(true) => st.notify.notify_one(),
             Ok(false) => {}
             Err(e) => tracing::warn!(
                 target: Action::Heartbeat.target(),
                 "could not keep what {} said about its TLS: {e}",
-                req.appliance_id,
+                req.appliance_id(),
             ),
         }
         let mut answer = serde_json::Map::new();
         // The box's Tor and I2P addresses on this edge, when it has any
         // (crate::hidden); the box shows them and lets LosOS Login answer
         // on them. An older box reads any 2xx as a heartbeat taken.
-        if let Some(h) = &st.opts.hidden {
-            let addresses = crate::hidden::read_addresses(Path::new(&h.addresses_file)).await;
-            if let Some(a) = addresses.get(&req.appliance_id) {
+        if let Some(h) = st.opts.hidden() {
+            let addresses = crate::hidden::read_addresses(Path::new(h.addresses_file())).await;
+            if let Some(a) = addresses.get(req.appliance_id()) {
                 answer.insert("hidden".into(), serde_json::json!(a));
             }
         }
         // The paired standbys it could be moved to (crate::failover).
-        let candidates = st.failover.candidates(&req.appliance_id).await;
+        let candidates = st.failover.candidates(req.appliance_id()).await;
         if !candidates.is_empty() {
             answer.insert("candidates".into(), serde_json::json!(candidates));
         }
         // Every public name this edge routes to a box that ends TLS itself,
         // so it can get a certificate for each (crate::passthrough).
-        if req.tls.is_some() {
-            let names = st.discovery.names_of(&req.appliance_id);
+        if req.tls().is_some() {
+            let names = st.discovery.names_of(req.appliance_id());
             if !names.is_empty() {
                 answer.insert("names".into(), serde_json::json!(names));
             }
@@ -1169,9 +1078,9 @@ async fn deregister(
     State(st): State<AppState>,
     Json(req): Json<HeartbeatReq>,
 ) -> Result<StatusCode, ApiError> {
-    authenticate(&st, &req.appliance_id, &req.token).await?;
-    st.reg.deregister(&req.appliance_id).await?;
-    tracing::info!(target: Action::Deregister.target(), "deregistered {}", req.appliance_id);
+    authenticate(&st, req.appliance_id(), req.token()).await?;
+    st.reg.deregister(req.appliance_id()).await?;
+    tracing::info!(target: Action::Deregister.target(), "deregistered {}", req.appliance_id());
     st.notify.notify_one();
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1213,7 +1122,7 @@ async fn cluster_join(
     // Presence is checked here so an edge with `losos.edgeGateway.cluster.enable =
     // false` answers 503 before touching the filesystem.
     let (Some(agent_token_file), Some(server_addr)) =
-        (&st.opts.mesh_agent_token_file, &st.opts.mesh_server_addr)
+        (st.opts.mesh_agent_token_file(), st.opts.mesh_server_addr())
     else {
         return Err(ApiError::MeshUnconfigured);
     };
@@ -1251,15 +1160,15 @@ async fn cluster_join(
         return Err(ApiError::MeshUnconfigured);
     }
 
-    let window = ComputeWindow {
-        share_compute: req.share_compute,
-        window_start: req.window_start,
-        window_end: req.window_end,
-        tz: req.window_tz,
-        host_vms: req.host_vms,
-        host_storage: req.host_storage,
-        node_id: crate::machines::Hosts::node_id(req.node_id),
-    };
+    let window = ComputeWindow::build()
+        .share_compute(req.share_compute)
+        .window_start(req.window_start)
+        .window_end(req.window_end)
+        .tz(req.window_tz)
+        .host_vms(req.host_vms)
+        .host_storage(req.host_storage)
+        .node_id(crate::machines::Hosts::node_id(req.node_id))
+        .done();
     if st.reg.set_compute_window(&req.node_name, window).await? {
         // The edge's window timer reads what the reconciler publishes.
         st.notify.notify_one();
@@ -1290,7 +1199,7 @@ async fn secondary_member(st: &AppState, tenant: &TenantEntry) -> bool {
         return false;
     };
     enrolment.owns(Path::new(&tenant.token_file))
-        && read_cluster_file(&sec.opts.file).await.is_some()
+        && read_cluster_file(sec.opts.file()).await.is_some()
 }
 
 /// `POST /relay`: a spoke replaces the list of boxes it relays through this
@@ -1303,7 +1212,7 @@ async fn relay_route(
     State(st): State<AppState>,
     Json(req): Json<RelayReq>,
 ) -> Result<Json<RelayResp>, ApiError> {
-    let spoke = authenticate(&st, &req.appliance_id, &req.token).await?;
+    let spoke = authenticate(&st, req.appliance_id(), req.token()).await?;
     let Some(zone) = spoke
         .relay_zone
         .as_deref()
@@ -1312,70 +1221,67 @@ async fn relay_route(
     else {
         return Err(ApiError::RelayForbidden);
     };
-    if !relay::dns_label(&req.appliance_id) {
+    if !relay::dns_label(req.appliance_id()) {
         // The spoke's id is half of every relayed key; a dot in it would make
         // `<spoke>.<box>` ambiguous. An operator fault, loud in the log.
         tracing::error!(
             target: Action::Relay.target(),
             "tenant {:?} has a relay zone but its id is not a DNS label; refusing to relay for it",
-            req.appliance_id,
+            req.appliance_id(),
         );
         return Err(ApiError::RelayForbidden);
     }
-    if req.tenants.len() > relay::MAX_RELAYED {
+    if req.tenants().len() > relay::MAX_RELAYED {
         tracing::warn!(
             target: Action::Relay.target(),
             "spoke {} listed {} boxes, more than the {} one spoke may relay",
-            req.appliance_id,
-            req.tenants.len(),
+            req.appliance_id(),
+            req.tenants().len(),
             relay::MAX_RELAYED,
         );
         return Err(ApiError::RelayTooMany);
     }
-    let tenants = st.tenants.load(&st.opts.tenants_file).await?;
+    let tenants = st.tenants.load(st.opts.tenants_file()).await?;
     let mut accepted: Vec<(String, String)> = Vec::new();
     let mut refused: Vec<RelayRefused> = Vec::new();
     let mut seen: HashSet<&str> = HashSet::new();
-    for t in &req.tenants {
-        if !seen.insert(t.id.as_str()) {
-            refused.push(RelayRefused {
-                id: t.id.clone(),
-                reason: "listed twice".to_string(),
-            });
+    for t in req.tenants() {
+        if !seen.insert(t.id().as_str()) {
+            refused.push(RelayRefused::new(
+                t.id().clone(),
+                "listed twice".to_string(),
+            ));
             continue;
         }
-        let key = format!("{}.{}", req.appliance_id, t.id);
+        let key = format!("{}.{}", req.appliance_id(), t.id());
         match relay::refusal(t, zone, tenants.contains_key(&key)) {
-            Some(reason) => refused.push(RelayRefused {
-                id: t.id.clone(),
-                reason: reason.to_string(),
-            }),
-            None => accepted.push((t.id.clone(), t.hostname.clone())),
+            Some(reason) => refused.push(RelayRefused::new(t.id().clone(), reason.to_string())),
+            None => accepted.push((t.id().clone(), t.hostname().clone())),
         }
     }
     for r in &refused {
         tracing::warn!(
             target: Action::Relay.target(),
             "spoke {}: not relaying {}: {}",
-            req.appliance_id,
-            r.id,
-            r.reason,
+            req.appliance_id(),
+            r.id(),
+            r.reason(),
         );
     }
     let relayed = st
         .reg
-        .relay(&req.appliance_id, req.gateway.as_deref(), &accepted)
+        .relay(req.appliance_id(), req.gateway().as_deref(), &accepted)
         .await?;
     // What each relayed box said through its spoke about ending TLS itself
     // (crate::passthrough), kept like a direct box's heartbeat says it.
     let mut tls_changed = false;
     for r in &relayed {
         let tls = req
-            .tenants
+            .tenants()
             .iter()
-            .find(|t| t.id == r.id)
-            .and_then(|t| t.tls.clone());
-        let key = format!("{}.{}", req.appliance_id, r.id);
+            .find(|t| *t.id() == *r.id())
+            .and_then(|t| t.tls().clone());
+        let key = format!("{}.{}", req.appliance_id(), r.id());
         tls_changed |= st.reg.record_tls(&key, tls).await?;
     }
     if tls_changed {
@@ -1388,18 +1294,20 @@ async fn relay_route(
     tracing::debug!(
         target: Action::Relay.target(),
         "spoke {} relays {} box(es), {} refused",
-        req.appliance_id,
+        req.appliance_id(),
         relayed.len(),
         refused.len(),
     );
     let members = record_main_member(&st, &req, relayed.len()).await;
     st.notify.notify_one();
-    Ok(Json(RelayResp {
-        accepted: relayed,
-        refused,
-        routes,
-        members,
-    }))
+    Ok(Json(
+        RelayResp::build()
+            .accepted(relayed)
+            .refused(refused)
+            .routes(routes)
+            .members(members)
+            .done(),
+    ))
 }
 
 /// Note a gateway's `/relay` in the main cluster's member table, drop the
@@ -1408,7 +1316,7 @@ async fn relay_route(
 /// gateways: a site sees its primary links, never another site's.
 async fn record_main_member(st: &AppState, req: &RelayReq, boxes: usize) -> Vec<MainMember> {
     let now = std::time::Instant::now();
-    let ttl = st.opts.heartbeat_ttl;
+    let ttl = st.opts.heartbeat_ttl();
     let (site_rows, all_rows) = {
         let mut main = st
             .main
@@ -1416,36 +1324,35 @@ async fn record_main_member(st: &AppState, req: &RelayReq, boxes: usize) -> Vec<
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         main.insert(
             (
-                req.appliance_id.clone(),
-                req.gateway.clone().unwrap_or_default(),
+                req.appliance_id().clone(),
+                req.gateway().clone().unwrap_or_default(),
             ),
             MainRow {
-                cluster: req.cluster.clone(),
+                cluster: req.cluster().clone(),
                 boxes,
                 last: now,
             },
         );
         main.retain(|_, row| now.duration_since(row.last) < ttl);
-        let member = |(site, gateway): &(String, String), row: &MainRow| MainMember {
-            site: site.clone(),
-            gateway: gateway.clone(),
-            cluster: row.cluster.clone(),
-            boxes: row.boxes,
-            seen_ago_secs: now.duration_since(row.last).as_secs(),
+        let member = |(site, gateway): &(String, String), row: &MainRow| {
+            MainMember::build()
+                .site(site.clone())
+                .gateway(gateway.clone())
+                .cluster(row.cluster.clone())
+                .boxes(row.boxes)
+                .seen_ago_secs(now.duration_since(row.last).as_secs())
+                .done()
         };
         let site: Vec<MainMember> = main
             .iter()
-            .filter(|((site, _), _)| *site == req.appliance_id)
+            .filter(|((site, _), _)| *site == *req.appliance_id())
             .map(|(k, v)| member(k, v))
             .collect();
         // The file leaves the ages out, so it changes when the cluster does
         // and not on every call.
         let all: Vec<MainMember> = main
             .iter()
-            .map(|(k, v)| MainMember {
-                seen_ago_secs: 0,
-                ..member(k, v)
-            })
+            .map(|(k, v)| member(k, v).with_seen_ago_secs(0))
             .collect();
         (site, all)
     };
@@ -1457,15 +1364,15 @@ async fn record_main_member(st: &AppState, req: &RelayReq, boxes: usize) -> Vec<
 /// as this edge knows them, every link in it primary. On a hub that is every
 /// site's gateways; on a gateway, its own site's, as the hub answered.
 async fn write_main_cluster(st: &AppState, members: &[MainMember]) {
-    let path = Path::new(&st.opts.registry_path).with_file_name("main-cluster.json");
+    let path = Path::new(st.opts.registry_path()).with_file_name("main-cluster.json");
     let rows: Vec<serde_json::Value> = members
         .iter()
         .map(|m| {
             serde_json::json!({
-                "site": m.site,
-                "gateway": m.gateway,
-                "cluster": m.cluster,
-                "boxes": m.boxes,
+                "site": m.site(),
+                "gateway": m.gateway(),
+                "cluster": m.cluster(),
+                "boxes": m.boxes(),
                 "tier": secondary::Tier::Primary,
             })
         })
@@ -1545,7 +1452,7 @@ async fn market_tenant(st: &AppState, auth: &MarketAuth) -> Result<Arc<Market>, 
 /// from the shelf and refuses new orders for them without a restart; the
 /// seller's own routes are refused separately by [`market_tenant`].
 async fn sharing_of(st: &AppState) -> Result<Sharing, ApiError> {
-    let tenants = st.tenants.load(&st.opts.tenants_file).await?;
+    let tenants = st.tenants.load(st.opts.tenants_file()).await?;
     Ok(Sharing::from_windows(&st.reg.compute_windows().await)
         .only_sellers(|seller| tenants.get(seller).is_some_and(|t| t.market)))
 }
@@ -1563,12 +1470,12 @@ async fn market_account(
     let market = market_tenant(&st, &req).await?;
     let sharing = sharing_of(&st).await?;
     let mut view = market.account(&req.appliance_id, &sharing).await?;
-    if let (Some(onramp), Some(usdc)) = (&st.onramp, view.usdc.as_mut()) {
-        if !usdc.test
-            && usdc.chains.iter().any(|c| c.network == "base")
+    if let (Some(onramp), Some(usdc)) = (&st.onramp, view.usdc_mut().as_mut()) {
+        if !usdc.test()
+            && usdc.chains().iter().any(|c| c.network() == "base")
             && onramp.configured().await
         {
-            usdc.onramp = Some("binance");
+            usdc.set_onramp(Some("binance"));
         }
     }
     Ok(Json(view))
@@ -1709,7 +1616,7 @@ struct MarketPayoutReq {
     /// `evm` when absent, which is what a box built before Solana sends.
     #[serde(default)]
     family: Option<String>,
-    /// The box's public UUID (`backend/src/boxid.rs`), which names it in the
+    /// The box's public UUID (`backend/state-core/src/box_id.rs`), which names it in the
     /// edge's zone (`crate::domains`).
     #[serde(default)]
     box_uuid: Option<String>,
@@ -2006,7 +1913,7 @@ impl DomainsTenant {
                 tenant,
                 Some(&self.hostname),
                 self.vouched.as_ref(),
-                &self.store.opts,
+                self.store.opts(),
             ),
         )
     }
@@ -2017,7 +1924,7 @@ impl DomainsTenant {
 /// how its domains follow it there (`crate::routes`).
 fn with_pass(st: &AppState, tenant: &str, mut view: DomainsView) -> DomainsView {
     if let Some(rt) = &st.routes {
-        view.relay_pass = Some(rt.key.issue(tenant, crate::market::now_secs()));
+        view.set_relay_pass(Some(rt.key.issue(tenant, crate::market::now_secs())));
     }
     view
 }
@@ -2042,7 +1949,7 @@ async fn domains_add(
             "a custom domain needs a USDC payout address or a coin key; set one on the Market pane first",
         )));
     }
-    let domain = domains::normalize_domain(&req.domain, &store.opts)?;
+    let domain = domains::Normal::normalize_domain(&req.domain, store.opts())?;
     let now = crate::market::now_secs();
     let state = store
         .update(|s| domains::add(s, &req.auth.appliance_id, &domain, now))
@@ -2109,13 +2016,13 @@ async fn domains_wallet(
             let state = tenant
                 .store
                 .update(|s| {
-                    domains::bind_wallet(s, &tenant.store.opts, id, address, signature, now)
+                    domains::bind_wallet(s, tenant.store.opts(), id, address, signature, now)
                 })
                 .await?;
             tracing::info!(
                 target: Action::Domains.target(),
                 "{id} bound its names to {}",
-                state.wallets.get(id.as_str()).map_or("", |w| w.address.as_str()),
+                state.wallets().get(id.as_str()).map_or("", |w| w.address().as_str()),
             );
             state
         }
@@ -2175,7 +2082,7 @@ async fn check_domains(st: &AppState) {
 async fn check_claims(st: &AppState, store: &domains::Domains, doh: &domains::Doh, now: u64) {
     let snapshot = store.snapshot().await;
     let due: Vec<domains::Claim> = snapshot
-        .claims
+        .claims()
         .iter()
         .filter(|c| c.due(now))
         .take(domains::CHECKS_PER_PASS)
@@ -2186,20 +2093,20 @@ async fn check_claims(st: &AppState, store: &domains::Domains, doh: &domains::Do
     }
     let mut results = Vec::with_capacity(due.len());
     for claim in due {
-        let vouched = vouched_for(st, &claim.tenant).await;
+        let vouched = vouched_for(st, claim.tenant()).await;
         let wallet = snapshot
-            .wallets
-            .get(&claim.tenant)
-            .map(|w| w.address.clone());
+            .wallets()
+            .get(claim.tenant())
+            .map(|w| w.address().clone());
         // Not payable: nothing to look up, the answer is already known.
         let observed = if vouched.is_some() {
-            doh.observe(&claim.domain, wallet.is_some()).await
+            doh.observe(claim.domain(), wallet.is_some()).await
         } else {
-            domains::Observed {
-                txt: Ok(Vec::new()),
-                addrs: Ok(Vec::new()),
-                wallet: None,
-            }
+            domains::Observed::build()
+                .txt(Ok(Vec::new()))
+                .addrs(Ok(Vec::new()))
+                .wallet(None)
+                .done()
         };
         results.push((claim, vouched, wallet, observed));
     }
@@ -2207,46 +2114,47 @@ async fn check_claims(st: &AppState, store: &domains::Domains, doh: &domains::Do
         .update(|s| {
             let mut next = s.clone();
             for (claim, vouched, wallet, observed) in &results {
-                let taken = next
-                    .claims
-                    .iter()
-                    .any(|c| c.domain == claim.domain && c.tenant != claim.tenant && c.live());
+                let taken = next.claims().iter().any(|c| {
+                    *c.domain() == *claim.domain() && *c.tenant() != *claim.tenant() && c.live()
+                });
+                // Read before the claim is borrowed for writing.
+                let bound = next.wallets().get(claim.tenant());
+                let current = bound.map(|w| w.address().clone());
                 if let Some(slot) = next
-                    .claims
+                    .claims_mut()
                     .iter_mut()
-                    .find(|c| c.domain == claim.domain && c.tenant == claim.tenant)
+                    .find(|c| *c.domain() == *claim.domain() && *c.tenant() == *claim.tenant())
                 {
                     let was_live = slot.live();
                     // The owner rebound (or unbound) while this lookup ran: what
                     // it saw was checked against the old address. Keep the
                     // routing verdict, drop the wallet one; the next pass
                     // looks again for the new address.
-                    let current = next.wallets.get(&claim.tenant).map(|w| w.address.clone());
                     let stale = current != *wallet;
                     let mut observed = observed.clone();
                     if stale {
-                        observed.wallet = None;
+                        observed.set_wallet(None);
                     }
-                    let checked_at = slot.checked_at;
+                    let checked_at = slot.checked_at();
                     *slot = domains::evaluate(
                         slot,
                         vouched.as_ref(),
                         current.as_deref(),
-                        &store.opts,
+                        store.opts(),
                         taken,
                         &observed,
                         now,
                     );
                     if stale {
                         // Still due, so the new address is looked up next pass.
-                        slot.checked_at = checked_at;
+                        slot.set_checked_at(checked_at);
                     }
                     if slot.live() != was_live {
                         tracing::info!(
                             target: Action::Domains.target(),
                             "{} for {}: {}",
-                            slot.domain,
-                            slot.tenant,
+                            slot.domain(),
+                            slot.tenant(),
                             if slot.live() { "live" } else { "offline" },
                         );
                     }
@@ -2273,7 +2181,7 @@ async fn check_published(
 ) {
     let snapshot = store.snapshot().await;
     let mut due = Vec::new();
-    for (tenant, wallet) in &snapshot.wallets {
+    for (tenant, wallet) in snapshot.wallets() {
         if due.len() == domains::CHECKS_PER_PASS {
             break;
         }
@@ -2281,11 +2189,16 @@ async fn check_published(
             continue;
         };
         let vouched = vouched_for(st, tenant).await;
-        let names = domains::box_names(&store.opts, Some(&entry.hostname), vouched.as_ref());
+        let names = domains::box_names(store.opts(), Some(&entry.hostname), vouched.as_ref());
         if !names.is_empty()
-            && domains::Published::due(snapshot.published.get(tenant), &wallet.address, &names, now)
+            && domains::Published::due(
+                snapshot.published().get(tenant),
+                wallet.address(),
+                &names,
+                now,
+            )
         {
-            due.push((tenant.clone(), wallet.address.clone(), names));
+            due.push((tenant.clone(), wallet.address().clone(), names));
         }
     }
     if due.is_empty() {
@@ -2301,26 +2214,26 @@ async fn check_published(
             let mut next = s.clone();
             for (tenant, address, seen) in &results {
                 if next
-                    .wallets
+                    .wallets()
                     .get(tenant)
-                    .is_none_or(|w| w.address != *address)
+                    .is_none_or(|w| *w.address() != *address)
                 {
                     continue;
                 }
-                let before = next.published.get(tenant).map(|p| p.names.clone());
+                let before = next.published().get(tenant).map(|p| p.names().clone());
                 if before.as_ref() != Some(seen) {
                     tracing::info!(
                         target: Action::Domains.target(),
                         "{tenant}'s names in public DNS: {seen:?}",
                     );
                 }
-                next.published.insert(
+                next.published_mut().insert(
                     tenant.clone(),
-                    domains::Published {
-                        address: address.clone(),
-                        checked_at: now,
-                        names: seen.clone(),
-                    },
+                    domains::Published::build()
+                        .address(address.clone())
+                        .checked_at(now)
+                        .names(seen.clone())
+                        .done(),
                 );
             }
             Ok(next)
@@ -2343,10 +2256,10 @@ impl AppState {
             tracing::warn!(
                 target: Action::Market.target(),
                 "model group {} stopped: {}",
-                b.group,
-                b.reason.message(),
+                b.group(),
+                b.reason().message(),
             );
-            market.end_group(&b.group, b.reason).await;
+            market.end_group(b.group(), b.reason()).await;
         }
     }
 }
@@ -2380,7 +2293,7 @@ async fn fulfil_market(st: &AppState) {
     let (online, can_tell) = st.seller_presence(&watched).await;
     let max_gap = st
         .opts
-        .reconcile_interval
+        .reconcile_interval()
         .as_secs()
         .saturating_mul(3)
         .max(300);
@@ -2549,7 +2462,7 @@ fn token_fault(token: &str) -> Option<&'static str> {
 /// than any byte-compare timing: it let an unauthenticated caller enumerate
 /// which appliance ids exist. [`decoy_probe`] pays the missing read.
 async fn authenticate(st: &AppState, id: &str, token: &str) -> Result<TenantEntry, ApiError> {
-    let tenants = st.tenants.load(&st.opts.tenants_file).await?;
+    let tenants = st.tenants.load(st.opts.tenants_file()).await?;
 
     // Independent of the id, so this leaks nothing: no tenant may ever
     // authenticate with a blank token, whatever its token file says.
@@ -2641,7 +2554,7 @@ fn ct_eq(a: &str, b: &str) -> bool {
 async fn reconciler(st: AppState) {
     loop {
         // Wait either for an API kick or the interval — whichever fires first.
-        let tick = tokio::time::sleep(st.opts.reconcile_interval);
+        let tick = tokio::time::sleep(st.opts.reconcile_interval());
         tokio::pin!(tick);
         tokio::select! {
             () = st.notify.notified() => {}
@@ -2692,7 +2605,7 @@ async fn reconciler(st: AppState) {
 /// long as the flood lasted. A dead appliance kept a little longer costs a
 /// router that answers 502.
 async fn reconcile_once(st: &AppState) -> Result<()> {
-    let ttl = st.opts.heartbeat_ttl;
+    let ttl = st.opts.heartbeat_ttl();
     let shedding = st
         .last_shed
         .lock()
@@ -2711,7 +2624,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
 
     let mut found = Tenants::direct(&views, &tenants).await;
     found.add_relayed(st, &tenants).await;
-    for id in &found.stale {
+    for id in found.stale() {
         // best-effort; a failure just means it lingers until next prune
         if let Err(e) = st.reg.deregister(id).await {
             tracing::warn!(target: Action::Reconcile.target(), "dropping stale {id} failed: {e}");
@@ -2729,7 +2642,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
     }
 
     let mut repaired = false;
-    for (id, hostname) in &found.rehome {
+    for (id, hostname) in found.rehome() {
         match st.reg.rehost(id, hostname).await {
             Ok(changed) => repaired |= changed,
             Err(e) => {
@@ -2738,7 +2651,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
         }
     }
 
-    let mut enriched = found.live;
+    let mut enriched = found.into_live();
 
     // The domain half: a name in the edge's zone for each box buyers can
     // pay, every proved custom domain, and the zone file itself. Computed
@@ -2755,14 +2668,14 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
 
     // Traefik polls the provider listener and picks this up within its poll
     // interval; nothing is written for it.
-    let changed_traefik = st.discovery.set_tenants(files.traefik.clone());
+    let changed_traefik = st.discovery.set_tenants(files.traefik().clone());
     let changed_tunnel = write_if_changed(
-        Path::new(&st.opts.tunnel_config),
-        &files.tunnel_json,
+        Path::new(st.opts.tunnel_config()),
+        files.tunnel_json(),
         TUNNEL_FILE_MODE,
     )
     .await
-    .with_context(|| format!("write {}", st.opts.tunnel_config))?;
+    .with_context(|| format!("write {}", st.opts.tunnel_config()))?;
 
     let changed_hidden = st.publish_hidden(&enriched).await;
     let changed_zone = st.publish_zone(&zone_names).await;
@@ -2801,21 +2714,18 @@ async fn domain_hosts(
     tenants: &HashMap<String, TenantEntry>,
 ) -> (BTreeMap<String, Vec<String>>, ZoneNames) {
     let mut hosts: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut names = ZoneNames {
-        ech: st.ech.as_ref().map(|k| k.config_list_base64()),
-        ..ZoneNames::default()
-    };
+    let mut names = ZoneNames::default().with_ech(st.ech.as_ref().map(|k| k.config_list_base64()));
     let Ok(store) = domains_of(st) else {
         return (hosts, names);
     };
-    let zone = &store.opts.zone;
+    let zone = store.opts().zone();
     let state = store.snapshot().await;
     // The wallet record of a box that bound one, at each of its names.
     let record = |tenant: &str| {
         state
-            .wallets
+            .wallets()
             .get(tenant)
-            .map(|w| domains::ens_record(&w.address))
+            .map(|w| domains::ens_record(w.address()))
     };
     // Tenant hostnames inside the zone: every whitelisted one, live or not,
     // so a box that reboots keeps its name and only its router comes and goes.
@@ -2826,8 +2736,8 @@ async fn domain_hosts(
         }
     }
     // And the registrar's own name, when the zone is the whole public domain.
-    if !store.opts.public_domain.is_empty() {
-        names.add_fqdn(&format!("register.{}", store.opts.public_domain), zone);
+    if !store.opts().public_domain().is_empty() {
+        names.add_fqdn(&format!("register.{}", store.opts().public_domain()), zone);
     }
     // One name per vouched box. Also whitelisted-only: a seller the operator
     // has removed gets nothing.
@@ -2837,7 +2747,7 @@ async fn domain_hosts(
                 continue;
             }
             if let Some(v) = Vouched::from_seller(&tenant, Some(&seller)) {
-                let target = store.opts.target_for(&v.box_uuid);
+                let target = store.opts().target_for(v.box_uuid());
                 names.add_fqdn(&target, zone);
                 if let Some(r) = record(&tenant) {
                     names.add_txt(&target, zone, &r);
@@ -2853,11 +2763,14 @@ async fn domain_hosts(
     // route table says (crate::routes).
     if let Some(rt) = &st.routes {
         for row in relayed_routes(st, rt, live, &hosts).await {
-            hosts.entry(row.service).or_default().push(row.domain);
+            hosts
+                .entry(row.service().clone())
+                .or_default()
+                .push(row.into_domain());
         }
     }
     // Routers only for tenants that are live right now.
-    let live_ids: HashSet<&str> = live.iter().map(|t| t.id.as_str()).collect();
+    let live_ids: HashSet<&str> = live.iter().map(|t| t.id().as_str()).collect();
     hosts.retain(|id, _| live_ids.contains(id.as_str()));
     (hosts, names)
 }
@@ -2872,13 +2785,13 @@ async fn relayed_routes(
     live: &[TenantView],
     hosts: &BTreeMap<String, Vec<String>>,
 ) -> Vec<RouteRow> {
-    let live_ids: HashSet<String> = live.iter().map(|t| t.id.clone()).collect();
+    let live_ids: HashSet<String> = live.iter().map(|t| t.id().clone()).collect();
     let relayed_live: HashSet<String> = st
         .reg
         .relayed()
         .await
         .into_iter()
-        .map(|r| r.key)
+        .map(crate::registry::RelayedView::into_key)
         .filter(|k| live_ids.contains(k))
         .collect();
     let direct_live: HashSet<String> = live_ids.difference(&relayed_live).cloned().collect();
@@ -2888,14 +2801,16 @@ async fn relayed_routes(
             .bindings
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let table = routes::plan(&PlanInput {
-            hosts,
-            direct_live: &direct_live,
-            relayed_live: &relayed_live,
-            mesh: &mesh,
-            bindings: &bindings,
-            now: crate::market::now_secs(),
-        });
+        let table = routes::plan(
+            &PlanInput::build()
+                .hosts(hosts)
+                .direct_live(&direct_live)
+                .relayed_live(&relayed_live)
+                .mesh(&mesh)
+                .bindings(&bindings)
+                .now(crate::market::now_secs())
+                .done(),
+        );
         let text = TableFile::render(&bindings, &table);
         (table, text)
     };
@@ -2912,9 +2827,9 @@ async fn relayed_routes(
                 tracing::info!(
                     target: Action::Domains.target(),
                     "route table: {} goes to {} through {}",
-                    row.domain,
-                    row.tenant,
-                    row.spoke,
+                    row.domain(),
+                    row.tenant(),
+                    row.spoke(),
                 );
             }
         }
@@ -2935,7 +2850,7 @@ async fn write_zone(st: &AppState, names: &ZoneNames) -> Result<bool> {
     let Some(store) = &st.domains else {
         return Ok(false);
     };
-    let path = Path::new(&store.opts.zone_file);
+    let path = Path::new(store.opts().zone_file());
     let existing = match tokio::fs::read_to_string(path).await {
         Ok(s) => Some(s),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -2946,7 +2861,7 @@ async fn write_zone(st: &AppState, names: &ZoneNames) -> Result<bool> {
         }
     };
     match zone::next_zone(
-        &store.opts,
+        store.opts(),
         names,
         existing.as_deref(),
         crate::market::now_secs(),
@@ -2966,7 +2881,7 @@ async fn write_zone(st: &AppState, names: &ZoneNames) -> Result<bool> {
 async fn all_tenants(st: &AppState) -> Result<Arc<HashMap<String, TenantEntry>>> {
     let tenants = st
         .tenants
-        .load(&st.opts.tenants_file)
+        .load(st.opts.tenants_file())
         .await
         .map_err(|e| miette!("{e}"))?;
     let Some(enrolment) = &st.enrolment else {
@@ -3020,14 +2935,14 @@ async fn read_cluster_file(path: &str) -> Option<ClusterFile> {
 /// every box live here with how long ago it was heard, and the peers this
 /// gateway knows.
 async fn own_sync_msg(st: &AppState, sec: &Secondary, file: &ClusterFile) -> Result<SyncMsg> {
-    let ages = st.reg.export().await.tenants;
+    let ages = st.reg.export().await.into_tenants();
     let tenants = all_tenants(st).await?;
     let mut boxes: Vec<secondary::SyncBox> = Vec::new();
     for (id, entry) in tenants.iter() {
         let seen_ago_secs = ages
             .get(id)
-            .filter(|t| t.via.is_none())
-            .map(|t| t.seen_ago_secs);
+            .filter(|t| t.via().is_none())
+            .map(SnapshotTenant::seen_ago_secs);
         let token = match &st.enrolment {
             Some(e) if e.owns(Path::new(&entry.token_file)) => {
                 e.token(id).await.into_diagnostic()?.unwrap_or_default()
@@ -3037,24 +2952,26 @@ async fn own_sync_msg(st: &AppState, sec: &Secondary, file: &ClusterFile) -> Res
         if token.is_empty() && seen_ago_secs.is_none() {
             continue;
         }
-        boxes.push(secondary::SyncBox {
-            id: id.clone(),
-            hostname: entry.hostname.trim().to_string(),
-            token,
-            seen_ago_secs,
-        });
+        boxes.push(
+            secondary::SyncBox::build()
+                .id(id.clone())
+                .hostname(entry.hostname.trim().to_string())
+                .token(token)
+                .seen_ago_secs(seen_ago_secs)
+                .done(),
+        );
     }
-    boxes.sort_by(|a, b| a.id.cmp(&b.id));
+    boxes.sort_by(|a, b| a.id().cmp(b.id()));
     boxes.truncate(relay::MAX_RELAYED);
-    Ok(SyncMsg {
-        cluster: file.name.clone(),
-        member: file.member.clone(),
-        url: sec.opts.self_url.clone(),
-        tunnel: sec.opts.self_tunnel.clone(),
-        at: crate::market::now_secs(),
-        boxes,
-        peers: sec.peers.urls(file, &sec.opts.self_url),
-    })
+    Ok(SyncMsg::build()
+        .cluster(file.name().clone())
+        .member(file.member().clone())
+        .url(sec.opts.self_url().clone())
+        .tunnel(sec.opts.self_tunnel().clone())
+        .at(crate::market::now_secs())
+        .boxes(boxes)
+        .peers(sec.peers.urls(file, sec.opts.self_url()))
+        .done())
 }
 
 /// Take a peer's message: note when it heard which box, learn the peers it
@@ -3063,37 +2980,37 @@ async fn own_sync_msg(st: &AppState, sec: &Secondary, file: &ClusterFile) -> Res
 /// different token keeps ours, and the clash is logged once.
 async fn take_peer_msg(st: &AppState, sec: &Secondary, msg: &SyncMsg) {
     sec.peers
-        .record(msg, &sec.opts.self_url, std::time::Instant::now());
+        .record(msg, sec.opts.self_url(), std::time::Instant::now());
     let Some(enrolment) = &st.enrolment else {
         return;
     };
-    let Ok(tenants) = st.tenants.load(&st.opts.tenants_file).await else {
+    let Ok(tenants) = st.tenants.load(st.opts.tenants_file()).await else {
         return;
     };
-    for b in msg.boxes.iter().filter(|b| secondary::enrollable(b)) {
-        let token = b.token.trim();
+    for b in msg.boxes().iter().filter(|b| secondary::enrollable(b)) {
+        let token = b.token().trim();
         if token_fault(token).is_some() {
             continue;
         }
-        let known = match lookup_tenant(st, &tenants, &b.id).await {
+        let known = match lookup_tenant(st, &tenants, b.id()).await {
             Ok(known) => known,
             Err(e) => {
-                tracing::warn!(target: Action::Secondary.target(), "look up {}: {e}", b.id);
+                tracing::warn!(target: Action::Secondary.target(), "look up {}: {e}", b.id());
                 continue;
             }
         };
         match known {
             None => {
                 if let Err(e) = enrolment
-                    .adopt(&b.id, &b.hostname, token, &msg.member)
+                    .adopt(b.id(), b.hostname(), token, msg.member())
                     .await
                 {
-                    tracing::warn!(target: Action::Secondary.target(), "enrol {} from {}: {e}", b.id, msg.member);
+                    tracing::warn!(target: Action::Secondary.target(), "enrol {} from {}: {e}", b.id(), msg.member());
                 }
             }
             Some(entry) if enrolment.owns(Path::new(&entry.token_file)) => {
                 let ours = enrolment
-                    .token(&b.id)
+                    .token(b.id())
                     .await
                     .ok()
                     .flatten()
@@ -3103,14 +3020,14 @@ async fn take_peer_msg(st: &AppState, sec: &Secondary, msg: &SyncMsg) {
                         .conflicts
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .insert(b.id.clone())
+                        .insert(b.id().clone())
                 {
                     tracing::warn!(
                         target: Action::Secondary.target(),
                         "{} enrolled {} with another token than this edge gateway did; keeping this edge gateway's (forget {} on one of their manage pages)",
-                        msg.member,
-                        b.id,
-                        b.id,
+                        msg.member(),
+                        b.id(),
+                        b.id(),
                     );
                 }
             }
@@ -3126,7 +3043,7 @@ async fn take_peer_msg(st: &AppState, sec: &Secondary, msg: &SyncMsg) {
 /// Public: names and URLs a LAN advert already shows, nothing else.
 async fn secondary_info(State(st): State<AppState>) -> Json<secondary::Info> {
     let file = match &st.secondary {
-        Some(sec) => read_cluster_file(&sec.opts.file).await,
+        Some(sec) => read_cluster_file(sec.opts.file()).await,
         None => None,
     };
     let role = if st.enrolment.is_some() || file.is_some() {
@@ -3134,30 +3051,30 @@ async fn secondary_info(State(st): State<AppState>) -> Json<secondary::Info> {
     } else {
         secondary::Role::Hub
     };
-    let main = match &st.opts.uplink {
-        Some(up) => tokio::fs::metadata(&up.file).await.is_ok(),
+    let main = match st.opts.uplink() {
+        Some(up) => tokio::fs::metadata(up.file()).await.is_ok(),
         None => false,
     };
-    let mut info = secondary::Info {
-        role,
-        tier: Some(role.box_tier()),
-        main,
-        official_cluster: st.opts.official_cluster.clone(),
-        officials: st.opts.official_peers.clone(),
-        ..secondary::Info::default()
-    };
+    let mut info = secondary::Info::default()
+        .with_role(role)
+        .with_tier(Some(role.box_tier()))
+        .with_main(main)
+        .with_official_cluster(st.opts.official_cluster().clone())
+        .with_officials(st.opts.official_peers().clone());
     if let (Some(sec), Some(file)) = (&st.secondary, file) {
-        info.gateways.push(secondary::GatewayView {
-            member: file.member.clone(),
-            url: sec.opts.self_url.clone(),
-            tunnel: sec.opts.self_tunnel.clone(),
-        });
-        info.gateways.extend(
-            sec.peers
-                .alive(sec.opts.interval * 3, std::time::Instant::now()),
+        info.gateways_mut().push(
+            secondary::GatewayView::build()
+                .member(file.member().clone())
+                .url(sec.opts.self_url().clone())
+                .tunnel(sec.opts.self_tunnel().clone())
+                .done(),
         );
-        info.cluster = Some(file.name);
-        info.member = Some(file.member);
+        info.gateways_mut().extend(
+            sec.peers
+                .alive(sec.opts.interval() * 3, std::time::Instant::now()),
+        );
+        info.set_cluster(Some(file.name().clone()));
+        info.set_member(Some(file.into_member()));
     }
     Json(info)
 }
@@ -3169,14 +3086,14 @@ async fn secondary_sync(State(st): State<AppState>, headers: HeaderMap, body: By
     let Some(sec) = st.secondary.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Some(file) = read_cluster_file(&sec.opts.file).await else {
+    let Some(file) = read_cluster_file(sec.opts.file()).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let mac = headers
         .get(secondary::MAC_HEADER)
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default();
-    if !secondary::verify_mac(&file.secret, &body, mac) {
+    if !secondary::verify_mac(file.secret(), &body, mac) {
         tracing::warn!(target: Action::Secondary.target(), "refused a sync that is not signed with this cluster's secret");
         return StatusCode::UNAUTHORIZED.into_response();
     }
@@ -3185,21 +3102,21 @@ async fn secondary_sync(State(st): State<AppState>, headers: HeaderMap, body: By
         Err(e) => return (StatusCode::BAD_REQUEST, e.to_string()).into_response(),
     };
     if let Some(fault) = msg.fault(&file, crate::market::now_secs()) {
-        tracing::warn!(target: Action::Secondary.target(), "refused a sync from {}: {fault}", msg.member);
+        tracing::warn!(target: Action::Secondary.target(), "refused a sync from {}: {fault}", msg.member());
         return (StatusCode::BAD_REQUEST, fault).into_response();
     }
     take_peer_msg(&st, &sec, &msg).await;
     let answer = match own_sync_msg(&st, &sec, &file).await {
         Ok(a) => a,
         Err(e) => {
-            tracing::warn!(target: Action::Secondary.target(), "answer {}: {e}", msg.member);
+            tracing::warn!(target: Action::Secondary.target(), "answer {}: {e}", msg.member());
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     };
     let bytes = serde_json::to_vec(&answer).expect("sync message serializes");
     (
         [
-            (secondary::MAC_HEADER, secondary::mac(&file.secret, &bytes)),
+            (secondary::MAC_HEADER, secondary::mac(file.secret(), &bytes)),
             ("content-type", "application/json".to_string()),
         ],
         bytes,
@@ -3231,19 +3148,19 @@ async fn secondary_loop(st: AppState) {
         if let Err(e) = secondary_once(&st, &sec, &client).await {
             tracing::warn!(target: Action::Secondary.target(), "sync pass failed: {e}");
         }
-        tokio::time::sleep(sec.opts.interval).await;
+        tokio::time::sleep(sec.opts.interval()).await;
     }
 }
 
 async fn secondary_once(st: &AppState, sec: &Secondary, client: &reqwest::Client) -> Result<()> {
-    let Some(file) = read_cluster_file(&sec.opts.file).await else {
+    let Some(file) = read_cluster_file(sec.opts.file()).await else {
         sec.peers.clear();
         return Ok(());
     };
     let own = own_sync_msg(st, sec, &file).await?;
     let body = serde_json::to_vec(&own).into_diagnostic()?;
-    let mac = secondary::mac(&file.secret, &body);
-    for url in &own.peers {
+    let mac = secondary::mac(file.secret(), &body);
+    for url in own.peers() {
         let target = format!("{}{}", url.trim_end_matches('/'), secondary::SYNC_ROUTE);
         let reply = client
             .post(&target)
@@ -3272,7 +3189,7 @@ async fn secondary_once(st: &AppState, sec: &Secondary, client: &reqwest::Client
         let Ok(bytes) = reply.bytes_within(AnswerLimit::Cluster).await else {
             continue;
         };
-        if !secondary::verify_mac(&file.secret, &bytes, &their_mac) {
+        if !secondary::verify_mac(file.secret(), &bytes, &their_mac) {
             tracing::warn!(target: Action::Secondary.target(), "peer {url} answered without this cluster's secret");
             continue;
         }
@@ -3299,7 +3216,7 @@ async fn secondary_once(st: &AppState, sec: &Secondary, client: &reqwest::Client
 /// refuses, is logged and tried again next pass: the hub is another
 /// machine, and nothing about this edge's own LAN waits on it.
 async fn uplink_loop(st: AppState) {
-    let Some(up) = st.opts.uplink.clone() else {
+    let Some(up) = st.opts.uplink().clone() else {
         return;
     };
     let client = reqwest::Client::builder()
@@ -3318,7 +3235,7 @@ async fn uplink_loop(st: AppState) {
         if let Err(e) = uplink_once(&st, &up, &client).await {
             tracing::warn!(target: Action::Uplink.target(), "uplink pass failed: {e}");
         }
-        let tick = tokio::time::sleep(up.interval);
+        let tick = tokio::time::sleep(up.interval());
         tokio::pin!(tick);
         tokio::select! {
             () = st.notify.notified() => {}
@@ -3350,9 +3267,13 @@ async fn learn_hub(st: &AppState, client: &reqwest::Client, url: &str) {
     let Ok(info) = info.await else { return };
     let view = HubView {
         url: url.to_string(),
-        cluster: info.official_cluster.filter(|c| crate::relay::dns_label(c)),
+        cluster: info
+            .official_cluster()
+            .as_ref()
+            .filter(|c| crate::relay::dns_label(c))
+            .cloned(),
         officials: info
-            .officials
+            .into_officials()
             .into_iter()
             .filter(official::OfficialPeer::well_formed)
             .take(official::MAX_OFFICIALS)
@@ -3376,8 +3297,8 @@ async fn leave_banned_hub(
     client: &reqwest::Client,
     target: UplinkFile,
 ) -> UplinkFile {
-    learn_hub(st, client, &target.registrar_url).await;
-    let bans = official::Bans::read(st.opts.bans_file.as_deref()).await;
+    learn_hub(st, client, target.registrar_url()).await;
+    let bans = official::Bans::read(st.opts.bans_file().as_deref()).await;
     let view = st
         .hub
         .lock()
@@ -3385,49 +3306,50 @@ async fn leave_banned_hub(
         .clone();
     let hub_cluster = view
         .as_ref()
-        .filter(|v| v.url == target.registrar_url)
+        .filter(|v| v.url == *target.registrar_url())
         .and_then(|v| v.cluster.clone());
-    if !bans.banned(&target.registrar_url, hub_cluster.as_deref()) {
+    if !bans.banned(target.registrar_url(), hub_cluster.as_deref()) {
         return target;
     }
     let officials = view.map_or_default(|v| v.officials);
     let member = match &st.secondary {
-        Some(sec) => read_cluster_file(&sec.opts.file)
+        Some(sec) => read_cluster_file(sec.opts.file())
             .await
-            .map_or_default(|f| f.member),
+            .map_or_default(ClusterFile::into_member),
         None => String::new(),
     };
-    let seed = format!("{}:{member}", target.id);
+    let seed = format!("{}:{member}", target.id());
     let Some(next) = official::pick(&officials, &seed, None, &bans) else {
         tracing::warn!(
             target: Action::Uplink.target(),
             "the hub {} is banned and it listed no official edge outside the ban; the uplink stays",
-            target.registrar_url,
+            target.registrar_url(),
         );
         return target;
     };
     let mut moved = target.clone();
-    moved.registrar_url = next.url.clone();
-    moved.tunnel_endpoint = next.tunnel.clone();
-    if let Err(e) = remove_if_exists(Path::new(&target.pin_file)).await {
+    moved.set_registrar_url(next.url().clone());
+    moved.set_tunnel_endpoint(next.tunnel().clone());
+    if let Err(e) = remove_if_exists(Path::new(target.pin_file())).await {
         tracing::warn!(target: Action::Uplink.target(), "{e:?}");
     }
     let mut text = serde_json::to_string_pretty(&moved).expect("uplink serializes");
     text.push('\n');
-    if let Err(e) = crate::fsutil::atomic_write(Path::new(&up.file), text.as_bytes(), 0o600).await {
+    if let Err(e) = crate::fsutil::atomic_write(Path::new(up.file()), text.as_bytes(), 0o600).await
+    {
         tracing::warn!(
             target: Action::Uplink.target(),
             "could not write the moved uplink to {}: {e}",
-            up.file,
+            up.file(),
         );
     }
     tracing::info!(
         target: Action::Uplink.target(),
         "the hub {} is banned{}; the uplink moves to {} (official cluster {})",
-        target.registrar_url,
+        target.registrar_url(),
         hub_cluster.map_or(String::new(), |c| format!(" (official cluster {c})")),
-        next.url,
-        next.cluster,
+        next.url(),
+        next.cluster(),
     );
     moved
 }
@@ -3437,16 +3359,16 @@ async fn uplink_once(
     up: &relay::UplinkOpts,
     client: &crate::edge_client::EdgeClient,
 ) -> Result<()> {
-    let target = match tokio::fs::read(&up.file).await {
+    let target = match tokio::fs::read(up.file()).await {
         Ok(bytes) => serde_json::from_slice::<UplinkFile>(&bytes)
             .into_diagnostic()
-            .with_context(|| format!("parse uplink file {}", up.file))?,
+            .with_context(|| format!("parse uplink file {}", up.file()))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            if remove_if_exists(Path::new(&up.tunnel_config)).await? {
+            if remove_if_exists(Path::new(up.tunnel_config())).await? {
                 tracing::info!(
                     target: Action::Uplink.target(),
                     "no uplink file at {}; the uplink is off",
-                    up.file,
+                    up.file(),
                 );
             }
             return Ok(());
@@ -3454,19 +3376,19 @@ async fn uplink_once(
         Err(e) => {
             return Err(e)
                 .into_diagnostic()
-                .with_context(|| format!("read uplink file {}", up.file))
+                .with_context(|| format!("read uplink file {}", up.file()))
         }
     };
     let target = leave_banned_hub(st, up, client.http(), target).await;
-    let token = tokio::fs::read_to_string(&target.token_file)
+    let token = tokio::fs::read_to_string(target.token_file())
         .await
         .into_diagnostic()
-        .with_context(|| format!("read uplink token file {}", target.token_file))?;
+        .with_context(|| format!("read uplink token file {}", target.token_file()))?;
     let token = token.trim().to_string();
     if let Some(fault) = token_fault(&token) {
         return Err(miette!(
             "uplink token file {} is {fault}",
-            target.token_file
+            target.token_file()
         ));
     }
     // What is live here: the direct tenants whose token file reads, i.e.
@@ -3479,53 +3401,53 @@ async fn uplink_once(
     // the rest are a peer's, and listing them too would have the hub's route
     // for a box flip between the two uplinks.
     let cluster = match &st.secondary {
-        Some(sec) => read_cluster_file(&sec.opts.file)
+        Some(sec) => read_cluster_file(sec.opts.file())
             .await
             .map(|file| (Arc::clone(sec), file)),
         None => None,
     };
     let (listed, mut services) = st
-        .uplink_listing(&target.id, &tenants, cluster.as_ref())
+        .uplink_listing(target.id(), &tenants, cluster.as_ref())
         .await;
-    let hub = target.registrar_url.trim_end_matches('/');
-    let body = RelayReq {
-        appliance_id: target.id.clone(),
-        token: token.clone(),
-        tenants: listed,
-        gateway: cluster.as_ref().map(|(_, file)| file.member.clone()),
-        cluster: cluster.as_ref().map(|(_, file)| file.name.clone()),
-    };
+    let hub = target.registrar_url().trim_end_matches('/');
+    let body = RelayReq::build()
+        .appliance_id(target.id().clone())
+        .token(token.clone())
+        .tenants(listed)
+        .gateway(cluster.as_ref().map(|(_, file)| file.member().clone()))
+        .cluster(cluster.as_ref().map(|(_, file)| file.name().clone()))
+        .done();
     let accepted = st.post_relay(client, hub, &body).await?;
     // Only what the hub accepted gets a client service: a service the hub
     // has no matching service for is refused on every reconnect, for a box
     // the hub told us it will not route anyway.
-    let prefix = format!("{}.", target.id);
+    let prefix = format!("{}.", target.id());
     services.retain(|s| {
-        s.name
+        s.name()
             .strip_prefix(&prefix)
             .is_some_and(|id| accepted.contains(id))
     });
-    let pin = pin_hub_tunnel(client.http(), &target.registrar_url, &target.pin_file)
+    let pin = pin_hub_tunnel(client.http(), target.registrar_url(), target.pin_file())
         .await
         .ok_or_else(|| {
             miette!(
                 "no pin for the hub's tunnel yet; {} stays as it is",
-                up.tunnel_config
+                up.tunnel_config()
             )
         })?;
     let rendered = uplink_config(
-        &UplinkTarget {
-            tunnel_endpoint: target.tunnel_endpoint.clone(),
-            pin,
-            token,
-        },
+        &UplinkTarget::build()
+            .tunnel_endpoint(target.tunnel_endpoint().clone())
+            .pin(pin)
+            .token(token)
+            .done(),
         &services,
     );
-    if write_if_changed(Path::new(&up.tunnel_config), &rendered, TUNNEL_FILE_MODE).await? {
+    if write_if_changed(Path::new(up.tunnel_config()), &rendered, TUNNEL_FILE_MODE).await? {
         tracing::info!(
             target: Action::Uplink.target(),
             "uplink to {} carries {} box(es)",
-            target.registrar_url,
+            target.registrar_url(),
             services.len(),
         );
     }
@@ -3539,8 +3461,8 @@ async fn uplink_once(
 /// by them.
 async fn record_hub_routes(st: &AppState, routes: &[RelayRoute]) {
     let mut sorted = routes.to_vec();
-    sorted.sort_by(|a, b| (&a.id, &a.domain).cmp(&(&b.id, &b.domain)));
-    let path = Path::new(&st.opts.registry_path).with_file_name("hub-routes.json");
+    sorted.sort_by(|a, b| (a.id(), a.domain()).cmp(&(b.id(), b.domain())));
+    let path = Path::new(st.opts.registry_path()).with_file_name("hub-routes.json");
     let mut text = serde_json::to_string_pretty(&sorted).expect("routes serialize");
     text.push('\n');
     match write_if_changed(&path, &text, PUBLIC_FILE_MODE).await {
@@ -3549,8 +3471,8 @@ async fn record_hub_routes(st: &AppState, routes: &[RelayRoute]) {
                 tracing::info!(
                     target: Action::Uplink.target(),
                     "the hub routes {} to {} through this edge",
-                    r.domain,
-                    r.id,
+                    r.domain(),
+                    r.id(),
                 );
             }
             if sorted.is_empty() {
@@ -3634,8 +3556,8 @@ async fn reconcile_hidden(
     discovery: &Discovery,
     tenants: &[TenantView],
 ) -> Result<bool> {
-    let ids: Vec<&str> = tenants.iter().map(|t| t.id.as_str()).collect();
-    let services = Path::new(&h.dir).join(crate::hidden::SERVICES_FILE);
+    let ids: Vec<&str> = tenants.iter().map(|t| t.id().as_str()).collect();
+    let services = Path::new(h.dir()).join(crate::hidden::SERVICES_FILE);
     let changed_services = write_if_changed(
         &services,
         &crate::hidden::services_json(&ids, h),
@@ -3643,18 +3565,20 @@ async fn reconcile_hidden(
     )
     .await
     .with_context(|| format!("write {}", services.display()))?;
-    let addresses = crate::hidden::read_addresses(Path::new(&h.addresses_file)).await;
+    let addresses = crate::hidden::read_addresses(Path::new(h.addresses_file())).await;
     let routes: Vec<crate::config::HiddenRoute> = tenants
         .iter()
         .filter_map(|t| {
-            addresses.get(&t.id).map(|a| crate::config::HiddenRoute {
-                id: t.id.clone(),
-                tunnel_port: t.tunnel_port,
-                hosts: a.hosts(),
+            addresses.get(t.id()).map(|a| {
+                crate::config::HiddenRoute::build()
+                    .id(t.id().clone())
+                    .tunnel_port(t.tunnel_port())
+                    .hosts(a.hosts())
+                    .done()
             })
         })
         .collect();
-    let changed_routes = discovery.set_hidden(crate::config::hidden_routes(&routes));
+    let changed_routes = discovery.set_hidden(crate::config::Hidden::hidden_routes(&routes));
     Ok(changed_services || changed_routes)
 }
 

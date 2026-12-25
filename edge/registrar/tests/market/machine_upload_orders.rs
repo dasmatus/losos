@@ -10,7 +10,7 @@ use super::{auth, list, parse, pay_order, ready_seller, with};
 #[tokio::test]
 async fn a_replica_of_an_upload_imports_it_from_the_edge() {
     let rig = Rig::start("vm-upload-order", 64 * 1024).await;
-    let edge = &rig.edge;
+    let edge = rig.edge();
     let seller = ready_seller(edge).await;
     rig.join(true).await;
     let (_, body) = list(edge, "vm", 500, 2).await;
@@ -56,10 +56,10 @@ async fn a_replica_of_an_upload_imports_it_from_the_edge() {
         )
         .await;
     assert_eq!(status, 409);
-    pay_order(edge, &rig.net, &checkout, &seller, 1).await;
+    pay_order(edge, rig.net(), &checkout, &seller, 1).await;
     rig.made().await;
 
-    let machine = told(&rig.engine.state().services[0]);
+    let machine = told(&rig.engine().state().services()[0]);
     let source = machine["source"]["http"].as_str().expect("http source");
     assert!(source.starts_with("https://register.example.test/market/vm-images/fetch/"));
     // The disk is at least the image's virtual size.

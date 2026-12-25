@@ -47,11 +47,9 @@ fn a_box_with_nothing_extra_has_the_six_owner_steps_and_the_two_member_steps() {
 #[test]
 fn a_member_never_sees_a_step_about_running_the_box() {
     use Feature::{Builder, ByName, Chat, Lend, Office, People, Profile, Repos, SignIn};
-    let all = Facts {
-        features: vec![
-            Office, Repos, Lend, ByName, Chat, Builder, Profile, People, SignIn,
-        ],
-    };
+    let all = Facts::new(vec![
+        Office, Repos, Lend, ByName, Chat, Builder, Profile, People, SignIn,
+    ]);
     let member = Tour::new(Audience::Member, &all).steps;
     assert_eq!(
         member,

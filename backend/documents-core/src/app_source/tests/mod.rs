@@ -9,7 +9,7 @@ fn strings(names: &[&str]) -> Vec<String> {
 
 #[test]
 fn a_name_is_found_as_a_word_and_not_inside_another() {
-    let text = SourceText("const notes2 = 1;\nconst $notes = 2;\nnotes.map();");
+    let text = SourceText::new("const notes2 = 1;\nconst $notes = 2;\nnotes.map();");
     assert_eq!(text.first_use("notes"), Some(3));
     assert_eq!(text.first_use("missing"), None);
     assert_eq!(text.line_of(0), 1);
@@ -19,16 +19,16 @@ fn a_name_is_found_as_a_word_and_not_inside_another() {
 #[test]
 fn a_long_line_is_cut_for_its_sentence() {
     let long = "č".repeat(81);
-    let text = SourceText(&long).line_text(1);
+    let text = SourceText::new(&long).line_text(1);
     assert_eq!(text.chars().count(), 80);
     assert!(text.ends_with("..."));
-    assert_eq!(SourceText("  a  ").line_text(1), "a");
-    assert_eq!(SourceText("a").line_text(9), "");
+    assert_eq!(SourceText::new("  a  ").line_text(1), "a");
+    assert_eq!(SourceText::new("a").line_text(9), "");
 }
 
 #[test]
 fn unknown_names_are_told_in_line_order_and_known_ones_left_out() {
-    let text = SourceText("useFetch();\nalert(rowz);\n<Grid />;");
+    let text = SourceText::new("useFetch();\nalert(rowz);\n<Grid />;");
     let said = text.unknown_names(strings(&[
         "Grid", "rowz", "alert", "useFetch", "Math", "useState", "Page", "losos", "gone",
     ]));
@@ -52,7 +52,7 @@ fn unknown_names_are_told_in_line_order_and_known_ones_left_out() {
 
 #[test]
 fn losos_members_the_frame_lacks_are_named_once() {
-    let text = SourceText("losos.lang;\nlosos.data; losos.data;\nmylosos.x; a.losos.y;");
+    let text = SourceText::new("losos.lang;\nlosos.data; losos.data;\nmylosos.x; a.losos.y;");
     assert_eq!(
         text.unknown_members(),
         ["Line 2: losos.data does not exist. losos has only metric, lang and user."]
@@ -86,7 +86,7 @@ fn a_stopped_check_is_one_sentence_and_a_script_mounts_its_entry() {
     });
     assert!(!stopped.ok());
     assert_eq!(
-        stopped.problems,
+        *stopped.problems(),
         ["Line 3 has a syntax error (Unexpected token): go(}"]
     );
     let script = Checked::mounted("let x;", "TodoApp");

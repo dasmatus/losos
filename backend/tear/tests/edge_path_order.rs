@@ -4,21 +4,21 @@ use losos_edge_path::{choose_path, Bans, Edge, EdgePath, PathRule, Source, Tier}
 use tear_pbt::prelude::*;
 
 fn edge(name: &str, url: &str) -> Edge {
-    Edge {
-        name: name.into(),
-        url: url.into(),
-        source: Source::Lan,
-        official: false,
-        gateway: None,
-        tunnel: Some("192.168.1.2:2333".into()),
-        on_network: true,
-        tier: Tier::Tertiary,
-        cluster: None,
-        member: None,
-        official_cluster: None,
-        latency_ms: None,
-        version: None,
-    }
+    Edge::build()
+        .name(name.into())
+        .url(url.into())
+        .source(Source::Lan)
+        .official(false)
+        .gateway(None)
+        .tunnel(Some("192.168.1.2:2333".into()))
+        .on_network(true)
+        .tier(Tier::Tertiary)
+        .cluster(None)
+        .member(None)
+        .official_cluster(None)
+        .latency_ms(None)
+        .version(None)
+        .done()
 }
 
 fn pool(values: &[&'static str]) -> Gen<String> {
@@ -53,13 +53,10 @@ fn check_hold(case: &HoldCase) {
     let (name_a, name_b, url, cluster) = case;
     let a = edge(name_a, url);
     let mut b = edge(name_b, url);
-    b.official = true;
-    b.official_cluster = Some(cluster.clone());
+    b.set_official(true);
+    b.set_official_cluster(Some(cluster.clone()));
     let hold = EdgePath::of(&edge("held", url));
-    let rule = PathRule {
-        hold: Some(&hold),
-        ..PathRule::default()
-    };
+    let rule = PathRule::default().with_hold(Some(&hold));
     let ab = choose_path(&[a.clone(), b.clone()], &rule);
     prop_assert!(choose_path(&[b, a], &rule) == ab, "hold reverse order");
 }
@@ -121,11 +118,11 @@ fn official_gen() -> Gen<OfficialCase> {
 fn check_official(case: &OfficialCase) {
     let (name_a, name_b, name_c, shared_url, other_url) = case;
     let mut a = edge(name_a, shared_url);
-    a.official = true;
+    a.set_official(true);
     let mut b = edge(name_b, shared_url);
-    b.official = true;
+    b.set_official(true);
     let mut c = edge(name_c, other_url);
-    c.official = true;
+    c.set_official(true);
     let rule = PathRule::default();
     let ab = choose_path(&[a.clone(), b.clone()], &rule);
     let ba = choose_path(&[b.clone(), a.clone()], &rule);
@@ -174,23 +171,21 @@ fn check_banned(case: &BannedCase) {
     let mut a = edge(name_a, url);
     let mut b = edge(name_b, url);
     if *first_banned {
-        a.official_cluster = Some(cluster.clone());
+        a.set_official_cluster(Some(cluster.clone()));
     } else {
-        b.official_cluster = Some(cluster.clone());
+        b.set_official_cluster(Some(cluster.clone()));
     }
-    let bans = Bans {
-        edges: Vec::new(),
-        clusters: vec![cluster.clone()],
-    };
-    let rule = PathRule {
-        current: Some(url),
-        bans: Some(&bans),
-        ..PathRule::default()
-    };
+    let bans = Bans::new(Vec::new(), vec![cluster.clone()]);
+    let rule = PathRule::default()
+        .with_current(Some(url))
+        .with_bans(Some(&bans));
     let ab = choose_path(&[a.clone(), b.clone()], &rule);
     let ba = choose_path(&[b, a], &rule);
-    prop_assert!(ab.left_banned == ba.left_banned, "banned order");
-    prop_assert!(ab.left_banned == Some(url.clone()), "banned duplicate url");
+    prop_assert!(*ab.left_banned() == *ba.left_banned(), "banned order");
+    prop_assert!(
+        *ab.left_banned() == Some(url.clone()),
+        "banned duplicate url"
+    );
 }
 
 #[tear_pbt::test]

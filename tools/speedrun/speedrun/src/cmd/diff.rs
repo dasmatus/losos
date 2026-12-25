@@ -20,7 +20,7 @@ impl Repo {
         if cache_state == CacheState::Warm {
             return store.print_diff_of(&head);
         }
-        let hint_path = self.meta_dir(&self.workspace).join("diff-hint");
+        let hint_path = self.meta_dir(self.workspace()).join("diff-hint");
         store.record_reads();
         let ((), hint) = store.read_ahead_then(&hint_path, &HintUse::After(head), |s| {
             s.print_diff_of(&head)
@@ -38,23 +38,23 @@ impl FsStore {
     /// Print what snapshot `head` changed against its first parent.
     fn print_diff_of(&mut self, head: &ObjectId) -> Result<()> {
         let commit = self.commit_of(head)?;
-        let parent_tree = match commit.parents.first() {
-            Some(p) => Some(self.commit_of(p)?.tree),
+        let parent_tree = match commit.parents().first() {
+            Some(p) => Some(self.commit_of(p)?.tree()),
             None => None,
         };
-        let changes = self.changed_paths(parent_tree, Some(commit.tree))?;
+        let changes = self.changed_paths(parent_tree, Some(commit.tree()))?;
         if changes.is_empty() {
             out!("no differences");
             return Ok(());
         }
         let mut text = String::new();
         for change in &changes {
-            out_to!(text, "diff {} ({})", change.path, change.kind.word());
+            out_to!(text, "diff {} ({})", change.path(), change.kind().word());
             let old = change
-                .old
+                .old()
                 .map(|id| self.blob_bytes(&id).unwrap_or_default());
             let new = change
-                .new
+                .new()
                 .map(|id| self.blob_bytes(&id).unwrap_or_default());
             let (old, new) = (old.unwrap_or_default(), new.unwrap_or_default());
             if old.is_binary() || new.is_binary() {

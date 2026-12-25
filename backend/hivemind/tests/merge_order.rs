@@ -29,14 +29,17 @@ impl Three {
     }
 
     fn share(from: &TestHive, to: &mut TestHive) {
-        for (id, sealed) in &from.store.objects {
-            to.store.put(*id, sealed.clone()).expect("put");
+        for (id, sealed) in from.store().objects() {
+            to.store_mut().put(*id, sealed.clone()).expect("put");
         }
     }
 
     fn names(hive: &TestHive, root: &ObjectId) -> Vec<String> {
         let entries = hive.entries(root).expect("entries");
-        entries.into_iter().map(|e| e.name).collect()
+        entries
+            .into_iter()
+            .map(losos_hivemind::Entry::into_name)
+            .collect()
     }
 
     /// One base, then box n writes `plan.md` apart; all objects on box 1.

@@ -14,11 +14,11 @@ fn every_frame_round_trips() {
         },
         Frame::Want {
             person: person.clone(),
-            ids: vec![ObjectId([4; 32])],
+            ids: vec![ObjectId::new([4; 32])],
         },
         Frame::Objects {
             person: person.clone(),
-            objects: vec![(ObjectId([5; 32]), vec![6; 40])],
+            objects: vec![(ObjectId::new([5; 32]), vec![6; 40])],
         },
         Frame::Drop {
             person: person.clone(),

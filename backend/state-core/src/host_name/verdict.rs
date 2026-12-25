@@ -22,22 +22,22 @@ impl Verdict {
     /// nobody chose it. `overrides` is the settings file as it stands.
     #[must_use]
     pub fn decide(sighting: &Sighting, state: &State, overrides: &str, now: u64) -> Self {
-        let busy = state.erase.is_some()
+        let busy = state.erase().is_some()
             || state
-                .rebuild
+                .rebuild()
                 .as_ref()
-                .is_some_and(|rebuild| rebuild.state == RebuildState::Building);
+                .is_some_and(|rebuild| rebuild.state() == RebuildState::Building);
         let current = HostName::read_from(overrides);
         // A rename written but not yet running (or a rebuild that failed)
         // waits: the running system still answers as the old name.
         if !sighting.clashes()
             || busy
-            || state.host_name_chosen
-            || current.0 != sighting.running
+            || state.host_name_chosen()
+            || current.0 != *sighting.running()
             || !current.is_picked()
         {
             Self::Keep
-        } else if Pace::Daily.holds(state.host_name_redrawn_at, now) {
+        } else if Pace::Daily.holds(state.host_name_redrawn_at(), now) {
             Self::TooSoon(current)
         } else {
             Self::Redraw(current)

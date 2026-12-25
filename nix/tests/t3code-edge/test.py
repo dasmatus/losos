@@ -74,7 +74,9 @@ with subtest("signed in, the code is gone"):
 
 with subtest("T3's server answers in its own network and nowhere else"):
     edge.wait_for_file(f"{home}/jobs", timeout=60)
-    inside("until curl -fsS -o /dev/null http://127.0.0.1:3773/; do sleep 1; done")
+    # Without KVM the real server takes about two minutes to start.
+    up = start("until curl -fsS -o /dev/null http://127.0.0.1:3773/; do sleep 1; done")
+    assert answer(up, timeout=600)[0] == 0
     edge.fail("curl -fsS -m 5 http://127.0.0.1:3773/")
     # Its pairing code is as secret as the sign-in code.
     edge.fail("journalctl --no-pager | grep -F 'Pairing URL'")

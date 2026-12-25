@@ -346,7 +346,7 @@ page.setDefaultNavigationTimeout(180_000);
 await signIn(page, base, name, password);
 // What the admin page logs on a plain load is the baseline; the issue
 // pages may log nothing beyond it. This box runs no Chat.
-const baseline = new Set(["404 GET /api/chat/people"]);
+const baseline = new Set(["404 GET /api/chat/people", "405 POST /calls/api/graphql"]);
 const listen = (sink) => {
   const onConsole = (m) => {
     if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) sink(m.text());

@@ -28,15 +28,15 @@ pub(crate) fn signed(query: &str) -> Value {
 #[tokio::test]
 async fn only_a_post_of_json_is_taken() {
     let edge = Edge::start("graph-methods", &boxes()).await;
-    let url = format!("{}{}", edge.base, EdgeGraph::path());
+    let url = format!("{}{}", edge.base(), EdgeGraph::path());
     let body = signed("mutation { deregister }").to_string();
     let get = edge
-        .client
+        .client()
         .get(&url)
         .query(&[("query", "{ marketListings { id } }")]);
     let answer = get.send().await.expect("an answer");
     assert_eq!(answer.status().as_u16(), 405);
-    let put = edge.client.put(&url).body(body.clone());
+    let put = edge.client().put(&url).body(body.clone());
     let answer = put.send().await.expect("an answer");
     assert_eq!(answer.status().as_u16(), 405);
 
@@ -48,7 +48,7 @@ async fn only_a_post_of_json_is_taken() {
         ("application/json; charset=utf-8", 200),
     ];
     for (kind, expected) in kinds {
-        let post = edge.client.post(&url).header("content-type", kind);
+        let post = edge.client().post(&url).header("content-type", kind);
         let answer = post.body(body.clone()).send().await.expect("an answer");
         assert_eq!(answer.status().as_u16(), expected, "{kind}");
         if expected == 200 {
@@ -57,7 +57,7 @@ async fn only_a_post_of_json_is_taken() {
             assert_eq!(headers["cache-control"], "no-store");
         }
     }
-    let bare = edge.client.post(&url).body(body);
+    let bare = edge.client().post(&url).body(body);
     let answer = bare.send().await.expect("an answer");
     assert_eq!(answer.status().as_u16(), 415);
 
@@ -127,7 +127,7 @@ pub(crate) async fn stalled(address: &str) -> TcpStream {
 #[tokio::test]
 async fn slow_bodies_end_and_too_many_at_once_are_shed() {
     let edge = Edge::start("graph-slow", &boxes()).await;
-    let address = edge.base.trim_start_matches("http://").to_string();
+    let address = edge.base().trim_start_matches("http://").to_string();
     let asked = Instant::now();
     let mut slow = Vec::new();
     for _ in 0..64 {

@@ -66,10 +66,9 @@ impl Live {
     }
 
     fn fetch(req: &http::Request) -> Result<http::Response, Refused> {
-        let resp = req.fetch(MAX_ANSWER).map_err(|e| Refused {
-            detail: Some(format!("reaching the mail server: {e}")),
-            ..not_up()
-        })?;
+        let resp = req
+            .fetch(MAX_ANSWER)
+            .map_err(|e| not_up().with_detail(Some(format!("reaching the mail server: {e}"))))?;
         match resp.status {
             200..=299 => Ok(resp),
             // lososd makes the account on the person's first visit to Mail,

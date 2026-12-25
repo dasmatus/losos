@@ -17,9 +17,9 @@ fn a_seal_verifies_against_the_key_that_made_it() {
     let signed = Seal::verify(Some(&seal), text(), &[alpha.public()]).unwrap();
     // `git show` through the installer trims the file; that is the same text.
     assert!(Seal::verify(Some(&seal), text().trim(), &[alpha.public()]).is_ok());
-    assert_eq!(signed.box_name, "alpha");
-    assert_eq!(signed.at, 1_800_000_000);
-    assert_eq!(signed.key, alpha.public());
+    assert_eq!(*signed.box_name(), "alpha");
+    assert_eq!(signed.at(), 1_800_000_000);
+    assert_eq!(*signed.key(), alpha.public());
     assert!(alpha.public().starts_with("ed25519:"));
 }
 
@@ -80,11 +80,11 @@ fn a_malformed_file_names_the_line() {
 
 #[test]
 fn time_refuses_the_future_and_rollbacks() {
-    let signed = Signed {
-        box_name: "alpha".into(),
-        key: key(1).public(),
-        at: 1000,
-    };
+    let signed = Signed::build()
+        .box_name("alpha".into())
+        .key(key(1).public())
+        .at(1000)
+        .done();
     assert!(signed.check_time(1000, None).is_ok());
     assert!(signed.check_time(800, Some(1000)).is_ok());
     assert!(signed.check_time(600, None).is_err(), "from the future");

@@ -33,18 +33,15 @@ fn one_line(s: &str) -> String {
 
 fn author(req: &Request) -> Author {
     match &req.caller.principal {
-        Principal::Person(p) => Author {
-            login: p.name.clone(),
-            name: if p.display_name.trim().is_empty() {
+        Principal::Person(p) => Author::new(
+            p.name.clone(),
+            if p.display_name.trim().is_empty() {
                 p.name.clone()
             } else {
                 p.display_name.clone()
             },
-        },
-        _ => Author {
-            login: req.caller.name().to_string(),
-            name: "LosOS spare key".to_string(),
-        },
+        ),
+        _ => Author::new(req.caller.name().to_string(), "LosOS spare key".to_string()),
     }
 }
 
@@ -118,7 +115,7 @@ impl Plugin for PagesPlugin {
                 answer(model::cmd_get(&mut GitStore::from_config(), &page))
             }
             ("PUT", "/api/pages/{page}") => match source(&req) {
-                Some(text) => write(&req, |s, who| model::cmd_put(s, &page, &text, who)),
+                Some(text) => write(&req, |s, who| model::Put::cmd_put(s, &page, &text, who)),
                 None => Response::error(400, r#"body must be JSON: {"source": "..."}"#),
             },
             ("DELETE", "/api/pages/{page}") => {

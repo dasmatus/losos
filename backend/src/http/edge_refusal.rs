@@ -9,17 +9,20 @@ use actix_web::HttpResponse;
 impl Refusal<'_> {
     /// A setting the edge, or the lack of one, stands in the way of.
     pub(super) fn edge(&self) -> Option<HttpResponse> {
-        let error = self.0;
+        let error = self.value();
         // Sharing turned on with no edge gateway in reach (`crate::edge`):
         // 409 with the reason and a flag the Mesh pane keys on, so the switch
         // can say why it did not take rather than "command failed".
         if let Some(why) = error.downcast_ref::<crate::edge::EdgeRequired>() {
-            tracing::warn!(setting = why.setting, "refused: no edge gateway reachable");
+            tracing::warn!(
+                setting = why.setting(),
+                "refused: no edge gateway reachable"
+            );
             return Some(
                 HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
                     "error": why.to_string(),
                     "edgeRequired": true,
-                    "setting": why.setting,
+                    "setting": why.setting(),
                 })),
             );
         }
@@ -39,12 +42,12 @@ impl Refusal<'_> {
         }
         // A setting only an edge serves, on a box built edgeless.
         if let Some(why) = error.downcast_ref::<crate::edge::EdgelessRefusal>() {
-            tracing::warn!(setting = why.setting, "refused: this box is edgeless");
+            tracing::warn!(setting = why.setting(), "refused: this box is edgeless");
             return Some(
                 HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
                     "error": why.to_string(),
                     "edgeless": true,
-                    "setting": why.setting,
+                    "setting": why.setting(),
                 })),
             );
         }

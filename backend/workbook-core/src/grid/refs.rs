@@ -3,12 +3,13 @@
 use alloc::vec::Vec;
 
 /// The rows a formula names, found before it is evaluated.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get, edit, new)]
 pub struct RowRefs {
     /// How often it reads its own row.
-    pub own: u64,
+    own: u64,
     /// The first and last row number of each reference to another row.
-    pub others: Vec<(u64, u64)>,
+    others: Vec<(u64, u64)>,
 }
 
 impl RowRefs {
@@ -40,15 +41,4 @@ impl RowRefs {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::RowRefs;
-    use alloc::vec::Vec;
-
-    #[test]
-    fn places_neither_overlap_nor_repeat() {
-        let numbers: Vec<u64> = (1..=100).filter(|number| number % 2 == 0).collect();
-        let others = [(8, 9), (2, 5), (4, 6), (300, 400)].into();
-        let refs = RowRefs { own: 0, others };
-        assert_eq!(refs.places(&numbers), [(0, 4)]);
-    }
-}
+mod tests;

@@ -17,7 +17,7 @@ impl<Port: Link> Writer<Port> {
         let mut waited = 0;
         while waited < 30 {
             Port::Clock::rest(Duration::from_secs(1)).await;
-            let enough = self.in_step().len() * 2 > self.steps.len();
+            let enough = self.in_step().len() * 2 > self.steps().len();
             waited = if enough { 0 } else { waited + 1 };
         }
     }
@@ -30,8 +30,8 @@ impl<Port: Link> Writer<Port> {
             return;
         }
         let (kept, out) = {
-            let inner = self.inner.read().await;
-            let volume = inner.claim.get();
+            let inner = self.inner().read().await;
+            let volume = inner.claim().get();
             let kept = inner.tell(&Request::Renew { volume }).await;
             (kept, inner.out_of_step())
         };
@@ -41,10 +41,10 @@ impl<Port: Link> Writer<Port> {
         });
         let back: Vec<usize> = join_all(looks).await.into_iter().flatten().collect();
         let behind = {
-            let mut inner = self.inner.write().await;
-            for (slot, kept) in inner.slots.iter().zip(kept) {
+            let mut inner = self.inner().write().await;
+            for (slot, kept) in inner.slots().iter().zip(kept) {
                 if !kept {
-                    slot.in_step.set(false);
+                    slot.in_step().set(false);
                 }
             }
             inner.rejoin(&back).await
@@ -58,14 +58,14 @@ impl<Port: Link> Writer<Port> {
     /// the last few blocks are copied with the writer held still.
     async fn catch_up_beside(&self, place: usize) {
         let (ports, volume, turn) = {
-            let inner = self.inner.read().await;
-            (inner.copying(place), inner.claim.get(), inner.turn())
+            let inner = self.inner().read().await;
+            (inner.copying(place), inner.claim().get(), inner.turn())
         };
         let begun = match ports {
             Ok(ports) => Copying::begin(ports, volume, turn).await,
             Err(error) => Err(error),
         };
-        let inner = self.inner.write().await;
+        let inner = self.inner().write().await;
         inner.finish_beside(place, begun).await;
     }
 }

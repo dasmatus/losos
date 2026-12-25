@@ -213,9 +213,12 @@ ukazuje štyri pravidlá, každé s fajkou.
 
 Správca pridáva vlastné pravidlá zariadenia cez `POST
 /api/people/password-rules`. Uložené sú v `password-rules.json` vedľa súboru
-ľudí a každý prihlásený ich číta cez `GET /api/password-rules`. Pravidlo sú
-údaje, kontrola s jej číslami alebo slovami, takže nič, čo správca napíše, sa
-nespúšťa ako kód; regulárny výraz beží v lineárnom čase. Požiadavka nesie
+ľudí a každý prihlásený ich číta cez `GET /api/password-rules`. Sú to
+skript v [jazyku založenom na Rhai](../reference/password-rules.md), ktorého
+interpret (`backend/password-rules-core`) nedá skriptu žiadny súbor, sieť, hodiny
+ani program a zastaví ho po 50 000 krokoch. Správcovské stránky spúšťajú ten istý
+kód ako WebAssembly, aby odškrtávali pravidlá. Skript, ktorý prestane fungovať,
+odmietne každé nové heslo, kým ho správca nezmení. Požiadavka nesie
 vzorové heslo, ktoré musí spĺňať každé pravidlo. lososd ho overí a zahodí,
 takže nesplniteľné pravidlá odmietne. `POST /api/people`, `POST
 /api/people/password` a `POST /api/set-password` podľa nich overujú každé nové

@@ -8,10 +8,10 @@ fn frontmatter_names_a_skill_and_a_changed_upstream_costs_no_panic() {
         "---\nname: architect\ndescription: \"Sketch the shape first.\"\n---\n\n# Architect\n";
     assert_eq!(
         Frontmatter::read(good),
-        Some(Frontmatter {
-            name: "architect".into(),
-            description: "Sketch the shape first.".into(),
-        })
+        Some(Frontmatter::new(
+            "architect".into(),
+            "Sketch the shape first.".into()
+        ))
     );
     assert!(Frontmatter::read("# no frontmatter").is_none());
     let tree = r#"{"tree":[{"path":"skills/architect/SKILL.md","type":"blob"},{"path":"skills/docx/SKILL.md","type":"blob"}]}"#;
@@ -26,12 +26,12 @@ fn frontmatter_names_a_skill_and_a_changed_upstream_costs_no_panic() {
 fn a_custom_source_is_only_owner_repo_subpath_and_ref() {
     assert_eq!(
         SkillSource::parse("owner/repo/skills/nested#v1.2").unwrap(),
-        SkillSource {
-            owner: "owner".into(),
-            repo: "repo".into(),
-            subpath: "skills/nested".into(),
-            reference: "v1.2".into(),
-        }
+        SkillSource::build()
+            .owner("owner".into())
+            .repo("repo".into())
+            .subpath("skills/nested".into())
+            .reference("v1.2".into())
+            .done()
     );
     for bad in [
         "https://evil.example/repo",
@@ -67,7 +67,7 @@ fn a_name_the_box_has_taken_is_not_offered() {
     let kept = CuratedSkill::items(&Taken::with_skills(["architect"]));
     assert_eq!(kept.len(), CuratedSkill::items(&taken).len() - 1);
     assert_eq!(
-        CuratedSkill::items(&taken)[0].install_ref,
+        *CuratedSkill::items(&taken)[0].install_ref(),
         "git+https://github.com/backnotprop/pstack.git#skills/architect"
     );
 }

@@ -44,13 +44,11 @@ fn setup(up: bool) -> (Ci, Arc<FakeMesh>, Arc<FakeForge>, PathBuf) {
 
 fn setup_with(up: bool, wf: &str) -> (Ci, Arc<FakeMesh>, Arc<FakeForge>, PathBuf) {
     let dir = tempfile::tempdir().unwrap().keep();
-    let mesh = Arc::new(FakeMesh {
-        up,
-        ..FakeMesh::default()
-    });
-    let forge = Arc::new(FakeForge {
-        archive: archive(&[(".github/workflows/ci.yml", wf), ("README", "hi")]),
-    });
+    let mesh = Arc::new(FakeMesh::default().with_up(up));
+    let forge = Arc::new(FakeForge::new(archive(&[
+        (".github/workflows/ci.yml", wf),
+        ("README", "hi"),
+    ])));
     let ci = Ci::new(
         Store::in_memory().unwrap(),
         Box::new(mesh.clone()),
@@ -67,17 +65,17 @@ fn setup_with(up: bool, wf: &str) -> (Ci, Arc<FakeMesh>, Arc<FakeForge>, PathBuf
 }
 
 fn push() -> Incoming {
-    Incoming {
-        owner: "matus".into(),
-        repo: "site".into(),
-        private: false,
-        event: Event::Push {
+    Incoming::build()
+        .owner("matus".into())
+        .repo("site".into())
+        .private(false)
+        .event(Event::Push {
             r#ref: "refs/heads/main".into(),
             before: "0".repeat(40),
             after: "a".repeat(40),
             pusher: "matus".into(),
-        },
-    }
+        })
+        .done()
 }
 
 /// Jobs for joined computers, one of them with a step it may not have.
@@ -109,35 +107,32 @@ fn desktop_jobs_wait_for_their_computer_and_take_only_fixed_steps() {
     let run = ci.on_event(&push()).unwrap()[0];
     assert!(mesh.names().is_empty(), "no desktop job goes to the edge");
     let jobs = ci.store.jobs(run).unwrap();
-    let placed: Vec<&str> = jobs.iter().map(|j| j.placement.as_str()).collect();
+    let placed: Vec<&str> = jobs.iter().map(|j| j.placement().as_str()).collect();
     assert!(placed.contains(&"desktop:reception"));
     assert!(placed.contains(&"desktop:laptop-7"));
-    let shell = jobs.iter().find(|j| j.job_key == "shell").unwrap();
-    assert_eq!(shell.state, State::Error);
-    assert!(ci.read_log(shell.id, 0).contains("not run"));
+    let shell = jobs.iter().find(|j| *j.key() == "shell").unwrap();
+    assert_eq!(*shell.state(), State::Error);
+    assert!(ci.read_log(shell.id(), 0).contains("not run"));
 
     // This box's own runner never takes them, nor another computer.
     assert!(ci.store.take_box_job("box-1").unwrap().is_none());
     assert!(ci.claim_desktop("front-desk", 0).unwrap().is_none());
 
     let work = ci.claim_desktop("Reception", 0).unwrap().unwrap();
-    assert_eq!(work.kind, "desktop");
-    assert_eq!(work.payload["desktop"], "reception");
+    assert_eq!(work.kind(), "desktop");
+    assert_eq!(work.payload()["desktop"], "reception");
     assert_eq!(
-        work.payload["steps"],
+        work.payload()["steps"],
         json!([
             { "uses": "losos/desktop-update", "with": {}, "name": "losos/desktop-update" },
             { "uses": "losos/desktop-lock", "with": { "user": "bob" }, "name": "losos/desktop-lock" },
         ])
     );
-    assert!(work.payload.get("env").is_none() && work.payload.get("contexts").is_none());
-    let id: i64 = work.id.parse().unwrap();
+    assert!(work.payload().get("env").is_none() && work.payload().get("contexts").is_none());
+    let id: i64 = work.id().parse().unwrap();
 
     // Only its own computer reports on it.
-    let log = Report {
-        log: "updating\n".into(),
-        ..Report::default()
-    };
+    let log = Report::default().with_log("updating\n".into());
     assert!(ci.report_desktop("laptop-7", id, &log).is_err());
     assert!(!ci.report_desktop("reception", id, &log).unwrap());
 
@@ -146,12 +141,12 @@ fn desktop_jobs_wait_for_their_computer_and_take_only_fixed_steps() {
         ci.report_desktop("reception", id, &log).unwrap(),
         "told to stop"
     );
-    let done = Report {
-        state: Some(State::Cancelled),
-        ..Report::default()
-    };
+    let done = Report::default().with_state(Some(State::Cancelled));
     assert!(!ci.report_desktop("reception", id, &done).unwrap());
-    assert_eq!(ci.store.job(id).unwrap().unwrap().state, State::Cancelled);
+    assert_eq!(
+        *ci.store.job(id).unwrap().unwrap().state(),
+        State::Cancelled
+    );
     // Over is over: a late report changes nothing.
     assert!(ci.report_desktop("reception", id, &log).unwrap());
     let _ = std::fs::remove_dir_all(dir);
@@ -166,12 +161,12 @@ fn planners_at_the_same_time_add_each_job_once() {
         .jobs(run)
         .unwrap()
         .into_iter()
-        .find(|j| j.job_key == "build")
+        .find(|j| *j.key() == "build")
         .unwrap();
     let mut outs = Map::new();
     outs.insert("version".into(), json!("1.2"));
     ci.store
-        .set_job_state(build.id, State::Success, None, Some(0), Some(&outs))
+        .set_job_state(build.id(), State::Success, None, Some(0), Some(&outs))
         .unwrap();
     std::thread::scope(|s| {
         for _ in 0..8 {
@@ -183,7 +178,7 @@ fn planners_at_the_same_time_add_each_job_once() {
         .jobs(run)
         .unwrap()
         .into_iter()
-        .filter(|j| j.job_key == "test")
+        .filter(|j| *j.key() == "test")
         .count();
     assert_eq!(tests, 2);
     let _ = std::fs::remove_dir_all(dir);

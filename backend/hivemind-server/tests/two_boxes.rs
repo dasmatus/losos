@@ -18,7 +18,7 @@ async fn a_candidate_reads_lazily_and_drops_after_a_sign_in_elsewhere() {
         assert_eq!(home.pair(other).await, "ok\thome.local");
     }
     let stale = third
-        .ask(&format!("pair-type\t{}\tabcdabcdabcdabcdabcd", home.url))
+        .ask(&format!("pair-type\t{}\tabcdabcdabcdabcdabcd", home.url()))
         .await;
     assert!(stale.starts_with("error"), "no code is showing");
 
@@ -45,7 +45,7 @@ async fn a_candidate_reads_lazily_and_drops_after_a_sign_in_elsewhere() {
         .await;
     assert_eq!(read, format!("ok\t{big}"));
 
-    let held = Walker::bytes(&cand.objects.join(person));
+    let held = Walker::bytes(&cand.objects().join(person));
     assert!(
         held > 60_000 && held < 90_000,
         "only the plan came over: {held}"
@@ -54,21 +54,21 @@ async fn a_candidate_reads_lazily_and_drops_after_a_sign_in_elsewhere() {
     let dropped = home.ask(&format!("signed-in\t{person}\tcand.local")).await;
     assert_eq!(dropped, "ok\tthird.local");
     for _ in 0..50 {
-        if !third.objects.join(person).exists() {
+        if !third.objects().join(person).exists() {
             break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     assert!(
-        !third.objects.join(person).exists(),
+        !third.objects().join(person).exists(),
         "third dropped its copy"
     );
     assert!(
-        cand.objects.join(person).exists(),
+        cand.objects().join(person).exists(),
         "the signed-in box keeps it"
     );
     assert_eq!(cand.ask(&format!("end\t{person}")).await, "ok");
-    assert!(!cand.objects.join(person).exists());
+    assert!(!cand.objects().join(person).exists());
 }
 
 struct Walker;

@@ -25,6 +25,7 @@
 //! time: a policy session has to outlive the command that started it, which
 //! the kernel's resource manager does not allow across processes.
 
+mod claims;
 mod front;
 
 use std::path::{Path, PathBuf};
@@ -54,33 +55,34 @@ const QUOTE_TRIES: usize = 3;
 
 /// `serve --gateway-key-file … --gateway-settings-file … --gateway-measured-file
 /// … --gateway-tpm-dir … [--gateway-tcti …]`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct GatewayOpts {
     /// The edge's Ed25519 key (hex PKCS#8, 0600), made on the first start.
-    pub key_file: String,
+    key_file: String,
     /// Where an accepted `POST /passport/settings` is written; a path unit
     /// reboots the machine when it changes.
-    pub settings_file: String,
+    settings_file: String,
     /// The copy `losos-gateway-measure` measured at boot.
-    pub measured_file: String,
+    measured_file: String,
     /// What `losos-gateway-tpm` made at boot: `ek.pub`, `ak.pub`, `ek.ctx`,
     /// `ak.ctx`, `ek.der`, `chain/*.der`, `eventlog.bin`.
-    pub tpm_dir: String,
+    tpm_dir: String,
     /// The `TPM2TOOLS_TCTI` for the per-request commands.
-    pub tcti: String,
+    tcti: String,
     /// Where this machine's front door answers for the passport's name;
     /// `None` is this machine at the passport URL's port.
-    pub front_addr: Option<String>,
+    front_addr: Option<String>,
 }
 
 /// The body of `POST /passport/settings`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Claim {
     /// The new settings file, byte for byte.
-    pub settings: String,
+    settings: String,
     /// An armored detached `OpenPGP` signature over `settings` by the current
     /// owner, or by the new passport's key when the gateway has none yet.
-    pub signature: String,
+    signature: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -188,7 +190,7 @@ impl Gateway {
     #[must_use]
     pub fn owner(&self) -> Option<Owner> {
         let settings: Settings = serde_json::from_str(&self.measured()?).ok()?;
-        passport::check_owner_key(&settings.passport.key, now_secs())
+        passport::check_owner_key(settings.passport().key(), now_secs())
             .ok()
             .map(|(_, o)| o)
     }
@@ -211,9 +213,9 @@ impl Gateway {
         };
         let parsed: Settings =
             serde_json::from_str(&settings).map_err(|e| format!("the measured settings: {e}"))?;
-        let url = passport::Statement::parse(&parsed.passport.statement)
+        let url = passport::Statement::parse(parsed.passport().statement())
             .map_err(|e| format!("the measured passport: {e}"))?
-            .url;
+            .into_url();
         let tls_key = front::tls_key(&url, self.opts.front_addr.as_deref()).await?;
         let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
         let mut chain = Vec::new();
@@ -226,21 +228,25 @@ impl Gateway {
                 ));
             }
         }
-        Ok(Some(Hello {
-            settings,
-            nonce_signature: to_hex(
-                self.key
-                    .sign(check::nonce_message(nonce, &tls_key).as_bytes())
-                    .as_ref(),
-            ),
-            tls_key,
-            tpm: TpmIdentity {
-                ek_public: to_hex(&self.read_tpm("ek.pub")?),
-                ek_cert: b64(&self.read_tpm("ek.der")?),
-                ek_chain: chain,
-                ak_public: to_hex(&self.read_tpm("ak.pub")?),
-            },
-        }))
+        Ok(Some(
+            Hello::build()
+                .settings(settings)
+                .nonce_signature(to_hex(
+                    self.key
+                        .sign(check::nonce_message(nonce, &tls_key).as_bytes())
+                        .as_ref(),
+                ))
+                .tls_key(tls_key)
+                .tpm(
+                    TpmIdentity::build()
+                        .ek_public(to_hex(&self.read_tpm("ek.pub")?))
+                        .ek_cert(b64(&self.read_tpm("ek.der")?))
+                        .ek_chain(chain)
+                        .ak_public(to_hex(&self.read_tpm("ak.pub")?))
+                        .done(),
+                )
+                .done(),
+        ))
     }
 
     /// `POST /passport/attest`: open the credential, quote, read the PCRs
@@ -250,12 +256,12 @@ impl Gateway {
         &self,
         req: AttestRequest,
     ) -> std::result::Result<AttestAnswer, AttestError> {
-        if !nonce_ok(&req.nonce) {
+        if !nonce_ok(req.nonce()) {
             return Err(AttestError::BadRequest(
                 "nonce must be 32 to 128 hex characters",
             ));
         }
-        let credential = from_hex(&req.credential)
+        let credential = from_hex(req.credential())
             .filter(|c| c.len() <= 4096)
             .ok_or(AttestError::BadRequest("credential must be hex"))?;
         tpm::parse_credential_file(&credential)
@@ -263,59 +269,11 @@ impl Gateway {
         let _one = tokio::time::timeout(TPM_WAIT, self.tpm.lock())
             .await
             .map_err(|_| AttestError::Busy)?;
-        let qualifying = check::qualifying_data(&req.nonce, &self.public_hex);
+        let qualifying = check::qualifying_data(req.nonce(), &self.public_hex);
         let opts = self.opts.clone();
         tokio::task::spawn_blocking(move || attest_blocking(&opts, &credential, &qualifying))
             .await
             .map_err(|e| AttestError::Tpm(e.to_string()))?
-    }
-
-    /// `POST /passport/settings`: take new settings signed by the owner and
-    /// write them; the machine reboots to measure them.
-    pub(crate) fn claim(&self, claim: &Claim, now: i64) -> std::result::Result<Owner, ClaimError> {
-        if claim.settings.len() > MAX_SETTINGS {
-            return Err(ClaimError::Malformed("too long".into()));
-        }
-        let settings: Settings = serde_json::from_str(&claim.settings)
-            .map_err(|e| ClaimError::Malformed(e.to_string()))?;
-        if settings.version != 1 {
-            return Err(ClaimError::Malformed(format!(
-                "version {}",
-                settings.version
-            )));
-        }
-        let p = &settings.passport;
-        let (statement, owner) = passport::verify(&p.statement, &p.signature, &p.key, now)
-            .map_err(ClaimError::Passport)?;
-        if statement.edge_key != self.public_hex {
-            return Err(ClaimError::OtherEdgeKey(self.public_hex.clone()));
-        }
-        if settings.fees.losos_bps != check::LOSOS_BPS
-            || settings.fees.owner_bps != check::OWNER_BPS
-        {
-            return Err(ClaimError::Fees);
-        }
-        settings.edge.validate().map_err(ClaimError::Edge)?;
-        // The current owner signs a change; on a gateway with no owner yet,
-        // the new passport's own key does.
-        let signer = match std::fs::read_to_string(&self.opts.settings_file) {
-            Ok(current) => serde_json::from_str::<Settings>(&current)
-                .map_or_else(|_| p.key.clone(), |s| s.passport.key),
-            Err(_) => p.key.clone(),
-        };
-        let (signer_key, _) =
-            passport::check_owner_key(&signer, now).map_err(ClaimError::Passport)?;
-        if !passport::signed_by(&signer_key, &claim.signature, claim.settings.as_bytes()) {
-            return Err(ClaimError::NotTheOwner);
-        }
-        write_settings(Path::new(&self.opts.settings_file), &claim.settings)
-            .map_err(ClaimError::Write)?;
-        tracing::info!(
-            target: Action::Passport.target(),
-            "settings for {} accepted from {} ({}); rebooting to measure them",
-            statement.url, owner.user_id, owner.fingerprint
-        );
-        Ok(owner)
     }
 }
 
@@ -448,7 +406,7 @@ fn attest_in(
             .chunks(32)
             .map(|c| <[u8; 32]>::try_from(c).unwrap_or([0; 32]))
             .collect();
-        if parsed.pcr_digest != tpm::pcr_digest(&quoted) {
+        if *parsed.pcr_digest() != tpm::pcr_digest(&quoted) {
             // A PCR moved between the quote and the read: quote again.
             continue;
         }
@@ -459,13 +417,13 @@ fn attest_in(
             .zip(&quoted)
             .map(|(i, v)| (i.to_string(), to_hex(v)))
             .collect();
-        return Ok(AttestAnswer {
-            secret: to_hex(&secret),
-            attest: to_hex(&attest),
-            signature: to_hex(&sig),
-            pcrs,
-            event_log: base64::engine::general_purpose::STANDARD.encode(event_log),
-        });
+        return Ok(AttestAnswer::build()
+            .secret(to_hex(&secret))
+            .attest(to_hex(&attest))
+            .signature(to_hex(&sig))
+            .pcrs(pcrs)
+            .event_log(base64::engine::general_purpose::STANDARD.encode(event_log))
+            .done());
     }
     Err(AttestError::Tpm(
         "the PCRs kept changing while being quoted".into(),
@@ -493,12 +451,12 @@ pub mod cli {
         payouts: &[(String, String)],
         days: i64,
     ) -> Result<String> {
-        let statement = passport::Statement {
-            url: url.trim().trim_end_matches('/').to_string(),
-            edge_key: edge_key.trim().to_string(),
-            owner_payouts: payouts.iter().cloned().collect::<BTreeMap<_, _>>(),
-            not_after: now_secs() + days * 86_400,
-        };
+        let statement = passport::Statement::build()
+            .url(url.trim().trim_end_matches('/').to_string())
+            .edge_key(edge_key.trim().to_string())
+            .owner_payouts(payouts.iter().cloned().collect::<BTreeMap<_, _>>())
+            .not_after(now_secs() + days * 86_400)
+            .done();
         let text = statement.render();
         passport::Statement::parse(&text).map_err(|e| miette!("{e}"))?;
         Ok(text)
@@ -514,21 +472,25 @@ pub mod cli {
     ) -> Result<String> {
         let (parsed, _) =
             passport::verify(statement, signature, key, now_secs()).map_err(|e| miette!("{e}"))?;
-        let settings = Settings {
-            version: 1,
-            passport: check::PassportFields {
-                statement: statement.to_string(),
-                signature: signature.to_string(),
-                key: key.to_string(),
-            },
-            fees: check::Fees {
-                losos_bps: check::LOSOS_BPS,
-                owner_bps: check::OWNER_BPS,
-                losos: losos.clone(),
-            },
-            edge: check::EdgeSettings::default(),
-        };
-        check::check_fees(&settings.fees, &parsed.owner_payouts, losos)
+        let settings = Settings::build()
+            .version(1)
+            .passport(
+                check::PassportFields::build()
+                    .statement(statement.to_string())
+                    .signature(signature.to_string())
+                    .key(key.to_string())
+                    .done(),
+            )
+            .fees(
+                check::Fees::build()
+                    .losos_bps(check::LOSOS_BPS)
+                    .owner_bps(check::OWNER_BPS)
+                    .losos(losos.clone())
+                    .done(),
+            )
+            .edge(check::EdgeSettings::default())
+            .done();
+        check::check_fees(settings.fees(), parsed.owner_payouts(), losos)
             .map_err(|e| miette!("{e}"))?;
         serde_json::to_string_pretty(&settings).into_diagnostic()
     }
@@ -546,11 +508,11 @@ pub mod cli {
             hashes.push(to_hex(&pe::authenticode_sha256(app).map_err(err)?));
         }
         hashes.dedup();
-        Ok(check::Image {
-            name: name.to_string(),
-            pcr11: to_hex(&uki::pcr11(uki_bytes).map_err(err)?),
-            apps: hashes,
-        })
+        Ok(check::Image::build()
+            .name(name.to_string())
+            .pcr11(to_hex(&uki::pcr11(uki_bytes).map_err(err)?))
+            .apps(hashes)
+            .done())
     }
 
     /// This machine's image entry as it booted: PCR 11 from its TPM (the
@@ -589,11 +551,11 @@ pub mod cli {
         }
         let mut hashes: Vec<String> = apps.iter().map(|a| to_hex(a)).collect();
         hashes.dedup();
-        Ok(check::Image {
-            name: name.to_string(),
-            pcr11: to_hex(&pcr11),
-            apps: hashes,
-        })
+        Ok(check::Image::build()
+            .name(name.to_string())
+            .pcr11(to_hex(&pcr11))
+            .apps(hashes)
+            .done())
     }
 
     fn read(path: &str) -> Result<String> {
@@ -649,10 +611,10 @@ pub mod cli {
             &nonce,
             &challenge,
             &answer,
-            &hello.tpm.ak_public,
+            hello.tpm().ak_public(),
             anchors,
         )
-        .map(|v| (intro.owner.clone(), v)))
+        .map(|v| (intro.owner().clone(), v)))
     }
 
     /// The `passport` subcommand.
@@ -726,7 +688,9 @@ pub mod cli {
                     Ok((owner, verdict)) => {
                         println!(
                             "trusted: {} ({}), image {}",
-                            owner.user_id, owner.fingerprint, verdict.image
+                            owner.user_id(),
+                            owner.fingerprint(),
+                            verdict.image()
                         );
                     }
                     Err(r) => {

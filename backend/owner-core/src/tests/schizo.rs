@@ -43,8 +43,8 @@ fn off_by_default_and_nothing_to_hand_out() {
     let mut doc = Document::default();
     assert!(!doc.is_on());
     let told = check_in(&mut doc, "a", 2);
-    assert!(!told.on && !told.full);
-    assert_eq!((told.duress, told.wipe), (None, None));
+    assert!(!told.on() && !told.full());
+    assert_eq!((told.duress(), told.wipe()), (&None, &None));
 }
 
 #[test]
@@ -52,16 +52,16 @@ fn every_computer_hears_of_it_and_off_takes_the_code_back() {
     let mut doc = armed(5);
     for id in ["a", "b"] {
         let told = check_in(&mut doc, id, 6);
-        assert!(told.on && told.full);
-        assert_eq!(told.duress, Some(hash("482916")));
+        assert!(told.on() && told.full());
+        assert_eq!(*told.duress(), Some(hash("482916")));
     }
     doc.set(true, false, None, 7);
     let told = check_in(&mut doc, "a", 8);
-    assert!(told.on && !told.full && told.duress.is_none());
+    assert!(told.on() && !told.full() && told.duress().is_none());
     doc.set(false, true, None, 9);
     let told = check_in(&mut doc, "a", 10);
     assert!(
-        !told.on && !told.full && told.duress.is_none(),
+        !told.on() && !told.full() && told.duress().is_none(),
         "off is off, code or not"
     );
 }
@@ -71,7 +71,7 @@ fn a_wrong_code_does_nothing() {
     let mut doc = armed(5);
     check_in(&mut doc, "a", 5);
     assert_eq!(report(&mut doc, "a", "000000", 6), Reported::Wrong);
-    assert_eq!(check_in(&mut doc, "a", 7).wipe, None);
+    assert_eq!(*check_in(&mut doc, "a", 7).wipe(), None);
 }
 
 #[test]
@@ -90,21 +90,21 @@ fn the_order_waits_for_every_other_computer_until_it_confirms() {
     assert_eq!(report(&mut doc, "a", "482916", 6), Reported::Wipe);
     assert_eq!(report(&mut doc, "b", "482916", 6), Reported::Already);
     // a typed it and b reported it too: both are wiping already.
-    assert_eq!(check_in(&mut doc, "a", 7).wipe, None);
-    assert_eq!(check_in(&mut doc, "b", 7).wipe, None);
+    assert_eq!(*check_in(&mut doc, "a", 7).wipe(), None);
+    assert_eq!(*check_in(&mut doc, "b", 7).wipe(), None);
     // c was off. Days later it checks in and hears of it.
     let order = check_in(&mut doc, "c", 900_000)
-        .wipe
+        .into_wipe()
         .expect("the order waited");
     assert_eq!(order, "wipe_0a1b");
     assert_eq!(doc.waiting(), vec!["c".to_string()]);
     assert!(!doc.ack("c", "wipe_other", 900_001), "only this order");
     assert!(!doc.ack("nobody", &order, 900_001), "only a known computer");
     assert!(doc.ack("c", &order, 900_001));
-    assert_eq!(check_in(&mut doc, "c", 900_002).wipe, None);
+    assert_eq!(*check_in(&mut doc, "c", 900_002).wipe(), None);
     assert_eq!(doc.waiting(), Vec::<String>::new());
     // d joined later and never confirmed: it hears of it too.
-    assert!(check_in(&mut doc, "d", 900_003).wipe.is_some());
+    assert!(check_in(&mut doc, "d", 900_003).wipe().is_some());
 }
 
 #[test]
@@ -113,13 +113,13 @@ fn onion_addresses_go_round_while_it_is_on() {
     let onion_a = format!("{}.onion", "a".repeat(56));
     let onion_box = format!("{}.onion", "b".repeat(56));
     let told = doc.policy("a", "a", Some(&onion_a), Some(&onion_box), 2);
-    assert_eq!(told.peers, []);
+    assert_eq!(*told.peers(), []);
     doc.set(true, false, None, 3);
     let told = doc.policy("b", "b", Some("not an onion"), Some(&onion_box), 4);
     let peers: Vec<_> = told
-        .peers
+        .peers()
         .iter()
-        .map(|peer| (peer.id.as_str(), peer.onion.as_str()))
+        .map(|peer| (peer.id().as_str(), peer.onion().as_str()))
         .collect();
     assert_eq!(
         peers,
@@ -127,7 +127,7 @@ fn onion_addresses_go_round_while_it_is_on() {
     );
     let told = check_in(&mut doc, "a", 5);
     assert!(
-        told.peers.is_empty(),
+        told.peers().is_empty(),
         "b gave no address, and the box none this time"
     );
 }

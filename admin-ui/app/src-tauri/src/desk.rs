@@ -29,35 +29,43 @@ pub(crate) enum Stage {
     Failed,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, losos_fields::Fields)]
+#[fields(copy(part), build)]
 pub(crate) struct Step {
-    pub(crate) part: Part,
-    pub(crate) stage: Stage,
+    part: Part,
+    stage: Stage,
     /// What went wrong, or where it is now.
-    pub(crate) detail: Option<String>,
+    detail: Option<String>,
 }
 
 /// An AI tool found on this computer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(id), build)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Tool {
-    pub(crate) id: String,
-    pub(crate) name: String,
-    pub(crate) installed: bool,
+    id: String,
+    name: String,
+    installed: bool,
 }
 
 /// The desk as the native page sees it.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, losos_fields::Fields)]
+#[fields(
+    get(tools),
+    set(name, running, problem),
+    edit(steps, tools),
+    take(tools)
+)]
 pub(crate) struct View {
     /// The box, once one was opened.
-    pub(crate) url: Option<String>,
+    url: Option<String>,
     /// Who `losos` is signed in as there.
-    pub(crate) name: Option<String>,
-    pub(crate) running: bool,
-    pub(crate) steps: Vec<Step>,
-    pub(crate) tools: Vec<Tool>,
+    name: Option<String>,
+    running: bool,
+    steps: Vec<Step>,
+    tools: Vec<Tool>,
     /// Why the last sign-in ended without one.
-    pub(crate) problem: Option<Failure>,
+    problem: Option<Failure>,
 }
 
 #[derive(Default)]
@@ -84,7 +92,7 @@ impl Desk {
             stop.stop();
         }
         held.visit += 1;
-        let (url, pin) = place.map_or((None, None), |at| (Some(at.url), at.pin));
+        let (url, pin) = place.map_or((None, None), |at| (Some(at.url().clone()), at.into_pin()));
         held.pin = pin;
         held.view = View {
             url,
@@ -98,7 +106,7 @@ impl Desk {
         let held = self.held();
         let url = held.view.url.clone()?;
         let pin = held.pin.clone();
-        Some((Place { url, pin }, held.visit))
+        Some((Place::new(url, pin), held.visit))
     }
 
     pub(crate) fn view(&self) -> View {

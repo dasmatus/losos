@@ -64,10 +64,10 @@ impl Jobs {
     /// The jobs side of this edge, when its operator set it up.
     pub(super) async fn of(st: &AppState) -> Result<Self, MarketError> {
         let off = MarketError::Unconfigured;
-        let (Some(socket), Some(file)) = (&st.opts.engine_socket, &st.opts.jobs_file) else {
+        let (Some(socket), Some(file)) = (st.opts.engine_socket(), st.opts.jobs_file()) else {
             return Err(off);
         };
-        let state_file = st.opts.market.as_ref().map(|market| &market.state_file);
+        let state_file = st.opts.market().as_ref().map(|market| market.state_file());
         let bytes = tokio::fs::read(file).await?;
         Ok(Self {
             runner: Runner::on(Socket::at(socket).map_err(|why| Runner::<Socket>::down(&why))?),
@@ -113,7 +113,7 @@ impl Jobs {
             .ok_or(MarketError::Unavailable("this edge has no random numbers"))?;
         let job = market.take_job(buyer, id, req.ask, free, sharing).await?;
         if let Err(why) = self.runner.start(&job).await {
-            market.drop_job(&job.record.id).await?;
+            market.drop_job(job.record().id()).await?;
             return Err(why);
         }
         Ok(job)
@@ -127,7 +127,7 @@ impl Jobs {
         let rules = Self::of(&st).await.map_err(ApiError::Market)?.rules;
         let jobs = market.jobs_of(&auth.appliance_id).await;
         let jobs = jobs.iter().map(|job| JobView::of(job, None)).collect();
-        Ok(Json(JobsView { rules, jobs }))
+        Ok(Json(JobsView::new(rules, jobs)))
     }
 
     /// One of the caller's jobs; another tenant's reads as not there.
@@ -136,7 +136,7 @@ impl Jobs {
             .jobs_of(&req.auth.appliance_id)
             .await
             .into_iter()
-            .find(|job| job.record.id == req.job)
+            .find(|job| *job.record().id() == req.job)
             .ok_or(ApiError::Market(MarketError::NotFound))
     }
 
@@ -149,14 +149,14 @@ impl Jobs {
         let market = market_tenant(&st, &req.auth).await?;
         let job = Self::mine(&market, &req).await?;
         let jobs = Self::of(&st).await.map_err(ApiError::Market)?;
-        let text = if job.record.outcome.is_some() {
-            jobs.shelf.read(&job.record.id).await
+        let text = if job.record().outcome().is_some() {
+            jobs.shelf.read(job.record().id()).await
         } else {
             jobs.runner
-                .logs(&job.record.id)
+                .logs(job.record().id())
                 .await
                 .map_err(ApiError::Market)?
-                .text
+                .into_text()
         };
         Ok(Json(JobView::of(&job, Some(text))))
     }

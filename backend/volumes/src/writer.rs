@@ -18,13 +18,15 @@ use crate::link::Link;
 use crate::record::Record;
 
 /// A mounted volume.
+#[derive(losos_fields::Fields)]
+#[fields(get(inner, steps, claim, ports), build)]
 pub struct Writer<Port> {
-    pub(crate) inner: RwLock<Quorum<Port>>,
+    inner: RwLock<Quorum<Port>>,
     /// Each copy's box and whether it is in step, to look at any time.
-    pub(crate) steps: Vec<(String, Step)>,
+    steps: Vec<(String, Step)>,
     /// What keeping the lease needs, with no wait for `inner`.
-    pub(crate) claim: Claim,
-    pub(crate) ports: Vec<Arc<Port>>,
+    claim: Claim,
+    ports: Vec<Arc<Port>>,
     /// Set once the volume is lost to another writer or given up.
     over: Arc<AtomicBool>,
 }
@@ -36,14 +38,14 @@ impl<Port: Link> Writer<Port> {
     /// Another box has it mounted, or no majority is in reach.
     pub async fn open(record: Record, me: &str, ports: Vec<Arc<Port>>) -> anyhow::Result<Self> {
         let inner = Quorum::open(record, me, ports).await?;
-        let ports = inner.slots.iter().map(|slot| slot.port.clone());
-        let steps = inner.slots.iter();
-        let steps = steps.map(|slot| (slot.port.box_name().to_string(), slot.in_step.clone()));
+        let ports = inner.slots().iter().map(|slot| slot.port().clone());
+        let steps = inner.slots().iter();
+        let steps = steps.map(|slot| (slot.port().box_name().to_string(), slot.in_step().clone()));
         Ok(Self {
             steps: steps.collect(),
-            claim: inner.claim.clone(),
+            claim: inner.claim().clone(),
             ports: ports.collect(),
-            over: inner.over.clone(),
+            over: inner.over().clone(),
             inner: RwLock::new(inner),
         })
     }
@@ -84,10 +86,10 @@ impl<Port: Link> Writer<Port> {
     /// out of step from then on; `None` when none did.
     async fn try_read(&self, places: &[u64]) -> Option<Vec<Vec<u8>>> {
         let found = self.inner.read().await.look_up(places).await;
-        if !found.silent.is_empty() {
-            self.inner.write().await.set_out(&found.silent);
+        if !found.silent().is_empty() {
+            self.inner.write().await.set_out(found.silent());
         }
-        found.blocks
+        found.into_blocks()
     }
 
     /// Take whole blocks in; they reach the copies at the next flush, or

@@ -11,6 +11,7 @@
 //! Folders and files whose name starts with a dot (`.obsidian`, `.trash`)
 //! are not part of the vault, as in Obsidian.
 
+mod found;
 pub mod kb;
 pub mod scan;
 
@@ -21,8 +22,9 @@ use crate::cloud::util::decode_path;
 use crate::cloud::Cloud;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+pub use found::Found;
+use losos_cloud_core::notes::NoteKind;
 pub use losos_cloud_core::notes::{Attachment, Hit, Note, Vault};
-use losos_cloud_core::notes::{NoteKind, Search};
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -39,14 +41,15 @@ impl Cache {
             .read
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .get(&e.id)
+            .get(&e.id())
         {
-            if *etag == e.etag {
+            if *etag == *e.etag() {
                 return s.clone();
             }
         }
-        let s = if NoteKind::is_read(e.size) {
-            let text = std::fs::read(cloud.store.disk_path(&e.owner, &e.path)).unwrap_or_default();
+        let s = if NoteKind::is_read(e.size()) {
+            let text =
+                std::fs::read(cloud.store.disk_path(e.owner(), e.path())).unwrap_or_default();
             kind.scan(&String::from_utf8_lossy(&text), decode_path)
         } else {
             scan::Scanned::default()
@@ -57,7 +60,7 @@ impl Cache {
         if read.len() > 20_000 {
             read.clear();
         }
-        read.insert(e.id, (e.etag.clone(), s.clone()));
+        read.insert(e.id(), (e.etag().clone(), s.clone()));
         s
     }
 }
@@ -70,58 +73,41 @@ pub(crate) fn vault(
     root: &str,
 ) -> Result<Vault, StoreError> {
     let folder = cloud.store.stat(owner, root)?;
-    if !folder.dir {
+    if !folder.dir() {
         return Err(StoreError::Conflict);
     }
-    let mut found = Vault::at(root, &folder.name, folder.id);
+    let mut found = Vault::at(root, folder.name(), folder.id());
     for e in cloud.store.walk(owner, root)? {
-        let Some(path) = found.relative(&e.path) else {
+        let Some(path) = found.relative(e.path()) else {
             continue;
         };
-        if e.dir {
-            found.folders.push(path);
-        } else if let Some(kind) = NoteKind::of(&e.name) {
+        if e.dir() {
+            found.folders_mut().push(path);
+        } else if let Some(kind) = NoteKind::of(e.name()) {
             let scanned = cache.scanned(cloud, kind, &e);
             found.add(
                 kind,
-                Note {
-                    id: e.id,
-                    path,
-                    size: e.size,
-                    mtime: e.mtime,
-                    etag: e.etag,
-                    scanned,
-                },
+                Note::build()
+                    .id(e.id())
+                    .path(path)
+                    .size(e.size())
+                    .mtime(e.mtime())
+                    .etag(e.etag().clone())
+                    .scanned(scanned)
+                    .done(),
             );
         } else {
-            found.files.push(Attachment {
-                id: e.id,
-                path,
-                mime: e.mime,
-                size: e.size,
-            });
+            found.files_mut().push(
+                Attachment::build()
+                    .id(e.id())
+                    .path(path)
+                    .mime(e.mime().clone())
+                    .size(e.size())
+                    .done(),
+            );
         }
     }
     Ok(found)
-}
-
-/// Lines of the vault's notes that hold every word of `q`, best first: a
-/// note whose name matches, then by how many lines matched.
-pub fn search(cloud: &Cloud, vault: &Vault, owner: &str, q: &str) -> Vec<Hit> {
-    let Some(mut search) = Search::of(q) else {
-        return Vec::new();
-    };
-    for note in vault
-        .notes
-        .iter()
-        .filter(|note| NoteKind::is_read(note.size))
-    {
-        let path = cloud.store.disk_path(owner, &vault.path_of(note));
-        if let Ok(bytes) = std::fs::read(path) {
-            search.read(&note.path, &String::from_utf8_lossy(&bytes));
-        }
-    }
-    search.best()
 }
 
 fn param(req: &HttpRequest, name: &str) -> Option<String> {
@@ -143,7 +129,7 @@ pub fn api(
     segs: &[&str],
     _body: web::Payload,
 ) -> HttpResponse {
-    let login = who.login.as_str();
+    let login = who.login().as_str();
     let cache = &cloud.notes;
     match (req.method().as_str(), segs) {
         ("GET", ["vault"]) => {
@@ -163,7 +149,9 @@ pub fn api(
             };
             let q = param(req, "q").unwrap_or_default();
             match vault(cloud, cache, login, &root) {
-                Ok(v) => HttpResponse::Ok().json(json!({ "hits": search(cloud, &v, login, &q) })),
+                Ok(v) => {
+                    HttpResponse::Ok().json(json!({ "hits": Found::search(cloud, &v, login, &q) }))
+                }
                 Err(e) => store_error(&e),
             }
         }
@@ -191,13 +179,13 @@ pub(crate) fn inside(rel: &str) -> Option<String> {
 /// it holding `.obsidian`, as Obsidian finds its vault, or None.
 pub fn vault_root(cloud: &Cloud, owner: &str, path: &str) -> Option<String> {
     let mut at = match cloud.store.stat(owner, path) {
-        Ok(e) if e.dir => Some(path.to_owned()),
+        Ok(e) if e.dir() => Some(path.to_owned()),
         Ok(_) => crate::cloud::store::parent_of(path).map(str::to_owned),
         Err(_) => None,
     };
     while let Some(dir) = at {
         let marker = crate::cloud::store::join(&dir, ".obsidian");
-        if cloud.store.stat(owner, &marker).is_ok_and(|e| e.dir) {
+        if cloud.store.stat(owner, &marker).is_ok_and(|e| e.dir()) {
             return Some(dir);
         }
         at = crate::cloud::store::parent_of(&dir).map(str::to_owned);

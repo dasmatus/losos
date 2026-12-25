@@ -7,35 +7,39 @@ use super::key::ReleaseKey;
 use crate::problem::Problem;
 
 /// The parts of a GitHub release this client reads.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
+#[fields(get(tag_name), new)]
 pub struct Release {
-    pub tag_name: String,
-    pub assets: Vec<Asset>,
+    tag_name: String,
+    assets: Vec<Asset>,
 }
 
 /// One downloadable file of a release.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
+#[fields(new)]
 pub struct Asset {
-    pub name: String,
-    pub browser_download_url: String,
+    name: String,
+    browser_download_url: String,
 }
 
 /// The binary and checksum assets a release has for this machine.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get)]
 pub struct MatchedAssets {
-    pub binary_name: String,
-    pub binary_url: String,
-    pub sha256_url: String,
+    binary_name: String,
+    binary_url: String,
+    sha256_url: String,
     /// The signature over the checksum file, which names the binary.
-    pub signature_url: Option<String>,
+    signature_url: Option<String>,
 }
 
 /// The computer a release is fetched for, and the key it must be signed with.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Machine {
-    pub os: String,
-    pub arch: String,
-    pub key: Option<ReleaseKey>,
+    os: String,
+    arch: String,
+    key: Option<ReleaseKey>,
 }
 
 impl Machine {

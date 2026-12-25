@@ -33,6 +33,7 @@ mod asked;
 mod ending;
 mod leftovers;
 mod quota;
+mod spec;
 #[cfg(test)]
 mod testing;
 
@@ -84,36 +85,15 @@ pub const MAX_PAYLOAD_BYTES: usize = 256 * 1024;
 #[serde(rename_all = "camelCase")]
 pub struct JobSpec {
     /// The job's name on the run, `CI / build (x86_64)`.
-    pub name: String,
-    pub payload: serde_json::Value,
-    pub timeout_secs: u32,
+    name: String,
+    payload: serde_json::Value,
+    timeout_secs: u32,
     /// `owner/name`, for the runner's log and page.
     #[serde(default)]
-    pub repo: String,
+    repo: String,
     /// The commit, 40 hex characters.
     #[serde(default)]
-    pub commit: String,
-}
-
-impl JobSpec {
-    /// Why this job is refused, or `None`.
-    pub(crate) fn fault(&self) -> Option<&'static str> {
-        let payload = serde_json::to_vec(&self.payload).map_or(usize::MAX, |v| v.len());
-        if self.name.trim().is_empty() || self.name.len() > 200 || self.name.contains('\n') {
-            Some("a job's name is one line of at most 200 characters")
-        } else if !self.payload.is_object() || payload > MAX_PAYLOAD_BYTES {
-            Some("a job is a JSON object of at most 256 KiB")
-        } else if self.timeout_secs == 0 || self.timeout_secs > MAX_TIMEOUT_SECS {
-            Some("the timeout is between 1 second and 6 hours")
-        } else if self.repo.len() > 200
-            || !(self.commit.is_empty()
-                || (self.commit.len() == 40 && self.commit.chars().all(|c| c.is_ascii_hexdigit())))
-        {
-            Some("the commit is 40 hex characters")
-        } else {
-            None
-        }
-    }
+    commit: String,
 }
 
 /// Why a request was refused.
@@ -155,41 +135,42 @@ struct Job {
 }
 
 /// A job handed to a runner.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "camelCase")]
 pub struct Claimed {
-    pub id: String,
-    pub origin: String,
-    pub job: JobSpec,
+    id: String,
+    origin: String,
+    job: JobSpec,
     /// The gzipped tar of the commit.
     #[serde(skip)]
-    pub archive: Vec<u8>,
+    archive: Vec<u8>,
 }
 
 /// One job as the box that sent it sees it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JobView {
-    pub id: String,
+    id: String,
     /// `lost` for a job this edge does not know (any more).
-    pub state: State,
+    state: State,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub runner: Option<String>,
+    runner: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub exit_code: Option<i32>,
+    exit_code: Option<i32>,
     /// When the edge took the job, Unix seconds; 0 for a lost one.
-    pub created_at: u64,
+    created_at: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub started_at: Option<u64>,
+    started_at: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub finished_at: Option<u64>,
+    finished_at: Option<u64>,
     /// The job's outputs (`jobs.<id>.outputs`), once it is over.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub outputs: Option<serde_json::Map<String, serde_json::Value>>,
+    outputs: Option<serde_json::Map<String, serde_json::Value>>,
     /// The log from the offset asked for.
-    pub log: String,
+    log: String,
     /// Where the log ends now: the offset to ask from next time.
-    pub log_len: usize,
+    log_len: usize,
 }
 
 /// What a runner reports about a job it took.
@@ -198,22 +179,24 @@ pub struct JobView {
 pub struct Report {
     /// More of the log.
     #[serde(default)]
-    pub log: String,
+    log: String,
     /// The end, once the job is over: success, failure, error or
     /// cancelled.
     #[serde(default)]
-    pub state: Option<State>,
+    state: Option<State>,
     #[serde(default)]
-    pub exit_code: Option<i32>,
+    exit_code: Option<i32>,
     /// The job's outputs, with the end.
     #[serde(default)]
-    pub outputs: Option<serde_json::Map<String, serde_json::Value>>,
+    outputs: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 /// The largest set of outputs one job may hand on, serialised.
 pub const MAX_OUTPUTS_BYTES: usize = 64 * 1024;
 
 /// The queue.
+#[derive(losos_fields::Fields)]
+#[fields(get(inflight))]
 pub struct Ci {
     dir: PathBuf,
     jobs: Mutex<HashMap<String, Job>>,
@@ -225,7 +208,7 @@ pub struct Ci {
     admission: Mutex<()>,
     counter: std::sync::atomic::AtomicU64,
     /// [`MAX_INFLIGHT`].
-    pub inflight: Semaphore,
+    inflight: Semaphore,
 }
 
 fn unix_now() -> u64 {

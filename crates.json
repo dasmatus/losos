@@ -118,6 +118,12 @@
       "why": "The box's API as MCP tools: the catalogue, each tool's input schema and the grants. no_std + alloc; lososd keeps the grants file."
     },
     {
+      "path": "backend/mcp-core",
+      "fmt": true,
+      "test": true,
+      "why": "What losos-mcp answers: its tools, JSON-RPC, the GraphQL requests a call makes and the checked envelope. no_std + alloc; the binary brings stdin, curl, the token, the schema and the files."
+    },
+    {
       "path": "backend/owner-core",
       "fmt": true,
       "test": true,
@@ -134,6 +140,12 @@
       "fmt": true,
       "test": true,
       "why": "The rules of LosOS Forum and the blogs, no_std: records, checks, ActivityPub documents and HTTP signatures. backend's losos-forum is the server around them."
+    },
+    {
+      "path": "backend/fields",
+      "fmt": true,
+      "test": true,
+      "why": "`#[derive(Fields)]`, the getters, setters and builders of a struct whose fields are private. Every other crate uses it."
     },
     {
       "path": "backend/graph",
@@ -272,6 +284,12 @@
       "fmt": true,
       "test": true,
       "why": "The rules behind a box's state, settings, options, disks, backups, erase, recovery code, mesh configuration and configuration repository. Pure and no_std; backend does the I/O."
+    },
+    {
+      "path": "backend/password-rules-core",
+      "fmt": true,
+      "test": true,
+      "why": "The language of the box's own password rules, on Rhai. backend holds new passwords to it, and the admin pages run it as WebAssembly (feature web)."
     },
     {
       "path": "backend/people-core",

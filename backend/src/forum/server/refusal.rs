@@ -2,10 +2,12 @@ use super::{json, Error, Forum, Person, StatusCode, Value};
 use losos_graph::Answer;
 
 /// Who sent a request, taken from it before it leaves the request's thread.
+#[derive(losos_fields::Fields)]
+#[fields(get(who), new)]
 pub(super) struct Caller {
-    pub(super) who: Option<Person>,
+    who: Option<Person>,
     /// The browser says another site sent it.
-    pub(super) cross_site: bool,
+    cross_site: bool,
 }
 
 impl Caller {
@@ -16,8 +18,8 @@ impl Caller {
         }
         let who = self.signed_in()?;
         let gate = forum.gate();
-        if !gate.open {
-            return Err(Refusal::Closed(gate.reason));
+        if !gate.open() {
+            return Err(Refusal::Closed(gate.reason().clone()));
         }
         Ok(who)
     }
@@ -69,6 +71,6 @@ impl From<Refusal> for Answer {
             }),
             Refusal::Store(error) => json!({ "error": error.to_string() }),
         };
-        Answer { status, body }
+        Answer::new(status, body)
     }
 }

@@ -27,7 +27,7 @@
 //!
 //! A restore brings the old code back with the data, so the restored box
 //! keeps the identity it had (its box UUID is derived from the code,
-//! `crate::boxid`) and its next backup lands in the same repository.
+//! `crate::box_id`) and its next backup lands in the same repository.
 //!
 //! # The fscrypt domain
 //!
@@ -89,27 +89,29 @@ pub const CREDENTIAL: &str = "backup-bucket";
 const MAX_URL: usize = 200;
 
 /// Storage this box bought on the mesh, used in place of a bucket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(order))]
 #[serde(rename_all = "camelCase")]
 pub struct BoughtStorage {
     /// The storage order, `ord_<hex>`.
-    pub order: String,
+    order: String,
     /// The edge that sold it, `https://register.<domain>`, no trailing slash.
-    pub edge: String,
+    edge: String,
 }
 
 /// Where backups go: a bucket (losos-project/common's [`Bucket`], checked
 /// there), or storage bought on the mesh. Serialised whole only into the
 /// 0600 file; the browser gets [`Target::public`].
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit(bucket))]
 #[serde(rename_all = "camelCase")]
 pub struct Target {
     /// The bucket; its fields are empty on bought storage.
     #[serde(flatten)]
-    pub bucket: Bucket,
+    bucket: Bucket,
     /// Bought storage instead of a bucket.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bought: Option<BoughtStorage>,
+    bought: Option<BoughtStorage>,
 }
 
 impl fmt::Debug for Target {
@@ -153,7 +155,7 @@ impl Target {
     ///
     /// # Errors
     /// [`Invalid`] for an order id or an edge address of the wrong shape.
-    pub fn bought(order: &str, edge: &str) -> Result<Self, Invalid> {
+    pub fn on_mesh(order: &str, edge: &str) -> Result<Self, Invalid> {
         let order = order.trim();
         if !Door::is_order(order) {
             return Err(Invalid::Said("that is not a storage order of this box"));
@@ -251,270 +253,4 @@ pub fn explain_failure(kind: Kind, code: i32, tail: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn input() -> TargetInput {
-        TargetInput {
-            endpoint: "https://s3.eu-central-1.amazonaws.com/".into(),
-            bucket: "losos-backups".into(),
-            prefix: "/kitchen-box/".into(),
-            region: "eu-central-1".into(),
-            access_key_id: "AKIAIOSFODNN7EXAMPLE".into(),
-            secret_access_key: Some("wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY".into()),
-            storage_class: StorageClass::Standard,
-        }
-    }
-
-    #[test]
-    fn bought_storage_is_a_rest_repository_with_no_secret_in_the_file() {
-        let t = Target::bought("ord_ab12", "https://register.example.org/").unwrap();
-        assert_eq!(
-            t.repository(),
-            "rest:https://register.example.org/market/storage/ord_ab12/"
-        );
-        let env = t.env_file();
-        assert_eq!(
-            env,
-            "RESTIC_REPOSITORY=rest:https://register.example.org/market/storage/ord_ab12/\nLOSOS_DOOR_ORDER=ord_ab12\n"
-        );
-        assert_eq!(Target::secret_from_env(&env), None);
-        assert_eq!(t.public()["bought"]["order"], "ord_ab12");
-        assert_eq!(t.public()["hasSecret"], false);
-        // It survives the file it is kept in.
-        let back: Target = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
-        assert_eq!(back, t);
-        for (order, edge) in [
-            ("ord_AB", "https://register.example.org"),
-            ("lst_ab", "https://register.example.org"),
-            ("ord_ab", "http://register.example.org"),
-            ("ord_ab", "https://register.example.org/x"),
-            ("ord_ab", "https://user@register.example.org"),
-        ] {
-            assert!(Target::bought(order, edge).is_err(), "{order} {edge}");
-        }
-    }
-
-    #[test]
-    fn a_closed_door_is_named() {
-        assert_eq!(
-            explain_failure(
-                Kind::Restore,
-                1,
-                "Fatal: unable to open repository: unexpected HTTP response (401): 401 Unauthorized"
-            ),
-            "the edge does not open this storage to this recovery code"
-        );
-    }
-
-    #[test]
-    fn standard_sends_no_class_and_no_thaw() {
-        let env = Target::from_input(input(), None).unwrap().env_file();
-        assert!(!env.contains("LOSOS_S3_STORAGE_CLASS"), "{env}");
-        assert!(!env.contains("LOSOS_S3_THAW"), "{env}");
-    }
-
-    #[test]
-    fn a_glacier_class_reaches_restic_and_the_browser() {
-        for (class, name, thaw) in [
-            (StorageClass::GlacierInstant, "GLACIER_IR", false),
-            (StorageClass::Glacier, "GLACIER", true),
-            (StorageClass::DeepArchive, "DEEP_ARCHIVE", true),
-        ] {
-            let t = Target::from_input(
-                TargetInput {
-                    storage_class: class,
-                    ..input()
-                },
-                None,
-            )
-            .unwrap();
-            let env = t.env_file();
-            assert!(
-                env.contains(&format!("LOSOS_S3_STORAGE_CLASS={name}\n")),
-                "{env}"
-            );
-            assert_eq!(env.contains("LOSOS_S3_THAW=1\n"), thaw, "{env}");
-            assert_eq!(
-                t.public()["storageClass"],
-                serde_json::to_value(class).unwrap()
-            );
-        }
-    }
-
-    #[test]
-    fn glacier_only_on_aws() {
-        for ok in [
-            "https://s3.amazonaws.com",
-            "https://s3.eu-central-1.amazonaws.com",
-            "https://s3.dualstack.us-east-1.amazonaws.com",
-        ] {
-            let t = TargetInput {
-                endpoint: ok.into(),
-                storage_class: StorageClass::DeepArchive,
-                ..input()
-            };
-            assert!(Target::from_input(t, None).is_ok(), "{ok}");
-        }
-        for bad in [
-            "https://minio.example.org:9000",
-            "http://192.168.1.20:9000",
-            "https://s3.amazonaws.com.attacker.example",
-            "https://fakes3.example.org",
-        ] {
-            let t = TargetInput {
-                endpoint: bad.into(),
-                storage_class: StorageClass::Glacier,
-                ..input()
-            };
-            assert!(Target::from_input(t, None).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn a_target_saved_before_the_choice_reads_as_standard() {
-        let old = r#"{"endpoint":"https://s3.example.org","bucket":"b-1","accessKeyId":"AKID","secretAccessKey":"s"}"#;
-        let t: Target = serde_json::from_str(old).unwrap();
-        assert_eq!(t.bucket.storage_class, StorageClass::Standard);
-        let input: TargetInput = serde_json::from_str(
-            r#"{"endpoint":"https://s3.amazonaws.com","bucket":"b-1","accessKeyId":"AKID","storageClass":"deepArchive"}"#,
-        )
-        .unwrap();
-        assert_eq!(input.storage_class, StorageClass::DeepArchive);
-    }
-
-    #[test]
-    fn a_target_is_trimmed_and_named_for_restic() {
-        let t = Target::from_input(input(), None).unwrap();
-        assert_eq!(t.bucket.endpoint, "https://s3.eu-central-1.amazonaws.com");
-        assert_eq!(t.bucket.prefix, "kitchen-box");
-        assert_eq!(
-            t.repository(),
-            "s3:https://s3.eu-central-1.amazonaws.com/losos-backups/kitchen-box"
-        );
-        let env = t.env_file();
-        assert!(env.contains("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n"));
-        assert!(env.contains("AWS_DEFAULT_REGION=eu-central-1\n"));
-    }
-
-    #[test]
-    fn the_secret_never_reaches_the_browser_or_a_log() {
-        let t = Target::from_input(input(), None).unwrap();
-        let public = t.public().to_string();
-        assert!(!public.contains("EXAMPLEKEY"));
-        assert_eq!(t.public()["hasSecret"], true);
-        assert!(!format!("{t:?}").contains("EXAMPLEKEY"));
-    }
-
-    #[test]
-    fn leaving_the_secret_out_keeps_the_stored_one() {
-        let stored = Target::from_input(input(), None).unwrap();
-        let again = Target::from_input(
-            TargetInput {
-                secret_access_key: None,
-                bucket: "other-bucket".into(),
-                ..input()
-            },
-            Some(&stored),
-        )
-        .unwrap();
-        assert_eq!(
-            again.bucket.secret_access_key,
-            stored.bucket.secret_access_key
-        );
-        assert_eq!(again.bucket.bucket, "other-bucket");
-        // With nothing stored, it is required.
-        assert!(Target::from_input(
-            TargetInput {
-                secret_access_key: None,
-                ..input()
-            },
-            None
-        )
-        .is_err());
-    }
-
-    #[test]
-    fn plain_http_only_inside_the_owners_network() {
-        for ok in [
-            "http://192.168.1.20:9000",
-            "http://10.0.0.5",
-            "http://nas.local:9000",
-            "http://[fd00::1]:9000",
-            "https://minio.example.org:9000",
-        ] {
-            let t = TargetInput {
-                endpoint: ok.into(),
-                ..input()
-            };
-            assert!(Target::from_input(t, None).is_ok(), "{ok}");
-        }
-        for bad in [
-            "http://s3.amazonaws.com",
-            "http://8.8.8.8",
-            "ftp://nas.local",
-            "https://user@host",
-            "https://host/path",
-            "https://",
-            "s3.amazonaws.com",
-        ] {
-            let t = TargetInput {
-                endpoint: bad.into(),
-                ..input()
-            };
-            assert!(Target::from_input(t, None).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn nothing_that_could_break_the_environment_file_gets_in() {
-        for bad in ["a b", "a\"b", "a\\b", "a$b", "a\nb", ""] {
-            let t = TargetInput {
-                access_key_id: bad.into(),
-                ..input()
-            };
-            assert!(Target::from_input(t, None).is_err(), "{bad:?}");
-        }
-        for bad in ["Upper", "ab", "a_b", "-ab"] {
-            let t = TargetInput {
-                bucket: bad.into(),
-                ..input()
-            };
-            assert!(Target::from_input(t, None).is_err(), "{bad:?}");
-        }
-        for bad in ["../up", "a/./b", "a//b", "a b"] {
-            let t = TargetInput {
-                prefix: bad.into(),
-                ..input()
-            };
-            assert!(Target::from_input(t, None).is_err(), "{bad:?}");
-        }
-    }
-
-    #[test]
-    fn a_report_needs_a_snapshot_id() {
-        let r =
-            Report::parse(r#"{"time":1700000000,"snapshot":"4f2a9c1e","files":12,"bytes":3400}"#)
-                .unwrap();
-        assert_eq!(r.snapshot, "4f2a9c1e");
-        assert!(Report::parse(r#"{"time":1,"snapshot":""}"#).is_none());
-        assert!(Report::parse(r#"{"time":1,"snapshot":"../x"}"#).is_none());
-        assert!(Report::parse("not json").is_none());
-    }
-
-    #[test]
-    fn restics_refusals_are_said_plainly() {
-        assert_eq!(
-            explain_failure(Kind::Restore, 1, "Fatal: wrong password or no key found"),
-            "the recovery code does not open this backup"
-        );
-        assert_eq!(
-            explain_failure(Kind::Backup, 1, "Fatal: unable to open config file: Stat: The Access Key Id you provided does not exist in our records. (InvalidAccessKeyId)"),
-            "the bucket refused the keys"
-        );
-        assert_eq!(
-            explain_failure(Kind::Backup, 2, ""),
-            "backup failed (exit 2)"
-        );
-    }
-}
+mod tests;

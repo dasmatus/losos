@@ -23,16 +23,17 @@ pub enum TlsSeen {
 }
 
 /// `publicTls` in `GET /api/edge`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicTls {
     /// The names this box ends TLS for itself. `None`: the edge still ends
     /// it for every name (no certificate yet, or passthrough is off).
-    pub own: Option<Vec<String>>,
+    own: Option<Vec<String>>,
     /// When the last look from outside ran (RFC 3339), if one has.
-    pub checked_at: Option<String>,
+    checked_at: Option<String>,
     /// What it found, by name.
-    pub seen: BTreeMap<String, TlsSeen>,
+    seen: BTreeMap<String, TlsSeen>,
 }
 
 impl PublicTls {

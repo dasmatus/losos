@@ -34,19 +34,21 @@ pub enum Handshake {
 }
 
 /// The dialler's hello, once it checks out.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(from), parts)]
 pub struct Hello {
-    pub from: String,
-    pub key: String,
-    pub nonce: String,
+    from: String,
+    key: String,
+    nonce: String,
 }
 
 /// The answerer's welcome, whose signature is still to be checked.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Welcome {
-    pub key: String,
-    pub nonce: String,
-    pub signature: String,
+    key: String,
+    nonce: String,
+    signature: String,
 }
 
 impl Handshake {
@@ -87,16 +89,10 @@ impl Handshake {
             return Err(Refusal::protocol());
         };
         if to != me {
-            return Err(Refusal {
-                reason: "wrong-box",
-                error: MeshError::WrongBox,
-            });
+            return Err(Refusal::new("wrong-box", MeshError::WrongBox));
         }
         if !Address::valid_box_name(&from) || from == me {
-            return Err(Refusal {
-                reason: "bad-name",
-                error: MeshError::Protocol,
-            });
+            return Err(Refusal::new("bad-name", MeshError::Protocol));
         }
         Ok(Hello { from, key, nonce })
     }

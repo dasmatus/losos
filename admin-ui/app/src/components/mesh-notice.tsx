@@ -4,7 +4,7 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { getEdge, getSettings, hasToken, subscribeAuth, type SettingsResponse } from "@/lib/api";
+import { getEdge, getSettings, hasToken, subscribeAuth, type SettingsResponse, useMe } from "@/lib/api";
 import { paneHref } from "@/lib/routes";
 import { paneOpen, type SettingsPaneId } from "@/screens/settings/panes";
 import { useT } from "@/lib/i18n-react";
@@ -113,6 +113,7 @@ function useMeshReading(): MeshReading {
 
 export function MeshNotice() {
   const t = useT();
+  useMe(); // what the person may use decides what is drawn
   const { pathname } = useLocation();
   const reading = useMeshReading();
   const [dismissed, setDismissed] = React.useState(readDismissed);

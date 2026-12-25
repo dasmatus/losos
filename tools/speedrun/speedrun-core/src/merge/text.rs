@@ -46,7 +46,7 @@ impl TextMerge for [u8] {
         // (edit, from ours), in base order.
         let mut all: Vec<(Edit<&[u8]>, bool)> = o_edits.into_iter().map(|e| (e, true)).collect();
         all.extend(t_edits.into_iter().map(|e| (e, false)));
-        all.sort_by_key(|(e, _)| (e.start, e.end));
+        all.sort_by_key(|(e, _)| (e.start(), e.end()));
 
         let mut out: Vec<u8> = Vec::new();
         let mut idx = 0usize;
@@ -58,8 +58,8 @@ impl TextMerge for [u8] {
                 j += 1;
             }
             let cluster = &all[i..j];
-            let start = cluster.iter().map(|(e, _)| e.start).min().unwrap_or(idx);
-            let end = cluster.iter().map(|(e, _)| e.end).max().unwrap_or(idx);
+            let start = cluster.iter().map(|(e, _)| e.start()).min().unwrap_or(idx);
+            let end = cluster.iter().map(|(e, _)| e.end()).max().unwrap_or(idx);
             for line in &bl[idx..start] {
                 out.extend_from_slice(line);
             }
@@ -69,13 +69,13 @@ impl TextMerge for [u8] {
                     let mut text = Vec::new();
                     let mut at = start;
                     for (e, _) in cluster.iter().filter(|(_, o)| *o == want) {
-                        for line in &bl[at..e.start] {
+                        for line in &bl[at..e.start()] {
                             text.extend_from_slice(line);
                         }
-                        for line in &e.repl {
+                        for line in e.repl() {
                             text.extend_from_slice(line);
                         }
-                        at = e.end;
+                        at = e.end();
                     }
                     for line in &bl[at..end] {
                         text.extend_from_slice(line);
@@ -96,7 +96,7 @@ impl TextMerge for [u8] {
                 out.push(b'\n');
             } else {
                 for (e, _) in cluster {
-                    for line in &e.repl {
+                    for line in e.repl() {
                         out.extend_from_slice(line);
                     }
                 }

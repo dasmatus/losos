@@ -18,6 +18,7 @@
 //! routes it had, so every map is skipped when empty and no routes at all is
 //! the document `{}`, which Traefik takes as "drop every box".
 
+pub use hidden::Hidden;
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::{Ipv4Addr, SocketAddr};
 
@@ -26,20 +27,28 @@ use serde::{Deserialize, Serialize};
 use crate::action::Action;
 use crate::tunnel::{ClientFile, ClientService, ServerFile, ServerService};
 
+mod hidden;
 mod machines;
 
 /// A live tenant, from the registry's point of view, reduced to what the
 /// config needs. `last_seen` is deliberately absent here — it is a runtime
 /// concern of `registry`, not of config generation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(id, hostname, tunnel_port, token, tls, serve_port, rented),
+    set(llm_port, tls, serve_port),
+    edit(rented),
+    take(id),
+    build
+)]
 pub struct TenantView {
-    pub id: String,
-    pub hostname: String,
-    pub tunnel_port: u16,
+    id: String,
+    hostname: String,
+    tunnel_port: u16,
     /// The per-appliance tunnel service token. Populated by the reconciler
     /// (not the registry) by reading the tenant's token file, so the on-disk
     /// token file stays the single source of truth and tokens auto-rotate.
-    pub token: String,
+    token: String,
     /// The edge port of the box's second tunnel service, `<id>:llm`, when the
     /// box lends memory to AI models (`crate::inference`). No tenant's own
     /// service can take that name: `modules/edge.nix` refuses a tenant id
@@ -47,28 +56,29 @@ pub struct TenantView {
     /// DNS label, and neither label may hold one. The service
     /// forwards to the box's llama.cpp RPC server; only the model head on this
     /// edge connects to it. Populated by the reconciler like `token`.
-    pub llm_port: Option<u16>,
+    llm_port: Option<u16>,
     /// The names this box ends TLS for itself (`crate::passthrough`), or
     /// `None` for a box that leaves TLS to the edge. `Some` with a name
     /// missing means the box asked for passthrough and has no certificate
     /// for that name yet. Populated by the reconciler from the box's last
     /// heartbeat, like `llm_port`.
-    pub tls: Option<Vec<String>>,
+    tls: Option<Vec<String>>,
     /// The tunnel port its passthrough names go to while a standby serves
     /// for it (`crate::failover`); `None` is its own.
-    pub serve_port: Option<u16>,
+    serve_port: Option<u16>,
     /// The tunnel service and edge port of everything rented on this box: its
     /// machines and the storage it sold. Populated by the reconciler.
-    pub rented: Vec<(String, u16)>,
+    rented: Vec<(String, u16)>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Files {
     /// The boxes' routes for Traefik's HTTP provider. Empty with no live
     /// tenants, which [`provider_document`] renders as `{}`.
-    pub traefik: Routes,
+    traefik: Routes,
     /// The tunnel's service file. Always written: no services is a valid file.
-    pub tunnel_json: String,
+    tunnel_json: String,
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -622,28 +632,19 @@ fn tunnel_file(tenants: &[TenantView]) -> String {
     let loopback = |port| SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let mut file = ServerFile::default();
     for t in tenants {
-        file.services.insert(
+        file.services_mut().insert(
             t.id.clone(),
-            ServerService {
-                token: t.token.clone(),
-                bind: loopback(t.tunnel_port),
-            },
+            ServerService::new(t.token.clone(), loopback(t.tunnel_port)),
         );
         if let Some(port) = t.llm_port {
-            file.services.insert(
+            file.services_mut().insert(
                 format!("{}:llm", t.id),
-                ServerService {
-                    token: t.token.clone(),
-                    bind: loopback(port),
-                },
+                ServerService::new(t.token.clone(), loopback(port)),
             );
         }
         for (name, port) in &t.rented {
-            let service = ServerService {
-                token: t.token.clone(),
-                bind: loopback(*port),
-            };
-            file.services.insert(name.clone(), service);
+            let service = ServerService::new(t.token.clone(), loopback(*port));
+            file.services_mut().insert(name.clone(), service);
         }
     }
     let mut out = serde_json::to_string_pretty(&file).expect("a tunnel file serializes");
@@ -653,92 +654,35 @@ fn tunnel_file(tenants: &[TenantView]) -> String {
 
 /// One box behind this edge with Tor or I2P addresses
 /// (`crate::hidden`): its id, the edge port of its tunnel, and the names.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct HiddenRoute {
-    pub id: String,
-    pub tunnel_port: u16,
-    pub hosts: Vec<String>,
-}
-
-/// Traefik's routes for the boxes' Tor and I2P addresses, a source of the
-/// provider document of its own: per box, one router on the plain
-/// `losos-hidden` entry point and one on `losos-hidden-tls` with Traefik's
-/// default certificate, both `Host(<onion>) || Host(<b32>)`, to a service of
-/// their own at the box's tunnel port. Those entry points listen on
-/// loopback, where only Tor and I2P connect, and no other router listens
-/// there. No offline page: a visitor on Tor gets Traefik's own answer.
-#[must_use]
-pub fn hidden_routes(routes: &[HiddenRoute]) -> Routes {
-    let mut out = Routes::default();
-    for r in routes {
-        if r.hosts.is_empty() {
-            continue;
-        }
-        let mut hosts = r.hosts.clone();
-        hosts.sort();
-        hosts.dedup();
-        let rule = hosts
-            .iter()
-            .map(|h| format!("Host(`{h}`)"))
-            .collect::<Vec<_>>()
-            .join(" || ");
-        let service = format!("{}-hidden", r.id);
-        out.routers.insert(
-            service.clone(),
-            TraefikRouter {
-                rule: rule.clone(),
-                service: service.clone(),
-                entry_points: vec![crate::hidden::PLAIN_ENTRY_POINT.to_string()],
-                middlewares: Vec::new(),
-                tls: None,
-            },
-        );
-        out.routers.insert(
-            format!("{}-hidden-tls", r.id),
-            TraefikRouter {
-                rule,
-                service: service.clone(),
-                entry_points: vec![crate::hidden::TLS_ENTRY_POINT.to_string()],
-                middlewares: Vec::new(),
-                tls: Some(TraefikTls {
-                    cert_resolver: None,
-                    domains: Vec::new(),
-                }),
-            },
-        );
-        out.services.insert(
-            service,
-            TraefikService {
-                load_balancer: TraefikLoadBalancer {
-                    servers: vec![TraefikServer {
-                        url: format!("http://127.0.0.1:{}", r.tunnel_port),
-                    }],
-                },
-            },
-        );
-    }
-    out
+    id: String,
+    tunnel_port: u16,
+    hosts: Vec<String>,
 }
 
 /// The hub a spoke relays through, as the uplink renderer needs it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct UplinkTarget {
     /// The hub's tunnel, `host:port` (UDP).
-    pub tunnel_endpoint: String,
+    tunnel_endpoint: String,
     /// SHA-256 of the hub's tunnel certificate, pinned.
-    pub pin: String,
+    pin: String,
     /// This spoke's own tenant token on the hub: every relayed service
     /// authenticates with it, because the spoke is the authenticated party.
-    pub token: String,
+    token: String,
 }
 
 /// One relayed box as the uplink carries it: the service name the hub
 /// expects (`<spoke>.<box>`) and the spoke-local tunnel port that reaches
 /// the box's own tunnel.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name), new)]
 pub struct UplinkService {
-    pub name: String,
-    pub local_port: u16,
+    name: String,
+    local_port: u16,
 }
 
 /// Render the tunnel *client* file of a spoke's uplink: one service per
@@ -747,22 +691,24 @@ pub struct UplinkService {
 /// so the reconciler's byte-compare is stable, and always a complete file.
 #[must_use]
 pub fn uplink_config(target: &UplinkTarget, services: &[UplinkService]) -> String {
-    let file = ClientFile {
-        remote: target.tunnel_endpoint.clone(),
-        pin: target.pin.clone(),
-        services: services
-            .iter()
-            .map(|s| {
-                (
-                    s.name.clone(),
-                    ClientService {
-                        token: target.token.clone(),
-                        local: format!("127.0.0.1:{}", s.local_port),
-                    },
-                )
-            })
-            .collect(),
-    };
+    let file = ClientFile::build()
+        .remote(target.tunnel_endpoint.clone())
+        .pin(target.pin.clone())
+        .services(
+            services
+                .iter()
+                .map(|s| {
+                    (
+                        s.name.clone(),
+                        ClientService::new(
+                            target.token.clone(),
+                            format!("127.0.0.1:{}", s.local_port),
+                        ),
+                    )
+                })
+                .collect(),
+        )
+        .done();
     let mut out = serde_json::to_string_pretty(&file).unwrap_or_default();
     out.push('\n');
     out

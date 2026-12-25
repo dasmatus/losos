@@ -22,7 +22,7 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
     ) -> Result<(i64, String), Error> {
         let user_id = self.active_user(person, shown_name)?;
         let payload = serde_json::to_string(&json!({
-            "displayName": name.0,
+            "displayName": name.value(),
             "fullName": "",
         }))
         .map_err(|_| Error::SimpleX("json".into()))?;
@@ -44,7 +44,7 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
         let link = linked
             .get("groupLink")
             .and_then(|link| link.get("connLinkContact"))
-            .and_then(|conn| Reply(conn).conn_link())
+            .and_then(|conn| Reply::new(conn).conn_link())
             .ok_or_else(|| Error::SimpleX("no group link in answer".into()))?;
         Ok((group_id, link))
     }

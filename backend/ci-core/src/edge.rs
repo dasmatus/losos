@@ -20,72 +20,77 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 /// A job as the edge hands it to a runner.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
+#[fields(parts, build)]
 pub struct Claimed {
-    pub id: String,
-    pub origin: String,
-    pub job: EdgeSpec,
+    id: String,
+    origin: String,
+    job: EdgeSpec,
     /// The commit's tree, a gzipped tar.
     #[serde(deserialize_with = "Base64::bytes")]
-    pub archive: Vec<u8>,
+    archive: Vec<u8>,
 }
 
 /// What the edge queues: the registrar's `JobSpec`, field for field.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(name, payload, timeout_secs), take(name, payload), build)]
 #[serde(rename_all = "camelCase")]
 pub struct EdgeSpec {
-    pub name: String,
-    pub payload: Value,
-    pub timeout_secs: u32,
+    name: String,
+    payload: Value,
+    timeout_secs: u32,
     #[serde(default)]
-    pub repo: String,
+    repo: String,
     #[serde(default)]
-    pub commit: String,
+    commit: String,
 }
 
 /// A job as the edge reports it back to the box that asked.
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, losos_fields::Fields)]
+#[fields(get, edit(state), build)]
 #[serde(rename_all = "camelCase")]
 pub struct EdgeJob {
-    pub id: String,
-    pub state: State,
+    id: String,
+    state: State,
     #[serde(default)]
-    pub runner: Option<String>,
+    runner: Option<String>,
     #[serde(default)]
-    pub exit_code: Option<i64>,
+    exit_code: Option<i64>,
     #[serde(default)]
-    pub outputs: Option<Map<String, Value>>,
+    outputs: Option<Map<String, Value>>,
     #[serde(default)]
-    pub log: String,
+    log: String,
     #[serde(default)]
-    pub log_len: i64,
+    log_len: i64,
 }
 
 /// What a runner says about a job it took, to the edge or to this box.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, losos_fields::Fields)]
+#[fields(get(log, exit_code, outputs), with(log, state), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     #[serde(default)]
-    pub log: String,
+    log: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub state: Option<State>,
+    state: Option<State>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exit_code: Option<i64>,
+    exit_code: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub outputs: Option<Map<String, Value>>,
+    outputs: Option<Map<String, Value>>,
 }
 
 /// A repository as LosOS Repos describes it to Mesh CI.
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, losos_fields::Fields)]
+#[fields(get(private, r#ref, sha), build)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoInfo {
-    pub private: bool,
-    pub default_branch: String,
+    private: bool,
+    default_branch: String,
     /// none, read, write or admin, for the person asked about.
-    pub permission: String,
+    permission: String,
     /// The full ref that was resolved.
-    pub r#ref: String,
-    pub sha: Option<String>,
+    r#ref: String,
+    sha: Option<String>,
 }
 
 impl RepoInfo {

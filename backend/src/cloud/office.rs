@@ -7,17 +7,21 @@
 //! `.md/.paper/.slides/.tmplt` directly; legacy formats are imported into
 //! native formats.
 
+mod refused;
+
 use crate::cloud::auth::Who;
 use crate::cloud::convert::{Index, Unsigned};
 use crate::cloud::store::{self, Entry, StoreError as CloudError};
 use crate::cloud::Cloud;
-use crate::office::actix::{extensions_answer, open_answer, Sessions};
+use crate::office::actix::{open_answer, Extensions, Sessions};
 use crate::office::import::{self, CreateError, ImportError, MAX_MDX};
 use crate::office::refusal::Refusal;
 use crate::office::store::{valid_name, CreateMode, FileInfo, OfficeStore, StoreError};
 use crate::office::Person;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse, Scope};
+use losos_office_core::capabilities::OfficeType;
+use refused::Refused;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -29,8 +33,10 @@ use std::time::{Duration, UNIX_EPOCH};
 /// of loosening the whole API.
 const MAX_CREATE_JSON: usize = 96 * 1024 * 1024;
 
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct CloudFiles {
-    pub cloud: Arc<Cloud>,
+    cloud: Arc<Cloud>,
 }
 
 fn office_error(e: CloudError) -> StoreError {
@@ -44,21 +50,21 @@ fn office_error(e: CloudError) -> StoreError {
 }
 
 fn info(e: &Entry) -> FileInfo {
-    FileInfo {
-        name: e.name.clone(),
-        size: e.size,
-        version: e.etag.clone(),
-        modified: UNIX_EPOCH + Duration::from_secs(e.mtime.max(0).unsigned()),
-        owner: e.owner.clone(),
-        writable: true,
-    }
+    FileInfo::build()
+        .name(e.name().clone())
+        .size(e.size())
+        .version(e.etag().clone())
+        .modified(UNIX_EPOCH + Duration::from_secs(e.mtime().max(0).unsigned()))
+        .owner(e.owner().clone())
+        .writable(true)
+        .done()
 }
 
 impl CloudFiles {
     fn file(&self, user: &str, file_id: &str) -> Result<Entry, StoreError> {
         let id: i64 = file_id.parse().map_err(|_| StoreError::NotFound)?;
         let e = self.cloud.store.by_id(user, id).map_err(office_error)?;
-        if e.dir {
+        if e.dir() {
             return Err(StoreError::NotFound);
         }
         Ok(e)
@@ -66,7 +72,7 @@ impl CloudFiles {
 
     fn written(&self, user: &str, e: &Entry) -> (String, FileInfo) {
         self.cloud.changed(user, e);
-        (e.id.to_string(), info(e))
+        (e.id().to_string(), info(e))
     }
 }
 
@@ -86,7 +92,7 @@ impl OfficeStore for CloudFiles {
         let e = self.file(user, file_id)?;
         self.cloud
             .store
-            .read_bytes(user, &e.path)
+            .read_bytes(user, e.path())
             .map_err(office_error)
     }
 
@@ -95,9 +101,9 @@ impl OfficeStore for CloudFiles {
         let w = self
             .cloud
             .store
-            .write_bytes(user, &e.path, bytes)
+            .write_bytes(user, e.path(), bytes)
             .map_err(office_error)?;
-        Ok(self.written(user, &w.entry).1)
+        Ok(self.written(user, w.entry()).1)
     }
 
     fn create(
@@ -111,7 +117,7 @@ impl OfficeStore for CloudFiles {
         if !valid_name(name) || !store::valid_name(name) {
             return Err(StoreError::InvalidName);
         }
-        let dir = store::parent_of(&self.file(user, beside)?.path)
+        let dir = store::parent_of(self.file(user, beside)?.path())
             .unwrap_or_default()
             .to_owned();
         let taken = |path: &str| self.cloud.store.stat(user, path).is_ok();
@@ -132,7 +138,7 @@ impl OfficeStore for CloudFiles {
             .store
             .write_bytes(user, &path, bytes)
             .map_err(office_error)?;
-        Ok(self.written(user, &w.entry))
+        Ok(self.written(user, w.entry()))
     }
 
     /// A file in the folder of `beside`, named by a plain relative path (no
@@ -146,7 +152,7 @@ impl OfficeStore for CloudFiles {
             return Err(StoreError::InvalidName);
         }
         let e = self.file(user, beside)?;
-        let dir = store::parent_of(&e.path).unwrap_or_default();
+        let dir = store::parent_of(e.path()).unwrap_or_default();
         let path = store::join(dir, relative);
         self.cloud
             .store
@@ -164,13 +170,13 @@ impl OfficeStore for CloudFiles {
             return Err(StoreError::InvalidName);
         }
         let e = self.file(user, file_id)?;
-        let to = store::join(store::parent_of(&e.path).unwrap_or_default(), new_name);
+        let to = store::join(store::parent_of(e.path()).unwrap_or_default(), new_name);
         let w = self
             .cloud
             .store
-            .rename(user, &e.path, &to, false)
+            .rename(user, e.path(), &to, false)
             .map_err(office_error)?;
-        Ok(self.written(user, &w.entry))
+        Ok(self.written(user, w.entry()))
     }
 }
 
@@ -181,14 +187,14 @@ struct OpenBody {
 }
 
 fn person(who: &Who) -> Person {
-    Person {
-        login: who.login.clone(),
-        display_name: if who.name.is_empty() {
-            who.login.clone()
+    Person::build()
+        .login(who.login().clone())
+        .display_name(if who.name().is_empty() {
+            who.login().clone()
         } else {
-            who.name.clone()
-        },
-    }
+            who.name().clone()
+        })
+        .done()
 }
 
 async fn open(
@@ -213,7 +219,7 @@ async fn open(
 }
 
 async fn extensions(_who: Who, sessions: web::Data<Sessions>) -> HttpResponse {
-    extensions_answer(sessions.into_inner()).await
+    Extensions::extensions_answer(&sessions)
 }
 
 #[derive(Deserialize)]
@@ -239,16 +245,16 @@ async fn prepare(
         );
     }
     let sessions = sessions.into_inner();
-    let login = who.login.clone();
+    let login = who.login().clone();
     let file_id = body.into_inner().file_id;
     let result = web::block(move || -> Result<serde_json::Value, CreateError> {
-        let info = sessions.store.stat(&login, &file_id)?;
-        let bytes = sessions.store.read(&login, &file_id)?;
-        let prepared = import::prepare_office_import(&info.name, &bytes)?;
+        let info = sessions.store().stat(&login, &file_id)?;
+        let bytes = sessions.store().read(&login, &file_id)?;
+        let prepared = import::prepare_office_import(info.name(), &bytes)?;
         Ok(serde_json::json!({
-            "html": prepared.html,
-            "name": prepared.name,
-            "target": prepared.target,
+            "html": prepared.html(),
+            "name": prepared.name(),
+            "target": prepared.target(),
         }))
     })
     .await;
@@ -286,22 +292,22 @@ async fn create(
         return ImportError::BodyTooLarge.refusal();
     }
     let sessions = sessions.into_inner();
-    let login = who.login.clone();
+    let login = who.login().clone();
     let result = web::block(move || -> Result<serde_json::Value, CreateError> {
-        let info = sessions.store.stat(&login, &input.file_id)?;
+        let info = sessions.store().stat(&login, &input.file_id)?;
         let (id, name) = import::create_imported(
-            sessions.store.as_ref(),
+            sessions.store().as_ref(),
             &login,
             &input.file_id,
-            &info.name,
+            info.name(),
             &input.body,
             &input.media,
         )?;
-        let ext = crate::office::extension(&info.name).unwrap_or_default();
+        let ext = crate::office::extension(info.name()).unwrap_or_default();
         let target = sessions
-            .capabilities
+            .capabilities()
             .action(&ext)
-            .and_then(|a| a.import_target)
+            .and_then(OfficeType::import_target)
             .unwrap_or("paper");
         Ok(serde_json::json!({ "id": id, "name": name, "kind": target }))
     })
@@ -351,24 +357,28 @@ async fn media_get(
 ) -> HttpResponse {
     let (id, name) = path.into_inner();
     let sessions = sessions.into_inner();
-    let login = who.login.clone();
+    let login = who.login().clone();
     let result = web::block(move || -> Result<Option<MediaAnswer>, StoreError> {
-        let info = sessions.store.stat(&login, &id)?;
-        if !crate::office::archive::is_packed(&info.name) {
+        let info = sessions.store().stat(&login, &id)?;
+        if !crate::office::archive::is_packed(info.name()) {
             return Ok(None);
         }
-        let bytes = sessions.store.read(&login, &id)?;
+        let bytes = sessions.store().read(&login, &id)?;
         // A packed file that does not unpack has no picture to answer.
         let Ok((package, manifest)) = crate::office::archive::unpack_full(&bytes) else {
             return Ok(None);
         };
-        let Some((_, data)) = package.media.iter().find(|entry| entry.0 == name) else {
+        let Some((_, data)) = package.media().iter().find(|entry| entry.0 == name) else {
             return Ok(None);
         };
-        let mime = manifest.media.iter().find(|m| m.name == name).map_or_else(
-            || "application/octet-stream".to_string(),
-            |m| m.mime.clone(),
-        );
+        let mime = manifest
+            .media()
+            .iter()
+            .find(|m| *m.name() == name)
+            .map_or_else(
+                || "application/octet-stream".to_string(),
+                |m| m.mime().clone(),
+            );
         Ok(Some(MediaAnswer {
             bytes: data.clone(),
             mime,
@@ -420,29 +430,29 @@ async fn media_put(
         return Refusal::named(StatusCode::PAYLOAD_TOO_LARGE, "tooLarge");
     }
     let sessions = sessions.into_inner();
-    let login = who.login.clone();
+    let login = who.login().clone();
     let json_name = name.clone();
     let result = web::block(move || -> Result<(), MediaPutError> {
         let info = sessions
-            .store
+            .store()
             .stat(&login, &id)
             .map_err(MediaPutError::Store)?;
-        if !crate::office::archive::is_packed(&info.name) {
+        if !crate::office::archive::is_packed(info.name()) {
             return Err(MediaPutError::NotPacked);
         }
         let current = sessions
-            .store
+            .store()
             .read(&login, &id)
             .map_err(MediaPutError::Store)?;
         let mut package =
             crate::office::archive::unpack(&current).map_err(MediaPutError::Archive)?;
-        match package.media.iter().position(|entry| entry.0 == name) {
-            Some(index) => package.media[index].1 = body,
-            None => package.media.push((name.clone(), body)),
+        match package.media().iter().position(|entry| entry.0 == name) {
+            Some(index) => package.media_mut()[index].1 = body,
+            None => package.media_mut().push((name.clone(), body)),
         }
         let packed = crate::office::archive::pack(&package).map_err(MediaPutError::Archive)?;
         sessions
-            .store
+            .store()
             .write(&login, &id, &packed)
             .map_err(MediaPutError::Store)?;
         Ok(())
@@ -483,21 +493,22 @@ async fn convert(
         );
     }
     let sessions = sessions.into_inner();
-    let login = who.login.clone();
+    let login = who.login().clone();
     let file_id = body.into_inner().file_id;
-    let result = web::block(move || convert_plain(sessions.store.as_ref(), &login, &file_id)).await;
+    let result =
+        web::block(move || convert_plain(sessions.store().as_ref(), &login, &file_id)).await;
     match result {
         Ok(Ok((id, info))) => {
             let kind = crate::office::archive::Kind::from_ext(
-                crate::office::extension(&info.name)
+                crate::office::extension(info.name())
                     .as_deref()
                     .unwrap_or_default(),
             )
             .map_or("paper", super::super::office::archive::Kind::as_str);
             HttpResponse::Ok()
-                .json(serde_json::json!({ "id": id, "name": info.name, "kind": kind }))
+                .json(serde_json::json!({ "id": id, "name": info.name(), "kind": kind }))
         }
-        Ok(Err(e)) => convert_error(e),
+        Ok(Err(e)) => Refused::convert_error(e),
         Err(_) => HttpResponse::InternalServerError().finish(),
     }
 }
@@ -524,15 +535,15 @@ pub(crate) fn convert_plain(
     file_id: &str,
 ) -> Result<(String, FileInfo), ConvertError> {
     let info = store.stat(user, file_id)?;
-    let ext = crate::office::extension(&info.name).unwrap_or_default();
+    let ext = crate::office::extension(info.name()).unwrap_or_default();
     let kind =
         crate::office::archive::Kind::from_plain_ext(&ext).ok_or(ConvertError::Unsupported)?;
     let bytes = store.read(user, file_id)?;
     let document = String::from_utf8(bytes).map_err(|_| ConvertError::NotUtf8)?;
     let stem = info
-        .name
+        .name()
         .rsplit_once('.')
-        .map_or(info.name.as_str(), |(s, _)| s)
+        .map_or(info.name().as_str(), |(s, _)| s)
         .to_string();
     let created_name = format!("{stem}.{}", kind.packed_ext());
     let store_ref = store;
@@ -546,19 +557,6 @@ pub(crate) fn convert_plain(
     let packed = crate::office::archive::pack_plain(kind, &stem, &document, &mut read_picture)?;
     let (id, created) = store.create(user, file_id, &created_name, &packed, CreateMode::Unique)?;
     Ok((id, created))
-}
-
-/// `ConvertError` to an HTTP response.
-fn convert_error(e: ConvertError) -> HttpResponse {
-    match e {
-        ConvertError::Store(e) => CreateError::Store(e).refusal(),
-        ConvertError::Unsupported => Refusal::named(StatusCode::BAD_REQUEST, "unsupported"),
-        ConvertError::NotUtf8 => Refusal::named(StatusCode::BAD_REQUEST, "notUtf8"),
-        ConvertError::Archive(e) => {
-            tracing::warn!(error=%e, "office convert pack failed");
-            Refusal::broken()
-        }
-    }
 }
 
 #[cfg(test)]

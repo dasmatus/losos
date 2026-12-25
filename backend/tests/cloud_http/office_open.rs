@@ -15,13 +15,11 @@ struct Desk {
 impl Desk {
     fn new() -> Desk {
         let (folder, cloud) = cloud();
-        let files = Arc::new(CloudFiles {
-            cloud: cloud.clone(),
-        });
-        let _ = cloud.office.set(Arc::new(Sessions::new(files)));
-        cloud.store.ensure_home("alice").unwrap();
+        let files = Arc::new(CloudFiles::new(cloud.clone()));
+        let _ = cloud.office().set(Arc::new(Sessions::new(files)));
+        cloud.store().ensure_home("alice").unwrap();
         for name in ["Plan.docx", "Note.paper", "archive.xyz"] {
-            cloud.store.write_bytes("alice", name, b"one").unwrap();
+            cloud.store().write_bytes("alice", name, b"one").unwrap();
         }
         Desk {
             cloud,
@@ -30,7 +28,12 @@ impl Desk {
     }
 
     fn id(&self, name: &str) -> String {
-        self.cloud.store.stat("alice", name).unwrap().id.to_string()
+        self.cloud
+            .store()
+            .stat("alice", name)
+            .unwrap()
+            .id()
+            .to_string()
     }
 
     fn post(query: &str, variables: &Value) -> TestRequest {

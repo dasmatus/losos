@@ -61,41 +61,67 @@ impl Side {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(id, reviewer, body, commit_id, created),
+    copy(state),
+    edit(state),
+    build
+)]
 pub struct Review {
-    pub id: i64,
-    pub issue_id: i64,
-    pub reviewer: String,
-    pub state: ReviewState,
-    pub body: String,
-    pub commit_id: String,
-    pub created: String,
+    id: i64,
+    issue_id: i64,
+    reviewer: String,
+    state: ReviewState,
+    body: String,
+    commit_id: String,
+    created: String,
 }
 
 /// A comment on one line of a pull request's diff.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        issue_id,
+        review_id,
+        reply_to,
+        poster,
+        path,
+        line,
+        commit_id,
+        body,
+        resolved,
+        resolved_by,
+        created
+    ),
+    copy(side),
+    set(poster),
+    build
+)]
 pub struct LineComment {
-    pub id: i64,
-    pub issue_id: i64,
-    pub review_id: Option<i64>,
+    id: i64,
+    issue_id: i64,
+    review_id: Option<i64>,
     /// The comment this one answers; the first of a thread answers none.
-    pub reply_to: Option<i64>,
-    pub poster: String,
-    pub path: String,
-    pub line: i64,
-    pub side: Side,
-    pub commit_id: String,
-    pub body: String,
-    pub resolved: bool,
-    pub resolved_by: Option<String>,
-    pub created: String,
+    reply_to: Option<i64>,
+    poster: String,
+    path: String,
+    line: i64,
+    side: Side,
+    commit_id: String,
+    body: String,
+    resolved: bool,
+    resolved_by: Option<String>,
+    created: String,
 }
 
 /// A line comment as a review sends it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(path, line, body), copy(side), build)]
 pub struct NewLineComment {
-    pub path: String,
-    pub line: i64,
-    pub side: Side,
-    pub body: String,
+    path: String,
+    line: i64,
+    side: Side,
+    body: String,
 }

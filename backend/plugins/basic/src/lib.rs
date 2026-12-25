@@ -10,6 +10,7 @@ extern crate std;
 
 use alloc::string::{String, ToString};
 use alloc::{format, vec::Vec};
+use sign_in::SignIn;
 
 mod choices;
 mod cookies;
@@ -22,6 +23,7 @@ pub mod problems;
 pub mod settings;
 mod setup;
 mod sheets;
+mod sign_in;
 pub mod signin;
 mod store;
 pub mod tour;
@@ -32,7 +34,7 @@ pub mod web;
 use cookies::Cookies;
 use core::fmt::Write as _;
 use host::Host;
-use losos_page::i18n::{Locale, Messages};
+use losos_page::i18n::Locale;
 use losos_page::shell::{self, Prefs};
 use losos_plugin::{Request, Response};
 pub use plugin::Basic;
@@ -67,13 +69,13 @@ pub fn handle_with(host: &mut dyn Host, req: &Request, now: u64) -> Response {
         ("GET", "/api/basic/counts.css") => Sheets::counts(host, req),
         ("GET", "/api/basic/look.css") => Sheets::look(req),
         ("POST", "/api/basic/prefs") => choices::Choices::save(req, &cookies),
-        ("GET", "/api/basic/sign-in") => sign_in_page(host, req, &cookies),
+        ("GET", "/api/basic/sign-in") => SignIn::sign_in_page(host, req, &cookies),
         ("POST", "/api/basic/sign-in" | "/api/basic/sign-in/code" | "/api/basic/sign-in/key") => {
             sign_in(host, req, &cookies)
         }
         (_, "/api/basic/setup") => setup::Setup::answer(host, req, &cookies, now),
         ("POST", "/api/basic/sign-out") => {
-            signin::sign_out(host, &web::forwarded(req), cookies.session.as_deref())
+            signin::sign_out(host, &web::forwarded(req), cookies.session().as_deref())
         }
         (_, "/api/basic/" | "/api/basic/{page}" | "/api/basic/settings/{pane}") => {
             page(host, req, &cookies, now)
@@ -85,7 +87,7 @@ pub fn handle_with(host: &mut dyn Host, req: &Request, now: u64) -> Response {
         .headers
         .iter()
         .any(|(k, v)| k == "set-cookie" && v.starts_with("losos_basic_flash="));
-    if cookies.flash.is_some() && !sets_flash && req.method == "GET" && resp.status == 200 {
+    if cookies.flash().is_some() && !sets_flash && req.method == "GET" && resp.status == 200 {
         resp = resp.header("set-cookie", &web::flash_spent());
     }
     cookies::Cookies::sendable(resp, &web::forwarded(req))
@@ -95,63 +97,16 @@ fn locale_of(req: &Request, prefs: &Prefs) -> Locale {
     view::locale(prefs, req.header("accept-language").unwrap_or_default())
 }
 
-fn sign_in_parts(
-    host: &mut dyn Host,
-    req: &Request,
-    cookies: &Cookies,
-) -> (Messages, shell::Assets) {
-    let locale = locale_of(req, &cookies.prefs);
-    let m = view::messages(host, locale);
-    let mut assets = view::assets(host);
-    assets
-        .styles
-        .push(format!("/basic/counts.css?lang={}", locale.code()));
-    (m, assets)
-}
-
-fn sign_in_page(host: &mut dyn Host, req: &Request, cookies: &Cookies) -> Response {
-    let next = web::safe_back(web::query(req, "next").as_deref());
-    let mode = signin::mode_of(req);
-    let fwd = web::forwarded(req);
-    // Already in: straight on.
-    if mode == signin::Mode::Password {
-        if let Some(session) = cookies.session.as_deref() {
-            if let Some(a) = host.login("GET", "authz/auth-request", &fwd, Some(session), None) {
-                if a.status == 200 {
-                    return web::see_other(&next);
-                }
-            }
-        }
-    }
-    let starting = mode == signin::Mode::Password && !signin::login_up(host, &fwd);
-    // LosOS Login starts with the box's first person: until then, setup.
-    if starting && setup::Setup::due(host) {
-        return web::see_other("/basic/setup");
-    }
-    let (m, assets) = sign_in_parts(host, req, cookies);
-    let html = signin::render(&signin::SignInPage {
-        m: &m,
-        prefs: &cookies.prefs,
-        assets: &assets,
-        mode,
-        next: &next,
-        starting,
-        problem: None,
-        name: "",
-    });
-    web::page(if starting { 503 } else { 200 }, html)
-}
-
 fn sign_in(host: &mut dyn Host, req: &Request, cookies: &Cookies) -> Response {
     let form = web::form(&req.body);
     let fwd = web::forwarded(req);
-    let (m, assets) = sign_in_parts(host, req, cookies);
+    let (m, assets) = SignIn::sign_in_parts(host, req, cookies);
     let outcome = match req.route.as_str() {
         "/api/basic/sign-in/code" => {
-            signin::code(host, &fwd, &m, cookies.session.as_deref(), &form)
+            signin::Steps::code(host, &fwd, &m, cookies.session().as_deref(), &form)
         }
         "/api/basic/sign-in/key" => signin::key(host, &m, &form),
-        _ => signin::password(host, &fwd, &m, &form),
+        _ => signin::Steps::password(host, &fwd, &m, &form),
     };
     let next = signin::next_of(&form);
     let name = web::field(&form, "username")
@@ -162,23 +117,25 @@ fn sign_in(host: &mut dyn Host, req: &Request, cookies: &Cookies) -> Response {
         signin::Outcome::Again(mode, problem, status) => (mode, Some(problem), status, false),
         signin::Outcome::Down => (signin::Mode::Password, None, 503, true),
     };
-    let html = signin::render(&signin::SignInPage {
-        m: &m,
-        prefs: &cookies.prefs,
-        assets: &assets,
-        mode,
-        next: &next,
-        starting,
-        problem,
-        name: &name,
-    });
+    let html = signin::render(
+        &signin::SignInPage::build()
+            .m(&m)
+            .prefs(cookies.prefs())
+            .assets(&assets)
+            .mode(mode)
+            .next(&next)
+            .starting(starting)
+            .problem(problem)
+            .name(&name)
+            .done(),
+    );
     web::page(status, html)
 }
 
 /// A signed-in page: who is asking, then the change or the page.
 fn page(host: &mut dyn Host, req: &Request, cookies: &Cookies, now: u64) -> Response {
     let setting_up = cookies
-        .setup
+        .setup()
         .as_ref()
         .is_some_and(setup::Progress::unfinished);
     if req.method == "GET" && setting_up {

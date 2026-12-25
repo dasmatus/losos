@@ -41,10 +41,12 @@ fn names_and_files_survive_the_trip() {
 
 #[test]
 fn a_copys_sha_covers_its_text_and_its_seal() {
-    let copy = |text: &str, seal: Option<&str>| MeshCopy {
-        box_name: "alpha".to_string(),
-        text: text.to_string(),
-        seal: seal.map(str::to_string),
+    let copy = |text: &str, seal: Option<&str>| {
+        MeshCopy::build()
+            .box_name("alpha".to_string())
+            .text(text.to_string())
+            .seal(seal.map(str::to_string))
+            .done()
     };
     assert_eq!(copy("a", None).sha(), copy("a", Some("")).sha());
     assert_ne!(copy("a", Some("b")).sha(), copy("ab", None).sha());

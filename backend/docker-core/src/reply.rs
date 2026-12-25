@@ -8,19 +8,20 @@ use serde_json::Value;
 use thiserror::Error;
 
 /// A daemon's answer: its status, and its body as JSON, null when empty.
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Reply {
-    pub status: u16,
-    pub body: Value,
+    status: u16,
+    body: Value,
 }
 
 /// A daemon's no, with what was asked and the daemon's own message.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 #[error("{asked}: {status}: {said}")]
 pub struct Refused {
-    pub asked: String,
-    pub status: u16,
-    pub said: String,
+    asked: String,
+    status: u16,
+    said: String,
 }
 
 /// An answer without the one thing it was asked for.
@@ -132,16 +133,4 @@ impl Reply {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Reply;
-    use alloc::string::ToString as _;
-
-    #[test]
-    fn a_refusal_says_the_daemons_message_or_all_of_its_answer() {
-        let said = |raw: &[u8]| Reply::read(500, raw).ok("GET", "/info").unwrap_err();
-        let message = said(br#"{"message":"no"}"#);
-        assert_eq!(message.to_string(), "GET /info: 500: no");
-        assert_eq!(said(b"").to_string(), "GET /info: 500: null");
-        assert_eq!(said(b"gone").to_string(), r#"GET /info: 500: "gone""#);
-    }
-}
+mod tests;

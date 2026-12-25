@@ -14,10 +14,12 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[derive(losos_fields::Fields)]
+#[fields(get(access, let_in), edit(access))]
 pub(crate) struct Mock {
-    pub access: RqliteAt,
+    access: RqliteAt,
     /// How many requests came with the right password.
-    pub let_in: Arc<AtomicUsize>,
+    let_in: Arc<AtomicUsize>,
     _files: TempDir,
     stop: Arc<AtomicBool>,
     handle: Option<std::thread::JoinHandle<()>>,
@@ -26,12 +28,12 @@ pub(crate) struct Mock {
 impl Mock {
     pub(crate) fn start() -> Mock {
         let files = TempDir::new().expect("folder");
-        let access = RqliteAt {
-            url: String::new(),
-            password_file: files.path().join("password"),
-            certificate: files.path().join("cert.pem"),
-        };
-        std::fs::write(&access.password_file, "the-password\n").expect("password");
+        let access = RqliteAt::build()
+            .url(String::new())
+            .password_file(files.path().join("password"))
+            .certificate(files.path().join("cert.pem"))
+            .done();
+        std::fs::write(access.password_file(), "the-password\n").expect("password");
         let expected = access.authorization().expect("authorization");
         let config = Arc::new(Mock::certified(&access));
         let let_in = Arc::new(AtomicUsize::new(0));
@@ -58,10 +60,7 @@ impl Mock {
             }
         });
         Mock {
-            access: RqliteAt {
-                url: format!("https://127.0.0.1:{port}"),
-                ..access
-            },
+            access: access.with_url(format!("https://127.0.0.1:{port}")),
             let_in,
             _files: files,
             stop,
@@ -77,7 +76,7 @@ impl Mock {
         let mut params = rcgen::CertificateParams::new(names).expect("names");
         params.is_ca = rcgen::IsCa::ExplicitNoCa;
         let made = params.self_signed(&key).expect("certificate");
-        std::fs::write(&access.certificate, made.pem()).expect("cert.pem");
+        std::fs::write(access.certificate(), made.pem()).expect("cert.pem");
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()

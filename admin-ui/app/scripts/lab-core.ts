@@ -3,6 +3,7 @@
  * wasm-bindgen package they import:
  *
  *   bun run lab:core    admin-ui/lab/core      -> src/lab/core-pkg/ (LosOS Diagrams)
+ *   bun run rules       backend/password-rules-core -> src/lib/password-rules/pkg/
  *   bun run mdx         common's crates/mdx    -> src/mdx/pkg/ (LosOS Office, Notes)
  *   bun run sheets      common's crates/sheets-core -> src/sheets/pkg/ (LosOS Sheets)
  *
@@ -27,22 +28,25 @@ interface Crate {
 
 /* The crates by name. A class slot, not a module constant (the house rule). */
 class Crates {
-  static readonly all: Record<string, Crate> = {
+  static readonly #all: Record<string, Crate> = {
     core: { dir: "../lab/core", wasm: "losos_lab_core", out: "src/lab/core-pkg" },
+    rules: { dir: "../../backend/password-rules-core", wasm: "losos_password_rules_core", out: "src/lib/password-rules/pkg", features: "web" },
     mdx: { dir: "crates/mdx", wasm: "losos_mdx", out: "src/mdx/pkg", features: "wasm", nix: "losos-mdx-wasm" },
     sheets: { dir: "crates/sheets-core", wasm: "losos_sheets_core", out: "src/sheets/pkg", features: "wasm", nix: "losos-sheets-wasm" },
   };
+  static get all() { return Crates.#all; }
 }
 
 /* common's workspace profile is for its native builds; the wasm packages
  * are built small, as the flake builds them (nix/packages.nix). */
 class Release {
-  static readonly size: Record<string, string> = {
+  static readonly #size: Record<string, string> = {
     CARGO_PROFILE_RELEASE_OPT_LEVEL: "z",
     CARGO_PROFILE_RELEASE_LTO: "thin",
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1",
     CARGO_PROFILE_RELEASE_STRIP: "true",
   };
+  static get size() { return Release.#size; }
 }
 
 const which = Bun.argv[2] ?? "core";

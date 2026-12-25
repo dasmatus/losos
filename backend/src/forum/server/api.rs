@@ -1,13 +1,14 @@
 use super::{json, BodyForm, Caller, Comments, Deserialize, Error, Forum, Given, PersonActivity};
 use super::{Publishing, Refusal, Reply, Value};
+use losos_forum_core::records::Person;
 use losos_graph::{Answer, Call};
 use serde::Serialize;
 
 #[derive(Deserialize)]
 pub(super) struct ApiTopic {
-    pub(super) category: String,
-    pub(super) title: String,
-    pub(super) body: String,
+    category: String,
+    title: String,
+    body: String,
 }
 
 /// The routes the schema's fields name. Only GraphQL calls them: no address
@@ -60,12 +61,12 @@ impl Route {
 
     /// What `call` comes to for `caller`.
     pub(super) fn answer(forum: &Forum, caller: &Caller, call: &Call) -> Answer {
-        let asked = (call.method.as_str(), call.pattern.as_str());
+        let asked = (call.method().as_str(), call.pattern().as_str());
         let route = Route::all().into_iter().find(|r| r.spelled() == asked);
         let reply = route.map_or(Err(Refusal::Store(Error::NotFound)), |route| {
-            route.reply(forum, caller, &Given(call))
+            route.reply(forum, caller, &Given::new(call))
         });
-        reply.map_or_else(Answer::from, |body| Answer { status: 200, body })
+        reply.map_or_else(Answer::from, |body| Answer::new(200, body))
     }
 
     fn reply(self, forum: &Forum, caller: &Caller, given: &Given<'_>) -> Reply {
@@ -96,11 +97,11 @@ impl Api {
     fn status(forum: &Forum, caller: &Caller) -> Value {
         let gate = forum.gate();
         json!({
-            "open": gate.open,
-            "reason": gate.reason,
+            "open": gate.open(),
+            "reason": gate.reason(),
             "federating": forum.federating().is_some(),
             "host": forum.public_host(),
-            "me": caller.who.as_ref().map(|p| &p.name),
+            "me": caller.who().as_ref().map(Person::name),
         })
     }
 
@@ -113,7 +114,7 @@ impl Api {
 
     fn topic(forum: &Forum, given: &Given<'_>) -> Reply {
         let topic = forum.store.topic(given.id()?)?;
-        let posts = forum.store.posts(topic.id, given.page())?;
+        let posts = forum.store.posts(topic.id(), given.page())?;
         Ok(json!({ "topic": topic, "posts": posts }))
     }
 
@@ -129,6 +130,6 @@ impl Api {
     fn reply(forum: &Forum, caller: &Caller, given: &Given<'_>) -> Reply {
         let who = caller.writer(forum)?;
         let words: BodyForm = given.input()?;
-        Api::made(forum.store.reply(who, given.id()?, &words.body)?)
+        Api::made(forum.store.reply(who, given.id()?, words.body())?)
     }
 }

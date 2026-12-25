@@ -10,12 +10,13 @@ use losos_hivemind::hybrid::KemPublic;
 use losos_hivemind::Error;
 
 /// The dialler's first message.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(from, to, kem), copy(nonce), take(from), build)]
 pub struct Hello {
-    pub from: String,
-    pub to: String,
-    pub nonce: [u8; 32],
-    pub kem: KemPublic,
+    from: String,
+    to: String,
+    nonce: [u8; 32],
+    kem: KemPublic,
 }
 
 impl Hello {
@@ -24,16 +25,16 @@ impl Hello {
         let mut w = Writer::default();
         w.bytes(self.from.as_bytes());
         w.bytes(self.to.as_bytes());
-        w.0.extend_from_slice(&self.nonce);
-        w.bytes(&self.kem.ecdh);
-        w.bytes(&self.kem.mlkem);
-        w.0
+        w.value_mut().extend_from_slice(&self.nonce);
+        w.bytes(self.kem.ecdh());
+        w.bytes(self.kem.mlkem());
+        w.into_value()
     }
 
     /// # Errors
     /// [`Error::Malformed`] when `bytes` is not one hello.
     pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        let mut r = Reader(bytes);
+        let mut r = Reader::new(bytes);
         let text = |b: &[u8]| String::from_utf8(b.to_vec()).map_err(|_| Error::Malformed);
         let from = text(r.bytes()?)?;
         let to = text(r.bytes()?)?;
@@ -45,7 +46,7 @@ impl Hello {
             from,
             to,
             nonce,
-            kem: KemPublic { ecdh, mlkem },
+            kem: KemPublic::new(ecdh, mlkem),
         })
     }
 }

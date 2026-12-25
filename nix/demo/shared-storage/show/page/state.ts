@@ -21,38 +21,46 @@ export type Box = { name: string; on: boolean; starting: boolean; copy: number; 
 export type Step = { title: string; held: boolean; proved: { claim: string; shown: string }[] };
 
 export class State {
-  boxes: Box[] = [];
-  steps: Step[] = [];
-  answers: Answer[] = [];
-  serves = "";
-  storage?: View;
-  waiting = 0;
-  outcome: "running" | "held" | "failed" = "running";
+  #boxes: Box[] = [];
+  get boxes() { return this.#boxes; }
+  #steps: Step[] = [];
+  get steps() { return this.#steps; }
+  #answers: Answer[] = [];
+  get answers() { return this.#answers; }
+  #serves = "";
+  get serves() { return this.#serves; }
+  #storage?: View;
+  get storage() { return this.#storage; }
+  #waiting = 0;
+  get waiting() { return this.#waiting; }
+  set waiting(value: number) { this.#waiting = value; }
+  #outcome: "running" | "held" | "failed" = "running";
+  get outcome() { return this.#outcome; }
 
   take(line: Told): void {
     if (line.kind === "begin") {
-      this.boxes = (line.boxes ?? []).map((name) => ({ name, on: true, starting: true, copy: 0, free: 0, picture: "" }));
+      this.#boxes = (line.boxes ?? []).map((name) => ({ name, on: true, starting: true, copy: 0, free: 0, picture: "" }));
     } else if (line.kind === "booted") this.started(line.box);
-    else if (line.kind === "step") this.steps.push({ title: line.title ?? "", held: false, proved: [] });
+    else if (line.kind === "step") this.#steps.push({ title: line.title ?? "", held: false, proved: [] });
     else if (line.kind === "held") this.hold();
-    else if (line.kind === "waiting") this.waiting = line.n ?? 0;
-    else if (line.kind === "going") this.waiting = 0;
-    else if (line.kind === "proved") this.steps.at(-1)?.proved.push({ claim: line.claim ?? "", shown: line.shown ?? "" });
+    else if (line.kind === "waiting") this.#waiting = line.n ?? 0;
+    else if (line.kind === "going") this.#waiting = 0;
+    else if (line.kind === "proved") this.#steps.at(-1)?.proved.push({ claim: line.claim ?? "", shown: line.shown ?? "" });
     else if (line.kind === "asked") this.hear(line.answers ?? []);
     else if (line.kind === "boxes") this.look(line.seen ?? {});
     else if (line.kind === "power") this.power(line.box, line.on === true);
-    else if (line.kind === "storage") this.storage = line.view;
+    else if (line.kind === "storage") this.#storage = line.view;
     else if (line.kind === "picture") this.show(line.box, line.src ?? "");
-    else if (line.kind === "end") this.outcome = "held";
-    else if (line.kind === "failed") this.outcome = "failed";
+    else if (line.kind === "end") this.#outcome = "held";
+    else if (line.kind === "failed") this.#outcome = "failed";
   }
 
   private find(name?: string): Box | undefined {
-    return this.boxes.find((box) => box.name === name);
+    return this.#boxes.find((box) => box.name === name);
   }
 
   private hold(): void {
-    const step = this.steps.at(-1);
+    const step = this.#steps.at(-1);
     if (step) step.held = true;
   }
 
@@ -62,13 +70,13 @@ export class State {
   }
 
   private hear(answers: Answer[]): void {
-    this.answers.push(...answers);
+    this.#answers.push(...answers);
     const got = answers.findLast(([, , by]) => by !== "-");
-    if (got) this.serves = got[2];
+    if (got) this.#serves = got[2];
   }
 
   private look(seen: NonNullable<Told["seen"]>): void {
-    for (const box of this.boxes) {
+    for (const box of this.#boxes) {
       box.copy = seen[box.name]?.copy ?? box.copy;
       box.free = seen[box.name]?.free ?? box.free;
     }
@@ -80,7 +88,7 @@ export class State {
     if (!box) return;
     box.on = on;
     box.picture = "";
-    if (!on && this.serves === name) this.serves = "";
+    if (!on && this.#serves === name) this.#serves = "";
   }
 
   private show(name: string | undefined, src: string): void {

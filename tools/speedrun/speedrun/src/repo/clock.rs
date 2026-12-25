@@ -3,8 +3,9 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// A moment as whole seconds since the Unix epoch.
-#[derive(Clone, Copy)]
-pub(crate) struct UnixSecs(pub(crate) i64);
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), get, edit, new)]
+pub(crate) struct UnixSecs(i64);
 
 impl UnixSecs {
     /// Now, or `SPEEDRUN_TIME` when it is set (tests pin the clock).

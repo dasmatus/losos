@@ -62,10 +62,12 @@ impl Failover {
     /// (`TenantView::serve_port`), and every other box at its own.
     pub async fn apply(&self, live: &mut [TenantView], now: Instant) {
         let plan = self.plan(live, now).await;
-        let ports: HashMap<String, u16> =
-            live.iter().map(|t| (t.id.clone(), t.tunnel_port)).collect();
+        let ports: HashMap<String, u16> = live
+            .iter()
+            .map(|t| (t.id().clone(), t.tunnel_port()))
+            .collect();
         for t in live.iter_mut() {
-            t.serve_port = plan.get(&t.id).and_then(|s| ports.get(s)).copied();
+            t.set_serve_port(plan.get(t.id()).and_then(|s| ports.get(s)).copied());
         }
     }
 
@@ -86,7 +88,7 @@ impl Failover {
         let snapshot = seen.clone();
         let mut plan = HashMap::new();
         for home in live {
-            let Some(me) = seen.get_mut(&home.id) else {
+            let Some(me) = seen.get_mut(home.id()) else {
                 continue;
             };
             let wants_away = if me.away_to.is_some() {
@@ -101,7 +103,7 @@ impl Failover {
             let pick = Self::pick(home, &me.hive, live, &snapshot, |s| !away(s));
             me.away_to.clone_from(&pick);
             if let Some(standby) = pick {
-                plan.insert(home.id.clone(), standby);
+                plan.insert(home.id().clone(), standby);
             }
         }
         plan
@@ -117,17 +119,17 @@ impl Failover {
         let mut keys: Vec<String> = seen
             .values()
             .filter(|s| Self::paired(&home.hive, &s.hive))
-            .map(|s| s.hive.key.clone())
+            .map(|s| s.hive.key().clone())
             .collect();
         keys.sort();
         keys
     }
 
     fn paired(home: &Hive, standby: &Hive) -> bool {
-        standby.standby
-            && standby.key != home.key
-            && home.peers.contains(&standby.key)
-            && standby.peers.contains(&home.key)
+        standby.standby()
+            && *standby.key() != *home.key()
+            && home.peers().contains(standby.key())
+            && standby.peers().contains(home.key())
     }
 
     fn pick(
@@ -138,19 +140,19 @@ impl Failover {
         fit: impl Fn(&Seen) -> bool,
     ) -> Option<String> {
         live.iter()
-            .filter(|t| t.id != home.id)
-            .filter(|t| Self::holds(t, &home.hostname))
+            .filter(|t| *t.id() != *home.id())
+            .filter(|t| Self::holds(t, home.hostname()))
             .filter(|t| {
-                seen.get(&t.id)
+                seen.get(t.id())
                     .is_some_and(|s| fit(s) && Self::paired(hive, &s.hive))
             })
-            .max_by_key(|t| Self::score(&home.id, &t.id))
-            .map(|t| t.id.clone())
+            .max_by_key(|t| Self::score(home.id(), t.id()))
+            .map(|t| t.id().clone())
     }
 
     fn holds(standby: &TenantView, name: &str) -> bool {
         standby
-            .tls
+            .tls()
             .as_ref()
             .is_some_and(|names| names.iter().any(|n| n.eq_ignore_ascii_case(name)))
     }

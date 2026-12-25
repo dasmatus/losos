@@ -16,9 +16,9 @@ impl Labels {
     pub(super) fn of(lines: &[Line]) -> Self {
         let mut groups = BTreeMap::new();
         for line in lines {
-            if line.name == "X-ABLABEL" && !line.group.is_empty() {
+            if *line.name() == "X-ABLABEL" && !line.group().is_empty() {
                 groups
-                    .entry(line.group.to_ascii_lowercase())
+                    .entry(line.group().to_ascii_lowercase())
                     .or_insert_with(|| line.text());
             }
         }
@@ -28,9 +28,9 @@ impl Labels {
     /// The label of a line: its group's if it has one, else the first TYPE
     /// that names a kind rather than a format.
     pub(super) fn label(&self, line: &Line) -> String {
-        if !line.group.is_empty() {
-            if let Some(label) = self.groups.get(&line.group.to_ascii_lowercase()) {
-                return Text(label).label();
+        if !line.group().is_empty() {
+            if let Some(label) = self.groups.get(&line.group().to_ascii_lowercase()) {
+                return Text::new(label).label();
             }
         }
         let types = line.types();
@@ -39,6 +39,6 @@ impl Labels {
         ]
         .into_iter()
         .find(|kind| types.iter().any(|given| given == kind))
-        .map_or_default(|kind| Text(kind).label())
+        .map_or_default(|kind| Text::new(kind).label())
     }
 }

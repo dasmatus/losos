@@ -13,13 +13,14 @@ use crate::seal::Seal;
 use crate::store::Store;
 
 /// A person's key, a cipher and a store, on the box `me`.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(store, me), edit(store), build)]
 pub struct Hive<S, C> {
-    pub key: PersonKey,
-    pub cipher: C,
-    pub store: S,
+    key: PersonKey,
+    cipher: C,
+    store: S,
     /// This box's id in version vectors.
-    pub me: u64,
+    me: u64,
 }
 
 impl<S: Store, C: Seal> Hive<S, C> {

@@ -9,6 +9,8 @@ pub mod common;
 mod gateway;
 #[path = "manage/graph.rs"]
 mod graph;
+#[path = "manage/statistics.rs"]
+mod statistics;
 
 use std::sync::{Arc, Mutex};
 
@@ -71,27 +73,29 @@ async fn start_with(
         )],
         move |opts, dir| {
             if let Some(range) = port_range {
-                opts.port_range = range;
+                opts.set_port_range(range);
             }
-            opts.manage = Some(ManageOpts {
-                key_file: dir.path_str("manage-key"),
-                ui_dir: ui,
-                traefik_metrics,
-            });
+            opts.set_manage(Some(
+                ManageOpts::build()
+                    .key_file(dir.path_str("manage-key"))
+                    .ui_dir(ui)
+                    .traefik_metrics(traefik_metrics)
+                    .done(),
+            ));
         },
     )
     .await
 }
 
 fn key(edge: &Edge) -> String {
-    std::fs::read_to_string(edge.dir.join("manage-key"))
+    std::fs::read_to_string(edge.dir().join("manage-key"))
         .expect("the key was made on start")
         .trim()
         .to_string()
 }
 
 async fn get(edge: &Edge, path: &str, key: Option<&str>) -> (u16, String) {
-    let mut req = edge.client.get(format!("{}{path}", edge.base));
+    let mut req = edge.client().get(format!("{}{path}", edge.base()));
     if let Some(k) = key {
         req = req.bearer_auth(k);
     }
@@ -157,10 +161,10 @@ async fn a_managed_box_is_listed_and_its_calls_reach_it_with_its_token() {
     assert_eq!(status, 200, "{body}");
     assert!(body.contains("pihole"));
     let resp = edge
-        .client
+        .client()
         .post(format!(
             "{}/manage/api/boxes/office-box/api/apps/install",
-            edge.base
+            edge.base()
         ))
         .bearer_auth(&key)
         .json(&serde_json::json!({ "release": "pihole" }))
@@ -229,8 +233,8 @@ async fn the_page_is_served_with_its_own_policy_and_deep_links_reload() {
     let edge = start(Some(ui.path_str("")), None).await;
 
     let resp = edge
-        .client
-        .get(format!("{}/manage/", edge.base))
+        .client()
+        .get(format!("{}/manage/", edge.base()))
         .send()
         .await
         .unwrap();
@@ -243,8 +247,8 @@ async fn the_page_is_served_with_its_own_policy_and_deep_links_reload() {
     assert!(resp.text().await.unwrap().contains("LosOS edge"));
 
     let resp = edge
-        .client
-        .get(format!("{}/manage/boxes/office-box", edge.base))
+        .client()
+        .get(format!("{}/manage/boxes/office-box", edge.base()))
         .send()
         .await
         .unwrap();
@@ -252,8 +256,8 @@ async fn the_page_is_served_with_its_own_policy_and_deep_links_reload() {
     assert!(resp.text().await.unwrap().contains("LosOS edge"));
 
     let resp = edge
-        .client
-        .get(format!("{}/assets/page-abc.js", edge.base))
+        .client()
+        .get(format!("{}/assets/page-abc.js", edge.base()))
         .send()
         .await
         .unwrap();
@@ -267,22 +271,22 @@ async fn the_page_is_served_with_its_own_policy_and_deep_links_reload() {
         .unwrap()
         .contains("immutable"));
     let resp = edge
-        .client
-        .get(format!("{}/theme-boot.js", edge.base))
+        .client()
+        .get(format!("{}/theme-boot.js", edge.base()))
         .send()
         .await
         .unwrap();
     assert_eq!(resp.status().as_u16(), 200);
     let resp = edge
-        .client
-        .get(format!("{}/assets/missing.js", edge.base))
+        .client()
+        .get(format!("{}/assets/missing.js", edge.base()))
         .send()
         .await
         .unwrap();
     assert_eq!(resp.status().as_u16(), 404);
     let resp = edge
-        .client
-        .get(format!("{}/assets/..%2Findex.html", edge.base))
+        .client()
+        .get(format!("{}/assets/..%2Findex.html", edge.base()))
         .send()
         .await
         .unwrap();
@@ -338,57 +342,6 @@ traefik_service_requests_total{code=\"200\",method=\"GET\",protocol=\"http\",ser
 process_start_time_seconds 1.7926e+09
 ";
 
-#[tokio::test]
-async fn statistics_are_what_traefik_counted_with_each_box_named() {
-    let traefik = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}/metrics", traefik.local_addr().unwrap());
-    let app = Router::new().route("/metrics", axum::routing::get(|| async { METRICS }));
-    tokio::spawn(async move { axum::serve(traefik, app).await.unwrap() });
-
-    let edge = start_with(None, None, Some(url)).await;
-    let key = key(&edge);
-    assert_eq!(get(&edge, "/manage/api/statistics", None).await.0, 401);
-    edge.register("office-box", "office-box.example.test", TOKEN)
-        .await;
-
-    // The first reading is taken as the registrar starts, and the box's
-    // name joins once a reconcile pass has routed it.
-    let mut doc = serde_json::Value::Null;
-    for _ in 0..50 {
-        let (status, body) = get(&edge, "/manage/api/statistics", Some(&key)).await;
-        assert_eq!(status, 200, "{body}");
-        doc = serde_json::from_str(&body).unwrap();
-        if doc["available"] == true && doc["routes"][0]["host"].is_string() {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    }
-    assert_eq!(doc["available"], true, "{doc}");
-    assert_eq!(doc["totals"]["requests"], 45.0);
-    assert_eq!(doc["totals"]["clientErrors"], 3.0);
-    assert_eq!(doc["totals"]["serverErrors"], 2.0);
-    assert_eq!(doc["totals"]["openConnections"], 2.0);
-    assert_eq!(doc["codes"]["2xx"], 40.0);
-    assert_eq!(doc["since"], "2026-10-21T16:26:40Z");
-    let routes = doc["routes"].as_array().unwrap();
-    assert_eq!(routes.len(), 1, "{doc}");
-    assert_eq!(routes[0]["name"], "office-box");
-    assert_eq!(routes[0]["host"], "office-box.example.test");
-    assert_eq!(routes[0]["serverErrors"], 2.0);
-    edge.shutdown().await;
-}
-
-#[tokio::test]
-async fn statistics_without_traefik_say_why() {
-    let edge = start(None, None).await;
-    let (status, body) = get(&edge, "/manage/api/statistics", Some(&key(&edge))).await;
-    assert_eq!(status, 200);
-    let doc: serde_json::Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(doc["available"], false);
-    assert_eq!(doc["reason"], "this edge does not read Traefik's counters");
-    edge.shutdown().await;
-}
-
 /// The edge settings the owner signs: the page shows what was measured and
 /// drafts a new settings file with the passport and fees as they are. It
 /// writes nothing and signs nothing; values out of range are refused, and
@@ -396,22 +349,24 @@ async fn statistics_without_traefik_say_why() {
 #[tokio::test]
 async fn the_page_drafts_edge_settings_for_the_owner_to_sign() {
     let edge = Edge::start_custom("manage-edge-settings", &[], |opts, dir| {
-        opts.manage = Some(ManageOpts {
-            key_file: dir.path_str("manage-key"),
-            ui_dir: None,
-            traefik_metrics: None,
-        });
-        opts.gateway = Some(common::claimed_gateway(&dir.join("gateway")));
+        opts.set_manage(Some(
+            ManageOpts::build()
+                .key_file(dir.path_str("manage-key"))
+                .ui_dir(None)
+                .traefik_metrics(None)
+                .done(),
+        ));
+        opts.set_gateway(Some(common::claimed_gateway(&dir.join("gateway"))));
     })
     .await;
     let key = key(&edge);
-    let measured = edge.dir.join("gateway/measured-settings.json");
+    let measured = edge.dir().join("gateway/measured-settings.json");
     let old = r#"{"version":1,"passport":{"statement":"s","signature":"g","key":"k"},"fees":{"losos_bps":200,"owner_bps":200,"losos":{}}}"#;
     std::fs::write(&measured, old).unwrap();
     let draft = |k: Option<&str>, body: serde_json::Value| {
         let mut req = edge
-            .client
-            .post(format!("{}/manage/api/gateway/settings/draft", edge.base))
+            .client()
+            .post(format!("{}/manage/api/gateway/settings/draft", edge.base()))
             .json(&body);
         if let Some(k) = k {
             req = req.bearer_auth(k);
@@ -444,7 +399,7 @@ async fn the_page_drafts_edge_settings_for_the_owner_to_sign() {
     assert_eq!(file["edge"]["heartbeat_ttl_secs"], 600);
     assert_eq!(file["edge"]["market"]["fee_bps"], 50);
     assert_eq!(std::fs::read_to_string(&measured).unwrap(), old);
-    assert!(!edge.dir.join("gateway/settings.json").exists());
+    assert!(!edge.dir().join("gateway/settings.json").exists());
 
     // Signed and measured, the page shows it.
     std::fs::write(&measured, text).unwrap();

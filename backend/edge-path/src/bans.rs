@@ -8,12 +8,13 @@ use serde::{Deserialize, Serialize};
 /// single edges by registrar URL, whole official clusters by name. Read from
 /// `$LOSOS_EDGE_BANS_FILE`, which the ban list's source writes once it has
 /// checked it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(edit(edges), new)]
 pub struct Bans {
     #[serde(default)]
-    pub edges: Vec<String>,
+    edges: Vec<String>,
     #[serde(default)]
-    pub clusters: Vec<String>,
+    clusters: Vec<String>,
 }
 
 impl Bans {

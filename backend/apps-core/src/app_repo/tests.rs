@@ -5,12 +5,12 @@ use alloc::{string::ToString, vec, vec::Vec};
 use serde_json::Value;
 
 fn app() -> Version<'static> {
-    Version {
-        name: "Chores",
-        summary: Some("Who does what this week."),
-        prompt: Some("a chore list\nfor the kids"),
-        source: "function App() { return <p>hi</p>; }",
-    }
+    Version::build()
+        .name("Chores")
+        .summary(Some("Who does what this week."))
+        .prompt(Some("a chore list\nfor the kids"))
+        .source("function App() { return <p>hi</p>; }")
+        .done()
 }
 
 #[test]
@@ -45,7 +45,8 @@ fn a_version_is_its_source_and_name_and_reads_back() {
         "only the first version writes the README"
     );
     assert_eq!(
-        files[1].1, chores.source,
+        files[1].1,
+        chores.source(),
         "the source goes in as the app has it"
     );
     assert_eq!(
@@ -54,10 +55,10 @@ fn a_version_is_its_source_and_name_and_reads_back() {
          \"prompt\": \"a chore list\\nfor the kids\"\n}\n"
     );
     let back = Pushed::read(&chores, Some(files[1].1.clone()), Some(files[2].1.clone())).unwrap();
-    assert_eq!(back.name, "Chores");
-    assert_eq!(back.summary.as_deref(), Some("Who does what this week."));
-    assert_eq!(back.prompt.as_deref(), Some("a chore list\nfor the kids"));
-    assert_eq!(back.source, chores.source);
+    assert_eq!(*back.name(), "Chores");
+    assert_eq!(back.summary().as_deref(), Some("Who does what this week."));
+    assert_eq!(back.prompt().as_deref(), Some("a chore list\nfor the kids"));
+    assert_eq!(*back.source(), chores.source());
 }
 
 #[test]
@@ -70,11 +71,11 @@ fn a_pushed_version_needs_its_source_and_a_readable_meta() {
         .unwrap_err()
         .contains("losos-app.json"));
     let kept = Pushed::read(&chores, Some("x".into()), None).unwrap();
-    assert_eq!(kept.name, "Chores");
+    assert_eq!(*kept.name(), "Chores");
     let renamed =
         Pushed::read(&chores, Some("x".into()), Some(r#"{"name":"Jobs"}"#.into())).unwrap();
-    assert_eq!(renamed.name, "Jobs");
-    assert_eq!(renamed.summary, None);
+    assert_eq!(*renamed.name(), "Jobs");
+    assert_eq!(*renamed.summary(), None);
 }
 
 #[test]

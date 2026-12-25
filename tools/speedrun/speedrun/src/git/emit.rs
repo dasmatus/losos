@@ -12,11 +12,12 @@ use crate::error::Result;
 use crate::repo::FsStore;
 
 /// The marks handed out so far.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get(blobs, commits), edit(commits))]
 pub(crate) struct Marks {
     next: u64,
-    pub(crate) blobs: HashMap<ObjectId, u64>,
-    pub(crate) commits: HashMap<ObjectId, u64>,
+    blobs: HashMap<ObjectId, u64>,
+    commits: HashMap<ObjectId, u64>,
 }
 
 impl Marks {
@@ -36,10 +37,10 @@ pub(crate) trait FastImportWriter: Write + Sized {
         changes: &[PathChange],
     ) -> Result<()> {
         for change in changes {
-            if change.new_mode == Some(Mode::Gitlink) {
+            if change.new_mode() == Some(Mode::Gitlink) {
                 continue;
             }
-            let Some(blob) = change.new else { continue };
+            let Some(blob) = change.new() else { continue };
             if marks.blobs.contains_key(&blob) {
                 continue;
             }
@@ -61,17 +62,17 @@ pub(crate) trait FastImportWriter: Write + Sized {
         c: &Commit,
         commit_marks: &HashMap<ObjectId, u64>,
     ) -> io::Result<()> {
-        let ident = c.author.git_ident(c.time);
+        let ident = c.author().git_ident(c.time());
         writeln!(self, "commit refs/heads/{branch}\nmark :{mark}")?;
         writeln!(self, "author {ident}\ncommitter {ident}")?;
-        writeln!(self, "data {}", c.message.len())?;
-        self.write_all(c.message.as_bytes())?;
+        writeln!(self, "data {}", c.message().len())?;
+        self.write_all(c.message().as_bytes())?;
         writeln!(self)?;
-        match c.parents.first().and_then(|p| commit_marks.get(p)) {
+        match c.parents().first().and_then(|p| commit_marks.get(p)) {
             Some(p) => writeln!(self, "from :{p}")?,
             None => writeln!(self, "deleteall")?,
         }
-        for extra in c.parents.iter().skip(1) {
+        for extra in c.parents().iter().skip(1) {
             if let Some(m) = commit_marks.get(extra) {
                 writeln!(self, "merge :{m}")?;
             }
@@ -86,13 +87,13 @@ pub(crate) trait FastImportWriter: Write + Sized {
         blob_marks: &HashMap<ObjectId, u64>,
     ) -> io::Result<()> {
         for change in changes {
-            let path = change.path.quote_path();
-            if matches!(change.kind, ChangeKind::Deleted) {
+            let path = change.path().quote_path();
+            if matches!(*change.kind(), ChangeKind::Deleted) {
                 writeln!(self, "D {path}")?;
                 continue;
             }
-            let mode = change.new_mode.unwrap_or(Mode::File);
-            let Some(blob) = change.new else { continue };
+            let mode = change.new_mode().unwrap_or(Mode::File);
+            let Some(blob) = change.new() else { continue };
             if mode == Mode::Gitlink {
                 let Some(sha) = blob.as_gitlink() else {
                     continue;

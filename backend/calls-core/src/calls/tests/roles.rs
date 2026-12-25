@@ -104,7 +104,7 @@ fn one_member_streams_a_call_at_a_time() {
 
     // Leaving ends the member's stream.
     calls.leave(2, now);
-    assert_eq!(calls.get(&Sample::call(1)).unwrap().live, None);
+    assert_eq!(*calls.get(&Sample::call(1)).unwrap().live(), None);
 }
 
 #[test]
@@ -136,9 +136,9 @@ fn a_stop_from_someone_else_leaves_the_stream_on() {
         Err(Refusal::AlreadyLive)
     );
     assert_eq!(calls.stream(&call, 2, &jan, false), Ok(()));
-    assert_eq!(calls.get(&call).unwrap().live, Some(1));
+    assert_eq!(*calls.get(&call).unwrap().live(), Some(1));
     assert_eq!(calls.stream(&call, 1, &eva, false), Ok(()));
-    assert_eq!(calls.get(&call).unwrap().live, None);
+    assert_eq!(*calls.get(&call).unwrap().live(), None);
     let gone = Sample::call(2);
     assert_eq!(calls.stream(&gone, 1, &eva, false), Ok(()));
 }

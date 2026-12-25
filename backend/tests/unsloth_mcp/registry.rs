@@ -77,42 +77,42 @@ fn registry_validation_refuses_unsafe_entries() {
             "{bad}"
         );
     }
-    assert!(HostName("127.0.0.1").is_loopback());
-    assert!(HostName("[::1]").is_loopback());
-    assert!(HostName("::1").is_loopback());
-    assert!(HostName("localhost").is_loopback());
-    assert!(HostName("foo.localhost").is_loopback());
-    assert!(!HostName("mcp.example.org").is_loopback());
-    assert!(!HostName("192.168.1.4").is_loopback());
+    assert!(HostName::new("127.0.0.1").is_loopback());
+    assert!(HostName::new("[::1]").is_loopback());
+    assert!(HostName::new("::1").is_loopback());
+    assert!(HostName::new("localhost").is_loopback());
+    assert!(HostName::new("foo.localhost").is_loopback());
+    assert!(!HostName::new("mcp.example.org").is_loopback());
+    assert!(!HostName::new("192.168.1.4").is_loopback());
     let mut bad = http_entry("Remote!", "http://127.0.0.1/mcp");
     assert!(bad.checked(&Dns::lookup).is_err());
-    bad.slug = "remote".into();
-    bad.display = String::new();
+    bad.set_slug("remote".into());
+    bad.set_display(String::new());
     assert!(bad.checked(&Dns::lookup).is_err());
 }
 
 #[test]
 fn a_local_command_is_absolute_or_known_and_holds_no_secret() {
-    let local = McpEntry {
-        slug: "local".into(),
-        display: "Local".into(),
-        transport: Transport::Stdio {
+    let local = McpEntry::build()
+        .slug("local".into())
+        .display("Local".into())
+        .transport(Transport::Stdio {
             command: "bin/fake".into(),
             args: vec![],
-        },
-        enabled: true,
-        owner: "eva".into(),
-        granted: Vec::new(),
-    };
+        })
+        .enabled(true)
+        .owner("eva".into())
+        .granted(Vec::new())
+        .done();
     assert!(
         local.checked(&Dns::lookup).is_err(),
         "a command is an absolute path"
     );
     let mut secret = local;
-    secret.transport = Transport::Stdio {
+    secret.set_transport(Transport::Stdio {
         command: "/usr/bin/fake".into(),
         args: vec!["--token=abcd".into()],
-    };
+    });
     assert!(
         secret.checked(&Dns::lookup).is_err(),
         "no secret in the registry"
@@ -120,25 +120,22 @@ fn a_local_command_is_absolute_or_known_and_holds_no_secret() {
 
     // The store's quadlets use a socat bridge to a local socket. A
     // bare, allowlisted command with literal args is a valid entry.
-    let socat = McpEntry {
-        slug: "quadlet".into(),
-        display: "Quadlet".into(),
-        transport: Transport::Stdio {
+    let socat = McpEntry::build()
+        .slug("quadlet".into())
+        .display("Quadlet".into())
+        .transport(Transport::Stdio {
             command: "socat".into(),
             args: vec!["-".into(), "UNIX-CONNECT:/run/losos/mcp/x.sock".into()],
-        },
-        enabled: true,
-        owner: "everyone".into(),
-        granted: Vec::new(),
-    };
+        })
+        .enabled(true)
+        .owner("everyone".into())
+        .granted(Vec::new())
+        .done();
     socat.checked(&Dns::lookup).unwrap();
-    let shell = McpEntry {
-        transport: Transport::Stdio {
-            command: "sh".into(),
-            args: vec![],
-        },
-        ..socat
-    };
+    let shell = socat.with_transport(Transport::Stdio {
+        command: "sh".into(),
+        args: vec![],
+    });
     assert!(
         shell.checked(&Dns::lookup).is_err(),
         "no unlisted bare command"
@@ -159,10 +156,7 @@ fn install_list_remove_and_reload_keep_ownership_and_limits() {
         .install(
             "bob",
             false,
-            McpEntry {
-                owner: "bob".into(),
-                ..entry.clone()
-            },
+            entry.clone().with_owner("bob".into()),
             &Dns::lookup
         )
         .is_err());
@@ -175,7 +169,7 @@ fn install_list_remove_and_reload_keep_ownership_and_limits() {
     let raw = std::fs::read_to_string(&path).unwrap();
     assert!(!raw.to_ascii_lowercase().contains("token="));
     let loaded = mcps::load_from(&path);
-    assert_eq!(loaded.entries, registry.entries);
+    assert_eq!(*loaded.entries(), *registry.entries());
 
     let mut loaded = loaded;
     assert!(loaded.remove("bob", false, "remote").is_err());
@@ -183,6 +177,6 @@ fn install_list_remove_and_reload_keep_ownership_and_limits() {
     assert!(loaded.find("remote").is_none());
     // A malformed or absent state file is an empty registry, not a failed turn.
     std::fs::write(&path, "{not json").unwrap();
-    assert_eq!(mcps::load_from(&path).entries.len(), 0);
-    assert_eq!(mcps::load_from(&dir.join("absent.json")).entries.len(), 0);
+    assert_eq!(mcps::load_from(&path).entries().len(), 0);
+    assert_eq!(mcps::load_from(&dir.join("absent.json")).entries().len(), 0);
 }

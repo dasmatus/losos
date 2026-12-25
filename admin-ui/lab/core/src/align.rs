@@ -39,39 +39,43 @@ impl Align {
     /// Where each card goes; `nodes` holds two or more.
     fn place(&self, nodes: &mut [Node], b: &Bounds) {
         match self {
-            Align::Left => nodes.iter_mut().for_each(|n| n.x = b.left),
-            Align::Right => nodes.iter_mut().for_each(|n| n.x = b.right - n.width),
+            Align::Left => nodes.iter_mut().for_each(|n| n.set_x(b.left())),
+            Align::Right => nodes
+                .iter_mut()
+                .for_each(|n| n.set_x(b.right() - n.width())),
             Align::Center => nodes
                 .iter_mut()
-                .for_each(|n| n.x = ((b.left + b.right - n.width) / 2.0).round()),
-            Align::Top => nodes.iter_mut().for_each(|n| n.y = b.top),
-            Align::Bottom => nodes.iter_mut().for_each(|n| n.y = b.bottom - n.height),
+                .for_each(|n| n.set_x(((b.left() + b.right() - n.width()) / 2.0).round())),
+            Align::Top => nodes.iter_mut().for_each(|n| n.set_y(b.top())),
+            Align::Bottom => nodes
+                .iter_mut()
+                .for_each(|n| n.set_y(b.bottom() - n.height())),
             Align::Middle => nodes
                 .iter_mut()
-                .for_each(|n| n.y = ((b.top + b.bottom - n.height) / 2.0).round()),
-            Align::Across => Align::spread(nodes, b.right - b.left, b.left, true),
-            Align::Down => Align::spread(nodes, b.bottom - b.top, b.top, false),
+                .for_each(|n| n.set_y(((b.top() + b.bottom() - n.height()) / 2.0).round())),
+            Align::Across => Align::spread(nodes, b.right() - b.left(), b.left(), true),
+            Align::Down => Align::spread(nodes, b.bottom() - b.top(), b.top(), false),
         }
     }
 
     fn spread(nodes: &mut [Node], span: f64, start: f64, across: bool) {
         nodes.sort_by(|a, b| {
             if across {
-                a.x.total_cmp(&b.x)
+                a.x().total_cmp(&b.x())
             } else {
-                a.y.total_cmp(&b.y)
+                a.y().total_cmp(&b.y())
             }
         });
-        let size = |n: &Node| if across { n.width } else { n.height };
+        let size = |n: &Node| if across { n.width() } else { n.height() };
         let total: f64 = nodes.iter().map(size).sum();
         let gaps = f64::from(u32::try_from(nodes.len() - 1).unwrap_or(u32::MAX));
         let gap = ((span - total) / gaps).max(0.0);
         let mut at = start;
         for n in nodes.iter_mut() {
             if across {
-                n.x = at.round();
+                n.set_x(at.round());
             } else {
-                n.y = at.round();
+                n.set_y(at.round());
             }
             at += size(n) + gap;
         }
@@ -81,7 +85,7 @@ impl Align {
 impl Diagram {
     pub(crate) fn align(&mut self, ids: &[String], how: &str) -> Result<Value, Fail> {
         let how = Align::parse(how).ok_or(Fail::NoSuchAlignment)?;
-        let mut nodes: Vec<Node> = self.canvas.picked(ids).into_iter().cloned().collect();
+        let mut nodes: Vec<Node> = self.canvas().picked(ids).into_iter().cloned().collect();
         if nodes.len() < 2 {
             return Err(Fail::PickTwo);
         }
@@ -90,9 +94,9 @@ impl Diagram {
         how.place(&mut nodes, &b);
         self.checkpoint(None);
         for n in nodes {
-            if let Some(slot) = self.canvas.node_mut(&n.id) {
-                slot.x = n.x;
-                slot.y = n.y;
+            if let Some(slot) = self.canvas_mut().node_mut(n.id()) {
+                slot.set_x(n.x());
+                slot.set_y(n.y());
             }
         }
         Ok(json!({ "ok": true }))

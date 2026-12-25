@@ -18,9 +18,11 @@ use super::heads::Heads;
 use super::pack::Pack;
 
 /// A bare store, and the git repository it mirrors if there is one.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Server<'a> {
-    pub(super) common: &'a Path,
-    pub(super) git_dir: Option<&'a Path>,
+    common: &'a Path,
+    git_dir: Option<&'a Path>,
 }
 
 impl<'a> Server<'a> {

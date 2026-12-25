@@ -84,7 +84,7 @@ pub async fn api(
     body: web::Payload,
 ) -> HttpResponse {
     let store = &cloud.store;
-    let login = who.login.as_str();
+    let login = who.login().as_str();
     let answer = |r: Result<Value, StoreError>| match r {
         Ok(v) => HttpResponse::Ok().json(v),
         Err(e) => crate::cloud::api::store_error(&e),
@@ -235,7 +235,7 @@ pub(crate) fn details(store: &Store, owner: &str, file_id: i64) -> Result<Value,
                 |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
             )
             .optional()?
-            .filter(|(etag, _, _)| *etag == entry.etag);
+            .filter(|(etag, _, _)| *etag == *entry.etag());
         let Some((_, summary, fields)) = meta else {
             return Ok(json!({ "id": file_id, "indexed": false, "faces": [] }));
         };
@@ -347,7 +347,7 @@ fn face_picture(req: &HttpRequest, cloud: &Cloud, owner: &str, id: i64) -> HttpR
         Ok(e) => e,
         Err(e) => return crate::cloud::api::store_error(&e),
     };
-    let tag = format!("\"f{id}-{}\"", entry.etag);
+    let tag = format!("\"f{id}-{}\"", entry.etag());
     if req
         .headers()
         .get(header::IF_NONE_MATCH)
@@ -359,10 +359,10 @@ fn face_picture(req: &HttpRequest, cloud: &Cloud, owner: &str, id: i64) -> HttpR
     // `<size>-<etag>.jpg` is how the thumbnails name theirs, so a new
     // content clears this one with them (`preview::forget_older`).
     let dir = store.root().join(".previews").join(file_id.to_string());
-    let cached = dir.join(format!("f{id}-{}.jpg", entry.etag));
+    let cached = dir.join(format!("f{id}-{}.jpg", entry.etag()));
     let bytes = match std::fs::read(&cached) {
         Ok(b) => b,
-        Err(_) => match cut_face(&store.disk_path(owner, &entry.path), rect) {
+        Err(_) => match cut_face(&store.disk_path(owner, entry.path()), rect) {
             Ok(b) => {
                 if std::fs::create_dir_all(&dir).is_ok() {
                     let _ = std::fs::write(&cached, &b);

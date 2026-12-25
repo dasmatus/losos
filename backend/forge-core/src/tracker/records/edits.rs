@@ -5,29 +5,34 @@ use crate::tracker::Patch;
 use serde_json::Value;
 
 /// A project's fields to change; `None` and `Keep` leave them alone.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get(name, color, lead, archived), with(lead, archived), parts, build)]
 pub struct ProjectEdit<'a> {
-    pub name: Option<&'a str>,
-    pub description: Option<&'a str>,
-    pub color: Option<&'a str>,
-    pub visibility: Option<&'a str>,
-    pub lead: Patch<i64>,
-    pub archived: Option<bool>,
+    name: Option<&'a str>,
+    description: Option<&'a str>,
+    color: Option<&'a str>,
+    visibility: Option<&'a str>,
+    lead: Patch<i64>,
+    archived: Option<bool>,
 }
 
 /// A commit or pull request that names an issue.
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(get(kind, target, title), parts, build)]
 pub struct Mention<'a> {
-    pub kind: &'a str,
-    pub target: &'a str,
-    pub title: &'a str,
-    pub closes: bool,
+    kind: &'a str,
+    target: &'a str,
+    title: &'a str,
+    closes: bool,
 }
 
 /// What a saved view holds.
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(get(name, layout, group_by, shared), parts, build)]
 pub struct ViewSpec<'a> {
-    pub name: &'a str,
-    pub query: &'a Value,
-    pub layout: &'a str,
-    pub group_by: &'a str,
-    pub shared: bool,
+    name: &'a str,
+    query: &'a Value,
+    layout: &'a str,
+    group_by: &'a str,
+    shared: bool,
 }

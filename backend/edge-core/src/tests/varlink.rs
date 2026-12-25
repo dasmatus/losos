@@ -22,12 +22,12 @@ fn a_varlink_call_is_json_and_a_nul() {
     );
     assert_eq!(call["more"], true);
 
-    let instance = Instance {
-        name: "edge demo".into(),
-        service_type: Lan::ServiceType.as_str().into(),
-        domain: "local".into(),
-        ifindex: 2,
-    };
+    let instance = Instance::build()
+        .name("edge demo".into())
+        .service_type(Lan::ServiceType.as_str().into())
+        .domain("local".into())
+        .ifindex(2)
+        .done();
     let once = Varlink::call(
         "io.systemd.Resolve.ResolveService",
         &instance.resolve_parameters(),
@@ -45,13 +45,13 @@ fn a_varlink_call_is_json_and_a_nul() {
 #[test]
 fn varlink_replies_errors_and_garbage() {
     let reply = VarlinkReply::parse(Sample::BrowseReply.as_str().as_bytes()).unwrap();
-    assert!(reply.continues);
-    assert_eq!(reply.parameters["browserServiceData"][1]["family"], 2);
+    assert!(reply.continues());
+    assert_eq!(reply.parameters()["browserServiceData"][1]["family"], 2);
     let last = VarlinkReply::parse(br#"{"parameters":{"a":1}}"#).unwrap();
-    assert!(!last.continues);
+    assert!(!last.continues());
     // sd-varlink leaves an empty parameters object out of the message.
     let empty = VarlinkReply::parse(br#"{"continues":true}"#).unwrap();
-    assert_eq!(empty.parameters, Value::Null);
+    assert_eq!(*empty.parameters(), Value::Null);
     assert_eq!(
         VarlinkReply::parse(br#"{"error":"io.systemd.Resolve.NoSuchResourceRecord"}"#),
         Err("io.systemd.Resolve.NoSuchResourceRecord".to_string())

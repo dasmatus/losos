@@ -14,9 +14,11 @@ use crate::message::{Holder, Message, Reply, Request};
 use crate::walk::Walk;
 
 /// One copying, from its first block put aside to the last.
+#[derive(losos_fields::Fields)]
+#[fields(get(source))]
 pub struct Copying<Port> {
-    pub source: Arc<Port>,
-    pub target: Arc<Port>,
+    source: Arc<Port>,
+    target: Arc<Port>,
     volume: Holder,
     /// Its number. The target drops what an earlier one put aside, and
     /// refuses the earlier one from then on.
@@ -58,7 +60,7 @@ impl<Port: Link> Copying<Port> {
         port: &Port,
         asked: impl Into<Message<Request>> + Send,
     ) -> anyhow::Result<Version> {
-        match port.ask_soon(asked).await?.head {
+        match port.ask_soon(asked).await?.into_head() {
             Reply::Done { version } => Ok(version),
             other => bail!("{}: {other:?}", port.box_name()),
         }
@@ -66,8 +68,8 @@ impl<Port: Link> Copying<Port> {
 
     async fn blocks(port: &Port, asked: Request) -> anyhow::Result<Vec<Block>> {
         let answer = port.ask_soon(asked).await?;
-        match answer.head {
-            Reply::Blocks => Ok(answer.blocks),
+        match answer.head() {
+            Reply::Blocks => Ok(answer.into_blocks()),
             other => bail!("{}: {other:?}", port.box_name()),
         }
     }
@@ -135,19 +137,20 @@ impl<Port: Link> Copying<Port> {
             blocks: places,
         };
         let lacking = Self::blocks(&self.source, lacks).await?;
-        self.forget.extend(lacking.iter().map(|block| block.index));
+        self.forget
+            .extend(lacking.iter().map(super::block::Block::index));
         Ok(())
     }
 
     async fn stage(&self, blocks: &[Block], first: bool) -> anyhow::Result<()> {
-        let staged = Message {
-            head: Request::Stage {
+        let staged = Message::new(
+            Request::Stage {
                 volume: self.volume.clone(),
                 turn: self.turn,
                 first,
             },
-            blocks: blocks.to_vec(),
-        };
+            blocks.to_vec(),
+        );
         Self::done(&self.target, staged).await.map(drop)
     }
 

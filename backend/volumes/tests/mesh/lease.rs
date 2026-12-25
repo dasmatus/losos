@@ -28,18 +28,18 @@ impl Link for Slow {
     }
 
     async fn ask(&self, asked: Message<Request>) -> anyhow::Result<Message<Reply>> {
-        let Request::Stamps { after, .. } = asked.head else {
+        let Request::Stamps { after, .. } = asked.head() else {
             return self.wire.ask(asked).await;
         };
         if !self.lies.load(Ordering::SeqCst) {
             return self.wire.ask(asked).await;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
-        let next = Version(after.0 .0 + 1);
-        Ok(Message {
-            head: Reply::Blocks,
-            blocks: vec![Block::new(0, next, Vec::new())],
-        })
+        let next = Version::new(after.0.number() + 1);
+        Ok(Message::new(
+            Reply::Blocks,
+            vec![Block::new(0, next, Vec::new())],
+        ))
     }
 }
 
@@ -53,13 +53,13 @@ struct Busy {
 impl Busy {
     async fn new() -> Self {
         let mesh = Mesh::leased(5, Duration::from_secs(2));
-        let ports = mesh.hosts.iter().enumerate().map(|(at, host)| {
+        let ports = mesh.hosts().iter().enumerate().map(|(at, host)| {
             Arc::new(Slow {
                 wire: Wire::new("box4", host),
                 lies: Arc::new(AtomicBool::new(at == 0)),
             })
         });
-        let opened = Writer::open(mesh.record.clone(), "box4", ports.collect()).await;
+        let opened = Writer::open(mesh.record().clone(), "box4", ports.collect()).await;
         let writer = Arc::new(opened.expect("open"));
         mesh.cut("box0", true);
         mesh.cut("box4", true);
@@ -86,12 +86,12 @@ impl Busy {
 
 impl Mesh {
     fn seen(&self, at: usize) -> State {
-        let name = self.record.name.clone();
-        let host = &self.hosts[at];
+        let name = self.record().name().clone();
+        let host = &self.hosts()[at];
         match host
-            .shelf
+            .shelf()
             .answer("box9", Request::Find { name }.into())
-            .head
+            .into_head()
         {
             Reply::Found { state: Some(state) } => state,
             other => panic!("{other:?}"),
@@ -99,8 +99,8 @@ impl Mesh {
     }
 
     fn writers(&self) -> Vec<Option<String>> {
-        let all = 0..self.hosts.len();
-        all.map(|at| self.seen(at).writer).collect()
+        let all = 0..self.hosts().len();
+        all.map(|at| self.seen(at).into_writer()).collect()
     }
 }
 
@@ -139,14 +139,17 @@ async fn a_release_frees_the_copies_out_of_step_too() {
 #[test]
 fn a_renewal_that_comes_after_the_release_leases_nothing() {
     let mesh = Mesh::leased(1, Duration::from_secs(3600));
-    let volume = Holder {
-        name: mesh.record.name.clone(),
-        id: mesh.record.id.clone(),
-        writer: "box0".into(),
-        epoch: 1,
-    };
+    let volume = Holder::build()
+        .name(mesh.record().name().clone())
+        .id(mesh.record().id().clone())
+        .writer("box0".into())
+        .epoch(1)
+        .done();
     let ask = |asked: Request| {
-        let answer = mesh.hosts[0].shelf.answer("box0", asked.into()).head;
+        let answer = mesh.hosts()[0]
+            .shelf()
+            .answer("box0", asked.into())
+            .into_head();
         assert!(matches!(answer, Reply::Done { .. }), "{answer:?}");
     };
     let promise = |volume: &Holder, over| Request::Promise {
@@ -164,7 +167,7 @@ fn a_renewal_that_comes_after_the_release_leases_nothing() {
     });
     ask(renew);
     assert_eq!(mesh.writers(), [None]);
-    ask(promise(&Holder { epoch: 2, ..volume }, 1));
+    ask(promise(&volume.with_epoch(2), 1));
     assert_eq!(mesh.writers(), [Some("box0".into())], "mounted again");
 }
 
@@ -176,13 +179,14 @@ async fn a_renewal_follows_the_epoch_and_takes_no_promise_back() {
     Mesh::lease_ends();
     writer.renew().await;
     let there = mesh.seen(2);
-    assert_eq!((there.writer, there.promised), (None, "box1".into()));
+    assert_eq!(*there.writer(), None);
+    assert_eq!(there.promised(), "box1");
     assert_eq!(writer.in_step(), ["box0", "box1", "box2"], "not judged");
 
     // The writer moves past the other box's epoch to get the copy back.
     writer.tend().await;
     writer.tend().await;
-    assert_eq!(mesh.seen(2).epoch, 3);
+    assert_eq!(mesh.seen(2).epoch(), 3);
     Mesh::lease_ends();
     writer.renew().await;
     assert_eq!(mesh.writers(), vec![Some("box0".to_string()); 3]);

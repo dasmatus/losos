@@ -20,7 +20,7 @@ fn paths_are_the_vaults_own_and_dot_folders_are_hidden() {
     assert_eq!(relative("Work/Vault/.trash/a.md"), None);
     let home = Vault::at("", "home", 1);
     assert_eq!(
-        (home.name.as_str(), home.relative("a.md")),
+        (home.name().as_str(), home.relative("a.md")),
         ("", Some("a.md".into()))
     );
 }
@@ -32,7 +32,7 @@ fn a_note_named_for_the_words_comes_first() {
     search.read("Garden plan.md", "nothing here");
     search.read("Other.md", "garden");
     let hits = search.best();
-    let got: Vec<(&str, usize)> = hits.iter().map(|h| (h.path.as_str(), h.line)).collect();
+    let got: Vec<(&str, usize)> = hits.iter().map(|h| (h.path().as_str(), h.line())).collect();
     assert_eq!(got, [("Garden plan.md", 0), ("Log.md", 0), ("Log.md", 2)]);
     assert!(Search::of("  ").is_none());
 }

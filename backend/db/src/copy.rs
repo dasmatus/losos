@@ -53,11 +53,11 @@ impl Open {
     fn take(&self, from: &Path, bytes: &Bytes) -> Result<()> {
         let turn = Beside::of(from).folder()?;
         turn.lock()?;
-        Idle(from).refuse_kept_here()?;
+        Idle::new(from).refuse_kept_here()?;
         if !Beside::of(from).named("-tshm").exists() {
             // Nobody shares the file, and nobody can start to.
             let wait = self.patience().min(Duration::from_secs(5));
-            return bytes.read(&Idle(from).hold(wait)?, from);
+            return bytes.read(&Idle::new(from).hold(wait)?, from);
         }
         drop(turn);
         // Opened after the writer and closed before it, so that closing it

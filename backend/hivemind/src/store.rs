@@ -18,10 +18,11 @@ pub trait Store {
 
 /// A store in memory that also counts what went in, which the tests use
 /// to show how little a sync moves.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, losos_fields::Fields)]
+#[fields(get)]
 pub struct MemStore {
-    pub objects: BTreeMap<ObjectId, Vec<u8>>,
-    pub bytes_in: u64,
+    objects: BTreeMap<ObjectId, Vec<u8>>,
+    bytes_in: u64,
 }
 
 impl Store for MemStore {

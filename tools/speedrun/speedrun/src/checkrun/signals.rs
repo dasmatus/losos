@@ -51,20 +51,20 @@ impl Repo {
         for path in files.keys() {
             let base = path.rsplit('/').next().unwrap_or(path);
             if Manifest::contains(base) {
-                signals.manifests.insert(path.clone());
+                signals.manifests_mut().insert(path.clone());
             }
             if path.split('/').any(|c| c == "tests" || c == "test") || base.starts_with("test_") {
-                signals.has_tests = true;
+                signals.set_has_tests(true);
             }
         }
 
-        if let Ok(text) = fs::read_to_string(self.root.join("package.json")) {
+        if let Ok(text) = fs::read_to_string(self.root().join("package.json")) {
             for script in ["test", "lint", "typecheck"] {
                 if text.has_json_script(script) {
-                    signals.scripts.insert(script.to_string());
+                    signals.scripts_mut().insert(script.to_string());
                 }
             }
-            signals.package_manager = Some(self.root.package_manager().to_string());
+            signals.set_package_manager(Some(self.root().package_manager().to_string()));
         }
 
         // Per-package JS facts for monorepos: scripts keyed by the
@@ -74,8 +74,11 @@ impl Repo {
             let base = path.rsplit('/').next().unwrap_or(path);
             let dir = path.rsplit_once('/').map_or_default(|(d, _)| d.to_string());
             if base == "package.json" {
-                if let Ok(text) = fs::read_to_string(self.root.join(path)) {
-                    let set = signals.package_scripts.entry(dir.clone()).or_default();
+                if let Ok(text) = fs::read_to_string(self.root().join(path)) {
+                    let set = signals
+                        .package_scripts_mut()
+                        .entry(dir.clone())
+                        .or_default();
                     for script in ["test", "lint", "typecheck"] {
                         if text.has_json_script(script) {
                             set.insert(script.to_string());
@@ -92,20 +95,20 @@ impl Repo {
             };
             if let Some(pm) = pm {
                 signals
-                    .package_managers
+                    .package_managers_mut()
                     .entry(dir)
                     .or_insert_with(|| pm.to_string());
             }
         }
 
-        if let Ok(text) = fs::read_to_string(self.root.join("pyproject.toml")) {
+        if let Ok(text) = fs::read_to_string(self.root().join("pyproject.toml")) {
             for marker in ["pytest", "ruff", "mypy"] {
                 if text.contains(marker) {
-                    signals.scripts.insert(marker.to_string());
+                    signals.scripts_mut().insert(marker.to_string());
                 }
             }
         }
-        if let Ok(text) = fs::read_to_string(self.root.join("Makefile")) {
+        if let Ok(text) = fs::read_to_string(self.root().join("Makefile")) {
             for line in text.lines() {
                 if line.starts_with(|c: char| c.is_whitespace()) || line.starts_with('#') {
                     continue;
@@ -117,7 +120,7 @@ impl Repo {
                             .chars()
                             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
                     {
-                        signals.make_targets.insert(target.to_string());
+                        signals.make_targets_mut().insert(target.to_string());
                     }
                 }
             }

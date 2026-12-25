@@ -12,7 +12,9 @@ import type { DiagramStore } from "../store";
 
 export class RoomOps {
   /** Set by FileOps: reads a room's text in as a fresh diagram. */
-  load: (text: string, name: string) => boolean = () => false;
+  #load: (text: string, name: string) => boolean = () => false;
+  get load() { return this.#load; }
+  set load(value: (text: string, name: string) => boolean) { this.#load = value; }
 
   constructor(private readonly s: DiagramStore) {}
 
@@ -44,7 +46,7 @@ export class RoomOps {
         readOnly: info.perm === "read",
         from: { name: info.name, owner: info.owner, box: info.box },
         opening: (text) => {
-          if (!this.load(text, info.name)) return false;
+          if (!this.#load(text, info.name)) return false;
           s.cloudFile = null;
           return true;
         },

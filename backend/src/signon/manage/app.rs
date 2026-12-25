@@ -10,10 +10,11 @@ use super::gate::Gate;
 use crate::ring_crypto::RingCrypto;
 
 /// A secret to type into an app, or to scan.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct NewApp {
-    pub secret: String,
-    pub uri: String,
+    secret: String,
+    uri: String,
 }
 
 impl Service {
@@ -23,15 +24,15 @@ impl Service {
     /// [`Gate::Unavailable`] without a sealing key, or as [`Service::owner`].
     pub fn begin_app(&self, token: Option<&Token>, host: &str, now: u64) -> Result<NewApp, Gate> {
         let (_, person) = self.owner(token, now)?;
-        if self.seal.is_none() {
+        if self.seal().is_none() {
             return Err(Gate::Unavailable);
         }
         let app = Totp::fresh(&RingCrypto).map_err(|_| Gate::Unavailable)?;
         let shown = NewApp {
             secret: app.base32(),
-            uri: app.uri(&person.name, host),
+            uri: app.uri(person.name(), host),
         };
-        self.pending.hold_app(&person.name, app, now);
+        self.pending().hold_app(person.name(), app, now);
         Ok(shown)
     }
 
@@ -49,19 +50,19 @@ impl Service {
     ) -> Result<(), Gate> {
         let (token, person) = self.owner(token, now)?;
         let app = self
-            .pending
-            .held_app(&person.name, now)
+            .pending()
+            .held_app(person.name(), now)
             .ok_or(Gate::Refused)?;
         let step = app.check(code, now, None).ok_or(Gate::Refused)?;
-        let seal = self.seal.as_ref().ok_or(Gate::Unavailable)?;
+        let seal = self.seal().as_ref().ok_or(Gate::Unavailable)?;
         let sealed = seal
-            .seal(&person.name, app.bytes())
+            .seal(person.name(), app.bytes())
             .map_err(|_| Gate::Unavailable)?;
-        self.store
-            .rows(|rows| rows.put_app(&person.name, &sealed, step, now))
+        self.store()
+            .rows(|rows| rows.put_app(person.name(), &sealed, step, now))
             .map_err(|_| Gate::Unavailable)?;
-        self.pending.drop_app(&person.name);
-        self.changed(&token, &person.name, address, Event::FactorAdded);
+        self.pending().drop_app(person.name());
+        self.changed(&token, person.name(), address, Event::FactorAdded);
         Ok(())
     }
 
@@ -72,13 +73,13 @@ impl Service {
     pub fn remove_app(&self, token: Option<&Token>, address: &str, now: u64) -> Result<(), Gate> {
         let (token, person) = self.owner(token, now)?;
         let removed = self
-            .store
-            .rows(|rows| rows.remove_app(&person.name))
+            .store()
+            .rows(|rows| rows.remove_app(person.name()))
             .map_err(|_| Gate::Unavailable)?;
         if !removed {
             return Err(Gate::Refused);
         }
-        self.changed(&token, &person.name, address, Event::FactorRemoved);
+        self.changed(&token, person.name(), address, Event::FactorRemoved);
         Ok(())
     }
 }

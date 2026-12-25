@@ -4,20 +4,19 @@ use super::{cloned, State};
 use losos_forge_core::seed::{Copies, Place};
 use std::path::{Path, PathBuf};
 
+#[derive(losos_fields::Fields)]
+#[fields(get(dest), build)]
 pub(super) struct OnDisk<'a> {
-    pub(super) state: &'a State,
-    pub(super) pending: PathBuf,
+    state: &'a State,
+    pending: PathBuf,
     /// Under the first person's name; `None` while there is nobody.
-    pub(super) dest: Option<PathBuf>,
+    dest: Option<PathBuf>,
 }
 
 impl OnDisk<'_> {
     /// Which copies are there.
     pub(super) fn copies(&self) -> Copies {
-        Copies {
-            waiting: cloned(&self.pending),
-            owned: self.dest.as_deref().map(cloned),
-        }
+        Copies::new(cloned(&self.pending), self.dest.as_deref().map(cloned))
     }
 
     /// Clone `url` to `place`.
@@ -33,7 +32,7 @@ impl OnDisk<'_> {
         if target.exists() {
             let _ = std::fs::remove_dir_all(target);
         }
-        self.state.git.clone_bare_from(url, target)
+        self.state.git().clone_bare_from(url, target)
     }
 
     /// Put the waiting clone at `dest`, its owner's.
@@ -44,7 +43,7 @@ impl OnDisk<'_> {
         std::fs::rename(&self.pending, dest)?;
         // Moved in from outside `repositories/`, where the hook does not
         // reach: its speedrun store is made now.
-        let stores = crate::forge::store::Stores(&self.state.config);
+        let stores = crate::forge::store::Stores::new(self.state.config());
         if let Err(error) = stores.import(dest) {
             tracing::warn!(error = %error, "the seed's speedrun store waits for the next start");
         }

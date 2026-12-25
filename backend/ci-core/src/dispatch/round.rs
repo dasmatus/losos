@@ -7,11 +7,13 @@ use alloc::vec::Vec;
 use serde_json::Value;
 
 /// A run's jobs as they stood when the round began.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Round<'a> {
-    pub workflow: &'a Workflow,
+    workflow: &'a Workflow,
     /// The run's `github` context.
-    pub github: &'a Value,
-    pub jobs: &'a RunJobs<'a>,
+    github: &'a Value,
+    jobs: &'a RunJobs<'a>,
 }
 
 impl Round<'_> {

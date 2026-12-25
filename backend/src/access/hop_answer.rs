@@ -14,10 +14,12 @@ enum Limit {
 
 /// What [`Hop::send`] got back: the status, the content type and the
 /// body as bytes.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit(body), take(body), build)]
 pub(crate) struct RawAnswer {
-    pub(crate) status: u16,
-    pub(crate) content_type: Option<String>,
-    pub(crate) body: Vec<u8>,
+    status: u16,
+    content_type: Option<String>,
+    body: Vec<u8>,
 }
 
 impl RawAnswer {

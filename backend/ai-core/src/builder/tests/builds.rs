@@ -23,20 +23,20 @@ impl Asked {
     /// One build under way, and its id.
     fn one() -> (Builds, String) {
         let mut builds = Builds::default();
-        let id = builds.start(&Self::request(), 100).unwrap().id;
+        let id = builds.start(&Self::request(), 100).unwrap().id().clone();
         (builds, id)
     }
 
     fn kept(text: &str) -> Kept {
-        Kept {
-            attempt: Attempt::judge(
+        Kept::new(
+            Attempt::judge(
                 Kind::Widget,
                 Given::streamed(text),
                 Given::name_chars(),
                 |_| Compiled::default(),
             ),
-            findings: vec!["still wrong".into()],
-        }
+            vec!["still wrong".into()],
+        )
     }
 }
 
@@ -46,7 +46,7 @@ fn one_build_runs_at_a_time_and_the_last_ten_are_kept() {
     assert_eq!(id, "b100-1");
     assert!(builds.runs(&id));
     let refused = builds.start(&Asked::request(), 101).unwrap_err();
-    assert_eq!(refused.status, 409);
+    assert_eq!(refused.status(), 409);
     for now in 0..12 {
         builds.abandon();
         builds.start(&Asked::request(), now).unwrap();
@@ -75,15 +75,15 @@ fn a_build_in_the_list_has_no_files_in_it() {
 fn a_stopped_build_stays_stopped() {
     let (mut builds, id) = Asked::one();
     let stopped = builds.stop(&id, 105).unwrap();
-    assert_eq!(stopped.status, Status::Stopped);
-    assert_eq!(stopped.finished_at, Some(105));
+    assert_eq!(stopped.status(), Status::Stopped);
+    assert_eq!(stopped.finished_at(), Some(105));
     assert!(builds.stopped(&id));
-    assert_eq!(builds.stop(&id, 200).unwrap().finished_at, Some(105));
-    assert_eq!(builds.stop("b0-0", 200).unwrap_err().status, 404);
+    assert_eq!(builds.stop(&id, 200).unwrap().finished_at(), Some(105));
+    assert_eq!(builds.stop("b0-0", 200).unwrap_err().status(), 404);
 
     let kept = Asked::kept("```html\n<p></p>\n```");
     assert_eq!(builds.finish(&id, 300, Some(kept), None), Ending::Gone);
-    assert_eq!(builds.get(&id).unwrap().files, None);
+    assert_eq!(*builds.get(&id).unwrap().files(), None);
     assert!(!builds.runs(&id));
 }
 
@@ -92,21 +92,21 @@ fn a_try_takes_one_report_and_only_the_one_asked_for() {
     let (mut builds, id) = Asked::one();
     let report = TryReport::default;
     assert_eq!(
-        builds.tried("b0-0", "t0", report()).unwrap_err().status,
+        builds.tried("b0-0", "t0", report()).unwrap_err().status(),
         404
     );
-    assert_eq!(builds.tried(&id, "t0", report()).unwrap_err().status, 409);
-    builds.get_mut(&id).unwrap().ask(Trial {
-        id: "t0".into(),
-        code: "run()".into(),
-    });
-    assert_eq!(builds.get(&id).unwrap().code.as_deref(), Some("run()"));
-    assert_eq!(builds.tried(&id, "t1", report()).unwrap_err().status, 409);
+    assert_eq!(builds.tried(&id, "t0", report()).unwrap_err().status(), 409);
+    builds
+        .get_mut(&id)
+        .unwrap()
+        .ask(Trial::new("t0".into(), "run()".into()));
+    assert_eq!(builds.get(&id).unwrap().code().as_deref(), Some("run()"));
+    assert_eq!(builds.tried(&id, "t1", report()).unwrap_err().status(), 409);
     assert_eq!(
         builds.tried(&id, "t0", report()).unwrap(),
         json!({ "taken": true })
     );
-    assert_eq!(builds.tried(&id, "t0", report()).unwrap_err().status, 409);
+    assert_eq!(builds.tried(&id, "t0", report()).unwrap_err().status(), 409);
     assert_eq!(builds.take_report(&id, "t1"), None);
     assert_eq!(builds.take_report(&id, "t0"), Some(report()));
     assert_eq!(builds.take_report(&id, "t0"), None);
@@ -116,16 +116,16 @@ fn a_try_takes_one_report_and_only_the_one_asked_for() {
 fn a_step_runs_until_it_ends_with_what_it_found() {
     let (mut builds, id) = Asked::one();
     let build = builds.get_mut(&id).unwrap();
-    build.lines = 9;
+    build.set_lines(9);
     build.begin(StepKind::Fix, 101);
-    assert!(build.fixing && build.steps[0].running);
-    assert_eq!(build.lines, 0);
+    assert!(build.fixing() && build.steps()[0].running());
+    assert_eq!(build.lines(), 0);
     build.end(&["wrong".into()], vec!["h1: Hi".into()], true);
-    let step = &build.steps[0];
-    assert!(!step.running && step.skipped);
-    assert_eq!((step.kind, step.started_at), (StepKind::Fix, 101));
-    assert_eq!(step.problems, ["wrong"]);
-    assert_eq!(step.shown, ["h1: Hi"]);
+    let step = &build.steps()[0];
+    assert!(!step.running() && step.skipped());
+    assert_eq!((step.kind(), step.started_at()), (StepKind::Fix, 101));
+    assert_eq!(*step.problems(), ["wrong"]);
+    assert_eq!(*step.shown(), ["h1: Hi"]);
 }
 
 #[test]
@@ -138,16 +138,16 @@ fn a_build_ends_with_its_best_answer_or_the_reason_it_has_none() {
     let answer = "```html\n<p></p>\n```\nSummary: A clock.";
     let (ending, done) = ended(Some(Asked::kept(answer)), Some("a later fix failed"));
     assert_eq!(ending, Ending::Done(vec!["still wrong".into()]));
-    assert_eq!(done.status, Status::Done);
-    assert_eq!(done.finished_at, Some(300));
-    assert_eq!(done.notes.as_deref(), Some("A clock."));
-    assert_eq!(done.problems, ["still wrong"]);
-    assert_eq!(done.files.unwrap().len(), 1);
+    assert_eq!(done.status(), Status::Done);
+    assert_eq!(done.finished_at(), Some(300));
+    assert_eq!(done.notes().as_deref(), Some("A clock."));
+    assert_eq!(*done.problems(), ["still wrong"]);
+    assert_eq!(done.files().as_ref().unwrap().len(), 1);
 
     let (ending, empty) = ended(Some(Asked::kept("Sorry.")), None);
     assert_eq!(ending, Ending::Nothing(Fault::NoWidget));
-    assert_eq!(empty.fault, Some(Fault::NoWidget));
-    assert_eq!(empty.problems, Vec::<String>::new());
+    assert_eq!(empty.fault(), Some(Fault::NoWidget));
+    assert_eq!(*empty.problems(), Vec::<String>::new());
 
     for (failure, fault) in [
         (
@@ -159,7 +159,7 @@ fn a_build_ends_with_its_best_answer_or_the_reason_it_has_none() {
     ] {
         let (ending, failed) = ended(None, failure);
         assert_eq!(ending, Ending::Failed);
-        assert_eq!(failed.status, Status::Failed);
-        assert_eq!(failed.fault, Some(fault));
+        assert_eq!(failed.status(), Status::Failed);
+        assert_eq!(failed.fault(), Some(fault));
     }
 }

@@ -31,21 +31,24 @@ async fn each_caller_is_who_they_were_to_the_routes() {
     let me = || TestBox::post(Ask::me(), &json!({}));
 
     let reply = nginx.send(me()).await;
-    assert_eq!(reply.status, StatusCode::OK);
-    assert_eq!(Ask::status(&reply.body), 401, "nobody");
-    assert_eq!(reply.headers.get("cache-control").unwrap(), "no-store");
+    assert_eq!(reply.status(), StatusCode::OK);
+    assert_eq!(Ask::status(reply.body()), 401, "nobody");
+    assert_eq!(reply.headers().get("cache-control").unwrap(), "no-store");
 
     let named = || me().insert_header(("x-losos-cloud-user", "eva"));
     let reply = nginx.send(named()).await;
-    assert_eq!(reply.body, json!({ "data": { "me": { "login": "eva" } } }));
+    assert_eq!(
+        *reply.body(),
+        json!({ "data": { "me": { "login": "eva" } } })
+    );
     let reply = tcp.send(named()).await;
-    assert_eq!(Ask::status(&reply.body), 401, "anyone can write a header");
+    assert_eq!(Ask::status(reply.body()), 401, "anyone can write a header");
 
     let wrong = me().insert_header(("authorization", "token nonsense"));
     let reply = tcp.send(wrong).await;
-    assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
-    assert_eq!(reply.body["errors"][0]["extensions"]["status"], 401);
-    assert!(reply.headers.contains_key(WWW_AUTHENTICATE));
+    assert_eq!(reply.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(reply.body()["errors"][0]["extensions"]["status"], 401);
+    assert!(reply.headers().contains_key(WWW_AUTHENTICATE));
 
     let made = nginx
         .data(
@@ -57,7 +60,7 @@ async fn each_caller_is_who_they_were_to_the_routes() {
     let reply = tcp
         .send(me().insert_header(("authorization", token.as_str())))
         .await;
-    assert_eq!(reply.body["data"]["me"]["login"], "eva");
+    assert_eq!(reply.body()["data"]["me"]["login"], "eva");
     let write = TestBox::post(
         "mutation { repoCreate(input: { name: \"x\" }) { name } }",
         &json!({}),
@@ -65,7 +68,7 @@ async fn each_caller_is_who_they_were_to_the_routes() {
     let reply = tcp
         .send(write.insert_header(("authorization", token.as_str())))
         .await;
-    assert_eq!(Ask::status(&reply.body), 403, "the token only reads");
+    assert_eq!(Ask::status(reply.body()), 403, "the token only reads");
 }
 
 #[actix_web::test]
@@ -76,8 +79,8 @@ async fn a_page_of_another_site_cannot_act_for_a_person() {
         .insert_header(("x-losos-cloud-user", "eva"))
         .insert_header(("sec-fetch-site", "cross-site"));
     let reply = on.send(request).await;
-    assert_eq!(reply.status, StatusCode::FORBIDDEN);
-    assert_eq!(reply.body["data"], Value::Null);
+    assert_eq!(reply.status(), StatusCode::FORBIDDEN);
+    assert_eq!(reply.body()["data"], Value::Null);
 
     let form = TestRequest::post()
         .uri("/api/graphql")
@@ -85,20 +88,20 @@ async fn a_page_of_another_site_cannot_act_for_a_person() {
         .insert_header(("content-type", "text/plain"))
         .set_payload(r#"{"query":"{ me { login } }"}"#);
     let reply = on.send(form).await;
-    assert_eq!(reply.status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    assert_eq!(reply.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
 }
 
 #[actix_web::test]
 async fn a_box_that_wants_everyone_signed_in_says_nothing_of_its_schema() {
     let tmp = tempfile::tempdir().unwrap();
     let mut state = crate::forge::test_box::state_at(tmp.path());
-    state.config.require_sign_in = true;
+    state.config_mut().require_sign_in = true;
     let on = TestBox::of(state);
     let reply = on
         .send(TestBox::post("{ __schema { types { name } } }", &json!({})))
         .await;
-    assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
-    assert_eq!(reply.body["data"], Value::Null);
+    assert_eq!(reply.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(reply.body()["data"], Value::Null);
 }
 
 #[actix_web::test]
@@ -112,17 +115,17 @@ async fn a_get_reads_and_never_writes() {
             .insert_header(("x-losos-cloud-user", "eva"))
     };
     let reply = on.send(get(Ask::me())).await;
-    assert_eq!(reply.body["data"]["me"]["login"], "eva");
+    assert_eq!(reply.body()["data"]["me"]["login"], "eva");
     let write = "mutation { tokenDelete(id: \"1\") }";
     assert_eq!(
-        on.send(get(write)).await.status,
+        on.send(get(write)).await.status(),
         StatusCode::METHOD_NOT_ALLOWED
     );
     let large = TestRequest::post()
         .uri("/api/graphql")
         .insert_header(("content-type", "application/json"))
         .set_payload(vec![b' '; 3 * 1024 * 1024 + 1]);
-    assert_eq!(on.send(large).await.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(on.send(large).await.status(), StatusCode::PAYLOAD_TOO_LARGE);
 }
 
 #[actix_web::test]
@@ -136,7 +139,7 @@ async fn the_address_of_a_clone_is_the_one_the_caller_used() {
         .insert_header(("x-losos-cloud-user", "eva"));
     let reply = on.send(request).await;
     assert_eq!(
-        reply.body["data"]["repoCreate"]["clone_url"],
+        reply.body()["data"]["repoCreate"]["clone_url"],
         "https://kitchen.local/repos/eva/notes.git"
     );
 }
@@ -155,9 +158,9 @@ async fn changes_happen_in_the_order_they_are_written() {
         .send(request.insert_header(("authorization", ensure)))
         .await;
     assert_eq!(
-        reply.body["data"],
+        reply.body()["data"],
         json!({ "a": { "login": "eva" }, "b": { "name": "one" }, "c": { "name": "two" }, "d": true }),
         "{}",
-        reply.body
+        *reply.body()
     );
 }

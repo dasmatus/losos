@@ -6,15 +6,16 @@ use alloc::format;
 use alloc::string::String;
 
 /// What the page shows.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct LeavePage {
     /// The name the box was opened by.
-    pub host: String,
+    host: String,
     /// Where to go after signing out, already checked.
-    pub target: Option<String>,
+    target: Option<String>,
     /// What shows that the form comes from this page
     /// (`form_proof`).
-    pub proof: String,
+    proof: String,
 }
 
 impl LeavePage {

@@ -84,7 +84,7 @@ impl<'a> Calendar<'a> {
         );
         let stamp = self.now.format("%Y%m%dT%H%M%SZ").to_string();
         for ticket in tickets {
-            if let Some(due) = ticket.due.as_deref() {
+            if let Some(due) = ticket.due().as_deref() {
                 self.event(ticket, due, &stamp, &mut out);
             }
         }
@@ -95,14 +95,14 @@ impl<'a> Calendar<'a> {
     /// The event of one issue, due on `due`.
     fn event(&self, ticket: &Ticket, due: &str, stamp: &str, out: &mut String) {
         let (host, base) = (self.host, self.base);
-        let url = format!("https://{host}{base}/issues/{}", ticket.key);
-        let title = format!("{} {}", ticket.key, ticket.title);
-        let description = format!("{}\n\n{url}", ticket.state.name);
+        let url = format!("https://{host}{base}/issues/{}", ticket.key());
+        let title = format!("{} {}", ticket.key(), ticket.title());
+        let description = format!("{}\n\n{url}", ticket.state().name());
         for line in [
             "BEGIN:VEVENT".to_string(),
             format!(
                 "UID:{}@{}",
-                ticket.key.to_ascii_lowercase(),
+                ticket.key().to_ascii_lowercase(),
                 Self::escape(host)
             ),
             format!("DTSTAMP:{stamp}"),
@@ -114,7 +114,7 @@ impl<'a> Calendar<'a> {
         ] {
             Self::fold(&line, out);
         }
-        if ticket.state.category == Category::Canceled {
+        if ticket.state().category() == Category::Canceled {
             Self::fold("STATUS:CANCELLED", out);
         }
         Self::fold("END:VEVENT", out);

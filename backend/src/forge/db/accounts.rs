@@ -12,8 +12,8 @@ struct SignIn<'a> {
 impl SignIn<'_> {
     /// Whether the record already says it.
     fn is_on(&self, user: &User) -> bool {
-        (self.full_name.is_empty() || user.full_name == self.full_name)
-            && (self.email.is_empty() || user.email == self.email)
+        (self.full_name.is_empty() || *user.full_name() == self.full_name)
+            && (self.email.is_empty() || *user.email() == self.email)
     }
 }
 

@@ -82,7 +82,8 @@ export function slide(board: number[], direction: Direction): { board: number[];
 }
 
 class Merge implements Game {
-  phase: Phase = "playing";
+  #phase: Phase = "playing";
+  get phase() { return this.#phase; }
   private board: number[] = [];
   private points = 0;
 
@@ -104,7 +105,7 @@ class Merge implements Game {
 
   restart() {
     this.reset();
-    this.phase = "playing";
+    this.#phase = "playing";
     this.host.redraw();
   }
 
@@ -119,7 +120,7 @@ class Merge implements Game {
   }
 
   swipe(direction: Direction) {
-    if (this.phase !== "playing") return;
+    if (this.#phase !== "playing") return;
     const result = slide(this.board, direction);
     if (!result.moved) return;
     this.board = result.board;
@@ -127,7 +128,7 @@ class Merge implements Game {
     this.drop();
     this.host.score(this.points);
     if (this.stuck()) {
-      this.phase = "over";
+      this.#phase = "over";
       this.host.over(this.points);
     }
     this.host.redraw();

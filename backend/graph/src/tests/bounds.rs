@@ -16,7 +16,7 @@ async fn a_field_written_twice_calls_its_route_once() {
         answer,
         json!({ "data": { "save": { "mode": "a", "free": 1 } } })
     );
-    assert_eq!(recorder.only_call().target, "/api/save");
+    assert_eq!(*recorder.only_call().target(), "/api/save");
     let named = r#"mutation {
         first: save(input: { name: "x" }) { mode }
         second: save(input: { name: "x" }) { mode }

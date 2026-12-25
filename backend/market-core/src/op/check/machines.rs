@@ -59,7 +59,7 @@ impl Op {
                 }
             }
             Op::LlmModels { network } => {
-                if Network(network.as_deref()).is_well_formed() {
+                if Network::new(network.as_deref()).is_well_formed() {
                     Ok(())
                 } else {
                     Err("network is not a network name")

@@ -20,8 +20,8 @@ use serde_json::Value;
 use crate::problem::Problem;
 use crate::tr;
 use crate::tui::form::{
-    build_overrides_nix, extras_of, is_valid_host_name, is_valid_time, nix_string, SettingKey,
-    SettingValue, Settings, OWNED_NAMES,
+    is_valid_host_name, is_valid_time, nix_string, OverridesFile, SettingKey, SettingValue,
+    Settings, OWNED_NAMES,
 };
 
 mod list;
@@ -311,17 +311,17 @@ pub fn value_to_literal(editor: &Editor, value: &str) -> Result<String, ValueErr
 /// One declared option, from `optionsList`.
 #[derive(Debug, Clone)]
 pub struct OptionDoc {
-    pub name: String,
-    pub editor: Editor,
-    pub description: String,
-    pub default_text: Option<String>,
-    pub current: Value,
-    pub danger: bool,
-    pub fixed: Option<String>,
-    pub read_only: bool,
-    pub hidden: bool,
-    pub set: Option<String>,
-    pub nix_type: String,
+    name: String,
+    editor: Editor,
+    description: String,
+    default_text: Option<String>,
+    current: Value,
+    danger: bool,
+    fixed: Option<String>,
+    read_only: bool,
+    hidden: bool,
+    set: Option<String>,
+    nix_type: String,
 }
 
 impl OptionDoc {
@@ -496,7 +496,7 @@ fn check_writable(name: &str, doc: &OptionDoc) -> Result<(), Refusal> {
 /// the way `tui::form` writes it.
 #[must_use]
 pub fn current_body(settings: &Settings, options: &Value) -> String {
-    build_overrides_nix(settings, &extras_of(options))
+    OverridesFile::build_overrides_nix(settings, &OverridesFile::extras_of(options))
 }
 
 /// Nothing changed: the new body equals the current one.
@@ -507,13 +507,14 @@ pub fn body_unchanged(new_body: &str, current: &str) -> bool {
 
 /// A `set`/`unset` ready to POST: the whole new body, plus what the
 /// command needs to say.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name, new_body, danger))]
 pub struct Change {
-    pub name: String,
-    pub current_body: String,
-    pub new_body: String,
+    name: String,
+    current_body: String,
+    new_body: String,
     /// `danger` on the option: ask before rebuilding.
-    pub danger: bool,
+    danger: bool,
 }
 
 impl Change {
@@ -567,7 +568,7 @@ pub fn plan_set(
     }
 
     let current = current_body(settings, options);
-    let extras = extras_of(options);
+    let extras = OverridesFile::extras_of(options);
 
     if let Some((key, kind)) = owned {
         // An owned name changes the Settings field, never an extra line.
@@ -600,7 +601,7 @@ pub fn plan_set(
                 s.set(key, SettingValue::Text(value.to_string()));
             }
         }
-        let new_body = build_overrides_nix(&s, &extras);
+        let new_body = OverridesFile::build_overrides_nix(&s, &extras);
         return Ok(Change {
             name: name.to_string(),
             current_body: current,
@@ -621,7 +622,7 @@ pub fn plan_set(
     let mut extras = extras;
     extras.retain(|(n, _)| n != name);
     extras.push((name.to_string(), literal));
-    let new_body = build_overrides_nix(settings, &extras);
+    let new_body = OverridesFile::build_overrides_nix(settings, &extras);
     Ok(Change {
         name: name.to_string(),
         current_body: current,
@@ -659,9 +660,9 @@ pub fn plan_unset(options: &Value, settings: &Settings, name: &str) -> Result<Ch
     }
 
     let current = current_body(settings, options);
-    let mut extras = extras_of(options);
+    let mut extras = OverridesFile::extras_of(options);
     extras.retain(|(n, _)| n != name);
-    let new_body = build_overrides_nix(settings, &extras);
+    let new_body = OverridesFile::build_overrides_nix(settings, &extras);
     Ok(Change {
         name: name.to_string(),
         current_body: current,
@@ -671,620 +672,4 @@ pub fn plan_unset(options: &Value, settings: &Settings, name: &str) -> Result<Ch
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::tui::toggle::Toggle;
-    use serde_json::json;
-
-    fn settings() -> Settings {
-        Settings {
-            sharing_my_storage: Toggle::On,
-            host_name: "mattbox".into(),
-            gpu_enable: Toggle::Off,
-            proxy_enable: Toggle::Off,
-            cluster_enable: Toggle::On,
-            share_compute: Toggle::On,
-            compute_window_start: "23:00".into(),
-            compute_window_end: "07:00".into(),
-            hardening_malloc: Toggle::Off,
-            hardening_nosmt: Toggle::Off,
-            hardening_usbguard: Toggle::On,
-        }
-    }
-
-    /// A small document in the shape `nix/options-doc.nix` + `join` produce.
-    fn options() -> Value {
-        json!({
-            "available": true,
-            "version": 1,
-            "options": [
-                {"name":"cloud.trashDays","group":"cloud","editor":{"kind":"int","min":1,"max":365},
-                 "nixType":"integer","description":"days in trash","default":90,"defaultText":"90",
-                 "current":90,"danger":false,"fixed":null,"readOnly":false,"set":null},
-                {"name":"hostName","group":"general","editor":{"kind":"str"},"nixType":"string",
-                 "description":"The box's name.","default":"mattbox","defaultText":"\"mattbox\"",
-                 "current":"mattbox","danger":true,"fixed":null,"readOnly":false,"set":null},
-                {"name":"gpu.enable","group":"gpu","editor":{"kind":"bool"},"nixType":"boolean",
-                 "default":false,"current":false,"danger":false,"fixed":null,"readOnly":false,"set":null},
-                {"name":"cluster.computeWindow.start","group":"cluster","editor":{"kind":"str"},
-                 "nixType":"string","default":"23:00","current":"23:00","danger":true,
-                 "fixed":null,"readOnly":false,"set":null},
-                {"name":"repos.site.defaultPrivate","group":"repos",
-                 "editor":{"kind":"enum","values":["last","private","public"]},"nixType":"one of",
-                 "default":"last","current":"last","danger":false,"fixed":null,"readOnly":false,"set":null},
-                {"name":"cache.substituters","group":"cache","editor":{"kind":"list"},"nixType":"list",
-                 "default":[],"current":[],"danger":false,"fixed":null,"readOnly":false,"set":null},
-                {"name":"cluster.idleLoadThreshold","group":"cluster","editor":{"kind":"float"},
-                 "nixType":"float","default":0.25,"current":0.25,"danger":true,"fixed":null,
-                 "readOnly":false,"set":null},
-                {"name":"tls.certFile","group":"tls","editor":{"kind":"nullable","inner":{"kind":"str"}},
-                 "nixType":"null or string","default":null,"current":null,"danger":false,
-                 "fixed":null,"readOnly":false,"set":null},
-                {"name":"hiddenThing","group":"general","editor":{"kind":"bool"},"nixType":"boolean",
-                 "default":false,"current":false,"danger":false,"fixed":null,"readOnly":false,
-                 "set":null,"hidden":true},
-                {"name":"tpm.enable","group":"tpm","editor":{"kind":"bool"},"nixType":"boolean",
-                 "default":true,"current":true,"danger":false,"fixed":"installer","readOnly":true,"set":null},
-                {"name":"readOnlyThing","group":"general","editor":{"kind":"bool"},"nixType":"boolean",
-                 "default":true,"current":true,"danger":false,"fixed":null,"readOnly":true,"set":null},
-                {"name":"backend.package","group":"backend","editor":{"kind":"opaque","reason":"package"},
-                 "nixType":"package","default":null,"current":null,"danger":true,"fixed":null,
-                 "readOnly":true,"set":null},
-                {"name":"secretThing","group":"general","editor":{"kind":"str"},"nixType":"string",
-                 "default":"","current":"","danger":false,"fixed":null,"readOnly":false,"set":"\"x\"",
-                 "hidden":true}
-            ],
-            "stray": []
-        })
-    }
-
-    // ── literal conversion of every kind ──
-
-    #[test]
-    fn bool_accepts_true_false_on_off_yes_no() {
-        for yes in ["true", "on", "yes", "TRUE", "On", "YES"] {
-            assert_eq!(
-                value_to_literal(&Editor::Bool, yes).unwrap(),
-                "true",
-                "{yes}"
-            );
-        }
-        for no in ["false", "off", "no", "FALSE", "Off", "NO"] {
-            assert_eq!(
-                value_to_literal(&Editor::Bool, no).unwrap(),
-                "false",
-                "{no}"
-            );
-        }
-        assert_eq!(
-            value_to_literal(&Editor::Bool, "1").unwrap_err(),
-            ValueError::Bool
-        );
-        assert_eq!(
-            value_to_literal(&Editor::Bool, "").unwrap_err(),
-            ValueError::Bool
-        );
-        assert_eq!(
-            value_to_literal(&Editor::Bool, "y").unwrap_err(),
-            ValueError::Bool
-        );
-    }
-
-    #[test]
-    fn int_must_be_an_integer_within_min_max() {
-        let editor = Editor::Int {
-            min: Some(1),
-            max: Some(100),
-        };
-        assert_eq!(value_to_literal(&editor, "14").unwrap(), "14");
-        assert_eq!(value_to_literal(&editor, " 14 ").unwrap(), "14");
-        assert_eq!(
-            value_to_literal(&editor, "-3").unwrap_err(),
-            ValueError::IntBetween(1, 100)
-        );
-        assert_eq!(
-            value_to_literal(&editor, "101").unwrap_err(),
-            ValueError::IntBetween(1, 100)
-        );
-        assert_eq!(
-            value_to_literal(&editor, "1.5").unwrap_err(),
-            ValueError::Int
-        );
-        assert_eq!(value_to_literal(&editor, "x").unwrap_err(), ValueError::Int);
-        assert_eq!(value_to_literal(&editor, "").unwrap_err(), ValueError::Int);
-        assert_eq!(
-            value_to_literal(
-                &Editor::Int {
-                    min: Some(50),
-                    max: None
-                },
-                "10"
-            )
-            .unwrap_err(),
-            ValueError::IntAtLeast(50)
-        );
-        assert_eq!(
-            value_to_literal(
-                &Editor::Int {
-                    min: None,
-                    max: Some(100)
-                },
-                "1000"
-            )
-            .unwrap_err(),
-            ValueError::IntAtMost(100)
-        );
-        assert_eq!(
-            value_to_literal(
-                &Editor::Int {
-                    min: None,
-                    max: None
-                },
-                "-5"
-            )
-            .unwrap(),
-            "-5"
-        );
-    }
-
-    #[test]
-    fn float_needs_a_decimal_point_and_accepts_1_writing_1_0() {
-        assert_eq!(value_to_literal(&Editor::Float, "1").unwrap(), "1.0");
-        assert_eq!(value_to_literal(&Editor::Float, "1.0").unwrap(), "1.0");
-        assert_eq!(value_to_literal(&Editor::Float, "0.25").unwrap(), "0.25");
-        assert_eq!(value_to_literal(&Editor::Float, "-2.5").unwrap(), "-2.5");
-        assert_eq!(value_to_literal(&Editor::Float, "-1").unwrap(), "-1.0");
-        assert_eq!(
-            value_to_literal(&Editor::Float, "1.").unwrap_err(),
-            ValueError::Float
-        );
-        assert_eq!(
-            value_to_literal(&Editor::Float, ".5").unwrap_err(),
-            ValueError::Float
-        );
-        assert_eq!(
-            value_to_literal(&Editor::Float, "1e3").unwrap_err(),
-            ValueError::Float
-        );
-        assert_eq!(
-            value_to_literal(&Editor::Float, "nan").unwrap_err(),
-            ValueError::Float
-        );
-        assert_eq!(
-            value_to_literal(&Editor::Float, "inf").unwrap_err(),
-            ValueError::Float
-        );
-        assert_eq!(
-            value_to_literal(&Editor::Float, "x").unwrap_err(),
-            ValueError::Float
-        );
-    }
-
-    #[test]
-    fn str_is_plain_text_quoted_with_nix_string() {
-        let editor = Editor::Str {
-            pattern: None,
-            form: None,
-        };
-        assert_eq!(value_to_literal(&editor, "hello").unwrap(), "\"hello\"");
-        assert_eq!(value_to_literal(&editor, "a\"b").unwrap(), "\"a\\\"b\"");
-        assert_eq!(value_to_literal(&editor, "a\\b").unwrap(), "\"a\\\\b\"");
-        assert_eq!(value_to_literal(&editor, "").unwrap(), "\"\"");
-        assert_eq!(nix_string("a\"b\\c"), "\"a\\\"b\\\\c\"");
-    }
-
-    #[test]
-    fn enum_must_be_one_of_values() {
-        let editor = Editor::Enum {
-            values: vec!["last".into(), "private".into(), "public".into()],
-        };
-        assert_eq!(value_to_literal(&editor, "private").unwrap(), "\"private\"");
-        assert_eq!(
-            value_to_literal(&editor, "open").unwrap_err(),
-            ValueError::NotOneOf(vec!["last".into(), "private".into(), "public".into()])
-        );
-    }
-
-    #[test]
-    fn list_is_comma_separated_items_quoted_and_empty_is_empty_list() {
-        let editor = Editor::List;
-        assert_eq!(value_to_literal(&editor, "a,b").unwrap(), "[ \"a\" \"b\" ]");
-        assert_eq!(
-            value_to_literal(&editor, "a, b").unwrap(),
-            "[ \"a\" \"b\" ]"
-        );
-        assert_eq!(value_to_literal(&editor, "a b").unwrap(), "[ \"a b\" ]");
-        assert_eq!(value_to_literal(&editor, "").unwrap(), "[ ]");
-        assert_eq!(value_to_literal(&editor, "   ").unwrap(), "[ ]");
-        assert_eq!(list_literal(&[]), "[ ]");
-        assert_eq!(
-            list_literal(&["a".into(), "b c".into()]),
-            "[ \"a\" \"b c\" ]"
-        );
-        assert_eq!(
-            value_to_literal(&editor, "a\"b,c").unwrap(),
-            "[ \"a\\\"b\" \"c\" ]"
-        );
-    }
-
-    #[test]
-    fn nullable_accepts_null_or_the_inner_kind() {
-        let editor = Editor::Nullable {
-            inner: Box::new(Editor::Str {
-                pattern: None,
-                form: None,
-            }),
-        };
-        assert_eq!(value_to_literal(&editor, "null").unwrap(), "null");
-        assert_eq!(value_to_literal(&editor, "hello").unwrap(), "\"hello\"");
-        let editor = Editor::Nullable {
-            inner: Box::new(Editor::Int {
-                min: None,
-                max: None,
-            }),
-        };
-        assert_eq!(value_to_literal(&editor, "null").unwrap(), "null");
-        assert_eq!(value_to_literal(&editor, "3").unwrap(), "3");
-        assert_eq!(value_to_literal(&editor, "x").unwrap_err(), ValueError::Int);
-    }
-
-    #[test]
-    fn opaque_is_refused_with_its_reason() {
-        let editor = Editor::Opaque {
-            reason: "package".into(),
-        };
-        assert_eq!(
-            value_to_literal(&editor, "anything").unwrap_err(),
-            ValueError::Opaque("package".into())
-        );
-    }
-
-    #[test]
-    fn a_line_break_in_a_value_is_refused() {
-        let str_kind = Editor::Str {
-            pattern: None,
-            form: None,
-        };
-        assert_eq!(
-            value_to_literal(&str_kind, "a\nlosos.admin.x = true;").unwrap_err(),
-            ValueError::Control
-        );
-        assert_eq!(
-            value_to_literal(&Editor::List, "a,b\r").unwrap_err(),
-            ValueError::Control
-        );
-    }
-
-    #[test]
-    fn dollar_brace_is_always_refused() {
-        let kinds = [
-            Editor::Bool,
-            Editor::Str {
-                pattern: None,
-                form: None,
-            },
-            Editor::Int {
-                min: None,
-                max: None,
-            },
-            Editor::Float,
-            Editor::Enum {
-                values: vec!["a".into()],
-            },
-            Editor::List,
-            Editor::Nullable {
-                inner: Box::new(Editor::Str {
-                    pattern: None,
-                    form: None,
-                }),
-            },
-        ];
-        for kind in kinds {
-            assert_eq!(
-                value_to_literal(&kind, "x${builtins.readFile \"/etc/passwd\"}").unwrap_err(),
-                ValueError::Interpolation,
-                "{kind:?}"
-            );
-        }
-        // Even inside a list item.
-        assert_eq!(
-            value_to_literal(&Editor::List, "a,${x}").unwrap_err(),
-            ValueError::Interpolation
-        );
-        // Even on a nullable inner value.
-        assert_eq!(
-            value_to_literal(
-                &Editor::Nullable {
-                    inner: Box::new(Editor::Str {
-                        pattern: None,
-                        form: None
-                    })
-                },
-                "${x}"
-            )
-            .unwrap_err(),
-            ValueError::Interpolation
-        );
-    }
-
-    // ── owned-name handling ──
-
-    #[test]
-    fn owned_names_live_in_settings_not_extras() {
-        let opts = options();
-        let s = settings();
-        assert!(OWNED_NAMES.iter().all(|n| is_owned(n)));
-        // A bool owned name changes its Settings field, no extra line.
-        let plan = plan_set(&opts, &s, "gpu.enable", "on").unwrap();
-        assert!(plan.new_body.contains("losos.gpu.enable = true;"));
-        assert!(!plan.new_body.contains("losos.gpu.enable = on;"));
-        // `losos.` prefix is optional.
-        let plan = plan_set(&opts, &s, "losos.gpu.enable", "off").unwrap();
-        assert!(plan.new_body.contains("losos.gpu.enable = false;"));
-        // hostName with is_valid_host_name.
-        let plan = plan_set(&opts, &s, "hostName", "mattbox-2").unwrap();
-        assert!(plan.new_body.contains("losos.hostName = \"mattbox-2\";"));
-        assert!(!plan.new_body.contains("losos.hostName = \"mattbox\";"));
-        // and validators refuse.
-        assert!(matches!(
-            plan_set(&opts, &s, "hostName", "-bad").unwrap_err(),
-            Refusal::Value {
-                error: ValueError::HostName,
-                ..
-            }
-        ));
-        assert!(matches!(
-            plan_set(&opts, &s, "hostName", "a b").unwrap_err(),
-            Refusal::Value {
-                error: ValueError::HostName,
-                ..
-            }
-        ));
-        // compute window times with is_valid_time.
-        let plan = plan_set(&opts, &s, "cluster.computeWindow.start", "05:30").unwrap();
-        assert!(plan
-            .new_body
-            .contains("losos.cluster.computeWindow.start = \"05:30\";"));
-        assert!(matches!(
-            plan_set(&opts, &s, "cluster.computeWindow.start", "25:00").unwrap_err(),
-            Refusal::Value {
-                error: ValueError::Time,
-                ..
-            }
-        ));
-        assert!(matches!(
-            plan_set(&opts, &s, "cluster.computeWindow.end", "7:00").unwrap_err(),
-            Refusal::Value {
-                error: ValueError::Time,
-                ..
-            }
-        ));
-        // owned names are still always written (the 12 lines stay).
-        let n = plan.new_body.matches("losos.").count();
-        assert!(n >= 12);
-    }
-
-    #[test]
-    fn unset_on_an_owned_name_is_refused() {
-        let opts = options();
-        let s = settings();
-        for name in OWNED_NAMES {
-            assert!(
-                matches!(
-                    plan_unset(&opts, &s, name).unwrap_err(),
-                    Refusal::UnsetOwned { .. }
-                ),
-                "{name}"
-            );
-        }
-    }
-
-    // ── set / unset ──
-
-    #[test]
-    fn set_adds_or_replaces_a_non_owned_line_and_unset_removes_it() {
-        let opts = options();
-        let s = settings();
-        let plan = plan_set(&opts, &s, "cloud.trashDays", "14").unwrap();
-        assert!(plan.new_body.contains("losos.cloud.trashDays = 14;"));
-        assert!(!plan.unchanged());
-        // owned lines kept.
-        assert!(plan.new_body.contains("losos.hostName = \"mattbox\";"));
-        // unset removes the line; use default, never write the default.
-        let mut opts2 = opts.clone();
-        opts2["options"][0]["set"] = json!("14");
-        let plan = plan_unset(&opts2, &s, "cloud.trashDays").unwrap();
-        assert!(!plan.new_body.contains("losos.cloud.trashDays"));
-        assert!(plan.new_body.contains("losos.hostName = \"mattbox\";"));
-    }
-
-    #[test]
-    fn hidden_is_fine_to_set_but_not_listed() {
-        let opts = options();
-        let s = settings();
-        // not in the list...
-        let lines = OptionLines::list_lines(&opts, None);
-        assert!(!lines.iter().any(|l| l.contains("hiddenThing")));
-        assert!(!lines.iter().any(|l| l.contains("secretThing")));
-        // ...but can be set.
-        let plan = plan_set(&opts, &s, "hiddenThing", "true").unwrap();
-        assert!(plan.new_body.contains("losos.hiddenThing = true;"));
-        // a hidden option that is set still isn't listed.
-        let plan = plan_set(&opts, &s, "secretThing", "y").unwrap();
-        assert!(plan.new_body.contains("losos.secretThing = \"y\";"));
-        assert!(!OptionLines::list_lines(&opts, None)
-            .iter()
-            .any(|l| l.contains("secretThing")));
-    }
-
-    #[test]
-    fn unknown_option_name_is_refused() {
-        let opts = options();
-        let s = settings();
-        assert!(matches!(
-            plan_set(&opts, &s, "nope", "1").unwrap_err(),
-            Refusal::UnknownOption { .. }
-        ));
-        assert!(matches!(
-            plan_set(&opts, &s, "losos.nope", "1").unwrap_err(),
-            Refusal::UnknownOption { .. }
-        ));
-        assert!(matches!(
-            plan_unset(&opts, &s, "nope").unwrap_err(),
-            Refusal::UnknownOption { .. }
-        ));
-        assert!(matches!(
-            OptionLines::get_lines(&opts, "nope").unwrap_err(),
-            Refusal::UnknownOption { .. }
-        ));
-    }
-
-    #[test]
-    fn read_only_or_fixed_is_refused_with_who_owns_it() {
-        let opts = options();
-        let s = settings();
-        match plan_set(&opts, &s, "tpm.enable", "false").unwrap_err() {
-            Refusal::Fixed { owner, .. } => assert_eq!(owner, "installer"),
-            other => panic!("expected Fixed, got {other:?}"),
-        }
-        assert!(matches!(
-            plan_unset(&opts, &s, "tpm.enable").unwrap_err(),
-            Refusal::Fixed { .. } | Refusal::UnsetOwned { .. } | Refusal::ReadOnly { .. }
-        ));
-        assert!(matches!(
-            plan_set(&opts, &s, "readOnlyThing", "false").unwrap_err(),
-            Refusal::ReadOnly { .. }
-        ));
-        // opaque is refused with its reason.
-        match plan_set(&opts, &s, "backend.package", "x").unwrap_err() {
-            Refusal::Opaque { reason, .. } => assert_eq!(reason, "package"),
-            other => panic!("expected Opaque, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn unavailable_options_are_refused() {
-        let opts = json!({ "available": false, "options": [], "stray": [] });
-        let s = settings();
-        assert!(matches!(
-            plan_set(&opts, &s, "cloud.trashDays", "14").unwrap_err(),
-            Refusal::Unavailable
-        ));
-        assert!(matches!(
-            plan_unset(&opts, &s, "cloud.trashDays").unwrap_err(),
-            Refusal::Unavailable
-        ));
-        assert!(matches!(
-            OptionLines::get_lines(&opts, "cloud.trashDays").unwrap_err(),
-            Refusal::Unavailable
-        ));
-    }
-
-    // ── stray lines ──
-
-    #[test]
-    fn stray_lines_block_set_and_unset_until_removed() {
-        let mut opts = options();
-        opts["stray"] = json!([{ "key": "ghost", "value": "1" }]);
-        let s = settings();
-        // set is refused, told to remove first.
-        match plan_set(&opts, &s, "cloud.trashDays", "14").unwrap_err() {
-            Refusal::StrayPresent { key } => assert_eq!(key, "ghost"),
-            other => panic!("expected StrayPresent, got {other:?}"),
-        }
-        // unset of another key is refused...
-        assert!(matches!(
-            plan_unset(&opts, &s, "cloud.trashDays").unwrap_err(),
-            Refusal::StrayPresent { .. }
-        ));
-        // ...but unset of the stray key IS allowed and removes it.
-        let plan = plan_unset(&opts, &s, "ghost").unwrap();
-        assert!(!plan.new_body.contains("losos.ghost"));
-        assert!(plan.new_body.contains("losos.hostName = \"mattbox\";"));
-        // list still prints the stray line.
-        assert!(OptionLines::list_lines(&opts, None)
-            .iter()
-            .any(|l| l.contains("losos.ghost = 1")));
-    }
-
-    // ── unchanged-body detection ──
-
-    #[test]
-    fn unchanged_body_is_detected() {
-        let opts = options();
-        let s = settings();
-        // set to the value already in effect / written → nothing changed.
-        let plan = plan_set(&opts, &s, "gpu.enable", "false").unwrap();
-        assert!(plan.unchanged(), "{}", plan.new_body);
-        let plan = plan_set(&opts, &s, "cloud.trashDays", "90").unwrap();
-        // not currently set in overrides.nix; adding an explicit line changes the body.
-        assert!(!plan.unchanged());
-        // owned already at that value.
-        let plan = plan_set(&opts, &s, "hostName", "mattbox").unwrap();
-        assert!(plan.unchanged());
-        // unset of an unset option.
-        let plan = plan_unset(&opts, &s, "cloud.trashDays").unwrap();
-        assert!(plan.unchanged());
-        // body_unchanged is plain equality.
-        assert!(body_unchanged("a", "a"));
-        assert!(!body_unchanged("a", "b"));
-    }
-
-    // ── list / get ──
-
-    #[test]
-    fn list_prints_one_line_per_non_hidden_option_with_markers_then_strays() {
-        let mut opts = options();
-        opts["options"][0]["set"] = json!("14");
-        opts["options"][0]["current"] = json!(14);
-        opts["stray"] = json!([{ "key": "ghost", "value": "1" }]);
-        let lines = OptionLines::list_lines(&opts, None);
-        let line = lines
-            .iter()
-            .find(|l| l.starts_with("losos.cloud.trashDays"))
-            .unwrap();
-        assert!(line.contains("= 14"), "{line}");
-        assert!(line.contains("set"), "{line}");
-        // careful (danger) marker.
-        assert!(lines
-            .iter()
-            .any(|l| l.starts_with("losos.hostName") && l.contains("careful")));
-        // fixed marker.
-        assert!(lines
-            .iter()
-            .any(|l| l.starts_with("losos.tpm.enable") && l.contains("fixed")));
-        // stray last.
-        assert!(
-            lines.last().unwrap().contains("losos.ghost = 1"),
-            "{:?}",
-            lines.last()
-        );
-        // filtered by substring.
-        let lines = OptionLines::list_lines(&opts, Some("trash"));
-        assert!(lines.iter().any(|l| l.starts_with("losos.cloud.trashDays")));
-        assert!(!lines.iter().any(|l| l.starts_with("losos.hostName")));
-    }
-
-    #[test]
-    fn get_shows_value_default_kind_description_set_and_usage() {
-        let opts = options();
-        let lines = OptionLines::get_lines(&opts, "cloud.trashDays").unwrap();
-        let text = lines.join("\n");
-        assert!(text.contains("losos.cloud.trashDays"));
-        assert!(text.contains("90"), "{text}");
-        assert!(text.contains("days in trash"), "{text}");
-        assert!(text.contains("int (min 1, max 365)"), "{text}");
-        assert!(text.contains("losos options set cloud.trashDays"), "{text}");
-        // enum choices.
-        let lines = OptionLines::get_lines(&opts, "repos.site.defaultPrivate").unwrap();
-        assert!(lines.join("\n").contains("last, private, public"));
-        // `losos.` prefix optional.
-        assert!(OptionLines::get_lines(&opts, "losos.cloud.trashDays").is_ok());
-    }
-
-    #[test]
-    fn name_normalisation_strips_the_losos_prefix() {
-        assert_eq!(normalize_name("losos.cloud.trashDays"), "cloud.trashDays");
-        assert_eq!(normalize_name("cloud.trashDays"), "cloud.trashDays");
-    }
-}
+mod tests;

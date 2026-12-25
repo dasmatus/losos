@@ -6,9 +6,11 @@ use alloc::vec::Vec;
 use serde_json::Value;
 
 /// One record: its id and its data.
+#[derive(losos_fields::Fields)]
+#[fields(get(data), copy(id), new)]
 pub struct Record<'a> {
-    pub id: u16,
-    pub data: &'a [u8],
+    id: u16,
+    data: &'a [u8],
 }
 
 impl<'a> Record<'a> {
@@ -19,8 +21,8 @@ impl<'a> Record<'a> {
         let mut out = Vec::new();
         let mut pos = 0usize;
         while pos + 4 <= stream.len() {
-            let id = Le(stream).u16(pos)?;
-            let len = Le(stream).u16(pos + 2)? as usize;
+            let id = Le::new(stream).u16(pos)?;
+            let len = Le::new(stream).u16(pos + 2)? as usize;
             let start = pos + 4;
             let data = stream
                 .get(start..start + len)
@@ -43,7 +45,7 @@ impl BiffText {
     /// # Errors
     /// When the data ends before the string does.
     pub fn read(data: &[u8], at: usize) -> Result<(String, usize), String> {
-        let count = Le(data).u16(at)? as usize;
+        let count = Le::new(data).u16(at)? as usize;
         let flags = *data
             .get(at + 2)
             .ok_or_else(|| "truncated BIFF string".to_string())?;
@@ -60,7 +62,7 @@ impl BiffText {
         };
         let mut end = at + 3 + used;
         if flags & 0x08 != 0 {
-            let runs = Le(data).u16(end)? as usize;
+            let runs = Le::new(data).u16(end)? as usize;
             end += 2 + runs * 4;
         }
         if flags & 0x04 != 0 {
@@ -101,28 +103,4 @@ impl Rk {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{BiffText, Record, Rk};
-    use serde_json::json;
-
-    #[test]
-    fn strings_come_in_one_and_two_bytes() {
-        assert_eq!(BiffText::read(&[2, 0, 0, b'h', b'i'], 0).unwrap().0, "hi");
-        let wide = BiffText::read(&[1, 0, 1, 0x7e, 0x01], 0).unwrap();
-        assert_eq!(wide, ("ž".into(), 5));
-        assert!(BiffText::read(&[9, 0, 0, b'h'], 0).is_err());
-    }
-
-    #[test]
-    fn packed_numbers_open() {
-        assert_eq!(Rk::value(7 << 2 | 1), json!(7.0));
-        assert_eq!(Rk::value(1234 << 2 | 3), json!(12.34));
-        assert_eq!(Rk::value(0x3FF0_0000), json!(1.0));
-    }
-
-    #[test]
-    fn a_cut_record_is_refused() {
-        assert_eq!(Record::all(&[1, 0, 1, 0, 9]).unwrap().len(), 1);
-        assert!(Record::all(&[1, 0, 2, 0, 9]).is_err());
-    }
-}
+mod tests;

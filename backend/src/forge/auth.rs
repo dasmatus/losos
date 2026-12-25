@@ -11,7 +11,7 @@ impl Store {
     /// What `caller` may do in `repo`, before the token's scopes.
     pub(crate) fn permission_of(&self, caller: &Caller, repo: &Repo) -> anyhow::Result<Permission> {
         let shared = match caller.share_of(repo) {
-            Some(user_id) => self.collaborator(repo.id, user_id)?,
+            Some(user_id) => self.collaborator(repo.id(), user_id)?,
             None => Permission::None,
         };
         Ok(caller.permission(repo, shared))

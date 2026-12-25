@@ -9,17 +9,19 @@ use losos_ctl::store::Wire;
 use losos_ctl::store::{self, Forbidden, InstallRequest, ShareRequest, StoreKind};
 use serde_json::{json, Value};
 
+#[path = "store/sharing.rs"]
+mod sharing;
 #[path = "store/wire_spec.rs"]
 mod wire_spec;
 
 fn paths_in(dir: &TempDir) -> Paths {
-    Paths {
-        state_dir: dir.path().join("state"),
-        overrides_file: dir.path().join("overrides.nix"),
-        flake_ref: "/etc/nixos#install".to_string(),
-        config_dir: "/etc/nixos".into(),
-        options_file: "/etc/losos/options.json".into(),
-    }
+    Paths::build()
+        .state_dir(dir.path().join("state"))
+        .overrides_file(dir.path().join("overrides.nix"))
+        .flake_ref("/etc/nixos#install".to_string())
+        .config_dir("/etc/nixos".into())
+        .options_file("/etc/losos/options.json".into())
+        .done()
 }
 
 /// The file backend reads the connection gate from the edge path files;
@@ -55,17 +57,21 @@ fn one_install_is_one_record_with_its_own_id() {
     let first = store::cmd_install(&mut fake, &request, false).unwrap();
     let second = store::cmd_install(&mut fake, &request, false).unwrap();
 
-    assert_ne!(first.id, second.id, "each install must be its own record");
-    assert_eq!(first.item_id, "mcp:curated:filesystem");
-    assert_eq!(first.kind, StoreKind::Mcp);
-    assert_eq!(first.target.as_str(), "box");
-    assert_eq!(fake.store.installed.len(), 2);
+    assert_ne!(
+        *first.id(),
+        *second.id(),
+        "each install must be its own record"
+    );
+    assert_eq!(*first.item_id(), "mcp:curated:filesystem");
+    assert_eq!(first.kind(), StoreKind::Mcp);
+    assert_eq!(first.target().as_str(), "box");
+    assert_eq!(fake.store().installed().len(), 2);
 
-    let removed = store::cmd_remove(&mut fake, &first.id, false).unwrap();
-    assert!(removed.deleted);
-    assert_eq!(fake.store.installed.len(), 1);
-    assert_eq!(fake.store.installed[0].id, second.id);
-    assert!(store::cmd_remove(&mut fake, &first.id, false).is_err());
+    let removed = store::cmd_remove(&mut fake, first.id(), false).unwrap();
+    assert!(removed.deleted());
+    assert_eq!(fake.store().installed().len(), 1);
+    assert_eq!(*fake.store().installed()[0].id(), *second.id());
+    assert!(store::cmd_remove(&mut fake, first.id(), false).is_err());
 }
 
 #[test]
@@ -79,27 +85,27 @@ fn a_docker_service_needs_an_administrator() {
         "an ordinary user must not install a service"
     );
     assert!(refused.unwrap_err().downcast_ref::<Forbidden>().is_some());
-    assert_eq!(fake.store.installed.len(), 0);
+    assert_eq!(fake.store().installed().len(), 0);
 
     let one = store::cmd_install(&mut fake, &request, true).unwrap();
-    assert_eq!(one.kind, StoreKind::Service);
-    assert_eq!(one.install_ref, "postgres:latest");
-    assert_eq!(fake.store.installed.len(), 1);
+    assert_eq!(one.kind(), StoreKind::Service);
+    assert_eq!(*one.install_ref(), "postgres:latest");
+    assert_eq!(fake.store().installed().len(), 1);
 
-    let kept = store::cmd_remove(&mut fake, &one.id, false);
+    let kept = store::cmd_remove(&mut fake, one.id(), false);
     assert!(kept.is_err(), "an ordinary user must not remove a service");
     assert!(kept.unwrap_err().downcast_ref::<Forbidden>().is_some());
-    assert_eq!(fake.store.installed.len(), 1);
+    assert_eq!(fake.store().installed().len(), 1);
 
-    let removed = store::cmd_remove(&mut fake, &one.id, true).unwrap();
-    assert!(removed.deleted);
-    assert_eq!(fake.store.installed.len(), 0);
+    let removed = store::cmd_remove(&mut fake, one.id(), true).unwrap();
+    assert!(removed.deleted());
+    assert_eq!(fake.store().installed().len(), 0);
 }
 
 #[test]
 fn the_served_mcp_list_contains_no_hosted_entry() {
     let mut fake = FakeLosos::new();
-    fake.store_responses.insert(
+    fake.store_responses_mut().insert(
         store::RegistryFile::Entries.url().to_string(),
         r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
@@ -126,16 +132,16 @@ fn the_served_mcp_list_contains_no_hosted_entry() {
     // installs either (nothing to run), so only the package is listed,
     // beside the servers checked in with the box.
     let ids: Vec<_> = list
-        .items
+        .items()
         .iter()
-        .map(|item| item.id.as_str())
+        .map(|item| item.id().as_str())
         .filter(|id| !id.starts_with("mcp:curated:"))
         .collect();
     assert_eq!(ids, ["mcp:openchamber:own-notes"]);
-    assert!(list.total > 1, "the checked-in servers are always listed");
-    assert!(list.unread.is_empty() && !list.refreshing);
-    assert!(list.items.iter().all(|i| {
-        !i.install_ref.contains("mcp.linear.app") && !i.install_ref.contains("mcp.notion.com")
+    assert!(list.total() > 1, "the checked-in servers are always listed");
+    assert!(list.unread().is_empty() && !list.refreshing());
+    assert!(list.items().iter().all(|i| {
+        !i.install_ref().contains("mcp.linear.app") && !i.install_ref().contains("mcp.notion.com")
     }));
 }
 
@@ -148,89 +154,9 @@ fn a_skill_install_can_name_an_assistant_and_carry_checked_values() {
     });
     let request = InstallRequest::parse(&doc).unwrap();
     let one = store::cmd_install(&mut fake, &request, false).unwrap();
-    assert_eq!(one.kind, StoreKind::Skill);
-    assert_eq!(one.assistant_slug.as_deref(), Some("main-bot"));
-    assert_eq!(one.values, doc.get("values").cloned());
-}
-
-#[test]
-fn sharing_creates_reads_lists_and_removes_one_token() {
-    let mut fake = FakeLosos::new();
-    let git = share_request(&json!({
-        "itemId": "tag-skill:find", "mode": "git",
-        "repoUrl": "git@github.com:me/private.git"
-    }));
-    let link = share_request(&json!({
-        "itemId": "tag-assistant:main", "mode": "link",
-        "expiresAt": "2030-01-01T00:00:00Z"
-    }));
-
-    let git_share = store::cmd_share(&mut fake, &git, true).unwrap();
-    let link_share = store::cmd_share(&mut fake, &link, true).unwrap();
-    assert_ne!(git_share.token, link_share.token);
-    assert_eq!(
-        git_share.repo_url.as_deref(),
-        Some("git@github.com:me/private.git")
-    );
-    assert!(git_share.url.is_none() && git_share.signature.is_none());
-    assert!(link_share
-        .url
-        .as_deref()
-        .unwrap()
-        .contains(&link_share.token));
-    assert!(link_share
-        .signature
-        .as_deref()
-        .unwrap()
-        .starts_with("sha256:"));
-
-    assert_eq!(
-        store::get_share(&mut fake, &link_share.token).unwrap(),
-        link_share
-    );
-    let list = store::shares(&mut fake).unwrap();
-    assert_eq!(list.total, 2);
-    assert_eq!(list.shares.len(), 2);
-
-    let removed = store::remove_share(&mut fake, &git_share.token, true).unwrap();
-    assert_eq!(removed.id, git_share.token);
-    assert_eq!(store::shares(&mut fake).unwrap().total, 1);
-    assert!(store::get_share(&mut fake, &git_share.token).is_err());
-}
-
-#[test]
-fn an_expired_signed_link_cannot_be_read() {
-    let mut fake = FakeLosos::new();
-    fake.clock = u64::try_from(
-        chrono::DateTime::parse_from_rfc3339("2031-01-01T00:00:00Z")
-            .unwrap()
-            .timestamp(),
-    )
-    .unwrap();
-    let request = share_request(&json!({
-        "itemId": "tag-skill:find", "mode": "link",
-        "expiresAt": "2030-01-01T00:00:00Z"
-    }));
-    let share = store::cmd_share(&mut fake, &request, true).unwrap();
-    assert!(store::get_share(&mut fake, &share.token).is_err());
-}
-
-#[test]
-fn sharing_needs_an_administrator() {
-    let mut fake = FakeLosos::new();
-    let request = share_request(&json!({
-        "itemId": "tag-assistant:main", "mode": "link"
-    }));
-    let refused = store::cmd_share(&mut fake, &request, false);
-    assert!(refused.is_err(), "an ordinary user must not share");
-    assert!(refused.unwrap_err().downcast_ref::<Forbidden>().is_some());
-    assert_eq!(fake.store.shares, [] as [losos_ctl::store::StoreShare; 0]);
-
-    let share = store::cmd_share(&mut fake, &request, true).unwrap();
-    let kept = store::remove_share(&mut fake, &share.token, false);
-    assert!(kept.is_err(), "an ordinary user must not revoke a share");
-    assert!(kept.unwrap_err().downcast_ref::<Forbidden>().is_some());
-    assert_eq!(fake.store.shares.len(), 1);
+    assert_eq!(one.kind(), StoreKind::Skill);
+    assert_eq!(one.assistant_slug().as_deref(), Some("main-bot"));
+    assert_eq!(*one.values(), doc.get("values").cloned());
 }
 
 /// Compile-time pin of the access map. A merge that puts share create or
@@ -277,9 +203,9 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
     );
 
     let one: Value =
-        serde_json::from_slice(&std::fs::read(paths.store_installed_file(&record.id)).unwrap())
+        serde_json::from_slice(&std::fs::read(paths.store_installed_file(record.id())).unwrap())
             .unwrap();
-    assert_eq!(one["id"], record.id);
+    assert_eq!(one["id"], *record.id());
     assert_eq!(one["kind"], "mcp");
     assert_eq!(one["source"], "LosOS");
     assert_eq!(one["installRef"], "npm:@modelcontextprotocol/server-memory");
@@ -294,9 +220,9 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
 
     // A remove takes both the aggregate entry and the item's own file.
     backend
-        .serialized(|b| store::cmd_remove(b, &record.id, false))
+        .serialized(|b| store::cmd_remove(b, record.id(), false))
         .unwrap();
-    assert!(!paths.store_installed_file(&record.id).exists());
+    assert!(!paths.store_installed_file(record.id()).exists());
     let after: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap()).unwrap();
     assert_eq!(after["installed"].as_array().unwrap().as_slice().len(), 0);
 }
@@ -316,7 +242,7 @@ fn concurrent_installs_each_keep_their_own_record() {
         })
         .collect();
     let records: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
-    let ids: std::collections::BTreeSet<_> = records.iter().map(|r| r.id.as_str()).collect();
+    let ids: std::collections::BTreeSet<_> = records.iter().map(|r| r.id().as_str()).collect();
     assert_eq!(ids.len(), 8, "a lost update would reuse an id");
 
     let aggregate: Value =

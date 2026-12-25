@@ -25,17 +25,19 @@ async fn start(tag: &str) -> (Edge, Mesh) {
     let joinable = MeshFixture::enabled();
     let edge = Edge::start_market_tweaked(tag, &boxes(), &url, joinable, move |opts, dir| {
         on_mesh(opts);
-        let market = opts.market.as_mut().expect("the market is on");
-        market.vms = Some(VmOpts {
-            catalogue: None,
-            shape: Shape::default(),
-            edge_ports: (24000, 24999),
-            emulate: false,
-            upload_dir: dir.path_str("vm-images"),
-            max_upload_bytes: 1024,
-            fetch_base: "https://register.example.test".to_string(),
-            domain: Some("vms.example.test".to_string()),
-        });
+        let market = opts.market_mut().as_mut().expect("the market is on");
+        market.set_vms(Some(
+            VmOpts::build()
+                .catalogue(None)
+                .shape(Shape::default())
+                .edge_ports((24000, 24999))
+                .emulate(false)
+                .upload_dir(dir.path_str("vm-images"))
+                .max_upload_bytes(1024)
+                .fetch_base("https://register.example.test".to_string())
+                .domain(Some("vms.example.test".to_string()))
+                .done(),
+        ));
     })
     .await;
     (edge, mesh)

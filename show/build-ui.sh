@@ -9,5 +9,5 @@ want="$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | sed -n 's/version = "\(.*\
 command -v wasm-bindgen || cargo install --locked "wasm-bindgen-cli@$want"
 cd admin-ui/app
 bun install --frozen-lockfile
-for crate in core mdx sheets; do bun scripts/lab-core.ts "$crate"; done
+for crate in core rules mdx sheets; do bun scripts/lab-core.ts "$crate"; done
 bun build.ts

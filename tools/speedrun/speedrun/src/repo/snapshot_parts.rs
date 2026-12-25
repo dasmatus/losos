@@ -1,8 +1,10 @@
 //! What a snapshot is made from: the scan, the head, the changed files.
 
+mod beside_cache;
+
 use super::{
     CacheState, FlattenTree, FsStore, Mode, Repo, Scan, StatCache, StatCacheFile, StatEntry,
-    Tracked, WalkCtx, Walked, WorkTree,
+    Tracked, WalkCtx, WorkTree,
 };
 use crate::error::Result;
 use crate::watch::{Token, WatchAnswer};
@@ -12,20 +14,27 @@ use speedrun_core::tree::FileMap;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
+#[derive(losos_fields::Fields)]
+#[fields(
+    get(created, files, stats),
+    copy(head, tree, parent_tree),
+    edit(files),
+    build
+)]
 pub(crate) struct Snapshot {
-    pub head: Option<ObjectId>,
-    pub created: bool,
-    pub tree: ObjectId,
-    pub files: FileMap,
+    head: Option<ObjectId>,
+    created: bool,
+    tree: ObjectId,
+    files: FileMap,
     /// First-parent tree of this snapshot's head (None for a root
     /// snapshot or no head). Changes vs the parent are computed
     /// lazily by `snapshot_changes`: most commands never need them,
     /// and computing them unconditionally made every command walk
     /// the diff.
-    pub parent_tree: Option<ObjectId>,
+    parent_tree: Option<ObjectId>,
     /// Per-file stat at snapshot time, for callers that verify
     /// inputs afterwards without re-reading unchanged files.
-    pub stats: std::collections::BTreeMap<String, StatEntry>,
+    stats: std::collections::BTreeMap<String, StatEntry>,
 }
 
 pub(crate) type FileOp = (String, Option<(Mode, ObjectId)>);
@@ -49,7 +58,7 @@ impl FileOps for std::collections::BTreeMap<String, StatEntry> {
                 (Some((op, _)), Some((np, _))) if op == np => {
                     let (_, o) = old.next()?;
                     let (p, n) = new.next()?;
-                    if (o.mode, o.blob) != *n {
+                    if (o.mode(), o.blob()) != *n {
                         ops.push((p.clone(), Some(*n)));
                     }
                 }
@@ -85,17 +94,19 @@ impl FileOps for std::collections::BTreeMap<String, StatEntry> {
 
 /// What a snapshot starts from: the worktree scanned against the stat
 /// cache, and what the scan learned about the head.
+#[derive(losos_fields::Fields)]
+#[fields(parts)]
 pub(crate) struct Prepared {
-    pub(crate) cache_path: PathBuf,
-    pub(crate) cache: StatCache,
+    cache_path: PathBuf,
+    cache: StatCache,
     /// The cache was written for the head's tree, so it lists exactly
     /// the head's files and stands in for reading that tree.
-    pub(crate) cache_is_head: bool,
-    pub(crate) has_gitmodules: bool,
-    pub(crate) head_files: Option<FileMap>,
-    pub(crate) scan: Scan,
+    cache_is_head: bool,
+    has_gitmodules: bool,
+    head_files: Option<FileMap>,
+    scan: Scan,
     /// The watcher's token, kept once the stat cache is saved.
-    pub(crate) watch_token: Option<Token>,
+    watch_token: Option<Token>,
 }
 
 impl Repo {
@@ -106,15 +117,15 @@ impl Repo {
         head_tree: Option<ObjectId>,
         cache_state: CacheState,
     ) -> Result<Prepared> {
-        let cache_path = self.meta_dir(&self.workspace).join("stat-cache");
-        let patterns = IgnoreSet::new(&self.root.load_ignore_patterns());
+        let cache_path = self.meta_dir(self.workspace()).join("stat-cache");
+        let patterns = IgnoreSet::new(&self.root().load_ignore_patterns());
         let has_patterns = !patterns.is_empty();
-        let has_gitmodules = self.root.join(".gitmodules").exists();
-        let ctx = WalkCtx {
-            root: &self.root,
-            patterns: &patterns,
-            track_gitlinks: has_gitmodules,
-        };
+        let has_gitmodules = self.root().join(".gitmodules").exists();
+        let ctx = WalkCtx::build()
+            .root(self.root())
+            .patterns(&patterns)
+            .track_gitlinks(has_gitmodules)
+            .done();
         // A walker mostly waits on the kernel: twice the workers when
         // warm. A cold disk wants many reads in flight whatever the
         // core count: sixteen measured fastest on two CPUs too.
@@ -136,14 +147,14 @@ impl Repo {
                         tracing::debug!(paths = paths.len(), "walked the watcher's changes");
                         (walked, cache)
                     }
-                    None => (self.root.walk_tree("", &ctx, walkers)?, cache),
+                    None => (self.root().walk_tree("", &ctx, walkers)?, cache),
                 }
             }
             None => self.walk_beside_cache(&ctx, &cache_path, walkers)?,
         };
         // A cache written for the head's tree lists exactly the head's
         // files, so it stands in for reading the head tree.
-        let cache_is_head = cache.tree.is_some() && cache.tree == head_tree;
+        let cache_is_head = cache.tree().is_some() && cache.tree() == head_tree;
         // The head tree's file set, when ignore patterns or submodules are
         // in play: tracked files are exempt from ignore patterns (a
         // force-added file must not vanish from the next snapshot), and
@@ -153,7 +164,7 @@ impl Repo {
         let head_files: Option<FileMap> = match head_tree {
             Some(t)
                 if has_gitmodules
-                    || (has_patterns && !cache_is_head && !walked.held.is_empty()) =>
+                    || (has_patterns && !cache_is_head && !walked.held().is_empty()) =>
             {
                 Some(store.flatten_root(&t)?)
             }
@@ -161,7 +172,7 @@ impl Repo {
         };
         let tracked = match (&head_files, has_patterns) {
             (Some(m), true) => Tracked::Head(m),
-            (None, true) if cache_is_head => Tracked::Cache(&cache.entries),
+            (None, true) if cache_is_head => Tracked::Cache(cache.entries()),
             _ => Tracked::Nothing,
         };
         let scan = store.scan_worktree(jobs, &ctx, walked, tracked, &cache)?;
@@ -174,23 +185,5 @@ impl Repo {
             scan,
             watch_token,
         })
-    }
-}
-
-impl Repo {
-    /// The full walk, with the stat cache read on a thread of its own
-    /// meanwhile: neither needs the other until the walk is done.
-    fn walk_beside_cache(
-        &self,
-        ctx: &WalkCtx,
-        cache_path: &std::path::Path,
-        walkers: usize,
-    ) -> Result<(Walked, StatCache)> {
-        let (walked, cache) = std::thread::scope(|s| {
-            let loading = s.spawn(|| cache_path.load_stat_cache());
-            let walked = self.root.walk_tree("", ctx, walkers);
-            (walked, loading.join().unwrap_or_default())
-        });
-        Ok((walked?, cache))
     }
 }

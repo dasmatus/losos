@@ -14,13 +14,13 @@ fn a_listing_is_read_whatever_its_prefixes() {
     let all = Multistatus::read(answer).unwrap();
     assert_eq!(all.len(), 2);
     assert_eq!(all[0].href, "/remote.php/dav/files/eva/A%20&%20B/");
-    assert!(all[0].there.folder);
+    assert!(all[0].there.folder());
     assert_eq!(
-        (all[0].id.as_str(), all[0].there.etag.as_str()),
+        (all[0].id.as_str(), all[0].there.etag().as_str()),
         ("00000007abc", "6f1")
     );
     let there = &all[1].there;
-    assert!(!there.folder);
-    assert_eq!((there.size, there.modified), (12, 1_797_955_200));
-    assert_eq!(there.sha1.as_deref(), Some("0abc"));
+    assert!(!there.folder());
+    assert_eq!((there.size(), there.modified()), (12, 1_797_955_200));
+    assert_eq!(there.sha1().as_deref(), Some("0abc"));
 }

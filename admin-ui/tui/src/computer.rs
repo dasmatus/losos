@@ -19,6 +19,8 @@
 //!   certificate gets the same pin git's libcurl understands: that public
 //!   key, whatever name the box was reached by.
 
+use crate::http::Response;
+pub use pinned::Pinned;
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::PathBuf;
@@ -27,7 +29,6 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use crate::envelope::Transport;
 use crate::http::{Http, Trust};
@@ -54,30 +55,33 @@ pub enum Service {
 }
 
 /// What a setup did, for the sentence after it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(location, user))]
 pub struct Done {
     /// Where the files or the repositories are.
-    pub location: String,
-    pub user: String,
+    location: String,
+    user: String,
     /// The box's own certificate was pinned, so a tool may ask about it.
-    pub own_certificate: bool,
+    own_certificate: bool,
 }
 
 /// This client's own record of a setup, kept in the Secret Service.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set(secret), with(user), take(user), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Credential {
-    pub url: String,
-    pub user: String,
-    pub secret: String,
-    pub location: String,
+    url: String,
+    user: String,
+    secret: String,
+    location: String,
 }
 
 /// The computer: its keychain, its environment and the programs it runs.
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(new)]
 pub struct Computer {
-    pub keychain: Arc<dyn Keychain + Send + Sync>,
-    pub env: HashMap<String, String>,
+    keychain: Arc<dyn Keychain + Send + Sync>,
+    env: HashMap<String, String>,
 }
 
 impl Computer {
@@ -111,7 +115,7 @@ impl Computer {
         let read = |kind: &str| -> Result<Option<Credential>> {
             Ok(self
                 .keychain
-                .lookup(&[("service", SERVICE), ("kind", kind), ("url", &host.url)])?
+                .lookup(&[("service", SERVICE), ("kind", kind), ("url", host.url())])?
                 .and_then(|s| serde_json::from_str(&s).ok()))
         };
         Ok((read("cloud")?, read("git")?))
@@ -140,32 +144,32 @@ impl Computer {
         if user.is_empty() || app_password.is_empty() || !path.starts_with('/') {
             return Err(Problem::new("losos::box", tr!("tui.computer.oddAnswer")));
         }
-        let base = url::Url::parse(&host.url)
-            .map_err(|_| Problem::new("losos::url", tr!("tui.login.badUrl", url = &host.url)))?;
+        let base = url::Url::parse(host.url())
+            .map_err(|_| Problem::new("losos::url", tr!("tui.login.badUrl", url = host.url())))?;
         let server = base.host_str().unwrap_or_default().to_string();
         let port = base.port_or_known_default().unwrap_or(443);
-        let files = format!("{}{path}", host.url);
+        let files = format!("{}{path}", host.url());
         let location = dav_location(&base, &user, &path);
 
         // GVfs takes the realm the server names in its challenge as the
         // item's `object`, so it is read off the same address Files opens.
-        let http = Http::new(host.tls_pin.clone().map_or(Trust::Public, Trust::Pinned));
+        let http = Http::new(host.tls_pin().clone().map_or(Trust::Public, Trust::Pinned));
         let realm = http
             .get(&files, "*/*")
             .ok()
-            .and_then(|r| r.authenticate)
+            .and_then(Response::into_authenticate)
             .and_then(|h| realm(&h))
             .unwrap_or_else(|| DEFAULT_REALM.to_string());
         tracing::info!(%realm, %server, port, "storing the app password for Files");
 
         let record = Credential {
-            url: host.url.clone(),
+            url: host.url().clone(),
             user: user.clone(),
             secret: app_password.clone(),
             location: location.clone(),
         };
         self.keychain.store(
-            &[("service", SERVICE), ("kind", "cloud"), ("url", &host.url)],
+            &[("service", SERVICE), ("kind", "cloud"), ("url", host.url())],
             &tr!("tui.computer.cloudLabel", host = &server),
             &serde_json::to_string(&record).expect("a credential serialises"),
         )?;
@@ -191,7 +195,7 @@ impl Computer {
         Ok(Done {
             location,
             user,
-            own_certificate: host.tls_pin.is_some(),
+            own_certificate: host.tls_pin().is_some(),
         })
     }
 
@@ -218,30 +222,30 @@ impl Computer {
         if user.is_empty() || token.is_empty() || !path.starts_with('/') {
             return Err(Problem::new("losos::box", tr!("tui.computer.oddAnswer")));
         }
-        let base = url::Url::parse(&host.url)
-            .map_err(|_| Problem::new("losos::url", tr!("tui.login.badUrl", url = &host.url)))?;
-        let git_url = format!("{}{}", host.url, path.trim_end_matches('/'));
+        let base = url::Url::parse(host.url())
+            .map_err(|_| Problem::new("losos::url", tr!("tui.login.badUrl", url = host.url())))?;
+        let git_url = format!("{}{}", host.url(), path.trim_end_matches('/'));
 
         // A box's own certificate: the key it carries, as libcurl pins it.
         // Asked for here, over the pinned connection, so the key is the one
         // this client already trusts.
-        let pinned_key = match &host.tls_pin {
+        let pinned_key = match host.tls_pin() {
             None => None,
             Some(pin) => {
                 let http = Http::new(Trust::Pinned(pin.clone()));
                 http.get(&format!("{git_url}/"), "*/*")
-                    .map_err(|e| crate::envelope::unreachable(&host.url, e))?;
+                    .map_err(|e| crate::envelope::unreachable(host.url(), e))?;
                 let der = http.taken_certificate_der().ok_or_else(|| {
                     Problem::new("losos::certificate", tr!("tui.computer.noCertificate"))
                 })?;
-                Some(pinned_public_key(&der).ok_or_else(|| {
+                Some(Pinned::pinned_public_key(&der).ok_or_else(|| {
                     Problem::new("losos::certificate", tr!("tui.computer.noCertificate"))
                 })?)
             }
         };
 
         let record = Credential {
-            url: host.url.clone(),
+            url: host.url().clone(),
             user: user.clone(),
             secret: token.clone(),
             location: git_url.clone(),
@@ -250,7 +254,7 @@ impl Computer {
             &[
                 ("service", SERVICE),
                 ("kind", "git"),
-                ("url", &host.url),
+                ("url", host.url()),
                 ("protocol", base.scheme()),
                 ("server", &git_authority(&base)),
             ],
@@ -284,7 +288,7 @@ impl Computer {
         Ok(Done {
             location: format!("{git_url}/"),
             user,
-            own_certificate: host.tls_pin.is_some(),
+            own_certificate: host.tls_pin().is_some(),
         })
     }
 
@@ -339,7 +343,7 @@ impl Computer {
         ])?;
         let Some(record) = found
             .into_iter()
-            .find_map(|i| serde_json::from_str::<Credential>(&i.secret).ok())
+            .find_map(|i| serde_json::from_str::<Credential>(i.secret()).ok())
         else {
             return Ok(String::new());
         };
@@ -444,32 +448,6 @@ fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
-/// `sha256//<base64>` of a certificate's public key, as git's
-/// `http.pinnedPubkey` (libcurl's `CURLOPT_PINNEDPUBLICKEY`) takes it.
-#[must_use]
-pub fn pinned_public_key(cert_der: &[u8]) -> Option<String> {
-    let spki = subject_public_key_info(cert_der)?;
-    Some(format!("sha256//{}", base64(&Sha256::digest(spki))))
-}
-
-/// The `subjectPublicKeyInfo` of an X.509 certificate, DER: the seventh
-/// element of `tbsCertificate`, after the optional version.
-#[must_use]
-pub fn subject_public_key_info(cert: &[u8]) -> Option<&[u8]> {
-    let (_, certificate, _) = element(cert)?;
-    let (_, tbs, _) = element(certificate)?;
-    let mut rest = tbs;
-    if rest.first() == Some(&0xA0) {
-        rest = element(rest)?.2;
-    }
-    // serialNumber, signature, issuer, validity, subject.
-    for _ in 0..5 {
-        rest = element(rest)?.2;
-    }
-    let (whole, _, _) = element(rest)?;
-    (whole.first() == Some(&0x30)).then_some(whole)
-}
-
 /// One DER element at the start of `data`: the whole of it, its content,
 /// and what follows.
 fn element(data: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
@@ -521,6 +499,7 @@ fn base64(data: &[u8]) -> String {
 }
 
 mod mint;
+mod pinned;
 
 #[cfg(test)]
 mod tests;

@@ -4,23 +4,23 @@ use super::{Bot, Change, Job, JobState, PullReview, Reason, Refusal, Setting, St
 use crate::records::Permission;
 
 fn job(state: JobState) -> Job {
-    Job {
-        id: 7,
-        repo_id: 1,
-        issue_id: 2,
-        head: "abc".into(),
-        since: None,
-        reason: Reason::Pushed,
-        state,
-        files_total: 3,
-        files_done: 1,
-        comments: 0,
-        review_id: None,
-        error: None,
-        created: "2026-01-01".into(),
-        started: Some("2026-01-02".into()),
-        finished: None,
-    }
+    Job::build()
+        .id(7)
+        .repo_id(1)
+        .issue_id(2)
+        .head("abc".into())
+        .since(None)
+        .reason(Reason::Pushed)
+        .state(state)
+        .files_total(3)
+        .files_done(1)
+        .comments(0)
+        .review_id(None)
+        .error(None)
+        .created("2026-01-01".into())
+        .started(Some("2026-01-02".into()))
+        .finished(None)
+        .done()
 }
 
 #[test]
@@ -80,12 +80,12 @@ fn turning_it_on_needs_an_administrator_and_a_model() {
 
 #[test]
 fn the_setting_is_told_in_this_shape() {
-    let setting = Setting {
-        enabled: true,
-        available: false,
-        model: None,
-        permission: Permission::Write,
-    };
+    let setting = Setting::build()
+        .enabled(true)
+        .available(false)
+        .model(None)
+        .permission(Permission::Write)
+        .done();
     assert_eq!(
         setting.json().to_string(),
         r#"{"enabled":true,"available":false,"model":null,"reviewer":{"login":"losos-reviewer","full_name":"LosOS Reviewer"},"canChange":false}"#
@@ -95,12 +95,12 @@ fn the_setting_is_told_in_this_shape() {
 #[test]
 fn a_pull_request_is_told_where_its_review_is() {
     let state = |enabled: bool, available: bool, job: Option<&Job>| {
-        let view = PullReview {
-            enabled,
-            available,
-            job,
-            ahead: 0,
-        };
+        let view = PullReview::build()
+            .enabled(enabled)
+            .available(available)
+            .job(job)
+            .ahead(0)
+            .done();
         view.json()["state"].as_str().map(String::from)
     };
     let (queued, old) = (job(JobState::Queued), job(JobState::Superseded));
@@ -110,12 +110,12 @@ fn a_pull_request_is_told_where_its_review_is() {
     assert_eq!(state(true, true, Some(&queued)).unwrap(), "queued");
     assert_eq!(state(true, true, Some(&old)).unwrap(), "idle");
     assert_eq!(state(false, true, Some(&old)).unwrap(), "off");
-    let view = PullReview {
-        enabled: true,
-        available: true,
-        job: Some(&queued),
-        ahead: 2,
-    };
+    let view = PullReview::build()
+        .enabled(true)
+        .available(true)
+        .job(Some(&queued))
+        .ahead(2)
+        .done();
     assert_eq!(
         view.json().to_string(),
         r#"{"enabled":true,"available":true,"state":"queued","reason":"pushed","head":"abc","filesDone":1,"filesTotal":3,"comments":0,"ahead":2,"reviewId":null,"error":null,"started":"2026-01-02","finished":null}"#

@@ -85,14 +85,16 @@ impl Drop for TempDir {
 /// claim, the contents of its token file (`None` writes no file at all — the
 /// "operator forgot to place the secret" case), and whether the operator has
 /// cleared it for the mesh cluster.
+#[derive(losos_fields::Fields)]
+#[fields(get(id, hostname, token), set(market))]
 pub struct TenantSpec {
-    pub id: &'static str,
-    pub hostname: String,
-    pub token: Option<String>,
-    pub cluster: bool,
-    pub market: bool,
+    id: &'static str,
+    hostname: String,
+    token: Option<String>,
+    cluster: bool,
+    market: bool,
     /// `losos.edge.tenants.<id>.relayZone` — this tenant is a spoke.
-    pub relay_zone: Option<String>,
+    relay_zone: Option<String>,
 }
 
 impl TenantSpec {
@@ -153,9 +155,9 @@ impl TenantSpec {
 #[derive(Default)]
 pub struct MeshFixture {
     /// Written to `mesh-agent.token`; enables `/cluster/join`.
-    pub agent_token: Option<String>,
+    agent_token: Option<String>,
     /// `--mesh-server-addr`, the `https://<addr>:9345` an agent registers on.
-    pub server_addr: Option<String>,
+    server_addr: Option<String>,
 }
 
 impl MeshFixture {
@@ -187,24 +189,24 @@ pub fn usdc_opts(dir: &TempDir) -> losos_registrar::stablecoin::UsdcOpts {
     use losos_registrar::coins::PriceSource;
     use losos_registrar::stablecoin::{network, UsdcChain, UsdcOpts};
     let silent = "http://127.0.0.1:9".to_string();
-    UsdcOpts {
-        chains: vec![UsdcChain {
-            network: network("base-sepolia").expect("base-sepolia"),
-            rpc_file: dir.path_str("usdc-rpc-url"),
-            pay: Some(chain::PAY.to_string()),
-            treasury: chain::TREASURY.to_string(),
-            genesis: None,
-        }],
-        ens_rpc_file: None,
+    UsdcOpts::build()
+        .chains(vec![UsdcChain::build()
+            .network(network("base-sepolia").expect("base-sepolia"))
+            .rpc_file(dir.path_str("usdc-rpc-url"))
+            .pay(Some(chain::PAY.to_string()))
+            .treasury(chain::TREASURY.to_string())
+            .genesis(None)
+            .done()])
+        .ens_rpc_file(None)
         // Prices that never answer: no test here needs an ETH or SOL price.
-        price_sources: [
+        .price_sources([
             PriceSource::Kraken {
                 base: silent.clone(),
             },
             PriceSource::CoinGecko { base: silent },
-        ],
-        releaser_file: Some(dir.path_str("usdc-releaser-key")),
-    }
+        ])
+        .releaser_file(Some(dir.path_str("usdc-releaser-key")))
+        .done()
 }
 
 /// A last-minute change to the options, for flags with no fixture of their own.
@@ -212,13 +214,15 @@ pub type Tweak = Box<dyn FnOnce(&mut ServeOpts, &TempDir) + Send>;
 
 /// A running registrar: its temp state directory, its base URL, and the
 /// handles needed to stop it.
+#[derive(losos_fields::Fields)]
+#[fields(get(dir, base, provider_base, client))]
 pub struct Edge {
-    pub dir: TempDir,
-    pub base: String,
+    dir: TempDir,
+    base: String,
     /// The provider listener Traefik would poll.
-    pub provider_base: String,
+    provider_base: String,
     discovery: losos_registrar::server::Discovery,
-    pub client: reqwest::Client,
+    client: reqwest::Client,
     stop: Option<oneshot::Sender<()>>,
     join: Option<tokio::task::JoinHandle<miette::Result<()>>>,
 }
@@ -233,11 +237,7 @@ impl Edge {
 
     /// As [`Edge::start`], with the mesh half configured.
     pub async fn start_with_mesh(tag: &str, tenants: &[TenantSpec], mesh: MeshFixture) -> Self {
-        Self::start_general(Setup {
-            mesh,
-            ..Setup::new(tag, tenants)
-        })
-        .await
+        Self::start_general(Setup::new(tag, tenants).with_mesh(mesh)).await
     }
 
     /// As [`Edge::start`], with the market's USDC network on `chain_rpc` and
@@ -264,12 +264,12 @@ impl Edge {
         mesh: MeshFixture,
         enrolled: &[(&str, bool)],
     ) -> Self {
-        Self::start_general(Setup {
-            mesh,
-            chain_rpc: Some(chain_rpc.to_string()),
-            enrolled,
-            ..Setup::new(tag, tenants)
-        })
+        Self::start_general(
+            Setup::new(tag, tenants)
+                .with_mesh(mesh)
+                .with_chain_rpc(Some(chain_rpc.to_string()))
+                .with_enrolled(enrolled),
+        )
         .await
     }
 
@@ -285,13 +285,13 @@ impl Edge {
         enrolled: &[(&str, bool)],
         market_state: &serde_json::Value,
     ) -> Self {
-        Self::start_general(Setup {
-            mesh,
-            chain_rpc: Some(chain_rpc.to_string()),
-            enrolled,
-            market_state: Some(market_state),
-            ..Setup::new(tag, tenants)
-        })
+        Self::start_general(
+            Setup::new(tag, tenants)
+                .with_mesh(mesh)
+                .with_chain_rpc(Some(chain_rpc.to_string()))
+                .with_enrolled(enrolled)
+                .with_market_state(Some(market_state)),
+        )
         .await
     }
 
@@ -306,13 +306,13 @@ impl Edge {
         market_state: Option<&serde_json::Value>,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_general(Setup {
-            chain_rpc: Some(chain_rpc.to_string()),
-            enrolled,
-            market_state,
-            tweak: Some(Box::new(tweak)),
-            ..Setup::new(tag, tenants)
-        })
+        Self::start_general(
+            Setup::new(tag, tenants)
+                .with_chain_rpc(Some(chain_rpc.to_string()))
+                .with_enrolled(enrolled)
+                .with_market_state(market_state)
+                .with_tweak(Some(Box::new(tweak))),
+        )
         .await
     }
 
@@ -328,14 +328,14 @@ impl Edge {
         market_state: &serde_json::Value,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_general(Setup {
-            mesh,
-            chain_rpc: Some(chain_rpc.to_string()),
-            enrolled,
-            market_state: Some(market_state),
-            tweak: Some(Box::new(tweak)),
-            ..Setup::new(tag, tenants)
-        })
+        Self::start_general(
+            Setup::new(tag, tenants)
+                .with_mesh(mesh)
+                .with_chain_rpc(Some(chain_rpc.to_string()))
+                .with_enrolled(enrolled)
+                .with_market_state(Some(market_state))
+                .with_tweak(Some(Box::new(tweak))),
+        )
         .await
     }
 
@@ -348,22 +348,18 @@ impl Edge {
         mesh: MeshFixture,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_general(Setup {
-            mesh,
-            chain_rpc: Some(chain_rpc.to_string()),
-            tweak: Some(Box::new(tweak)),
-            ..Setup::new(tag, tenants)
-        })
+        Self::start_general(
+            Setup::new(tag, tenants)
+                .with_mesh(mesh)
+                .with_chain_rpc(Some(chain_rpc.to_string()))
+                .with_tweak(Some(Box::new(tweak))),
+        )
         .await
     }
 
     /// As [`Edge::start`], serving `pin` at `/tunnel-pin`.
     pub async fn start_with_tunnel_pin(tag: &str, tenants: &[TenantSpec], pin: &str) -> Self {
-        Self::start_general(Setup {
-            tunnel_pin: Some(pin),
-            ..Setup::new(tag, tenants)
-        })
-        .await
+        Self::start_general(Setup::new(tag, tenants).with_tunnel_pin(Some(pin))).await
     }
 
     /// An edge (a claimed gateway when `gateway` is given) with a
@@ -377,13 +373,13 @@ impl Edge {
         gateway: Option<GatewayOpts>,
         doh_url: &str,
     ) -> Self {
-        Self::start_general(Setup {
-            chain_rpc: Some("http://127.0.0.1:9".to_string()),
-            market_state: Some(market_state),
-            gateway,
-            doh_url: Some(doh_url),
-            ..Setup::new(tag, tenants)
-        })
+        Self::start_general(
+            Setup::new(tag, tenants)
+                .with_chain_rpc(Some("http://127.0.0.1:9".to_string()))
+                .with_market_state(Some(market_state))
+                .with_gateway(gateway)
+                .with_doh_url(Some(doh_url)),
+        )
         .await
     }
 
@@ -399,15 +395,15 @@ impl Edge {
         enrolled: &[(&str, bool)],
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_general(Setup {
-            chain_rpc: Some("http://127.0.0.1:9".to_string()),
-            enrolled,
-            market_state: Some(market_state),
-            gateway: Some(gateway),
-            doh_url: Some(doh_url),
-            tweak: Some(Box::new(tweak)),
-            ..Setup::new(tag, tenants)
-        })
+        Self::start_general(
+            Setup::new(tag, tenants)
+                .with_chain_rpc(Some("http://127.0.0.1:9".to_string()))
+                .with_enrolled(enrolled)
+                .with_market_state(Some(market_state))
+                .with_gateway(Some(gateway))
+                .with_doh_url(Some(doh_url))
+                .with_tweak(Some(Box::new(tweak))),
+        )
         .await
     }
 
@@ -419,11 +415,7 @@ impl Edge {
         tenants: &[TenantSpec],
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_general(Setup {
-            tweak: Some(Box::new(tweak)),
-            ..Setup::new(tag, tenants)
-        })
-        .await
+        Self::start_general(Setup::new(tag, tenants).with_tweak(Some(Box::new(tweak)))).await
     }
 
     /// As [`Edge::start_custom`], on a listener the caller bound first, so
@@ -435,11 +427,11 @@ impl Edge {
         listener: tokio::net::TcpListener,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_general(Setup {
-            listener: Some(listener),
-            tweak: Some(Box::new(tweak)),
-            ..Setup::new(tag, tenants)
-        })
+        Self::start_general(
+            Setup::new(tag, tenants)
+                .with_listener(Some(listener))
+                .with_tweak(Some(Box::new(tweak))),
+        )
         .await
     }
 
@@ -451,11 +443,11 @@ impl Edge {
         chain_rpc: &str,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_general(Setup {
-            chain_rpc: Some(chain_rpc.to_string()),
-            tweak: Some(Box::new(tweak)),
-            ..Setup::new(tag, tenants)
-        })
+        Self::start_general(
+            Setup::new(tag, tenants)
+                .with_chain_rpc(Some(chain_rpc.to_string()))
+                .with_tweak(Some(Box::new(tweak))),
+        )
         .await
     }
 
@@ -653,12 +645,12 @@ pub fn claimed_gateway(dir: &Path) -> GatewayOpts {
     std::fs::create_dir_all(dir).expect("create gateway dir");
     let measured = dir.join("measured-settings.json");
     std::fs::write(&measured, "{\"version\":1}").expect("write measured settings");
-    GatewayOpts {
-        key_file: dir.join("edge.key").to_string_lossy().into_owned(),
-        settings_file: dir.join("settings.json").to_string_lossy().into_owned(),
-        measured_file: measured.to_string_lossy().into_owned(),
-        tpm_dir: dir.join("tpm").to_string_lossy().into_owned(),
-        tcti: "device:/dev/null".to_string(),
-        front_addr: None,
-    }
+    GatewayOpts::build()
+        .key_file(dir.join("edge.key").to_string_lossy().into_owned())
+        .settings_file(dir.join("settings.json").to_string_lossy().into_owned())
+        .measured_file(measured.to_string_lossy().into_owned())
+        .tpm_dir(dir.join("tpm").to_string_lossy().into_owned())
+        .tcti("device:/dev/null".to_string())
+        .front_addr(None)
+        .done()
 }

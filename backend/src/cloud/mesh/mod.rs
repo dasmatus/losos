@@ -15,8 +15,11 @@
 
 pub mod db;
 pub mod dial;
+mod guest;
 pub mod identity;
 pub mod link;
+#[cfg(test)]
+mod named;
 pub mod routes;
 #[cfg(test)]
 mod tests;
@@ -42,28 +45,19 @@ use crate::cloud::collab::room::Access;
 use crate::cloud::collab::store::{FileId, FileInfo, Perm};
 
 /// The person signed in, as the mesh needs them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Person {
     /// Whose files these are in the cloud (the owner's are `notshared`).
-    pub login: String,
+    login: String,
     /// Their LosOS Login name: what goes before the `@` in their address.
     /// Shares from other boxes are addressed to this.
-    pub public: String,
+    public: String,
     /// The name people see.
-    pub name: String,
+    name: String,
 }
 
-impl Person {
-    /// Someone whose cloud login is their LosOS Login name.
-    #[cfg(test)]
-    pub(crate) fn named(login: &str, name: &str) -> Self {
-        Person {
-            login: login.into(),
-            public: login.into(),
-            name: name.into(),
-        }
-    }
-}
+impl Person {}
 
 /// Opens a connection to the box at a name. The real one is
 /// [`dial::Dialer`]; tests connect boxes in memory.
@@ -72,12 +66,14 @@ pub type DialFn = Arc<
 >;
 
 /// The mesh side of LosOS Cloud.
+#[derive(losos_fields::Fields)]
+#[fields(get(name, hub, networked))]
 pub struct Mesh {
     /// This box's name, as other boxes reach it.
-    pub name: String,
-    pub identity: Identity,
-    pub db: Db,
-    pub hub: Arc<Hub>,
+    name: String,
+    identity: Identity,
+    db: Db,
+    hub: Arc<Hub>,
     dial: DialFn,
     links: Mutex<HashMap<String, Arc<Link>>>,
     /// Every live link, also a second one to a box both dialled at once:
@@ -86,10 +82,10 @@ pub struct Mesh {
     dialing: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     keepers: Mutex<HashSet<String>>,
     /// How often [`Mesh::run`] retries what did not get through.
-    pub retry: Duration,
+    retry: Duration,
     /// Whether this box talks to other boxes. Without it the box still
     /// edits its own files live; nothing goes out and nothing comes in.
-    pub networked: bool,
+    networked: bool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -178,7 +174,7 @@ impl Mesh {
         lock(&self.every)
             .iter()
             .filter_map(std::sync::Weak::upgrade)
-            .filter(|l| l.peer == remote && !l.is_closed())
+            .filter(|l| *l.peer() == remote && !l.is_closed())
             .collect()
     }
 
@@ -190,8 +186,8 @@ impl Mesh {
 
     fn forget_link(&self, l: &Arc<Link>) {
         let mut links = lock(&self.links);
-        if links.get(&l.peer).is_some_and(|x| Arc::ptr_eq(x, l)) {
-            links.remove(&l.peer);
+        if links.get(l.peer()).is_some_and(|x| Arc::ptr_eq(x, l)) {
+            links.remove(l.peer());
         }
     }
 
@@ -214,20 +210,20 @@ impl Mesh {
         if store.access(&owner.login, file) != Perm::Edit {
             return Err(MeshError::Forbidden);
         }
-        let s = Outgoing {
-            id: identity::random_id(),
-            owner: owner.login.clone(),
-            owner_address: format!("{}@{}", owner.public, self.name),
-            owner_name: Offer::clip(&owner.name, 120),
-            file_id: file,
-            name: info.name,
-            folder: info.folder,
-            recipient: address.into(),
-            remote: remote.into(),
-            perm,
-            state: OutState::Unsent,
-            created: db::now(),
-        };
+        let s = Outgoing::build()
+            .id(identity::random_id())
+            .owner(owner.login.clone())
+            .owner_address(format!("{}@{}", owner.public, self.name))
+            .owner_name(Offer::clip(&owner.name, 120))
+            .file_id(file)
+            .name(info.name().clone())
+            .folder(info.folder())
+            .recipient(address.into())
+            .remote(remote.into())
+            .perm(perm)
+            .state(OutState::Unsent)
+            .created(db::now())
+            .done();
         self.db.add_outgoing(&s).map_err(store_err)?;
         let me = self.clone();
         let remote = remote.to_string();
@@ -252,24 +248,24 @@ impl Mesh {
             let size = self
                 .hub
                 .store()
-                .stat(s.file_id)
+                .stat(*s.file_id())
                 .ok()
                 .flatten()
-                .map_or(0, |i| i.size);
+                .map_or(0, |i| i.size());
             let op = Op::Offer {
-                share: s.id.clone(),
-                owner: s.owner_address.clone(),
-                owner_name: s.owner_name.clone(),
-                recipient: s.recipient.clone(),
-                name: s.name.clone(),
-                file: s.file_id,
-                folder: s.folder,
+                share: s.id().clone(),
+                owner: s.owner_address().clone(),
+                owner_name: s.owner_name().clone(),
+                recipient: s.recipient().clone(),
+                name: s.name().clone(),
+                file: *s.file_id(),
+                folder: s.folder(),
                 size,
-                perm: s.perm,
+                perm: s.perm(),
             };
             match l.request(op).await {
                 Ok(_) => {
-                    let _ = self.db.set_out_state(&s.id, OutState::Pending);
+                    let _ = self.db.set_out_state(s.id(), OutState::Pending);
                 }
                 Err(e) => {
                     tracing::info!(peer = remote, error = %e, "mesh: offer not delivered");
@@ -283,16 +279,16 @@ impl Mesh {
         let s = self
             .db
             .outgoing(id)
-            .filter(|s| s.owner == owner)
+            .filter(|s| *s.owner() == owner)
             .ok_or(MeshError::NotFound)?;
         self.db.remove_outgoing(id).map_err(store_err)?;
-        for l in self.links_to(&s.remote) {
+        for l in self.links_to(s.remote()) {
             l.detach_share(id);
         }
         let me = self.clone();
         let share = id.to_string();
         tokio::spawn(async move {
-            if let Ok(l) = me.link(&s.remote).await {
+            if let Ok(l) = me.link(s.remote()).await {
                 let _ = l.request(Op::Revoke { share }).await;
             }
         });
@@ -312,11 +308,11 @@ impl Mesh {
         let s = self
             .db
             .outgoing(id)
-            .filter(|s| s.owner == owner)
+            .filter(|s| *s.owner() == owner)
             .ok_or(MeshError::NotFound)?;
         self.db.set_out_perm(id, perm).map_err(store_err)?;
         let access = Access::from(perm);
-        for l in self.links_to(&s.remote) {
+        for l in self.links_to(s.remote()) {
             // Every document of this share the other box has open.
             for f in self.files_open_by(&l, id) {
                 l.set_access(&f, access);
@@ -325,7 +321,7 @@ impl Mesh {
         let me = self.clone();
         let share = id.to_string();
         tokio::spawn(async move {
-            if let Ok(l) = me.link(&s.remote).await {
+            if let Ok(l) = me.link(s.remote()).await {
                 let _ = l.request(Op::Perm { share, perm }).await;
             }
         });
@@ -339,39 +335,21 @@ impl Mesh {
         Self::tree(&s)
             .files(|folder| self.hub.store().list(folder).unwrap_or_default())
             .into_iter()
-            .map(|file| DocFrame::name_of(&s.id, file))
+            .map(|file| DocFrame::name_of(s.id(), file))
             .filter(|name| l.carries(name))
             .collect()
     }
 
     fn tree(share: &Outgoing) -> Tree {
-        Tree {
-            root: share.file_id,
-            folder: share.folder,
-        }
+        Tree::new(*share.file_id(), share.folder())
     }
 
     /// Whether `file` is the shared file or inside the shared folder.
     fn within(&self, s: &Outgoing, file: FileId) -> bool {
         Self::tree(s).holds(file, |at| {
             let info = self.hub.store().stat(at).ok().flatten()?;
-            info.parent
+            *info.parent()
         })
-    }
-
-    /// What `login` may do with `file` when `login` is a person on another
-    /// box (`bob@boxb`). The cloud's store asks this for such logins.
-    pub fn guest_access(&self, login: &str, file: FileId) -> Perm {
-        let Some((_, remote)) = Address::split(login) else {
-            return Perm::None;
-        };
-        self.db
-            .outgoing_of_recipient(login, remote)
-            .into_iter()
-            .filter(|s| s.state == OutState::Accepted && self.within(s, file))
-            .map(|s| s.perm)
-            .max()
-            .unwrap_or(Perm::None)
     }
 
     /// Shares `owner` sent.
@@ -389,7 +367,7 @@ impl Mesh {
     fn incoming_of(&self, login: &str, id: &str) -> Result<Incoming, MeshError> {
         self.db
             .incoming(id)
-            .filter(|s| s.recipient == login)
+            .filter(|s| *s.recipient() == login)
             .ok_or(MeshError::NotFound)
     }
 
@@ -407,10 +385,10 @@ impl Mesh {
             (State::Declined, Op::Decline { share: id.into() })
         };
         self.db
-            .set_in_state(&s.remote, id, state)
+            .set_in_state(s.remote(), id, state)
             .map_err(store_err)?;
         // If the owner's box is out of reach, it learns at the first Open.
-        if let Ok(l) = self.link(&s.remote).await {
+        if let Ok(l) = self.link(s.remote()).await {
             let _ = l.request(op).await;
         }
         self.incoming_of(login, id)
@@ -424,10 +402,10 @@ impl Mesh {
         folder: Option<FileId>,
     ) -> Result<Vec<FileInfo>, MeshError> {
         let s = self.incoming_of(login, id)?;
-        if s.state != State::Accepted {
+        if *s.state() != State::Accepted {
             return Err(MeshError::Forbidden);
         }
-        let l = self.link(&s.remote).await?;
+        let l = self.link(s.remote()).await?;
         let v = l
             .request(Op::List {
                 share: id.into(),
@@ -445,7 +423,7 @@ impl Mesh {
         file: FileId,
     ) -> Option<String> {
         let s = self.incoming_of(login, id).ok()?;
-        let l = self.link(&s.remote).await.ok()?;
+        let l = self.link(s.remote()).await.ok()?;
         let v = l
             .request(Op::Stat {
                 share: id.into(),
@@ -464,10 +442,10 @@ impl Mesh {
         file: FileId,
     ) -> Result<(String, Vec<u8>), MeshError> {
         let s = self.incoming_of(login, id)?;
-        if s.state != State::Accepted {
+        if *s.state() != State::Accepted {
             return Err(MeshError::Forbidden);
         }
-        let l = self.link(&s.remote).await?;
+        let l = self.link(s.remote()).await?;
         let v = l
             .request(Op::Read {
                 share: id.into(),
@@ -479,7 +457,7 @@ impl Mesh {
 
     /// Start the task that keeps a copy linked, unless one runs.
     fn keep(self: &Arc<Self>, s: Incoming, file: FileId, doc: Arc<Doc>) {
-        let name = DocFrame::name_of(&s.id, file);
+        let name = DocFrame::name_of(s.id(), file);
         if !lock(&self.keepers).insert(name.clone()) {
             return;
         }
@@ -494,15 +472,15 @@ impl Mesh {
     /// open, reconnecting when the link drops; marks it unsynced while it
     /// is edited apart.
     async fn keeper(self: &Arc<Self>, s: &Incoming, file: FileId, doc: Arc<Doc>) {
-        let name = DocFrame::name_of(&s.id, file);
-        let mut changes = doc.room.watch();
+        let name = DocFrame::name_of(s.id(), file);
+        let mut changes = doc.room().watch();
         changes.borrow_and_update();
         let mut idle = 0;
         loop {
             let up = match self.upstream(s, file, &doc).await {
                 Ok(l) => Some(l),
                 Err(e) => {
-                    tracing::debug!(share = %s.id, error = %e, "mesh: the owner's box is out of reach");
+                    tracing::debug!(share = %s.id(), error = %e, "mesh: the owner's box is out of reach");
                     None
                 }
             };
@@ -510,21 +488,21 @@ impl Mesh {
             changes.borrow_and_update();
             match &up {
                 Some(_) => {
-                    let _ = self.db.set_unsynced(&s.id, false);
+                    let _ = self.db.set_unsynced(s.id(), false);
                 }
                 None if edited => {
-                    let _ = self.db.set_unsynced(&s.id, true);
+                    let _ = self.db.set_unsynced(s.id(), true);
                 }
                 None => {}
             }
             let carried = up.as_ref().is_some_and(|l| l.carries(&name));
-            let local = doc.room.peers().saturating_sub(usize::from(carried));
+            let local = doc.room().peers().saturating_sub(usize::from(carried));
             idle = if local == 0 { idle + 1 } else { 0 };
             if idle >= 3 {
                 if let Some(l) = up {
                     let _ = l
                         .request(Op::Close {
-                            share: s.id.clone(),
+                            share: s.id().clone(),
                             file,
                         })
                         .await;
@@ -542,15 +520,15 @@ impl Mesh {
         file: FileId,
         doc: &Arc<Doc>,
     ) -> Result<Arc<Link>, MeshError> {
-        let l = self.link(&s.remote).await?;
-        let name = DocFrame::name_of(&s.id, file);
+        let l = self.link(s.remote()).await?;
+        let name = DocFrame::name_of(s.id(), file);
         if !l.carries(&name) {
             // The owner's box starts sending as soon as it has the request,
             // possibly before its answer arrives; hold that until attached.
             l.expect(&name);
             if let Err(e) = l
                 .request(Op::Open {
-                    share: s.id.clone(),
+                    share: s.id().clone(),
                     file,
                 })
                 .await
@@ -573,7 +551,7 @@ impl Mesh {
         l: &Arc<Link>,
         op: Op,
     ) -> Result<Value, MeshError> {
-        let peer = l.peer.as_str();
+        let peer = l.peer().as_str();
         match op {
             Op::Offer {
                 share,
@@ -586,11 +564,11 @@ impl Mesh {
                 size,
                 perm,
             } => {
-                let offer = Offer {
-                    share: &share,
-                    owner: &owner,
-                    recipient: &recipient,
-                };
+                let offer = Offer::build()
+                    .share(&share)
+                    .owner(&owner)
+                    .recipient(&recipient)
+                    .done();
                 let login = offer.login(&self.name, peer)?.to_string();
                 if self.db.incoming(&share).is_none()
                     && Offer::too_many(self.db.unanswered_from(peer))
@@ -598,21 +576,23 @@ impl Mesh {
                     return Err(MeshError::TooLarge);
                 }
                 self.db
-                    .offer(&Incoming {
-                        id: share,
-                        remote: peer.into(),
-                        owner_remote: owner,
-                        owner_name: Offer::clip(&owner_name, 120),
-                        recipient: login,
-                        name: Offer::clip(&name, 255),
-                        file_id: file,
-                        folder,
-                        size,
-                        perm,
-                        state: State::Pending,
-                        created: db::now(),
-                        unsynced: false,
-                    })
+                    .offer(
+                        &Incoming::build()
+                            .id(share)
+                            .remote(peer.into())
+                            .owner_remote(owner)
+                            .owner_name(Offer::clip(&owner_name, 120))
+                            .recipient(login)
+                            .name(Offer::clip(&name, 255))
+                            .file_id(file)
+                            .folder(folder)
+                            .size(size)
+                            .perm(perm)
+                            .state(State::Pending)
+                            .created(db::now())
+                            .unsynced(false)
+                            .done(),
+                    )
                     .map_err(store_err)?;
                 Ok(json!({}))
             }
@@ -652,9 +632,9 @@ impl Mesh {
                     return Err(MeshError::NotFound);
                 }
                 let doc = self.hub.open(DocKey::File(file)).await?;
-                let access = Access::from(s.perm);
+                let access = Access::from(s.perm());
                 l.attach(&DocFrame::name_of(&share, file), doc, access);
-                Ok(json!({ "perm": s.perm }))
+                Ok(json!({ "perm": s.perm() }))
             }
             Op::Close { share, file } => {
                 l.detach(&DocFrame::name_of(&share, file));
@@ -673,8 +653,8 @@ impl Mesh {
                 self.deliver(&remote).await;
             }
             for s in self.db.unsynced() {
-                for file in self.hub.copies_of(&s.id) {
-                    if let Ok(doc) = self.open_kept(&s.id, file).await {
+                for file in self.hub.copies_of(s.id()) {
+                    if let Ok(doc) = self.open_kept(s.id(), file).await {
                         self.keep(s.clone(), file, doc);
                     }
                 }
@@ -685,14 +665,16 @@ impl Mesh {
 }
 
 /// How [`start`] sets the mesh up.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Options {
     /// This box's name as other boxes reach it.
-    pub name: String,
+    name: String,
     /// Where the key, the table and the documents are kept.
-    pub dir: std::path::PathBuf,
-    pub dialer: dial::Dialer,
+    dir: std::path::PathBuf,
+    dialer: dial::Dialer,
     /// Talk to other boxes. Off, people on this box still edit together.
-    pub networked: bool,
+    networked: bool,
 }
 
 /// Start sharing across boxes for `cloud`: the key, the table, the
@@ -713,7 +695,7 @@ pub fn start(cloud: &Arc<crate::cloud::Cloud>, opts: Options) -> std::io::Result
     std::fs::create_dir_all(&opts.dir)?;
     let identity = Identity::load_or_create(&opts.dir.join("identity.pk8"))?;
     let db = Db::open(&opts.dir.join("mesh.db")).map_err(std::io::Error::other)?;
-    let store = Arc::new(CloudStore(Arc::downgrade(cloud)));
+    let store = Arc::new(CloudStore::new(Arc::downgrade(cloud)));
     let hub = Hub::new(store, opts.dir.join("docs"));
     let dial: DialFn = if opts.networked {
         opts.dialer.into_fn()

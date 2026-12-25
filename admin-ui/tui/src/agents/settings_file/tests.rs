@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 use super::SettingsFile;
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;

@@ -12,7 +12,7 @@ fn half_joined() -> &'static str {
 fn a_box_raft_never_took_in_is_no_manager() {
     let (_dir, daemon, _rx) = fake(vec![(200, half_joined())]);
     let nodes = daemon.swarm_nodes().unwrap();
-    let roles: Vec<&str> = nodes.iter().map(|node| node.role.as_str()).collect();
+    let roles: Vec<&str> = nodes.iter().map(|node| node.role().as_str()).collect();
     assert_eq!(roles, ["worker", "manager"]);
 }
 

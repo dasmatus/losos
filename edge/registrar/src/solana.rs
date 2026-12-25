@@ -8,6 +8,9 @@
 //! for one order and a ledger keeps every signature it counted, so one
 //! payment cannot pay twice.
 
+mod received;
+
+use received::Received;
 use ring::signature::{UnparsedPublicKey, ED25519};
 use serde_json::{json, Value};
 
@@ -39,18 +42,19 @@ pub const METHODS: &[&str] = &[
 const MAX_WIRE_TX: usize = 1644;
 
 /// What one paid order must look like on Solana.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct ExpectedTransfer {
     /// Circle's USDC mint for the network.
-    pub mint: String,
+    mint: String,
     /// The seller's payout owner (base58); the tokens land in its account.
-    pub seller: String,
-    pub treasury: String,
+    seller: String,
+    treasury: String,
     /// Base units the seller receives: gross less the fee.
-    pub seller_amount: u128,
-    pub fee: u128,
+    seller_amount: u128,
+    fee: u128,
     /// The memo the wallet writes: the order id hash, `0x` + 64 hex.
-    pub memo: String,
+    memo: String,
 }
 
 /// A base58 public key, re-encoded, or `None` unless it is 32 bytes.
@@ -167,8 +171,8 @@ pub(crate) fn transfer_matches(
     if !names_order {
         return Err("the transaction does not pay this order");
     }
-    let seller = received(meta, &expected.mint, &expected.seller)?;
-    let treasury = received(meta, &expected.mint, &expected.treasury)?;
+    let seller = Received::received(meta, &expected.mint, &expected.seller)?;
+    let treasury = Received::received(meta, &expected.mint, &expected.treasury)?;
     if u128::try_from(seller).ok() != Some(expected.seller_amount)
         || u128::try_from(treasury).ok() != Some(expected.fee)
     {
@@ -179,47 +183,6 @@ pub(crate) fn transfer_matches(
 
 /// The memo program the wallet writes the order into.
 pub const MEMO_PROGRAM: &str = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
-
-/// How much of `mint` the token accounts `owner` holds gained in the
-/// transaction, from its pre and post token balances. An account the
-/// transaction created has no pre balance, which counts as zero.
-fn received(meta: &Value, mint: &str, owner: &str) -> Result<i128, &'static str> {
-    let balances = |key: &str| -> Result<Vec<(u64, i128)>, &'static str> {
-        let Some(list) = meta[key].as_array() else {
-            return Ok(Vec::new());
-        };
-        list.iter()
-            .filter(|b| b["mint"] == mint && b["owner"] == owner)
-            .map(|b| {
-                let index = b["accountIndex"]
-                    .as_u64()
-                    .ok_or("the receipt is malformed")?;
-                let amount = b["uiTokenAmount"]["amount"]
-                    .as_str()
-                    .and_then(|a| a.parse::<i128>().ok())
-                    .ok_or("the receipt is malformed")?;
-                Ok((index, amount))
-            })
-            .collect()
-    };
-    let pre = balances("preTokenBalances")?;
-    let post = balances("postTokenBalances")?;
-    let mut total = 0i128;
-    for (index, after) in &post {
-        let before = pre
-            .iter()
-            .find(|(i, _)| i == index)
-            .map_or(0, |(_, amount)| *amount);
-        total += after - before;
-    }
-    // An account that was emptied and closed has a pre balance and no post.
-    for (index, before) in &pre {
-        if !post.iter().any(|(i, _)| i == index) {
-            total -= before;
-        }
-    }
-    Ok(total)
-}
 
 pub(crate) const ALPHABET: &[u8; 58] =
     b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";

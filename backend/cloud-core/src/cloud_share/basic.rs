@@ -4,10 +4,11 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 /// A name and a password as they were sent.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, parts)]
 pub struct Basic {
-    pub name: String,
-    pub password: String,
+    name: String,
+    password: String,
 }
 
 impl Basic {

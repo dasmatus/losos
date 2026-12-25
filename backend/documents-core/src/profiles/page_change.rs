@@ -22,28 +22,28 @@ pub struct PageChange {
 
 impl Accolade {
     fn checked(self) -> Result<Accolade, String> {
-        let emblem = Line::checked(&self.emblem, Limit::Emblem, "an accolade's emoji")?;
+        let emblem = Line::checked(self.emblem(), Limit::Emblem, "an accolade's emoji")?;
         let wordy = |letter: char| letter.is_ascii_alphabetic() || letter.is_whitespace();
         if emblem.is_empty() || emblem.chars().any(wordy) {
             return Err("an accolade starts with one emoji".into());
         }
-        let title = Line::checked(&self.title, Limit::Title, "an accolade's words")?;
+        let title = Line::checked(self.title(), Limit::Title, "an accolade's words")?;
         if title.is_empty() {
             return Err("say what the accolade is for".into());
         }
-        let note = Line::checked(&self.note, Limit::Note, "an accolade's story")?;
-        Ok(Accolade {
-            emblem,
-            title,
-            note,
-        })
+        let note = Line::checked(self.note(), Limit::Note, "an accolade's story")?;
+        Ok(Accolade::build()
+            .emblem(emblem)
+            .title(title)
+            .note(note)
+            .done())
     }
 }
 
 impl Words {
     fn checked(self) -> Result<Words, String> {
-        let title = Line::checked(&self.title, Limit::Title, "the title")?;
-        let body = self.body.replace("\r\n", "\n").trim().to_owned();
+        let title = Line::checked(self.title(), Limit::Title, "the title")?;
+        let body = self.body().replace("\r\n", "\n").trim().to_owned();
         let hidden = |letter: char| letter.is_control() && letter != '\n';
         if body.chars().count() > Limit::Words.size() || body.chars().any(hidden) {
             return Err(format!(
@@ -51,7 +51,7 @@ impl Words {
                 Limit::Words.size()
             ));
         }
-        Ok(Words { title, body })
+        Ok(Words::new(title, body))
     }
 }
 
@@ -91,13 +91,13 @@ impl PageChange {
 
     pub(super) fn apply(self, page: &mut Page) {
         if let Some(accolades) = self.accolades {
-            page.accolades = accolades;
+            page.set_accolades(accolades);
         }
         if let Some(words) = self.words {
-            page.words = words;
+            page.set_words(words);
         }
         if let Some(showcases) = self.showcases {
-            page.showcases = showcases;
+            page.set_showcases(showcases);
         }
     }
 }

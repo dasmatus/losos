@@ -1,6 +1,7 @@
 //! Drawing the shell into a ratatui buffer: every line is laid out by the
 //! model first, so drawing is painting spans onto their backgrounds.
 
+use frame::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -15,21 +16,24 @@ pub const SIDEBAR: u16 = 26;
 pub const HEADER: u16 = 5;
 
 mod bars;
+mod frame;
 mod modal;
 
 /// Paints lines with the theme.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Painter<'a> {
-    pub buf: &'a mut Buffer,
-    pub theme: Theme,
+    buf: &'a mut Buffer,
+    theme: Theme,
 }
 
 impl Painter<'_> {
     fn style(&self, span: &Span, bg: C) -> Style {
-        let mut style = Style::default().bg(self.theme.c(span.bg.unwrap_or(bg)));
-        if let Some(c) = span.color {
+        let mut style = Style::default().bg(self.theme.c(span.bg().unwrap_or(bg)));
+        if let Some(c) = span.color() {
             style = style.fg(self.theme.c(c));
         }
-        if span.bold {
+        if span.is_bold() {
             style = style.add_modifier(Modifier::BOLD);
         }
         style
@@ -42,19 +46,19 @@ impl Painter<'_> {
             return;
         }
         let w = w.min(area.right() - x);
-        let ground = Style::default().bg(self.theme.c(line.bg));
+        let ground = Style::default().bg(self.theme.c(line.bg()));
         self.buf.set_style(Rect::new(x, y, w, 1), ground);
         for c in x..x + w {
             self.buf[(c, y)].set_symbol(" ");
         }
         let mut at = x;
-        for span in &line.spans {
+        for span in line.spans() {
             let room = (x + w).saturating_sub(at) as usize;
             if room == 0 {
                 break;
             }
-            let text = clip(&span.text, room);
-            let style = self.style(span, line.bg);
+            let text = clip(span.text(), room);
+            let style = self.style(span, line.bg());
             let (next, _) = self.buf.set_stringn(at, y, text, room, style);
             at = next;
         }
@@ -85,12 +89,13 @@ impl Painter<'_> {
                 if xx >= area.right() {
                     break;
                 }
-                let mut style = Style::default().bg(cell.bg.map_or(ground, |c| self.theme.rgb(c)));
-                if let Some(fg) = cell.fg {
+                let mut style =
+                    Style::default().bg(cell.bg().map_or(ground, |c| self.theme.rgb(c)));
+                if let Some(fg) = cell.fg() {
                     style = style.fg(self.theme.rgb(fg));
                 }
                 let target = &mut self.buf[(xx, yy)];
-                target.set_char(cell.ch);
+                target.set_char(cell.ch());
                 target.set_style(style);
             }
         }
@@ -111,12 +116,12 @@ pub fn draw(app: &mut App, area: Rect, buf: &mut Buffer, theme: Theme) {
     p.fill(area, C::Ground);
     let cols = area.width;
     let rows = area.height;
-    let bar_rows: u16 = if app.form.rebuild.is_some() || app.form.dirty() {
+    let bar_rows: u16 = if app.form().rebuild().is_some() || app.form().dirty() {
         2
     } else {
         0
     };
-    let notice_rows: u16 = u16::from(app.notice.is_some());
+    let notice_rows: u16 = u16::from(app.notice().is_some());
     let body_rows = rows
         .saturating_sub(HEADER + 1 + 1 + bar_rows + notice_rows)
         .max(6);
@@ -124,7 +129,7 @@ pub fn draw(app: &mut App, area: Rect, buf: &mut Buffer, theme: Theme) {
     let inner_cols = pane_cols.saturating_sub(2);
     app.lay_out(inner_cols as usize, body_rows as usize);
 
-    header(app, &mut p, area);
+    Frame::header(app, &mut p, area);
     let sep = Line::new(
         vec![Span::new("─".repeat(cols as usize), C::Line)],
         C::Ground,
@@ -142,7 +147,7 @@ pub fn draw(app: &mut App, area: Rect, buf: &mut Buffer, theme: Theme) {
         );
     }
     let px = area.x + SIDEBAR + 1;
-    match app.modal.clone() {
+    match app.modal().clone() {
         None => p.pane_body(app, px, top, pane_cols, body_rows),
         Some(modal) => p.modal(&modal, px, top, pane_cols),
     }
@@ -153,54 +158,12 @@ pub fn draw(app: &mut App, area: Rect, buf: &mut Buffer, theme: Theme) {
         p.apply_bar(app, area.x, y, cols);
         y += 2;
     }
-    footer(app, &mut p, area.x, y, cols);
-}
-
-fn header(app: &App, p: &mut Painter<'_>, area: Rect) {
-    let (status, tone) = app.status();
-    let (logo_w, _) = p.logo(area.x + 1, area.y, LogoSize::Small);
-    let lines: Vec<Vec<Span>> = vec![
-        vec![
-            Span::new("LosOS", C::Ink).bold(),
-            Span::new(format!("  {}", app.host.kind.word()), C::Faint),
-        ],
-        vec![Span::new(app.title(), C::Ink).bold()],
-        vec![Span::new(
-            match &app.who {
-                Some(who) => format!("{}  {who}", app.host.url),
-                None => app.host.url.clone(),
-            },
-            C::Muted,
-        )],
-        vec![
-            Span::new("● ", tone_colour(tone)),
-            Span::new(
-                status,
-                if tone == Tone::Muted {
-                    C::Muted
-                } else {
-                    C::Ink
-                },
-            ),
-        ],
-        vec![],
-    ];
-    let x = area.x + 1 + logo_w;
-    for (i, spans) in lines.into_iter().enumerate() {
-        let mut all = vec![Span::raw("  ")];
-        all.extend(spans);
-        p.line(
-            x,
-            area.y + i.cells(),
-            area.width.saturating_sub(x - area.x),
-            &Line::new(all, C::Ground),
-        );
-    }
+    Frame::footer(app, &mut p, area.x, y, cols);
 }
 
 fn sidebar(app: &App, p: &mut Painter<'_>, x: u16, top: u16, rows: u16) {
     let mut lines = Vec::new();
-    match &app.filter {
+    match app.filter() {
         Some(f) => lines.push(Line::new(
             vec![
                 Span::new(" / ", C::Accent).bold(),
@@ -217,8 +180,9 @@ fn sidebar(app: &App, p: &mut Painter<'_>, x: u16, top: u16, rows: u16) {
     lines.push(Line::blank());
     let shown = app.shown_panes();
     for (i, pane) in shown.iter().enumerate() {
-        let current = *pane == app.pane;
-        let pointed = (app.focus == Focus::Sidebar || app.filter.is_some()) && i == app.side_cursor;
+        let current = *pane == app.pane();
+        let pointed =
+            (app.focus() == Focus::Sidebar || app.filter().is_some()) && i == app.side_cursor();
         let mut label = Span::new(
             pane.label(),
             if current {
@@ -229,7 +193,7 @@ fn sidebar(app: &App, p: &mut Painter<'_>, x: u16, top: u16, rows: u16) {
                 C::Muted
             },
         );
-        label.bold = current || pointed;
+        label.set_bold(current || pointed);
         lines.push(Line::new(
             vec![
                 Span::new(if current { " ▌" } else { "  " }, C::Accent),
@@ -244,7 +208,7 @@ fn sidebar(app: &App, p: &mut Painter<'_>, x: u16, top: u16, rows: u16) {
             },
         ));
     }
-    if app.filter.is_some() && shown.is_empty() {
+    if app.filter().is_some() && shown.is_empty() {
         lines.push(Line::new(
             vec![Span::new(format!("  {}", t("tui.noPaneMatches")), C::Faint)],
             C::Ground,
@@ -254,43 +218,4 @@ fn sidebar(app: &App, p: &mut Painter<'_>, x: u16, top: u16, rows: u16) {
         let line = lines.get(i as usize).cloned().unwrap_or_else(Line::blank);
         p.line(x, top + i, SIDEBAR, &line);
     }
-}
-
-fn footer(app: &App, p: &mut Painter<'_>, x: u16, y: u16, cols: u16) {
-    let dirty = app.form.dirty() && app.form.rebuild.is_none();
-    let keys: Vec<(&str, String)> = if app.filter.is_some() {
-        vec![
-            ("↑↓", t("tui.keys.move")),
-            ("Enter", t("tui.keys.open")),
-            ("Esc", t("tui.keys.clear")),
-        ]
-    } else {
-        let mut keys = vec![
-            ("↑↓ j k", t("tui.keys.move")),
-            (
-                "Enter",
-                t(if app.focus == Focus::Sidebar {
-                    "tui.keys.open"
-                } else {
-                    "tui.keys.change"
-                }),
-            ),
-            ("Tab", t("tui.keys.switch")),
-            ("/", t("tui.keys.search")),
-        ];
-        if dirty {
-            keys.push(("a", t("settings.applyBar.apply")));
-            keys.push(("d", t("settings.applyBar.discard")));
-        }
-        keys.push(("r", t("tui.keys.refresh")));
-        keys.push(("?", t("tui.keys.help")));
-        keys.push(("q", t("tui.keys.quit")));
-        keys
-    };
-    let mut spans = vec![Span::raw(" ")];
-    for (k, what) in keys {
-        spans.push(Span::new(format!(" {k} "), C::Ink).on(C::Sunk).bold());
-        spans.push(Span::new(format!(" {what}  "), C::Muted));
-    }
-    p.line(x, y, cols, &Line::new(spans, C::Ground));
 }

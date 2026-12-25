@@ -102,7 +102,7 @@ fn sending_state(m: &Messages, state: State, sending: &Value) -> Html {
         State::Starting => el("p")
             .class("flex items-center gap-2 text-sm text-muted")
             .attr("role", "status")
-            .child(ui::spinner(14, "", ""))
+            .child(ui::Spinner::spinner(14, "", ""))
             .text(&m.t("problems.send.starting"))
             .into(),
         State::SignIn => {
@@ -140,7 +140,7 @@ fn sending_state(m: &Messages, state: State, sending: &Value) -> Html {
                 .child(
                     el("p")
                         .class("flex items-center gap-2 text-[12.5px] text-muted")
-                        .child(ui::spinner(12, "", ""))
+                        .child(ui::Spinner::spinner(12, "", ""))
                         .text(&m.t("problems.send.waiting")),
                 )
                 .into()
@@ -183,7 +183,7 @@ fn sending_state(m: &Messages, state: State, sending: &Value) -> Html {
 /// The pane: `list` is `GET /api/problems`, `reading` the report open.
 #[must_use]
 pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     let header = ui::pane_header(
         &m.t("settings.panes.problems.label"),
         &m.t("settings.panes.problems.summary"),
@@ -252,14 +252,14 @@ pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html 
         )));
     }
     for p in &open {
-        group = group.child(ProblemRow { ctx, problem: p }.html(can_send));
+        group = group.child(ProblemRow::new(ctx, p).html(can_send));
     }
     let listed = Fold::folded(&m.t("problems.list.title")).child(group);
 
     let dismissed: Option<Html> = (!gone.is_empty()).then(|| {
         let mut g = ui::group();
         for p in &gone {
-            g = g.child(ProblemRow { ctx, problem: p }.html(can_send));
+            g = g.child(ProblemRow::new(ctx, p).html(can_send));
         }
         Fold::folded(&m.t("problems.dismissed.title"))
             .child(g)

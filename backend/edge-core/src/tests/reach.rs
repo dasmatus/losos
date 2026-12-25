@@ -25,14 +25,14 @@ fn connect_needs_a_usable_gateway_from_the_last_scan() {
     assert_eq!(
         Reach::connect(&status, "http://office.local:8443")
             .expect("office is in reach")
-            .url
+            .url()
             .as_str(),
         "http://office.local:8443"
     );
     assert!(Reach::connect(&status, "http://gone.local:8443").is_err());
-    status.held = Some("http://office.local:8443".into());
+    status.set_held(Some("http://office.local:8443".into()));
     assert!(Reach::connect(&status, "http://other.local:8443").is_err());
-    let body = format!("{}", PathNotInReach("http://gone.local:8443".into()));
+    let body = format!("{}", PathNotInReach::new("http://gone.local:8443".into()));
     assert!(!body.contains("dasmat") && !body.contains("register."));
 }
 
@@ -44,6 +44,6 @@ fn a_move_needs_a_gateway_of_that_cluster_in_reach() {
         Reach::join(&status, "lab")
             .unwrap_err()
             .downcast_ref::<ClusterNotInReach>(),
-        Some(&ClusterNotInReach("lab".into()))
+        Some(&ClusterNotInReach::new("lab".into()))
     );
 }

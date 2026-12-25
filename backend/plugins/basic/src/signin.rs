@@ -18,8 +18,10 @@ use losos_page::shell::{self, Assets, Frame, Prefs};
 use losos_page::ui::{self, Size, Variant};
 use losos_plugin::{Request, Response};
 use serde_json::json;
+pub use steps::Steps;
 
 mod fields;
+mod steps;
 
 /// Which form the dialog shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,18 +34,20 @@ pub enum Mode {
 }
 
 /// What the dialog says under its fields.
-pub struct Problem(pub String);
+pub struct Problem(String);
 
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct SignInPage<'a> {
-    pub m: &'a Messages,
-    pub prefs: &'a Prefs,
-    pub assets: &'a Assets,
-    pub mode: Mode,
-    pub next: &'a str,
+    m: &'a Messages,
+    prefs: &'a Prefs,
+    assets: &'a Assets,
+    mode: Mode,
+    next: &'a str,
     /// LosOS Login is not answering yet.
-    pub starting: bool,
-    pub problem: Option<Problem>,
-    pub name: &'a str,
+    starting: bool,
+    problem: Option<Problem>,
+    name: &'a str,
 }
 
 /// The shell's facts, as App.tsx's FACTS list them.
@@ -53,23 +57,24 @@ const FACTS: usize = 17;
 pub fn render(p: &SignInPage<'_>) -> Html {
     let m = p.m;
     let here = format!("/basic/sign-in?next={}", p.next);
-    let frame = Frame {
-        m,
-        assets: p.assets,
-        prefs: p.prefs,
-        here: &here,
-        title: &m.t("shell.signIn.title"),
-        person: None,
-        nav: &[],
-        tabs: &[],
-        rail_moved: false,
+    let title = m.t("shell.signIn.title");
+    let frame = Frame::build()
+        .m(m)
+        .assets(p.assets)
+        .prefs(p.prefs)
+        .here(&here)
+        .title(&title)
+        .person(None)
+        .nav(&[])
+        .tabs(&[])
+        .rail_moved(false)
         // Until LosOS Login answers, the page asks again by itself, as the
         // script page's spinner does.
-        refresh: p.starting.then_some(3),
-        pins: None,
-        page: None,
-        box_name: None,
-    };
+        .refresh(p.starting.then_some(3))
+        .pins(None)
+        .page(None)
+        .box_name(None)
+        .done();
     let (title, hint) = match p.mode {
         Mode::Password => (m.t("shell.signIn.title"), m.t("basic.signIn.hint")),
         Mode::Code => (m.t("basic.code.title"), m.t("basic.code.hint")),
@@ -111,7 +116,7 @@ fn starting_box(m: &Messages) -> Html {
         .child(
             el("div")
                 .class("flex items-center gap-2 text-[13px] text-muted")
-                .child(ui::spinner(18, &m.t("ui.working"), ""))
+                .child(ui::Spinner::spinner(18, &m.t("ui.working"), ""))
                 .child(
                     el("p")
                         .attr("aria-live", "polite")
@@ -151,7 +156,7 @@ fn session_of(cookies: &[String]) -> Option<String> {
 /// LosOS Login's cookies, passed on as they came: their domain, path and
 /// flags are its own.
 fn relay(mut resp: Response, answer: &LoginAnswer) -> Response {
-    for c in &answer.cookies {
+    for c in answer.cookies() {
         resp = resp.header("set-cookie", c);
     }
     resp
@@ -166,7 +171,7 @@ pub fn next_of(form: &[(String, String)]) -> String {
 /// Whether this session may open the pages yet: the question nginx asks.
 fn session_opens(host: &mut dyn Host, fwd: &Forwarded, session: &str) -> Option<bool> {
     let a = host.login("GET", "authz/auth-request", fwd, Some(session), None)?;
-    Some(a.status == 200)
+    Some(a.status() == 200)
 }
 
 pub enum Outcome {
@@ -176,83 +181,6 @@ pub enum Outcome {
     Again(Mode, Problem, u16),
     /// LosOS Login is not answering.
     Down,
-}
-
-/// `POST /basic/sign-in`: name and password.
-pub fn password(
-    host: &mut dyn Host,
-    fwd: &Forwarded,
-    m: &Messages,
-    form: &[(String, String)],
-) -> Outcome {
-    let next = next_of(form);
-    let name = web::field(form, "username")
-        .unwrap_or_default()
-        .trim()
-        .to_lowercase();
-    let password = web::field(form, "password").unwrap_or_default();
-    if name.is_empty() || password.is_empty() {
-        return Outcome::Again(Mode::Password, Problem(m.t("basic.signIn.wrong")), 400);
-    }
-    let body = json!({
-        "username": name,
-        "password": password,
-        "keepMeLoggedIn": false,
-        "targetURL": format!("{}{next}", fwd.origin()),
-        "requestMethod": "GET",
-    });
-    let Some(answer) = host.login("POST", "firstfactor", fwd, None, Some(&body)) else {
-        return Outcome::Down;
-    };
-    if answer.status != 200 {
-        return Outcome::Again(Mode::Password, Problem(m.t("basic.signIn.wrong")), 401);
-    }
-    let Some(session) = session_of(&answer.cookies) else {
-        return Outcome::Again(Mode::Password, Problem(m.t("shell.signIn.noAnswer")), 502);
-    };
-    match session_opens(host, fwd, &session) {
-        Some(true) => Outcome::Go(relay(web::see_other(&next), &answer)),
-        Some(false) => {
-            // A second step: a code this form can take, or a passkey it cannot.
-            let info = host.login("GET", "user/info", fwd, Some(&session), None);
-            let Some(info) = info.filter(|i| i.status == 200) else {
-                return Outcome::Down;
-            };
-            let totp = info.json["data"]["has_totp"] == json!(true);
-            let step = if totp { "code" } else { "passkey" };
-            let to = format!("/basic/sign-in?step={step}&next={next}");
-            Outcome::Go(relay(web::see_other(&to), &answer))
-        }
-        None => Outcome::Down,
-    }
-}
-
-/// `POST /basic/sign-in/code`: the six digits of the second step.
-pub fn code(
-    host: &mut dyn Host,
-    fwd: &Forwarded,
-    m: &Messages,
-    session: Option<&str>,
-    form: &[(String, String)],
-) -> Outcome {
-    let next = next_of(form);
-    let Some(session) = session else {
-        return Outcome::Go(web::see_other(&format!("/basic/sign-in?next={next}")));
-    };
-    let token: String = web::field(form, "code")
-        .unwrap_or_default()
-        .chars()
-        .filter(char::is_ascii_digit)
-        .collect();
-    if token.len() != 6 {
-        return Outcome::Again(Mode::Code, Problem(m.t("basic.code.wrong")), 400);
-    }
-    let body = json!({ "token": token, "targetURL": format!("{}{next}", fwd.origin()) });
-    match host.login("POST", "secondfactor/totp", fwd, Some(session), Some(&body)) {
-        None => Outcome::Down,
-        Some(a) if a.status == 200 => Outcome::Go(relay(web::see_other(&next), &a)),
-        Some(_) => Outcome::Again(Mode::Code, Problem(m.t("basic.code.wrong")), 401),
-    }
 }
 
 /// An admin key is 64 hex characters (lib/api.ts's `TOKEN_PATTERN`).
@@ -293,7 +221,7 @@ pub fn sign_out(host: &mut dyn Host, fwd: &Forwarded, session: Option<&str>) -> 
 /// Whether LosOS Login answers at all.
 pub fn login_up(host: &mut dyn Host, fwd: &Forwarded) -> bool {
     host.login("GET", "health", fwd, None, None)
-        .is_some_and(|a| a.status == 200)
+        .is_some_and(|a| a.status() == 200)
 }
 
 /// The page's mode from its address.

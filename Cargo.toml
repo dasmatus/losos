@@ -1,6 +1,5 @@
-# Every Rust crate in this repository, in one workspace with one lock.
-# crates.json says what each one is and which gates cover it; nix/packages.nix
-# builds the shipped ones from this lock.
+# Every Rust crate in this repository, in one workspace with one lock, which
+# nix/packages.nix builds from; crates.json says which gates cover each.
 [workspace]
 resolver = "2"
 members = [
@@ -15,6 +14,7 @@ members = [
   "backend/db",
   "backend/documents-core",
   "backend/edge-path",
+  "backend/fields",
   "backend/docker-ports",
   "backend/graph",
   "backend/hivemind",
@@ -119,8 +119,8 @@ perf = { level = "deny", priority = -1 }
 too_many_lines = "deny"
 
 # rPGP's main branch, pinned by rev: every pgp release (through 0.22.1)
-# still pins ml-dsa 0.0.4 (CVE-2026-24850) and rsa 0.9 (RUSTSEC-2023-0071).
-# Back to a crates.io release once one ships with ml-dsa 0.1.
+# still pins ml-dsa 0.0.4 (CVE-2026-24850) and rsa 0.9 (RUSTSEC-2023-0071);
+# back to a release once one has ml-dsa 0.1.
 [patch.crates-io]
 pgp = { git = "https://github.com/rpgp/rpgp", rev = "eb05aadd5744d8e633cdffa7c34293e7fb99a147" }
 
@@ -144,6 +144,8 @@ losos-app = { opt-level = "s", strip = true }
 losos-edge-vercel = { opt-level = 3 }
 losos-lab-core = { opt-level = "z", strip = true }
 losos-mdx = { opt-level = "z", strip = true }
+losos-password-rules-core = { opt-level = "z", strip = true }
 losos-sheets-core = { opt-level = "z", strip = true }
+rhai = { opt-level = "z" }
 speedrun = { opt-level = 3, strip = true }
 speedrun-core = { opt-level = 3, strip = true }

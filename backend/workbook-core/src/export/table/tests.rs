@@ -23,10 +23,12 @@ fn names_are_cleaned_cut_and_numbered() {
 
 #[test]
 fn cells_follow_their_fields() {
-    let field = |name, column, number| ShownField {
-        name,
-        column,
-        number,
+    let field = |name, column, number| {
+        ShownField::build()
+            .name(name)
+            .column(column)
+            .number(number)
+            .done()
     };
     let fields = [field("Qty", "c0", true), field("Note", "c1", false)];
     let row = json!({ "cells": { "c0": { "raw": "=1", "value": "12" }, "c1": { "raw": "12" } } });

@@ -18,7 +18,7 @@ impl Carrier for Recorder {
     fn carry(&self, call: Call) -> Carried {
         self.calls.lock().unwrap().push(call);
         let body = json!({ "error": "kept" });
-        Box::pin(async move { Answer { status: 409, body } })
+        Box::pin(async move { Answer::new(409, body) })
     }
 }
 
@@ -46,13 +46,16 @@ impl Recorder {
         let said = schema.schema().run(asked, Box::new(recorder.clone())).await;
         let calls = recorder.calls.lock().unwrap();
         assert_eq!(calls.len(), 1, "{method} {path} was refused: {said:?}");
-        assert_eq!((&*calls[0].method, &*calls[0].target), (method, path));
+        assert_eq!(
+            (calls[0].method().as_str(), calls[0].target().as_str()),
+            (method, path)
+        );
 
         let mut expected = body.unwrap_or_else(|| json!({}));
         let fields = expected.as_object_mut().unwrap();
         fields.remove("appliance_id");
         fields.remove("token");
-        let reached = match &calls[0].payload {
+        let reached = match calls[0].payload() {
             Payload::Json(reached) => reached.clone(),
             Payload::None => json!({}),
             Payload::Text(text) => panic!("{path} takes text: {text}"),

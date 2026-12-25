@@ -1,6 +1,8 @@
 //! What the Office routes answer on actix-web. The folder host mounts them
 //! in [`super::host`]; LosOS Cloud has routes of its own over some of them.
 
+mod extensions;
+
 use super::capabilities::Capabilities;
 use super::import::{self, CreateError, ImportError, MAX_MDX};
 use super::refusal::Refusal;
@@ -8,6 +10,8 @@ use super::store::DirStore;
 use super::{extension, open, OpenError, Person, StoreError};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+pub use extensions::Extensions;
+use losos_office_core::capabilities::OfficeType;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -19,9 +23,11 @@ use std::sync::Arc;
 const MAX_CREATE_JSON: usize = 96 * 1024 * 1024;
 
 /// What the session routes need.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit(store))]
 pub struct Sessions {
-    pub store: Arc<dyn super::OfficeStore>,
-    pub capabilities: Capabilities,
+    store: Arc<dyn super::OfficeStore>,
+    capabilities: Capabilities,
 }
 
 impl Sessions {
@@ -89,21 +95,6 @@ pub async fn open_answer(person: Person, file_id: String, sessions: Arc<Sessions
     }
 }
 
-pub(super) async fn extensions_handler(
-    req: HttpRequest,
-    sessions: web::Data<Sessions>,
-) -> HttpResponse {
-    if person(&req).is_none() {
-        return Refusal::signed_out();
-    }
-    extensions_answer(sessions.into_inner()).await
-}
-
-pub async fn extensions_answer(sessions: Arc<Sessions>) -> HttpResponse {
-    let list: Vec<_> = sessions.capabilities.list();
-    HttpResponse::Ok().json(serde_json::json!({ "extensions": list }))
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CreateBody {
@@ -126,11 +117,11 @@ pub(super) async fn prepare_handler(
     let result = web::block(move || -> Result<serde_json::Value, CreateError> {
         let info = sessions.store.stat(&person.login, &file_id)?;
         let bytes = sessions.store.read(&person.login, &file_id)?;
-        let prepared = import::prepare_office_import(&info.name, &bytes)?;
+        let prepared = import::prepare_office_import(info.name(), &bytes)?;
         Ok(serde_json::json!({
-            "html": prepared.html,
-            "name": prepared.name,
-            "target": prepared.target,
+            "html": prepared.html(),
+            "name": prepared.name(),
+            "target": prepared.target(),
         }))
     })
     .await;
@@ -169,15 +160,15 @@ pub(super) async fn create_handler(
             sessions.store.as_ref(),
             &person.login,
             &input.file_id,
-            &info.name,
+            info.name(),
             &input.body,
             &input.media,
         )?;
-        let ext = extension(&info.name).unwrap_or_default();
+        let ext = extension(info.name()).unwrap_or_default();
         let target = sessions
             .capabilities
             .action(&ext)
-            .and_then(|a| a.import_target)
+            .and_then(OfficeType::import_target)
             .unwrap_or("paper");
         Ok(serde_json::json!({ "id": id, "name": name, "kind": target }))
     })
@@ -203,21 +194,21 @@ pub(super) async fn files_handler(
         let rows: Vec<_> = files
             .into_iter()
             .filter_map(|f| {
-                let action = sessions.capabilities.action(&extension(&f.info.name)?)?;
+                let action = sessions.capabilities.action(&extension(f.info().name())?)?;
                 let modified = f
-                    .info
-                    .modified
+                    .info()
+                    .modified()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
                 Some(serde_json::json!({
-                    "id": f.id,
-                    "name": f.info.name,
-                    "folder": f.folder,
-                    "size": f.info.size,
+                    "id": f.id(),
+                    "name": f.info().name(),
+                    "folder": f.folder(),
+                    "size": f.info().size(),
                     "modified": modified,
-                    "writable": f.info.writable && action.edit,
-                    "mode": action.mode,
-                    "importTarget": action.import_target,
+                    "writable": f.info().writable() && action.edit(),
+                    "mode": action.mode(),
+                    "importTarget": action.import_target(),
                 }))
             })
             .collect();

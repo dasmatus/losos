@@ -50,10 +50,10 @@ pub enum LogError {
 /// in, and the event's own data.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Event {
-    pub pcr: u32,
-    pub kind: u32,
-    pub sha256: [u8; 32],
-    pub data: Vec<u8>,
+    pcr: u32,
+    kind: u32,
+    sha256: [u8; 32],
+    data: Vec<u8>,
 }
 
 impl Event {
@@ -96,7 +96,9 @@ impl Event {
 }
 
 /// The firmware's log, or as much of one as is kept.
-pub struct EventLog<'a>(pub &'a [Event]);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct EventLog<'a>(&'a [Event]);
 
 impl EventLog<'_> {
     /// Every event in the log with its SHA-256 digest. An entry without one
@@ -160,7 +162,7 @@ impl EventLog<'_> {
             .iter()
             .filter(|event| event.pcr == pcr && event.kind != EventKind::NoAction.code())
             .fold(Pcr::default(), |acc, event| acc.extend(&event.sha256))
-            .0
+            .value()
     }
 
     /// The Authenticode hash of each program the firmware started, in order.

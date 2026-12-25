@@ -13,13 +13,7 @@
     "node-api": 1,
     "em-dash": 11
   },
-  "admin-ui/app/scripts/check-hints.ts": {
-    "open-field": 6
-  },
   "admin-ui/app/scripts/dev.ts": {
     "em-dash": 7
-  },
-  "admin-ui/app/scripts/lab-core.ts": {
-    "open-field": 2
   }
 }

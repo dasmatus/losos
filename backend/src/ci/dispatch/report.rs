@@ -19,11 +19,14 @@ impl Ci {
                 };
                 // The stored job's id: the log's path comes from the
                 // database, never from the request.
-                self.append_log(job.id, &report.log);
+                self.append_log(job.id(), report.log());
                 if self.end_job(&job, report)? {
                     return Ok(false);
                 }
-                Ok(job.state == State::Cancelled || Self::held(&self.cancel).contains(&job.id))
+                Ok(
+                    *job.state() == State::Cancelled
+                        || Self::held(&self.cancel).contains(&job.id()),
+                )
             }
             _ => anyhow::bail!("unknown job kind {kind}"),
         }
@@ -41,14 +44,14 @@ impl Ci {
         let Some(job) = self.store.job(id)? else {
             return Ok(true);
         };
-        if job.placement != Placement::Desktop(computer).word() {
+        if *job.placement() != Placement::Desktop(computer).word() {
             anyhow::bail!("job {id} is not {computer}'s");
         }
-        if job.state != State::Running {
+        if *job.state() != State::Running {
             return Ok(true);
         }
         Self::held(&self.heard).insert(id, Instant::now());
-        self.append_log(job.id, &report.log);
+        self.append_log(job.id(), report.log());
         if self.end_job(&job, report)? {
             return Ok(false);
         }
@@ -62,16 +65,16 @@ impl Ci {
             return Ok(false);
         };
         self.store.set_job_state(
-            job.id,
+            job.id(),
             state,
             None,
-            report.exit_code,
-            report.outputs.as_ref(),
+            report.exit_code(),
+            report.outputs().as_ref(),
         )?;
-        Self::held(&self.heard).remove(&job.id);
-        Self::held(&self.cancel).remove(&job.id);
-        if let Err(e) = self.advance(job.run_id) {
-            tracing::warn!(target: "ci", "run {}: {e:#}", job.run_id);
+        Self::held(&self.heard).remove(&job.id());
+        Self::held(&self.cancel).remove(&job.id());
+        if let Err(e) = self.advance(job.run_id()) {
+            tracing::warn!(target: "ci", "run {}: {e:#}", job.run_id());
         }
         Ok(true)
     }

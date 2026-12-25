@@ -6,31 +6,28 @@ use crate::vms::{Shape, Source, VmProvision};
 use losos_states::State;
 
 fn order() -> VmProvision {
-    VmProvision {
-        order_id: "ord_0123456789abcdef01234567".to_string(),
-        host: "seller-box".to_string(),
-        replicas: 2,
-        source: Source::Http("https://example.org/disk.qcow2".to_string()),
-        disk_gib: 20,
-        memory_mib: 4096,
-        efi: true,
-        user_data: None,
-    }
+    VmProvision::build()
+        .order_id("ord_0123456789abcdef01234567".to_string())
+        .host("seller-box".to_string())
+        .replicas(2)
+        .source(Source::Http("https://example.org/disk.qcow2".to_string()))
+        .disk_gib(20)
+        .memory_mib(4096)
+        .efi(true)
+        .user_data(None)
+        .done()
 }
 
 fn spec(secret: Option<(&str, &str)>, emulate: bool) -> Value {
-    Machine {
-        order: &order(),
-        shape: Shape::default(),
-        name: "vm-0123456789ab-1",
-        place: Place {
-            slot: 3,
-            edge_port: 24007,
-        },
-        secret,
-        emulate,
-    }
-    .spec("vm-0123456789ab")
+    Machine::build()
+        .order(&order())
+        .shape(Shape::default())
+        .name("vm-0123456789ab-1")
+        .place(Place::new(3, 24007))
+        .secret(secret)
+        .emulate(emulate)
+        .done()
+        .spec("vm-0123456789ab")
 }
 
 #[test]
@@ -81,13 +78,13 @@ fn an_emulated_machine_asks_for_no_device() {
 fn places_are_free_on_both_ends_and_a_full_box_has_none() {
     let mut places = Places::default();
     let first = places.free("a", 2, (24000, 24999)).expect("room");
-    assert_eq!((first[1].slot, first[1].edge_port), (1, 24001));
+    assert_eq!((first[1].slot(), first[1].edge_port()), (1, 24001));
     places
-        .taken
+        .taken_mut()
         .extend(first.iter().map(|p| ("a".to_string(), *p)));
     // Another box starts at its own slot 0, on a port nobody has.
     let other = places.free("b", 1, (24000, 24999)).expect("room");
-    assert_eq!((other[0].slot, other[0].edge_port), (0, 24002));
+    assert_eq!((other[0].slot(), other[0].edge_port()), (0, 24002));
     assert!(places.free("a", 15, (24000, 24999)).is_none());
     assert!(places.free("b", 1, (24000, 24001)).is_none());
 }
@@ -100,23 +97,25 @@ fn a_machine_reads_running_failed_or_stopped_from_its_tasks() {
             "Spec": { "Name": name, "Mode": { "Replicated": { "Replicas": replicas } } },
         })
     };
-    let task = |service: &str, state: &str| Task {
-        id: "t".into(),
-        service: format!("id-{service}"),
-        node: None,
-        state: State::read(state),
-        desired: State::Running,
-        error: String::new(),
-        exit_code: None,
-        created: String::new(),
+    let task = |service: &str, state: &str| {
+        Task::build()
+            .id("t".into())
+            .service(format!("id-{service}"))
+            .node(None)
+            .state(State::read(state))
+            .desired(State::Running)
+            .error(String::new())
+            .exit_code(None)
+            .created(String::new())
+            .done()
     };
-    let seen = Seen {
-        services: ["up", "new", "bad"]
+    let seen = Seen::new(
+        ["up", "new", "bad"]
             .map(|name| service(name, 1))
             .into_iter()
             .chain([service("off", 0)])
             .collect(),
-        tasks: vec![
+        vec![
             task("up", "failed"),
             task("up", "running"),
             task("new", "starting"),
@@ -124,7 +123,7 @@ fn a_machine_reads_running_failed_or_stopped_from_its_tasks() {
             task("bad", "failed"),
             task("bad", "failed"),
         ],
-    };
+    );
     let names = ["up", "new", "bad", "off", "gone"].map(str::to_string);
     let words = seen.statuses(names.to_vec());
     let words = serde_json::to_value(words).expect("JSON");

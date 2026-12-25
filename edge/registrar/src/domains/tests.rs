@@ -94,12 +94,15 @@ fn the_token_binds_domain_box_and_tenant() {
 fn domain_names_are_normalised_and_checked() {
     let o = opts();
     assert_eq!(
-        normalize_domain(" Cloud.Example.ORG. ", &o).unwrap(),
+        Normal::normalize_domain(" Cloud.Example.ORG. ", &o).unwrap(),
         "cloud.example.org"
     );
-    assert_eq!(normalize_domain("example.org", &o).unwrap(), "example.org");
     assert_eq!(
-        normalize_domain("xn--bcher-kva.example", &o).unwrap(),
+        Normal::normalize_domain("example.org", &o).unwrap(),
+        "example.org"
+    );
+    assert_eq!(
+        Normal::normalize_domain("xn--bcher-kva.example", &o).unwrap(),
         "xn--bcher-kva.example"
     );
     for bad in [
@@ -117,8 +120,11 @@ fn domain_names_are_normalised_and_checked() {
         "losos.cfd",
         "x.boxes.losos.cfd",
     ] {
-        assert!(normalize_domain(bad, &o).is_err(), "{bad:?} was accepted");
+        assert!(
+            Normal::normalize_domain(bad, &o).is_err(),
+            "{bad:?} was accepted"
+        );
     }
     let long = format!("{}.org", "a".repeat(64));
-    assert!(normalize_domain(&long, &o).is_err());
+    assert!(Normal::normalize_domain(&long, &o).is_err());
 }

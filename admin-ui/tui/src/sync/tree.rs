@@ -15,33 +15,36 @@ pub(super) enum Here {
 
 /// How a file on this computer looked: a later look that finds the same
 /// means it was not written since.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub(super) struct Stamp {
-    pub(super) size: u64,
+    size: u64,
     /// Nanoseconds, as text, since JSON numbers end at 2^53.
-    pub(super) modified: String,
+    modified: String,
 }
 
 /// A file or folder on the box.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set, edit(etag), with(folder, etag, size), take(etag))]
 pub(super) struct There {
-    pub(super) folder: bool,
-    pub(super) etag: String,
-    pub(super) size: u64,
+    folder: bool,
+    etag: String,
+    size: u64,
     /// Seconds since 1970.
-    pub(super) modified: u64,
+    modified: u64,
     /// The SHA-1 of the content, where the box knows it.
-    pub(super) sha1: Option<String>,
+    sha1: Option<String>,
 }
 
 /// What both sides agreed on after a pass.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit(etag), with(folder), build)]
 pub(super) struct Agreed {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(super) folder: bool,
-    pub(super) etag: String,
+    folder: bool,
+    etag: String,
     #[serde(flatten)]
-    pub(super) stamp: Stamp,
+    stamp: Stamp,
 }
 
 pub(super) type Tree<Entry> = BTreeMap<String, Entry>;

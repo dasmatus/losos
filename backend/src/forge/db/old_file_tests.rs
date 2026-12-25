@@ -94,17 +94,17 @@ fn an_old_file_keeps_working_after_the_move() {
     {
         let store = Store::open(&path).unwrap();
         let owner = store.user("NOTSHARED").unwrap().unwrap();
-        assert_eq!(owner.full_name, "Juraj Sedliačik");
-        let taken = store.create_token(owner.id, "laptop", &[]).unwrap_err();
+        assert_eq!(*owner.full_name(), "Juraj Sedliačik");
+        let taken = store.create_token(owner.id(), "laptop", &[]).unwrap_err();
         assert!(taken.downcast_ref::<super::Exists>().is_some());
         // New rows get ids after the old ones.
-        assert_eq!(store.ensure_user("zuzana", "", "").unwrap().id, 8);
+        assert_eq!(store.ensure_user("zuzana", "", "").unwrap().id(), 8);
         // Deleting a repository takes what hangs off it along.
         let gone = store.conn().execute("DELETE FROM repos WHERE id = 3", []);
         assert_eq!(gone.unwrap(), 1);
     }
     let store = Store::open(&path).unwrap();
-    assert_eq!(store.user("zuzana").unwrap().unwrap().id, 8);
+    assert_eq!(store.user("zuzana").unwrap().unwrap().id(), 8);
     drop(store);
     assert!(folder.path().join("git.db.before-turso").exists());
     let left = checked(&path);

@@ -134,13 +134,13 @@ async fn an_anvil_tap_is_settled_within_its_cap_and_closed() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(open.buyer, word(buyer));
-    assert_eq!(open.seller, word(seller));
-    assert_eq!(open.rate, rate);
-    assert_eq!(open.fee_bps, 400);
-    assert_eq!(open.closed_at, None);
+    assert_eq!(open.buyer(), word(buyer));
+    assert_eq!(open.seller(), word(seller));
+    assert_eq!(open.rate(), rate);
+    assert_eq!(open.fee_bps(), 400);
+    assert_eq!(open.closed_at(), None);
     let before = stablecoin::wallet_view(rpc, escrow, buyer).await.unwrap();
-    assert_eq!(before.balance, meta["topped_up"].as_u64().unwrap());
+    assert_eq!(before.balance(), meta["topped_up"].as_u64().unwrap());
 
     // The head start: an hour at the rate is billable the moment the
     // tap opens.
@@ -152,9 +152,9 @@ async fn an_anvil_tap_is_settled_within_its_cap_and_closed() {
         .await
         .unwrap()
         .unwrap();
-    assert!(settled.settled_at > open.settled_at);
+    assert!(settled.settled_at() > open.settled_at());
     let after = stablecoin::wallet_view(rpc, escrow, buyer).await.unwrap();
-    assert_eq!(after.balance, before.balance - rate);
+    assert_eq!(after.balance(), before.balance() - rate);
 
     // The cap moved with it: another hour's worth a moment later is
     // refused at the estimate, so nothing is sent.
@@ -178,7 +178,7 @@ async fn an_anvil_tap_is_settled_within_its_cap_and_closed() {
         .await
         .unwrap()
         .unwrap();
-    assert!(closed.closed_at.is_some());
+    assert!(closed.closed_at().is_some());
     // Closed once.
     assert!(send(rpc, 31337, &releaser, to, close_tap_data(tap), false)
         .await

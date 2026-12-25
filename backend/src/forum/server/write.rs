@@ -18,12 +18,17 @@ impl Writing {
         };
         let form = form.into_inner();
         match Forms::blocking(&f, move |f| {
-            f.store
-                .add_category(&who, &form.slug, &form.name, &form.description, &form.kind)
+            f.store.add_category(
+                &who,
+                form.slug(),
+                form.name(),
+                form.description(),
+                form.kind(),
+            )
         })
         .await
         {
-            Ok(cat) => Forms::see_other(&page::Links::category(&cat.slug)),
+            Ok(cat) => Forms::see_other(&page::Links::category(cat.slug())),
             Err(e) => Forms::back("/forum/", Err(e)),
         }
     }
@@ -42,11 +47,11 @@ impl Writing {
         let form = form.into_inner();
         let s = slug.clone();
         match Forms::blocking(&f, move |f| {
-            f.store.start_topic(&who, &s, &form.title, &form.body)
+            f.store.start_topic(&who, &s, form.title(), form.body())
         })
         .await
         {
-            Ok(t) => Forms::see_other(&page::Links::topic(t.id)),
+            Ok(t) => Forms::see_other(&page::Links::topic(t.id())),
             Err(e) => Forms::back(&page::Links::category(&slug), Err(e)),
         }
     }
@@ -63,9 +68,9 @@ impl Writing {
         };
         let slug = path.into_inner();
         let s = slug.clone();
-        let body = form.into_inner().body;
+        let body = form.into_inner().into_body();
         match Forms::blocking(&f, move |f| f.store.say(&who, &s, &body)).await {
-            Ok(p) => Forms::see_other(&format!("{}#p{}", page::Links::category(&slug), p.id)),
+            Ok(p) => Forms::see_other(&format!("{}#p{}", page::Links::category(&slug), p.id())),
             Err(e) => Forms::back(&page::Links::category(&slug), Err(e)),
         }
     }
@@ -95,17 +100,17 @@ impl Writing {
             Err(r) => return *r,
         };
         let id = path.into_inner();
-        let body = form.into_inner().body;
+        let body = form.into_inner().into_body();
         match Forms::blocking(&f, move |f| {
             let p = f.store.reply(&who, id, &body)?;
-            let count = f.store.topic(id)?.replies + 1;
+            let count = f.store.topic(id)?.replies() + 1;
             Ok((p, count))
         })
         .await
         {
             Ok((p, count)) => {
                 let page_q = store::Limit::last_page_query(count);
-                Forms::see_other(&format!("{}{page_q}#p{}", page::Links::topic(id), p.id))
+                Forms::see_other(&format!("{}{page_q}#p{}", page::Links::topic(id), p.id()))
             }
             Err(e) => Forms::back(&page::Links::topic(id), Err(e)),
         }
@@ -138,7 +143,7 @@ impl Writing {
             Err(r) => return *r,
         };
         let (id, post) = path.into_inner();
-        let body = form.into_inner().body;
+        let body = form.into_inner().into_body();
         let result = Forms::blocking(&f, move |f| f.store.edit(&who, post, &body)).await;
         Forms::back(
             &format!("{}#p{post}", page::Links::topic(id)),

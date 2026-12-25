@@ -2,10 +2,11 @@
 
 use clap::Args;
 
-#[derive(Debug, Args)]
+#[derive(Debug, Args, losos_fields::Fields)]
+#[fields(get)]
 pub struct GraphArgs {
     #[arg(value_name = "DOCUMENT")]
-    pub document: String,
+    document: String,
     #[arg(value_name = "JSON")]
-    pub variables: Option<String>,
+    variables: Option<String>,
 }

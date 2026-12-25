@@ -236,10 +236,13 @@ einem Haken.
 
 Ein Administrator fügt mit `POST /api/people/password-rules` eigene Regeln der
 Box hinzu. Sie liegen in `password-rules.json` neben der Personendatei, und
-alle Angemeldeten lesen sie über `GET /api/password-rules`. Eine Regel besteht
-aus Daten, einer Prüfung mit ihren Zahlen oder Wörtern, sodass nichts, was ein
-Administrator schreibt, als Code läuft; ein regulärer Ausdruck läuft in
-linearer Zeit. Die Anfrage trägt ein Beispielpasswort, das jede Regel erfüllen
+alle Angemeldeten lesen sie über `GET /api/password-rules`. Sie sind ein
+Skript in [einer Sprache auf Basis von Rhai](../reference/password-rules.md),
+deren Interpreter (`backend/password-rules-core`) einem Skript keine Datei, kein
+Netzwerk, keine Uhr und kein Programm gibt und es nach 50.000 Schritten anhält.
+Die Admin-Seiten führen denselben Code als WebAssembly aus, um Regeln abzuhaken.
+Ein Skript, das nicht mehr funktioniert, lehnt jedes neue Passwort ab, bis ein
+Administrator es ändert. Die Anfrage trägt ein Beispielpasswort, das jede Regel erfüllen
 muss. lososd prüft es und verwirft es, sodass unerfüllbare Regeln abgelehnt
 werden. `POST /api/people`, `POST /api/people/password` und `POST
 /api/set-password` prüfen jedes neue Passwort anhand dieser Regeln. `losos-ctl

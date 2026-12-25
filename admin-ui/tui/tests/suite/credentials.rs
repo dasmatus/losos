@@ -39,19 +39,23 @@ fn box_handler() -> Box<Handler> {
 #[test]
 fn lists_the_credentials_of_a_box_and_makes_one_new() {
     let me = owner();
-    let host = mock(false, me.key.armored_public(), box_handler());
+    let host = mock(false, me.key().armored_public(), box_handler());
     let client = Client::new();
-    let r = client.run(&["login", &host.url], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    let r = client.run(&["login", host.url()], "");
+    assert_eq!(r.code(), 0, "{}", *r.err());
 
     let r = client.run(&["credentials", "list"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.out.starts_with("Sealed to this box's TPM."), "{}", r.out);
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert!(
+        r.out().starts_with("Sealed to this box's TPM."),
+        "{}",
+        r.out()
+    );
     let row = |name: &str| {
-        r.out
+        r.out()
             .lines()
             .find(|l| l.starts_with(name))
-            .unwrap_or_else(|| panic!("no row for {name}: {}", r.out))
+            .unwrap_or_else(|| panic!("no row for {name}: {}", r.out()))
             .to_string()
     };
     assert!(row("admin-token").contains("made by the box"));
@@ -60,22 +64,23 @@ fn lists_the_credentials_of_a_box_and_makes_one_new() {
     assert!(row("admin-token").contains("moved from a plain file"));
     assert!(row("backup-bucket").contains("not set"));
     assert!(
-        r.out.contains("makes a new value for: authelia-session\n"),
+        r.out()
+            .contains("makes a new value for: authelia-session\n"),
         "{}",
-        r.out
+        r.out()
     );
 
     let r = client.run(&["credentials", "rotate", "authelia-session"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.out.contains("restarted authelia-losos"), "{}", r.out);
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert!(r.out().contains("restarted authelia-losos"), "{}", r.out());
 
     let r = client.run(&["credentials", "rotate", "admin-token"], "");
-    assert_eq!(r.code, 1, "the box's refusal is the answer");
-    assert!(r.err.contains("cannot be made new"), "{}", r.err);
+    assert_eq!(r.code(), 1, "the box's refusal is the answer");
+    assert!(r.err().contains("cannot be made new"), "{}", r.err());
 
     // Never sent: a name that is not a name would walk the path.
-    let calls = host.calls.lock().unwrap().len();
+    let calls = host.calls().lock().unwrap().len();
     let r = client.run(&["credentials", "rotate", "../setup/claim"], "");
-    assert_eq!(r.code, 1);
-    assert_eq!(host.calls.lock().unwrap().len(), calls);
+    assert_eq!(r.code(), 1);
+    assert_eq!(host.calls().lock().unwrap().len(), calls);
 }

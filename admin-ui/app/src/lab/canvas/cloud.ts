@@ -23,11 +23,17 @@ export interface CloudEntry {
 }
 
 export class CloudFail extends Error {
+  readonly #status: number;
+  get status() { return this.#status; }
+  readonly #code: string;
+  get code() { return this.#code; }
   constructor(
-    readonly status: number,
-    readonly code: string,
+    status: number,
+    code: string,
   ) {
     super(code);
+    this.#status = status;
+    this.#code = code;
   }
 }
 
@@ -58,7 +64,8 @@ export async function probeCloud(): Promise<boolean> {
 }
 
 export class DiagramFiles {
-  static readonly pattern = /\.canvas$/i;
+  static readonly #pattern = /\.canvas$/i;
+  static get pattern() { return DiagramFiles.#pattern; }
 }
 
 export async function listFolder(path: string): Promise<CloudEntry[]> {

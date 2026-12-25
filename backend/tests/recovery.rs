@@ -58,7 +58,8 @@ fn the_command_mints_on_a_fresh_appliance_and_repeats_itself_after() {
         "a re-read must not claim to have minted anything"
     );
     assert_eq!(
-        f.recovery.writes, 1,
+        f.recovery().writes(),
+        1,
         "the code file was written more than once"
     );
 }
@@ -66,7 +67,7 @@ fn the_command_mints_on_a_fresh_appliance_and_repeats_itself_after() {
 #[test]
 fn a_code_already_on_disk_is_returned_rather_than_replaced() {
     let mut f = FakeLosos::new();
-    f.recovery = MemoryStore::with_file(&format!("{GOOD}\n"));
+    f.set_recovery(MemoryStore::with_file(&format!("{GOOD}\n")));
 
     let out = cmd_recovery(&mut f).expect("reading an existing code");
     assert_eq!(
@@ -75,7 +76,8 @@ fn a_code_already_on_disk_is_returned_rather_than_replaced() {
     );
     assert_eq!(out["minted"], false);
     assert_eq!(
-        f.recovery.writes, 0,
+        f.recovery().writes(),
+        0,
         "an existing code must never be rewritten"
     );
 }

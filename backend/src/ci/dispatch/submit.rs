@@ -22,13 +22,13 @@ impl Ci {
             }
         };
         let archive = self.job_archive(run, job, archive);
-        let spec = EdgeSpec {
-            name: Handover::edge_title(&run.workflow_name, &planned.name),
-            payload: planned.payload.clone(),
-            timeout_secs: Handover::edge_seconds(planned.timeout_minutes),
-            repo: format!("{}/{}", run.owner, run.repo),
-            commit: run.sha.clone(),
-        };
+        let spec = EdgeSpec::build()
+            .name(Handover::edge_title(run.workflow_name(), planned.name()))
+            .payload(planned.payload().clone())
+            .timeout_secs(Handover::edge_seconds(planned.timeout_minutes()))
+            .repo(format!("{}/{}", run.owner(), run.repo()))
+            .commit(run.sha().clone())
+            .done();
         match self.mesh.submit(&spec, &archive) {
             Ok(edge_id) => {
                 let _ = self.store.set_job_edge_id(job, &edge_id);

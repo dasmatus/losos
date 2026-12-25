@@ -11,13 +11,13 @@ use crate::hive::Hive;
 #[tokio::test]
 async fn two_boxes_that_make_one_name_at_once_end_with_one_volume() {
     let hive = Hive::new(2);
-    let rival = Record {
-        name: "mesh.db".into(),
-        id: "rival".into(),
-        blocks: 16_384,
-        boxes: vec!["box1".into()],
-    };
-    *hive.rival.lock().expect("rival") = Some(rival);
+    let rival = Record::build()
+        .name("mesh.db".into())
+        .id("rival".into())
+        .blocks(16_384)
+        .boxes(vec!["box1".into()])
+        .done();
+    *hive.rival().lock().expect("rival") = Some(rival);
     hive.create("mesh", "1").await.expect("the other one's");
     let named = json!({ "Name": "db" });
     let found = hive.call("mesh", "Get", &named).await.expect("one volume");
@@ -28,36 +28,36 @@ async fn two_boxes_that_make_one_name_at_once_end_with_one_volume() {
 #[tokio::test]
 async fn a_name_two_boxes_half_took_is_made_once_the_other_steps_back() {
     let hive = Hive::new(2);
-    let rival = Record {
-        name: "mesh.db".into(),
-        id: "rival".into(),
-        blocks: 16_384,
-        boxes: vec!["box1".into(), "box0".into()],
-    };
-    *hive.rival.lock().expect("rival") = Some(rival);
-    let other = hive.mesh.hosts[1].clone();
+    let rival = Record::build()
+        .name("mesh.db".into())
+        .id("rival".into())
+        .blocks(16_384)
+        .boxes(vec!["box1".into(), "box0".into()])
+        .done();
+    *hive.rival().lock().expect("rival") = Some(rival);
+    let other = hive.mesh().hosts()[1].clone();
     let steps_back = tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(2)).await;
-        let volume = Holder {
-            name: "mesh.db".into(),
-            id: "rival".into(),
-            writer: "box1".into(),
-            epoch: 0,
-        };
+        let volume = Holder::build()
+            .name("mesh.db".into())
+            .id("rival".into())
+            .writer("box1".into())
+            .epoch(0)
+            .done();
         other
-            .shelf
+            .shelf()
             .answer("box1", Request::Remove { volume }.into())
     });
     hive.create("mesh", "2").await.expect("made after all");
     let gone = steps_back.await.expect("the other box");
-    assert!(matches!(gone.head, Reply::Done { .. }), "{gone:?}");
-    for host in &hive.mesh.hosts {
+    assert!(matches!(*gone.head(), Reply::Done { .. }), "{gone:?}");
+    for host in hive.mesh().hosts() {
         let name = "mesh.db".to_string();
-        let found = host.shelf.answer("box0", Request::Find { name }.into());
-        let Reply::Found { state: Some(state) } = found.head else {
-            panic!("no copy on {}", host.name);
+        let found = host.shelf().answer("box0", Request::Find { name }.into());
+        let Reply::Found { state: Some(state) } = found.head() else {
+            panic!("no copy on {}", host.name());
         };
-        assert_ne!(state.record.id, "rival");
+        assert_ne!(*state.record().id(), "rival");
     }
 }
 

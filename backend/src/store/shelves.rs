@@ -44,7 +44,9 @@ impl Shelves {
         let due = kept.get(wanted).is_none_or(|state| state.is_due(now, look));
         if due {
             Kept::make_room(&mut kept);
-            kept.entry(wanted.clone()).or_default().reading = Some(now);
+            kept.entry(wanted.clone())
+                .or_default()
+                .set_reading(Some(now));
             self.read_aside(wanted.clone(), wire);
         }
         if look == Look::Wait {
@@ -69,9 +71,9 @@ impl Shelves {
     pub fn find(&self, id: &str) -> Option<StoreItem> {
         self.lock()
             .values()
-            .filter_map(|state| state.items.as_ref())
+            .filter_map(|state| state.items().as_ref())
             .flatten()
-            .find(|item| item.id == id)
+            .find(|item| *item.id() == id)
             .cloned()
     }
 

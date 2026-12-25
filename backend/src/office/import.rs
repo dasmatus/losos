@@ -32,9 +32,9 @@ pub(crate) fn create_imported(
 ) -> Result<(String, String), CreateError> {
     let ext = crate::office::extension(source_name).unwrap_or_default();
     let native = Native::converted(source_name, &ext, body, media).map_err(ImportError::from)?;
-    let packed = crate::office::archive::pack(&native.package)?;
-    let (id, info) = store.create(user, file_id, &native.name, &packed, CreateMode::Unique)?;
-    Ok((id, info.name))
+    let packed = crate::office::archive::pack(native.package())?;
+    let (id, info) = store.create(user, file_id, native.name(), &packed, CreateMode::Unique)?;
+    Ok((id, info.into_name()))
 }
 
 /// One consolidated HTML document for `name`, with no side effects.

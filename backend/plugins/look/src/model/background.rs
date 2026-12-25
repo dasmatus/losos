@@ -33,16 +33,17 @@ impl Default for Background {
 }
 
 /// One person's background, at `$LOSOS_STATE_DIR/looks/<name>.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set, take(background))]
 pub struct Mine {
     #[serde(default)]
-    pub background: Background,
+    background: Background,
     /// Whether somebody picked `background`. A plain one without this was
     /// written while plain was the default.
     #[serde(default)]
-    pub chosen: bool,
+    chosen: bool,
     #[serde(default = "default_veil")]
-    pub veil: u8,
+    veil: u8,
 }
 
 impl Default for Mine {

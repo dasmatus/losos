@@ -20,35 +20,37 @@ impl<'a> Origin<'a> {
     fn of(inc: &'a Incoming) -> Origin<'a> {
         Origin {
             inc,
-            event_json: StoredEvent::write(&inc.event).to_string(),
-            git_ref: inc.event.git_ref(),
-            title: inc.event.title(),
+            event_json: StoredEvent::write(inc.event()).to_string(),
+            git_ref: inc.event().git_ref(),
+            title: inc.event().title(),
         }
     }
 
     /// The run of the workflow `name`, whose `file` holds `text`.
     fn run(&'a self, file: &'a str, text: &'a str, name: &'a str) -> NewRun<'a> {
-        NewRun {
-            owner: &self.inc.owner,
-            repo: &self.inc.repo,
-            private: self.inc.private,
-            workflow_file: file,
-            workflow_name: name,
-            workflow_text: text,
-            event: self.inc.event.name(),
-            event_json: &self.event_json,
-            sha: self.inc.event.sha(),
-            git_ref: &self.git_ref,
-            title: &self.title,
-            actor: self.inc.event.actor(),
-        }
+        NewRun::build()
+            .owner(self.inc.owner())
+            .repo(self.inc.repo())
+            .private(self.inc.private())
+            .workflow_file(file)
+            .workflow_name(name)
+            .workflow_text(text)
+            .event(self.inc.event().name())
+            .event_json(&self.event_json)
+            .sha(self.inc.event().sha())
+            .git_ref(&self.git_ref)
+            .title(&self.title)
+            .actor(self.inc.event().actor())
+            .done()
     }
 }
 
 impl Ci {
     /// A push: a run for every workflow it starts.
     pub(crate) fn on_event(&self, inc: &Incoming) -> anyhow::Result<Vec<i64>> {
-        let archive = self.forge.archive(&inc.owner, &inc.repo, inc.event.sha())?;
+        let archive = self
+            .forge
+            .archive(inc.owner(), inc.repo(), inc.event().sha())?;
         self.start_runs(inc, &archive, None)
     }
 
@@ -63,20 +65,20 @@ impl Ci {
     ) -> anyhow::Result<i64> {
         let info = self.forge.info(owner, repo, actor, git_ref)?;
         let sha = info
-            .sha
+            .sha()
             .clone()
             .ok_or_else(|| anyhow::anyhow!("{git_ref} names no commit"))?;
         let archive = self.forge.archive(owner, repo, &sha)?;
-        let inc = Incoming {
-            owner: owner.into(),
-            repo: repo.into(),
-            private: info.private,
-            event: Event::Dispatch {
-                r#ref: info.r#ref.clone(),
+        let inc = Incoming::build()
+            .owner(owner.into())
+            .repo(repo.into())
+            .private(info.private())
+            .event(Event::Dispatch {
+                r#ref: info.r#ref().clone(),
                 sha,
                 actor: actor.into(),
-            },
-        };
+            })
+            .done();
         let runs = self.start_runs(&inc, &archive, Some(file))?;
         runs.into_iter()
             .next()
@@ -90,7 +92,7 @@ impl Ci {
             .into_iter()
             .filter_map(|(file, text)| workflow::parse(&file, &text).ok())
             .filter(Workflow::dispatchable)
-            .map(|wf| (wf.file, wf.name))
+            .map(|wf| (wf.file().clone(), wf.name().clone()))
             .collect()
     }
 
@@ -118,10 +120,10 @@ impl Ci {
                     continue;
                 }
             };
-            if !wf.started_by(&inc.event) {
+            if !wf.started_by(inc.event()) {
                 continue;
             }
-            let new = origin.run(&file, &text, &wf.name);
+            let new = origin.run(&file, &text, wf.name());
             let run = self.store.create_run(&new, State::Queued, "")?;
             self.save_archive(run, archive)?;
             runs.push(run);
@@ -140,20 +142,20 @@ impl Ci {
             .store
             .run(id)?
             .ok_or_else(|| anyhow::anyhow!("there is no run {id}"))?;
-        let event: Value = serde_json::from_str(&run.event_json)?;
+        let event: Value = serde_json::from_str(run.event_json())?;
         if StoredEvent::is_pull_request(&event) {
             anyhow::bail!("run {id} built a pull request, and LosOS Repos checks those now");
         }
         let event = StoredEvent::read(&event)
             .ok_or_else(|| anyhow::anyhow!("run {id}'s event cannot be read"))?;
-        let archive = self.forge.archive(&run.owner, &run.repo, &run.sha)?;
-        let inc = Incoming {
-            owner: run.owner,
-            repo: run.repo,
-            private: run.private,
-            event: StoredEvent::again(event, actor),
-        };
-        self.start_again(&inc, &archive, &run.workflow_file)?
+        let archive = self.forge.archive(run.owner(), run.repo(), run.sha())?;
+        let inc = Incoming::build()
+            .owner(run.owner().clone())
+            .repo(run.repo().clone())
+            .private(run.private())
+            .event(StoredEvent::again(event, actor))
+            .done();
+        self.start_again(&inc, &archive, run.workflow_file())?
             .ok_or_else(|| anyhow::anyhow!("the workflow is gone from the commit"))
     }
 
@@ -171,7 +173,7 @@ impl Ci {
         };
         let wf = workflow::parse(&file, &text).map_err(anyhow::Error::msg)?;
         let origin = Origin::of(inc);
-        let new = origin.run(&file, &text, &wf.name);
+        let new = origin.run(&file, &text, wf.name());
         let run = self.store.create_run(&new, State::Queued, "")?;
         self.save_archive(run, archive)?;
         self.advance(run)?;

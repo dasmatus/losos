@@ -18,8 +18,8 @@ pub(crate) fn qcow2(virtual_size: u64, len: usize) -> Vec<u8> {
 
 pub(crate) async fn put(edge: &Edge, path: &str, body: Vec<u8>) -> (u16, String) {
     let response = edge
-        .client
-        .put(format!("{}{path}", edge.base))
+        .client()
+        .put(format!("{}{path}", edge.base()))
         .body(body)
         .send()
         .await
@@ -33,7 +33,7 @@ pub(crate) async fn put(edge: &Edge, path: &str, body: Vec<u8>) -> (u16, String)
 async fn fetched_by_token(edge: &Edge, upload_id: &str, file: &[u8], body: &str) {
     // The harness key is a test key, so the store is the test ledger.
     let store: Value = serde_json::from_str(
-        &std::fs::read_to_string(edge.dir.join("market-test.json")).expect("market-test.json"),
+        &std::fs::read_to_string(edge.dir().join("market-test.json")).expect("market-test.json"),
     )
     .expect("store is JSON");
     let token = store["uploads"][upload_id]["token"]
@@ -41,8 +41,8 @@ async fn fetched_by_token(edge: &Edge, upload_id: &str, file: &[u8], body: &str)
         .expect("token");
     assert!(!body.contains(token), "the owner's view carries no token");
     let fetch = |token: &str| {
-        edge.client
-            .get(format!("{}/market/vm-images/fetch/{token}", edge.base))
+        edge.client()
+            .get(format!("{}/market/vm-images/fetch/{token}", edge.base()))
     };
     let fetched = fetch(token).send().await.expect("fetch");
     assert_eq!(fetched.status().as_u16(), 200);
@@ -64,7 +64,7 @@ async fn fetched_by_token(edge: &Edge, upload_id: &str, file: &[u8], body: &str)
 #[tokio::test]
 async fn an_uploaded_qcow2_is_kept_and_only_its_token_fetches_it() {
     let rig = Rig::start("vm-upload", 64 * 1024).await;
-    let edge = &rig.edge;
+    let edge = rig.edge();
 
     let ticket = |name: &str| {
         with(
@@ -93,7 +93,7 @@ async fn an_uploaded_qcow2_is_kept_and_only_its_token_fetches_it() {
     let (status, _) = put(edge, &path, qcow2(1 << 30, 128 * 1024)).await;
     assert_eq!(status, 413);
     assert!(
-        std::fs::read_dir(edge.dir.join("vm-images"))
+        std::fs::read_dir(edge.dir().join("vm-images"))
             .expect("upload dir")
             .next()
             .is_none(),
@@ -155,7 +155,7 @@ async fn an_uploaded_qcow2_is_kept_and_only_its_token_fetches_it() {
         .await;
     assert_eq!(status, 204);
     assert!(!edge
-        .dir
+        .dir()
         .join(&format!("vm-images/{upload_id}.qcow2"))
         .exists());
 

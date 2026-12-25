@@ -6,14 +6,15 @@ use alloc::vec::Vec;
 use core::time::Duration;
 
 /// The plan's `git clone [--branch B] URL WORK`, read back.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(branch))]
 pub struct CloneJob<'argv> {
     /// Where from.
-    pub url: &'argv str,
+    url: &'argv str,
     /// The directory it goes to.
-    pub work: &'argv str,
+    work: &'argv str,
     /// The branch, or `None` for the remote's default one.
-    pub branch: Option<&'argv str>,
+    branch: Option<&'argv str>,
 }
 
 impl<'argv> CloneJob<'argv> {

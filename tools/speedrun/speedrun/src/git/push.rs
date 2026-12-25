@@ -51,7 +51,7 @@ impl Repo {
         let rev = self.branch_of_workspace();
         let mut cmd = Command::new("git");
         cmd.arg("-C").arg(bare).args(["push", "-q", target]);
-        for (name, _) in &done.heads {
+        for (name, _) in done.heads() {
             let branch = rev.branch_name(name);
             cmd.arg(format!("refs/heads/{branch}:refs/heads/{branch}"));
         }

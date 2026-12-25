@@ -7,24 +7,25 @@ use alloc::vec::Vec;
 use serde::Deserialize;
 
 /// The query string's form: lists comma separated.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, losos_fields::Fields)]
+#[fields(with(category, assignee, priority, key, limit))]
 #[serde(default)]
 pub struct FilterQuery {
-    pub project: Option<String>,
-    pub category: Option<String>,
-    pub state: Option<String>,
-    pub assignee: Option<String>,
-    pub creator: Option<String>,
-    pub priority: Option<String>,
-    pub label: Option<String>,
-    pub cycle: Option<String>,
-    pub parent: Option<String>,
-    pub due: Option<String>,
+    project: Option<String>,
+    category: Option<String>,
+    state: Option<String>,
+    assignee: Option<String>,
+    creator: Option<String>,
+    priority: Option<String>,
+    label: Option<String>,
+    cycle: Option<String>,
+    parent: Option<String>,
+    due: Option<String>,
     #[serde(rename = "q")]
-    pub words: Option<String>,
-    pub sort: Option<String>,
-    pub key: Option<String>,
-    pub limit: Option<String>,
+    words: Option<String>,
+    sort: Option<String>,
+    key: Option<String>,
+    limit: Option<String>,
 }
 
 impl FilterQuery {

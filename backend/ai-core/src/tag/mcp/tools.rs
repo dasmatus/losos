@@ -32,18 +32,19 @@ impl ToolList {
         let description = tool.get("description").and_then(Value::as_str);
         let schema = tool.get("inputSchema").filter(|schema| schema.is_object());
         Some(json!({
-            "name": PlainText(name).bounded(128),
-            "description": PlainText(description.unwrap_or("")).bounded(1_000),
+            "name": PlainText::new(name).bounded(128),
+            "description": PlainText::new(description.unwrap_or("")).bounded(1_000),
             "inputSchema": schema.cloned().unwrap_or_else(|| json!({})),
         }))
     }
 }
 
 /// One tool to call.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct ToolAsk<'a> {
-    pub name: &'a str,
-    pub arguments: &'a Value,
+    name: &'a str,
+    arguments: &'a Value,
 }
 
 impl ToolAsk<'_> {
@@ -53,7 +54,7 @@ impl ToolAsk<'_> {
     pub fn params(self) -> Result<Value, String> {
         if self.name.is_empty()
             || self.name.chars().count() > 128
-            || PlainText(self.name).has_control()
+            || PlainText::new(self.name).has_control()
         {
             return Err("no such MCP tool".into());
         }
@@ -89,7 +90,7 @@ impl ToolAnswer {
                 continue;
             }
             if let Some(part) = item.get("text").and_then(Value::as_str) {
-                text.push_str(&PlainText(part).bounded(most));
+                text.push_str(&PlainText::new(part).bounded(most));
                 if text.chars().count() >= most {
                     break;
                 }
@@ -103,54 +104,4 @@ impl ToolAnswer {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_list_keeps_only_named_tools_and_plain_text() {
-        let answer = json!({ "tools": [
-            { "name": "echo", "description": "Say\u{7} it", "inputSchema": { "type": "object" } },
-            { "name": "", "description": "nameless" },
-            { "name": "bare", "inputSchema": 7 },
-        ] });
-        let tools = ToolList::read(&answer).unwrap();
-        assert_eq!(tools.len(), 2);
-        assert_eq!(tools[0]["description"], "Say it");
-        assert_eq!(tools[1]["inputSchema"], json!({}));
-        assert!(ToolList::read(&json!({})).is_err());
-    }
-
-    #[test]
-    fn a_call_takes_an_object_or_nothing() {
-        let params = |name, arguments: Value| {
-            ToolAsk {
-                name,
-                arguments: &arguments,
-            }
-            .params()
-        };
-        let empty = json!({ "name": "echo", "arguments": {} });
-        assert_eq!(params("echo", Value::Null), Ok(empty));
-        assert!(params("echo", json!([1])).is_err());
-        assert!(params("", json!({})).is_err());
-        assert!(params("a\nb", json!({})).is_err());
-    }
-
-    #[test]
-    fn only_text_is_taken_and_an_error_is_none() {
-        let content = json!([
-            { "type": "image", "data": "x" },
-            { "type": "text", "text": "po" },
-            { "type": "text", "text": "ng" },
-        ]);
-        let answer = |failed: bool, content: Value| {
-            ToolAnswer::text(&json!({ "content": content, "isError": failed }))
-        };
-        assert_eq!(answer(false, content.clone()), Ok("pong".into()));
-        assert!(answer(true, content).is_err());
-        assert!(answer(false, json!([])).is_err());
-        assert!(ToolAnswer::text(&json!({})).is_err());
-        let long = json!([{ "type": "text", "text": "x".repeat(9_000) }]);
-        assert_eq!(answer(false, long).unwrap().len(), 8_000);
-    }
-}
+mod tests;

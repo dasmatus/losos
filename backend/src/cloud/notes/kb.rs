@@ -13,6 +13,9 @@
 //! Off, the owner's list says so and every site answers 404; the list is
 //! kept, so the sites come back with the mesh.
 
+mod slugs;
+
+use super::super::store::Entry;
 use super::{inside, vault, Vault};
 use crate::cloud::api::{error, store_error};
 use crate::cloud::auth::Who;
@@ -21,9 +24,11 @@ use crate::cloud::store::{join, Store, StoreError};
 use crate::cloud::{tables::Tables, Cloud};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_cloud_core::notes::Note;
 use losos_db::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+pub use slugs::Slugs;
 
 const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS knowledge_bases (
@@ -72,16 +77,16 @@ impl Audience {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Site {
-    pub id: i64,
+    id: i64,
     #[serde(skip)]
-    pub owner: String,
-    pub folder_id: i64,
+    owner: String,
+    folder_id: i64,
     /// The folder now, relative to the owner's home; None once it is gone.
-    pub folder: Option<String>,
-    pub slug: String,
-    pub title: String,
-    pub audience: Audience,
-    pub created: i64,
+    folder: Option<String>,
+    slug: String,
+    title: String,
+    audience: Audience,
+    created: i64,
 }
 
 fn row_site(row: &losos_db::Row<'_>) -> losos_db::Result<Site> {
@@ -99,58 +104,13 @@ fn row_site(row: &losos_db::Row<'_>) -> losos_db::Result<Site> {
 
 const COLUMNS: &str = "id, owner, folder_id, slug, title, audience, created";
 
-/// A site's address name from its title: lower case ASCII letters, digits
-/// and dashes, at most 48 of them.
-pub fn slug_for(title: &str) -> String {
-    let mut out = String::new();
-    for c in title.chars().flat_map(fold) {
-        if c.is_ascii_alphanumeric() {
-            out.push(c.to_ascii_lowercase());
-        } else if !out.ends_with('-') && !out.is_empty() {
-            out.push('-');
-        }
-    }
-    let out: String = out.trim_matches('-').chars().take(48).collect();
-    let out = out.trim_end_matches('-').to_owned();
-    if out.is_empty() {
-        "notes".into()
-    } else {
-        out
-    }
-}
-
-/// Accented letters to their plain ones, for the address.
-fn fold(c: char) -> Vec<char> {
-    const FROM: &str = "áàâäãåāăąçćčďđéèêëēėęěíìîïīįľĺłñńňóòôöõøōőŕřśšşťţúùûüūůűųýÿžźż";
-    const TO: &str = "aaaaaaaaacccddeeeeeeeeiiiiiilllnnnoooooooorrsssttuuuuuuuuyyzzz";
-    if c == 'ß' {
-        return vec!['s', 's'];
-    }
-    match FROM
-        .chars()
-        .position(|f| f == c.to_lowercase().next().unwrap_or(c))
-    {
-        Some(i) => TO.chars().nth(i).into_iter().collect(),
-        None => vec![c],
-    }
-}
-
-/// A slug is ours to serve: what [`slug_for`] makes, nothing else.
-fn valid_slug(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 52
-        && s.chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
-        && !s.starts_with('-')
-}
-
 impl Site {
     fn with_folder(mut self, store: &Store) -> Site {
         self.folder = store
             .by_id(&self.owner, self.folder_id)
             .ok()
-            .filter(|e| e.dir)
-            .map(|e| e.path);
+            .filter(Entry::dir)
+            .map(|e| e.path().clone());
         self
     }
 }
@@ -194,15 +154,15 @@ pub fn index(cloud: &Cloud, who: Option<&Who>, q: &str) -> serde_json::Value {
         let Ok(v) = published(cloud, &site) else {
             continue;
         };
-        let updated = v.notes.iter().map(|n| n.mtime).max();
+        let updated = v.notes().iter().map(Note::mtime).max();
         if q.trim().chars().count() >= 2 && hits.len() < 50 {
             for h in search(cloud, &site, &v, q).into_iter().take(10) {
                 hits.push(json!({
                     "slug": site.slug,
                     "site": site.title,
-                    "path": h.path,
-                    "line": h.line,
-                    "text": h.text,
+                    "path": h.path(),
+                    "line": h.line(),
+                    "text": h.text(),
                 }));
             }
         }
@@ -210,9 +170,9 @@ pub fn index(cloud: &Cloud, who: Option<&Who>, q: &str) -> serde_json::Value {
             "slug": site.slug,
             "title": site.title,
             "audience": site.audience,
-            "notes": v.notes.len(),
+            "notes": v.notes().len(),
             "updated": updated,
-            "mine": who.is_some_and(|w| w.login == site.owner),
+            "mine": who.is_some_and(|w| *w.login() == site.owner),
         }));
     }
     hits.truncate(50);
@@ -256,26 +216,26 @@ pub(crate) fn create(
     audience: Audience,
 ) -> Result<Site, StoreError> {
     let dir = store.stat(owner, folder)?;
-    if !dir.dir {
+    if !dir.dir() {
         return Err(StoreError::Conflict);
     }
     let title = title.trim();
     let title = if title.is_empty() {
-        if dir.name.is_empty() {
+        if dir.name().is_empty() {
             "Notes".to_owned()
         } else {
-            dir.name.clone()
+            dir.name().clone()
         }
     } else {
         title.chars().take(120).collect()
     };
-    let base = slug_for(&title);
+    let base = Slugs::slug_for(&title);
     let id = store.with_db(|db| {
         let tx = Tables::begin(db)?;
         let taken: bool = tx
             .query_row(
                 "SELECT 1 FROM knowledge_bases WHERE folder_id = ?1",
-                params![dir.id],
+                params![dir.id()],
                 |_| Ok(()),
             )
             .optional()?
@@ -299,7 +259,7 @@ pub(crate) fn create(
         }
         tx.execute(
             "INSERT INTO knowledge_bases (owner, folder_id, slug, title, audience, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![owner, dir.id, slug, title, audience.as_str(), crate::cloud::util::now()],
+            params![owner, dir.id(), slug, title, audience.as_str(), crate::cloud::util::now()],
         )?;
         let id = tx.last_insert_rowid();
         tx.commit()?;
@@ -351,9 +311,9 @@ pub(crate) fn remove(store: &Store, owner: &str, id: i64) -> Result<(), StoreErr
 pub(crate) fn published(cloud: &Cloud, site: &Site) -> Result<Vault, StoreError> {
     let folder = site.folder.as_deref().ok_or(StoreError::NotFound)?;
     let mut v = vault(cloud, &cloud.notes, &site.owner, folder)?;
-    v.notes.retain(|n| !n.scanned.private);
-    v.root = String::new();
-    v.name.clone_from(&site.title);
+    v.notes_mut().retain(|n| !n.scanned().private());
+    v.set_root(String::new());
+    v.name_mut().clone_from(&site.title);
     Ok(v)
 }
 
@@ -361,8 +321,8 @@ pub(crate) fn published(cloud: &Cloud, site: &Site) -> Result<Vault, StoreError>
 /// cleared, so the search reads the files below the folder itself.
 fn search(cloud: &Cloud, site: &Site, v: &Vault, q: &str) -> Vec<super::Hit> {
     let mut v = v.clone();
-    v.root = site.folder.clone().unwrap_or_default();
-    super::search(cloud, &v, &site.owner, q)
+    v.set_root(site.folder.clone().unwrap_or_default());
+    super::Found::search(cloud, &v, &site.owner, q)
 }
 
 fn param(req: &HttpRequest, name: &str) -> Option<String> {
@@ -379,7 +339,8 @@ struct NewSite {
     audience: Audience,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, losos_fields::Fields)]
+#[fields(get(title), set(title))]
 struct Change {
     title: Option<String>,
     audience: Option<Audience>,
@@ -402,7 +363,7 @@ pub async fn api(
     body: web::Payload,
 ) -> HttpResponse {
     let store = &cloud.store;
-    let login = who.login.as_str();
+    let login = who.login().as_str();
     let available = cloud.config.knowledge_bases;
     match (req.method().as_str(), segs) {
         ("GET", []) => match list(store, login) {
@@ -486,7 +447,7 @@ pub fn public(req: &HttpRequest, cloud: &Cloud, who: Option<&Who>, path: &str) -
         return r;
     }
     let (slug, call) = rest.split_once('/').unwrap_or((rest, ""));
-    if !valid_slug(slug) {
+    if !Slugs::valid_slug(slug) {
         return not_found();
     }
     let site = match by_slug(&cloud.store, slug) {
@@ -517,33 +478,34 @@ pub fn public(req: &HttpRequest, cloud: &Cloud, who: Option<&Who>, path: &str) -
                 return not_found();
             };
             let listed = if call == "note" {
-                v.notes.iter().chain(&v.canvases).any(|n| n.path == rel)
+                v.notes()
+                    .iter()
+                    .chain(v.canvases())
+                    .any(|n| *n.path() == rel)
             } else {
-                v.files.iter().any(|f| f.path == rel)
+                v.files().iter().any(|f| *f.path() == rel)
             };
             if !listed {
                 return not_found();
             }
             let full = join(&folder, &rel);
             let e = match cloud.store.stat(&site.owner, &full) {
-                Ok(e) if !e.dir => e,
+                Ok(e) if !e.dir() => e,
                 _ => return not_found(),
             };
             let mime = if call == "note" {
                 "text/markdown; charset=utf-8"
             } else {
-                e.mime.as_str()
+                e.mime().as_str()
             };
             serve_file(
                 req,
                 &cloud.store.disk_path(&site.owner, &full),
-                Served {
-                    name: &e.name,
-                    content_type: mime,
-                    etag: Some(&e.etag),
-                    mtime: e.mtime,
-                    ..Served::default()
-                },
+                Served::default()
+                    .with_name(e.name())
+                    .with_content_type(mime)
+                    .with_etag(Some(e.etag()))
+                    .with_mtime(e.mtime()),
             )
         }
         "search" => {

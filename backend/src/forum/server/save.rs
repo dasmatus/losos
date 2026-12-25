@@ -31,18 +31,18 @@ impl Saving {
             let (a, fresh) = f.store.publish(
                 &who,
                 wanted.as_deref(),
-                &form.title,
-                &form.summary,
-                &form.body,
+                form.title(),
+                form.summary(),
+                form.body(),
             )?;
-            if let Err(e) = Articles::announce(f, &who.name, |actor| actor.saved(&a, fresh)) {
+            if let Err(e) = Articles::announce(f, who.name(), |actor| actor.saved(&a, fresh)) {
                 tracing::warn!(error = %e, "the post was saved but not sent to followers");
             }
             Ok(a)
         })
         .await;
         match result {
-            Ok(a) => Forms::back(&page::Links::article(&name, &a.slug), Ok("saved")),
+            Ok(a) => Forms::back(&page::Links::article(&name, a.slug()), Ok("saved")),
             Err(e) => Forms::back(&back_to, Err(e)),
         }
     }
@@ -90,13 +90,13 @@ impl Saving {
             page::Links::article(&name, &slug)
         );
         let (n, s) = (name.clone(), slug.clone());
-        let body = form.into_inner().body;
+        let body = form.into_inner().into_body();
         let result = Forms::blocking(&f, move |f| {
             let a = f.store.article(&n, &s)?;
             f.store.comment(
                 &who,
                 &Reference::article(&n, &s),
-                &a.title,
+                a.title(),
                 &url,
                 &body,
                 None,
@@ -105,7 +105,7 @@ impl Saving {
         .await;
         let here = page::Links::article(&name, &slug);
         match result {
-            Ok((_, p)) => Forms::see_other(&format!("{here}#p{}", p.id)),
+            Ok((_, p)) => Forms::see_other(&format!("{here}#p{}", p.id())),
             Err(e) => Forms::back(&format!("{here}#comments"), Err(e)),
         }
     }

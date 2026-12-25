@@ -29,13 +29,13 @@ impl Read {
             Read::Box(ask) => transport.ask(&ask.with(Value::Null)),
         };
         match answer {
-            Ok(answer) if answer.ok() => Resource::Ok(answer.body),
+            Ok(answer) if answer.ok() => Resource::Ok(answer.into_body()),
             Ok(answer) => Resource::Error {
                 message: answer.error_text(),
-                status: Some(answer.status),
+                status: Some(answer.status()),
             },
             Err(problem) => Resource::Error {
-                message: problem.message,
+                message: problem.into_message(),
                 status: None,
             },
         }

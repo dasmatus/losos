@@ -11,10 +11,7 @@ use crate::setup::Plan;
 use crate::{Address, Draft, Login, Outgoing, PgpBody, Stamp, Upload};
 
 fn from() -> Address {
-    Address {
-        name: Some("Matus".into()),
-        email: "matus@mattbox.home.arpa".into(),
-    }
+    Address::new(Some("Matus".into()), "matus@mattbox.home.arpa".into())
 }
 
 fn prepared(identities: &Value) -> Value {
@@ -38,20 +35,18 @@ fn a_written_message_hands_its_files_over_first_and_needs_no_stamp() {
             ["EmailSubmission/set", { "created": { "send": { "id": "s" } } }, "s"],
         ]}),
     ]);
-    let draft = Draft {
-        to: vec!["eva@mattbox.home.arpa".into()],
-        files: vec![Upload {
-            name: "plan.txt".into(),
-            kind: "text/plain".into(),
-            data: b"abc".to_vec(),
-        }],
-        ..Draft::default()
-    };
-    let outgoing = Outgoing {
-        from: from(),
-        draft: &draft,
-        autocrypt: Some(" addr=x"),
-    };
+    let draft = Draft::default()
+        .with_to(vec!["eva@mattbox.home.arpa".into()])
+        .with_files(vec![Upload::build()
+            .name("plan.txt".into())
+            .kind("text/plain".into())
+            .data(b"abc".to_vec())
+            .done()]);
+    let outgoing = Outgoing::build()
+        .from(from())
+        .draft(&draft)
+        .autocrypt(Some(" addr=x"))
+        .done();
     server
         .session()
         .send(&outgoing, || panic!("the server stamps it"))
@@ -73,20 +68,22 @@ fn an_openpgp_message_is_built_uploaded_imported_and_submitted() {
         json!({ "methodResponses": [["EmailSubmission/set", { "created": { "send": { "id": "s" } } }, "s"]] }),
     ];
     let server = Script::of(&answers);
-    let signed = |part: String| Draft {
-        to: vec!["eva@mattbox.home.arpa".into()],
-        pgp: Some(PgpBody::Signed {
-            part,
-            signature: "SIG".into(),
-            micalg: "pgp-sha256",
-        }),
-        ..Draft::default()
+    let signed = |part: String| {
+        Draft::default()
+            .with_to(vec!["eva@mattbox.home.arpa".into()])
+            .with_pgp(Some(PgpBody::Signed {
+                part,
+                signature: "SIG".into(),
+                micalg: "pgp-sha256",
+            }))
     };
     let draft = signed("Content-Type: text/plain\r\n\r\nAhoj".into());
-    let outgoing = |draft| Outgoing {
-        from: from(),
-        draft,
-        autocrypt: None,
+    let outgoing = |draft| {
+        Outgoing::build()
+            .from(from())
+            .draft(draft)
+            .autocrypt(None)
+            .done()
     };
     server.session().send(&outgoing(&draft), stamp).unwrap();
     assert_eq!(
@@ -108,7 +105,7 @@ fn an_openpgp_message_is_built_uploaded_imported_and_submitted() {
     let server = Script::of(&answers);
     let draft = signed(boundary);
     let refused = server.session().send(&outgoing(&draft), stamp).unwrap_err();
-    assert_eq!(refused.status, 400);
+    assert_eq!(refused.status(), 400);
     assert_eq!(server.paths().len(), 2);
 }
 

@@ -64,10 +64,7 @@ impl Plugin for LookPlugin {
                 locked(|s| model::cmd_upload_background(s, &whose, &req.body))
             }
             ("DELETE", "/api/look/background") => {
-                let patch = LookPatch {
-                    background: Some(BackgroundChoice::None),
-                    veil: None,
-                };
+                let patch = LookPatch::new(Some(BackgroundChoice::None), None);
                 locked(|s| model::cmd_patch_look(s, &whose, &patch))
             }
             // The box's own, with no token, and a person's, to them alone:

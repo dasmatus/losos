@@ -17,7 +17,9 @@ pub enum UserKeyError {
 }
 
 /// The text of a key, armoured as gpg exports it.
-pub struct ArmouredKey<'a>(pub &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct ArmouredKey<'a>(&'a str);
 
 impl<'a> ArmouredKey<'a> {
     /// The text from its first line on, when that line opens a secret key.

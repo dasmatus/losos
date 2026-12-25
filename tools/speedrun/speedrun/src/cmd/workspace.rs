@@ -13,7 +13,7 @@ impl Session {
             WorkspaceCmd::List => {
                 for name in repo.workspace_names() {
                     let head = repo.workspace_head(&name)?;
-                    let mark = if name == repo.workspace { "*" } else { " " };
+                    let mark = if name == *repo.workspace() { "*" } else { " " };
                     let short = head.map_or_else(|| "-".into(), |h| h.short());
                     out!(
                         "{mark} {name:<16} {short:<14} {}",
@@ -43,9 +43,9 @@ impl Session {
                 }
                 let snap = repo.ensure_snapshot(&mut store, self.jobs())?;
                 let view = repo.workspace_view(&name)?;
-                if let Some(head) = snap.head {
+                if let Some(head) = snap.head() {
                     repo.set_workspace_head(&name, head)?;
-                    view.checkout_tree(&mut store, snap.tree, None, self.jobs())?;
+                    view.checkout_tree(&mut store, snap.tree(), None, self.jobs())?;
                 }
                 info!(workspace = %name, "workspace created");
                 out!("{}", root.display());
@@ -77,16 +77,16 @@ impl Session {
                 }
                 let root = repo.worktree_root(&name);
                 if !force && root.is_dir() {
-                    let view = Repo {
-                        root: root.clone(),
-                        main_root: repo.main_root.clone(),
-                        common: repo.common.clone(),
-                        workspace: name.clone(),
-                        is_main: false,
-                    };
+                    let view = Repo::build()
+                        .root(root.clone())
+                        .main_root(repo.main_root().clone())
+                        .common(repo.common().clone())
+                        .workspace(name.clone())
+                        .is_main(false)
+                        .done();
                     let snap = view.ensure_snapshot(&mut store, self.jobs())?;
-                    if snap.created {
-                        if let Some(h) = snap.head {
+                    if snap.created() {
+                        if let Some(h) = snap.head() {
                             out!(
                                 "preserved final snapshot {} of workspace '{name}' (its objects stay in the store until gc)",
                                 h.short()

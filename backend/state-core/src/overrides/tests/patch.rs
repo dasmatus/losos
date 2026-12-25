@@ -20,7 +20,7 @@ fn inject_bool_patches_its_own_key_only() {
     let out = Patch::new("sharingLocally", true).into_lines(&none);
     assert_eq!(out[2], "  losos.sharingLocally = true;");
     assert_eq!(out[3], "}");
-    assert!(Overrides(&out.join("\n")).settings().sharing_locally.on());
+    assert!(Overrides(&out.join("\n")).settings().sharing_locally().on());
 }
 
 #[test]

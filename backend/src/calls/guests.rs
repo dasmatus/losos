@@ -24,13 +24,15 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 /// The edge this box tunnels through, as the SFU talks to it.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Edge {
     /// The registrar's URL, `https://register.<edge>`.
-    pub registrar: String,
+    registrar: String,
     /// The appliance id the box registers under.
-    pub id: String,
-    pub token_file: PathBuf,
-    pub curl: PathBuf,
+    id: String,
+    token_file: PathBuf,
+    curl: PathBuf,
 }
 
 impl Edge {
@@ -50,7 +52,7 @@ impl Edge {
             .await
             .context("the edge did not answer")??;
         let said = format!("{}\n{status}", String::from_utf8_lossy(&answer));
-        GuestLink { call, invite }
+        GuestLink::new(call, invite)
             .read(&said, "")
             .map_err(anyhow::Error::msg)
     }

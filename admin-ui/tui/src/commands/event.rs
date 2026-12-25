@@ -67,9 +67,9 @@ pub enum Event {
 impl From<&Problem> for Event {
     fn from(problem: &Problem) -> Event {
         Event::Problem {
-            code: problem.code.to_string(),
-            message: problem.message.clone(),
-            help: problem.help.clone(),
+            code: problem.code().to_string(),
+            message: problem.message().clone(),
+            help: problem.hint().map(str::to_string),
         }
     }
 }
@@ -131,9 +131,9 @@ impl Io {
     pub(super) fn tool_events(&mut self, found: &[Found]) -> u8 {
         for f in found {
             self.event(&Event::Tool {
-                id: f.tool.id.to_string(),
-                name: f.tool.name.to_string(),
-                installed: f.installed,
+                id: f.tool().id().to_string(),
+                name: f.tool().name().to_string(),
+                installed: f.installed(),
                 can_install: f.can_install(),
             });
         }

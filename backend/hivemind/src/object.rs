@@ -28,16 +28,25 @@ pub enum Kind {
 
 /// One name in a folder. A deleted entry stays as a tombstone, so a box
 /// that missed the delete learns of it instead of bringing the file back.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(name, size, clock, writer, deleted),
+    copy(kind, id),
+    set(name, kind, id, size, deleted),
+    edit(clock),
+    with(name, id, clock),
+    take(name),
+    build
+)]
 pub struct Entry {
-    pub name: String,
-    pub kind: Kind,
-    pub id: ObjectId,
-    pub size: u64,
-    pub clock: VersionVector,
+    name: String,
+    kind: Kind,
+    id: ObjectId,
+    size: u64,
+    clock: VersionVector,
     /// The box that made this version, named in a conflict copy.
-    pub writer: u64,
-    pub deleted: bool,
+    writer: u64,
+    deleted: bool,
 }
 
 /// A decoded object.
@@ -70,7 +79,7 @@ impl Object {
         match self {
             Self::Chunk(bytes) => {
                 w.byte(Tag::Chunk as u8);
-                w.0.extend_from_slice(bytes);
+                w.value_mut().extend_from_slice(bytes);
             }
             Self::File { size, chunks } => {
                 w.byte(Tag::File as u8);
@@ -88,15 +97,15 @@ impl Object {
                 }
             }
         }
-        w.0
+        w.into_value()
     }
 
     /// # Errors
     /// [`Error::Malformed`] when `bytes` is not one whole object.
     pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        let mut r = Reader(bytes);
+        let mut r = Reader::new(bytes);
         let object = match r.byte()? {
-            t if t == Tag::Chunk as u8 => return Ok(Self::Chunk(r.0.to_vec())),
+            t if t == Tag::Chunk as u8 => return Ok(Self::Chunk(r.value().to_vec())),
             t if t == Tag::File as u8 => {
                 let size = r.number()?;
                 let n = r.number()?;

@@ -7,16 +7,17 @@ use losos_states::State;
 use serde::{Deserialize, Serialize};
 
 /// A status as it is written.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
+#[fields(get, set(state, target_url), edit(state), build)]
 #[serde(rename_all = "camelCase")]
 pub struct NewStatus {
-    pub state: State,
+    state: State,
     #[serde(default)]
-    pub context: String,
+    context: String,
     #[serde(default)]
-    pub description: String,
+    description: String,
     #[serde(default, alias = "target_url")]
-    pub target_url: String,
+    target_url: String,
 }
 
 impl NewStatus {
@@ -67,16 +68,17 @@ impl NewStatus {
 }
 
 /// A status as it is read.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(state), edit(state), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
-    pub context: String,
-    pub state: State,
-    pub description: String,
-    pub target_url: String,
-    pub creator: String,
-    pub created: String,
-    pub updated: String,
+    context: String,
+    state: State,
+    description: String,
+    target_url: String,
+    creator: String,
+    created: String,
+    updated: String,
 }
 
 impl Status {
@@ -98,49 +100,4 @@ impl Status {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn st(state: &str) -> Status {
-        Status {
-            context: "c".into(),
-            state: State::read(state),
-            description: String::new(),
-            target_url: String::new(),
-            creator: String::new(),
-            created: String::new(),
-            updated: String::new(),
-        }
-    }
-
-    #[test]
-    fn combined_states() {
-        assert_eq!(Status::combined(&[]), "none");
-        assert_eq!(Status::combined(&[st("success"), st("running")]), "pending");
-        assert_eq!(Status::combined(&[st("pending"), st("failure")]), "failure");
-        assert_eq!(Status::combined(&[st("success"), st("warning")]), "success");
-    }
-
-    #[test]
-    fn odd_statuses_are_refused() {
-        let s = |state: &str, url: &str| NewStatus {
-            state: State::read(state),
-            context: "x".into(),
-            description: String::new(),
-            target_url: url.into(),
-        };
-        assert!(s("done", "").fault().is_some());
-        assert!(s("success", "javascript:alert(1)").fault().is_some());
-        assert!(s("success", "https://example.org/x").fault().is_none());
-    }
-
-    #[test]
-    fn a_status_without_a_context_is_the_default_one() {
-        let read = |text: &str| serde_json::from_str::<NewStatus>(text).unwrap();
-        let bare = read(r#"{"state":"success","target_url":"/ci/runs/1"}"#);
-        assert_eq!(bare.kept_context(), "default");
-        assert_eq!(bare.target_url, "/ci/runs/1");
-        let named = read(r#"{"state":"success","context":" CI / build "}"#);
-        assert_eq!(named.kept_context(), "CI / build");
-    }
-}
+mod tests;

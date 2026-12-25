@@ -29,9 +29,9 @@ impl ParseGitStream for [u8] {
 /// largest item plus the unparsed tail; an incomplete item is retried from
 /// its start, and blob data is copied once, when all of it is there.
 pub struct StreamParser {
-    pub(crate) buf: Vec<u8>,
-    pub(crate) pos: usize,
-    pub(crate) eof: bool,
+    buf: Vec<u8>,
+    pos: usize,
+    eof: bool,
 }
 
 impl StreamParser {
@@ -68,15 +68,15 @@ impl StreamParser {
             self.pos = 0;
         }
         let start = self.pos;
-        let mut cur = Cursor {
-            buf: &self.buf,
-            pos: start,
-            eof: self.eof,
-            incomplete: false,
-        };
+        let mut cur = Cursor::build()
+            .buf(&self.buf)
+            .pos(start)
+            .eof(self.eof)
+            .incomplete(false)
+            .done();
         match cur.parse_one() {
             Ok(item) => {
-                self.pos = cur.pos;
+                self.pos = cur.pos();
                 Ok(item)
             }
             Err(Error::Incomplete) => {

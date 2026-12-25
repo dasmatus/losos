@@ -6,6 +6,8 @@
 //! the hub, and the box is a `/register` call against the spoke.
 
 pub mod common;
+#[path = "federation/zone.rs"]
+mod zone;
 
 use common::{Edge, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use losos_registrar::tunnel::{ClientFile, ServerFile};
@@ -88,12 +90,13 @@ async fn a_spoke_relays_boxes_under_its_zone_and_nothing_else() {
         hub.tunnel_json()
     );
     let file: ServerFile = serde_json::from_str(&hub.tunnel_json().unwrap()).unwrap();
-    let svc = &file.services["acme.mattbox"];
+    let svc = &file.services()["acme.mattbox"];
     assert_eq!(
-        svc.token, SPOKE_TOKEN,
+        *svc.token(),
+        SPOKE_TOKEN,
         "the relayed service carries the spoke's token"
     );
-    assert_eq!(svc.bind.to_string(), format!("127.0.0.1:{port}"));
+    assert_eq!(svc.bind().to_string(), format!("127.0.0.1:{port}"));
     let yaml = hub.traefik_yaml().unwrap();
     assert!(yaml.contains("Host(`mattbox.acme.losos.cfd`)"), "{yaml}");
     assert!(yaml.contains("acme.mattbox"), "{yaml}");
@@ -121,42 +124,6 @@ async fn a_spoke_relays_boxes_under_its_zone_and_nothing_else() {
     hub.shutdown().await;
 }
 
-/// The operator narrows the zone: a relayed box that no longer fits is
-/// dropped on the next reconcile, with no new `/relay` call.
-#[tokio::test]
-async fn narrowing_the_zone_drops_relayed_boxes_on_the_next_tick() {
-    let hub = Edge::start(
-        "hub-zone-change",
-        &[TenantSpec::new("acme", "acme.losos.cfd", SPOKE_TOKEN).with_relay_zone(ZONE)],
-    )
-    .await;
-    let (status, _) = hub
-        .post(
-            "/relay",
-            relay_body(json!([{ "id": "mattbox", "hostname": "mattbox.acme.losos.cfd" }])),
-        )
-        .await;
-    assert_eq!(status, 200);
-    assert!(
-        hub.wait_for(|| hub
-            .tunnel_json()
-            .is_some_and(|t| t.contains("acme.mattbox")))
-            .await
-    );
-    hub.rewrite_tenants(&[
-        TenantSpec::new("acme", "acme.losos.cfd", SPOKE_TOKEN).with_relay_zone("other.losos.cfd")
-    ]);
-    assert!(
-        hub.wait_for(|| hub
-            .tunnel_json()
-            .is_some_and(|t| !t.contains("acme.mattbox")))
-            .await,
-        "{:?}",
-        hub.tunnel_json()
-    );
-    hub.shutdown().await;
-}
-
 /// The spoke's uplink to the hub at `hub_base`, whose tunnel is not pinned
 /// yet, so the first pass fetches its pin.
 fn uplink_on(opts: &mut losos_registrar::opts::ServeOpts, dir: &common::TempDir, hub_base: &str) {
@@ -173,11 +140,13 @@ fn uplink_on(opts: &mut losos_registrar::opts::ServeOpts, dir: &common::TempDir,
         .unwrap(),
     )
     .unwrap();
-    opts.uplink = Some(losos_registrar::relay::UplinkOpts {
-        file: dir.path_str("uplink.json"),
-        tunnel_config: dir.path_str("uplink-tunnel.json"),
-        interval: std::time::Duration::from_millis(100),
-    });
+    opts.set_uplink(Some(
+        losos_registrar::relay::UplinkOpts::build()
+            .file(dir.path_str("uplink.json"))
+            .tunnel_config(dir.path_str("uplink-tunnel.json"))
+            .interval(std::time::Duration::from_millis(100))
+            .done(),
+    ));
 }
 
 /// Spoke to hub, end to end: a box registers with the spoke, the spoke's
@@ -192,7 +161,7 @@ async fn the_uplink_relays_what_is_live_on_the_spoke() {
         HUB_PIN,
     )
     .await;
-    let hub_base = hub.base.clone();
+    let hub_base = hub.base().clone();
     let spoke = Edge::start_custom(
         "fed-spoke",
         &[
@@ -207,14 +176,14 @@ async fn the_uplink_relays_what_is_live_on_the_spoke() {
 
     // Nothing live yet: the uplink file exists, so a client config is
     // written, with no services.
-    let uplink_file = spoke.dir.join("uplink-tunnel.json");
+    let uplink_file = spoke.dir().join("uplink-tunnel.json");
     let read_uplink = || std::fs::read_to_string(&uplink_file).ok();
     assert!(spoke.wait_for(|| read_uplink().is_some()).await);
     let empty: ClientFile = serde_json::from_str(&read_uplink().unwrap()).unwrap();
-    assert_eq!(empty.remote, "hub.losos.cfd:2333");
-    assert!(empty.services.is_empty(), "{empty:?}");
-    assert_eq!(empty.pin, HUB_PIN);
-    let pinned = std::fs::read_to_string(spoke.dir.join("pins/hub.pin")).unwrap();
+    assert_eq!(*empty.remote(), "hub.losos.cfd:2333");
+    assert!(empty.services().is_empty(), "{empty:?}");
+    assert_eq!(*empty.pin(), HUB_PIN);
+    let pinned = std::fs::read_to_string(spoke.dir().join("pins/hub.pin")).unwrap();
     assert_eq!(
         pinned, HUB_PIN,
         "the hub's tunnel is pinned on first contact"
@@ -251,10 +220,10 @@ async fn the_uplink_relays_what_is_live_on_the_spoke() {
         read_uplink()
     );
     let file: ClientFile = serde_json::from_str(&read_uplink().unwrap()).unwrap();
-    let svc = &file.services["acme.mattbox"];
-    assert_eq!(svc.local, format!("127.0.0.1:{spoke_port}"));
-    assert_eq!(svc.token, SPOKE_TOKEN);
-    assert_eq!(file.services.len(), 1, "{file:?}");
+    let svc = &file.services()["acme.mattbox"];
+    assert_eq!(*svc.local(), format!("127.0.0.1:{spoke_port}"));
+    assert_eq!(*svc.token(), SPOKE_TOKEN);
+    assert_eq!(file.services().len(), 1, "{file:?}");
 
     // The box leaves the spoke: the hub forgets it on the next uplink pass.
     let leave = json!({ "appliance_id": "mattbox", "token": GOOD_TOKEN });
@@ -273,7 +242,7 @@ async fn the_uplink_relays_what_is_live_on_the_spoke() {
     );
 
     // The owner removes the uplink file: the client config goes with it.
-    std::fs::remove_file(spoke.dir.join("uplink.json")).unwrap();
+    std::fs::remove_file(spoke.dir().join("uplink.json")).unwrap();
     assert!(spoke.wait_for(|| read_uplink().is_none()).await);
 
     spoke.shutdown().await;
@@ -296,7 +265,7 @@ async fn a_lan_edge_enrols_boxes_on_first_contact() {
         "open-enrolment",
         &[TenantSpec::new("listed", "listed.losos.cfd", OTHER_TOKEN)],
         |opts, dir| {
-            opts.enrol_dir = Some(dir.path_str("enrolled"));
+            opts.set_enrol_dir(Some(dir.path_str("enrolled")));
         },
     )
     .await;
@@ -306,7 +275,7 @@ async fn a_lan_edge_enrols_boxes_on_first_contact() {
     assert_eq!(status, 200, "{body}");
     let (status, _) = open.heartbeat("newbox", GOOD_TOKEN).await;
     assert_eq!(status, 204);
-    let token_file = open.dir.join("enrolled").join("newbox.token");
+    let token_file = open.dir().join("enrolled").join("newbox.token");
     assert_eq!(
         std::fs::read_to_string(&token_file).unwrap().trim(),
         GOOD_TOKEN
@@ -341,7 +310,11 @@ async fn a_lan_edge_enrols_boxes_on_first_contact() {
     assert_eq!(status, 401);
     let (status, _) = open.register("shorttoken", "short.local", "abc").await;
     assert_eq!(status, 401);
-    assert!(!open.dir.join("enrolled").join("shorttoken.token").exists());
+    assert!(!open
+        .dir()
+        .join("enrolled")
+        .join("shorttoken.token")
+        .exists());
 
     // The whitelist still decides for an id it lists.
     let (status, _) = open

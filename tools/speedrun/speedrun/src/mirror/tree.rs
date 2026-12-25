@@ -7,14 +7,18 @@ use crate::error::{Area, Result};
 use super::sha::GitSha;
 
 /// One entry: mode as written, name bytes, SHA-1.
+#[derive(losos_fields::Fields)]
+#[fields(get(mode, name), copy(sha), parts, build)]
 pub(super) struct GitEntry {
-    pub(super) mode: u32,
-    pub(super) name: Vec<u8>,
-    pub(super) sha: GitSha,
+    mode: u32,
+    name: Vec<u8>,
+    sha: GitSha,
 }
 
 /// A git tree's entries.
-pub(super) struct GitTree(pub(super) Vec<GitEntry>);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), get, edit, take, new)]
+pub(super) struct GitTree(Vec<GitEntry>);
 
 impl GitEntry {
     /// Git's order: names as bytes, a directory as if it ended in '/'.
@@ -54,7 +58,7 @@ impl GitTree {
             out.push(GitEntry {
                 mode,
                 name: rest[space + 1..nul].to_vec(),
-                sha: GitSha(sha.try_into().map_err(|_| bad())?),
+                sha: GitSha::new(sha.try_into().map_err(|_| bad())?),
             });
             rest = &rest[nul + 21..];
         }
@@ -69,7 +73,7 @@ impl GitTree {
             out.extend_from_slice(format!("{:o} ", e.mode).as_bytes());
             out.extend_from_slice(&e.name);
             out.push(0);
-            out.extend_from_slice(&e.sha.0);
+            out.extend_from_slice(&e.sha.value());
         }
         out
     }

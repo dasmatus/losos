@@ -53,7 +53,7 @@ impl<'a, Folder: AppFolder> Shipped<'a, Folder> {
     /// A file that is not there or cannot be read.
     pub fn read(&self, path: &str) -> Result<Vec<u8>, Refusal> {
         let gone =
-            |why: String| Refusal(format!("The app's file {path} could not be read ({why})."));
+            |why: String| Refusal::new(format!("The app's file {path} could not be read ({why})."));
         let folder = self
             .folder
             .ok_or_else(|| gone("it came without files".into()))?;
@@ -84,8 +84,9 @@ impl<'a, Folder: AppFolder> Shipped<'a, Folder> {
         if mounted.is_empty() {
             return Ok(None);
         }
-        let unread =
-            |error: Folder::Error| Refusal(format!("The app's files could not be read ({error})."));
+        let unread = |error: Folder::Error| {
+            Refusal::new(format!("The app's files could not be read ({error})."))
+        };
         let mut all = Vec::new();
         for file in self.under(mounted).map_err(unread)? {
             let runs = self

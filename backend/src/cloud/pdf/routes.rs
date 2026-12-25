@@ -64,7 +64,7 @@ impl Pdf {
     ) -> HttpResponse {
         let sessions = sessions.into_inner();
         let socket = cloud.config.pdf_socket.clone();
-        let login = who.login.clone();
+        let login = who.login().clone();
         let made =
             web::block(move || Self::make(&sessions, socket.as_deref(), (&login, &id), text)).await;
         match made {

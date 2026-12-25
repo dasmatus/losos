@@ -16,12 +16,13 @@ use crate::workspace::Workspace;
 pub(crate) type Counts = BTreeMap<String, usize>;
 
 /// The file as it is kept.
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Debug, Default, Deserialize, Serialize, losos_fields::Fields)]
+#[fields(get, set(baseline), edit(baseline), new)]
 pub(crate) struct Baseline {
     #[serde(default)]
-    pub(crate) exclude: Vec<String>,
+    exclude: Vec<String>,
     #[serde(default)]
-    pub(crate) baseline: BTreeMap<String, Counts>,
+    baseline: BTreeMap<String, Counts>,
 }
 
 /// How a file's count of one rule compares with the baseline.
@@ -79,8 +80,8 @@ impl Baseline {
                 into.insert(rule.clone(), *count);
             }
         }
-        debt.save(&workspace.workspace_root)?;
-        let path = Self::path(&workspace.workspace_root);
+        debt.save(workspace.workspace_root())?;
+        let path = Self::path(workspace.workspace_root());
         let text = serde_json::to_string_pretty(&own)? + "\n";
         std::fs::write(&path, text).with_context(|| format!("cannot write {}", path.display()))
     }

@@ -27,7 +27,9 @@ impl Group {
 }
 
 /// Where an answer came from, for the scope of link-local addresses.
-pub(super) struct Scoped(pub(super) SocketAddr);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct Scoped(SocketAddr);
 
 impl Scoped {
     pub(super) fn apply(&self, found: &[IpAddr]) -> Vec<SocketAddr> {

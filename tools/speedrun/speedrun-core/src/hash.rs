@@ -7,8 +7,9 @@ use crate::error::{Error, Result};
 /// Hashing the encoding (tag included) is git's trick: two objects of
 /// different kinds can never collide by construction, chunk bytes that
 /// happen to look like a blob header included.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ObjectId(pub [u8; 32]);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, losos_fields::Fields)]
+#[fields(names(bytes), copy, new)]
+pub struct ObjectId([u8; 32]);
 
 impl ObjectId {
     #[must_use]

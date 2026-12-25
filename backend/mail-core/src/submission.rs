@@ -33,7 +33,7 @@ impl Submission {
     /// # Errors
     /// When the server would not take it, and why.
     pub fn imported(resp: &Value) -> Result<String, Refused> {
-        let args = Answers(resp).of("Email/import", "e")?;
+        let args = Answers::new(resp).of("Email/import", "e")?;
         if let Some(why) = args.pointer("/notCreated/m").map(|e| {
             e.get("description")
                 .or_else(|| e.get("type"))
@@ -64,7 +64,8 @@ impl Submission {
     /// # Errors
     /// When the server would not send it, and why.
     pub fn sent(resp: &Value) -> Result<(), Refused> {
-        if let Some(why) = Answers::set_failure(Answers(resp).of("EmailSubmission/set", "s")?) {
+        if let Some(why) = Answers::set_failure(Answers::new(resp).of("EmailSubmission/set", "s")?)
+        {
             tracing::warn!(why, "the mail server would not send a message");
             return Err(Refused::not_sent(&why));
         }
@@ -76,7 +77,7 @@ impl Submission {
     pub fn identity_calls(account: &str, from: &Address) -> Vec<Value> {
         vec![json!(["Identity/set", {
             "accountId": account,
-            "create": { "me": { "name": from.name.clone().unwrap_or_default(), "email": from.email } },
+            "create": { "me": { "name": from.name().clone().unwrap_or_default(), "email": from.email() } },
         }, "i"])]
     }
 
@@ -84,12 +85,12 @@ impl Submission {
     /// # Errors
     /// When the server would not make it, and why.
     pub fn identity(resp: &Value) -> Result<String, Refused> {
-        let args = Answers(resp).of("Identity/set", "i")?;
+        let args = Answers::new(resp).of("Identity/set", "i")?;
         if let Some(why) = Answers::set_failure(args) {
             return Err(Refused::not_sent(&why));
         }
         args.pointer("/created/me")
-            .and_then(|me| Fields(me).text("id"))
+            .and_then(|me| Fields::new(me).text("id"))
             .map(str::to_string)
             .ok_or_else(|| Refused::odd("Identity/set created"))
     }

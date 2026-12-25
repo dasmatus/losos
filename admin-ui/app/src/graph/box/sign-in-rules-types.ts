@@ -8,55 +8,15 @@ export interface LoginRulesInput {
 }
 
 export interface PasswordRulesKept {
-  rules: Rule[];
-}
-
-export interface Rule {
-  /** The administrator's own words for it, shown in place of ours. */
-  label: string | null;
-  check: Check;
-}
-
-export interface Check {
-  kind: string;
-  min: number | null;
-  of: string | null;
-  any: string[] | null;
-  times: number | null;
-  total: number | null;
-  regex: string | null;
+  /** The rules in their language, empty for none. Each one is a sentence people read and a block that ends in true or false: rule "At least 16 characters" { password.len() >= 16 } */
+  script: string;
 }
 
 export interface PasswordRulesSetInput {
-  rules: PasswordRulesSetRulesInput;
+  /** Every rule, in a language based on Rhai: rule "No name" { !password.has(name) }. A block can use password, name (the sign-in name), year and now (seconds since 1970); len(), lowercase(), uppercase(), digits() and symbols() count characters; has(words) and times(words) look for a word or a list, letter case aside; matches(regex) and find_all(regex) take a pattern. Empty removes the rules. */
+  script: string;
   /** Needed as soon as there is a rule. */
   example?: string | null;
-}
-
-export interface PasswordRulesSetRulesInput {
-  rules?: RuleInput[] | null;
-}
-
-export interface RuleInput {
-  /** The administrator's own words for it, shown in place of ours. */
-  label?: string | null;
-  check: CheckInput;
-}
-
-export interface CheckInput {
-  /** length (min), count (of, min), contains (any, times), avoids (any), avoidsName, digitSum (total), month, roman, romanProduct (total), element, elementSum (total), leapYear, moonPhase, ownLength, primeLength or pattern (regex). Give the keys in brackets and no others. */
-  kind: string;
-  /** 1 to 128. */
-  min?: number | null;
-  /** lower, upper, digit or symbol. */
-  of?: string | null;
-  /** 1 to 50 words, letter case aside. */
-  any?: string[] | null;
-  /** How often the words come up in all: 1 to 128. */
-  times?: number | null;
-  /** 1 to 9999. */
-  total?: number | null;
-  regex?: string | null;
 }
 
 export interface PostPersonFactorsReset {

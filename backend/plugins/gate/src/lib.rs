@@ -93,13 +93,14 @@ impl Reason {
 }
 
 /// The answer: open or closed, the tier found and why it is closed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(open, reason))]
 pub struct Gate {
-    pub open: bool,
+    open: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tier: Option<Tier>,
+    tier: Option<Tier>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<Reason>,
+    reason: Option<Reason>,
 }
 
 impl Gate {
@@ -153,13 +154,13 @@ impl Gate {
 /// [`Gate::view`], the shape `GET` routes return and pages read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct View {
-    pub open: bool,
+    open: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tier: Option<&'static str>,
+    tier: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<&'static str>,
+    reason: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub message: Option<&'static str>,
+    message: Option<&'static str>,
 }
 
 #[cfg(test)]

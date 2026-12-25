@@ -12,14 +12,15 @@ use super::entities::Entities;
 use super::DavPath;
 
 /// One row of a folder.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct Entry {
-    pub name: String,
+    name: String,
     /// From the top of LosOS Cloud, `/Documents/plan.pdf`.
-    pub path: String,
-    pub id: u64,
-    pub folder: bool,
-    pub size: Option<u64>,
+    path: String,
+    id: u64,
+    folder: bool,
+    size: Option<u64>,
 }
 
 impl Entry {

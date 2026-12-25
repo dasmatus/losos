@@ -87,9 +87,9 @@ fn typing_is_the_agent_s_own() {
     let hs = Scripted::always(json!({}));
     hs.service().typing("!r:b", "@bot:b", true).unwrap();
     let sent = hs.last();
-    assert_eq!(sent.body, json!({ "typing": true, "timeout": 30_000 }));
+    assert_eq!(*sent.body(), json!({ "typing": true, "timeout": 30_000 }));
     assert_eq!(
-        sent.path,
+        *sent.path(),
         "/_matrix/client/v3/rooms/%21r%3Ab/typing/%40bot%3Ab?user_id=%40bot%3Ab"
     );
 }

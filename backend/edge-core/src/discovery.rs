@@ -20,9 +20,9 @@ impl Discovery {
     pub fn of(status: &EdgeStatus, scanning: bool, edgeless: bool) -> Self {
         if edgeless {
             Discovery::None
-        } else if status.reachable {
+        } else if status.reachable() {
             Discovery::Found
-        } else if scanning || status.checked_at.is_none() {
+        } else if scanning || status.checked_at().is_none() {
             Discovery::Searching
         } else {
             Discovery::None
@@ -44,7 +44,7 @@ impl Discovery {
     pub fn json(status: &EdgeStatus, scanning: bool, edgeless: bool) -> Value {
         json!({
             "state": Self::of(status, scanning, edgeless).as_str(),
-            "lastLookedAt": status.checked_at,
+            "lastLookedAt": status.checked_at(),
         })
     }
 }

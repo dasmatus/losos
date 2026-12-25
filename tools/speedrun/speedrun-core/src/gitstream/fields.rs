@@ -70,10 +70,7 @@ impl StreamFields for str {
             }
             rest = &rest[..sp];
         }
-        Ok(Ident {
-            name_email: rest.trim().to_string(),
-            time,
-        })
+        Ok(Ident::new(rest.trim().to_string(), time))
     }
 
     fn parse_sha1(&self) -> Result<[u8; 20]> {
@@ -143,7 +140,7 @@ impl Cursor<'_> {
             // fast-export terminates counted data with a single LF that
             // is not part of the payload.
             if self.peek_byte() == Some(b'\n') {
-                self.pos += 1;
+                *self.pos_mut() += 1;
             }
             Ok(data)
         } else if let Some(delim) = spec.strip_prefix("<<") {

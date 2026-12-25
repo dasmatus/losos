@@ -31,7 +31,7 @@ type MarketAccount {
   can_sell_compute: Boolean!
   "Enrolled and hosting machines: what lets this box list them."
   can_host_vms: Boolean
-  "The platform's share of a machine sale, when the edge runs machines."
+  "The platform's share of a machine sale, when the edge sells machines."
   vm_fee_bps: Int
   "This box's own machine images on the edge."
   uploads: [VmUpload!]

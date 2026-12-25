@@ -5,10 +5,12 @@ use serde_json::json;
 use super::{ask, Child, Command, Duration, Instant, Path, Stdio, TcpListener, TcpStream};
 
 /// A running `losos-repos`, stopped when the test lets go of it.
+#[derive(losos_fields::Fields)]
+#[fields(get(port, admin))]
 pub(crate) struct Server {
     child: Child,
-    pub(crate) port: u16,
-    pub(crate) admin: String,
+    port: u16,
+    admin: String,
 }
 
 impl Drop for Server {
