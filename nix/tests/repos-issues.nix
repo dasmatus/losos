@@ -141,7 +141,7 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = ''
+  testScript = import ./repos/graph.nix + ''
     import json
     import os
 
@@ -167,27 +167,16 @@ pkgs.testers.nixosTest {
     laptop.succeed(f"git config --system http.sslCAInfo {CA}")
     git_admin = box.succeed("cat /var/lib/losos-repos/admin-token").strip()
 
-    def forge(method, path, body=None, token=None):
-        args = f"-s -o /tmp/forge -w '%{{http_code}}' -X {method}"
-        args += f" -H 'Authorization: token {token or git_admin}'"
-        if body is not None:
-            box.succeed(f"cat > /tmp/forge-body <<'EOF'\n{json.dumps(body)}\nEOF")
-            args += " -H 'Content-Type: application/json' --data-binary @/tmp/forge-body"
-        code = int(box.succeed(f"curl {args} http://127.0.0.1:3000/api/v1{path}"))
-        out = box.succeed("cat /tmp/forge")
-        try:
-            return code, json.loads(out)
-        except ValueError:
-            return code, out
+    def forge(field, given=None, token=None):
+        """A field of LosOS Repos on its loopback port: (status, value)."""
+        return repos_ask(box, field, given, token=token or git_admin)
 
-    def ok(method, path, body=None, token=None, want=(200, 201, 204)):
-        code, doc = forge(method, path, body, token)
-        assert code in want, (method, path, code, doc)
-        return doc
+    def ok(field, given=None, token=None):
+        return repos_ok(box, field, given, token=token or git_admin)
 
     def token_for(login):
-        doc = ok("POST", f"/admin/users/{login}/tokens",
-                 {"name": "laptop", "scopes": ["write:repository", "write:issue", "read:user"], "replace": True})
+        doc = ok("adminTokenCreate",
+                 {"login": login, "input": {"name": "laptop", "scopes": ["write:repository", "write:issue", "read:user"], "replace": True}})
         return doc["token"]
 
     def url(token):
@@ -201,7 +190,7 @@ pkgs.testers.nixosTest {
         )
 
     def issue(key, token=None):
-        return ok("GET", f"/tracker/issues/{key}", token=token)
+        return ok("trackerIssue", {"key": key}, token=token)
 
     # Only while LosOS Repos is stopped: SQLite and Turso never share a file.
     def sql(query):
@@ -225,18 +214,18 @@ pkgs.testers.nixosTest {
         box.wait_for_open_port(9091)
 
     with subtest("three people and the repository, with main pushed"):
-        ok("PUT", "/admin/users/notshared", {"full_name": "Juraj Sedliačik", "email": JURAJ[1]})
-        ok("PUT", "/admin/users/eva", {"full_name": "Eva Lipková", "email": EVA[1]})
-        ok("PUT", "/admin/users/zuzana", {"full_name": "Zuzana Kmeťová", "email": "zuzana@teambox.local"})
+        ok("adminAccountEnsure", {"login": "notshared", "input": {"full_name": "Juraj Sedliačik", "email": JURAJ[1]}})
+        ok("adminAccountEnsure", {"login": "eva", "input": {"full_name": "Eva Lipková", "email": EVA[1]}})
+        ok("adminAccountEnsure", {"login": "zuzana", "input": {"full_name": "Zuzana Kmeťová", "email": "zuzana@teambox.local"}})
         owner = token_for("notshared")
         eva = token_for("eva")
-        ok("POST", "/user/repos", {
+        ok("repoCreate", {"input": {
             "name": "salmon-linux",
             "description": "LosOS for office mini-PCs",
             "private": True,
-        }, token=owner)
+        }}, token=owner)
         for who in ("eva", "zuzana"):
-            ok("PUT", f"/repos/{REPO}/collaborators/{who}", {"permission": "write"}, token=owner)
+            ok("collaboratorSet", repos_at(REPO, login=who, input={"permission": "write"}), token=owner)
         laptop.succeed(
             "mkdir -p /tmp/main && cd /tmp/main && git init -q -b main",
             "printf '# Salmon Linux\\n\\nLosOS for office mini-PCs. One kernel for the support year, installed in ten minutes.\\n'"
@@ -274,7 +263,7 @@ pkgs.testers.nixosTest {
         older_records_are_kept(box, 2)
         report = json.loads(box.succeed("cat /var/lib/losos-repos/boards/import.json"))
         assert report["complete"] is True, report
-        project = ok("GET", f"/tracker/repos/{REPO}", token=owner)
+        project = ok("repoProject", repos_at(REPO), token=owner)
         assert project["key"] == "SL", project
         one = issue("SL-1", owner)
         assert one["title"] == "Pick the kernel for Salmon Linux 0.1", one
@@ -283,13 +272,13 @@ pkgs.testers.nixosTest {
         assert one["state"]["category"] == "started", one
         assert [c["body"] for c in one["comments"]] == ["6.18 LTS boots all four lab machines. The newest drops the Wi-Fi on lab-03."], one
         assert issue("SL-2", owner)["state"]["category"] == "done"
-        garden = ok("GET", "/tracker/projects/HTD", token=owner)
+        garden = ok("project", {"key": "HTD"}, token=owner)
         assert [s["name"] for s in garden["states"]] == ["To do", "Doing", "Done", "Canceled"], garden
-        found = ok("GET", "/tracker/issues?project=HTD", token=owner)["issues"]
+        found = ok("trackerIssues", {"project": "HTD"}, token=owner)["issues"]
         plant = next(i for i in found if i["title"] == "Print the booth banner")
         assert plant["assignee"] == "eva" and plant["state"]["name"] == "Doing", plant
         assert [l["name"] for l in plant["labels"]] == ["booth"], plant
-        restore = next(i for i in ok("GET", "/tracker/issues?project=SL", token=owner)["issues"]
+        restore = next(i for i in ok("trackerIssues", {"project": "SL"}, token=owner)["issues"]
                        if i["title"] == "Install on a laptop with a 32 GB disk")
         assert restore["state"]["category"] == "backlog", restore
 
@@ -302,11 +291,11 @@ pkgs.testers.nixosTest {
         today = box.succeed("date +%F").strip()
         later = box.succeed("date -d '+9 days' +%F").strip()
         earlier = box.succeed("date -d '-4 days' +%F").strip()
-        ok("POST", "/tracker/projects/SL/cycles", {"name": "", "starts": earlier, "ends": later}, token=owner)
-        cycle = ok("GET", "/tracker/projects/SL", token=owner)["cycles"][0]["id"]
+        ok("cycleCreate", {"key": "SL", "input": {"name": "", "starts": earlier, "ends": later}}, token=owner)
+        cycle = ok("project", {"key": "SL"}, token=owner)["cycles"][0]["id"]
         soon = box.succeed("date -d '+2 days' +%F").strip()
         def new(**fields):
-            return ok("POST", "/tracker/issues", {"project": "SL", **fields}, token=owner)
+            return ok("issueCreate", {"input": {"project": "SL", **fields}}, token=owner)
         four = new(title="Write the kernel version to /etc/salmon-release", priority=3, assignee="notshared",
                     labels=["feature"], cycle=cycle, estimate=1, category="unstarted")
         assert four["key"] == "SL-4", four
@@ -321,12 +310,12 @@ pkgs.testers.nixosTest {
             labels=["docs"], category="unstarted")
         new(title="Send a mail when a nightly build fails", priority=3, labels=["feature"], category="backlog")
         new(title="Pin linuxPackages_6_18 in the Salmon profile", parent="SL-1", assignee="notshared", priority=2)
-        ok("POST", "/tracker/issues/SL-5/relations", {"kind": "blocks", "other": "SL-1"}, token=owner)
-        ok("POST", "/tracker/issues/SL-1/comments",
-           {"body": "@notshared SL-5 has to land first or we cannot build both ISOs."}, token=eva)
-        mine = ok("GET", "/tracker/issues?assignee=me", token=owner)["issues"]
+        ok("issueRelate", {"key": "SL-5", "input": {"kind": "blocks", "other": "SL-1"}}, token=owner)
+        ok("issueCommentCreate",
+           {"key": "SL-1", "input": {"body": "@notshared SL-5 has to land first or we cannot build both ISOs."}}, token=eva)
+        mine = ok("trackerIssues", {"assignee": "me"}, token=owner)["issues"]
         assert {i["key"] for i in mine} >= {"SL-4", "SL-5", "SL-10"}, mine
-        inbox = ok("GET", "/tracker/inbox", token=owner)
+        inbox = ok("trackerInbox", token=owner)
         assert any(i["kind"] == "mention" and i["issue"]["key"] == "SL-1" for i in inbox["items"]), inbox
 
     with subtest("a commit that says Fixes SL-4 closes it"):
@@ -334,8 +323,8 @@ pkgs.testers.nixosTest {
         commit("/tmp/main", JURAJ, "Write the kernel version\n\nFixes SL-4.")
         laptop.succeed(f"cd /tmp/main && git push -q {url(owner)} main")
         box.wait_until_succeeds(
-            f"curl -fsS -H 'Authorization: token {git_admin}' http://127.0.0.1:3000/api/v1/tracker/issues/SL-4"
-            " | jq -e '.state.category == \"done\"'",
+            repos_curl("trackerIssue", {"key": "SL-4"}, token=git_admin)
+            + " | jq -e '.data.trackerIssue.state.category == \"done\"'",
             timeout=60,
         )
         four = issue("SL-4", owner)
@@ -349,21 +338,21 @@ pkgs.testers.nixosTest {
         )
         commit("/tmp/eva", EVA, "Check free space first")
         laptop.succeed(f"cd /tmp/eva && git push -q {url(eva)} sl-6-free-space")
-        pr = ok("POST", f"/repos/{REPO}/pulls", {
+        pr = ok("pullCreate", repos_at(REPO, input={
             "title": "Check free space first",
             "body": "Stops the installer when the target disk is smaller than 32 GB.\n\nCloses SL-6.",
             "head": "sl-6-free-space",
             "base": "main",
-        }, token=eva)
+        }), token=eva)
         box.wait_until_succeeds(
-            f"curl -fsS -H 'Authorization: token {git_admin}' http://127.0.0.1:3000/api/v1/tracker/issues/SL-6"
-            " | jq -e '.state.name == \"In Review\"'",
+            repos_curl("trackerIssue", {"key": "SL-6"}, token=git_admin)
+            + " | jq -e '.data.trackerIssue.state.name == \"In Review\"'",
             timeout=60,
         )
-        ok("POST", f"/repos/{REPO}/pulls/{pr['number']}/merge", {"style": "merge"}, token=owner)
+        ok("pullMerge", repos_at(REPO, number=pr["number"], input={"style": "merge"}), token=owner)
         box.wait_until_succeeds(
-            f"curl -fsS -H 'Authorization: token {git_admin}' http://127.0.0.1:3000/api/v1/tracker/issues/SL-6"
-            " | jq -e '.state.category == \"done\"'",
+            repos_curl("trackerIssue", {"key": "SL-6"}, token=git_admin)
+            + " | jq -e '.data.trackerIssue.state.category == \"done\"'",
             timeout=60,
         )
         six = issue("SL-6", owner)
@@ -394,7 +383,7 @@ pkgs.testers.nixosTest {
         six = issue("SL-7", owner)
         assert six["state"]["name"] == "In Progress", six
         assert issue("SL-8", owner)["state"]["name"] == "In Progress"
-        made = [i for i in ok("GET", "/tracker/issues?project=SL", token=owner)["issues"]
+        made = [i for i in ok("trackerIssues", {"project": "SL"}, token=owner)["issues"]
                 if i["title"] == "Write the comparison with other systems"]
         assert len(made) == 1, made
         assert made[0]["state"]["category"] in ("unstarted", "started"), made

@@ -2,9 +2,8 @@
 //! order and labels, and the change's end.
 
 use super::change::Apply;
-use super::{record, sync_issue_row, Change};
+use super::{record, sync_issue_row, Change, Detail, LabelSteps, Refused};
 use losos_db::{params, OptionalExtension};
-use serde_json::json;
 
 impl Apply<'_, '_> {
     /// A cycle of the same project, or none.
@@ -18,7 +17,7 @@ impl Apply<'_, '_> {
                             r.get(0)
                         })?;
                     if p != old.project_id {
-                        anyhow::bail!("that cycle is another project's");
+                        return Err(Refused::Cycle.into());
                     }
                 }
                 tx.execute(
@@ -40,7 +39,7 @@ impl Apply<'_, '_> {
                     id,
                     actor,
                     "cycle",
-                    &json!({ "from": name(old.cycle_id)?, "to": name(cy)? }),
+                    &Detail::moved(name(old.cycle_id)?, name(cy)?),
                     at,
                 )?;
                 self.changed.push("cycle".to_string());
@@ -59,7 +58,7 @@ impl Apply<'_, '_> {
                     let mut at_id = Some(p);
                     while let Some(cur) = at_id {
                         if cur == id {
-                            anyhow::bail!("an issue cannot be under itself");
+                            return Err(Refused::UnderItself.into());
                         }
                         at_id = tx
                             .query_row("SELECT parent_id FROM tickets WHERE id = ?1", [cur], |r| {
@@ -89,7 +88,7 @@ impl Apply<'_, '_> {
                     id,
                     actor,
                     "parent",
-                    &json!({ "from": key(old.parent_id)?, "to": key(p)? }),
+                    &Detail::moved(key(old.parent_id)?, key(p)?),
                     at,
                 )?;
                 self.changed.push("parent".to_string());
@@ -106,13 +105,7 @@ impl Apply<'_, '_> {
             let rows = stmt.query_map([id], |r| r.get(0))?;
             rows.collect::<Result<_, _>>()?
         };
-        let mut want: Vec<i64> = change.labels.clone().unwrap_or_else(|| current.clone());
-        for l in &change.add_labels {
-            if !want.contains(l) {
-                want.push(*l);
-            }
-        }
-        want.retain(|l| !change.remove_labels.contains(l));
+        let steps = LabelSteps::of(change, &current);
         let label_name = |lid: i64| -> losos_db::Result<String> {
             tx.query_row(
                 "SELECT name FROM project_labels WHERE id = ?1",
@@ -120,47 +113,43 @@ impl Apply<'_, '_> {
                 |r| r.get(0),
             )
         };
-        for l in &want {
-            if !current.contains(l) {
-                let p: i64 = tx.query_row(
-                    "SELECT project_id FROM project_labels WHERE id = ?1",
-                    [l],
-                    |r| r.get(0),
-                )?;
-                if p != old.project_id {
-                    anyhow::bail!("that label is another project's");
-                }
-                tx.execute(
-                    "INSERT OR IGNORE INTO ticket_labels (ticket_id, label_id) VALUES (?1, ?2)",
-                    params![id, l],
-                )?;
-                record(
-                    tx,
-                    id,
-                    actor,
-                    "label_added",
-                    &json!({ "label": label_name(*l)? }),
-                    at,
-                )?;
-                self.changed.push("labels".to_string());
+        for l in &steps.added {
+            let p: i64 = tx.query_row(
+                "SELECT project_id FROM project_labels WHERE id = ?1",
+                [l],
+                |r| r.get(0),
+            )?;
+            if p != old.project_id {
+                return Err(Refused::Label.into());
             }
+            tx.execute(
+                "INSERT OR IGNORE INTO ticket_labels (ticket_id, label_id) VALUES (?1, ?2)",
+                params![id, l],
+            )?;
+            record(
+                tx,
+                id,
+                actor,
+                "label_added",
+                &Detail::label(&label_name(*l)?),
+                at,
+            )?;
+            self.changed.push("labels".to_string());
         }
-        for l in &current {
-            if !want.contains(l) {
-                record(
-                    tx,
-                    id,
-                    actor,
-                    "label_removed",
-                    &json!({ "label": label_name(*l)? }),
-                    at,
-                )?;
-                tx.execute(
-                    "DELETE FROM ticket_labels WHERE ticket_id = ?1 AND label_id = ?2",
-                    params![id, l],
-                )?;
-                self.changed.push("labels".to_string());
-            }
+        for l in &steps.removed {
+            record(
+                tx,
+                id,
+                actor,
+                "label_removed",
+                &Detail::label(&label_name(*l)?),
+                at,
+            )?;
+            tx.execute(
+                "DELETE FROM ticket_labels WHERE ticket_id = ?1 AND label_id = ?2",
+                params![id, l],
+            )?;
+            self.changed.push("labels".to_string());
         }
         Ok(())
     }

@@ -776,7 +776,7 @@ export function getStorage(options: RequestOptions = {}): Promise<StorageRespons
 export type EdgeSource = "lan" | "configured";
 
 /** What the box's edge gateway checks concluded about one edge
- *  (backend/src/edge.rs, "gateways"). */
+ *  (backend/src/edge/vetter.rs). */
 export type EdgeGateway =
   | { state: "trusted"; owner: string; fingerprint: string; image: string }
   | { state: "refused"; code: string; reason: string }
@@ -914,7 +914,7 @@ export interface PublicTls {
 }
 
 /** The switch that lets a company edge on this LAN manage LosOS Cloud,
- *  LosOS Repos and the apps (backend/src/edge.rs, "management"). */
+ *  LosOS Repos and the apps (backend/edge-core/src/manage.rs). */
 export interface EdgeManage {
   /** The edge in use that could manage the box, or null. */
   candidate: { name: string; url: string } | null;
@@ -3439,172 +3439,8 @@ export function postSite(set: Readonly<Record<string, string | null>>): Promise<
 
 /* ── The company edge's manage page ───────────────────────────────────────
  * Served by the edge itself (edge/registrar/src/server/manage.rs) with the
- * edge's manage key as the Bearer token. */
-
-/** A box this edge routes, and whether its owner lets the edge manage it. */
-export interface ManagedBox {
-  id: string;
-  hostname: string;
-  seenAgoSecs: number;
-  managed: boolean;
-}
-
-/** GET /manage/api/boxes on the edge. */
-export function getManagedBoxes(options: RequestOptions = {}): Promise<{ boxes: ManagedBox[] }> {
-  return call<{ boxes: ManagedBox[] }>("/manage/api/boxes", options);
-}
-
-/** GET /manage/api/statistics on the edge: what its Traefik counted, read
- *  by `readStatistics` (src/statistics/types.ts). */
-export function getEdgeStatistics(options: RequestOptions = {}): Promise<unknown> {
-  return call<unknown>("/manage/api/statistics", options);
-}
-
-/** The gateway itself, as GET /manage/api/gateway on the edge reports it. */
-export interface GatewaySettings {
-  name: string;
-  /** Null on an edge that is not an open gateway (no TPM, no passport). */
-  passport: {
-    edgeKey: string;
-    claimed: boolean;
-    owner: { fingerprint: string; userId: string } | null;
-  } | null;
-  /** Null on an edge that relays to no hub. */
-  uplink: {
-    set: { id: string; registrarUrl: string; tunnelEndpoint: string } | null;
-    relaying: number;
-  } | null;
-  /** Boxes that enrolled here on first contact; only these can be forgotten. */
-  enrolled: string[];
-  /** Null on an edge that runs no secondary cluster. */
-  cluster?: { joined: GatewayCluster | null } | null;
-  /** The main cluster as the hub last answered: gateways on primary links. */
-  main?: GatewayMainRow[];
-  /** The edge's own settings on an open gateway; null where no gateway runs.
-   *  `measured` is what the booted settings file holds; `defaults` is what
-   *  the published image would run with. A field left out keeps the image's
-   *  value. */
-  edge?: {
-    measured: EdgeSettings;
-    defaults: EdgeDefaults;
-  } | null;
-}
-
-/** The owner's settings for the edge itself. Every field is optional: one
- *  left out keeps the published image's default. */
-export interface EdgeSettings {
-  /** How long a box may stay silent before its routes go, in seconds. */
-  heartbeat_ttl_secs?: number;
-  /** How often the edge re-checks its routes, in seconds. */
-  reconcile_interval_secs?: number;
-  market?: EdgeMarketSettings;
-}
-
-/** The owner's market settings on this edge. */
-export interface EdgeMarketSettings {
-  /** The operator's fee on a market order, in basis points. */
-  fee_bps?: number;
-  /** The most a coin payment's network fee may be, in basis points. */
-  coin_fee_limit_bps?: number;
-  /** How long a box may be offline before its buyers are refunded, in seconds. */
-  offline_refund_after_secs?: number;
-  /** The market's currency, lower-case ISO 4217. */
-  currency?: string;
-  /** Pay sellers directly instead of through the platform. */
-  direct_pay?: boolean;
-}
-
-/** The published image's values for each edge setting. */
-export interface EdgeDefaults {
-  heartbeat_ttl_secs: number | null;
-  reconcile_interval_secs: number | null;
-  market: {
-    fee_bps: number | null;
-    coin_fee_limit_bps: number | null;
-    offline_refund_after_secs: number | null;
-    currency: string | null;
-    direct_pay: boolean | null;
-  };
-}
-
-/** The secondary cluster this edge gateway is in (edge/registrar/src/secondary.rs). */
-export interface GatewayCluster {
-  name: string;
-  /** This edge gateway's name in it. */
-  member: string;
-  /** What another gateway of this network joins with. */
-  secret: string;
-  /** This edge gateway's address, which another gateway joins through. */
-  url: string;
-  /** The gateways that answer, this one first. */
-  gateways: { member: string; url: string }[];
-}
-
-export interface GatewayMainRow {
-  site: string;
-  gateway: string;
-  cluster: string | null;
-  boxes: number;
-}
-
-/** PUT /manage/api/gateway/cluster: a name alone starts a cluster; a name,
- *  the founder's secret and its address join that one. */
-export function setGatewayCluster(form: { name: string; secret?: string; peer?: string }): Promise<GatewayCluster> {
-  return call<GatewayCluster>("/manage/api/gateway/cluster", {
-    method: "PUT",
-    body: JSON.stringify(form),
-    contentType: "application/json",
-  });
-}
-
-/** DELETE /manage/api/gateway/cluster: stand alone again. */
-export function leaveGatewayCluster(): Promise<{ joined: null }> {
-  return call<{ joined: null }>("/manage/api/gateway/cluster", { method: "DELETE" });
-}
-
-export interface UplinkForm {
-  id: string;
-  token: string;
-  registrarUrl: string;
-  tunnelEndpoint: string;
-}
-
-/** GET /manage/api/gateway on the edge. */
-export function getGatewaySettings(options: RequestOptions = {}): Promise<GatewaySettings> {
-  return call<GatewaySettings>("/manage/api/gateway", options);
-}
-
-/** PUT /manage/api/gateway/uplink: relay this edge gateway's boxes through a hub. */
-export function setGatewayUplink(form: UplinkForm): Promise<{ set: true }> {
-  return call<{ set: true }>("/manage/api/gateway/uplink", {
-    method: "PUT",
-    body: JSON.stringify(form),
-    contentType: "application/json",
-  });
-}
-
-/** DELETE /manage/api/gateway/uplink: the boxes stay reachable on the LAN only. */
-export function clearGatewayUplink(): Promise<{ set: false }> {
-  return call<{ set: false }>("/manage/api/gateway/uplink", { method: "DELETE" });
-}
-
-/** DELETE /manage/api/gateway/boxes/<id>: forget a box that enrolled here. */
-export function forgetGatewayBox(id: string): Promise<{ forgotten: string }> {
-  return call<{ forgotten: string }>(`/manage/api/gateway/boxes/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
-}
-
-/** POST /manage/api/gateway/settings/draft: a new settings file, the
- *  measured one with `edge` replaced, for the owner to sign on their own
- *  computer and send with `claimGateway`. Nothing is written. */
-export function draftGatewaySettings(edge: EdgeSettings): Promise<{ settings: string }> {
-  return call<{ settings: string }>("/manage/api/gateway/settings/draft", {
-    method: "POST",
-    body: JSON.stringify({ edge }),
-    contentType: "application/json",
-  });
-}
+ * edge's manage key as the Bearer token. It asks the edge's own GraphQL
+ * (@/graph/manage); only the claim, which takes no key, is a route. */
 
 /** POST /passport/settings on the edge: the owner's signed settings. The
  *  signature is the proof, so no key goes with it; the gateway reboots to
@@ -3908,7 +3744,7 @@ export interface MailFile {
   data: string;
 }
 
-/** What lososd takes in all (backend/src/mail.rs MAX_ATTACHMENT_BYTES). */
+/** What lososd takes in all (backend/mail-core/src/limit.rs). */
 export const MAIL_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 /** A file as POST /api/mail/send carries it. */
@@ -4620,7 +4456,7 @@ export function postReport(
 /* ── LosOS Tag (backend/src/tag.rs) ───────────────────────────────────── */
 
 /** Bot accent colours and mascots, in the order the dialog shows them.
- *  Mirrors `BOT_COLORS` and `BOT_ICONS` in backend/src/tag.rs; empty on the
+ *  Mirrors backend/ai-core/src/tag/assistant.rs; empty on the
  *  wire means the default (purple / star). */
 export const TAG_BOT_COLORS = ["black", "brown", "red", "orange", "amber", "green", "teal", "blue", "purple", "pink", "grey"] as const;
 export type TagBotColor = (typeof TAG_BOT_COLORS)[number];

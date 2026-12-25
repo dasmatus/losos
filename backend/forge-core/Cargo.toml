@@ -1,0 +1,24 @@
+# The rules of LosOS Repos, its wikis and its issue tracker, with no I/O.
+# no_std with alloc: whatever needs the clock, a file or git takes it as an
+# argument.
+[package]
+name = "losos-forge-core"
+description = "The rules of LosOS Repos and its issue tracker: records, names, permissions, git's output, pull requests and references"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+libm = "0.2"
+losos-states = { workspace = true }
+losos-visibility = { path = "../visibility" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

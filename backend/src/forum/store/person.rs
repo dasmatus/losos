@@ -1,57 +1,6 @@
-use super::{params, Error, Result, Serialize, Store};
+use super::{params, Error, Result, Store};
 use crate::cloud::convert::Signed;
-
-/// One thing a person wrote where everyone on the box can read it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Written {
-    /// `topic`, `reply`, `message` (in a channel) or `article`.
-    pub kind: String,
-    /// The topic's, the channel's or the article's title.
-    pub title: String,
-    /// The start of the words, on one line.
-    pub excerpt: String,
-    pub url: String,
-    pub at: i64,
-}
-
-/// How much of a person's writing one answer carries.
-#[derive(Clone, Copy)]
-enum Most {
-    Items,
-    ExcerptChars,
-}
-
-impl Most {
-    fn size(self) -> usize {
-        match self {
-            Most::Items => 5,
-            Most::ExcerptChars => 140,
-        }
-    }
-}
-
-impl Written {
-    /// Where a reply is read: its channel, the page it comments on, or its
-    /// topic. Only a path on this box is taken from the topic's own `url`.
-    fn place(kind: &str, topic: i64, category: &str, url: Option<String>) -> String {
-        if kind == "message" {
-            return format!("/forum/c/{category}");
-        }
-        url.filter(|link| link.starts_with('/') && !link.starts_with("//"))
-            .unwrap_or_else(|| format!("/forum/t/{topic}"))
-    }
-
-    fn excerpt(body: &str) -> String {
-        let line = body.split_whitespace().collect::<Vec<_>>().join(" ");
-        let most = Most::ExcerptChars.size();
-        if line.chars().count() <= most {
-            return line;
-        }
-        let cut: String = line.chars().take(most).collect();
-        format!("{}…", cut.trim_end())
-    }
-}
+use losos_forum_core::activity::{Most, Place, Written};
 
 impl Store {
     /// The newest things `name` wrote: topics, replies, channel messages and
@@ -76,20 +25,19 @@ impl Store {
         )?;
         let rows = stmt.query_map(params![name, Most::Items.size().signed()], |r| {
             let kind: String = r.get(0)?;
-            let slug: String = r.get(4)?;
-            let url = if kind == "article" {
-                format!("/blog/{name}/{slug}")
-            } else {
-                Written::place(&kind, r.get(3)?, &slug, r.get(5)?)
+            let place = Place {
+                id: r.get(3)?,
+                slug: r.get(4)?,
+                url: r.get(5)?,
             };
             Ok(Written {
                 title: r.get(1)?,
                 excerpt: Written::excerpt(&r.get::<_, String>(2)?),
-                url,
+                url: place.address(&kind, name),
                 at: r.get(6)?,
                 kind,
             })
         })?;
-        rows.collect::<rusqlite::Result<_>>().map_err(Error::from)
+        rows.collect::<losos_db::Result<_>>().map_err(Error::from)
     }
 }

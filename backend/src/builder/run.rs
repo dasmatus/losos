@@ -1,170 +1,170 @@
 //! One build, start to finish: write, check, try (an app, in the page), and
 //! fix what was found, until nothing is or the fixes run out.
 
-use std::process::Child;
-use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use super::{
-    judge, lock, loop_note, rank, repair_note, stream, Build, Config, Inner, Kept, Kind, Made,
-    Repair, Request, Status, Step, StepKind, Streamed, APP_FIXES, WIDGET_FIXES,
+    Attempt, Best, Build, Compiled, Config, Ending, Ollama, Repair, Request, Shared, Slot,
+    StepKind, Trial, TryReport,
 };
-
-mod check;
-mod finish;
 
 /// What one build runs with: its settings, its request and where it keeps
 /// its progress.
-pub(super) struct Run<'a> {
-    pub(super) config: &'a Config,
-    pub(super) req: &'a Request,
-    pub(super) id: &'a str,
-    pub(super) slot: &'a Arc<Mutex<Option<Child>>>,
-    pub(super) shared: &'a Arc<Mutex<Inner>>,
+pub(super) struct Run {
+    pub(super) config: Config,
+    pub(super) req: Request,
+    pub(super) id: String,
+    pub(super) slot: Slot,
+    pub(super) shared: Shared,
 }
 
-/// How a round of the build loop ended.
-enum Round {
-    /// Go back to the model with this repair.
-    Again(Repair),
-    /// The loop is over.
-    Over,
-}
-
-impl Run<'_> {
-    pub(super) fn update(&self, change: &mut dyn FnMut(&mut Build)) {
-        let mut inner = lock(self.shared);
-        if let Some(build) = inner.builds.iter_mut().find(|b| b.id == self.id) {
+impl Run {
+    fn update(&self, change: impl FnOnce(&mut Build)) {
+        if let Some(build) = self.shared.lock().builds.get_mut(&self.id) {
             change(build);
         }
     }
 
-    pub(super) fn stopped(&self) -> bool {
-        lock(self.shared)
-            .builds
-            .iter()
-            .any(|b| b.id == self.id && b.status == Status::Stopped)
+    fn stopped(&self) -> bool {
+        self.shared.lock().builds.stopped(&self.id)
     }
 
-    pub(super) fn begin(&self, kind: StepKind) {
-        self.update(&mut |build| {
-            build.steps.push(Step::new(kind));
-            if matches!(kind, StepKind::Write | StepKind::Fix) {
-                build.fixing = kind == StepKind::Fix;
-                build.lines = 0;
-            }
-        });
+    fn begin(&self, kind: StepKind) {
+        self.update(|build| build.begin(kind, Shared::now()));
     }
 
-    pub(super) fn end(&self, problems: &[String], shown: Vec<String>, skipped: bool) {
-        let mut shown = Some(shown);
-        self.update(&mut |build| {
-            if let Some(step) = build.steps.last_mut() {
-                step.running = false;
-                step.problems = problems.to_vec();
-                step.shown = shown.take().unwrap_or_default();
-                step.skipped = skipped;
-            }
-        });
+    fn end(&self, problems: &[String], shown: Vec<String>, skipped: bool) {
+        self.update(|build| build.end(problems, shown, skipped));
     }
 
     /// Run the build and record how it ended.
     pub(super) fn go(&self) {
-        let fixes = match self.req.kind {
-            Kind::Widget => WIDGET_FIXES,
-            Kind::App => APP_FIXES,
-        };
-        let mut kept: Option<Kept> = None;
+        let mut best = Best::default();
         let mut failure: Option<anyhow::Error> = None;
         let mut repair: Option<Repair> = None;
-        for round in 0..=fixes {
+        for round in 0..=self.req.kind.fixes() {
             if self.stopped() {
                 break;
             }
-            match self.round(round, fixes, repair.as_ref(), &mut kept, &mut failure) {
-                Round::Again(next) => repair = Some(next),
-                Round::Over => break,
+            match self.round(round, repair.as_ref(), &mut best) {
+                Ok(Some(next)) => repair = Some(next),
+                Ok(None) => break,
+                Err(e) => {
+                    if best.is_empty() {
+                        failure = Some(e);
+                    } else {
+                        tracing::warn!(error = ?e, "a build's fix failed");
+                    }
+                    break;
+                }
             }
         }
-        self.finish(kept, failure);
+        self.finish(best, failure.as_ref());
     }
 
-    /// One write or fix, its check and its try.
+    /// One write or fix, its check and its try, and what goes back to the
+    /// model. `None` is the end of the loop.
     fn round(
         &self,
         round: usize,
-        fixes: usize,
         repair: Option<&Repair>,
-        kept: &mut Option<Kept>,
-        failure: &mut Option<anyhow::Error>,
-    ) -> Round {
+        best: &mut Best,
+    ) -> anyhow::Result<Option<Repair>> {
         self.begin(if round == 0 {
             StepKind::Write
         } else {
             StepKind::Fix
         });
-        let mut progress = |text: &str| {
-            let lines = u32::try_from(text.lines().count()).unwrap_or(u32::MAX);
-            self.update(&mut |build| build.lines = lines);
-        };
-        let answer = match stream(self.config, self.req, repair, self.slot, &mut progress) {
-            Ok(answer) => answer,
-            Err(e) => {
-                self.end(&[], Vec::new(), false);
-                if kept.is_none() {
-                    *failure = Some(e);
-                } else {
-                    tracing::warn!(error = ?e, "a build's fix failed");
-                }
-                return Round::Over;
-            }
-        };
+        let progress = |lines| self.update(|build| build.lines = lines);
+        let answer = Ollama(&self.config).answer(&self.req, repair, &self.slot, &progress);
         self.end(&[], Vec::new(), false);
+        let answer = answer?;
         if self.stopped() {
-            return Round::Over;
+            return Ok(None);
         }
-        let (_, made) = judge(self.req.kind, &answer);
-        let findings = self.check(&answer, &made, round);
-        self.weigh(round, fixes, answer, made, findings, kept)
+        let name_chars = crate::user_apps::Limit::NameChars.size();
+        let attempt = Attempt::judge(self.req.kind, answer, name_chars, |source| {
+            let checked = crate::jsx::check(source);
+            Compiled {
+                code: checked.code,
+                problems: checked.problems,
+            }
+        });
+        let findings = self.check(&attempt, round);
+        let next = best.weigh(&self.req, round, attempt, findings);
+        if let Some(repair) = &next {
+            tracing::info!(round, note = %repair.note, "a build goes back to the model");
+        }
+        Ok(next)
     }
 
-    /// Keep the answer if it is the best so far, and say whether it goes
-    /// back to the model.
-    fn weigh(
-        &self,
-        round: usize,
-        fixes: usize,
-        answer: Streamed,
-        made: Made,
-        findings: Vec<String>,
-        kept: &mut Option<Kept>,
-    ) -> Round {
-        let better = kept
-            .as_ref()
-            .is_none_or(|k| rank(&made, findings.len()) >= rank(&k.made, k.findings.len()));
-        let note = if answer.looped {
-            Some(loop_note(self.req.kind))
-        } else if findings.is_empty() {
-            None
+    /// Check the answer, and try an app that passed in the page.
+    fn check(&self, attempt: &Attempt, round: usize) -> Vec<String> {
+        self.begin(StepKind::Check);
+        let mut findings = attempt.findings(&self.req);
+        self.end(&findings, Vec::new(), false);
+        if let Some(code) = attempt.to_try(&findings) {
+            findings.extend(self.try_in_page(code, round));
+        }
+        findings
+    }
+
+    /// Hand the app to the page to try, and read what it found.
+    fn try_in_page(&self, code: &str, round: usize) -> Vec<String> {
+        self.begin(StepKind::Try);
+        let trial = Trial {
+            id: format!("t{round}"),
+            code: code.to_string(),
+        };
+        self.update(|build| build.ask(trial.clone()));
+        let report = self.wait_for_report(&trial.id);
+        self.update(|build| build.trial = None);
+        if let Some(report) = report {
+            let found = report.problems();
+            self.end(&found, report.shown, false);
+            found
         } else {
-            Some(repair_note(self.req.kind, &findings, &self.req.prompt))
-        };
-        let text = answer.text.clone();
-        if better {
-            *kept = Some(Kept {
-                answer,
-                made,
-                findings,
-            });
+            self.end(&[], Vec::new(), true);
+            Vec::new()
         }
-        // A widget answer that made no widget at all rarely does better a
-        // second time; nothing found wrong needs no fix.
-        let Some(note) = note else {
-            return Round::Over;
-        };
-        if round == fixes {
-            return Round::Over;
+    }
+
+    /// Wait for the page's report on `trial`, until [`Config::try_wait`]
+    /// runs out or the build is stopped.
+    fn wait_for_report(&self, trial: &str) -> Option<TryReport> {
+        let deadline = Instant::now() + self.config.try_wait;
+        loop {
+            let report = self.shared.lock().builds.take_report(&self.id, trial);
+            if report.is_some() {
+                return report;
+            }
+            if self.stopped() || Instant::now() >= deadline {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(200));
         }
-        tracing::info!(round, note = %note, "a build goes back to the model");
-        Round::Again(Repair { answer: text, note })
+    }
+
+    /// Record how the build ended.
+    fn finish(&self, best: Best, failure: Option<&anyhow::Error>) {
+        let error = failure.map(|e| format!("{e:#}"));
+        let ending = self.shared.lock().builds.finish(
+            &self.id,
+            Shared::now(),
+            best.into_kept(),
+            error.as_deref(),
+        );
+        match ending {
+            Ending::Done(problems) if !problems.is_empty() => {
+                tracing::info!(?problems, "a build kept work with mistakes");
+            }
+            Ending::Nothing(fault) => tracing::info!(?fault, "a build made nothing"),
+            Ending::Failed => {
+                if let Some(e) = failure {
+                    tracing::warn!(error = ?e, "a build failed");
+                }
+            }
+            Ending::Gone | Ending::Done(_) => {}
+        }
     }
 }

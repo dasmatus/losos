@@ -1,5 +1,5 @@
 {
-  "about": "Which lososd routes AI tools reach as MCP tools. Read by lososd (src/agents/). Every route backend/sections.json names, other than 'public' and 'internal' ones, is here exactly once: as a tool under 'tools', or under 'never' with the reason it is not one. A tool's 'kind' is 'read' (changes nothing), 'write' (changes something the person can see and undo) or 'destructive' (deletes, pays, sends something off the box, or changes the whole box), and a destructive call has to be confirmed by name. 'secure' marks the super duper secure messaging routes, which a person opens to AI tools separately. A tool is the field of the GraphQL API (backend/graphql/) with the tool's name in camelCase and the same route, and its arguments are that field's. 'body' says what a JSON body may hold beyond its types, where backend/schema.json does not.",
+  "about": "Which lososd routes AI tools reach as MCP tools. Read by lososd (agents-core/). Every route backend/sections.json names, other than 'public' and 'internal' ones, is here exactly once: as a tool under 'tools', or under 'never' with the reason it is not one. A tool's 'kind' is 'read' (changes nothing), 'write' (changes something the person can see and undo) or 'destructive' (deletes, pays, sends something off the box, or changes the whole box), and a destructive call has to be confirmed by name. 'secure' marks the super duper secure messaging routes, which a person opens to AI tools separately. A tool is the field of the GraphQL API (backend/graphql/) with the tool's name in camelCase and the same route, and its arguments are that field's. 'body' says what a JSON body may hold beyond its types, where backend/schema.json does not.",
   "never": {
     "GET /api/graphql": "every read at once; each field is a tool of its own",
     "POST /api/graphql": "the whole API at once; each field is a tool of its own",
@@ -231,7 +231,7 @@
     "storage_disks": { "route": "GET /api/storage/disks", "kind": "read", "does": "The disks in the box and what each holds." },
     "storage_disk_add": { "route": "POST /api/storage/disks", "kind": "destructive", "does": "Format a disk and add it to the box's storage." },
     "store_install": { "route": "POST /api/store/install", "kind": "destructive", "does": "Install a service, MCP server or skill from the store." },
-    "store_installed": { "route": "GET /api/store/installed", "kind": "read", "does": "What was installed from the store, without settings that may hold secrets." },
+    "store_installed": { "route": "GET /api/store/installed", "kind": "read", "does": "What was installed from the store, with the settings each was given, which may hold secrets." },
     "store_uninstall": { "route": "DELETE /api/store/installed/{id}", "kind": "destructive", "does": "Remove something installed from the store." },
     "store_mcps": { "route": "GET /api/store/mcps", "kind": "read", "does": "MCP servers the store offers." },
     "store_services": { "route": "GET /api/store/services", "kind": "read", "does": "Docker services the store offers." },

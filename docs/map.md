@@ -39,7 +39,19 @@ list in `ci.yml`.
 | `backend/search-core` | the rules of the search inside files, `no_std` | `backend` |
 | `backend/workbook-core` | LosOS Sheets' file formats, `no_std`: Excel, CSV, ODF | `backend` |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
+| `backend/chat-core` | the rules of Chat, moderation and app sign-in, `no_std` | `backend` |
+| `backend/mail-core` | the rules of Mail: JMAP, drafts, setup, key discovery, `no_std` | `backend` |
+| `backend/ai-core` | the rules of the AI switches, Build with AI and LosOS Tag, `no_std` | `backend` |
+| `backend/visibility` | private, internal or public, `no_std` | `backend`, `backend/ai-core`, `backend/forge-core` |
+| `backend/installer-core` | the installer's rules with no I/O, `no_std`: screens, unlock, target file | `backend` |
+| `backend/edge-core` | what the box concludes about edges, `no_std`: the browse, the gates, the pause rule | `backend` |
+| `backend/market-core` | the box's half of the market, `no_std`: the operations, their checks, its escrow and coin keys | `backend` |
+| `backend/mesh-core` | what boxes sign for each other, `no_std`: the mesh's configuration, vouched people | `backend` |
+| `backend/agents-core` | the API as MCP tools, `no_std`: the catalogue and the grants | `backend` |
+| `backend/owner-core` | schizo mode's wipe orders and the claim's receipt, `no_std` | `backend` |
 | `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend`, `edge/graph`, `edge/registrar` |
+| `backend/state-core` | the rules of a box's state, settings, options, disks, backups, mesh and configuration repository, `no_std` | `backend`, `backend/{edge,market,mesh}-core` |
+| `backend/states` | every state and status word as one enum, `no_std` | `backend`, `backend/{state,ai,forge}-core`, `edge/registrar` |
 | `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |
 | `edge/graph` | the edge's GraphQL schema and the requests boxes make with it | `backend`, `edge/registrar`, `edge/vercel` |
 | `edge/registrar` | the master-proxy registrar: orders, the market, passports | the edge |
@@ -54,9 +66,9 @@ Sheets formula grammar) are in losos-project/common (`crates/mdx`,
 `crates/sheets-core`) and are taken by git; their browser builds are
 `.#losos-mdx-wasm` and `.#losos-sheets-wasm`.
 
-The Sheets data model, the `.sheets` format and why the local store uses
-SQLite rather than a Turso client are recorded in
-[decision 0002](decisions/0002-sheets-data-model.md).
+The Sheets data model and the `.sheets` format are recorded in
+[decision 0002](decisions/0002-sheets-data-model.md), and the engine the
+workbooks are on in the decision on Turso and rqlite.
 
 ## Where to make a change
 
@@ -64,6 +76,7 @@ SQLite rather than a Turso client are recorded in
 |---|---|---|
 | an appliance service or option | `modules/*.nix` | the VM test that boots it (`nix/tests/`), `check-eval` |
 | a lososd route ([steps](graphql.md#add-a-lososd-route)) | `backend/plugins/` for a new one, `backend/src/` for most, permissions in `backend/sections.json`, its AI tool in `backend/agents.json`, its GraphQL field in `backend/graphql/` | `backend`'s tests, the `discovery` and admin VM tests |
+| a LosOS Repos or Wiki route ([steps](graphql.md#add-a-losos-repos-route)) | `backend/src/forge/`, its GraphQL field in `backend/src/forge/graph/schema/` | `backend`'s tests, `nix/tests/repos.nix` and `wiki.nix` |
 | an admin page or pane | `admin-ui/app/src/` | Playwright (`bun run test:browser`), the `ui` lane |
 | a `losos-ctl` command | `backend/src/bin/losos-ctl.rs` | `backend`'s tests, the `ctl` lane |
 | the installer or boot path | `backend/src/installer*`, `modules/installer.nix`, `modules/disko.nix` | `nix/tests/iso-install.nix` (the real install), the `install` lane |

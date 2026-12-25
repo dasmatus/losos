@@ -8,8 +8,7 @@
 
 use crate::cloud::convert::{Index, Signed};
 use losos_db::{params, Connection, Open, OptionalExtension};
-use serde::Serialize;
-use std::fmt::Write as _;
+use losos_forge_core::access::Hex;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
@@ -223,160 +222,10 @@ const MIGRATIONS: &[&str] = &[
     ",
 ];
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct User {
-    pub id: i64,
-    pub login: String,
-    pub full_name: String,
-    pub email: String,
-    pub is_admin: bool,
-    pub created: String,
-    /// A program rather than a person (the code reviewer).
-    pub is_bot: bool,
-    /// A person from another box, by their chat address
-    /// (`@eva:kitchenbox.local`); `None` for the people of this box.
-    pub matrix_id: Option<String>,
-}
-
-impl User {
-    /// Whether this is a person from another box.
-    pub(crate) fn is_remote(&self) -> bool {
-        self.matrix_id.is_some()
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Token {
-    pub id: i64,
-    pub user_id: i64,
-    pub name: String,
-    /// The last eight characters, so the owner can tell two apart.
-    pub last_eight: String,
-    pub scopes: Vec<String>,
-    pub created: String,
-    pub last_used: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Repo {
-    pub id: i64,
-    pub owner_id: i64,
-    pub owner: String,
-    pub name: String,
-    pub description: String,
-    /// Not public: what the API and the events call private.
-    pub private: bool,
-    pub visibility: Visibility,
-    pub default_branch: String,
-    pub fork_of: Option<i64>,
-    pub created: String,
-    pub updated: String,
-    /// The repository's chat room, when its owner asked for one.
-    pub chat_room: Option<String>,
-}
-
-/// What a person may do in one repository, weakest first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Permission {
-    None,
-    Read,
-    Write,
-    Admin,
-}
-
-impl Permission {
-    pub(crate) fn parse(s: &str) -> Option<Permission> {
-        match s {
-            "read" => Some(Permission::Read),
-            "write" => Some(Permission::Write),
-            "admin" => Some(Permission::Admin),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Permission::None => "none",
-            Permission::Read => "read",
-            Permission::Write => "write",
-            Permission::Admin => "admin",
-        }
-    }
-}
-
-/// An issue, or a pull request (`is_pull`), of one repository.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Issue {
-    pub id: i64,
-    pub repo_id: i64,
-    pub number: i64,
-    /// The account that opened it, or the name it had when that account is
-    /// gone.
-    pub poster: String,
-    pub title: String,
-    pub body: String,
-    pub closed: bool,
-    pub is_pull: bool,
-    pub head_branch: Option<String>,
-    pub base_branch: Option<String>,
-    pub merged: bool,
-    pub merge_commit: Option<String>,
-    pub created: String,
-    pub updated: String,
-    pub closed_at: Option<String>,
-    /// A pull request's head when it was merged or closed; while it is
-    /// open, the branch says.
-    pub head_sha: Option<String>,
-    /// And its base then, so the diff of a finished pull request stays the
-    /// one it had.
-    pub base_sha: Option<String>,
-    pub merged_by: Option<String>,
-    pub merged_at: Option<String>,
-    pub labels: Vec<Label>,
-    pub assignees: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Comment {
-    pub id: i64,
-    pub poster: String,
-    pub body: String,
-    pub created: String,
-    pub updated: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Label {
-    pub id: i64,
-    pub name: String,
-    pub color: String,
-    pub description: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Attachment {
-    pub uuid: String,
-    pub issue_id: i64,
-    pub comment_id: Option<i64>,
-    pub name: String,
-    pub size: i64,
-    pub created: String,
-}
-
-/// Which issues a list asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct IssueFilter {
-    /// `None`: open and closed.
-    pub closed: Option<bool>,
-    /// `None`: issues and pull requests.
-    pub pulls: Option<bool>,
-}
-
-/// Typed so the API can answer 409 rather than 500.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0} already exists")]
-pub struct Exists(pub String);
+pub use losos_forge_core::records::{
+    Attachment, Comment, Exists, Issue, IssueFilter, Label, LineComment, NewLineComment,
+    Permission, Repo, Review, ReviewState, Side, Token, User, Visibility, Worktree,
+};
 
 pub struct Store {
     conn: Mutex<Connection>,
@@ -453,24 +302,7 @@ fn issue_row(row: &losos_db::Row<'_>) -> losos_db::Result<Issue> {
 /// SHA-256 of a token, hex. Tokens are 160 random bits, so a plain hash is
 /// enough to keep a copy of the database from opening anything.
 pub(crate) fn token_hash(token: &str) -> String {
-    hex(ring::digest::digest(&ring::digest::SHA256, token.as_bytes()).as_ref())
-}
-
-/// Whether a token's hash matches a stored hash, compared byte for byte
-/// in the same time whatever the bytes: `==` would take a little longer
-/// the further a guessed token's hash is from the real one.
-///
-/// Both sides are hashes; only calls where one side is the offered
-/// secret's hash must come through here.
-pub(crate) fn token_hash_matches(a: &str, b: &str) -> bool {
-    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
-}
-
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut out, b| {
-        let _ = write!(out, "{b:02x}");
-        out
-    })
+    Hex::of(ring::digest::digest(&ring::digest::SHA256, token.as_bytes()).as_ref())
 }
 
 /// A new token: 20 random bytes as 40 hex characters, the shape git
@@ -481,7 +313,7 @@ pub(crate) fn new_token() -> anyhow::Result<String> {
     ring::rand::SystemRandom::new()
         .fill(&mut bytes)
         .map_err(|_| anyhow::anyhow!("no randomness for a token"))?;
-    Ok(hex(&bytes))
+    Ok(Hex::of(&bytes))
 }
 
 impl Store {
@@ -573,14 +405,14 @@ impl Store {
     /// The account of a person from another box, by their chat address,
     /// made the first time they sign in. Its login is the address without
     /// the `@` (`eva:kitchenbox.local` becomes `eva@kitchenbox.local`), a
-    /// name [`crate::forge::names::owner`] never allows, so it cannot be
+    /// name [`losos_forge_core::Names::owner`] never allows, so it cannot be
     /// an account of this box.
     pub(crate) fn ensure_remote_user(
         &self,
         matrix_id: &str,
         full_name: &str,
     ) -> anyhow::Result<User> {
-        let login = super::matrix::login_of(matrix_id)
+        let login = losos_forge_core::matrix::PersonId::login(matrix_id)
             .ok_or_else(|| anyhow::anyhow!("{matrix_id} is not a chat address"))?;
         {
             let conn = self.conn();
@@ -1011,196 +843,6 @@ impl Store {
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
-}
-
-/// Who may read, past the people it is shared with. One shared vocabulary
-/// across LosOS Repos, wikis and LosOS Tag: private, then internal, then
-/// public, in that order (`Visibility::rank`). What each value grants
-/// differs by feature: a repository's readers, a wiki's readers, or a
-/// tag's reader clearance. A tag reads; it is never a publisher.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Visibility {
-    /// Private: nothing but the owner and the people it is shared with;
-    /// for a tag, the person's own data, their own assistants and
-    /// collaborators.
-    Private,
-    /// Internal: everyone with an account on the box, signed in; for a
-    /// tag, anything on the box.
-    Internal,
-    /// Public: anything the box is allowed to show, over the edge to
-    /// people without an account. A tag never reads anonymously; it is a
-    /// reader, never a publisher.
-    Public,
-}
-
-impl Visibility {
-    /// The three, in Git's order, private first.
-    pub const ALL: [Visibility; 3] = [
-        Visibility::Private,
-        Visibility::Internal,
-        Visibility::Public,
-    ];
-
-    /// The order, private = 0, internal = 1, public = 2.
-    pub(crate) fn rank(self) -> u8 {
-        match self {
-            Visibility::Private => 0,
-            Visibility::Internal => 1,
-            Visibility::Public => 2,
-        }
-    }
-
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Visibility::Private => "private",
-            Visibility::Internal => "internal",
-            Visibility::Public => "public",
-        }
-    }
-
-    /// The shared parser: exactly `private`, `internal`, `public`; any
-    /// other value, including old level names, is `None`.
-    pub(crate) fn parse(s: &str) -> Option<Visibility> {
-        match s {
-            "private" => Some(Visibility::Private),
-            "internal" => Some(Visibility::Internal),
-            "public" => Some(Visibility::Public),
-            _ => None,
-        }
-    }
-
-    /// The `private` flag, for a caller that sends only that.
-    pub(crate) fn from_private(private: bool) -> Visibility {
-        if private {
-            Visibility::Private
-        } else {
-            Visibility::Public
-        }
-    }
-}
-
-/// A visibility is read from the wire through the same shared parser
-/// ([`Visibility::parse`]): exactly `private`, `internal`, `public`;
-/// anything else is refused.
-impl<'de> serde::Deserialize<'de> for Visibility {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let raw: String = serde::Deserialize::deserialize(deserializer)?;
-        Visibility::parse(&raw).ok_or_else(|| {
-            serde::de::Error::custom(format!(
-                "\"{raw}\" is not a visibility: private, internal or public"
-            ))
-        })
-    }
-}
-
-/// A reviewer's verdict.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ReviewState {
-    Approved,
-    ChangesRequested,
-    Commented,
-}
-
-impl ReviewState {
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            ReviewState::Approved => "approved",
-            ReviewState::ChangesRequested => "changes_requested",
-            ReviewState::Commented => "commented",
-        }
-    }
-
-    pub(crate) fn parse(s: &str) -> Option<ReviewState> {
-        match s {
-            "approved" => Some(ReviewState::Approved),
-            "changes_requested" => Some(ReviewState::ChangesRequested),
-            "commented" => Some(ReviewState::Commented),
-            _ => None,
-        }
-    }
-}
-
-/// Which side of a diff a line comment is on: the line as it was (`old`)
-/// or as the pull request has it (`new`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Side {
-    Old,
-    New,
-}
-
-impl Side {
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Side::Old => "old",
-            Side::New => "new",
-        }
-    }
-
-    pub(crate) fn parse(s: &str) -> Option<Side> {
-        match s {
-            "old" => Some(Side::Old),
-            "new" => Some(Side::New),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Review {
-    pub id: i64,
-    pub issue_id: i64,
-    pub reviewer: String,
-    pub state: ReviewState,
-    pub body: String,
-    pub commit_id: String,
-    pub created: String,
-}
-
-/// A comment on one line of a pull request's diff.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct LineComment {
-    pub id: i64,
-    pub issue_id: i64,
-    pub review_id: Option<i64>,
-    /// The comment this one answers; the first of a thread answers none.
-    pub reply_to: Option<i64>,
-    pub poster: String,
-    pub path: String,
-    pub line: i64,
-    pub side: Side,
-    pub commit_id: String,
-    pub body: String,
-    pub resolved: bool,
-    pub resolved_by: Option<String>,
-    pub created: String,
-}
-
-/// A line comment as a review sends it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewLineComment {
-    pub path: String,
-    pub line: i64,
-    pub side: Side,
-    pub body: String,
-}
-
-/// One checkout of a repository on someone's computer, as its pushes name it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Worktree {
-    pub id: i64,
-    pub repo_id: i64,
-    pub owner: String,
-    pub computer: String,
-    pub name: String,
-    pub branch: String,
-    pub head: String,
-    pub updated: String,
 }
 
 const REVIEW_COLS: &str = "r.id, r.issue_id, COALESCE(u.login, r.reviewer_name), r.state, r.body, \

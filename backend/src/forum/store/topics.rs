@@ -3,6 +3,7 @@ use super::{
     Topic,
 };
 use crate::cloud::convert::Signed;
+use losos_forum_core::{rights::Rights, text::Words};
 
 impl Store {
     /// One page of a category's topics, pinned first, then the most recently
@@ -22,7 +23,7 @@ impl Store {
                 ],
                 Rows::topic_row,
             )?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
@@ -40,7 +41,7 @@ impl Store {
                 ],
                 Rows::topic_row,
             )?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
@@ -92,8 +93,8 @@ impl Store {
         reference: Option<&str>,
         url: Option<&str>,
     ) -> Result<Topic> {
-        let title = Text::title_ok(title)?;
-        let body = Text::body_ok(body, Limit::Body.size())?;
+        let title = Words::title(title)?;
+        let body = Words::body(body, Limit::Body.size())?;
         let html = Text::render(body, Flavour::Md)?;
         let id = {
             let mut db = self.db();
@@ -105,15 +106,8 @@ impl Store {
                 )
                 .optional()?
                 .ok_or(Error::NotFound)?;
-            if kind != "topics" {
-                return Err(Error::Invalid(
-                    "a channel has no topics; write in it".into(),
-                ));
-            }
-            if category == "announcements" && !who.admin {
-                return Err(Error::Forbidden);
-            }
-            let tx = db.transaction()?;
+            Rights::start_topic(who, category, &kind)?;
+            let tx = Store::begin(&mut db)?;
             let at = Text::now();
             tx.execute(
                 "INSERT INTO topics (category_id, title, author, created, bumped, ref, url)
@@ -139,9 +133,7 @@ impl Store {
         pinned: Option<bool>,
         locked: Option<bool>,
     ) -> Result<Topic> {
-        if !who.admin {
-            return Err(Error::Forbidden);
-        }
+        Rights::administer(who)?;
         self.topic(topic)?;
         let db = self.db();
         if let Some(p) = pinned {
@@ -164,9 +156,7 @@ impl Store {
     /// has answered, an administrator always.
     pub(crate) fn delete_topic(&self, who: &Person, topic: i64) -> Result<String> {
         let t = self.topic(topic)?;
-        if !(who.admin || t.author == who.name && t.replies == 0) {
-            return Err(Error::Forbidden);
-        }
+        Rights::remove_topic(who, &t)?;
         self.db()
             .execute("DELETE FROM topics WHERE id = ?1", [topic])?;
         Ok(t.category)

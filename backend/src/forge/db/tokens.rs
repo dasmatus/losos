@@ -3,8 +3,8 @@
 use super::{new_token, token_hash, user_row, Exists, Store, Token, User, USER_COLS};
 use losos_db::{params, OptionalExtension};
 
-impl Token {
-    fn from_row(row: &losos_db::Row<'_>) -> losos_db::Result<Self> {
+impl Store {
+    fn token_row(row: &losos_db::Row<'_>) -> losos_db::Result<Token> {
         let scopes: String = row.get(5)?;
         Ok(Token {
             id: row.get(0)?,
@@ -20,9 +20,7 @@ impl Token {
             last_used: row.get(6)?,
         })
     }
-}
 
-impl Store {
     /// A new token for `user_id`, and its value, which is never stored and
     /// never shown again.
     pub(crate) fn create_token(
@@ -57,7 +55,7 @@ impl Store {
             "SELECT id, user_id, name, last_eight, created, scopes, last_used
              FROM tokens WHERE id = ?1",
             [id],
-            Token::from_row,
+            Store::token_row,
         )?;
         Ok((token, value))
     }
@@ -70,7 +68,7 @@ impl Store {
                 "SELECT id, user_id, name, last_eight, created, scopes, last_used
                  FROM tokens WHERE hash = ?1",
                 [token_hash(value)],
-                Token::from_row,
+                Store::token_row,
             )
             .optional()?;
         let Some(token) = token else { return Ok(None) };
@@ -96,7 +94,7 @@ impl Store {
             "SELECT id, user_id, name, last_eight, created, scopes, last_used
              FROM tokens WHERE user_id = ?1 ORDER BY created, id",
         )?;
-        let rows = stmt.query_map([user_id], Token::from_row)?;
+        let rows = stmt.query_map([user_id], Store::token_row)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 

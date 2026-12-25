@@ -11,10 +11,10 @@
 //! Every row taken remembers where it came from (`board_ids`), so a second
 //! run changes nothing; nothing in the cloud's database is changed.
 
-use super::Category;
 use crate::forge::db::Store;
 use losos_db::{params, Open, OptionalExtension, Transaction};
-use serde::Serialize;
+use losos_forge_core::tracker::boards::Board;
+pub use losos_forge_core::tracker::boards::Report;
 use std::path::Path;
 
 mod cards;
@@ -22,62 +22,6 @@ use cards::CardCopy;
 
 mod project;
 use project::BoardProject;
-
-#[derive(Debug, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Report {
-    pub boards: usize,
-    pub projects: Vec<String>,
-    pub cards: usize,
-    /// Cards that were a repository's issue, which moved instead.
-    pub linked: usize,
-    pub comments: usize,
-    pub skipped: Vec<String>,
-}
-
-pub(super) fn rfc3339(secs: i64) -> String {
-    chrono::DateTime::from_timestamp(secs, 0)
-        .unwrap_or_default()
-        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
-}
-
-pub(super) fn date(secs: i64) -> String {
-    chrono::DateTime::from_timestamp(secs, 0)
-        .unwrap_or_default()
-        .format("%Y-%m-%d")
-        .to_string()
-}
-
-/// Where a column's cards are in the flow of work, by what it is called and
-/// whether the board said it closes issues.
-pub(crate) fn category_of(title: &str, closed: bool, first: bool) -> Category {
-    let t = title.to_lowercase();
-    let has = |words: &[&str]| words.iter().any(|w| t.contains(w));
-    if closed
-        || has(&[
-            "done", "closed", "finished", "complete", "hotovo", "erledigt", "fertig",
-        ])
-    {
-        Category::Done
-    } else if has(&["cancel", "won't", "wontfix", "zrušen", "abgebrochen"]) {
-        Category::Canceled
-    } else if has(&["backlog", "someday", "ideas", "nápady", "ideen"]) {
-        Category::Backlog
-    } else if has(&[
-        "doing",
-        "progress",
-        "review",
-        "testing",
-        "rozpracované",
-        "in arbeit",
-    ]) {
-        Category::Started
-    } else if first || has(&["to do", "todo", "to-do", "next", "open", "urobiť", "zu tun"]) {
-        Category::Unstarted
-    } else {
-        Category::Started
-    }
-}
 
 pub(super) fn mapped(
     tx: &Transaction<'_>,
@@ -106,39 +50,10 @@ pub(super) fn remember(
 }
 
 pub(super) fn user_id(store: &Store, login: &str) -> anyhow::Result<Option<i64>> {
-    if crate::forge::names::owner(login).is_err() {
+    if losos_forge_core::Names::owner(login).is_err() {
         return Ok(None);
     }
     Ok(Some(store.ensure_user(login, "", "")?.id))
-}
-
-pub(super) struct Board {
-    id: i64,
-    title: String,
-    color: Option<String>,
-    owner: String,
-    repo: Option<String>,
-    archived: bool,
-}
-
-pub(super) struct Column {
-    id: i64,
-    title: String,
-    state: Option<String>,
-}
-
-pub(super) struct Card {
-    id: i64,
-    column_id: i64,
-    position: i64,
-    title: String,
-    description: String,
-    due: Option<i64>,
-    link: Option<(String, i64)>,
-    archived: bool,
-    created: i64,
-    updated: i64,
-    done_at: Option<i64>,
 }
 
 /// Take in the boards of the cloud database at `cloud_db`.
@@ -187,10 +102,9 @@ pub fn import(store: &Store, cloud_db: &Path) -> anyhow::Result<Report> {
     Ok(report)
 }
 
-/// The project a board goes to, made with the board's columns as its
-/// workflow when the board is not a repository's.
 #[cfg(test)]
 mod tests {
+    use super::super::Category;
     use super::*;
     use crate::forge::db::Visibility;
 
@@ -304,14 +218,5 @@ mod tests {
         assert_eq!(los.state.category, Category::Done);
         assert!(s.issue(repo.id, 12).unwrap().unwrap().closed);
         assert_eq!(s.tickets_of(&[los.project_id]).unwrap().len(), 1);
-    }
-
-    #[test]
-    fn columns_are_read_for_what_they_mean() {
-        assert_eq!(category_of("Nápady", false, true), Category::Backlog);
-        assert_eq!(category_of("Up next", false, false), Category::Unstarted);
-        assert_eq!(category_of("Waiting", false, false), Category::Started);
-        assert_eq!(category_of("Anything", true, false), Category::Done);
-        assert_eq!(category_of("Erledigt", false, false), Category::Done);
     }
 }

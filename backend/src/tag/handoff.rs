@@ -1,86 +1,39 @@
-//! What an assistant reads of its room before it answers, and what its
-//! answer does there: the others can read it, and one it names by `@handle` takes the next turn, up to
-//! [`MAX_HANDOFFS`] deep.
+//! An ask's prompts and what its answer does, over the live state, rooms
+//! and messages. The rules are `losos_ai_core::tag::{prompts, handoff}`'s.
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use losos_ai_core::tag::handoff::{Answered, RoomTalk};
+use losos_ai_core::tag::prompts::{MadeFrom, Prompts};
 
-use super::cache::{CacheEvent, Speakers};
-use super::prompts::MadeFrom;
-use super::queue::{Job, Origin, HANDOFFS_PER_ROOM_PER_MINUTE};
-use super::{matrix_localpart, State, Tag, Visibility, MAX_HANDOFFS, TAG_PREFIX};
+use super::queue::{Fresh, Job};
+use super::{Tag, Visibility};
 
 impl Tag {
-    /// What the ask's own room said last in front of what its search found,
-    /// unless the room is graded above the assistant's clearance.
-    pub(crate) fn with_talk(
-        &self,
-        room: Option<&str>,
-        clearance: Visibility,
-        speakers: Speakers,
-        found: String,
-    ) -> String {
-        let state = self.state();
-        let talk = room
-            .filter(|room| State::allowed(clearance, state.area_of("chat", room)))
-            .map_or_default(|room| self.events().talk(room, speakers));
-        if talk.is_empty() {
-            return found;
-        }
-        format!("The room's last messages, oldest first:\n{talk}\n\n{found}")
+    /// What the ask gives the box's model, and what the mesh's head.
+    pub(super) fn prompts(&self, job: &Job, system: &str, clearance: Visibility) -> Prompts {
+        let talk = RoomTalk {
+            state: &self.state(),
+            heard: &self.events().ring(),
+        };
+        Prompts::of(&talk, job, system, clearance)
     }
 
     /// Keep an answer among the room's messages, then hand the turn on, with
     /// what the answer was made from.
     pub(crate) fn answered(&self, job: &Job, answer: &str, made_from: MadeFrom) {
-        let Some(room) = job.room.as_deref() else {
-            return;
+        let answered = Answered {
+            job,
+            answer,
+            made_from,
         };
         let state = self.state();
-        let slug = job.assistant.trim_start_matches(TAG_PREFIX);
-        let name = state
-            .assistants
-            .iter()
-            .find(|known| known.slug == slug)
-            .map_or_else(|| slug.to_string(), |known| known.display.clone());
-        self.events().remember(CacheEvent {
-            id: format!("answer-{}", job.id),
-            room: room.to_string(),
-            sender: format!("@{}", job.assistant),
-            sender_name: name,
-            text: answer.to_string(),
-        });
-        if job.handoffs >= MAX_HANDOFFS || self.is_churning(room) {
+        let Some(event) = answered.event(&state) else {
             return;
-        }
-        let next = state
-            .reached(answer, &[])
-            .into_iter()
-            .map(|assistant| matrix_localpart(&assistant.slug))
-            .find(|next| *next != job.assistant && self.rooms().holds(room, next));
-        if let Some(next) = next {
-            let mut follow = Job::queued(&job.person, &next, Origin::Mention, answer);
-            follow.room = Some(room.to_string());
-            follow.rooms.clone_from(&job.rooms);
-            follow.handoffs = job.handoffs + 1;
-            follow.question_from = Some(made_from);
+        };
+        self.events().remember(event);
+        let now_ms = Fresh::now_ms();
+        let follow = answered.handed_on(&state, &self.rooms().members(), now_ms, Fresh::stamp);
+        if let Some(follow) = follow {
             let _ = self.enqueue(follow);
         }
-    }
-
-    /// Whether the room spent its handoffs for this minute, so two
-    /// assistants cannot turn it into a waterfall.
-    fn is_churning(&self, room: &str) -> bool {
-        let since = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .saturating_sub(Duration::from_mins(1))
-            .as_millis();
-        self.state()
-            .jobs
-            .iter()
-            .filter(|job| job.handoffs > 0 && job.room.as_deref() == Some(room))
-            .filter(|job| u128::from(job.created_ms) > since)
-            .count()
-            >= usize::from(HANDOFFS_PER_ROOM_PER_MINUTE)
     }
 }

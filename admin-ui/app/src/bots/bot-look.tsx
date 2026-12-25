@@ -13,7 +13,7 @@ import { Bolt, BookOpen, Bot, Brain, Heart, Leaf, Moon, Shield, Sparkles, Star, 
 
 /* An assistant's mascot and colour, wherever it is drawn. */
 
-/** One icon per mascot in backend's `BOT_ICONS`, in the same order. */
+/** One icon per mascot in backend/ai-core/src/tag/assistant.rs, same order. */
 export const BotIcons: Record<TagBotIcon, IconComponent> = {
   star: Star,
   sparkles: Sparkles,
@@ -29,7 +29,7 @@ export const BotIcons: Record<TagBotIcon, IconComponent> = {
   shield: Shield,
 };
 
-/** Swatches mirror `BOT_COLORS` in backend/src/tag.rs. Static classes so the
+/** Swatches mirror backend/ai-core/src/tag/assistant.rs. Static classes so the
  *  CSP's style-src never has to allow an inline style attribute. */
 export const BotColors: Record<TagBotColor, string> = {
   black: "bg-[#262b31]",

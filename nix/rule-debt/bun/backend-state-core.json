@@ -1,0 +1,17 @@
+{
+  "backend/state-core/src/autoprovision/tests.rs": {
+    "em-dash": 1
+  },
+  "backend/state-core/src/recovery.rs": {
+    "em-dash": 1
+  },
+  "backend/state-core/src/recovery/memory.rs": {
+    "em-dash": 2
+  },
+  "backend/state-core/src/recovery/tests.rs": {
+    "em-dash": 2
+  },
+  "backend/state-core/src/recovery/tests/code.rs": {
+    "em-dash": 1
+  }
+}

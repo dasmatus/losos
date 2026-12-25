@@ -239,7 +239,7 @@ Setze `losos.backend.package = null`, um ohne den Daemon zu laufen.
 
 **Jede Option in einem Bereich, und die Konfiguration in LosOS Repos**
 (`nix/options-doc.nix`, `modules/config-repo.nix`,
-`backend/src/options.rs`, `backend/src/config_repo.rs`,
+`backend/state-core/src/options.rs`, `backend/src/config_repo.rs`,
 `admin-ui/app/src/screens/settings/pane-advanced.tsx`, `pane-history.tsx`).
 Beim Build werden die `losos.*`-Deklarationen nach `/etc/losos/options.json`
 geschrieben: Name, Editor-Art, Standardwert,
@@ -273,7 +273,7 @@ Bereichen gehören, statt sie ein zweites Mal zu bearbeiten. `OWNED` in
 `admin-ui/app/src/lib/option-value.ts` und `OWNED_NAMES` in `lib/api.ts`
 sind diese Liste, und `buildOverridesNix` filtert zusätzliche Schlüssel
 dagegen, damit die Datei nie einen Schlüssel doppelt enthält. Zwei
-Eigenschaften des Parsers sind hier wichtig. `parse_line` in `overrides.rs`
+Eigenschaften des Parsers sind hier wichtig. `Line::assignment` in `overrides/line.rs`
 schneidet einen Wert beim ersten `#` *außerhalb* von Anführungszeichen ab;
 früher schnitt es auch innerhalb, was das Standard-`upgradeFlakeUri` kürzte. Und
 eine Liste ist eine Zeile `[ "a" "b" ]`, nur Strings.
@@ -312,7 +312,10 @@ Ort ist, an dem es die Person akzeptiert, die LosOS Login in den
 wo lososd das Konfigurations-Repository führt und die Tokens der Rechner
 erstellt. Ein Token wird als sein SHA-256 gespeichert und hat Scopes.
 Issues, Pull Requests, Kommentare, Labels und Anhänge liegen in derselben
-Datei und werden unter `/api/v1/repos/…` gelesen.
+Datei. Seiten und Programme lesen und ändern das alles über GraphQL, mit
+einem POST an `/repos/api/graphql`. Unter `/repos/api/v1/` bleiben einige
+einfache Adressen: die Version, Anhänge, die Bilder eines Wikis, die
+Kalender und die Anmeldung mit einem Matrix-Konto.
 
 `admin-ui/design-system/` (`tokens.css` und `losos.css`, dazu ein
 Wrapper-Paket `react/` für claude.ai/design) ist nur für den
@@ -436,7 +439,7 @@ Autoerkennung, weil das Medium unbeaufsichtigt installieren soll und
 `nix/tests/iso-boot.py` nie tippt. Auf dem Medium ist der Installer ein Dienst
 auf tty1 statt einer Login-Shell (`installer.nix`). Wo Plymouth zeichnet,
 läuft er unter dem Startbildschirm. Menü, Schritte und das Ergebnis kommen
-auf das Panel (`backend/src/install_screen.rs`), und die Tasten kommen von
+auf das Panel (`backend/installer-core/src/screen.rs`), und die Tasten kommen von
 `plymouth watch-keystroke`, weil beim Zeichnen nur Plymouth die Tastatur liest.
 Ein Startbildschirm im Textmodus wird beendet, und der Installer läuft als
 Text. Nach der Installation verschwindet der Startbildschirm und gibt die
@@ -501,7 +504,7 @@ Hand nach LosOS Repos gepushte Änderung nie überschrieben wird.
 
 :::warning[Beide Rebuild-Pfade impure lassen]
 **Beide Rebuild-Pfade sind absichtlich `--impure`**:
-`system.autoUpgrade.flags` und `rebuild_command` von lososd. Der
+`system.autoUpgrade.flags` und `RebuildUnit::command` von lososd. Der
 veröffentlichte Baum enthält weder `modules/install-target.nix` dieser Box
 noch ihr `modules/overrides.nix`, daher importiert `flake.nix` die aktuellen
 Kopien aus `/etc/nixos`, wenn es sie lesen kann, und das kann nur eine

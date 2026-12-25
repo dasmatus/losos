@@ -30,11 +30,13 @@ in
   # SPA the front vhost serves, so the admin endpoint works out of the box.
   losos.backend.package = lib.mkDefault pkgs'.losos-ctl;
   losos.backend.plugins = lib.mkDefault pkgs'.losos-plugins;
+  # The backup's copies of running services' tables (modules/copy-db.nix).
+  lososInternal.copyDb = lib.mkDefault pkgs'.losos-copy-db;
   # hivemind, box-to-box sync of people's files (modules/hivemind.nix).
   losos.hivemind.package = lib.mkDefault pkgs'.losos-hivemind;
   # Docker volumes with copies on paired boxes (modules/volumes.nix).
   losos.docker.volumes.package = lib.mkDefault pkgs'.losos-volumes;
-  # Copies a service's tables as its own account (modules/copy-db.nix).
+  # Copies of services' tables, made as their owners (modules/copy-db.nix).
   lososInternal.copyDb = lib.mkDefault pkgs'.losos-copy-db;
   # LosOS Sheets ships inside the backend package (modules/sheets.nix).
   losos.sheets.enable = lib.mkDefault true;

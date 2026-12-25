@@ -3,12 +3,17 @@
 use super::{Store, User};
 use losos_db::params;
 
-impl User {
-    /// Whether the record already says what a sign-in says. An empty name
-    /// or address says nothing.
-    fn already_says(&self, full_name: &str, email: &str) -> bool {
-        (full_name.is_empty() || self.full_name == full_name)
-            && (email.is_empty() || self.email == email)
+/// What a sign-in says of a person. An empty name or address says nothing.
+struct SignIn<'a> {
+    full_name: &'a str,
+    email: &'a str,
+}
+
+impl SignIn<'_> {
+    /// Whether the record already says it.
+    fn is_on(&self, user: &User) -> bool {
+        (self.full_name.is_empty() || user.full_name == self.full_name)
+            && (self.email.is_empty() || user.email == self.email)
     }
 }
 
@@ -23,9 +28,9 @@ impl Store {
         full_name: &str,
         email: &str,
     ) -> anyhow::Result<User> {
-        crate::forge::names::owner(login).map_err(|e| anyhow::anyhow!(e))?;
+        losos_forge_core::Names::owner(login).map_err(|e| anyhow::anyhow!(e))?;
         if let Some(user) = self.user(login)? {
-            if user.already_says(full_name, email) {
+            if (SignIn { full_name, email }).is_on(&user) {
                 return Ok(user);
             }
         }

@@ -3,7 +3,7 @@
 use super::{clean_name, id_ok, table, Store, CHART_TYPES};
 use crate::cloud::convert::Index;
 use keep::ChartLimit;
-use rusqlite::params;
+use losos_db::params;
 use serde_json::{json, Value};
 
 mod keep;

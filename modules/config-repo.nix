@@ -6,7 +6,7 @@
 #     with its type, default, description and the value the last rebuild
 #     merged, generated from the declarations by nix/options-doc.nix. lososd
 #     serves it at GET /api/options with the current overrides.nix joined in,
-#     and checks every Apply against it (backend/src/options.rs), so a key the
+#     and checks every Apply against it (backend/state-core/src/options.rs), so a key the
 #     pane could not draw is a key the daemon refuses.
 #
 #   * the configuration repository — /etc/nixos is a git repository (the

@@ -218,8 +218,8 @@ async function tracker(s, base: string) {
   await p.locator("body").press("Escape");
   await p.waitForTimeout(300);
   await p.keyboard.press("c");
-  const dialog = p.getByRole("dialog");
-  await dialog.locator("[data-create-title]:focus").waitFor();
+  const dialog = p.getByRole("dialog"); // The title takes the focus a frame late.
+  await dialog.locator('input[maxlength="255"]:focus').waitFor();
   await typeWords(s, "Write the comparison with other systems", "create", "a new issue", () => ({ dialog }));
   await p.keyboard.press("Control+Enter");
   await dialog.waitFor({ state: "hidden" });

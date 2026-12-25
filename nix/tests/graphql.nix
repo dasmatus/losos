@@ -119,7 +119,7 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = builtins.readFile ./patient-boot.py + ''
+  testScript = import ./repos/graph.nix + builtins.readFile ./patient-boot.py + ''
     boot(box)
     for unit in ("lososd", "nginx", "losos-cloud", "losos-repos", "losos-chat"):
         box.wait_for_unit(f"{unit}.service")
@@ -139,15 +139,10 @@ pkgs.testers.nixosTest {
 
     with subtest("LosOS Repos holds a repository of the owner's"):
         box.wait_for_open_port(3000)
-        ask = (
-            "curl -sSf http://127.0.0.1:3000/api/v1/{} -H 'Content-Type: application/json' "
-            '-H "Authorization: token $(cat /var/lib/losos-repos/admin-token)" '
-        ).format
-        box.succeed(
-            ask("admin/users/notshared")
-            + """-X PUT -d '{"full_name": "Matus", "email": "matus@mattbox.local"}'""",
-            ask("user/repos") + """-H 'X-Losos-As: notshared' -d '{"name": "garden", "auto_init": true}'""",
-        )
+        admin = box.succeed("cat /var/lib/losos-repos/admin-token").strip()
+        owner = {"full_name": "Matus", "email": "matus@mattbox.local"}
+        repos_ok(box, "adminAccountEnsure", {"login": "notshared", "input": owner}, token=admin)
+        repos_ok(box, "repoCreate", {"input": {"name": "garden", "auto_init": True}}, token=admin, extra="-H 'X-Losos-As: notshared'")
 
     boot(laptop)
     laptop.wait_for_unit("multi-user.target")

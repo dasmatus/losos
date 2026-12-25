@@ -1,0 +1,122 @@
+# Pull requests: finding, opening, changing and merging them.
+
+extend type Query {
+  "The pull requests, `open` (when left out), `closed` or `all`."
+  pulls(owner: String!, repo: String!, state: String): [RepoIssue!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls")
+  "One pull request."
+  pull(owner: String!, repo: String!, number: Int!): Pull! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/{number}")
+  "The commits it brings."
+  pullCommits(owner: String!, repo: String!, number: Int!): [Commit!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/{number}/commits")
+  "The files it changes, with their patches."
+  pullFiles(owner: String!, repo: String!, number: Int!): [FileDiff!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/{number}/files")
+  "What merging one branch into another would bring; `spec` is `base...head`."
+  compare(owner: String!, repo: String!, spec: String!): Compare! @route(is: "GET /api/v1/repos/{owner}/{repo}/compare/{spec:.*}")
+}
+
+extend type Mutation {
+  "Opens a pull request."
+  pullCreate(owner: String!, repo: String!, input: NewPullInput!): Pull! @route(is: "POST /api/v1/repos/{owner}/{repo}/pulls")
+  "Changes a pull request, closes it or opens it again."
+  pullEdit(owner: String!, repo: String!, number: Int!, input: PullEditInput!): Pull! @route(is: "PATCH /api/v1/repos/{owner}/{repo}/pulls/{number}")
+  "Merges a pull request."
+  pullMerge(owner: String!, repo: String!, number: Int!, input: MergeInput!): Pull! @route(is: "POST /api/v1/repos/{owner}/{repo}/pulls/{number}/merge")
+}
+
+type Pull {
+  number: Int!
+  title: String!
+  body: String!
+  user: Login!
+  state: String!
+  labels: [RepoLabel!]!
+  assignees: [Login!]!
+  created_at: String!
+  updated_at: String!
+  closed_at: String
+  html_url: String!
+  assets: [Asset!]!
+  pull_request: PullSummary
+  merged: Boolean!
+  merged_by: Login
+  merged_at: String
+  merge_commit_sha: String
+  head: PullEnd!
+  base: PullEnd!
+  merge_base: String
+  ahead_by: Int!
+  behind_by: Int!
+  "Not known once it is merged or closed, or when a branch is gone."
+  mergeable: Boolean
+  "The files both sides changed in ways that do not fit together."
+  conflicts: [String!]!
+  fast_forward: Boolean!
+  reviewers: [Reviewer!]!
+  worktree: PullWorktree
+  comments: Int!
+  review_comments: Int!
+  can_merge: Boolean!
+  permission: String!
+  "The commit a merge made, in the merge's own answer."
+  sha: String
+}
+
+type PullEnd {
+  ref: String
+  sha: String
+}
+
+type PullWorktree {
+  id: Int!
+  owner: Login!
+  computer: String!
+  name: String!
+  head: String!
+  updated_at: String!
+}
+
+type FileDiff {
+  filename: String!
+  previous_filename: String
+  "`added`, `modified`, `deleted`, `renamed`, `copied` or `changed`."
+  status: String!
+  additions: Int!
+  deletions: Int!
+  binary: Boolean!
+  patch: String
+  too_large: Boolean!
+}
+
+type Compare {
+  base: PullEnd!
+  head: PullEnd!
+  merge_base: String
+  ahead_by: Int!
+  behind_by: Int!
+  mergeable: Boolean!
+  commits: [Commit!]!
+  files: [FileDiff!]!
+}
+
+input NewPullInput {
+  title: String!
+  body: String
+  head: String!
+  base: String!
+}
+
+input PullEditInput {
+  title: String
+  body: String
+  base: String
+  "`open` or `closed`."
+  state: String
+}
+
+input MergeInput {
+  "`merge` (when left out), `squash` or `fast-forward`."
+  style: String
+  message: String
+  "The commit the caller saw as the head: a newer one is not merged."
+  head_commit_id: String
+  delete_branch: Boolean
+}

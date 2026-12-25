@@ -1,6 +1,8 @@
 //! One change to an issue, field by field, each recorded on its timeline.
 
-use super::{mentioned, notify, record, state_of, subscribe_tx, Actor, Change};
+use super::{
+    mentioned, notify, record, state_of, subscribe_tx, Actor, Change, Detail, People, Refused,
+};
 use losos_db::{params, Transaction};
 use serde_json::json;
 
@@ -68,7 +70,7 @@ impl Apply<'_, '_> {
                     id,
                     actor,
                     "title",
-                    &json!({ "from": old.title, "to": t }),
+                    &Detail::moved(old.title.as_str(), t.as_str()),
                     at,
                 )?;
                 self.changed.push("title".to_string());
@@ -85,7 +87,7 @@ impl Apply<'_, '_> {
                 tx.execute("UPDATE tickets SET body = ?2 WHERE id = ?1", params![id, b])?;
                 record(tx, id, actor, "description", &json!({}), at)?;
                 self.changed.push("body".to_string());
-                let before = super::super::refs::mentions(&old.body);
+                let before = People::mentioned(&old.body);
                 for (uid, login) in mentioned(tx, b)? {
                     if before.contains(&login) {
                         continue;
@@ -112,7 +114,7 @@ impl Apply<'_, '_> {
                 let from = state_of(tx, old.state_id)?;
                 let to = state_of(tx, s)?;
                 if to.project_id != old.project_id {
-                    anyhow::bail!("that state is another project's");
+                    return Err(Refused::State.into());
                 }
                 tx.execute(
                     "UPDATE tickets SET state_id = ?2,
@@ -123,7 +125,7 @@ impl Apply<'_, '_> {
                      WHERE id = ?1",
                     params![id, s, to.category.as_str(), at],
                 )?;
-                let detail = json!({ "from": from.name, "to": to.name, "category": to.category });
+                let detail = Detail::state(&from, &to);
                 record(tx, id, actor, "state", &detail, at)?;
                 notify(tx, id, actor, "state", &detail, &[], at)?;
                 self.changed.push("state".to_string());
