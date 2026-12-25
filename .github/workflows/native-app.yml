@@ -5,28 +5,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: app-pictures
   cancel-in-progress: true
 jobs:
-  ui:
-    runs-on: macos-26
-    env: { CARGO_TERM_COLOR: never }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version-file: admin-ui/app/package.json }
-      - uses: dtolnay/rust-toolchain@stable
-      - run: |
-          rev="$(sed -n 's/.*losos-project\/common?rev=\([0-9a-f]*\).*/\1/p' Cargo.lock | head -1)"
-          git clone -q https://github.com/losos-project/common "$RUNNER_TEMP/common"
-          git -C "$RUNNER_TEMP/common" checkout -q "$rev"
-          bash show/build-ui.sh "$RUNNER_TEMP/common"
-      - uses: actions/upload-artifact@v7
-        with: { name: ui, path: admin-ui/app/dist, retention-days: 3 }
   desktop:
     name: "pictures: ${{ matrix.platform }}"
-    needs: ui
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -46,8 +31,13 @@ jobs:
           bun install --frozen-lockfile
           bun scripts/build-native.ts
       - run: cargo build --manifest-path admin-ui/app/src-tauri/Cargo.toml --locked
-      - uses: actions/download-artifact@v8
-        with: { name: ui, path: ui }
+      # Each job builds the web UI itself: a job that waited for another
+      # would stand in the runners' queue twice.
+      - run: bash show/get-ui.sh ui
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - uses: actions/upload-artifact@v7
+        if: matrix.platform == 'macos' || matrix.platform == 'android'
+        with: { name: "ui-${{ matrix.platform }}", path: ui, retention-days: 3 }
       - timeout-minutes: 10
         run: bash show/desktop.sh ${{ matrix.platform }} ui
       - uses: actions/upload-artifact@v7
@@ -55,7 +45,6 @@ jobs:
         with: { name: "pictures-${{ matrix.platform }}", path: shots, retention-days: 7 }
   phone:
     name: "pictures: ${{ matrix.platform }}"
-    needs: ui
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -88,8 +77,13 @@ jobs:
           bun install --frozen-lockfile
           bunx @tauri-apps/cli@2.13.0 ${{ matrix.platform }} init --ci
           scripts/tauri-mobile.sh ${{ matrix.platform }}
-      - uses: actions/download-artifact@v8
-        with: { name: ui, path: ui }
+      # Each job builds the web UI itself: a job that waited for another
+      # would stand in the runners' queue twice.
+      - run: bash show/get-ui.sh ui
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - uses: actions/upload-artifact@v7
+        if: matrix.platform == 'macos' || matrix.platform == 'android'
+        with: { name: "ui-${{ matrix.platform }}", path: ui, retention-days: 3 }
       - if: matrix.platform == 'android'
         uses: ./.github/actions/android-apk
         with: { args: "--debug --apk --target x86_64" }
