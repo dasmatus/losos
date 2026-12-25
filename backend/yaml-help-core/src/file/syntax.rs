@@ -38,6 +38,7 @@ impl Syntax<'_> {
             return Flaw::error(place.range(from, from + rest.trim_end().len()), &says);
         }
         let line = written[..from].rfind('\n').map_or(0, |end| end + 1);
-        Flaw::error(place.range(line, from), &says)
+        let indent = written[line..from].len() - written[line..from].trim_start().len();
+        Flaw::error(place.range(line + indent, from), &says)
     }
 }

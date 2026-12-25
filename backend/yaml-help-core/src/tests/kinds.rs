@@ -48,3 +48,10 @@ fn other_yaml_is_only_held_to_being_yaml() {
         "{says}"
     );
 }
+
+#[test]
+fn a_word_still_being_typed_is_marked_without_its_indentation() {
+    let text = "jobs:\n  a:\n    needs: b\n    st";
+    let flaws = YamlFile::new(Kind::Plain, text.to_string()).flaws();
+    assert_eq!(&text[flaws[0].range().clone()], "st");
+}

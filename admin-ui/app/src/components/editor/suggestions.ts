@@ -1,4 +1,11 @@
-import { acceptCompletion, autocompletion, completionKeymap, type Completion } from "@codemirror/autocomplete";
+import {
+  acceptCompletion,
+  autocompletion,
+  closeCompletion,
+  completionKeymap,
+  selectedCompletion,
+  type Completion,
+} from "@codemirror/autocomplete";
 import { Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { suggestionIcon } from "./suggestion-icon";
@@ -64,6 +71,16 @@ const look = EditorView.theme({
   ".cm-describe p": { margin: "4px 0 0", fontFamily: "var(--font-ui, system-ui)" },
 });
 
+/** Enter after a word that is already whole breaks the line. */
+function passWhole(view: EditorView): boolean {
+  const chosen = selectedCompletion(view.state);
+  if (chosen === null || chosen.apply !== undefined) return false;
+  const at = view.state.selection.main.head;
+  const from = at - chosen.label.length;
+  if (from >= 0 && view.state.sliceDoc(from, at) === chosen.label) closeCompletion(view);
+  return false;
+}
+
 export function suggestions(): Extension {
   return [
     autocompletion({
@@ -72,7 +89,7 @@ export function suggestions(): Extension {
       addToOptions: [{ render: (offer: Completion) => suggestionIcon(offer.type), position: 20 }],
     }),
     // Before the keys that indent and break lines.
-    Prec.highest(keymap.of([...completionKeymap, { key: "Tab", run: acceptCompletion }])),
+    Prec.highest(keymap.of([{ key: "Enter", run: passWhole }, ...completionKeymap, { key: "Tab", run: acceptCompletion }])),
     look,
   ];
 }

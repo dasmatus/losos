@@ -59,6 +59,8 @@ export function CodeEditor({
   onChangeRef.current = onChange;
   const filesRef = React.useRef(files);
   filesRef.current = files;
+  // What was typed and has not come back as `value` yet.
+  const toldRef = React.useRef<string[]>([]);
   const editable = React.useRef(new Compartment());
   const attributes = React.useRef(new Compartment());
 
@@ -85,7 +87,10 @@ export function CodeEditor({
             EditorView.contentAttributes.of({ "aria-label": label, "aria-invalid": String(invalid) }),
           ),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChangeRef.current(update.state.doc.toString());
+            if (!update.docChanged) return;
+            const text = update.state.doc.toString();
+            toldRef.current.push(text);
+            onChangeRef.current(text);
           }),
         ],
       }),
@@ -99,10 +104,14 @@ export function CodeEditor({
     // the flags are followed by the effects below.
   }, [language]);
 
-  // A value from outside (a build that finished) replaces the text.
+  // A value from outside (a build that finished) replaces the text. One the
+  // editor told itself does not: a letter may have been typed since.
   React.useEffect(() => {
     const view = viewRef.current;
     if (view === null) return;
+    const echo = toldRef.current.indexOf(value);
+    toldRef.current.splice(0, echo === -1 ? toldRef.current.length : echo + 1);
+    if (echo !== -1) return;
     const current = view.state.doc.toString();
     if (current !== value) {
       view.dispatch({ changes: { from: 0, to: current.length, insert: value } });

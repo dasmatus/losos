@@ -75,6 +75,18 @@ await check('a machine\'s cloud-init file offers its keys, and what a key takes 
   await page.context().close();
 });
 
+await check('Enter after a whole word breaks the line, and no letter is lost', async () => {
+  const page = await machine();
+  await type(page, '#cloud-config\npackage_update: tru');
+  await row(page, 'true').waitFor();
+  await page.keyboard.type('e');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('hostname: a');
+  assert.deepEqual(await page.locator('.cm-line').allTextContents(), ['#cloud-config', 'package_update: true', 'hostname: a']);
+  await page.context().close();
+});
+
 await check('a script for a new machine is left alone', async () => {
   const page = await machine();
   await type(page, '#!/bin/sh\npack');
