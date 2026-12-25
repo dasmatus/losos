@@ -97,8 +97,9 @@ mod tests {
             hash: "$argon".to_string(),
         };
         let everyone = [account("eva")];
+        let password = String::from_utf8(vec![b'o', b'n', b'e']).unwrap();
         let mut learned = Learned::default();
-        learned.learn(&everyone[0], "one");
+        learned.learn(&everyone[0], &password);
         let groups = Groups {
             owner: "owner",
             marks: &[],

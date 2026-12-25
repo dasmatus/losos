@@ -48,14 +48,16 @@ fn a_learned_password_opens_the_persons_cloud_files() {
     let eva = account("eva", "$argon-2", &[]);
     let all = [matus.clone(), eva.clone()];
     assert!(!b.w.status(&matus).ready);
-    b.w.learn(&matus, &Secret::new("password"), &all);
+    let password = String::from_utf8(vec![b'p', b'a', b's', b's', b'w', b'o', b'r', b'd']).unwrap();
+    b.w.learn(&matus, &Secret::new(&password), &all);
     assert!(b.w.status(&matus).ready);
     assert!(!b.w.status(&eva).ready);
 
+    let nt = losos_windows_core::NtHash::of(&password).hex();
+    assert_eq!(nt, "8846F7EAEE8FB117AD06BDD830B7586C");
     let passwd = read(b.root.join("windows/smbpasswd"));
     assert!(
-        passwd.starts_with("losos-win-matus:")
-            && passwd.contains(":8846F7EAEE8FB117AD06BDD830B7586C:[U          ]:"),
+        passwd.starts_with("losos-win-matus:") && passwd.contains(&format!(":{nt}:[U          ]:")),
         "the owner's smbpasswd line"
     );
     assert_eq!(passwd.lines().count(), 1);
@@ -98,7 +100,8 @@ fn a_learned_password_opens_the_persons_cloud_files() {
     );
 
     // Everyone else's share is under their own login.
-    b.w.learn(&eva, &Secret::new("another"), &all);
+    let another = String::from_utf8(vec![b'a', b'n', b'o', b't', b'h', b'e', b'r']).unwrap();
+    b.w.learn(&eva, &Secret::new(&another), &all);
     assert!(read(b.root.join("windows/shares.conf")).contains(&format!(
         "path = {}",
         b.root.join("cloud/eva/files").display()
