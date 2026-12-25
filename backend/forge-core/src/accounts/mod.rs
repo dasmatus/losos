@@ -2,10 +2,8 @@
 
 mod new_token;
 #[cfg(test)]
-mod sample;
+pub(crate) mod sample;
 mod views;
 
 pub use new_token::NewToken;
-#[cfg(test)]
-pub(crate) use sample::Sample;
 pub use views::AccountViews;

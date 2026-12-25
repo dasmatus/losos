@@ -125,27 +125,20 @@ pub(super) fn seen_by_nobody(state: &State, c: &Caller) -> Result<(), Fail> {
 /// The address a clone uses, as the caller reached the box.
 pub(super) fn clone_url(req: &HttpRequest, state: &State, repo: &Repo) -> String {
     let info = req.connection_info();
-    Origin {
-        scheme: info.scheme(),
-        host: info.host(),
-        base: &base(state),
-    }
-    .clone_url(repo)
+    Origin::new(info.scheme(), info.host(), &base(state)).clone_url(repo)
 }
 
 pub fn repo_json(req: &HttpRequest, state: &State, repo: &Repo, permission: Permission) -> Value {
     let dir = state.config.repo_path(&repo.owner, &repo.name);
     let empty = state.git.refs(&dir).map_or(true, |r| r.is_empty());
-    RepoView {
-        repo,
-        permission,
-        empty,
-        ai_review: state.store.ai_review(repo.id).unwrap_or(false),
-        chat_via: ChatRoom::via(repo, &state.config),
-        base: &base(state),
-        clone_url: clone_url(req, state, repo),
-    }
-    .json()
+    let info = req.connection_info();
+    let base = base(state);
+    let origin = Origin::new(info.scheme(), info.host(), &base);
+    RepoView::new(repo, permission, origin)
+        .with_empty(empty)
+        .with_ai_review(state.store.ai_review(repo.id).unwrap_or(false))
+        .with_chat_via(ChatRoom::via(repo, &state.config))
+        .json()
 }
 
 // ── Making and finding repositories ─────────────────────────────────────────
@@ -303,11 +296,11 @@ async fn create_my_repo(
     let repo = create_repo(
         &state,
         &u,
-        body.name.trim(),
-        body.description.trim(),
+        body.name(),
+        body.description(),
         visibility,
         body.branch(),
-        body.auto_init,
+        body.auto_init(),
     )
     .map_err(|e| {
         if e.downcast_ref::<Exists>().is_some() {
@@ -503,7 +496,7 @@ async fn delete_collaborator(
 
 fn mint(state: &State, user: &User, body: &NewToken) -> Answer {
     let (name, scopes) = body.checked()?;
-    if body.replace {
+    if body.replace() {
         state.store.delete_token(user.id, name)?;
     }
     let (token, value) = state.store.create_token(user.id, name, &scopes)?;
@@ -614,7 +607,7 @@ async fn admin_ensure_repo(
         &state,
         &owner,
         &path.1,
-        body.description.trim(),
+        body.description(),
         visibility,
         body.branch(),
         false,

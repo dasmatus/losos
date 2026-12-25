@@ -5,15 +5,38 @@ use super::Refusal;
 /// What a request says about where it came from; a blank header is `None`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sender<'a> {
-    pub method: &'a str,
+    method: &'a str,
     /// `Sec-Fetch-Site`.
-    pub fetch_site: Option<&'a str>,
-    pub origin: Option<&'a str>,
+    fetch_site: Option<&'a str>,
+    origin: Option<&'a str>,
     /// `Host`, "" when there is none.
-    pub host: &'a str,
+    host: &'a str,
 }
 
-impl Sender<'_> {
+impl<'a> Sender<'a> {
+    /// A request that says nothing about where it came from.
+    #[must_use]
+    pub fn new(method: &'a str, host: &'a str) -> Sender<'a> {
+        Sender {
+            method,
+            fetch_site: None,
+            origin: None,
+            host,
+        }
+    }
+
+    #[must_use]
+    pub fn with_fetch_site(mut self, fetch_site: Option<&'a str>) -> Self {
+        self.fetch_site = fetch_site;
+        self
+    }
+
+    #[must_use]
+    pub fn with_origin(mut self, origin: Option<&'a str>) -> Self {
+        self.origin = origin;
+        self
+    }
+
     /// A browser request from another site: an unsafe method that the browser
     /// says came from elsewhere (`Sec-Fetch-Site`), or, from a browser too old
     /// to say, whose `Origin` is not this host. git and scripts send neither.

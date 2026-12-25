@@ -1,11 +1,7 @@
 use super::PageName;
 
 #[test]
-fn a_title_and_a_name_stand_for_each_other() {
-    assert_eq!(PageName::from_title("Getting started"), "Getting-started");
-    assert_eq!(PageName::from_title("  What's  new?  "), "What's-new");
-    assert_eq!(PageName::from_title("a/b\\c:d"), "abcd");
-    assert_eq!(PageName::from_title("..."), "");
+fn a_name_reads_as_a_title() {
     assert_eq!(PageName::title("guides/Getting-started"), "Getting started");
 }
 

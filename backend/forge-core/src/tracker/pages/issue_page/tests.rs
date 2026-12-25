@@ -3,23 +3,16 @@ use crate::tracker::sample::Sample;
 use alloc::vec;
 
 fn page(reader: Option<&str>) -> IssuePage<'_> {
-    IssuePage {
-        project: json!({ "key": "LOS" }),
-        comments: vec![Sample::comment(1, "Hm.")],
-        activity: Vec::new(),
-        relations: Vec::new(),
-        links: Vec::new(),
-        children: vec![Sample::ticket(5)],
-        parent: None,
-        subscribers: vec!["Eva".into()],
-        reader,
-        permission: Permission::Write,
-    }
+    IssuePage::new(json!({ "key": "LOS" }), Permission::Write)
+        .with_comments(vec![Sample::comment(1, "Hm.")])
+        .with_children(vec![Sample::ticket(5)])
+        .with_subscribers(vec!["Eva".into()])
+        .with_reader(reader)
 }
 
 #[test]
 fn the_reader_sees_whether_they_follow_it() {
-    let issues = Issues { base: "/repos" };
+    let issues = Issues::new("/repos");
     let shown = |reader| page(reader).show(issues, &Sample::ticket(4));
     assert_eq!(shown(Some("eva"))["subscribed"], true);
     assert_eq!(shown(Some("matus"))["subscribed"], false);
@@ -30,7 +23,7 @@ fn the_reader_sees_whether_they_follow_it() {
 
 #[test]
 fn a_parent_is_named_only_when_there_is_one() {
-    let issues = Issues { base: "/repos" };
+    let issues = Issues::new("/repos");
     let mut ticket = Sample::ticket(4);
     let mut page = page(None);
     assert_eq!(page.show(issues, &ticket).get("parent"), None);

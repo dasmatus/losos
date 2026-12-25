@@ -1,5 +1,5 @@
 use super::*;
-use crate::repos::Sample;
+use crate::repos::sample::Sample;
 
 struct Shelf;
 

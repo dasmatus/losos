@@ -9,22 +9,87 @@ use serde_json::{json, Value};
 
 /// What the page shows beside the issue itself.
 pub struct IssuePage<'a> {
-    pub project: Value,
-    pub comments: Vec<Comment>,
-    pub activity: Vec<Activity>,
+    project: Value,
+    comments: Vec<Comment>,
+    activity: Vec<Activity>,
     /// Those the reader may see, as [`Issues::relation`] gives them.
-    pub relations: Vec<Value>,
-    pub links: Vec<Link>,
-    pub children: Vec<Ticket>,
-    pub parent: Option<Ticket>,
+    relations: Vec<Value>,
+    links: Vec<Link>,
+    children: Vec<Ticket>,
+    parent: Option<Ticket>,
     /// The logins of those who follow it.
-    pub subscribers: Vec<String>,
+    subscribers: Vec<String>,
     /// The reader's login.
-    pub reader: Option<&'a str>,
-    pub permission: Permission,
+    reader: Option<&'a str>,
+    permission: Permission,
 }
 
-impl IssuePage<'_> {
+impl<'a> IssuePage<'a> {
+    /// An issue of `project` nothing hangs on.
+    #[must_use]
+    pub fn new(project: Value, permission: Permission) -> IssuePage<'a> {
+        IssuePage {
+            project,
+            comments: Vec::new(),
+            activity: Vec::new(),
+            relations: Vec::new(),
+            links: Vec::new(),
+            children: Vec::new(),
+            parent: None,
+            subscribers: Vec::new(),
+            reader: None,
+            permission,
+        }
+    }
+
+    #[must_use]
+    pub fn with_comments(mut self, comments: Vec<Comment>) -> Self {
+        self.comments = comments;
+        self
+    }
+
+    #[must_use]
+    pub fn with_activity(mut self, activity: Vec<Activity>) -> Self {
+        self.activity = activity;
+        self
+    }
+
+    #[must_use]
+    pub fn with_relations(mut self, relations: Vec<Value>) -> Self {
+        self.relations = relations;
+        self
+    }
+
+    #[must_use]
+    pub fn with_links(mut self, links: Vec<Link>) -> Self {
+        self.links = links;
+        self
+    }
+
+    #[must_use]
+    pub fn with_children(mut self, children: Vec<Ticket>) -> Self {
+        self.children = children;
+        self
+    }
+
+    #[must_use]
+    pub fn with_parent(mut self, parent: Option<Ticket>) -> Self {
+        self.parent = parent;
+        self
+    }
+
+    #[must_use]
+    pub fn with_subscribers(mut self, subscribers: Vec<String>) -> Self {
+        self.subscribers = subscribers;
+        self
+    }
+
+    #[must_use]
+    pub fn with_reader(mut self, reader: Option<&'a str>) -> Self {
+        self.reader = reader;
+        self
+    }
+
     #[must_use]
     pub fn show(&self, issues: Issues<'_>, ticket: &Ticket) -> Value {
         let mut answer = issues.issue(ticket);

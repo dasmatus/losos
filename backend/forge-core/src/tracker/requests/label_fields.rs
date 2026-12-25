@@ -8,12 +8,22 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct LabelFields {
-    pub name: Option<String>,
-    pub color: Option<String>,
-    pub description: Option<String>,
+    name: Option<String>,
+    color: Option<String>,
+    description: Option<String>,
 }
 
 impl LabelFields {
+    #[must_use]
+    pub fn color(&self) -> Option<&str> {
+        self.color.as_deref()
+    }
+
+    #[must_use]
+    pub fn description(&self) -> Option<&str> {
+        self.description.as_deref()
+    }
+
     /// The name of a new label, trimmed.
     ///
     /// # Errors

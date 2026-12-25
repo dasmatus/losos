@@ -6,10 +6,15 @@ use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct CommentText {
-    pub body: String,
+    body: String,
 }
 
 impl CommentText {
+    #[must_use]
+    pub fn body(&self) -> &str {
+        &self.body
+    }
+
     fn is_blank(&self) -> bool {
         self.body.trim().is_empty()
     }

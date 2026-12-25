@@ -1,5 +1,5 @@
 use super::*;
-use crate::accounts::Sample;
+use crate::accounts::sample::Sample;
 
 #[test]
 fn a_new_repository_is_read_by_whom_the_box_says_unless_asked() {

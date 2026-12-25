@@ -11,11 +11,11 @@ use serde_json::Value;
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ViewFields {
-    pub name: Option<String>,
-    pub query: Option<Filter>,
-    pub layout: Option<String>,
-    pub group_by: Option<String>,
-    pub shared: Option<bool>,
+    name: Option<String>,
+    query: Option<Filter>,
+    layout: Option<String>,
+    group_by: Option<String>,
+    shared: Option<bool>,
 }
 
 impl ViewFields {

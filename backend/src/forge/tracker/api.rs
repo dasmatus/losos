@@ -169,13 +169,13 @@ fn project_json(state: &State, p: &Project, permission: Permission) -> Result<Va
     for id in state.store.project_repo_ids(p.id)? {
         repos.extend(state.store.repo_by_id(id)?);
     }
-    let page = ProjectPage {
+    let page = ProjectPage::new(
         repos,
         permission,
-        states: state.store.workflow(p.id)?,
-        labels: state.store.project_labels(p.id)?,
-        cycles: state.store.cycles(p.id)?,
-    };
+        state.store.workflow(p.id)?,
+        state.store.project_labels(p.id)?,
+        state.store.cycles(p.id)?,
+    );
     Ok(page.show(p))
 }
 
@@ -238,7 +238,7 @@ fn filtered(state: &State, c: &Caller, filter: &Filter) -> Result<Vec<Value>, Fa
     };
     let list = filter.pick(state.store.tickets_of(&ids)?, &keys, &cx);
     let base = base(state);
-    Ok(Issues { base: &base }.list(&list))
+    Ok(Issues::new(&base).list(&list))
 }
 
 // ── One issue ───────────────────────────────────────────────────────────────
@@ -251,7 +251,7 @@ async fn get(req: HttpRequest, path: web::Path<String>, state: web::Data<State>)
 
 fn full(state: &State, c: &Caller, t: &Ticket, p: &Project, permission: Permission) -> Answer {
     let base = base(state);
-    let issues = Issues { base: &base };
+    let issues = Issues::new(&base);
     let project = project_json(state, p, permission)?;
     let comments = state.store.ticket_comments(t.id)?;
     let activity = state.store.ticket_activity(t.id)?;
@@ -266,21 +266,19 @@ fn full(state: &State, c: &Caller, t: &Ticket, p: &Project, permission: Permissi
             }
         }
     }
-    let page = IssuePage {
-        project,
-        comments,
-        activity,
-        relations,
-        links: state.store.links(t.id)?,
-        children: state.store.children(t.id)?,
-        parent: match t.parent_id {
-            Some(parent) => state.store.ticket_by_id(parent)?,
-            None => None,
-        },
-        subscribers: state.store.subscribers(t.id)?,
-        reader: me(c).map(|u| u.login.as_str()),
-        permission,
+    let parent = match t.parent_id {
+        Some(parent) => state.store.ticket_by_id(parent)?,
+        None => None,
     };
+    let page = IssuePage::new(project, permission)
+        .with_comments(comments)
+        .with_activity(activity)
+        .with_relations(relations)
+        .with_links(state.store.links(t.id)?)
+        .with_children(state.store.children(t.id)?)
+        .with_parent(parent)
+        .with_subscribers(state.store.subscribers(t.id)?)
+        .with_reader(me(c).map(|u| u.login.as_str()));
     Ok(HttpResponse::Ok().json(page.show(issues, t)))
 }
 
@@ -353,7 +351,7 @@ fn apply(state: &State, c: &Caller, t: &Ticket, p: &Project, f: &IssueFields) ->
             }
         }
     }
-    if let Some(to) = f.project.as_deref() {
+    if let Some(to) = f.project() {
         if !to.eq_ignore_ascii_case(&p.key) {
             let (target, _) = find_project(state, c, to, Permission::Write)?;
             state.store.move_ticket(t.id, target.id, &actor(c))?;
@@ -397,11 +395,11 @@ async fn bulk(req: HttpRequest, body: web::Json<BulkChange>, state: web::Data<St
     let c = caller(&req, &state, true)?;
     body.check()?;
     let mut changed = Vec::new();
-    for key in &body.keys {
+    for key in body.keys() {
         let (t, p, _) = find_ticket(&state, &c, key, Permission::Write)?;
         // A state or label is named by category or name, which every
         // project has its own of.
-        apply(&state, &c, &t, &p, &body.change)?;
+        apply(&state, &c, &t, &p, body.change())?;
         changed.push(key.clone());
     }
     Ok(HttpResponse::Ok().json(json!({ "changed": changed })))
@@ -425,7 +423,7 @@ async fn comment(
     // Anyone who may read an issue may say something on it.
     body.check_new()?;
     let who = actor(&c);
-    let comment = state.store.comment_ticket(t.id, &body.body, &who)?;
+    let comment = state.store.comment_ticket(t.id, body.body(), &who)?;
     super::announce(&state.store, &t, "commented", &who.name);
     Ok(HttpResponse::Created().json(comment))
 }
@@ -457,7 +455,7 @@ async fn edit_comment(
     let c = caller(&req, &state, true)?;
     own_comment(&state, &c, *path)?;
     body.check_edit()?;
-    state.store.edit_ticket_comment(*path, &body.body)?;
+    state.store.edit_ticket_comment(*path, body.body())?;
     Ok(HttpResponse::NoContent().finish())
 }
 
@@ -477,9 +475,11 @@ async fn relate(
     let c = caller(&req, &state, true)?;
     let (t, _, _) = find_ticket(&state, &c, &path, Permission::Write)?;
     let (other, _, _) =
-        find_ticket(&state, &c, &body.other, Permission::Read).map_err(|_| body.no_other())?;
+        find_ticket(&state, &c, body.other(), Permission::Read).map_err(|_| body.no_other())?;
     body.check(t.id, other.id)?;
-    state.store.relate(t.id, &body.kind, other.id, &actor(&c))?;
+    state
+        .store
+        .relate(t.id, body.kind(), other.id, &actor(&c))?;
     Ok(HttpResponse::NoContent().finish())
 }
 
@@ -602,16 +602,17 @@ async fn ai(
     };
     let comments = state.store.ticket_comments(t.id)?;
     let prompt = body.prompt(&t, &comments)?;
-    let reply = web::block(move || config.answer(prompt.system, &prompt.user, prompt.max_tokens))
-        .await
-        .map_err(|e| Fail::from(anyhow::anyhow!("{e}")))?
-        .map_err(|e| {
-            tracing::warn!(error = ?e, "the box's AI did not answer");
-            Fail::new(
-                actix_web::http::StatusCode::SERVICE_UNAVAILABLE,
-                "The box's AI did not answer. It may still be starting; try again in a minute.",
-            )
-        })?;
+    let reply =
+        web::block(move || config.answer(prompt.system(), prompt.user(), prompt.max_tokens()))
+            .await
+            .map_err(|e| Fail::from(anyhow::anyhow!("{e}")))?
+            .map_err(|e| {
+                tracing::warn!(error = ?e, "the box's AI did not answer");
+                Fail::new(
+                    actix_web::http::StatusCode::SERVICE_UNAVAILABLE,
+                    "The box's AI did not answer. It may still be starting; try again in a minute.",
+                )
+            })?;
     Ok(HttpResponse::Ok().json(body.answer(&reply)))
 }
 
@@ -672,9 +673,9 @@ async fn create_project(
     let p = state.store.create_project(
         &key,
         name,
-        body.description.as_deref().unwrap_or(""),
-        body.color.as_deref().unwrap_or(""),
-        body.visibility.as_deref().unwrap_or("private"),
+        body.description().unwrap_or(""),
+        body.color().unwrap_or(""),
+        body.visibility().unwrap_or("private"),
         me(&c).map(|u| u.id),
     )?;
     if let Some(repo) = repo {
@@ -693,7 +694,7 @@ async fn edit_project(
     let c = caller(&req, &state, true)?;
     let (p, _) = find_project(&state, &c, &path, Permission::Admin)?;
     body.check_edit()?;
-    let lead = match &body.lead {
+    let lead = match body.lead() {
         Patch::Keep => Patch::Keep,
         Patch::Clear => Patch::Clear,
         Patch::Set(l) => Patch::Set(
@@ -789,7 +790,7 @@ async fn add_state(
     let (name, category) = body.new_state()?;
     let id = state
         .store
-        .add_state(p.id, &name, category, body.color.as_deref().unwrap_or(""))?;
+        .add_state(p.id, &name, category, body.color().unwrap_or(""))?;
     Ok(HttpResponse::Created().json(json!({ "id": id })))
 }
 
@@ -822,7 +823,7 @@ async fn edit_state(
     let name = body.changed_name()?;
     state
         .store
-        .update_state(*path, name.as_deref(), body.color.as_deref(), body.position)?;
+        .update_state(*path, name.as_deref(), body.color(), body.position())?;
     Ok(HttpResponse::NoContent().finish())
 }
 
@@ -851,11 +852,11 @@ async fn add_label(
     let name = body.new_name()?;
     let id = state
         .store
-        .ensure_label(p.id, &name, body.color.as_deref().unwrap_or(""))?;
+        .ensure_label(p.id, &name, body.color().unwrap_or(""))?;
     if body.says_more() {
         state
             .store
-            .update_label(id, None, body.color.as_deref(), body.description.as_deref())?;
+            .update_label(id, None, body.color(), body.description())?;
     }
     Ok(HttpResponse::Created().json(json!({ "id": id })))
 }
@@ -888,12 +889,9 @@ async fn edit_label(
     let c = caller(&req, &state, true)?;
     label_project(&state, &c, *path)?;
     let name = body.changed_name()?;
-    state.store.update_label(
-        *path,
-        name.as_deref(),
-        body.color.as_deref(),
-        body.description.as_deref(),
-    )?;
+    state
+        .store
+        .update_label(*path, name.as_deref(), body.color(), body.description())?;
     Ok(HttpResponse::NoContent().finish())
 }
 
@@ -913,12 +911,9 @@ async fn add_cycle(
     let c = caller(&req, &state, true)?;
     let (p, _) = find_project(&state, &c, &path, Permission::Write)?;
     let (starts, ends) = body.new_days()?;
-    let cycle = state.store.add_cycle(
-        p.id,
-        body.name.as_deref().unwrap_or("").trim(),
-        starts,
-        ends,
-    )?;
+    let cycle = state
+        .store
+        .add_cycle(p.id, body.name().unwrap_or("").trim(), starts, ends)?;
     Ok(HttpResponse::Created().json(cycle))
 }
 
@@ -945,12 +940,9 @@ async fn edit_cycle(
     let c = caller(&req, &state, true)?;
     let cy = cycle_project(&state, &c, *path)?;
     body.check_edit(&cy)?;
-    state.store.update_cycle(
-        *path,
-        body.name.as_deref(),
-        body.starts.as_deref(),
-        body.ends.as_deref(),
-    )?;
+    state
+        .store
+        .update_cycle(*path, body.name(), body.starts(), body.ends())?;
     Ok(HttpResponse::NoContent().finish())
 }
 
@@ -1050,7 +1042,7 @@ async fn inbox(req: HttpRequest, state: web::Data<State>) -> Answer {
         if state.store.project_permission(&c, &p)? < Permission::Read {
             continue;
         }
-        items.push(Issues { base: &base }.inbox(&item, &t));
+        items.push(Issues::new(&base).inbox(&item, &t));
     }
     Ok(HttpResponse::Ok().json(json!({ "items": items, "unread": state.store.unread(u.id)? })))
 }

@@ -22,17 +22,17 @@ impl ChangeOf<'_> {
         Self::words(asked, &mut change)?;
         self.workflow(asked, &mut change)?;
         self.people(asked, &mut change, own)?;
-        change.sort = asked.sort.filter(|s| s.is_finite());
+        change.sort = asked.sort().filter(|s| s.is_finite());
         self.labels(asked, &mut change)?;
         Ok(change)
     }
 
     /// The title and the description.
     fn words(asked: &IssueFields, change: &mut Change) -> Result<(), Fail> {
-        if let Some(title) = &asked.title {
+        if let Some(title) = asked.title() {
             change.title = Some(Asked::title(title).map_err(Fail::bad)?);
         }
-        if let Some(body) = &asked.body {
+        if let Some(body) = asked.body() {
             change.body = Some(Asked::body(body).map_err(Fail::bad)?);
         }
         Ok(())
@@ -42,12 +42,12 @@ impl ChangeOf<'_> {
     fn workflow(&self, asked: &IssueFields, change: &mut Change) -> Result<(), Fail> {
         let flow = self.state.store.workflow(self.project.id)?;
         change.state_id =
-            Asked::state(&flow, asked.state, asked.category.as_deref()).map_err(Fail::bad)?;
-        if let Some(p) = asked.priority {
+            Asked::state(&flow, asked.state(), asked.category()).map_err(Fail::bad)?;
+        if let Some(p) = asked.priority() {
             change.priority = Some(Asked::priority(p).map_err(Fail::bad)?);
         }
-        if !asked.estimate.is_kept() {
-            let points = asked.estimate.value().copied();
+        if !asked.estimate().is_kept() {
+            let points = asked.estimate().value().copied();
             change.estimate = Some(Asked::estimate(points).map_err(Fail::bad)?);
         }
         Ok(())
@@ -60,8 +60,8 @@ impl ChangeOf<'_> {
         change: &mut Change,
         own: Option<i64>,
     ) -> Result<(), Fail> {
-        if !asked.assignee.is_kept() {
-            change.assignee_id = Some(match asked.assignee.value().map(String::as_str) {
+        if !asked.assignee().is_kept() {
+            change.assignee_id = Some(match asked.assignee().value().map(String::as_str) {
                 None | Some("") => None,
                 Some("me") => Some(
                     me(self.caller)
@@ -81,8 +81,8 @@ impl ChangeOf<'_> {
                 }
             });
         }
-        if !asked.cycle.is_kept() {
-            let cy = asked.cycle.value().copied();
+        if !asked.cycle().is_kept() {
+            let cy = asked.cycle().value().copied();
             if let Some(id) = cy {
                 let ok = self
                     .state
@@ -95,8 +95,8 @@ impl ChangeOf<'_> {
             }
             change.cycle_id = Some(cy);
         }
-        if !asked.parent.is_kept() {
-            change.parent_id = Some(match asked.parent.value().map(String::as_str) {
+        if !asked.parent().is_kept() {
+            change.parent_id = Some(match asked.parent().value().map(String::as_str) {
                 None | Some("") => None,
                 Some(key) => {
                     let (pt, _, _) = find_ticket(self.state, self.caller, key, Permission::Read)
@@ -110,8 +110,8 @@ impl ChangeOf<'_> {
                 }
             });
         }
-        if !asked.due.is_kept() {
-            let day = asked.due.value().map(String::as_str);
+        if !asked.due().is_kept() {
+            let day = asked.due().value().map(String::as_str);
             change.due = Some(Asked::due(day).map_err(Fail::bad)?);
         }
         Ok(())
@@ -127,12 +127,12 @@ impl ChangeOf<'_> {
             }
             Ok(out)
         };
-        if let Some(ls) = &asked.labels {
+        if let Some(ls) = asked.labels() {
             change.labels = Some(label_ids(ls)?);
         }
-        change.add_labels = label_ids(&asked.add_labels)?;
+        change.add_labels = label_ids(asked.add_labels())?;
         let known = self.state.store.project_labels(self.project.id)?;
-        change.remove_labels = Asked::removed(&known, &asked.remove_labels);
+        change.remove_labels = Asked::removed(&known, asked.remove_labels());
         Ok(())
     }
 }

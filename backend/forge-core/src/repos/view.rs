@@ -8,13 +8,18 @@ use serde_json::{json, Value};
 /// Where the caller reached the box.
 #[derive(Debug, Clone, Copy)]
 pub struct Origin<'a> {
-    pub scheme: &'a str,
-    pub host: &'a str,
+    scheme: &'a str,
+    host: &'a str,
     /// Where the pages start (`/repos`), with no slash at the end.
-    pub base: &'a str,
+    base: &'a str,
 }
 
-impl Origin<'_> {
+impl<'a> Origin<'a> {
+    #[must_use]
+    pub fn new(scheme: &'a str, host: &'a str, base: &'a str) -> Origin<'a> {
+        Origin { scheme, host, base }
+    }
+
     /// The address a clone of `repo` uses.
     #[must_use]
     pub fn clone_url(&self, repo: &Repo) -> String {
@@ -28,20 +33,49 @@ impl Origin<'_> {
 /// A repository with what its record does not say.
 #[derive(Debug, Clone)]
 pub struct RepoView<'a> {
-    pub repo: &'a Repo,
+    repo: &'a Repo,
     /// What the caller may do there.
-    pub permission: Permission,
+    permission: Permission,
     /// It has no branch and no tag.
-    pub empty: bool,
-    pub ai_review: bool,
+    empty: bool,
+    ai_review: bool,
     /// The server its chat room is joined over.
-    pub chat_via: Option<String>,
-    /// Where the pages start, as in [`Origin::base`].
-    pub base: &'a str,
-    pub clone_url: String,
+    chat_via: Option<String>,
+    origin: Origin<'a>,
 }
 
-impl RepoView<'_> {
+impl<'a> RepoView<'a> {
+    /// A repository with something in it, no AI review and no chat room.
+    #[must_use]
+    pub fn new(repo: &'a Repo, permission: Permission, origin: Origin<'a>) -> RepoView<'a> {
+        RepoView {
+            repo,
+            permission,
+            empty: false,
+            ai_review: false,
+            chat_via: None,
+            origin,
+        }
+    }
+
+    #[must_use]
+    pub fn with_empty(mut self, empty: bool) -> Self {
+        self.empty = empty;
+        self
+    }
+
+    #[must_use]
+    pub fn with_ai_review(mut self, ai_review: bool) -> Self {
+        self.ai_review = ai_review;
+        self
+    }
+
+    #[must_use]
+    pub fn with_chat_via(mut self, chat_via: Option<String>) -> Self {
+        self.chat_via = chat_via;
+        self
+    }
+
     #[must_use]
     pub fn json(&self) -> Value {
         let repo = self.repo;
@@ -60,8 +94,8 @@ impl RepoView<'_> {
             "empty": self.empty,
             "fork": repo.fork_of.is_some(),
             "parent_id": repo.fork_of,
-            "html_url": format!("{}/{}/{}", self.base, repo.owner, repo.name),
-            "clone_url": self.clone_url,
+            "html_url": format!("{}/{}/{}", self.origin.base, repo.owner, repo.name),
+            "clone_url": self.origin.clone_url(repo),
             "created": repo.created,
             "updated": repo.updated,
             "permission": self.permission,

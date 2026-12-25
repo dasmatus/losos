@@ -9,12 +9,27 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct CycleFields {
-    pub name: Option<String>,
-    pub starts: Option<String>,
-    pub ends: Option<String>,
+    name: Option<String>,
+    starts: Option<String>,
+    ends: Option<String>,
 }
 
 impl CycleFields {
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    #[must_use]
+    pub fn starts(&self) -> Option<&str> {
+        self.starts.as_deref()
+    }
+
+    #[must_use]
+    pub fn ends(&self) -> Option<&str> {
+        self.ends.as_deref()
+    }
+
     /// The first and the last day of a new cycle.
     ///
     /// # Errors

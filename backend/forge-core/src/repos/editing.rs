@@ -12,14 +12,14 @@ use serde::Deserialize;
 /// What the call sends; what is left out stays as it is.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct EditRepo {
-    pub name: Option<String>,
-    pub description: Option<String>,
-    pub private: Option<bool>,
-    pub visibility: Option<String>,
-    pub default_branch: Option<String>,
+    name: Option<String>,
+    description: Option<String>,
+    private: Option<bool>,
+    visibility: Option<String>,
+    default_branch: Option<String>,
     /// The repository's chat room (`!id:server`), or `""` for none. lososd
     /// sets it once it has made the room (`backend/src/chat.rs`).
-    pub chat_room: Option<String>,
+    chat_room: Option<String>,
 }
 
 impl EditRepo {

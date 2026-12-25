@@ -28,24 +28,6 @@ impl PageName {
         }
     }
 
-    /// The name a page gets from its title: spaces to dashes, and nothing a
-    /// file name or an address would trip on.
-    #[cfg(test)]
-    fn from_title(title: &str) -> String {
-        let mut out = String::new();
-        for c in title.trim().chars() {
-            if c.is_whitespace() {
-                if !out.ends_with('-') {
-                    out.push('-');
-                }
-            } else if !c.is_control() && !"/\\:*?\"<>|#%".contains(c) {
-                out.push(c);
-            }
-        }
-        let out: String = out.chars().take(120).collect();
-        out.trim_matches(|c| c == '-' || c == '.').to_string()
-    }
-
     /// "Getting started" from `guides/Getting-started`.
     #[must_use]
     pub fn title(name: &str) -> String {

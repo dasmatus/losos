@@ -10,7 +10,7 @@ use serde::Deserialize;
 /// What the call sends: how much they may do, `write` when left out.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct CollaboratorAsk {
-    pub permission: Option<String>,
+    permission: Option<String>,
 }
 
 impl CollaboratorAsk {

@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct MemberRole {
-    pub role: String,
+    role: String,
 }
 
 impl MemberRole {

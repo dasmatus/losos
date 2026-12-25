@@ -7,6 +7,8 @@ mod overview;
 mod page_view;
 mod pages;
 mod picture;
+#[cfg(test)]
+mod sample;
 mod save;
 mod search;
 mod site;

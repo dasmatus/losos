@@ -1,4 +1,5 @@
 use super::*;
+use crate::wiki::sample::Sample;
 use alloc::vec;
 
 #[test]
@@ -20,8 +21,8 @@ fn a_reader_may_not_write() {
 
 #[test]
 fn the_directory_counts_the_pages_it_lists() {
-    let repo = Site::sample();
-    let site = Site(&repo);
+    let repo = Sample::repo();
+    let site = Site::of(&repo);
     assert_eq!(site.order(), ("eva".into(), "garden".into()));
     let page = |path: &str| (path.to_string(), "aa".to_string(), 5);
     let pages = Pages::among(vec![page("_Sidebar.md"), page("Home.md")]);

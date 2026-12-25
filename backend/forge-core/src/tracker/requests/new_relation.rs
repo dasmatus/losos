@@ -7,12 +7,22 @@ use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct NewRelation {
-    pub kind: String,
+    kind: String,
     /// The other issue's key.
-    pub other: String,
+    other: String,
 }
 
 impl NewRelation {
+    #[must_use]
+    pub fn kind(&self) -> &str {
+        &self.kind
+    }
+
+    #[must_use]
+    pub fn other(&self) -> &str {
+        &self.other
+    }
+
     /// The other issue is not there, or not for this person to see.
     #[must_use]
     pub fn no_other(&self) -> Refusal {
