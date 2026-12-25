@@ -8,49 +8,34 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::process::ExitCode;
 
+use losos_hivemind_server_core::question::Question;
+
 /// One question for the running service.
-pub struct Ask {
-    words: Vec<String>,
-}
+pub struct Ask(Question);
 
 impl Ask {
     /// The words after `ask`, or `None` when the program was not asked.
     #[must_use]
     pub fn from_args(args: &[String]) -> Option<Self> {
-        match args {
-            [_, first, words @ ..] if first == "ask" => Some(Self {
-                words: words.to_vec(),
-            }),
-            _ => None,
-        }
+        Question::from_args(args).map(Self)
     }
 
     /// The same question, its words read from `input` when it is a lone `-`.
     /// Input that ends early or runs too long is no question.
     #[must_use]
     pub fn or_from(self, input: impl BufRead) -> Self {
-        if self.words != ["-"] {
+        if !self.0.is_on_input() {
             return self;
         }
-        let longest = 64 * 1024;
         let mut line = String::new();
-        let read = input.take(longest).read_line(&mut line);
-        let words = match (read, line.strip_suffix('\n')) {
-            (Ok(_), Some(words)) if !words.is_empty() => words.split('\t').map(Into::into),
-            _ => return Self { words: Vec::new() },
-        };
-        Self {
-            words: words.collect(),
-        }
+        let read = input.take(Question::longest()).read_line(&mut line);
+        Self(Question::from_line(read.ok().map(|_| line.as_str())))
     }
 
-    /// The control line: the words joined by tabs. A word holding a tab or
-    /// a line break would split into two, so it is refused.
+    /// The control line, or `None` when a word cannot be sent.
     #[must_use]
     pub fn line(&self) -> Option<String> {
-        let clean = |w: &String| !w.contains(['\t', '\n', '\r']);
-        (!self.words.is_empty() && self.words.iter().all(clean))
-            .then(|| format!("{}\n", self.words.join("\t")))
+        self.0.line()
     }
 
     /// Send the line to `control`, print the answer, and exit 0 only on `ok`.
@@ -63,7 +48,7 @@ impl Ask {
         match Self::exchange(control, &line) {
             Ok(answer) => {
                 print!("{answer}");
-                if answer == "ok\n" || answer.starts_with("ok\t") {
+                if Question::is_ok(&answer) {
                     ExitCode::SUCCESS
                 } else {
                     ExitCode::FAILURE

@@ -13,6 +13,8 @@ use crate::common::Mesh;
 struct Client {
     wire: UnixStream,
     cookie: u64,
+    /// Whether a write has to be on disk before it is answered.
+    forced: bool,
 }
 
 impl Client {
@@ -52,7 +54,10 @@ impl Client {
     async fn ask(&mut self, work: u16, offset: u64, len: u32, data: &[u8]) -> (u32, Vec<u8>) {
         self.cookie += 1;
         self.wire.write_u32(0x2560_9513).await.expect("magic");
-        self.wire.write_u16(0).await.expect("flags");
+        self.wire
+            .write_u16(u16::from(self.forced))
+            .await
+            .expect("flags");
         self.wire.write_u16(work).await.expect("work");
         self.wire.write_u64(self.cookie).await.expect("cookie");
         self.wire.write_u64(offset).await.expect("offset");
@@ -75,7 +80,11 @@ async fn the_kernel_reads_back_what_it_wrote() {
     let (ours, wire) = UnixStream::pair().expect("pair");
     let disk = Disk::new(writer.clone(), 16 * 4096);
     let serving = tokio::spawn(disk.serve(ours));
-    let mut client = Client { wire, cookie: 0 };
+    let mut client = Client {
+        wire,
+        cookie: 0,
+        forced: false,
+    };
     assert_eq!(client.greet().await, 16 * 4096);
 
     let mut data = Mesh::block(3);
@@ -96,4 +105,27 @@ async fn the_kernel_reads_back_what_it_wrote() {
     assert_eq!(next.read(&[1]).await.expect("read"), [Mesh::block(3)]);
     drop(client);
     assert!(serving.await.expect("no panic").is_err(), "it hung up");
+}
+
+#[tokio::test]
+async fn a_forced_write_is_on_a_majority_once_it_is_answered() {
+    let mesh = Mesh::new(3);
+    let writer = Arc::new(mesh.open("box0").await.expect("open"));
+    let (ours, wire) = UnixStream::pair().expect("pair");
+    let serving = tokio::spawn(Disk::new(writer, 16 * 4096).serve(ours));
+    let mut client = Client {
+        wire,
+        cookie: 0,
+        forced: true,
+    };
+    client.greet().await;
+    let data = Mesh::block(6);
+    assert_eq!(client.ask(1, 4096, 4096, &data).await.0, 0, "write");
+
+    // Nobody flushed, and the writer's box loses power.
+    mesh.cut("box0", true);
+    serving.abort();
+    Mesh::lease_ends();
+    let next = mesh.open("box1").await.expect("open elsewhere");
+    assert_eq!(next.read(&[1]).await.expect("read"), [data]);
 }

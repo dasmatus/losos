@@ -8,7 +8,7 @@
 //! when told to.
 
 use crate::cloud::auth::{Refusal, Who, EMAIL_HEADER, NAME_HEADER, USER_HEADER};
-use crate::cloud::{api, dav, nc, Cloud};
+use crate::cloud::{api, dav, graph, nc, Cloud};
 use actix_web::http::{header, StatusCode};
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
 use std::os::unix::fs::PermissionsExt;
@@ -48,6 +48,10 @@ pub(crate) fn cross_site(req: &HttpRequest) -> bool {
         "GET" | "HEAD" | "OPTIONS" | "PROPFIND" | "REPORT" | "SEARCH"
     );
     if safe {
+        return false;
+    }
+    // The browser's own word, which holds where nginx drops a forwarded port.
+    if header_value(req, "sec-fetch-site") == Some("same-origin") {
         return false;
     }
     let Some(origin) = header_value(req, "origin") else {
@@ -120,7 +124,9 @@ async fn handle(req: HttpRequest, body: web::Payload, state: web::Data<State>) -
 
 mod client;
 mod routing;
+mod served;
 use routing::Routing;
+pub use served::Served;
 
 /// The person behind a request, for routes outside [`handle`]
 /// (`extensions::scopes`): the same check, and the same 401 for nobody.
@@ -143,20 +149,18 @@ impl actix_web::FromRequest for Who {
     }
 }
 
-/// The routes, for the real server and for tests.
+/// What answers a request from outside, for the real server and for tests:
+/// the GraphQL endpoints and every route [`graph::Door`] lets in.
 pub fn configure(
     cloud: Arc<Cloud>,
     trust_header: bool,
 ) -> impl Fn(&mut web::ServiceConfig) + Clone + Send + 'static {
-    let shared = web::Data::new(cloud.clone());
-    let state = web::Data::new(State {
-        cloud,
-        trust_header,
-    });
+    let inside = Served::inside(cloud, trust_header);
+    let (own, sites) = (graph::Api::Cloud.door(), graph::Api::Sites.door());
     move |cfg: &mut web::ServiceConfig| {
-        cfg.app_data(state.clone()).app_data(shared.clone());
-        crate::cloud::extensions::scopes(cfg, &state.cloud);
-        cfg.default_service(web::to(handle));
+        graph::Endpoint::mount(cfg, own.clone(), Served::person, inside.clone());
+        graph::Endpoint::mount(cfg, sites.clone(), Served::reader, inside.clone());
+        inside(cfg);
     }
 }
 

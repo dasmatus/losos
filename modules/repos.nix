@@ -17,8 +17,9 @@
 #                              lososd as root).
 #
 # Repositories are bare, at /var/lib/losos-repos/repositories/<owner>/<name>.git,
-# and the accounts, tokens and repository records are one SQLite file beside
-# them. The server takes in every repository it finds without a record.
+# and the accounts, tokens and repository records are one file beside them,
+# git.db, which only the server writes (Turso's engine). The server takes
+# in every repository it finds without a record.
 # Issues are the tracker's (backend/src/forge/tracker/): every repository
 # issue becomes one on start, and LosOS Cloud's boards are taken in once
 # (modules/repos-boards.nix).
@@ -125,11 +126,14 @@ in
     systemd.services.losos-repos-boards-import = {
       description = "Carry LosOS Cloud's boards into LosOS Repos's issues";
       wantedBy = [ "multi-user.target" ];
-      # An update stops the older LosOS Cloud first; the new one waits its
-      # turn for the file, as the copy does.
-      after = [ "losos-cloud.service" ];
+      # The records may still be in the old folder. An update stops the older
+      # LosOS Cloud first; the new one waits its turn for the file, as the
+      # copy does.
+      after = [
+        "losos-repos-migrate.service"
+        "losos-cloud.service"
+      ];
       before = [ "losos-repos.service" ];
-      # A board linked to a repository needs the repository's record.
       unitConfig.ConditionPathExists = "/var/lib/losos-cloud/cloud.db";
       serviceConfig = {
         Type = "oneshot";

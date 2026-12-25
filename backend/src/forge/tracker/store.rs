@@ -6,12 +6,12 @@ use super::Category;
 use crate::forge::auth::{Caller, Who};
 use crate::forge::db::{Permission, Store};
 use crate::forge::now;
+use losos_db::{params, Connection, OptionalExtension, Transaction};
 use losos_forge_core::tracker::refs::People;
 use losos_forge_core::tracker::{
     Audience, Day, Detail, Keys, LabelColor, LabelSteps, Priority, ProjectAccess, Refused, Stamps,
     StartState,
 };
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -29,7 +29,7 @@ pub use losos_forge_core::tracker::records::{
 const PROJECT_COLS: &str = "p.id, p.key, p.name, p.description, p.color, \
      (SELECT login FROM users WHERE id = p.lead_id), p.visibility, p.archived, p.created, p.updated";
 
-fn project_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Project> {
+fn project_row(r: &losos_db::Row<'_>) -> losos_db::Result<Project> {
     Ok(Project {
         id: r.get(0)?,
         key: r.get(1)?,
@@ -46,7 +46,7 @@ fn project_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Project> {
 
 const STATE_COLS: &str = "s.id, s.project_id, s.name, s.category, s.color, s.position";
 
-fn state_row(r: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<WorkflowState> {
+fn state_row(r: &losos_db::Row<'_>, at: usize) -> losos_db::Result<WorkflowState> {
     let cat: String = r.get(at + 3)?;
     Ok(WorkflowState {
         id: r.get(at)?,
@@ -77,7 +77,7 @@ const TICKET_FROM: &str = "tickets t JOIN projects p ON p.id = t.project_id \
      LEFT JOIN repos r ON r.id = i.repo_id \
      LEFT JOIN users ru ON ru.id = r.owner_id";
 
-fn ticket_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Ticket> {
+fn ticket_row(r: &losos_db::Row<'_>) -> losos_db::Result<Ticket> {
     let key: String = r.get(2)?;
     let number: i64 = r.get(3)?;
     let owner: Option<String> = r.get(16)?;
@@ -168,7 +168,7 @@ fn record(
     kind: &str,
     detail: &Value,
     at: &str,
-) -> rusqlite::Result<()> {
+) -> losos_db::Result<()> {
     tx.execute(
         "INSERT INTO ticket_activity (ticket_id, actor_id, actor_name, kind, detail, created)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -184,7 +184,7 @@ fn record(
     Ok(())
 }
 
-fn subscribe_tx(tx: &Transaction<'_>, ticket_id: i64, user_id: i64) -> rusqlite::Result<()> {
+fn subscribe_tx(tx: &Transaction<'_>, ticket_id: i64, user_id: i64) -> losos_db::Result<()> {
     tx.execute(
         "INSERT OR IGNORE INTO ticket_subscribers (ticket_id, user_id) VALUES (?1, ?2)",
         params![ticket_id, user_id],
@@ -202,7 +202,7 @@ fn notify(
     detail: &Value,
     also: &[i64],
     at: &str,
-) -> rusqlite::Result<()> {
+) -> losos_db::Result<()> {
     let following: Vec<i64> = {
         let mut stmt = tx.prepare("SELECT user_id FROM ticket_subscribers WHERE ticket_id = ?1")?;
         let rows = stmt.query_map([ticket_id], |r| r.get(0))?;
@@ -219,7 +219,7 @@ fn notify(
 }
 
 /// The accounts `text` mentions that exist.
-fn mentioned(tx: &Transaction<'_>, text: &str) -> rusqlite::Result<Vec<(i64, String)>> {
+fn mentioned(tx: &Transaction<'_>, text: &str) -> losos_db::Result<Vec<(i64, String)>> {
     let mut out = Vec::new();
     for login in People::mentioned(text) {
         if let Some(id) = tx
@@ -238,7 +238,7 @@ fn mentioned(tx: &Transaction<'_>, text: &str) -> rusqlite::Result<Vec<(i64, Str
 
 /// Keep the repository's own row of the issue in step: its title, text
 /// and whether it is closed, which the API answers from.
-fn sync_issue_row(tx: &Transaction<'_>, ticket_id: i64) -> rusqlite::Result<()> {
+fn sync_issue_row(tx: &Transaction<'_>, ticket_id: i64) -> losos_db::Result<()> {
     tx.execute(
         "UPDATE issues SET
              title = (SELECT title FROM tickets WHERE id = ?1),
@@ -254,7 +254,7 @@ fn sync_issue_row(tx: &Transaction<'_>, ticket_id: i64) -> rusqlite::Result<()> 
     Ok(())
 }
 
-fn login_of(tx: &Transaction<'_>, id: Option<i64>) -> rusqlite::Result<Option<String>> {
+fn login_of(tx: &Transaction<'_>, id: Option<i64>) -> losos_db::Result<Option<String>> {
     match id {
         None => Ok(None),
         Some(id) => tx
@@ -263,7 +263,7 @@ fn login_of(tx: &Transaction<'_>, id: Option<i64>) -> rusqlite::Result<Option<St
     }
 }
 
-fn state_of(tx: &Transaction<'_>, id: i64) -> rusqlite::Result<WorkflowState> {
+fn state_of(tx: &Transaction<'_>, id: i64) -> losos_db::Result<WorkflowState> {
     tx.query_row(
         &format!("SELECT {STATE_COLS} FROM workflow_states s WHERE s.id = ?1"),
         [id],
@@ -308,7 +308,7 @@ impl Store {
     /// A key no project has yet: `want`, or `want` with a digit after it.
     pub(crate) fn free_project_key(&self, want: &str) -> anyhow::Result<String> {
         let conn = self.conn();
-        let taken = |k: &str| -> rusqlite::Result<bool> {
+        let taken = |k: &str| -> losos_db::Result<bool> {
             conn.query_row("SELECT 1 FROM projects WHERE key = ?1", [k], |_| Ok(()))
                 .optional()
                 .map(|o| o.is_some())
@@ -335,7 +335,7 @@ impl Store {
         admin: Option<i64>,
     ) -> anyhow::Result<Project> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let at = now();
         let inserted = tx.execute(
             "INSERT INTO projects (key, name, description, color, lead_id, visibility, created, updated)
@@ -343,9 +343,7 @@ impl Store {
             params![key, name, description, color, admin, visibility, at],
         );
         match inserted {
-            Err(rusqlite::Error::SqliteFailure(f, _))
-                if f.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
-            {
+            Err(e) if e.is_unique() => {
                 return Err(
                     crate::forge::db::Exists(format!("a project with the key {key}")).into(),
                 );
@@ -606,7 +604,7 @@ impl Store {
     /// Remove a state; its issues move to `into` first.
     pub(crate) fn delete_state(&self, id: i64, into: i64) -> anyhow::Result<()> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         tx.execute(
             "UPDATE tickets SET state_id = ?2 WHERE state_id = ?1",
             params![id, into],
@@ -833,7 +831,7 @@ impl Store {
     ) -> anyhow::Result<Ticket> {
         let id = {
             let mut conn = self.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             let id = insert_ticket(&tx, project_id, new, actor, None)?;
             tx.commit()?;
             id
@@ -851,7 +849,7 @@ impl Store {
         actor: &Actor,
     ) -> anyhow::Result<Vec<String>> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let changed = apply_change(&tx, id, change, actor)?;
         tx.commit()?;
         Ok(changed)
@@ -866,7 +864,7 @@ impl Store {
         actor: &Actor,
     ) -> anyhow::Result<()> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let (from_project, state_id): (i64, i64) = tx.query_row(
             "SELECT project_id, state_id FROM tickets WHERE id = ?1",
             [id],
@@ -935,7 +933,7 @@ impl Store {
 
     pub(crate) fn delete_ticket(&self, id: i64) -> anyhow::Result<()> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         // The repository keeps its number taken, as GitHub does.
         tx.execute("DELETE FROM tickets WHERE id = ?1", [id])?;
         tx.commit()?;
@@ -986,7 +984,7 @@ impl Store {
     ) -> anyhow::Result<Comment> {
         let id = {
             let mut conn = self.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             let at = now();
             tx.execute(
                 "INSERT INTO ticket_comments (ticket_id, author_id, author_name, body, created, updated)
@@ -1108,14 +1106,14 @@ impl Store {
     ) -> anyhow::Result<()> {
         let (a, b, k) = Relation::stored(kind, from, to)?;
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let at = now();
         let added = tx.execute(
             "INSERT OR IGNORE INTO ticket_relations (from_id, to_id, kind, created) VALUES (?1, ?2, ?3, ?4)",
             params![a, b, k, at],
         )?;
         if added > 0 {
-            let key_of_id = |id: i64| -> rusqlite::Result<String> {
+            let key_of_id = |id: i64| -> losos_db::Result<String> {
                 tx.query_row(
                     "SELECT p.key || '-' || t.number FROM tickets t JOIN projects p ON p.id = t.project_id
                      WHERE t.id = ?1",
@@ -1205,7 +1203,7 @@ impl Store {
             closes,
         } = *mention;
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let at = now();
         let added = tx.execute(
             "INSERT OR IGNORE INTO ticket_links (ticket_id, repo_id, kind, target, title, actor_name, closes, created)
@@ -1401,7 +1399,7 @@ impl Store {
     }
 }
 
-fn cycle_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Cycle> {
+fn cycle_row(r: &losos_db::Row<'_>) -> losos_db::Result<Cycle> {
     Ok(Cycle {
         id: r.get(0)?,
         project_id: r.get(1)?,
@@ -1412,7 +1410,7 @@ fn cycle_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Cycle> {
     })
 }
 
-fn view_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<View> {
+fn view_row(r: &losos_db::Row<'_>) -> losos_db::Result<View> {
     let q: String = r.get(3)?;
     Ok(View {
         id: r.get(0)?,
@@ -1426,19 +1424,16 @@ fn view_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<View> {
     })
 }
 
-fn unique(e: rusqlite::Error, what: &str) -> anyhow::Error {
-    match &e {
-        rusqlite::Error::SqliteFailure(f, _)
-            if f.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
-        {
-            crate::forge::db::Exists(what.to_string()).into()
-        }
-        _ => e.into(),
+fn unique(e: losos_db::Error, what: &str) -> anyhow::Error {
+    if e.is_unique() {
+        crate::forge::db::Exists(what.to_string()).into()
+    } else {
+        e.into()
     }
 }
 
 /// A project's next issue number, taken.
-pub(super) fn next_number(tx: &Transaction<'_>, project_id: i64) -> rusqlite::Result<i64> {
+pub(super) fn next_number(tx: &Transaction<'_>, project_id: i64) -> losos_db::Result<i64> {
     let n: i64 = tx.query_row(
         "SELECT MAX(next_number, COALESCE((SELECT MAX(number) + 1 FROM tickets WHERE project_id = ?1), 1))
          FROM projects WHERE id = ?1",

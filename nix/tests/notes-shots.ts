@@ -21,6 +21,7 @@ const join = (...parts: string[]): string => parts.join("/");
 const VIEW = { width: 1280, height: 900 };
 const VAULT = "Kitchen garden";
 
+import { fileId } from "./graph/ask.ts";
 const { chromium } = await import(Bun.env.PLAYWRIGHT_CORE ?? "playwright-core");
 
 async function spkiPin(pemFile: string): Promise<string> {
@@ -301,16 +302,11 @@ async function after(s, page, anon, base: string) {
 async function before(s, page, anon, base: string) {
   const p = page;
   // A note as it opened before Notes: its text in the editor.
-  const ids = await p.evaluate(async (vault) => {
-    const r = await fetch(`/cloud/api/files?path=${encodeURIComponent(vault)}`);
-    const j = await r.json();
-    return Object.fromEntries(j.entries.map((e) => [e.name, e.id]));
-  }, VAULT);
   for (const [name, slug, title] of [
     ["Home.md", "home", "a note as plain text in the editor"],
     ["Tomatoes.md", "note", "a longer note as plain text"],
   ]) {
-    await p.goto(`${base}/cloud/edit/${ids[name]}`);
+    await p.goto(`${base}/cloud/edit/${await fileId(p, VAULT, name)}`);
     await p.waitForSelector("[data-testid=collab-editor][data-ready]");
     await p.waitForSelector('[data-connection="live"]');
     await s.take(p, slug, title);
@@ -373,11 +369,10 @@ let collecting = false;
 for (const p of [page, anon]) {
   p.on("console", (m) => {
     if (m.type() !== "error") return;
-    // What a site's page asks to learn that it is missing (404), and that
-    // its reader is not signed in (401).
-    if (/status of 40[14]/.test(m.text()) && /(\/kb\/api\/[^/]+\/site|\/api\/me)$/.test(m.location().url)) return;
+    // A site's page asks the box who reads it: nobody signed in is a 401.
+    if (p === anon && /status of 401/.test(m.text()) && m.location().url === `${base}/api/graphql`) return;
     if (collecting) {
-      if (!baseline.has(m.text())) problems.push(m.text());
+      if (!baseline.has(m.text())) problems.push(`${m.text()} ${m.location().url}`);
     } else baseline.add(m.text());
   });
   p.on("pageerror", (e) => problems.push(String(e)));

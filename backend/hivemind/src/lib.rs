@@ -14,7 +14,6 @@ pub mod delta;
 pub mod error;
 pub mod head;
 pub mod hive;
-#[cfg(feature = "aws")]
 pub mod hybrid;
 pub mod id;
 pub mod merge;

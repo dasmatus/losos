@@ -79,7 +79,7 @@ let
     name:
     { nodes, ... }:
     {
-      imports = [
+      imports = [ ./patient.nix ] ++ [
         ../../modules/options.nix
         ../../modules/containers.nix
         ../../modules/tls.nix
@@ -123,7 +123,7 @@ in
 
 pkgs.testers.nixosTest {
   name = "losos-mesh-collab";
-
+  globalTimeout = 3 * 3600;
   nodes = {
     mattbox = box "mattbox";
     kitchenbox = box "kitchenbox";
@@ -153,9 +153,10 @@ pkgs.testers.nixosTest {
       };
   };
 
-  testScript = ''
+  testScript = builtins.readFile ./patient-boot.py + ''
     import json
     import re
+    import shlex
 
     BEFORE = ${if beforeUi == null then "False" else "True"}
     FILE = "Summer trip.md"
@@ -166,14 +167,15 @@ pkgs.testers.nixosTest {
     }
     CERTS = "/etc/losos-boxes.pem"
     SHOTS = "/tmp/shots"
-
+    MESH_BOX = "{ meshBox { name me } }"
+    ${builtins.readFile ./graph/ask.py}
     def base(m):
         return f"https://{m.name}.local"
 
     # Three emulated machines booting at once can starve each other past the
     # driver's five minutes for a shell; one after the other boots steadily.
     for m in (mattbox, kitchenbox, laptop):
-        m.succeed("true")
+        boot(m)
     for m in (mattbox, kitchenbox):
         m.wait_for_unit("nginx.service")
         m.wait_for_unit("lososd.service")
@@ -234,13 +236,13 @@ pkgs.testers.nixosTest {
         # answers, and only for the upgrade.
         code, _ = call(mattbox, "GET", "/mesh/v1/link")
         assert code == 400, code
-        code, _ = call(mattbox, "GET", "/cloud/api/mesh/box")
-        assert code == 401, code
+        graph = Graph(curl, f"{base(mattbox)}/cloud/api/graphql")
+        assert graph.answer(MESH_BOX)[0] == 401
         # The link's address reaches the link and nothing else of the
         # service, however the path is written, and a sign-in header the
         # client made up goes nowhere.
         forged = "--path-as-is -H 'X-Losos-Cloud-User: notshared' -H 'X-Losos-Cloud-Login: matus'"
-        up = "/cloud/api/mesh/box/../../../.."
+        up = "/cloud/api/graphql/../../.."
         code, body = call(mattbox, "GET", f"{up}/mesh/v1/link", extra=forged)
         assert code == 400 and "matus@" not in body, (code, body)
         code, body = call(mattbox, "GET", f"{up}/mesh/v1/notshared", extra=forged)
@@ -248,10 +250,7 @@ pkgs.testers.nixosTest {
         # Sandboxed: the network, but not the box's own loopback services.
         deny = mattbox.succeed("systemctl show -p IPAddressDeny --value losos-cloud").split()
         assert "127.0.0.0/8" in deny and "::1/128" in deny, deny
-        cookie = sign_in(mattbox)
-        code, body = call(mattbox, "GET", "/cloud/api/mesh/box", cookie)
-        assert code == 200, (code, body)
-        me = json.loads(body)
+        me = graph.ask(MESH_BOX, sign_in(mattbox))
         assert me["name"] == "mattbox.local" and me["me"] == "matus@mattbox.local", me
 
     with subtest("Matus's note"):

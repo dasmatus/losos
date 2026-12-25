@@ -13,6 +13,7 @@ use losos_volumes::docker::Docker;
 use losos_volumes::mounts::Mounts;
 use losos_volumes::placing::Places;
 use losos_volumes::plugin::Plugin;
+use losos_volumes::relay::Hivemind;
 use tokio::net::UnixListener;
 use tokio::signal::unix::{signal, SignalKind};
 use tokio::task::JoinHandle;
@@ -32,24 +33,7 @@ impl Config {
         let file = Self::path("LOSOS_VOLUMES_ACCOUNTS", "/etc/losos/volume-accounts");
         let all = std::fs::read_to_string(&file).context("no accounts are set")?;
         let users = std::fs::read_to_string("/etc/passwd")?;
-        let read = |entry: &str| {
-            let (name, sub) = entry.split_once(':').context("an account with no ids")?;
-            let user = format!("docker-{name}");
-            let line = users
-                .lines()
-                .map(|line| line.split(':').collect::<Vec<_>>());
-            let line = line
-                .into_iter()
-                .find(|words| words.first() == Some(&user.as_str()));
-            let line = line.with_context(|| format!("no user {user}"))?;
-            anyhow::Ok(Account {
-                name: name.to_string(),
-                user: line.get(2).context("no user id")?.parse()?,
-                group: line.get(3).context("no group id")?.parse()?,
-                first_sub_id: sub.parse()?,
-            })
-        };
-        all.split_whitespace().map(read).collect()
+        Account::all(&all, &users)
     }
 }
 
@@ -78,7 +62,7 @@ impl Service {
     /// `losos-volumes survey`: the mesh's storage as one line of JSON, for
     /// lososd's hive plugin, which reaches programs but not sockets.
     async fn survey() -> ExitCode {
-        let looked = Places::look(&Self::hive()).await;
+        let looked = Places::look(Hivemind(Self::hive())).await;
         let told = match looked {
             Ok(places) => serde_json::to_string(&places.survey().await).map_err(Into::into),
             Err(error) => Err(error),

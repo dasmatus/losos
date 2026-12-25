@@ -2,8 +2,8 @@
 //! assignees and comments.
 
 use super::super::store::{insert_ticket, next_number, Actor, NewTicket};
+use losos_db::{params, OptionalExtension, Transaction};
 use losos_forge_core::tracker::LabelColor;
-use rusqlite::{params, OptionalExtension, Transaction};
 
 /// A repository issue that is not a tracker issue yet.
 pub(super) struct WaitingIssue {

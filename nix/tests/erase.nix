@@ -226,7 +226,7 @@ pkgs.testers.nixosTest {
             f"echo '{NOTE}' > /var/lib/losos-cloud/notshared/files/note.txt",
             *(f"runuser -u shared -- sqlite3 {db} \"create table events (body text); insert into events values ('{EVENT}');\"" for db in CLOUD),
             "install -d /var/lib/losos-repos",
-            f"sqlite3 /var/lib/losos-repos/git.db \"create table notes (body text); insert into notes values ('{ROW}');\"",
+            f"sqlite3 /var/lib/losos-repos/git.db \"create table notes (body text); insert into notes values ('{ROW}');\" && chown 1003:1003 /var/lib/losos-repos/git.db",
         )
         leave_forum()
         machine.wait_for_unit("losos-fscrypt-shared.service")

@@ -85,13 +85,8 @@ impl CloudRequest<'_> {
                 Self::one_level(&line, user, Body::Cards)
             }
             CloudRequest::ContactMatches { user, query, want } => {
-                let pairs = form_urlencoded::Serializer::new(String::new())
-                    .append_pair("q", query)
-                    .append_pair("want", want)
-                    .finish();
-                Head::open(&format!("GET /cloud/api/contacts/suggest?{pairs}"), user)
-                    .with("Accept", "application/json")
-                    .close(client)
+                Head::open("POST /cloud/api/graphql", user)
+                    .send("application/json", &Body::contacts(query, want))
             }
             CloudRequest::Write(write) => write.request(),
         }

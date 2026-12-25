@@ -6,61 +6,27 @@ import { useT } from "@/lib/i18n-react";
 import { OfficeErrorDialog } from "./error-dialog";
 import { htmlToMdx } from "./html-to-mdx";
 import { loadMdx, parseMdx } from "@/mdx/wasm";
-import { OfficeFailure, type OfficeError, type OpenImport, type OpenResponse } from "./api";
+import { cloudOffice, failureOf, OfficeFailure, orFailure, type OfficeHost, type OpenImport, type OpenResponse } from "./api";
 import { KeylineIcon } from "@/lib/icon";
 import { ArrowLeft, FileArrowDown } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
-
-interface PreparedOffice {
-  html?: string;
-  name?: string;
-  target?: string;
-}
 
 interface CreatedOffice {
   id?: string;
   name?: string;
 }
 
-type ReadyInfo = OpenImport | { kind: "view" | "native"; fileId: string; name: string; extension: string };
-
-function failureOf(res: Response, fallback: OfficeError = "other"): Promise<OfficeFailure> {
-  return res
-    .json()
-    .then((body: { error?: string; extension?: string }) => {
-      if (res.status === 401) return new OfficeFailure("signedOut");
-      if (res.status === 404 || body.error === "notFound") return new OfficeFailure("notFound");
-      if (res.status === 422) return new OfficeFailure("unsupported", body.extension ?? "");
-      if (res.status === 502 || res.status === 503) return new OfficeFailure("starting");
-      if (res.status === 413) return new OfficeFailure("tooLarge", "", body.error ?? "");
-      if (res.status === 400) return new OfficeFailure("badFile", "", body.error ?? "");
-      return new OfficeFailure(fallback, "", body.error ?? "");
-    })
-    .catch(() => {
-      if (res.status === 401) return new OfficeFailure("signedOut");
-      if (res.status === 404) return new OfficeFailure("notFound");
-      if (res.status === 502 || res.status === 503) return new OfficeFailure("starting");
-      if (res.status === 413) return new OfficeFailure("tooLarge");
-      return new OfficeFailure(fallback);
-    });
+async function refused(res: Response): Promise<OfficeFailure> {
+  const body = (await res.json().catch(() => ({}))) as { error?: string; extension?: string };
+  if (body.error === "notFound") return new OfficeFailure("notFound");
+  return failureOf(res.status, body.error ?? "", body.extension);
 }
 
 /** Prepare once, convert and validate in this page, then create. Nothing is
  * written until the converted body has passed parseMdx, and a failure at any
  * step is thrown so the caller never shows a fake success. */
-async function importPrepared(fileId: string, base?: string): Promise<CreatedOffice> {
-  const api = base ?? "/cloud/api/office";
-
-  const prepareRes = await fetch(`${api}/import/prepare`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ fileId }),
-  });
-  if (!prepareRes.ok) throw await failureOf(prepareRes);
-  const prepared = (await prepareRes.json()) as PreparedOffice;
-  if (typeof prepared.html !== "string") throw new OfficeFailure("other");
-
+async function importPrepared(fileId: string, host: OfficeHost): Promise<CreatedOffice> {
+  const prepared = await orFailure(host.ask.officeImportPrepare({ input: { fileId } }, { quiet: true }));
   const converted = htmlToMdx(prepared.html);
   if (converted.problems.length) throw new Error(converted.problems.join("; "));
   if (!converted.body.trim()) throw new Error("the converted document is empty");
@@ -71,13 +37,13 @@ async function importPrepared(fileId: string, base?: string): Promise<CreatedOff
     throw new Error(parsed.problems.map((p) => p.message).join("; "));
   }
 
-  const createRes = await fetch(`${api}/import/create`, {
+  const createRes = await fetch(`${host.api}/import/create`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
     body: JSON.stringify({ fileId, body: converted.body, media: converted.media }),
   });
-  if (!createRes.ok) throw await failureOf(createRes);
+  if (!createRes.ok) throw await refused(createRes);
   const created = (await createRes.json()) as CreatedOffice;
   if (!created.id) throw new OfficeFailure("other");
   return created;
@@ -97,18 +63,18 @@ export function LegacyImportView({
   load,
   onClose,
   onImported,
-  apiBase,
+  host = cloudOffice,
 }: {
   load: () => Promise<OpenResponse>;
   onClose: () => void;
   onImported?: (id: string) => void;
-  apiBase?: string;
+  host?: OfficeHost;
 }) {
   const t = useT();
   const [state, setState] = React.useState<
     | { kind: "loading" }
-    | { kind: "failed"; error: OfficeFailure; info?: ReadyInfo; raw?: string }
-    | { kind: "ready"; info: ReadyInfo }
+    | { kind: "failed"; error: OfficeFailure; info?: OpenResponse; raw?: string }
+    | { kind: "ready"; info: OpenResponse }
     | { kind: "importing"; info: OpenImport }
     | { kind: "done"; name: string }
   >({ kind: "loading" });
@@ -136,7 +102,7 @@ export function LegacyImportView({
   async function doImport(info: OpenImport) {
     setState({ kind: "importing", info });
     try {
-      const out = await importPrepared(info.fileId, apiBase);
+      const out = await importPrepared(info.fileId, host);
       if (onImported) onImported(out.id ?? "");
       setState({ kind: "done", name: out.name ?? suggestedName(info.name, info.importTarget) });
     } catch (e) {

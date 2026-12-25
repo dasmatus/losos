@@ -29,10 +29,9 @@
 # seals into the credential store when the owner saves the bucket
 # (modules/credentials.nix); each job gets it as LoadCredentialEncrypted= and
 # reads it from its own credential directory. The repository password is
-# RESTIC_PASSWORD_FILE
-# pointing at the recovery code (or, for a restore, at the code the owner
-# typed, on /run). None of them is ever an argument, so none is in `ps` or the
-# journal.
+# RESTIC_PASSWORD_FILE pointing at the recovery code (or, for a restore, at the
+# code the owner typed, on /run). None of them is ever an argument, so none is
+# in `ps` or the journal.
 #
 # WHY THE WIPE IS AT BOOT. On a running box LosOS Cloud, LosOS Repos, the
 # apps and lososd itself hold files open in exactly the
@@ -203,8 +202,7 @@ let
     done
 
     if [ -f ${gitDb} ]; then
-      echo "backup: copying LosOS Repos's records"
-      sqlite3 ${gitDb} ".backup '$stage/git/git.db'"
+      copy_tables ${gitDb} "$stage/git/git.db" "LosOS Repos"
     fi
 
     if [ -d /var/lib/losos-sheets ]; then
@@ -228,8 +226,7 @@ let
         cp "/var/lib/losos/$f" "$stage/look/$f"
       fi
     done
-    # The people who sign in (modules/identity.nix): names, groups and
-    # password hashes.
+    # The people who sign in (modules/identity.nix), with password hashes.
     if [ -f /var/lib/losos-identity/users.yml ]; then
       cp /var/lib/losos-identity/users.yml "$stage/identity/users.yml"
     fi
@@ -258,8 +255,7 @@ let
   '';
 in
 {
-  # The credential store every secret here lives in, the wipe, and the
-  # scripts.
+  # The credential store, the copy of tables, the wipe, and the scripts.
   imports = [
     ./copy-db.nix
     ./credentials.nix
@@ -280,6 +276,8 @@ in
         "/var/lib/losos-forum"
       ];
       exclude = lib.concatMap (db: map (end: db + end) restore.sides) cloudTables ++ [
+        "${gitDb}-*"
+        "${gitDb}.turso"
         "/var/lib/losos-cloud/.previews"
         "/var/lib/losos-cloud/*/uploads"
         "/var/lib/losos-sheets/*.db"

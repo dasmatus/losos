@@ -7,7 +7,8 @@
 use std::time::Duration;
 
 use losos_hivemind::clock::VersionVector;
-use losos_hivemind::{BoxNames, Error, Head, Hive, Kind, Scope, Step, Walk};
+use losos_hivemind::{Error, Head, Hive, Kind, Scope, Step, Walk};
+use losos_hivemind_server_core::writer::Writers;
 
 use crate::control::Open;
 use crate::files::FileStore;
@@ -20,16 +21,6 @@ use crate::service::Service;
 #[repr(u64)]
 enum Wait {
     Seconds = 10,
-}
-
-/// A conflict copy names its writer by id; boxes of a shared folder each
-/// write their own place in it, so the name is seldom read.
-struct Writers;
-
-impl BoxNames for Writers {
-    fn name_of(&self, box_id: u64) -> String {
-        format!("{box_id:016x}")
-    }
 }
 
 impl Service {

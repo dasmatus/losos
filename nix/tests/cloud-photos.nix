@@ -161,24 +161,20 @@ pkgs.testers.nixosTest {
 
   testScript = ''
     import json
+    import shlex
     import time
+    ${builtins.readFile ./graph/ask.py}
+    ${builtins.readFile ./graph/photos.py}
 
     PASSWORD = "Correct-Horse-Battery-9"
     CLOUD = "${lososPkgs.losos-ctl}/bin/losos-cloud --root /var/lib/losos-cloud"
     BEFORE = ${if beforeUi == null then "False" else "True"}
 
-    def api(method, path, who="notshared", body=None):
-        data = "" if body is None else f" -H 'Content-Type: application/json' -d '{json.dumps(body)}'"
-        return (
-            f"curl -sS --unix-socket /run/losos-cloud/http.sock -X {method}"
-            f" -H 'X-Losos-Cloud-User: {who}' -w '\\n%{{http_code}}' http://box/cloud/api{path}{data}"
-        )
+    def cloud(args):
+        return box.succeed(f"curl -sS --unix-socket /run/losos-cloud/http.sock {args}")
 
-    def call(method, path, who="notshared", body=None, status=200):
-        out = box.succeed(api(method, path, who, body))
-        text, code = out.rsplit("\n", 1)
-        assert int(code) == status, f"{method} {path} as {who}: {code} {text}"
-        return json.loads(text) if text.strip().startswith(("{", "[")) else text
+    photos = Photos(cloud, "http://box/cloud/api/graphql")
+    FACES = "http://box/cloud/api/photos/faces"
 
     def pass_state():
         return [
@@ -248,7 +244,7 @@ pkgs.testers.nixosTest {
         box.succeed("journalctl -u losos-cloud-photos.service -o cat | grep 'photos read' | tail -n 1 | grep -q '^0 photos read'")
         # The pass right after boot waits for the server instead of failing.
         box.fail("journalctl -u losos-cloud-photos.service -o cat | grep -q 'database is locked'")
-        data = call("GET", "/photos")
+        data = photos.of()
         print(json.dumps(data["index"]))
         assert data["index"]["total"] == 13 and data["index"]["done"] == 13, data["index"]
         assert data["index"]["faces"] is True
@@ -285,44 +281,41 @@ pkgs.testers.nixosTest {
         b = by_name["old-town.jpg"]
         assert abs(b["lat"] - 48.1437) < 0.001 and abs(b["lon"] - 17.1080) < 0.001, b
         assert b["camera"] == "Google Pixel 8" and b["taken"] == "2025-05-17T18:42:10", b
-        d = call("GET", f"/photos/{m['id']}")
+        d = photos.one(m["id"])
         assert d["summary"]["lens"] and d["summary"]["exposure"] and d["summary"]["iso"], d["summary"]
         groups = {f["group"] for f in d["fields"]}
         assert {"picture", "camera"} <= groups, groups
         assert not any(f["name"] == "MakerNote" for f in d["fields"])
         assert any(f["person"] == meir for f in d["faces"]), d["faces"]
-        place = call("GET", f"/photos/{b['id']}")
+        place = photos.one(b["id"])
         assert any(f["group"] == "place" for f in place["fields"]), place["fields"]
 
     with subtest("a face's picture is a small JPEG"):
         face = people[meir]["face"]
-        box.succeed(
-            "curl -sSf --unix-socket /run/losos-cloud/http.sock -H 'X-Losos-Cloud-User: notshared'"
-            f" -o /tmp/face.jpg http://box/cloud/api/photos/faces/{face}"
-        )
+        cloud(f"-f -H 'X-Losos-Cloud-User: notshared' -o /tmp/face.jpg {FACES}/{face}")
         box.succeed("head -c 3 /tmp/face.jpg | od -An -tx1 | grep -q 'ff d8 ff'")
 
     with subtest("the owner names people; one name makes two people one"):
-        assert call("POST", f"/photos/people/{glover}", body={"name": "Victor Glover"})["id"] == glover
-        assert call("POST", f"/photos/people/{meir}", body={"name": "Jessica Meir"})["id"] == meir
-        assert call("POST", f"/photos/people/{koch}", body={"name": "Christina Koch"})["id"] == koch
+        assert photos.name(glover, "Victor Glover") == glover
+        assert photos.name(meir, "Jessica Meir") == meir
+        assert photos.name(koch, "Christina Koch") == koch
         crew = [p for p in by_name["jsc2020e032979.jpg"]["people"] if p != glover]
         assert len(crew) >= 2, crew
-        assert call("POST", f"/photos/people/{crew[0]}", body={"name": "Crew-1"})["id"] == crew[0]
-        assert call("POST", f"/photos/people/{crew[1]}", body={"name": "crew-1 "})["id"] == crew[0]
-        after = call("GET", "/photos")
+        assert photos.name(crew[0], "Crew-1") == crew[0]
+        assert photos.name(crew[1], "crew-1 ") == crew[0]
+        after = photos.of()
         named = {p["name"]: p for p in after["people"]}
         assert {"Victor Glover", "Jessica Meir", "Christina Koch", "Crew-1"} <= set(named), named
         assert crew[1] not in {p["id"] for p in after["people"]}
-        call("POST", f"/photos/people/{glover}", body={"name": "x" * 81}, status=400)
+        assert photos.refused(photos.NAME, id=glover, input={"name": "x" * 81}) == 400
 
     with subtest("another person on the box sees none of it"):
-        other = call("GET", "/photos", who="eva")
+        other = photos.of("eva")
         assert other["photos"] == [] and other["people"] == [], other
-        call("GET", f"/photos/faces/{face}", who="eva", status=404)
-        call("GET", f"/photos/{m['id']}", who="eva", status=404)
-        call("POST", f"/photos/people/{glover}", who="eva", body={"name": "Mallory"}, status=404)
-        assert call("GET", "/photos")["people"][0]["name"] != "Mallory"
+        assert cloud(f"-H 'X-Losos-Cloud-User: eva' -o /dev/null -w '%{{http_code}}' {FACES}/{face}") == "404"
+        assert photos.refused(photos.ONE, "eva", id=m["id"]) == 404
+        assert photos.refused(photos.NAME, "eva", id=glover, input={"name": "Mallory"}) == 404
+        assert photos.of()["people"][0]["name"] != "Mallory"
 
     with subtest("the pictures"):
         box.wait_until_succeeds("curl -sf 127.0.0.1:8082/api/setup/claim | jq -e .ready", timeout=600)
@@ -348,7 +341,7 @@ pkgs.testers.nixosTest {
     with subtest("faces off: every face and person goes, the camera's details stay"):
         box.succeed(f"{BOOTED}/specialisation/nofaces/bin/switch-to-configuration test")
         run_pass()
-        off = call("GET", "/photos")
+        off = photos.of()
         assert off["index"]["faces"] is False and off["people"] == [], off["index"]
         assert all(p["people"] == [] for p in off["photos"])
         assert {p["name"]: p for p in off["photos"]}["iss074e0365172.jpg"]["camera"] == "NIKON Z 9"
@@ -367,7 +360,7 @@ pkgs.testers.nixosTest {
                     f" https://127.0.0.1/remote.php/dav/files/notshared/Pictures/{n}"
                 )
         run_pass()
-        left = call("GET", "/photos")
+        left = photos.of()
         assert sorted(p["name"] for p in left["photos"]) == ["danube.jpg", "old-town.jpg", "tatras.jpg", "vienna.jpg"]
         status, out = box.execute(f"cloud-photos-shots film /tmp/shots/film matus '{PASSWORD}' 127.0.0.1 2>&1", timeout=3000)
         print(out)

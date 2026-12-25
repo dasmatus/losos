@@ -10,7 +10,7 @@ use losos_volumes::kept::Health;
 use losos_volumes::link::Link as _;
 use losos_volumes::message::{Holder, Reply, Request};
 use losos_volumes::placing::Places;
-use losos_volumes::relay::Relay;
+use losos_volumes::relay::{Hivemind, Relay};
 use losos_volumes::survey::Survey;
 use losos_volumes::writer::Writer;
 
@@ -22,7 +22,7 @@ async fn a_volume_is_kept_on_paired_boxes() {
     Running::start(dir.path(), "loner.local").await;
     assert!(one.pair(&two).await.starts_with("ok"));
 
-    let places = Places::look(&dir.path().join("one.local.volumes.sock"))
+    let places = Places::look(Hivemind(dir.path().join("one.local.volumes.sock")))
         .await
         .expect("one answers");
     let refused = places.create("db", 16, 3).await.expect_err("two boxes");
@@ -36,7 +36,7 @@ async fn a_volume_is_kept_on_paired_boxes() {
     writer.flush().await.expect("flush");
     writer.release().await;
 
-    let there = Places::look(&dir.path().join("two.local.volumes.sock"))
+    let there = Places::look(Hivemind(dir.path().join("two.local.volumes.sock")))
         .await
         .expect("two answers");
     let found = there.find("db").await.expect("find").0.expect("there");
@@ -44,7 +44,7 @@ async fn a_volume_is_kept_on_paired_boxes() {
     let reader = open(&there, &found).await;
     assert_eq!(reader.read(&[3]).await.expect("read"), [block]);
 
-    let alone = Places::look(&dir.path().join("loner.local.volumes.sock"))
+    let alone = Places::look(Hivemind(dir.path().join("loner.local.volumes.sock")))
         .await
         .expect("loner answers");
     assert!(
@@ -74,10 +74,14 @@ async fn a_box_that_missed_a_delete_drops_its_copy() {
         assert!(shows.pair(types).await.starts_with("ok"));
     }
     let look = |name: &str| dir.path().join(format!("{name}.volumes.sock"));
-    let places = Places::look(&look("one.local")).await.expect("one");
+    let places = Places::look(Hivemind(look("one.local")))
+        .await
+        .expect("one");
     let made = places.create("db", 16, 3).await.expect("create");
 
-    let there = Places::look(&look("late.local")).await.expect("late");
+    let there = Places::look(Hivemind(look("late.local")))
+        .await
+        .expect("late");
     there.tidy().await;
     assert_eq!(there.list().await.len(), 1, "in use");
 
@@ -93,6 +97,15 @@ async fn a_box_that_missed_a_delete_drops_its_copy() {
         };
         let told = link.ask_soon(Request::Remove { volume }).await;
         assert!(matches!(told.expect("told").head, Reply::Done { .. }));
+        if link.box_name() == "one.local" {
+            // One box of three that deleted it is not the mesh's word.
+            there.tidy().await;
+            assert_eq!(
+                there.list().await.as_slice(),
+                std::slice::from_ref(&made),
+                "kept"
+            );
+        }
     }
     assert_eq!(there.list().await.as_slice(), [made], "one copy is left");
     there.tidy().await;
@@ -106,12 +119,18 @@ async fn paired_boxes_tell_the_same_of_their_storage() {
     let two = Running::start(dir.path(), "two.local").await;
     assert!(one.pair(&two).await.starts_with("ok"));
     let look = |name: &str| dir.path().join(format!("{name}.volumes.sock"));
-    let places = Places::look(&look("one.local")).await.expect("one");
+    let places = Places::look(Hivemind(look("one.local")))
+        .await
+        .expect("one");
     places.create("mesh.db", 16, 2).await.expect("create");
 
-    let here = Places::look(&look("one.local")).await.expect("one");
+    let here = Places::look(Hivemind(look("one.local")))
+        .await
+        .expect("one");
     let here = here.survey().await;
-    let there = Places::look(&look("two.local")).await.expect("two");
+    let there = Places::look(Hivemind(look("two.local")))
+        .await
+        .expect("two");
     let there = there.survey().await;
     assert_eq!(here.state, Health::Ready);
     assert_eq!(here.volumes, there.volumes);
@@ -133,7 +152,7 @@ async fn a_damaged_copy_hides_neither_its_volume_nor_its_box() {
     let two = Running::start(dir.path(), "two.local").await;
     assert!(one.pair(&two).await.starts_with("ok"));
     let look = dir.path().join("one.local.volumes.sock");
-    let places = Places::look(&look).await.expect("one");
+    let places = Places::look(Hivemind(look)).await.expect("one");
     let good = places.create("mesh.good", 16, 2).await.expect("create");
 
     let record = losos_volumes::record::Record {

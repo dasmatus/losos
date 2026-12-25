@@ -330,9 +330,8 @@ await check('a number outside its bounds is refused by the field and keeps Apply
   assert.ok(await applyButton(page).isDisabled(), 'Apply is live with an invalid value');
   await field.fill('80');
   await field.press('Enter');
-  await page.waitForTimeout(200);
-  assert.equal(await row(page, 'storage.fillPercent').getByText('Must be between').count(), 0);
-  assert.ok(!(await applyButton(page).isDisabled()));
+  await row(page, 'storage.fillPercent').getByText('Must be between').waitFor({ state: 'hidden' });
+  await applyButton(page).and(page.locator(':enabled')).waitFor();
   await page.close();
 });
 
