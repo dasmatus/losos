@@ -29,6 +29,7 @@ use crate::losos::{
 };
 use crate::model::Mode;
 use crate::overrides::validate_apply;
+use crate::sent::Sent;
 use actix_web::http::StatusCode;
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
 use anyhow::Context;
@@ -57,6 +58,11 @@ mod tag_hear;
 mod tag_listen;
 mod tag_mention;
 mod together;
+mod vm_image_copy;
+mod vm_images;
+mod vms;
+
+use profile_page::ProfilePage;
 /// Default loopback port, unless `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
@@ -150,6 +156,8 @@ struct Api {
     /// The owner's schizo mode and the computers it reaches
     /// (`crate::schizo`).
     schizo: crate::schizo::Schizo,
+    /// The disk image being copied from LosOS Cloud to the edge.
+    image_copies: crate::vm_upload::cloud_copy::CloudCopies,
 }
 
 /// Who made a call.
@@ -1652,21 +1660,6 @@ async fn get_profile_image(
     })
 }
 
-/// The caller's own profile as every page shows it.
-fn own_profile(api: &Api, person: &crate::people::Person) -> HttpResponse {
-    let listed = match api.people.list() {
-        Ok(all) => all.into_iter().find(|p| p.name == person.name),
-        Err(e) => return error_response(&e),
-    };
-    let Some(listed) = listed else {
-        return error_response(&crate::people::Refused::Unknown(person.name.clone()).into());
-    };
-    match api.profiles.get(&person.name) {
-        Ok(profile) => HttpResponse::Ok().json(crate::profiles::render(&listed, &profile)),
-        Err(e) => error_response(&e),
-    }
-}
-
 /// `POST /api/account/profile`: `{"pronouns", "about", "accent"}`, each
 /// optional, the caller's own.
 async fn post_account_profile(
@@ -1693,7 +1686,7 @@ async fn post_account_profile(
             .profiles
             .set_details(&person.name, &details, || still_listed(&api, &person.name))
         {
-            Ok(_) => own_profile(&api, person),
+            Ok(_) => ProfilePage::own(&api, person),
             Err(e) => error_response(&e),
         }
     })
@@ -1760,7 +1753,7 @@ async fn put_own_image(
             })
     });
     match stored {
-        Ok(_) => own_profile(&api, &person),
+        Ok(_) => ProfilePage::own(&api, &person),
         Err(e) => error_response(&e),
     }
 }
@@ -1778,7 +1771,7 @@ fn delete_own_image(api: &Api, req: &HttpRequest, kind: crate::profiles::Kind) -
             return not_standalone();
         }
         match api.profiles.remove_image(&person.name, kind) {
-            Ok(_) => own_profile(api, person),
+            Ok(_) => ProfilePage::own(api, person),
             Err(e) => error_response(&e),
         }
     })
@@ -3885,8 +3878,8 @@ async fn post_backup_target(
         &req,
         "/api/backup/target",
         true,
-        || match serde_json::from_slice::<crate::backup::TargetInput>(&body) {
-            Ok(input) => run(&api, |b| crate::erase::cmd_backup_target(b, input)),
+        || match serde_json::from_slice::<Sent<crate::backup::TargetInput>>(&body) {
+            Ok(Sent(input)) => run(&api, |b| crate::erase::cmd_backup_target(b, input)),
             Err(_) => err(
                 StatusCode::BAD_REQUEST,
                 r#"body must be JSON: {"endpoint", "bucket", "prefix", "region", "accessKeyId", "secretAccessKey"}"#,
@@ -4860,7 +4853,7 @@ async fn post_tag_area(
     guarded_as(&api, &req, "/api/tag/areas", true, |who| {
         let (person, admin) = tag_who(who);
         let value = body.into_inner();
-        let mut next = match serde_json::from_value::<crate::tag::Area>(value) {
+        let mut next = match Sent::<crate::tag::Area>::read(value) {
             Ok(next) => next,
             Err(e) => return err(StatusCode::BAD_REQUEST, &format!("an area: {e}")),
         };
@@ -4899,7 +4892,7 @@ async fn post_tag_skill(
                 person.clone()
             });
         }
-        let next: crate::tag::Skill = match serde_json::from_value(value) {
+        let next: crate::tag::Skill = match Sent::read(value) {
             Ok(next) => next,
             Err(e) => return err(StatusCode::BAD_REQUEST, &format!("a skill: {e}")),
         };
@@ -6353,162 +6346,6 @@ fn percent(s: &str) -> String {
         .collect()
 }
 
-// ── Virtual machines ──────────────────────────────────────────────────────
-// The market's third kind (`edge/registrar/src/vms.rs`), on its own page
-// and its own routes, because every one of them is refused unless this box
-// shares its storage (`crate::losos::cmd_vm_op`). Onboarding is the market's.
-
-/// `GET /api/vms` — the catalogue, the machine listings, this box's account
-/// and its machines' replicas; `{"available": false, "reason": ...}` when
-/// the box does not share its storage or no official edge runs machines.
-async fn get_vms(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/vms", false, || {
-        run(&api, crate::losos::cmd_vms)
-    })
-}
-
-fn post_vm(
-    api: &Api,
-    req: &HttpRequest,
-    body: &[u8],
-    route: &'static str,
-    build: fn(&serde_json::Value) -> Option<crate::market::Op>,
-) -> HttpResponse {
-    guarded(api, req, route, true, || {
-        let doc = serde_json::from_slice::<serde_json::Value>(body).unwrap_or_default();
-        match build(&doc) {
-            Some(op) => run(api, |b| crate::losos::cmd_vm_op(b, &op)),
-            None => err(
-                StatusCode::BAD_REQUEST,
-                "the request body is missing a required field",
-            ),
-        }
-    })
-}
-
-/// `POST /api/vms/orders` `{listing_id, quantity, image, name, user_data?}`.
-async fn post_vm_order(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    post_vm(&api, &req, &body, "/api/vms/orders", |d| {
-        Some(crate::market::Op::VmOrder {
-            listing_id: field_str(d, "listing_id")?,
-            quantity: field_u64(d, "quantity")?,
-            image: field_str(d, "image")?,
-            name: field_str(d, "name")?,
-            user_data: field_str(d, "user_data").filter(|u| !u.trim().is_empty()),
-        })
-    })
-}
-
-/// `POST /api/vms/listings` `{unit_price, capacity}`: offer replicas of
-/// machines on this box, priced per replica-month.
-async fn post_vm_listing(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    post_vm(&api, &req, &body, "/api/vms/listings", |d| {
-        Some(crate::market::Op::List {
-            kind: "vm".to_string(),
-            unit_price: field_u64(d, "unit_price")?,
-            capacity: field_u64(d, "capacity")?,
-        })
-    })
-}
-
-async fn post_vm_listing_close(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Bytes,
-) -> HttpResponse {
-    post_vm(&api, &req, &body, "/api/vms/listings/close", |d| {
-        Some(crate::market::Op::Close {
-            listing_id: field_str(d, "listing_id")?,
-        })
-    })
-}
-
-/// `POST /api/vms/images/remove` `{upload_id}`.
-async fn post_vm_image_remove(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Bytes,
-) -> HttpResponse {
-    post_vm(&api, &req, &body, "/api/vms/images/remove", |d| {
-        Some(crate::market::Op::VmRemove {
-            upload_id: field_str(d, "upload_id")?,
-        })
-    })
-}
-
-#[derive(serde::Deserialize)]
-struct VmImageQuery {
-    name: String,
-    #[serde(default)]
-    efi: Option<String>,
-}
-
-/// `PUT /api/vms/images?name=<name>&efi=1` with the QCOW2 as the body.
-///
-/// The ticket is taken under the backend lock like any market call; the
-/// file itself streams to the edge outside it (`crate::vm_upload`), so a
-/// long upload holds up nothing else. The edge checks the file (a QCOW2,
-/// under its size limit) and its refusal comes back with its own words.
-async fn put_vm_image(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    query: web::Query<VmImageQuery>,
-    payload: web::Payload,
-) -> HttpResponse {
-    let op = crate::market::Op::VmTicket {
-        name: query.name.clone(),
-        efi: matches!(query.efi.as_deref(), Some("1" | "true")),
-    };
-    let mut ticket = None;
-    let refused = guarded(&api, &req, "/api/vms/images", true, || {
-        match api.backend.serialized(|b| crate::losos::cmd_vm_op(b, &op)) {
-            Ok(v) => {
-                ticket = Some(v);
-                HttpResponse::Ok().finish()
-            }
-            Err(e) => error_response(&e),
-        }
-    });
-    let Some(ticket) = ticket else {
-        return refused;
-    };
-    let (Some(path), Some(config)) = (
-        ticket
-            .get("upload_path")
-            .and_then(serde_json::Value::as_str),
-        crate::market::Config::from_env(),
-    ) else {
-        tracing::error!("the edge's upload ticket named no path, or the registrar is unset");
-        return err(StatusCode::BAD_GATEWAY, "the edge did not take the image");
-    };
-    match crate::vm_upload::stream_to_edge(&config.registrar_url, path, payload).await {
-        Ok(a) if (200..300).contains(&a.status) => {
-            match serde_json::from_str::<serde_json::Value>(&a.body) {
-                Ok(v) => HttpResponse::Ok().json(v),
-                Err(_) => err(StatusCode::BAD_GATEWAY, "the edge did not take the image"),
-            }
-        }
-        Ok(a) => {
-            let status = match a.status {
-                408 => StatusCode::REQUEST_TIMEOUT,
-                409 => StatusCode::CONFLICT,
-                413 => StatusCode::PAYLOAD_TOO_LARGE,
-                415 => StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                400 | 404 => StatusCode::BAD_REQUEST,
-                other => {
-                    tracing::error!(status = other, "the edge refused an image upload");
-                    return err(StatusCode::BAD_GATEWAY, "the edge did not take the image");
-                }
-            };
-            err(status, &crate::market::public_message(&a.body))
-        }
-        Err(e) => {
-            tracing::error!(error = ?e, "image upload to the edge failed");
-            err(StatusCode::BAD_GATEWAY, "the upload did not reach the edge")
-        }
-    }
-}
-
 /// `GET /api/domains` — this box's own domains on the edge, and the records
 /// to create for them; `{"available": false}` when no official edge offers
 /// them. Relayed like the market, for the same reasons.
@@ -7419,6 +7256,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             image_jobs: tokio::sync::Semaphore::new(IMAGE_JOBS),
             plugins,
             schizo: crate::schizo::Schizo::from_env(),
+            image_copies: crate::vm_upload::cloud_copy::CloudCopies::default(),
         });
         api.plugins
             .set_host(std::sync::Arc::new(crate::plugin::PluginHost {
@@ -7449,6 +7287,9 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .configure(Routes::people)
                 .configure(Routes::devices)
                 .configure(Routes::market)
+                .configure(Routes::machines)
+                .configure(Routes::machine_images)
+                .configure(Routes::image_copies)
                 .configure(Routes::chat)
                 // Everything else is a plugin's, or nobody's (crate::plugin).
                 .default_service(web::route().to(plugin_route::PluginRoute::serve))

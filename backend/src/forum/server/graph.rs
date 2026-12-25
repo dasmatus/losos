@@ -2,7 +2,7 @@ use super::{json, StatusCode};
 use super::{
     web, Caller, Forms, Forum, Frames, Header, HttpRequest, HttpResponse, Requests, Route,
 };
-use losos_graph::{Answer, Asked, BadSchema, Call, Carried, Carrier, Refused, Schema};
+use losos_graph::{Allowance, Answer, Asked, BadSchema, Call, Carried, Carrier, Refused, Schema};
 use std::sync::Arc;
 
 /// The Forum's and the blogs' GraphQL API, `/api/forum/graphql`.
@@ -56,8 +56,14 @@ impl Graph {
             who: forum.person(req),
             cross_site: Forms::cross_site(req),
         });
+        let allowed = if caller.who.is_some() {
+            Allowance::known()
+        } else {
+            Allowance::anyone()
+        };
         let schema = forum.graph.clone();
-        let answer = schema.run(asked, Box::new(Inside { forum, caller })).await;
+        let carrier = Box::new(Inside { forum, caller });
+        let answer = schema.run_within(allowed, asked, carrier).await;
         Frames::no_store(HttpResponse::Ok()).json(answer)
     }
 

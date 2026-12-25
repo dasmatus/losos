@@ -10,13 +10,17 @@ use crate::VERSION;
 
 mod auth;
 mod computer;
+mod credentials;
 mod edge;
+mod graph;
 mod help;
 mod sync;
 
 pub use auth::AuthCommand;
 pub use computer::{CloudCommand, ReposCommand};
+pub use credentials::CredentialsCommand;
 pub use edge::{EdgeCommand, EscrowCommand, SecretCommand};
+pub use graph::GraphArgs;
 use help::Help;
 pub use sync::{Switch, SyncArgs, SyncCommand};
 
@@ -100,6 +104,7 @@ pub enum Command {
         #[arg(value_name = "JSON")]
         json: Option<String>,
     },
+    Graph(GraphArgs),
     Edge {
         #[command(subcommand)]
         command: EdgeCommand,
@@ -174,23 +179,9 @@ pub enum AgentsCommand {
     /// is in none of them yet.
     #[command(hide = true)]
     Hint,
-    /// One call as the companion makes it, to see what it can reach.
+    /// One question as the companion asks it, to see what it can reach.
     #[command(hide = true)]
-    Call {
-        #[arg(value_name = "METHOD")]
-        method: String,
-        #[arg(value_name = "PATH")]
-        path: String,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum CredentialsCommand {
-    List,
-    Rotate {
-        #[arg(value_name = "NAME")]
-        name: String,
-    },
+    Call(GraphArgs),
 }
 
 #[derive(Debug, Subcommand)]

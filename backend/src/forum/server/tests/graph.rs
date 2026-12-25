@@ -24,7 +24,7 @@ fn everything(types: &Value, name: &str) -> String {
 async fn types(r: &Rig) -> Value {
     let query = "{ __schema { types { name fields { name type \
                  { name ofType { name ofType { name ofType { name } } } } } } } }";
-    ask(r, None, query, json!({})).await["data"]["__schema"]["types"].take()
+    ask(r, Some("ana"), query, json!({})).await["data"]["__schema"]["types"].take()
 }
 
 #[actix_web::test]
@@ -148,5 +148,17 @@ async fn the_old_addresses_are_gone() {
         let req = test::TestRequest::get().uri(&format!("/api/forum/{path}"));
         let res = test::call_service(&app, req.to_request()).await;
         assert_eq!(res.status(), StatusCode::NOT_FOUND, "{path}");
+    }
+}
+
+#[actix_web::test]
+async fn a_visitor_asks_for_less_than_a_person() {
+    let r = rig();
+    let long = format!("{{ status {{ {} }} }}", "open ".repeat(201));
+    for query in [long.as_str(), "{ __schema { queryType { name } } }"] {
+        let answer = ask(&r, None, query, json!({})).await;
+        assert!(answer["errors"].is_array(), "{answer}");
+        let answer = ask(&r, Some("ana"), query, json!({})).await;
+        assert_eq!(answer["errors"], Value::Null, "{answer}");
     }
 }

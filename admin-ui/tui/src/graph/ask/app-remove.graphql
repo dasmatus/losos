@@ -1,0 +1,5 @@
+mutation ($input: AppRemoveInput!) {
+  appRemove(input: $input) {
+    release
+  }
+}

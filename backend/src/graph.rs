@@ -3,12 +3,15 @@
 //! loopback as whoever asked. So every section, guest, mute, companion and
 //! audit rule holds for a field as it does for its route.
 
+pub(crate) mod body;
+
 use std::time::Duration;
 
 use losos_graph::{Answer, Call, Carried, Carrier, Payload, Schema};
 use serde_json::json;
 
 use crate::access::{Hop, RawAnswer, RawCall};
+use crate::graph_text::GraphText;
 
 /// The schema compiled into lososd.
 pub(crate) struct Graph;
@@ -19,8 +22,7 @@ impl Graph {
     /// When the files under `backend/graphql/` make no schema, which the
     /// tests below rule out before a build ships.
     pub(crate) fn schema() -> Schema {
-        Schema::parse(include_str!(concat!(env!("OUT_DIR"), "/schema.graphql")))
-            .unwrap_or_else(|bad| panic!("backend/graphql: {bad}"))
+        Schema::parse(GraphText::whole()).unwrap_or_else(|bad| panic!("backend/graphql: {bad}"))
     }
 }
 
@@ -40,8 +42,9 @@ pub(crate) struct Loopback {
 
 /// How long a field's route may take to answer.
 enum Patience {
-    /// As long as any other call to this daemon from itself.
-    Usual = 120,
+    /// As long as nginx gives any route: growing a disk or the first start
+    /// of Docker takes minutes, and the box carries on after a call is cut.
+    Usual = 600,
     /// A model split across boxes thinks for minutes; nginx gives its route
     /// as long (modules/containers.nix).
     Model = 1200,

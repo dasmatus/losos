@@ -177,7 +177,7 @@ pub(crate) fn parse_details(doc: &Value) -> Result<Details, String> {
     };
     let text = |key: &str| -> Result<Option<String>, String> {
         match record.get(key) {
-            None => Ok(None),
+            None | Some(Value::Null) => Ok(None),
             Some(Value::String(s)) => Ok(Some(s.clone())),
             Some(_) => Err(DETAILS_SHAPE.into()),
         }
@@ -853,10 +853,10 @@ mod tests {
         let set =
             |doc: Value| profiles.set_details("eva", &parse_details(&doc).unwrap(), || Ok(true));
         set(json!({"pronouns": " she/her ", "accent": "rose"})).unwrap();
-        let p = set(json!({"about": "Keeps the family photos in order."})).unwrap();
+        let p = set(json!({"about": "Keeps the photos in order.", "pronouns": null})).unwrap();
         assert_eq!(p.pronouns, "she/her");
         assert_eq!(p.accent, Some(Accent::Rose));
-        assert_eq!(p.about, "Keeps the family photos in order.");
+        assert_eq!(p.about, "Keeps the photos in order.");
         // null goes back to the colour of the name.
         assert_eq!(set(json!({"accent": null})).unwrap().accent, None);
         assert_eq!(profiles.get("eva").unwrap().pronouns, "she/her");
