@@ -3,7 +3,7 @@
  *
  * Two jobs, both of which used to live elsewhere and drift:
  *
- *   * The version. Cargo.toml says a plain counter while the release truth —
+ *   * The version. The release truth —
  *     what boot menus, os-release, `losos --version` and the Git API's
  *     /version route show — is one tag string in nix/version.nix, kept
  *     current by .github/workflows/version.yml (the sync contract: nobody
@@ -11,7 +11,7 @@
  *     version.rs, so `losos::version::VERSION` is the tag the tree is.
  *     LOSOS_VERSION is the escape hatch for the release jobs, which spell
  *     the tag over nix/version.nix anyway: the environment wins, the tree
- *     file is next, and Cargo.toml's own version is the fallback for a
+ *     file is next, and Cargo.toml's own version, the same release, is the fallback for a
  *     source checkout that does not carry the nix/ tree (nix/tests/verify
  *     the tagged spelling). backend/tests/version_build.rs anchors it: the
  *     test re-parses nix/version.nix itself and demands the constant agree.
@@ -57,7 +57,7 @@ fn stamp_version(manifest_dir: &Path, out_dir: &Path) {
     } else {
         match fs::read_to_string(&version_nix) {
             Ok(text) => tag(&quoted_first(&text, &version_nix), "nix/version.nix"),
-            Err(..) => env!("CARGO_PKG_VERSION").to_string(),
+            Err(..) => tag(env!("CARGO_PKG_VERSION"), "Cargo.toml"),
         }
     };
 

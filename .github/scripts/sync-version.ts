@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
-// Keep nix/version.nix on the newest release tag.
+// Keep nix/version.nix and the crates on the newest release tag.
 //
 //   bun .github/scripts/sync-version.ts              open (or refresh) the pull request that moves the file
-//   bun .github/scripts/sync-version.ts --dry-run    show what would change, change nothing
-//   bun .github/scripts/sync-version.ts --write      update the file in the working tree, no commit
+//   bun .github/scripts/sync-version.ts --dry-run    say what would change, change nothing
+//   bun .github/scripts/sync-version.ts --write      update the files in the working tree, no commit
 //
 // The file cannot be committed to main directly: main's ruleset asks every
 // commit for the `result` status check and a CodeQL result, which nothing
@@ -13,11 +13,12 @@
 // from `bot/version-<tag>` gets both, and auto-merge lands it when they
 // pass.
 //
-// Only nix/version.nix is written. The crate and package manifests keep
-// their own versions: a rewritten Cargo.toml version without the matching
-// Cargo.lock lines fails every `--frozen` build.
+// release-tree.ts writes nix/version.nix, the crates' version in Cargo.toml
+// and Cargo.lock, and the app's in tauri.conf.json together: a manifest
+// without the matching lock fails every `--locked` build.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { ReleaseTree } from "./release-tree.ts";
 import { run } from "./run-command.ts";
 
 export const FILE = "nix/version.nix";
@@ -69,7 +70,7 @@ export function decide(current: string, newest: string): "keep" | "move" {
   return "move";
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const arg = Bun.argv[2] ?? "";
   let mode: "pr" | "dry" | "write" = "pr";
   if (arg === "--dry-run") mode = "dry";
@@ -94,15 +95,10 @@ function main(): void {
     return;
   }
   console.log(`${FILE}: ${current || "nothing"} -> ${newest}`);
-  const next = withVersion(text, newest);
-
-  if (mode === "dry") {
-    process.stdout.write(run(["diff", "-u", "--label", `a/${FILE}`, "--label", `b/${FILE}`, FILE, "-"], { input: next, allowFail: true }).stdout);
-    return;
-  }
-  writeFileSync(FILE, next);
+  if (mode === "dry") return;
+  const files = await new ReleaseTree(top).set(newest);
   if (mode === "write") {
-    console.log(`wrote ${newest} to ${FILE}`);
+    console.log(`wrote ${newest} to ${files.join(", ")}`);
     return;
   }
 
@@ -114,11 +110,12 @@ function main(): void {
   const token = Bun.env.GH_TOKEN ?? "";
   if (!repo || !token) throw new Error("REPO and GH_TOKEN must be set in pull request mode");
   const branch = `${BRANCH_PREFIX}${newest}`;
-  const headline = `Set the LosOS version to ${newest}`;
+  const headline = `chore(release): set the LosOS version to ${newest}`;
   const body = [
     `${newest} is the newest release tag, and \`${FILE}\` said ${current || "nothing"}.`,
     "The boot menus, the boot screen, os-release, the console banners and `losos --version` show this file,",
-    "and installed boxes build from it, so it follows the tag. Opened by `version.yml`;",
+    "every crate carries the same version, and installed boxes build from them, so both follow the tag.",
+    "Opened by `version.yml`;",
     "`.github/scripts/sync-version.ts` writes it.",
     "",
     "## Screenshots",
@@ -133,7 +130,7 @@ function main(): void {
   run(["git", "config", "user.name", "github-actions[bot]"]);
   run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"]);
   run(["git", "checkout", "-q", "-B", branch]);
-  run(["git", "add", FILE]);
+  run(["git", "add", ...files]);
   run(["git", "commit", "-q", "-m", headline]);
   const auth = Buffer.from(`x-access-token:${token}`).toString("base64");
   // The branch is the bot's own: a stale copy from an earlier run is
@@ -184,7 +181,7 @@ function main(): void {
 
 if (import.meta.main) {
   try {
-    main();
+    await main();
   } catch (e) {
     process.stderr.write(`::error::${e instanceof Error ? e.message : String(e)}\n`);
     process.exit(1);

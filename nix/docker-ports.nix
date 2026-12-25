@@ -7,8 +7,7 @@ let
 in
 pkgs.pkgsStatic.rustPlatform.buildRustPackage {
   pname = "losos-docker-ports";
-  version = "0.1.0";
-  inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+  inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
   buildAndTestSubdir = "backend/docker-ports";
   doCheck = false;
   meta.mainProgram = "losos-docker-ports";
