@@ -22,6 +22,8 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
+pub use losos_cloud_core::collab::{Access, PeerId, Refused};
+use losos_cloud_core::collab::{Cursor as Seen, Limit, Presence};
 use tokio::sync::{mpsc, watch};
 use yrs::encoding::read::Cursor;
 use yrs::sync::awareness::AwarenessUpdateEntry;
@@ -34,51 +36,22 @@ use yrs::{Transact, Update};
 /// The name of the one text in every document, the same in the browser.
 pub const TEXT: &str = "content";
 /// The largest message a peer may send. An update of a whole 2 MiB file fits.
-pub const MAX_MESSAGE: usize = 4 * 1024 * 1024;
+pub const MAX_MESSAGE: usize = Limit::Message.get();
 /// The largest text a document may grow to, in UTF-8 bytes.
-pub const MAX_TEXT: usize = 2 * 1024 * 1024;
+pub const MAX_TEXT: usize = Limit::Text.get();
 /// Messages queued for one peer before it counts as gone.
-pub const QUEUE: usize = 256;
-
-/// What a peer may do in a room.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Access {
-    Read,
-    Write,
-}
-
-/// A peer's number in its room.
-pub type PeerId = u64;
-
-/// Why a message was not taken.
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
-pub enum Refused {
-    #[error("message too large")]
-    TooLarge,
-    #[error("message does not decode")]
-    Malformed,
-    #[error("the text would grow past its limit")]
-    TextTooLarge,
-    #[error("no such peer")]
-    Gone,
-}
+pub const QUEUE: usize = Limit::Queue.get();
 
 struct Peer {
     tx: mpsc::Sender<Vec<u8>>,
     access: Access,
 }
 
-struct Presence {
-    clock: u32,
-    json: std::sync::Arc<str>,
-    owner: PeerId,
-}
-
 struct Inner {
     doc: Doc,
     text: TextRef,
     peers: HashMap<PeerId, Peer>,
-    presence: HashMap<u64, Presence>,
+    presence: Presence,
     next: PeerId,
 }
 
@@ -112,7 +85,7 @@ impl Room {
                 doc,
                 text,
                 peers: HashMap::new(),
-                presence: HashMap::new(),
+                presence: Presence::default(),
                 next: 1,
             }),
             revision,
@@ -181,20 +154,7 @@ impl Room {
         let sv = inner.doc.transact().state_vector();
         let _ = tx.try_send(Message::Sync(SyncMessage::SyncStep1(sv)).encode_v1());
         if !inner.presence.is_empty() {
-            let clients = inner
-                .presence
-                .iter()
-                .map(|(c, p)| {
-                    (
-                        ClientID::new(*c),
-                        AwarenessUpdateEntry {
-                            clock: p.clock,
-                            json: p.json.clone(),
-                        },
-                    )
-                })
-                .collect();
-            let _ = tx.try_send(Message::Awareness(AwarenessUpdate { clients }).encode_v1());
+            let _ = tx.try_send(Self::awareness(inner.presence.all()));
         }
         inner.peers.insert(id, Peer { tx, access });
         (id, rx)
@@ -218,38 +178,30 @@ impl Room {
     pub fn leave(&self, peer: PeerId) {
         let mut inner = self.lock();
         inner.peers.remove(&peer);
-        let gone: Vec<u64> = inner
-            .presence
-            .iter()
-            .filter(|(_, p)| p.owner == peer)
-            .map(|(c, _)| *c)
-            .collect();
+        let gone = inner.presence.leave(peer);
         if gone.is_empty() {
             return;
         }
-        let mut clients = HashMap::new();
-        for c in gone {
-            if let Some(p) = inner.presence.remove(&c) {
-                clients.insert(
-                    ClientID::new(c),
-                    AwarenessUpdateEntry {
-                        clock: p.clock + 1,
-                        json: "null".into(),
-                    },
-                );
-            }
-        }
-        let msg = Message::Awareness(AwarenessUpdate { clients }).encode_v1();
+        let msg = Self::awareness(gone);
         Self::broadcast(&mut inner, None, &msg);
+    }
+
+    /// An awareness message holding these clients' entries.
+    fn awareness(entries: impl IntoIterator<Item = (u64, Seen)>) -> Vec<u8> {
+        let clients = entries
+            .into_iter()
+            .map(|(client, Seen { clock, json })| {
+                (ClientID::new(client), AwarenessUpdateEntry { clock, json })
+            })
+            .collect();
+        Message::Awareness(AwarenessUpdate { clients }).encode_v1()
     }
 
     /// Take one frame from a peer: one or more encoded messages.
     /// # Errors
     /// When the work it names fails; the error says why.
     pub fn receive(&self, peer: PeerId, frame: &[u8]) -> Result<(), Refused> {
-        if frame.len() > MAX_MESSAGE {
-            return Err(Refused::TooLarge);
-        }
+        Limit::frame(frame)?;
         let messages = decode_all(frame).ok_or(Refused::Malformed)?;
         let mut inner = self.lock();
         let access = inner.peers.get(&peer).ok_or(Refused::Gone)?.access;
@@ -272,28 +224,14 @@ impl Room {
                     }
                 }
                 Message::Awareness(update) => {
-                    let mut clients = HashMap::new();
-                    for (client, entry) in update.clients {
-                        let c = client.get();
-                        match inner.presence.get(&c) {
-                            Some(p) if p.owner != peer => continue,
-                            Some(p) if p.clock >= entry.clock => continue,
-                            _ => {}
-                        }
-                        if &*entry.json == "null" {
-                            inner.presence.remove(&c);
-                        } else {
-                            inner.presence.insert(
-                                c,
-                                Presence {
-                                    clock: entry.clock,
-                                    json: entry.json.clone(),
-                                    owner: peer,
-                                },
-                            );
-                        }
-                        clients.insert(client, entry);
-                    }
+                    let mut clients = update.clients;
+                    clients.retain(|client, entry| {
+                        let seen = Seen {
+                            clock: entry.clock,
+                            json: entry.json.clone(),
+                        };
+                        inner.presence.take(peer, client.get(), &seen)
+                    });
                     if !clients.is_empty() {
                         let out = Message::Awareness(AwarenessUpdate { clients }).encode_v1();
                         Self::broadcast(&mut inner, Some(peer), &out);
@@ -388,14 +326,9 @@ impl Room {
         if update.is_empty() {
             return Ok(false);
         }
-        // An update cannot add more text than its own length, so this
-        // bound refuses everything that could pass the limit, before any of
-        // it is applied; there is no undoing half an update.
         let before = inner.doc.transact().state_vector();
         let len = inner.text.get_string(&inner.doc.transact()).len();
-        if len + bytes.len() > MAX_TEXT {
-            return Err(Refused::TextTooLarge);
-        }
+        Limit::growth(len, bytes.len())?;
         let mut txn = inner.doc.transact_mut();
         txn.apply_update(update).map_err(|_| Refused::Malformed)?;
         drop(txn);

@@ -589,7 +589,7 @@ pub(crate) fn clean_media_type(kind: &str) -> String {
 /// `attachments`: `[{"name", "type", "data": base64}]`.
 fn parse_files(doc: &Value) -> Result<Vec<Upload>, Refused> {
     use base64::Engine;
-    let Some(list) = doc.get("attachments") else {
+    let Some(list) = doc.get("attachments").filter(|list| !list.is_null()) else {
         return Ok(Vec::new());
     };
     let Some(list) = list.as_array() else {

@@ -5,7 +5,7 @@ use alloc::{format, string::String};
 /// A category the box makes itself, found by its slug.
 #[derive(Clone, Copy)]
 pub enum Builtin {
-    /// Where the blogs' comments live (`POST /api/forum/comments`).
+    /// Where the blogs' comments live (the API's `comment`).
     BlogComments,
 }
 
