@@ -34,7 +34,7 @@ use tracing::{info, warn};
 
 use crate::action::Action;
 use crate::announce::jitter;
-use crate::edge_client::{Answered, EdgeClient};
+use crate::edge_client::EdgeClient;
 use crate::opts::JoinOpts;
 
 /// First retry delay, and the value backoff resets to.
@@ -170,12 +170,10 @@ async fn attempt(
     base: &str,
     request: &ClusterJoinReq<'_>,
 ) -> Result<ClusterJoinResp, Fault> {
-    let who = Who {
-        appliance_id: request.appliance_id,
-        token: request.token,
-    };
+    let who = Who::new(request.appliance_id, request.token);
     let answer = client.post(base, "/cluster/join", request, who).await;
-    let Answered { status, body } = answer.map_err(|e| Fault::Retryable(e.to_string()))?;
+    let answered = answer.map_err(|e| Fault::Retryable(e.to_string()))?;
+    let (status, body) = (answered.status(), answered.body());
     if status.is_server_error() {
         // The edge's body is a fixed string per status, so it is safe to log
         // and is the only diagnostic an operator gets from the appliance side.
@@ -186,7 +184,7 @@ async fn attempt(
             "the edge refused this appliance's mesh enrolment with {status}: {body}"
         )));
     }
-    serde_json::from_str(&body)
+    serde_json::from_str(body)
         .map_err(|e| Fault::Permanent(miette!("the edge's join response did not parse: {e}")))
 }
 

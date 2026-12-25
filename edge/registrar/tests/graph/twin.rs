@@ -39,13 +39,10 @@ impl<'a> Twin<'a> {
     }
 
     async fn field(&self, method: &str, path: &str, input: &Value) -> (u16, Value) {
-        let who = Who {
-            appliance_id: self.id,
-            token: self.token,
-        };
+        let who = Who::new(self.id, self.token);
         let ask = self.graph.ask(method, path, input, who);
         let ask = ask.unwrap_or_else(|| panic!("{path} is no field"));
-        let (status, text) = send(self.edge, &ask.body).await;
+        let (status, text) = send(self.edge, ask.body()).await;
         match ask.read(status, &text) {
             Reply::Answer { status, body } => (status, Echo::value(&body)),
             Reply::NoGraph => panic!("{path} never ran: {status} {text}"),

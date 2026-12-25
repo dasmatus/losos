@@ -2827,13 +2827,8 @@ impl Losos for IoLosos {
         let Some(pin) = crate::edge::market_pin(&self.edge_cached(), &config.registrar_url) else {
             return Ok(crate::market::Outcome::Unavailable);
         };
-        let (status, body) = market_call::MarketCall {
-            curl: Path::new("curl"),
-            config: &config,
-            op,
-            tls_key: &pin,
-        }
-        .run()?;
+        let (status, body) =
+            market_call::MarketCall::new(Path::new("curl"), &config, op, &pin).run()?;
         op.classify(status, &body)
     }
 

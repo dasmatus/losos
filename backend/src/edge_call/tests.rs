@@ -9,18 +9,14 @@ struct Call;
 
 impl Call {
     fn of(curl: &Path) -> EdgeCall<'_> {
-        EdgeCall {
+        EdgeCall::new(
             curl,
-            url: "https://register.example/",
-            who: Who {
-                appliance_id: "mattbox",
-                token: "secret-token",
-            },
-            schemes: Schemes::Https,
-            pin: Some("cGlu"),
-            timeout_secs: 25,
-            max_reply: 1000,
-        }
+            "https://register.example/",
+            Who::new("mattbox", "secret-token"),
+        )
+        .pinned("cGlu")
+        .within(25)
+        .at_most(1000)
     }
 
     fn order(curl: &FakeCurl) -> anyhow::Result<(u16, String)> {

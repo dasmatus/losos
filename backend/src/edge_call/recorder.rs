@@ -7,7 +7,7 @@ use losos_edge_graph::{EdgeGraph, Who};
 use losos_graph::{Answer, Asked, Call, Carried, Carrier, Payload};
 use serde_json::{json, Value};
 
-use super::{EdgeCall, Schemes};
+use super::EdgeCall;
 
 #[derive(Clone, Default)]
 pub(crate) struct Recorder {
@@ -32,23 +32,16 @@ impl Recorder {
     /// Runs the box's own request for this call through the schema, which
     /// must hand the route every key of `body` as it was, and no other.
     pub(crate) async fn takes(method: &str, path: &str, body: Option<Value>) {
-        let edge = EdgeCall {
-            curl: Path::new("curl"),
-            url: "https://register.example",
-            who: Who {
-                appliance_id: "mattbox",
-                token: "secret-token",
-            },
-            schemes: Schemes::Https,
-            pin: None,
-            timeout_secs: 1,
-            max_reply: 1,
-        };
+        let edge = EdgeCall::new(
+            Path::new("curl"),
+            "https://register.example",
+            Who::new("mattbox", "secret-token"),
+        );
         let ask = edge
             .ask(method, path, body.as_ref())
             .unwrap_or_else(|| panic!("{method} {path} is not in the schema"));
         let recorder = Recorder::default();
-        let asked = Asked::from_post(Some("application/json"), ask.body.as_bytes()).unwrap();
+        let asked = Asked::from_post(Some("application/json"), ask.body().as_bytes()).unwrap();
         let schema = EdgeGraph::new().unwrap();
         let said = schema.schema().run(asked, Box::new(recorder.clone())).await;
         let calls = recorder.calls.lock().unwrap();

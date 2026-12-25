@@ -89,8 +89,8 @@ impl Inside {
         };
         match &self.sign {
             Sign::Box(signed) => {
-                body["appliance_id"] = json!(signed.appliance_id);
-                body["token"] = json!(signed.token);
+                body["appliance_id"] = json!(signed.appliance_id());
+                body["token"] = json!(signed.token());
             }
             Sign::Headers(headers) => request.headers_mut()?.extend(headers.clone()),
         }

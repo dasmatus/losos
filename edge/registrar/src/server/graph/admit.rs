@@ -10,7 +10,7 @@ use crate::relay;
 impl AppState {
     /// The check of every authenticated route, before the query is read.
     pub(super) async fn admit(&self, signed: &Signed) -> Result<(), ApiError> {
-        match authenticate(self, &signed.appliance_id, &signed.token).await {
+        match authenticate(self, signed.appliance_id(), signed.token()).await {
             Ok(_) => Ok(()),
             Err(ApiError::Unauthorized) if self.may_enrol(signed).await? => Ok(()),
             Err(refused) => Err(refused),
@@ -22,13 +22,13 @@ impl AppState {
     /// refused by their own routes, which do not know it.
     async fn may_enrol(&self, signed: &Signed) -> Result<bool, ApiError> {
         if self.enrolment.is_none()
-            || !relay::dns_label(&signed.appliance_id)
-            || token_fault(signed.token.trim()).is_some()
+            || !relay::dns_label(signed.appliance_id())
+            || token_fault(signed.token().trim()).is_some()
         {
             return Ok(false);
         }
         let tenants = self.tenants.load(&self.opts.tenants_file).await?;
-        let known = lookup_tenant(self, &tenants, &signed.appliance_id).await?;
+        let known = lookup_tenant(self, &tenants, signed.appliance_id()).await?;
         Ok(known.is_none())
     }
 

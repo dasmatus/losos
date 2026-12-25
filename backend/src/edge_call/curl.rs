@@ -10,10 +10,10 @@ use tokio::io::AsyncWriteExt;
 
 /// One request: what curl is told, and what it is given on stdin.
 pub(super) struct Sent {
-    pub(super) method: String,
-    pub(super) url: String,
-    pub(super) body: Option<String>,
-    pub(super) max_reply: usize,
+    method: String,
+    url: String,
+    body: Option<String>,
+    max_reply: usize,
 }
 
 /// An HTTP status and the body that came with it.
@@ -92,6 +92,15 @@ impl EdgeCall<'_> {
 }
 
 impl Sent {
+    pub(super) fn new(method: &str, url: String, body: Option<String>, max_reply: usize) -> Sent {
+        Sent {
+            method: method.to_string(),
+            url,
+            body,
+            max_reply,
+        }
+    }
+
     /// The status curl wrote after the body, and the body.
     fn answer(&self, out: Output) -> anyhow::Result<Answer> {
         if !out.status.success() {

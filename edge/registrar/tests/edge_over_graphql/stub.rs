@@ -104,7 +104,10 @@ impl Stub {
             Graph::Serves(graph) => graph,
         };
         let signed = Signed::of(body).unwrap();
-        self.seen.lock().unwrap().who = (signed.appliance_id, signed.token);
+        self.seen.lock().unwrap().who = (
+            signed.appliance_id().to_string(),
+            signed.token().to_string(),
+        );
         let before = self.seen().fields.len();
         let asked = Asked::from_post(Some("application/json"), body).unwrap();
         let said = graph.schema().run(asked, Box::new(self.clone())).await;

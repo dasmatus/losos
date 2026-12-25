@@ -29,16 +29,13 @@ impl Edge {
     }
 
     fn who() -> Who<'static> {
-        Who {
-            appliance_id: "mattbox",
-            token: "secret",
-        }
+        Who::new("mattbox", "secret")
     }
 
     async fn call(&self, method: &str, path: &str, body: Value) -> Reply {
         let graph = EdgeGraph::new().unwrap();
         let ask = graph.ask(method, path, &body, Edge::who()).unwrap();
-        let asked = Asked::from_post(Some("application/json"), ask.body.as_bytes()).unwrap();
+        let asked = Asked::from_post(Some("application/json"), ask.body().as_bytes()).unwrap();
         let said = graph.schema().run(asked, Box::new(self.clone())).await;
         let ran = !self.calls.lock().unwrap().is_empty();
         let status = if ran { 200 } else { 400 };
@@ -141,11 +138,11 @@ fn the_credentials_are_beside_the_query_and_not_in_it() {
     let ask = graph
         .ask("POST", "/market/account", &json!({}), Edge::who())
         .unwrap();
-    let sent: Value = serde_json::from_str(&ask.body).unwrap();
+    let sent: Value = serde_json::from_str(ask.body()).unwrap();
     assert!(!sent["query"].as_str().unwrap().contains("secret"));
-    let signed = Signed::of(ask.body.as_bytes()).unwrap();
+    let signed = Signed::of(ask.body().as_bytes()).unwrap();
     assert_eq!(
-        (&*signed.appliance_id, &*signed.token),
+        (signed.appliance_id(), signed.token()),
         ("mattbox", "secret")
     );
     assert!(Signed::of(b"{\"query\":\"{ a }\"}").is_none());

@@ -78,13 +78,10 @@ impl AppState {
         hub: &str,
         body: &RelayReq,
     ) -> Result<HashSet<String>> {
-        let who = Who {
-            appliance_id: &body.appliance_id,
-            token: &body.token,
-        };
+        let who = Who::new(&body.appliance_id, &body.token);
         match client.post(hub, "/relay", body, who).await {
-            Ok(r) if r.status.is_success() => {
-                let resp: RelayResp = serde_json::from_str(&r.body)
+            Ok(r) if r.status().is_success() => {
+                let resp: RelayResp = serde_json::from_str(r.body())
                     .into_diagnostic()
                     .context("parse /relay")?;
                 for refused in &resp.refused {
@@ -99,7 +96,7 @@ impl AppState {
                 write_main_cluster(self, &resp.members).await;
                 Ok(resp.accepted.into_iter().map(|a| a.id).collect())
             }
-            Ok(r) => Err(miette!("hub {hub}/relay answered {}", r.status)),
+            Ok(r) => Err(miette!("hub {hub}/relay answered {}", r.status())),
             Err(e) => Err(miette!("hub {hub}/relay: {e}")),
         }
     }

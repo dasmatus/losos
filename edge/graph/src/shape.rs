@@ -16,9 +16,9 @@ use serde_json::Value;
 pub(crate) struct Shape {
     name: String,
     /// The type of its value, or of a list's items.
-    pub(crate) holds: String,
+    holds: String,
     /// The type of its `input`, as the schema spells it.
-    pub(crate) input: Option<String>,
+    input: Option<String>,
     /// `@omitted`: the route leaves the key out where GraphQL says null.
     omitted: bool,
 }
@@ -98,6 +98,14 @@ impl Shapes {
 }
 
 impl Shape {
+    pub(crate) fn holds(&self) -> &str {
+        &self.holds
+    }
+
+    pub(crate) fn input(&self) -> Option<&str> {
+        self.input.as_deref()
+    }
+
     fn of(field: &FieldDefinition) -> Shape {
         let input = field
             .arguments

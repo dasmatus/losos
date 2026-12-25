@@ -59,10 +59,7 @@ impl Front {
 
     async fn register(&self, client: &EdgeClient) -> Result<Answered, Unanswered> {
         let body = json!({ "appliance_id": "mattbox", "token": "secret", "hostname": "a.example" });
-        let who = Who {
-            appliance_id: "mattbox",
-            token: "secret",
-        };
+        let who = Who::new("mattbox", "secret");
         client.post(&self.base, "/register", &body, who).await
     }
 

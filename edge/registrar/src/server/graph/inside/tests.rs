@@ -52,10 +52,7 @@ async fn ticket(State(heard): State<Heard>, Json(body): Json<Value>) -> Json<Val
 }
 
 fn who() -> Who<'static> {
-    Who {
-        appliance_id: "alpha",
-        token: "secret",
-    }
+    Who::new("alpha", "secret")
 }
 
 #[tokio::test]
@@ -65,7 +62,7 @@ async fn a_write_whose_answer_does_not_fit_is_not_a_400() {
     let input = json!({ "listing_id": "one", "quantity": 1 });
     let ask = graph.ask("POST", "/market/orders", &input, who());
     let ask = ask.expect("a field");
-    let (status, said) = heard.send(&graph, &ask.body).await;
+    let (status, said) = heard.send(&graph, ask.body()).await;
     assert_eq!(status, StatusCode::OK, "{said}");
     assert_eq!(heard.all().len(), 1, "{said}");
     // `NoGraph` would have the box send the order a second time.
@@ -100,7 +97,7 @@ async fn a_null_in_the_input_reaches_the_route_as_a_null() {
     let heard = Heard::default();
     let input = json!({ "name": "disk", "efi": null });
     let ask = graph.ask("POST", "/market/vm-images/ticket", &input, who());
-    let (status, said) = heard.send(&graph, &ask.expect("a field").body).await;
+    let (status, said) = heard.send(&graph, ask.expect("a field").body()).await;
     assert_eq!(status, StatusCode::OK, "{said}");
     let sent = json!({ "name": "disk", "efi": null, "appliance_id": "alpha", "token": "secret" });
     assert_eq!(heard.all(), [sent], "{said}");

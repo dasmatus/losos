@@ -27,8 +27,8 @@ pub(crate) struct EdgeClient {
 /// The route's status and body, whichever way it was called.
 #[derive(Debug)]
 pub(crate) struct Answered {
-    pub(crate) status: StatusCode,
-    pub(crate) body: String,
+    status: StatusCode,
+    body: String,
 }
 
 /// Why there is no answer of the edge's own.
@@ -115,7 +115,7 @@ impl EdgeClient {
             .http
             .post(format!("{base}{}", EdgeGraph::path()))
             .header(header::CONTENT_TYPE, "application/json")
-            .body(ask.body.clone());
+            .body(ask.body().to_string());
         let said = self.send(request, Self::limit(path)).await?;
         if said.status.is_success() && !said.is_json() {
             return Err(Unanswered::NotJson);
@@ -172,6 +172,14 @@ impl EdgeClient {
 }
 
 impl Answered {
+    pub(crate) fn status(&self) -> StatusCode {
+        self.status
+    }
+
+    pub(crate) fn body(&self) -> &str {
+        &self.body
+    }
+
     fn is_json(&self) -> bool {
         serde_json::from_str::<IgnoredAny>(&self.body).is_ok()
     }

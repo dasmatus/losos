@@ -20,12 +20,8 @@ impl Asker {
                 .display()
                 .to_string(),
         };
-        let call = MarketCall {
-            curl: &self.curl.path(),
-            config: &config,
-            op,
-            tls_key: "cGlu",
-        };
+        let curl = self.curl.path();
+        let call = MarketCall::new(&curl, &config, op, "cGlu");
         let (status, body) = call.run()?;
         op.classify(status, &body)
     }

@@ -31,10 +31,7 @@ impl Echo {
     /// When it is not.
     pub async fn hold(method: &str, path: &str, sent: &Value, (status, text): (u16, &str)) {
         let graph = EdgeGraph::new().expect("the schema");
-        let who = Who {
-            appliance_id: "echo",
-            token: "echo",
-        };
+        let who = Who::new("echo", "echo");
         let Some(ask) = graph.ask(method, path, sent, who) else {
             return;
         };
@@ -43,7 +40,7 @@ impl Echo {
             heard: Arc::default(),
         };
         let asked =
-            Asked::from_post(Some("application/json"), ask.body.as_bytes()).expect("a request");
+            Asked::from_post(Some("application/json"), ask.body().as_bytes()).expect("a request");
         let said = graph.schema().run(asked, Box::new(echo.clone())).await;
         let heard = echo.heard.lock().expect("not poisoned").take();
         let code = if heard.is_some() { 200 } else { 400 };

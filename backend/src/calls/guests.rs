@@ -16,7 +16,7 @@
 //! (`admin-ui/app/src/calls/guests.ts`), and only then trade media keys.
 //! The edge knows enough to knock on the call, never enough to hear it.
 
-use crate::edge_call::{EdgeCall, Schemes};
+use crate::edge_call::EdgeCall;
 use anyhow::Context;
 use losos_calls_core::guest_link::GuestLink;
 use losos_edge_graph::Who;
@@ -39,18 +39,11 @@ impl Edge {
         let token = tokio::fs::read_to_string(&self.token_file)
             .await
             .with_context(|| format!("reading {}", self.token_file.display()))?;
-        let edge = EdgeCall {
-            curl: &self.curl,
-            url: &self.registrar,
-            who: Who {
-                appliance_id: &self.id,
-                token: token.trim(),
-            },
-            schemes: Schemes::HttpsOrHttp,
-            pin: None,
-            timeout_secs: 15,
-            max_reply: 64 * 1024,
-        };
+        let edge = EdgeCall::new(
+            &self.curl,
+            &self.registrar,
+            Who::new(&self.id, token.trim()),
+        );
         let body = serde_json::json!({ "call": call, "invite": invite });
         let asked = edge.run_async("POST", "/calls/guest-link", Some(body));
         let (status, answer) = tokio::time::timeout(Self::within(), asked)

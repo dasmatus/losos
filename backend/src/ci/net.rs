@@ -9,7 +9,7 @@ mod git;
 pub use git::Git;
 pub use losos_ci_core::edge::{Claimed, EdgeJob, EdgeSpec, RepoInfo, Report};
 
-use crate::edge_call::{EdgeCall, Schemes};
+use crate::edge_call::EdgeCall;
 use anyhow::Context;
 use losos_ci_core::edge::{Answer, EdgeUrl, Head, Request};
 use losos_edge_graph::Who;
@@ -82,7 +82,7 @@ pub struct EdgeConfig {
     /// The box's proxy token, as a systemd credential. `None` on a box
     /// with no edge configured: everything runs at home.
     pub token_file: Option<PathBuf>,
-    pub curl: PathBuf,
+    curl: PathBuf,
 }
 
 impl EdgeConfig {
@@ -139,18 +139,13 @@ impl Edge {
     fn post(&self, path: &str, body: Value, timeout: u32) -> anyhow::Result<Answer> {
         let url = self.config.url().context("no edge in reach")?;
         let token = self.config.token().context("this box has no edge token")?;
-        let call = EdgeCall {
-            curl: &self.config.curl,
-            url: &url,
-            who: Who {
-                appliance_id: &self.config.appliance_id,
-                token: &token,
-            },
-            schemes: Schemes::HttpsOrHttp,
-            pin: None,
-            timeout_secs: timeout.into(),
-            max_reply: MAX_EDGE_ANSWER,
-        };
+        let call = EdgeCall::new(
+            &self.config.curl,
+            &url,
+            Who::new(&self.config.appliance_id, &token),
+        )
+        .within(timeout.into())
+        .at_most(MAX_EDGE_ANSWER);
         let (code, body) = call.run("POST", path, Some(body))?;
         Ok(Answer { code, body })
     }

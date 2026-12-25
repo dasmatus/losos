@@ -60,10 +60,7 @@ impl<'a> Announcer<'a> {
     }
 
     async fn post(&self, path: &str, body: &impl Serialize) -> Result<Answered, Unanswered> {
-        let who = Who {
-            appliance_id: &self.opts.appliance_id,
-            token: &self.token,
-        };
+        let who = Who::new(&self.opts.appliance_id, &self.token);
         self.client.post(&self.base, path, body, who).await
     }
 
@@ -76,7 +73,7 @@ impl<'a> Announcer<'a> {
             relay_pass: pass,
         };
         match self.post("/register", &req).await {
-            Ok(r) if r.status.is_success() => {
+            Ok(r) if r.status().is_success() => {
                 info!(
                     target: Action::Register.target(),
                     "registered {} -> {}",
@@ -89,9 +86,9 @@ impl<'a> Announcer<'a> {
                 error!(
                     target: Action::Register.target(),
                     "register rejected: {}",
-                    r.status,
+                    r.status(),
                 );
-                if r.status == reqwest::StatusCode::CONFLICT {
+                if r.status() == reqwest::StatusCode::CONFLICT {
                     super::refused(self.opts.refused_file.as_deref(), &self.opts.hostname).await;
                 }
                 false
@@ -123,12 +120,12 @@ impl<'a> Announcer<'a> {
             hive: crate::hive_beat::HiveBeat::hive(self.opts.hive_file.as_deref()).await,
         };
         match self.post("/heartbeat", &req).await {
-            Ok(r) if r.status.is_success() => {
-                let body = (r.status == reqwest::StatusCode::OK).then_some(&*r.body);
+            Ok(r) if r.status().is_success() => {
+                let body = (r.status() == reqwest::StatusCode::OK).then_some(r.body());
                 self.keep_answer(body).await;
                 Beat::Taken
             }
-            Ok(r) if r.status.as_u16() == 404 => {
+            Ok(r) if r.status().as_u16() == 404 => {
                 // Edge forgot us (e.g. registry wiped) — re-enroll next loop.
                 warn!(
                     target: Action::Heartbeat.target(),
@@ -140,7 +137,7 @@ impl<'a> Announcer<'a> {
                 warn!(
                     target: Action::Heartbeat.target(),
                     "heartbeat rejected: {}",
-                    r.status,
+                    r.status(),
                 );
                 Beat::Failed
             }

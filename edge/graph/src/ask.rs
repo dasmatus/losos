@@ -8,7 +8,7 @@ use crate::who::Who;
 
 /// A request to POST to [`crate::EdgeGraph::path`] as `application/json`.
 pub struct Ask {
-    pub body: String,
+    body: String,
     field: String,
     holds: String,
     shapes: Shapes,
@@ -27,9 +27,9 @@ pub enum Reply {
 impl Shapes {
     pub(crate) fn ask(&self, name: &str, body: &Value, who: Who<'_>) -> Option<Ask> {
         let (root, field) = self.root(name)?;
-        let picked = self.selection(&field.holds);
+        let picked = self.selection(field.holds());
         let operation = root.to_lowercase();
-        let (query, variables) = match &field.input {
+        let (query, variables) = match field.input() {
             Some(input) => (
                 format!("{operation}($input: {input}) {{ {name}(input: $input){picked} }}"),
                 json!({ "input": Ask::input(body) }),
@@ -40,13 +40,19 @@ impl Shapes {
         Some(Ask {
             body: request.to_string(),
             field: name.to_string(),
-            holds: field.holds.clone(),
+            holds: field.holds().to_string(),
             shapes: self.clone(),
         })
     }
 }
 
 impl Ask {
+    /// What to POST.
+    #[must_use]
+    pub fn body(&self) -> &str {
+        &self.body
+    }
+
     /// A route's body without the credentials.
     fn input(body: &Value) -> Value {
         let mut input = body.as_object().cloned().unwrap_or_default();
