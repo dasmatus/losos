@@ -82,7 +82,7 @@ pkgs.testers.nixosTest {
     box =
       { lib, ... }:
       {
-        imports = [
+        imports = [ ./patient.nix ] ++ [
           ../../modules/options.nix
           ../../modules/containers.nix
           ../../modules/tls.nix
@@ -181,7 +181,7 @@ pkgs.testers.nixosTest {
       };
   };
 
-  testScript = ''
+  testScript = builtins.readFile ./patient-boot.py + ''
     import json
     import os
     import re
@@ -197,7 +197,7 @@ pkgs.testers.nixosTest {
     SHOTS = f"{OUT}/shots"
     os.makedirs(SHOTS, exist_ok=True)
 
-    start_all()
+    for machine in (box, laptop): boot(machine)
     box.wait_for_unit("lososd.service")
     box.wait_for_unit("nginx.service")
     box.wait_for_unit("losos-chat.service")

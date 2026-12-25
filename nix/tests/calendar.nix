@@ -228,7 +228,7 @@ pkgs.testers.nixosTest {
       };
   };
 
-  testScript = ''
+  testScript = builtins.readFile ./patient-boot.py + ''
     import base64
     import json
     import os
@@ -315,7 +315,7 @@ pkgs.testers.nixosTest {
     def feed(name, text):
         laptop.succeed(f"cat > /srv/feeds/{name}.tmp <<'EOF'\n{text}EOF\nmv /srv/feeds/{name}.tmp /srv/feeds/{name}")
 
-    start_all()
+    for machine in (box, laptop): boot(machine)
     box.wait_for_unit("lososd.service")
     # lososd's unit is up before its API: under emulation loading the
     # plugins takes it a minute, and the claim would meet nginx's 502.

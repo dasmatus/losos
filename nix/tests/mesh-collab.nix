@@ -79,7 +79,7 @@ let
     name:
     { nodes, ... }:
     {
-      imports = [
+      imports = [ ./patient.nix ] ++ [
         ../../modules/options.nix
         ../../modules/containers.nix
         ../../modules/tls.nix
@@ -153,7 +153,7 @@ pkgs.testers.nixosTest {
       };
   };
 
-  testScript = ''
+  testScript = builtins.readFile ./patient-boot.py + ''
     import json
     import re
     import shlex
@@ -175,7 +175,7 @@ pkgs.testers.nixosTest {
     # Three emulated machines booting at once can starve each other past the
     # driver's five minutes for a shell; one after the other boots steadily.
     for m in (mattbox, kitchenbox, laptop):
-        m.succeed("true")
+        boot(m)
     for m in (mattbox, kitchenbox):
         m.wait_for_unit("nginx.service")
         m.wait_for_unit("lososd.service")

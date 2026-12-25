@@ -356,7 +356,7 @@ pkgs.testers.nixosTest {
 
   nodes = {
     box = _: {
-      imports = [
+      imports = [ ./patient.nix ] ++ [
         ../../modules/options.nix
         ../../modules/mdns.nix
         ../../modules/containers.nix
@@ -421,7 +421,7 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = ''
+  testScript = builtins.readFile ./patient-boot.py + ''
     import json
     import os
     import re
@@ -435,8 +435,8 @@ pkgs.testers.nixosTest {
     ${builtins.readFile ./graph/notes.py}
     # One machine at a time: two TCG guests booting together can miss the
     # driver's wait for a shell.
-    box.succeed("true")
-    laptop.succeed("true")
+    boot(box)
+    boot(laptop)
     box.wait_for_unit("nginx.service")
     box.wait_for_unit("lososd.service")
     box.wait_for_unit("losos-repos.service")

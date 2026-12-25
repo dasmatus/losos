@@ -50,7 +50,7 @@ pkgs.testers.nixosTest {
 
   nodes = {
     box = _: {
-      imports = map (module: ../../modules/${module}.nix) [
+      imports = [ ./patient.nix ] ++ map (module: ../../modules/${module}.nix) [
         "options"
         "containers"
         "tls"
@@ -141,7 +141,7 @@ pkgs.testers.nixosTest {
       };
   };
 
-  testScript = ''
+  testScript = builtins.readFile ./patient-boot.py + ''
     BEFORE = ${if beforeUi == null then "False" else "True"}
     CAPTURE = "${capture}/bin/losos-capture"
     GATE = "${gateDir}"
