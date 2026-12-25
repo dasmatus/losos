@@ -163,7 +163,7 @@ let
   # Storage bought on the mesh (backup.rs, `BoughtStorage`) is a restic REST
   # repository behind the edge's backup door, and its credential holds no
   # secret, only the order (LOSOS_DOOR_ORDER). The door's password is made
-  # here from the code file the job is given, as backup.rs's `door_secret`
+  # here from the code file the job is given, as state-core's `Door::secret`
   # does: the box's own code for a backup, the code the owner typed for a
   # restore, so a new box opens the old one's door with the old code.
   doorFn = ''
@@ -193,7 +193,7 @@ let
   };
 
   # The databases and settings, into the staging folder the copy takes.
-  prepare = import ../nix/backup-tables.nix + ''
+  prepare = import ./backup-tables.nix + ''
     mkdir -p "$stage/databases" "$stage/settings" "$stage/look" "$stage/identity" "$stage/git"
 
     for db in ${toString cloudTables}; do
@@ -206,14 +206,11 @@ let
       sqlite3 ${gitDb} ".backup '$stage/git/git.db'"
     fi
 
-    # LosOS Sheets' workbooks (modules/sheets.nix) are SQLite in WAL mode
-    # too, one file per workbook, so each gets SQLite's own consistent copy.
     if [ -d /var/lib/losos-sheets ]; then
-      echo "backup: copying LosOS Sheets' workbooks"
       mkdir -p "$stage/sheets"
       for db in /var/lib/losos-sheets/*.db; do
         [ -f "$db" ] || continue
-        sqlite3 "$db" ".backup '$stage/sheets/$(basename "$db")'"
+        copy_tables "$db" "$stage/sheets/$(basename "$db")" "LosOS Sheets' workbook $(basename "$db" .db)"
       done
     fi
 
@@ -287,8 +284,8 @@ in
         "/var/lib/losos-cloud/.previews"
         "/var/lib/losos-cloud/*/uploads"
         "/var/lib/losos-sheets/*.db"
-        "/var/lib/losos-sheets/*.db-wal"
-        "/var/lib/losos-sheets/*.db-shm"
+        "/var/lib/losos-sheets/*.db-*"
+        "/var/lib/losos-sheets/*.db.turso"
         forumDb
         "${forumDb}-wal"
         "${forumDb}-shm"

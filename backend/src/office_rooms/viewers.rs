@@ -143,11 +143,9 @@ impl Viewers {
     pub fn ids(&self, owner: &str, server: &str) -> BTreeSet<String> {
         let account = crate::app_names::OWNER_ACCOUNT;
         std::iter::once(owner.to_owned())
-            .chain(
-                self.recipients
-                    .iter()
-                    .map(|who| crate::repos_rooms::address(who, server, account, owner)),
-            )
+            .chain(self.recipients.iter().map(|who| {
+                losos_forge_core::rooms::RoomNames::address(who, server, account, owner)
+            }))
             .filter(|id| !id.is_empty())
             .collect()
     }

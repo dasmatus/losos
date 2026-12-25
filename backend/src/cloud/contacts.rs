@@ -12,7 +12,7 @@
 //!
 //! A contact's ID is its card's row in `dav_object`, which stays the same
 //! while the card is rewritten in place. An edit made here rewrites only
-//! the lines the page has fields for ([`vcard::rewrite`]) and is refused
+//! the lines the page has fields for ([`Out::rewrite`]) and is refused
 //! with 412 when the card changed since it was read, so it never undoes
 //! what a phone synced in between. A photo is served scaled to
 //! [`PHOTO_SIDE`] pixels; one set here is stored at that size.
@@ -24,10 +24,11 @@ use crate::cloud::auth::Who;
 use crate::cloud::pim::{self, Collection, Expect, Kind, Object, PutError};
 use crate::cloud::store::{Store, StoreError};
 use crate::cloud::Cloud;
-use crate::vcard::{self, Contact, Version};
+use crate::vcard::{Card, Contact, Out, Parsed, Version};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use losos_db::{params, OptionalExtension};
+pub use losos_documents_core::contacts::{Folded, Matches, Ranked, Suggestion, Want};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
@@ -136,65 +137,6 @@ pub struct Report {
     pub left_out: usize,
 }
 
-/// Which people a picker wants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Want {
-    Any,
-    Email,
-    Matrix,
-    Mesh,
-    /// The people on this box alone, every one of them, contact or not:
-    /// the book's "On this box" view.
-    Box,
-}
-
-impl Want {
-    pub(crate) fn parse(s: &str) -> Want {
-        match s {
-            "email" => Want::Email,
-            "matrix" => Want::Matrix,
-            "mesh" => Want::Mesh,
-            "box" => Want::Box,
-            _ => Want::Any,
-        }
-    }
-}
-
-/// One person a picker offers: a contact, or someone on this box.
-#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct Suggestion {
-    pub key: String,
-    pub source: String,
-    pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub picture: Option<String>,
-    #[serde(default)]
-    pub emails: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub matrix_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mesh_address: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub contact_id: Option<String>,
-}
-
-/// The book's matches for a picker, ranked ([`rank`]), with every Matrix ID
-/// in the book so the caller can leave out box people already there.
-#[derive(Debug, Clone, Default, Serialize, serde::Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct Matches {
-    pub matches: Vec<Ranked>,
-    pub known_matrix_ids: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq, Eq)]
-pub struct Ranked {
-    pub rank: u8,
-    #[serde(flatten)]
-    pub suggestion: Suggestion,
-}
-
 /// A contact ID as the page may name one: a row number.
 pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 18 && id.bytes().all(|b| b.is_ascii_digit())
@@ -268,8 +210,8 @@ pub(crate) fn scale_photo(bytes: &[u8]) -> Result<Vec<u8>> {
 
 /// The contact in a stored card, with its photo's bytes as the card has
 /// them. `None` for a card with nothing to call the contact by.
-fn read_card(text: &str) -> Option<vcard::Card> {
-    vcard::parse(text.as_bytes()).cards.into_iter().next()
+fn read_card(text: &str) -> Option<Card> {
+    Parsed::read(text.as_bytes()).cards.into_iter().next()
 }
 
 fn stored(c: &Collection, o: &Object) -> Option<Stored> {
@@ -292,54 +234,6 @@ fn stored(c: &Collection, o: &Object) -> Option<Stored> {
     })
 }
 
-/// Lower case, with the accents of Latin letters taken off, so "stefan"
-/// finds "Štefan".
-pub fn folded(s: &str) -> String {
-    s.chars()
-        .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
-            'č' | 'ć' | 'ç' => 'c',
-            'ď' => 'd',
-            'é' | 'è' | 'ê' | 'ë' | 'ě' | 'ē' | 'ę' => 'e',
-            'í' | 'ì' | 'î' | 'ï' => 'i',
-            'ľ' | 'ĺ' | 'ł' => 'l',
-            'ň' | 'ñ' | 'ń' => 'n',
-            'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ő' | 'ø' => 'o',
-            'ř' | 'ŕ' => 'r',
-            'š' | 'ś' | 'ş' | 'ß' => 's',
-            'ť' | 'ţ' => 't',
-            'ú' | 'ù' | 'û' | 'ü' | 'ů' | 'ű' => 'u',
-            'ý' | 'ÿ' => 'y',
-            'ž' | 'ź' | 'ż' => 'z',
-            c => c,
-        })
-        .collect()
-}
-
-/// How well `q` (already [`folded`]) matches `fields`: 0 for the start of
-/// the first field (the name), 1 for the start of a word or of another
-/// field, 2 for anywhere, `None` for no match.
-pub(crate) fn rank(q: &str, fields: &[&str]) -> Option<u8> {
-    if q.is_empty() {
-        return Some(2);
-    }
-    let mut best = None;
-    for (i, f) in fields.iter().enumerate() {
-        let f = folded(f);
-        let Some(at) = f.find(q) else { continue };
-        let r = if at == 0 && i == 0 {
-            0
-        } else if at == 0 || f[..at].ends_with([' ', '.', '-', '@', ':']) {
-            1
-        } else {
-            2
-        };
-        best = Some(best.map_or(r, |b: u8| b.min(r)));
-    }
-    best
-}
-
 /// Name and first email or phone, for matching a card without a `UID`.
 fn loose_key(c: &Contact) -> Option<String> {
     let reach: String = match (c.emails.first(), c.phones.first()) {
@@ -347,7 +241,7 @@ fn loose_key(c: &Contact) -> Option<String> {
         (None, Some(p)) => p.value.chars().filter(char::is_ascii_digit).collect(),
         (None, None) => String::new(),
     };
-    let name = folded(&c.name);
+    let name = Folded::of(&c.name);
     (!name.is_empty()).then(|| format!("{name}\n{reach}"))
 }
 
@@ -363,8 +257,8 @@ pub(crate) fn list(store: &Store, login: &str) -> Result<Vec<Stored>> {
         }
     }
     out.sort_by(|a, b| {
-        folded(&a.contact.name)
-            .cmp(&folded(&b.contact.name))
+        Folded::of(&a.contact.name)
+            .cmp(&Folded::of(&b.contact.name))
             .then(a.id.len().cmp(&b.id.len()))
             .then(a.id.cmp(&b.id))
     });
@@ -449,16 +343,15 @@ pub(crate) fn save(
         if contact.uid.is_empty() {
             contact.uid = new_name()?.1;
         }
-        let out = vcard::Out {
+        let out = Out {
             contact: &contact,
             uid: &contact.uid,
             updated_ms: now_ms,
             photo: jpeg.as_deref(),
         };
-        let text = vcard::rewrite(
+        let text = out.rewrite(
             &old.card,
-            &out,
-            vcard::version_of(&old.card),
+            Version::of(&old.card),
             matches!(photo, Photo::Keep),
         );
         let c = collection_of(store, login, &old)?;
@@ -475,8 +368,8 @@ pub(crate) fn save(
             contact.uid = uid;
         }
         let c = home_book(store, login)?;
-        let text = vcard::write(
-            &[vcard::Out {
+        let text = Out::write(
+            &[Out {
                 contact: &contact,
                 uid: &contact.uid,
                 updated_ms: now_ms,
@@ -515,7 +408,7 @@ pub(crate) fn change_tags(
     change: TagChange,
     mut tags: Vec<String>,
 ) -> Result<Stored> {
-    vcard::clean_tags(&mut tags);
+    Contact::clean_tags(&mut tags);
     let old = get(store, login, id)?;
     if tags.is_empty() && change != TagChange::Set {
         return Ok(old);
@@ -548,7 +441,7 @@ pub(crate) fn import(store: &Store, login: &str, bytes: &[u8]) -> Result<Report>
     if bytes.len() > MAX_FILE_BYTES {
         return Err(ContactsError::Bad("the file is too large".into()));
     }
-    let parsed = vcard::parse(bytes);
+    let parsed = Parsed::read(bytes);
     let mut report = Report {
         skipped: parsed.skipped,
         ..Report::default()
@@ -615,14 +508,14 @@ pub(crate) fn import(store: &Store, login: &str, bytes: &[u8]) -> Result<Report>
             if contact.tags.is_empty() {
                 contact.tags.clone_from(&o.contact.tags);
             }
-            let out = vcard::Out {
+            let out = Out {
                 contact: &contact,
                 uid: &contact.uid,
                 updated_ms: now_ms,
                 photo: scaled.as_deref(),
             };
             // A card without a photo keeps the one the contact had.
-            let text = vcard::rewrite(&o.card, &out, vcard::version_of(&o.card), scaled.is_none());
+            let text = out.rewrite(&o.card, Version::of(&o.card), scaled.is_none());
             let c = books.get(&o.collection).ok_or(ContactsError::NotFound)?;
             pim::put(store, c, &o.uri, &text, Expect::Etag(&o.etag))?;
             done.insert(o.id);
@@ -632,8 +525,8 @@ pub(crate) fn import(store: &Store, login: &str, bytes: &[u8]) -> Result<Report>
             if contact.uid.is_empty() {
                 contact.uid = uid;
             }
-            let text = vcard::write(
-                &[vcard::Out {
+            let text = Out::write(
+                &[Out {
                     contact: &contact,
                     uid: &contact.uid,
                     updated_ms: now_ms,
@@ -677,22 +570,22 @@ pub(crate) fn export(
                 .and_then(|p| scale_photo(&p).ok())
         })
         .collect();
-    let out: Vec<vcard::Out<'_>> = picked
+    let out: Vec<Out<'_>> = picked
         .iter()
         .zip(&photos)
-        .map(|(s, p)| vcard::Out {
+        .map(|(s, p)| Out {
             contact: &s.contact,
             uid: &s.contact.uid,
             updated_ms: s.updated,
             photo: p.as_deref(),
         })
         .collect();
-    Ok(vcard::write(&out, version))
+    Ok(Out::write(&out, version))
 }
 
 /// The book's matches for `q`, for a picker that wants `want`.
 pub(crate) fn suggest(store: &Store, login: &str, q: &str, want: Want) -> Result<Matches> {
-    let q = folded(q.trim());
+    let q = Folded::of(q.trim());
     let mut out = Matches::default();
     if want == Want::Box {
         return Ok(out);
@@ -717,7 +610,7 @@ pub(crate) fn suggest(store: &Store, login: &str, q: &str, want: Want) -> Result
         fields.extend(c.phones.iter().map(|p| p.value.as_str()));
         fields.push(c.matrix.as_str());
         fields.push(c.mesh.as_str());
-        let Some(rank) = rank(&q, &fields) else {
+        let Some(rank) = q.rank(&fields) else {
             continue;
         };
         out.matches.push(Ranked {
@@ -917,7 +810,7 @@ mod tests {
     fn contact(name: &str, email: &str) -> Contact {
         Contact {
             name: name.into(),
-            emails: vec![vcard::Labelled {
+            emails: vec![crate::vcard::Labelled {
                 value: email.into(),
                 label: String::new(),
             }],
@@ -1024,17 +917,13 @@ mod tests {
         pim::put(&s, &book, &first.uri, &changed, Expect::Any).unwrap();
         let c = first.contact.clone();
         let r = (|| -> Result<()> {
-            let text = vcard::rewrite(
-                &first.card,
-                &vcard::Out {
-                    contact: &c,
-                    uid: &c.uid,
-                    updated_ms: 0,
-                    photo: None,
-                },
-                Version::V3,
-                true,
-            );
+            let out = Out {
+                contact: &c,
+                uid: &c.uid,
+                updated_ms: 0,
+                photo: None,
+            };
+            let text = out.rewrite(&first.card, Version::V3, true);
             pim::put(&s, &book, &first.uri, &text, Expect::Etag(&first.etag))?;
             Ok(())
         })();

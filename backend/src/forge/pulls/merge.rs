@@ -1,80 +1,98 @@
 //! Merging a pull request: the checks, the new commit and the branches.
 
-use super::{signature, COMMIT_LIMIT};
-use crate::forge::db::{Issue, Repo, User};
+use super::{Asked, Pulls};
+use crate::forge::api::Answer;
+use crate::forge::db::{Issue, Permission, Repo, User};
+use crate::forge::fail::Fail;
 use crate::forge::gitcmd::Signature;
-use crate::forge::server::{Fail, State};
-use std::fmt::Write as _;
+use crate::forge::server::State;
+use actix_web::{web, HttpRequest, HttpResponse};
+use losos_forge_core::pulls::{
+    Branches, History, MergeAsk, MergeMessage, MergeStyle, Refusal, Rights,
+};
+use serde_json::json;
 
 /// One merge and everything it needs, run off the request thread.
-pub(super) struct Merging<'a> {
-    pub(super) state: &'a State,
-    pub(super) repo: &'a Repo,
-    pub(super) dir: &'a std::path::Path,
-    pub(super) pr: &'a Issue,
-    pub(super) user: &'a User,
-    pub(super) style: &'a str,
-    pub(super) message: Option<&'a str>,
-    pub(super) seen: Option<&'a str>,
-    pub(super) delete_branch: bool,
+pub(super) struct Merging {
+    state: web::Data<State>,
+    repo: Repo,
+    pull: Issue,
+    user: User,
+    style: MergeStyle,
+    ask: MergeAsk,
 }
 
-impl Merging<'_> {
-    /// The merge itself. Returns the base's new commit.
-    pub(super) fn run(&self) -> Result<String, Fail> {
-        let (Some(head_branch), Some(base_branch)) = (
-            self.pr.head_branch.as_deref(),
-            self.pr.base_branch.as_deref(),
-        ) else {
-            return Err(Fail::bad("The pull request names no branches."));
-        };
-        let head = self
-            .state
-            .git
-            .commit_of(self.dir, head_branch)?
-            .ok_or_else(|| Fail::bad("The branch it came from is gone."))?;
-        let base = self
-            .state
-            .git
-            .commit_of(self.dir, base_branch)?
-            .ok_or_else(|| Fail::bad(format!("The branch {base_branch} is gone.")))?;
-        if self.seen.is_some_and(|s| s != head) {
-            return Err(Fail::new(
-                actix_web::http::StatusCode::CONFLICT,
-                "New commits were pushed. Look at them, then merge.",
-            ));
+impl Merging {
+    pub(super) async fn answer(
+        req: HttpRequest,
+        path: web::Path<(String, String, i64)>,
+        body: web::Json<MergeAsk>,
+        state: web::Data<State>,
+    ) -> Answer {
+        let asked = Asked::find(&req, &state, (&path.0, &path.1, path.2), true)?;
+        let user = asked.person()?;
+        if asked.permission < Permission::Write
+            || state.store.access_of(&asked.caller, &asked.repo)? < Permission::Write
+        {
+            return Err(Rights::cannot_merge().into());
         }
-        if self.state.git.is_ancestor(self.dir, &head, &base)? {
-            self.state
-                .store
-                .mark_merged(self.pr.id, &base, &head, &base, Some(self.user.id))?;
+        let merging = Merging {
+            state: state.clone(),
+            repo: asked.repo.clone(),
+            pull: asked.pull.clone(),
+            user: user.clone(),
+            style: body.check(&asked.pull)?,
+            ask: body.into_inner(),
+        };
+        let merged = web::block(move || merging.run())
+            .await
+            .map_err(|error| Fail::from(anyhow::anyhow!("{error}")))??;
+        let pull = asked.again()?;
+        asked.pulls().notify("merged", &pull, &user.login);
+        let mut doc = asked.pulls().json(&pull, asked.permission)?;
+        doc["sha"] = json!(merged);
+        Ok(HttpResponse::Ok().json(doc))
+    }
+
+    fn pulls(&self) -> Pulls<'_> {
+        Pulls {
+            state: &self.state,
+            repo: &self.repo,
+        }
+    }
+
+    /// The merge itself. Returns the base's new commit.
+    fn run(&self) -> Result<String, Fail> {
+        let (git, store, dir) = (&self.state.git, &self.state.store, self.pulls().dir());
+        let branches = Branches::of(&self.pull)?;
+        let head = git
+            .commit_of(&dir, branches.head)?
+            .ok_or_else(Refusal::head_gone)?;
+        let base = git
+            .commit_of(&dir, branches.base)?
+            .ok_or_else(|| branches.base_gone())?;
+        self.ask.saw(&head)?;
+        let merged = |commit: &str| {
+            store.mark_merged(self.pull.id, commit, &head, &base, Some(self.user.id))
+        };
+        if git.is_ancestor(&dir, &head, &base)? {
+            merged(&base)?;
             return Ok(base);
         }
-        let who = signature(self.user);
-        let title = format!("{} (#{})", self.pr.title, self.pr.number);
-        let new = self.new_commit((&base, &head), (base_branch, head_branch), &who, &title)?;
-        self.state
-            .git
-            .move_branch(self.dir, base_branch, &new, &base)
-            .map_err(|_| {
-                Fail::new(
-                    actix_web::http::StatusCode::CONFLICT,
-                    format!("{base_branch} moved while merging. Try again."),
-                )
-            })?;
-        self.state
-            .store
-            .mark_merged(self.pr.id, &new, &head, &base, Some(self.user.id))?;
-        self.state.store.touch_repo(self.repo.id)?;
-        if self.delete_branch && head_branch != self.repo.default_branch {
-            if let Err(e) = self.state.git.delete_branch(self.dir, head_branch, &head) {
-                tracing::warn!(error = ?e, "could not delete the merged branch");
+        let new = self.new_commit((&base, &head), branches)?;
+        git.move_branch(&dir, branches.base, &new, &base)
+            .map_err(|_| branches.base_moved())?;
+        merged(&new)?;
+        store.touch_repo(self.repo.id)?;
+        if self.ask.drops(branches.head, &self.repo.default_branch) {
+            if let Err(error) = git.delete_branch(&dir, branches.head, &head) {
+                tracing::warn!(error = ?error, "could not delete the merged branch");
             }
         }
         tracing::info!(
             repo = format!("{}/{}", self.repo.owner, self.repo.name),
-            number = self.pr.number,
-            style = self.style,
+            number = self.pull.number,
+            style = self.style.as_str(),
             by = self.user.login.as_str(),
             "merged"
         );
@@ -85,70 +103,35 @@ impl Merging<'_> {
     fn new_commit(
         &self,
         (base, head): (&str, &str),
-        (base_branch, head_branch): (&str, &str),
-        who: &Signature,
-        title: &str,
+        branches: Branches<'_>,
     ) -> Result<String, Fail> {
-        Ok(if self.style == "fast-forward" {
-            if !self.state.git.is_ancestor(self.dir, base, head)? {
-                return Err(Fail::bad(format!(
-                    "{base_branch} has commits {head_branch} lacks, so it cannot fast-forward. Merge or squash instead."
-                )));
+        let (git, dir) = (&self.state.git, self.pulls().dir());
+        if self.style == MergeStyle::FastForward {
+            if !git.is_ancestor(&dir, base, head)? {
+                return Err(branches.cannot_fast_forward().into());
             }
-            head.to_string()
-        } else {
-            let m = self.state.git.merge_tree(self.dir, base, head)?;
-            if !m.conflicts.is_empty() {
-                return Err(Fail::new(
-                    actix_web::http::StatusCode::CONFLICT,
-                    format!(
-                        "These files conflict: {}. Merge {base_branch} into {head_branch} and push.",
-                        m.conflicts.join(", ")
-                    ),
-                ));
-            }
-            if self.style == "squash" {
-                let mut text = self.squash_message(base, head, title);
-                if text.trim().is_empty() {
-                    text = title.to_string();
-                }
-                self.state
-                    .git
-                    .commit_tree(self.dir, &m.tree, &[base], &text, who)?
+            return Ok(head.to_string());
+        }
+        let merge = git.merge_tree(&dir, base, head)?;
+        branches.agree(&merge.conflicts)?;
+        let message = MergeMessage {
+            pull: &self.pull,
+            asked: self.ask.message.as_deref(),
+        };
+        let who = Signature::of(&self.user);
+        let commit = if self.style == MergeStyle::Squash {
+            let commits = if message.asked.is_none() {
+                git.log(&dir, Some(base), head, History::longest())
+                    .unwrap_or_default()
             } else {
-                let text = self.message.map_or_else(
-                    || {
-                        format!(
-                            "Merge pull request #{} from {head_branch}\n\n{}",
-                            self.pr.number, self.pr.title
-                        )
-                    },
-                    str::to_string,
-                );
-                self.state
-                    .git
-                    .commit_tree(self.dir, &m.tree, &[base, head], &text, who)?
-            }
-        })
-    }
-
-    /// The squash commit's message: the one asked for, else the title and
-    /// every commit's subject.
-    fn squash_message(&self, base: &str, head: &str, title: &str) -> String {
-        self.message.map_or_else(
-            || {
-                let mut t = title.to_string();
-                if let Ok(commits) = self.state.git.log(self.dir, Some(base), head, COMMIT_LIMIT) {
-                    if !commits.is_empty() {
-                        t.push_str("\n\n");
-                        for c in commits.iter().rev() {
-                            let _ = writeln!(t, "* {}", c.subject);
-                        }
-                    }
-                }
-                t
-            },
-            str::to_string,
-        )
+                Vec::new()
+            };
+            let text = message.squash(&commits);
+            git.commit_tree(&dir, &merge.tree, &[base], &text, &who)?
+        } else {
+            let text = message.merge(branches.head);
+            git.commit_tree(&dir, &merge.tree, &[base, head], &text, &who)?
+        };
+        Ok(commit)
     }
 }

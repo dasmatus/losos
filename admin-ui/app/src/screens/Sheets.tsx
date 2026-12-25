@@ -1,4 +1,4 @@
-/* LosOS Sheets: the client-rendered grid of one libSQL file.
+/* LosOS Sheets: the client-rendered grid of one workbook.
  *
  * Every byte on this page comes from /sheets/api/, which nginx proxies to
  * the hardened losos-sheets service on a Unix socket. The grid is React

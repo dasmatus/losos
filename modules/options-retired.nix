@@ -1,7 +1,7 @@
 # Options whose feature is gone. Each is a whole subtree that takes anything
 # and does nothing, so an older overrides.nix still evaluates. lososd drops
-# their lines when it next writes the file (is_retired in
-# backend/src/overrides.rs), and nix/options-retired.nix keeps them off the
+# their lines when it next writes the file (`Retired` in
+# backend/state-core/src/overrides/retired.rs), and nix/options-retired.nix keeps them off the
 # Advanced pane.
 { lib, ... }:
 let

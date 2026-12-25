@@ -69,7 +69,9 @@ in
     if [ -d "$staged/sheets" ]; then
       echo "restore: putting back LosOS Sheets' workbooks"
       mkdir -p /var/lib/losos-sheets
-      rm -f /var/lib/losos-sheets/*.db-wal /var/lib/losos-sheets/*.db-shm
+      # Without the mark, LosOS Sheets checks a workbook again: the backup
+      # may come from a build that kept it in SQLite.
+      rm -f /var/lib/losos-sheets/*.db-* /var/lib/losos-sheets/*.db.turso
       for db in "$staged"/sheets/*.db; do
         [ -f "$db" ] || continue
         name=$(basename "$db")

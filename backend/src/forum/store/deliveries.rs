@@ -1,5 +1,6 @@
 use super::{params, Delivery, Follower, Result, Store, Text};
 use crate::cloud::convert::Signed;
+use losos_forum_core::retry::Retry;
 
 impl Store {
     pub(crate) fn follow(&self, author: &str, actor: &str, inbox: &str) -> Result<()> {
@@ -81,13 +82,12 @@ impl Store {
     /// A delivery that did not arrive: tried again later, a little later
     /// each time, and dropped after about two days of tries.
     pub(crate) fn retry(&self, id: i64, attempts: i64) -> Result<()> {
-        if attempts >= 12 {
+        let Some(wait) = Retry::wait(attempts) else {
             return self.delivered(id);
-        }
-        let wait = 60_i64 << attempts.clamp(0, 11);
+        };
         self.db().execute(
             "UPDATE deliveries SET attempts = ?2, due = ?3 WHERE id = ?1",
-            params![id, attempts + 1, Text::now() + wait.min(12 * 3600)],
+            params![id, attempts + 1, Text::now() + wait],
         )?;
         Ok(())
     }

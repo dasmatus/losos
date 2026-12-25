@@ -1,5 +1,5 @@
 /* `<Issue>` and `<Board>` in a document: the props a file holds and the
- * filter LosOS Repos's tracker takes (backend/src/forge/tracker/query.rs),
+ * filter LosOS Repos's tracker takes (backend/forge-core/src/tracker/filter),
  * both ways. losos-mdx writes the same links without script
  * (backend/mdx/src/tracker.rs); the page draws them live. */
 

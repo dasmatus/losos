@@ -2,7 +2,7 @@
 
 use super::{table, Store};
 use crate::cloud::convert::Signed;
-use rusqlite::{params, Transaction};
+use losos_db::{params, Transaction};
 use serde_json::{json, Value};
 
 impl Store {
@@ -26,7 +26,7 @@ impl Store {
         if insert && highest.unwrap_or(0) >= 1_000_000 {
             return Err("too many rows".to_string());
         }
-        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        let tx = self.change()?;
         Self::shift_table(&tx, &t, row, insert)?;
         Self::shift_attached(&tx, sheet, row, insert)?;
         Self::shift_charts(&tx, sheet, row, insert)?;

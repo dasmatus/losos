@@ -6,7 +6,7 @@
 use super::mesh::Mesh;
 use super::offer::Step;
 use super::{Account, Daemon, Engine, Swarm};
-use crate::autoprovision::{Mesh as Mirror, MIRROR_BOX_ENV, MIRROR_KEYS_ENV};
+use crate::autoprovision::{Mesh as Mirror, MeshVar};
 use crate::mesh_folder::MeshFolder;
 use crate::mesh_sign::MeshKey;
 use anyhow::Context as _;
@@ -57,11 +57,13 @@ impl HiveSwarm {
         let key_file = std::env::var_os("LOSOS_MESH_KEY_FILE")
             .context("the Swarm exchange needs the mesh key (LOSOS_MESH_KEY_FILE)")?;
         let key = MeshKey::from_hex(&std::fs::read_to_string(key_file)?)?;
-        let mut trusted = Mirror::keys_from(std::env::var(MIRROR_KEYS_ENV).ok().as_deref());
+        let mut trusted = Mirror::keys_from(MeshVar::TrustedKeys.value().as_deref());
         trusted.push(key.public());
         Ok(Some(Self {
             folder: MeshFolder::named(socket, "losos swarm folder v1", "losos swarm key v1"),
-            box_name: std::env::var(MIRROR_BOX_ENV).unwrap_or_else(|_| "mesh-box".into()),
+            box_name: MeshVar::BoxName
+                .value()
+                .unwrap_or_else(|| "mesh-box".into()),
             key,
             trusted,
             engine: Daemon::of(Account::Mesh),
