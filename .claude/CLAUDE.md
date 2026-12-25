@@ -56,8 +56,9 @@ lososd, the registrar and the client) over `backend/access-core` (its
 (`losos-fields`, the derive that writes the getters, setters and builder of a
 struct, whose fields are private; its README lists them), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/documents-core`
-(the rules of calendars, contacts, apps, pins, password rules, picture settings
-and profiles, `no_std`), `backend/{agents,edge,
+(the rules of calendars, contacts, apps, pins, picture settings
+and profiles, `no_std`), `backend/password-rules-core` (the language of an
+administrator's password rules on Rhai, `no_std`, also built for wasm32), `backend/{agents,edge,
 market,mesh,owner}-core` (lososd's rules with no I/O, `no_std`; `backend/src/`
 does the files, sockets and clocks around them), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
@@ -245,10 +246,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (`losos-<section>` groups, `losos-admins`, `losos-viewers`); a missing
   route is admin only. The claim makes the first person an administrator
   and puts them in `losos-owner`. `nix/tests/identity.nix` boots it.
-  An administrator's own password rules (`backend/src/password_rules.rs`,
-  `src/lib/password-rules/`, one case file for both,
-  `backend/password-rules.json`) hold new passwords only and are saved with
-  an example that keeps them. `nix/tests/password-rules.nix` boots it.
+  An administrator's own password rules are a script in a language on Rhai
+  (`backend/password-rules-core`, run by lososd and, built to WebAssembly, by
+  the page; `handbook/docs/reference/password-rules.md`). They hold new
+  passwords only and are saved with an example that keeps them. The rules of
+  The Password Game are examples in it. `nix/tests/password-rules.nix` boots it.
   LosOS Cloud and LosOS Repos take the person from nginx in
   `X-Losos-Cloud-*` headers (`modules/app-sign-in.nix`: LosOS Cloud reads
   them in `backend/src/cloud/auth.rs`, LosOS Repos in

@@ -3,64 +3,59 @@
 MATUS = ("matus", PASSWORD)
 EVA = ("eva", KEEPS)
 
-def rules_section(section):
-    return shot("users", "/settings/users", section, [{"scroll": at("users-form")}, {"scroll": at(section)}])
-
 def new_password(ready):
     return shot("account", "/settings/account", ready, [
         {"click": at("account-new-password")},
-        {"type": "Salmon-river-42"},
+        {"type": "Quiet-river-77"},
         {"scroll": at("account-password-save")},
     ])
 
-def preset(name):
-    return {"click": {"selector": f"[data-testid=password-rules-preset-list] [data-option={name}] [data-slot=switch]"}}
+def example(password):
+    return [
+        {"click": at("password-rules-example")},
+        {"type": password},
+        {"scroll": {"selector": "[data-testid=users-password-rules] .cm-editor"}},
+        {"scroll": at("password-rules-examples")},
+    ]
 
-DRAFT = [
-    {"click": at("password-rules-presets")},
-    {"waitFor": at("password-rules-preset-list")},
-    preset("prime"),
-    {"click": at("password-rules-presets-done")},
-    {"click": at("password-rules-example")},
-    {"type": "Salmon-may-9970"},
-    {"scroll": at("password-rules-save")},
+def rules_shot(name, steps):
+    return shot(name, "/settings/users", "password-rules-example", [
+        {"waitFor": {"selector": "[data-testid=users-password-rules] .cm-content"}},
+        *steps,
+    ])
+
+EXAMPLES = [
+    {"click": at("password-rules-examples")},
+    {"waitFor": {"selector": "[data-example=longer] pre"}},
+]
+MISTAKE = [
+    {"click": {"selector": "[data-testid=users-password-rules] .cm-line:nth-child(5)"}},
+    {"press": "End"},
+    {"type": "0 +"},
+    {"waitFor": at("password-rules-flaw")},
+    {"scroll": at("password-rules-examples")},
 ]
 
-# One word more than a rule holds.
-LONG_LIST = [
-    {"click": at("password-rules-new")},
-    {"waitFor": at("password-rule-kind")},
-    {"select": {"label": "The password", "value": "avoids"}},
-    {"click": at("password-rule-words")},
-    {"type": ", ".join(f"word{number}" for number in range(1, 52))},
-]
-
-with subtest("the administrator sees the rules and adds to them"):
+with subtest("the administrator writes rules and reads the examples"):
     capture("after", [
-        rules_section("users-password-rules"),
-        shot("draft", "/settings/users", "password-rule", DRAFT),
-        shot("presets", "/settings/users", "password-rule", DRAFT[:2]),
-        shot("write", "/settings/users", "password-rule", [
-            {"click": at("password-rules-new")},
-            {"waitFor": at("password-rule-kind")},
-        ]),
-        shot("long-list", "/settings/users", "password-rule", LONG_LIST),
+        rules_shot("rules", example(KEEPS)),
+        rules_shot("broken", example(BREAKS)),
+        rules_shot("mistake", MISTAKE),
+        rules_shot("examples", EXAMPLES),
+        rules_shot("examples-game", [*EXAMPLES, {"scroll": {"selector": "[data-example=month] pre"}}]),
     ], MATUS)
 
 with subtest("whoever chooses a password sees which rules it keeps"):
     capture("after", [new_password("account-password")], EVA)
 
-handbook_pictures(laptop, BASE, *MATUS, [
-    shot("password-rules", "/settings/users", "password-rule", [
-        *DRAFT[:-3],
-        {"click": at("password-rules-example")},
-        {"type": "Salmon-in-may-997"},
-        {"scroll": at("password-rules-save")},
-    ]),
-], proxy=PROXY)
-
-if BEFORE:
-    with subtest("the same pages from before this change"):
-        serve_before()
-        capture("before", [rules_section("users-rules")], MATUS)
-        capture("before", [new_password("account-password")], EVA)
+WORDS = {
+    "en": ("At least 16 characters", "No word of ours", "No sign-in name"),
+    "sk": ("Aspoň 16 znakov", "Žiadne z našich slov", "Bez prihlasovacieho mena"),
+    "de": ("Mindestens 16 Zeichen", "Keines unserer Wörter", "Kein Anmeldename"),
+}
+if os.environ.get("LOSOS_HANDBOOK_SHOTS") == "1":
+    for lang, words in WORDS.items():
+        os.environ["LOSOS_HANDBOOK_LANGS"] = lang
+        call(SAVE, matus, wanted(script(*words), KEEPS))
+        handbook_pictures(laptop, BASE, *MATUS, [rules_shot("password-rules", example(KEEPS))], proxy=PROXY)
+    call(SAVE, matus, wanted(RULES, KEEPS))

@@ -60,7 +60,7 @@ fn merged_segments_answer_like_the_files() {
     let files = dir.path().join("files");
     std::fs::create_dir_all(&files).unwrap();
     // Enough words for a passage, so that a search does not read the rest.
-    let filler = "x ".repeat(20) + &"- ".repeat(1 << 20);
+    let filler = "x ".repeat(20) + "- ".repeat(1 << 20).as_str();
     for file in 0..20 {
         let text = format!("common only{file} {filler}");
         std::fs::write(files.join(format!("{file}.txt")), text).unwrap();

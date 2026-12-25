@@ -294,7 +294,7 @@ async fn a_body_of_many_batches_lands_whole() {
         sha.finish()
             .as_ref()
             .iter()
-            .fold(String::new(), |hex, b| hex + &format!("{b:02x}"))
+            .fold(String::new(), |hex, b| hex + format!("{b:02x}").as_str())
     };
     let r = call_service(
         &app,

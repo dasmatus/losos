@@ -56,8 +56,8 @@ losos-jobs = { path = "jobs" }
 losos-forge-core = { path = "forge-core" }
 losos-forum-core = { path = "forum-core" }
 losos-states = { path = "states" }
-# The path rule, which edge to use; LosOS Desktop's network machine shares it.
-losos-edge-path = { path = "edge-path" }
+losos-edge-path = { path = "edge-path" } # which edge to use; LosOS Desktop's network machine shares it
+losos-password-rules-core = { path = "password-rules-core" } # the language of the box's own password rules
 losos-documents-core = { path = "documents-core" } # the rules ical.rs, vcard.rs, pins.rs and others re-export
 # The rules lososd goes by, no_std; src/'s modules of the same names do the I/O.
 losos-chat-core = { path = "chat-core" }

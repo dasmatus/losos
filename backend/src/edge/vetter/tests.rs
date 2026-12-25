@@ -48,7 +48,7 @@ fn gateway() -> Advert {
 fn disabled_entry() -> DisabledGateway {
     DisabledGateway::build()
         .url(gateway_url().into())
-        .ek_id("000b".to_string() + &"aa".repeat(32))
+        .ek_id("000b".to_string() + "aa".repeat(32).as_str())
         .fingerprint("ABCDEF0123456789ABCDEF0123456789ABCDEF01".into())
         .code("tainted".into())
         .reason("the gateway's settings or state changed after it booted (PCR 15)".into())
