@@ -88,7 +88,7 @@ export const APP_FRAME_CSP = [
   "form-action 'none'",
 ].join('; ');
 
-/* A mail message's HTML (backend/src/http.rs MAIL_FRAME_CSP, the same
+/* A mail message's HTML (backend/src/http/mail/html.rs, the same
  * text as nginx's mail arm in modules/containers.nix). Mirror it here. */
 export const MAIL_FRAME_CSP = [
   'sandbox allow-popups allow-popups-to-escape-sandbox',

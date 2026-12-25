@@ -37,7 +37,7 @@ pkgs.writeText "losos-login-clients.json" (
         grants = refreshing.grants ++ [ "urn:ietf:params:oauth:grant-type:token-exchange" ];
       })
       # lososd treats a terminal token as the person, so their role applies
-      # (backend/src/http.rs). The LosOS app trades it for a session of its
+      # (backend/src/http/devices/login.rs). The LosOS app trades it for a session of its
       # window (web_session, backend/src/signon/oauth/handoff.rs), and `losos
       # agents install` for the companion's tokens (vouches_for, exchange.rs).
       (refreshing // {
