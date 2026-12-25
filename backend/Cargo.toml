@@ -208,13 +208,13 @@ pgp = { version = "0.22", default-features = false }
 sha1 = "0.11"
 
 [dev-dependencies]
-# The CLI book's integration-testing trio: run the real binary, assert on its
-# output, and give it a throwaway filesystem.
+# The CLI book's trio: run the real binary, assert on its output, and give it a
+# throwaway filesystem. rcgen makes the mock rqlite's certificate.
 assert_cmd = "2"
 predicates = "3"
 assert_fs = "1"
-# tests/plugins.rs builds the plugins for wasm32 and wraps them as
-# components the way `wasm-tools component new` does in nix/packages.nix.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs", "pem"] }
+# tests/plugins.rs wraps the plugins as nix/packages.nix does.
 wit-component = "0.264"
 # Paused time, for the mesh link's heartbeat test.
 tokio = { version = "1", features = ["test-util"] }
