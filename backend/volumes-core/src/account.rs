@@ -1,0 +1,80 @@
+//! The Docker accounts volumes belong to: what each calls its volumes, and
+//! the ids its containers have on this box.
+
+use alloc::format;
+use alloc::string::{String, ToString as _};
+use alloc::vec::Vec;
+
+use anyhow::{ensure, Context as _};
+
+use crate::record::Record;
+
+/// The Docker account a volume is mounted for. On the disk files belong to
+/// ids as a container sees them, 0 being its root, so they mean the same on
+/// every box; the mount shows them as this box's ids for the account.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Account {
+    pub name: String,
+    /// The daemon's user and group: a container's root.
+    pub user: u32,
+    pub group: u32,
+    /// The first of its 65536 sub-ids: a container's id 1.
+    pub first_sub_id: u32,
+}
+
+impl Account {
+    /// The accounts in `listed`, lines such as `notshared:500000`: a name
+    /// and the first of its daemon user's sub-ids. `users` is `/etc/passwd`.
+    ///
+    /// # Errors
+    /// A line is no account, or its daemon has no user.
+    pub fn all(listed: &str, users: &str) -> anyhow::Result<Vec<Self>> {
+        let read = |entry| Self::read(entry, users);
+        listed.split_whitespace().map(read).collect()
+    }
+
+    fn read(entry: &str, users: &str) -> anyhow::Result<Self> {
+        let (name, sub) = entry.split_once(':').context("an account with no ids")?;
+        let user = format!("docker-{name}");
+        let mut lines = users
+            .lines()
+            .map(|line| line.split(':').collect::<Vec<_>>());
+        let line = lines.find(|words| words.first() == Some(&user.as_str()));
+        let line = line.with_context(|| format!("no user {user}"))?;
+        Ok(Self {
+            name: name.to_string(),
+            user: line.get(2).context("no user id")?.parse()?,
+            group: line.get(3).context("no group id")?.parse()?,
+            first_sub_id: sub.parse()?,
+        })
+    }
+
+    /// The name in the mesh of the volume this account calls `name`. Each
+    /// account has names of its own, so none reaches another's volumes.
+    ///
+    /// # Errors
+    /// `name` cannot name a volume.
+    pub fn volume(&self, name: &str) -> anyhow::Result<String> {
+        let fits = Record::valid_name(name) && name.len() <= 128;
+        ensure!(fits, "{name:?} cannot name a volume");
+        Ok(format!("{}.{name}", self.name))
+    }
+
+    /// What this account calls a volume of the mesh, if it is its own.
+    #[must_use]
+    pub fn own<'a>(&self, name: &'a str) -> Option<&'a str> {
+        name.strip_prefix(self.name.as_str())?.strip_prefix('.')
+    }
+
+    /// The options its volumes are mounted with, ids mapped as its
+    /// containers have them.
+    #[must_use]
+    pub fn mount_options(&self) -> String {
+        let (user, group, sub) = (self.user, self.group, self.first_sub_id);
+        let map = format!("u:0:{user}:1 g:0:{group}:1 b:1:{sub}:65536");
+        format!("nosuid,nodev,noatime,discard,errors=remount-ro,X-mount.idmap={map}")
+    }
+}
+
+#[cfg(test)]
+mod tests;

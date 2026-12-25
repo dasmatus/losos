@@ -1,5 +1,5 @@
 //! `GET /api/hive/storage`: the storage the paired boxes have together, as
-//! `losos-volumes survey` tells it (`backend/volumes/src/survey.rs`).
+//! `losos-volumes survey` tells it (`backend/volumes-core/src/survey.rs`).
 
 use losos_plugin::{exec, Error, Response};
 use serde_json::{json, Value};

@@ -1,7 +1,7 @@
 //! Docker's volume plugin protocol: JSON over HTTP on a Unix socket, one
 //! socket per account. Docker finds it as the volume driver `losos`.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use anyhow::{ensure, Context as _};
@@ -9,7 +9,8 @@ use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::routing::post;
 use axum::{Json, Router};
-use serde::Deserialize;
+use losos_volumes_core::call::Call;
+use losos_volumes_core::shown::Mounted;
 use serde_json::{json, Value};
 
 use crate::device::Account;
@@ -21,16 +22,6 @@ use crate::record::Record;
 pub struct Plugin {
     pub account: Account,
     pub mounts: Arc<Mounts>,
-}
-
-/// What Docker sends; every call fills in what it needs.
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "PascalCase", default)]
-struct Call {
-    name: String,
-    opts: Option<HashMap<String, String>>,
-    #[serde(rename = "ID")]
-    id: String,
 }
 
 impl Plugin {
@@ -46,9 +37,7 @@ impl Plugin {
         Path(call): Path<String>,
         body: Bytes,
     ) -> Json<Value> {
-        // Docker sends some calls with no body, or with `null`.
-        let given = serde_json::from_slice::<Option<Call>>(&body);
-        let given = given.ok().flatten().unwrap_or_default();
+        let given = Call::read(&body);
         // A task of its own: Docker hanging up must not stop a mount half way.
         let done = tokio::spawn(async move { plugin.act(&call, given).await }).await;
         Json(match done {
@@ -108,7 +97,7 @@ impl Plugin {
 
     /// Make the volume. Docker asks on every box a task lands on, so one
     /// that is there already is fine, unless it was asked for differently.
-    async fn create(&self, name: &str, opts: &HashMap<String, String>) -> anyhow::Result<()> {
+    async fn create(&self, name: &str, opts: &BTreeMap<String, String>) -> anyhow::Result<()> {
         let options = Options::parse(opts)?;
         let full = self.account.volume(name)?;
         let slot = self.mounts.slot(&full).await;
@@ -137,24 +126,11 @@ impl Plugin {
     async fn shown(&self, name: &str, record: &Record) -> Value {
         let slot = self.mounts.slot(&record.name).await;
         let slot = slot.lock().await;
-        let mut status = json!({
-            "size": record.bytes(),
-            "copies": record.boxes.len(),
-            "boxes": record.boxes,
-            "state": "ready",
+        let current = slot.as_ref().map(|active| active.writer.in_step());
+        let here = current.as_ref().map(|current| Mounted {
+            at: self.mounts.path(&record.name).display().to_string(),
+            current,
         });
-        let mut at = String::new();
-        if let Some(active) = slot.as_ref() {
-            let current = active.writer.in_step();
-            let state = match current.len() {
-                all if all == record.boxes.len() => "ready",
-                some if some >= record.majority() => "degraded",
-                _ => "stalled",
-            };
-            status["state"] = json!(state);
-            status["current"] = json!(current);
-            at = self.mounts.path(&record.name).display().to_string();
-        }
-        json!({ "Name": name, "Mountpoint": at, "Status": status })
+        record.shown(name, here.as_ref())
     }
 }

@@ -10,27 +10,13 @@ use aws_lc_rs::signature::{
     ECDSA_P521_SHA512_ASN1_SIGNING, ML_DSA_87, ML_DSA_87_SIGNING,
 };
 
-use super::Label;
+use super::{HybridSignature, Label, SignPublic};
 use crate::error::Error;
 
 /// A box's signing key.
 pub struct Signer {
     ecdsa: EcdsaKeyPair,
     mldsa: PqdsaKeyPair,
-}
-
-/// What other boxes pin for this box.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SignPublic {
-    pub ecdsa: Vec<u8>,
-    pub mldsa: Vec<u8>,
-}
-
-/// One signature of each kind over the same message.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HybridSignature {
-    pub ecdsa: Vec<u8>,
-    pub mldsa: Vec<u8>,
 }
 
 impl Signer {

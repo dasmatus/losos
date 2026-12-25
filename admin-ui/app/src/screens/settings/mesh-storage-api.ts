@@ -1,5 +1,5 @@
 /* The Storage page's Combined storage section reads GET /api/hive/storage
- * (backend/plugins/hive, backend/volumes/src/survey.rs): what this box and
+ * (backend/plugins/hive, backend/volumes-core/src/survey.rs): what this box and
  * the boxes it is paired with keep for each other, asked of each one now. */
 
 import { hiveStorage } from "@/graph/box/hive";

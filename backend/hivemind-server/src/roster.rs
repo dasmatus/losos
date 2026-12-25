@@ -3,8 +3,8 @@
 //! its key's fingerprint, the one the edge's `candidates` name.
 
 use losos_hivemind::Error;
+use losos_hivemind_server_core::roster::Roster;
 
-use crate::edge::Fingerprint;
 use crate::service::Service;
 
 impl Service {
@@ -13,12 +13,7 @@ impl Service {
     /// # Errors
     /// [`Error::Storage`] when the index does not answer.
     pub async fn roster(&self) -> Result<String, Error> {
-        let mut peers = self.index.peers().await.map_err(|_| Error::Storage)?;
-        peers.sort_by(|a, b| a.name.cmp(&b.name));
-        let words: Vec<String> = peers
-            .iter()
-            .map(|p| format!("{}\t{}\t{}", p.name, p.url, Fingerprint::of(&p.public)))
-            .collect();
-        Ok(words.join("\t"))
+        let peers = self.index.peers().await.map_err(|_| Error::Storage)?;
+        Ok(Roster::words(peers))
     }
 }

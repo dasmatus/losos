@@ -2,32 +2,16 @@
 //! the recipient's public key go into one KDF, as X-Wing does, so the
 //! result is secret if either half is. Secrets live only in memory.
 
-use alloc::vec::Vec;
-
 use aws_lc_rs::agreement::{self, PrivateKey, UnparsedPublicKey, ECDH_P521};
 use aws_lc_rs::kem::{Ciphertext, DecapsulationKey, EncapsulationKey, ML_KEM_1024};
 
-use super::Label;
+use super::{KemCiphertext, KemPublic, Label};
 use crate::error::Error;
 
 /// The secret half, made fresh for a session and never written down.
 pub struct KemSecret {
     ecdh: PrivateKey,
     mlkem: DecapsulationKey,
-}
-
-/// The public half another box encapsulates to.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KemPublic {
-    pub ecdh: Vec<u8>,
-    pub mlkem: Vec<u8>,
-}
-
-/// What travels to the holder of the secret half.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KemCiphertext {
-    pub ecdh: Vec<u8>,
-    pub mlkem: Vec<u8>,
 }
 
 impl KemSecret {

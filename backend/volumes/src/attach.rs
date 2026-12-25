@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use anyhow::{ensure, Context as _};
+use anyhow::Context as _;
+use losos_volumes_core::ext4::Ext4;
 use tokio::net::UnixListener;
 
 use crate::device::{Account, Device};
@@ -67,9 +68,7 @@ impl Mounts {
         });
         let first = writer.read(&[0]).await.ok().context("the volume is lost")?;
         let first = first.into_iter().next().unwrap_or_default();
-        // ext4's magic number, in the superblock 1024 bytes in.
-        let formatted = first.get(1080..1082) == Some(&[0x53, 0xef]);
-        ensure!(formatted || first.is_empty(), "it holds no ext4 filesystem");
+        let formatted = Ext4::is_on(&first)?;
 
         let device = {
             let _picking = self.picking.lock().await;

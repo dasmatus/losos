@@ -9,48 +9,13 @@ use std::time::Duration;
 use anyhow::{ensure, Context as _};
 use tokio::process::Command;
 
-use crate::record::Record;
+pub use losos_volumes_core::account::Account;
 
-/// The Docker account a volume is mounted for. On the disk files belong to
-/// ids as a container sees them, 0 being its root, so they mean the same on
-/// every box; the mount shows them as this box's ids for the account.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Account {
-    pub name: String,
-    /// The daemon's user and group: a container's root.
-    pub user: u32,
-    pub group: u32,
-    /// The first of its 65536 sub-ids: a container's id 1.
-    pub first_sub_id: u32,
-}
+use crate::record::Record;
 
 /// One of the box's NBD devices, connected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Device(PathBuf);
-
-impl Account {
-    /// The name in the mesh of the volume this account calls `name`. Each
-    /// account has names of its own, so none reaches another's volumes.
-    ///
-    /// # Errors
-    /// `name` cannot name a volume.
-    pub fn volume(&self, name: &str) -> anyhow::Result<String> {
-        let fits = Record::valid_name(name) && name.len() <= 128;
-        ensure!(fits, "{name:?} cannot name a volume");
-        Ok(format!("{}.{name}", self.name))
-    }
-
-    /// What this account calls a volume of the mesh, if it is its own.
-    #[must_use]
-    pub fn own<'a>(&self, name: &'a str) -> Option<&'a str> {
-        name.strip_prefix(self.name.as_str())?.strip_prefix('.')
-    }
-
-    fn id_map(&self) -> String {
-        let (user, group, sub) = (self.user, self.group, self.first_sub_id);
-        format!("u:0:{user}:1 g:0:{group}:1 b:1:{sub}:65536")
-    }
-}
 
 impl Device {
     async fn run(program: &str, args: &[&str]) -> anyhow::Result<()> {
@@ -119,10 +84,7 @@ impl Device {
     /// # Errors
     /// `mount`'s.
     pub async fn mount(&self, at: &Path, account: &Account) -> anyhow::Result<()> {
-        let options = format!(
-            "nosuid,nodev,noatime,discard,errors=remount-ro,X-mount.idmap={}",
-            account.id_map()
-        );
+        let options = account.mount_options();
         let (name, at) = (self.0.to_string_lossy(), at.to_string_lossy());
         Self::run("mount", &["-t", "ext4", "-o", &options, &name, &at]).await
     }

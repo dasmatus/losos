@@ -9,26 +9,7 @@ use std::path::Path;
 use tokio::sync::Mutex;
 use turso::{Builder, Connection, Value};
 
-/// What this box is to a person.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-    /// Their home box: the only one that keeps their hive for good.
-    Home,
-    /// A candidate the home box sent their data to while busy.
-    Candidate,
-    /// A folder every paired box holds and writes ([`crate::shared`]).
-    Shared,
-}
-
-impl Role {
-    fn word(self) -> &'static str {
-        match self {
-            Self::Home => "home",
-            Self::Candidate => "candidate",
-            Self::Shared => "shared",
-        }
-    }
-}
+pub use losos_hivemind_server_core::role::Role;
 
 /// The open index. Its one connection refuses a second query while one
 /// runs, so each method holds it until its answer is read.

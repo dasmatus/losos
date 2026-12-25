@@ -11,6 +11,7 @@ mod hive;
 mod lease;
 mod leftovers;
 mod liars;
+mod lost;
 mod names;
 mod opening;
 mod votes;

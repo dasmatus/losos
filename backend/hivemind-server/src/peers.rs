@@ -5,13 +5,7 @@ use turso::Value;
 
 use crate::index::{Index, IndexError};
 
-/// A paired box as the index keeps it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Peer {
-    pub name: String,
-    pub public: Vec<u8>,
-    pub url: String,
-}
+pub use losos_hivemind_server_core::peer::Peer;
 
 impl Index {
     /// Pin `peer`'s key and address, replacing any earlier pairing. A write

@@ -14,11 +14,8 @@
   "backend/hivemind/src/hybrid/grant.rs": {
     "open-field": 9
   },
-  "backend/hivemind/src/hybrid/kem.rs": {
-    "open-field": 4
-  },
-  "backend/hivemind/src/hybrid/sign.rs": {
-    "open-field": 4
+  "backend/hivemind/src/hybrid/keys.rs": {
+    "open-field": 8
   },
   "backend/hivemind/src/hybrid/wrap.rs": {
     "open-field": 2

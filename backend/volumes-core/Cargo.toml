@@ -1,0 +1,22 @@
+# What losos-volumes (backend/volumes) decides, with no I/O: the messages
+# about a volume's copies, when a write is safe, who may take a volume over,
+# which boxes hold a new one, and the bytes of the disk the kernel sees.
+# Its own crate so all of it is no_std; sockets, timers and files stay out.
+[package]
+name = "losos-volumes-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "The rules of volumes kept in several copies: messages, quorum writes, placing and the disk protocol"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+anyhow = { workspace = true }
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { version = "0.1", default-features = false }
+
+[lints]
+workspace = true

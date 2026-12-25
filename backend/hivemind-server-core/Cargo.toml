@@ -1,0 +1,24 @@
+# What losos-hivemind (backend/hivemind-server) decides, with no I/O: the
+# control socket's words, the frames of a link and who may send which, the
+# pairing proofs and what the edge is told. Its own crate so all of it is
+# no_std and is tested with no socket, file or index.
+[package]
+name = "losos-hivemind-server-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "The rules of the losos-hivemind service: commands, frames, pairing proofs and admission"
+license = "AGPL-3.0-or-later"
+
+[features]
+# Signing and checking a link's transcript with aws-lc-rs, which
+# losos-hivemind links already.
+aws = ["losos-hivemind/aws"]
+
+[dependencies]
+losos-hivemind = { path = "../hivemind", default-features = false }
+blake3 = { version = "1", default-features = false }
+
+[lints]
+workspace = true

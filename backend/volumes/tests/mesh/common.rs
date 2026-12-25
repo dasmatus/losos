@@ -12,6 +12,7 @@ use losos_volumes::message::{Holder, Message, Reply, Request};
 use losos_volumes::record::Record;
 use losos_volumes::shelf::Shelf;
 use losos_volumes::store::Store;
+use losos_volumes::timer::Timer;
 use losos_volumes::writer::Writer;
 
 /// One box: its copies, and whether it is off.
@@ -45,6 +46,8 @@ impl Wire {
 }
 
 impl Link for Wire {
+    type Clock = Timer;
+
     fn box_name(&self) -> &str {
         &self.to.name
     }
@@ -177,7 +180,7 @@ impl Mesh {
 }
 
 impl Host {
-    fn at(dir: &Path, at: usize, lease: Duration) -> Arc<Self> {
+    pub(crate) fn at(dir: &Path, at: usize, lease: Duration) -> Arc<Self> {
         let name = format!("box{at}");
         let root = dir.join(&name);
         std::fs::create_dir(&root).expect("folder");

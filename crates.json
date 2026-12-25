@@ -184,6 +184,12 @@
       "why": "The losos-hivemind service: sealed object files, the embedded Turso index, pairing and the hybrid-signed link between boxes. Its own crate so lososd's build carries none of Turso."
     },
     {
+      "path": "backend/hivemind-server-core",
+      "fmt": true,
+      "test": true,
+      "why": "What losos-hivemind decides, with no I/O: the control socket's commands, a link's frames and who may send which, the pairing proofs and what the edge is told. no_std + alloc."
+    },
+    {
       "path": "backend/installer-core",
       "fmt": true,
       "test": true,
@@ -242,6 +248,12 @@
       "fmt": true,
       "test": true,
       "why": "Volumes for Docker with copies on several paired boxes: the copy store losos-hivemind answers from, the writer that waits for a majority, and losos-volumes, the root service that is Docker's volume plugin and serves each mounted volume as a disk. Its own crate so the root service carries nothing else."
+    },
+    {
+      "path": "backend/volumes-core",
+      "fmt": true,
+      "test": true,
+      "why": "What losos-volumes decides, with no I/O: the messages about a volume's copies, when a write is safe, who may take a volume over, where a new one goes and the disk protocol's bytes. no_std + alloc."
     },
     {
       "path": "backend/wit-bindgen",
