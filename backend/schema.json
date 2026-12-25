@@ -10,7 +10,7 @@
         "local",
         "mesh"
       ],
-      "description": "local = private LosOS Cloud (sharingMyStorage=false); mesh = contributes storage to the Longhorn pool on the edge's rke2 cluster (sharingMyStorage=true). This used to mean the Tahoe-LAFS grid; Tahoe is gone, but the two spellings are unchanged because persisted state files and the admin SPA carry them."
+      "description": "local = private LosOS Cloud (sharingMyStorage=false); mesh = lends storage to the mesh, the edge's Docker Swarm (sharingMyStorage=true). This used to mean the Tahoe-LAFS grid; Tahoe is gone, but the two spellings are unchanged because persisted state files and the admin SPA carry them."
     },
     "rebuildState": {
       "type": "string",
@@ -105,7 +105,7 @@
         },
         "clusterEnable": {
           "type": "boolean",
-          "description": "losos.cluster.enable — join the edge's mesh rke2 cluster."
+          "description": "losos.cluster.enable — join the edge's mesh, a Docker Swarm."
         },
         "shareCompute": {
           "type": "boolean",
@@ -1003,7 +1003,7 @@
               "type": "null"
             }
           ],
-          "description": "The edge this box uses, out of `edges` (handbook/docs/in-depth/edge-federation.md, \"The box\"): a gateway of the box's own secondary cluster (staying on the one in use while it answers, else the first by name), else an official edge (tertiary: the one in use while it answers, else the one a rendezvous hash of $LOSOS_APPLIANCE_ID weighs heaviest among those in reach, which spreads boxes across an official cluster's edges), else the configured edge, else null. Banned edges are dropped first (`leftBanned`), and a live custom domain holds the box to its edge (`held`). A box in no cluster settles in the one in reach with the most gateways. With losos.edgeGateway.tunnel.enable on, lososd writes it to /run/losos/edge-path.env (with LOSOS_EDGE_PATH_TIER and LOSOS_EDGE_PATH_CLUSTER) and restarts the tunnel and announce units when it changes; a move to another cluster also restarts losos-mesh-join and rke2-agent. null writes /run/losos/edge-none and stops them, so a box with no edge in reach runs no tunnel. The sharing gate (`reachable`) and the market gate (`official`) are the other two bits; this one says where the traffic goes."
+          "description": "The edge this box uses, out of `edges` (handbook/docs/in-depth/edge-federation.md, \"The box\"): a gateway of the box's own secondary cluster (staying on the one in use while it answers, else the first by name), else an official edge (tertiary: the one in use while it answers, else the one a rendezvous hash of $LOSOS_APPLIANCE_ID weighs heaviest among those in reach, which spreads boxes across an official cluster's edges), else the configured edge, else null. Banned edges are dropped first (`leftBanned`), and a live custom domain holds the box to its edge (`held`). A box in no cluster settles in the one in reach with the most gateways. With losos.edgeGateway.tunnel.enable on, lososd writes it to /run/losos/edge-path.env (with LOSOS_EDGE_PATH_TIER and LOSOS_EDGE_PATH_CLUSTER) and restarts the tunnel and announce units when it changes; a move to another cluster also restarts losos-mesh-join. null writes /run/losos/edge-none and stops them, so a box with no edge in reach runs no tunnel. The sharing gate (`reachable`) and the market gate (`official`) are the other two bits; this one says where the traffic goes."
         },
         "official": {
           "type": "boolean",
@@ -1992,7 +1992,7 @@
         "auth": true,
         "in": "query string: again=1 (optional) reads the sources that failed once more",
         "out": "storeList",
-        "note": "External MCP servers: a checked-in curated list and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the 19 losos-mcp tools and the 10 companion tools filtered out. Answers at once with what the box keeps while it reads each source in the background (`refreshing`), with one bounded HTTPS GET per source, size caps and an allowlisted-host check; a source that fails is named in `unread`. Anyone signed in. HTTP-only, like GET /api/apps."
+        "note": "External MCP servers: a checked-in curated list and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the names of losos-mcp's and the companion's own tools filtered out. Answers at once with what the box keeps while it reads each source in the background (`refreshing`), with one bounded HTTPS GET per source, size caps and an allowlisted-host check; a source that fails is named in `unread`. Anyone signed in. HTTP-only, like GET /api/apps."
       },
       "GET /api/store/services": {
         "auth": true,

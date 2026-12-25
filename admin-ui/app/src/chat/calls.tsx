@@ -11,7 +11,6 @@ import { getAi } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { useDoNotDisturb } from "@/lib/notification-center";
 import { KeylineIcon } from "@/lib/icon";
-
 import { Badge } from "@/components/ui/badge";
 import { CallSession, canEncrypt, type Member } from "@/calls/session";
 import type { WorkerStats } from "@/calls/e2ee-protocol";
@@ -32,6 +31,7 @@ import { recordMissed } from "@/calls/missed";
 import { RingingCard } from "@/calls/ringing-card";
 import { CallView, type Screen, type Tile } from "@/calls/view";
 import { Avatar } from "./avatar";
+import { CallTitleAvatar } from "./call-title-avatar";
 import { Handover } from "./handover";
 import { roomName } from "./model";
 import { memberId, olmKeys } from "./olm-keys";
@@ -464,7 +464,7 @@ export function CallsProvider({
         <RingingCard
           call={ringing.call}
           caller={callerName}
-          avatar={<Avatar client={client} id={ringing.sender} name={callerName} mxc={caller?.getMxcAvatarUrl()} size={40} />}
+          avatar={<Avatar client={client} id={ringing.sender} name={callerName} mxc={caller?.getMxcAvatarUrl()} size={80} className="size-20 text-2xl" />}
           {...(ringingRoom !== null && ringingRoom.getJoinedMemberCount() > 2 ? { room: ringingRoom.name } : {})}
           video={ringing.video}
           onAccept={(video) => join(ringing.roomId, ringing.call, video)}
@@ -999,7 +999,7 @@ function CallScreen({
 
   return (
     <CallView
-      title={room ? roomName(room) : ""}
+      title={room ? roomName(room) : ""} titleAvatar={room === null ? undefined : <CallTitleAvatar client={client} room={room} />}
       tiles={tiles}
       screens={shown}
       status={state === "connecting" ? "connecting" : others.current === 0 ? "waiting" : "live"}
