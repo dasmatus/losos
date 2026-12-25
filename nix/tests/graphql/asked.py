@@ -12,7 +12,7 @@ FOUND = {
     "reposList": lambda box: {"q": "garden"},
     # Needing one.
     "assistantAskRead": lambda box: {"id": box.made["assistantAsk"]["id"]},
-    "builderBuildRead": lambda box: {"id": box.get("/api/builder")["builds"][0]["id"]},
+    "builderBuildRead": lambda box: {"id": box.made["builderBuildStart"]["id"]},
     "chatSharedRooms": lambda box: {"with": box.someone()},
     # The box has indexed no file yet, so this one answers with no hit.
     "cloudSearchText": lambda box: {"q": "garden", "limit": 5},
@@ -44,6 +44,7 @@ REFUSED = {
         "Mesh CI needs an edge (nix/tests/mesh-ci.nix)",
     ),
     "jobLogs": ({"id": "job-1"}, "a job needs a Docker Swarm (nix/tests/swarm-jobs.nix)"),
+    "marketJobLogs": ({"input": {"job": "job-1"}}, "a rented job needs an edge"),
     "sdsmmMessages": ({"kind": "contact", "id": 1}, "SDSMM is off, and needs SimpleX relays"),
 }
 
