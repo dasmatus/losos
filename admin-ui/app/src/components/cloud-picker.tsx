@@ -7,7 +7,7 @@
  *   <CloudPicker open={picking} onOpenChange={setPicking} multiple
  *     onPick={(entries) => attach(entries)} />
  *
- * It walks folders with /cloud/api/files (lib/cloud-files.ts) as the
+ * It walks folders over LosOS Cloud's API (lib/cloud-files.ts) as the
  * person, so it lists exactly what they could open in Cloud. `accept`
  * narrows what can be ticked; folders are always there to walk into.
  * Search and Recent sit on the same Cloud APIs the Files page uses, and

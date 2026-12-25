@@ -1,8 +1,8 @@
 {
-  "admin-ui/app/src/cloud/api.ts": {
+  "admin-ui/app/src/cloud/collab/cursors.ts": {
     "open-field": 2
   },
-  "admin-ui/app/src/cloud/collab/cursors.ts": {
+  "admin-ui/app/src/cloud/error.ts": {
     "open-field": 2
   },
   "admin-ui/app/src/cloud/notes/publish.tsx": {

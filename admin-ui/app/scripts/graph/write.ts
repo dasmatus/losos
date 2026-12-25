@@ -56,8 +56,19 @@ export class Writer {
 
   private callsOf(file: SchemaFile): string {
     const used = file.roots.flatMap((root) => [root.type.name, ...root.given.map((member) => member.type.name)]);
-    const imports = [`import { ${this.area.name}, type AskOptions } from "../${this.area.name}";`, this.imports(used, () => true)];
-    return this.join([this.header(file), imports.filter(Boolean).join("\n"), ...file.roots.map((root) => this.callOf(root))]);
+    const imports = [`import { ${this.client(file)}, type AskOptions } from "../${this.area.name}";`, this.imports(used, () => true)];
+    return this.join([this.header(file), imports.filter(Boolean).join("\n"), ...file.roots.map((root) => this.callOf(root, this.taken(file) ? "client" : this.area.name))]);
+  }
+
+  /** The area's client. A field named like its area takes the name, so the
+   *  file calls the client something else. */
+  private client(file: SchemaFile): string {
+    const { name } = this.area;
+    return this.taken(file) ? `${name} as client` : name;
+  }
+
+  private taken(file: SchemaFile): boolean {
+    return file.roots.some((root) => root.name === this.area.name);
   }
 
   private join(parts: string[]): string {
@@ -125,7 +136,7 @@ export class Writer {
     return `${root.root} ${root.name}${taken} { ${root.name}${filled}${this.selection(root.type.name, []) ?? ""} }`;
   }
 
-  private callOf(root: RootField): string {
+  private callOf(root: RootField, client: string): string {
     const held = this.typeOf(root.type);
     const members = root.given.map((member) => this.member({ ...member, about: null }, true, "").replace(/;$/, ""));
     const loose = root.given.every((member) => !member.type.required) ? " = {}" : "";
@@ -133,7 +144,7 @@ export class Writer {
     const passed = members.length === 0 ? "{}" : "given";
     return [
       `${this.about(root.about)}export function ${root.name}<T = ${held}>(${given}options: AskOptions = {}): Promise<T> {`,
-      `  return ${this.area.name}.ask("${root.name}", "${this.document(root)}", ${passed}, options);`,
+      `  return ${client}.ask("${root.name}", "${this.document(root)}", ${passed}, options);`,
       "}",
     ].join("\n");
   }

@@ -58,6 +58,14 @@ export function answerInPage(areas: BridgeArea[]): void {
     return kept;
   }
 
+  function jsonOf(text: string): unknown {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Throws where the box would refuse what a page gives it. */
   function check(area: BridgeArea, member: BridgeMember, value: unknown, at: string): void {
     if (value === undefined || value === null) {
@@ -117,7 +125,11 @@ export function answerInPage(areas: BridgeArea[]): void {
     for (const pick of picksOf(query)) {
       const [path, init] = requestOf(area, pick, variables, sent);
       const response = await real(before + path, init);
-      const body: unknown = response.status === 204 ? true : await response.clone().json().catch(() => undefined);
+      // An answer that went well and says nothing is `true`, and a text is a
+      // string. A page is nginx's, not the route's.
+      const said = await response.clone().text();
+      const plain = response.ok && (response.headers.get('content-type') ?? '').startsWith('text/') && !said.startsWith('<');
+      const body: unknown = said === '' && response.ok ? true : (jsonOf(said) ?? (plain ? said : undefined));
       // Nobody signed in, or nginx answering for a service that is down.
       if (response.status === 401 || body === undefined) return response;
       if (response.ok) {
@@ -125,8 +137,8 @@ export function answerInPage(areas: BridgeArea[]): void {
         continue;
       }
       const { error, ...details } = body as Record<string, unknown>;
-      const said = error ?? details['message'];
-      const message = typeof said === 'string' && said !== '' ? said : `HTTP ${response.status}`;
+      const reason = error ?? details['message'];
+      const message = typeof reason === 'string' && reason !== '' ? reason : `HTTP ${response.status}`;
       errors.push({ message, path: [pick.as], extensions: { ...details, status: response.status } });
     }
     return Response.json(errors.length === 0 ? { data } : { data: null, errors });
@@ -134,12 +146,17 @@ export function answerInPage(areas: BridgeArea[]): void {
 
   window.fetch = Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-      const { pathname } = new URL(input instanceof Request ? input.url : input, location.href);
+      const { pathname, searchParams } = new URL(input instanceof Request ? input.url : input, location.href);
       const [area] = areas
         .filter(({ endpoint }) => pathname.endsWith(endpoint))
         .sort((one, other) => other.endpoint.length - one.endpoint.length);
-      if (area === undefined || init?.body === undefined) return real(input, init);
-      return answer(area, pathname.slice(0, -area.endpoint.length), init);
+      if (area === undefined) return real(input, init);
+      // A question sent as a GET carries its document in the address.
+      const query = searchParams.get('query');
+      const asked = query === null ? null : JSON.stringify({ query, variables: JSON.parse(searchParams.get('variables') ?? '{}') });
+      const body = init?.body ?? asked;
+      if (body === null) return real(input, init);
+      return answer(area, pathname.slice(0, -area.endpoint.length), { ...init, body });
     },
     window.fetch,
   );

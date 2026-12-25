@@ -46,7 +46,7 @@ export function fileRows(entries: readonly TvFileEntry[], limit = FILE_LIMIT): r
 export interface TvPhotoEntry {
   readonly id: number;
   readonly name: string;
-  readonly taken?: string | undefined;
+  readonly taken?: string | null | undefined;
   readonly mtime: number;
   readonly etag: string;
 }

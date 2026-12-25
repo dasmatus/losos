@@ -1,0 +1,30 @@
+extend type Query {
+  "The documents in the folder this box edits."
+  officeFiles: OfficeFiles! @route(is: "GET /office/api/files")
+  "The file types LosOS Office opens, and how."
+  officeTypes: OfficeTypes! @route(is: "GET /office/api/extensions")
+}
+
+extend type Mutation {
+  "Opens a document: how LosOS Office shows it, and whether the person may write."
+  officeOpen(input: OfficeFileInput!): OfficeDocument! @route(is: "POST /office/api/open")
+  "Reads a Word, Excel, PowerPoint or OpenDocument file as HTML, for the page to convert."
+  officeImportPrepare(input: OfficeFileInput!): OfficeImport! @route(is: "POST /office/api/import/prepare")
+}
+
+type OfficeFiles {
+  files: [OfficeFile!]!
+}
+
+type OfficeFile {
+  id: String!
+  name: String!
+  folder: String!
+  "Bytes."
+  size: Float!
+  "Unix milliseconds."
+  modified: Float!
+  writable: Boolean!
+  mode: String!
+  importTarget: String
+}

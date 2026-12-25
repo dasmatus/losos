@@ -216,7 +216,7 @@ pkgs.testers.nixosTest {
     box =
       { lib, ... }:
       {
-        imports = [
+        imports = [ ./patient.nix ] ++ [
           ../../modules/options.nix
           ../../modules/containers.nix
           ../../modules/tls.nix
@@ -315,10 +315,11 @@ pkgs.testers.nixosTest {
       };
   };
 
-  testScript = ''
+  testScript = builtins.readFile ./patient-boot.py + ''
     import json
     import os
     import re
+    import shlex
     import subprocess
     import time
 
@@ -328,12 +329,14 @@ pkgs.testers.nixosTest {
     EVA_PASSWORD = "Eva-Long-Password-3"
 
     ${screens.handbookScript}
+    ${builtins.readFile ./graph/ask.py}
+    ${builtins.readFile ./graph/contacts.py}
     PEOPLE = "/var/lib/losos-identity/users.yml"
     OUT = os.environ.get("out", os.getcwd())
     SHOTS = f"{OUT}/shots"
     os.makedirs(SHOTS, exist_ok=True)
 
-    start_all()
+    for machine in (box, laptop): boot(machine)
     box.wait_for_unit("lososd.service")
     # lososd's unit is up before its API: under emulation loading the
     # plugins takes it a minute, and the claim would meet nginx's 502.
@@ -435,7 +438,8 @@ pkgs.testers.nixosTest {
         with subtest("the admin pages before Contacts"):
             browser("before")
     else:
-        C = "/cloud/api/contacts"
+        C = "/cloud/api/contacts"  # Files and photos; the rest is GraphQL.
+        cards = Contacts(curl, f"https://{HOST}/cloud/api/graphql")
         DAV = f"https://{HOST}/remote.php/dav/addressbooks/users"
 
         def dav(who, method, path, extra=""):
@@ -446,21 +450,21 @@ pkgs.testers.nixosTest {
         OWNER = f"juraj:{PASSWORD}"
 
         with subtest("a book is empty until something is put in it, and is only the person's"):
-            assert ok(C, juraj) == {"contacts": []}
+            assert cards.all(juraj) == {"contacts": []}
             assert "contacts" in ok("/api/me", juraj)["shared"]
             # The spare key is not a person, and has no book.
-            code, body = call(C, extra=f"-H 'Authorization: Bearer {spare}'")
+            code, body = cards.answer(cards.ALL, args=f"-H 'Authorization: Bearer {spare}'")
             assert code in (401, 403), (code, body)
-            code, body = call(C)
+            code, body = cards.answer(cards.ALL)
             assert code == 401, (code, body)
             # A made-up person header is not believed.
-            code, body = call(C, extra="-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: juraj'")
+            code, body = cards.answer(cards.ALL, args="-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: juraj'")
             assert code == 401, (code, body)
 
         with subtest("a vCard 3.0 file with a photo comes in, and a second import updates it"):
             report = upload(f"{C}/import", juraj, "/etc/contacts/three.vcf")
             assert report == {"added": 3, "updated": 0, "skipped": 0, "photosDropped": 0, "leftOut": 0}, report
-            book = ok(C, juraj)
+            book = cards.all(juraj)
             assert names(book) == ["Eva Lipková", "Ivana Kovalčíková", "Marek Pavúčik"], book
             by = {c["name"]: c for c in book["contacts"]}
             eva_card, jana, tomas = by["Eva Lipková"], by["Ivana Kovalčíková"], by["Marek Pavúčik"]
@@ -474,7 +478,7 @@ pkgs.testers.nixosTest {
             assert tomas["matrix"] == "@marek:labbox.local", tomas
             # The photo, scaled to a JPEG, from its own route.
             assert eva_card.get("photo"), eva_card
-            assert "photo" not in jana, jana
+            assert jana["photo"] is None, jana
             head = curl(f"-o /tmp/photo.jpg -w '%{{http_code}} %{{content_type}}' "
                         f"-H 'Cookie: {juraj}' 'https://{HOST}{eva_card['photo']}'")
             assert head == "200 image/jpeg", head
@@ -482,12 +486,12 @@ pkgs.testers.nixosTest {
             # The same file again: nothing doubles.
             again = upload(f"{C}/import", juraj, "/etc/contacts/three.vcf")
             assert again["added"] == 0 and again["updated"] == 3, again
-            assert len(ok(C, juraj)["contacts"]) == 3
+            assert len(cards.all(juraj)["contacts"]) == 3
 
         with subtest("vCard 4.0 and 2.1 come in too"):
             assert upload(f"{C}/import", juraj, "/etc/contacts/four.vcf")["added"] == 1
             assert upload(f"{C}/import", juraj, "/etc/contacts/old.vcf")["added"] == 1
-            by = {c["name"]: c for c in ok(C, juraj)["contacts"]}
+            by = {c["name"]: c for c in cards.all(juraj)["contacts"]}
             zuzana, ondrej = by["Zuzana Kmeťová"], by["Ondrej Žihlavník"]
             assert zuzana["uid"] == "urn:uuid:4fbe8971-0bc3-424c-9c26-36c3e1eff6b1", zuzana
             assert zuzana["matrix"] == "@zuzana:teambox.local", zuzana
@@ -495,60 +499,56 @@ pkgs.testers.nixosTest {
             assert ondrej["note"] == "Kolega z labu", ondrej
             assert ondrej["phones"][0]["value"] == "+421903777888", ondrej
             # The 2.1 card is in the browser's import later; take it out again.
-            assert call(f"{C}/{ondrej['id']}", juraj, method="DELETE")[0] == 200
-            assert "Ondrej Žihlavník" not in names(ok(C, juraj))
+            cards.remove(juraj, ondrej["id"])
+            assert "Ondrej Žihlavník" not in names(cards.all(juraj))
 
         with subtest("one contact is added, edited and given a photo by hand"):
-            made = ok(C, juraj, method="POST",
-                      data={"name": "Tibor Dlhý", "emails": [{"value": "tibor@dlhy.example", "label": "home"}]})
+            made = cards.create(juraj, name="Tibor Dlhý", emails=[{"value": "tibor@dlhy.example", "label": "home"}])
             pid = made["id"]
             assert re.fullmatch(r"[0-9]+", pid), made
             made["phones"] = [{"value": "+421 948 000 111", "label": "mobile"}]
-            edited = ok(f"{C}/{pid}", juraj, method="PUT", data=made)
+            edited = cards.update(juraj, made)
             assert edited["phones"][0]["value"] == "+421 948 000 111", edited
             pic = ok(f"{C}/{pid}/photo", juraj, method="PUT",
                      extra="-H 'Content-Type: image/png' --data-binary @${../../admin-ui/app/assets/images/salmon.png}")
             assert pic.get("photo"), pic
-            assert ok(f"{C}/{pid}", juraj)["phones"] == edited["phones"]
-            assert call(f"{C}/{pid}", juraj, method="DELETE")[0] == 200
-            code, _ = call(f"{C}/{pid}", juraj)
-            assert code == 404, code
+            assert cards.one(juraj, pid)["phones"] == edited["phones"]
+            cards.remove(juraj, pid)
+            assert cards.refusal(cards.ONE, juraj, id=pid)["status"] == 404
 
-        with subtest("per-user tags are saved on the card and change through the tag routes"):
-            made = ok(C, juraj, method="POST",
-                      data={"name": "Tagged Person", "emails": [{"value": "tagged@example.org", "label": ""}]})
+        with subtest("per-user tags are saved on the card and change through the tag fields"):
+            made = cards.create(juraj, name="Tagged Person", emails=[{"value": "tagged@example.org", "label": ""}])
             tid = made["id"]
-            assert made.get("tags", []) == [], made
-            # POST adds, without doubling and ignoring case.
-            added = ok(f"{C}/{tid}/tags", juraj, method="POST",
-                       data={"tags": ["  Family ", "family", "Work"]})
+            assert not made["tags"], made
+            # Add adds, without doubling and ignoring case.
+            added = cards.tagged(juraj, "Add", tid, ["  Family ", "family", "Work"])
             assert added["tags"] == ["Family", "Work"], added
-            # The single-card route reads them back.
-            assert ok(f"{C}/{tid}", juraj)["tags"] == ["Family", "Work"]
+            # The single card reads them back.
+            assert cards.one(juraj, tid)["tags"] == ["Family", "Work"]
             # The card itself carries them as vCard categories.
             text = laptop.succeed(f"curl -skf -H 'Cookie: {juraj}' "
                                   f"'https://{HOST}{C}/export?version=4.0&ids={tid}'")
             assert "CATEGORIES:Family,Work" in text, text
-            # PUT replaces the whole list, in the order given.
-            replaced = ok(f"{C}/{tid}/tags", juraj, method="PUT", data={"tags": ["Work", "Neighbour"]})
+            # Set replaces the whole list, in the order given.
+            replaced = cards.tagged(juraj, "Set", tid, ["Work", "Neighbour"])
             assert replaced["tags"] == ["Work", "Neighbour"], replaced
-            # DELETE takes named ones off, case-insensitively.
-            removed = ok(f"{C}/{tid}/tags", juraj, method="DELETE", data={"tags": ["work"]})
+            # Remove takes named ones off, case-insensitively.
+            removed = cards.tagged(juraj, "Remove", tid, ["work"])
             assert removed["tags"] == ["Neighbour"], removed
             # An ordinary edit of the card keeps the tags.
-            whole = ok(f"{C}/{tid}", juraj)
+            whole = cards.one(juraj, tid)
             whole["org"] = "A club"
-            assert ok(f"{C}/{tid}", juraj, method="PUT", data=whole)["tags"] == ["Neighbour"]
+            assert cards.update(juraj, whole)["tags"] == ["Neighbour"]
             # Nobody else reads or changes this card.
-            assert call(f"{C}/{tid}", eva)[0] == 404
-            assert call(f"{C}/{tid}/tags", eva, method="PUT", data={"tags": ["Theirs"]})[0] == 404
+            assert cards.refusal(cards.ONE, eva, id=tid)["status"] == 404
+            assert cards.refusal(cards.tags("Set"), eva, id=tid, input={"tags": ["Theirs"]})["status"] == 404
             # Clearing them takes the CATEGORIES line out of the card.
-            cleared = ok(f"{C}/{tid}/tags", juraj, method="PUT", data={"tags": []})
-            assert cleared.get("tags", []) == [], cleared
+            cleared = cards.tagged(juraj, "Set", tid, [])
+            assert not cleared["tags"], cleared
             text = laptop.succeed(f"curl -skf -H 'Cookie: {juraj}' "
                                   f"'https://{HOST}{C}/export?version=4.0&ids={tid}'")
             assert "CATEGORIES" not in text, text
-            assert call(f"{C}/{tid}", juraj, method="DELETE")[0] == 200
+            cards.remove(juraj, tid)
 
         with subtest("the book is LosOS Cloud's address books, the ones a phone syncs"):
             # What the page put in, a phone reads over CardDAV.
@@ -559,12 +559,12 @@ pkgs.testers.nixosTest {
             code, body = dav(OWNER, "PUT", "notshared/contacts/marek.vcf",
                              "-H 'If-None-Match: *' -H 'Content-Type: text/vcard' --data-binary @/etc/contacts/marek.vcf")
             assert code == 201, (code, body)
-            by = {c["name"]: c for c in ok(C, juraj)["contacts"]}
+            by = {c["name"]: c for c in cards.all(juraj)["contacts"]}
             marek = by["Peter Klenovec"]
             assert marek["emails"][0]["value"] == "peter@klenovec.example", marek
             # An edit on the page keeps the lines only the phone reads.
             marek["phones"] = [{"value": "+421 907 555 444", "label": "mobile"}]
-            assert ok(f"{C}/{marek['id']}", juraj, method="PUT", data=marek)["phones"][0]["value"] == "+421 907 555 444"
+            assert cards.update(juraj, marek)["phones"][0]["value"] == "+421 907 555 444"
             code, card = dav(OWNER, "GET", "notshared/contacts/marek.vcf")
             assert code == 200, (code, card)
             for line in ("UID:9c1d7e52-phone-marek", "CATEGORIES:Family", "X-PHONE-RINGTONE:marimba",
@@ -578,22 +578,21 @@ pkgs.testers.nixosTest {
             code, body = dav(OWNER, "PUT", "notshared/work/silvia.vcf",
                              "-H 'Content-Type: text/vcard' --data-binary @/etc/contacts/silvia.vcf")
             assert code == 201, (code, body)
-            by = {c["name"]: c for c in ok(C, juraj)["contacts"]}
+            by = {c["name"]: c for c in cards.all(juraj)["contacts"]}
             assert by["Silvia Malinová"]["book"] == "Work", by["Silvia Malinová"]
             assert by["Silvia Malinová"]["org"] == "Rýchle Disky s.r.o.", by["Silvia Malinová"]
             # A delete on the page is gone from the phone's next sync.
-            assert call(f"{C}/{marek['id']}", juraj, method="DELETE")[0] == 200
+            cards.remove(juraj, marek["id"])
             code, _ = dav(OWNER, "GET", "notshared/contacts/marek.vcf", "-o /dev/null")
             assert code == 404, code
             # Eva reads none of it, over CardDAV or the API.
             code, _ = dav(f"eva:{EVA_PASSWORD}", "PROPFIND", "notshared/contacts/", "-H 'Depth: 1'")
             assert code in (403, 404), code
-            assert ok(C, eva)["contacts"] == []
-            code, _ = call(f"{C}/{by['Silvia Malinová']['id']}", eva)
-            assert code == 404, code
+            assert cards.all(eva)["contacts"] == []
+            assert cards.refusal(cards.ONE, eva, id=by["Silvia Malinová"]["id"])["status"] == 404
 
         with subtest("an export reads back into another person's book"):
-            count = len(ok(C, juraj)["contacts"])
+            count = len(cards.all(juraj)["contacts"])
             assert count == 5, count
             for version in ("3.0", "4.0"):
                 laptop.succeed(f"curl -skf -H 'Cookie: {juraj}' -o /tmp/out-{version}.vcf "
@@ -603,9 +602,9 @@ pkgs.testers.nixosTest {
                 assert all(len(l.encode()) <= 75 for l in text.split("\r\n")), "a line is not folded"
             report = upload(f"{C}/import", eva, "/tmp/out-4.0.vcf")
             assert report["added"] == count, report
-            assert names(ok(C, eva)) == names(ok(C, juraj))
-            mine = {c["name"]: c for c in ok(C, juraj)["contacts"]}
-            hers = {c["name"]: c for c in ok(C, eva)["contacts"]}
+            assert names(cards.all(eva)) == names(cards.all(juraj))
+            mine = {c["name"]: c for c in cards.all(juraj)["contacts"]}
+            hers = {c["name"]: c for c in cards.all(eva)["contacts"]}
             for name in mine:
                 for field in ("emails", "phones", "matrix", "mesh", "org", "birthday", "note"):
                     assert mine[name].get(field) == hers[name].get(field), (name, field, mine[name], hers[name])
@@ -645,7 +644,7 @@ pkgs.testers.nixosTest {
         with subtest("with chat off and sharing off the book stays, without chat and mail"):
             switch("unshared")
             box.wait_until_fails("systemctl is-active losos-chat.service")
-            assert len(ok(C, juraj)["contacts"]) == 5
+            assert len(cards.all(juraj)["contacts"]) == 5
             assert "contacts" in ok("/api/me", juraj)["shared"]
             assert "chat" not in ok("/api/me", juraj)["shared"]
             # The pickers still offer the book and the box, with no Matrix IDs.
@@ -661,8 +660,8 @@ pkgs.testers.nixosTest {
             box.wait_until_succeeds("curl -sf http://127.0.0.1:8008/_matrix/client/versions")
             browser("on")
             # The browser imported the 2.1 card and added one contact.
-            assert "Ondrej Žihlavník" in names(ok(C, juraj))
-            assert "Lucia Drieňová" in names(ok(C, juraj))
+            assert "Ondrej Žihlavník" in names(cards.all(juraj))
+            assert "Lucia Drieňová" in names(cards.all(juraj))
 
         with subtest("the launch film's pictures"):
             browser("film")

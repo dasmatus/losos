@@ -1,0 +1,113 @@
+extend type Query {
+  "What the editor is editing: a file here, or with `share` a file on another box."
+  document(file: Int!, share: String): Document! @route(is: "GET /cloud/api/collab/doc")
+  "This box as other boxes know it, and the person's address on it."
+  meshBox: MeshBox! @route(is: "GET /cloud/api/mesh/box")
+  "What the person shared with people on other boxes."
+  sharesSent(fileId: Int): [ShareSent!]! @route(is: "GET /cloud/api/mesh/shares")
+  "What people on other boxes shared with the person."
+  sharesReceived: [ShareReceived!]! @route(is: "GET /cloud/api/mesh/incoming")
+  "What is in a shared folder, read from the other box."
+  shareFolder(id: String!, folder: Int): [ShareEntry!]! @route(is: "GET /cloud/api/mesh/incoming/{id}/list")
+}
+
+extend type Mutation {
+  "Shares a file or folder with someone on another box."
+  shareCreate(input: ShareCreateInput!): ShareSent! @route(is: "POST /cloud/api/mesh/shares")
+  "Changes what a share allows."
+  shareUpdate(id: String!, input: ShareUpdateInput!): Boolean! @route(is: "PATCH /cloud/api/mesh/shares/{id}")
+  "Takes a share back."
+  shareRemove(id: String!): Boolean! @route(is: "DELETE /cloud/api/mesh/shares/{id}")
+  "Takes what someone shared."
+  shareAccept(id: String!): ShareReceived! @route(is: "POST /cloud/api/mesh/incoming/{id}/accept")
+  "Turns down what someone shared."
+  shareDecline(id: String!): ShareReceived! @route(is: "POST /cloud/api/mesh/incoming/{id}/decline")
+}
+
+type Document {
+  name: String!
+  "The owner's login, or their name for a file on another box."
+  owner: String!
+  "For a file on another box: the owner's address."
+  ownerAddress: String
+  "The box that holds the file."
+  box: String!
+  "`none`, `read` or `edit`."
+  perm: String!
+  "Whether the file is on another box."
+  remote: Boolean!
+  "For a file on another box: whether that box is linked now."
+  linked: Boolean
+  me: DocumentPerson!
+}
+
+type DocumentPerson {
+  name: String!
+  address: String!
+}
+
+type MeshBox {
+  name: String!
+  key: String!
+  me: String!
+}
+
+type ShareSent {
+  id: String!
+  owner: String!
+  ownerAddress: String!
+  ownerName: String!
+  fileId: Int!
+  name: String!
+  folder: Boolean!
+  "`eva@kitchenbox.local`."
+  recipient: String!
+  remote: String!
+  perm: String!
+  "`unsent`, `pending`, `accepted` or `declined`."
+  state: String!
+  "Unix seconds."
+  created: Float!
+}
+
+type ShareReceived {
+  id: String!
+  remote: String!
+  ownerRemote: String!
+  ownerName: String!
+  recipient: String!
+  name: String!
+  "The file's or folder's id on the owner's box."
+  fileId: Int!
+  folder: Boolean!
+  "Bytes."
+  size: Float!
+  perm: String!
+  "`pending`, `accepted` or `declined`."
+  state: String!
+  "Unix seconds."
+  created: Float!
+  "Edited here while the other box was out of reach."
+  unsynced: Boolean!
+}
+
+type ShareEntry {
+  id: Int!
+  name: String!
+  folder: Boolean!
+  "Bytes."
+  size: Float!
+  etag: String!
+  parent: Int
+}
+
+input ShareCreateInput {
+  fileId: Int!
+  "`eva@kitchenbox.local`."
+  to: String!
+  perm: String!
+}
+
+input ShareUpdateInput {
+  perm: String!
+}

@@ -1,38 +1,23 @@
-/* Native LosOS Office: capabilities and open/import routing. */
+/* Native LosOS Office: capabilities and open/import routing. A document is
+ * in LosOS Cloud or in the box's Office folder, each with a GraphQL API of
+ * its own that has the same fields. */
 
-export type OfficeKind = "native" | "import" | "view";
+import { CloudError } from "@/cloud/error";
+import * as inCloud from "@/graph/cloud/office";
+import type { OfficeDocument, OfficeType } from "@/graph/cloud/office-types-types";
+import * as inFolder from "@/graph/folder/folder";
 
-export interface OfficeType {
-  extension: string;
-  edit: boolean;
-  mode?: "native" | "import" | "view";
-  importTarget?: string | null;
-}
+export type { OfficeType } from "@/graph/cloud/office-types-types";
 
-export interface OpenNative {
-  kind: "native";
-  fileId: string;
-  name: string;
-  writable: boolean;
-  extension: string;
-}
-
-export interface OpenImport {
+export interface OpenImport extends OfficeDocument {
   kind: "import";
-  fileId: string;
-  name: string;
-  extension: string;
-  importTarget?: string | null;
 }
 
-export interface OpenView {
-  kind: "view";
-  fileId: string;
-  name: string;
-  extension: string;
+export interface OpenAsIs extends OfficeDocument {
+  kind: "native" | "view";
 }
 
-export type OpenResponse = OpenNative | OpenImport | OpenView;
+export type OpenResponse = OpenImport | OpenAsIs;
 
 export type OfficeError = "notFound" | "unsupported" | "starting" | "signedOut" | "tooLarge" | "badFile" | "other";
 
@@ -49,36 +34,44 @@ export class OfficeFailure extends Error {
 
 export const CLOUD_OFFICE_API = "/cloud/api/office";
 
-async function failure(res: Response): Promise<OfficeFailure> {
-  let body: { error?: string; extension?: string } = {};
+/** Where a document is: its GraphQL functions, and where a converted
+ * document's bytes go. */
+export interface OfficeHost {
+  api: string;
+  ask: Pick<typeof inFolder, "officeOpen" | "officeImportPrepare">;
+}
+
+export const cloudOffice: OfficeHost = { api: CLOUD_OFFICE_API, ask: inCloud };
+export const folderOffice: OfficeHost = { api: "/office/api", ask: inFolder };
+
+/** What a refusal with this HTTP status is called here. */
+export function failureOf(status: number, text: string, extension = ""): OfficeFailure {
+  if (status === 401) return new OfficeFailure("signedOut");
+  if (status === 404) return new OfficeFailure("notFound");
+  if (status === 422) return new OfficeFailure("unsupported", extension);
+  if (status === 502 || status === 503) return new OfficeFailure("starting");
+  if (status === 413) return new OfficeFailure("tooLarge", "", text);
+  if (status === 400) return new OfficeFailure("badFile", "", text);
+  return new OfficeFailure("other", "", text);
+}
+
+/** `asked`, with a refusal thrown as an OfficeFailure. */
+export async function orFailure<T>(asked: Promise<T>): Promise<T> {
   try {
-    body = (await res.json()) as typeof body;
-  } catch {
-    /* not JSON */
+    return await asked;
+  } catch (err) {
+    if (!(err instanceof CloudError)) throw err;
+    const { extension } = err.details;
+    throw failureOf(err.status, err.message, typeof extension === "string" ? extension : "");
   }
-  if (res.status === 401) return new OfficeFailure("signedOut");
-  if (res.status === 404) return new OfficeFailure("notFound");
-  if (res.status === 422) return new OfficeFailure("unsupported", body.extension ?? "");
-  if (res.status === 502 || res.status === 503) return new OfficeFailure("starting");
-  if (res.status === 413) return new OfficeFailure("tooLarge", "", body.error ?? "");
-  return new OfficeFailure("other", "", body.error ?? "");
 }
 
-export async function openOffice(fileId: string, base = CLOUD_OFFICE_API): Promise<OpenResponse> {
-  const res = await fetch(`${base}/open`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ fileId }),
-  });
-  if (!res.ok) throw await failure(res);
-  return (await res.json()) as OpenResponse;
+export function openOffice(fileId: string, host = cloudOffice): Promise<OpenResponse> {
+  return orFailure(host.ask.officeOpen<OpenResponse>({ input: { fileId } }, { quiet: true }));
 }
 
-export async function officeTypes(base = CLOUD_OFFICE_API): Promise<OfficeType[]> {
-  const res = await fetch(`${base}/extensions`, { credentials: "same-origin" });
-  if (!res.ok) throw await failure(res);
-  return ((await res.json()) as { extensions?: OfficeType[] }).extensions ?? [];
+export async function officeTypes(): Promise<OfficeType[]> {
+  return (await orFailure(inCloud.officeTypes({ quiet: true }))).extensions ?? [];
 }
 
 export function opensInOffice(name: string, types: readonly OfficeType[]): boolean {

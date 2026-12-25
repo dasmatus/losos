@@ -100,7 +100,7 @@ impl Routes {
 //   GET    /calendar/events?from=&to=         occurrences, days
 //   POST   /calendar/events                   {calendar, ...fields}
 //   GET    /calendar/events/<id>              one, as it repeats
-//   PUT    /calendar/events/<id>              If-Match: its ETag
+//   PUT    /calendar/events/<id>              ?ifMatch=<its ETag>
 //   DELETE /calendar/events/<id>?occurrence=  all of it, or one occurrence
 //   GET    /calendar/events/<id>/invite       METHOD:REQUEST, to mail
 //   POST   /calendar/invitations/read?email=  an .ics: what it asks

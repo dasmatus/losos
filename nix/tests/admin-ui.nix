@@ -93,6 +93,9 @@ ui.overrideAttrs (old: {
           root = ../..;
           fileset = lib.fileset.unions [
             ../../backend/graphql
+            ../../backend/graphql-cloud
+            ../../backend/graphql-kb
+            ../../backend/graphql-office
             ../../backend/src/forge/graph/schema
             ../../backend/src/forum/graph
             ../../backend/src/logs/logs.graphql

@@ -63,7 +63,7 @@ impl Call<'_> {
                     Err(r) => return Ok(*r),
                 };
                 match store.purge(login, b.id) {
-                    Ok(()) => ok(json!({})),
+                    Ok(()) => HttpResponse::NoContent().finish(),
                     Err(e) => store_error(&e),
                 }
             }
@@ -96,7 +96,7 @@ impl Call<'_> {
             },
             ("DELETE", ["devices", id]) => match id.parse::<i64>() {
                 Ok(id) => match crate::cloud::auth::Auth::revoke(store, login, id) {
-                    Ok(true) => ok(json!({})),
+                    Ok(true) => HttpResponse::NoContent().finish(),
                     Ok(false) => store_error(&StoreError::NotFound),
                     Err(e) => store_error(&e),
                 },

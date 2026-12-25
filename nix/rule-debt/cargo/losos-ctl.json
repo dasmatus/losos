@@ -257,9 +257,6 @@
   "backend/src/compose/stack/service.rs": {
     "open-field": 5
   },
-  "backend/src/contacts.rs": {
-    "inline-test": 1
-  },
   "backend/src/docker/daemon.rs": {
     "open-field": 1
   },

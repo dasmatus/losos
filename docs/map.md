@@ -76,6 +76,7 @@ workbooks are on in the decision on Turso and rqlite.
 |---|---|---|
 | an appliance service or option | `modules/*.nix` | the VM test that boots it (`nix/tests/`), `check-eval` |
 | a lososd route ([steps](graphql.md#add-a-lososd-route)) | `backend/plugins/` for a new one, `backend/src/` for most, permissions in `backend/sections.json`, its AI tool in `backend/agents.json`, its GraphQL field in `backend/graphql/` | `backend`'s tests, the `discovery` and admin VM tests |
+| a LosOS Cloud or Office route ([steps](graphql.md#losos-cloud-knowledge-bases-and-office)) | `backend/src/cloud/`, `backend/src/office/`, its field or `kept.json` line in `backend/graphql-{cloud,kb,office}/` | `backend`'s tests, `nix/tests/cloud.nix`, `nix/tests/notes.nix` |
 | a LosOS Repos or Wiki route ([steps](graphql.md#add-a-losos-repos-route)) | `backend/src/forge/`, its GraphQL field in `backend/src/forge/graph/schema/` | `backend`'s tests, `nix/tests/repos.nix` and `wiki.nix` |
 | an admin page or pane | `admin-ui/app/src/` | Playwright (`bun run test:browser`), the `ui` lane |
 | a `losos-ctl` command | `backend/src/bin/losos-ctl.rs` | `backend`'s tests, the `ctl` lane |

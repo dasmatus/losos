@@ -14,6 +14,13 @@ macro_rules! app {
     };
 }
 
+/// The routes from inside, as the GraphQL fields call them.
+macro_rules! inside {
+    ($cloud:expr) => {
+        init_service(App::new().configure(server::Served::inside($cloud.clone(), true))).await
+    };
+}
+
 fn cloud() -> (tempfile::TempDir, Arc<Cloud>) {
     let d = tempfile::tempdir().unwrap();
     let c = Arc::new(Cloud::open(d.path(), Config::default()).unwrap());
@@ -527,7 +534,7 @@ async fn chunked_upload_v2_joins_in_order() {
 #[actix_web::test]
 async fn login_flow_v2_end_to_end() {
     let (_d, c) = cloud();
-    let app = app!(c);
+    let app = inside!(c);
     let r = call_service(
         &app,
         TestRequest::post()
@@ -644,7 +651,7 @@ async fn login_flow_v2_end_to_end() {
 #[actix_web::test]
 async fn the_web_apps_api() {
     let (_d, c) = cloud();
-    let app = app!(c);
+    let app = inside!(c);
     let r = call_service(
         &app,
         as_alice(TestRequest::post().uri("/cloud/api/files/folder"))
@@ -787,7 +794,7 @@ async fn search_finds_photos_for_the_phone_app() {
 #[actix_web::test]
 async fn login_flow_v1_hands_the_phone_app_a_password() {
     let (_d, c) = cloud();
-    let app = app!(c);
+    let app = inside!(c);
     // The address the phone app opens in its web view: the connect page.
     let r = call_service(
         &app,
@@ -849,7 +856,7 @@ async fn an_extension_route_gets_the_same_person_or_the_same_401() {
     let (_d, c) = cloud();
     let app = init_service(
         App::new()
-            .configure(server::configure(c.clone(), true))
+            .configure(server::Served::inside(c.clone(), true))
             .route(
                 "/cloud/api/x/whoami",
                 actix_web::web::get()
@@ -877,7 +884,7 @@ async fn an_extension_route_gets_the_same_person_or_the_same_401() {
 #[actix_web::test]
 async fn name_search_is_per_person_newest_first_and_capped() {
     let (_d, c) = cloud();
-    let app = app!(c);
+    let app = inside!(c);
     for (who, name) in [
         ("alice", "budget 2025.ods"),
         ("alice", "budget 2026.ods"),
@@ -928,7 +935,7 @@ async fn name_search_is_per_person_newest_first_and_capped() {
 #[actix_web::test]
 async fn a_name_with_accents_reaches_the_person() {
     let (_d, c) = cloud();
-    let app = app!(c);
+    let app = inside!(c);
     let r = call_service(
         &app,
         TestRequest::get()
@@ -944,135 +951,6 @@ async fn a_name_with_accents_reaches_the_person() {
     .await;
     let v: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
     assert_eq!(v["name"], "Eva Kováč");
-}
-
-/// Office over the cloud's own files: native LosOS Office capability,
-/// open, and import routing. Legacy formats are imported into native
-/// files instead of edited in place.
-#[actix_web::test]
-async fn office_opens_and_imports_a_cloud_document() {
-    use losos_ctl::cloud::office::CloudFiles;
-    use losos_ctl::office::actix::Sessions;
-
-    let (_d, c) = cloud();
-    let files = Arc::new(CloudFiles { cloud: c.clone() });
-    let _ = c.office.set(Arc::new(Sessions::new(files)));
-    c.store.ensure_home("alice").unwrap();
-    let doc = c
-        .store
-        .write_bytes("alice", "Plan.docx", b"version one")
-        .unwrap()
-        .entry;
-    let native = c
-        .store
-        .write_bytes("alice", "Note.paper", b"paper")
-        .unwrap()
-        .entry;
-    c.store.write_bytes("alice", "archive.xyz", b"x").unwrap();
-    let app = app!(c);
-
-    // Native Office capabilities are available to signed-in users.
-    let r = call_service(
-        &app,
-        as_alice(TestRequest::get().uri("/cloud/api/office/extensions")).to_request(),
-    )
-    .await;
-    assert_eq!(r.status(), 200);
-    let v: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    let exts = v["extensions"].as_array().unwrap();
-    assert!(
-        exts.iter()
-            .any(|e| e["extension"] == "docx" && e["mode"] == "import"),
-        "docx should be importable: {v}"
-    );
-    assert!(
-        exts.iter()
-            .any(|e| e["extension"] == "paper" && e["mode"] == "native" && e["edit"] == true),
-        "paper should be natively editable: {v}"
-    );
-
-    // Nobody signed in, another site, someone else's file, an unsupported
-    // type: refused.
-    let open = |id: String| {
-        TestRequest::post()
-            .uri("/cloud/api/office/open")
-            .insert_header(("origin", "https://box.local"))
-            .set_json(serde_json::json!({ "fileId": id }))
-    };
-    let r = call_service(&app, open(doc.id.to_string()).to_request()).await;
-    assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
-    let r = call_service(
-        &app,
-        as_alice(open(doc.id.to_string()))
-            .insert_header(("origin", "https://evil.example"))
-            .to_request(),
-    )
-    .await;
-    assert_eq!(r.status(), StatusCode::FORBIDDEN);
-    let r = call_service(
-        &app,
-        open(doc.id.to_string())
-            .insert_header(("x-losos-cloud-user", "bob"))
-            .insert_header(("host", "box.local"))
-            .to_request(),
-    )
-    .await;
-    assert_eq!(r.status(), StatusCode::NOT_FOUND);
-    let xyz = c.store.stat("alice", "archive.xyz").unwrap();
-    let r = call_service(&app, as_alice(open(xyz.id.to_string())).to_request()).await;
-    assert_eq!(r.status(), StatusCode::UNPROCESSABLE_ENTITY);
-
-    // A legacy document is offered for import, not in-place editing.
-    let r = call_service(&app, as_alice(open(doc.id.to_string())).to_request()).await;
-    assert_eq!(r.status(), 200);
-    let session: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    assert_eq!(session["kind"], "import");
-    assert_eq!(session["name"], "Plan.docx");
-    assert_eq!(session["extension"], "docx");
-    assert_eq!(session["importTarget"], "paper");
-
-    // A native document opens in the native editor model.
-    let r = call_service(&app, as_alice(open(native.id.to_string())).to_request()).await;
-    assert_eq!(r.status(), 200);
-    let session: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    assert_eq!(session["kind"], "native");
-    assert_eq!(session["name"], "Note.paper");
-    assert_eq!(session["writable"], true);
-    assert_eq!(session["extension"], "paper");
-
-    // Import creates a native copy beside the original.
-    let r = call_service(
-        &app,
-        as_alice(
-            TestRequest::post()
-                .uri("/cloud/api/office/import")
-                .set_json(serde_json::json!({ "fileId": doc.id.to_string() })),
-        )
-        .to_request(),
-    )
-    .await;
-    assert_eq!(r.status(), 200);
-    let imported: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    assert_eq!(imported["kind"], "paper");
-    assert!(
-        imported["name"]
-            .as_str()
-            .unwrap()
-            .rsplit_once('.')
-            .map(|(_, ext)| ext)
-            == Some("paper"),
-        "expected .paper import: {imported}"
-    );
-    let created = c
-        .store
-        .stat("alice", imported["name"].as_str().unwrap())
-        .unwrap();
-    let bytes = c
-        .store
-        .read_bytes("alice", imported["name"].as_str().unwrap())
-        .unwrap();
-    assert_ne!(bytes, [] as [u8; 0]);
-    assert!(created.id > 0);
 }
 
 /// A MOVE whose source is missing or sits inside the destination used to
@@ -1160,7 +1038,7 @@ async fn a_far_future_file_time_does_not_break_the_listing() {
 #[actix_web::test]
 async fn deleting_a_folder_and_its_content_together_works() {
     let (_d, c) = cloud();
-    let app = app!(c);
+    let app = inside!(c);
     for (verb, path) in [
         ("MKCOL", "/remote.php/webdav/m"),
         ("PUT", "/remote.php/webdav/m/f.txt"),
@@ -1195,3 +1073,5 @@ async fn deleting_a_folder_and_its_content_together_works() {
 
 #[path = "cloud_http/office_document.rs"]
 mod office_document;
+#[path = "cloud_http/office_open.rs"]
+mod office_open;

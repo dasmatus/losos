@@ -418,7 +418,7 @@ const cfg = {
 };
 const strict = phase !== "before";
 const browser = await chromium.launch({
-  args: [`--ignore-certificate-errors-spki-list=${cfg.certs.map(spkiPin).join(",")}`],
+  args: [`--ignore-certificate-errors-spki-list=${(await Promise.all(cfg.certs.map(spkiPin))).join(",")}`],
 });
 const problems: string[] = [];
 const s = await Shots.open(out, { commit: cfg.commit ?? "", test: cfg.test ?? "" });

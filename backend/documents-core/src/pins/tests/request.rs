@@ -57,22 +57,30 @@ fn the_search_body_escapes_the_text_and_drops_wildcards() {
 }
 
 #[test]
-fn a_contact_search_is_encoded_like_a_form() {
+fn a_contact_search_is_a_graphql_request() {
+    let query = "Žofia \"&\" co+~*'";
     let text = String::from_utf8(
         CloudRequest::ContactMatches {
             user: "eva",
-            query: "Žofia & co+~*'",
+            query,
             want: "email",
         }
         .bytes(),
     )
     .unwrap();
-    assert_eq!(
-        text,
-        "GET /cloud/api/contacts/suggest?q=%C5%BDofia+%26+co%2B%7E*%27&want=email HTTP/1.1\r\n\
-         Host: localhost\r\nX-Losos-Cloud-User: eva\r\nAccept: application/json\r\n\
-         User-Agent: LosOS admin page\r\nConnection: close\r\n\r\n"
-    );
+    let (head, body) = text.split_once("\r\n\r\n").unwrap();
+    assert!(head.starts_with(
+        "POST /cloud/api/graphql HTTP/1.1\r\nHost: localhost\r\nX-Losos-Cloud-User: eva\r\n"
+    ));
+    assert!(head.contains("Content-Type: application/json; charset=utf-8\r\n"));
+    assert!(head.contains(&format!("Content-Length: {}\r\n", body.len())));
+    let asked: serde_json::Value = serde_json::from_str(body).unwrap();
+    assert_eq!(asked["variables"]["q"], query);
+    assert_eq!(asked["variables"]["want"], "email");
+    assert!(asked["query"]
+        .as_str()
+        .unwrap()
+        .contains("contactMatches(q: $q, want: $want)"));
 }
 
 #[test]

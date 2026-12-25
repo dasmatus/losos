@@ -54,10 +54,14 @@ pkgs.testers.nixosTest {
   testScript = ''
     import json
     import re
+    import shlex
 
     SOCK = "--unix-socket /run/losos-cloud/http.sock"
     WHO = "-H 'X-Losos-Cloud-User: matus' -H 'Host: mattbox.local'"
     API = "http://box/cloud/api"
+
+    ${builtins.readFile ./graph/ask.py}
+    ${builtins.readFile ./graph/files.py}
 
     def cloud(args):
         return mattbox.succeed(f"curl -sf {SOCK} {WHO} {args}")
@@ -77,8 +81,7 @@ pkgs.testers.nixosTest {
 
     with subtest("the document becomes a PDF of two pages"):
         cloud("-T ${document} http://box/remote.php/dav/files/matus/Zdroje.paper")
-        listing = json.loads(cloud(f"'{API}/files?path='"))
-        fid = next(e["id"] for e in listing["entries"] if e["name"] == "Zdroje.paper")
+        fid = Files(cloud, f"{API}/graphql").id("Zdroje.paper")
         head = cloud(f"-D - -o /tmp/zdroje.pdf {API}/office/pdf/{fid}")
         assert "application/pdf" in head, head
         assert "filename*=UTF-8'''Zdroje.pdf" in head, head

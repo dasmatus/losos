@@ -14,13 +14,19 @@ use futures_util::{SinkExt, StreamExt};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
+use tokio::net::TcpStream;
 use tokio::sync::mpsc;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::handshake::client::Response;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
-use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::Connector;
+use tokio_tungstenite::tungstenite::{Error as WsError, Message};
+use tokio_tungstenite::{client_async_tls_with_config, Connector, MaybeTlsStream, WebSocketStream};
 
 use super::link::{Frame, Wire};
 use super::{DialFn, MeshError};
+use lan_name::LanName;
+
+mod lan_name;
 
 /// The largest frame a link carries: a 16 MiB file read, in base64.
 pub const MAX_FRAME: usize = 24 * 1024 * 1024;
@@ -60,12 +66,7 @@ impl Dialer {
         let config = WebSocketConfig::default()
             .max_message_size(Some(MAX_FRAME))
             .max_frame_size(Some(MAX_FRAME));
-        let connect = tokio_tungstenite::connect_async_tls_with_config(
-            url.as_str(),
-            Some(config),
-            false,
-            connector,
-        );
+        let connect = Self::open(&url, config, connector);
         let (ws, _) = tokio::time::timeout(super::link::STEP, connect)
             .await
             .map_err(|_| MeshError::Unreachable(name.into()))?
@@ -75,10 +76,24 @@ impl Dialer {
             })?;
         Ok(pump(ws))
     }
+
+    async fn open(
+        url: &str,
+        config: WebSocketConfig,
+        connector: Option<Connector>,
+    ) -> Result<(WebSocketStream<MaybeTlsStream<TcpStream>>, Response), WsError> {
+        let request = url.into_client_request()?;
+        let host = request.uri().host().unwrap_or_default();
+        let host = host.trim_matches(['[', ']']).to_owned();
+        let usual = if connector.is_some() { 443 } else { 80 };
+        let port = request.uri().port_u16().unwrap_or(usual);
+        let stream = LanName::default().connect(&host, port).await?;
+        client_async_tls_with_config(request, stream, Some(config), connector).await
+    }
 }
 
 /// Bridge a WebSocket to a pair of frame channels.
-pub fn pump<S>(ws: tokio_tungstenite::WebSocketStream<S>) -> Wire
+pub fn pump<S>(ws: WebSocketStream<S>) -> Wire
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
 {

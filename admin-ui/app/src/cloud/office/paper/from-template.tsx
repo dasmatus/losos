@@ -8,16 +8,16 @@ import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
+import { officeTemplate } from "@/graph/cloud/office";
 import { cloud, isAbort, parentOf } from "../../api";
 import { createFree } from "./new";
 import { fromTemplate } from "./template-source";
 
 async function make(id: number, signal: AbortSignal): Promise<number> {
   const template = await cloud.byId(id, signal);
-  const res = await fetch(`/cloud/api/office/template/${id}`, { credentials: "same-origin", signal });
-  if (!res.ok) throw new Error(`template ${res.status}`);
+  const text = await officeTemplate({ id }, { signal });
   const stem = template.name.replace(/\.tmpltx?$/i, "");
-  const entry = await createFree(parentOf(template.path), stem, "paperx", fromTemplate(await res.text(), template.path));
+  const entry = await createFree(parentOf(template.path), stem, "paperx", fromTemplate(text, template.path));
   return entry.id;
 }
 

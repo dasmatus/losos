@@ -57,7 +57,7 @@ fn start_with(
         },
     )
     .unwrap();
-    let routes = server::configure(cloud.clone(), true);
+    let routes = server::Served::inside(cloud.clone(), true);
     let server = HttpServer::new(move || App::new().configure(routes.clone()))
         .workers(1)
         .listen(listener)

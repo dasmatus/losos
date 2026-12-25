@@ -19,14 +19,14 @@ import { SkeletonLine } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { OfficeErrorDialog } from "@/cloud/office/error-dialog";
 import { LegacyImportView } from "@/cloud/office/import";
-import { openOffice, OfficeFailure } from "@/cloud/office/api";
+import { folderOffice, openOffice, OfficeFailure, orFailure } from "@/cloud/office/api";
+import { officeFiles } from "@/graph/folder/folder";
+import type { OfficeFile } from "@/graph/folder/folder-types";
 import { formatBytes } from "@/lib/apps";
 import { INTL_TAG } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { PaneHeader } from "@/screens/settings/rows";
 import { File, FileSpreadsheet, FileText } from "@keyline-icons/react";
-
-export const FOLDER_API = "/office/api";
 
 export default function Office({ hash }: { hash: string }) {
   const fragment = hash.replace(/^#/, "");
@@ -37,31 +37,22 @@ export default function Office({ hash }: { hash: string }) {
 function OfficeDocument({ fragment }: { fragment: string }) {
   const file = new URLSearchParams(fragment).get("file") ?? "";
   const load = React.useCallback(
-    () => (file ? openOffice(file, FOLDER_API) : Promise.reject(new OfficeFailure("notFound"))),
+    () => (file ? openOffice(file, folderOffice) : Promise.reject(new OfficeFailure("notFound"))),
     [file],
   );
   const navigate = useNavigate();
   const close = React.useCallback(() => navigate("/office/"), [navigate]);
-  return <LegacyImportView load={load} onClose={close} apiBase={FOLDER_API} />;
+  return <LegacyImportView load={load} onClose={close} host={folderOffice} />;
 }
 
-export interface FolderFile {
-  id: string;
-  name: string;
-  folder: string;
-  size: number;
-  modified: number;
-  writable: boolean;
-  mode?: string;
-  importTarget?: string | null;
-}
-
-async function listFolder(): Promise<FolderFile[]> {
-  const res = await fetch(`${FOLDER_API}/files`, { credentials: "same-origin" });
-  if (res.status === 401) throw new OfficeFailure("signedOut");
-  if (res.status === 502 || res.status === 503) throw new OfficeFailure("starting");
-  if (!res.ok) throw new OfficeFailure("other");
-  return ((await res.json()) as { files: FolderFile[] }).files;
+async function listFolder(): Promise<OfficeFile[]> {
+  try {
+    return (await orFailure(officeFiles({ quiet: true }))).files;
+  } catch (err) {
+    // A missing folder is no missing document.
+    if (err instanceof OfficeFailure && err.reason === "notFound") throw new OfficeFailure("other");
+    throw err;
+  }
 }
 
 const ICONS: Record<string, typeof File> = {
@@ -76,7 +67,7 @@ function iconFor(name: string) {
   return ICONS[ext] ?? File;
 }
 
-type State = { kind: "loading" } | { kind: "failed"; error: OfficeFailure } | { kind: "ready"; files: FolderFile[] };
+type State = { kind: "loading" } | { kind: "failed"; error: OfficeFailure } | { kind: "ready"; files: OfficeFile[] };
 
 function OfficeFiles() {
   const t = useT();

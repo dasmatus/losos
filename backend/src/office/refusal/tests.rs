@@ -1,5 +1,4 @@
 use super::*;
-use crate::cloud::office::import_error;
 use crate::office::capabilities::{Capabilities, OfficeMode};
 use crate::office::import::prepare_office_import;
 
@@ -18,11 +17,16 @@ impl Offered {
 #[test]
 fn an_unsupported_format_is_a_422_that_names_it() {
     let refusal = ImportError::Unsupported("rtf".into());
-    assert_eq!(import_error(&refusal).status(), 422);
+    assert_eq!(refusal.refusal().status(), 422);
     assert_eq!(refusal.answer()["extension"], "rtf");
+    assert_eq!(refusal.answer()["code"], "unsupported");
     let broken = ImportError::BadPackage("no end".into());
-    assert_eq!(import_error(&broken).status(), 400);
+    assert_eq!(broken.refusal().status(), 400);
     assert!(broken.answer().get("extension").is_none());
+    assert_eq!(broken.answer()["code"], "badFile");
+    let large = ImportError::BodyTooLarge;
+    assert_eq!(large.refusal().status(), 413);
+    assert_eq!(large.answer()["code"], "tooLarge");
 }
 
 #[test]

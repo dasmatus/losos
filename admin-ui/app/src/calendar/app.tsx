@@ -1,5 +1,5 @@
 /* LosOS Calendar: a screen of the admin UI at /calendar, inside its top bar
- * and sidebar like Mail, over LosOS Cloud's /cloud/api/calendar
+ * and sidebar like Mail, over LosOS Cloud's API
  * (backend/src/cloud/calendar.rs). The calendars are the person's in LosOS
  * Cloud, the ones their phone syncs over CalDAV, so Calendar exists
  * wherever LosOS Cloud does.
@@ -15,6 +15,7 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
 
+import { CloudError } from "@/cloud/error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,7 +23,6 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Spinner } from "@/components/ui/spinner";
 import { PaneHeader } from "@/screens/settings/rows";
 import {
-  ApiError,
   getCalendarEvents,
   getCalendars,
   loadMe,
@@ -83,8 +83,8 @@ export default function CalendarScreen() {
       }
       setState({ kind: "ready", calendars: await getCalendars() });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 404) setState({ kind: "missing" });
-      else if (error instanceof ApiError && (error.status === 401 || error.status === 403)) setState({ kind: "signIn" });
+      if (error instanceof CloudError && error.status === 404) setState({ kind: "missing" });
+      else if (error instanceof CloudError && (error.status === 401 || error.status === 403)) setState({ kind: "signIn" });
       else setState({ kind: "failed", message: message(error) });
     }
   }, []);

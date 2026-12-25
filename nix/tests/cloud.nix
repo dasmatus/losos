@@ -132,6 +132,7 @@ pkgs.testers.nixosTest {
   testScript = ''
     import json
     import re
+    import shlex
 
     HOST = "teambox.local"
     BASE = f"https://{HOST}"
@@ -215,39 +216,9 @@ pkgs.testers.nixosTest {
         m = re.search(r'"path=([^"]+)"', txt)
         assert m and m.group(1) == "/remote.php/webdav/", txt
 
-    def dav(user, password, method, path, extra=""):
-        return curl(
-            f"-u '{user}:{password}' -X {method} -w '\\n%{{http_code}}' {extra}"
-            f" '{DAV}{path}'"
-        ).rsplit("\n", 1)
-
-    def files_round_trip(user, password, tag):
-        body, status = dav(user, password, "PROPFIND", "", "-H 'Depth: 1'")
-        assert status == "207", (status, body[:400])
-        laptop.succeed(f"head -c 3000000 /dev/urandom > /tmp/{tag}.bin")
-        _, status = dav(user, password, "PUT", f"{tag}.bin", f"-T /tmp/{tag}.bin")
-        assert status in ("201", "204"), status
-        laptop.succeed(
-            f"curl -sf --cacert {CA} -u '{user}:{password}' -o /tmp/{tag}.back '{DAV}{tag}.bin'"
-            f" && cmp /tmp/{tag}.bin /tmp/{tag}.back"
-        )
-        _, status = dav(user, password, "MKCOL", f"{tag}-dir")
-        assert status == "201", status
-        _, status = dav(
-            user, password, "MOVE", f"{tag}.bin", f"-H 'Destination: {DAV}{tag}-dir/moved.bin'"
-        )
-        assert status == "201", status
-        _, status = dav(
-            user, password, "COPY", f"{tag}-dir/moved.bin",
-            f"-H 'Destination: {DAV}{tag}-copy.bin'",
-        )
-        assert status == "201", status
-        body, status = dav(user, password, "PROPFIND", f"{tag}-dir/", "-H 'Depth: 1'")
-        assert status == "207" and "moved.bin" in body, (status, body[:400])
-        _, status = dav(user, password, "DELETE", f"{tag}-copy.bin")
-        assert status == "204", status
-        _, status = dav(user, password, "GET", f"{tag}-copy.bin", "-o /dev/null")
-        assert status == "404", status
+    ${builtins.readFile ./cloud-round-trip.py}
+    ${builtins.readFile ./graph/ask.py}
+    ${builtins.readFile ./graph/files.py}
 
     with subtest("a LosOS Login name and password open the share"):
         files_round_trip("juraj", PASSWORD, "owner")
@@ -262,10 +233,16 @@ pkgs.testers.nixosTest {
         assert code(f"-u juraj:not-the-password -X PROPFIND '{DAV}'") == 401
         forged = "-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: juraj'"
         assert code(f"{forged} -X PROPFIND '{DAV}'") == 401
-        assert code(f"{forged} '{BASE}/cloud/api/me'") == 401
+        graph = Graph(curl, f"{BASE}/cloud/api/graphql")
+        assert graph.answer("{ me { login } }", args=forged)[0] == 401
         # Signed out, the page sends the browser to LosOS Login and back.
         where = curl(f"-o /dev/null -w '%{{redirect_url}}' {BASE}/cloud/files")
         assert where.startswith(f"{BASE}/auth/?rd=") and "/cloud/files" in where, where
+
+    with subtest("the API is GraphQL, and the addresses behind its fields are shut"):
+        listed = Files(curl, graph.url).names(cookie=cookie)
+        assert "owner-dir" in listed, listed
+        assert code(f"-H 'Cookie: {cookie}' '{BASE}/cloud/api/files?path='") == 404
 
     with subtest("a large file goes up in chunks, as the desktop client sends it"):
         up = f"{BASE}/remote.php/dav/uploads/notshared/web-test-1"
@@ -309,7 +286,7 @@ pkgs.testers.nixosTest {
         eva_app = got["appPassword"]
         files_round_trip("eva", eva_app, "eva-app")
         assert code(f"-u 'eva:{eva_app}' -X PROPFIND '{BASE}/remote.php/dav/files/notshared/'") in (403, 404)
-        devices = json.loads(curl(f"-f -u 'eva:{eva_app}' {BASE}/cloud/api/devices"))["devices"]
+        devices = graph.ask("{ devices { devices { name } } }", args=f"-u 'eva:{eva_app}'")["devices"]
         assert [d["name"] for d in devices] == ["losos-test-phone/1.0"], devices
 
     with subtest("an app password works off the LAN too, a LosOS Login password does not"):
@@ -328,7 +305,7 @@ pkgs.testers.nixosTest {
         for path in ["owner-dir", "owner-app-dir", "owner-name-dir", "big.bin", "from-box.txt", "owner-app.bin"]:
             dav("notshared", owner_app, "DELETE", path)
         # The trash holds what this test deleted; empty it for ordinary files.
-        curl(f"-f -X POST -u 'notshared:{owner_app}' {BASE}/cloud/api/trash/empty")
+        graph.ask("mutation { trashEmpty { deleted } }", args=f"-u 'notshared:{owner_app}'")
         laptop.succeed(f"cloud-seed {BASE} notshared '{owner_app}' {CA}")
         for path in ["Documents/old%20offer.txt", "Documents/offer%20draft.xlsx", "Photos/IMG_2043%20(2).jpg"]:
             _, status = dav("notshared", owner_app, "DELETE", path)

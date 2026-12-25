@@ -384,9 +384,8 @@ async function on() {
   await eva.getByRole("button", { name: `Save ${PLAN} to LosOS Cloud` }).last().click();
   await eva.getByRole("link", { name: `Open ${PLAN} from LosOS Cloud` }).last().waitFor();
   const kept = await eva.evaluate(async (name) => {
-    const list = await (await fetch("/cloud/api/files?path=Chat")).json();
-    const entry = list.entries.find((e) => e.name === name);
-    return entry === undefined ? null : await (await fetch(`/cloud/api/files/content?path=${encodeURIComponent(entry.path)}`)).text();
+    const file = await fetch(`/cloud/api/files/content?path=${encodeURIComponent(`Chat/${name}`)}`);
+    return file.ok ? await file.text() : null;
   }, PLAN);
   if (kept !== planText) throw new Error(`Eva's LosOS Cloud has ${JSON.stringify(kept)}, wanted the plan`);
   await film(eva, "saved-to-cloud", `${HOST}/chat/`, "a file from chat kept in LosOS Cloud", "click", { open: eva.getByRole("link", { name: `Open ${PLAN} from LosOS Cloud` }).last() });

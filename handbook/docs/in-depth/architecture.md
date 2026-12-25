@@ -278,6 +278,21 @@ open to Traefik. Traefik's API and Prometheus metrics answer on
 `127.0.0.1:${losos.apps.traefikPort}` (8089), where lososd's statistics
 plugin polls them once a minute for `GET /api/statistics`.
 
+**LosOS Cloud's API** (`backend/src/cloud/graph/`, schema in
+`backend/graphql-cloud/`). The pages ask `/cloud/api/graphql` for their data.
+Each root field names one of the service's own routes and calls it inside the
+process, as the person who asked, so the route alone decides what they may
+do. From outside, those routes answer 404. The ones that stay open are listed
+in `kept.json` with a reason: file and picture bytes, uploads that import a
+file, exports, and the live editor's WebSocket. Knowledge bases answer at
+`/kb/api/graphql`, and one published for anyone needs no sign-in. The folder
+in `losos.office.folder` answers at `/office/api/graphql`, on the local
+network only. When a route refuses a field, the response is HTTP 200 and
+`errors[].extensions.status` holds the route's status. LosOS Cloud and the
+Office folder answer 401 when nobody is signed in. WebDAV, CalDAV, CardDAV
+and the addresses the desktop and phone apps know are not part of this:
+those programs speak only these standards.
+
 **LosOS Repos** (`modules/repos.nix`, `backend/src/forge/`, the `losos-repos`
 binary of lososd's crate). The box's Git server, as its own user. git's
 smart HTTP (`git-upload-pack` and `git-receive-pack --stateless-rpc`,

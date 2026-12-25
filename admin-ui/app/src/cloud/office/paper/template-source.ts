@@ -6,6 +6,7 @@
  * older .tmplt that names nothing keeps the look templates always had. */
 
 import { cloud, nameOf, parentOf } from "../../api";
+import { officeTemplate } from "@/graph/cloud/office";
 import type { Kind } from "./new";
 import { properties } from "./page";
 import { merged, setsLook, templateOf } from "./setup";
@@ -43,9 +44,7 @@ async function fetchTemplate(path: string, signal: AbortSignal): Promise<Props> 
   const { entries } = await cloud.list(parentOf(path), signal);
   const entry = entries.find((e) => !e.dir && e.name === nameOf(path));
   if (entry === undefined) return {};
-  const res = await fetch(`/cloud/api/office/template/${entry.id}`, { credentials: "same-origin", signal });
-  if (!res.ok) return {};
-  return resolved(frontMatterOf(await res.text()));
+  return resolved(frontMatterOf(await officeTemplate({ id: entry.id }, { signal, quiet: true })));
 }
 
 /** The front matter a document's look starts from, before its own. */

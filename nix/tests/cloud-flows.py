@@ -51,17 +51,19 @@ class Browser:
             return self.go("GET", where)
         return r
 
-    def api(self, method, path, **kw):
+    def ask(self, query, **variables):
         # What the page's script sends: same origin, JSON.
-        r = self.s.request(
-            method,
-            f"{self.base}/cloud/api/{path}",
+        r = self.s.post(
+            f"{self.base}/cloud/api/graphql",
             headers={"Origin": self.base, "Accept": "application/json"},
-            **kw,
+            json={"query": query, "variables": variables},
         )
         self.seen.append(r.url)
         r.raise_for_status()
-        return r.json()
+        answer = r.json()
+        assert not answer.get("errors"), answer
+        (value,) = answer["data"].values()
+        return value
 
 
 def flow2(b):
@@ -75,8 +77,12 @@ def flow2(b):
     assert path.startswith("/cloud/connect/"), page.url
     assert '<div id="cloud">' in page.text, page.text[:400]
     token = path.rsplit("/", 1)[1]
-    asked = b.api("GET", f"connect/{token}")
-    granted = b.api("POST", f"connect/{token}")
+    asked = b.ask(
+        "query($token: String!) { connection(token: $token) { client created granted } }", token=token
+    )
+    granted = b.ask(
+        "mutation($token: String!) { connectionGrant(token: $token) { granted } }", token=token
+    )
     poll = requests.post(
         init["poll"]["endpoint"], data={"token": init["poll"]["token"]}, verify=CA
     )
@@ -100,7 +106,11 @@ def flow1(b):
         headers={"OCS-APIREQUEST": "true", "User-Agent": PHONE},
     )
     assert urllib.parse.urlparse(page.url).path == "/cloud/connect/v1", page.url
-    got = b.api("POST", "connect-v1", json={"client": "losos-test-phone/1.0"})
+    got = b.ask(
+        """mutation($input: AppPasswordCreateInput!) {
+          appPasswordCreate(input: $input) { server login appPassword } }""",
+        input={"client": "losos-test-phone/1.0"},
+    )
     return {"server": got["server"], "loginName": got["login"], "appPassword": got["appPassword"]}
 
 

@@ -15,6 +15,9 @@ export interface Area {
 
 export const areas: readonly Area[] = [
   { name: "box", schema: "backend/graphql", base: "", endpoint: "/api/graphql" },
+  { name: "cloud", schema: "backend/graphql-cloud", base: "", endpoint: "/cloud/api/graphql" },
+  { name: "sites", schema: "backend/graphql-kb", base: "", endpoint: "/kb/api/graphql" },
+  { name: "folder", schema: "backend/graphql-office", base: "", endpoint: "/office/api/graphql" },
   { name: "repos", schema: "backend/src/forge/graph/schema", base: "/repos", endpoint: "/repos/api/graphql" },
   { name: "forum", schema: "backend/src/forum/graph", base: "", endpoint: "/api/forum/graphql" },
   { name: "journal", schema: "backend/src/logs", base: "", endpoint: "/api/logs/graphql" },

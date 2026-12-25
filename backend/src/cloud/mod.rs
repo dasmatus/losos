@@ -18,6 +18,7 @@ pub(crate) mod convert;
 pub mod dav;
 mod device_password;
 pub mod extensions;
+pub mod graph;
 pub mod mesh;
 pub mod nc;
 pub mod notes;

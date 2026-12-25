@@ -822,7 +822,7 @@ pub struct EventView {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub url: String,
     pub read_only: bool,
-    /// The stored object's `ETag`, which a change sends back as `If-Match`.
+    /// The stored object's `ETag`, which a change sends back as `ifMatch`.
     pub etag: String,
 }
 

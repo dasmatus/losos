@@ -1,0 +1,110 @@
+extend type Query {
+  "Every picture with what it is grouped by, the people in them, and how far the box has read."
+  photos: Photos! @route(is: "GET /cloud/api/photos")
+  "One picture: what its camera wrote, and the faces in it."
+  photo(id: Int!): PhotoDetails! @route(is: "GET /cloud/api/photos/{id}")
+}
+
+extend type Mutation {
+  "Names a person in the pictures. A name that is already used joins the two."
+  photoPersonName(id: Int!, input: PhotoPersonNameInput!): PhotoPersonNamed! @route(is: "POST /cloud/api/photos/people/{id}")
+}
+
+type Photos {
+  photos: [Photo!]!
+  people: [PhotoPerson!]!
+  index: PhotoIndex!
+}
+
+type Photo {
+  id: Int!
+  path: String!
+  name: String!
+  mime: String!
+  "Unix seconds."
+  mtime: Float!
+  "Bytes."
+  size: Float!
+  etag: String!
+  "The people in it, left to right."
+  people: [Int!]!
+  "As the camera's clock read it, `2019-06-08T10:12:31`, with no zone."
+  taken: String
+  camera: String
+  lens: String
+  lat: Float
+  lon: Float
+  width: Int
+  height: Int
+}
+
+type PhotoPerson {
+  id: Int!
+  "Empty until somebody names them."
+  name: String!
+  "How many pictures they are in."
+  photos: Int!
+  "The face that shows them best."
+  face: Int!
+}
+
+type PhotoIndex {
+  total: Int!
+  done: Int!
+  "Whether the box looks for faces."
+  faces: Boolean!
+  "When the box last read them all, in Unix seconds."
+  last: Float
+}
+
+type PhotoDetails {
+  id: Int!
+  "Whether the box has read this picture yet."
+  indexed: Boolean!
+  summary: PhotoSummary
+  fields: [PhotoField!]
+  faces: [PhotoFace!]!
+}
+
+type PhotoSummary {
+  taken: String
+  camera: String
+  lens: String
+  exposure: String
+  aperture: String
+  iso: Int
+  focal: String
+  lat: Float
+  lon: Float
+  altitude: Float
+  width: Int!
+  height: Int!
+}
+
+type PhotoField {
+  "`picture`, `camera`, `place` or `other`."
+  group: String!
+  name: String!
+  value: String!
+}
+
+"A face, placed in parts of the picture's width and height."
+type PhotoFace {
+  id: Int!
+  x: Float!
+  y: Float!
+  w: Float!
+  h: Float!
+  person: Int
+  name: String!
+}
+
+input PhotoPersonNameInput {
+  "Empty takes the name away."
+  name: String!
+}
+
+type PhotoPersonNamed {
+  "The person's id afterwards."
+  id: Int!
+}
