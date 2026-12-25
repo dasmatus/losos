@@ -15,6 +15,7 @@ mod promote;
 mod prune;
 mod reply;
 mod request;
+mod shown;
 mod status;
 mod step;
 mod swarm;
