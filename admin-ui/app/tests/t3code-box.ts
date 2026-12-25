@@ -10,8 +10,12 @@ const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 export class Fixture {
-  static readonly code = 'BGBW-THGW';
-  static readonly url = `https://accounts.t3.codes/device?user_code=${Fixture.code}`;
+  private static readonly code = 'BGBW-THGW';
+  private static readonly url = `https://accounts.t3.codes/device?user_code=${Fixture.code}`;
+
+  static signIn() {
+    return { code: Fixture.code, url: Fixture.url };
+  }
 
   static machine(number: number, state: string, more: object = {}) {
     return { number, state, code: null, url: null, problem: null, ...more };
@@ -28,14 +32,40 @@ export class Fixture {
 
 /** The box: what it answers, and what it was asked. */
 export class T3CodeBox {
-  asked = 0;
-  settings: object = { hostName: 'kitchen', sharingMyStorage: true };
-  market: { status: number; body: unknown } | null = { status: 200, body: { available: false, reason: 'notOffered' } };
-  readonly removed: unknown[] = [];
-  readonly applied: string[] = [];
-  readonly errors: string[] = [];
+  private asked = 0;
+  private settings: object = { hostName: 'kitchen', sharingMyStorage: true };
+  private market: { status: number; body: unknown } | null = { status: 200, body: { available: false, reason: 'notOffered' } };
+  private readonly removed: unknown[] = [];
+  private readonly applied: string[] = [];
+  private readonly errors: string[] = [];
 
-  constructor(public view: object, public status = 200) {}
+  constructor(private view: object, private status = 200) {}
+
+  /** What the box answers from now on. */
+  answer(view: object): void {
+    this.view = view;
+  }
+
+  set(settings: object): void {
+    this.settings = settings;
+  }
+
+  sell(market: { status: number; body: unknown } | null): void {
+    this.market = market;
+  }
+
+  /** How often the page asked for the machines. */
+  asks(): number {
+    return this.asked;
+  }
+
+  removals(): unknown[] {
+    return this.removed;
+  }
+
+  applies(): string[] {
+    return this.applied;
+  }
 
   async open(browser: Browser, origin: string): Promise<Page> {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });

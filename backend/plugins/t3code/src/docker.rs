@@ -37,11 +37,16 @@ pub enum Life {
 /// A copy's container.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Container {
-    pub number: Number,
-    pub life: Life,
+    number: Number,
+    life: Life,
 }
 
 impl Container {
+    #[must_use]
+    pub fn new(number: Number, life: Life) -> Self {
+        Self { number, life }
+    }
+
     /// One entry of `GET /containers/json`, if it is a copy's.
     #[must_use]
     pub fn parse(seen: &Value) -> Option<Self> {
@@ -55,7 +60,17 @@ impl Container {
             "exited" | "dead" => Life::Ended,
             _ => Life::Between,
         };
-        own.then_some(Self { number, life })
+        own.then_some(Self::new(number, life))
+    }
+
+    #[must_use]
+    pub fn number(self) -> Number {
+        self.number
+    }
+
+    #[must_use]
+    pub fn life(self) -> Life {
+        self.life
     }
 }
 

@@ -17,10 +17,7 @@ pub(crate) struct Fake {
 
 impl Fake {
     pub(crate) fn with(mut self, number: u64, life: Life, stdout: &str, stderr: &str) -> Self {
-        let log = Frames {
-            stdout: stdout.into(),
-            stderr: stderr.into(),
-        };
+        let log = Frames::new(stdout.into(), stderr.into());
         self.containers.push((number, life, log));
         self
     }
@@ -57,10 +54,10 @@ impl Fake {
 impl Docker for Fake {
     fn containers(&self) -> Result<Vec<Container>, Fault> {
         self.up()?;
-        let seen = self.containers.iter().map(|&(number, life, _)| Container {
-            number: Number::new(number).unwrap(),
-            life,
-        });
+        let seen = self
+            .containers
+            .iter()
+            .map(|&(number, life, _)| Container::new(Number::new(number).unwrap(), life));
         Ok(seen.collect())
     }
 
@@ -77,19 +74,22 @@ impl Docker for Fake {
     /// The end of a log is its last three lines here.
     fn log(&self, number: Number, tail: Tail) -> Result<Frames, Fault> {
         let own = |c: &&(u64, Life, Frames)| Number::new(c.0) == Some(number);
-        let (.., mut log) = self.containers.iter().find(own).cloned().unwrap();
+        let (.., log) = self.containers.iter().find(own).cloned().unwrap();
         if tail == Tail::End {
-            let text = String::from_utf8(log.stdout).unwrap();
+            let text = core::str::from_utf8(log.stdout()).unwrap();
             let mut last: Vec<&str> = text.lines().rev().take(3).collect();
             last.reverse();
-            log.stdout = last.join("\n").into_bytes();
+            return Ok(Frames::new(
+                last.join("\n").into_bytes(),
+                log.stderr().to_vec(),
+            ));
         }
         Ok(log)
     }
 
     fn remove_container(&self, number: Number) -> Result<(), Fault> {
         let seen = self.containers()?;
-        let life = seen.iter().find(|c| c.number == number).map(|c| c.life);
+        let life = seen.iter().find(|c| c.number() == number).map(|c| c.life());
         match life {
             None => Err(Fault::Missing),
             Some(Life::Running) => Err(Fault::Busy),

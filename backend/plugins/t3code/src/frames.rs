@@ -5,11 +5,16 @@ use alloc::vec::Vec;
 /// What a container wrote, its two streams apart.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Frames {
-    pub stdout: Vec<u8>,
-    pub stderr: Vec<u8>,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
 }
 
 impl Frames {
+    #[must_use]
+    pub fn new(stdout: Vec<u8>, stderr: Vec<u8>) -> Self {
+        Self { stdout, stderr }
+    }
+
     /// Take the frames apart. Each has a head of eight bytes: the stream,
     /// three zeroes and the length, big end first. The first head that is not
     /// one ends the reading, and a frame cut short gives what it has.
@@ -28,6 +33,16 @@ impl Frames {
             answer = after;
         }
         read
+    }
+
+    #[must_use]
+    pub fn stdout(&self) -> &[u8] {
+        &self.stdout
+    }
+
+    #[must_use]
+    pub fn stderr(&self) -> &[u8] {
+        &self.stderr
     }
 }
 

@@ -20,22 +20,22 @@ await check('a machine that waits shows its code and the sign-in, then that it i
   const row = machine(page, 1);
   await row.getByText('Waiting for sign-in').waitFor();
   const code = row.getByLabel('Sign-in code');
-  assert.equal(await code.innerText(), Fixture.code);
+  assert.equal(await code.innerText(), Fixture.signIn().code);
   assert.equal(await code.getAttribute('data-private'), '', 'presentation mode would show the code');
   const link = row.getByRole('link', { name: 'Open sign-in' });
-  assert.equal(await link.getAttribute('href'), Fixture.url);
+  assert.equal(await link.getAttribute('href'), Fixture.signIn().url);
   assert.equal(await link.getAttribute('target'), '_blank');
   assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
   await row.getByRole('button', { name: 'Copy' }).click();
   await page.locator('[data-toast]').filter({ hasText: 'Code copied' }).waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), Fixture.code);
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), Fixture.signIn().code);
 
-  box.view = Fixture.view({ machines: [Fixture.machine(1, 'ready')] });
+  box.answer(Fixture.view({ machines: [Fixture.machine(1, 'ready')] }));
   await row.getByText('Connected').waitFor();
   assert.equal(await row.getByLabel('Sign-in code').count(), 0);
-  const asked = box.asked;
+  const asked = box.asks();
   await Bun.sleep(5000);
-  assert.equal(box.asked, asked, 'the page went on asking with nothing about to change');
+  assert.equal(box.asks(), asked, 'the page went on asking with nothing about to change');
   await box.done(page);
 });
 
@@ -49,10 +49,10 @@ await check('a hidden page asks nothing, and asks again once it is seen', async 
       document.dispatchEvent(new Event('visibilitychange'));
     }, hidden);
   await see(true);
-  const asked = box.asked;
+  const asked = box.asks();
   await Bun.sleep(5000);
-  assert.equal(box.asked, asked, 'a hidden page went on asking');
-  box.view = Fixture.view({ machines: [Fixture.machine(1, 'ready')] });
+  assert.equal(box.asks(), asked, 'a hidden page went on asking');
+  box.answer(Fixture.view({ machines: [Fixture.machine(1, 'ready')] }));
   await see(false);
   await machine(page, 1).getByText('Connected').waitFor();
   await box.done(page);
@@ -79,7 +79,7 @@ await check('a failed and an unavailable machine are asked about until they are 
     const box = new T3CodeBox(Fixture.view({ machines: [Fixture.machine(1, state)] }));
     const page = await box.open(browser, origin);
     await machine(page, 1).waitFor();
-    box.view = Fixture.view({ machines: [Fixture.machine(1, 'ready')] });
+    box.answer(Fixture.view({ machines: [Fixture.machine(1, 'ready')] }));
     await machine(page, 1).getByText('Connected').waitFor();
     await box.done(page);
   }
@@ -103,7 +103,7 @@ await check('a box that cannot start them says why and leads to where that chang
   ];
   for (const [blocked, sharingMyStorage, words, href] of cases) {
     const box = new T3CodeBox(Fixture.view({ blocked, machines: [Fixture.machine(1, 'starting')] }));
-    box.settings = { hostName: 'kitchen', sharingMyStorage };
+    box.set({ hostName: 'kitchen', sharingMyStorage });
     const page = await box.open(browser, origin);
     const row = page.getByTestId('t3code-blocked');
     await row.getByText(words).waitFor();
@@ -122,11 +122,11 @@ await check('a disk left behind is deleted only once the person agrees', async (
   await dialog.getByText('Everything on that machine\'s disk is lost').waitFor();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await dialog.waitFor({ state: 'hidden' });
-  assert.deepEqual(box.removed, []);
+  assert.deepEqual(box.removals(), []);
   await row.getByRole('button', { name: 'Delete the disk of machine 3' }).click();
   await dialog.getByRole('button', { name: 'Delete disk' }).click();
   await row.waitFor({ state: 'detached' });
-  assert.deepEqual(box.removed, [{ number: 3 }]);
+  assert.deepEqual(box.removals(), [{ number: 3 }]);
   await box.done(page);
 });
 
@@ -139,7 +139,7 @@ await check('with the feature off, the disks it left can still be deleted', asyn
   await row.getByRole('button', { name: 'Delete the disk of machine 1' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete disk' }).click();
   await group(page).waitFor({ state: 'detached' });
-  assert.deepEqual(box.removed, [{ number: 1 }]);
+  assert.deepEqual(box.removals(), [{ number: 1 }]);
   await box.done(page);
 });
 
@@ -158,7 +158,7 @@ await check('the number of machines is one line of the settings, up to 16', asyn
   await field.press('Enter');
   await apply.click();
   await page.getByText('Applying your changes').first().waitFor();
-  assert.ok(box.applied[0]?.includes('losos.t3code.machines = 2;'), box.applied[0] ?? 'nothing was applied');
+  assert.ok(box.applies()[0]?.includes('losos.t3code.machines = 2;'), box.applies()[0] ?? 'nothing was applied');
   await box.done(page);
 });
 
@@ -168,7 +168,7 @@ await check('it is not drawn while the feature is off or for someone who may not
     const page = await box.open(browser, origin);
     await page.getByTestId('machines-unavailable').waitFor();
     await page.waitForLoadState('networkidle');
-    assert.ok(box.asked > 0);
+    assert.ok(box.asks() > 0);
     assert.equal(await group(page).count(), 0, `drawn on ${status}`);
     assert.equal(await page.locator('[data-toast]').count(), 0);
     await box.done(page);
@@ -179,7 +179,7 @@ await check('it is drawn whatever the market part of the page does', async () =>
   const answers = [null, { status: 502, body: { error: 'bad gateway' } }, { status: 200, body: { available: false, reason: 'noOfficialEdge' } }];
   for (const market of answers) {
     const box = new T3CodeBox(Fixture.view());
-    box.market = market;
+    box.sell(market);
     const page = await box.open(browser, origin);
     await machine(page, 1).getByLabel('Sign-in code').waitFor();
     await box.done(page);

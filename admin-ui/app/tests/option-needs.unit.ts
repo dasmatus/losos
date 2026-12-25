@@ -6,7 +6,11 @@ import { firstOff } from '../src/screens/settings/needs.ts';
 type Form = Parameters<typeof firstOff>[0];
 
 class Box {
-  static readonly t3code = { name: 't3code.enable', needs: 'vms.host' };
+  private static readonly t3code = { name: 't3code.enable', needs: 'vms.host' };
+
+  static asked() {
+    return Box.t3code;
+  }
 
   static form(sharing: boolean, extra: Record<string, string> = {}, more: object[] = []): Form {
     const options = [
@@ -19,10 +23,10 @@ class Box {
   }
 }
 
-assert.equal(firstOff(Box.form(true), Box.t3code), null, 'every option it needs is on');
-assert.equal(firstOff(Box.form(false), Box.t3code), 'sharingMyStorage', 'an option further up the chain is off');
-assert.equal(firstOff(Box.form(true, { 'vms.host': 'false' }), Box.t3code), 'vms.host', 'the draft turned the next one off');
-assert.equal(firstOff(Box.form(false, { 'vms.host': 'false' }), Box.t3code), 'vms.host', 'both are off: the nearest is named');
+assert.equal(firstOff(Box.form(true), Box.asked()), null, 'every option it needs is on');
+assert.equal(firstOff(Box.form(false), Box.asked()), 'sharingMyStorage', 'an option further up the chain is off');
+assert.equal(firstOff(Box.form(true, { 'vms.host': 'false' }), Box.asked()), 'vms.host', 'the draft turned the next one off');
+assert.equal(firstOff(Box.form(false, { 'vms.host': 'false' }), Box.asked()), 'vms.host', 'both are off: the nearest is named');
 assert.equal(firstOff(Box.form(false), { name: 'plain' }), null, 'an option that needs nothing');
 assert.equal(firstOff(Box.form(false), { name: 'old', needs: 'gone.enable' }), null, 'an option the box does not have');
 const loop = [{ name: 'a', needs: 'b', current: true }, { name: 'b', needs: 'a', current: true }];

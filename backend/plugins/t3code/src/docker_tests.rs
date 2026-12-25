@@ -8,7 +8,7 @@ fn a_copys_container_has_its_name_and_its_label() {
         Container::parse(&json!({
             "Names": [name], "Labels": { "losos.t3code": label }, "State": state
         }))
-        .map(|container| (container.number, container.life))
+        .map(|container| (container.number(), container.life()))
     };
     let two = Number::new(2).unwrap();
     for (state, life) in [

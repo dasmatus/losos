@@ -39,7 +39,7 @@ export interface T3Code {
 type Wire = Record<string, unknown>;
 
 class Reader {
-  static readonly signIn = "https://accounts.t3.codes/";
+  private static readonly signIn = "https://accounts.t3.codes/";
 
   static text(value: unknown): string | null {
     return typeof value === "string" && value.length > 0 ? value : null;

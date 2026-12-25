@@ -62,15 +62,15 @@ impl<D: Docker> Runner<D> {
     /// `GET /api/t3code`. A blocked runner has no copies to show.
     #[must_use]
     pub fn report(&self) -> Value {
-        let blocked = self.settings.blocked;
-        let last = self.settings.last.filter(|_| blocked.is_none());
+        let blocked = self.settings.blocked();
+        let last = self.settings.last().filter(|_| blocked.is_none());
         let machines: Vec<Value> = last.map_or_else(Vec::new, |last| {
             let seen = self.docker.containers();
             let copy = |number| self.copy(number, seen.as_deref().ok());
             last.up_to().map(copy).collect()
         });
         json!({
-            "enabled": self.settings.last.is_some(),
+            "enabled": self.settings.last().is_some(),
             "blocked": blocked.map(crate::Blocked::word),
             "machines": machines,
             "kept": self.kept().unwrap_or_default(),
@@ -81,12 +81,12 @@ impl<D: Docker> Runner<D> {
         let Some(seen) = seen else {
             return Self::row(number, State::Unavailable, None, None);
         };
-        let life = seen.iter().find(|c| c.number == number).map(|c| c.life);
+        let life = seen.iter().find(|c| c.number() == number).map(|c| c.life());
         let row = match life {
             None | Some(Life::Between) => Ok(Self::row(number, State::Starting, None, None)),
             Some(Life::Running) => self.running(number),
             Some(Life::Ended) => self.docker.log(number, Tail::End).map(|log| {
-                let problem = Clean::read(&log.stderr).last_words();
+                let problem = Clean::read(log.stderr()).last_words();
                 Self::row(number, State::Failed, None, problem.as_deref())
             }),
         };
@@ -105,7 +105,7 @@ impl<D: Docker> Runner<D> {
     fn running(&self, number: Number) -> Result<Value, Fault> {
         let read = |tail| {
             let log = self.docker.log(number, tail)?;
-            Ok(Console::read(&log.stdout))
+            Ok(Console::read(log.stdout()))
         };
         let said = match read(Tail::End)? {
             Console::Quiet => read(Tail::Whole)?,

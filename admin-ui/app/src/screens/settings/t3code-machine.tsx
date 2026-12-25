@@ -13,7 +13,7 @@ import { ArrowUpRight, Copy } from "@keyline-icons/react";
  * signs it in. The code is private, so presentation mode hides it. */
 
 class Look {
-  static readonly dot: Record<T3CodeState, DotState> = {
+  private static readonly dot: Record<T3CodeState, DotState> = {
     [T3CodeState.Starting]: "pending",
     [T3CodeState.Waiting]: "warn",
     [T3CodeState.Ready]: "ok",
@@ -21,13 +21,21 @@ class Look {
     [T3CodeState.Unavailable]: "idle",
   };
 
-  static readonly word: Record<T3CodeState, MessageKey> = {
+  private static readonly word: Record<T3CodeState, MessageKey> = {
     [T3CodeState.Starting]: "t3code.state.starting",
     [T3CodeState.Waiting]: "t3code.state.waiting",
     [T3CodeState.Ready]: "t3code.state.ready",
     [T3CodeState.Failed]: "t3code.state.failed",
     [T3CodeState.Unavailable]: "t3code.state.unavailable",
   };
+
+  static dotOf(state: T3CodeState): DotState {
+    return Look.dot[state];
+  }
+
+  static wordOf(state: T3CodeState): MessageKey {
+    return Look.word[state];
+  }
 }
 
 export function T3CodeMachineRow({ machine }: { machine: T3CodeMachine }) {
@@ -37,8 +45,8 @@ export function T3CodeMachineRow({ machine }: { machine: T3CodeMachine }) {
     <>
       <RowText title={t("t3code.machine", { number })} detail={state === T3CodeState.Failed ? problem : null} />
       <span className="flex shrink-0 items-center gap-2 text-[13px] text-ink">
-        <StatusDot state={Look.dot[state]} />
-        <span role="status">{t(Look.word[state])}</span>
+        <StatusDot state={Look.dotOf(state)} />
+        <span role="status">{t(Look.wordOf(state))}</span>
       </span>
     </>
   );

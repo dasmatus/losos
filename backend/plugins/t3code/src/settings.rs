@@ -25,8 +25,8 @@ impl Blocked {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Settings {
     /// The last copy's number; none while the runner is off.
-    pub last: Option<Number>,
-    pub blocked: Option<Blocked>,
+    last: Option<Number>,
+    blocked: Option<Blocked>,
 }
 
 impl Settings {
@@ -41,6 +41,16 @@ impl Settings {
                 _ => None,
             },
         }
+    }
+
+    #[must_use]
+    pub fn last(self) -> Option<Number> {
+        self.last
+    }
+
+    #[must_use]
+    pub fn blocked(self) -> Option<Blocked> {
+        self.blocked
     }
 
     /// Whether the box is set to run copy `number`, blocked or not.
