@@ -96,7 +96,7 @@ impl GitOp {
                 if !login.is_empty()
                     && login
                         .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) =>
+                        .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte)) =>
             {
                 Some(login)
             }
@@ -158,7 +158,7 @@ impl GitOp {
                 owner,
                 name,
                 branch,
-            } => Self::private_repo(owner, name, branch, super::REPO_DESCRIPTION),
+            } => Self::private_repo(owner, name, branch, Self::config_description()),
             GitOp::EnsureAppRepo { owner, name } => Self::private_repo(
                 owner,
                 name,
@@ -185,6 +185,11 @@ impl GitOp {
             "default_branch": branch,
             "description": description,
         }})
+    }
+
+    /// What a fresh configuration repository is described as.
+    fn config_description() -> &'static str {
+        "This box's NixOS configuration. LosOS commits every change here; push to this branch and the box picks it up."
     }
 
     /// The body to post to LosOS Repos's `/api/graphql`.

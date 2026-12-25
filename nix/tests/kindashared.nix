@@ -1,6 +1,6 @@
 # nixos-test-vms config for kindashared: sharing with the local gateways of
 # the box's own network and nothing further (losos.sharingLocally,
-# backend/src/edge.rs `check_local_gate`, backend/src/losos.rs
+# backend/edge-core/src/gates.rs `Gate::local`, backend/src/losos.rs
 # `local_sharing_tick`).
 #
 # Three VMs on one LAN:
@@ -77,7 +77,7 @@ let
     if after then
       {
         role = "switch";
-        name = "Share with this network's gateways";
+        name = "Share with this network's edge gateways";
       }
     else
       {
@@ -316,7 +316,7 @@ pkgs.testers.nixosTest {
         refused = json.loads(body)
         assert refused["localGatewayRequired"] is True, refused
         assert refused["setting"] == "losos.sharingLocally", refused
-        assert "no local gateway is reachable" in refused["error"], refused
+        assert "no local edge gateway is reachable" in refused["error"], refused
         assert "losos.sharingLocally = true" not in overrides_now()
         assert box.succeed("cat /var/lib/losos/state.json") == before
         capture("refused", ["light"])
@@ -365,7 +365,7 @@ pkgs.testers.nixosTest {
         assert "losos.sharingLocally = true;" in overrides_now(), overrides_now()
         box.succeed(
             "journalctl -u lososd --no-pager "
-            "| grep -F 'a local gateway answers again: sharing with this network is back on'"
+            "| grep -F 'a local edge gateway answers again: sharing with this network is back on'"
         )
         state = json.loads(box.succeed("cat /var/lib/losos/state.json"))
         assert state.get("local_sharing_paused_at") is None, state

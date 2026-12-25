@@ -26,8 +26,9 @@
 //!     repository and anything else on the box with a token. Tokens only.
 //!   * `internal.sock`, for the cloud's board service (issues on boards).
 //!
-//! Who may do what is in [`auth`], the names in [`names`], the records in
-//! [`db`], and every call to `git` in [`gitcmd`].
+//! Who may do what is in [`auth`], the database in [`db`], and every call to
+//! `git` in [`gitcmd`]. The rules they follow are the crate
+//! `losos-forge-core`, which does no I/O.
 
 pub mod api;
 pub mod auth;
@@ -40,7 +41,6 @@ pub mod gitcmd;
 mod graph;
 pub mod internal;
 pub mod matrix;
-pub mod names;
 #[cfg(test)]
 mod path_tests;
 pub mod pulls;
@@ -99,8 +99,8 @@ impl Config {
         self.state_dir.join("admin-token")
     }
 
-    /// Where one repository is on disk. Both names must have passed
-    /// [`names`]' checks: that is what keeps the path inside the tree.
+    /// Where one repository is on disk. Both names must have passed the
+    /// checks of [`losos_forge_core::Names`]: that keeps the path in the tree.
     pub(crate) fn repo_path(&self, owner: &str, name: &str) -> PathBuf {
         repo_path(&self.repositories(), owner, name)
     }

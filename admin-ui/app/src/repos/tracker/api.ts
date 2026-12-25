@@ -152,7 +152,7 @@ export interface IssueDetail extends Omit<Issue, "comments" | "children"> {
   permission: Permission;
 }
 
-/** What a list shows; every field narrows it (backend/src/forge/tracker/query.rs). */
+/** What a list shows; every field narrows it (backend/forge-core/src/tracker/filter). */
 export interface Filter {
   project?: string[];
   category?: string[];

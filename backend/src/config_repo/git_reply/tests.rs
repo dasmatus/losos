@@ -1,11 +1,11 @@
 use serde_json::json;
 
-use super::super::{classify, Answer};
+use super::super::Answer;
 use super::GitReply;
 
 fn read(status: u16, body: &str) -> Answer {
     let (status, body) = GitReply::read("repo", status, body);
-    classify(status, &body)
+    Answer::read(status, &body)
 }
 
 fn refused(status: u16) -> String {

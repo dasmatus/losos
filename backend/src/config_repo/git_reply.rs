@@ -1,5 +1,5 @@
 //! Reads LosOS Repos's GraphQL answer back into a status and a body, the
-//! shape [`super::classify`] and every caller judge.
+//! shape [`super::Answer::read`] and every caller judge.
 
 use serde_json::{json, Value};
 

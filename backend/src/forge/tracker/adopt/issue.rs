@@ -2,6 +2,7 @@
 //! assignees and comments.
 
 use super::super::store::{insert_ticket, next_number, Actor, NewTicket};
+use losos_forge_core::tracker::LabelColor;
 use rusqlite::{params, OptionalExtension, Transaction};
 
 /// A repository issue that is not a tracker issue yet.
@@ -58,11 +59,7 @@ impl WaitingIssue {
         };
         let mut label_ids = Vec::new();
         for (name, color, description) in labels {
-            let color = if color.is_empty() || color.starts_with('#') {
-                color
-            } else {
-                format!("#{color}")
-            };
+            let color = LabelColor::hashed(&color);
             tx.execute(
                 "INSERT INTO project_labels (project_id, name, color, description) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT (project_id, name) DO NOTHING",

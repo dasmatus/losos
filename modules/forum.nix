@@ -78,7 +78,7 @@ in
       description = "LosOS Forum and the blogs";
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
-      # Deliveries to other servers go through curl (backend/src/forum/activitypub/net.rs).
+      # Deliveries to other servers go through curl (backend/src/forum/activitypub.rs).
       path = [ pkgs.curl ];
       serviceConfig = {
         User = "losos-forum";

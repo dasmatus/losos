@@ -9,7 +9,6 @@ use std::path::Path;
 
 use super::api::create_repo;
 use super::db::{User, Visibility};
-use super::names;
 use super::server::State;
 use super::test_box::{admin_token, state_at};
 
@@ -105,7 +104,7 @@ fn calls(owner: &str, name: &str) -> Vec<(Method, String)> {
         (Method::GET, format!("/api/v1/repos/{at}/wiki")),
         (Method::PUT, format!("/api/v1/repos/{at}/wiki/pages/Home")),
     ];
-    if names::wiki_of(names::strip_git(name)).is_none() {
+    if losos_forge_core::Names::wiki_of(losos_forge_core::Names::strip_git(name)).is_none() {
         out.extend([
             (
                 Method::GET,
