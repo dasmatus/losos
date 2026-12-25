@@ -1,5 +1,6 @@
 //! The jobs a run has so far, and what a job that needs them is told.
 
+use crate::record::Job;
 use alloc::string::String;
 use alloc::vec::Vec;
 use losos_states::State;
@@ -30,6 +31,25 @@ pub struct RunJobs<'a> {
     /// The ids of the workflow's jobs, in file order.
     pub wanted: &'a [String],
     pub rows: Vec<JobRow<'a>>,
+}
+
+impl<'a> RunJobs<'a> {
+    /// `jobs`, the rows there are of the jobs `wanted` names.
+    #[must_use]
+    pub fn new(wanted: &'a [String], jobs: &'a [Job]) -> Self {
+        let row = |job: &'a Job| JobRow {
+            id: job.id,
+            key: &job.job_key,
+            state: job.state,
+            continue_on_error: job.continue_on_error,
+            outputs: &job.outputs,
+            payload: &job.payload,
+        };
+        Self {
+            wanted,
+            rows: jobs.iter().map(row).collect(),
+        }
+    }
 }
 
 impl RunJobs<'_> {

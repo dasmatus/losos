@@ -17,7 +17,6 @@ mod lending;
 mod log;
 mod plan;
 mod report;
-mod rows;
 mod start;
 mod stop;
 mod submit;

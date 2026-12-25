@@ -1,6 +1,8 @@
 //! Tests of `db`.
 
-use super::*;
+use super::{NewJob, NewRun, Store};
+use losos_states::State;
+use serde_json::Map;
 
 mod older;
 
@@ -69,7 +71,7 @@ fn a_box_job_is_taken_once() {
     assert_eq!(done.runner, "box-1");
     assert!(done.finished.is_some());
     s.set_run_state(run, State::Success, "").unwrap();
-    let gone = s.forget_before(now() + 1).unwrap();
+    let gone = s.forget_before(Store::now() + 1).unwrap();
     assert_eq!(gone.len(), 2);
     assert!(s.run(run).unwrap().is_none());
 }

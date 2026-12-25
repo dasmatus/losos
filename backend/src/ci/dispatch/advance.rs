@@ -2,7 +2,7 @@
 
 use super::Ci;
 use crate::ci::workflow::{self, RunInfo};
-use losos_ci_core::dispatch::{Standing, StoredEvent};
+use losos_ci_core::dispatch::{RunJobs, Standing, StoredEvent};
 use losos_states::State;
 use serde_json::Value;
 
@@ -38,9 +38,9 @@ impl Ci {
         while self.plan_round(&run, &wf, &github)? {}
 
         let jobs = self.store.jobs(run_id)?;
-        self.stop_matrix(&jobs, &Self::run_jobs(&wf, &jobs).fail_fast())?;
+        self.stop_matrix(&jobs, &RunJobs::new(&wf.jobs, &jobs).fail_fast())?;
         let jobs = self.store.jobs(run_id)?;
-        match Self::run_jobs(&wf, &jobs).standing(run.state) {
+        match RunJobs::new(&wf.jobs, &jobs).standing(run.state) {
             Standing::Ended(state) => {
                 self.store.set_run_state(run_id, state, "")?;
                 let _ = std::fs::remove_file(self.archive_path(&run));

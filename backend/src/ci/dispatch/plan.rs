@@ -3,7 +3,7 @@
 use super::super::db::{NewJob, Run};
 use super::super::workflow::{Planned, Workflow};
 use super::Ci;
-use losos_ci_core::dispatch::{Placement, Round};
+use losos_ci_core::dispatch::{Placement, Round, RunJobs};
 use losos_states::State;
 use serde_json::{Map, Value};
 
@@ -20,7 +20,7 @@ impl Ci {
         let round = Round {
             workflow: wf,
             github,
-            jobs: &Self::run_jobs(wf, &jobs),
+            jobs: &RunJobs::new(&wf.jobs, &jobs),
         };
         let mut planned_any = false;
         for key in &wf.jobs {
