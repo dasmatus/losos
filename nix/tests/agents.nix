@@ -18,7 +18,7 @@
 #   * the command line each tool was given, run as the tool runs it, answers
 #     MCP and reads the box as the owner, with the LosOS Login token;
 #   * the box holds that token to the companion's few read-only routes, for
-#     an administrator too, and the companion sends no write at all;
+#     an administrator too, and refuses its writes until the owner allows them;
 #   * the companion refreshes its token when it runs out (an access token
 #     lives 90 seconds here) and keeps the new one;
 #   * Gemini CLI is told to trust the companion's folder and nothing else;
@@ -272,8 +272,7 @@ pkgs.testers.nixosTest {
             ("qwen mcp list", "Connected"),
             ("opencode mcp list", "connected"),
         ]:
-            # opencode starts its servers in the background: ask until it has.
-            for _ in range(20):
+            for _ in range(20 if program.startswith("opencode") else 1):  # its servers start late
                 code, listed = me(f"cd ~/work && timeout 180 {program} 2>&1", check=False)
                 line = next((l for l in listed.splitlines() if "losos" in l), "")
                 if says in line:
@@ -338,8 +337,9 @@ pkgs.testers.nixosTest {
             return me(f"losos agents call {shlex.quote(document)} 2>&1", check=False)
         refused = ["accessTokens", "peopleList", "reposList"]
         for field in ["whoami", "boxStatus", "boxState", "settings", *refused]:
-            _, said = ask(f"{{ {field} {{ __typename }} }}")
-            assert (said.splitlines()[0].strip() == "403") == (field in refused), (field, said)
+            code, said = ask(f"{{ {field} {{ __typename }} }}")
+            answer = (said.splitlines()[0].strip(), code != 0)
+            assert answer == (("403", True) if field in refused else ("200", False)), (field, code, said)
         code, said = ask("mutation { configSync { __typename } }")
         assert code != 0 and "your AI tools only read" in said, said
         # The box itself, asked with the token and no companion in between:

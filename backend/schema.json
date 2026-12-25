@@ -1992,7 +1992,7 @@
         "auth": true,
         "in": "query string: again=1 (optional) reads the sources that failed once more",
         "out": "storeList",
-        "note": "External MCP servers: a checked-in curated list and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the 19 losos-mcp tools and the 10 companion tools filtered out. Answers at once with what the box keeps while it reads each source in the background (`refreshing`), with one bounded HTTPS GET per source, size caps and an allowlisted-host check; a source that fails is named in `unread`. Anyone signed in. HTTP-only, like GET /api/apps."
+        "note": "External MCP servers: a checked-in curated list and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the names of losos-mcp's and the companion's own tools filtered out. Answers at once with what the box keeps while it reads each source in the background (`refreshing`), with one bounded HTTPS GET per source, size caps and an allowlisted-host check; a source that fails is named in `unread`. Anyone signed in. HTTP-only, like GET /api/apps."
       },
       "GET /api/store/services": {
         "auth": true,
