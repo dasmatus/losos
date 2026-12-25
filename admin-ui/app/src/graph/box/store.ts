@@ -23,7 +23,7 @@ export function storeTemplates<T = StoreList>(options: AskOptions = {}): Promise
   return box.ask("storeTemplates", "query storeTemplates { storeTemplates { kind items { id kind name summary source publisher verified category installRef iconUrl } total refreshing unread gate { open tier reason message } runAs } }", {}, options);
 }
 
-/** What was installed from the store, without settings that may hold secrets. */
+/** What was installed from the store, with the settings each was given, which may hold secrets. */
 export function storeInstalled<T = StoreInstalledList>(options: AskOptions = {}): Promise<T> {
   return box.ask("storeInstalled", "query storeInstalled { storeInstalled { items { id itemId kind name source publisher installRef target assistantSlug values installedAt cloudUser cloudPath keptExisting runAs runtime package command } total } }", {}, options);
 }
