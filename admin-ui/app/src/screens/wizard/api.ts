@@ -5,7 +5,7 @@
  *
  *   SHIPPING  GET  /setup/state.json   modules/setup.nix, static, no token
  *   SHIPPING  GET  /setup/losos-ca.crt modules/setup.nix, static, no token
- *   SHIPPING  POST /api/set-password   backend/src/http.rs + setup.rs, token
+ *   SHIPPING  passwordSet              backend/graphql/account.graphql, token
  *
  * The first password on a fresh box does not go through set-password at all:
  * nothing holds a token yet. Step 2 claims the box through @/lib/api's
@@ -13,16 +13,14 @@
  * where the token comes from. The passkey half is pending and lives in
  * ./passkey.ts.
  *
- * Why a transport of its own rather than @/lib/api's: that module's `call()`
- * is private and its exported surface is one function per route it already
- * knows. Adding routes to it would mean editing a file this change does not
- * own. The duplication is ~30 lines and it borrows lib/api's `ApiError`,
- * `getToken` and `dropToken`, so authentication behaves identically — in
- * particular a 401 here evicts the stored token, which is what makes the
- * shell's sign-in dialog reappear.
+ * The password goes through the box's GraphQL client (@/graph/box), which
+ * drops a stored token that stopped working, so the shell's sign-in dialog
+ * comes back. The two /setup files are read without it: nginx serves them
+ * from disk before there is anything to sign in with.
  */
 
-import { ApiError, dropToken, getToken } from "@/lib/api";
+import { passwordSet } from "@/graph/box/account";
+import { ApiError } from "@/lib/api";
 import { t } from "@/lib/i18n";
 
 // ── Transport ─────────────────────────────────────────────────────────────
@@ -39,35 +37,6 @@ async function anonymousJson<T>(path: string, options: RequestOptions = {}): Pro
   if (options.signal !== undefined) init.signal = options.signal;
 
   const response = await fetch(path, init);
-  if (!response.ok) throw new ApiError(response.status, await errorMessage(response));
-  return (await response.json()) as T;
-}
-
-interface AuthedRequest extends RequestOptions {
-  method: "GET" | "POST";
-  /** Serialized as JSON. Omit for a request with no body. */
-  body?: unknown;
-}
-
-async function authedJson<T>(path: string, request: AuthedRequest): Promise<T> {
-  const headers: Record<string, string> = {};
-  const token = getToken();
-  if (token !== null) headers["Authorization"] = `Bearer ${token}`;
-  if (request.body !== undefined) headers["Content-Type"] = "application/json";
-
-  const init: RequestInit = { method: request.method, headers, cache: "no-store" };
-  if (request.body !== undefined) init.body = JSON.stringify(request.body);
-  if (request.signal !== undefined) init.signal = request.signal;
-
-  const response = await fetch(path, init);
-
-  if (response.status === 401) {
-    // Same rule as @/lib/api: the stored token stopped working, so drop it and
-    // let the shell re-prompt. Nothing in the wizard probes a candidate token,
-    // so there is no case here where eviction would be wrong.
-    dropToken();
-    throw new ApiError(401, t("wizard.api.unauthorized"));
-  }
   if (!response.ok) throw new ApiError(response.status, await errorMessage(response));
   return (await response.json()) as T;
 }
@@ -190,21 +159,24 @@ export interface SetPasswordResponse {
 /** No `user` field on purpose: the default is the appliance's own admin
  *  account and the wizard has no business knowing its name to reset it.
  *  It learns the name from the response. */
-export function postSetPassword(
+export async function postSetPassword(
   password: string,
   options: RequestOptions = {},
 ): Promise<SetPasswordResponse> {
-  return authedJson<SetPasswordResponse>("/api/set-password", {
-    ...options,
-    method: "POST",
-    body: { password },
-  });
+  try {
+    return await passwordSet<SetPasswordResponse>({ input: { password } }, options);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      throw new ApiError(401, t("wizard.api.unauthorized"));
+    }
+    throw error;
+  }
 }
 
-/* The server's rules, restated. backend/src/setup.rs `validate_password` is
- * the boundary — this is only here so the owner hears about a short password
- * before the request rather than as a 400 afterwards. Keep the two in step:
- * MIN_PASSWORD_CHARS / MAX_PASSWORD_BYTES are the constants' names there too.
+/* The server's rules, restated. `Secret::chosen`
+ * (backend/people-core/src/password.rs) is the boundary: this is only here
+ * so the owner hears about a short password before the request rather than
+ * as a 400 afterwards. Keep the two in step.
  *
  * Four rules, and all four are on screen with a tick each before the owner
  * types a character (`passwordRules`): this one password now opens the admin

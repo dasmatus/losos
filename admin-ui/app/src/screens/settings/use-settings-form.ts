@@ -370,7 +370,7 @@ export function useSettingsForm(): SettingsForm {
     (status: StatusResponse) => {
       /* Someone else's rebuild — the nightly auto-upgrade, or another tab.
        * Ours is the one whose id came back in the /api/apply ack. */
-      if (status.job !== undefined && jobRef.current !== null && status.job !== jobRef.current) {
+      if (status.job != null && jobRef.current !== null && status.job !== jobRef.current) {
         return;
       }
 
@@ -409,7 +409,7 @@ export function useSettingsForm(): SettingsForm {
       }
 
       if (status.state === "failed") {
-        if (status.job !== undefined) reportedFailures.add(status.job);
+        if (status.job != null) reportedFailures.add(status.job);
         toast.error(
           t("settings.form.failedTitle"),
           say(statusMsg(status.message, "settings.form.failedMessage")),
@@ -479,7 +479,7 @@ export function useSettingsForm(): SettingsForm {
         /* A rebuild that failed while no tab was watching, or before a
          * reload, is still the box's last word on it: say so once per page
          * load, the way the tab that started it did. */
-        if (status.state === "failed" && status.job !== undefined && !reportedFailures.has(status.job)) {
+        if (status.state === "failed" && status.job != null && !reportedFailures.has(status.job)) {
           reportedFailures.add(status.job);
           toast.error(
             t("settings.form.failedTitle"),

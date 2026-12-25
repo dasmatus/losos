@@ -2,6 +2,7 @@
 //! files, over the forge's internal socket.
 
 use super::{unix_http, Forge, RepoInfo};
+use losos_ci_core::dispatch::Cap;
 use losos_ci_core::edge::ForgePath;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -40,7 +41,7 @@ impl Forge for Git {
             &path,
             None,
             &[],
-            crate::ci::MAX_ARCHIVE_BYTES as u64,
+            Cap::ArchiveBytes.get(),
             Duration::from_secs(120),
         )?;
         if code != 200 {

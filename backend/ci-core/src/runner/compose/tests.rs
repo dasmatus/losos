@@ -157,3 +157,14 @@ fn an_action_runs_in_the_job_s_network_without_its_path() {
     let other = fixture.project(true).action(&run("alpine:3"), &exec);
     assert!(other["services"]["action"].get("build").is_none());
 }
+
+#[test]
+fn a_sweep_touches_only_the_jobs_containers() {
+    let listed = "lci-0011223344-job\n  postgres\n lci-0011223344-a1 \nmy-lci-x\n";
+    assert_eq!(
+        Names::of_jobs(listed).collect::<alloc::vec::Vec<_>>(),
+        ["lci-0011223344-job", "lci-0011223344-a1"]
+    );
+    assert_eq!(Names::action(2), "a2");
+    assert_eq!(Names::image("lci-0", 2), "localhost/lci-0-a2");
+}

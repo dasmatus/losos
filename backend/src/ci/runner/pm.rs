@@ -27,6 +27,7 @@ use super::sandbox::{stream, Dirs, Exec, Exit, Inside, Limits, Sandbox};
 use anyhow::Context;
 use losos_ci_core::runner::agent::Agent;
 use losos_ci_core::runner::compose::{ActionRun, Build, JobSpec, Mounts, Names, Project};
+use losos_ci_core::runner::lines::Lines;
 use losos_ci_core::runner::podman::Podman;
 use losos_ci_core::runner::recipe::Request;
 use serde_json::{Map, Value};
@@ -68,11 +69,7 @@ impl Tool {
             .with_context(|| format!("running pm container {}", args.join(" ")))?;
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr);
-            anyhow::bail!(
-                "pm container {}: {}",
-                args.first().copied().unwrap_or(""),
-                err.trim().lines().last().unwrap_or("failed")
-            );
+            anyhow::bail!(Podman::failure(args.first().copied().unwrap_or(""), &err));
         }
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
@@ -83,11 +80,7 @@ impl Tool {
         let Ok(names) = self.quiet(&["list"]) else {
             return;
         };
-        for name in names
-            .lines()
-            .map(str::trim)
-            .filter(|n| n.starts_with("lci-"))
-        {
+        for name in Names::of_jobs(&names) {
             let _ = self.quiet(&["remove", name]);
         }
     }
@@ -211,13 +204,8 @@ impl Pm {
 
     /// The state the plugin prints: `running`, `exited 1`, `running healthy`.
     fn status(&self, container: &str) -> anyhow::Result<String> {
-        Ok(self
-            .tool
-            .quiet(&["status", container])?
-            .lines()
-            .last()
-            .unwrap_or("")
-            .to_string())
+        let printed = self.tool.quiet(&["status", container])?;
+        Ok(Podman::last_line(&printed).to_string())
     }
 
     /// The agent says where `$PATH` is once it is up.
@@ -232,7 +220,7 @@ impl Pm {
             if checked.elapsed() >= Duration::from_secs(3) {
                 checked = Instant::now();
                 let state = self.status(&job).unwrap_or_default();
-                if state.starts_with("exited") {
+                if Podman::exited(&state) {
                     anyhow::bail!("the job's container stopped ({state}): its image needs /bin/sh");
                 }
             }
@@ -255,7 +243,7 @@ impl Pm {
                 let state = self.status(&container).unwrap_or_default();
                 match state.as_str() {
                     _ if Podman::healthy(&state) => break,
-                    _ if state.starts_with("exited") => {
+                    _ if Podman::exited(&state) => {
                         anyhow::bail!("the service {name} stopped ({state})")
                     }
                     _ if Instant::now() >= deadline => {
@@ -296,19 +284,12 @@ impl Pm {
                 tail.flush(out);
                 return Ok(match ended {
                     Some((why, _)) => why,
-                    None => Exit::Code(code.trim().parse().unwrap_or(-1)),
+                    None => Exit::written(&code),
                 });
             }
             match ended {
                 None => {
-                    let why = if stop() {
-                        Some(Exit::Stopped)
-                    } else if Instant::now() >= deadline {
-                        Some(Exit::TimedOut)
-                    } else {
-                        None
-                    };
-                    if let Some(why) = why {
+                    if let Some(why) = Exit::early(stop(), Instant::now() >= deadline) {
                         jail.write(&dir.join("cancel"), b"")?;
                         ended = Some((why, Instant::now()));
                     }
@@ -322,7 +303,7 @@ impl Pm {
             if checked.elapsed() >= Duration::from_secs(5) {
                 checked = Instant::now();
                 let state = self.status(&job).unwrap_or_default();
-                if !state.is_empty() && !state.starts_with("running") {
+                if Podman::down(&state) {
                     tail.flush(out);
                     anyhow::bail!("the job's container stopped ({state})");
                 }
@@ -337,7 +318,7 @@ struct Tail {
     jail: Beneath,
     path: PathBuf,
     at: u64,
-    partial: String,
+    lines: Lines,
 }
 
 impl Tail {
@@ -346,7 +327,7 @@ impl Tail {
             jail,
             path,
             at: 0,
-            partial: String::new(),
+            lines: Lines::default(),
         }
     }
 
@@ -362,17 +343,11 @@ impl Tail {
             return;
         }
         self.at += buf.len() as u64;
-        self.partial.push_str(&String::from_utf8_lossy(&buf));
-        while let Some(i) = self.partial.find('\n') {
-            let line: String = self.partial.drain(..=i).collect();
-            out(line.trim_end_matches(['\n', '\r']));
-        }
+        self.lines.push(&String::from_utf8_lossy(&buf), out);
     }
 
     fn flush(&mut self, out: &mut dyn FnMut(&str)) {
-        if !self.partial.is_empty() {
-            out(&std::mem::take(&mut self.partial));
-        }
+        self.lines.flush(out);
     }
 
     /// The text of a k8s-file log since the last call, as lines.
@@ -419,9 +394,9 @@ impl Sandbox for Pm {
         out: &mut dyn FnMut(&str),
     ) -> anyhow::Result<Exit> {
         self.actions += 1;
-        let n = self.actions;
-        let container = self.container_name(&format!("a{n}"));
-        let log_file = self.files.join(format!("a{n}.log"));
+        let action = Names::action(self.actions);
+        let container = self.container_name(&action);
+        let log_file = self.files.join(format!("{action}.log"));
         let build = self.pending.take();
         let run = ActionRun {
             container: &container,
@@ -463,14 +438,7 @@ impl Sandbox for Pm {
                     return Ok(ended.unwrap_or(Exit::Code(code)));
                 }
                 if ended.is_none() {
-                    let why = if stop() {
-                        Some(Exit::Stopped)
-                    } else if Instant::now() >= deadline {
-                        Some(Exit::TimedOut)
-                    } else {
-                        None
-                    };
-                    if let Some(why) = why {
+                    if let Some(why) = Exit::early(stop(), Instant::now() >= deadline) {
                         ended = Some(why);
                         let _ = self.tool.quiet(&["stop", &container]);
                     }
@@ -494,10 +462,7 @@ impl Sandbox for Pm {
     ) -> anyhow::Result<String> {
         // Built by the compose file that runs it, so the image never
         // outlives the step.
-        let tag = format!(
-            "localhost/{}",
-            self.container_name(&format!("a{}", self.actions + 1))
-        );
+        let tag = Names::image(&self.name, self.actions + 1);
         out(&format!("Building {tag} from {dockerfile}"));
         self.pending = Some(Build {
             tag: tag.clone(),
@@ -542,13 +507,8 @@ impl Recipe<'_> {
         }
         let before = archives(&self.dirs.workspace);
         let mut cmd = self.tool.command(&config);
-        cmd.arg("--no-plugins")
-            .arg(&self.request.command)
-            .arg(&self.request.recipe);
-        if self.request.permissive {
-            cmd.arg("--permissive");
-        }
-        cmd.current_dir(&self.dirs.workspace)
+        cmd.args(self.request.arguments())
+            .current_dir(&self.dirs.workspace)
             .env("RUST_LOG", "info")
             .env("HOME", &self.dirs.home)
             .env("TMPDIR", &self.dirs.temp)
