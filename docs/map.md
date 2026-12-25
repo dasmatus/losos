@@ -24,7 +24,8 @@ as `checks`, and `devenv shell vm-tests` runs them.
 
 One Cargo workspace ([why](decisions/0003-one-cargo-workspace.md));
 [`crates.json`](../crates.json) says which gates cover each crate, and
-devenv, the git hooks and CI take their crate lists from it.
+devenv and the git hooks take their crate lists from it. CI keeps its own
+list in `ci.yml`.
 
 | Crate | Is | Eaten by |
 |---|---|---|

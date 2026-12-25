@@ -26,15 +26,35 @@ impl NoStdCheck {
     /// program of `member`.
     pub(crate) fn check(member: &Member, roots: &[bool]) -> Vec<Finding> {
         let all = roots.iter().all(|no_std| *no_std);
-        let what = match member.std_reason() {
-            Some("") => "`std` in [package.metadata.losos] gives no reason",
-            Some(_) if all => "says why it needs std, but every root is `#![no_std]`",
-            None if !all => {
-                "no `#![no_std]`, and no `std = \"why\"` under [package.metadata.losos]"
+        let any = roots.iter().any(|no_std| *no_std);
+        let source = match member.std_reason() {
+            Some("") => Some("`std` in [package.metadata.losos] gives no reason"),
+            Some(_) if all => Some("says why it needs std, but every root is `#![no_std]`"),
+            Some(_) if any => {
+                Some("a `#![no_std]` library beside a program with std: give it its own crate")
             }
-            Some(_) | None => return Vec::new(),
+            None if !all => {
+                Some("no `#![no_std]`, and no `std = \"why\"` under [package.metadata.losos]")
+            }
+            Some(_) | None => None,
         };
-        vec![Finding::new(Rule::NoStd, what)]
+        source
+            .into_iter()
+            .chain(Self::stale_link(member))
+            .map(|what| Finding::new(Rule::NoStd, what))
+            .collect()
+    }
+
+    /// `std-dependency` leaves a crate out of the proof, so it has to start
+    /// with the name of a dependency the crate still has.
+    fn stale_link(member: &Member) -> Option<&'static str> {
+        let link = member.std_link()?;
+        let end = link
+            .find(|sign: char| !sign.is_ascii_alphanumeric() && !"-_".contains(sign))
+            .unwrap_or(link.len());
+        (!member.depends_on(&link[..end])).then_some(
+            "`std-dependency` in [package.metadata.losos] does not start with one of its dependencies",
+        )
     }
 
     /// `extern crate std` outside test code, which would undo the attribute.

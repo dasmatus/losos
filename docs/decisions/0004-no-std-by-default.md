@@ -4,7 +4,7 @@ Status: accepted.
 
 ## Context
 
-Every backend crate linked `std`, also the ones that only turn one value
+Almost every backend crate linked `std`, also the ones that only turn one value
 into another: the token rules, the volume and job plans, the WebAssembly
 plugins that have no operating system to talk to. Nothing kept a file read
 or a clock out of code that is meant to be pure, and code that LosOS
@@ -24,6 +24,10 @@ std = "sockets and files: it is the server"
 
 A crate whose own source is `no_std` while a dependency links std names the
 dependency instead: `std-dependency = "losos-plugin, whose WIT glue links std"`.
+The value has to start with a dependency the crate has. A crate whose library
+is `no_std` and whose program is not is split in two. Procedural macros,
+build scripts, examples and tests run on a developer's machine and are left
+out.
 
 std stays where the operating system is: tokio, actix, zbus, the database
 engines, files, processes and sockets. lososd is such a program and cannot
@@ -33,8 +37,10 @@ that crate, so the callers do not change.
 
 Rule 8 of `cargo losos-rules` holds the source and the reasons, with no
 baseline. `cargo losos-rules --bare` holds the claim: it builds every
-`no_std` library for `wasm32v1-none`, a target that ships core and alloc
-and no std, so a dependency that links std fails the build.
+`no_std` library that names no `std-dependency` for `wasm32v1-none`, a
+target that ships core and alloc and no std, so a dependency that links std
+fails the build. It builds them without their default features: hivemind's
+`aws` brings in aws-lc-rs, which needs std, and is on in the box's server.
 
 ## Consequences
 

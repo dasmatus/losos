@@ -1,4 +1,4 @@
-//! What the person is doing with a report on the pane.
+//! The report open on the page, and how sending it is going.
 
 use crate::host::Host;
 use alloc::format;

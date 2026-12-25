@@ -72,6 +72,20 @@ fn a_quote_for_another_nonce_is_forged_and_a_wrong_secret_too() {
         .judge(test_nonce(), &ch, &answer, TpmKeys::EkPub.hex(), &anchors())
         .unwrap_err();
     assert!(r.tampered());
+
+    // One changed bit in what was signed is a forgery, not a bad message.
+    let mut attest = TpmAnswers::Attest.bytes();
+    if let Some(last) = attest.last_mut() {
+        *last ^= 1;
+    }
+    answer.attest = hex::encode(attest);
+    let r = intro
+        .judge(test_nonce(), &ch, &answer, TpmKeys::AkPub.hex(), &anchors())
+        .unwrap_err();
+    assert_eq!(
+        r,
+        Refusal::Forged("the quote is not signed by the attestation key")
+    );
 }
 
 #[test]

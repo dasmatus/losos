@@ -185,10 +185,12 @@ a count may fall but never rise, and a file not listed must break none.
 `cargo losos-rules --update` lowers the counts after a cleanup and never
 raises or adds one. The last four hold everywhere, with no baseline.
 `cargo losos-rules --bare` (devenv's `check-no-std`, pre-commit's `no-std`)
-builds the `no_std` crates for `wasm32v1-none`, which has no std to link.
-Given files, it checks only those. Pre-commit runs it on the staged files,
-devenv's `check-cargo-rules` and CI's clippy job (the `small` shard) on
-the whole workspace.
+builds the `no_std` crates that name no `std-dependency` for
+`wasm32v1-none`, which has no std to link. Given files, `cargo losos-rules`
+checks only those, and the `no_std` rule on every crate. Pre-commit runs it
+on the staged files. Devenv's `check-cargo-rules`, CI's clippy job (the
+`small` shard) and pre-push run it on the whole workspace, since a merge
+runs no pre-commit.
 
 ## Rust
 
