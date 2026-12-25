@@ -1,4 +1,4 @@
-//! The app commands against the fake: records, ports, removal, Compose.
+//! The app commands against the fake: records, removal, Compose.
 
 use super::*;
 use crate::losos::Losos;
@@ -15,39 +15,6 @@ fn record(release: &str, kind: AppKind, front_port: u16) -> Record {
         message: None,
         updated_at: 0,
     }
-}
-
-#[test]
-fn release_names_are_dns_labels() {
-    assert!(validate_release("jellyfin").is_ok());
-    assert!(validate_release("my-app-2").is_ok());
-    for bad in [
-        "",
-        "2app",
-        "App",
-        "app-",
-        "a_b",
-        &"a".repeat(MAX_RELEASE_CHARS + 1),
-    ] {
-        assert!(validate_release(bad).is_err(), "{bad}");
-    }
-}
-
-#[test]
-fn front_ports_are_kept_on_update_and_allocated_lowest_first() {
-    let records = vec![
-        record("a", AppKind::Compose, 30000),
-        record("b", AppKind::Compose, 30002),
-    ];
-    assert_eq!(allocate_port((30000, 30002), &records, "b"), Some(30002));
-    assert_eq!(allocate_port((30000, 30002), &records, "c"), Some(30001));
-    let full = vec![
-        record("a", AppKind::Compose, 30000),
-        record("b", AppKind::Compose, 30001),
-    ];
-    assert_eq!(allocate_port((30000, 30001), &full, "c"), None);
-    assert_eq!(parse_port_range("30000-30099"), Some((30000, 30099)));
-    assert_eq!(parse_port_range("80-90"), None);
 }
 
 #[test]
@@ -139,40 +106,4 @@ fn a_compose_app_cannot_take_an_old_charts_name_or_a_builtin_one() {
     assert!(e.to_string().contains("box's own apps"), "{e}");
     let e = cmd_app_remove(&mut f, "board").unwrap_err();
     assert!(e.to_string().contains("stays"), "{e}");
-}
-
-#[test]
-fn a_compose_request_refuses_what_it_cannot_write() {
-    for (patch, why) in [
-        (json!({ "compose": "" }), "empty"),
-        (json!({ "compose": 3 }), "as text"),
-        (
-            json!({ "files": { "../x": "a" } }),
-            "not one the box accepts",
-        ),
-        (
-            json!({ "files": { "/etc/x": "a" } }),
-            "not one the box accepts",
-        ),
-        (
-            json!({ "files": { "a": "x", "a/b": "y" } }),
-            "both a file and a folder",
-        ),
-        (json!({ "files": { "a": 1 } }), "must be text"),
-        (json!({ "title": "a\nb" }), "one line"),
-        (json!({ "release": "Board" }), ""),
-    ] {
-        let mut body = compose_body();
-        for (k, v) in patch.as_object().unwrap() {
-            body[k] = v.clone();
-        }
-        let e = ComposeRequest::parse(&body).unwrap_err();
-        assert!(e.to_string().contains(why), "{why}: {e}");
-    }
-    let mut body = compose_body();
-    body["compose"] = json!({ "services": { "web": { "image": "x" } } });
-    assert!(ComposeRequest::parse(&body)
-        .unwrap()
-        .compose
-        .contains("\"image\":\"x\""));
 }

@@ -12,18 +12,6 @@
     "inline-test": 1,
     "open-field": 3
   },
-  "backend/src/app_repo.rs": {
-    "open-field": 10
-  },
-  "backend/src/apps/compose_request.rs": {
-    "open-field": 4
-  },
-  "backend/src/apps/model.rs": {
-    "open-field": 11
-  },
-  "backend/src/apps/ports.rs": {
-    "open-field": 7
-  },
   "backend/src/backup.rs": {
     "inline-test": 1,
     "open-field": 4
@@ -239,41 +227,15 @@
   "backend/src/cloud/util.rs": {
     "inline-test": 1
   },
-  "backend/src/compose.rs": {
-    "open-field": 6
+  "backend/src/compose/access_grant.rs": {
+    "open-field": 2
   },
-  "backend/src/compose/shape.rs": {
-    "open-field": 8
-  },
-  "backend/src/compose/socket_scan.rs": {
+  "backend/src/compose/source_folder.rs": {
+    "inline-test": 1,
     "open-field": 1
-  },
-  "backend/src/compose/stack.rs": {
-    "open-field": 4
-  },
-  "backend/src/compose/stack/image.rs": {
-    "open-field": 3
-  },
-  "backend/src/compose/stack/service.rs": {
-    "open-field": 5
   },
   "backend/src/docker/daemon.rs": {
     "open-field": 1
-  },
-  "backend/src/docker/offer.rs": {
-    "open-field": 10
-  },
-  "backend/src/docker/overlay.rs": {
-    "open-field": 1
-  },
-  "backend/src/docker/promote.rs": {
-    "open-field": 1
-  },
-  "backend/src/docker/swarm.rs": {
-    "open-field": 17
-  },
-  "backend/src/docker/tend.rs": {
-    "open-field": 4
   },
   "backend/src/edge/vetter.rs": {
     "open-field": 2
@@ -450,9 +412,6 @@
   "backend/src/io_backend/edge_path.rs": {
     "open-field": 2
   },
-  "backend/src/jobs/engine.rs": {
-    "open-field": 5
-  },
   "backend/src/jobs/pass.rs": {
     "open-field": 2
   },
@@ -511,9 +470,6 @@
   },
   "backend/src/office/store.rs": {
     "open-field": 9
-  },
-  "backend/src/office_rooms.rs": {
-    "open-field": 4
   },
   "backend/src/office_rooms/comment.rs": {
     "open-field": 6
@@ -618,39 +574,15 @@
   "backend/src/signon/store.rs": {
     "open-field": 4
   },
-  "backend/src/store.rs": {
-    "open-field": 60
-  },
-  "backend/src/store/launch.rs": {
-    "open-field": 3
-  },
-  "backend/src/store/run_as.rs": {
-    "open-field": 2
-  },
-  "backend/src/store/shelves.rs": {
-    "open-field": 4
-  },
-  "backend/src/store/templates.rs": {
-    "open-field": 6
-  },
   "backend/src/store/templates/install.rs": {
     "inline-test": 1,
     "open-field": 2
   },
-  "backend/src/super_duper_secure/bridge.rs": {
-    "open-field": 4
-  },
-  "backend/src/super_duper_secure/check.rs": {
-    "open-field": 2
-  },
-  "backend/src/super_duper_secure/mod.rs": {
-    "open-field": 12
-  },
-  "backend/src/super_duper_secure/parse.rs": {
+  "backend/src/super_duper_secure/users_file.rs": {
     "open-field": 1
   },
   "backend/src/super_duper_secure/ws.rs": {
-    "open-field": 2
+    "open-field": 1
   },
   "backend/src/tag.rs": {
     "inline-test": 1
@@ -701,9 +633,5 @@
   },
   "backend/src/vm_upload.rs": {
     "open-field": 2
-  },
-  "backend/src/windows.rs": {
-    "inline-test": 1,
-    "open-field": 8
   }
 }

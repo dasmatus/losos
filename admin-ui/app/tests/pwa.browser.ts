@@ -27,7 +27,7 @@ async function open(options: { locale?: string; path?: string } = {}): Promise<O
     if (/Content Security Policy/i.test(m.text())) violations.push(m.text());
   });
   await shellRoutes(page);
-  await page.goto(`${origin}${options.path ?? '/'}`);
+  await page.goto(`${origin}${options.path ?? '/'}`, { waitUntil: 'networkidle' }); // A check that goes offline would lose the late chunks.
   return { context, page, errors, violations };
 }
 

@@ -78,7 +78,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "admin-ui/tui/*",
     "admin-ui/lab/*", "admin-ui/app/pin-gate/*", "admin-ui/app/src-tauri/*",
     "tools/speedrun/*", "tools/cargo-losos-rules/*", "nix/cargo-rules.json", "nix/rule-debt/cargo/*",
-    "modules/overrides.nix",
+    "modules/overrides.nix", "nix/tests/cloud-old-tables/*",
     ...tuiReads,
     // The crate manifest: devenv and the hooks take their crate lists from
     // it, so a changed list wants the crates re-linted.
@@ -173,7 +173,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "modules/windows.nix",
     "modules/config-repo.nix",
     "backend/src/cloud/*", "backend/graphql-cloud/*", "backend/cloud-core/*", "backend/convert/*",
-    "backend/src/windows.rs",
+    "backend/src/windows.rs", "backend/src/windows/*", "backend/windows-core/*",
     "backend/src/people.rs", "backend/people-core/*", "backend/documents-core/*",
     "backend/src/setup.rs",
     "backend/src/signin.rs",

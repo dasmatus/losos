@@ -580,35 +580,13 @@
       "long-doc-comment": 1,
       "short-name": 2
     },
-    "backend/src/app_repo.rs": {
-      "constant": 6,
-      "free-function": 10,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
     "backend/src/apps.rs": {
-      "free-function": 6,
-      "long-doc-comment": 1,
-      "short-name": 6
-    },
-    "backend/src/apps/compose_request.rs": {
-      "constant": 3,
-      "free-function": 1,
-      "short-name": 1
-    },
-    "backend/src/apps/model.rs": {
-      "constant": 1,
-      "free-function": 3
-    },
-    "backend/src/apps/ports.rs": {
-      "free-function": 4
+      "free-function": 3,
+      "short-name": 3
     },
     "backend/src/backup.rs": {
       "constant": 2,
       "free-function": 1,
-      "long-doc-comment": 1
-    },
-    "backend/src/bin/losos-app-shape.rs": {
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-calls.rs": {
@@ -936,12 +914,6 @@
     "backend/src/companion.rs": {
       "long-doc-comment": 1
     },
-    "backend/src/compose.rs": {
-      "constant": 4,
-      "free-function": 15,
-      "long-doc-comment": 1,
-      "short-name": 2
-    },
     "backend/src/config_repo.rs": {
       "constant": 4,
       "free-function": 4,
@@ -1261,9 +1233,8 @@
     },
     "backend/src/office_rooms.rs": {
       "constant": 3,
-      "free-function": 5,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/people.rs": {
       "constant": 8,
@@ -1345,23 +1316,7 @@
       "long-doc-comment": 1
     },
     "backend/src/store.rs": {
-      "constant": 3,
-      "free-function": 45,
-      "long-doc-comment": 1,
-      "short-name": 11
-    },
-    "backend/src/store/launch.rs": {
-      "constant": 4
-    },
-    "backend/src/store/templates.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/src/store/templates/install.rs": {
-      "long-doc-comment": 1,
-      "short-name": 2
-    },
-    "backend/src/super_duper_secure/ws.rs": {
-      "short-name": 2
+      "free-function": 10
     },
     "backend/src/supervisor.rs": {
       "constant": 3,
@@ -1418,11 +1373,6 @@
     },
     "backend/src/version.rs": {
       "long-doc-comment": 1
-    },
-    "backend/src/windows.rs": {
-      "constant": 4,
-      "free-function": 4,
-      "long-doc-comment": 2
     },
     "backend/tear/tests/sheets_core.rs": {
       "constant": 3

@@ -2939,17 +2939,16 @@ fn office_want(
 fn office_access(
     api: &Api,
     file_id: i64,
-) -> Result<(String, String, std::collections::BTreeSet<String>), (StatusCode, String)> {
+) -> Result<(String, std::collections::BTreeSet<String>), (StatusCode, String)> {
     let owner = office_owner_id(api)?;
     let server = api.chat.server_name().unwrap_or_default();
-    crate::office_rooms::access(&crate::office_rooms::cloud_root(), file_id, &owner, server)
-        .map_err(|e| {
-            tracing::warn!(error = ?e, file_id, "a document's access could not be read");
-            (
-                StatusCode::NOT_FOUND,
-                "No such document is kept on this box.".to_string(),
-            )
-        })
+    crate::office_rooms::access(file_id, &owner, server).map_err(|e| {
+        tracing::warn!(error = ?e, file_id, "a document's access could not be read");
+        (
+            StatusCode::NOT_FOUND,
+            "No such document is kept on this box.".to_string(),
+        )
+    })
 }
 
 /// Make the room of a document the caller may see, or give back the one
@@ -2963,7 +2962,7 @@ fn office_room_for(
         return Err(office_error(&crate::chat::ChatError::Off));
     }
     let owner = office_owner_id(api)?;
-    let (name, _path, members) = office_access(api, file_id)?;
+    let (name, members) = office_access(api, file_id)?;
     let want = office_want(api, &owner, &members);
     let caller = api
         .chat
@@ -3043,12 +3042,7 @@ fn office_sync_all(api: &Api) -> Result<usize, (StatusCode, String)> {
     let server = api.chat.server_name().unwrap_or_default();
     let mut synced = 0;
     for (file_id, room) in api.office_rooms.all() {
-        let Ok((_, _, members)) = crate::office_rooms::access(
-            &crate::office_rooms::cloud_root(),
-            file_id,
-            &owner,
-            server,
-        ) else {
+        let Ok((_, members)) = crate::office_rooms::access(file_id, &owner, server) else {
             tracing::warn!(file_id, "a document's room was left as it was");
             continue;
         };
@@ -5103,7 +5097,7 @@ async fn post_app_compose(api: web::Data<Api>, req: HttpRequest, body: web::Byte
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         match crate::apps::ComposeRequest::parse(&doc) {
             Ok(request) => run(&api, |b| crate::apps::cmd_app_compose(b, &request)),
-            Err(e) => error_response(&e),
+            Err(e) => error_response(&e.into()),
         }
     })
 }
@@ -6977,7 +6971,7 @@ fn store_value<T: serde::Serialize>(value: anyhow::Result<T>) -> anyhow::Result<
 /// lososd; no network.
 async fn get_store_templates(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/store/templates", false, || {
-        HttpResponse::Ok().json(crate::store::templates::Template::catalogue())
+        HttpResponse::Ok().json(crate::store::Catalogue::templates())
     })
 }
 
@@ -6996,9 +6990,7 @@ impl Principal {
 async fn get_store_installed(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/installed", false, |who| {
         let viewer = who.cloud_user();
-        run(&api, |b| {
-            store_value(crate::store::StoreInstalledList::shown_to(b, &viewer))
-        })
+        run(&api, |b| store_value(crate::store::installed(b, &viewer)))
     })
 }
 
@@ -7015,7 +7007,7 @@ async fn post_store_install(
             Ok(request) if request.item_id.starts_with("template:") => {
                 let user = who.cloud_user();
                 run(&api, |b| {
-                    store_value(crate::store::templates::Template::install(
+                    store_value(crate::store::templates::install::TemplateCopy::install(
                         b, &request, &user,
                     ))
                 })
@@ -7051,7 +7043,7 @@ async fn delete_store_installed(
 async fn post_store_share(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/share", true, |who| {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::store::ShareRequest::parse(&doc) {
+        match crate::store::ShareRequest::parse(&doc, crate::store::OnBox::read_time) {
             Ok(request) => {
                 let admin = who.is_admin();
                 run(&api, |b| {

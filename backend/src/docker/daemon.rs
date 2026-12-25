@@ -1,9 +1,7 @@
 //! [`Engine`] over a daemon's Unix socket, Docker's Engine API.
 
-use super::overlay::Overlay;
-use super::{Account, Engine, Swarm, SwarmJoin, SwarmNode};
-use anyhow::{bail, Context};
-use serde_json::{json, Value};
+use super::{Account, Engine, Request, Swarm, SwarmJoin, SwarmNode};
+use losos_docker_core::{Overlay, Reply};
 use std::path::PathBuf;
 
 /// One account's daemon, reached at its socket.
@@ -17,88 +15,41 @@ impl Daemon {
     #[must_use]
     pub fn of(account: Account) -> Self {
         Self {
-            socket: account.socket(),
+            socket: PathBuf::from(account.socket()),
         }
     }
 
-    /// The string in `value`, or empty when it is not one.
-    pub(super) fn text(value: &Value) -> String {
-        value.as_str().unwrap_or_default().to_string()
+    /// The address the box wrote at boot (`modules/docker/swarm-link.nix`).
+    fn overlay() -> Overlay {
+        let dir = std::env::var("LOSOS_SWARM_NET_DIR")
+            .unwrap_or_else(|_| "/run/losos-swarm-net".to_string());
+        Overlay::read(&std::fs::read_to_string(format!("{dir}/address")).unwrap_or_default())
     }
 }
 
 impl Engine for Daemon {
     fn version(&self) -> anyhow::Result<String> {
-        let answer = self.expect_ok("GET", "/version", None)?;
-        answer["Version"]
-            .as_str()
-            .map(str::to_string)
-            .context("no version in the answer")
+        Ok(Reply::engine_version(&self.ask(&Request::version())?)?)
     }
 
     fn swarm(&self) -> anyhow::Result<Swarm> {
-        let info = self.expect_ok("GET", "/info", None)?;
-        let node = &info["Swarm"];
-        let word = node["LocalNodeState"].as_str().unwrap_or_default();
-        let cluster = node["Cluster"]["ID"]
-            .as_str()
-            .unwrap_or_default()
-            .to_string();
-        if word == "inactive" {
-            return Ok(Swarm::Alone);
-        }
-        if word != "active" {
-            return Ok(Swarm::Other {
-                word: word.to_string(),
-            });
-        }
-        if node["ControlAvailable"].as_bool() != Some(true) {
-            return Ok(Swarm::Worker { cluster });
-        }
-        let tokens = self.expect_ok("GET", "/swarm", None)?;
-        let managers = node["RemoteManagers"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|m| m["Addr"].as_str().map(str::to_string))
-            .collect();
-        let token = |kind: &str| {
-            tokens["JoinTokens"][kind]
-                .as_str()
-                .unwrap_or_default()
-                .to_string()
-        };
-        let join = SwarmJoin {
-            managers,
-            worker_token: token("Worker"),
-            manager_token: token("Manager"),
-        };
-        Ok(Swarm::Manager { cluster, join })
+        let info = self.ask(&Request::info())?;
+        Swarm::read(&info, || self.ask(&Request::swarm()))
     }
 
     fn swarm_init(&self, advertise: &str) -> anyhow::Result<()> {
-        let overlay = Overlay::of_this_box();
-        self.expect_ok("POST", "/swarm/init", Some(&overlay.addresses(advertise)))?;
-        let network = overlay.mesh_network();
-        let (status, answer) = self.call("POST", "/networks/create", Some(&network))?;
-        if status != 200 && status != 201 && status != 409 {
-            let said = answer["message"].as_str().unwrap_or_default();
-            bail!("POST /networks/create: {status}: {said}");
-        }
-        Ok(())
+        let overlay = Self::overlay();
+        self.ask(&Request::init(overlay, advertise))?;
+        let made = self.reply(&Request::mesh_network(overlay))?;
+        Ok(made.network()?)
     }
 
     fn swarm_join(&self, join: &SwarmJoin, advertise: &str) -> anyhow::Result<()> {
-        let mut body = Overlay::of_this_box().addresses(advertise);
-        body["RemoteAddrs"] = json!(join.managers);
-        body["JoinToken"] = json!(join.worker_token);
-        self.expect_ok("POST", "/swarm/join", Some(&body))?;
-        Ok(())
+        self.swarm_join_token(&join.managers, &join.worker_token, advertise)
     }
 
     fn swarm_nodes(&self) -> anyhow::Result<Vec<SwarmNode>> {
-        let answer = self.expect_ok("GET", "/nodes", None)?;
-        Ok(SwarmNode::all_of(&answer))
+        Ok(SwarmNode::all_of(&self.ask(&Request::nodes())?))
     }
 
     fn swarm_join_token(
@@ -107,24 +58,16 @@ impl Engine for Daemon {
         token: &str,
         advertise: &str,
     ) -> anyhow::Result<()> {
-        let mut body = Overlay::of_this_box().addresses(advertise);
-        body["RemoteAddrs"] = json!(managers);
-        body["JoinToken"] = json!(token);
-        self.expect_ok("POST", "/swarm/join", Some(&body))?;
+        self.ask(&Request::join(Self::overlay(), managers, token, advertise))?;
         Ok(())
     }
 
     fn swarm_services(&self) -> anyhow::Result<usize> {
-        let answer = self.expect_ok("GET", "/services", None)?;
+        let answer = self.ask(&Request::services())?;
         Ok(answer.as_array().map_or(0, Vec::len))
     }
 
     fn swarm_leave(&self) -> anyhow::Result<()> {
-        let (status, answer) = self.call("POST", "/swarm/leave?force=1", None)?;
-        // 503: not in a Swarm, which is where leaving ends up anyway.
-        if status != 200 && status != 503 {
-            bail!("POST /swarm/leave: {status}: {answer}");
-        }
-        Ok(())
+        Ok(self.reply(&Request::leave())?.left()?)
     }
 }

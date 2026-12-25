@@ -1,7 +1,7 @@
 //! One HTTP call to a daemon over its Unix socket.
 
-use super::Daemon;
-use anyhow::bail;
+use super::{Daemon, Request};
+use losos_docker_core::Reply;
 use serde_json::Value;
 use std::time::Duration;
 
@@ -34,13 +34,8 @@ impl Daemon {
         body: Option<&Value>,
     ) -> anyhow::Result<(u16, Value)> {
         let (status, raw) = self.raw(method, path, body)?;
-        let answer = if raw.is_empty() {
-            Value::Null
-        } else {
-            serde_json::from_slice(&raw)
-                .unwrap_or(Value::String(String::from_utf8_lossy(&raw).into()))
-        };
-        Ok((status, answer))
+        let reply = Reply::read(status, &raw);
+        Ok((reply.status, reply.body))
     }
 
     /// A call that must answer 200; anything else is the daemon's message.
@@ -50,13 +45,18 @@ impl Daemon {
         path: &str,
         body: Option<&Value>,
     ) -> anyhow::Result<Value> {
-        let (status, answer) = self.call(method, path, body)?;
-        if status != 200 {
-            let said = answer["message"]
-                .as_str()
-                .map_or_else(|| answer.to_string(), str::to_string);
-            bail!("{method} {path}: {status}: {said}");
-        }
-        Ok(answer)
+        let (status, raw) = self.raw(method, path, body)?;
+        Ok(Reply::read(status, &raw).ok(method, path)?)
+    }
+
+    /// The answer to `request`, whatever it is.
+    pub(super) fn reply(&self, request: &Request) -> anyhow::Result<Reply> {
+        let (status, raw) = self.raw(request.method, &request.path, request.body.as_ref())?;
+        Ok(Reply::read(status, &raw))
+    }
+
+    /// The body of the answer to `request`, which must be 200.
+    pub(super) fn ask(&self, request: &Request) -> anyhow::Result<Value> {
+        self.expect_ok(request.method, &request.path, request.body.as_ref())
     }
 }

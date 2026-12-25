@@ -1,12 +1,12 @@
 # Two install records exactly as lososd's store::cmd_install writes them
-# (backend/src/store/launch.rs), and what losos-store-sync must make of them.
+# (backend/store-core/src/launch.rs), and what losos-store-sync must make of them.
 # Spliced into nix/tests/store-quadlets.nix; the shell runs there.
 { cfg }:
 {
   records = ''
     # Two records exactly as lososd's store::cmd_install writes them: the
     # catalogue's display source and install reference, and the runtime,
-    # package and command it resolved (backend/src/store.rs, launch_of).
+    # package and command it resolved (backend/store-core/src/launch.rs).
     cat > "$state/installed/ins-0000000000000001.json" <<'JSON'
     { "id": "ins-0000000000000001", "itemId": "mcp:curated:sequential-thinking",
       "kind": "mcp", "name": "sequential-thinking", "source": "LosOS",

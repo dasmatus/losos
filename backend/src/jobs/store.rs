@@ -5,22 +5,9 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::PathBuf;
 
-use losos_jobs::Record;
+use losos_jobs::{History, Record};
 
 use crate::io_backend::atomic_write_secret;
-
-/// How much is kept.
-enum Keep {
-    Ended,
-}
-
-impl Keep {
-    fn most(&self) -> usize {
-        match self {
-            Self::Ended => 50,
-        }
-    }
-}
 
 /// `jobs.json` and `job-logs/` in one folder.
 #[derive(Debug, Clone)]
@@ -84,14 +71,7 @@ impl Store {
 
     /// Drop all but the newest ended jobs, with what they wrote.
     fn forget(&self, jobs: &mut BTreeMap<String, Record>) {
-        let mut ended: Vec<(u64, String)> = jobs
-            .values()
-            .filter_map(|job| Some((job.ended_at?, job.id.clone())))
-            .collect();
-        ended.sort_unstable();
-        let extra = ended.len().saturating_sub(Keep::Ended.most());
-        for (_, id) in ended.into_iter().take(extra) {
-            jobs.remove(&id);
+        for id in History::trim(jobs) {
             if let Err(why) = std::fs::remove_file(self.log(&id)) {
                 tracing::debug!("jobs: no log of {id} to drop: {why}");
             }
