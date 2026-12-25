@@ -57,6 +57,16 @@ impl Flaw {
         }
     }
 
+    /// One the text does not work with, worded in the web catalogue under
+    /// `key`.
+    #[must_use]
+    pub fn refused(range: Range<usize>, key: &str, holes: Vec<(&'static str, String)>) -> Flaw {
+        Flaw {
+            severity: Severity::Error,
+            ..Flaw::warning(range, key, holes)
+        }
+    }
+
     /// One worded in the web catalogue under `key`.
     #[must_use]
     pub fn warning(range: Range<usize>, key: &str, holes: Vec<(&'static str, String)>) -> Flaw {

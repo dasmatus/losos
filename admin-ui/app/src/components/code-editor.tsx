@@ -8,7 +8,7 @@
  * a constructable stylesheet (a CSSOM write the policy allows) when the
  * editor lives in a shadow root and a `<style>` element otherwise. So the
  * editor is mounted in a shadow root of its own, and the page's classes do
- * not reach inside: everything visible in there is the theme below, drawn
+ * not reach inside: everything visible in there is editor/look.ts, drawn
  * from the box's colour variables, which do inherit through the boundary.
  *
  * ID references do not cross a shadow boundary either, so the editor is
@@ -18,12 +18,7 @@
 import * as React from "react";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import {
-  bracketMatching,
-  HighlightStyle,
-  indentOnInput,
-  syntaxHighlighting,
-} from "@codemirror/language";
+import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState } from "@codemirror/state";
 import {
   drawSelection,
@@ -33,54 +28,11 @@ import {
   keymap,
   lineNumbers,
 } from "@codemirror/view";
-import { tags } from "@lezer/highlight";
 import { cn } from "@/lib/utils";
 import { languageExtension, type EditorLanguage } from "./code-editor-languages";
 import { flawMark, showFlaws, type EditorFlaw } from "./editor/flaw-mark";
+import { editorColours, editorLook } from "./editor/look";
 import { suggestions } from "./editor/suggestions";
-
-const theme = EditorView.theme({
-  // The corners are cut here and not on the box around it, which would cut
-  // the lists that open over its edge too.
-  "&": { height: "100%", color: "var(--ink)", backgroundColor: "var(--surface)", fontSize: "12.5px" },
-  "&, .cm-scroller": { borderRadius: "inherit" },
-  "&.cm-focused": { outline: "none" },
-  ".cm-scroller": {
-    fontFamily: "var(--font-code, ui-monospace, SFMono-Regular, Menlo, monospace)",
-    lineHeight: "1.6",
-  },
-  ".cm-content": { caretColor: "var(--accent)", padding: "8px 0" },
-  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--accent)" },
-  ".cm-gutters": {
-    backgroundColor: "var(--sunk)",
-    color: "var(--faint)",
-    border: "none",
-    borderRight: "1px solid var(--line)",
-  },
-  ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--accent) 6%, transparent)" },
-  ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--muted)" },
-  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": {
-    backgroundColor: "color-mix(in srgb, var(--accent) 24%, transparent)",
-  },
-  ".cm-matchingBracket": {
-    backgroundColor: "color-mix(in srgb, var(--accent) 16%, transparent)",
-    outline: "1px solid color-mix(in srgb, var(--accent) 40%, transparent)",
-  },
-});
-
-const highlight = HighlightStyle.define([
-  { tag: [tags.keyword, tags.operatorKeyword, tags.modifier], color: "var(--accent)" },
-  { tag: [tags.tagName, tags.angleBracket], color: "var(--accent)" },
-  { tag: [tags.attributeName, tags.propertyName], color: "var(--ink)", fontWeight: "500" },
-  { tag: [tags.string, tags.attributeValue, tags.special(tags.string)], color: "var(--ok)" },
-  { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.unit], color: "var(--warn)" },
-  { tag: [tags.comment, tags.meta], color: "var(--faint)", fontStyle: "italic" },
-  { tag: [tags.variableName, tags.definition(tags.variableName)], color: "var(--ink)" },
-  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--ink)" },
-  { tag: [tags.className, tags.typeName, tags.labelName], color: "var(--crit)" },
-  { tag: tags.heading, fontWeight: "600" },
-  { tag: tags.invalid, color: "var(--crit)" },
-]);
 
 export interface CodeEditorProps {
   value: string;
@@ -140,8 +92,8 @@ export function CodeEditor({
           closeBrackets(),
           suggestions(),
           flawMark(),
-          syntaxHighlighting(highlight),
-          theme,
+          syntaxHighlighting(editorColours),
+          editorLook,
           EditorState.tabSize.of(2),
           keymap.of([
             ...closeBracketsKeymap,

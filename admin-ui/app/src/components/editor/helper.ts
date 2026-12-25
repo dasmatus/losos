@@ -16,6 +16,18 @@ export interface Helper {
   read(text: string): Draft | null;
   /** The mistakes in a text, for a language that looks for them itself. */
   flaws?(text: string): readonly HelperFlaw[];
+  /** The brackets and quotes closed as they are typed; a language that
+   *  names none gets the usual ones. */
+  pairs?: readonly string[];
+  /** What a name looks like where it is no ordinary word. */
+  words?: Words;
+}
+
+export interface Words {
+  /** What typing opens the list after. */
+  open: RegExp;
+  /** What the list stays open over while more is typed. */
+  more: RegExp;
 }
 
 /** A mistake as a language tells it: a sentence, or the key of one. */

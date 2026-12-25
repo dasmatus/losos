@@ -56,7 +56,7 @@ const unasked = (typed: string, offers: readonly Offer[]): boolean =>
  *  a `<`, and anywhere on Ctrl+Space. */
 export function offerWords(helper: Helper): CompletionSource {
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
-    const typed = context.matchBefore(/[\p{L}_$][\p{L}\d_$]*|--[\w-]*|[.<"'\s]/u);
+    const typed = context.matchBefore(helper.words?.open ?? /[\p{L}_$][\p{L}\d_$]*|--[\w-]*|[.<"'\s]/u);
     if (typed === null && !context.explicit) return null;
     await helper.load();
     const found = ask<{ from: number; offers: Offer[] }>(helper, context.state.doc.toString(), (draft) =>
@@ -69,7 +69,7 @@ export function offerWords(helper: Helper): CompletionSource {
     return {
       from: found.from,
       options: found.offers.map((offer, at) => completion(offer, at, found.offers.length)),
-      validFor: texts ? /^[\p{L}\d_.-]*$/u : /^[\p{L}\d_$]*$/u,
+      validFor: helper.words?.more ?? (texts ? /^[\p{L}\d_.-]*$/u : /^[\p{L}\d_$]*$/u),
     };
   };
 }

@@ -46,7 +46,8 @@ class Checker {
 
 /** Everything a language helps with, in every part of a mixed file. */
 export function assist(helper: Helper): Extension {
-  const source = { autocomplete: offerWords(helper) };
+  const pairs = helper.pairs === undefined ? {} : { closeBrackets: { brackets: helper.pairs } };
+  const source = { autocomplete: offerWords(helper), ...pairs };
   return [
     EditorState.languageData.of(() => [source]),
     wordHover(helper),

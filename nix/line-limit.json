@@ -81,7 +81,6 @@
     "admin-ui/app/src/components/app-sidebar.tsx": 706,
     "admin-ui/app/src/components/ask-ai.tsx": 364,
     "admin-ui/app/src/components/cloud-picker.tsx": 335,
-    "admin-ui/app/src/components/code-editor.tsx": 214,
     "admin-ui/app/src/components/context-menu.tsx": 476,
     "admin-ui/app/src/components/live-markdown.ts": 488,
     "admin-ui/app/src/components/markdown-field.tsx": 231,
