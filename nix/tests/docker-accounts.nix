@@ -153,7 +153,7 @@ pkgs.testers.runNixOSTest {
         b.succeed("systemctl stop losos-docker-mesh")
         b.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
         b.shutdown()
-        b.start()
+        boot(b)
         b.wait_until_succeeds(f"{at('mesh')} node ls | grep -c Ready | grep -qx 2", timeout=900)
         a.succeed(f"{at('mesh')} swarm leave --force")
         b.succeed(f"{at('mesh')} swarm leave --force")
