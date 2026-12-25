@@ -223,7 +223,8 @@ So bündelt auch ein LAN ohne Internet seinen Speicher über eine Edge. Eine
 Box vergrößert ihre eigene Festplatte ganz ohne Edge (**Reserve nutzen** im
 Bereich Speicher, Modus Local), und ein Docker-Swarm-Mesh kann jetzt im LAN
 ganz ohne Edge starten oder beitreten (**Einstellungen → Mesh → Docker
-Swarm** oder `/api/swarm/*`). Das Bündeln über mehrere Boxen hinweg durch
+Swarm** oder [die API der Box](../reference/api.md)). Das Bündeln
+über mehrere Boxen hinweg durch
 eine Edge ist jedoch das Mesh, und diese Edge betreibt den Swarm-Manager,
 Hivemind und den Registrar. Eine Edge auf einem PC im LAN ist also das, was
 edge-geroutetes Bündeln und den Tunnel an einem Offline-Standort ermöglicht.

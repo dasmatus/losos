@@ -83,9 +83,9 @@ Alles andere bleibt verweigert, mit dem Grund (und bei einem unbekannten
 Schlüssel der Box und dem Schlüssel, die signiert haben) in der Mesh-Zeile
 des History-Panels.
 
-Um die Boxen einzutragen, lies den Schlüssel jeder Box (`mesh.key` in
-`GET /api/config`) und trage alle auf einer Box ein, der die anderen schon
-vertrauen:
+Um die Boxen einzutragen, frage [die API](../reference/api.md) jeder Box mit
+`{ configHistory { mesh { key } } }` nach ihrem Schlüssel und trage alle
+Schlüssel auf einer Box ein, der die anderen schon vertrauen:
 
 ```sh
 losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:…beta…" ]'

@@ -45,7 +45,7 @@ async fn a_path_argument_cannot_name_another_route() {
                 json!({ "id": id }),
             )
             .await;
-        assert!(answer["errors"].is_array(), "{id:?}: {answer}");
+        assert_eq!(answer["errors"][0]["extensions"]["status"], 400, "{id:?}");
         assert!(recorder.calls.lock().unwrap().is_empty());
     }
 }

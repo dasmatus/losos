@@ -16,7 +16,7 @@ Es meldet sich mit LosOS Login an, der eigenen Anmeldung der Box, so wie die
 Admin-Seiten, LosOS Cloud und LosOS Repos. Du gibst es im Browser frei. Danach
 handelt das Terminal als du: deine Rolle und die Teile der Box, die dir
 gegeben wurden. Es gibt kein eigenes Terminal-Passwort und kein Zugangstoken
-zum Abschreiben aus dem Bereich Zugangstokens.
+zum Abschreiben aus dem Bereich Zugriffstokens.
 
 Es läuft auf 64-Bit-x86-Linux.
 
@@ -110,7 +110,7 @@ Rest und `q` beendet. Eine Änderung bleibt ein Entwurf, bis du `a` für
 Admin-Seiten.
 
 :::note[Was auf den Admin-Seiten bleibt]
-Zugangstokens, der Markt, Diagramme und alles, was Daten löscht, bleiben auf
+Zugriffstokens, der Markt, Diagramme und alles, was Daten löscht, bleiben auf
 den Admin-Seiten.
 :::
 

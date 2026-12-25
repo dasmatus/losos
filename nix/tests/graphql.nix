@@ -10,12 +10,19 @@
 #     needs no argument, all the way down, as the owner and as a person with
 #     no section but their own account. Where the field's REST route answers,
 #     GraphQL answers the same and the schema names every key; where it
-#     refuses, GraphQL carries the same status. Every difference is printed
-#     together at the end;
+#     refuses, GraphQL carries the same status and sentence. Every
+#     difference is printed together at the end;
+#   * asks for the Query fields that need an argument the same way, with
+#     arguments found on the box (graphql/asked.py). A field that file does
+#     not name is a fault;
 #   * is refused signed out, whatever headers it makes up, and a person gets
 #     what they may read and a 403 for the rest in one request;
 #   * changes something and reads it back, and cannot by GET or as text;
-#   * sends 12 MiB, which nginx turns away on every other /api/ route.
+#   * sends 12 MiB, there and to /api/mail/send, which nginx turns away on
+#     /api/ itself.
+#   * runs the mutations of graphql/changes_*.py. REST reads each one back,
+#     and one that may be sent twice runs as its route too. The names of
+#     those it leaves out are printed.
 {
   pkgs,
   # Off, the box runs no Stalwart, which takes long to build.
@@ -78,9 +85,14 @@ pkgs.testers.nixosTest {
         cluster.enable = true;
         shared.fscrypt.enable = false;
       };
-      # LosOS Tag's half of lososd, as modules/tag.nix turns it on, with no
-      # model to answer.
+      # LosOS Tag's half of lososd, as modules/tag.nix turns it on, the
+      # assistant and the builder, with no model to answer any of them.
       systemd.services.lososd.environment = {
+        LOSOS_AI_DISABLE = pkgs.lib.mkForce "0";
+        LOSOS_AI_OFFICE = pkgs.lib.mkForce "1";
+        LOSOS_AI_BUILDER = pkgs.lib.mkForce "1";
+        LOSOS_ASSISTANT_URL = "http://127.0.0.1:11434";
+        LOSOS_BUILDER_URL = "http://127.0.0.1:11434";
         LOSOS_TAG = "1";
         LOSOS_TAG_MODEL = "qwen3.5:0.8b";
         LOSOS_TAG_URL = "http://127.0.0.1:11434";
@@ -118,10 +130,12 @@ pkgs.testers.nixosTest {
         box.succeed(
             "pvcreate /dev/vdb && vgcreate persist-vg /dev/vdb && lvcreate -L 512M -n persist persist-vg",
             "mkfs.ext4 -q /dev/persist-vg/persist && mkdir -p /persist && mount /dev/persist-vg/persist /persist",
-            "mkdir -p /etc/nixos/modules && echo '{ }' > /etc/nixos/modules/overrides.nix",
+            "mkdir -p /etc/nixos/modules && printf '{ ... }:\\n{\\n}\\n' > /etc/nixos/modules/overrides.nix",
             "cd /etc/nixos && git init -q -b main && git add -A && "
             "git -c user.name=box -c user.email=box@mattbox.local commit -qm Start",
         )
+        # The problems plugin finds it at its next scan, within a minute.
+        box.succeed("systemd-run --unit=tides sh -c 'exit 3'")
 
     with subtest("LosOS Repos holds a repository of the owner's"):
         box.wait_for_open_port(3000)
@@ -132,7 +146,7 @@ pkgs.testers.nixosTest {
         box.succeed(
             ask("admin/users/notshared")
             + """-X PUT -d '{"full_name": "Matus", "email": "matus@mattbox.local"}'""",
-            ask("user/repos") + """-H 'X-Losos-As: notshared' -d '{"name": "garden"}'""",
+            ask("user/repos") + """-H 'X-Losos-As: notshared' -d '{"name": "garden", "auto_init": true}'""",
         )
 
     boot(laptop)

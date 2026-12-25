@@ -13,7 +13,8 @@ sidebar_position: 1
 | ----------------------------- | --------------------------------------------------- | ----------------------------------- |
 | `/`                           | Admin stránky                                       | iba lokálna sieť                    |
 | `/handbook/`                  | Táto príručka                                       | iba lokálna sieť                    |
-| `/api/…`                      | Riadiace API zariadenia (JSON, vyžaduje admin kľúč) | iba lokálna sieť                    |
+| `/api/graphql`                | [API zariadenia](api.md), s prihlásením alebo náhradným správcovským kľúčom | iba lokálna sieť |
+| `/api/…`                      | Čo volajú admin stránky, s rovnakým prihlásením     | iba lokálna sieť                    |
 | `/api/health`                 | `{"ok":true}`, keď riadiaci démon beží              | iba lokálna sieť, bez kľúča         |
 | `/setup/state.json`           | Názov, adresa, HTTPS, odtlačok certifikátu          | iba lokálna sieť                    |
 | `/setup/losos-ca.crt`         | Certifikát zariadenia                               | iba lokálna sieť                    |

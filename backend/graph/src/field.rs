@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use async_graphql::dynamic::{FieldFuture, FieldValue, ResolverContext, TypeRef};
-use async_graphql::{Error, Value as GraphValue};
+use async_graphql::{Error, ErrorExtensions, Value as GraphValue};
 use serde_json::Value;
 
 use crate::fit::Fit;
@@ -70,16 +70,21 @@ impl Field {
         fit: &Fit,
         context: &ResolverContext<'ctx>,
     ) -> Result<Option<FieldValue<'ctx>>, Error> {
-        let call = fit.call(context.ctx)?;
+        let call = fit.call(context.ctx).map_err(Self::misasked)?;
         let trip = context.data::<Trip>()?;
         let answer = trip
             .take(context.ctx.item.node.response_key().node.as_str(), call)
             .await
-            .ok_or_else(|| Error::new("too many fields in one request"))?;
+            .ok_or_else(|| Self::misasked(Error::new("too many fields in one request")))?;
         let body = answer.into_body()?;
         self.checked(&body)?;
         trip.budget.pay(&body, context.ctx.field())?;
         Ok(self.owned(body))
+    }
+
+    /// `error` as the caller's own, since no route was there to say so.
+    fn misasked(error: Error) -> Error {
+        error.extend_with(|_, extensions| extensions.set("status", 400))
     }
 
     /// Refuses a missing value the schema promises, by the field's name.

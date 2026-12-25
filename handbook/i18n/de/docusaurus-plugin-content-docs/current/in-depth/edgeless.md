@@ -25,7 +25,7 @@ im LAN ein Docker-Swarm-Mesh starten oder ihm beitreten.
 | Eigene Dateien, Apps, LosOS Cloud, LosOS Repos, Chat und Anrufe im LAN | funktioniert |
 | Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen im eigenen Netz | funktioniert, über `<name>.local` |
 | Entsperren der Festplatte beim Start | funktioniert: TPM2, TPM2 und ein eigener Tang-Server, oder die Schlüsseldatei |
-| Ein Docker-Swarm-Mesh im LAN starten oder ihm beitreten (Routing-Mesh, verschlüsseltes Overlay `losos-mesh`, Hivemind-Speicherpool) | funktioniert: Einstellungen → Mesh → Docker Swarm oder `/api/swarm/*` |
+| Ein Docker-Swarm-Mesh im LAN starten oder ihm beitreten (Routing-Mesh, verschlüsseltes Overlay `losos-mesh`, Hivemind-Speicherpool) | funktioniert: Einstellungen → Mesh → Docker Swarm oder [die API der Box](../reference/api.md) |
 | Die Box über eine Edge im Internet veröffentlichen (der Tunnel) | nicht verfügbar |
 | Edge-geführtes Teilen, gemeinsamer Speicher über eine Edge und der Market | nicht verfügbar: dafür braucht es eine Edge |
 | Die Festplatte an einen Tang-Server der Edge binden (`--tang-edge`) | abgelehnt |
@@ -62,7 +62,7 @@ Registrar und sucht im Netz nach keiner Edge, `GET /api/edge` meldet
 `edgeless: true`, und das Einschalten einer Einstellung, die nur eine Edge
 leisten kann, wird mit einem Satz abgelehnt, der den Grund nennt. Das Starten
 oder Beitreten eines Swarm über **Einstellungen → Mesh → Docker Swarm** oder
-die `/api/swarm/*`-Routen funktioniert weiterhin.
+[die API der Box](../reference/api.md) funktioniert weiterhin.
 
 ## Bauen
 

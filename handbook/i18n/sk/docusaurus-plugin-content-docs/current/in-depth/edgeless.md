@@ -25,7 +25,7 @@ spustiť alebo sa pripojiť k sieti Docker Swarm.
 | Vaše súbory, aplikácie, LosOS Cloud, LosOS Repos, chat a hovory v lokálnej sieti | funguje |
 | Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach vo vašej sieti | funguje, cez `<názov>.local` |
 | Odomknutie disku pri štarte | funguje: TPM2, TPM2 a vlastný Tang server, alebo súbor s kľúčom |
-| Spustenie alebo pripojenie k sieti Docker Swarm v LAN (routing mesh, šifrovaná prekryvná sieť `losos-mesh`, spoločné úložisko Hivemind) | funguje: Nastavenia → Mesh → Docker Swarm alebo `/api/swarm/*` |
+| Spustenie alebo pripojenie k sieti Docker Swarm v LAN (routing mesh, šifrovaná prekryvná sieť `losos-mesh`, spoločné úložisko Hivemind) | funguje: Nastavenia → Mesh → Docker Swarm alebo [API zariadenia](../reference/api.md) |
 | Zverejnenie zariadenia na internete cez edge (tunel) | nedostupné |
 | Zdieľanie cez edge, spoločné úložisko cez edge a Market | nedostupné: potrebujú edge |
 | Zapečatenie disku k Tang serveru edgeu (`--tang-edge`) | odmietnuté |
@@ -60,7 +60,8 @@ disk k Tang serveru edgeu, sa odmietne už pri vyhodnocovaní, nie až pri prvom
 registračný server ani nehľadá edge v sieti, `GET /api/edge` hlási
 `edgeless: true` a zapnutie nastavenia, ktoré vie obslúžiť iba edge, sa
 odmietne s vetou, ktorá povie prečo. Spustenie alebo pripojenie k Swarmu cez
-**Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm/*` stále funguje.
+**Nastavenia → Mesh → Docker Swarm** alebo cez
+[API zariadenia](../reference/api.md) stále funguje.
 
 ## Zostavenie
 

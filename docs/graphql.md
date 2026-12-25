@@ -37,8 +37,8 @@ cargo test --manifest-path backend/Cargo.toml --lib graph
 cargo test --manifest-path backend/Cargo.toml --lib agents
 ```
 
-The first fails when a route is in neither place or has two fields, the second does
-the same for `agents.json`.
+The first fails when a route is in neither place or has two fields. The second
+fails when one is missing from `agents.json`.
 
 ## Write the field
 
