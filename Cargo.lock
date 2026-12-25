@@ -6669,6 +6669,7 @@ dependencies = [
  "losos-credentials",
  "losos-db",
  "losos-edge-core",
+ "losos-edge-graph",
  "losos-edge-path",
  "losos-gate",
  "losos-graph",
@@ -6766,6 +6767,17 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "losos-edge-graph"
+version = "0.1.0"
+dependencies = [
+ "async-graphql",
+ "losos-graph",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -7240,6 +7252,8 @@ dependencies = [
  "if-addrs",
  "k256 0.14.0",
  "losos-access",
+ "losos-edge-graph",
+ "losos-graph",
  "losos-jobs",
  "losos-states",
  "md-5",
@@ -7263,6 +7277,7 @@ dependencies = [
  "tokio-rustls",
  "tonic",
  "tonic-prost",
+ "tower",
  "tracing",
  "tracing-subscriber",
  "zcash_address",

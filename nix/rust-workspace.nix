@@ -13,6 +13,7 @@ let
     "admin-ui/tui"
     "backend"
     "edge/contracts/solana"
+    "edge/graph"
     "edge/registrar"
     "edge/vercel"
     "tools/cargo-losos-rules"
@@ -45,7 +46,7 @@ in
         ./../Cargo.lock
       ];
     };
-    hash = "sha256-CVasvsY173NovvQ078cgv1r+BSynhXLdAdNMACFVqMM=";
+    hash = "sha256-/7cglGrjq0yrJeCsGettdIZ5tcBvT38pAuQIAJcGGZ4=";
   };
 
   # The C libraries come from the crates Cargo.lock names, as in every

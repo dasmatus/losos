@@ -1,0 +1,11 @@
+{
+  "about": "The manage page's routes that are not a field of its GraphQL, each with its reason. Every other one is a field (a test in edge/registrar/tests/manage holds the two to the router).",
+  "kept": {
+    "* /manage/api/boxes/{id}/api/{*rest}": "Carries a call into a box as it is. The box decides what the edge may call, its own GraphQL included.",
+    "GET /manage": "Sends the browser to the page.",
+    "GET /manage/": "The page.",
+    "GET /manage/{*file}": "The page's files.",
+    "GET /assets/{*file}": "The page's files.",
+    "GET /theme-boot.js": "The page's files."
+  }
+}

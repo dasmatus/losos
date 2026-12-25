@@ -63,7 +63,6 @@
     "open-field": 5
   },
   "backend/src/calls/guests.rs": {
-    "inline-test": 1,
     "open-field": 4
   },
   "backend/src/calls/relay.rs": {

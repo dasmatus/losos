@@ -57,7 +57,7 @@
     "em-dash": 73
   },
   "backend/src/io_backend.rs": {
-    "em-dash": 13
+    "em-dash": 11
   },
   "backend/src/lib.rs": {
     "em-dash": 2

@@ -1,0 +1,83 @@
+extend type Query {
+  "The edge gateway's own settings."
+  gateway: Gateway! @route(is: "GET /manage/api/gateway")
+}
+
+extend type Mutation {
+  "Relay the boxes here through a hub."
+  uplinkSet(input: UplinkInput!): UplinkChanged! @route(is: "PUT /manage/api/gateway/uplink")
+  "Stop relaying."
+  uplinkClear: UplinkChanged! @route(is: "DELETE /manage/api/gateway/uplink")
+  "Forget a box that left. It enrols again on its next contact."
+  boxForget(id: String!): BoxForgotten! @route(is: "DELETE /manage/api/gateway/boxes/{id}")
+}
+
+type Gateway {
+  "The machine's host name."
+  name: String!
+  "Nothing on an edge that is no open gateway."
+  passport: GatewayPassport
+  "Nothing on an edge that relays to no hub."
+  uplink: GatewayUplink
+  "The boxes that enrolled here on first contact; only these can be forgotten."
+  enrolled: [String!]!
+  "Nothing on an edge that runs no secondary cluster."
+  cluster: GatewayClusterLink
+  "The main cluster as the hub last answered."
+  main: [GatewayMainRow!]!
+  "The edge's own settings; nothing on an edge that is no open gateway."
+  edge: GatewayEdge
+}
+
+type GatewayPassport {
+  edgeKey: String!
+  "Whether the edge measured a settings file its owner signed."
+  claimed: Boolean!
+  owner: GatewayOwner
+}
+
+type GatewayOwner {
+  "The owner's OpenPGP fingerprint."
+  fingerprint: String!
+  userId: String!
+}
+
+type GatewayUplink {
+  "The hub, once one is set."
+  set: GatewayHub
+  "How many services the uplink's tunnel carries."
+  relaying: Float!
+}
+
+type GatewayHub {
+  id: String!
+  registrarUrl: String!
+  tunnelEndpoint: String!
+}
+
+type GatewayMainRow {
+  site: String!
+  gateway: String!
+  cluster: String
+  boxes: Float!
+  tier: String
+}
+
+input UplinkInput {
+  "The name the hub's operator gave this edge."
+  id: String!
+  token: String!
+  registrarUrl: String!
+  "`host:port`"
+  tunnelEndpoint: String!
+}
+
+type UplinkChanged {
+  "Whether an uplink is set now."
+  set: Boolean!
+}
+
+type BoxForgotten {
+  "The id of the box."
+  forgotten: String!
+}

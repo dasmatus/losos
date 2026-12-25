@@ -9,7 +9,7 @@
 // and tested nowhere. devenv's `check-crates`, the pre-commit hook (when
 // crates.json or a Cargo.toml is staged) and CI's `pins` job run this.
 //
-//   every crates.json path (a /* path: each child with a Cargo.toml) is a
+//   every crates.json path (a path with a *: each match with a Cargo.toml) is a
 //   workspace member with a Cargo.toml
 //   every workspace member is covered by crates.json
 //   every tracked Cargo.toml but the root's is a workspace member
@@ -34,11 +34,11 @@ function tracked(pattern: string): string[] {
 const manifests = tracked("*Cargo.toml").filter((f) => f !== "Cargo.toml");
 const manifestDirs = manifests.map((f) => f.slice(0, -"/Cargo.toml".length));
 
-/** The crate directories one crates.json path names. */
+/** The crate directories one path names, in crates.json or the workspace's `members`. */
 function expand(path: string): string[] {
-  if (!path.endsWith("/*")) return [path];
-  const parent = path.slice(0, -1);
-  return manifestDirs.filter((d) => d.startsWith(parent) && !d.slice(parent.length).includes("/"));
+  if (!path.includes("*")) return [path];
+  const glob = new Bun.Glob(path);
+  return manifestDirs.filter((d) => glob.match(d));
 }
 
 /** `[lints] workspace = true`, or `unsafe_code = "forbid"` in its own `[lints.rust]`. */
@@ -55,7 +55,7 @@ if (!Array.isArray(crates) || crates.length === 0) throw new Error("crates.json 
 const rootToml = await Bun.file(`${root}Cargo.toml`).text();
 const block = rootToml.match(/^members\s*=\s*\[([^\]]*)\]/m);
 if (!block) throw new Error("Cargo.toml has no workspace `members` list");
-const members = new Set([...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+const members = new Set([...block[1].matchAll(/"([^"]+)"/g)].flatMap((m) => expand(m[1])));
 
 const covered = new Set<string>();
 for (const c of crates) {

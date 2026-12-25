@@ -48,6 +48,7 @@ futures-core = { version = "0.3", default-features = false }
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
 losos-state-core = { path = "state-core" }
+losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box asks it
 # The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
 losos-graph = { path = "graph" }
 losos-jobs = { path = "jobs" }
@@ -107,8 +108,7 @@ losos-gate = { workspace = true }
 # lososd's basic plugin's markup, so they look alike while lososd is down.
 losos-page = { path = "plugins/page" }
 losos-ai-guard.workspace = true # how the issue helpers ask the model
-# The store's launch checks (src/store/launch.rs).
-regex = "1"
+regex = "1" # the store's launch checks (src/store/launch.rs)
 
 # Tables in a file, for the services not on losos-db yet.
 rusqlite = { version = "0.44", features = ["bundled"] }
@@ -117,8 +117,7 @@ losos-db = { path = "db" }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-# The walk over the owner's files. Already in the lock file.
-walkdir = "3"
+walkdir = "3" # the walk over the owner's files
 # Apps the builder writes are JSX (src/jsx.rs): parsed for the mistakes a
 # small model makes, then compiled to a plain script for the app frame, once,
 # on the box.

@@ -1,0 +1,102 @@
+type Query {
+  "What can be bought on this edge."
+  marketListings: [Listing!]! @route(is: "GET /market/listings")
+  "The hardware the edge's operator sells."
+  marketHardware: HardwareCatalogue! @route(is: "GET /market/hardware")
+  "The machine images an order can name."
+  marketVmImages: VmCatalogue! @route(is: "GET /market/vm-images")
+  "This box's listings, purchases, sales and what they hold for it."
+  marketAccount: Account! @route(is: "POST /market/account", reads: true)
+}
+
+extend type Mutation {
+  "Sell storage, compute or machines this box already shares."
+  marketListingCreate(input: ListingCreateInput!): ListingCreated! @route(is: "POST /market/listings")
+  "Stop selling a listing; paid orders keep their units."
+  marketListingClose(input: ListingCloseInput!): Boolean! @route(is: "POST /market/listings/close")
+  "Buy units of a listing. The answer is the invoice."
+  marketOrder(input: OrderInput!): Checkout! @route(is: "POST /market/orders")
+  "Set where this box is paid, proved by the wallet's signature."
+  marketPayoutSet(input: PayoutInput!): Boolean! @route(is: "POST /market/payout")
+  "Pay this box now for the sales whose slots are over."
+  marketRelease: Payouts! @route(is: "POST /market/sales/release")
+  "Count a USDC transfer against an order."
+  marketConfirm(input: ConfirmInput!): Boolean! @route(is: "POST /market/confirm")
+  "Set the key of the backup door of storage this box bought."
+  marketStorageDoorSet(input: StorageDoorInput!): Boolean! @route(is: "POST /market/storage-door")
+}
+
+type Listing {
+  "test or live."
+  mode: String!
+  id: String!
+  "storage, compute or vm."
+  kind: String!
+  unit: String!
+  "Minor units of `currency`."
+  unit_price: Float!
+  currency: String!
+  available: Float!
+}
+
+input ListingCreateInput {
+  kind: String!
+  unit_price: Float!
+  capacity: Float!
+}
+
+type ListingCreated {
+  listing_id: String!
+}
+
+input ListingCloseInput {
+  listing_id: String!
+}
+
+input OrderInput {
+  listing_id: String!
+  quantity: Float!
+  "A machine order's image, name and cloud-init."
+  image: String
+  name: String
+  user_data: String
+}
+
+type Checkout {
+  mode: String!
+  order_id: String!
+  amount: Float!
+  fee: Float!
+  currency: String!
+  stablecoin: Invoice!
+}
+
+input PayoutInput {
+  address: String!
+  signature: String!
+  "evm (when left out) or solana."
+  family: String
+  box_uuid: String
+}
+
+type Payouts {
+  "Held for slots still running, minor units."
+  held: Float!
+  ready: Float!
+  paying: Float!
+  "When the next running slot ends, Unix seconds."
+  next_at: Float @omitted
+  auto_after_secs: Float!
+}
+
+input ConfirmInput {
+  order_id: String!
+  tx: String!
+  network: String
+}
+
+input StorageDoorInput {
+  order_id: String!
+  "SHA-256 of the key the box's backup shows."
+  door: String!
+}
