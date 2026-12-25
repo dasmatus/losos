@@ -8,8 +8,8 @@ with subtest("a visitor reads, and is sent to LosOS Login to write"):
     # Headers naming a person are nginx's to set.
     code, page = call("/forum/", "-H 'X-Losos-Forum-User: matus' -H 'X-Losos-Forum-Groups: losos-admins'")
     assert "data-forum-sign-in" in page, page[:2000]
-    code, body = call("/api/forum/status", "-H 'X-Losos-Forum-User: matus'")
-    assert json.loads(body)["me"] is None, body
+    data, error = graph("{ status { me } }", extra="-H 'X-Losos-Forum-User: matus'")
+    assert error is None and data["status"]["me"] is None, (data, error)
 
 with subtest("people start topics, reply and talk in a channel"):
     code, to = form("/forum/c/general/topics", MATUS, {
@@ -30,7 +30,6 @@ with subtest("people start topics, reply and talk in a channel"):
     assert code == 200 and "<strong>our</strong>" in page and "Hello from Eva!" in page, page[:3000]
     code, page = call("/forum/latest")
     assert "Printer on the LAN" in page and "Welcome to the box" in page
-    code, body = call("/api/forum/c/lounge")
     code, frag = call("/forum/c/lounge/messages?after=0")
     ids = re.findall(r'data-message="(\d+)"', frag)
     assert len(ids) == 3, frag
@@ -52,12 +51,13 @@ with subtest("behind a local gateway, or with no edge, the Forum is read-only"):
         code, page = call("/forum/t/1", f"-H 'Cookie: {MATUS}'")
         assert code == 200 and "data-forum-closed" in page, page[:3000]
         assert 'name="body"' not in page, "a reply form is still shown"
-        code, body = call(
-            "/api/forum/topics",
-            f"-H 'Cookie: {MATUS}' -H 'Content-Type: application/json' "
-            "-d '{\"category\":\"general\",\"title\":\"x\",\"body\":\"y\"}'",
+        _, error = graph(
+            "mutation($input: TopicInput!) { startTopic(input: $input) { id } }",
+            {"input": {"category": "general", "title": "x", "body": "y"}},
+            f"-H 'Cookie: {MATUS}'",
         )
-        assert code == 409 and json.loads(body)["reason"] == reason, (code, body)
+        why = error["extensions"]
+        assert why["status"] == 409 and why["reason"] == reason, error
         code, _ = form("/forum/t/1/replies", MATUS, {"body": "while closed"})
         assert code == 409, code
         code, _ = call("/.well-known/webfinger?resource=acct:matus@mattbox.test")

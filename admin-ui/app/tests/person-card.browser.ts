@@ -62,7 +62,7 @@ async function apps(page: Page): Promise<Box> {
     json(route, 200, { rooms: [{ id: '!d:box', name: null, direct: true, at: Date.now() - 60_000 }, { id: '!g:box', name: 'Family', direct: false, at: null }] }),
   );
   await page.route('**/api/forum/people/*', (route) =>
-    json(route, 200, { items: [{ kind: 'topic', title: 'Who has the ladder?', excerpt: 'It was in the shed.', url: '/forum/t/4', at: 1_765_000_000 }] }),
+    json(route, 200, [{ kind: 'topic', title: 'Who has the ladder?', excerpt: 'It was in the shed.', url: '/forum/t/4', at: 1_765_000_000 }]),
   );
   await page.route('**/cloud/api/contacts', (route) => {
     if (route.request().method() !== 'POST') return json(route, 200, { contacts: book });

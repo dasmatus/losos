@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse, Scope};
 use actix_ws::AggregatedMessage;
 use serde::Deserialize;
@@ -25,33 +26,8 @@ pub struct Which {
 
 /// The JSON error the web app shows a sentence for.
 pub(crate) fn error(e: &MeshError) -> HttpResponse {
-    // The cloud API's shape: a code in its camelCase, and words.
-    let mut code = String::new();
-    let mut upper = false;
-    for c in e.code().chars() {
-        if c == '-' {
-            upper = true;
-        } else if upper {
-            code.push(c.to_ascii_uppercase());
-            upper = false;
-        } else {
-            code.push(c);
-        }
-    }
-    let body = json!({ "code": code, "error": e.to_string() });
-    match e {
-        MeshError::NotFound | MeshError::Open(super::hub::OpenError::NotFound) => {
-            HttpResponse::NotFound().json(body)
-        }
-        MeshError::Forbidden => HttpResponse::Forbidden().json(body),
-        MeshError::BadAddress | MeshError::Open(_) | MeshError::TooLarge => {
-            HttpResponse::UnprocessableEntity().json(body)
-        }
-        MeshError::Unreachable(_) | MeshError::Timeout | MeshError::Closed => {
-            HttpResponse::BadGateway().json(body)
-        }
-        _ => HttpResponse::InternalServerError().json(body),
-    }
+    let status = StatusCode::from_u16(e.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    HttpResponse::build(status).json(json!({ "code": e.api_code(), "error": e.to_string() }))
 }
 
 /// Open the document `who` asked for, with what they may do in it.
@@ -74,11 +50,7 @@ async fn open(
                 return Err(MeshError::NotFound);
             }
             let doc = mesh.hub.open(DocKey::File(w.file)).await?;
-            let access = if perm == Perm::Edit {
-                Access::Write
-            } else {
-                Access::Read
-            };
+            let access = Access::from(perm);
             let meta = json!({
                 "name": info.name,
                 "owner": info.owner,
