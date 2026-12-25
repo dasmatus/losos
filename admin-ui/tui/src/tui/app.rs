@@ -33,6 +33,7 @@ use crate::tr;
 use crate::vault::{host_name, HostKind, HostRecord};
 
 mod job;
+mod settings;
 
 /// A key, as the shell handles it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -277,30 +278,6 @@ impl App {
         for read in reads {
             self.fetch(*read);
         }
-    }
-
-    fn load_settings(&mut self, first: bool) {
-        self.spawn(move |t| {
-            let result = t
-                .query(Ask::Settings)
-                .map_err(|p| p.message)
-                .and_then(|v| serde_json::from_value::<Settings>(v).map_err(|e| e.to_string()))
-                .map(|settings| {
-                    let options = t
-                        .query(Ask::OptionsList)
-                        .ok()
-                        .filter(|o| o["options"].is_array() && o["stray"].is_array())
-                        .unwrap_or_else(|| {
-                            json!({"available": false, "version": 0, "options": [], "stray": []})
-                        });
-                    (settings, options)
-                });
-            let first_status = first.then(|| t.query(Ask::BoxStatus).ok());
-            Msg::Settings {
-                result,
-                first_status,
-            }
-        });
     }
 
     fn poll_later(&mut self) {

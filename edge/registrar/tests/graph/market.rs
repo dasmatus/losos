@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use crate::common::chain::start_chain;
 use crate::common::escrow::{set_payout, wallet};
-use crate::common::{Edge, KubeStub, MeshFixture, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
+use crate::common::{Edge, Mesh, MeshFixture, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use crate::twin::Twin;
 
 fn boxes() -> Vec<TenantSpec> {
@@ -18,11 +18,13 @@ fn boxes() -> Vec<TenantSpec> {
     ]
 }
 
-async fn start(tag: &str) -> (Edge, KubeStub) {
+async fn start(tag: &str) -> (Edge, Mesh) {
     let (_, url) = start_chain().await;
-    let kube = KubeStub::start(200).await;
-    let mesh = MeshFixture::enabled(&kube.base);
-    let edge = Edge::start_market_and_mesh_tweaked(tag, &boxes(), &url, mesh, |opts, dir| {
+    let mesh = Mesh::start(true).await;
+    let on_mesh = mesh.options();
+    let joinable = MeshFixture::enabled();
+    let edge = Edge::start_market_tweaked(tag, &boxes(), &url, joinable, move |opts, dir| {
+        on_mesh(opts);
         let market = opts.market.as_mut().expect("the market is on");
         market.vms = Some(VmOpts {
             catalogue: None,
@@ -36,16 +38,18 @@ async fn start(tag: &str) -> (Edge, KubeStub) {
         });
     })
     .await;
-    (edge, kube)
+    (edge, mesh)
 }
 
 #[tokio::test]
 async fn a_listing_is_sold_and_closed() {
-    let (edge, kube) = start("graph-market").await;
+    let (edge, mesh) = start("graph-market").await;
     let (seller, buyer) = (
         Twin::new(&edge, "seller-box", GOOD_TOKEN),
         Twin::new(&edge, "buyer-box", OTHER_TOKEN),
     );
+    let shares = json!({ "node_name": "seller-box", "host_storage": true });
+    assert_eq!(seller.same("/cluster/join", shares).await.0, 200);
     assert_eq!(seller.same_get("/market/listings").await, (200, json!([])));
     set_payout(&edge, 1).await;
     for (twin, seed) in [(&seller, 201), (&buyer, 202)] {
@@ -78,12 +82,12 @@ async fn a_listing_is_sold_and_closed() {
     let gone = json!({ "listing_id": "nope" });
     assert_eq!(seller.same("/market/listings/close", gone).await.0, 404);
     edge.shutdown().await;
-    kube.shutdown().await;
+    drop(mesh);
 }
 
 #[tokio::test]
 async fn hardware_is_shown_and_ordered() {
-    let (edge, kube) = start("graph-hardware").await;
+    let (edge, mesh) = start("graph-hardware").await;
     let buyer = Twin::new(&edge, "buyer-box", OTHER_TOKEN);
     let (status, shown) = buyer.same_get("/market/hardware").await;
     assert_eq!(status, 200, "{shown}");
@@ -102,12 +106,12 @@ async fn hardware_is_shown_and_ordered() {
     let paid = json!({ "order_id": invoice["order_id"], "tx": "0x00" });
     assert!(buyer.same("/market/hardware/pay", paid).await.0 >= 400);
     edge.shutdown().await;
-    kube.shutdown().await;
+    drop(mesh);
 }
 
 #[tokio::test]
 async fn machine_images_are_shown_reserved_and_removed() {
-    let (edge, kube) = start("graph-images").await;
+    let (edge, mesh) = start("graph-images").await;
     let buyer = Twin::new(&edge, "buyer-box", OTHER_TOKEN);
     let (status, shown) = buyer.same_get("/market/vm-images").await;
     assert_eq!(status, 200, "{shown}");
@@ -127,12 +131,12 @@ async fn machine_images_are_shown_reserved_and_removed() {
     assert_eq!(ledger["uploads"].as_array().map(Vec::len), Some(1));
     buyer.same("/market/vms/status", json!({})).await;
     edge.shutdown().await;
-    kube.shutdown().await;
+    drop(mesh);
 }
 
 #[tokio::test]
 async fn an_edge_without_jobs_refuses_one_the_same_way() {
-    let (edge, kube) = start("graph-jobs").await;
+    let (edge, mesh) = start("graph-jobs").await;
     let buyer = Twin::new(&edge, "buyer-box", OTHER_TOKEN);
     let rent = json!({ "image": "busybox", "vcpu": 1, "memoryMib": 64, "maxSeconds": 60 });
     let calls: [(&str, Value); 4] = [
@@ -145,5 +149,5 @@ async fn an_edge_without_jobs_refuses_one_the_same_way() {
         assert!(buyer.same(path, input).await.0 >= 400, "{path}");
     }
     edge.shutdown().await;
-    kube.shutdown().await;
+    drop(mesh);
 }

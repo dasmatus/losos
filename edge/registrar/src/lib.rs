@@ -86,6 +86,7 @@ pub mod solana;
 pub mod solana_escrow;
 pub mod stablecoin;
 pub mod stats;
+pub mod storage;
 pub mod tang;
 pub mod tunnel;
 pub mod vms;

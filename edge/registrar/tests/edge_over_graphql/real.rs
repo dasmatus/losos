@@ -11,9 +11,7 @@ use axum::Router;
 use losos_registrar::{announce, join};
 
 use crate::boxes::{announce_opts, join_opts, spoke_of};
-use crate::common::{
-    Edge, KubeStub, MeshFixture, TempDir, TenantSpec, GOOD_TOKEN, MESH_AGENT_TOKEN,
-};
+use crate::common::{Edge, MeshFixture, TempDir, TenantSpec, GOOD_TOKEN, MESH_AGENT_TOKEN};
 
 /// Passes every POST on to the registrar and keeps its path.
 #[derive(Clone)]
@@ -76,9 +74,8 @@ async fn a_box_registers_and_beats_on_a_real_edge() {
 
 #[tokio::test]
 async fn a_box_joins_the_mesh_of_a_real_edge() {
-    let kube = KubeStub::start(200).await;
     let boxes = [TenantSpec::new("mattbox", "mattbox.example", GOOD_TOKEN).with_cluster()];
-    let mesh = MeshFixture::enabled(&kube.base);
+    let mesh = MeshFixture::enabled();
     let edge = Edge::start_with_mesh("real-join", &boxes, mesh).await;
     let front = Front::before(&edge).await;
     let dir = TempDir::new("real");

@@ -84,7 +84,7 @@ const lanePatterns: Record<Lane, string[]> = {
     // it, so a changed list wants the crates re-linted.
     "crates.json",
   ],
-  wasm: ["backend/plugins/*", "admin-ui/lab/*", "admin-ui/tui/*"],
+  wasm: ["backend/plugins/*", "backend/graph/*", "admin-ui/lab/*", "admin-ui/tui/*"],
   solana: ["edge/contracts/solana/*", "edge/graph/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/graph/*", "backend/jobs/*", "backend/states/*"],
   evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/graph/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/graph/*", "backend/jobs/*", "backend/states/*", ...bunWorkspace],
   eval: [

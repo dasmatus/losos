@@ -23,6 +23,7 @@ input ClusterJoinInput {
   window_end: String
   window_tz: String
   host_vms: Boolean
+  host_storage: Boolean
   node_id: String
 }
 

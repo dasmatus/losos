@@ -12,7 +12,7 @@ use losos_registrar::{announce, join};
 use serde_json::json;
 
 use crate::boxes::{announce_opts, join_opts};
-use crate::common::{Edge, KubeStub, MeshFixture, TempDir, TenantSpec, GOOD_TOKEN};
+use crate::common::{Edge, MeshFixture, TempDir, TenantSpec, GOOD_TOKEN};
 use crate::passing::Passing;
 
 /// The keys between `head`'s braces, in Rust or in the schema's language.
@@ -129,14 +129,14 @@ async fn a_real_edge_takes_every_key_of_a_register_and_a_heartbeat() {
 
 #[tokio::test]
 async fn a_real_edge_takes_every_key_of_a_join() {
-    let kube = KubeStub::start(200).await;
     let boxes = [TenantSpec::new("mattbox", "mattbox.example", GOOD_TOKEN).with_cluster()];
-    let mesh = MeshFixture::enabled(&kube.base);
+    let mesh = MeshFixture::enabled();
     let edge = Edge::start_with_mesh("keys-join", &boxes, mesh).await;
     let front = Passing::before(&edge).await;
     let dir = TempDir::new("keys");
     let mut opts = join_opts(&dir, &front.base);
     opts.host_vms = true;
+    opts.host_storage = true;
     opts.node_id = Some("mattboxnode".to_string());
     join::run(opts).await.unwrap();
 

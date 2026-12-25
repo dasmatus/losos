@@ -4,7 +4,7 @@
 use losos_registrar::hidden::HiddenOpts;
 use serde_json::{json, Value};
 
-use crate::common::{claimed_gateway, Edge, KubeStub, MeshFixture, TenantSpec};
+use crate::common::{claimed_gateway, Edge, MeshFixture, TenantSpec};
 use crate::common::{GOOD_TOKEN, OTHER_TOKEN};
 use crate::twin::Twin;
 
@@ -112,8 +112,7 @@ async fn a_local_edge_relays_its_boxes() {
 
 #[tokio::test]
 async fn a_box_joins_the_mesh() {
-    let kube = KubeStub::start(200).await;
-    let mesh = MeshFixture::enabled(&kube.base);
+    let mesh = MeshFixture::enabled();
     let edge = Edge::start_with_mesh("graph-join", &boxes(), mesh).await;
     let matt = Twin::new(&edge, "mattbox", GOOD_TOKEN);
     let ask = json!({
@@ -122,13 +121,12 @@ async fn a_box_joins_the_mesh() {
     });
     let (status, joined) = matt.same("/cluster/join", ask).await;
     assert_eq!(status, 200, "{joined}");
-    let ask = json!({ "node_name": "mattbox", "host_vms": true });
+    let ask = json!({ "node_name": "mattbox", "host_vms": true, "host_storage": true });
     matt.same("/cluster/join", ask).await;
     let other = Twin::new(&edge, "otherbox", OTHER_TOKEN);
     let refused = other.same("/cluster/join", json!({ "node_name": "otherbox" }));
     assert_eq!(refused.await.0, 403);
     edge.shutdown().await;
-    kube.shutdown().await;
 }
 
 #[tokio::test]

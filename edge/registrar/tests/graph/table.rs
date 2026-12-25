@@ -14,7 +14,7 @@ fn sources() -> [&'static str; 10] {
         include_str!("../../src/server/ci.rs"),
         include_str!("../../src/server/ci_artifacts.rs"),
         include_str!("../../src/server/vm.rs"),
-        include_str!("../../src/server/storage.rs"),
+        include_str!("../../src/server/storage/mod.rs"),
         include_str!("../../src/server/llm.rs"),
         include_str!("../../src/server/jobs.rs"),
         include_str!("../../src/server/manage.rs"),

@@ -7,6 +7,8 @@ mod companion;
 mod crowd;
 #[path = "graphql/daemon.rs"]
 mod daemon;
+#[path = "graphql/listed.rs"]
+mod listed;
 #[path = "graphql/login.rs"]
 mod login;
 #[path = "graphql/nulls.rs"]

@@ -1055,11 +1055,6 @@
       "long-doc-comment": 1,
       "short-name": 1
     },
-    "backend/src/fleet.rs": {
-      "constant": 1,
-      "free-function": 1,
-      "long-doc-comment": 1
-    },
     "backend/src/forge/api.rs": {
       "constant": 1,
       "free-function": 47,
@@ -1574,7 +1569,7 @@
       "long-doc-comment": 1
     },
     "backend/src/store.rs": {
-      "constant": 5,
+      "constant": 3,
       "free-function": 45,
       "long-doc-comment": 1,
       "short-name": 11
@@ -1902,9 +1897,9 @@
       "long-doc-comment": 1
     },
     "edge/registrar/src/market.rs": {
-      "constant": 27,
-      "free-function": 42,
-      "long-doc-comment": 19,
+      "constant": 25,
+      "free-function": 31,
+      "long-doc-comment": 15,
       "short-name": 5
     },
     "edge/registrar/src/market/hardware_orders.rs": {
@@ -1950,7 +1945,7 @@
     },
     "edge/registrar/src/opts.rs": {
       "constant": 2,
-      "free-function": 25,
+      "free-function": 24,
       "long-doc-comment": 13,
       "short-name": 7
     },
@@ -1987,15 +1982,15 @@
     },
     "edge/registrar/src/secondary.rs": {
       "constant": 7,
-      "free-function": 8,
+      "free-function": 7,
       "long-doc-comment": 1,
       "short-name": 1
     },
     "edge/registrar/src/server.rs": {
-      "constant": 22,
-      "free-function": 105,
-      "long-doc-comment": 20,
-      "short-name": 4
+      "constant": 21,
+      "free-function": 94,
+      "long-doc-comment": 18,
+      "short-name": 3
     },
     "edge/registrar/src/server/ci.rs": {
       "constant": 2,
@@ -2033,11 +2028,6 @@
     "edge/registrar/src/server/provider.rs": {
       "free-function": 4,
       "long-doc-comment": 1
-    },
-    "edge/registrar/src/server/storage.rs": {
-      "constant": 8,
-      "free-function": 24,
-      "long-doc-comment": 3
     },
     "edge/registrar/src/server/tang.rs": {
       "constant": 2,
@@ -2129,8 +2119,8 @@
       "constant": 1
     },
     "edge/registrar/tests/common/mod.rs": {
-      "constant": 9,
-      "long-doc-comment": 3
+      "constant": 7,
+      "long-doc-comment": 2
     },
     "edge/registrar/tests/compute_windows.rs": {
       "long-doc-comment": 3

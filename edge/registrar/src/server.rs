@@ -48,7 +48,7 @@
 //! `Result<T, E: Diagnostic>`, not for plain `std::error::Error`). It logs and
 //! continues rather than killing the server.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -56,7 +56,7 @@ use std::time::{Duration, SystemTime};
 
 use axum::body::Bytes;
 use axum::extract::{Request, State};
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router};
@@ -74,8 +74,7 @@ use crate::error::ApiError;
 use crate::gateway::Gateway;
 use crate::hardware::Catalogue;
 use crate::market::{
-    AccountView, CheckoutView, Market, MarketError, NewListing, NewOrder, Provision, PublicListing,
-    Sharing,
+    AccountView, CheckoutView, Market, MarketError, NewListing, NewOrder, PublicListing, Sharing,
 };
 use crate::official;
 use crate::onramp::{Onramp, OnrampError, OrderView};
@@ -103,6 +102,7 @@ mod manage;
 mod names;
 mod open;
 mod operator;
+mod presence;
 mod provider;
 mod publish;
 mod relayed;
@@ -193,11 +193,6 @@ const COMPUTE_WINDOWS_FILE_MODE: u32 = 0o600;
 /// `relay-routes.json` names boxes, their local edges and their domains, the
 /// same operator-only inventory `registry.json` holds.
 const ROUTE_TABLE_FILE_MODE: u32 = 0o600;
-
-/// Budget for one request to the mesh control API, which is on loopback. It
-/// has to fit inside [`REQUEST_TIMEOUT`], or a caller gets the guard's 504
-/// and the journal a far less useful line.
-const KUBE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Longest node name accepted. Docker Swarm node names are DNS subdomains,
 /// capped at 253 characters.
@@ -346,14 +341,14 @@ struct ClusterJoinReq {
     window_start: String,
     #[serde(default = "default_window_end")]
     window_end: String,
-    /// The IANA zone the two bounds are wall-clock times in — the appliance's
-    /// own time.timeZone. Defaulted so an older client still joins; see
-    /// window.rs for why UTC is the right default.
+    /// The appliance's own zone, which the bounds are in (window.rs).
     #[serde(default = "default_window_tz")]
     window_tz: String,
-    /// Whether the box hosts virtual machines (`crate::vms`). Off if unsaid.
+    // What the box takes orders for. Off if unsaid.
     #[serde(default)]
     host_vms: bool,
+    #[serde(default)]
+    host_storage: bool,
     /// The box's node id, once it is in the Swarm (`crate::machines::Hosts`).
     #[serde(default)]
     node_id: Option<String>,
@@ -1247,7 +1242,7 @@ async fn cluster_join(
 
     // The name equals a whitelist key by now, so a bad one is the operator's
     // mistake and not the caller's: loud in the journal, a plain 503 outside.
-    if let Some(fault) = kube_name_fault(&req.node_name) {
+    if let Some(fault) = node_name_fault(&req.node_name) {
         tracing::error!(
             target: Action::Join.target(),
             "appliance id {:?} is {fault}, so it cannot be a Docker Swarm node name",
@@ -1262,11 +1257,11 @@ async fn cluster_join(
         window_end: req.window_end,
         tz: req.window_tz,
         host_vms: req.host_vms,
+        host_storage: req.host_storage,
         node_id: crate::machines::Hosts::node_id(req.node_id),
     };
     if st.reg.set_compute_window(&req.node_name, window).await? {
-        // Kick the reconciler so the taint timer sees the new window on its
-        // next five-minute tick rather than up to `reconcile_interval` later.
+        // The edge's window timer reads what the reconciler publishes.
         st.notify.notify_one();
     }
 
@@ -2336,96 +2331,6 @@ async fn check_published(
     }
 }
 
-/// Expire pending orders whose hold has run out, free the units of lapsed
-/// storage orders whose claim an operator has deleted, then provision the
-/// volume for every paid storage order that lacks one.
-///
-/// Runs after every reconcile pass, and the webhook kicks the reconciler, so a
-/// purchase is usually fulfilled within a second and a failed attempt is
-/// retried every `--reconcile-interval`. It is idempotent: a `409` from the
-/// control API means a previous attempt created the object and died before the
-/// order was marked, and counts as success. Nothing is ever deleted — a lapsed
-/// order stops being reported as an entitlement but its volume is the buyer's
-/// data. `machines::Keeper` fulfils machine orders first, on the same pass.
-/// Which of `watched` (sellers with a running, held slot) are online, and
-/// whether this pass could tell at all. Online is the seller's node `Ready`
-/// in the mesh, which is what serves what they sold; when the control API
-/// cannot be asked, a heartbeat within the TTL. While the API is shedding
-/// load a missed heartbeat proves nothing, so such a pass counts no offline
-/// time (`crate::slots::observe`), the same rule the prune keeps.
-async fn seller_presence(st: &AppState, watched: &BTreeSet<String>) -> (BTreeSet<String>, bool) {
-    if watched.is_empty() {
-        return (BTreeSet::new(), true);
-    }
-    let ttl = st.opts.heartbeat_ttl;
-    let shedding = st
-        .last_shed
-        .lock()
-        .map_or(true, |last| last.is_some_and(|t| t.elapsed() < ttl));
-    let heard = st.reg.alive(ttl).await;
-    let kube = if st.opts.kube_token_file.is_some() {
-        kube_access(st).await.ok()
-    } else {
-        None
-    };
-    let mut online = BTreeSet::new();
-    let mut can_tell = !shedding;
-    for seller in watched {
-        let ready = match &kube {
-            Some(kube) if kube_name_fault(seller).is_none() => node_ready(kube, seller).await,
-            _ => None,
-        };
-        match ready {
-            Some(true) => {
-                online.insert(seller.clone());
-            }
-            Some(false) => {}
-            None => {
-                if heard.contains(seller) {
-                    online.insert(seller.clone());
-                } else if kube.is_some() {
-                    // Neither the control API nor the box answered: the edge
-                    // cannot tell which side is down.
-                    can_tell = false;
-                }
-            }
-        }
-    }
-    (online, can_tell)
-}
-
-/// Whether node `name` is `Ready`: `Some(false)` when it is not, or is not
-/// in the mesh at all; `None` when the control API did not answer.
-async fn node_ready(kube: &KubeAccess, name: &str) -> Option<bool> {
-    let url = format!("{}/api/v1/nodes/{name}", kube.api);
-    let response = kube
-        .client
-        .get(&url)
-        .bearer_auth(&kube.token)
-        .send()
-        .await
-        .ok()?;
-    if response.status() == reqwest::StatusCode::NOT_FOUND {
-        return Some(false);
-    }
-    if !response.status().is_success() {
-        return None;
-    }
-    let node: serde_json::Value = response.json().await.ok()?;
-    Some(node_is_ready(&node))
-}
-
-/// A Node object's `Ready` condition is `True`.
-fn node_is_ready(node: &serde_json::Value) -> bool {
-    node["status"]["conditions"]
-        .as_array()
-        .is_some_and(|conditions| {
-            conditions
-                .iter()
-                .any(|c| c["type"] == "Ready" && c["status"] == "True")
-        })
-}
-
 impl AppState {
     /// Look after the model groups, ending the meters of any that broke.
     async fn models_pass(&self, market: &Market) {
@@ -2446,6 +2351,9 @@ impl AppState {
     }
 }
 
+/// The market's half of a reconcile pass: expire unpaid orders, see who is
+/// online, then make what was paid for and switch off what ran out. Every
+/// step can be done twice, and one that failed is tried on the next pass.
 async fn fulfil_market(st: &AppState) {
     let Some(market) = &st.market else {
         return;
@@ -2469,7 +2377,7 @@ async fn fulfil_market(st: &AppState) {
         ),
     }
     let watched = market.watched_sellers().await;
-    let (online, can_tell) = seller_presence(st, &watched).await;
+    let (online, can_tell) = st.seller_presence(&watched).await;
     let max_gap = st
         .opts
         .reconcile_interval
@@ -2477,347 +2385,13 @@ async fn fulfil_market(st: &AppState) {
         .saturating_mul(3)
         .max(300);
     market.slots_pass(&online, can_tell, max_gap).await;
-    // The volumes the buyers reach are checked on their own: a seller's node
-    // can be `Ready` while the claim its buyers back up to does not answer.
-    storage::volumes_pass(st, market).await;
+    // Bought storage is checked on its own: a seller's box can be up while
+    // the volume its buyers back up to does not answer.
+    storage::Keeper::pass(st, market, max_gap).await;
     market.settle_escrow().await;
     st.models_pass(market).await;
     market.taps_pass().await;
     machines::Keeper::pass(st, market).await;
-    let pending = market.pending_provisions().await;
-    let lapsed = market.lapsed_volumes().await;
-    if pending.is_empty() && lapsed.is_empty() {
-        return;
-    }
-    let kube = match kube_access(st).await {
-        Ok(kube) => kube,
-        Err(e) => {
-            tracing::error!(
-                target: Action::Market.target(),
-                "{} paid storage order(s) cannot be fulfilled and {} lapsed volume(s) cannot be checked: {e}",
-                pending.len(),
-                lapsed.len(),
-            );
-            return;
-        }
-    };
-    reclaim_lapsed(&kube, market, lapsed).await;
-    for p in pending {
-        if let Err(e) = market.mark_claimed(&p.order_id, &p.namespace, &p.pvc).await {
-            tracing::error!(
-                target: Action::Market.target(),
-                "order {} cannot be fulfilled until its claim is recorded: {e}",
-                p.order_id,
-            );
-            continue;
-        }
-        match provision_volume(&kube, market.storage_class(), &p).await {
-            Ok(()) => {
-                if let Err(e) = market
-                    .mark_provisioned(&p.order_id, &p.namespace, &p.pvc)
-                    .await
-                {
-                    tracing::error!(
-                        target: Action::Market.target(),
-                        "volume for order {} exists but could not be recorded: {e}",
-                        p.order_id,
-                    );
-                } else {
-                    tracing::info!(
-                        target: Action::Market.target(),
-                        "provisioned {}/{} ({} GiB) for order {}",
-                        p.namespace,
-                        p.pvc,
-                        p.gib,
-                        p.order_id,
-                    );
-                }
-            }
-            Err(e) => tracing::error!(
-                target: Action::Market.target(),
-                "provisioning order {}: {e}",
-                p.order_id,
-            ),
-        }
-    }
-}
-
-/// Return a lapsed order's units to its listing once its claim is gone.
-///
-/// Nothing on the edge deletes a buyer's volume: it holds their data, and
-/// removing it is the operator's decision. Until they do, Hivemind keeps its
-/// GiB, so the order keeps them reserved too. This notices the deletion.
-async fn reclaim_lapsed(
-    kube: &KubeAccess,
-    market: &crate::market::Market,
-    lapsed: Vec<(String, String)>,
-) {
-    for (order_id, volume) in lapsed {
-        let Some((namespace, pvc)) = volume.split_once('/') else {
-            continue;
-        };
-        let url = format!(
-            "{}/api/v1/namespaces/{namespace}/persistentvolumeclaims/{pvc}",
-            kube.api,
-        );
-        match kube_claim_exists(kube, &url).await {
-            Ok(true) => {}
-            Ok(false) => match market.mark_reclaimed(&order_id).await {
-                Ok(()) => tracing::info!(
-                    target: Action::Market.target(),
-                    "claim {volume} of lapsed order {order_id} is gone; its units are for sale again",
-                ),
-                Err(e) => tracing::error!(
-                    target: Action::Market.target(),
-                    "claim {volume} is gone but order {order_id} could not be updated: {e}",
-                ),
-            },
-            Err(e) => tracing::error!(
-                target: Action::Market.target(),
-                "checking claim {volume} of lapsed order {order_id}: {e}",
-            ),
-        }
-    }
-}
-
-/// Whether the claim at `url` exists. Only a `404` means it does not; any
-/// other failure is an error, so a control API hiccup never frees units that
-/// are still in use.
-async fn kube_claim_exists(kube: &KubeAccess, url: &str) -> Result<bool, ApiError> {
-    let response = kube
-        .client
-        .get(url)
-        .bearer_auth(&kube.token)
-        .send()
-        .await
-        .map_err(|e| ApiError::KubeApi(format!("GET {url}: {e}")))?;
-    match response.status() {
-        reqwest::StatusCode::NOT_FOUND => Ok(false),
-        status if status.is_success() => Ok(true),
-        status => Err(ApiError::KubeApi(format!("GET {url} -> {status}"))),
-    }
-}
-
-/// POST `body` to `url`; `201 Created` and `409 Already Exists` are success.
-async fn kube_create(
-    kube: &KubeAccess,
-    url: &str,
-    body: &serde_json::Value,
-) -> Result<(), ApiError> {
-    let response = kube
-        .client
-        .post(url)
-        .bearer_auth(&kube.token)
-        .json(body)
-        .send()
-        .await
-        .map_err(|e| ApiError::KubeApi(format!("POST {url}: {e}")))?;
-    let status = response.status();
-    if status.is_success() || status == StatusCode::CONFLICT {
-        return Ok(());
-    }
-    Err(ApiError::KubeApi(format!("POST {url} -> {status}")))
-}
-
-/// PATCH `body` (a strategic merge patch) to `url`; `200` and `404` are
-/// success — there is nothing to patch when the object is already gone.
-async fn kube_patch(
-    kube: &KubeAccess,
-    url: &str,
-    body: &serde_json::Value,
-) -> Result<(), ApiError> {
-    let response = kube
-        .client
-        .patch(url)
-        .bearer_auth(&kube.token)
-        .header(header::CONTENT_TYPE, "application/merge-patch+json")
-        .json(body)
-        .send()
-        .await
-        .map_err(|e| ApiError::KubeApi(format!("PATCH {url}: {e}")))?;
-    let status = response.status();
-    if status.is_success() || status == StatusCode::NOT_FOUND {
-        return Ok(());
-    }
-    Err(ApiError::KubeApi(format!("PATCH {url} -> {status}")))
-}
-
-/// The claim's `status.phase`, e.g. `Pending` or `Bound`.
-async fn kube_claim_phase(kube: &KubeAccess, url: &str) -> Result<String, ApiError> {
-    let response = kube
-        .client
-        .get(url)
-        .bearer_auth(&kube.token)
-        .send()
-        .await
-        .map_err(|e| ApiError::KubeApi(format!("GET {url}: {e}")))?;
-    let status = response.status();
-    if !status.is_success() {
-        return Err(ApiError::KubeApi(format!("GET {url} -> {status}")));
-    }
-    let claim: serde_json::Value = response
-        .json()
-        .await
-        .map_err(|e| ApiError::KubeApi(format!("GET {url}: {e}")))?;
-    Ok(claim["status"]["phase"]
-        .as_str()
-        .unwrap_or("Unknown")
-        .to_string())
-}
-
-/// Ensure the buyer's namespace, then the order's claim inside it, and succeed
-/// only once the claim is `Bound`.
-///
-/// A `201` only means the control API stored the object. With no such storage
-/// class, or one out of capacity, the claim sits `Pending` forever, and an
-/// order marked provisioned at that point would never be retried and would
-/// report a volume that does not exist. So a claim that is not bound yet is an
-/// error here, and the next reconcile pass checks again (the create is a `409`
-/// by then). This assumes an `Immediate`-binding class, which Hivemind's
-/// default is; a `WaitForFirstConsumer` class stays `Pending` until something
-/// mounts the claim, which nothing on the edge does yet.
-async fn provision_volume(
-    kube: &KubeAccess,
-    storage_class: &str,
-    p: &Provision,
-) -> Result<(), ApiError> {
-    ensure_namespace(kube, &p.namespace).await?;
-    let claims = format!(
-        "{}/api/v1/namespaces/{}/persistentvolumeclaims",
-        kube.api, p.namespace,
-    );
-    kube_create(
-        kube,
-        &claims,
-        &serde_json::json!({
-            "apiVersion": "v1",
-            "kind": "PersistentVolumeClaim",
-            "metadata": {
-                "name": p.pvc,
-                "namespace": p.namespace,
-                "labels": {
-                    "losos.market/managed": "true",
-                    "losos.market/order": p.pvc,
-                },
-            },
-            "spec": {
-                "accessModes": ["ReadWriteOnce"],
-                "storageClassName": storage_class,
-                "resources": { "requests": { "storage": format!("{}Gi", p.gib) } },
-            },
-        }),
-    )
-    .await?;
-    match kube_claim_phase(kube, &format!("{claims}/{}", p.pvc))
-        .await?
-        .as_str()
-    {
-        "Bound" => Ok(()),
-        phase => Err(ApiError::KubeApi(format!(
-            "claim {}/{} is {phase}, not Bound yet; will check again",
-            p.namespace, p.pvc,
-        ))),
-    }
-}
-
-/// Create a buyer's `market-<id>` namespace; one that exists is fine.
-async fn ensure_namespace(kube: &KubeAccess, namespace: &str) -> Result<(), ApiError> {
-    kube_create(
-        kube,
-        &format!("{}/api/v1/namespaces", kube.api),
-        &serde_json::json!({
-            "apiVersion": "v1",
-            "kind": "Namespace",
-            "metadata": {
-                "name": namespace,
-                "labels": { "losos.market/managed": "true" },
-            },
-        }),
-    )
-    .await
-}
-
-/// An authenticated handle on the mesh control API: a client whose root store
-/// is pinned to the cluster CA, the `ServiceAccount` bearer token, and the URL.
-struct KubeAccess {
-    client: reqwest::Client,
-    token: String,
-    api: String,
-}
-
-/// Build the mesh control API client from `--kube-*`. Every failure is an edge
-/// *configuration* fault: loud in the journal, opaque to the caller.
-async fn kube_access(st: &AppState) -> Result<KubeAccess, ApiError> {
-    let Some(token_file) = &st.opts.kube_token_file else {
-        tracing::error!(
-            target: Action::Join.target(),
-            "--kube-token-file was not supplied; cannot reach the mesh control API",
-        );
-        return Err(ApiError::MeshUnconfigured);
-    };
-    let pinned = st.opts.kube_api.starts_with("https://");
-    if !pinned {
-        tracing::warn!(
-            target: Action::Join.target(),
-            "--kube-api {} is not https; the ServiceAccount token crosses in cleartext and the cluster CA is not pinned",
-            st.opts.kube_api,
-        );
-    }
-    let ca_file = match (&st.opts.kube_ca_file, pinned) {
-        (Some(path), _) => Some(path),
-        (None, false) => None,
-        (None, true) => {
-            tracing::error!(
-                target: Action::Join.target(),
-                "--kube-ca-file was not supplied for an https control API; refusing to trust the public roots",
-            );
-            return Err(ApiError::MeshUnconfigured);
-        }
-    };
-    let ca = match ca_file {
-        Some(path) => {
-            let pem = tokio::fs::read(path)
-                .await
-                .map_err(|e| ApiError::KubeApi(format!("read CA {path}: {e}")))?;
-            Some(
-                reqwest::Certificate::from_pem(&pem)
-                    .map_err(|e| ApiError::KubeApi(format!("parse CA {path}: {e}")))?,
-            )
-        }
-        None => None,
-    };
-    let token = tokio::fs::read_to_string(token_file)
-        .await
-        .map_err(|e| ApiError::KubeApi(format!("read kube token {token_file}: {e}")))?;
-    let token = token.trim();
-    if token.is_empty() {
-        tracing::error!(
-            target: Action::Join.target(),
-            "kube token file {token_file} is empty; losos-mesh-rbac.service has not run",
-        );
-        return Err(ApiError::MeshUnconfigured);
-    }
-
-    // Built per request rather than cached in `AppState`. Joins are rare (one
-    // per appliance per boot), and a fresh client picks up a rotated
-    // ServiceAccount token or a re-issued cluster CA without restarting the
-    // registrar — which would drop every tenant's tunnel for the restart.
-    let mut builder = reqwest::Client::builder()
-        .timeout(KUBE_TIMEOUT)
-        .user_agent(concat!("losos-registrar/", env!("CARGO_PKG_VERSION")));
-    if let Some(ca) = ca {
-        // Only the cluster CA is trusted for the join API: reqwest 0.13's
-        // tls_certs_only replaces the old built-in-roots-off plus add-root pair.
-        builder = builder.tls_certs_only([ca]);
-    }
-    let client = builder
-        .build()
-        .map_err(|e| ApiError::KubeApi(format!("build kube client: {e}")))?;
-    Ok(KubeAccess {
-        client,
-        token: token.to_string(),
-        api: st.opts.kube_api.clone(),
-    })
 }
 
 /// Why `name` cannot be a Docker Swarm node name, or `None` if it can.
@@ -2826,7 +2400,7 @@ async fn kube_access(st: &AppState) -> Result<KubeAccess, ApiError> {
 /// at most 253 characters. Checking the charset rather than only rejecting `/`
 /// keeps this a whitelist — the point is that nothing which is not a plain
 /// path segment ever reaches the URL builder.
-fn kube_name_fault(name: &str) -> Option<&'static str> {
+fn node_name_fault(name: &str) -> Option<&'static str> {
     if name.is_empty() {
         Some("empty")
     } else if name.len() > MAX_NODE_NAME_LEN {
@@ -3173,7 +2747,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
     let hub_hosts = st.hub_hosts().await;
     st.publish_box_names(&enriched, &extra_hosts, &hub_hosts, &mut zone_names);
     st.assign_llm_ports(&mut enriched).await;
-    st.assign_machines(&mut enriched).await;
+    st.assign_rented(&mut enriched).await;
     st.failover
         .apply(&mut enriched, std::time::Instant::now())
         .await;

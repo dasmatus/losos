@@ -62,6 +62,7 @@ pub(crate) fn join_opts(dir: &TempDir, base: &str) -> JoinOpts {
         window_end: "07:00".to_string(),
         window_tz: "Europe/Berlin".to_string(),
         host_vms: false,
+        host_storage: false,
         node_id: None,
         expect_server_addr: None,
     }
