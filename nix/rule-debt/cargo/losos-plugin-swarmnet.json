@@ -1,0 +1,14 @@
+{
+  "backend/plugins/swarmnet/src/engine.rs": {
+    "open-field": 1
+  },
+  "backend/plugins/swarmnet/src/network.rs": {
+    "open-field": 2
+  },
+  "backend/plugins/swarmnet/src/peers.rs": {
+    "open-field": 3
+  },
+  "backend/plugins/swarmnet/src/turn.rs": {
+    "open-field": 1
+  }
+}

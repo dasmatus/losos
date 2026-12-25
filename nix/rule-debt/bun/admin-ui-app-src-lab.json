@@ -1,0 +1,44 @@
+{
+  "admin-ui/app/src/lab/app.tsx": {
+    "open-field": 2
+  },
+  "admin-ui/app/src/lab/camera.ts": {
+    "open-field": 3
+  },
+  "admin-ui/app/src/lab/canvas/cloud-dialog.tsx": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/src/lab/canvas/cloud.ts": {
+    "open-field": 3
+  },
+  "admin-ui/app/src/lab/canvas/colors.ts": {
+    "open-field": 2
+  },
+  "admin-ui/app/src/lab/canvas/inline.ts": {
+    "open-field": 2
+  },
+  "admin-ui/app/src/lab/canvas/markdown.ts": {
+    "open-field": 1
+  },
+  "admin-ui/app/src/lab/canvas/md-view.tsx": {
+    "open-field": 1
+  },
+  "admin-ui/app/src/lab/canvas/shapes.ts": {
+    "open-field": 1
+  },
+  "admin-ui/app/src/lab/live/session.ts": {
+    "open-field": 1
+  },
+  "admin-ui/app/src/lab/live/shared.ts": {
+    "open-field": 1
+  },
+  "admin-ui/app/src/lab/ops/index.ts": {
+    "open-field": 4
+  },
+  "admin-ui/app/src/lab/stage/gestures.ts": {
+    "open-field": 2
+  },
+  "admin-ui/app/src/lab/store.ts": {
+    "open-field": 9
+  }
+}

@@ -1,0 +1,209 @@
+{
+  "backend/cloud-core/src/api/bodies.rs": {
+    "open-field": 9
+  },
+  "backend/cloud-core/src/api/lists.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/api/query.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "backend/cloud-core/src/caldav/fields.rs": {
+    "open-field": 6
+  },
+  "backend/cloud-core/src/caldav/member.rs": {
+    "open-field": 5
+  },
+  "backend/cloud-core/src/caldav/patch.rs": {
+    "open-field": 1
+  },
+  "backend/cloud-core/src/caldav/person.rs": {
+    "open-field": 3
+  },
+  "backend/cloud-core/src/caldav/place.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/caldav/shelf.rs": {
+    "open-field": 10
+  },
+  "backend/cloud-core/src/caldav/window.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "backend/cloud-core/src/cloud_share/basic.rs": {
+    "open-field": 2
+  },
+  "backend/cloud-core/src/collab/diff.rs": {
+    "open-field": 3
+  },
+  "backend/cloud-core/src/collab/file.rs": {
+    "open-field": 7
+  },
+  "backend/cloud-core/src/collab/presence.rs": {
+    "open-field": 2
+  },
+  "backend/cloud-core/src/commit.rs": {
+    "open-field": 4
+  },
+  "backend/cloud-core/src/dav/chunks.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/dav/served.rs": {
+    "open-field": 6
+  },
+  "backend/cloud-core/src/dav/trash.rs": {
+    "inline-test": 1,
+    "open-field": 8
+  },
+  "backend/cloud-core/src/dav/uploads.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/dav/versions.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "backend/cloud-core/src/mesh/frame.rs": {
+    "open-field": 2
+  },
+  "backend/cloud-core/src/mesh/handshake.rs": {
+    "open-field": 6
+  },
+  "backend/cloud-core/src/mesh/offer.rs": {
+    "open-field": 3
+  },
+  "backend/cloud-core/src/mesh/refusal.rs": {
+    "open-field": 2
+  },
+  "backend/cloud-core/src/mesh/signed.rs": {
+    "open-field": 4
+  },
+  "backend/cloud-core/src/mesh/tree.rs": {
+    "open-field": 2
+  },
+  "backend/cloud-core/src/nc/account.rs": {
+    "inline-test": 1,
+    "open-field": 7
+  },
+  "backend/cloud-core/src/nc/client.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/nc/discovery.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "backend/cloud-core/src/nc/envelope.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "backend/cloud-core/src/nc/flow.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "backend/cloud-core/src/notes/line.rs": {
+    "open-field": 1
+  },
+  "backend/cloud-core/src/notes/scan.rs": {
+    "open-field": 7
+  },
+  "backend/cloud-core/src/notes/search.rs": {
+    "open-field": 3
+  },
+  "backend/cloud-core/src/notes/vault.rs": {
+    "open-field": 17
+  },
+  "backend/cloud-core/src/pdf/file.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/pdf/page.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "backend/cloud-core/src/pdf/pictures.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "backend/cloud-core/src/photos/exif/field.rs": {
+    "open-field": 3
+  },
+  "backend/cloud-core/src/photos/exif/mod.rs": {
+    "open-field": 3
+  },
+  "backend/cloud-core/src/photos/exif/summary.rs": {
+    "open-field": 12
+  },
+  "backend/cloud-core/src/photos/faces/detect.rs": {
+    "open-field": 12
+  },
+  "backend/cloud-core/src/preview.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "backend/cloud-core/src/search/condition.rs": {
+    "open-field": 1
+  },
+  "backend/cloud-core/src/search/like.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/search/query.rs": {
+    "open-field": 7
+  },
+  "backend/cloud-core/src/search/value.rs": {
+    "inline-test": 1,
+    "open-field": 8
+  },
+  "backend/cloud-core/src/server/client.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "backend/cloud-core/src/server/door.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/server/redirect.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/util/href.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/util/stamp.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "backend/cloud-core/src/util/token.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/watch/pending.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/watch/spot.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/webcal/curl.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/webcal/feed.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/webcal/wire.rs": {
+    "inline-test": 1,
+    "open-field": 8
+  },
+  "backend/cloud-core/src/xml/answer.rs": {
+    "inline-test": 1,
+    "open-field": 5
+  },
+  "backend/cloud-core/src/xml/element.rs": {
+    "inline-test": 1,
+    "open-field": 5
+  },
+  "backend/cloud-core/src/xml/markup.rs": {
+    "inline-test": 1
+  },
+  "backend/cloud-core/src/xml/name.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "backend/cloud-core/src/xml/request.rs": {
+    "inline-test": 1
+  }
+}

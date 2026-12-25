@@ -14,15 +14,14 @@ pub(crate) struct SyntaxCheck {
 }
 
 impl SyntaxCheck {
-    /// Checks `text`; `in_tests` says the whole file is test code.
-    pub(crate) fn check(text: &str, in_tests: bool) -> Result<Vec<Finding>, syn::Error> {
-        let file = syn::parse_file(text)?;
+    /// Checks `file`; `in_tests` says the whole file is test code.
+    pub(crate) fn check(file: &syn::File, in_tests: bool) -> Vec<Finding> {
         let mut check = SyntaxCheck {
             findings: Vec::new(),
             test_depth: usize::from(in_tests),
         };
-        check.visit_file(&file);
-        Ok(check.findings)
+        check.visit_file(file);
+        check.findings
     }
 
     fn note(&mut self, rule: Rule, what: String) {

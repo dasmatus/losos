@@ -1,0 +1,17 @@
+{
+  "backend/search-core/src/grep.rs": {
+    "inline-test": 1
+  },
+  "backend/search-core/src/kind.rs": {
+    "inline-test": 1
+  },
+  "backend/search-core/src/markup.rs": {
+    "inline-test": 1
+  },
+  "backend/search-core/src/plain.rs": {
+    "inline-test": 1
+  },
+  "backend/search-core/src/repository.rs": {
+    "inline-test": 1
+  }
+}

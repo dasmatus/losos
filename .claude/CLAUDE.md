@@ -909,6 +909,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     Screenshots are committed under `.github/screenshots/<topic>/` and
     embedded by a short-SHA raw URL; an attribution block, when one is
     required, goes above the template as the first two lines.
+    `.github/scripts/pr-rules.ts` checks all of this, the title's
+    Conventional Commits form, and that the body holds no em dash, session
+    link or tool credit: `pr-rules.yml` on every edit, and CI's required
+    `result` at the end. Try a draft with `bun .github/scripts/pr-rules.ts
+    --file BODY.md "TITLE"`.
 26. No file over 200 lines, no function over 100. `nix/check-lines.ts`
     (pre-commit, `check-lines`, CI's `pins` job) fails on a new long file
     and on any file in `nix/line-limit.json` that grows; clippy's `all`,
@@ -923,7 +928,13 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     baseline at all no `allow`/`expect`, no `unsafe`, and `[lints]
     workspace = true` in every member. The old findings of the first four
     are counted in `nix/cargo-rules.json`, which only falls
-    (`cargo losos-rules --update`). Never add to it. A crate is also
+    (`cargo losos-rules --update`). Never add to it. Two more are counted
+    per crate in `nix/rule-debt/cargo/`: tests live in their own files (a
+    source file only declares `#[cfg(test)] mod tests;`), and a struct's
+    fields carry no `pub` of any kind, so other code goes through methods.
+    That debt may follow code to a new file (`--update`), but the
+    workspace's total may not rise for a rule listed in
+    `nix/rule-debt/rules.json`. A crate is also
     `#![no_std]` with `alloc`, or its `[package.metadata.losos]` says why not
     (`std`, `std-dependency`; `docs/decisions/0004-no-std-by-default.md`);
     `--bare` (`check-no-std`) builds the `no_std` ones that name no
@@ -932,7 +943,19 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     most, and enums instead of SCREAMING_CASE top-level constants.
     `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails
     on a new break and on any count in `nix/code-rules.json` that rises;
-    `bun nix/check-rules.ts --update` after a cleanup. Never add to it.
+    `bun nix/check-rules.ts --update` after a cleanup. Never add to it. It
+    also counts, per area in `nix/rule-debt/bun/`: open fields of a class,
+    tests outside a test file, Node APIs in the JS packages, comments that
+    silence a linter, and in every text file em dashes and session links.
+29. `nix/check-tree.ts`: no film, sound, office document, archive or disk
+    image in the repository; one `Cargo.lock` and one `bun.lock`; every
+    `package.json` in the Bun workspace; no linter but Bun's and Cargo's;
+    and a new dependency only with its reason under `why` in
+    `nix/tree-rules.json`.
+30. A list of old violations is never raised by hand.
+    `nix/check-baselines.ts` compares each with main's; a renamed file keeps
+    its entry. `nix/check-code.ts` (`check-code`) runs 26, 28, 29 and this
+    in one go, and CI's `pins` job blocks a merge on it.
 
 ## Rationalizations to reject
 

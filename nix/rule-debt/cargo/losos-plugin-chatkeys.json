@@ -1,0 +1,8 @@
+{
+  "backend/plugins/chatkeys/src/book.rs": {
+    "open-field": 3
+  },
+  "backend/plugins/chatkeys/src/seal.rs": {
+    "open-field": 6
+  }
+}

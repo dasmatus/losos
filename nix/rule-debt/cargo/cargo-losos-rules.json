@@ -1,0 +1,26 @@
+{
+  "tools/cargo-losos-rules/src/args.rs": {
+    "open-field": 4
+  },
+  "tools/cargo-losos-rules/src/attrs.rs": {
+    "open-field": 1
+  },
+  "tools/cargo-losos-rules/src/baseline.rs": {
+    "open-field": 2
+  },
+  "tools/cargo-losos-rules/src/no_std.rs": {
+    "open-field": 1
+  },
+  "tools/cargo-losos-rules/src/report.rs": {
+    "open-field": 1
+  },
+  "tools/cargo-losos-rules/src/rule.rs": {
+    "open-field": 2
+  },
+  "tools/cargo-losos-rules/src/syntax.rs": {
+    "open-field": 1
+  },
+  "tools/cargo-losos-rules/src/workspace.rs": {
+    "open-field": 14
+  }
+}

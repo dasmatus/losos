@@ -4,48 +4,19 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 
+use crate::args::Args;
 use crate::bare::BareBuild;
 use crate::baseline::Baseline;
+use crate::debt::Debt;
 use crate::docs::DocCommentCheck;
+use crate::fields::OpenFieldCheck;
+use crate::inline_tests::InlineTestCheck;
 use crate::manifest::ManifestCheck;
 use crate::no_std::{CrateRoot, NoStdCheck};
 use crate::report::Report;
 use crate::syntax::SyntaxCheck;
 use crate::test_code::TestCode;
 use crate::workspace::Workspace;
-
-/// What the command line asked for.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct Args {
-    pub(crate) update: bool,
-    pub(crate) init: bool,
-    pub(crate) bare: bool,
-    pub(crate) files: Vec<PathBuf>,
-}
-
-impl Args {
-    /// Reads the arguments after the program; cargo passes `losos-rules`
-    /// first when it runs this as `cargo losos-rules`.
-    pub(crate) fn parse(args: impl IntoIterator<Item = String>) -> Result<Args> {
-        let mut parsed = Args::default();
-        for (index, arg) in args.into_iter().enumerate() {
-            match arg.as_str() {
-                "losos-rules" if index == 0 => {}
-                "--update" => parsed.update = true,
-                "--init" => parsed.init = true,
-                "--bare" => parsed.bare = true,
-                flag if flag.starts_with("--") => bail!(
-                    "unknown flag {flag}\nusage: cargo losos-rules [--update | --init | --bare] [FILE...]"
-                ),
-                file => parsed.files.push(PathBuf::from(file)),
-            }
-        }
-        if (parsed.update || parsed.init || parsed.bare) && !parsed.files.is_empty() {
-            bail!("--update, --init and --bare read the whole workspace; give them no files");
-        }
-        Ok(parsed)
-    }
-}
 
 /// One run over the workspace or the files named.
 pub(crate) struct Gate {
@@ -75,11 +46,7 @@ impl Gate {
             return gate.init();
         }
         if args.update {
-            let dropped = gate.baseline.lower(&gate.report.found);
-            gate.baseline.save(&gate.workspace.workspace_root)?;
-            println!("cargo losos-rules: baseline lowered, {dropped} file(s) dropped");
-            gate.summary();
-            return Ok(());
+            return gate.update();
         }
         if !gate.report.print(&gate.baseline) {
             bail!("cargo losos-rules: code rules broken; see above");
@@ -87,21 +54,30 @@ impl Gate {
         Ok(())
     }
 
-    /// Writes the first baseline from what the tree holds now.
+    /// Lowers the baseline to what the tree holds, moved code included.
+    fn update(mut self) -> Result<()> {
+        let recorded = self.baseline.baseline.clone();
+        let dropped = self.baseline.lower(&self.report.found);
+        let held = Debt::held(&self.workspace.workspace_root)?;
+        Debt::follow(&mut self.baseline, &held, &recorded, &self.report.found)?;
+        self.baseline.save(&self.workspace)?;
+        println!("cargo losos-rules: baseline lowered, {dropped} file(s) dropped");
+        self.summary();
+        Ok(())
+    }
+
+    /// Writes the first record of the rules that have none yet.
     fn init(mut self) -> Result<()> {
-        let root = self.workspace.workspace_root.clone();
-        if Baseline::path(&root).exists() {
-            bail!(
-                "{} exists; --init writes only the first one",
-                Baseline::path(&root).display()
-            );
+        let root = &self.workspace.workspace_root;
+        let started = Baseline::path(root).exists();
+        if started && Debt::dir(root).exists() {
+            bail!("the baselines exist; --init writes only the first ones");
         }
-        self.baseline.baseline = std::mem::take(&mut self.report.found);
-        self.baseline.save(&root)?;
-        println!(
-            "cargo losos-rules: wrote {}",
-            Baseline::path(&root).display()
-        );
+        if started {
+            self.baseline = Baseline::load(root)?;
+        }
+        self.baseline.adopt(&self.report.found, started);
+        self.baseline.save(&self.workspace)?;
         self.summary();
         Ok(())
     }
@@ -185,8 +161,12 @@ impl Gate {
             .with_context(|| format!("cannot read {}", path.display()))?;
         let file = self.workspace.relative(path);
         let mut findings = DocCommentCheck::check(&text);
-        match SyntaxCheck::check(&text, in_tests) {
-            Ok(more) => findings.extend(more),
+        match syn::parse_file(&text) {
+            Ok(file) => {
+                findings.extend(SyntaxCheck::check(&file, in_tests));
+                findings.extend(InlineTestCheck::check(&file, in_tests));
+                findings.extend(OpenFieldCheck::check(&file, in_tests));
+            }
             Err(error) => self
                 .report
                 .fail(format!("  {file}: does not parse: {error}")),

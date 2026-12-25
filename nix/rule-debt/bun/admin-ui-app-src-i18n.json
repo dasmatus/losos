@@ -1,0 +1,14 @@
+{
+  "admin-ui/app/src/i18n/apps.ts": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/i18n/store-sharing.ts": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/i18n/tag.ts": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/i18n/wizard.ts": {
+    "em-dash": 1
+  }
+}

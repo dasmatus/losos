@@ -1,0 +1,18 @@
+# Holds a pull request's title and description to the template
+# (.github/scripts/pr-rules.ts). Does nothing on any other event. Needs the
+# repository checked out and `pull-requests: read`.
+name: pr-rules
+description: Check a pull request's title and description against the template.
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      if: github.event_name == 'pull_request'
+      with:
+        bun-version: "1.4.2"
+    - if: github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NUMBER: ${{ github.event.pull_request.number }}
+      run: bun .github/scripts/pr-rules.ts "$NUMBER"

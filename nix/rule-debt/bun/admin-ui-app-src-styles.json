@@ -1,0 +1,11 @@
+{
+  "admin-ui/app/src/styles/dialog.css": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/styles/index.css": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/styles/tokens.css": {
+    "em-dash": 1
+  }
+}

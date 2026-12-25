@@ -1,0 +1,57 @@
+{
+  "admin-ui/app/src/widgets/board.tsx": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/widgets/builtin.ts": {
+    "em-dash": 6
+  },
+  "admin-ui/app/src/widgets/catalogue.ts": {
+    "em-dash": 6
+  },
+  "admin-ui/app/src/widgets/custom-editor.tsx": {
+    "em-dash": 4
+  },
+  "admin-ui/app/src/widgets/expr.ts": {
+    "open-field": 1,
+    "em-dash": 9
+  },
+  "admin-ui/app/src/widgets/format.ts": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/widgets/gallery.tsx": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/widgets/hand-editor.tsx": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/widgets/metrics.ts": {
+    "em-dash": 11
+  },
+  "admin-ui/app/src/widgets/render/bar.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/widgets/render/heatmap.tsx": {
+    "em-dash": 7
+  },
+  "admin-ui/app/src/widgets/render/list.tsx": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/widgets/render/number.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/widgets/sandbox.ts": {
+    "em-dash": 5
+  },
+  "admin-ui/app/src/widgets/spec.ts": {
+    "em-dash": 7
+  },
+  "admin-ui/app/src/widgets/tile.tsx": {
+    "em-dash": 8
+  },
+  "admin-ui/app/src/widgets/types.ts": {
+    "em-dash": 8
+  },
+  "admin-ui/app/src/widgets/widgets.css": {
+    "em-dash": 1
+  }
+}

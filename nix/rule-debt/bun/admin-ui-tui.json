@@ -1,0 +1,21 @@
+{
+  "admin-ui/tui/Cargo.toml": {
+    "em-dash": 3
+  },
+  "admin-ui/tui/README.md": {
+    "em-dash": 1
+  },
+  "admin-ui/tui/install.ts": {
+    "node-api": 12,
+    "em-dash": 6
+  },
+  "admin-ui/tui/src/i18n/messages.rs": {
+    "em-dash": 3
+  },
+  "admin-ui/tui/src/i18n/tests.rs": {
+    "em-dash": 1
+  },
+  "admin-ui/tui/src/tui/term.rs": {
+    "em-dash": 3
+  }
+}

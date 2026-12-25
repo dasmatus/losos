@@ -1,0 +1,6 @@
+{
+  "backend/wit-bindgen/src/lift.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  }
+}

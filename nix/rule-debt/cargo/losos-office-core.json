@@ -1,0 +1,24 @@
+{
+  "backend/office-core/src/capabilities.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "backend/office-core/src/import/format.rs": {
+    "open-field": 3
+  },
+  "backend/office-core/src/import/native.rs": {
+    "open-field": 2
+  },
+  "backend/office-core/src/import/selection.rs": {
+    "open-field": 3
+  },
+  "backend/office-core/src/package.rs": {
+    "open-field": 4
+  },
+  "backend/office-core/src/package/manifest.rs": {
+    "open-field": 8
+  },
+  "backend/office-core/src/package/member.rs": {
+    "open-field": 2
+  }
+}

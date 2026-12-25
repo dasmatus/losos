@@ -1,0 +1,59 @@
+{
+  "handbook/src/components/company/office-day.ts": {
+    "open-field": 3
+  },
+  "handbook/src/components/lander/arc.ts": {
+    "open-field": 3
+  },
+  "handbook/src/components/lander/dissolve.ts": {
+    "open-field": 5
+  },
+  "handbook/src/components/lander/dive.ts": {
+    "open-field": 3
+  },
+  "handbook/src/components/lander/fish.ts": {
+    "open-field": 4
+  },
+  "handbook/src/components/lander/flood.ts": {
+    "open-field": 3
+  },
+  "handbook/src/components/lander/homing.ts": {
+    "open-field": 8
+  },
+  "handbook/src/components/lander/leap.ts": {
+    "open-field": 13
+  },
+  "handbook/src/components/lander/logo.ts": {
+    "open-field": 2
+  },
+  "handbook/src/components/lander/mosaic.ts": {
+    "open-field": 4
+  },
+  "handbook/src/components/lander/river-scene.ts": {
+    "open-field": 13
+  },
+  "handbook/src/components/lander/spray.ts": {
+    "open-field": 4
+  },
+  "handbook/src/plugins/no-js/actor.ts": {
+    "open-field": 4
+  },
+  "handbook/src/plugins/no-js/acts.ts": {
+    "open-field": 3
+  },
+  "handbook/src/plugins/no-js/cast.ts": {
+    "open-field": 4
+  },
+  "handbook/src/plugins/no-js/film.ts": {
+    "open-field": 3
+  },
+  "handbook/src/plugins/no-js/keyframes.ts": {
+    "open-field": 4
+  },
+  "handbook/src/plugins/no-js/png.ts": {
+    "open-field": 1
+  },
+  "handbook/src/plugins/no-js/ruler.ts": {
+    "open-field": 2
+  }
+}

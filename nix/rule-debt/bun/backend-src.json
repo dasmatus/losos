@@ -1,0 +1,125 @@
+{
+  "backend/src/autoprovision.rs": {
+    "em-dash": 5
+  },
+  "backend/src/autoprovision/tests.rs": {
+    "em-dash": 1
+  },
+  "backend/src/bin/losos-app-shape.rs": {
+    "em-dash": 1
+  },
+  "backend/src/bin/losos-calls.rs": {
+    "em-dash": 1
+  },
+  "backend/src/bin/losos-ci.rs": {
+    "em-dash": 1
+  },
+  "backend/src/bin/losos-cloud.rs": {
+    "em-dash": 1
+  },
+  "backend/src/bin/losos-ctl.rs": {
+    "em-dash": 8
+  },
+  "backend/src/bin/losos-mail.rs": {
+    "em-dash": 1
+  },
+  "backend/src/bin/losos-office.rs": {
+    "em-dash": 1
+  },
+  "backend/src/bin/losos-repos.rs": {
+    "em-dash": 1
+  },
+  "backend/src/bin/losos-search.rs": {
+    "em-dash": 1
+  },
+  "backend/src/bin/lososd.rs": {
+    "em-dash": 2
+  },
+  "backend/src/boxid.rs": {
+    "em-dash": 2
+  },
+  "backend/src/config_repo.rs": {
+    "em-dash": 4
+  },
+  "backend/src/dbus.rs": {
+    "em-dash": 3
+  },
+  "backend/src/edge.rs": {
+    "em-dash": 1
+  },
+  "backend/src/facade.rs": {
+    "em-dash": 3
+  },
+  "backend/src/fake.rs": {
+    "em-dash": 1
+  },
+  "backend/src/fake/fresh.rs": {
+    "em-dash": 1
+  },
+  "backend/src/forge/api.rs": {
+    "em-dash": 1
+  },
+  "backend/src/forge/seed.rs": {
+    "em-dash": 2
+  },
+  "backend/src/guard.rs": {
+    "em-dash": 2
+  },
+  "backend/src/http.rs": {
+    "em-dash": 73
+  },
+  "backend/src/io_backend.rs": {
+    "em-dash": 13
+  },
+  "backend/src/lib.rs": {
+    "em-dash": 2
+  },
+  "backend/src/losos.rs": {
+    "em-dash": 24
+  },
+  "backend/src/market.rs": {
+    "em-dash": 3
+  },
+  "backend/src/mesh_sign.rs": {
+    "em-dash": 1
+  },
+  "backend/src/model.rs": {
+    "em-dash": 7
+  },
+  "backend/src/options.rs": {
+    "em-dash": 5
+  },
+  "backend/src/overrides.rs": {
+    "em-dash": 12
+  },
+  "backend/src/receipt.rs": {
+    "em-dash": 5
+  },
+  "backend/src/recovery.rs": {
+    "em-dash": 23
+  },
+  "backend/src/recovery/memory.rs": {
+    "em-dash": 2
+  },
+  "backend/src/sheets/archive.rs": {
+    "em-dash": 1
+  },
+  "backend/src/sheets/server.rs": {
+    "em-dash": 1
+  },
+  "backend/src/supervisor.rs": {
+    "em-dash": 1
+  },
+  "backend/src/tag.rs": {
+    "em-dash": 10
+  },
+  "backend/src/tag/mcps.rs": {
+    "em-dash": 2
+  },
+  "backend/src/tag/queue.rs": {
+    "em-dash": 5
+  },
+  "backend/src/version.rs": {
+    "em-dash": 1
+  }
+}

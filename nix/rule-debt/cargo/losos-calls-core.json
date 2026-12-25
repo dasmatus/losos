@@ -1,0 +1,68 @@
+{
+  "backend/calls-core/src/addresses.rs": {
+    "inline-test": 1
+  },
+  "backend/calls-core/src/calls/call.rs": {
+    "open-field": 9
+  },
+  "backend/calls-core/src/guest_ask.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "backend/calls-core/src/guest_link.rs": {
+    "open-field": 2
+  },
+  "backend/calls-core/src/ids.rs": {
+    "open-field": 1
+  },
+  "backend/calls-core/src/lost.rs": {
+    "inline-test": 1
+  },
+  "backend/calls-core/src/member.rs": {
+    "open-field": 6
+  },
+  "backend/calls-core/src/person.rs": {
+    "open-field": 1
+  },
+  "backend/calls-core/src/relay.rs": {
+    "open-field": 5
+  },
+  "backend/calls-core/src/relay/link.rs": {
+    "inline-test": 1
+  },
+  "backend/calls-core/src/rings/bell.rs": {
+    "open-field": 6
+  },
+  "backend/calls-core/src/rings_wire.rs": {
+    "open-field": 8
+  },
+  "backend/calls-core/src/rooms.rs": {
+    "open-field": 2
+  },
+  "backend/calls-core/src/seat.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "backend/calls-core/src/sign.rs": {
+    "open-field": 2
+  },
+  "backend/calls-core/src/stream.rs": {
+    "open-field": 3
+  },
+  "backend/calls-core/src/stream/asked.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "backend/calls-core/src/stream/backlog.rs": {
+    "inline-test": 1
+  },
+  "backend/calls-core/src/stream/said.rs": {
+    "inline-test": 1
+  },
+  "backend/calls-core/src/tracks/sent.rs": {
+    "open-field": 4
+  },
+  "backend/calls-core/src/wire.rs": {
+    "open-field": 11
+  }
+}

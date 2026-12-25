@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::debt::Debt;
 use crate::rule::Rule;
+use crate::workspace::Workspace;
 
 /// Counts per rule name, for one file.
 pub(crate) type Counts = BTreeMap<String, usize>;
@@ -52,13 +54,48 @@ impl Baseline {
         let path = Self::path(root);
         let text = std::fs::read_to_string(&path)
             .with_context(|| format!("cannot read {}", path.display()))?;
-        serde_json::from_str(&text).with_context(|| format!("{} is not valid", path.display()))
+        let mut baseline: Baseline = serde_json::from_str(&text)
+            .with_context(|| format!("{} is not valid", path.display()))?;
+        for (file, counts) in Debt::load(root)? {
+            baseline.baseline.entry(file).or_default().extend(counts);
+        }
+        Ok(baseline)
     }
 
-    pub(crate) fn save(&self, root: &Path) -> Result<()> {
-        let path = Self::path(root);
-        let text = serde_json::to_string_pretty(self)? + "\n";
+    /// Writes both records: this file, and the debt of each crate.
+    pub(crate) fn save(&self, workspace: &Workspace) -> Result<()> {
+        let mut own = Baseline {
+            exclude: self.exclude.clone(),
+            baseline: BTreeMap::new(),
+        };
+        let mut debt = Debt::default();
+        for (file, counts) in &self.baseline {
+            for (rule, count) in counts {
+                let into = if Rule::names_debt(rule) {
+                    debt.counts_of(workspace, file)
+                } else {
+                    own.baseline.entry(file.clone()).or_default()
+                };
+                into.insert(rule.clone(), *count);
+            }
+        }
+        debt.save(&workspace.workspace_root)?;
+        let path = Self::path(&workspace.workspace_root);
+        let text = serde_json::to_string_pretty(&own)? + "\n";
         std::fs::write(&path, text).with_context(|| format!("cannot write {}", path.display()))
+    }
+
+    /// Takes in what a first run found: only the debt when the rest has
+    /// `started`, everything when it has not.
+    pub(crate) fn adopt(&mut self, found: &BTreeMap<String, Counts>, started: bool) {
+        for (file, counts) in found {
+            for (rule, count) in counts {
+                if !started || Rule::names_debt(rule) {
+                    let recorded = self.baseline.entry(file.clone()).or_default();
+                    recorded.insert(rule.clone(), *count);
+                }
+            }
+        }
     }
 
     /// Compares `now` findings of `rule` in `file` with the record.

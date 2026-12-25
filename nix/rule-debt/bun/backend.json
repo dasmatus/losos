@@ -1,0 +1,11 @@
+{
+  "backend/Cargo.toml": {
+    "em-dash": 1
+  },
+  "backend/README.md": {
+    "em-dash": 1
+  },
+  "backend/build.rs": {
+    "em-dash": 8
+  }
+}

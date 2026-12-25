@@ -79,6 +79,10 @@ impl Report {
             for rule in Rule::all() {
                 eprintln!("  {}: {}", rule.name(), rule.explain());
             }
+            eprintln!(
+                "Old code that moved to another file keeps its inline-test and open-field \
+                 findings: run `cargo losos-rules --update`."
+            );
             return false;
         }
         println!(

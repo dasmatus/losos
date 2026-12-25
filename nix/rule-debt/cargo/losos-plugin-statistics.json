@@ -1,0 +1,12 @@
+{
+  "backend/plugins/statistics/src/model.rs": {
+    "open-field": 9
+  },
+  "backend/plugins/statistics/src/model/ring.rs": {
+    "open-field": 1
+  },
+  "backend/plugins/statistics/src/prom.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  }
+}

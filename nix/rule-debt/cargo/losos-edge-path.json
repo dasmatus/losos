@@ -1,0 +1,8 @@
+{
+  "backend/edge-path/src/bans.rs": {
+    "open-field": 2
+  },
+  "backend/edge-path/src/lib.rs": {
+    "open-field": 58
+  }
+}

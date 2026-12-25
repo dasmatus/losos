@@ -1,0 +1,71 @@
+{
+  "backend/workbook-core/src/archive/document.rs": {
+    "inline-test": 1
+  },
+  "backend/workbook-core/src/archive/manifest.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "backend/workbook-core/src/archive/members.rs": {
+    "inline-test": 1
+  },
+  "backend/workbook-core/src/blob.rs": {
+    "inline-test": 1
+  },
+  "backend/workbook-core/src/download.rs": {
+    "inline-test": 1
+  },
+  "backend/workbook-core/src/excel/budget.rs": {
+    "open-field": 3
+  },
+  "backend/workbook-core/src/excel/bytes.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "backend/workbook-core/src/excel/column.rs": {
+    "inline-test": 1
+  },
+  "backend/workbook-core/src/excel/imported.rs": {
+    "open-field": 4
+  },
+  "backend/workbook-core/src/excel/notes.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "backend/workbook-core/src/excel/record.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "backend/workbook-core/src/excel/xml_text.rs": {
+    "inline-test": 1
+  },
+  "backend/workbook-core/src/export/escape.rs": {
+    "inline-test": 1
+  },
+  "backend/workbook-core/src/export/member.rs": {
+    "open-field": 3
+  },
+  "backend/workbook-core/src/export/ods.rs": {
+    "inline-test": 1
+  },
+  "backend/workbook-core/src/export/table.rs": {
+    "open-field": 2
+  },
+  "backend/workbook-core/src/export/xlsx.rs": {
+    "inline-test": 1
+  },
+  "backend/workbook-core/src/grid/refs.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "backend/workbook-core/src/grid/work.rs": {
+    "inline-test": 1
+  },
+  "backend/workbook-core/src/requests.rs": {
+    "inline-test": 1,
+    "open-field": 20
+  },
+  "backend/workbook-core/src/shown.rs": {
+    "open-field": 3
+  }
+}

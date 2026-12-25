@@ -13,11 +13,17 @@
 //                         nix/line-limit.json follows a shrinking file
 //   cargo-rules           cargo losos-rules: methods only,    a .rs or Cargo.toml staged
 //                         no constants, short docs, no allow,
-//                         no unsafe, the workspace's lints
+//                         no unsafe, the workspace's lints,
+//                         tests in their own files, private fields
 //   no-std                cargo losos-rules --bare: the       the same, or Cargo.lock
 //                         no_std crates build without std
-//   code-rules            nix/check-rules.ts: the same rules     any .ts/.tsx staged
-//                         for TypeScript
+//   code-rules            nix/check-rules.ts: the same for    any file staged
+//                         TypeScript, and the text of all
+//   tree-rules            nix/check-tree.ts: file types, one  any file staged
+//                         lock, no outside linter, a reason
+//                         for each new dependency
+//   baselines             nix/check-baselines.ts: no list of  one of those lists
+//                         old violations raised
 //   hashes                fix-hashes.py --check               a Cargo.lock or bun.lock
 //   hints                 admin-ui/app/scripts/check-hints.ts admin-ui/app/src staged
 //   bend-proofs           bend PROOF.bend (nix/bend.nix)      a *.bend file staged
@@ -49,6 +55,7 @@ import {
   setHookTree,
   spawnForCheck,
 } from "./lib.ts";
+import { hookCodeRules } from "./code-rules.ts";
 import { hookLineLimit } from "./line-limit.ts";
 import { writePreCommitRecord } from "./proof.ts";
 
@@ -117,29 +124,9 @@ if (stagedLines.some((l) => l === "crates.json" || /(^|\/)Cargo\.toml$/.test(l))
 // what this commit holds only when that is the index, the repository's own.
 await hookLineLimit(stagedLines, clean && ownIndex);
 
-// The code rules (nix/code-rules.json), the same way, for the staged files
-// that still exist.
+// The code rules, the tree's and the lists of old violations.
 const kept = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]).split("\n").filter(Boolean);
-const sources = kept.filter((l) => /\.tsx?$/.test(l));
-if (sources.length > 0) {
-  await run("code-rules", () => hookBun(["nix/check-rules.ts", ...sources]));
-}
-
-// The code rules clippy cannot check (tools/cargo-losos-rules) on the
-// staged Rust files and manifests; a staged baseline is checked whole.
-const ruled = kept.filter((f) => f.endsWith(".rs") || f.endsWith("Cargo.toml"));
-if (stagedLines.includes("nix/cargo-rules.json")) {
-  await run("cargo-rules", () => hookCargo(["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules"]));
-} else if (ruled.length > 0) {
-  await run("cargo-rules", () =>
-    hookCargo(["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules", ...ruled]),
-  );
-}
-
-// A no_std crate has to build with core and alloc alone, its dependencies too.
-if (ruled.length > 0 || stagedLines.includes("Cargo.lock")) {
-  await run("no-std", () => hookCargo(["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules", "--bare"]));
-}
+await hookCodeRules(stagedLines, kept);
 
 if (stagedLines.some((l) => /(^|\/)(Cargo\.lock|bun\.lock)$/.test(l))) {
   await run("hashes", [
