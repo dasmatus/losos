@@ -77,7 +77,7 @@ pkgs.runCommand "losos-t3os-${version}" { } ''
 
   chmod -R u=rwX,go=rX $root
   chmod 0755 $root/usr/local/{bin,sbin}/* \
-    $root/usr/local/lib/t3os/{release,console,panel} $root/usr/local/lib/losos-t3code/{screen-password,agents/*} \
+    $root/usr/local/lib/t3os/{release,console,panel} $root/usr/local/lib/losos-t3code/{screen-password,agents/*,last/*} \
     $root/etc/update-motd.d/01-t3os
   cp -R $root $out
 ''
