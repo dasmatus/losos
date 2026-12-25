@@ -4,8 +4,12 @@
  * They are asked of LosOS Repos itself, as the person signed in through
  * LosOS Login, because the tracker decides who may read which project and
  * lososd holds no such list. Signed in with the spare key there is nobody
- * to ask as (401), and a box without LosOS Repos answers 404 or with the
- * admin page itself: all of them are `blocked`, which hides the group. */
+ * to ask as (401), and a box without LosOS Repos has nothing at its
+ * address (404, or nginx's 405): all of them are `blocked`, which hides
+ * the group. */
+
+import { trackerIssues } from "@/graph/repos/tracker-issues";
+import { GitError } from "@/repos/ask";
 
 /** An issue of LosOS Repos's tracker. */
 export interface TrackerIssue {
@@ -31,20 +35,14 @@ export async function searchIssues(
   query: string,
   signal: AbortSignal,
 ): Promise<{ items: readonly TrackerIssue[] } | { blocked: "noGit" }> {
-  const q = new URLSearchParams({ limit: "6", sort: "updated" });
-  if (query === "") {
-    q.set("assignee", "me");
-    q.set("category", "active");
-  } else q.set("q", query);
-  const res = await fetch(`/repos/api/v1/tracker/issues?${q.toString()}`, {
-    credentials: "same-origin",
-    headers: { Accept: "application/json" },
-    signal,
-  });
-  if (res.status === 401 || res.status === 403 || res.status === 404) return { blocked: "noGit" };
-  if (!res.ok) throw new Error(`LosOS Repos answered ${res.status}`);
-  if (!(res.headers.get("content-type") ?? "").includes("json")) return { blocked: "noGit" };
-  const body = record(await res.json());
+  const narrowed = query === "" ? { assignee: "me", category: "active" } : { q: query };
+  let body: Record<string, unknown> | null;
+  try {
+    body = record(await trackerIssues<unknown>({ limit: 6, sort: "updated", ...narrowed }, { signal, sessionOnly: true }));
+  } catch (error) {
+    if (error instanceof GitError && [401, 403, 404, 405].includes(error.status)) return { blocked: "noGit" };
+    throw error;
+  }
   const items: TrackerIssue[] = [];
   for (const entry of Array.isArray(body?.["issues"]) ? (body["issues"] as unknown[]) : []) {
     const row = record(entry);

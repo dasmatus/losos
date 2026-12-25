@@ -68,6 +68,17 @@ test("the GraphQL schema: rust, eval and the web UI, with --pr too", async () =>
   }
 });
 
+test("the schema of LosOS Repos: rust, eval and the web UI, with --pr too", async () => {
+  for (const args of [[], ["--pr"]]) {
+    const out = await runCiChanges(["backend/src/forge/graph/schema/repos.graphql"], args);
+    expect(out.full).toBe("false");
+    for (const lane of ["rust", "eval", "ui"]) expect(out[lane]).toBe("true");
+    const door = await runCiChanges(["backend/src/forge/graph/door.rs"], args);
+    expect(door.rust).toBe("true");
+    expect(door.ui).toBe("false");
+  }
+});
+
 test("the GraphQL crate: rust for its source, eval too for its manifest", async () => {
   const source = await runCiChanges(["backend/graph/src/schema.rs"], ["--pr"]);
   expect(source.rust).toBe("true");

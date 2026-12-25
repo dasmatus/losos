@@ -1,4 +1,6 @@
-import { tracker, type Issue, type Project } from "@/repos/tracker/api";
+import { trackerHome } from "@/graph/repos/tracker";
+import { trackerIssues } from "@/graph/repos/tracker-issues";
+import type { Home, Issue, Project } from "@/repos/tracker/api";
 import { gp } from "@/repos/paths";
 import * as React from "react";
 import { useT } from "@/lib/i18n-react";
@@ -71,9 +73,9 @@ function Dot({ colour }: { colour: string }) {
 
 /** Up to `count` open issues assigned to the person, grouped by board. */
 async function assigned(signal: AbortSignal, count: number): Promise<Board[]> {
-  const [home, issues] = await Promise.all([
-    tracker.home(signal),
-    tracker.issues({ assignee: ["me"], category: ["backlog", "unstarted", "started"], sort: "priority" }, signal),
+  const [home, { issues }] = await Promise.all([
+    trackerHome<Home>({ signal }),
+    trackerIssues<{ issues: Issue[] }>({ assignee: "me", category: "active", sort: "priority" }, { signal }),
   ]);
   const boards = new Map<number, Board>();
   for (const issue of issues.slice(0, count)) {

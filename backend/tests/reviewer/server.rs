@@ -1,6 +1,8 @@
 //! The `losos-repos` a test runs against, started on a port of its own.
 
-use super::{http, Child, Command, Duration, Instant, Path, Stdio, TcpListener, TcpStream};
+use serde_json::json;
+
+use super::{ask, Child, Command, Duration, Instant, Path, Stdio, TcpListener, TcpStream};
 
 /// A running `losos-repos`, stopped when the test lets go of it.
 pub(crate) struct Server {
@@ -75,7 +77,7 @@ impl Server {
         let admin = kept.trim().to_string();
         TcpStream::connect(("127.0.0.1", port)).ok()?;
         let auth = format!("token {admin}");
-        let (status, _) = http(port, "GET", "/api/v1/admin/users", Some(&auth), None);
+        let (status, _) = ask(port, "adminAccounts", Some(&auth), json!({}));
         (status == 200).then_some(admin)
     }
 }

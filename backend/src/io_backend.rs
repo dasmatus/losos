@@ -1296,8 +1296,6 @@ fn curl_git(
     }
     atomic_write_secret(&paths.git_header_file(), header.as_bytes())
         .context("writing the LosOS Repos header file")?;
-    let (method, path) = op.route();
-    let body = op.body();
 
     let mut cmd = std::process::Command::new("curl");
     cmd.args(["--silent", "--show-error"])
@@ -1307,25 +1305,18 @@ fn curl_git(
         .arg("--header")
         .arg(format!("@{}", paths.git_header_file().display()))
         .args(["--write-out", "\n%{http_code}"])
-        .args(["--request", method]);
-    if body.is_some() {
-        cmd.args(["--header", "Content-Type: application/json"])
-            .args(["--data-binary", "@-"]);
-    }
-    cmd.arg(format!("{}{path}", repo.git_url))
-        .stdin(if body.is_some() {
-            std::process::Stdio::piped()
-        } else {
-            std::process::Stdio::null()
-        })
+        .args(["--header", "Content-Type: application/json"])
+        .args(["--data-binary", "@-"])
+        .arg(format!("{}/api/graphql", repo.git_url))
+        .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     let mut child = cmd
         .spawn()
         .context("running curl (is it on lososd's unit path? see modules/daemon.nix)")?;
-    if let (Some(body), Some(mut stdin)) = (body, child.stdin.take()) {
+    if let Some(mut stdin) = child.stdin.take() {
         stdin
-            .write_all(body.as_bytes())
+            .write_all(op.body().as_bytes())
             .context("sending the LosOS Repos request to curl")?;
     }
     let out = child.wait_with_output().context("waiting for curl")?;
@@ -1344,7 +1335,7 @@ fn curl_git(
         .trim()
         .parse::<u16>()
         .context("curl returned a status that is not a number")?;
-    Ok((status, body.to_string()))
+    Ok(crate::config_repo::GitReply::read(op.field(), status, body))
 }
 
 /// LosOS Repos's admin token, or [`crate::config_repo::NotUp`] when

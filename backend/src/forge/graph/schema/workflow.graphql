@@ -1,0 +1,78 @@
+# A project's states, labels and cycles.
+
+extend type Mutation {
+  "Adds a state."
+  stateCreate(key: String!, input: NewStateInput!): Made! @route(is: "POST /api/v1/tracker/projects/{key}/states")
+  "Changes a state; its category stays what it was made with."
+  stateEdit(id: Int!, input: StateEditInput!): Boolean! @route(is: "PATCH /api/v1/tracker/states/{id}")
+  "Deletes a state; its issues move to the state `into`."
+  stateDelete(id: Int!, into: Int): Boolean! @route(is: "DELETE /api/v1/tracker/states/{id}")
+  "Adds a label."
+  labelCreate(key: String!, input: LabelInput!): Made! @route(is: "POST /api/v1/tracker/projects/{key}/labels")
+  "Changes a label."
+  labelEdit(id: Int!, input: LabelInput!): Boolean! @route(is: "PATCH /api/v1/tracker/labels/{id}")
+  "Deletes a label."
+  labelDelete(id: Int!): Boolean! @route(is: "DELETE /api/v1/tracker/labels/{id}")
+  "Adds a cycle."
+  cycleCreate(key: String!, input: CycleInput!): Cycle! @route(is: "POST /api/v1/tracker/projects/{key}/cycles")
+  "Changes a cycle."
+  cycleEdit(id: Int!, input: CycleInput!): Boolean! @route(is: "PATCH /api/v1/tracker/cycles/{id}")
+  "Deletes a cycle; its issues stay."
+  cycleDelete(id: Int!): Boolean! @route(is: "DELETE /api/v1/tracker/cycles/{id}")
+}
+
+type Made {
+  id: Int!
+}
+
+type WorkflowState {
+  id: Int!
+  projectId: Int!
+  name: String!
+  "`backlog`, `unstarted`, `started`, `done` or `canceled`."
+  category: String!
+  color: String!
+  position: Int!
+}
+
+type TrackerLabel {
+  id: Int!
+  name: String!
+  color: String!
+  description: String!
+}
+
+type Cycle {
+  id: Int!
+  projectId: Int!
+  number: Int!
+  name: String!
+  starts: String!
+  ends: String!
+}
+
+"A new state comes after the project's others."
+input NewStateInput {
+  name: String!
+  "`backlog`, `unstarted`, `started`, `done` or `canceled`."
+  category: String!
+  color: String
+}
+
+input StateEditInput {
+  name: String
+  color: String
+  position: Int
+}
+
+input LabelInput {
+  name: String
+  color: String
+  description: String
+}
+
+input CycleInput {
+  name: String
+  starts: String
+  ends: String
+}

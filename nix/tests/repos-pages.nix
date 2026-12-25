@@ -163,7 +163,7 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = ''
+  testScript = import ./repos/graph.nix + ''
     import json
     import os
 
@@ -189,27 +189,16 @@ pkgs.testers.nixosTest {
     def curl(args):
         return laptop.succeed(f"curl -s --cacert {CA} {args}")
 
-    def forge(method, path, body=None, token=None):
-        """LosOS Repos's API on its loopback port: (status, JSON or text)."""
-        args = f"-s -o /tmp/forge -w '%{{http_code}}' -X {method}"
-        args += f" -H 'Authorization: token {token or git_admin}'"
-        if body is not None:
-            args += f" -H 'Content-Type: application/json' -d '{json.dumps(body)}'"
-        code = int(box.succeed(f"curl {args} http://127.0.0.1:3000/api/v1{path}"))
-        out = box.succeed("cat /tmp/forge")
-        try:
-            return code, json.loads(out)
-        except ValueError:
-            return code, out
+    def forge(field, given=None, token=None):
+        """A field of LosOS Repos on its loopback port: (status, value)."""
+        return repos_ask(box, field, given, token=token or git_admin)
 
-    def ok(method, path, body=None, token=None, want=(200, 201, 204)):
-        code, doc = forge(method, path, body, token)
-        assert code in want, (method, path, code, doc)
-        return doc
+    def ok(field, given=None, token=None):
+        return repos_ok(box, field, given, token=token or git_admin)
 
     def token_for(login):
-        doc = ok("POST", f"/admin/users/{login}/tokens",
-                 {"name": "laptop", "scopes": ["write:repository", "write:issue", "read:user"], "replace": True})
+        doc = ok("adminTokenCreate",
+                 {"login": login, "input": {"name": "laptop", "scopes": ["write:repository", "write:issue", "read:user"], "replace": True}})
         return doc["token"]
 
     def url(token):
@@ -242,16 +231,16 @@ pkgs.testers.nixosTest {
         box.wait_for_open_port(9091)
 
     with subtest("two people, a repository and its main branch"):
-        ok("PUT", "/admin/users/notshared", {"full_name": "Juraj Sedliačik", "email": JURAJ[1]})
-        ok("PUT", "/admin/users/eva", {"full_name": "Eva Lipková", "email": EVA[1]})
+        ok("adminAccountEnsure", {"login": "notshared", "input": {"full_name": "Juraj Sedliačik", "email": JURAJ[1]}})
+        ok("adminAccountEnsure", {"login": "eva", "input": {"full_name": "Eva Lipková", "email": EVA[1]}})
         owner = token_for("notshared")
         eva = token_for("eva")
-        ok("POST", "/user/repos", {
+        ok("repoCreate", {"input": {
             "name": "salmon-linux",
             "description": "LosOS for office mini-PCs",
             "private": True,
-        }, token=owner)
-        ok("PUT", f"/repos/{REPO}/collaborators/eva", {"permission": "write"}, token=owner)
+        }}, token=owner)
+        ok("collaboratorSet", repos_at(REPO, login="eva", input={"permission": "write"}), token=owner)
         laptop.succeed(
             "mkdir -p /tmp/main && cd /tmp/main && git init -q -b main",
             "cat > /tmp/main/README.md <<'EOF'\n"
@@ -283,7 +272,7 @@ pkgs.testers.nixosTest {
         )
         commit("/tmp/main", JURAJ, "Run it every night at two")
         laptop.succeed(f"cd /tmp/main && git push -q {url(owner)} main")
-        doc = ok("GET", f"/repos/{REPO}")
+        doc = ok("repo", repos_at(REPO))
         assert doc["default_branch"] == "main", doc
 
     with subtest("the owner pushes from a named worktree"):
@@ -322,20 +311,20 @@ pkgs.testers.nixosTest {
         commit("/tmp/fix-sync", EVA, "Say so in the README")
         laptop.succeed(f"cd /tmp/fix-sync && git push -q {url(eva)} fix-sync")
         head = laptop.succeed("git -C /tmp/fix-sync rev-parse HEAD").strip()
-        pr = ok("POST", f"/repos/{REPO}/pulls", {
+        pr = ok("pullCreate", repos_at(REPO, input={
             "title": "Retry a failed sync",
             "body": "The lab mirror drops off the network at night now and then, and the copy\n"
                     "stopped at the first error. It now tries **three times**, a minute\n"
                     "apart, and logs each failed try.",
             "head": "fix-sync",
             "base": "main",
-        }, token=eva)
+        }), token=eva)
         assert pr["number"] == 1, pr
-        ok("POST", f"/repos/{REPO}/pulls/1/requested_reviewers", {"reviewers": ["notshared"]}, token=eva)
+        ok("reviewersRequest", repos_at(REPO, number=1, input={"reviewers": ["notshared"]}), token=eva)
         for context, description in [("Salmon Linux / build (push)", "Built in 41 s"), ("Salmon Linux / test (push)", "12 tests passed")]:
-            ok("POST", f"/repos/{REPO}/statuses/{head}",
-               {"state": "success", "context": context, "description": description}, token=owner)
-        trees = {w["name"]: w for w in ok("GET", f"/repos/{REPO}/worktrees", token=owner)}
+            ok("checkSet",
+               repos_at(REPO, sha=head, input={"state": "success", "context": context, "description": description}), token=owner)
+        trees = {w["name"]: w for w in ok("worktrees", repos_at(REPO), token=owner)}
         assert trees["fix-sync"]["computer"] == "eva-laptop", trees
         assert trees["fix-sync"]["branch"] == "fix-sync", trees
         assert trees["release-notes"]["computer"] == "laptop", trees
@@ -350,23 +339,22 @@ pkgs.testers.nixosTest {
 
     with subtest("the owner reads the code and reviews the pull request"):
         git_shots("browse", "after", "--test", "losos-repos-pages")
-        reviews = ok("GET", f"/repos/{REPO}/pulls/1/reviews")
+        reviews = ok("reviews", repos_at(REPO, number=1))
         assert [r["state"] for r in reviews] == ["approved"], reviews
         assert reviews[0]["user"]["login"] == "notshared", reviews
-        notes = ok("GET", f"/repos/{REPO}/pulls/1/comments")
+        notes = ok("lineComments", repos_at(REPO, number=1))
         assert len(notes) == 1 and notes[0]["path"] == "sync-cache.sh", notes
         assert "log line" in notes[0]["body"], notes
 
     with subtest("Eva answers on the line; the owner resolves it and merges"):
-        ok("POST", f"/repos/{REPO}/pulls/1/comments",
-           {"in_reply_to": notes[0]["id"], "body": "Logs it now: each failed try gets its own line."},
-           token=eva)
+        ok("lineCommentReply",
+           repos_at(REPO, number=1, input={"in_reply_to": notes[0]["id"], "body": "Logs it now: each failed try gets its own line."}), token=eva)
         git_shots("finish", "after", "--test", "losos-repos-pages")
-        notes = ok("GET", f"/repos/{REPO}/pulls/1/comments")
+        notes = ok("lineComments", repos_at(REPO, number=1))
         assert notes[0]["resolved"] is True, notes
-        pr = ok("GET", f"/repos/{REPO}/pulls/1")
+        pr = ok("pull", repos_at(REPO, number=1))
         assert pr["merged"] is True, pr
-        branches = [b["name"] for b in ok("GET", f"/repos/{REPO}/branches")]
+        branches = [b["name"] for b in ok("branches", repos_at(REPO))]
         assert "fix-sync" not in branches and "release-notes" in branches, branches
         # Squashed: one commit on main over the owner's two, with Eva's change.
         laptop.succeed(f"cd /tmp/main && git pull -q {url(owner)} main")
@@ -381,28 +369,27 @@ pkgs.testers.nixosTest {
         )
         commit("/tmp/eva", EVA, "Prune old ISO builds")
         laptop.succeed(f"cd /tmp/eva && git push -q {url(eva)} prune-isos")
-        pr = ok("POST", f"/repos/{REPO}/pulls", {
+        pr = ok("pullCreate", repos_at(REPO, input={
             "title": "Prune old ISO builds",
             "body": "Keeps the newest seven ISO builds on labbox and deletes the rest.",
             "head": "prune-isos",
             "base": "main",
-        }, token=eva)
+        }), token=eva)
         PR2 = pr["number"]  # the tracker shares the repository's numbers
-        setting = ok("GET", f"/repos/{REPO}/ai-review", token=owner)
+        setting = ok("aiReviewSetting", repos_at(REPO), token=owner)
         assert setting["enabled"] is False and setting["available"], setting
         assert setting["model"] == "${model}", setting
         git_shots("reviewer", "reviewer-before", "--test", "losos-repos-pages")
-        assert ok("GET", f"/repos/{REPO}/pulls/{PR2}/reviews") == []
+        assert ok("reviews", repos_at(REPO, number=PR2)) == []
 
-        ok("PUT", f"/repos/{REPO}/ai-review", {"enabled": True}, token=owner)
-        ok("POST", f"/repos/{REPO}/pulls/{PR2}/requested_reviewers", {"reviewers": ["losos-reviewer"]}, token=owner)
+        ok("aiReviewSet", repos_at(REPO, input={"enabled": True}), token=owner)
+        ok("reviewersRequest", repos_at(REPO, number=PR2, input={"reviewers": ["losos-reviewer"]}), token=owner)
         box.wait_until_succeeds(
-            f"curl -fsS -H 'Authorization: token {git_admin}'"
-            f" http://127.0.0.1:3000/api/v1/repos/{REPO}/pulls/{PR2}/reviews"
-            " | jq -e 'map(select(.user.login == \"losos-reviewer\" and .user.is_bot)) | length == 1'",
+            repos_curl("reviews", repos_at(REPO, number=PR2), token=git_admin)
+            + " | jq -e '.data.reviews | map(select(.user.login == \"losos-reviewer\" and .user.is_bot)) | length == 1'",
             timeout=300,
         )
-        lines = ok("GET", f"/repos/{REPO}/pulls/{PR2}/comments")
+        lines = ok("lineComments", repos_at(REPO, number=PR2))
         assert [(c["path"], c["line"]) for c in lines] == [("prune.sh", 6)], lines
         assert '```suggestion\n  rm -rf "$TARGET/$d"\n```' in lines[0]["body"], lines[0]
         git_shots("reviewer", "reviewer-after", "--reviewed", "--test", "losos-repos-pages")
@@ -423,7 +410,7 @@ pkgs.testers.nixosTest {
             )
             box.wait_for_open_port(443)
             git_shots("visibility", "visibility-before", "--old", "--test", "losos-repos-pages")
-            ok("DELETE", "/repos/notshared/salmon-site")
+            ok("repoDelete", repos_at("notshared/salmon-site"))
             box.succeed(
                 f"umount {ui}",
                 "/run/booted-system/bin/switch-to-configuration test",
@@ -433,12 +420,12 @@ pkgs.testers.nixosTest {
             box.wait_for_open_port(3000)
             laptop.copy_from_machine("/tmp/shots/visibility-before", "shots")
         git_shots("visibility", "visibility-after", "--test", "losos-repos-pages")
-        site = ok("GET", "/repos/notshared/salmon-site")
+        site = ok("repo", repos_at("notshared/salmon-site"))
         assert site["visibility"] == "public" and site["private"] is False, site
-        tool = ok("GET", f"/repos/{REPO}")
+        tool = ok("repo", repos_at(REPO))
         assert tool["visibility"] == "internal" and tool["private"] is True, tool
         # What the visitor's pages read: the public one, and nothing else.
-        found = json.loads(curl(f"https://{HOST}/git/api/v1/repos/search"))
+        found = repos_ok(laptop, "repoSearch", extra=f"--cacert {CA}", url=f"https://{HOST}/repos/api/graphql")
         assert [r["full_name"] for r in found["data"]] == ["notshared/salmon-site"], found
         laptop.copy_from_machine("/tmp/shots/visibility-after", "shots")
 

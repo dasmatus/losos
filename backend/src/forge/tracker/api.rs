@@ -1,5 +1,5 @@
-//! The tracker's JSON API, under `/repos/api/v1/tracker/`, for the Issues
-//! pages. Only people signed in (and the administrator) use it; a visitor
+//! The tracker's routes, behind LosOS Repos's GraphQL API (`forge::graph`), for
+//! the Issues pages. Only people signed in (and the administrator) use it; a visitor
 //! gets 401. An issue is named by its key everywhere (`LOS-12`), a project
 //! by its key (`LOS`).
 
@@ -25,7 +25,6 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
         .route("/tracker/issues", web::get().to(list))
         .route("/tracker/issues", web::post().to(create))
         .route("/tracker/issues/bulk", web::post().to(bulk))
-        .route("/tracker/calendar.ics", web::get().to(my_calendar))
         .route("/tracker/issues/{key}", web::get().to(get))
         .route("/tracker/issues/{key}", web::patch().to(edit))
         .route("/tracker/issues/{key}", web::delete().to(delete))
@@ -38,10 +37,6 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
         .route(
             "/tracker/issues/{key}/subscription",
             web::delete().to(unsubscribe),
-        )
-        .route(
-            "/tracker/issues/{key}/calendar.ics",
-            web::get().to(issue_calendar),
         )
         .route("/tracker/issues/{key}/ai", web::post().to(ai))
         .route("/tracker/comments/{id}", web::patch().to(edit_comment))
@@ -733,7 +728,7 @@ fn host(req: &HttpRequest) -> String {
     req.connection_info().host().to_string()
 }
 
-async fn issue_calendar(
+pub(crate) async fn issue_calendar(
     req: HttpRequest,
     path: web::Path<String>,
     state: web::Data<State>,
@@ -750,7 +745,7 @@ async fn issue_calendar(
 
 /// Everything given to the caller that has a due date: a calendar to
 /// subscribe to with a token.
-async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
+pub(crate) async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
     let c = caller(&req, &state, false)?;
     let login = me(&c).map_or_default(|u| u.login.clone());
     let filter = Filter {

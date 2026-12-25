@@ -1,10 +1,20 @@
-/* The web app's half of LosOS Repos's API at /git/api/v1/
- * (backend/src/forge/{api,pulls,code,worktrees}.rs).
+/* The web app's half of LosOS Repos's GraphQL API, /repos/api/graphql
+ * (backend/src/forge/graph/schema/).
  *
  * nginx signs the person in with LosOS Login before the page loads and
  * names them to LosOS Repos on every call, so a call carries no token: the
  * browser's session cookie does it. A call that comes back 401 means the
  * session ran out; the page then says so and offers to sign in again. */
+
+import * as accounts from "@/graph/repos/accounts";
+import * as code from "@/graph/repos/code";
+import * as pulls from "@/graph/repos/pulls";
+import * as issues from "@/graph/repos/repo-issues";
+import * as repos from "@/graph/repos/repos";
+import * as reviews from "@/graph/repos/reviews";
+import * as wikis from "@/graph/repos/wiki";
+import { dropChatToken, GitError, keepChatToken } from "./ask";
+export { chatToken, dropChatToken, GitError, whenSignedOut } from "./ask";
 
 export interface User {
   id: number;
@@ -66,7 +76,7 @@ export interface TreeEntry {
   path: string;
   type: "dir" | "file" | "symlink" | "submodule";
   sha: string;
-  size: number;
+  size: number | null;
 }
 
 export interface Dir {
@@ -92,8 +102,8 @@ export interface Login {
   login: string;
   /** Set on review and line comment authors: LosOS Reviewer, the box's bot,
    * with its name. */
-  is_bot?: boolean;
-  full_name?: string;
+  is_bot?: boolean | null;
+  full_name?: string | null;
 }
 
 export interface Issue {
@@ -106,7 +116,7 @@ export interface Issue {
   updated_at: string;
   closed_at: string | null;
   html_url: string;
-  pull_request?: { head: string | null; base: string | null; merged: boolean; merge_commit_sha: string | null };
+  pull_request?: { head: string | null; base: string | null; merged: boolean; merge_commit_sha: string | null } | null;
 }
 
 export type ReviewState = "approved" | "changes_requested" | "commented";
@@ -117,7 +127,7 @@ export interface Reviewer {
   state: ReviewState | "requested";
   requested: boolean;
   is_bot?: boolean;
-  commit_id?: string;
+  commit_id?: string | null;
   previous?: ReviewState | null;
 }
 
@@ -255,37 +265,8 @@ export interface NewLine {
 
 export type ReviewEvent = "APPROVE" | "REQUEST_CHANGES" | "COMMENT";
 
-export class GitError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
+/** What has no GraphQL field: signing in from another box, and pictures. */
 const BASE = "/repos/api/v1";
-
-/* Someone of another box has no LosOS Login session here. They sign in
- * with their chat address (`matrixSignIn`), and LosOS Repos hands this page a
- * token of their own, kept in this browser and sent with every call. */
-const CHAT_TOKEN = "losos-repos-chat-token";
-
-export function chatToken(): string | null {
-  try {
-    return window.localStorage.getItem(CHAT_TOKEN);
-  } catch {
-    return null;
-  }
-}
-
-export function dropChatToken(): void {
-  try {
-    window.localStorage.removeItem(CHAT_TOKEN);
-  } catch {
-    /* nothing kept */
-  }
-}
 
 /** Trade the chat server's word for a LosOS Repos token, and keep it. */
 export async function matrixSignIn(accessToken: string, server: string, displayName: string): Promise<User> {
@@ -299,7 +280,7 @@ export async function matrixSignIn(accessToken: string, server: string, displayN
   const data = (await res.json().catch(() => ({}))) as { token?: string; message?: string };
   if (!res.ok || typeof data.token !== "string") throw new GitError(res.status, data.message ?? res.statusText);
   try {
-    window.localStorage.setItem(CHAT_TOKEN, data.token);
+    keepChatToken(data.token);
   } catch {
     throw new GitError(0, "storage");
   }
@@ -320,50 +301,6 @@ export function remoteAddress(login: string): string | null {
   const at = login.indexOf("@");
   return at > 0 ? `@${login.slice(0, at)}:${login.slice(at + 1)}` : null;
 }
-
-/** Told when a call finds the session gone, so the shell can say so. */
-let onSignedOut: () => void = () => {};
-export function whenSignedOut(f: () => void): void {
-  onSignedOut = f;
-}
-
-export async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const init: RequestInit = { method, credentials: "same-origin" };
-  if (signal !== undefined) init.signal = signal;
-  const headers: Record<string, string> = {};
-  const token = chatToken();
-  if (token !== null) headers.Authorization = `token ${token}`;
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-    init.body = JSON.stringify(body);
-  }
-  init.headers = headers;
-  let res: Response;
-  try {
-    res = await fetch(BASE + path, init);
-  } catch (e) {
-    if (e instanceof DOMException && e.name === "AbortError") throw e;
-    throw new GitError(0, "network");
-  }
-  if (res.status === 401) onSignedOut();
-  const text = await res.text();
-  let data: unknown = null;
-  try {
-    data = text.length > 0 ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
-  if (!res.ok) {
-    const err = (data ?? {}) as { message?: string };
-    throw new GitError(res.status, err.message ?? res.statusText);
-  }
-  return data as T;
-}
-
-const e = encodeURIComponent;
-const repoPath = (owner: string, name: string) => `/repos/${e(owner)}/${e(name)}`;
-/** A path inside a repository, each part escaped and the slashes kept. */
-const filePath = (path: string) => path.split("/").map(e).join("/");
 
 export interface WikiChange {
   sha: string;
@@ -429,106 +366,105 @@ export interface WikiHit {
   html_url: string;
 }
 
-const wikiPage = (o: string, r: string, page: string) => `${repoPath(o, r)}/wiki/pages/${filePath(page)}`;
+const e = encodeURIComponent;
 
 export const git = {
   /** A picture kept in a wiki, for an <img> on its pages. */
-  wikiFile: (o: string, r: string, file: string) => `${BASE}${repoPath(o, r)}/wiki/raw/${filePath(file)}`,
-  wiki: (o: string, r: string, signal?: AbortSignal) => call<Wiki>("GET", `${repoPath(o, r)}/wiki`, undefined, signal),
-  wikiPage: (o: string, r: string, page: string, signal?: AbortSignal) =>
-    call<WikiPage>("GET", wikiPage(o, r, page), undefined, signal),
+  wikiFile: (o: string, r: string, file: string) =>
+    `${BASE}/repos/${e(o)}/${e(r)}/wiki/raw/${file.split("/").map(e).join("/")}`,
+  wiki: (owner: string, repo: string, signal?: AbortSignal) => wikis.wiki<Wiki>({ owner, repo }, { signal }),
+  wikiPage: (owner: string, repo: string, page: string, signal?: AbortSignal) =>
+    wikis.wikiPage<WikiPage>({ owner, repo, page }, { signal }),
   /** `sha` is the page as it was opened, or null for a new page. */
-  saveWikiPage: (o: string, r: string, page: string, text: string, sha: string | null, message: string) =>
-    call<WikiPage>("PUT", wikiPage(o, r, page), { text, sha, message: message === "" ? null : message }),
-  deleteWikiPage: (o: string, r: string, page: string, sha: string) =>
-    call<null>("DELETE", `${wikiPage(o, r, page)}?sha=${e(sha)}`),
-  wikiSearch: (o: string, r: string, q: string, signal?: AbortSignal) =>
-    call<{ hits: WikiHit[] }>("GET", `${repoPath(o, r)}/wiki/search?q=${e(q)}`, undefined, signal).then((x) => x.hits),
+  saveWikiPage: (owner: string, repo: string, page: string, text: string, sha: string | null, message: string) =>
+    wikis.wikiPageSave<WikiPage>({ owner, repo, page, input: { text, sha, message: message === "" ? null : message } }),
+  deleteWikiPage: (owner: string, repo: string, page: string, sha: string) =>
+    wikis.wikiPageDelete({ owner, repo, page, sha }),
+  wikiSearch: (owner: string, repo: string, q: string, signal?: AbortSignal) =>
+    wikis.wikiSearch<{ hits: WikiHit[] }>({ owner, repo, q }, { signal }).then((found) => found.hits),
   /** Every space the caller may read, and with `q` the pages that hold it. */
   wikis: (q: string, signal?: AbortSignal) =>
-    call<{ wikis: WikiSpace[]; hits: WikiHit[] }>("GET", `/wikis${q === "" ? "" : `?q=${e(q)}`}`, undefined, signal),
-  me: (signal?: AbortSignal) => call<User>("GET", "/user", undefined, signal),
-  repos: (signal?: AbortSignal) => call<Repo[]>("GET", "/user/repos", undefined, signal),
+    wikis.wikis<{ wikis: WikiSpace[]; hits: WikiHit[] }>(q === "" ? {} : { q }, { signal }),
+  me: (signal?: AbortSignal) => accounts.me<User>({ signal }),
+  repos: (signal?: AbortSignal) => repos.myRepos<Repo[]>({ signal }),
   /** What a visitor may read: the public repositories. */
   publicRepos: (signal?: AbortSignal) =>
-    call<{ data: Repo[] }>("GET", "/repos/search?limit=200", undefined, signal).then((r) => r.data),
+    repos.repoSearch<{ data: Repo[] }>({ limit: 200 }, { signal }).then((found) => found.data),
   createRepo: (name: string, description: string, visibility: Visibility) =>
-    call<Repo>("POST", "/user/repos", { name, description, visibility, auto_init: true }),
-  repo: (o: string, r: string, signal?: AbortSignal) => call<Repo>("GET", repoPath(o, r), undefined, signal),
+    repos.repoCreate<Repo>({ input: { name, description, visibility, auto_init: true } }),
+  repo: (owner: string, repo: string, signal?: AbortSignal) => repos.repo<Repo>({ owner, repo }, { signal }),
   editRepo: (
-    o: string,
-    r: string,
-    change: { name?: string; description?: string; visibility?: Visibility; default_branch?: string; chat_room?: string },
-  ) =>
-    call<Repo>("PATCH", repoPath(o, r), change),
-  collaborators: (o: string, r: string, signal?: AbortSignal) =>
-    call<(User & { permission: Permission })[]>("GET", `${repoPath(o, r)}/collaborators`, undefined, signal),
-  branches: (o: string, r: string, signal?: AbortSignal) =>
-    call<Branch[]>("GET", `${repoPath(o, r)}/branches`, undefined, signal),
-  contents: (o: string, r: string, path: string, ref: string, signal?: AbortSignal) =>
-    call<Dir | File>(
-      "GET",
-      `${repoPath(o, r)}/contents${path === "" ? "" : `/${filePath(path)}`}?ref=${e(ref)}`,
-      undefined,
-      signal,
-    ),
-  readme: (o: string, r: string, ref: string, signal?: AbortSignal) =>
-    call<File>("GET", `${repoPath(o, r)}/readme?ref=${e(ref)}`, undefined, signal),
-  commits: (o: string, r: string, ref: string, signal?: AbortSignal) =>
-    call<Commit[]>("GET", `${repoPath(o, r)}/commits?sha=${e(ref)}&limit=50`, undefined, signal),
-  worktrees: (o: string, r: string, signal?: AbortSignal) =>
-    call<Worktree[]>("GET", `${repoPath(o, r)}/worktrees`, undefined, signal),
-  forgetWorktree: (o: string, r: string, id: number) =>
-    call<unknown>("DELETE", `${repoPath(o, r)}/worktrees/${id}`),
-  pulls: (o: string, r: string, state: "open" | "closed" | "all", signal?: AbortSignal) =>
-    call<Issue[]>("GET", `${repoPath(o, r)}/pulls?state=${state}`, undefined, signal),
-  pull: (o: string, r: string, n: number, signal?: AbortSignal) =>
-    call<Pull>("GET", `${repoPath(o, r)}/pulls/${n}`, undefined, signal),
-  createPull: (o: string, r: string, pr: { title: string; body: string; head: string; base: string }) =>
-    call<Pull>("POST", `${repoPath(o, r)}/pulls`, pr),
-  editPull: (o: string, r: string, n: number, change: { title?: string; body?: string; state?: "open" | "closed" }) =>
-    call<Pull>("PATCH", `${repoPath(o, r)}/pulls/${n}`, change),
-  pullCommits: (o: string, r: string, n: number, signal?: AbortSignal) =>
-    call<Commit[]>("GET", `${repoPath(o, r)}/pulls/${n}/commits`, undefined, signal),
-  pullFiles: (o: string, r: string, n: number, signal?: AbortSignal) =>
-    call<FileDiff[]>("GET", `${repoPath(o, r)}/pulls/${n}/files`, undefined, signal),
-  comments: (o: string, r: string, n: number, signal?: AbortSignal) =>
-    call<Comment[]>("GET", `${repoPath(o, r)}/issues/${n}/comments`, undefined, signal),
-  comment: (o: string, r: string, n: number, body: string) =>
-    call<Comment>("POST", `${repoPath(o, r)}/issues/${n}/comments`, { body }),
-  reviews: (o: string, r: string, n: number, signal?: AbortSignal) =>
-    call<Review[]>("GET", `${repoPath(o, r)}/pulls/${n}/reviews`, undefined, signal),
+    owner: string,
+    repo: string,
+    input: { name?: string; description?: string; visibility?: Visibility; default_branch?: string; chat_room?: string },
+  ) => repos.repoEdit<Repo>({ owner, repo, input }),
+  collaborators: (owner: string, repo: string, signal?: AbortSignal) =>
+    repos.collaborators<(User & { permission: Permission })[]>({ owner, repo }, { signal }),
+  branches: (owner: string, repo: string, signal?: AbortSignal) => code.branches<Branch[]>({ owner, repo }, { signal }),
+  contents: (owner: string, repo: string, path: string, ref: string, signal?: AbortSignal) =>
+    path === ""
+      ? code.rootFolder<Dir | File>({ owner, repo, ref }, { signal })
+      : code.contents<Dir | File>({ owner, repo, path, ref }, { signal }),
+  readme: (owner: string, repo: string, ref: string, signal?: AbortSignal) =>
+    code.readme<File>({ owner, repo, ref }, { signal }),
+  commits: (owner: string, repo: string, sha: string, signal?: AbortSignal) =>
+    code.commits<Commit[]>({ owner, repo, sha, limit: 50 }, { signal }),
+  worktrees: (owner: string, repo: string, signal?: AbortSignal) => code.worktrees<Worktree[]>({ owner, repo }, { signal }),
+  forgetWorktree: (owner: string, repo: string, id: number) => code.worktreeForget({ owner, repo, id }),
+  pulls: (owner: string, repo: string, state: "open" | "closed" | "all", signal?: AbortSignal) =>
+    pulls.pulls<Issue[]>({ owner, repo, state }, { signal }),
+  pull: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
+    pulls.pull<Pull>({ owner, repo, number }, { signal }),
+  createPull: (owner: string, repo: string, input: { title: string; body: string; head: string; base: string }) =>
+    pulls.pullCreate<Pull>({ owner, repo, input }),
+  editPull: (
+    owner: string,
+    repo: string,
+    number: number,
+    input: { title?: string; body?: string; state?: "open" | "closed" },
+  ) => pulls.pullEdit<Pull>({ owner, repo, number, input }),
+  pullCommits: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
+    pulls.pullCommits<Commit[]>({ owner, repo, number }, { signal }),
+  pullFiles: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
+    pulls.pullFiles<FileDiff[]>({ owner, repo, number }, { signal }),
+  comments: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
+    issues.repoComments<Comment[]>({ owner, repo, number }, { signal }),
+  comment: (owner: string, repo: string, number: number, body: string) =>
+    issues.repoCommentCreate<Comment>({ owner, repo, number, input: { body } }),
+  reviews: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
+    reviews.reviews<Review[]>({ owner, repo, number }, { signal }),
   review: (
-    o: string,
-    r: string,
-    n: number,
-    review: { event: ReviewEvent; body: string; commit_id: string | null; comments: NewLine[] },
-  ) => call<Review>("POST", `${repoPath(o, r)}/pulls/${n}/reviews`, review),
-  lineComments: (o: string, r: string, n: number, signal?: AbortSignal) =>
-    call<LineComment[]>("GET", `${repoPath(o, r)}/pulls/${n}/comments`, undefined, signal),
-  reply: (o: string, r: string, n: number, inReplyTo: number, body: string) =>
-    call<LineComment>("POST", `${repoPath(o, r)}/pulls/${n}/comments`, { in_reply_to: inReplyTo, body }),
-  resolve: (o: string, r: string, id: number, resolved: boolean) =>
-    call<LineComment>("PATCH", `${repoPath(o, r)}/pulls/comments/${id}`, { resolved }),
-  requestReviewers: (o: string, r: string, n: number, reviewers: string[]) =>
-    call<Pull>("POST", `${repoPath(o, r)}/pulls/${n}/requested_reviewers`, { reviewers }),
-  dropReviewer: (o: string, r: string, n: number, login: string) =>
-    call<Pull>("DELETE", `${repoPath(o, r)}/pulls/${n}/requested_reviewers/${e(login)}`),
+    owner: string,
+    repo: string,
+    number: number,
+    input: { event: ReviewEvent; body: string; commit_id: string | null; comments: NewLine[] },
+  ) => reviews.reviewCreate<Review>({ owner, repo, number, input }),
+  lineComments: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
+    reviews.lineComments<LineComment[]>({ owner, repo, number }, { signal }),
+  reply: (owner: string, repo: string, number: number, inReplyTo: number, body: string) =>
+    reviews.lineCommentReply<LineComment>({ owner, repo, number, input: { in_reply_to: inReplyTo, body } }),
+  resolve: (owner: string, repo: string, id: number, resolved: boolean) =>
+    reviews.lineCommentResolve<LineComment>({ owner, repo, id, input: { resolved } }),
+  requestReviewers: (owner: string, repo: string, number: number, reviewers: string[]) =>
+    reviews.reviewersRequest<Pull>({ owner, repo, number, input: { reviewers } }),
+  dropReviewer: (owner: string, repo: string, number: number, login: string) =>
+    reviews.reviewerDrop<Pull>({ owner, repo, number, login }),
   merge: (
-    o: string,
-    r: string,
-    n: number,
-    merge: { style: MergeStyle; message?: string; head_commit_id: string | null; delete_branch: boolean },
-  ) => call<unknown>("POST", `${repoPath(o, r)}/pulls/${n}/merge`, merge),
-  compare: (o: string, r: string, base: string, head: string, signal?: AbortSignal) =>
-    call<Compare>("GET", `${repoPath(o, r)}/compare/${filePath(base)}...${filePath(head)}`, undefined, signal),
-  checks: (o: string, r: string, sha: string, signal?: AbortSignal) =>
-    call<Checks>("GET", `${repoPath(o, r)}/commits/${e(sha)}/statuses`, undefined, signal),
-  aiReviewSetting: (o: string, r: string, signal?: AbortSignal) =>
-    call<AiReviewSetting>("GET", `${repoPath(o, r)}/ai-review`, undefined, signal),
-  setAiReview: (o: string, r: string, enabled: boolean) => call<AiReviewSetting>("PUT", `${repoPath(o, r)}/ai-review`, { enabled }),
-  aiReview: (o: string, r: string, n: number, signal?: AbortSignal) =>
-    call<AiReview>("GET", `${repoPath(o, r)}/pulls/${n}/ai-review`, undefined, signal),
+    owner: string,
+    repo: string,
+    number: number,
+    input: { style: MergeStyle; message?: string; head_commit_id: string | null; delete_branch: boolean },
+  ) => pulls.pullMerge<Pull>({ owner, repo, number, input }),
+  compare: (owner: string, repo: string, base: string, head: string, signal?: AbortSignal) =>
+    pulls.compare<Compare>({ owner, repo, spec: `${base}...${head}` }, { signal }),
+  checks: (owner: string, repo: string, sha: string, signal?: AbortSignal) =>
+    code.checks<Checks>({ owner, repo, sha }, { signal }),
+  aiReviewSetting: (owner: string, repo: string, signal?: AbortSignal) =>
+    reviews.aiReviewSetting<AiReviewSetting>({ owner, repo }, { signal }),
+  setAiReview: (owner: string, repo: string, enabled: boolean) =>
+    reviews.aiReviewSet<AiReviewSetting>({ owner, repo, input: { enabled } }),
+  aiReview: (owner: string, repo: string, number: number, signal?: AbortSignal) =>
+    reviews.aiReview<AiReview>({ owner, repo, number }, { signal }),
 };
 
 /* LosOS Chat, from lososd (backend/src/repos_rooms.rs): whether the box runs

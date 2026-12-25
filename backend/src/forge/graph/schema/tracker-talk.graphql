@@ -1,0 +1,76 @@
+# What is around a tracker issue: comments, relations, links, followers.
+
+extend type Mutation {
+  "Writes under an issue."
+  issueCommentCreate(key: String!, input: IssueCommentInput!): TrackerComment! @route(is: "POST /api/v1/tracker/issues/{key}/comments")
+  "Changes a comment."
+  issueCommentEdit(id: Int!, input: IssueCommentInput!): Boolean! @route(is: "PATCH /api/v1/tracker/comments/{id}")
+  "Deletes a comment."
+  issueCommentDelete(id: Int!): Boolean! @route(is: "DELETE /api/v1/tracker/comments/{id}")
+  "Relates an issue to another."
+  issueRelate(key: String!, input: IssueRelationInput!): Boolean! @route(is: "POST /api/v1/tracker/issues/{key}/relations")
+  "Takes a relation away."
+  issueUnrelate(id: Int!): Boolean! @route(is: "DELETE /api/v1/tracker/relations/{id}")
+  "Follows an issue."
+  issueFollow(key: String!): Boolean! @route(is: "PUT /api/v1/tracker/issues/{key}/subscription")
+  "Stops following an issue."
+  issueUnfollow(key: String!): Boolean! @route(is: "DELETE /api/v1/tracker/issues/{key}/subscription")
+}
+
+type TrackerComment {
+  id: Int!
+  author: String!
+  body: String!
+  created: String!
+  updated: String!
+}
+
+type IssueActivity {
+  id: Int!
+  actor: String!
+  kind: String!
+  detail: JSON
+  created: String!
+}
+
+type IssueRelation {
+  id: Int!
+  "`blocks`, `blocked_by`, `relates`, `duplicates` or `duplicated_by`."
+  kind: String!
+  issue: IssueSummary
+}
+
+type IssueSummary {
+  key: String!
+  title: String!
+  state: WorkflowState!
+  priority: Int!
+  assignee: String
+  url: String!
+}
+
+"A commit or a pull request that names the issue."
+type IssueLink {
+  id: Int!
+  "`commit` or `pull`."
+  kind: String!
+  owner: String!
+  repo: String!
+  target: String!
+  title: String!
+  actor: String!
+  "Whether it closes the issue."
+  closes: Boolean!
+  created: String!
+  url: String!
+}
+
+input IssueCommentInput {
+  body: String!
+}
+
+input IssueRelationInput {
+  kind: String!
+  "The other issue's key."
+  other: String!
+}

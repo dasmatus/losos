@@ -32,6 +32,8 @@ import {
   type InstalledApp,
   type Pin,
 } from "./api";
+import { trackerIssues } from "@/graph/repos/tracker-issues";
+import { trackerHome } from "@/graph/repos/tracker";
 import { CATALOGUE, CODE_BASE, FILES_BASE, type AppDefinition } from "./apps";
 import type { MessageKey } from "./i18n";
 import type { IconComponent } from "@/lib/icon";
@@ -249,17 +251,10 @@ async function namesFor(pins: readonly Pin[]): Promise<ReadonlyMap<string, strin
   const projects = pins.some((pin) => pin.kind === "project");
   if (issues.length === 0 && !projects) return NO_NAMES;
   const names = new Map<string, string>();
-  const ask = async (path: string): Promise<Record<string, unknown> | null> => {
-    try {
-      const res = await fetch(`${CODE_BASE}/api/v1${path}`, { credentials: "same-origin", headers: { Accept: "application/json" } });
-      return res.ok ? ((await res.json()) as Record<string, unknown>) : null;
-    } catch {
-      return null;
-    }
-  };
+  type Row = Record<string, unknown>;
   const [found, home] = await Promise.all([
-    issues.length > 0 ? ask(`/tracker/issues?key=${encodeURIComponent(issues.join(","))}`) : null,
-    projects ? ask("/tracker") : null,
+    issues.length > 0 ? trackerIssues<Row>({ key: issues.join(",") }, { sessionOnly: true }).catch(() => null) : null,
+    projects ? trackerHome<Row>({ sessionOnly: true }).catch(() => null) : null,
   ]);
   for (const row of Array.isArray(found?.["issues"]) ? (found["issues"] as unknown[]) : []) {
     const r = row as Record<string, unknown>;

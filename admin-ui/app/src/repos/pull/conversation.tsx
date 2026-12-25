@@ -94,7 +94,7 @@ function EventView({ event, pr, repo }: { event: Event; pr: Pull; repo: Repo }) 
     <div className="flex flex-col gap-2" data-event="review">
       <div className="flex flex-wrap items-center gap-2 px-1 text-[13px] text-ink">
         <KeylineIcon icon={v.icon} size={16} strokeWidth={1.5} color="currentColor" className={v.tone} aria-hidden="true" />
-        <Person login={review.user.login} {...(review.user.full_name !== undefined ? { name: review.user.full_name } : {})} bot={bot} />
+        <Person login={review.user.login} {...(review.user.full_name != null ? { name: review.user.full_name } : {})} bot={bot} />
         <Hint text={`${short(review.commit_id)} · ${whenFull(review.submitted_at)}`}>
           <span>{t(v.key)}</span>
         </Hint>

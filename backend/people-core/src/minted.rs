@@ -41,7 +41,7 @@ impl Minted {
     #[must_use]
     pub fn token(status: u16, body: &str) -> Minted {
         match status {
-            201 => Self::found(body, "/token", "LosOS Repos answered without a token."),
+            200..=299 => Self::found(body, "/token", "LosOS Repos answered without a token."),
             code => Minted::Unavailable(format!(
                 "LosOS Repos answered {code} instead of a token. It may still be starting."
             )),

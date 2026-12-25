@@ -16,7 +16,7 @@ use losos_ctl::people::{Person, OWNER};
 use losos_ctl::setup::NotReady;
 use losos_ctl::signin::WrongPassword;
 
-const CREATE: &str = "POST /api/v1/admin/users/notshared/tokens";
+const CREATE: &str = "adminTokenCreate notshared";
 
 fn cloud_box() -> FakeLosos {
     let mut f = FakeLosos::new();
@@ -86,7 +86,7 @@ fn the_git_token_is_made_for_the_owners_account() {
     assert_eq!(
         f.git_calls,
         vec![
-            "PUT /api/v1/admin/users/notshared".to_string(),
+            "adminAccountEnsure notshared".to_string(),
             CREATE.to_string()
         ],
         "the account is made sure of first"
@@ -95,7 +95,7 @@ fn the_git_token_is_made_for_the_owners_account() {
         login: "notshared".into(),
         name: "LosOS on laptop".into(),
     };
-    let body: serde_json::Value = serde_json::from_str(&op.body().unwrap()).unwrap();
+    let body = op.variables()["input"].clone();
     assert_eq!(body["scopes"], serde_json::json!(GIT_SCOPES));
     assert_eq!(body["replace"], true, "a second setup replaces the token");
 }
@@ -177,11 +177,11 @@ fn someone_elses_backups_get_their_own_accounts() {
     f.cloud_answers.push_back((200, b"{}".to_vec()));
     f.cloud_answers.extend(cloud_box().cloud_answers);
     f.git_routes.insert(
-        "PUT /api/v1/admin/users/ada".to_string(),
+        "adminAccountEnsure ada".to_string(),
         (200, r#"{"login":"ada"}"#.to_string()),
     );
     f.git_routes.insert(
-        "POST /api/v1/admin/users/ada/tokens".to_string(),
+        "adminTokenCreate ada".to_string(),
         (
             201,
             r#"{"id":4,"name":"LosOS on laptop","token":"ada-token"}"#.to_string(),

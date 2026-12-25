@@ -1,12 +1,12 @@
-//! The reviewer's routes under `/repos/api/v1/`: the repository setting, and
-//! how far the review of a pull request is.
+//! The reviewer's routes, behind three fields of LosOS Repos's GraphQL API
+//! (`schema/reviews.graphql`). No listener answers the routes.
 //!
-//!   GET /repos/{owner}/{repo}/ai-review                 the setting
-//!   PUT /repos/{owner}/{repo}/ai-review {enabled}       change it (admins)
-//!   GET /repos/{owner}/{repo}/pulls/{number}/ai-review  the latest review
+//!   aiReviewSetting  whether a repository's pull requests are reviewed
+//!   aiReviewSet      change that (its administrators)
+//!   aiReview         how far the latest review of a pull request is
 //!
 //! The reviews themselves are ordinary reviews by `losos-reviewer`, read
-//! and answered through the pull request routes like anyone's.
+//! and answered through the pull request fields like anyone's.
 
 use super::super::api::{find_repo, need_person, need_scope, seen_by_nobody, Answer};
 use super::super::db::{Permission, Repo};

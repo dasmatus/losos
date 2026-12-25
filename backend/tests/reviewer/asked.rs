@@ -2,7 +2,6 @@
 //! the setting, the pull request and the first review.
 
 use super::*;
-use serde_json::Value;
 
 /// The box with its stand-in model, the scratch folder and the two people.
 pub(crate) struct Bot {
@@ -32,46 +31,36 @@ impl Bot {
             jana_token,
             jana,
         };
-        let (status, body) = http(
+        let (status, body) = ask(
             bot.s.port,
-            "POST",
-            "/api/v1/user/repos",
+            "repoCreate",
             Some(&bot.owner),
-            Some(r#"{"name":"app","private":true,"auto_init":true}"#),
+            json!({ "input": { "name": "app", "private": true, "auto_init": true } }),
         );
-        assert_eq!(status, 201, "{body}");
-        let off = json(&body)["ai_review"].clone();
+        assert_eq!(status, 200, "{body}");
+        let off = body["ai_review"].clone();
         assert_eq!(off, false, "off until someone turns it on");
-        let write = Some(r#"{"permission":"write"}"#);
-        let (status, _) = bot.api("PUT", "/collaborators/jana", &bot.owner, write);
-        assert!(status == 204 || status == 200, "{status}");
+        let (status, _) = bot.api(
+            "collaboratorSet",
+            &bot.owner,
+            json!({ "login": "jana", "input": { "permission": "write" } }),
+        );
+        assert!(status == 200, "{status}");
         bot
     }
 
-    /// A call to the repository's API, its answer as JSON.
-    pub(crate) fn api(
-        &self,
-        method: &str,
-        path: &str,
-        auth: &str,
-        body: Option<&str>,
-    ) -> (u16, Value) {
-        let (status, text) = http(
-            self.s.port,
-            method,
-            &format!("/api/v1/repos/notshared/app{path}"),
-            Some(auth),
-            body,
-        );
-        (status, json(&text))
+    /// A field of the owner's repository `app`.
+    pub(crate) fn api(&self, field: &str, auth: &str, mut given: Value) -> (u16, Value) {
+        given["owner"] = json!("notshared");
+        given["repo"] = json!("app");
+        ask(self.s.port, field, Some(auth), given)
     }
 
     /// The reviewer's reviews of pull request `number`, once there are `reviews`.
     pub(crate) fn wait_done(&self, number: i64, reviews: usize) -> Vec<Value> {
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
-            let path = format!("/pulls/{number}/reviews");
-            let (_, doc) = self.api("GET", &path, &self.jana, None);
+            let (_, doc) = self.api("reviews", &self.jana, json!({ "number": number }));
             let by_bot = doc.as_array().map_or_default(|all| {
                 all.iter()
                     .filter(|review| review["user"]["login"] == "losos-reviewer")
@@ -88,15 +77,22 @@ impl Bot {
 
     /// Only the repository's administrators turn it on.
     fn turn_on(&self) {
-        let on = Some(r#"{"enabled":true}"#);
-        let (status, _) = self.api("PUT", "/ai-review", &self.jana, on);
+        let (status, _) = self.api(
+            "aiReviewSet",
+            &self.jana,
+            json!({ "input": { "enabled": true } }),
+        );
         assert_eq!(status, 403);
-        let (status, setting) = self.api("PUT", "/ai-review", &self.owner, on);
+        let (status, setting) = self.api(
+            "aiReviewSet",
+            &self.owner,
+            json!({ "input": { "enabled": true } }),
+        );
         assert_eq!(status, 200, "{setting}");
         assert_eq!(setting["enabled"], true);
         assert_eq!(setting["available"], true);
         assert_eq!(setting["model"], "qwen2.5-coder:1.5b");
-        let (_, setting) = self.api("GET", "/ai-review", &self.jana, None);
+        let (_, setting) = self.api("aiReviewSetting", &self.jana, json!({}));
         assert_eq!(setting["canChange"], false);
     }
 
@@ -116,12 +112,13 @@ impl Bot {
         git(&work, &["commit", "-qm", "Back up the data folder"]);
         git(&work, &["push", "-q", "-u", "origin", "backup"]);
         let (status, pr) = self.api(
-            "POST",
-            "/pulls",
+            "pullCreate",
             &self.jana,
-            Some(r#"{"title":"Back up the data folder","head":"backup","base":"main"}"#),
+            json!({
+                "input": { "title": "Back up the data folder", "head": "backup", "base": "main" },
+            }),
         );
-        assert_eq!(status, 201, "{pr}");
+        assert_eq!(status, 200, "{pr}");
         let head = pr["head"]["sha"].as_str().unwrap().to_string();
         (pr["number"].as_i64().unwrap(), head, work)
     }

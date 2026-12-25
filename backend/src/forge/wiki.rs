@@ -9,7 +9,7 @@
 //! `_Sidebar.md` and `_Footer.md` frame every page, as on GitHub.
 //!
 //! A wiki is a space of LosOS Wiki: edited in the admin UI's `/wikis`, read
-//! as a site of its own at `/wiki/<owner>/<name>/`. `GET /api/v1/wikis` lists
+//! as a site of its own at `/wiki/<owner>/<name>/`. The field `wikis` lists
 //! every wiki the caller may read, for the directory there; with `q`, the
 //! pages whose title or text holds it.
 
@@ -50,10 +50,6 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
         .route(
             "/repos/{owner}/{repo}/wiki/pages/{page:.*}",
             web::delete().to(remove),
-        )
-        .route(
-            "/repos/{owner}/{repo}/wiki/raw/{file:.*}",
-            web::get().to(raw),
         )
 }
 
@@ -344,7 +340,7 @@ fn picture_type(path: &str) -> Option<&'static str> {
     })
 }
 
-async fn raw(
+pub(super) async fn raw(
     req: HttpRequest,
     path: web::Path<(String, String, String)>,
     state: web::Data<State>,

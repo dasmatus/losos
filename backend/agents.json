@@ -231,7 +231,7 @@
     "storage_disks": { "route": "GET /api/storage/disks", "kind": "read", "does": "The disks in the box and what each holds." },
     "storage_disk_add": { "route": "POST /api/storage/disks", "kind": "destructive", "does": "Format a disk and add it to the box's storage." },
     "store_install": { "route": "POST /api/store/install", "kind": "destructive", "does": "Install a service, MCP server or skill from the store." },
-    "store_installed": { "route": "GET /api/store/installed", "kind": "read", "does": "What was installed from the store, without settings that may hold secrets." },
+    "store_installed": { "route": "GET /api/store/installed", "kind": "read", "does": "What was installed from the store, with the settings each was given, which may hold secrets." },
     "store_uninstall": { "route": "DELETE /api/store/installed/{id}", "kind": "destructive", "does": "Remove something installed from the store." },
     "store_mcps": { "route": "GET /api/store/mcps", "kind": "read", "does": "MCP servers the store offers." },
     "store_services": { "route": "GET /api/store/services", "kind": "read", "does": "Docker services the store offers." },

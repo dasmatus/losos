@@ -26,7 +26,7 @@ import { GitRepoNav } from "./nav";
  * of repositories, and per repository its code, pull requests with their
  * review, history, branches and the worktrees that push to it, and the
  * issues of every repository and project at /git/issues (tracker/). Its data is
- * LosOS Repos's own API at /git/api/v1/, which nginx names the person to
+ * LosOS Repos's own API at /repos/api/graphql, which nginx names the person to
  * when they are signed in to LosOS Login (modules/containers.nix). Someone
  * who is not is a visitor: they read the public repositories and get a
  * Sign in button. With `losos.repos.site.requireSignIn` nginx sends them to

@@ -48,7 +48,7 @@ futures-core = { version = "0.3", default-features = false }
 losos-access = { path = "access" }
 losos-state-core = { path = "state-core" }
 losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box asks it
-# The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
+# GraphQL over a service's own routes (src/graph.rs, src/forge/graph/).
 losos-graph = { path = "graph" }
 losos-jobs = { path = "jobs" }
 losos-forge-core = { path = "forge-core" }

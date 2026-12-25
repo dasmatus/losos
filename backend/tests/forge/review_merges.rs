@@ -20,22 +20,19 @@ impl Review {
             ok(&git(main, &["push", "-q", "origin", branch]));
         }
         let (_, left) = self.api(
-            "POST",
-            "/pulls",
+            "pullCreate",
             &self.jana,
-            Some(r#"{"title":"A month","head":"left","base":"main"}"#),
+            json!({ "input": { "title": "A month", "head": "left", "base": "main" } }),
         );
         let (_, right) = self.api(
-            "POST",
-            "/pulls",
+            "pullCreate",
             &self.jana,
-            Some(r#"{"title":"A year","head":"right","base":"main"}"#),
+            json!({ "input": { "title": "A year", "head": "right", "base": "main" } }),
         );
         let (status, _) = self.api(
-            "POST",
-            &format!("/pulls/{}/merge", left["number"]),
+            "pullMerge",
             &self.owner,
-            Some(r#"{"style":"squash"}"#),
+            json!({ "number": left["number"], "input": { "style": "squash" } }),
         );
         assert_eq!(status, 200);
         let squashed = ok(&git(bare, &["log", "-1", "--format=%P%n%s", "main"]));
@@ -44,15 +41,21 @@ impl Review {
             1
         );
         assert!(squashed.contains("A month (#"));
-        let right = format!("/pulls/{}", right["number"]);
-        let (_, doc) = self.api("GET", &right, &self.owner, None);
+        let number = &right["number"];
+        let (_, doc) = self.api("pull", &self.owner, json!({ "number": number }));
         assert_eq!(doc["mergeable"], false);
         assert_eq!(doc["conflicts"][0], "README.md");
-        let merge = format!("{right}/merge");
-        let (status, _) = self.api("POST", &merge, &self.owner, Some("{}"));
+        let (status, _) = self.api(
+            "pullMerge",
+            &self.owner,
+            json!({ "number": number, "input": {} }),
+        );
         assert_eq!(status, 409);
-        let fast_forward = Some(r#"{"style":"fast-forward"}"#);
-        let (status, _) = self.api("POST", &merge, &self.owner, fast_forward);
+        let (status, _) = self.api(
+            "pullMerge",
+            &self.owner,
+            json!({ "number": number, "input": { "style": "fast-forward" } }),
+        );
         assert_eq!(status, 422);
     }
 
@@ -64,23 +67,21 @@ impl Review {
         ok(&git(main, &["commit", "-qm", "Notes"]));
         ok(&git(main, &["push", "-q", "origin", "small"]));
         let (_, small) = self.api(
-            "POST",
-            "/pulls",
+            "pullCreate",
             &self.jana,
-            Some(r#"{"title":"Notes","head":"small","base":"main"}"#),
+            json!({ "input": { "title": "Notes", "head": "small", "base": "main" } }),
         );
         ok(&git(main, &["fetch", "-q", "origin"]));
         ok(&git(main, &["checkout", "-q", "-B", "main", "origin/main"]));
         ok(&git(main, &["merge", "-q", "--no-edit", "small"]));
         ok(&git(main, &["push", "-q", "origin", "main"]));
-        let pull = format!("/pulls/{}", small["number"]);
-        let (_, doc) = self.api("GET", &pull, &self.owner, None);
+        let (_, doc) = self.api("pull", &self.owner, json!({ "number": small["number"] }));
         assert_eq!(doc["merged"], true);
     }
 
     /// The code as the pages read it.
     pub(crate) fn pages(&self) {
-        let (status, tree) = self.api("GET", "/contents", &self.owner, None);
+        let (status, tree) = self.api("rootFolder", &self.owner, json!({}));
         assert_eq!(status, 200);
         let names: Vec<&str> = tree["entries"]
             .as_array()
@@ -89,14 +90,14 @@ impl Review {
             .map(|entry| entry["name"].as_str().unwrap())
             .collect();
         assert_eq!(names, ["NOTES.md", "README.md"]);
-        let (_, readme) = self.api("GET", "/readme", &self.owner, None);
+        let (_, readme) = self.api("readme", &self.owner, json!({}));
         assert!(readme["text"].as_str().unwrap().contains("Keep a month."));
-        let (status, _) = self.api("GET", "/contents/missing.txt", &self.owner, None);
+        let (status, _) = self.api("contents", &self.owner, json!({ "path": "missing.txt" }));
         assert_eq!(status, 404);
-        let (_, branches) = self.api("GET", "/branches", &self.owner, None);
+        let (_, branches) = self.api("branches", &self.owner, json!({}));
         assert_eq!(branches[0]["name"], "main");
         assert_eq!(branches[0]["default"], true);
-        let (_, log) = self.api("GET", "/commits?limit=2", &self.owner, None);
+        let (_, log) = self.api("commits", &self.owner, json!({ "limit": 2 }));
         assert_eq!(log.as_array().unwrap().len(), 2);
     }
 }

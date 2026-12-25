@@ -1,0 +1,121 @@
+# Reviews of pull requests: verdicts, line comments, reviewers and the AI.
+
+extend type Query {
+  "The reviews of a pull request, oldest first."
+  reviews(owner: String!, repo: String!, number: Int!): [Review!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/{number}/reviews")
+  "The comments on its lines."
+  lineComments(owner: String!, repo: String!, number: Int!): [LineComment!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/{number}/comments")
+  "Whether LosOS Reviewer reads the repository's pull requests."
+  aiReviewSetting(owner: String!, repo: String!): AiReviewSetting! @route(is: "GET /api/v1/repos/{owner}/{repo}/ai-review")
+  "How far LosOS Reviewer is with a pull request."
+  aiReview(owner: String!, repo: String!, number: Int!): AiReview! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/{number}/ai-review")
+}
+
+extend type Mutation {
+  "Gives a review, with its line comments."
+  reviewCreate(owner: String!, repo: String!, number: Int!, input: NewReviewInput!): Review! @route(is: "POST /api/v1/repos/{owner}/{repo}/pulls/{number}/reviews")
+  "Answers a line comment."
+  lineCommentReply(owner: String!, repo: String!, number: Int!, input: ReplyInput!): LineComment! @route(is: "POST /api/v1/repos/{owner}/{repo}/pulls/{number}/comments")
+  "Marks a line comment's thread as resolved, or not."
+  lineCommentResolve(owner: String!, repo: String!, id: Int!, input: ResolveInput!): LineComment! @route(is: "PATCH /api/v1/repos/{owner}/{repo}/pulls/comments/{id}")
+  "Asks people for a review."
+  reviewersRequest(owner: String!, repo: String!, number: Int!, input: ReviewersInput!): Pull! @route(is: "POST /api/v1/repos/{owner}/{repo}/pulls/{number}/requested_reviewers")
+  "Takes back what was asked of a reviewer."
+  reviewerDrop(owner: String!, repo: String!, number: Int!, login: String!): Pull! @route(is: "DELETE /api/v1/repos/{owner}/{repo}/pulls/{number}/requested_reviewers/{login}")
+  "Turns LosOS Reviewer on or off for the repository."
+  aiReviewSet(owner: String!, repo: String!, input: AiReviewInput!): AiReviewSetting! @route(is: "PUT /api/v1/repos/{owner}/{repo}/ai-review")
+}
+
+type Review {
+  id: Int!
+  user: Login!
+  "`approved`, `changes_requested` or `commented`."
+  state: String!
+  body: String!
+  commit_id: String!
+  submitted_at: String!
+}
+
+type LineComment {
+  id: Int!
+  review_id: Int
+  in_reply_to: Int
+  user: Login!
+  path: String!
+  line: Int!
+  "`old` or `new`."
+  side: String!
+  commit_id: String!
+  body: String!
+  resolved: Boolean!
+  resolved_by: Login
+  created_at: String!
+}
+
+type Reviewer {
+  login: String!
+  is_bot: Boolean!
+  "A review's state, or `requested` until it is answered."
+  state: String!
+  commit_id: String
+  previous: String
+  requested: Boolean!
+}
+
+type AiReviewSetting {
+  enabled: Boolean!
+  available: Boolean!
+  model: String
+  reviewer: Login!
+  canChange: Boolean!
+}
+
+type AiReview {
+  enabled: Boolean!
+  available: Boolean!
+  "`unavailable`, `off`, `idle`, `queued`, `reviewing`, `done` or `failed`."
+  state: String!
+  reason: String
+  head: String
+  filesDone: Int!
+  filesTotal: Int!
+  comments: Int!
+  "The reviews the box does first."
+  ahead: Int!
+  reviewId: Int
+  error: String
+  started: String
+  finished: String
+}
+
+input NewReviewInput {
+  "`APPROVE`, `REQUEST_CHANGES` or `COMMENT`."
+  event: String!
+  body: String
+  commit_id: String
+  comments: [NewLineInput!]
+}
+
+input NewLineInput {
+  path: String!
+  line: Int!
+  side: String
+  body: String!
+}
+
+input ReplyInput {
+  in_reply_to: Int!
+  body: String!
+}
+
+input ResolveInput {
+  resolved: Boolean!
+}
+
+input ReviewersInput {
+  reviewers: [String!]!
+}
+
+input AiReviewInput {
+  enabled: Boolean!
+}

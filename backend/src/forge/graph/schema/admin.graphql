@@ -1,0 +1,32 @@
+# What the box's administrator does for its people, lososd above all.
+
+extend type Query {
+  "Every account of the box."
+  adminAccounts: [Account!]! @route(is: "GET /api/v1/admin/users")
+}
+
+extend type Mutation {
+  "Makes sure an account exists, and gives it these details."
+  adminAccountEnsure(login: String!, input: AccountInput!): Account! @route(is: "PUT /api/v1/admin/users/{login}")
+  "Makes sure an account has a repository of this name."
+  adminRepoEnsure(login: String!, repo: String!, input: EnsuredRepoInput!): Repo! @route(is: "PUT /api/v1/admin/users/{login}/repos/{repo}")
+  "Makes a token for an account."
+  adminTokenCreate(login: String!, input: TokenInput!): NewToken! @route(is: "POST /api/v1/admin/users/{login}/tokens")
+  "Deletes an account's token, by its name or its id."
+  adminTokenDelete(login: String!, name: String!): Boolean! @route(is: "DELETE /api/v1/admin/users/{login}/tokens/{name}")
+}
+
+input AccountInput {
+  full_name: String
+  email: String
+  "Whether the account administers LosOS Repos; left out, it stays as it is."
+  admin: Boolean
+}
+
+input EnsuredRepoInput {
+  description: String
+  private: Boolean
+  "`private`, `internal` or `public`."
+  visibility: String
+  default_branch: String
+}

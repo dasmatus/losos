@@ -21,7 +21,7 @@ fn both_up() -> FakeLosos {
         br#"{"ocs":{"meta":{"status":"ok"},"data":{"apppassword":"AbCd-EfGh-1234"}}}"#.to_vec(),
     ));
     appliance.git_routes.insert(
-        "POST /api/v1/admin/users/notshared/tokens".to_string(),
+        "adminTokenCreate notshared".to_string(),
         (
             201,
             r#"{"id":3,"name":"LosOS on laptop","token":"9f8e7d6c5b4a"}"#.to_string(),

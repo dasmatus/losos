@@ -1,5 +1,5 @@
-//! The JSON API under `/repos/api/v1/`, for the pages, the terminal client and
-//! lososd.
+//! The routes behind LosOS Repos's GraphQL API (`super::graph`), for the pages,
+//! the terminal client and lososd. No listener answers them itself.
 //!
 //! The shapes follow GitHub's where LosOS used them (`login`, `full_name`,
 //! `default_branch`, `private`), so a person who scripted another host
@@ -29,7 +29,6 @@ pub const VERSION: &str = crate::version::VERSION;
 
 pub fn routes(cfg: &mut web::ServiceConfig) {
     let scope = web::scope("/api/v1")
-        .route("/version", web::get().to(version))
         .route("/user", web::get().to(me))
         .route("/user/repos", web::get().to(my_repos))
         .route("/user/repos", web::post().to(create_my_repo))
@@ -73,7 +72,6 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
             "/repos/{owner}/{repo}/statuses/{sha}",
             web::post().to(create_status),
         )
-        .route("/attachments/{uuid}", web::get().to(get_attachment))
         .route("/admin/users", web::get().to(admin_users))
         .route("/admin/users/{login}", web::put().to(admin_ensure_user))
         .route(
@@ -95,7 +93,6 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
     let scope = super::wiki::routes(scope);
     let scope = super::reviewer::api::routes(scope);
     let scope = super::tracker::api::routes(scope);
-    let scope = super::matrix::routes(scope);
     cfg.service(super::worktrees::routes(scope));
 }
 
@@ -313,7 +310,7 @@ pub(super) fn visible(
 
 // ── Handlers ────────────────────────────────────────────────────────────────
 
-async fn version() -> HttpResponse {
+pub(super) async fn version() -> HttpResponse {
     HttpResponse::Ok().json(json!({ "version": VERSION, "server": "LosOS Repos" }))
 }
 
@@ -1076,7 +1073,7 @@ async fn repo_labels(
 }
 
 /// A file attached to an issue, to whoever may read the issue.
-async fn get_attachment(
+pub(super) async fn get_attachment(
     req: HttpRequest,
     path: web::Path<String>,
     state: web::Data<State>,

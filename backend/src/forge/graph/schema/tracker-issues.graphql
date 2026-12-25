@@ -1,0 +1,145 @@
+# The tracker's issues.
+
+extend type Query {
+  "The issues that fit. Every filter but `parent`, `due`, `q`, `sort` and `limit` is a list with commas between."
+  trackerIssues(project: String, category: String, state: String, assignee: String, creator: String, priority: String, label: String, cycle: String, parent: String, due: String, q: String, sort: String, key: String, limit: Int): TrackerIssues! @route(is: "GET /api/v1/tracker/issues")
+  "One issue and all that is around it."
+  trackerIssue(key: String!): TrackerIssueDetail! @route(is: "GET /api/v1/tracker/issues/{key}")
+}
+
+extend type Mutation {
+  "Writes an issue."
+  issueCreate(input: IssueInput!): TrackerIssueDetail! @route(is: "POST /api/v1/tracker/issues")
+  "Changes an issue: what is left out stays, null empties."
+  issueEdit(key: String!, input: IssueInput!): TrackerIssueDetail! @route(is: "PATCH /api/v1/tracker/issues/{key}")
+  "Makes one change to many issues."
+  issuesEdit(input: IssuesInput!): IssuesChanged! @route(is: "POST /api/v1/tracker/issues/bulk")
+  "Deletes an issue."
+  issueDelete(key: String!): Boolean! @route(is: "DELETE /api/v1/tracker/issues/{key}")
+  "Asks the box's code model about an issue: `breakdown` or `summary`."
+  issueAi(key: String!, input: IssueAiInput!): IssueAi! @route(is: "POST /api/v1/tracker/issues/{key}/ai")
+}
+
+type TrackerIssues {
+  issues: [TrackerIssue!]!
+}
+
+type TrackerIssue {
+  id: Int!
+  projectId: Int!
+  "`LOS-12`."
+  key: String!
+  number: Int!
+  title: String!
+  body: String!
+  state: WorkflowState!
+  "0 none, 1 urgent, 2 high, 3 medium, 4 low."
+  priority: Int!
+  estimate: Int
+  assignee: String
+  creator: String!
+  cycleId: Int
+  parentId: Int
+  parentKey: String
+  due: String
+  sort: Float!
+  repo: RepoNumber
+  labels: [TrackerLabel!]!
+  comments: Int!
+  children: Int!
+  childrenClosed: Int!
+  created: String!
+  updated: String!
+  startedAt: String
+  completedAt: String
+  canceledAt: String
+  url: String!
+}
+
+"The number an issue has in a repository."
+type RepoNumber {
+  owner: String!
+  name: String!
+  number: Int!
+}
+
+type TrackerIssueDetail {
+  id: Int!
+  projectId: Int!
+  key: String!
+  number: Int!
+  title: String!
+  body: String!
+  state: WorkflowState!
+  priority: Int!
+  estimate: Int
+  assignee: String
+  creator: String!
+  cycleId: Int
+  parentId: Int
+  parentKey: String
+  due: String
+  sort: Float!
+  repo: RepoNumber
+  labels: [TrackerLabel!]!
+  comments: [TrackerComment!]!
+  children: [TrackerIssue!]!
+  childrenClosed: Int!
+  created: String!
+  updated: String!
+  startedAt: String
+  completedAt: String
+  canceledAt: String
+  url: String!
+  project: Project!
+  parent: IssueSummary
+  activity: [IssueActivity!]!
+  relations: [IssueRelation!]!
+  links: [IssueLink!]!
+  subscribers: [String!]!
+  "Whether the caller follows it."
+  subscribed: Boolean!
+  permission: String!
+}
+
+type IssuesChanged {
+  changed: [String!]!
+}
+
+type IssueAi {
+  text: String!
+  items: [String!]!
+}
+
+input IssueInput {
+  "A project's key."
+  project: String
+  title: String
+  body: String
+  "A state's id, or a `category` for the project's first state of it."
+  state: Int
+  category: String
+  priority: Int
+  estimate: Int
+  assignee: String
+  cycle: Int
+  "The parent's key."
+  parent: String
+  due: String
+  sort: Float
+  "The whole set of labels; `addLabels` and `removeLabels` change it."
+  labels: [String!]
+  addLabels: [String!]
+  removeLabels: [String!]
+  "`owner/name` of a repository of the project."
+  repo: String
+}
+
+input IssuesInput {
+  keys: [String!]!
+  change: IssueInput!
+}
+
+input IssueAiInput {
+  task: String!
+}

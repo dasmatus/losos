@@ -38,6 +38,7 @@ pub mod db;
 pub mod events;
 pub mod fail;
 pub mod gitcmd;
+mod graph;
 pub mod internal;
 pub mod matrix;
 #[cfg(test)]

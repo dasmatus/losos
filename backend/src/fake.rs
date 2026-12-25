@@ -151,10 +151,10 @@ pub struct FakeLosos {
     pub pushed: Vec<String>,
     /// Every fast-forward made, by target sha.
     pub fast_forwarded: Vec<String>,
-    /// LosOS Repos's answers by `METHOD path`; a route with no entry models a
+    /// LosOS Repos's answers by `field about`; one with no entry models a
     /// LosOS Repos that is not up.
     pub git_routes: std::collections::BTreeMap<String, (u16, String)>,
-    /// Every request made, as `METHOD path`.
+    /// Every request made, as `field about`.
     pub git_calls: Vec<String>,
     pub sync_report: Option<crate::config_repo::SyncReport>,
     /// Where the box follows the published tree from; `None` is off.
@@ -760,8 +760,7 @@ impl Losos for FakeLosos {
     }
 
     fn git_request(&mut self, op: &crate::config_repo::GitOp) -> anyhow::Result<(u16, String)> {
-        let (method, path) = op.route();
-        let key = format!("{method} {path}");
+        let key = op.key();
         self.git_calls.push(key.clone());
         match self.git_routes.get(&key) {
             Some((status, body)) => Ok((*status, body.clone())),

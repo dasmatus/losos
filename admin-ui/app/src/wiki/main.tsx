@@ -1,8 +1,8 @@
 /* A space of LosOS Wiki as its own site: wiki/index.html loads this, and
  * nginx serves it at /wiki/ (modules/containers.nix). Its data is LosOS
- * Git's API at /git/api/v1/ (backend/src/forge/wiki.rs). The stylesheets in
- * the same order as src/main.tsx; see src/lab/main.tsx for why the order
- * matters to the shared chunk. */
+ * Repos's API at /repos/api/graphql. The stylesheets in the same order as
+ * src/main.tsx; see src/lab/main.tsx for why the order matters to the
+ * shared chunk. */
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
