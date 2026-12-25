@@ -4,10 +4,11 @@ use async_graphql::{Error, ErrorExtensions, Value as GraphValue};
 use serde_json::Value;
 
 /// A route's answer: its HTTP status and its JSON body.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Answer {
-    pub status: u16,
-    pub body: Value,
+    status: u16,
+    body: Value,
 }
 
 impl Answer {

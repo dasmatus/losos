@@ -60,10 +60,10 @@ impl GraphRoute {
         body: web::Payload,
     ) -> HttpResponse {
         if let Some(refused) = GraphRoute::nobody(&api, &req) {
-            Body(body).discard().await;
+            Body::new(body).discard().await;
             return refused;
         }
-        let body = match Body(body).read(Room::most()).await {
+        let body = match Body::new(body).read(Room::most()).await {
             Ok(body) => body,
             Err(unread) => return err(unread.status(), unread.sentence()),
         };
@@ -114,13 +114,13 @@ impl GraphRoute {
 
     /// The way to the fields' routes, as the same caller.
     fn loopback(api: &Api, req: &HttpRequest) -> Loopback {
-        Loopback {
-            port: api.port,
-            remote: remote_addr(req),
-            passed: GraphRoute::passed(req),
-            terminal: req.headers().contains_key("x-losos-terminal"),
-            reads: req.method() == Method::GET,
-        }
+        Loopback::build()
+            .port(api.port)
+            .remote(remote_addr(req))
+            .passed(GraphRoute::passed(req))
+            .terminal(req.headers().contains_key("x-losos-terminal"))
+            .reads(req.method() == Method::GET)
+            .done()
     }
 
     /// The headers a field's route reads: who calls, what they confirmed and

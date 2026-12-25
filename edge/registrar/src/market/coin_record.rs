@@ -14,7 +14,7 @@ impl Market {
         payment: CoinPayment,
         descriptor: &str,
     ) -> Result<CoinView, MarketError> {
-        let coin = payment.quote.coin;
+        let coin = payment.quote.coin();
         let index = payment.index;
         let address = payment.address.clone();
         let mut state = self.state.lock().await;

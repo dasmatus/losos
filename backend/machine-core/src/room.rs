@@ -1,10 +1,11 @@
 //! The room a new machine takes on its box before it fetches anything.
 
 /// How many bytes a machine writes, and how many the box keeps beside them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(whole), new)]
 pub struct Room {
-    pub whole: u64,
-    pub spare: u64,
+    whole: u64,
+    spare: u64,
 }
 
 impl Room {

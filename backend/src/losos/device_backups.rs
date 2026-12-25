@@ -20,7 +20,7 @@ enum Repos {
 
 /// One mint: who it is for, under which account, and the credentials' name.
 pub struct Backups<'a, L: Losos> {
-    pub(super) appliance: &'a mut L,
+    appliance: &'a mut L,
     person: &'a crate::people::Person,
     owner: bool,
     account: String,
@@ -40,13 +40,13 @@ impl<'a, L: Losos> Backups<'a, L> {
     ) -> anyhow::Result<Value> {
         let device = validate_device(device).map_err(|error| anyhow::anyhow!(error))?;
         let owner = person
-            .groups
+            .groups()
             .iter()
             .any(|group| group == crate::people::OWNER);
         let account = if owner {
             crate::app_names::OWNER_ACCOUNT.to_string()
         } else {
-            person.name.clone()
+            person.name().clone()
         };
         let name = credential_name(&device);
         let mut backups = Backups {
@@ -66,7 +66,7 @@ impl<'a, L: Losos> Backups<'a, L> {
         let out = backups.answer(cloud, git, &git_account)?;
         tracing::info!(
             device = device.as_str(),
-            person = person.name.as_str(),
+            person = person.name().as_str(),
             "backup credentials made"
         );
         Ok(out)
@@ -80,7 +80,7 @@ impl<'a, L: Losos> Backups<'a, L> {
         if !self.owner {
             let arrive = CloudRequest::Arrive {
                 user: &self.account,
-                display_name: &self.person.display_name,
+                display_name: self.person.display_name(),
             };
             if let Err(error) = self.appliance.cloud_request(&arrive) {
                 tracing::info!(?error, "LosOS Cloud could not be reached for a new account");
@@ -113,7 +113,7 @@ impl<'a, L: Losos> Backups<'a, L> {
             return (None, git_account);
         };
         if self.owner {
-            git_account.clone_from(&repo.owner);
+            git_account.clone_from(repo.owner());
         }
         let unavailable = || {
             Minted::Unavailable(
@@ -144,14 +144,14 @@ impl<'a, L: Losos> Backups<'a, L> {
         if self.owner {
             return ensure_owner(self.appliance, repo);
         }
-        let profile = crate::app_names::Profile {
-            account: self.account.clone(),
-            name: match self.person.display_name.trim() {
-                "" => self.person.name.clone(),
+        let profile = crate::app_names::Profile::build()
+            .account(self.account.clone())
+            .name(match self.person.display_name().trim() {
+                "" => self.person.name().clone(),
                 shown => shown.to_string(),
-            },
-            email: String::new(),
-        };
+            })
+            .email(String::new())
+            .done();
         crate::app_names::git(self.appliance, &profile).map(|_| ())
     }
 
@@ -186,7 +186,7 @@ impl<'a, L: Losos> Backups<'a, L> {
             Repos::Asked(other) => why.push(refusal_sentence(other)),
         }
         if out["cloud"].is_null() && out["repos"].is_null() && !repos_off_alone {
-            return Err(crate::setup::NotReady(why.join(" ")).into());
+            return Err(crate::setup::NotReady::new(why.join(" ")).into());
         }
         if !why.is_empty() {
             out["problems"] = json!(why);

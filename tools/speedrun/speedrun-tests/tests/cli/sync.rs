@@ -17,13 +17,13 @@ fn a_one_line_edit_syncs_as_a_handful_of_objects() {
         ),
         |_cx, (seed, at)| {
             let dir = TempDir::new("sync");
-            let a = dir.0.join("a");
+            let a = dir.value().join("a");
             fs::create_dir_all(&a).unwrap();
             ok(&a, &["init"]);
             let big = noise(256 * 1024, seed);
             fs::write(a.join("big.bin"), &big).unwrap();
             ok(&a, &["status"]);
-            let bare = dir.0.join("bare");
+            let bare = dir.value().join("bare");
             let first = count_objects(&ok(&a, &["sync", "push", s(&bare)]));
             // 256 KiB of noise is dozens of chunks; how many depends on the bytes.
             prop_assert!(first > 24, "the first push carries the file: {first}");
@@ -37,7 +37,7 @@ fn a_one_line_edit_syncs_as_a_handful_of_objects() {
             prop_assert!(second <= 12, "one-line edit synced {second} objects");
 
             // A clone edits and pushes; the original pulls it.
-            let b = dir.0.join("b");
+            let b = dir.value().join("b");
             ok(&a, &["clone", s(&bare), s(&b)]);
             prop_assert_eq!(fs::read(b.join("big.bin")).unwrap(), edited.clone());
             let mut tail = edited.clone();
@@ -92,14 +92,14 @@ fn a_fast_forward_pull_leaves_the_pushed_worktree() {
     ));
     property(gens::vec(step, 1..=6), |_cx, steps| {
         let dir = TempDir::new("ffpull");
-        let a = dir.0.join("a");
+        let a = dir.value().join("a");
         fs::create_dir_all(&a).unwrap();
         ok(&a, &["init"]);
         put_file(&a, "keep", "kept\n");
         ok(&a, &["status"]);
-        let bare = dir.0.join("bare");
+        let bare = dir.value().join("bare");
         ok(&a, &["sync", "push", s(&bare)]);
-        let b = dir.0.join("b");
+        let b = dir.value().join("b");
         ok(&a, &["clone", s(&bare), s(&b)]);
         for (i, (shape, what)) in steps.iter().enumerate() {
             let rel = Shapes::all()[*shape];

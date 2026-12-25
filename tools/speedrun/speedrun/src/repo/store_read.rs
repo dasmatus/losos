@@ -47,8 +47,8 @@ impl FsStore {
         // Seeded destination: trust the set. Unseeded: stat (never
         // force a scan here; copy workers share a seeded base via
         // with_shared_present instead).
-        let known_present = match &dst.present {
-            Some(p) if p.buckets[id.0[0] as usize] => p.contains(id),
+        let known_present = match dst.present() {
+            Some(p) if p.buckets()[id.bytes()[0] as usize] => p.contains(id),
             _ => dst.path_for(id).exists(),
         };
         if known_present {

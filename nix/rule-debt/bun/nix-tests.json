@@ -68,17 +68,11 @@
   "nix/tests/mesh-storage.nix": {
     "em-dash": 1
   },
-  "nix/tests/office-embeds-shots.ts": {
-    "open-field": 2
-  },
   "nix/tests/resize.nix": {
     "em-dash": 8
   },
   "nix/tests/secure-boot.nix": {
     "em-dash": 2
-  },
-  "nix/tests/setup-desktop-camera.ts": {
-    "open-field": 1
   },
   "nix/tests/setup.nix": {
     "em-dash": 13

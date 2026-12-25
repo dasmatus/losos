@@ -48,12 +48,12 @@ impl Document {
             "since": self.since,
             "devices": self.devices.iter().map(|(id, device)| json!({
                 "id": id,
-                "name": device.name,
-                "seen": device.seen,
-                "wiped": device.wiped,
-                "onion": device.onion,
+                "name": device.name(),
+                "seen": device.seen(),
+                "wiped": device.wiped(),
+                "onion": device.onion(),
             })).collect::<Vec<_>>(),
-            "wipe": self.wipe.as_ref().map(|wipe| json!({ "id": wipe.id, "at": wipe.at })),
+            "wipe": self.wipe.as_ref().map(|wipe| json!({ "id": wipe.id(), "at": wipe.at() })),
         })
     }
 
@@ -82,21 +82,21 @@ impl Document {
         now: u64,
     ) -> Policy {
         let device = self.devices.entry(id.to_string()).or_default();
-        device.name = name.to_string();
-        device.seen = Some(now);
+        device.set_name(name.to_string());
+        device.set_seen(Some(now));
         if let Some(onion) = onion.filter(|name| Onion::is_valid(name)) {
-            device.onion = Some(onion.to_string());
+            device.set_onion(Some(onion.to_string()));
         }
-        let confirmed = device.wiped.is_some();
+        let confirmed = device.wiped().is_some();
         let order = self.wipe.as_ref().filter(|_| !confirmed);
-        Policy {
-            on: self.on,
-            full: self.full,
-            since: self.since,
-            duress: self.duress.clone().filter(|_| self.full),
-            wipe: order.map(|wipe| wipe.id.clone()),
-            peers: self.peers(id, box_onion),
-        }
+        Policy::build()
+            .on(self.on)
+            .full(self.full)
+            .since(self.since)
+            .duress(self.duress.clone().filter(|_| self.full))
+            .wipe(order.map(|wipe| wipe.id().clone()))
+            .peers(self.peers(id, box_onion))
+            .done()
     }
 
     /// The Tor addresses `id` is told, only while schizo mode is on: off,
@@ -105,22 +105,24 @@ impl Document {
         if !self.on {
             return Vec::new();
         }
-        let of_box = box_onion
-            .filter(|name| Onion::is_valid(name))
-            .map(|onion| Peer {
-                id: "box".into(),
-                name: "box".into(),
-                onion: onion.to_string(),
-            });
+        let of_box = box_onion.filter(|name| Onion::is_valid(name)).map(|onion| {
+            Peer::build()
+                .id("box".into())
+                .name("box".into())
+                .onion(onion.to_string())
+                .done()
+        });
         let others = self.devices.iter().filter(|(other, _)| *other != id);
         of_box
             .into_iter()
             .chain(others.filter_map(|(other, device)| {
-                Some(Peer {
-                    id: other.clone(),
-                    name: device.name.clone(),
-                    onion: device.onion.clone()?,
-                })
+                Some(
+                    Peer::build()
+                        .id(other.clone())
+                        .name(device.name().clone())
+                        .onion(device.onion().clone()?)
+                        .done(),
+                )
             }))
             .collect()
     }
@@ -128,13 +130,13 @@ impl Document {
     /// `id` confirms order `wipe` and is about to carry it out. False when
     /// that is not the order out, or `id` never checked in to hear it.
     pub fn ack(&mut self, id: &str, wipe: &str, now: u64) -> bool {
-        if self.wipe.as_ref().map(|order| order.id.as_str()) != Some(wipe) {
+        if self.wipe.as_ref().map(|order| order.id().as_str()) != Some(wipe) {
             return false;
         }
         let Some(device) = self.devices.get_mut(id) else {
             return false;
         };
-        device.wiped.get_or_insert(now);
+        device.wiped_mut().get_or_insert(now);
         true
     }
 
@@ -155,17 +157,19 @@ impl Document {
         }
         let first = self.wipe.is_none();
         if first {
-            self.wipe = Some(Wipe {
-                id: format!("wipe_{}", nonce()?),
-                at: now,
-                from: id.to_string(),
-            });
+            self.wipe = Some(
+                Wipe::build()
+                    .id(format!("wipe_{}", nonce()?))
+                    .at(now)
+                    .from(id.to_string())
+                    .done(),
+            );
             for device in self.devices.values_mut() {
-                device.wiped = None;
+                device.set_wiped(None);
             }
         }
         let device = self.devices.entry(id.to_string()).or_default();
-        device.wiped.get_or_insert(now);
+        device.wiped_mut().get_or_insert(now);
         Ok(if first {
             Reported::Wipe
         } else {
@@ -182,8 +186,8 @@ impl Document {
         }
         self.devices
             .values()
-            .filter(|device| device.wiped.is_none())
-            .map(|device| device.name.clone())
+            .filter(|device| device.wiped().is_none())
+            .map(|device| device.name().clone())
             .collect()
     }
 }

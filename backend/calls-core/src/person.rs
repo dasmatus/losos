@@ -17,8 +17,10 @@ pub trait Resolve: Send + Sync {
 }
 
 /// People of this box's homeserver, as LosOS Login names them.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Login {
-    pub server_name: String,
+    server_name: String,
 }
 
 impl Resolve for Login {

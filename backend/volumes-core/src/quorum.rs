@@ -1,6 +1,7 @@
 //! What the one box writing a volume knows of its copies, and the reads and
 //! writes it answers from them. Its caller lets one change happen at a time.
 
+use super::block::Block;
 use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString as _};
 use alloc::sync::Arc;
@@ -16,25 +17,35 @@ use crate::record::Record;
 use crate::step::Step;
 
 /// One copy as its writer sees it.
+#[derive(losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Slot<Port> {
-    pub port: Arc<Port>,
+    port: Arc<Port>,
     /// Whether the copy has every commit and takes the next one.
-    pub in_step: Step,
+    in_step: Step,
 }
 
 /// What changes while a volume is mounted.
+#[derive(losos_fields::Fields)]
+#[fields(
+    get(record, claim, slots, pending, over, turns),
+    copy(version),
+    set(version, pending),
+    edit(dirty, over),
+    build
+)]
 pub struct Quorum<Port> {
-    pub record: Record,
-    pub claim: Claim,
-    pub slots: Vec<Slot<Port>>,
+    record: Record,
+    claim: Claim,
+    slots: Vec<Slot<Port>>,
     /// The last commit a majority has.
-    pub(crate) version: Version,
+    version: Version,
     /// The commit being sent, which some copies may have already.
-    pub(crate) pending: Option<Version>,
-    pub(crate) dirty: BTreeMap<u64, Vec<u8>>,
+    pending: Option<Version>,
+    dirty: BTreeMap<u64, Vec<u8>>,
     /// Set once the volume is lost to another writer or given up.
-    pub over: Arc<AtomicBool>,
-    pub(crate) turns: AtomicU64,
+    over: Arc<AtomicBool>,
+    turns: AtomicU64,
 }
 
 /// The volume can no longer be read or written here.
@@ -42,12 +53,13 @@ pub struct Quorum<Port> {
 pub struct Lost;
 
 /// What a look at the copies in step came to.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, losos_fields::Fields)]
+#[fields(get, take(blocks))]
 pub struct Found {
     /// The blocks asked for, `None` when no copy answered.
-    pub blocks: Option<Vec<Vec<u8>>>,
+    blocks: Option<Vec<Vec<u8>>>,
     /// The boxes that were asked and did not answer.
-    pub silent: Vec<String>,
+    silent: Vec<String>,
 }
 
 impl<Port: Link> Quorum<Port> {
@@ -90,9 +102,10 @@ impl<Port: Link> Quorum<Port> {
             };
             match slot.port.ask_soon(asked).await {
                 Ok(answer)
-                    if answer.head == Reply::Blocks && answer.blocks.len() == missing.len() =>
+                    if *answer.head() == Reply::Blocks
+                        && answer.blocks().len() == missing.len() =>
                 {
-                    found = Some(answer.blocks);
+                    found = Some(answer.into_blocks());
                 }
                 _ => silent.push(slot.port.box_name().to_string()),
             }
@@ -103,7 +116,7 @@ impl<Port: Link> Quorum<Port> {
                 .iter()
                 .map(|index| {
                     let dirty = self.dirty.get(index).cloned();
-                    dirty.unwrap_or_else(|| blocks.next().map_or_else(Vec::new, |block| block.data))
+                    dirty.unwrap_or_else(|| blocks.next().map_or_else(Vec::new, Block::into_data))
                 })
                 .collect()
         });

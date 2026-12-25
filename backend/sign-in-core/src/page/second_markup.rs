@@ -7,14 +7,15 @@ use alloc::string::String;
 use core::fmt::Write;
 
 /// What the second step shows.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct SecondPage {
-    pub host: String,
-    pub target: Option<String>,
-    pub name: String,
-    pub app: bool,
-    pub passkeys: bool,
-    pub notice: Option<SecondNotice>,
+    host: String,
+    target: Option<String>,
+    name: String,
+    app: bool,
+    passkeys: bool,
+    notice: Option<SecondNotice>,
 }
 
 /// Why the page is shown again.

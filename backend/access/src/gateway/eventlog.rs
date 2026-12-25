@@ -34,7 +34,7 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Event>, LogError> {
 /// The value `pcr` holds after `events`, from zero.
 #[must_use]
 pub fn replay(events: &[Event], pcr: u32) -> [u8; 32] {
-    EventLog(events).replay(pcr)
+    EventLog::new(events).replay(pcr)
 }
 
 /// The Authenticode hashes of every program the firmware started, in order.
@@ -42,5 +42,5 @@ pub fn replay(events: &[Event], pcr: u32) -> [u8; 32] {
 /// # Errors
 /// The kind of the first PCR 4 entry this box does not judge.
 pub fn boot_applications(events: &[Event]) -> Result<Vec<[u8; 32]>, u32> {
-    EventLog(events).boot_applications()
+    EventLog::new(events).boot_applications()
 }

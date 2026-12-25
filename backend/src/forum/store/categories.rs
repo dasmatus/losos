@@ -12,17 +12,17 @@ impl Store {
         )?;
         let mut out: Vec<Category> = stmt
             .query_map([], |r| {
-                Ok(Category {
-                    id: r.get(0)?,
-                    slug: r.get(1)?,
-                    name: r.get(2)?,
-                    description: r.get(3)?,
-                    kind: r.get(4)?,
-                    position: r.get(5)?,
-                    topics: r.get(6)?,
-                    posts: r.get(7)?,
-                    last: None,
-                })
+                Ok(Category::build()
+                    .id(r.get(0)?)
+                    .slug(r.get(1)?)
+                    .name(r.get(2)?)
+                    .description(r.get(3)?)
+                    .kind(r.get(4)?)
+                    .position(r.get(5)?)
+                    .topics(r.get(6)?)
+                    .posts(r.get(7)?)
+                    .last(None)
+                    .done())
             })?
             .collect::<losos_db::Result<_>>()?;
         let mut last = db.prepare(
@@ -30,16 +30,17 @@ impl Store {
              WHERE t.category_id = ?1 ORDER BY p.id DESC LIMIT 1",
         )?;
         for c in &mut out {
-            c.last = last
-                .query_row([c.id], |r| {
-                    Ok(Last {
-                        topic: r.get(0)?,
-                        title: r.get(1)?,
-                        author: r.get(2)?,
-                        at: r.get(3)?,
-                    })
+            c.set_last(
+                last.query_row([c.id()], |r| {
+                    Ok(Last::build()
+                        .topic(r.get(0)?)
+                        .title(r.get(1)?)
+                        .author(r.get(2)?)
+                        .at(r.get(3)?)
+                        .done())
                 })
-                .optional()?;
+                .optional()?,
+            );
         }
         Ok(out)
     }
@@ -47,7 +48,7 @@ impl Store {
     pub(crate) fn category(&self, slug: &str) -> Result<Category> {
         self.categories()?
             .into_iter()
-            .find(|c| c.slug == slug)
+            .find(|c| *c.slug() == slug)
             .ok_or(Error::NotFound)
     }
 
@@ -72,7 +73,14 @@ impl Store {
             let done = db.execute(
                 "INSERT INTO categories (slug, name, description, kind, position, created)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (slug) DO NOTHING",
-                params![slug, new.name, new.description, kind, position, Text::now()],
+                params![
+                    slug,
+                    new.name(),
+                    new.description(),
+                    kind,
+                    position,
+                    Text::now()
+                ],
             )?;
             if done == 0 {
                 return Err(Error::Invalid(format!(

@@ -20,11 +20,12 @@ use rsa::{
 };
 
 /// A `Signature` header's parts.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(key_id))]
 pub struct SignatureHeader {
-    pub key_id: String,
-    pub headers: Vec<String>,
-    pub signature: Vec<u8>,
+    key_id: String,
+    headers: Vec<String>,
+    signature: Vec<u8>,
 }
 
 /// HTTP signatures, as Mastodon speaks them.

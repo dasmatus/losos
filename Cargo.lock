@@ -1980,6 +1980,7 @@ name = "cargo-losos-rules"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "losos-fields",
  "serde",
  "serde_json",
  "syn 3.0.10",
@@ -6496,6 +6497,7 @@ dependencies = [
  "hex",
  "keyring",
  "losos-access",
+ "losos-fields",
  "losos-graph",
  "miette",
  "num-traits",
@@ -6532,6 +6534,7 @@ dependencies = [
  "ed25519-dalek 3.0.0",
  "hex",
  "losos-access-core",
+ "losos-fields",
  "pgp",
  "rand 0.10.5",
  "serde",
@@ -6550,6 +6553,7 @@ dependencies = [
  "ed25519-dalek 3.0.0",
  "hex",
  "hmac 0.13.0",
+ "losos-fields",
  "p256",
  "p384",
  "rand 0.10.5",
@@ -6567,6 +6571,7 @@ dependencies = [
 name = "losos-agents-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -6576,6 +6581,7 @@ dependencies = [
 name = "losos-ai-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "losos-states",
  "losos-visibility",
  "losos-widget",
@@ -6588,6 +6594,7 @@ dependencies = [
 name = "losos-ai-guard"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde_json",
 ]
 
@@ -6598,6 +6605,7 @@ dependencies = [
  "base64 0.23.1",
  "gtk",
  "losos",
+ "losos-fields",
  "losos-pin-gate",
  "serde",
  "serde_json",
@@ -6615,6 +6623,7 @@ dependencies = [
 name = "losos-apps-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "losos-names",
  "losos-states",
  "serde",
@@ -6636,6 +6645,7 @@ dependencies = [
 name = "losos-calls-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
 ]
@@ -6645,6 +6655,7 @@ name = "losos-chat-core"
 version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
+ "losos-fields",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -6656,6 +6667,7 @@ name = "losos-ci-core"
 version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
+ "losos-fields",
  "losos-states",
  "percent-encoding",
  "serde",
@@ -6671,6 +6683,7 @@ dependencies = [
  "chrono",
  "httpdate",
  "losos-convert",
+ "losos-fields",
  "percent-encoding",
  "serde",
  "serde_json",
@@ -6733,6 +6746,7 @@ dependencies = [
  "losos-edge-core",
  "losos-edge-graph",
  "losos-edge-path",
+ "losos-fields",
  "losos-forge-core",
  "losos-forum-core",
  "losos-gate",
@@ -6808,6 +6822,7 @@ name = "losos-db"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "losos-fields",
  "nix 0.32.0",
  "rusqlite",
  "rustix 1.1.6",
@@ -6821,6 +6836,7 @@ name = "losos-docker-core"
 version = "0.8.0"
 dependencies = [
  "chrono",
+ "losos-fields",
  "losos-states",
  "percent-encoding",
  "serde",
@@ -6842,6 +6858,7 @@ version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
+ "losos-fields",
  "losos-names",
  "serde",
  "serde_json",
@@ -6855,6 +6872,7 @@ version = "0.8.0"
 dependencies = [
  "anyhow",
  "losos-edge-path",
+ "losos-fields",
  "losos-state-core",
  "serde",
  "serde_json",
@@ -6876,6 +6894,7 @@ dependencies = [
 name = "losos-edge-path"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -6888,6 +6907,7 @@ dependencies = [
  "axum",
  "futures-util",
  "http-body-util",
+ "losos-fields",
  "losos-registrar",
  "miette",
  "rustls 0.23.47",
@@ -6909,6 +6929,7 @@ name = "losos-escrow-solana"
 version = "0.8.0"
 dependencies = [
  "litesvm",
+ "losos-fields",
  "pinocchio",
  "solana-account",
  "solana-address 2.8.0",
@@ -6922,12 +6943,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-fields"
+version = "0.8.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "losos-forge-core"
 version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
  "libm",
+ "losos-fields",
  "losos-states",
  "losos-visibility",
  "serde",
@@ -6941,6 +6972,7 @@ version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
+ "losos-fields",
  "rsa",
  "serde",
  "serde_json",
@@ -6951,6 +6983,7 @@ dependencies = [
 name = "losos-gate"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
 ]
@@ -6960,6 +6993,7 @@ name = "losos-graph"
 version = "0.8.0"
 dependencies = [
  "async-graphql",
+ "losos-fields",
  "percent-encoding",
  "serde",
  "serde_json",
@@ -6978,6 +7012,7 @@ version = "0.8.0"
 dependencies = [
  "aws-lc-rs",
  "blake3",
+ "losos-fields",
  "speedrun-core",
 ]
 
@@ -6989,6 +7024,7 @@ dependencies = [
  "aws-lc-rs",
  "blake3",
  "futures-util",
+ "losos-fields",
  "losos-hivemind",
  "losos-hivemind-server-core",
  "losos-volumes",
@@ -7004,6 +7040,7 @@ name = "losos-hivemind-server-core"
 version = "0.8.0"
 dependencies = [
  "blake3",
+ "losos-fields",
  "losos-hivemind",
 ]
 
@@ -7020,6 +7057,7 @@ dependencies = [
 name = "losos-installer-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
 ]
@@ -7028,6 +7066,7 @@ dependencies = [
 name = "losos-jobs"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -7037,6 +7076,7 @@ dependencies = [
 name = "losos-lab-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde_json",
  "wasm-bindgen",
 ]
@@ -7067,6 +7107,7 @@ name = "losos-machine"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "losos-fields",
  "losos-machine-core",
  "rustix 1.1.6",
  "serde_json",
@@ -7078,6 +7119,7 @@ name = "losos-machine-core"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "losos-fields",
  "serde",
  "serde_json",
 ]
@@ -7087,6 +7129,7 @@ name = "losos-mail-core"
 version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
+ "losos-fields",
  "serde",
  "serde_json",
  "sha1",
@@ -7101,6 +7144,7 @@ dependencies = [
  "curve25519-dalek 5.1.0",
  "ed25519-dalek 3.0.0",
  "k256 0.14.0",
+ "losos-fields",
  "losos-jobs",
  "losos-state-core",
  "ring 0.17.14",
@@ -7130,6 +7174,7 @@ version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek 3.0.0",
+ "losos-fields",
  "losos-state-core",
  "serde",
  "serde_json",
@@ -7146,6 +7191,7 @@ name = "losos-office-core"
 version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
+ "losos-fields",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -7155,6 +7201,7 @@ dependencies = [
 name = "losos-owner-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -7165,6 +7212,7 @@ dependencies = [
 name = "losos-page"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde_json",
 ]
 
@@ -7186,6 +7234,7 @@ version = "0.8.0"
 dependencies = [
  "anyhow",
  "argon2",
+ "losos-fields",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -7197,6 +7246,7 @@ name = "losos-pin-gate"
 version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
+ "losos-fields",
  "rcgen",
  "rustls 0.23.47",
  "sha2 0.11.3",
@@ -7221,6 +7271,7 @@ name = "losos-plugin-assistant"
 version = "0.8.0"
 dependencies = [
  "losos-ai-guard",
+ "losos-fields",
  "losos-plugin",
  "losos-states",
  "serde",
@@ -7231,6 +7282,7 @@ dependencies = [
 name = "losos-plugin-basic"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "losos-mdx",
  "losos-page",
  "losos-plugin",
@@ -7245,6 +7297,7 @@ name = "losos-plugin-chatkeys"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "losos-fields",
  "losos-plugin",
  "serde",
  "serde_json",
@@ -7270,6 +7323,7 @@ dependencies = [
 name = "losos-plugin-hive"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "losos-plugin",
  "serde_json",
 ]
@@ -7291,6 +7345,7 @@ name = "losos-plugin-look"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "losos-fields",
  "losos-plugin",
  "losos-widget",
  "serde",
@@ -7301,6 +7356,7 @@ dependencies = [
 name = "losos-plugin-mail"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "losos-plugin",
  "serde",
  "serde_json",
@@ -7311,6 +7367,7 @@ name = "losos-plugin-pages"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "losos-fields",
  "losos-mdx",
  "losos-plugin",
  "serde",
@@ -7322,6 +7379,7 @@ name = "losos-plugin-pins"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "losos-fields",
  "losos-names",
  "losos-plugin",
  "serde",
@@ -7340,6 +7398,7 @@ dependencies = [
 name = "losos-plugin-problems"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "losos-plugin",
  "losos-report",
  "losos-states",
@@ -7352,6 +7411,7 @@ dependencies = [
 name = "losos-plugin-statistics"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "losos-plugin",
  "serde",
  "serde_json",
@@ -7362,6 +7422,7 @@ name = "losos-plugin-swarmnet"
 version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
+ "losos-fields",
  "losos-plugin",
  "serde_json",
  "sha2 0.11.3",
@@ -7415,6 +7476,7 @@ dependencies = [
  "k256 0.14.0",
  "losos-access",
  "losos-edge-graph",
+ "losos-fields",
  "losos-graph",
  "losos-jobs",
  "losos-states",
@@ -7452,6 +7514,7 @@ dependencies = [
 name = "losos-report"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "losos-report-core",
  "serde_json",
 ]
@@ -7476,6 +7539,7 @@ dependencies = [
 name = "losos-secure-chat-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -7498,6 +7562,7 @@ dependencies = [
  "base64 0.23.1",
  "form_urlencoded",
  "hmac 0.13.0",
+ "losos-fields",
  "losos-people-core",
  "percent-encoding",
  "serde",
@@ -7512,6 +7577,7 @@ name = "losos-state-core"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "losos-fields",
  "losos-states",
  "serde",
  "serde_json",
@@ -7534,6 +7600,7 @@ version = "0.8.0"
 dependencies = [
  "losos-apps-core",
  "losos-documents-core",
+ "losos-fields",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -7547,6 +7614,7 @@ version = "0.8.0"
 dependencies = [
  "anyhow",
  "inotify",
+ "losos-fields",
  "losos-registrar",
  "losos-t3-core",
  "rustix 1.1.6",
@@ -7607,6 +7675,7 @@ dependencies = [
  "axum",
  "futures-util",
  "losos-db",
+ "losos-fields",
  "losos-trace",
  "losos-volumes-core",
  "rusqlite",
@@ -7623,6 +7692,7 @@ version = "0.8.0"
 dependencies = [
  "anyhow",
  "futures-util",
+ "losos-fields",
  "serde",
  "serde_json",
  "tracing",
@@ -7632,6 +7702,7 @@ dependencies = [
 name = "losos-widget"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -7641,6 +7712,7 @@ dependencies = [
 name = "losos-windows-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
 ]
@@ -7649,6 +7721,7 @@ dependencies = [
 name = "losos-wit-bindgen"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "proc-macro2",
  "syn 3.0.10",
  "wit-bindgen-core 0.64.1",
@@ -7659,6 +7732,7 @@ dependencies = [
 name = "losos-workbook-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "serde",
  "serde_json",
 ]
@@ -13294,6 +13368,7 @@ version = "0.8.0"
 dependencies = [
  "clap",
  "inotify",
+ "losos-fields",
  "miette",
  "miniz_oxide 0.9.1",
  "sha1_smol",
@@ -13307,12 +13382,14 @@ name = "speedrun-core"
 version = "0.8.0"
 dependencies = [
  "blake3",
+ "losos-fields",
 ]
 
 [[package]]
 name = "speedrun-tests"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "speedrun-core",
  "tear-pbt 0.1.0 (git+https://github.com/anomalyco/tear?rev=75c3f47dec1b02584140ee106148832420140ce3)",
 ]

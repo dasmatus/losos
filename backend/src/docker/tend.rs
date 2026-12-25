@@ -21,19 +21,19 @@ impl Daemon {
     /// The engine refuses an update.
     pub fn tend(&self, wishes: &[NodeWish]) -> anyhow::Result<()> {
         for wish in wishes {
-            let Ok(current) = self.ask(&Request::node(&wish.node)) else {
+            let Ok(current) = self.ask(&Request::node(wish.node())) else {
                 continue;
             };
             if !wish.is_for(&current) {
-                tracing::debug!("swarm: {} asks for a node that is not its", wish.owner);
+                tracing::debug!("swarm: {} asks for a node that is not its", wish.owner());
                 continue;
             }
             let Some(spec) = wish.apply(&current["Spec"]) else {
                 continue;
             };
-            self.ask(&Request::update_node(&wish.node, &current, spec)?)?;
+            self.ask(&Request::update_node(wish.node(), &current, spec)?)?;
             let host = current["Description"]["Hostname"].as_str().unwrap_or("?");
-            tracing::info!("swarm: {host} is now {}", wish.availability);
+            tracing::info!("swarm: {host} is now {}", wish.availability());
         }
         Ok(())
     }

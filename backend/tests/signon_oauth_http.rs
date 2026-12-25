@@ -18,7 +18,7 @@ mod session;
 #[actix_web::test]
 async fn the_terminal_signs_in_refreshes_and_signs_out() {
     let dir = tempfile::tempdir().expect("dir");
-    let box_ = Fixture::on(&dir, &[Someone("eva", &[], Level::OneFactor)]);
+    let box_ = Fixture::on(&dir, &[Someone::new("eva", &[], Level::OneFactor)]);
     let app = app!(box_);
     let scope = "openid profile offline_access";
     let asked = form(
@@ -63,7 +63,7 @@ async fn the_terminal_signs_in_refreshes_and_signs_out() {
         format!("/auth/?rd=%2Fauth%2Fdevice%3Fuser_code%3D{user_code}")
     );
 
-    let session = cookie(&box_.sessions[0]);
+    let session = cookie(&box_.sessions()[0]);
     let shown = call_service(
         &app,
         from_box(TestRequest::get().uri(&page))

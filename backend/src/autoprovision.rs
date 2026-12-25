@@ -78,7 +78,7 @@ impl MeshEnv {
             MeshVar::Hivemind.value().as_deref(),
             MeshVar::BoxName.value().as_deref(),
         )?;
-        mesh.trusted = Mesh::keys_from(MeshVar::TrustedKeys.value().as_deref());
+        mesh.set_trusted(Mesh::keys_from(MeshVar::TrustedKeys.value().as_deref()));
         Some(mesh)
     }
 }

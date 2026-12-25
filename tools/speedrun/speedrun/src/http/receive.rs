@@ -65,12 +65,12 @@ impl Server<'_> {
     /// the mirror's lock the store first catches up with git, then the
     /// workspaces move, then git is brought in line.
     pub(crate) fn receive(&self) -> Result<()> {
-        let mirror = Mirror::new(self.common);
-        let lock = self.git_dir.map(|_| mirror.lock()).transpose()?;
-        if let (Some(lock), Some(git_dir)) = (&lock, self.git_dir) {
+        let mirror = Mirror::new(self.common());
+        let lock = self.git_dir().map(|_| mirror.lock()).transpose()?;
+        if let (Some(lock), Some(git_dir)) = (&lock, self.git_dir()) {
             mirror.import_locked(lock, git_dir)?;
         }
-        let mut store = FsStore::new(self.common);
+        let mut store = FsStore::new(self.common());
         let mut input = BufReader::with_capacity(1 << 16, std::io::stdin().lock());
         let mut updates = Vec::new();
         let mut line = String::new();
@@ -79,13 +79,13 @@ impl Server<'_> {
             line.clear();
         }
         let carried = Pack::read(&mut store, &mut input)?;
-        let current = Heads::of_store(self.common);
-        let dir = self.common.join("refs/workspaces");
+        let current = Heads::of_store(self.common());
+        let dir = self.common().join("refs/workspaces");
         std::fs::create_dir_all(&dir)?;
         let mut out = BufWriter::new(std::io::stdout().lock());
         for update in updates {
             let ws = &update.workspace;
-            match update.refusal(&mut store, current.0.get(ws).copied())? {
+            match update.refusal(&mut store, current.value().get(ws).copied())? {
                 None => {
                     dir.join(ws).write_ref(update.new)?;
                     writeln!(out, "ok {ws}")?;
@@ -93,11 +93,15 @@ impl Server<'_> {
                 Some(reason) => writeln!(out, "ng {ws} {reason}")?,
             }
         }
-        if let (Some(lock), Some(git_dir)) = (&lock, self.git_dir) {
+        if let (Some(lock), Some(git_dir)) = (&lock, self.git_dir()) {
             mirror.export_locked(lock, git_dir)?;
         }
         out.flush()?;
-        info!(objects = carried.objects, bytes = carried.bytes, "receive");
+        info!(
+            objects = carried.objects(),
+            bytes = carried.bytes(),
+            "receive"
+        );
         Ok(())
     }
 }

@@ -60,14 +60,14 @@ fn tap_parties() -> TapParties {
         key("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v").unwrap(),
         [8; 32],
         tap_id_bytes("tap-1"),
-        &ChainTap {
-            buyer: [2; 32],
-            seller: [3; 32],
-            rate: 1_000_000,
-            fee_bps: 400,
-            settled_at: 1_800_000_000,
-            closed_at: None,
-        },
+        &ChainTap::build()
+            .buyer([2; 32])
+            .seller([3; 32])
+            .rate(1_000_000)
+            .fee_bps(400)
+            .settled_at(1_800_000_000)
+            .closed_at(None)
+            .done(),
     )
 }
 

@@ -16,10 +16,11 @@ pub enum Frame {
 }
 
 /// A y-sync message of one document.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct DocFrame<'a> {
-    pub name: &'a str,
-    pub payload: &'a [u8],
+    name: &'a str,
+    payload: &'a [u8],
 }
 
 impl<'a> DocFrame<'a> {

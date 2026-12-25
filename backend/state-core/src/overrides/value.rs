@@ -39,7 +39,9 @@ impl TimeOfDay {
 }
 
 /// A value as the file spells it.
-pub(super) struct Raw<'a>(pub(super) &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct Raw<'a>(&'a str);
 
 impl<'a> Raw<'a> {
     /// The value without one matching pair of surrounding double quotes.

@@ -13,13 +13,15 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 /// What the page's lines need besides its fields.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(super) struct OwnLines<'a> {
-    pub(super) uid: &'a str,
-    pub(super) sequence: i64,
-    pub(super) now: i64,
+    uid: &'a str,
+    sequence: i64,
+    now: i64,
     /// The attendees the event had, with their answers.
-    pub(super) answered: &'a [Person],
-    pub(super) exdates: &'a [String],
+    answered: &'a [Person],
+    exdates: &'a [String],
 }
 
 impl OwnLines<'_> {
@@ -57,28 +59,28 @@ impl OwnLines<'_> {
             start.property("DTSTART"),
             end.property("DTEND"),
         ];
-        let summary = Text::bounded(&fields.summary, Bound::Text.count());
+        let summary = Text::bounded(fields.summary(), Bound::Text.count());
         if summary.is_empty() {
             return Err("the event needs a title".into());
         }
         let summary = Text::escape(&summary);
         out.push(format!("SUMMARY:{summary}"));
         for (name, text) in [
-            ("LOCATION", &fields.location),
-            ("DESCRIPTION", &fields.description),
+            ("LOCATION", fields.location()),
+            ("DESCRIPTION", fields.description()),
         ] {
             let text = Text::bounded(text, Bound::Text.count());
             if !text.is_empty() {
                 out.push(format!("{name}:{}", Text::escape(&text)));
             }
         }
-        if let Some(repeat) = &fields.repeat {
+        if let Some(repeat) = fields.repeat() {
             out.push(format!("RRULE:{}", repeat.rule(&start)?.text()));
             out.extend(self.exdates.iter().cloned());
         }
         self.guests(fields, &mut out)?;
-        match fields.call.as_str() {
-            "video" | "voice" => out.push(format!("X-LOSOS-CALL:{}", fields.call)),
+        match fields.call().as_str() {
+            "video" | "voice" => out.push(format!("X-LOSOS-CALL:{}", fields.call())),
             "" => {}
             _ => return Err("a call is video or voice".into()),
         }
@@ -88,31 +90,31 @@ impl OwnLines<'_> {
 
     /// The organizer and the attendees, when anyone is invited.
     fn guests(&self, fields: &Fields, out: &mut Vec<String>) -> Result<(), String> {
-        if fields.attendees.is_empty() {
+        if fields.attendees().is_empty() {
             return Ok(());
         }
         let organizer = fields
-            .organizer
+            .organizer()
             .as_ref()
             .ok_or("an event with guests needs an organizer")?
             .cleaned()?;
         out.push(organizer.line("ORGANIZER", false));
         let mut seen = BTreeSet::new();
-        for guest in fields.attendees.iter().take(Bound::People.count()) {
+        for guest in fields.attendees().iter().take(Bound::People.count()) {
             let mut guest = guest.cleaned()?;
-            if !seen.insert(guest.email.clone()) {
+            if !seen.insert(guest.email().clone()) {
                 continue;
             }
             // Someone who already answered keeps their answer; the
             // organizer is there as having said yes.
-            guest.status = if guest.email == organizer.email {
+            guest.set_status(if *guest.email() == *organizer.email() {
                 "ACCEPTED".into()
             } else {
                 self.answered
                     .iter()
-                    .find(|before| before.email == guest.email)
-                    .map_or_default(|before| before.status.clone())
-            };
+                    .find(|before| *before.email() == *guest.email())
+                    .map_or_default(|before| before.status().clone())
+            });
             out.push(guest.line("ATTENDEE", true));
         }
         Ok(())
@@ -121,7 +123,7 @@ impl OwnLines<'_> {
     /// The reminders; `summary` is already escaped.
     fn alarms(fields: &Fields, summary: &str, out: &mut Vec<String>) {
         let minutes: BTreeSet<i64> = fields
-            .alarms
+            .alarms()
             .iter()
             .copied()
             .filter(|minutes| (0..=40_320).contains(minutes))

@@ -36,23 +36,19 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
 
 /// After a push that named its worktree: what it pushed is recorded.
 pub fn record_push(state: &State, repo: &Repo, pusher: &User, preamble: &[u8]) {
-    let Some(Checkout {
-        name,
-        computer,
-        branch,
-        head,
-    }) = Checkout::of_push(preamble)
-    else {
+    let Some(checkout) = Checkout::of_push(preamble) else {
         return;
     };
-    if let Err(e) = state
-        .store
-        .record_worktree(repo.id, pusher.id, &computer, &name, &branch, &head)
+    let (name, computer, branch, head) = checkout.into_parts();
+    if let Err(e) =
+        state
+            .store()
+            .record_worktree(repo.id(), pusher.id(), &computer, &name, &branch, &head)
     {
         tracing::warn!(error = ?e, "could not record the worktree");
     } else {
         tracing::info!(
-            repo = format!("{}/{}", repo.owner, repo.name),
+            repo = format!("{}/{}", repo.owner(), repo.name()),
             worktree = name.as_str(),
             branch = branch.as_str(),
             "worktree"
@@ -61,8 +57,8 @@ pub fn record_push(state: &State, repo: &Repo, pusher: &User, preamble: &[u8]) {
 }
 
 pub fn worktree_json(state: &State, repo: &Repo, w: &Worktree) -> Value {
-    let dir = state.config.repo_path(&repo.owner, &repo.name);
-    let tip = state.git.commit_of(&dir, &w.branch).ok().flatten();
+    let dir = state.config().repo_path(repo.owner(), repo.name());
+    let tip = state.git().commit_of(&dir, w.branch()).ok().flatten();
     w.json(tip.as_deref())
 }
 
@@ -76,8 +72,8 @@ async fn list(
     need_scope(&c, "repository", false)?;
     let (repo, _) = find_repo(&state, &c, &path.0, &path.1)?;
     let list: Vec<Value> = state
-        .store
-        .worktrees(repo.id)?
+        .store()
+        .worktrees(repo.id())?
         .iter()
         .map(|w| worktree_json(&state, &repo, w))
         .collect();
@@ -95,25 +91,25 @@ async fn mark(
     need_scope(&c, "repository", true)?;
     let user = need_person(&c)?.clone();
     let (repo, _) = find_repo(&state, &c, &path.0, &path.1)?;
-    if state.store.access_of(&c, &repo)? < Permission::Write {
+    if state.store().access_of(&c, &repo)? < Permission::Write {
         return Err(Fail::forbidden(
             "Only people who may push can mark a worktree.",
         ));
     }
     let (name, computer) = body.checked().map_err(Fail::bad)?;
-    let dir = state.config.repo_path(&repo.owner, &repo.name);
+    let dir = state.config().repo_path(repo.owner(), repo.name());
     let head = state
-        .git
-        .commit_of(&dir, &body.branch)?
-        .ok_or_else(|| Fail::bad(format!("There is no branch {}.", body.branch)))?;
+        .git()
+        .commit_of(&dir, body.branch())?
+        .ok_or_else(|| Fail::bad(format!("There is no branch {}.", body.branch())))?;
     state
-        .store
-        .record_worktree(repo.id, user.id, &computer, &name, &body.branch, &head)?;
+        .store()
+        .record_worktree(repo.id(), user.id(), &computer, &name, body.branch(), &head)?;
     let w = state
-        .store
-        .worktrees(repo.id)?
+        .store()
+        .worktrees(repo.id())?
         .into_iter()
-        .find(|w| w.owner == user.login && w.computer == computer && w.name == name)
+        .find(|w| *w.owner() == *user.login() && *w.computer() == computer && *w.name() == name)
         .ok_or_else(|| Fail::not_found("worktree"))?;
     Ok(HttpResponse::Ok().json(worktree_json(&state, &repo, &w)))
 }
@@ -129,14 +125,14 @@ async fn forget(
     let user = need_person(&c)?.clone();
     let (repo, p) = find_repo(&state, &c, &path.0, &path.1)?;
     let w = state
-        .store
-        .worktrees(repo.id)?
+        .store()
+        .worktrees(repo.id())?
         .into_iter()
-        .find(|w| w.id == path.2)
+        .find(|w| w.id() == path.2)
         .ok_or_else(|| Fail::not_found("worktree"))?;
-    if !w.may_be_forgotten_by(&user.login, p) {
+    if !w.may_be_forgotten_by(user.login(), p) {
         return Err(Fail::forbidden("Only its owner can forget a worktree."));
     }
-    state.store.delete_worktree(repo.id, w.id)?;
+    state.store().delete_worktree(repo.id(), w.id())?;
     Ok(HttpResponse::NoContent().finish())
 }

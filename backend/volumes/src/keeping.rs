@@ -22,24 +22,24 @@ impl Shelf {
     /// the second is refused and never takes the place of the first.
     pub(crate) fn create(&self, record: &Record) -> anyhow::Result<Reply> {
         anyhow::ensure!(record.valid(), "not a volume this box can hold");
-        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        anyhow::ensure!(!self.was_deleted(&record.id), "the volume was deleted");
-        if let Some(copy) = self.held_in(&mut held, &record.name)? {
+        let mut held = self.held().lock().unwrap_or_else(PoisonError::into_inner);
+        anyhow::ensure!(!self.was_deleted(record.id()), "the volume was deleted");
+        if let Some(copy) = self.held_in(&mut held, record.name())? {
             let mut copy = copy.lock().unwrap_or_else(PoisonError::into_inner);
-            copy.store.be_whole()?;
-            let meta = copy.store.meta()?;
-            if meta.record != *record {
+            copy.store_mut().be_whole()?;
+            let meta = copy.store().meta()?;
+            if *meta.record() != *record {
                 return Ok(Reply::Taken);
             }
             return Ok(Reply::Done {
-                version: meta.version,
+                version: meta.version(),
             });
         }
         // One id is one volume: deleting the second would tell of the first.
-        let twice = self.is_held(&mut held, &record.name, &record.id);
+        let twice = self.is_held(&mut held, record.name(), record.id());
         anyhow::ensure!(!twice.unwrap_or(false), "a volume here has this id");
         anyhow::ensure!(record.bytes() <= self.free(), "not enough free space");
-        let file = self.file(&record.name);
+        let file = self.file(record.name());
         let fresh = file.with_extension("new");
         Self::delete(&fresh)?;
         Store::create(&fresh, record)?.settle()?;
@@ -49,14 +49,14 @@ impl Shelf {
         self.sync()?;
         let store = Store::open(&file)?;
         self.sync()?;
-        let version = store.meta()?.version;
+        let version = store.meta()?.version();
         let copy = Arc::new(Mutex::new(Held::new(store, None)));
-        held.insert(record.name.clone(), (record.id.clone(), copy));
+        held.insert(record.name().clone(), (record.id().clone(), copy));
         Ok(Reply::Done { version })
     }
 
     fn mark(&self, id: &str) -> PathBuf {
-        self.root.join(format!("{id}.deleted"))
+        self.root().join(format!("{id}.deleted"))
     }
 
     /// Whether this box was told to delete the volume `id`. The mark stays,
@@ -91,38 +91,38 @@ impl Shelf {
     /// one that is mounted stays, also when its own box asks: that box may
     /// have been told by others that the volume is gone.
     pub(crate) fn remove(&self, volume: &Holder) -> anyhow::Result<Reply> {
-        anyhow::ensure!(Record::valid_id(&volume.id), "no volume has this id");
-        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        if Record::valid_name(&volume.name) && self.is_old(&volume.name)? {
+        anyhow::ensure!(Record::valid_id(volume.id()), "no volume has this id");
+        let mut held = self.held().lock().unwrap_or_else(PoisonError::into_inner);
+        if Record::valid_name(volume.name()) && self.is_old(volume.name())? {
             return self.remove_old(volume);
         }
-        let copy = self.held_in(&mut held, &volume.name)?;
-        let elsewhere = self.is_held(&mut held, &volume.name, &volume.id);
+        let copy = self.held_in(&mut held, volume.name())?;
+        let elsewhere = self.is_held(&mut held, volume.name(), volume.id());
         let twice = *elsewhere.as_ref().unwrap_or(&false);
         anyhow::ensure!(!twice, "that volume has another name here");
         let mut copy = copy
             .as_ref()
             .map(|copy| copy.lock().unwrap_or_else(PoisonError::into_inner));
-        let there = copy.as_ref().filter(|copy| !copy.gone);
-        let owner = there.map(|copy| copy.owner(self.lease)).transpose()?;
-        let Some((_, writer)) = owner.filter(|(record, _)| record.id == volume.id) else {
+        let there = copy.as_ref().filter(|copy| !copy.gone());
+        let owner = there.map(|copy| copy.owner(self.lease())).transpose()?;
+        let Some((_, writer)) = owner.filter(|(record, _)| *record.id() == *volume.id()) else {
             // A copy that cannot be read may be the one.
             elsewhere?;
-            self.note_deleted(&volume.id)?;
-            Self::delete(&self.kept(&volume.id))?;
+            self.note_deleted(volume.id())?;
+            Self::delete(&self.kept(volume.id()))?;
             return Ok(Reply::Missing);
         };
         if let Some(writer) = writer {
             anyhow::bail!("{writer} has it mounted");
         }
-        self.note_deleted(&volume.id)?;
+        self.note_deleted(volume.id())?;
         if let Some(copy) = copy.as_mut() {
-            copy.gone = true;
+            copy.set_gone(true);
         }
-        held.remove(&volume.name);
+        held.remove(volume.name());
         // First: with the copy gone nobody would ask for this again.
-        Self::delete(&self.kept(&volume.id))?;
-        Self::delete(&self.file(&volume.name))?;
+        Self::delete(&self.kept(volume.id()))?;
+        Self::delete(&self.file(volume.name()))?;
         Ok(Reply::Done {
             version: Version::default(),
         })
@@ -131,12 +131,15 @@ impl Shelf {
     /// Delete a copy that waits to be moved, for want of space perhaps. Its
     /// last writer counts as heard when this shelf began, as with others.
     fn remove_old(&self, volume: &Holder) -> anyhow::Result<Reply> {
-        let (record, writer) = self.look_old(&volume.name)?.owner()?;
-        anyhow::ensure!(record.id == volume.id, "another volume waits to be moved");
-        let leased = !writer.is_empty() && self.up_for() < self.lease;
+        let (record, writer) = self.look_old(volume.name())?.owner()?;
+        anyhow::ensure!(
+            *record.id() == *volume.id(),
+            "another volume waits to be moved"
+        );
+        let leased = !writer.is_empty() && self.up_for() < self.lease();
         anyhow::ensure!(!leased, "{writer} may have it mounted");
-        self.note_deleted(&volume.id)?;
-        self.delete_old(&volume.name, &volume.id)?;
+        self.note_deleted(volume.id())?;
+        self.delete_old(volume.name(), volume.id())?;
         Ok(Reply::Done {
             version: Version::default(),
         })

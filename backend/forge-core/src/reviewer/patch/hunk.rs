@@ -11,19 +11,21 @@ pub(crate) enum Kind {
     Removed,
 }
 
-/// One line of a hunk. `new` is its number in the head's file, for context
+/// One line of a hunk. `number` is its place in the head's file, for context
 /// and added lines.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(text), copy(kind, number), new, build)]
 pub(crate) struct Line {
-    pub(crate) kind: Kind,
-    pub(crate) new: Option<u32>,
-    pub(crate) text: String,
+    kind: Kind,
+    number: Option<u32>,
+    text: String,
 }
 
 /// The lines of one file's diff, hunk by hunk.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Hunk {
-    pub(crate) lines: Vec<Line>,
+    lines: Vec<Line>,
 }
 
 impl Hunk {
@@ -63,7 +65,7 @@ impl Hunk {
             };
             hunk.lines.push(Line {
                 kind,
-                new,
+                number: new,
                 text: text.to_string(),
             });
         }

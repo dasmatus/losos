@@ -5,10 +5,11 @@ use alloc::vec::Vec;
 
 /// One step of the install as the screen names it: what it is while it
 /// waits, and what it says while it runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Step {
-    pub todo: &'static str,
-    pub doing: &'static str,
+    todo: &'static str,
+    doing: &'static str,
 }
 
 impl Step {

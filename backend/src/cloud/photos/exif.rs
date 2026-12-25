@@ -69,11 +69,13 @@ impl Tags {
             ),
             _ => Kind::Other,
         };
-        Some(Reading {
-            kind,
-            shown: field.display_value().to_string(),
-            whole: field.value.get_uint(0),
-        })
+        Some(
+            Reading::build()
+                .kind(kind)
+                .shown(field.display_value().to_string())
+                .whole(field.value.get_uint(0))
+                .done(),
+        )
     }
 
     fn fields(&self) -> Vec<Field> {

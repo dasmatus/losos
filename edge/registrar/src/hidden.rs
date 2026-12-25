@@ -30,15 +30,16 @@ pub const TLS_ENTRY_POINT: &str = "losos-hidden-tls";
 
 /// `serve --hidden-dir DIR [--hidden-addresses FILE] [--hidden-http-port N]
 /// [--hidden-https-port N]`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(dir, addresses_file), build)]
 pub struct HiddenOpts {
-    pub dir: String,
-    pub addresses_file: String,
+    dir: String,
+    addresses_file: String,
     /// Where Tor and I2P deliver port 80 of an address: Traefik's
     /// `losos-hidden` entry point.
-    pub http_port: u16,
+    http_port: u16,
     /// And port 443: `losos-hidden-tls`.
-    pub https_port: u16,
+    https_port: u16,
 }
 
 /// A box's addresses. Either may be missing: that network is off, or its
@@ -46,9 +47,9 @@ pub struct HiddenOpts {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Addresses {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tor: Option<String>,
+    tor: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub i2p: Option<String>,
+    i2p: Option<String>,
 }
 
 impl Addresses {

@@ -14,7 +14,7 @@ fn settings() -> Value {
 
 #[test]
 fn the_file_reads_like_the_script_pages_file() {
-    let extras = extras_of(&json!({
+    let extras = NixText::extras_of(&json!({
         "options": [
             {"name": "hostName", "set": "\"x\""},
             {"name": "cloud.trashDays", "set": "30"},
@@ -29,12 +29,12 @@ fn the_file_reads_like_the_script_pages_file() {
             ("old.thing".into(), "true".into())
         ]
     );
-    let nix = overrides_nix(&settings(), &extras);
+    let nix = NixText::overrides_nix(&settings(), &extras);
     assert!(nix.starts_with(
         "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"losos\";\n"
     ));
     assert!(nix.contains("  losos.hardening.usbguard = true;\n  losos.cloud.trashDays = 30;\n  losos.old.thing = true;\n}\n"));
-    assert_eq!(nix_string("a\"b${c}\\"), "\"a\\\"b\\${c}\\\\\"");
+    assert_eq!(NixText::nix_string("a\"b${c}\\"), "\"a\\\"b\\${c}\\\\\"");
 }
 
 #[test]

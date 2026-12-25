@@ -2,12 +2,14 @@
 //! against a box on loopback with its own certificate: what lands in the
 //! keychain, in the file manager's bookmarks and in git's configuration.
 
+mod pinned;
+
 use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use crate::common::{mock_tls, owner, Cert, Client, Mock, Owner};
-use losos::computer::{pinned_public_key, subject_public_key_info};
+use losos::computer::Pinned;
 use losos::keychain::{Keychain, MemoryKeychain};
 use serde_json::{json, Value};
 
@@ -50,7 +52,7 @@ fn logged_in() -> Setup {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let host = mock_tls(
         false,
-        me.key.armored_public(),
+        me.key().armored_public(),
         device_handler(seen.clone()),
         &cert,
     );
@@ -69,8 +71,8 @@ fn logged_in() -> Setup {
         )
         .set("LOSOS_SELF", "/opt/losos/bin/losos")
         .set("LOSOS_DEVICE", "work pc");
-    let r = client.run(&["login", &host.url, "--fingerprint", &cert.pin()], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    let r = client.run(&["login", host.url(), "--fingerprint", &cert.pin()], "");
+    assert_eq!(r.code(), 0, "{}", *r.err());
     Setup {
         _me: me,
         cert,
@@ -100,19 +102,19 @@ fn git_config(home: &Path, name: &str) -> Vec<String> {
 fn cloud_setup_puts_the_files_in_the_file_manager_with_no_password_to_type() {
     let s = logged_in();
     let r = s.client.run(&["cloud", "setup"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    let port = url::Url::parse(&s.host.url).unwrap().port().unwrap();
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    let port = url::Url::parse(s.host.url()).unwrap().port().unwrap();
     let location = format!("davs://notshared@127.0.0.1:{port}/remote.php/dav/files/notshared/");
-    assert!(r.out.contains("as work pc"), "{}", r.out);
-    assert!(r.out.contains(&location), "{}", r.out);
-    assert!(r.out.contains("certificate"), "{}", r.out);
-    assert!(r.out.contains("LosOS on work pc"), "{}", r.out);
+    assert!(r.out().contains("as work pc"), "{}", r.out());
+    assert!(r.out().contains(&location), "{}", r.out());
+    assert!(r.out().contains("certificate"), "{}", r.out());
+    assert!(r.out().contains("LosOS on work pc"), "{}", r.out());
 
     // The box was asked with the login session and this computer's name,
     // for the one credential, and no password was asked for.
     let sent = s.seen.lock().unwrap().last().cloned().unwrap();
     assert_eq!(sent, json!({ "device": "work pc", "only": "cloud" }));
-    assert!(!r.out.contains("password:"), "{}", r.out);
+    assert!(!r.out().contains("password:"), "{}", r.out());
 
     // GVfs finds the app password by exactly these attributes before it
     // asks: the realm the WebDAV challenge names, the port filled in.
@@ -135,7 +137,7 @@ fn cloud_setup_puts_the_files_in_the_file_manager_with_no_password_to_type() {
         .lookup(&[
             ("service", "losos"),
             ("kind", "cloud"),
-            ("url", &s.host.url),
+            ("url", s.host.url()),
         ])
         .unwrap()
         .unwrap();
@@ -148,7 +150,7 @@ fn cloud_setup_puts_the_files_in_the_file_manager_with_no_password_to_type() {
     );
     // Again: one bookmark still, and the credential replaced.
     let r = s.client.run(&["cloud", "setup"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     assert_eq!(
         std::fs::read_to_string(&bookmarks).unwrap().lines().count(),
         1
@@ -161,9 +163,9 @@ fn a_refused_computer_sets_up_nothing_and_asks_no_password() {
     let before = s.keychain.len();
     for service in ["cloud", "git"] {
         let r = s.client.run(&[service, "setup", "--device", "refused"], "");
-        assert_eq!(r.code, 1);
-        assert!(r.err.contains("still be starting"), "{}", r.err);
-        assert!(!r.out.contains("password"), "{}", r.out);
+        assert_eq!(r.code(), 1);
+        assert!(r.err().contains("still be starting"), "{}", r.err());
+        assert!(!r.out().contains("password"), "{}", r.out());
     }
     assert_eq!(s.keychain.len(), before, "nothing was stored");
     assert!(!s.home.path().join("config/gtk-3.0/bookmarks").exists());
@@ -174,13 +176,13 @@ fn a_refused_computer_sets_up_nothing_and_asks_no_password() {
 fn git_setup_makes_this_program_git_s_credential_helper_for_the_box() {
     let s = logged_in();
     let r = s.client.run(&["git", "setup", "--device", "laptop"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    let git_url = format!("{}/repos", s.host.url);
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    let git_url = format!("{}/repos", s.host.url());
     assert!(
-        r.out
+        r.out()
             .contains(&format!("git clone {git_url}/notshared/<repository>.git")),
         "{}",
-        r.out
+        r.out()
     );
     let sent = s.seen.lock().unwrap().last().cloned().unwrap();
     assert_eq!(sent, json!({ "device": "laptop", "only": "repos" }));
@@ -201,7 +203,7 @@ fn git_setup_makes_this_program_git_s_credential_helper_for_the_box() {
     // the certificate, whatever name the box was reached by.
     assert_eq!(
         git_config(home, &format!("http.{git_url}.pinnedPubkey")),
-        vec![pinned_public_key(&s.cert.der).unwrap()]
+        vec![Pinned::pinned_public_key(s.cert.der()).unwrap()]
     );
     assert_eq!(
         git_config(home, &format!("http.{git_url}.sslVerify")),
@@ -209,41 +211,29 @@ fn git_setup_makes_this_program_git_s_credential_helper_for_the_box() {
     );
 
     // git asks the helper, the helper asks the keychain.
-    let authority = s.host.url.trim_start_matches("https://").to_string();
+    let authority = s.host.url().trim_start_matches("https://").to_string();
     let r = s.client.run(
         &["git", "credential", "get"],
         &format!("protocol=https\nhost={authority}\npath=git/notshared/notes.git\n"),
     );
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert_eq!(r.out, "username=notshared\npassword=9f8e7d6c5b4a\n");
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert_eq!(*r.out(), "username=notshared\npassword=9f8e7d6c5b4a\n");
     // Another host gets nothing, and store and erase are taken quietly.
     let r = s.client.run(
         &["git", "credential", "get"],
         "protocol=https\nhost=other.example\n",
     );
-    assert_eq!((r.code, r.out.as_str()), (0, ""));
+    assert_eq!((r.code(), r.out().as_str()), (0, ""));
     let r = s
         .client
         .run(&["git", "credential", "erase"], "protocol=https\n");
-    assert_eq!((r.code, r.out.as_str()), (0, ""));
+    assert_eq!((r.code(), r.out().as_str()), (0, ""));
 
     // Setting up again leaves one helper, not two.
     let r = s.client.run(&["git", "setup"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     assert_eq!(
         git_config(home, &format!("credential.{git_url}.helper")).len(),
         2
     );
-}
-
-#[test]
-fn the_pinned_key_is_the_certificate_s_own() {
-    let cert = Cert::new();
-    assert_eq!(subject_public_key_info(&cert.der), Some(&cert.spki[..]));
-    let pin = pinned_public_key(&cert.der).unwrap();
-    assert!(
-        pin.starts_with("sha256//") && pin.len() == "sha256//".len() + 44,
-        "{pin}"
-    );
-    assert_eq!(subject_public_key_info(b"\x30\x03\x02\x01"), None);
 }

@@ -27,7 +27,7 @@ impl AppState {
         {
             return Ok(false);
         }
-        let tenants = self.tenants.load(&self.opts.tenants_file).await?;
+        let tenants = self.tenants.load(self.opts.tenants_file()).await?;
         let known = lookup_tenant(self, &tenants, signed.appliance_id()).await?;
         Ok(known.is_none())
     }

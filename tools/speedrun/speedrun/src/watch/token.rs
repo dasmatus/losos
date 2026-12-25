@@ -3,10 +3,11 @@
 use std::path::{Path, PathBuf};
 
 /// A point in one watcher's life: its random epoch and an event count.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, losos_fields::Fields)]
+#[fields(get, new)]
 pub(crate) struct Token {
-    pub(crate) epoch: u64,
-    pub(crate) seq: u64,
+    epoch: u64,
+    seq: u64,
 }
 
 /// The watcher's answer to "what changed since this token".

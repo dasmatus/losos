@@ -41,22 +41,22 @@ fn session_keys(armored: &str) -> Vec<PublicKeyAlgorithm> {
 }
 
 fn request(host: &HostKey) -> Request {
-    Request {
-        v: 1,
-        host: host.fingerprint().to_string(),
-        token: "losos_pat_00000000_0000000000000000000000000000000000000000".into(),
-        method: "GET".into(),
-        path: "/api/state".into(),
-        ts: crate::now_secs(),
-        nonce: "0123456789abcdef0123456789abcdef".into(),
-        body: serde_json::Value::Null,
-    }
+    Request::build()
+        .v(1)
+        .host(host.fingerprint().to_string())
+        .token("losos_pat_00000000_0000000000000000000000000000000000000000".into())
+        .method("GET".into())
+        .path("/api/state".into())
+        .ts(crate::now_secs())
+        .nonce("0123456789abcdef0123456789abcdef".into())
+        .body(serde_json::Value::Null)
+        .done()
 }
 
 #[test]
 fn a_call_is_sealed_to_the_post_quantum_subkey_alone() {
     let host = HostKey::generate("LosOS box test").unwrap();
-    assert!(HybridSubkey::present(&host.secret));
+    assert!(HybridSubkey::present(host.secret()));
     let owner = HostKey::generate("Owner").unwrap();
     let user = UserKey::from_armored(&owner.armored_secret().unwrap()).unwrap();
     let unlocked = user.unlock("").unwrap();
@@ -71,7 +71,7 @@ fn a_call_is_sealed_to_the_post_quantum_subkey_alone() {
         &Replay::default(),
         crate::now_secs(),
     );
-    assert_eq!(opened.unwrap().signer.fingerprint, owner.fingerprint());
+    assert_eq!(*opened.unwrap().signer().fingerprint(), owner.fingerprint());
 }
 
 #[test]
@@ -92,12 +92,12 @@ fn an_old_host_key_gains_the_subkey_under_the_same_fingerprint() {
 
     let upgraded = HostKey::load_or_create(&path, "unused").unwrap();
     assert_eq!(upgraded.fingerprint(), old.fingerprint());
-    assert!(HybridSubkey::present(&upgraded.secret));
+    assert!(HybridSubkey::present(upgraded.secret()));
     let written = std::fs::read_to_string(&path).unwrap();
     assert_eq!(written, upgraded.armored_secret().unwrap());
 
     let again = HostKey::load_or_create(&path, "unused").unwrap();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
-    assert_eq!(again.secret.secret_subkeys.len(), 2);
+    assert_eq!(again.secret().secret_subkeys.len(), 2);
     std::fs::remove_dir_all(dir).unwrap();
 }

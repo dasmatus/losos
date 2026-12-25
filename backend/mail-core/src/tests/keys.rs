@@ -1,5 +1,6 @@
 //! Finding, publishing and learning keys, with bytes for keys.
 
+use super::super::keys::Found;
 use std::format;
 use std::string::{String, ToString};
 use std::vec;
@@ -13,11 +14,11 @@ use crate::keys::{
 };
 
 fn facts(fingerprint: &str, uid: &str) -> KeyFacts {
-    KeyFacts {
-        fingerprint: fingerprint.into(),
-        user_ids: vec![uid.into()],
-        created: 1,
-    }
+    KeyFacts::build()
+        .fingerprint(fingerprint.into())
+        .user_ids(vec![uid.into()])
+        .created(1)
+        .done()
 }
 
 #[test]
@@ -72,8 +73,8 @@ fn a_header_teaches_only_the_senders_own_key() {
     assert!(header.lines().all(|l| l.len() <= 78), "{header}");
     let me = "eva@mattbox.home.arpa";
     let taught = Autocrypt::taught(&header, "Friend@example.org", me).unwrap();
-    assert_eq!(taught.addr, "friend@example.org");
-    assert_eq!(taught.key, [7; 90]);
+    assert_eq!(*taught.addr(), "friend@example.org");
+    assert_eq!(*taught.key(), [7; 90]);
     assert_eq!(Autocrypt::taught(&header, "mallory@example.org", me), None);
     let own = Autocrypt::header(me, &[7]);
     assert_eq!(Autocrypt::taught(&own, me, me), None);
@@ -88,11 +89,11 @@ fn a_header_teaches_only_the_senders_own_key() {
 fn a_newer_message_replaces_a_learned_key_and_an_older_one_does_not() {
     let mut peers = Peers::default();
     assert!(peers.takes("a@b.org", "2026-10-22T08:00:00Z"));
-    let peer = Peer {
-        key: "K".into(),
-        fingerprint: "F".into(),
-        seen: "2026-10-22T08:00:00Z".into(),
-    };
+    let peer = Peer::build()
+        .key("K".into())
+        .fingerprint("F".into())
+        .seen("2026-10-22T08:00:00Z".into())
+        .done();
     peers.put("a@b.org", peer.clone());
     assert!(!peers.takes("a@b.org", "2026-10-22T08:00:00Z"));
     assert!(peers.takes("a@b.org", "2026-10-23T08:00:00Z"));
@@ -155,7 +156,7 @@ fn a_key_is_offered_once_and_only_for_its_address() {
     // Autocrypt's header already said whose key it is.
     matches.add(Source::Autocrypt, &facts("3", "no address"), armored);
     let found = matches.into_found();
-    let sources: vec::Vec<_> = found.iter().map(|f| f.source).collect();
+    let sources: vec::Vec<_> = found.iter().map(Found::source).collect();
     assert_eq!(sources, [Source::Contacts, Source::Autocrypt]);
     assert_eq!(
         serde_json::to_value(&found[0]).unwrap(),
@@ -171,6 +172,6 @@ fn a_name_in_a_path_stays_inside_its_folder() {
         "mail-key-eva".to_string()
     );
     for bad in ["", "..", ".x", "a/b", "é"] {
-        assert_eq!(Person::named(bad).unwrap_err().status, 400, "{bad}");
+        assert_eq!(Person::named(bad).unwrap_err().status(), 400, "{bad}");
     }
 }

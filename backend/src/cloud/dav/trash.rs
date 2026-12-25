@@ -24,16 +24,14 @@ impl Trash {
         match TrashAsk::of(method, &target.rest) {
             TrashAsk::List(list) => Trash::listing(ctx, target, list, body).await,
             TrashAsk::Download(stored) => match store.trashed_by_stored(&target.owner, stored) {
-                Ok(i) if !i.dir => serve_file(
+                Ok(i) if !i.dir() => serve_file(
                     ctx.req,
                     &store.trash_disk_path(&target.owner, &i),
-                    Served {
-                        name: &i.name,
-                        content_type: &mime_for(&i.name, false),
-                        mtime: i.deleted,
-                        download: true,
-                        ..Served::default()
-                    },
+                    Served::default()
+                        .with_name(i.name())
+                        .with_content_type(&mime_for(i.name(), false))
+                        .with_mtime(i.deleted())
+                        .with_download(true),
                 ),
                 Ok(_) => method_not_allowed(),
                 Err(e) => store_error(&e),
@@ -50,7 +48,7 @@ impl Trash {
                     Ok(i) => i,
                     Err(e) => return store_error(&e),
                 };
-                match store.restore(&target.owner, i.id, None) {
+                match store.restore(&target.owner, i.id(), None) {
                     Ok(e) => {
                         ctx.cloud.changed(&target.owner, &e);
                         HttpResponse::Created().finish()
@@ -63,7 +61,7 @@ impl Trash {
                 Err(e) => store_error(&e),
             },
             TrashAsk::Purge(stored) => match store.trashed_by_stored(&target.owner, stored) {
-                Ok(i) => match store.purge(&target.owner, i.id) {
+                Ok(i) => match store.purge(&target.owner, i.id()) {
                     Ok(()) => HttpResponse::NoContent().finish(),
                     Err(e) => store_error(&e),
                 },
@@ -131,16 +129,17 @@ impl Trash {
     }
 
     fn trash_response(target: &Target, i: &Trashed, req: &PropRequest) -> Response {
-        let item = Discarded {
-            id: i.id,
-            original: &i.original,
-            name: &i.name,
-            mime: &mime_for(&i.name, false),
-            dir: i.dir,
-            size: i.size,
-            deleted: i.deleted,
-            stored: &i.stored,
-        };
+        let mime = mime_for(i.name(), false);
+        let item = Discarded::build()
+            .id(i.id())
+            .original(i.original())
+            .name(i.name())
+            .mime(&mime)
+            .dir(i.dir())
+            .size(i.size())
+            .deleted(i.deleted())
+            .stored(i.stored())
+            .done();
         item.response(&target.base, req)
     }
 }

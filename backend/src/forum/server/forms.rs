@@ -36,11 +36,11 @@ impl Forms {
             ))));
         };
         let gate = f.gate();
-        if !gate.open {
+        if !gate.open() {
             return Err(Box::new(Frames::no_store(HttpResponse::Conflict()).json(
                 json!({
                     "error": "the box's connection does not allow writing",
-                    "reason": gate.reason,
+                    "reason": gate.reason(),
                 }),
             )));
         }

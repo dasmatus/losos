@@ -2,10 +2,7 @@ use super::super::*;
 use alloc::vec;
 
 fn changed(path: &str, mode: &str) -> ChangedPath {
-    ChangedPath {
-        path: path.into(),
-        mode: mode.into(),
-    }
+    ChangedPath::new(path.into(), mode.into())
 }
 
 #[test]
@@ -14,7 +11,7 @@ fn git_diff_raw_output_is_read_path_by_path() {
                :000000 100644 0000 cccc A\0modules/evil file.nix\0";
     assert_eq!(
         Changes::from_raw_z(raw).unwrap(),
-        Changes(vec![
+        Changes::new(vec![
             changed("modules/overrides.nix", "100644"),
             changed("modules/evil file.nix", "100644"),
         ])
@@ -25,10 +22,10 @@ fn git_diff_raw_output_is_read_path_by_path() {
 
 #[test]
 fn only_the_overrides_file_may_change() {
-    let ok = Changes(vec![changed("modules/overrides.nix", "100644")]);
+    let ok = Changes::new(vec![changed("modules/overrides.nix", "100644")]);
     assert_eq!(ok.refusal(), None);
     assert_eq!(Changes::default().refusal(), None);
-    let flake = Changes(vec![
+    let flake = Changes::new(vec![
         changed("modules/overrides.nix", "100644"),
         changed("flake.nix", "100644"),
         changed("modules/daemon.nix", "100644"),
@@ -42,7 +39,7 @@ fn only_the_overrides_file_may_change() {
 #[test]
 fn the_overrides_file_must_stay_a_regular_file() {
     for mode in ["120000", "100755", "160000", "000000"] {
-        let c = Changes(vec![changed("modules/overrides.nix", mode)]);
+        let c = Changes::new(vec![changed("modules/overrides.nix", mode)]);
         assert!(c.refusal().is_some(), "{mode}");
     }
 }

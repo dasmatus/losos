@@ -4,13 +4,14 @@ use alloc::borrow::ToOwned;
 use alloc::string::String;
 
 /// The step the install is on.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(title), build)]
 pub struct Place {
     /// The step's title; empty before the first step.
-    pub title: String,
+    title: String,
     /// Which step it is, from 1.
-    pub number: usize,
-    pub total: usize,
+    number: usize,
+    total: usize,
 }
 
 impl Place {

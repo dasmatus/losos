@@ -10,8 +10,8 @@ use super::{auth, buy_paid, with};
 /// A restic request at the door, with Basic credentials.
 async fn door(edge: &Edge, path: &str, creds: Option<(&str, &str)>) -> (u16, String) {
     let mut request = edge
-        .client
-        .get(format!("{}/market/storage/{path}", edge.base));
+        .client()
+        .get(format!("{}/market/storage/{path}", edge.base()));
     if let Some((user, secret)) = creds {
         request = request.basic_auth(user, Some(secret));
     }
@@ -32,8 +32,8 @@ fn set(id: &str, token: &str, order: &str, key: &str) -> Value {
 #[tokio::test]
 async fn the_door_opens_with_the_buyers_key_alone() {
     let shop = Shop::open("storage-door", true).await;
-    let edge = &shop.edge;
-    let order = &buy_paid(edge, &shop.net, "storage", 5).await;
+    let edge = shop.edge();
+    let order = &buy_paid(edge, shop.net(), "storage", 5).await;
     shop.delivered().await;
     let secret = "a secret only the recovery code makes";
     let config = format!("{order}/config");
@@ -63,7 +63,7 @@ async fn the_door_opens_with_the_buyers_key_alone() {
         assert_eq!(door(edge, path, Some((user, secret))).await.0, status);
     }
     let reached = |path: &str| {
-        let asked = shop.mesh.asked();
+        let asked = shop.mesh().asked();
         let found = asked.iter().find(|head| head.starts_with(path)).cloned();
         found
     };
@@ -84,7 +84,7 @@ async fn the_door_opens_with_the_buyers_key_alone() {
         "forwarded edge credential must be a non-secret 64-char value"
     );
 
-    shop.mesh.answer(false);
+    shop.mesh().answer(false);
     let (status, body) = door(edge, &config, Some((order, secret))).await;
     assert_eq!(status, 503, "{body}");
     shop.close().await;
@@ -93,24 +93,26 @@ async fn the_door_opens_with_the_buyers_key_alone() {
 #[tokio::test]
 async fn the_door_of_a_lapsed_order_is_shut_for_its_buyer_too() {
     let mesh = Mesh::start(true).await;
-    mesh.engine.state().services = vec![Shop::lapsed_service()];
+    mesh.engine()
+        .state()
+        .set_services(vec![Shop::lapsed_service()]);
     let secret = "a secret only the recovery code makes";
     let ledger = Shop::lapsed("made", &key_of(secret));
     let shop = Shop::on("storage-door-lapsed", mesh, &ledger, None).await;
     let path = "ord_01d/config";
     assert_eq!(
-        door(&shop.edge, path, Some(("ord_01d", secret))).await.0,
+        door(shop.edge(), path, Some(("ord_01d", secret))).await.0,
         401
     );
     let ask = set("buyer-box", OTHER_TOKEN, "ord_01d", &key_of("another"));
-    let answer = shop.edge.post("/market/storage-door", ask).await;
+    let answer = shop.edge().post("/market/storage-door", ask).await;
     assert_eq!(answer.0, 404, "{}", answer.1);
     // Its password goes with the server.
     let forgotten = || {
-        let raw = std::fs::read(shop.edge.dir.join("market-test.json"));
+        let raw = std::fs::read(shop.edge().dir().join("market-test.json"));
         let ledger: Value = serde_json::from_slice(&raw.unwrap_or_default()).unwrap_or_default();
         ledger["orders"].is_object() && ledger["doors"]["ord_01d"].is_null()
     };
-    assert!(shop.edge.wait_for(forgotten).await);
+    assert!(shop.edge().wait_for(forgotten).await);
     shop.close().await;
 }

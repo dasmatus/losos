@@ -1,27 +1,33 @@
 //! A new issue, a change to one, and who made it.
 
 use crate::records::User;
+use crate::tracker::Patch;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 /// A new issue.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(
+    get,
+    with(title, body, state_id, assignee_id, labels, parent_id, due, repo_id),
+    build
+)]
 pub struct NewTicket {
-    pub title: String,
-    pub body: String,
+    title: String,
+    body: String,
     /// `None`: the project's first state of its first category with one,
     /// Todo for a new project.
-    pub state_id: Option<i64>,
-    pub priority: i64,
-    pub estimate: Option<i64>,
-    pub assignee_id: Option<i64>,
-    pub labels: Vec<i64>,
-    pub cycle_id: Option<i64>,
-    pub parent_id: Option<i64>,
-    pub due: Option<String>,
+    state_id: Option<i64>,
+    priority: i64,
+    estimate: Option<i64>,
+    assignee_id: Option<i64>,
+    labels: Vec<i64>,
+    cycle_id: Option<i64>,
+    parent_id: Option<i64>,
+    due: Option<String>,
     /// Also give it the next number of this repository.
-    pub repo_id: Option<i64>,
+    repo_id: Option<i64>,
 }
 
 impl NewTicket {
@@ -38,23 +44,39 @@ impl NewTicket {
     }
 }
 
-/// What a change sets; `None` leaves a field, `Some(None)` clears it.
-#[derive(Debug, Clone, Default)]
+/// What a change sets; `None` and `Keep` leave a field alone.
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(
+    get,
+    set,
+    with(
+        title,
+        state_id,
+        priority,
+        assignee_id,
+        parent_id,
+        due,
+        sort,
+        labels,
+        add_labels,
+        remove_labels
+    )
+)]
 pub struct Change {
-    pub title: Option<String>,
-    pub body: Option<String>,
-    pub state_id: Option<i64>,
-    pub priority: Option<i64>,
-    pub estimate: Option<Option<i64>>,
-    pub assignee_id: Option<Option<i64>>,
-    pub cycle_id: Option<Option<i64>>,
-    pub parent_id: Option<Option<i64>>,
-    pub due: Option<Option<String>>,
-    pub sort: Option<f64>,
+    title: Option<String>,
+    body: Option<String>,
+    state_id: Option<i64>,
+    priority: Option<i64>,
+    estimate: Patch<i64>,
+    assignee_id: Patch<i64>,
+    cycle_id: Patch<i64>,
+    parent_id: Patch<i64>,
+    due: Patch<String>,
+    sort: Option<f64>,
     /// The whole set, replacing what it had.
-    pub labels: Option<Vec<i64>>,
-    pub add_labels: Vec<i64>,
-    pub remove_labels: Vec<i64>,
+    labels: Option<Vec<i64>>,
+    add_labels: Vec<i64>,
+    remove_labels: Vec<i64>,
 }
 
 impl Change {
@@ -73,11 +95,11 @@ impl Change {
             && self.body.is_none()
             && self.state_id.is_none()
             && self.priority.is_none()
-            && self.estimate.is_none()
-            && self.assignee_id.is_none()
-            && self.cycle_id.is_none()
-            && self.parent_id.is_none()
-            && self.due.is_none()
+            && self.estimate.is_kept()
+            && self.assignee_id.is_kept()
+            && self.cycle_id.is_kept()
+            && self.parent_id.is_kept()
+            && self.due.is_kept()
             && self.sort.is_none()
             && self.labels.is_none()
             && self.add_labels.is_empty()
@@ -86,18 +108,19 @@ impl Change {
 }
 
 /// Who did it: an account, or a name (a commit's author, "LosOS Repos").
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Actor {
-    pub id: Option<i64>,
-    pub name: String,
+    id: Option<i64>,
+    name: String,
 }
 
 impl Actor {
     #[must_use]
     pub fn of(user: &User) -> Actor {
         Actor {
-            id: Some(user.id),
-            name: user.login.clone(),
+            id: Some(user.id()),
+            name: user.login().clone(),
         }
     }
     #[must_use]

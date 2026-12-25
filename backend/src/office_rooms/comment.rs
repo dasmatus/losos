@@ -5,23 +5,24 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 /// A comment, as the page asks for it and as the event carries it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(get(file_id), set(name))]
 #[serde(rename_all = "camelCase")]
 pub struct Comment {
-    pub file_id: i64,
+    file_id: i64,
     /// The document's name, filled in from its room, never from the page.
     #[serde(default, skip_deserializing)]
-    pub name: String,
+    name: String,
     /// The stable id of the mark in the document.
-    pub anchor: String,
+    anchor: String,
     /// The marked text.
-    pub quote: String,
+    quote: String,
     /// What the person wrote about it.
     #[serde(default)]
-    pub text: String,
+    text: String,
     /// Who made the comment, as a display name.
     #[serde(default)]
-    pub author: String,
+    author: String,
 }
 
 impl Comment {

@@ -8,6 +8,7 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+losos-fields = { path = "../fields" }
 losos-states = { workspace = true }
 losos-names = { path = "../plugins/names" }
 serde = { workspace = true }

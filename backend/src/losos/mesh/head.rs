@@ -8,19 +8,22 @@ use crate::mesh_folder::MeshCopy;
 use crate::mesh_sign::{Fault, Held, Seal, Signed};
 
 /// Every box's copy, sorted by what its signature says.
+#[derive(losos_fields::Fields)]
+#[fields(get(best))]
 pub(super) struct Head {
     /// The newest copy that verifies, with its sha and its signature.
-    pub(super) best: Option<(MeshCopy, String, Signed)>,
+    best: Option<(MeshCopy, String, Signed)>,
     /// The copies that differ from this box's text and do not verify.
-    pub(super) refused: Vec<(String, Fault)>,
+    refused: Vec<(String, Fault)>,
 }
 
 impl Head {
     pub(super) fn gather<L: Losos>(l: &mut L, mesh: &Mesh, local: &str) -> anyhow::Result<Self> {
         let copies = l.mesh_copies(mesh)?;
-        let mut trusted = mesh.trusted.clone();
+        let mut trusted = mesh.trusted().clone();
         trusted.extend(l.mesh_key()?.map(|k| k.public()));
-        let own = |c: &MeshCopy| c.box_name == mesh.box_name && c.text.trim() != local.trim();
+        let own =
+            |c: &MeshCopy| *c.box_name() == *mesh.box_name() && c.text().trim() != local.trim();
         let copies = copies.into_iter().filter(|c| !own(c)).collect();
         Ok(Self::sort(copies, &trusted, local))
     }
@@ -33,18 +36,18 @@ impl Head {
         let mut best: Option<(MeshCopy, String, Signed)> = None;
         let mut refused = Vec::new();
         for copy in copies {
-            match Seal::verify(copy.seal.as_deref(), &copy.text, trusted) {
+            match Seal::verify(copy.seal().as_deref(), copy.text(), trusted) {
                 Ok(signed) => {
-                    let newer = best
-                        .as_ref()
-                        .is_none_or(|(c, _, s)| (signed.at, &copy.box_name) > (s.at, &c.box_name));
+                    let newer = best.as_ref().is_none_or(|(c, _, s)| {
+                        (signed.at(), copy.box_name()) > (s.at(), c.box_name())
+                    });
                     if newer {
                         let sha = copy.sha();
                         best = Some((copy, sha, signed));
                     }
                 }
-                Err(fault) if copy.text.trim() != local.trim() => {
-                    refused.push((copy.box_name, fault));
+                Err(fault) if copy.text().trim() != local.trim() => {
+                    refused.push((copy.box_name().clone(), fault));
                 }
                 Err(_) => {}
             }
@@ -54,10 +57,12 @@ impl Head {
 
     /// What [`crate::autoprovision::MeshPlan::decide`] compares.
     pub(super) fn remote(&self) -> Option<SignedCopy<'_>> {
-        self.best.as_ref().map(|(copy, sha, signed)| SignedCopy {
-            text: &copy.text,
-            sha,
-            at: signed.at,
+        self.best.as_ref().map(|(copy, sha, signed)| {
+            SignedCopy::build()
+                .text(copy.text())
+                .sha(sha)
+                .at(signed.at())
+                .done()
         })
     }
 
@@ -83,8 +88,8 @@ impl Head {
         let Some((copy, _, signed)) = &self.best else {
             return Err("the mesh's folder holds no signed copy".to_string());
         };
-        signed.check_time(now, mark.and_then(|m| m.at))?;
-        if let Some(key) = Held::first_change(local, &copy.text) {
+        signed.check_time(now, mark.and_then(Mark::at))?;
+        if let Some(key) = Held::first_change(local, copy.text()) {
             return Err(format!(
                 "it changes losos.{key}, which only this box's owner sets here, never the mesh"
             ));

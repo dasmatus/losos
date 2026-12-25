@@ -34,7 +34,7 @@ impl Output for Systemd {
             tracing::warn!(%error, "could not sync the journal");
         }
         let said = Journal(self.unit(job)).read(Lines::Ending);
-        Tail::last_line(&[Reason(&said).line().to_string()])
+        Tail::last_line(&[Reason::new(&said).line().to_string()])
     }
 }
 

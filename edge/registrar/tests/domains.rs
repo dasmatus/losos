@@ -6,6 +6,8 @@
 //! what reaches Traefik and the zone file, and what each box is told.
 
 pub mod common;
+#[path = "domains/doh.rs"]
+mod doh;
 #[path = "domains/wallet.rs"]
 mod wallet;
 
@@ -14,8 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::extract::{Query, State};
-use axum::routing::get;
-use axum::{Json, Router};
+use axum::Json;
 use common::{Edge, TenantSpec, DNS_ZONE, EDGE_IPV4, GOOD_TOKEN, OTHER_TOKEN};
 use losos_registrar::domains::{box_label, challenge_token};
 use serde_json::{json, Value};
@@ -35,49 +36,6 @@ struct Doh {
     url: String,
     records: Records,
     stop: Option<oneshot::Sender<()>>,
-}
-
-impl Doh {
-    async fn start() -> Self {
-        let records: Records = Arc::default();
-        let app = Router::new()
-            .route("/dns-query", get(answer))
-            .with_state(records.clone());
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-        let (stop, rx) = oneshot::channel::<()>();
-        tokio::spawn(async move {
-            let _ = axum::serve(listener, app)
-                .with_graceful_shutdown(async move {
-                    let _ = rx.await;
-                })
-                .await;
-        });
-        Self {
-            url: format!("http://127.0.0.1:{port}/dns-query"),
-            records,
-            stop: Some(stop),
-        }
-    }
-
-    fn set(&self, name: &str, rtype: &str, answers: &[(u16, &str)]) {
-        self.set_validated(name, rtype, answers, true);
-    }
-
-    /// `validated` false: the zone's signatures do not chain to the root
-    /// (no DS at the parent), so the resolver leaves the AD bit off.
-    fn set_validated(&self, name: &str, rtype: &str, answers: &[(u16, &str)], validated: bool) {
-        self.records.lock().unwrap().insert(
-            (name.to_string(), rtype.to_string()),
-            (
-                answers
-                    .iter()
-                    .map(|(t, d)| (*t, (*d).to_string()))
-                    .collect(),
-                validated,
-            ),
-        );
-    }
 }
 
 impl Drop for Doh {
@@ -147,7 +105,7 @@ fn with(mut v: Value, k: &str, x: &str) -> Value {
 }
 
 fn zone(edge: &Edge) -> String {
-    std::fs::read_to_string(edge.dir.join("dns/boxes.example.test.zone")).unwrap_or_default()
+    std::fs::read_to_string(edge.dir().join("dns/boxes.example.test.zone")).unwrap_or_default()
 }
 
 async fn list(edge: &Edge, id: &str, token: &str) -> Value {
@@ -341,7 +299,7 @@ async fn a_domain_waits_until_both_records_are_there_and_says_which_is_missing()
     let mut last = Value::Null;
     let checked = edge
         .wait_for(|| {
-            let doms = std::fs::read_to_string(edge.dir.join("domains.json")).unwrap_or_default();
+            let doms = std::fs::read_to_string(edge.dir().join("domains.json")).unwrap_or_default();
             doms.contains("notPointing")
         })
         .await;
@@ -371,7 +329,7 @@ async fn a_domain_waits_until_both_records_are_there_and_says_which_is_missing()
         .await;
     assert_eq!(status, 201);
     assert!(
-        edge.wait_for(|| std::fs::read_to_string(edge.dir.join("domains.json"))
+        edge.wait_for(|| std::fs::read_to_string(edge.dir().join("domains.json"))
             .unwrap_or_default()
             .contains("txtWrong"))
             .await
@@ -446,10 +404,10 @@ async fn hub(tag: &str, doh: &Doh, mesh: &[(&str, bool)], gateway: common::Gatew
         &doh.url,
         mesh,
         move |opts, dir| {
-            opts.routes = Some(losos_registrar::opts::RoutesOpts {
-                table_file: dir.path_str("relay-routes.json"),
-                pass_key_file: dir.path_str("relay-pass.key"),
-            });
+            opts.set_routes(Some(losos_registrar::opts::RoutesOpts::new(
+                dir.path_str("relay-routes.json"),
+                dir.path_str("relay-pass.key"),
+            )));
         },
     )
     .await
@@ -458,7 +416,7 @@ async fn hub(tag: &str, doh: &Doh, mesh: &[(&str, bool)], gateway: common::Gatew
 /// The site's gateway, uplinked to `hub`, serving `mattbox` under the
 /// relay zone.
 async fn spoke(tag: &str, hub: &Edge) -> Edge {
-    let hub_base = hub.base.clone();
+    let hub_base = hub.base().clone();
     Edge::start_custom(
         tag,
         &[TenantSpec::new(
@@ -481,11 +439,13 @@ async fn spoke(tag: &str, hub: &Edge) -> Edge {
                 .unwrap(),
             )
             .unwrap();
-            opts.uplink = Some(losos_registrar::relay::UplinkOpts {
-                file: dir.path_str("uplink.json"),
-                tunnel_config: dir.path_str("uplink-tunnel.json"),
-                interval: Duration::from_millis(100),
-            });
+            opts.set_uplink(Some(
+                losos_registrar::relay::UplinkOpts::build()
+                    .file(dir.path_str("uplink.json"))
+                    .tunnel_config(dir.path_str("uplink-tunnel.json"))
+                    .interval(Duration::from_millis(100))
+                    .done(),
+            ));
         },
     )
     .await
@@ -530,7 +490,7 @@ async fn prove_domain(hub: &Edge, doh: &Doh) -> String {
 
 /// The rows in the hub's `relay-routes.json`; none before its first write.
 fn table_rows(hub: &Edge) -> Vec<Value> {
-    std::fs::read(hub.dir.join("relay-routes.json"))
+    std::fs::read(hub.dir().join("relay-routes.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
         .and_then(|v| v["routes"].as_array().cloned())
@@ -615,7 +575,7 @@ async fn a_mesh_box_behind_a_gateway_gets_its_domain_routed() {
     );
 
     // The gateway hears which names the hub routes through it.
-    let routes_file = spoke.dir.join("hub-routes.json");
+    let routes_file = spoke.dir().join("hub-routes.json");
     assert!(
         spoke
             .wait_for(|| std::fs::read_to_string(&routes_file)

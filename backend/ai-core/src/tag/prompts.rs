@@ -31,23 +31,25 @@ impl Job {
     /// words, or an answer handed on that was made from public data alone.
     #[must_use]
     pub fn may_leave_the_box(&self) -> bool {
-        self.handoffs == 0 || self.question_from == Some(MadeFrom::Public)
+        self.handoffs() == 0 || self.question_from() == Some(MadeFrom::Public)
     }
 }
 
 /// An ask's prompts.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub struct Prompts {
-    pub local: String,
+    local: String,
     /// `None` when even the question has to stay on the box.
-    pub mesh: Option<String>,
+    mesh: Option<String>,
     /// Whether the box's model reads more than the question.
-    pub has_material: bool,
+    has_material: bool,
 }
 
 impl Prompts {
     #[must_use]
     pub fn of(talk: &RoomTalk<'_>, job: &Job, system: &str, clearance: Visibility) -> Self {
-        let room = job.room.as_deref();
+        let room = job.room().as_deref();
         let hits = Self::hits(job);
         let found = talk.with(room, clearance, Speakers::All, Self::material(&hits));
         // An assistant's own words in a room may come from anything it once
@@ -62,10 +64,10 @@ impl Prompts {
         } else {
             String::new()
         };
-        let mesh = Self::join(system, &shared, &job.question);
+        let mesh = Self::join(system, &shared, job.question());
         Prompts {
             has_material: !found.trim().is_empty(),
-            local: Self::join(system, &found, &job.question),
+            local: Self::join(system, &found, job.question()),
             mesh: job.may_leave_the_box().then_some(mesh),
         }
     }
@@ -82,7 +84,7 @@ impl Prompts {
 
     /// The hits the ask's search gathered, alone or beside the skills.
     fn hits(job: &Job) -> Vec<&Value> {
-        let gathered = job.material.as_ref();
+        let gathered = job.material().as_ref();
         gathered
             .map(|found| found.get("hits").unwrap_or(found))
             .and_then(Value::as_array)

@@ -140,7 +140,7 @@ fn an_owner_with_a_box_picture_gone_missing_starts_on_the_default() {
     l.pictures.clear();
     let doc = cmd_look(&mut l, &owner("ola")).unwrap();
     assert_eq!(doc["background"], pixels());
-    assert_eq!(l.people["ola"].background, Background::default());
+    assert_eq!(*l.people["ola"].background(), Background::default());
 }
 
 /// As an older build wrote them: plain with nobody's pick behind it.

@@ -28,13 +28,13 @@ fn a_disk_is_copied_whole_and_grown_to_what_was_sold() {
         paths: &paths,
     };
     assert_eq!(plan.room(), 1_091_567_616);
-    assert_eq!(plan.held().whole, 2 * plan.room());
+    assert_eq!(plan.held().whole(), 2 * plan.room());
     assert_eq!(
-        plan.convert("raw").words.join(" "),
+        plan.convert("raw").words().join(" "),
         "convert -f raw -O qcow2 -o preallocation=falloc /disk/fetched.img /disk/root.part"
     );
     assert_eq!(
-        plan.grow().words.join(" "),
+        plan.grow().words().join(" "),
         "resize -f qcow2 --preallocation=falloc /disk/root.part 1073741824"
     );
 }

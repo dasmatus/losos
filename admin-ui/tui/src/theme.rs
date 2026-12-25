@@ -6,30 +6,33 @@
 //! Dark or light: `--theme`, else `COLORFGBG` (the background's index, which
 //! rxvt, Konsole and others set), else dark.
 
+mod detect;
+
+pub use detect::Detect;
 use num_traits::ToPrimitive;
 use ratatui::style::Color;
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Colour {
-    pub(crate) rgb: (u8, u8, u8),
-    pub(crate) ansi256: u8,
+    rgb: (u8, u8, u8),
+    ansi256: u8,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Palette {
-    pub(crate) ground: Colour,
-    pub(crate) surface: Colour,
-    pub(crate) sunk: Colour,
-    pub(crate) ink: Colour,
-    pub(crate) muted: Colour,
-    pub(crate) faint: Colour,
-    pub(crate) line: Colour,
-    pub(crate) hair: Colour,
-    pub(crate) accent: Colour,
-    pub(crate) accent_wash: Colour,
-    pub(crate) ok: Colour,
-    pub(crate) warn: Colour,
-    pub(crate) crit: Colour,
+    ground: Colour,
+    surface: Colour,
+    sunk: Colour,
+    ink: Colour,
+    muted: Colour,
+    faint: Colour,
+    line: Colour,
+    hair: Colour,
+    accent: Colour,
+    accent_wash: Colour,
+    ok: Colour,
+    warn: Colour,
+    crit: Colour,
 }
 
 mod generated {
@@ -69,39 +72,8 @@ pub enum Mode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
-    pub mode: Mode,
-    pub truecolor: bool,
-}
-
-pub fn detect_mode(flag: Option<&str>, env: &dyn Fn(&str) -> Option<String>) -> Mode {
-    match flag {
-        Some("dark") => return Mode::Dark,
-        Some("light") => return Mode::Light,
-        _ => {}
-    }
-    if let Some(fgbg) = env("COLORFGBG").filter(|v| !v.is_empty()) {
-        if let Some(Ok(bg)) = fgbg.rsplit(';').next().map(str::parse::<u32>) {
-            return if bg == 7 || bg >= 9 {
-                Mode::Light
-            } else {
-                Mode::Dark
-            };
-        }
-    }
-    Mode::Dark
-}
-
-pub fn detect_truecolor(env: &dyn Fn(&str) -> Option<String>) -> bool {
-    let colorterm = env("COLORTERM").unwrap_or_default().to_lowercase();
-    if colorterm == "truecolor" || colorterm == "24bit" {
-        return true;
-    }
-    let term = env("TERM").unwrap_or_default();
-    term.ends_with("-direct")
-        || term.contains("truecolor")
-        || term.contains("24bit")
-        || env("TERM_PROGRAM").as_deref() == Some("iTerm.app")
-        || env("WT_SESSION").is_some()
+    mode: Mode,
+    truecolor: bool,
 }
 
 impl Theme {
@@ -199,11 +171,12 @@ pub enum LogoSize {
 
 /// One cell of the logo: a half block with the upper pixel as its colour
 /// and the lower one as its background, or a blank.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(ch), copy(fg, bg))]
 pub struct LogoCell {
-    pub ch: char,
-    pub fg: Option<(u8, u8, u8)>,
-    pub bg: Option<(u8, u8, u8)>,
+    ch: char,
+    fg: Option<(u8, u8, u8)>,
+    bg: Option<(u8, u8, u8)>,
 }
 
 /// The salmon, two pixels per cell. Edge pixels are blended onto the page's

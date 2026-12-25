@@ -97,48 +97,82 @@ impl OutState {
 }
 
 /// A share sent from this box.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        owner,
+        owner_address,
+        owner_name,
+        file_id,
+        name,
+        folder,
+        recipient,
+        remote
+    ),
+    copy(perm, state),
+    set(state),
+    edit(state),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Outgoing {
-    pub id: String,
+    id: String,
     /// The cloud login whose file it is.
-    pub owner: String,
+    owner: String,
     /// `matus@mattbox.example`, as the other box shows it.
-    pub owner_address: String,
-    pub owner_name: String,
-    pub file_id: FileId,
-    pub name: String,
-    pub folder: bool,
+    owner_address: String,
+    owner_name: String,
+    file_id: FileId,
+    name: String,
+    folder: bool,
     /// `bob@boxb.example`.
-    pub recipient: String,
-    pub remote: String,
-    pub perm: Perm,
-    pub state: OutState,
-    pub created: i64,
+    recipient: String,
+    remote: String,
+    perm: Perm,
+    state: OutState,
+    created: i64,
 }
 
 /// A share another box sent to someone here.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        remote,
+        owner_remote,
+        owner_name,
+        recipient,
+        name,
+        folder,
+        state,
+        unsynced
+    ),
+    copy(perm),
+    edit(state),
+    take(remote),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Incoming {
-    pub id: String,
-    pub remote: String,
+    id: String,
+    remote: String,
     /// `alice@boxa.example`.
-    pub owner_remote: String,
-    pub owner_name: String,
-    pub recipient: String,
-    pub name: String,
+    owner_remote: String,
+    owner_name: String,
+    recipient: String,
+    name: String,
     /// The file or folder's id on the owner's box, which every request
     /// about it names.
-    pub file_id: FileId,
-    pub folder: bool,
-    pub size: u64,
-    pub perm: Perm,
+    file_id: FileId,
+    folder: bool,
+    size: u64,
+    perm: Perm,
     /// `pending`, `accepted` or `declined`.
-    pub state: losos_states::State,
-    pub created: i64,
+    state: losos_states::State,
+    created: i64,
     /// Edited here while the other box was out of reach.
-    pub unsynced: bool,
+    unsynced: bool,
 }
 
 fn perm_str(p: Perm) -> &'static str {
@@ -329,32 +363,6 @@ impl Db {
             > 0)
     }
 
-    /// Take a share offered by `remote`. An offer it already sent is
-    /// updated (name, size, permission), keeping the person's answer.
-    pub(crate) fn offer(&self, s: &Incoming) -> losos_db::Result<()> {
-        self.c().execute(
-            "INSERT INTO incoming_mesh (id, remote, owner_remote, owner_name, recipient, name, folder, size, perm, state, created, file_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'pending', ?10, ?11)
-             ON CONFLICT (remote, id) DO UPDATE SET
-               owner_name = excluded.owner_name, name = excluded.name, folder = excluded.folder,
-               size = excluded.size, perm = excluded.perm",
-            params![
-                s.id,
-                s.remote,
-                s.owner_remote,
-                s.owner_name,
-                s.recipient,
-                s.name,
-                s.folder,
-                s.size.signed(),
-                perm_str(s.perm),
-                s.created,
-                s.file_id
-            ],
-        )?;
-        Ok(())
-    }
-
     fn in_row(r: &losos_db::Row<'_>) -> losos_db::Result<Incoming> {
         Ok(Incoming {
             id: r.get(0)?,
@@ -426,34 +434,16 @@ impl Db {
             .map_or_default(|rows| rows.filter_map(Result::ok).collect())
     }
 
-    pub(crate) fn set_in_state(
-        &self,
-        remote: &str,
-        id: &str,
-        state: losos_states::State,
-    ) -> losos_db::Result<bool> {
-        Ok(self.c().execute(
-            "UPDATE incoming_mesh SET state = ?3 WHERE remote = ?1 AND id = ?2",
-            params![remote, id, state.as_str()],
-        )? > 0)
-    }
-
     pub(crate) fn set_in_perm(&self, remote: &str, id: &str, perm: Perm) -> losos_db::Result<bool> {
         Ok(self.c().execute(
             "UPDATE incoming_mesh SET perm = ?3 WHERE remote = ?1 AND id = ?2",
             params![remote, id, perm_str(perm)],
         )? > 0)
     }
-
-    pub(crate) fn set_unsynced(&self, id: &str, unsynced: bool) -> losos_db::Result<()> {
-        self.c().execute(
-            "UPDATE incoming_mesh SET unsynced = ?2 WHERE id = ?1",
-            params![id, unsynced],
-        )?;
-        Ok(())
-    }
 }
 
+mod incoming_state;
+mod offers;
 mod taken_back;
 #[cfg(test)]
 mod tests;

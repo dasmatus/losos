@@ -42,7 +42,7 @@ impl IssueQuery {
                 return Err(Refusal::bad(format!("\"{other}\" is not issues or pulls.")))
             }
         };
-        Ok(IssueFilter { closed, pulls })
+        Ok(IssueFilter::new(closed, pulls))
     }
 }
 

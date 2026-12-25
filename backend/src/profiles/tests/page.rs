@@ -21,13 +21,13 @@ fn a_page_changes_one_part_at_a_time_and_survives_a_restart() {
     let page = Profiles::new(dir.path().join("profiles"))
         .get("eva")
         .unwrap()
-        .page;
-    assert_eq!(page.accolades.len(), 2);
-    assert_eq!(page.accolades[0].title, "Longest rebuild watched");
-    assert_eq!(page.words.body, "Beans.\nMore beans.");
-    assert_eq!(page.showcases, [Showcase::Words, Showcase::Accolades]);
+        .into_page();
+    assert_eq!(page.accolades().len(), 2);
+    assert_eq!(*page.accolades()[0].title(), "Longest rebuild watched");
+    assert_eq!(*page.words().body(), "Beans.\nMore beans.");
+    assert_eq!(*page.showcases(), [Showcase::Words, Showcase::Accolades]);
     // Someone who wrote nothing has every part on, in the usual order.
-    assert_eq!(profiles.get("oma").unwrap().page, Page::default());
+    assert_eq!(*profiles.get("oma").unwrap().page(), Page::default());
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn a_page_that_does_not_fit_is_never_written() {
     let change = PageChange::parse(&body).unwrap();
     let said = profiles.set_page("eva", change, || Ok(true)).unwrap_err();
     assert!(said.downcast_ref::<BadDetails>().is_some(), "{said}");
-    assert_eq!(profiles.get("eva").unwrap().page, Page::default());
+    assert_eq!(*profiles.get("eva").unwrap().page(), Page::default());
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn a_page_taken_down_loses_its_words_and_nobody_gone_gets_one() {
     let part = Part::parse("accolades").unwrap();
     assert_eq!(part.as_str(), "accolades");
     let left = profiles.take_down("eva", part).unwrap();
-    assert_eq!(left.page, Page::default());
-    assert_eq!(profiles.get("eva").unwrap().page, Page::default());
+    assert_eq!(*left.page(), Page::default());
+    assert_eq!(*profiles.get("eva").unwrap().page(), Page::default());
     assert!(profiles.take_down("oma", part).is_ok());
 }

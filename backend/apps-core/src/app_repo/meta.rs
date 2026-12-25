@@ -6,21 +6,22 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 /// What the app's metadata file holds.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct Meta {
-    pub name: String,
+    name: String,
     #[serde(default)]
-    pub summary: Option<String>,
+    summary: Option<String>,
     #[serde(default)]
-    pub prompt: Option<String>,
+    prompt: Option<String>,
 }
 
 impl Meta {
     /// The file as the box writes it, without what the app does not have.
     pub(super) fn text_of(app: &Version) -> String {
         let mut fields = Map::new();
-        fields.insert("name".into(), json!(app.name));
-        for (key, value) in [("summary", app.summary), ("prompt", app.prompt)] {
+        fields.insert("name".into(), json!(app.name()));
+        for (key, value) in [("summary", app.summary()), ("prompt", app.prompt())] {
             if let Some(value) = value {
                 fields.insert(key.into(), json!(value));
             }

@@ -35,25 +35,25 @@ fn gateway_url() -> &'static str {
 
 /// The gateway at [`gateway_url`], as the LAN browse reads its advert.
 fn gateway() -> Advert {
-    Advert {
-        name: "gateway".into(),
-        host: "gw.local".into(),
-        address: "192.168.1.2".into(),
-        port: 8443,
-        url: Some(gateway_url().into()),
-        tunnel: Some("gw.local:2333".into()),
-    }
+    Advert::build()
+        .name("gateway".into())
+        .host("gw.local".into())
+        .address("192.168.1.2".into())
+        .port(8443)
+        .url(Some(gateway_url().into()))
+        .tunnel(Some("gw.local:2333".into()))
+        .done()
 }
 
 fn disabled_entry() -> DisabledGateway {
-    DisabledGateway {
-        url: gateway_url().into(),
-        ek_id: "000b".to_string() + "aa".repeat(32).as_str(),
-        fingerprint: "ABCDEF0123456789ABCDEF0123456789ABCDEF01".into(),
-        code: "tainted".into(),
-        reason: "the gateway's settings or state changed after it booted (PCR 15)".into(),
-        since: 1_900_000_000,
-    }
+    DisabledGateway::build()
+        .url(gateway_url().into())
+        .ek_id("000b".to_string() + "aa".repeat(32).as_str())
+        .fingerprint("ABCDEF0123456789ABCDEF0123456789ABCDEF01".into())
+        .code("tainted".into())
+        .reason("the gateway's settings or state changed after it booted (PCR 15)".into())
+        .since(1_900_000_000)
+        .done()
 }
 
 #[test]
@@ -107,15 +107,13 @@ fn a_passport_that_does_not_hold_is_refused_and_asked_again() {
         }
         assert_eq!(wire.asked.get(), u32::try_from(round).unwrap());
     }
-    assert_eq!(v.ledger.disabled, [] as [DisabledGateway; 0]);
+    assert_eq!(*v.ledger.disabled(), [] as [DisabledGateway; 0]);
 }
 
 #[test]
 fn a_disabled_gateway_is_not_asked_and_is_never_the_path() {
     let wire = FakeWire::new(Ok(Some("{}".into())));
-    let ledger = Ledger {
-        disabled: vec![disabled_entry()],
-    };
+    let ledger = Ledger::new(vec![disabled_entry()]);
     let mut v = Vetter::new(Some(Anchors::default()), ledger.clone());
     let (g, changed) = v.vet(
         gateway_url(),
@@ -131,13 +129,13 @@ fn a_disabled_gateway_is_not_asked_and_is_never_the_path() {
     // The same TPM or owner key behind another URL is the same gateway.
     let e = disabled_entry();
     assert!(ledger
-        .find("http://moved.local:8443", Some(&e.ek_id), None)
+        .find("http://moved.local:8443", Some(e.ek_id()), None)
         .is_some());
     assert!(ledger
         .find(
             "http://moved.local:8443",
             None,
-            Some(&e.fingerprint.to_lowercase())
+            Some(&e.fingerprint().to_lowercase())
         )
         .is_some());
     assert!(ledger
@@ -155,10 +153,10 @@ fn a_disabled_gateway_is_not_asked_and_is_never_the_path() {
         |url| (url == gateway_url()).then(|| Gateway::from(&disabled_entry())),
         9,
     );
-    assert!(status.edges[0].disabled());
-    assert!(!status.official);
+    assert!(status.edges()[0].disabled());
+    assert!(!status.official());
     assert_eq!(
-        status.path.as_ref().expect("a path").source,
+        status.path().as_ref().expect("a path").source(),
         Source::Configured
     );
     let doc = status.to_json();

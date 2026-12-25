@@ -5,14 +5,9 @@ use super::*;
 use crate::ci::workflow::yaml_to_json;
 
 pub(super) fn temp() -> PathBuf {
-    use std::sync::atomic::Ordering;
-    let d = std::env::temp_dir().join(format!(
-        "losos-ci-job-{}-{}",
-        std::process::id(),
-        TEST_DIRS.fetch_add(1, Ordering::Relaxed)
-    ));
-    let _ = std::fs::remove_dir_all(&d);
-    d
+    let dir = tempfile::tempdir().unwrap().keep();
+    std::fs::remove_dir(&dir).unwrap();
+    dir
 }
 
 pub(super) fn payload(steps: &str, outputs: &Value) -> Value {
@@ -82,8 +77,8 @@ fn steps_env_outputs_and_masks() {
         &json!({ "word": "${{ steps.one.outputs.word }}" }),
     );
     let (out, log) = go(&p, |_| {});
-    assert_eq!(out.state, losos_states::State::Success, "{log}");
-    assert_eq!(out.outputs["word"], "hello");
+    assert_eq!(*out.state(), losos_states::State::Success, "{log}");
+    assert_eq!(out.outputs()["word"], "hello");
     assert!(log.contains("hi 2"), "{log}");
     assert!(log.contains("from-env hello"), "{log}");
     assert!(log.contains("the *** is safe"), "{log}");
@@ -105,7 +100,7 @@ fn a_failure_skips_the_rest_but_always_runs() {
         &json!({}),
     );
     let (out, log) = go(&p, |_| {});
-    assert_eq!(out.state, losos_states::State::Failure);
+    assert_eq!(*out.state(), losos_states::State::Failure);
     assert!(log.contains("cleanup"));
     assert!(log.contains("status failure"), "{log}");
     assert!(!log.contains("\nskipped"));
@@ -128,7 +123,7 @@ fn composite_and_local_actions() {
         &json!({}),
     );
     let (out, log) = go(&p, |d| {
-        let a = d.workspace.join(".github/actions/greet");
+        let a = d.workspace().join(".github/actions/greet");
         std::fs::create_dir_all(&a).unwrap();
         std::fs::write(
             a.join("action.yml"),
@@ -151,7 +146,7 @@ runs:
         )
         .unwrap();
     });
-    assert_eq!(out.state, losos_states::State::Success, "{log}");
+    assert_eq!(*out.state(), losos_states::State::Success, "{log}");
     assert!(log.contains("hello mesh"), "{log}");
     assert!(log.contains("said hello mesh"), "{log}");
     assert!(log.contains("hit false"), "{log}");
@@ -176,7 +171,7 @@ fn path_and_timeouts() {
     let (out, log) = go(&p, |_| {});
     assert!(log.contains("tool ran"), "{log}");
     assert!(log.contains("past its timeout-minutes"), "{log}");
-    assert_eq!(out.state, losos_states::State::Failure);
+    assert_eq!(*out.state(), losos_states::State::Failure);
 }
 
 #[test]
@@ -184,8 +179,8 @@ fn hashing_files() {
     let root = temp();
     std::fs::create_dir_all(root.join("a")).unwrap();
     std::fs::write(root.join("a/Cargo.lock"), "x").unwrap();
-    let h = Hashed(&root).files(&["**/Cargo.lock".into()]);
+    let h = Hashed::new(&root).files(&["**/Cargo.lock".into()]);
     assert_eq!(h.len(), 64);
-    assert_eq!(Hashed(&root).files(&["*.none".into()]), "");
+    assert_eq!(Hashed::new(&root).files(&["*.none".into()]), "");
     let _ = std::fs::remove_dir_all(root);
 }

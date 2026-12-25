@@ -39,7 +39,9 @@ impl Unread {
 }
 
 /// A body still to come.
-pub(crate) struct Body(pub(crate) Payload);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct Body(Payload);
 
 impl Body {
     /// All of it, or [`Unread::TooLarge`] once it is through. No more than

@@ -29,7 +29,7 @@ impl Whose {
         match principal {
             losos_plugin::Principal::Person(p) => {
                 if !is_person_name(&p.name) {
-                    return Err(Invalid("that is not a sign-in name".to_string()));
+                    return Err(Invalid::new("that is not a sign-in name".to_string()));
                 }
                 Ok(Whose::Person {
                     name: p.name.clone(),

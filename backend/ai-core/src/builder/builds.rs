@@ -50,12 +50,12 @@ impl Builds {
     /// One build.
     #[must_use]
     pub fn get(&self, id: &str) -> Option<&Build> {
-        self.recent.iter().find(|build| build.id == id)
+        self.recent.iter().find(|build| *build.id() == id)
     }
 
     /// One build, to change.
     pub fn get_mut(&mut self, id: &str) -> Option<&mut Build> {
-        self.recent.iter_mut().find(|build| build.id == id)
+        self.recent.iter_mut().find(|build| *build.id() == id)
     }
 
     /// Start a build of `req` at `now`.
@@ -73,7 +73,7 @@ impl Builds {
         let build = Build::new(format!("b{now}-{}", self.counter), req, now);
         self.recent.push_front(build.clone());
         self.recent.truncate(Limit::KeptBuilds.value());
-        self.running = Some(build.id.clone());
+        self.running = Some(build.id().clone());
         Ok(build)
     }
 
@@ -92,7 +92,7 @@ impl Builds {
     #[must_use]
     pub fn stopped(&self, id: &str) -> bool {
         self.get(id)
-            .is_some_and(|build| build.status == Status::Stopped)
+            .is_some_and(|build| build.status() == Status::Stopped)
     }
 
     /// Stop a build. Stopping one that has finished is not an error; it is
@@ -102,9 +102,9 @@ impl Builds {
     /// 404 for a build the box does not know.
     pub fn stop(&mut self, id: &str, now: u64) -> Result<Build, Refused> {
         let build = self.get_mut(id).ok_or_else(Refused::unknown_build)?;
-        if build.status == Status::Running {
-            build.status = Status::Stopped;
-            build.finished_at = Some(now);
+        if build.status() == Status::Running {
+            build.set_status(Status::Stopped);
+            build.set_finished_at(Some(now));
         }
         Ok(build.clone())
     }
@@ -116,7 +116,7 @@ impl Builds {
     /// or for another one, or has its report already.
     pub fn tried(&mut self, id: &str, trial: &str, report: TryReport) -> Result<Value, Refused> {
         let build = self.get(id).ok_or_else(Refused::unknown_build)?;
-        let asked = build.trial.as_ref().map(|asked| asked.id.as_str()) == Some(trial);
+        let asked = build.trial().as_ref().map(|asked| asked.id().as_str()) == Some(trial);
         if !asked || self.reported(id, trial) {
             return Err(Refused::new(409, "the build is not waiting for that try"));
         }
@@ -156,17 +156,17 @@ impl Builds {
         let Some(build) = self.get_mut(id) else {
             return Ending::Gone;
         };
-        build.trial = None;
-        if build.status == Status::Stopped {
+        build.set_trial(None);
+        if build.status() == Status::Stopped {
             return Ending::Gone;
         }
-        build.finished_at = Some(now);
-        build.fixing = false;
+        build.set_finished_at(Some(now));
+        build.set_fixing(false);
         if let Some(kept) = kept {
             return build.keep(kept);
         }
-        build.status = Status::Failed;
-        build.fault = Some(failure.map_or(Fault::Upstream, Fault::of_failure));
+        build.set_status(Status::Failed);
+        build.set_fault(Some(failure.map_or(Fault::Upstream, Fault::of_failure)));
         Ending::Failed
     }
 }

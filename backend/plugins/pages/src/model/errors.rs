@@ -3,8 +3,9 @@
 use alloc::string::String;
 
 /// A request the rules turn down, with the sentence the editor shows.
-#[derive(Debug)]
-pub struct Invalid(pub String);
+#[derive(Debug, losos_fields::Fields)]
+#[fields(names(reason), new)]
+pub struct Invalid(String);
 
 impl core::fmt::Display for Invalid {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -15,8 +16,9 @@ impl core::fmt::Display for Invalid {
 impl core::error::Error for Invalid {}
 
 /// No such page in `blocks.json`.
-#[derive(Debug)]
-pub struct NoSuchPage(pub String);
+#[derive(Debug, losos_fields::Fields)]
+#[fields(names(page), new)]
+pub struct NoSuchPage(String);
 
 impl core::fmt::Display for NoSuchPage {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -27,9 +29,10 @@ impl core::fmt::Display for NoSuchPage {
 impl core::error::Error for NoSuchPage {}
 
 /// Who saved.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(login), new)]
 pub struct Author {
     /// The sign-in name, or `spare-key`.
-    pub login: String,
-    pub name: String,
+    login: String,
+    name: String,
 }

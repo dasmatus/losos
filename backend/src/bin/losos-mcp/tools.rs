@@ -4,15 +4,17 @@ use serde_json::{json, Value};
 
 /// One tool: what callers name, what answers it, and what the tool list
 /// says of it.
+#[derive(losos_fields::Fields)]
+#[fields(get(name, description, schema, verify), copy(reach, kind))]
 pub(crate) struct Tool {
-    pub(crate) name: &'static str,
-    pub(crate) reach: Reach,
-    pub(crate) description: &'static str,
+    name: &'static str,
+    reach: Reach,
+    description: &'static str,
     /// The arguments' shape, as the tool list answers it.
-    pub(crate) schema: Value,
-    pub(crate) kind: Kind,
+    schema: Value,
+    kind: Kind,
     /// For a write: the arguments that name its object in LosOS Tag.
-    pub(crate) verify: &'static [&'static str],
+    verify: &'static [&'static str],
 }
 
 /// What answers a tool.

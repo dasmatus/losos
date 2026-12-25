@@ -6,7 +6,9 @@ use alloc::{format, vec, vec::Vec};
 use serde_json::{json, Value};
 
 /// The words for one language out of an (en, sk, de) triple.
-pub(crate) struct Words<'a>(pub &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(lang), new)]
+pub(crate) struct Words<'a>(&'a str);
 
 impl Words<'_> {
     pub(crate) fn pick(&self, t: (&'static str, &'static str, &'static str)) -> &'static str {
@@ -19,7 +21,9 @@ impl Words<'_> {
 }
 
 /// A card or an arrow of a template, as JSON.
-pub(crate) struct Piece(pub Value);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), get)]
+pub(crate) struct Piece(Value);
 
 impl Piece {
     /// `r`: x, y, width, height.

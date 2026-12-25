@@ -69,14 +69,14 @@ async fn uploads_at_once_do_not_pass_the_limits_together() {
     let names: Vec<String> = (0..40).map(|number| format!("part{number}")).collect();
     let uploads = names
         .iter()
-        .map(|name| bench.ci.put_artifact("boxb", &id, name, b"bytes"));
+        .map(|name| bench.ci().put_artifact("boxb", &id, name, b"bytes"));
     let kept = futures_util::future::join_all(uploads)
         .await
         .into_iter()
         .flatten()
         .count();
     assert_eq!(kept, ArtifactLimit::PerJob.get());
-    let same = (0..8).map(|_| bench.ci.put_artifact("boxb", &id, "part0", b"other"));
+    let same = (0..8).map(|_| bench.ci().put_artifact("boxb", &id, "part0", b"other"));
     assert!(futures_util::future::join_all(same)
         .await
         .iter()
@@ -89,14 +89,14 @@ async fn uploads_at_once_do_not_overfill_the_edge() {
     let id = bench.submit("boxa").await.unwrap();
     bench.claim("boxb").await.unwrap();
     // Another job's artifacts leave room for one more megabyte and a half.
-    let held = bench.dir.join("artifacts/earlier");
+    let held = bench.dir().join("artifacts/earlier");
     std::fs::create_dir_all(&held).unwrap();
     let room = (ArtifactLimit::TotalMib.get() as u64) << 20;
     let file = std::fs::File::create(held.join("big.tar.gz")).unwrap();
     file.set_len(room - (3 << 19)).unwrap();
     let data = vec![0; 1 << 20];
     let names = ["one", "two", "three", "four"];
-    let uploads = names.map(|name| bench.ci.put_artifact("boxb", &id, name, &data));
+    let uploads = names.map(|name| bench.ci().put_artifact("boxb", &id, name, &data));
     let kept = futures_util::future::join_all(uploads)
         .await
         .into_iter()

@@ -11,12 +11,13 @@ use super::wire::{Attestation, Base64Url, Credential};
 use alloc::vec::Vec;
 
 /// A passkey that passed, to be kept.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(id, cose))]
 pub struct NewKey {
-    pub challenge: Vec<u8>,
-    pub id: Vec<u8>,
-    pub cose: Vec<u8>,
-    pub sign_count: u32,
+    challenge: Vec<u8>,
+    id: Vec<u8>,
+    cose: Vec<u8>,
+    sign_count: u32,
 }
 
 /// The check.
@@ -28,20 +29,21 @@ impl Registration {
     #[must_use]
     pub fn check(party: &Party, reply: &Credential<Attestation>) -> Option<NewKey> {
         let id = reply.key_id()?;
-        let client = Base64Url::decode(&reply.response.client_data_json)?;
+        let client = Base64Url::decode(reply.response().client_data_json())?;
         let challenge = ClientData::challenge(&client, Ceremony::Create, party)?;
-        let object = Cbor::whole(&Base64Url::decode(&reply.response.attestation_object)?)?;
+        let object = Cbor::whole(&Base64Url::decode(reply.response().attestation_object())?)?;
         let data = AuthData::parse(Cbor::bytes(&object, Field::Text("authData"))?)?;
-        if !data.for_party(&party.id) || !data.has(Flag::UserPresent) {
+        if !data.for_party(party.id()) || !data.has(Flag::UserPresent) {
             return None;
         }
-        let attested = data.attested?;
-        CoseKey::parse(&attested.cose)?;
-        (attested.id == id).then_some(NewKey {
+        let sign_count = data.sign_count();
+        let attested = data.into_attested()?;
+        CoseKey::parse(attested.cose())?;
+        (*attested.id() == id).then_some(NewKey {
             challenge,
             id,
-            cose: attested.cose,
-            sign_count: data.sign_count,
+            cose: attested.into_cose(),
+            sign_count,
         })
     }
 }

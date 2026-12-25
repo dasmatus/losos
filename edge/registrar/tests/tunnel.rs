@@ -68,7 +68,7 @@ fn edge(dir: &Path) -> (SocketAddr, String) {
 /// An edge that answers on TCP alone, as one behind a network that drops
 /// UDP looks to its boxes.
 fn edge_with(dir: &Path, quic: bool) -> (SocketAddr, String) {
-    let id = tunnel::load_or_make_identity(&dir.join("id")).unwrap();
+    let id = tunnel::TunnelIdentity::load_or_make_identity(&dir.join("id")).unwrap();
     let pin = id.pin();
     let mut bound = tunnel::bind_server("127.0.0.1:0".parse().unwrap(), &id).unwrap();
     if !quic {
@@ -97,39 +97,30 @@ async fn ask(addr: SocketAddr, body: &[u8]) -> Vec<u8> {
 }
 
 fn server_file(services: &[(&str, &str, SocketAddr)]) -> ServerFile {
-    ServerFile {
-        services: services
+    ServerFile::new(
+        services
             .iter()
-            .map(|(n, t, b)| {
-                (
-                    n.to_string(),
-                    ServerService {
-                        token: t.to_string(),
-                        bind: *b,
-                    },
-                )
-            })
+            .map(|(n, t, b)| (n.to_string(), ServerService::new(t.to_string(), *b)))
             .collect(),
-    }
+    )
 }
 
 fn client_file(remote: SocketAddr, pin: &str, services: &[(&str, &str, SocketAddr)]) -> ClientFile {
-    ClientFile {
-        remote: remote.to_string(),
-        pin: pin.to_string(),
-        services: services
-            .iter()
-            .map(|(n, t, l)| {
-                (
-                    n.to_string(),
-                    ClientService {
-                        token: t.to_string(),
-                        local: l.to_string(),
-                    },
-                )
-            })
-            .collect::<BTreeMap<_, _>>(),
-    }
+    ClientFile::build()
+        .remote(remote.to_string())
+        .pin(pin.to_string())
+        .services(
+            services
+                .iter()
+                .map(|(n, t, l)| {
+                    (
+                        n.to_string(),
+                        ClientService::new(t.to_string(), l.to_string()),
+                    )
+                })
+                .collect::<BTreeMap<_, _>>(),
+        )
+        .done()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -10,18 +10,15 @@ use crate::builder::{Config, Kind, Limit, Repair, Request};
 
 #[test]
 fn the_model_reads_the_request_and_the_widget_file_by_file() {
-    let r = Request {
-        kind: Kind::Widget,
-        prompt: "show the disk".into(),
-        base: Some(vec![
+    let r = Request::build()
+        .kind(Kind::Widget)
+        .prompt("show the disk".into())
+        .base(Some(vec![
             WidgetFile::entry("<div></div>"),
-            WidgetFile {
-                name: "app.js".into(),
-                content: "go()".into(),
-            },
-        ]),
-        lang: "de".into(),
-    };
+            WidgetFile::new("app.js".into(), "go()".into()),
+        ]))
+        .lang("de".into())
+        .done();
     let text = r.message();
     assert!(
         text.starts_with("show the disk\n\nChange this widget"),
@@ -34,12 +31,12 @@ fn the_model_reads_the_request_and_the_widget_file_by_file() {
     assert!(text.contains("File: app.js\n```js\ngo()\n```\n"), "{text}");
     assert!(text.ends_with("\nWrite the summary in German."), "{text}");
 
-    let config = Config {
-        url: "http://127.0.0.1:11434".into(),
-        model: Config::default_model().into(),
-        context: 8192,
-        try_wait: core::time::Duration::from_secs(1),
-    };
+    let config = Config::build()
+        .url("http://127.0.0.1:11434".into())
+        .model(Config::default_model().into())
+        .context(8192)
+        .try_wait(core::time::Duration::from_secs(1))
+        .done();
     let body = config.chat_body(&r, None);
     assert_eq!(body["model"], Config::default_model());
     assert_eq!(body["stream"], true);
@@ -66,13 +63,13 @@ fn the_model_reads_the_request_and_the_widget_file_by_file() {
 #[test]
 fn an_app_request_is_its_own_prompt_and_its_source_to_change() {
     let r = Request::parse(&json!({ "kind": "app", "prompt": "a to-do list", "base": "function App() {}", "lang": "sk" })).unwrap();
-    assert_eq!(r.kind, Kind::App);
+    assert_eq!(r.kind(), Kind::App);
     assert_eq!(
-        r.base,
-        Some(vec![WidgetFile {
-            name: Kind::App.source_file().into(),
-            content: "function App() {}".into()
-        }])
+        *r.base(),
+        Some(vec![WidgetFile::new(
+            Kind::App.source_file().into(),
+            "function App() {}".into()
+        )])
     );
     let text = r.message();
     assert!(text.contains("Change this app"), "{text}");
@@ -82,12 +79,12 @@ fn an_app_request_is_its_own_prompt_and_its_source_to_change() {
         text.ends_with("Write the app's words and the summary in Slovak."),
         "{text}"
     );
-    let config = Config {
-        url: "http://127.0.0.1:1".into(),
-        model: "m".into(),
-        context: 1,
-        try_wait: core::time::Duration::from_secs(1),
-    };
+    let config = Config::build()
+        .url("http://127.0.0.1:1".into())
+        .model("m".into())
+        .context(1)
+        .try_wait(core::time::Duration::from_secs(1))
+        .done();
     let messages = config.chat_body(&r, None)["messages"]
         .as_array()
         .unwrap()
@@ -104,17 +101,17 @@ fn an_app_request_is_its_own_prompt_and_its_source_to_change() {
 
 #[test]
 fn a_second_turn_shows_the_model_its_answer_and_what_is_wrong() {
-    let config = Config {
-        url: "http://127.0.0.1:11434".into(),
-        model: Config::default_model().into(),
-        context: Config::default_context(),
-        try_wait: core::time::Duration::from_secs(1),
-    };
+    let config = Config::build()
+        .url("http://127.0.0.1:11434".into())
+        .model(Config::default_model().into())
+        .context(Config::default_context())
+        .try_wait(core::time::Duration::from_secs(1))
+        .done();
     let r = Request::parse(&Given::prompt("a clock")).unwrap();
-    let repair = Repair {
-        answer: "x".repeat(Limit::RepairChars.value() + 50),
-        note: Kind::Widget.repair_note(&["one".into()], "a clock"),
-    };
+    let repair = Repair::new(
+        "x".repeat(Limit::RepairChars.value() + 50),
+        Kind::Widget.repair_note(&["one".into()], "a clock"),
+    );
     let body = config.chat_body(&r, Some(&repair));
     let messages = body["messages"].as_array().unwrap();
     assert_eq!(messages.len(), 10);

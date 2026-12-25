@@ -12,41 +12,50 @@ use serde::{Deserialize, Serialize};
 use super::{Limit, Slug};
 
 /// One assistant, a person's or the built-in one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(
+        slug, display, prompt, owner, enabled, minted, mcps, model, color, icon
+    ),
+    copy(clearance),
+    set(prompt, owner, minted),
+    with(slug, clearance, owner, enabled, minted, mcps, model),
+    build
+)]
 pub struct Assistant {
     /// Letters, digits and `-`; the Matrix user is `@tag-<slug>:<server>`.
-    pub slug: String,
+    slug: String,
     /// The name people see and may tag.
-    pub display: String,
+    display: String,
     /// The persona, appended to the system prompt.
     #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub prompt: String,
+    prompt: String,
     /// The clearance this assistant may read up to.
-    pub clearance: Visibility,
+    clearance: Visibility,
     /// Who made it: a person, or `everyone` for the built-in, whom only an
     /// administrator may change. Absent on the wire is the caller's own, or
     /// everyone's from the spare key.
     #[serde(default)]
-    pub owner: String,
+    owner: String,
     /// A tag that reaches a disabled assistant is refused.
     #[serde(default = "Assistant::starts_enabled")]
-    pub enabled: bool,
+    enabled: bool,
     /// Whether the assistant's Matrix user has ever been minted.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
-    pub minted: bool,
+    minted: bool,
     /// The slugs of the MCP servers it may call; none unless it names them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub mcps: Vec<String>,
+    mcps: Vec<String>,
     /// Its own model on the box; empty is the box's default.
     #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub model: String,
+    model: String,
     /// One of [`Assistant::colors`]; empty is purple. A `tag.json` from
     /// before there were colours loads with empty, and so with icons.
     #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub color: String,
+    color: String,
     /// One of [`Assistant::icons`]; empty is the star.
     #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub icon: String,
+    icon: String,
 }
 
 impl Assistant {
@@ -76,11 +85,7 @@ impl Assistant {
     /// # Errors
     /// The reason, when it cannot be kept.
     pub fn checked(&self) -> Result<(), String> {
-        Slug {
-            name: &self.slug,
-            what: "an assistant's slug",
-        }
-        .check()?;
+        Slug::new(&self.slug, "an assistant's slug").check()?;
         if self.display.trim().is_empty()
             || self.display.chars().count() > Limit::DisplayChars.count()
         {
@@ -117,11 +122,7 @@ impl Assistant {
         }
         let mut seen = BTreeSet::new();
         for slug in &self.mcps {
-            Slug {
-                name: slug,
-                what: "an MCP's slug",
-            }
-            .check()?;
+            Slug::new(slug, "an MCP's slug").check()?;
             if !seen.insert(slug) {
                 return Err(format!("an MCP is named once: {slug}"));
             }
@@ -131,45 +132,4 @@ impl Assistant {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::fixtures::Garden;
-    use super::*;
-
-    #[test]
-    fn an_old_level_is_no_clearance() {
-        let old = r#"{"slug":"g","display":"G","clearance":"everyday","owner":"eva"}"#;
-        assert!(serde_json::from_str::<Assistant>(old).is_err());
-    }
-
-    #[test]
-    fn a_slug_is_letters_digits_and_dash() {
-        assert!(Garden::gardener().checked().is_ok());
-        for slug in ["Gardener!", "-a"] {
-            let bad = Assistant {
-                slug: slug.into(),
-                ..Garden::gardener()
-            };
-            assert!(bad.checked().is_err(), "{slug}");
-        }
-    }
-
-    #[test]
-    fn a_bot_color_and_icon_are_from_the_fixed_sets() {
-        let good = Assistant {
-            color: "teal".into(),
-            icon: "leaf".into(),
-            ..Garden::gardener()
-        };
-        assert!(good.checked().is_ok());
-        let bad = Assistant {
-            color: "neon".into(),
-            ..good.clone()
-        };
-        assert!(bad.checked().is_err());
-        let bad = Assistant {
-            icon: "not-an-icon".into(),
-            ..good
-        };
-        assert!(bad.checked().is_err());
-    }
-}
+mod tests;

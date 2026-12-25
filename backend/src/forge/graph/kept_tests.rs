@@ -32,10 +32,12 @@ impl Table {
     fn behind() -> Vec<String> {
         [
             include_str!("../api.rs"),
+            include_str!("../api/tokens.rs"),
             include_str!("../code.rs"),
             include_str!("../pulls.rs"),
             include_str!("../reviewer/api.rs"),
             include_str!("../tracker/api.rs"),
+            include_str!("../tracker/api/inbox.rs"),
             include_str!("../wiki.rs"),
             include_str!("../worktrees.rs"),
         ]
@@ -71,7 +73,7 @@ fn every_route_behind_the_api_is_one_field() {
     let mut fields: Vec<_> = schema
         .routes()
         .iter()
-        .map(|(_, route)| format!("{} {}", route.method, route.pattern))
+        .map(|(_, route)| format!("{} {}", route.method(), route.pattern()))
         .collect();
     let mut routes = Table::behind();
     assert!(routes.len() > 80, "the tables were not read: {routes:?}");
@@ -95,12 +97,12 @@ async fn a_listener_answers_the_kept_addresses_and_no_other() {
     let on = TestBox::at(tmp.path(), true);
     for route in Table::behind() {
         let reply = on.send(Table::request(&route)).await;
-        assert_eq!(reply.status, StatusCode::NOT_FOUND, "{route}");
-        assert_eq!(reply.body, Value::Null, "{route} was reached");
+        assert_eq!(reply.status(), StatusCode::NOT_FOUND, "{route}");
+        assert_eq!(*reply.body(), Value::Null, "{route} was reached");
     }
     for route in Table::kept() {
         let reply = on.send(Table::request(&route)).await;
-        let reached = reply.status != StatusCode::NOT_FOUND || !reply.body.is_null();
+        let reached = reply.status() != StatusCode::NOT_FOUND || !reply.body().is_null();
         assert!(reached, "{route} is not served");
     }
 }

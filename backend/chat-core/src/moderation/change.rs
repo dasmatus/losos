@@ -13,11 +13,12 @@ pub enum Filed {
 }
 
 /// The holds that ended by themselves, by name.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit)]
 pub struct Lifted {
-    pub unmuted: Vec<String>,
+    unmuted: Vec<String>,
     /// Those whose account is open again.
-    pub back: Vec<String>,
+    back: Vec<String>,
 }
 
 impl Lifted {

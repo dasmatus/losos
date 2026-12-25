@@ -19,9 +19,10 @@ pub const OBJECT_PATH: &str = "/org/losos1";
 pub const INTERFACE: &str = "org.losos.Control1";
 
 /// A failed round trip to the daemon, already phrased for the user.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, losos_fields::Fields)]
+#[fields(names(value), new)]
 #[error("{0}")]
-pub struct BackendFailure(pub String);
+pub struct BackendFailure(String);
 
 /// Call `member` on `lososd` and return the JSON document it replied with.
 /// `args` is the method body: `()` for the argument-less methods, or a

@@ -110,15 +110,15 @@ fn a_der_walk_finds_the_rsa_key_in_an_spki() {
         0x30, 0x0e, 0x30, 0x07, 0x06, 0x03, 0x2a, 0x86, 0x48, 0x05, 0x00, 0x03, 0x03, 0x00, 0x30,
         0x00,
     ];
-    assert_eq!(spki_rsa_key(&spki), Some(&[0x30, 0x00][..]));
-    assert_eq!(spki_rsa_key(&[0x30, 0x05, 0x00]), None);
+    assert_eq!(Rsa::spki_rsa_key(&spki), Some(&[0x30, 0x00][..]));
+    assert_eq!(Rsa::spki_rsa_key(&[0x30, 0x05, 0x00]), None);
     // An empty SEQUENCE is no key; a 1024-bit modulus and an exponent are.
-    assert!(!rsa_public_key(&[0x30, 0x00]));
+    assert!(!Rsa::rsa_public_key(&[0x30, 0x00]));
     let mut key = vec![0x30, 0x81, 0x87, 0x02, 0x81, 0x81, 0x00];
     key.extend([0xc5; 128]);
     key.extend([0x02, 0x01, 0x03]);
-    assert!(rsa_public_key(&key));
+    assert!(Rsa::rsa_public_key(&key));
     key.push(0x00);
-    assert!(!rsa_public_key(&key), "trailing bytes");
+    assert!(!Rsa::rsa_public_key(&key), "trailing bytes");
     assert!(parse_public_key("not a key").is_none());
 }

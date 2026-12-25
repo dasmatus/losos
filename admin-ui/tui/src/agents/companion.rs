@@ -17,6 +17,7 @@
 //! starts by reading the keychain again: another AI tool's `losos mcp` may
 //! have refreshed a moment ago.
 
+pub use end::SessionEnd;
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -39,30 +40,38 @@ const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 const EARLY_SECS: i64 = 60;
 
 /// The secret of a `kind=companion` item.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(url, tls_pin, access_token, refresh_token),
+    set(tls_pin),
+    take(url),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Companion {
-    pub url: String,
+    url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tls_pin: Option<String>,
-    pub access_token: String,
+    tls_pin: Option<String>,
+    access_token: String,
     /// When the access token runs out, Unix seconds.
-    pub expires_at: i64,
-    pub refresh_token: String,
+    expires_at: i64,
+    refresh_token: String,
 }
 
 /// What the person is asked to do in their browser.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(get(user_code))]
 pub struct DeviceCode {
-    pub device_code: String,
-    pub user_code: String,
-    pub verification_uri: String,
+    #[serde(rename = "device_code")]
+    polled: String,
+    user_code: String,
+    verification_uri: String,
     #[serde(default)]
-    pub verification_uri_complete: Option<String>,
+    verification_uri_complete: Option<String>,
     #[serde(default = "five")]
-    pub interval: u64,
+    interval: u64,
     #[serde(default = "ten_minutes")]
-    pub expires_in: u64,
+    expires_in: u64,
 }
 
 fn five() -> u64 {
@@ -130,7 +139,7 @@ fn post_form(http: &Http, url: &str, base: &str, pairs: &[(&str, &str)]) -> Resu
 }
 
 fn oauth_error(r: &Response) -> String {
-    serde_json::from_str::<Value>(&r.body)
+    serde_json::from_str::<Value>(r.body())
         .ok()
         .and_then(|v| v.get("error").and_then(Value::as_str).map(str::to_string))
         .unwrap_or_default()
@@ -146,14 +155,14 @@ pub fn start(http: &Http, url: &str) -> Result<DeviceCode> {
         url,
         &[("client_id", CLIENT_ID), ("scope", SCOPE)],
     )?;
-    if r.status != 200 {
+    if r.status() != 200 {
         return Err(Problem::new(
             "losos::login",
-            tr!("tui.agents.loginRefused", status = r.status.to_string()),
+            tr!("tui.agents.loginRefused", status = r.status().to_string()),
         )
         .help(tr!("tui.agents.loginRefusedHelp")));
     }
-    serde_json::from_str(&r.body).map_err(|e| Problem::new("losos::login", e.to_string()))
+    serde_json::from_str(r.body()).map_err(|e| Problem::new("losos::login", e.to_string()))
 }
 
 /// Wait for the person to approve `code`, asking every `interval` seconds
@@ -176,12 +185,12 @@ pub fn finish(
             url,
             &[
                 ("grant_type", DEVICE_GRANT),
-                ("device_code", &code.device_code),
+                ("device_code", &code.polled),
                 ("client_id", CLIENT_ID),
             ],
         )?;
-        if r.status == 200 {
-            let t: Tokens = serde_json::from_str(&r.body)
+        if r.status() == 200 {
+            let t: Tokens = serde_json::from_str(r.body())
                 .map_err(|e| Problem::new("losos::login", e.to_string()))?;
             let refresh = t
                 .refresh_token
@@ -209,7 +218,7 @@ pub fn finish(
                     "losos::login",
                     tr!(
                         "tui.agents.loginFailed",
-                        status = r.status.to_string(),
+                        status = r.status().to_string(),
                         detail = other
                     ),
                 ))
@@ -223,61 +232,9 @@ pub fn finish(
     }
 }
 
-/// A new access token for `c`, from its refresh token.
-fn refreshed(http: &Http, c: &Companion, now: i64) -> Result<Companion> {
-    let r = post_form(
-        http,
-        &format!("{}/auth/api/oidc/token", c.url),
-        &c.url,
-        &[
-            ("grant_type", "refresh_token"),
-            ("refresh_token", &c.refresh_token),
-            ("client_id", CLIENT_ID),
-        ],
-    )?;
-    if r.status != 200 {
-        return Err(signed_out(&c.url));
-    }
-    let t: Tokens =
-        serde_json::from_str(&r.body).map_err(|e| Problem::new("losos::login", e.to_string()))?;
-    Ok(Companion {
-        url: c.url.clone(),
-        tls_pin: c.tls_pin.clone(),
-        access_token: t.access_token,
-        expires_at: now + t.expires_in.unwrap_or(3600),
-        refresh_token: t.refresh_token.unwrap_or_else(|| c.refresh_token.clone()),
-    })
-}
-
 fn signed_out(url: &str) -> Problem {
     Problem::new("losos::agents", tr!("tui.agents.signedOut", url = url))
         .help(tr!("tui.agents.loginAgain"))
-}
-
-/// Hand both tokens back to the box (RFC 7009): the box ends the sign-in.
-/// False when it did not answer; the keychain item goes either way, and
-/// the sign-in then lasts until it runs out.
-#[must_use]
-pub fn sign_out(c: &Companion) -> bool {
-    let http = http_for(c.tls_pin.as_deref());
-    let mut ended = true;
-    for (token, hint) in [
-        (&c.refresh_token, "refresh_token"),
-        (&c.access_token, "access_token"),
-    ] {
-        let answer = post_form(
-            &http,
-            &format!("{}/auth/api/oidc/revocation", c.url),
-            &c.url,
-            &[
-                ("token", token),
-                ("token_type_hint", hint),
-                ("client_id", CLIENT_ID),
-            ],
-        );
-        ended &= answer.is_ok_and(|r| r.status == 200);
-    }
-    ended
 }
 
 /// The calls of `losos mcp` and `losos agents call`.
@@ -336,7 +293,7 @@ impl Link {
             kept
         } else {
             let http = http_for(kept.tls_pin.as_deref());
-            let new = refreshed(&http, &kept, (self.now)())?;
+            let new = SessionEnd::refreshed(&http, &kept, (self.now)())?;
             put(self.keychain.as_ref(), &new)?;
             new
         };
@@ -377,7 +334,7 @@ pub fn list(keychain: &dyn Keychain) -> Result<Vec<Companion>> {
     let mut all: Vec<Companion> = keychain
         .search(&[("service", SERVICE), ("kind", KIND)])?
         .into_iter()
-        .filter_map(|i| serde_json::from_str(&i.secret).ok())
+        .filter_map(|i| serde_json::from_str(i.secret()).ok())
         .collect();
     all.sort_by(|a, b| a.url.cmp(&b.url));
     Ok(all)
@@ -389,6 +346,7 @@ pub fn forget(keychain: &dyn Keychain, url: &str) -> Result<()> {
     keychain.clear(&[("service", SERVICE), ("kind", KIND), ("url", url)])
 }
 
+mod end;
 mod link_call;
 #[cfg(test)]
 mod tests;

@@ -7,14 +7,15 @@
 use alloc::string::{String, ToString};
 
 /// What the box sees of its own name, read fresh on each scan.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(running, refused), build)]
 pub struct Sighting {
     /// The running system's host name, `/etc/hostname`.
-    pub running: String,
+    running: String,
     /// The name systemd-resolved publishes on the LAN (`LLMNRHostname`).
-    pub published: Option<String>,
+    published: Option<String>,
     /// The hostname an edge refused as held by another box.
-    pub refused: Option<String>,
+    refused: Option<String>,
 }
 
 impl Sighting {

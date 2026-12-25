@@ -11,19 +11,19 @@ fn the_ipv4_address_wins_and_one_link_over_two_families_is_one_advert() {
     assert_eq!(adverts.len(), 1, "{adverts:?}");
     let a = &adverts[0];
     // resolved hands the name over as text; there is nothing to unescape.
-    assert_eq!(a.name, "edge demo");
-    assert_eq!(a.host, "edge.local");
-    assert_eq!(a.address, "192.168.100.1");
-    assert_eq!(a.port, 8443);
-    assert_eq!(a.url.as_deref(), Some("http://edge.local:8443"));
+    assert_eq!(*a.name(), "edge demo");
+    assert_eq!(*a.host(), "edge.local");
+    assert_eq!(*a.address(), "192.168.100.1");
+    assert_eq!(a.port(), 8443);
+    assert_eq!(a.url().as_deref(), Some("http://edge.local:8443"));
     assert_eq!(a.registrar_url(), "http://edge.local:8443");
     // Without IPv4, a routable IPv6 address before a link-local one.
     let v6 = resolved("edge.local.", 8443, &["fe80::1", "fd00::2"], &[]);
     let a = Resolved::advert("edge", &v6).unwrap();
-    assert_eq!(a.address, "fd00::2");
-    assert_eq!(a.host, "edge.local");
+    assert_eq!(*a.address(), "fd00::2");
+    assert_eq!(*a.host(), "edge.local");
     let ll = resolved("edge.local", 8443, &["fe80::1"], &[]);
-    assert_eq!(Resolved::advert("edge", &ll).unwrap().address, "fe80::1");
+    assert_eq!(*Resolved::advert("edge", &ll).unwrap().address(), "fe80::1");
 }
 
 #[test]
@@ -31,7 +31,7 @@ fn an_edge_without_a_url_record_is_reached_by_address_and_port() {
     let reply = resolved("edge.local", 8443, &["10.0.0.2"], &[]);
     assert!(reply.get("txt").is_none());
     let a = Resolved::advert("edge", &reply).unwrap();
-    assert_eq!(a.url, None);
+    assert_eq!(*a.url(), None);
     assert_eq!(a.registrar_url(), "http://10.0.0.2:8443");
     let reply6 = resolved("edge.local", 8443, &["fd00::2"], &[]);
     assert_eq!(
@@ -114,13 +114,13 @@ fn a_malformed_resolve_reply_is_no_advert() {
                {"family": 2, "address": [10, 0, 0, 3]}]),
     );
     assert_eq!(
-        Resolved::advert("edge", &mixed).unwrap().address,
+        *Resolved::advert("edge", &mixed).unwrap().address(),
         "10.0.0.3"
     );
     // TXT keys are case-insensitive, and an entry that is not a string
     // is skipped.
     let txt = with("/txt", json!([7, "URL=http://e:2", "Tunnel=e:2333"]));
     let a = Resolved::advert("edge", &txt).unwrap();
-    assert_eq!(a.url.as_deref(), Some("http://e:2"));
-    assert_eq!(a.tunnel.as_deref(), Some("e:2333"));
+    assert_eq!(a.url().as_deref(), Some("http://e:2"));
+    assert_eq!(a.tunnel().as_deref(), Some("e:2333"));
 }

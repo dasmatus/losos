@@ -108,18 +108,18 @@ impl CuratedMcp {
     }
 
     fn item(self) -> StoreItem {
-        StoreItem {
-            id: self.id(),
-            kind: StoreKind::Mcp,
-            name: self.name().into(),
-            summary: self.summary().into(),
-            source: "LosOS".into(),
-            publisher: "Model Context Protocol".into(),
-            verified: Some(true),
-            category: Some(self.category().into()),
-            install_ref: self.install().into(),
-            icon_url: None,
-        }
+        StoreItem::build()
+            .id(self.id())
+            .kind(StoreKind::Mcp)
+            .name(self.name().into())
+            .summary(self.summary().into())
+            .source("LosOS".into())
+            .publisher("Model Context Protocol".into())
+            .verified(Some(true))
+            .category(Some(self.category().into()))
+            .install_ref(self.install().into())
+            .icon_url(None)
+            .done()
     }
 
     /// Every curated server as a store entry.

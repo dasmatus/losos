@@ -13,7 +13,7 @@ impl Cursor<'_> {
     pub(crate) fn parse_one(&mut self) -> Result<Option<ExportItem>> {
         loop {
             let Some(line) = self.next_line() else {
-                if self.incomplete {
+                if self.incomplete() {
                     return Err(Error::Incomplete);
                 }
                 return Ok(None);
@@ -99,9 +99,9 @@ impl Cursor<'_> {
             // One scan per line: consume it, and rewind only when the
             // line turns out not to belong to this commit (blank or the
             // next top-level command), exactly as the old peek left it.
-            let saved = self.pos;
+            let saved = self.pos();
             let Some(line) = self.next_line() else {
-                if self.incomplete {
+                if self.incomplete() {
                     return Err(Error::Incomplete);
                 }
                 break;
@@ -109,7 +109,7 @@ impl Cursor<'_> {
             let text = String::from_utf8_lossy(line);
             let head = text.trim_end();
             if head.is_empty() {
-                self.pos = saved;
+                self.set_pos(saved);
                 break;
             } else if head == "deleteall" {
                 delete_all = true;
@@ -128,7 +128,7 @@ impl Cursor<'_> {
                     "fast-export renames/copies are not imported",
                 ));
             } else if head.is_top_level() {
-                self.pos = saved;
+                self.set_pos(saved);
                 break;
             } else {
                 return Err(Error::Corrupt("unexpected file-change line"));
@@ -148,10 +148,10 @@ impl Cursor<'_> {
 
     pub(crate) fn parse_reset(&mut self, reference: String) -> Result<ExportItem> {
         let mut from = None;
-        while self.pos < self.buf.len() {
-            let saved = self.pos;
+        while self.pos() < self.buf().len() {
+            let saved = self.pos();
             let Some(line) = self.next_line() else {
-                if self.incomplete {
+                if self.incomplete() {
                     return Err(Error::Incomplete);
                 }
                 break;
@@ -161,7 +161,7 @@ impl Cursor<'_> {
             if let Some(m) = head.strip_prefix("from ") {
                 from = Some(m.trim().parse_mark()?);
             } else {
-                self.pos = saved;
+                self.set_pos(saved);
                 break;
             }
         }

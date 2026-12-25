@@ -51,6 +51,7 @@ impl Answer {
 /// request never connected. A type of its own, so a sync reports it as
 /// "unavailable", the normal state of a box in its first minutes, and not as
 /// a fault.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(names(value), get, new)]
 #[error("{0}")]
-pub struct NotUp(pub String);
+pub struct NotUp(String);

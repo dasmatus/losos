@@ -15,24 +15,24 @@ impl Choices {
     /// away. Back to the page it came from.
     pub(crate) fn save(req: &Request, cookies: &Cookies) -> Response {
         let form = web::form(&req.body);
-        let mut prefs = cookies.prefs.clone();
+        let mut prefs = cookies.prefs().clone();
         let mut moved = false;
         if let Some(theme) = web::field(&form, "theme").and_then(shell::Theme::from_code) {
-            prefs.theme = theme;
+            prefs.set_theme(theme);
         }
         if let Some(lang) = web::field(&form, "lang") {
-            prefs.lang = Locale::from_code(lang);
+            prefs.set_lang(Locale::from_code(lang));
         }
         if let Some(rail) = web::field(&form, "rail") {
             let to = rail == "1";
-            moved = to != prefs.rail;
-            prefs.rail = to;
+            moved = to != prefs.rail();
+            prefs.set_rail(to);
         }
         if let Some(off) = web::field(&form, "off")
             .filter(|word| !word.is_empty() && word.bytes().all(|byte| byte.is_ascii_lowercase()))
         {
             if !prefs.is_off(off) {
-                prefs.off.push(off.to_string());
+                prefs.off_mut().push(off.to_string());
             }
         }
         let mut resp = web::see_other(&web::safe_back(web::field(&form, "back")))

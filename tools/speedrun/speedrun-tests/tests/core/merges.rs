@@ -27,11 +27,11 @@ fn one_line_edits_merge_unless_they_hit_the_same_line_differently() {
             let o = snapshot(&mut store, &one_file("f.txt", &lines_text(&ours)), &[b]);
             let t = snapshot(&mut store, &one_file("f.txt", &lines_text(&theirs)), &[b]);
             let out = merge3(&mut store, b, o, t);
-            let merged = read_path(&mut store, out.tree, "f.txt").unwrap();
+            let merged = read_path(&mut store, out.tree(), "f.txt").unwrap();
             if i == j && x != y {
                 cx.collect("same line, different text");
-                prop_assert_eq!(out.conflicts.len(), 1);
-                prop_assert_eq!(out.conflicts[0].path.as_str(), "f.txt");
+                prop_assert_eq!(out.conflicts().len(), 1);
+                prop_assert_eq!(out.conflicts()[0].path().as_str(), "f.txt");
                 // Ours survives in the tree while the conflict stands.
                 prop_assert_eq!(merged, lines_text(&ours));
             } else {
@@ -40,7 +40,7 @@ fn one_line_edits_merge_unless_they_hit_the_same_line_differently() {
                 } else {
                     "disjoint edits"
                 });
-                prop_assert!(out.conflicts.is_empty(), "{:?}", out.conflicts);
+                prop_assert!(out.conflicts().is_empty(), "{:?}", out.conflicts());
                 let mut both = base.clone();
                 both[j] = y.clone();
                 both[i] = x.clone();
@@ -70,10 +70,10 @@ fn delete_against_modify_is_a_conflict_that_keeps_the_file() {
             let o = snapshot(&mut store, &ours, &[b]);
             let t = snapshot(&mut store, &theirs, &[b]);
             let out = merge3(&mut store, b, o, t);
-            prop_assert_eq!(out.conflicts.len(), 1);
-            prop_assert_eq!(&out.conflicts[0].path, &victim);
+            prop_assert_eq!(out.conflicts().len(), 1);
+            prop_assert_eq!(out.conflicts()[0].path(), &victim);
             // The modified side survives, so no work is lost silently.
-            prop_assert!(read_path(&mut store, out.tree, &victim).is_some());
+            prop_assert!(read_path(&mut store, out.tree(), &victim).is_some());
         },
     )
     .check();

@@ -50,7 +50,7 @@ impl Overview {
                 None
             }
         });
-        let settings_note = match self.status.state {
+        let settings_note = match self.status.state() {
             State::Building => Some(("pending", m.t("home.applying.short"))),
             State::Failed => Some(("crit", m.t("home.attention.changeFailed"))),
             _ => None,

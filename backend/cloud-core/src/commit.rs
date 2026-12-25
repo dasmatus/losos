@@ -3,10 +3,11 @@
 
 /// `if_match` is the `ETag` the client last saw, `if_none_match_any` is
 /// `If-None-Match: *`; `mtime` is the client's own, else now.
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, losos_fields::Fields)]
+#[fields(with, parts, build)]
 pub struct Commit<'a> {
-    pub mtime: Option<i64>,
-    pub if_match: Option<&'a str>,
-    pub if_none_match_any: bool,
-    pub checksum: Option<&'a str>,
+    mtime: Option<i64>,
+    if_match: Option<&'a str>,
+    if_none_match_any: bool,
+    checksum: Option<&'a str>,
 }

@@ -7,11 +7,11 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 fn person(name: &str) -> crate::people::Person {
-    crate::people::Person {
-        name: name.into(),
-        display_name: name.to_uppercase(),
-        groups: vec![],
-    }
+    crate::people::Person::build()
+        .name(name.into())
+        .display_name(name.to_uppercase())
+        .groups(vec![])
+        .done()
 }
 
 /// A server that answers from a script and records what it was asked.
@@ -22,11 +22,11 @@ struct Fake {
 }
 
 fn ok(body: &Value) -> Response {
-    Response {
-        status: 200,
-        content_type: "application/json".into(),
-        body: serde_json::to_vec(body).unwrap(),
-    }
+    Response::new(
+        200,
+        "application/json".into(),
+        serde_json::to_vec(body).unwrap(),
+    )
 }
 
 impl Transport for Fake {
@@ -43,11 +43,11 @@ impl Transport for Fake {
 fn config(dir: &std::path::Path) -> Config {
     let secret_file = dir.join("secret");
     std::fs::write(&secret_file, "s3cret\n").unwrap();
-    Config {
-        addr: "127.0.0.1:1".into(),
-        secret_file,
-        domain: "mattbox.home.arpa".into(),
-    }
+    Config::build()
+        .addr("127.0.0.1:1".into())
+        .secret_file(secret_file)
+        .domain("mattbox.home.arpa".into())
+        .done()
 }
 
 fn tempdir() -> PathBuf {
@@ -93,7 +93,7 @@ fn without_mail_on_this_box_every_call_is_not_found() {
     assert!(mail.open().is_none());
     let r = mail.mailboxes(&person("eva")).unwrap_err();
     assert_eq!(
-        (r.status, r.message.as_str()),
+        (r.status(), r.message().as_str()),
         (404, "there is no mail on this box")
     );
 }
@@ -117,7 +117,7 @@ fn the_first_call_makes_the_account_and_acts_as_the_person() {
     let boxes = mail.mailboxes(&person("eva")).unwrap();
     // Stalwart had no Archive; there is one now, after Sent.
     assert_eq!(boxes.len(), 8);
-    assert_eq!(boxes[3].role.as_deref(), Some("archive"));
+    assert_eq!(boxes[3].role().as_deref(), Some("archive"));
     mail.mailboxes(&person("eva")).unwrap();
 
     let seen = seen.lock().unwrap();
@@ -126,29 +126,29 @@ fn the_first_call_makes_the_account_and_acts_as_the_person() {
         6,
         "the account and the Archive are made once: {seen:#?}"
     );
-    let make: Value = serde_json::from_slice(seen[4].body.as_ref().unwrap()).unwrap();
+    let make: Value = serde_json::from_slice(seen[4].body().as_ref().unwrap()).unwrap();
     assert_eq!(make["methodCalls"][0][0], "Mailbox/set");
     assert_eq!(make["methodCalls"][0][1]["create"]["a"]["role"], "archive");
     for req in &seen[..2] {
         assert_eq!(
-            (req.method, req.path.as_str(), req.user.as_str()),
+            (req.method(), req.path().as_str(), req.user().as_str()),
             ("POST", "/jmap/", Admin::Master.name())
         );
     }
-    let domain: Value = serde_json::from_slice(seen[0].body.as_ref().unwrap()).unwrap();
+    let domain: Value = serde_json::from_slice(seen[0].body().as_ref().unwrap()).unwrap();
     assert_eq!(domain["methodCalls"][0][0], "x:Domain/get");
     assert_eq!(domain["using"][1], "urn:stalwart:jmap");
-    let account: Value = serde_json::from_slice(seen[1].body.as_ref().unwrap()).unwrap();
+    let account: Value = serde_json::from_slice(seen[1].body().as_ref().unwrap()).unwrap();
     assert_eq!(
         account["methodCalls"][0][1]["create"]["a"],
         json!({ "@type": "User", "name": "eva", "domainId": "dom", "description": "EVA" })
     );
-    assert_eq!(seen[2].path, "/jmap/session");
+    assert_eq!(*seen[2].path(), "/jmap/session");
     for req in &seen[2..] {
-        assert_eq!(req.user, "eva@mattbox.home.arpa%losos");
-        assert_eq!(req.secret, "s3cret");
+        assert_eq!(*req.user(), "eva@mattbox.home.arpa%losos");
+        assert_eq!(*req.secret(), "s3cret");
     }
-    let jmap: Value = serde_json::from_slice(seen[3].body.as_ref().unwrap()).unwrap();
+    let jmap: Value = serde_json::from_slice(seen[3].body().as_ref().unwrap()).unwrap();
     assert_eq!(jmap["methodCalls"][0][1]["accountId"], "d");
 }
 
@@ -157,7 +157,7 @@ fn a_server_that_does_not_answer_is_starting() {
     let dir = tempdir();
     let mail = Mail::new(Some(config(&dir)), Box::new(Fake::default()));
     let r = mail.mailboxes(&person("eva")).unwrap_err();
-    assert_eq!(r.status, 503);
+    assert_eq!(r.status(), 503);
 }
 
 #[test]
@@ -169,31 +169,16 @@ fn ids_from_the_page_are_checked_before_any_request() {
     assert_eq!(
         mail.message(&person("eva"), "../../api", true)
             .unwrap_err()
-            .status,
+            .status(),
         400
     );
     assert_eq!(
-        mail.download(&person("eva"), "x y").unwrap_err().status,
+        mail.download(&person("eva"), "x y").unwrap_err().status(),
         400
     );
     assert!(seen.lock().unwrap().is_empty());
 }
 
-#[test]
-fn neighbours_are_the_people_who_can_sign_in() {
-    let dir = tempdir();
-    let mail = Mail::new(Some(config(&dir)), Box::new(Fake::default()));
-    let listed = |name: &str, disabled| crate::people::Listed {
-        name: name.into(),
-        display_name: name.into(),
-        email: String::new(),
-        groups: vec![],
-        disabled,
-    };
-    let n = mail.neighbours(&[listed("eva", false), listed("bob", true)]);
-    assert_eq!(n.len(), 1);
-    assert_eq!(n[0].address, "eva@mattbox.home.arpa");
-}
-
 mod holding;
+mod people;
 mod together;

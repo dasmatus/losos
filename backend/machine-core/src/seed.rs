@@ -8,9 +8,11 @@ use crate::paths::Paths;
 use crate::program::Program;
 
 /// What goes into the seed of one machine, and how the disk is made.
+#[derive(losos_fields::Fields)]
+#[fields(get(paths), new)]
 pub struct SeedPlan<'a> {
-    pub name: &'a str,
-    pub paths: &'a Paths,
+    name: &'a str,
+    paths: &'a Paths,
 }
 
 impl SeedPlan<'_> {

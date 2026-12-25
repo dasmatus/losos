@@ -40,13 +40,14 @@ impl State {
 }
 
 /// One look at a job on the Swarm.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(exit_code, why), copy(state), edit(state), build)]
 pub struct Seen {
-    pub state: State,
+    state: State,
     /// The container's exit code, once it has one.
-    pub exit_code: Option<i64>,
+    exit_code: Option<i64>,
     /// Why a job waits or did not start, in Docker's words.
-    pub why: Option<String>,
+    why: Option<String>,
 }
 
 impl Seen {

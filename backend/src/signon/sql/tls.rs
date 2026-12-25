@@ -30,8 +30,8 @@ impl Tls {
         host: &str,
         stream: TcpStream,
     ) -> anyhow::Result<StreamOwned<ClientConnection, TcpStream>> {
-        let pem = std::fs::read(&access.certificate)
-            .with_context(|| format!("reading {}", access.certificate.display()))?;
+        let pem = std::fs::read(access.certificate())
+            .with_context(|| format!("reading {}", access.certificate().display()))?;
         let name = ServerName::try_from(host.to_owned())?;
         let connection = ClientConnection::new(self.config(pem)?, name)?;
         Ok(StreamOwned::new(connection, stream))

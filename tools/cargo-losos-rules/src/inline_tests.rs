@@ -52,7 +52,7 @@ impl InlineTestCheck {
     }
 
     fn is_test(attrs: &[syn::Attribute]) -> bool {
-        let attrs = Attributes(attrs);
+        let attrs = Attributes::new(attrs);
         attrs.is_cfg_test() || attrs.is_test_function()
     }
 }

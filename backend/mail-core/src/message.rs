@@ -14,26 +14,36 @@ use crate::fields::Fields;
 use crate::{Address, Answers, Attachment, Limit, Openpgp, Refused, Summary};
 
 /// One message, opened.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get(
+    summary,
+    cc,
+    mailbox_ids,
+    text,
+    has_html,
+    attachments,
+    autocrypt,
+    sent_at
+))]
 #[serde(rename_all = "camelCase")]
 pub struct Message {
     #[serde(flatten)]
-    pub summary: Summary,
-    pub cc: Vec<Address>,
-    pub reply_to: Vec<Address>,
-    pub mailbox_ids: Vec<String>,
+    summary: Summary,
+    cc: Vec<Address>,
+    reply_to: Vec<Address>,
+    mailbox_ids: Vec<String>,
     /// The plain text body, joined.
-    pub text: String,
+    text: String,
     /// Whether there is an HTML body to show in the frame.
-    pub has_html: bool,
-    pub attachments: Vec<Attachment>,
+    has_html: bool,
+    attachments: Vec<Attachment>,
     /// The raw `Autocrypt:` header, which a key is learned from; not for
     /// the page.
     #[serde(skip)]
-    pub autocrypt: Option<String>,
+    autocrypt: Option<String>,
     /// When the sender says they sent it, RFC 3339; Autocrypt's clock.
     #[serde(skip)]
-    pub sent_at: Option<String>,
+    sent_at: Option<String>,
 }
 
 impl Message {
@@ -72,15 +82,15 @@ impl Message {
     /// # Errors
     /// When the message is not there, or the answer is something else.
     pub fn read(resp: &Value, marked_read: bool) -> Result<Message, Refused> {
-        let email = Answers(resp).email()?;
-        let fields = Fields(email);
+        let email = Answers::new(resp).email()?;
+        let fields = Fields::new(email);
         let mut summary = Summary::read(email).ok_or_else(|| Refused::odd("Email/get item"))?;
         // Opened by its person: the second call marked it read.
-        summary.seen |= marked_read;
+        *summary.seen_mut() |= marked_read;
         let has_html = fields.list("htmlBody").is_some_and(|parts| {
             parts
                 .iter()
-                .any(|p| Fields(p).text("type") == Some("text/html"))
+                .any(|p| Fields::new(p).text("type") == Some("text/html"))
         });
         let attachments = fields
             .list("attachments")
@@ -88,8 +98,8 @@ impl Message {
         let mut mailbox_ids = fields.names("mailboxIds").unwrap_or_default();
         mailbox_ids.sort();
         let text = Self::joined(email, "textBody");
-        if summary.pgp.is_none() {
-            summary.pgp = Openpgp::kind("", &text);
+        if summary.pgp().is_none() {
+            summary.set_pgp(Openpgp::kind("", &text));
         }
         Ok(Message {
             summary,
@@ -107,11 +117,11 @@ impl Message {
     /// The text of the parts `key` lists, from `bodyValues`.
     fn joined(email: &Value, key: &str) -> String {
         let values = email.get("bodyValues");
-        Fields(email).list(key).map_or_default(|parts| {
+        Fields::new(email).list(key).map_or_default(|parts| {
             parts
                 .iter()
                 .filter_map(|p| {
-                    let id = Fields(p).text("partId")?;
+                    let id = Fields::new(p).text("partId")?;
                     values?.get(id)?.get("value")?.as_str()
                 })
                 .collect::<Vec<_>>()
@@ -137,7 +147,7 @@ impl Message {
     pub fn read_html(resp: &Value) -> Result<String, Refused> {
         Ok(format!(
             "<!doctype html><meta charset=\"utf-8\"><base target=\"_blank\">{}",
-            Self::joined(Answers(resp).email()?, "htmlBody")
+            Self::joined(Answers::new(resp).email()?, "htmlBody")
         ))
     }
 
@@ -154,7 +164,7 @@ impl Message {
     /// # Errors
     /// When the message is not there.
     pub fn read_blob(resp: &Value) -> Result<String, Refused> {
-        Answers(resp)
+        Answers::new(resp)
             .of("Email/get", "g")?
             .pointer("/list/0/blobId")
             .and_then(Value::as_str)

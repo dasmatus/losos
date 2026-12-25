@@ -21,7 +21,7 @@ mod schema;
 mod segment;
 mod walk;
 
-use super::{split_marked, Answer, CloudHit};
+use super::{Answer, CloudHit, Marks};
 use anyhow::Context;
 use losos_db::{Connection, Open};
 use losos_search_core::{passage::Passage, words::Wanted};
@@ -54,12 +54,13 @@ pub struct Index {
 }
 
 /// What a pass did, for the journal.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Stats {
-    pub seen: usize,
-    pub read: usize,
-    pub with_text: usize,
-    pub removed: usize,
+    seen: usize,
+    read: usize,
+    with_text: usize,
+    removed: usize,
 }
 
 impl Index {
@@ -134,7 +135,7 @@ impl Index {
             if let Some(passage) = Passage::find(&text, &wanted, || Instant::now() > until) {
                 answer.hits.push(CloudHit {
                     path,
-                    snippet: split_marked(&Self::squash(&passage.marked())),
+                    snippet: Marks::split_marked(&Self::squash(&passage.marked())),
                 });
             }
             if Instant::now() > until {

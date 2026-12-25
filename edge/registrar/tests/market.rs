@@ -79,8 +79,8 @@ fn now() -> u64 {
 
 async fn browse(edge: &Edge) -> (u16, Value) {
     let response = edge
-        .client
-        .get(format!("{}/market/listings", edge.base))
+        .client()
+        .get(format!("{}/market/listings", edge.base()))
         .send()
         .await
         .expect("browse reaches the registrar");
@@ -145,7 +145,7 @@ fn aged(mut ledger: Value, secs: u64) -> Value {
 }
 
 fn ledger(edge: &Edge) -> Value {
-    let raw = std::fs::read(edge.dir.join("market-test.json")).expect("read the ledger");
+    let raw = std::fs::read(edge.dir().join("market-test.json")).expect("read the ledger");
     serde_json::from_slice(&raw).expect("the ledger is JSON")
 }
 
@@ -425,14 +425,14 @@ async fn buyer_account(edge: &Edge) -> Value {
 #[tokio::test]
 async fn compute_orders_are_a_credit_and_make_nothing_on_the_mesh() {
     let shop = Shop::open("market-fulfil-compute", true).await;
-    buy_paid(&shop.edge, &shop.net, "compute", 12).await;
+    buy_paid(shop.edge(), shop.net(), "compute", 12).await;
 
     tokio::time::sleep(Duration::from_millis(300)).await;
-    let account = buyer_account(&shop.edge).await;
+    let account = buyer_account(shop.edge()).await;
     assert_eq!(account["entitlements"]["compute_vcpu_hours"], 12);
     assert_eq!(account["entitlements"]["storage_gib"], 0);
     assert!(account["purchases"][0]["volume"].is_null());
-    assert_eq!(shop.mesh.engine.writes(), 0);
+    assert_eq!(shop.mesh().engine().writes(), 0);
     shop.close().await;
 }
 
@@ -567,8 +567,8 @@ async fn the_box_uuid_comes_with_the_payout_address() {
 async fn an_edge_without_a_market_sells_no_hardware() {
     let edge = Edge::start("market-hardware-off", &tenants()).await;
     let response = edge
-        .client
-        .get(format!("{}/market/hardware", edge.base))
+        .client()
+        .get(format!("{}/market/hardware", edge.base()))
         .send()
         .await
         .expect("reaches the registrar");

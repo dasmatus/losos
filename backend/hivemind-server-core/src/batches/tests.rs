@@ -9,7 +9,7 @@ use crate::frames::Frame;
 fn sizes(objects: &[usize]) -> Vec<usize> {
     let mut batches = Batches::of("ab");
     for size in objects {
-        batches.add(ObjectId([1; 32]), vec![0; *size]);
+        batches.add(ObjectId::new([1; 32]), vec![0; *size]);
     }
     let count = |frame| match frame {
         Frame::Objects { objects, .. } => objects.len(),

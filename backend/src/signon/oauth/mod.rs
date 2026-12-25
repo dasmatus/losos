@@ -30,28 +30,31 @@ use store::Grants;
 use token_rows::TokenRow;
 
 /// What the token endpoint hands out.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(access_token))]
 pub struct Issued {
-    pub access_token: String,
-    pub refresh_token: Option<String>,
-    pub expires_in: u64,
-    pub scope: String,
+    access_token: String,
+    refresh_token: Option<String>,
+    expires_in: u64,
+    scope: String,
 }
 
 /// Who a new pair of tokens is for, and what was allowed.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Holding<'a> {
-    pub(crate) name: &'a str,
-    pub(crate) level: Level,
-    pub(crate) scope: &'a str,
-    pub(crate) host: &'a str,
+    name: &'a str,
+    level: Level,
+    scope: &'a str,
+    host: &'a str,
 }
 
 /// The provider: its clients, its store, and the people file.
+#[derive(losos_fields::Fields)]
+#[fields(get(grants))]
 pub struct Oauth {
-    pub(crate) clients: Clients,
-    pub(crate) grants: Grants,
-    pub(crate) people: People,
+    clients: Clients,
+    grants: Grants,
+    people: People,
 }
 
 impl Oauth {
@@ -73,23 +76,23 @@ impl Oauth {
             tracing::error!(error = %e, "reading the people file");
             None
         })?;
-        (!person.groups.iter().any(|group| group == LOCKED)).then_some(person)
+        (!person.groups().iter().any(|group| group == LOCKED)).then_some(person)
     }
 
     /// Whether whoever `row` was issued to may still hold it: also not when
     /// their account was disabled or removed since, and is back.
     pub(crate) fn still_held(&self, row: &TokenRow) -> bool {
-        self.holder(&row.name).is_some()
+        self.holder(row.name()).is_some()
             && self
                 .people
-                .holding(&row.name, row.issued)
+                .holding(row.name(), row.issued())
                 .is_ok_and(|person| person.is_some())
     }
 
     /// The display name of client `id`, for the approval page.
     #[must_use]
     pub fn client_name(&self, id: &str) -> Option<String> {
-        self.clients.get(id).map(|client| client.name.clone())
+        self.clients.get(id).map(|client| client.name().clone())
     }
 
     /// Delete expired tokens and device codes; the binary calls this on

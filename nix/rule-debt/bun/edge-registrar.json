@@ -33,10 +33,16 @@
     "em-dash": 6
   },
   "edge/registrar/src/registry.rs": {
-    "em-dash": 25
+    "em-dash": 22
+  },
+  "edge/registrar/src/registry/windows.rs": {
+    "em-dash": 3
   },
   "edge/registrar/src/server.rs": {
-    "em-dash": 37
+    "em-dash": 34
+  },
+  "edge/registrar/src/server/passport.rs": {
+    "em-dash": 3
   },
   "edge/registrar/src/slots.rs": {
     "em-dash": 1

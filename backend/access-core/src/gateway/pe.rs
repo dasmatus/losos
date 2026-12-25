@@ -15,12 +15,13 @@ pub enum PeError {
 }
 
 /// One section header, as much of it as hashing and extraction need.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name))]
 pub struct Section {
-    pub name: String,
-    pub virtual_size: usize,
-    pub raw_offset: usize,
-    pub raw_size: usize,
+    name: String,
+    virtual_size: usize,
+    raw_offset: usize,
+    raw_size: usize,
 }
 
 struct Layout {
@@ -32,8 +33,9 @@ struct Layout {
 }
 
 /// A PE image's bytes.
-#[derive(Clone, Copy)]
-pub struct PeImage<'a>(pub &'a [u8]);
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct PeImage<'a>(&'a [u8]);
 
 impl<'a> PeImage<'a> {
     fn array<const N: usize>(self, at: usize) -> Result<[u8; N], PeError> {

@@ -20,18 +20,23 @@ pub enum StepKind {
 }
 
 /// One step of a build, as the page shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(running, problems, shown, skipped, started_at),
+    copy(kind),
+    set(running, problems, shown, skipped)
+)]
 pub struct Step {
-    pub kind: StepKind,
+    kind: StepKind,
     /// Still under way.
-    pub running: bool,
+    running: bool,
     /// What it found wrong, as sentences; none when it found nothing.
-    pub problems: Vec<String>,
+    problems: Vec<String>,
     /// For a try: what the app showed, a line per element.
-    pub shown: Vec<String>,
+    shown: Vec<String>,
     /// For a try: no page was open to try the app in.
-    pub skipped: bool,
-    pub started_at: u64,
+    skipped: bool,
+    started_at: u64,
 }
 
 impl Step {
@@ -51,8 +56,9 @@ impl Step {
 
 /// An app the build asks the page to try: the compiled code, and the id the
 /// page's report names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Trial {
-    pub id: String,
-    pub code: String,
+    id: String,
+    code: String,
 }

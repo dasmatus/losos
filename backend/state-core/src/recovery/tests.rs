@@ -27,7 +27,7 @@ fn a_fresh_appliance_mints_one_code_and_says_so() {
         "minted a code the validator rejects: {}",
         got.code
     );
-    assert_eq!(store.writes, 1, "one mint is one write");
+    assert_eq!(store.writes(), 1, "one mint is one write");
 }
 
 #[test]
@@ -47,7 +47,8 @@ fn the_code_is_stable_across_reads_and_is_never_re_minted() {
         );
     }
     assert_eq!(
-        store.writes, 1,
+        store.writes(),
+        1,
         "the file was rewritten after the first mint"
     );
 }
@@ -61,7 +62,7 @@ fn an_existing_code_is_returned_untouched() {
 
     assert_eq!(got.code, Good::code());
     assert!(!got.minted);
-    assert_eq!(store.writes, 0, "reading must not write");
+    assert_eq!(store.writes(), 0, "reading must not write");
 }
 
 #[test]

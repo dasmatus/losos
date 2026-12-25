@@ -11,7 +11,9 @@ impl Ci {
     }
 
     pub(super) fn archive_path(&self, run: &Run) -> PathBuf {
-        self.dir.join("archives").join(format!("{}.tar.gz", run.id))
+        self.dir
+            .join("archives")
+            .join(format!("{}.tar.gz", run.id()))
     }
 
     /// Keep the commit's files for the jobs of the run `id`.

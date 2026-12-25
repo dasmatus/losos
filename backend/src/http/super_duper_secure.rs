@@ -142,12 +142,12 @@ impl Caller {
         let person = chat_person(api, req, &route, writes)?;
         let bridge = api.super_duper_secure.clone();
         let bridge = bridge.ok_or_else(|| Box::new(err(StatusCode::NOT_FOUND, "off")))?;
-        let shown = match person.display_name.trim() {
-            "" => person.name.clone(),
+        let shown = match person.display_name().trim() {
+            "" => person.name().clone(),
             shown => shown.to_string(),
         };
         Ok(Caller {
-            name: person.name.clone(),
+            name: person.name().clone(),
             shown,
             bridge,
         })

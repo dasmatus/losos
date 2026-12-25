@@ -51,9 +51,9 @@ impl Limits {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Hello {
-    pub call: String,
-    pub pid: u64,
-    pub rtmp: String,
+    call: String,
+    pid: u64,
+    rtmp: String,
 }
 
 /// An RTMP address. It carries the stream key, so it stays out of the logs.

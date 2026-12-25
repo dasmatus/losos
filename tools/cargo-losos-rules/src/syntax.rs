@@ -9,7 +9,7 @@ use crate::rule::{Finding, Rule};
 
 /// Walks one parsed file and notes every rule it breaks.
 pub(crate) struct SyntaxCheck {
-    pub(crate) findings: Vec<Finding>,
+    findings: Vec<Finding>,
     test_depth: usize,
 }
 
@@ -68,21 +68,21 @@ impl<'ast> Visit<'ast> for SyntaxCheck {
     }
 
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
-        self.scoped(Attributes(&node.attrs).is_cfg_test(), |check| {
+        self.scoped(Attributes::new(&node.attrs).is_cfg_test(), |check| {
             visit::visit_item_mod(check, node);
         });
     }
 
     fn visit_item_impl(&mut self, node: &'ast syn::ItemImpl) {
         self.unsafe_marker(node.unsafety.as_ref(), "unsafe impl".to_owned());
-        self.scoped(Attributes(&node.attrs).is_cfg_test(), |check| {
+        self.scoped(Attributes::new(&node.attrs).is_cfg_test(), |check| {
             visit::visit_item_impl(check, node);
         });
     }
 
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
         let name = &node.sig.ident;
-        let attrs = Attributes(&node.attrs);
+        let attrs = Attributes::new(&node.attrs);
         let test = attrs.is_test_function() || attrs.is_cfg_test();
         let entry = name == "main" || attrs.is_proc_macro();
         if !entry && !test && !self.in_tests() {
@@ -155,7 +155,7 @@ impl<'ast> Visit<'ast> for SyntaxCheck {
 
     fn visit_item_struct(&mut self, node: &'ast syn::ItemStruct) {
         self.short_name("type", &node.ident);
-        self.scoped(Attributes(&node.attrs).is_cfg_test(), |check| {
+        self.scoped(Attributes::new(&node.attrs).is_cfg_test(), |check| {
             visit::visit_item_struct(check, node);
         });
     }

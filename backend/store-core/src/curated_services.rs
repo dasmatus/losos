@@ -69,18 +69,18 @@ impl CuratedService {
 
     fn item(self) -> StoreItem {
         let image = self.image();
-        StoreItem {
-            id: StoreItem::id_for("service:dockerhub", image),
-            kind: StoreKind::Service,
-            name: self.query().title().into(),
-            summary: self.summary().into(),
-            source: "Docker Hub".into(),
-            publisher: self.publisher().into(),
-            verified: None,
-            category: Some(self.query().category().into()),
-            install_ref: format!("{image}:latest"),
-            icon_url: None,
-        }
+        StoreItem::build()
+            .id(StoreItem::id_for("service:dockerhub", image))
+            .kind(StoreKind::Service)
+            .name(self.query().title().into())
+            .summary(self.summary().into())
+            .source("Docker Hub".into())
+            .publisher(self.publisher().into())
+            .verified(None)
+            .category(Some(self.query().category().into()))
+            .install_ref(format!("{image}:latest"))
+            .icon_url(None)
+            .done()
     }
 
     /// Every curated service as a store entry.

@@ -85,7 +85,7 @@ impl RingPages {
         let (rooms, commands) = (state.rooms.clone(), state.commands.clone());
         let caller = caller.clone();
         actix_web::rt::spawn(async move {
-            let sign = web::block(move || rooms.sign(&asked.room, &caller, &asked.token)).await;
+            let sign = web::block(move || rooms.sign(asked.room(), &caller, asked.token())).await;
             match sign {
                 Ok(Ok(Some(sign))) => {
                     let _ = commands.send(Command::Ring { call, sign }).await;
@@ -101,10 +101,10 @@ impl RingPages {
 impl Caller {
     /// Say no to a call this person was asked into.
     pub(super) async fn decline(&self, asked: DeclineCall) -> Result<Value, Refused> {
-        let call = CallId::parse(&asked.call)?;
-        let user = self.user.clone();
-        let sent = self.state.commands.send(Command::Decline { call, user });
+        let call = CallId::parse(asked.call())?;
+        let user = self.user().clone();
+        let sent = self.state().commands.send(Command::Decline { call, user });
         sent.await.map_err(|_| Self::stopping())?;
-        Ok(json!({ "call": asked.call }))
+        Ok(json!({ "call": asked.call() }))
     }
 }

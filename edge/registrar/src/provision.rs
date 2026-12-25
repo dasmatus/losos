@@ -16,6 +16,8 @@
 //! token from `LOSOS_GITHUB_TOKEN` (for example `gh auth token`), which is
 //! checked the same way.
 
+mod operators;
+
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -44,70 +46,35 @@ const SLOW_DOWN_EXTRA: Duration = Duration::from_secs(5);
 // ── the allowlist ──────────────────────────────────────────────────────────
 
 /// `operators.json`.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(github_oauth_client_id))]
 pub struct Operators {
     /// The OAuth App's public client id; empty until the owner creates the
     /// App and fills it in (`--client-id` / `LOSOS_GITHUB_CLIENT_ID` override).
     #[serde(default)]
-    pub github_oauth_client_id: String,
-    pub operators: Vec<Operator>,
+    github_oauth_client_id: String,
+    operators: Vec<Operator>,
 }
 
 /// One allowed account. The numeric id is what is compared.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(github_login))]
 pub struct Operator {
-    pub github_id: u64,
-    pub github_login: String,
+    github_id: u64,
+    github_login: String,
     #[serde(default)]
-    pub note: String,
-}
-
-impl Operators {
-    /// The list compiled into this binary.
-    /// # Errors
-    /// When the list does not parse, is empty or names an operator twice.
-    pub fn committed() -> Result<Self> {
-        Self::parse(OPERATORS_JSON).wrap_err("operators.json compiled into this binary")
-    }
-
-    /// Parse and validate: at least one operator, every id non-zero and
-    /// unique, every login non-empty. A malformed list is an error, never an
-    /// empty list that admits nobody by accident (or everybody by a bug).
-    pub(crate) fn parse(json: &str) -> Result<Self> {
-        let list: Self = serde_json::from_str(json).into_diagnostic()?;
-        if list.operators.is_empty() {
-            return Err(miette!("the operator list is empty"));
-        }
-        let mut seen = std::collections::BTreeSet::new();
-        for op in &list.operators {
-            if op.github_id == 0 {
-                return Err(miette!("operator {:?} has no GitHub id", op.github_login));
-            }
-            if op.github_login.trim().is_empty() {
-                return Err(miette!("operator {} has no login", op.github_id));
-            }
-            if !seen.insert(op.github_id) {
-                return Err(miette!("GitHub id {} is listed twice", op.github_id));
-            }
-        }
-        Ok(list)
-    }
-
-    /// The listed operator with this GitHub id, if any.
-    #[must_use]
-    pub fn find(&self, github_id: u64) -> Option<&Operator> {
-        self.operators.iter().find(|o| o.github_id == github_id)
-    }
+    note: String,
 }
 
 // ── GitHub ─────────────────────────────────────────────────────────────────
 
 /// Where to talk to GitHub, and as which OAuth App.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(oauth_url, client_id), build)]
 pub struct Github {
-    pub oauth_url: String,
-    pub api_url: String,
-    pub client_id: String,
+    oauth_url: String,
+    api_url: String,
+    client_id: String,
 }
 
 impl Github {
@@ -143,19 +110,21 @@ impl Github {
 }
 
 /// The account GitHub says a token belongs to.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct GithubUser {
-    pub id: u64,
-    pub login: String,
+    id: u64,
+    login: String,
 }
 
 /// A sign-in that went through: who, the token (for `--publish`), and the
 /// allowlist row that admitted them.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get)]
 pub struct Session {
-    pub user: GithubUser,
-    pub token: String,
-    pub operator: Operator,
+    user: GithubUser,
+    token: String,
+    operator: Operator,
 }
 
 /// Why a sign-in was refused. A distinct type so `run` can map it to
@@ -495,11 +464,12 @@ pub async fn run(opts: ProvisionOpts) -> Result<ExitCode> {
 }
 
 /// The GitHub endpoints and client id as the command line gave them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct ProvisionGithub {
-    pub oauth_url: String,
-    pub api_url: String,
-    pub client_id: Option<String>,
+    oauth_url: String,
+    api_url: String,
+    client_id: Option<String>,
 }
 
 impl Default for ProvisionGithub {

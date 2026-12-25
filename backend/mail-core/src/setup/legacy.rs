@@ -22,7 +22,7 @@ impl Legacy {
             .map_or_default(|items| {
                 items
                     .iter()
-                    .map(Fields)
+                    .map(Fields::new)
                     .filter(|p| p.text("type") == Some("individual"))
                     .filter_map(|p| {
                         let name = p.text("name").filter(|n| is_person(n))?;

@@ -28,11 +28,12 @@ impl Limit {
 }
 
 /// One kept artifact.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Artifact {
-    pub job: i64,
-    pub name: String,
-    pub size: u64,
+    job: i64,
+    name: String,
+    size: u64,
 }
 
 impl Artifact {

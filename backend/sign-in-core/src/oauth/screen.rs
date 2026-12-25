@@ -66,11 +66,11 @@ impl Screen {
     }
 
     fn ask(html: &mut String, waiting: &Waiting) -> core::fmt::Result {
-        let client = Page::escape(&waiting.client_name);
-        let code = Page::escape(&waiting.user_code);
-        let shown = Page::escape(&UserCode::Letters.display(&waiting.user_code));
+        let client = Page::escape(waiting.client_name());
+        let code = Page::escape(waiting.user_code());
+        let shown = Page::escape(&UserCode::Letters.display(waiting.user_code()));
         let offline = waiting
-            .scope
+            .scope()
             .split(' ')
             .any(|scope| scope == "offline_access");
         let lasting = if offline {

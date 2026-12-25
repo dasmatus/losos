@@ -5,16 +5,14 @@ use alloc::string::{String, ToString as _};
 use alloc::vec;
 
 fn manager(count: usize) -> Offer {
-    Offer {
-        cluster: Some("c1".into()),
-        managers: vec!["10.0.0.1:2377".into()],
-        worker_token: Some("SWMTKN-w".into()),
-        manager_token: Some("SWMTKN-m".into()),
-        manager_count: count,
-        nodes: count,
-        services: 0,
-        ..Offer::default()
-    }
+    Offer::default()
+        .with_cluster(Some("c1".into()))
+        .with_managers(vec!["10.0.0.1:2377".into()])
+        .with_worker_token(Some("SWMTKN-w".into()))
+        .with_manager_token(Some("SWMTKN-m".into()))
+        .with_manager_count(count)
+        .with_nodes(count)
+        .with_services(0)
 }
 
 #[test]
@@ -59,11 +57,11 @@ fn a_box_joins_as_a_manager_until_there_are_three() {
 
 #[test]
 fn a_box_in_a_swarm_stays_and_its_own_offer_is_ignored() {
-    let join = SwarmJoin {
-        managers: vec![],
-        worker_token: String::new(),
-        manager_token: String::new(),
-    };
+    let join = SwarmJoin::build()
+        .managers(vec![])
+        .worker_token(String::new())
+        .manager_token(String::new())
+        .done();
     let swarm = Swarm::Manager {
         cluster: "c1".into(),
         join,
@@ -86,20 +84,17 @@ fn an_offer_reads_back_only_from_its_own_text() {
 }
 
 fn lone(cluster: &str) -> Offer {
-    Offer {
-        cluster: Some(cluster.into()),
-        ..manager(1)
-    }
+    manager(1).with_cluster(Some(cluster.into()))
 }
 
 fn manager_at(cluster: &str) -> Swarm {
     Swarm::Manager {
         cluster: cluster.into(),
-        join: SwarmJoin {
-            managers: vec![],
-            worker_token: String::new(),
-            manager_token: String::new(),
-        },
+        join: SwarmJoin::build()
+            .managers(vec![])
+            .worker_token(String::new())
+            .manager_token(String::new())
+            .done(),
     }
 }
 
@@ -117,11 +112,7 @@ fn boxes_that_each_started_a_swarm_end_in_one() {
         Offer::plan("a", &mine, &manager_at("ca"), &heard),
         Step::Stay
     );
-    let bigger = Offer {
-        cluster: Some("cz".into()),
-        nodes: 2,
-        ..manager(2)
-    };
+    let bigger = manager(2).with_cluster(Some("cz".into())).with_nodes(2);
     let heard = vec![("z".to_string(), bigger)];
     assert!(matches!(
         Offer::plan("a", &lone("ca"), &manager_at("ca"), &heard),
@@ -132,18 +123,12 @@ fn boxes_that_each_started_a_swarm_end_in_one() {
 #[test]
 fn a_swarm_with_work_or_a_second_box_never_moves() {
     let heard = vec![("a".to_string(), lone("ca"))];
-    let busy = Offer {
-        services: 1,
-        ..lone("cb")
-    };
+    let busy = lone("cb").with_services(1);
     assert_eq!(
         Offer::plan("b", &busy, &manager_at("cb"), &heard),
         Step::Stay
     );
-    let two = Offer {
-        nodes: 2,
-        ..lone("cb")
-    };
+    let two = lone("cb").with_nodes(2);
     assert_eq!(
         Offer::plan("b", &two, &manager_at("cb"), &heard),
         Step::Stay
@@ -151,14 +136,14 @@ fn a_swarm_with_work_or_a_second_box_never_moves() {
 }
 
 fn node(id: &str, hostname: &str, status: &str) -> SwarmNode {
-    SwarmNode {
-        id: id.into(),
-        hostname: hostname.into(),
-        role: "manager".into(),
-        status: losos_states::State::read(status),
-        availability: "active".into(),
-        addr: String::new(),
-    }
+    SwarmNode::build()
+        .id(id.into())
+        .hostname(hostname.into())
+        .role("manager".into())
+        .status(losos_states::State::read(status))
+        .availability("active".into())
+        .addr(String::new())
+        .done()
 }
 
 #[test]
@@ -170,13 +155,13 @@ fn only_a_dead_entry_beside_a_living_one_is_a_ghost() {
     ];
     let ghosts = SwarmNode::ghosts(&nodes);
     assert_eq!(ghosts.len(), 1);
-    assert_eq!(ghosts[0].id, "1");
+    assert_eq!(*ghosts[0].id(), "1");
 }
 
 #[test]
 fn services_nobody_could_count_are_offered_as_work() {
     let offer = Offer::of(&manager_at("c1"), &[], None);
-    assert_eq!((offer.manager_count, offer.nodes), (1, 1));
-    assert_eq!(offer.services, usize::MAX);
+    assert_eq!((offer.manager_count(), offer.nodes()), (1, 1));
+    assert_eq!(offer.services(), usize::MAX);
     assert_eq!(Offer::of(&Swarm::Alone, &[], None), Offer::default());
 }

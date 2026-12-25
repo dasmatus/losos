@@ -4,9 +4,7 @@
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
-use super::{
-    audit_outcome, err, error_response, gate_at, not_standalone, role_name, still_listed, Api,
-};
+use super::{err, error_response, gate_at, not_standalone, role_name, still_listed, Api, Guard};
 use crate::people::{Person, Refused};
 use crate::profiles::PageChange;
 
@@ -30,13 +28,13 @@ impl ProfilePage {
                 "the spare key has no account of its own",
             ),
         };
-        audit_outcome(&api, &req, "/api/account/page", &answer, &who);
+        Guard::audit_outcome(&api, &req, "/api/account/page", &answer, &who);
         answer
     }
 
     /// The file is written off the workers that answer requests.
     async fn save(api: web::Data<Api>, person: Person, body: web::Bytes) -> HttpResponse {
-        if !api.people.headers {
+        if !api.people.headers() {
             return not_standalone();
         }
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
@@ -44,7 +42,7 @@ impl ProfilePage {
             Ok(change) => change,
             Err(why) => return err(StatusCode::BAD_REQUEST, &why),
         };
-        let (store, name) = (api.clone(), person.name.clone());
+        let (store, name) = (api.clone(), person.name().clone());
         let kept = web::block(move || {
             let listed = || still_listed(&store, &name);
             store.profiles.set_page(&name, change, listed)
@@ -59,16 +57,16 @@ impl ProfilePage {
     /// The caller's own profile as every page shows it.
     pub(super) fn own(api: &Api, person: &Person) -> HttpResponse {
         let listed = match api.people.list() {
-            Ok(all) => all.into_iter().find(|p| p.name == person.name),
+            Ok(all) => all.into_iter().find(|p| *p.name() == *person.name()),
             Err(why) => return error_response(&why),
         };
         let Some(listed) = listed else {
-            return error_response(&Refused::Unknown(person.name.clone()).into());
+            return error_response(&Refused::Unknown(person.name().clone()).into());
         };
-        match api.profiles.get(&person.name) {
+        match api.profiles.get(person.name()) {
             Ok(profile) => {
                 let mut shown = crate::profiles::render(&listed, &profile);
-                shown["roleName"] = serde_json::json!(role_name(api, &listed.groups));
+                shown["roleName"] = serde_json::json!(role_name(api, listed.groups()));
                 HttpResponse::Ok().json(shown)
             }
             Err(why) => error_response(&why),

@@ -9,14 +9,8 @@ use super::Welcome;
 fn a_welcome_comes_back_whole_or_not_at_all() {
     let sent = Welcome {
         nonce: [1; 32],
-        ciphertext: KemCiphertext {
-            ecdh: vec![2; 3],
-            mlkem: vec![3; 5],
-        },
-        signature: HybridSignature {
-            ecdsa: vec![4; 2],
-            mldsa: vec![5; 7],
-        },
+        ciphertext: KemCiphertext::new(vec![2; 3], vec![3; 5]),
+        signature: HybridSignature::new(vec![4; 2], vec![5; 7]),
     };
     let mut bytes = sent.encode();
     assert_eq!(bytes.len(), 32 + (8 + 3) + (8 + 5) + (8 + 2) + (8 + 7));

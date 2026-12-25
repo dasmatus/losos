@@ -27,13 +27,13 @@ impl HiveSwarm {
     /// This box's offer, with its node id, labels and drain wish.
     pub(super) fn own_offer(&self, swarm: &Swarm) -> Offer {
         let mut mine = self.standing(swarm);
-        mine.drain = std::path::Path::new(Self::drain_asked()).exists();
+        mine.set_drain(std::path::Path::new(Self::drain_asked()).exists());
         if matches!(swarm, Swarm::Alone) {
             return mine;
         }
         let facts = self.engine.node_facts().unwrap_or_default();
         let sharing = std::env::var(Self::sharing_var()).is_ok_and(|value| value == "1");
-        mine.describe(facts, sharing);
+        mine.describe(&facts, sharing);
         mine
     }
 
@@ -55,11 +55,11 @@ impl HiveSwarm {
             if let Err(e) = self.engine.tend(&wishes) {
                 tracing::warn!(error = ?e, "swarm: a node could not be updated");
             }
-            if let Err(e) = self.engine.keep_managers(mine.node.as_deref(), &wishes) {
+            if let Err(e) = self.engine.keep_managers(mine.node().as_deref(), &wishes) {
                 tracing::warn!(error = ?e, "swarm: a worker could not be promoted");
             }
         }
-        if !mine.drain || std::path::Path::new(Self::drain_done()).exists() {
+        if !mine.drain() || std::path::Path::new(Self::drain_done()).exists() {
             return;
         }
         if self.engine.tasks_here().is_ok_and(|tasks| tasks == 0) {

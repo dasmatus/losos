@@ -4,12 +4,14 @@
 use super::*;
 
 /// The box, its scratch folder and the two people of the review.
+#[derive(losos_fields::Fields)]
+#[fields(get(s, owner, jana))]
 pub(crate) struct Review {
-    pub(crate) s: Server,
-    pub(crate) dir: PathBuf,
-    pub(crate) owner: String,
-    pub(crate) jana_token: String,
-    pub(crate) jana: String,
+    s: Server,
+    dir: PathBuf,
+    owner: String,
+    jana_token: String,
+    jana: String,
 }
 
 impl Review {

@@ -69,8 +69,8 @@ impl<'a> Twin<'a> {
 
     /// Both ways, for a route anyone may read.
     pub(crate) async fn same_get(&self, path: &str) -> (u16, Value) {
-        let url = format!("{}{path}", self.edge.base);
-        let reply = self.edge.client.get(url).send().await.expect("an answer");
+        let url = format!("{}{path}", self.edge.base());
+        let reply = self.edge.client().get(url).send().await.expect("an answer");
         let status = reply.status().as_u16();
         let text = reply.text().await.expect("a body");
         let graph = self.field("GET", path, &json!({})).await;
@@ -82,8 +82,8 @@ impl<'a> Twin<'a> {
 /// `POST /graphql` with `body` as JSON: the status and the text.
 pub(crate) async fn send(edge: &Edge, body: &str) -> (u16, String) {
     let reply = edge
-        .client
-        .post(format!("{}{}", edge.base, EdgeGraph::path()))
+        .client()
+        .post(format!("{}{}", edge.base(), EdgeGraph::path()))
         .header("content-type", "application/json")
         .body(body.to_string())
         .send()

@@ -84,9 +84,9 @@ const lanePatterns: Record<Lane, string[]> = {
     // it, so a changed list wants the crates re-linted.
     "crates.json",
   ],
-  wasm: ["backend/plugins/*", "backend/states/*", "backend/graph/*", "admin-ui/lab/*", "admin-ui/tui/*"],
-  solana: ["edge/contracts/solana/*", "edge/graph/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/graph/*", "backend/jobs/*", "backend/states/*", "backend/t3-core/*"],
-  evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/graph/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/graph/*", "backend/jobs/*", "backend/states/*", "backend/t3-core/*", ...bunWorkspace],
+  wasm: ["backend/plugins/*", "backend/fields/*", "backend/states/*", "backend/graph/*", "admin-ui/lab/*", "admin-ui/tui/*"],
+  solana: ["edge/contracts/solana/*", "edge/graph/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/fields/*", "backend/graph/*", "backend/jobs/*", "backend/states/*", "backend/t3-core/*"],
+  evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/graph/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/fields/*", "backend/graph/*", "backend/jobs/*", "backend/states/*", "backend/t3-core/*", ...bunWorkspace],
   eval: [
     "*",
     "!*.md",
@@ -119,7 +119,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "!admin-ui/tui/*",
     "handbook/*",
     "edge/graph/*", "edge/registrar/*",
-    "backend/access/*", "backend/access-core/*", "backend/graph/*",
+    "backend/access/*", "backend/access-core/*", "backend/fields/*", "backend/graph/*",
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
     "backend/graphql*", "backend/src/*.graphql", "edge/graph/graphql-manage/*", "backend/password-rules-core/*", "modules/options.nix",
@@ -128,8 +128,8 @@ const lanePatterns: Record<Lane, string[]> = {
     "nix/tests/fonts.nix",
     ...pkgs,
   ],
-  tui: ["admin-ui/tui/*", "backend/access/*", "backend/access-core/*", ...tuiReads, ...pkgs],
-  images: ["nix/images.nix", "nix/machine-image.nix", "backend/machine/*", "backend/machine-core/*", ...pkgs],
+  tui: ["admin-ui/tui/*", "backend/access/*", "backend/access-core/*", "backend/fields/*", ...tuiReads, ...pkgs],
+  images: ["nix/images.nix", "nix/machine-image.nix", "backend/fields/*", "backend/machine/*", "backend/machine-core/*", ...pkgs],
   mail: ["nix/stalwart.nix", ...pkgs],
   iso: [
     ...installer,

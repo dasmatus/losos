@@ -57,7 +57,7 @@ fn a_file_that_ends_early_never_looks_whole_to_the_edge() {
     let end = copy.carry(file, edge(&kept, "{}", 200));
     let mut cleaned = false;
     copies.settle(&copy, end, || {
-        assert_eq!(copies.begin("Early", 9).err().unwrap().status, 409);
+        assert_eq!(copies.begin("Early", 9).err().unwrap().status(), 409);
         cleaned = true;
     });
     assert!(cleaned);
@@ -75,7 +75,7 @@ fn a_copy_called_off_half_way_is_broken_off_and_then_frees_the_place() {
     let file = CloudFile::ask(stream, "anna", "disk.qcow2").unwrap();
     let copies = CloudCopies::default();
     let copy = copies.begin("Router", file.size()).unwrap();
-    assert_eq!(copies.begin("Second", 9).err().unwrap().status, 409);
+    assert_eq!(copies.begin("Second", 9).err().unwrap().status(), 409);
 
     let pipe = edge(&kept, r#"{"upload_id":"upl_1"}"#, 200);
     let carried = Arc::clone(&copy);
@@ -88,13 +88,13 @@ fn a_copy_called_off_half_way_is_broken_off_and_then_frees_the_place() {
     let id = copies.view()["copy"]["id"].as_str().unwrap().to_string();
     copies.stop(&id);
     assert_eq!(copies.view()["copy"]["state"], "stopping");
-    assert_eq!(copies.begin("Second", 9).err().unwrap().status, 409);
+    assert_eq!(copies.begin("Second", 9).err().unwrap().status(), 409);
 
     drop(quiet);
     let end = carrying.join().unwrap();
     let mut cleaned = false;
     copies.settle(&copy, end, || {
-        assert_eq!(copies.begin("Early", 9).err().unwrap().status, 409);
+        assert_eq!(copies.begin("Early", 9).err().unwrap().status(), 409);
         cleaned = true;
     });
     assert!(cleaned);
@@ -132,7 +132,7 @@ fn the_edges_refusal_keeps_its_words() {
     let end = copy.carry(file, pipe);
     let mut cleaned = false;
     copies.settle(&copy, end, || {
-        assert_eq!(copies.begin("Early", 9).err().unwrap().status, 409);
+        assert_eq!(copies.begin("Early", 9).err().unwrap().status(), 409);
         cleaned = true;
     });
     assert!(cleaned);
@@ -141,10 +141,10 @@ fn the_edges_refusal_keeps_its_words() {
 
 #[test]
 fn a_file_that_is_gone_or_no_image_is_refused() {
-    assert_eq!(Cloud::refusal("404 Not Found", b"{}").status, 400);
-    assert_eq!(Cloud::refusal("409 Conflict", b"{}").status, 400);
-    assert_eq!(Cloud::refusal("200 OK", b"PK\x03\x04 a zip").status, 415);
-    assert_eq!(Cloud::refusal("200 OK", b"QF").status, 415);
+    assert_eq!(Cloud::refusal("404 Not Found", b"{}").status(), 400);
+    assert_eq!(Cloud::refusal("409 Conflict", b"{}").status(), 400);
+    assert_eq!(Cloud::refusal("200 OK", b"PK\x03\x04 a zip").status(), 415);
+    assert_eq!(Cloud::refusal("200 OK", b"QF").status(), 415);
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn an_answer_that_is_the_edges_own_trouble_is_a_502() {
         body: r#"{"error":"why"}"#.to_string(),
     };
     assert!(answer(200).stored().is_ok());
-    assert_eq!(answer(404).stored().unwrap_err().status, 400);
-    assert_eq!(answer(415).stored().unwrap_err().message, "why");
-    assert_eq!(answer(500).stored().unwrap_err().status, 502);
+    assert_eq!(answer(404).stored().unwrap_err().status(), 400);
+    assert_eq!(*answer(415).stored().unwrap_err().message(), "why");
+    assert_eq!(answer(500).stored().unwrap_err().status(), 502);
 }

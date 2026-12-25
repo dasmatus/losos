@@ -64,7 +64,9 @@ impl<'a> Reader<'a> {
 }
 
 /// Bytes to be written as a `TPM2B_*`.
-pub(super) struct Sized2b<'a>(pub(super) &'a [u8]);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct Sized2b<'a>(&'a [u8]);
 
 impl Sized2b<'_> {
     pub(super) fn to_vec(&self) -> Vec<u8> {

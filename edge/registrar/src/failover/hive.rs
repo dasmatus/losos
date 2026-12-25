@@ -33,14 +33,15 @@ impl Limit {
 }
 
 /// What a box says about its hivemind in its heartbeat.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Hive {
     /// Its hivemind key's fingerprint: hex of BLAKE3 over its public key.
-    pub key: String,
+    key: String,
     /// Whether it shares its storage, which a standby must.
     #[serde(default)]
-    pub standby: bool,
+    standby: bool,
     /// The keys of the boxes it is paired with.
     #[serde(default)]
-    pub peers: Vec<String>,
+    peers: Vec<String>,
 }

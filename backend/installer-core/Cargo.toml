@@ -12,6 +12,7 @@ description = "The installer's screens, unlock rules and target file, with no I/
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

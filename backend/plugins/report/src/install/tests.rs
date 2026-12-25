@@ -1,20 +1,21 @@
+use super::super::known::Known;
 use super::*;
 use alloc::{borrow::ToOwned, format, string::String, vec, vec::Vec};
 
 fn spike() -> Spike {
-    Spike {
-        resource: Resource::Memory,
-        peak: 96,
-        threshold: 90,
-        seconds: 14,
-        step: "Installing the system (substituting from cache)".into(),
-        top: vec![Process {
-            name: "nix".into(),
-            rss_mib: 2210,
-            cpu_percent: 180,
-        }],
-        samples: (90..97).collect(),
-    }
+    Spike::build()
+        .resource(Resource::Memory)
+        .peak(96)
+        .threshold(90)
+        .seconds(14)
+        .step("Installing the system (substituting from cache)".into())
+        .top(vec![Process::build()
+            .name("nix".into())
+            .rss_mib(2210)
+            .cpu_percent(180)
+            .done()])
+        .samples((90..97).collect())
+        .done()
 }
 
 #[test]
@@ -58,22 +59,12 @@ fn a_spike_report_names_its_first_spike_and_numbers_do_not_split_it() {
         .starts_with("Installer: memory use reached 96% while installing the system"));
     assert!(report.body.contains("The install finished."));
     assert!(report.body.contains("nix"));
-    let other = Spike {
-        peak: 99,
-        seconds: 3,
-        ..spike()
-    };
+    let other = spike().with_peak(99).with_seconds(3);
     assert_eq!(other.fingerprint(), spike().fingerprint());
-    let cpu = Spike {
-        resource: Resource::Cpu,
-        ..spike()
-    };
+    let cpu = spike().with_resource(Resource::Cpu);
     assert_ne!(cpu.fingerprint(), spike().fingerprint());
     assert_eq!(spike_report(&[], &System::default(), true), None);
-    let early = Spike {
-        step: String::new(),
-        ..spike()
-    };
+    let early = spike().with_step(String::new());
     assert_eq!(
         early.line(),
         "Memory use reached 96% for 14 s before the first step."
@@ -91,7 +82,7 @@ fn no_network_is_documented() {
         ..Failure::default()
     };
     assert_eq!(
-        documented(&failure).map(|k| k.page),
+        documented(&failure).map(Known::into_page),
         Some("start/install".to_owned())
     );
 }

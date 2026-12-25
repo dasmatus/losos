@@ -105,9 +105,14 @@ fn main() -> Result<()> {
         Commands::ImportExcel { file, root, name } => {
             let (workbook, notes) =
                 excel::import_excel(&file, &root, &name).map_err(anyhow::Error::msg)?;
-            println!("{} {}", workbook.id, workbook.name);
+            println!("{} {}", workbook.id(), workbook.name());
             for note in notes {
-                println!("note: {}: {:?}: {}", note.sheet, note.cell, note.message);
+                println!(
+                    "note: {}: {:?}: {}",
+                    note.sheet(),
+                    note.cell(),
+                    note.message()
+                );
             }
             Ok(())
         }
@@ -132,7 +137,7 @@ fn main() -> Result<()> {
         }
         Commands::ImportSheets { file, root } => {
             let workbook = archive::import_sheets(&file, &root).map_err(anyhow::Error::msg)?;
-            println!("{} {}", workbook.id, workbook.name);
+            println!("{} {}", workbook.id(), workbook.name());
             Ok(())
         }
         Commands::RenderMdx { file } => {

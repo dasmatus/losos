@@ -49,12 +49,9 @@ fn a_domain_is_added_and_removed_by_forms_of_its_own() {
     // Nothing went to the settings.
     assert!(f.posted("/api/apply").is_none());
 
-    f.answers.insert(
+    f.answers_mut().insert(
         "/api/domains/remove".into(),
-        Answer {
-            status: 409,
-            json: json!({"error": "That domain is not yours"}),
-        },
+        Answer::new(409, json!({"error": "That domain is not yours"})),
     );
     let r = handle_with(
         &mut f,

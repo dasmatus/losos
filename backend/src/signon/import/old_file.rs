@@ -13,12 +13,13 @@ use std::path::Path;
 use tempfile::TempDir;
 
 /// What a run found, carried and left behind.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(unreadable), copy(apps, passkeys))]
 pub struct OldReport {
-    pub apps: Counts,
-    pub passkeys: Counts,
+    apps: Counts,
+    passkeys: Counts,
     /// Apps this box's key does not open: nobody could use one again.
-    pub unreadable: u64,
+    unreadable: u64,
 }
 
 /// The file, as a copy of its own.
@@ -81,21 +82,21 @@ impl OldFile {
         let Some(app) = Rows::new(&self.db).app(name)? else {
             return Ok(());
         };
-        report.apps.found += 1;
-        if seal.open(name, &app.sealed).is_none() {
+        *report.apps.found_mut() += 1;
+        if seal.open(name, app.sealed()).is_none() {
             report.unreadable += 1;
             return Ok(());
         }
         let kept = rows.app(name)?;
-        if kept.is_some_and(|kept| kept.created < app.created) {
+        if kept.is_some_and(|kept| kept.created() < app.created()) {
             // Cut off after this, the next run still finds it in the file.
             rows.remove_app(name)?;
         }
-        let step = app.used_step.unwrap_or(0);
-        if rows.carry_app(name, &app.sealed, step, app.created)? {
-            report.apps.carried += 1;
+        let step = app.used_step().unwrap_or(0);
+        if rows.carry_app(name, app.sealed(), step, app.created())? {
+            *report.apps.carried_mut() += 1;
         } else {
-            report.apps.present += 1;
+            *report.apps.present_mut() += 1;
         }
         Ok(())
     }
@@ -105,13 +106,13 @@ impl OldFile {
     fn passkeys(&self, name: &str, rows: &Rows<'_>, report: &mut OldReport) -> anyhow::Result<()> {
         let old = Rows::new(&self.db);
         for key in old.passkeys(name)? {
-            report.passkeys.found += 1;
-            let (rp_id, _) = old.carried(&key.id)?;
-            let handle = old.handle_of(&key.id, name)?;
+            *report.passkeys.found_mut() += 1;
+            let (rp_id, _) = old.carried(key.id())?;
+            let handle = old.handle_of(key.id(), name)?;
             if rows.carry_passkey(&key, rp_id.as_deref(), handle.as_deref())? {
-                report.passkeys.carried += 1;
+                *report.passkeys.carried_mut() += 1;
             } else {
-                report.passkeys.present += 1;
+                *report.passkeys.present_mut() += 1;
             }
         }
         Ok(())

@@ -2,16 +2,16 @@ use super::super::*;
 use alloc::string::ToString;
 
 fn copy<'a>(text: &'a str, sha: &'a str, at: i64) -> SignedCopy<'a> {
-    SignedCopy { text, sha, at }
+    SignedCopy::build().text(text).sha(sha).at(at).done()
 }
 
 fn mark(sha: &str, text: &str) -> Mark {
-    Mark {
-        sha: sha.to_string(),
-        text: text.to_string(),
-        pushed_at: None,
-        at: None,
-    }
+    Mark::build()
+        .sha(sha.to_string())
+        .text(text.to_string())
+        .pushed_at(None)
+        .at(None)
+        .done()
 }
 
 #[test]
@@ -69,10 +69,7 @@ fn only_one_side_moving_creates_no_conflict() {
 #[test]
 fn both_moving_resolves_by_the_last_writer() {
     // The box pushed at 10; the mirror's head says 7 is a take at h2.
-    let m = Mark {
-        pushed_at: Some(10),
-        ..mark("h1", "the shared text")
-    };
+    let m = mark("h1", "the shared text").with_pushed_at(Some(10));
     assert_eq!(
         MeshPlan::decide(
             "box's text",

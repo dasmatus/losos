@@ -13,12 +13,12 @@ async fn get(cloud: &Cloud, who: Option<&Who>, uri: &str) -> (u16, String) {
 }
 
 fn eva() -> Who {
-    Who {
-        login: "eva".into(),
-        name: "Eva".into(),
-        email: String::new(),
-        via: crate::cloud::auth::Via::Header,
-    }
+    Who::build()
+        .login("eva".into())
+        .name("Eva".into())
+        .email(String::new())
+        .via(crate::cloud::auth::Via::Header)
+        .done()
 }
 
 #[actix_web::test]

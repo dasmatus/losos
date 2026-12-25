@@ -1,7 +1,4 @@
 {
-  "admin-ui/app/src/native/glue.ts": {
-    "open-field": 2
-  },
   "admin-ui/app/src/native/screens/Setup.tsx": {
     "lint-silencer": 1
   }

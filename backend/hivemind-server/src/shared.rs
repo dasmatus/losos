@@ -30,28 +30,25 @@ impl Service {
     /// [`Error::WrongId`] when the id is a person's hive here.
     pub async fn gather(&self, open: &Open) -> Result<[u8; 32], Error> {
         let mut hive = self.hive(open);
-        let mut ours = match self.here(&open.person).await? {
+        let mut ours = match self.here(open.person()).await? {
             Some((Role::Shared, head)) => head,
             Some((Role::Home, _)) => return Err(Error::WrongId),
-            _ => Head {
-                root: hive.empty_tree()?,
-                clock: VersionVector::default(),
-            },
+            _ => Head::new(hive.empty_tree()?, VersionVector::default()),
         };
-        let peers = self.index.peers().await.map_err(|_| Error::Storage)?;
+        let peers = self.index().peers().await.map_err(|_| Error::Storage)?;
         for peer in peers {
             let wait = Duration::from_secs(Wait::Seconds as u64);
-            let folded = self.fold(&mut hive, &ours, &open.person, &peer.name);
+            let folded = self.fold(&mut hive, &ours, open.person(), peer.name());
             match tokio::time::timeout(wait, folded).await {
                 Ok(Ok(next)) => ours = next,
-                _ => eprintln!("<5>hivemind: {} did not answer a gather", peer.name),
+                _ => eprintln!("<5>hivemind: {} did not answer a gather", peer.name()),
             }
         }
-        self.index
-            .set_person(&open.person, Role::Shared, &ours.encode())
+        self.index()
+            .set_person(open.person(), Role::Shared, &ours.encode())
             .await
             .map_err(|_| Error::Storage)?;
-        Ok(ours.root.0)
+        Ok(ours.root().bytes())
     }
 
     async fn fold(
@@ -75,7 +72,7 @@ impl Service {
         if step == Step::Nothing {
             return Ok(ours.clone());
         }
-        let mut walk = Walk::new(theirs.root, Scope::Everything);
+        let mut walk = Walk::new(theirs.root(), Scope::Everything);
         loop {
             let ids = walk.wants(hive)?;
             if ids.is_empty() {
@@ -91,10 +88,10 @@ impl Service {
         }
         Ok(match step {
             Step::Take => theirs,
-            _ => Head {
-                root: hive.merge_trees(&ours.root, &theirs.root, &Writers)?,
-                clock: ours.clock.joined(&theirs.clock),
-            },
+            _ => Head::new(
+                hive.merge_trees(&ours.root(), &theirs.root(), &Writers)?,
+                ours.clock().joined(theirs.clock()),
+            ),
         })
     }
 
@@ -104,16 +101,16 @@ impl Service {
     /// # Errors
     /// [`Error::Malformed`] when the path names a file.
     pub async fn list(&self, open: &Open) -> Result<Vec<String>, Error> {
-        let Some((_, head)) = self.here(&open.person).await? else {
+        let Some((_, head)) = self.here(open.person()).await? else {
             return Ok(Vec::new());
         };
         let hive = self.hive(open);
-        let folder = if open.path.is_empty() {
-            head.root
+        let folder = if open.path().is_empty() {
+            head.root()
         } else {
-            let path: Vec<&str> = open.path.iter().map(String::as_str).collect();
-            match hive.lookup(&head.root, &path)? {
-                Some(e) if e.kind == Kind::Dir => e.id,
+            let path: Vec<&str> = open.path().iter().map(String::as_str).collect();
+            match hive.lookup(&head.root(), &path)? {
+                Some(e) if e.kind() == Kind::Dir => e.id(),
                 Some(_) => return Err(Error::Malformed),
                 None => return Ok(Vec::new()),
             }
@@ -121,8 +118,8 @@ impl Service {
         Ok(hive
             .entries(&folder)?
             .into_iter()
-            .filter(|e| !e.deleted)
-            .map(|e| e.name)
+            .filter(|e| !e.deleted())
+            .map(losos_hivemind::Entry::into_name)
             .collect())
     }
 }

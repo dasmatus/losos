@@ -17,13 +17,14 @@
 //! the reconciler's relayed half and the uplink loop are in `server.rs`,
 //! where the state they need lives.
 
+mod enrol;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
-use crate::action::Action;
 use crate::fsutil;
 
 /// Most boxes one spoke may relay at once. A site is a handful of boxes; a
@@ -33,91 +34,97 @@ use crate::fsutil;
 pub const MAX_RELAYED: usize = 64;
 
 /// The body a spoke POSTs to `/relay`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct RelayReq {
     /// The spoke's own tenant id on the hub.
-    pub appliance_id: String,
-    pub token: String,
+    appliance_id: String,
+    token: String,
     /// The boxes the spoke serves right now, each with the public hostname
     /// it registered under. With several gateways on one site, only the boxes
     /// this edge gateway holds (`crate::secondary::Peers::holds`).
-    pub tenants: Vec<RelayTenant>,
+    tenants: Vec<RelayTenant>,
     /// This edge gateway's name in its secondary cluster, when it is in one. A
     /// site with several gateways relays under one tenant row; the hub keeps
     /// each gateway's boxes apart by this name, so one gateway's list never
     /// drops a box another one holds. Absent is the site's only gateway.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gateway: Option<String>,
+    gateway: Option<String>,
     /// The secondary cluster the gateway serves, for the hub's member table.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cluster: Option<String>,
+    cluster: Option<String>,
 }
 
 /// One gateway of the main cluster, as the hub saw it on its last `/relay`.
 /// A link from a gateway to the hub is a primary link
 /// (`crate::secondary::Tier::Primary`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(site, gateway, cluster, boxes), with(seen_ago_secs), build)]
 pub struct MainMember {
     /// The site's tenant id on the hub.
-    pub site: String,
+    site: String,
     /// The gateway's name; empty for a site's only, unnamed gateway.
-    pub gateway: String,
+    gateway: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cluster: Option<String>,
+    cluster: Option<String>,
     /// How many boxes it relays.
-    pub boxes: usize,
-    pub seen_ago_secs: u64,
+    boxes: usize,
+    seen_ago_secs: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct RelayTenant {
-    pub id: String,
-    pub hostname: String,
+    id: String,
+    hostname: String,
     /// The relay pass the box got from this hub and gave its spoke
     /// (`crate::routes`): the box's own word that it is behind this spoke,
     /// which is what lets its custom domains route here. Absent for a box
     /// that has none (no custom domains, or a hub without a route table).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pass: Option<String>,
+    pass: Option<String>,
     /// The names the box ends TLS for itself (`crate::passthrough`), as it
     /// told its spoke; absent leaves its TLS to the hub. Passthrough on the
     /// hub hands the same bytes to the spoke's uplink, which hands them to
     /// the box's tunnel, so neither edge reads them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tls: Option<Vec<String>>,
+    tls: Option<Vec<String>>,
 }
 
 /// The hub's answer: what it will route, and what it refused and why. A
 /// refusal is per box, never the whole call, so one misnamed box does not
 /// take a site offline.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct RelayResp {
-    pub accepted: Vec<crate::registry::Relayed>,
-    pub refused: Vec<RelayRefused>,
+    accepted: Vec<crate::registry::Relayed>,
+    refused: Vec<RelayRefused>,
     /// The custom domains the hub routes to this spoke's boxes, from its
     /// route table (`crate::routes`). Informational: the hub's
     /// traffic for them arrives on the box's relayed service like the box's
     /// own hostname, so the spoke routes nothing by name.
     #[serde(default)]
-    pub routes: Vec<RelayRoute>,
+    routes: Vec<RelayRoute>,
     /// The site's gateways in the main cluster, this one included, so a
     /// gateway can show its owner every primary link of the site.
     #[serde(default)]
-    pub members: Vec<MainMember>,
+    members: Vec<MainMember>,
 }
 
 /// One row of the hub's route table, as the spoke is told it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, take, new)]
 pub struct RelayRoute {
     /// The box id as the spoke knows it.
-    pub id: String,
-    pub domain: String,
+    id: String,
+    domain: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct RelayRefused {
-    pub id: String,
-    pub reason: String,
+    id: String,
+    reason: String,
 }
 
 /// A DNS label as a box id or a spoke id must be: 1–63 lowercase
@@ -178,26 +185,27 @@ pub fn refusal(tenant: &RelayTenant, zone: &str, whitelisted: bool) -> Option<&'
 /// flag at a runtime path instead so one image serves every site, and the
 /// registrar re-reads it on every uplink pass: writing the file is enough,
 /// no restart.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set(registrar_url, tunnel_endpoint), build)]
 pub struct UplinkFile {
     /// The hub's registrar API base URL (`https://register.<domain>`).
-    pub registrar_url: String,
+    registrar_url: String,
     /// The hub's tunnel, `host:port` (UDP). A file `losos-edge uplink set`
     /// wrote before the tunnel moved to QUIC names it `rathole_endpoint`;
     /// the port is the same number, now UDP.
     #[serde(alias = "rathole_endpoint")]
-    pub tunnel_endpoint: String,
+    tunnel_endpoint: String,
     /// This spoke's tenant id on the hub.
-    pub id: String,
+    id: String,
     /// 0600 file holding this spoke's tenant token on the hub.
-    pub token_file: String,
+    token_file: String,
     /// Where the hub's tunnel certificate is pinned (its SHA-256, hex).
     /// When the file does not exist yet the uplink loop fetches the pin once
     /// from the hub's `/tunnel-pin` and writes it here (trust on first
     /// contact, as a box pins its edge); from then on the file is authority
     /// and a hub whose certificate changed is refused, not re-pinned.
     #[serde(default = "default_pin_file")]
-    pub pin_file: String,
+    pin_file: String,
 }
 
 fn default_pin_file() -> String {
@@ -205,16 +213,17 @@ fn default_pin_file() -> String {
 }
 
 /// The uplink half of `serve`'s options.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(file, tunnel_config), copy(interval), build)]
 pub struct UplinkOpts {
     /// Where the [`UplinkFile`] is. Absent at runtime means no uplink, which
     /// the gateway image relies on before its owner has entered one.
-    pub file: String,
+    file: String,
     /// The tunnel client file the uplink loop is the sole writer of.
-    pub tunnel_config: String,
+    tunnel_config: String,
     /// How often the spoke posts `/relay` when nothing changed. Must be well
     /// under the hub's heartbeat TTL, like a box's heartbeat.
-    pub interval: std::time::Duration,
+    interval: std::time::Duration,
 }
 
 /// The whitelist-shaped file [`Enrolment`] keeps, keyed by appliance id.
@@ -278,33 +287,6 @@ impl Enrolment {
         fsutil::atomic_write(&self.tenants_file(), &bytes, 0o600).await
     }
 
-    /// Record `id` with `hostname` and `token`. Refuses (returns `false`,
-    /// writes nothing) when the id is already enrolled: a second first
-    /// contact is somebody else, and the first box keeps its name.
-    pub(crate) async fn enrol(
-        &self,
-        id: &str,
-        hostname: &str,
-        token: &str,
-    ) -> std::io::Result<bool> {
-        self.insert(id, hostname, token, "on first contact").await
-    }
-
-    /// Record a box another gateway of this one's secondary cluster enrolled
-    /// (`crate::secondary`), so it is let in here with the token it already
-    /// holds. Same rule as [`Enrolment::enrol`]: an id this edge gateway knows is
-    /// never overwritten.
-    pub(crate) async fn adopt(
-        &self,
-        id: &str,
-        hostname: &str,
-        token: &str,
-        peer: &str,
-    ) -> std::io::Result<bool> {
-        self.insert(id, hostname, token, &format!("from peer gateway {peer}"))
-            .await
-    }
-
     /// The token `id` enrolled with, when it is enrolled here.
     pub(crate) async fn token(&self, id: &str) -> std::io::Result<Option<String>> {
         if !self.read().await?.0.contains_key(id) {
@@ -315,36 +297,6 @@ impl Enrolment {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e),
         }
-    }
-
-    async fn insert(
-        &self,
-        id: &str,
-        hostname: &str,
-        token: &str,
-        how: &str,
-    ) -> std::io::Result<bool> {
-        let _guard = self.lock.lock().await;
-        let mut file = self.read().await?;
-        if file.0.contains_key(id) {
-            return Ok(false);
-        }
-        tokio::fs::create_dir_all(&self.dir).await?;
-        let token_path = self.token_path(id);
-        fsutil::atomic_write(&token_path, format!("{token}\n").as_bytes(), 0o600).await?;
-        file.0.insert(
-            id.to_string(),
-            EnrolledEntry {
-                hostname: hostname.to_string(),
-                token_file: token_path.to_string_lossy().into_owned(),
-            },
-        );
-        self.write(&file).await?;
-        tracing::info!(
-            target: Action::Enrol.target(),
-            "enrolled {id} as {hostname} {how}",
-        );
-        Ok(true)
     }
 
     /// Point an enrolled id at a new hostname. `false` when the id is not

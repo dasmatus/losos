@@ -68,7 +68,7 @@ impl StoreDir {
             .iter()
             .filter_map(|path| std::fs::read_to_string(path).ok())
             .filter_map(|raw| serde_json::from_str::<Value>(&raw).ok())
-            .filter_map(|manifest| StoreManifest(&manifest).entry())
+            .filter_map(|manifest| StoreManifest::new(&manifest).entry())
             .filter(|entry| entry.checked(&Dns::lookup).is_ok())
             .collect()
     }
@@ -79,7 +79,7 @@ impl StoreDir {
     #[must_use]
     pub fn registry() -> Registry {
         let mut registry = load();
-        if crate::store::GateFile::read_gate().open {
+        if crate::store::GateFile::read_gate().open() {
             registry.merge_store(Self::on_box().entries(Some(0)));
         }
         registry

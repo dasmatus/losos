@@ -23,14 +23,14 @@ pub(super) fn signed(claims: &Claims, pair: &SigningKey) -> String {
 }
 
 pub(super) fn claims() -> Claims {
-    Claims {
-        issuer: "home.example".into(),
-        subject: "@eva:home.example".into(),
-        display_name: "Eva".into(),
-        email: "eva@example.com".into(),
-        groups: vec!["losos-storage".into(), "losos-viewers".into()],
-        sequence: 4,
-        expires_at: 2_000,
-        preferences: BTreeMap::from([("theme".into(), "dark".into())]),
-    }
+    Claims::build()
+        .issuer("home.example".into())
+        .subject("@eva:home.example".into())
+        .display_name("Eva".into())
+        .email("eva@example.com".into())
+        .groups(vec!["losos-storage".into(), "losos-viewers".into()])
+        .sequence(4)
+        .expires_at(2_000)
+        .preferences(BTreeMap::from([("theme".into(), "dark".into())]))
+        .done()
 }

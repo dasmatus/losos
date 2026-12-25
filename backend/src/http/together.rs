@@ -3,6 +3,7 @@
 
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_people_core::person::Listed;
 use serde_json::json;
 
 use crate::people::Person;
@@ -20,15 +21,15 @@ impl Together {
     /// The person `name` names, if this box knows them.
     fn neighbour(api: &Api, name: &str) -> Option<String> {
         let everyone = api.people.list().ok()?;
-        let mut names = everyone.into_iter().map(|person| person.name);
-        names.find(|known| known == name)
+        let mut names = everyone.iter().map(Listed::name);
+        names.find(|known| *known == name).cloned()
     }
 
     /// `GET /api/chat/rooms?with=<name>`: the rooms the caller and that
     /// person are both in. Names and times only, never what was said.
     async fn rooms(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         let caller = match chat_person(&api, &req, "/api/chat/rooms", false) {
-            Ok(person) => person.name,
+            Ok(person) => person.name().clone(),
             Err(refused) => return *refused,
         };
         let asked = query_map(&req).remove("with").unwrap_or_default();

@@ -19,11 +19,13 @@ use losos_page::shell::{Assets, Frame, Prefs};
 use losos_page::ui::{self, Toast};
 use serde_json::Value;
 
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Scene<'a> {
-    pub(crate) messages: &'a Messages,
-    pub(crate) step: Step,
-    pub(crate) steps: Steps,
-    pub(crate) no_tpm: bool,
+    messages: &'a Messages,
+    step: Step,
+    steps: Steps,
+    no_tpm: bool,
 }
 
 impl Scene<'_> {
@@ -38,8 +40,9 @@ impl Scene<'_> {
     /// The setup's own stylesheet, which only its pages load: it has rules
     /// for a whole printed page.
     pub(crate) fn sheet(host: &mut dyn Host) -> Vec<String> {
-        host.ui_file("basic/setup.html")
-            .map_or_default(|sheet| Assets::from_index(&String::from_utf8_lossy(&sheet)).styles)
+        host.ui_file("basic/setup.html").map_or_default(|sheet| {
+            Assets::from_index(&String::from_utf8_lossy(&sheet)).into_styles()
+        })
     }
 
     pub(crate) fn page(
@@ -53,27 +56,25 @@ impl Scene<'_> {
     ) -> Html {
         let messages = self.messages;
         let mut assets = view::assets(host);
-        assets.styles.extend(Self::sheet(host));
+        assets.styles_mut().extend(Self::sheet(host));
         let here = self.step.href();
-        let frame = Frame {
-            m: messages,
-            assets: &assets,
-            prefs,
-            here: &here,
-            title: &messages.t("home.setup.title"),
-            person: None,
-            nav: &[],
-            tabs: &[],
-            rail_moved: false,
-            refresh,
-            pins: None,
-            page: None,
-            box_name: None,
-        };
-        let language = LanguagePicker {
-            frame: &frame,
-            class: "wizard-language",
-        };
+        let title = messages.t("home.setup.title");
+        let frame = Frame::build()
+            .m(messages)
+            .assets(&assets)
+            .prefs(prefs)
+            .here(&here)
+            .title(&title)
+            .person(None)
+            .nav(&[])
+            .tabs(&[])
+            .rail_moved(false)
+            .refresh(refresh)
+            .pins(None)
+            .page(None)
+            .box_name(None)
+            .done();
+        let language = LanguagePicker::new(&frame, "wizard-language");
         let foot = el("div")
             .class("wizard-foot")
             .child(language.draw())
@@ -95,17 +96,14 @@ impl Scene<'_> {
         how: Signed,
         no_tpm: bool,
     ) -> Html {
-        let steps = Steps {
-            trust: how == Signed::PlainHttp,
-            key: how != Signed::Person,
-        };
+        let steps = Steps::new(how == Signed::PlainHttp, how != Signed::Person);
         let scene = Scene {
             messages,
             step: Step::Finish,
             steps,
             no_tpm,
         };
-        let finish = Finish { messages, progress };
+        let finish = Finish::new(messages, progress);
         scene
             .wizard(finish.home(how, Step::Passkey))
             .class("wizard-dock")

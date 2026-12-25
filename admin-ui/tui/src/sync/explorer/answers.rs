@@ -15,10 +15,10 @@ use crate::sync::tree::Here;
 
 /// The answers for one folder.
 pub(super) struct Answers {
-    pub(super) local: Local,
-    pub(super) remote: Remote,
+    local: Local,
+    remote: Remote,
     /// Where the folder's record is.
-    pub(super) state: PathBuf,
+    state: PathBuf,
 }
 
 impl Answers {

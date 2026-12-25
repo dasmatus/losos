@@ -99,7 +99,7 @@ fn an_answer_gives_the_names_own_addresses() {
 #[test]
 fn link_local_answers_keep_the_interface_and_ipv4_comes_first() {
     let from: SocketAddr = "[fe80::1%3]:5353".parse().unwrap();
-    let found = Scoped(from).apply(&[
+    let found = Scoped::new(from).apply(&[
         IpAddr::V6("fe80::7".parse().unwrap()),
         IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20)),
     ]);

@@ -24,13 +24,13 @@ impl Screen {
     /// The lines for whoever holds the spare key.
     fn drawn(&self, lososd: &Answer, follow: bool, shown: &Shown) -> String {
         let asked = Asked::read(&Caller::Spare, lososd, None, self.messages());
-        let filter = Filter {
-            unit: "lososd".to_string(),
-            priority: 6,
-            span: "boot".to_string(),
-            text: String::new(),
-            follow,
-        };
+        let filter = Filter::build()
+            .unit("lososd".to_string())
+            .priority(6)
+            .span("boot".to_string())
+            .text(String::new())
+            .follow(follow)
+            .done();
         let ids = vec!["lososd".to_string()];
         self.lines(&asked, false, &filter, ids, shown).into_string()
     }
@@ -76,15 +76,15 @@ fn lososds_stylesheet_is_asked_for_only_while_it_answers() {
 #[test]
 fn a_bad_filter_is_said_beside_the_lines() {
     let screen = Screen::of("");
-    let line = Line {
-        date: "2026-12-25".to_string(),
-        time: "08:00:00".to_string(),
-        stamp: "2026-12-25T08:00:00+01:00".to_string(),
-        unit: "lososd.service".to_string(),
-        pid: None,
-        priority: 6,
-        message: "up".to_string(),
-    };
+    let line = Line::build()
+        .date("2026-12-25".to_string())
+        .time("08:00:00".to_string())
+        .stamp("2026-12-25T08:00:00+01:00".to_string())
+        .unit("lososd.service".to_string())
+        .pid(None)
+        .priority(6)
+        .message("up".to_string())
+        .done();
     let older = Some("s=1".to_string());
     let shown = screen.bad_filter().with_lines(vec![line], older);
     let page = screen.drawn(&Answer::Down, false, &shown);

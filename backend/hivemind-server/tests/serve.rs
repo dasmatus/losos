@@ -12,18 +12,18 @@ async fn only_the_home_box_can_make_a_candidate_drop_a_person() {
     let index = Index::open(&dir.path().join("index.db"))
         .await
         .expect("index");
-    let boxes = Boxes {
-        root: dir.path().join("objects"),
-        index: &index,
-        standby: true,
-    };
+    let boxes = Boxes::build()
+        .root(dir.path().join("objects"))
+        .index(&index)
+        .standby(true)
+        .done();
     let person = "ab12".to_string();
     let head = Frame::Head {
         person: person.clone(),
         head: vec![1, 2, 3],
     };
     boxes.handle("home.local", head).await.expect("head");
-    let objects = vec![(ObjectId([7; 32]), vec![9; 100])];
+    let objects = vec![(ObjectId::new([7; 32]), vec![9; 100])];
     boxes
         .handle(
             "home.local",
@@ -41,7 +41,7 @@ async fn only_the_home_box_can_make_a_candidate_drop_a_person() {
 
     let want = Frame::Want {
         person: person.clone(),
-        ids: vec![ObjectId([7; 32])],
+        ids: vec![ObjectId::new([7; 32])],
     };
     let answer = boxes.handle("home.local", want).await.expect("want");
     assert_eq!(
@@ -49,7 +49,7 @@ async fn only_the_home_box_can_make_a_candidate_drop_a_person() {
         vec![
             Frame::Objects {
                 person: person.clone(),
-                objects: vec![(ObjectId([7; 32]), vec![9; 100])]
+                objects: vec![(ObjectId::new([7; 32]), vec![9; 100])]
             },
             Frame::Objects {
                 person: person.clone(),
@@ -87,18 +87,18 @@ async fn a_box_that_does_not_share_its_storage_takes_nothing_in() {
     let index = Index::open(&dir.path().join("index.db"))
         .await
         .expect("index");
-    let boxes = Boxes {
-        root: dir.path().join("objects"),
-        index: &index,
-        standby: false,
-    };
+    let boxes = Boxes::build()
+        .root(dir.path().join("objects"))
+        .index(&index)
+        .standby(false)
+        .done();
     let person = "ab12".to_string();
     let head = Frame::Head {
         person: person.clone(),
         head: vec![1, 2, 3],
     };
     boxes.handle("home.local", head).await.expect("head");
-    let objects = vec![(ObjectId([7; 32]), vec![9; 100])];
+    let objects = vec![(ObjectId::new([7; 32]), vec![9; 100])];
     let sent = Frame::Objects {
         person: person.clone(),
         objects,

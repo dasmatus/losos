@@ -23,13 +23,15 @@ impl RunJobs<'_> {
     /// Where the run stands, itself in the state `run`.
     #[must_use]
     pub fn standing(&self, run: State) -> Standing {
-        let all_planned = self.wanted.iter().all(|key| self.is_planned(key));
-        let all_done = self.rows.iter().all(|row| row.state.is_over());
+        let all_planned = self.wanted().iter().all(|key| self.is_planned(key));
+        let all_done = self.rows().iter().all(|row| row.state().is_over());
         if all_planned && all_done {
             Standing::Ended(self.end())
-        } else if all_done && !self.rows.is_empty() {
+        } else if all_done && !self.rows().is_empty() {
             Standing::Stuck
-        } else if run == State::Queued && self.rows.iter().any(|row| row.state == State::Running) {
+        } else if run == State::Queued
+            && self.rows().iter().any(|row| *row.state() == State::Running)
+        {
             Standing::Started
         } else {
             Standing::Unchanged
@@ -38,9 +40,13 @@ impl RunJobs<'_> {
 
     /// A failure outweighs a cancelled job; skipped ones count as passed.
     fn end(&self) -> State {
-        if self.rows.iter().any(JobRow::broke) {
+        if self.rows().iter().any(JobRow::broke) {
             State::Failure
-        } else if self.rows.iter().any(|row| row.state == State::Cancelled) {
+        } else if self
+            .rows()
+            .iter()
+            .any(|row| *row.state() == State::Cancelled)
+        {
             State::Cancelled
         } else {
             State::Success
@@ -52,18 +58,18 @@ impl RunJobs<'_> {
     #[must_use]
     pub fn fail_fast(&self) -> Vec<i64> {
         let mut ids = Vec::new();
-        for key in self.wanted {
+        for key in self.wanted() {
             let rows = self.of(key);
             let [first, _, ..] = rows.as_slice() else {
                 continue;
             };
             let fail_fast = first
-                .payload
+                .payload()
                 .pointer("/contexts/strategy/fail-fast")
                 .is_none_or(Loose::truthy);
             if fail_fast && rows.iter().any(|row| row.broke()) {
-                let open = rows.iter().filter(|row| !row.state.is_over());
-                ids.extend(open.map(|row| row.id));
+                let open = rows.iter().filter(|row| !row.state().is_over());
+                ids.extend(open.map(|row| row.id()));
             }
         }
         ids

@@ -11,9 +11,10 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 /// The box's Ollama, asked through curl.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit, new)]
 pub struct Ollama {
-    pub config: Config,
+    config: Config,
 }
 
 /// How long one question may take, in seconds. A long piece on two cores
@@ -27,7 +28,8 @@ impl Ask for Ollama {
     type Error = anyhow::Error;
 
     fn ask(&self, system: &str, user: &str, max_tokens: u32) -> anyhow::Result<String> {
-        self.reply(system, user, max_tokens, false).map(|r| r.text)
+        self.reply(system, user, max_tokens, false)
+            .map(Reply::into_text)
     }
 }
 
@@ -63,12 +65,12 @@ impl Ollama {
         let body = config
             .chat_body(system, user, max_tokens, first_tokens)
             .to_string();
-        let mut child = Command::new(&config.curl)
+        let mut child = Command::new(config.curl())
             .args(["--silent", "--show-error", "--fail-with-body"])
             .args(["--max-time", &(Wait::Question as u32).to_string()])
             .args(["--header", "Content-Type: application/json"])
             .args(["--data-binary", "@-"])
-            .arg(format!("{}/api/chat", config.url))
+            .arg(format!("{}/api/chat", config.url()))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -90,9 +92,9 @@ impl Ollama {
     /// Whether Ollama has the model yet: `GET /api/tags`. The builder's loader
     /// pulls it once, the first time the box is online.
     pub(crate) fn has_model(&self) -> anyhow::Result<bool> {
-        let out = Command::new(&self.config.curl)
+        let out = Command::new(self.config.curl())
             .args(["--silent", "--show-error", "--fail", "--max-time", "10"])
-            .arg(format!("{}/api/tags", self.config.url))
+            .arg(format!("{}/api/tags", self.config.url()))
             .stdin(Stdio::null())
             .output()?;
         if !out.status.success() {

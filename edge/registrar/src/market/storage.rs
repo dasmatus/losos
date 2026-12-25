@@ -10,21 +10,23 @@ mod door;
 mod keep;
 
 /// A server the edge asks whether it answers, and how to sign in to it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(order_id, password, answered), copy(berth), build)]
 pub struct Watched {
-    pub order_id: String,
-    pub berth: Berth,
-    pub password: String,
+    order_id: String,
+    berth: Berth,
+    password: String,
     /// It answered before, so silence now is a fault and not a slow start.
-    pub answered: bool,
+    answered: bool,
 }
 
 /// A storage order that ran out, and whether it was ever the buyer's to use.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Lapsed {
-    pub order_id: String,
-    pub answered: bool,
-    pub stopped: bool,
+    order_id: String,
+    answered: bool,
+    stopped: bool,
 }
 
 impl Order {
@@ -43,7 +45,7 @@ impl Order {
 
     /// The buyer has had their storage: its server answered.
     pub(super) fn is_stored(&self) -> bool {
-        self.stored().is_some_and(|stored| stored.answered)
+        self.stored().is_some_and(StorageOrder::answered)
     }
 
     /// Paid, running and answered at least once: what the edge watches, and
@@ -61,10 +63,12 @@ impl MarketState {
             let made = order.stored().is_some_and(StorageOrder::runs);
             order.kind == Kind::Storage && paid_live(order, now) && !made
         });
-        sold.map(|order| Bought {
-            order_id: order.id.clone(),
-            host: order.seller.clone(),
-            gib: order.quantity,
+        sold.map(|order| {
+            Bought::build()
+                .order_id(order.id.clone())
+                .host(order.seller.clone())
+                .gib(order.quantity)
+                .done()
         })
         .collect()
     }
@@ -77,9 +81,9 @@ impl MarketState {
             let stored = order.stored().filter(|stored| stored.runs())?;
             Some(Watched {
                 order_id: order.id.clone(),
-                berth: stored.berth,
+                berth: stored.berth(),
                 password: self.doors.get(&order.id)?.upstream.clone(),
-                answered: stored.answered,
+                answered: stored.answered(),
             })
         })
         .collect()
@@ -94,7 +98,7 @@ impl MarketState {
             let stored = order.stored().filter(|stored| stored.holds_room())?;
             Some(Lapsed {
                 order_id: order.id.clone(),
-                answered: stored.answered,
+                answered: stored.answered(),
                 stopped: !stored.occupies(),
             })
         })
@@ -107,7 +111,7 @@ impl MarketState {
     pub fn storage_berths(&self) -> Vec<(String, Berth)> {
         let taken = self.orders.values().filter_map(|order| {
             let stored = order.stored().filter(|stored| stored.occupies())?;
-            Some((order.seller.clone(), stored.berth))
+            Some((order.seller.clone(), stored.berth()))
         });
         taken.collect()
     }
@@ -136,7 +140,7 @@ impl MarketState {
             .get(order_id)
             .filter(|order| order.is_watched(now))?;
         Some(OpenDoor {
-            berth: order.stored()?.berth,
+            berth: order.stored()?.berth(),
             upstream: door.upstream.clone(),
         })
     }

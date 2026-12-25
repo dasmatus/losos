@@ -10,23 +10,25 @@ use serde_json::{json, Value};
 /// The box's settings as `modules/builder.nix` puts them in the environment,
 /// unread: `LOSOS_BUILDER_URL` (Ollama's address), `LOSOS_BUILDER_MODEL`,
 /// `LOSOS_BUILDER_CONTEXT` and `LOSOS_BUILDER_TRY_SECS`.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(set, with(url, model), build)]
 pub struct Settings {
-    pub url: String,
-    pub model: Option<String>,
-    pub context: Option<String>,
-    pub try_secs: Option<String>,
+    url: String,
+    model: Option<String>,
+    context: Option<String>,
+    try_secs: Option<String>,
 }
 
 /// Where the model is, and what a build asks of it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Config {
-    pub url: String,
-    pub model: String,
+    url: String,
+    model: String,
     /// The context window, in tokens.
-    pub context: u32,
+    context: u32,
     /// How long a build waits for the page to try an app.
-    pub try_wait: Duration,
+    try_wait: Duration,
 }
 
 /// Whether the model is there to ask.

@@ -16,6 +16,8 @@
 //!     `getapppassword`. Each is 72 random letters and digits, so a SHA-256
 //!     of it is a safe thing to store and a cheap thing to check.
 
+mod revoke;
+
 use crate::cloud::store::{Store, StoreError};
 use crate::cloud::util::{now, random_token, sha256_hex};
 use losos_db::{params, OptionalExtension};
@@ -44,29 +46,32 @@ pub enum Via {
     AppPassword(i64),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Who {
-    pub login: String,
-    pub name: String,
-    pub email: String,
-    pub via: Via,
+    login: String,
+    name: String,
+    email: String,
+    via: Via,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get(id, name))]
 #[serde(rename_all = "camelCase")]
 pub struct AppPassword {
-    pub id: i64,
-    pub name: String,
-    pub created: i64,
-    pub last_used: i64,
+    id: i64,
+    name: String,
+    created: i64,
+    last_used: i64,
 }
 
 /// A Login Flow v2 as the poller and the grant page see it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Flow {
-    pub client: String,
-    pub created: i64,
-    pub granted: Option<(String, String)>,
+    client: String,
+    created: i64,
+    granted: Option<(String, String)>,
 }
 
 const SCHEMA: &str = r"
@@ -305,15 +310,6 @@ impl Auth {
                 })
             })?;
             Ok(rows.collect::<losos_db::Result<_>>()?)
-        })
-    }
-
-    pub(crate) fn revoke(store: &Store, login: &str, id: i64) -> Result<bool, StoreError> {
-        store.with_db(|db| {
-            Ok(db.execute(
-                "DELETE FROM app_passwords WHERE login = ?1 AND id = ?2",
-                params![login, id],
-            )? > 0)
         })
     }
 

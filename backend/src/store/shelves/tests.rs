@@ -40,20 +40,20 @@ fn a_look_answers_at_once_and_only_one_read_runs() {
     let calls = Arc::new(AtomicUsize::new(0));
     let (send, wire) = HeldWire::new(&calls);
     let first = shelves.look(&shelf(), Look::Now, wire);
-    assert_eq!(first.items, None);
-    assert!(first.reading && !first.failed);
+    assert_eq!(*first.items(), None);
+    assert!(first.reading() && !first.failed());
 
     let (_unused, second_wire) = HeldWire::new(&calls);
-    assert!(shelves.look(&shelf(), Look::Again, second_wire).reading);
+    assert!(shelves.look(&shelf(), Look::Again, second_wire).reading());
 
     send.send(Ok(postgres())).unwrap();
     let (_unused, third_wire) = HeldWire::new(&calls);
     let shown = shelves.look(&shelf(), Look::Wait, third_wire);
-    let items = shown.items.unwrap();
-    assert_eq!(items[0].category.as_deref(), Some("databases"));
-    assert!(!shown.reading);
+    let items = shown.items().clone().unwrap();
+    assert_eq!(items[0].category().as_deref(), Some("databases"));
+    assert!(!shown.reading());
     assert_eq!(calls.load(Ordering::SeqCst), 1);
-    assert!(shelves.find(&items[0].id).is_some());
+    assert!(shelves.find(items[0].id()).is_some());
     assert!(shelves.find("service:dockerhub:else").is_none());
 }
 
@@ -64,15 +64,15 @@ fn a_failed_read_is_named_and_read_again_only_when_asked() {
     let (send, wire) = HeldWire::new(&calls);
     send.send(Err("404".into())).unwrap();
     let shown = shelves.look(&shelf(), Look::Wait, wire);
-    assert!(shown.failed && shown.items.is_none());
+    assert!(shown.failed() && shown.items().is_none());
 
     let (_unused, idle) = HeldWire::new(&calls);
-    assert!(!shelves.look(&shelf(), Look::Now, idle).reading);
+    assert!(!shelves.look(&shelf(), Look::Now, idle).reading());
     let (send, wire) = HeldWire::new(&calls);
-    assert!(shelves.look(&shelf(), Look::Again, wire).reading);
+    assert!(shelves.look(&shelf(), Look::Again, wire).reading());
     send.send(Ok(postgres())).unwrap();
     let (_unused, idle) = HeldWire::new(&calls);
-    assert!(shelves.look(&shelf(), Look::Wait, idle).items.is_some());
+    assert!(shelves.look(&shelf(), Look::Wait, idle).items().is_some());
 }
 
 #[test]
@@ -82,26 +82,26 @@ fn old_rows_stay_when_the_next_read_fails() {
     let (send, wire) = HeldWire::new(&calls);
     send.send(Ok(postgres())).unwrap();
     shelves.look(&shelf(), Look::Wait, wire);
-    shelves.lock().get_mut(&shelf()).unwrap().ended = None;
+    shelves.lock().get_mut(&shelf()).unwrap().set_ended(None);
 
     let (send, wire) = HeldWire::new(&calls);
     send.send(Err("offline".into())).unwrap();
     let shown = shelves.look(&shelf(), Look::Wait, wire);
-    assert!(shown.failed);
-    assert_eq!(shown.items.unwrap().len(), 1);
+    assert!(shown.failed());
+    assert_eq!(shown.items().clone().unwrap().len(), 1);
 }
 
 /// The fake with one skills repository that answers, whose tree is over the
 /// two megabytes that used to be the limit.
 fn with_plugins(fake: &mut crate::fake::FakeLosos) -> StoreList {
     let padding = "x".repeat(2 * 1024 * 1024);
-    fake.store_responses.insert(
+    fake.store_responses_mut().insert(
         "https://api.github.com/repos/openai/plugins/git/trees/main?recursive=1".into(),
         format!(
             r#"{{"tree":[{{"path":"{padding}","type":"tree"}},{{"path":"skills/changelog/SKILL.md","type":"blob"}}]}}"#
         ),
     );
-    fake.store_responses.insert(
+    fake.store_responses_mut().insert(
         "https://raw.githubusercontent.com/openai/plugins/main/skills/changelog/SKILL.md".into(),
         "---\nname: changelog\ndescription: Write the changelog.\n---\n".into(),
     );
@@ -112,13 +112,13 @@ fn with_plugins(fake: &mut crate::fake::FakeLosos) -> StoreList {
 fn a_list_shows_what_loaded_and_names_what_did_not() {
     let mut fake = crate::fake::FakeLosos::new();
     let list = with_plugins(&mut fake);
-    assert_eq!(list.kind, Some(StoreKind::Skill));
-    assert_eq!(list.total, 1);
-    assert_eq!(list.items[0].name, "changelog");
-    assert_eq!(list.unread.len(), 5);
-    assert!(!list.unread.iter().any(|name| name == "openai/plugins"));
+    assert_eq!(list.kind(), Some(StoreKind::Skill));
+    assert_eq!(list.total(), 1);
+    assert_eq!(*list.items()[0].name(), "changelog");
+    assert_eq!(list.unread().len(), 5);
+    assert!(!list.unread().iter().any(|name| name == "openai/plugins"));
 
     let services = Catalogue::services(&mut fake, Look::Now);
-    assert_eq!(services.unread, ["Docker Hub"]);
-    assert!(services.total >= 5, "the checked-in services stand in");
+    assert_eq!(*services.unread(), ["Docker Hub"]);
+    assert!(services.total() >= 5, "the checked-in services stand in");
 }

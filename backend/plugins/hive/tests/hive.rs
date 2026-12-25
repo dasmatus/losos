@@ -15,7 +15,7 @@ impl Keys {
 fn an_address_becomes_the_link_url() {
     let code = "abcd efgh-ijkm npqr stuv";
     let typed = |address: &str| Typed::from_body(&json!({ "address": address, "code": code }));
-    let url = |address: &str| typed(address).map(|t| t.url);
+    let url = |address: &str| typed(address).map(|t| t.url().clone());
     assert_eq!(url("other.local").as_deref(), Some("ws://other.local:2334"));
     assert_eq!(
         url(" 192.168.1.7:9000/ ").as_deref(),
@@ -36,7 +36,7 @@ fn an_address_becomes_the_link_url() {
         assert_eq!(url(bad), None, "{bad:?}");
     }
     assert_eq!(
-        typed("other.local").map(|t| t.code).as_deref(),
+        typed("other.local").map(|t| t.code().clone()).as_deref(),
         Some("abcdefghijkmnpqrstuv")
     );
 }

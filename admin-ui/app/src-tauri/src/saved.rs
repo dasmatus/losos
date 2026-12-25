@@ -5,11 +5,12 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, losos_fields::Fields)]
+#[fields(get, take(url))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Saved {
-    pub(crate) url: String,
-    pub(crate) pin: Option<String>,
+    url: String,
+    pin: Option<String>,
 }
 
 /// Boxes saved so far; a missing or unparsable file is an empty list.

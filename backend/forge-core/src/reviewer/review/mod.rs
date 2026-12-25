@@ -72,38 +72,40 @@ impl Review {
             let here = Plan::comments(ask, title, file)?;
             comments.extend(here);
 
-            let first = &file.pieces[0];
+            let first = &file.pieces()[0];
             let said = ask.ask(
                 Question::Describe.system(),
-                &Question::piece(title, &file.path, first),
+                &Question::piece(title, file.path(), first),
                 Question::Describe.max_tokens(),
             )?;
-            rows[file.row].description = Sentence::clean(&said, 160)
-                .unwrap_or_else(|| format!("Changes {} lines.", file.changes()));
+            rows[file.row()].set_description(
+                Sentence::clean(&said, 160)
+                    .unwrap_or_else(|| format!("Changes {} lines.", file.changes())),
+            );
             stopped = !progress(done + 1, total);
         }
         if stopped {
-            return Ok(Outcome {
-                overview: String::new(),
-                files: rows,
-                comments: Vec::new(),
-                stopped: true,
-            });
+            return Ok(Outcome::build()
+                .overview(String::new())
+                .files(rows)
+                .comments(Vec::new())
+                .stopped(true)
+                .done());
         }
-        comments.sort_by_key(|c| !c.from_check);
+        comments.sort_by_key(|c| !c.from_check());
         comments.truncate(Limit::Comments.value());
-        comments.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
+        comments.sort_by(|a, b| (a.path(), a.line()).cmp(&(b.path(), b.line())));
 
         let described: Vec<String> = rows
             .iter()
-            .filter(|r| r.reviewed)
-            .map(|r| format!("- {}", r.description))
+            .filter(|r| r.reviewed())
+            .map(|r| format!("- {}", r.description()))
             .collect();
         // One file: its sentence says it all, and the question is saved.
         let overview = if described.len() < 2 {
             rows.iter()
-                .find(|r| r.reviewed)
-                .map_or_default(|r| r.description.clone())
+                .find(|r| r.reviewed())
+                .map_or_default(|r| r.description().clone())
         } else {
             let said = ask.ask(
                 Question::Overview.system(),
@@ -112,12 +114,12 @@ impl Review {
             )?;
             Sentence::clean(&said, 400).unwrap_or_default()
         };
-        Ok(Outcome {
-            overview,
-            files: rows,
-            comments,
-            stopped: false,
-        })
+        Ok(Outcome::build()
+            .overview(overview)
+            .files(rows)
+            .comments(comments)
+            .stopped(false)
+            .done())
     }
 }
 

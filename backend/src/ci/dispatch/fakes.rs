@@ -10,12 +10,13 @@ pub(super) type EdgeRow = (String, EdgeSpec, State, Option<Map<String, Value>>);
 
 /// An edge that keeps jobs in memory, and lets the test play the box
 /// that runs them.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(with(up))]
 pub(super) struct FakeMesh {
-    pub(super) up: bool,
-    pub(super) jobs: Mutex<Vec<EdgeRow>>,
+    up: bool,
+    jobs: Mutex<Vec<EdgeRow>>,
     /// Edge job id, artifact name, bytes.
-    pub(super) artifacts: Mutex<Vec<(String, String, Vec<u8>)>>,
+    artifacts: Mutex<Vec<(String, String, Vec<u8>)>>,
 }
 
 impl Mesh for Arc<FakeMesh> {
@@ -33,14 +34,16 @@ impl Mesh for Arc<FakeMesh> {
         Ok(wanted
             .iter()
             .filter_map(|(id, _)| jobs.iter().find(|j| &j.0 == id))
-            .map(|(id, _, state, outputs)| EdgeJob {
-                id: id.clone(),
-                state: *state,
-                runner: Some("box-2".into()),
-                exit_code: Some(i64::from(*state == State::Failure)),
-                outputs: outputs.clone(),
-                log: format!("[{state}]\n"),
-                log_len: 1,
+            .map(|(id, _, state, outputs)| {
+                EdgeJob::build()
+                    .id(id.clone())
+                    .state(*state)
+                    .runner(Some("box-2".into()))
+                    .exit_code(Some(i64::from(*state == State::Failure)))
+                    .outputs(outputs.clone())
+                    .log(format!("[{state}]\n"))
+                    .log_len(1)
+                    .done()
             })
             .collect())
     }
@@ -86,7 +89,7 @@ impl FakeMesh {
         outputs: Option<&Map<String, Value>>,
     ) {
         for j in self.jobs.lock().unwrap().iter_mut() {
-            if j.1.name.contains(name_part) {
+            if j.1.name().contains(name_part) {
                 j.2 = state;
                 j.3 = outputs.cloned();
             }
@@ -97,28 +100,30 @@ impl FakeMesh {
             .lock()
             .unwrap()
             .iter()
-            .map(|j| j.1.name.clone())
+            .map(|j| j.1.name().clone())
             .collect()
     }
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(super) struct FakeForge {
-    pub(super) archive: Vec<u8>,
+    archive: Vec<u8>,
 }
 
 impl Forge for Arc<FakeForge> {
     fn info(&self, _o: &str, _r: &str, _u: &str, git_ref: &str) -> anyhow::Result<RepoInfo> {
-        Ok(RepoInfo {
-            private: false,
-            default_branch: "main".into(),
-            permission: "admin".into(),
-            r#ref: if git_ref.is_empty() {
+        Ok(RepoInfo::build()
+            .private(false)
+            .default_branch("main".into())
+            .permission("admin".into())
+            .r#ref(if git_ref.is_empty() {
                 "refs/heads/main".into()
             } else {
                 git_ref.into()
-            },
-            sha: Some("c".repeat(40)),
-        })
+            })
+            .sha(Some("c".repeat(40)))
+            .done())
     }
     fn archive(&self, _o: &str, _r: &str, _s: &str) -> anyhow::Result<Vec<u8>> {
         Ok(self.archive.clone())

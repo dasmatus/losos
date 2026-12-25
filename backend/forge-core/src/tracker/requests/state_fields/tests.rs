@@ -1,4 +1,5 @@
 use super::*;
+use crate::tracker::records::WorkflowState;
 use crate::tracker::sample::Sample;
 
 fn read(json: &str) -> StateFields {
@@ -37,7 +38,7 @@ fn a_deleted_state_leaves_its_issues_to_another() {
             into,
             ..StateFields::default()
         };
-        asked.heir(&flow, id).map(|state| state.id)
+        asked.heir(&flow, id).map(WorkflowState::id)
     };
     let unsaid = Refusal::bad("Say which state its issues move to.");
     assert_eq!(heir(None, 1), Ok(2));

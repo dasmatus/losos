@@ -10,10 +10,12 @@ use std::path::PathBuf;
 /// how to name it, and the files left with conflict markers. Kept in
 /// the workspace's meta dir as `merging` until the next snapshot
 /// records the merge or `merge --abort` drops it.
+#[derive(losos_fields::Fields)]
+#[fields(get(label, paths), copy(other), build)]
 pub(crate) struct PendingMerge {
-    pub other: ObjectId,
-    pub label: String,
-    pub paths: Vec<String>,
+    other: ObjectId,
+    label: String,
+    paths: Vec<String>,
 }
 
 impl Repo {
@@ -49,7 +51,7 @@ impl Repo {
             text.push_str(path);
             text.push('\n');
         }
-        let path = self.pending_path(&self.workspace);
+        let path = self.pending_path(self.workspace());
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
@@ -60,7 +62,7 @@ impl Repo {
     }
 
     pub(crate) fn clear_pending_merge(&self) -> Result<()> {
-        match fs::remove_file(self.pending_path(&self.workspace)) {
+        match fs::remove_file(self.pending_path(self.workspace())) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(e.into()),
@@ -73,7 +75,7 @@ impl Repo {
             .paths
             .iter()
             .filter(|path| {
-                fs::read(self.root.join(path.as_str()))
+                fs::read(self.root().join(path.as_str()))
                     .is_ok_and(|bytes| bytes.has_conflict_markers())
             })
             .cloned()

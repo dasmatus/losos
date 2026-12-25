@@ -14,6 +14,7 @@ license = "AGPL-3.0-or-later"
 
 [dependencies]
 anyhow = { workspace = true }
+losos-fields = { path = "../fields" }
 losos-states = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

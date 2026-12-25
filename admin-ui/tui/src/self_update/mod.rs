@@ -15,11 +15,12 @@ use crate::commands::Io;
 use crate::problem::Problem;
 
 /// What the command was asked to do.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Options {
-    pub check: bool,
-    pub tag: Option<String>,
-    pub force: bool,
+    check: bool,
+    tag: Option<String>,
+    force: bool,
 }
 
 /// The self-update command.
@@ -43,7 +44,7 @@ impl SelfUpdate {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn run(io: &mut Io, opts: &Options) -> Result<u8, Problem> {
         let api_base = io
-            .env
+            .env()
             .get("LOSOS_SELF_UPDATE_API")
             .cloned()
             .unwrap_or_else(|| Release::api_base().to_string());
@@ -75,9 +76,9 @@ impl SelfUpdate {
         let url = Release::url(api_base, opts.tag.as_deref());
         let release = Download::fetch_release(&agent, &url, opts.tag.as_deref())?;
         let current = Release::normalize(current_version);
-        let target = Release::normalize(&release.tag_name);
+        let target = Release::normalize(release.tag_name());
         if opts.check {
-            if Release::same_version(current_version, &release.tag_name) {
+            if Release::same_version(current_version, release.tag_name()) {
                 SelfUpdate::say(io, &format!("losos {current} is up to date"))?;
             } else {
                 SelfUpdate::say(
@@ -87,7 +88,7 @@ impl SelfUpdate {
             }
             return Ok(0);
         }
-        if Release::same_version(current_version, &release.tag_name) && !opts.force {
+        if Release::same_version(current_version, release.tag_name()) && !opts.force {
             SelfUpdate::say(io, &format!("losos {current} is already up to date"))?;
             return Ok(0);
         }
@@ -98,7 +99,7 @@ impl SelfUpdate {
     }
 
     fn say(io: &mut Io, text: &str) -> Result<(), Problem> {
-        writeln!(io.out, "{text}").map_err(|error| {
+        writeln!(io.out_mut(), "{text}").map_err(|error| {
             Problem::new(
                 "losos::self_update::output",
                 format!("could not write to standard output: {error}"),

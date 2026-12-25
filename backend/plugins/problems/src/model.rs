@@ -2,7 +2,10 @@
 //! wrong, how a scan's findings join the problems already kept, and what the
 //! page is shown. Everything here runs in `cargo test` on fixtures.
 
+mod kernel;
+
 use alloc::{borrow::ToOwned, string::String, vec::Vec};
+use kernel::Kernel;
 use losos_report::known;
 use losos_report::problem::{crash_signal, Kind, Problem};
 use serde::{Deserialize, Serialize};
@@ -19,11 +22,12 @@ pub const FAILURE_RESULT: &str = "d9b373ed55a64feb8242e02dbe79a49c";
 pub const KEEP: usize = 200;
 
 /// One thing a scan found, with when.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Event {
-    pub problem: Problem,
+    problem: Problem,
     /// Seconds since the epoch.
-    pub at: u64,
+    at: u64,
 }
 
 /// A journal entry's field as text; the journal writes binary fields as
@@ -76,13 +80,13 @@ pub fn event_of(entry: &Value) -> Option<Event> {
             if code != "dumped" && code != "killed" {
                 return None;
             }
-            Problem {
-                kind: Kind::Crashed,
-                unit: unit_of(entry),
-                process: None,
-                signal: Some(signal.to_owned()),
-                result: None,
-            }
+            Problem::build()
+                .kind(Kind::Crashed)
+                .unit(unit_of(entry))
+                .process(None)
+                .signal(Some(signal.to_owned()))
+                .result(None)
+                .done()
         }
         Some(FAILURE_RESULT) => {
             let result = field(entry, "UNIT_RESULT")
@@ -95,105 +99,76 @@ pub fn event_of(entry: &Value) -> Option<Event> {
             if result == "success" {
                 return None;
             }
-            Problem {
-                kind: Kind::Failed,
-                unit: unit_of(entry),
-                process: None,
-                signal: None,
-                result: Some(result),
-            }
+            Problem::build()
+                .kind(Kind::Failed)
+                .unit(unit_of(entry))
+                .process(None)
+                .signal(None)
+                .result(Some(result))
+                .done()
         }
-        _ if field(entry, "_TRANSPORT").as_deref() == Some("kernel") => kernel_event(&message)?,
+        _ if field(entry, "_TRANSPORT").as_deref() == Some("kernel") => {
+            Kernel::kernel_event(&message)?
+        }
         _ => return None,
     };
     Some(Event { problem, at })
 }
 
-/// The kernel's words for a process it killed or that crashed outside a
-/// unit's notice: the OOM killer, a segfault, a general protection fault.
-fn kernel_event(message: &str) -> Option<Problem> {
-    if let Some(rest) = message.split("Out of memory: Killed process ").nth(1) {
-        // "Out of memory: Killed process 1234 (name) total-vm:…"
-        let name = rest.split('(').nth(1)?.split(')').next()?.trim();
-        return Some(Problem {
-            kind: Kind::OutOfMemory,
-            unit: None,
-            process: Some(name.to_owned()),
-            signal: None,
-            result: None,
-        });
-    }
-    let signal =
-        if message.contains(": segfault at ") || message.contains("general protection fault") {
-            "SEGV"
-        } else if message.contains("trap invalid opcode") {
-            "ILL"
-        } else if message.contains("trap divide error") {
-            "FPE"
-        } else {
-            return None;
-        };
-    // "traps: name[123] general protection fault ip:…" or
-    // "name[123]: segfault at 0 ip …"
-    let text = message.strip_prefix("traps: ").unwrap_or(message);
-    Some(Problem {
-        kind: Kind::Crashed,
-        unit: None,
-        process: Some(bracketed_name(text)?),
-        signal: Some(signal.to_owned()),
-        result: None,
-    })
-}
-
 /// A problem as the file keeps it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(first, last, count, documented),
+    set(dismissed_at_count, documented, sent)
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Kept {
     /// The fingerprint.
-    pub id: String,
-    pub kind: String,
+    id: String,
+    kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unit: Option<String>,
+    unit: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub process: Option<String>,
+    process: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub signal: Option<String>,
+    signal: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub result: Option<String>,
-    pub first: u64,
-    pub last: u64,
-    pub count: u64,
+    result: Option<String>,
+    first: u64,
+    last: u64,
+    count: u64,
     /// The count when the owner dismissed it: it comes back once it
     /// happens again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dismissed_at_count: Option<u64>,
+    dismissed_at_count: Option<u64>,
     /// The known.json entry that explains it, decided when it was first
     /// seen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub documented: Option<String>,
+    documented: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sent: Option<Sent>,
+    sent: Option<Sent>,
 }
 
 /// Where a report of it went.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(build)]
 #[serde(rename_all = "camelCase")]
 pub struct Sent {
-    pub url: String,
-    pub existing: bool,
-    pub at: u64,
+    url: String,
+    existing: bool,
+    at: u64,
 }
 
 impl Kept {
     #[must_use]
     pub fn problem(&self) -> Problem {
-        Problem {
-            kind: Kind::parse(&self.kind).unwrap_or(Kind::Failed),
-            unit: self.unit.clone(),
-            process: self.process.clone(),
-            signal: self.signal.clone(),
-            result: self.result.clone(),
-        }
+        Problem::build()
+            .kind(Kind::parse(&self.kind).unwrap_or(Kind::Failed))
+            .unit(self.unit.clone())
+            .process(self.process.clone())
+            .signal(self.signal.clone())
+            .result(self.result.clone())
+            .done()
     }
 
     #[must_use]
@@ -203,13 +178,14 @@ impl Kept {
 }
 
 /// The file: the problems, and where in the journal the last scan stopped.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set(cursor))]
 #[serde(rename_all = "camelCase")]
 pub struct State {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cursor: Option<String>,
+    cursor: Option<String>,
     #[serde(default)]
-    pub problems: Vec<Kept>,
+    problems: Vec<Kept>,
 }
 
 impl State {
@@ -238,7 +214,7 @@ impl State {
             if let Some(kept) = self.get_mut(&id) {
                 // A later scan can find one more service the same stall
                 // ended: still the one stall.
-                if e.problem.kind == Kind::StoodStill && kept.last == e.at {
+                if e.problem.kind() == Kind::StoodStill && kept.last == e.at {
                     continue;
                 }
                 kept.count += 1;
@@ -246,17 +222,17 @@ impl State {
                 kept.last = kept.last.max(e.at);
                 // The latest instance names it: the page links the unit
                 // that is there now.
-                if e.problem.unit.is_some() {
-                    kept.unit.clone_from(&e.problem.unit);
+                if e.problem.unit().is_some() {
+                    kept.unit.clone_from(e.problem.unit());
                 }
             } else {
                 self.problems.push(Kept {
                     id: id.clone(),
-                    kind: e.problem.kind.as_str().to_owned(),
-                    unit: e.problem.unit.clone(),
-                    process: e.problem.process.clone(),
-                    signal: e.problem.signal.clone(),
-                    result: e.problem.result.clone(),
+                    kind: e.problem.kind().as_str().to_owned(),
+                    unit: e.problem.unit().clone(),
+                    process: e.problem.process().clone(),
+                    signal: e.problem.signal().clone(),
+                    result: e.problem.result().clone(),
                     first: e.at,
                     last: e.at,
                     count: 1,
@@ -282,12 +258,12 @@ pub fn view(kept: &Kept) -> Value {
     let documented = kept.documented.as_deref().and_then(|id| {
         known::all()
             .into_iter()
-            .find(|(k, _)| k.id == id)
+            .find(|(k, _)| *k.id() == id)
             .map(|(k, _)| {
                 json!({
-                    "id": k.id,
-                    "page": k.page,
-                    "title": { "en": k.title[0], "sk": k.title[1], "de": k.title[2] },
+                    "id": k.id(),
+                    "page": k.page(),
+                    "title": { "en": k.title()[0], "sk": k.title()[1], "de": k.title()[2] },
                 })
             })
     });

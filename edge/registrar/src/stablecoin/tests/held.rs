@@ -166,10 +166,10 @@ fn the_invoice_names_the_refund_deadline() {
         evm: Some("0x2222222222222222222222222222222222222222"),
         solana: None,
     };
-    let boxes = crate::escrow_boxes::OrderBoxes {
-        buyer: crate::escrow_boxes::BoxKeys::parse(buyer_box(), None).unwrap(),
-        seller: crate::escrow_boxes::BoxKeys::parse(seller_box(), None).unwrap(),
-    };
+    let boxes = crate::escrow_boxes::OrderBoxes::new(
+        crate::escrow_boxes::BoxKeys::parse(buyer_box(), None).unwrap(),
+        crate::escrow_boxes::BoxKeys::parse(seller_box(), None).unwrap(),
+    );
     let i = invoice(&usdc, "ord_1", pay_to, Some(&boxes), 100, 4, 1_000);
     assert_eq!(i.deadline, 1_000 + ESCROW_REFUND_AFTER_SECS);
     assert_eq!(i.chains[0].buyer_box.as_deref(), Some(buyer_box()));

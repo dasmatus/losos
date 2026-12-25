@@ -9,21 +9,19 @@ use serde_json::{json, Value};
 use super::{ChatError, Encoded as _, Named, Owner, Reply, Service};
 
 /// A device signed in for a person.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Session {
-    pub user_id: String,
-    pub access_token: String,
-    pub device_id: String,
+    user_id: String,
+    access_token: String,
+    device_id: String,
 }
 
 impl Session {
     /// Whose the session's token is.
     #[must_use]
     pub fn owner(&self) -> Owner {
-        Owner {
-            user_id: self.user_id.clone(),
-            device_id: self.device_id.clone(),
-        }
+        Owner::new(self.user_id.clone(), self.device_id.clone())
     }
 
     /// The session in a login answer for `user_id`.
@@ -98,11 +96,11 @@ impl Service<'_> {
         );
         let answer = self.call_as(user_id, "POST", &path, Some(&json!({})))?;
         let access_token = answer.granted("access_token")?;
-        let expires_in = answer.body.get("expires_in").cloned();
+        let expires_in = answer.body().get("expires_in").cloned();
         Ok(json!({
             "access_token": access_token,
             "token_type": "Bearer",
-            "matrix_server_name": self.server_name,
+            "matrix_server_name": self.server_name(),
             "expires_in": expires_in.unwrap_or(json!(3600)),
             "user_id": user_id,
             "display_name": who.shown(),
@@ -111,36 +109,4 @@ impl Service<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::scripted::Scripted;
-    use super::{json, ChatError, Session};
-
-    #[test]
-    fn a_device_name_is_one_short_line_and_a_device_id_what_a_server_makes() {
-        assert_eq!(Session::clean_device_name(" Fire\r\nfox "), "Firefox");
-        assert_eq!(Session::clean_device_name(&"x".repeat(90)).len(), 64);
-        assert!(Session::valid_device_id("DEV_1-a"));
-        assert!(!Session::valid_device_id(""));
-        assert!(!Session::valid_device_id("../../x"));
-        assert!(!Session::valid_device_id(&"D".repeat(33)));
-    }
-
-    #[test]
-    fn a_login_answer_for_someone_else_opens_nothing() {
-        let hs = Scripted::always(json!({
-            "user_id": "@matus:mattbox.local", "access_token": "tok", "device_id": "DEV1",
-        }));
-        let service = hs.service();
-        let ok = service.session("matus", "@matus:mattbox.local", Some("DEV1"), Some("\n"));
-        assert_eq!(ok.unwrap().device_id, "DEV1");
-        let sent = hs.last();
-        assert_eq!(sent.body["device_id"], "DEV1");
-        assert_eq!(sent.body["initial_device_display_name"], "LosOS Chat");
-        let wrong = service.session("eva", "@eva:mattbox.local", None, None);
-        assert!(matches!(
-            wrong,
-            Err(ChatError::Homeserver { status: 200, .. })
-        ));
-        assert!(hs.last().body.get("device_id").is_none());
-    }
-}
+mod tests;

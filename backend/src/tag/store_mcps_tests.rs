@@ -53,9 +53,9 @@ fn store_manifests_become_entries_granted_where_they_were_installed() {
     );
 
     let entries = StoreDir::at(&dir).entries(None);
-    let slugs: Vec<&str> = entries.iter().map(|e| e.slug.as_str()).collect();
+    let slugs: Vec<&str> = entries.iter().map(|e| e.slug().as_str()).collect();
     assert_eq!(slugs, ["ins-a", "ins-b"]);
-    assert!(entries.iter().all(|e| e.owner == "everyone"));
+    assert!(entries.iter().all(|e| *e.owner() == "everyone"));
     assert!(entries[0].grants("helper") && !entries[0].grants("other"));
     assert!(entries[1].grants("helper") && entries[1].grants("other"));
 
@@ -67,11 +67,11 @@ fn store_manifests_become_entries_granted_where_they_were_installed() {
 
     // A slug the registry already holds keeps the registry's entry.
     let mut kept = Registry::default();
-    kept.entries
+    kept.entries_mut()
         .push(serde_json::from_value(registry("ins-a", "Mine")).unwrap());
     kept.merge_store(entries);
-    assert_eq!(kept.entries.len(), 2);
-    assert_eq!(kept.find("ins-a").unwrap().display, "Mine");
+    assert_eq!(kept.entries().len(), 2);
+    assert_eq!(*kept.find("ins-a").unwrap().display(), "Mine");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

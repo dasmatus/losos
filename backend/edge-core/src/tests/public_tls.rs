@@ -6,9 +6,9 @@ use std::string::ToString;
 #[test]
 fn no_ready_file_means_the_edge_still_ends_tls() {
     let t = PublicTls::from_files(None, None);
-    assert_eq!(t.own, None);
-    assert_eq!(t.checked_at, None);
-    assert!(t.seen.is_empty());
+    assert_eq!(*t.own(), None);
+    assert_eq!(*t.checked_at(), None);
+    assert!(t.seen().is_empty());
 }
 
 #[test]
@@ -22,7 +22,7 @@ fn the_box_reports_its_own_names_and_what_it_saw_from_outside() {
         ),
     );
     assert_eq!(
-        t.own.as_deref(),
+        t.own().as_deref(),
         Some(
             &[
                 "mattbox.losos.cfd".to_string(),
@@ -30,14 +30,14 @@ fn the_box_reports_its_own_names_and_what_it_saw_from_outside() {
             ][..]
         )
     );
-    assert_eq!(t.checked_at.as_deref(), Some("2026-10-28T21:00:00Z"));
-    assert_eq!(t.seen.len(), 2);
-    assert_eq!(t.seen["mattbox.losos.cfd"], TlsSeen::Ok);
-    assert_eq!(t.seen["files.example.org"], TlsSeen::Foreign);
+    assert_eq!(t.checked_at().as_deref(), Some("2026-10-28T21:00:00Z"));
+    assert_eq!(t.seen().len(), 2);
+    assert_eq!(t.seen()["mattbox.losos.cfd"], TlsSeen::Ok);
+    assert_eq!(t.seen()["files.example.org"], TlsSeen::Foreign);
     // An empty file is still the box ending TLS: it lapsed, and the
     // edge does not take it back.
     assert_eq!(
-        PublicTls::from_files(Some(""), Some("not json")).own,
+        *PublicTls::from_files(Some(""), Some("not json")).own(),
         Some(vec![])
     );
 }

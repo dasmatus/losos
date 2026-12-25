@@ -8,14 +8,18 @@ use losos_registrar::storage::Links;
 fn storage_is_reached_through_the_edges_own_tunnel() {
     let links = |given: &[&str]| {
         let args = [given, MARKET_FLAGS].concat();
-        serve_opts(&args).market.expect("market enabled").storage
+        serve_opts(&args)
+            .market()
+            .as_ref()
+            .expect("market enabled")
+            .storage()
     };
     let usual = links(&[]);
     assert_eq!(usual, Links::default());
-    assert_eq!(usual.ports, (25000, 25999));
-    assert_eq!(usual.tunnel, ([127, 0, 0, 1], 2333).into());
+    assert_eq!(usual.ports(), (25000, 25999));
+    assert_eq!(usual.tunnel(), ([127, 0, 0, 1], 2333).into());
     let moved = links(&["--market-tunnel-server", "[::]:4444"]);
-    assert_eq!(moved.tunnel.port(), 4444);
+    assert_eq!(moved.tunnel().port(), 4444);
 
     for (flag, bad) in [
         ("--market-storage-port-range", "25000"),
@@ -37,7 +41,7 @@ fn port_ranges_that_share_a_port_are_refused() {
         parse(serve_args(&args))
     };
     assert!(with("25100-25199").is_ok());
-    let tunnel = serve_opts(&[]).port_range;
+    let tunnel = serve_opts(&[]).port_range();
     let shared = format!("{}-{}", tunnel.1, tunnel.1 + 9);
     let Err(why) = with(&shared) else {
         panic!("{shared} was taken");

@@ -24,27 +24,29 @@ impl Bound {
 }
 
 /// A job as a person asks for it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set, edit(command), with(vcpu), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Ask {
-    pub image: String,
-    pub vcpu: u32,
-    pub memory_mib: u32,
-    pub max_seconds: u32,
+    image: String,
+    vcpu: u32,
+    memory_mib: u32,
+    max_seconds: u32,
     /// The program and its arguments; the image's own when empty.
     #[serde(default)]
-    pub command: Vec<String>,
+    command: Vec<String>,
 }
 
 /// What the machine's operator lets a job use.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(new)]
 #[serde(rename_all = "camelCase")]
 pub struct Rules {
     /// The images a job may run, each pinned by its digest.
-    pub images: Vec<String>,
+    images: Vec<String>,
     /// The memory one vCPU brings with it, where only vCPU-hours are paid.
     #[serde(default)]
-    pub memory_mib_per_vcpu: Option<u32>,
+    memory_mib_per_vcpu: Option<u32>,
 }
 
 /// Why a job is not taken.

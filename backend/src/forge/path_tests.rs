@@ -56,7 +56,7 @@ fn make(state: &State, owner: &User, name: &str) -> anyhow::Result<super::db::Re
 }
 
 fn matus(state: &State) -> User {
-    state.store.ensure_user("matus", "", "").unwrap()
+    state.store().ensure_user("matus", "", "").unwrap()
 }
 
 #[test]
@@ -67,7 +67,7 @@ fn create_repo_refuses_every_name_that_leaves_the_folder() {
     let before = tree(tmp.path());
     for name in hostile() {
         assert!(make(&state, &owner, name).is_err(), "{name:?} was taken");
-        assert!(state.store.repo("matus", name).unwrap().is_none());
+        assert!(state.store().repo("matus", name).unwrap().is_none());
     }
     assert_eq!(tree(tmp.path()), before, "a folder was made");
 }
@@ -79,10 +79,10 @@ fn an_account_from_another_box_owns_no_folder() {
     // A homeserver vouches for whatever local part it likes, `/` and `..`
     // included; the login is that address without the `@`.
     let eva = state
-        .store
+        .store()
         .ensure_remote_user("@../../victim:evil.example", "Eva")
         .unwrap();
-    assert!(eva.login.contains(".."));
+    assert!(eva.login().contains(".."));
     let before = tree(tmp.path());
     assert!(make(&state, &eva, "notes").is_err());
     assert!(!tmp.path().join("box/victim@evil.example").exists());

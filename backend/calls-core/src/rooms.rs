@@ -12,9 +12,11 @@ use crate::ids::UserId;
 use crate::refusal::Refusal;
 
 /// One answer of the homeserver.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Answer<'a> {
-    pub status: u16,
-    pub body: &'a Value,
+    status: u16,
+    body: &'a Value,
 }
 
 impl Answer<'_> {

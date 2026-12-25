@@ -20,7 +20,7 @@ impl<'a> Issues<'a> {
     }
 
     fn url(&self, ticket: &Ticket) -> String {
-        format!("{}/issues/{}", self.base, ticket.key)
+        format!("{}/issues/{}", self.base, ticket.key())
     }
 
     pub(super) fn value(record: &impl Serialize) -> Value {
@@ -43,24 +43,24 @@ impl<'a> Issues<'a> {
     #[must_use]
     pub fn summary(&self, ticket: &Ticket) -> Value {
         json!({
-            "key": ticket.key, "title": ticket.title, "state": ticket.state,
-            "priority": ticket.priority, "assignee": ticket.assignee, "url": self.url(ticket),
+            "key": ticket.key(), "title": ticket.title(), "state": ticket.state(),
+            "priority": ticket.priority(), "assignee": ticket.assignee(), "url": self.url(ticket),
         })
     }
 
     /// A relation, with the issue at its other end.
     #[must_use]
     pub fn relation(&self, relation: &Relation, other: &Ticket) -> Value {
-        json!({ "id": relation.id, "kind": relation.kind, "issue": self.summary(other) })
+        json!({ "id": relation.id(), "kind": relation.kind(), "issue": self.summary(other) })
     }
 
     /// A commit or pull request that names the issue.
     #[must_use]
     pub fn link(&self, link: &Link) -> Value {
-        let repo = format!("{}/{}/{}", self.base, link.owner, link.repo);
-        let url = match link.kind.as_str() {
-            "pull" => format!("{repo}/pulls/{}", link.target),
-            _ => format!("{repo}/commits?sha={}", link.target),
+        let repo = format!("{}/{}/{}", self.base, link.owner(), link.repo());
+        let url = match link.kind().as_str() {
+            "pull" => format!("{repo}/pulls/{}", link.target()),
+            _ => format!("{repo}/commits?sha={}", link.target()),
         };
         let mut answer = Self::value(link);
         answer["url"] = json!(url);

@@ -10,13 +10,14 @@ use serde_json::Value;
 pub type Grid = BTreeMap<usize, BTreeMap<usize, Value>>;
 
 /// One sheet: its headers, and the rows and formulas below them.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Imported {
-    pub name: String,
-    pub headers: Vec<String>,
-    pub values: Vec<BTreeMap<usize, Value>>,
+    name: String,
+    headers: Vec<String>,
+    values: Vec<BTreeMap<usize, Value>>,
     /// Formula sources by row below the headers, then column.
-    pub formulas: BTreeMap<(usize, usize), String>,
+    formulas: BTreeMap<(usize, usize), String>,
 }
 
 impl Imported {

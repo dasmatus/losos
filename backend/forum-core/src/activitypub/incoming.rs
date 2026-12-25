@@ -80,11 +80,12 @@ impl Incoming {
 }
 
 /// A reply from another server, as the Forum keeps it.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(who, text), copy(note))]
 pub struct Reply<'a> {
-    pub who: Person,
-    pub text: String,
-    pub note: Federated<'a>,
+    who: Person,
+    text: String,
+    note: Federated<'a>,
 }
 
 impl<'a> Reply<'a> {
@@ -101,15 +102,9 @@ impl<'a> Reply<'a> {
             return Err(Error::Invalid("the note is someone else's".into()));
         }
         Ok(Reply {
-            who: Person {
-                name: Remote::handle_of(actor),
-                admin: false,
-            },
+            who: Person::new(Remote::handle_of(actor), false),
             text: Remote::text_of(note["content"].as_str().unwrap_or_default()),
-            note: Federated {
-                note: id,
-                actor: author,
-            },
+            note: Federated::new(id, author),
         })
     }
 }

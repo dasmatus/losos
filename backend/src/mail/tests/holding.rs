@@ -40,14 +40,16 @@ fn held_mail_goes_to_a_quarantine_the_page_never_lists() {
     mail.hold(&person("eva"), "m1").unwrap();
     let boxes = mail.mailboxes(&person("eva")).unwrap();
     assert!(
-        boxes.iter().all(|b| b.name != Mailbox::quarantine_name()),
+        boxes
+            .iter()
+            .all(|b| *b.name() != Mailbox::quarantine_name()),
         "{boxes:?}"
     );
     mail.release(&person("eva"), "m1").unwrap();
 
     let seen = seen.lock().unwrap();
     let body =
-        |i: usize| -> Value { serde_json::from_slice(seen[i].body.as_ref().unwrap()).unwrap() };
+        |i: usize| -> Value { serde_json::from_slice(seen[i].body().as_ref().unwrap()).unwrap() };
     assert_eq!(
         body(4)["methodCalls"][0][1]["create"]["q"]["name"],
         Mailbox::quarantine_name()

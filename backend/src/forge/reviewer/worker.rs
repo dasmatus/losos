@@ -9,12 +9,15 @@
 //! request's page reads it) and as the head commit's "LosOS Reviewer"
 //! status (the Checks box).
 
+mod asked;
+
 use super::super::db::{NewLineComment, ReviewState, Store};
 use super::super::events::Event;
 use super::super::server::State;
 use super::super::statuses::{self, NewStatus};
 use super::model::Ollama;
 use crate::cloud::convert::Signed;
+pub use asked::Asked;
 use losos_forge_core::reviewer::patch::File;
 use losos_forge_core::reviewer::queue::{Bot, Change, Job, JobState, Reason, Rest, Step};
 use losos_forge_core::reviewer::review::{Comment, Review};
@@ -23,9 +26,10 @@ use std::time::Duration;
 
 /// The reviewer's part of the server's shared state: where the model is,
 /// and the bell that wakes the worker.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, losos_fields::Fields)]
+#[fields(get(config), edit(config))]
 pub struct Handle {
-    pub config: Option<Ollama>,
+    config: Option<Ollama>,
     bell: Mutex<bool>,
     rung: Condvar,
 }
@@ -44,7 +48,7 @@ impl Handle {
 
     /// The model that reviews, when the box has one.
     pub(crate) fn model_name(&self) -> Option<String> {
-        Some(self.config.as_ref()?.config.model.clone())
+        Some(self.config.as_ref()?.config().model().clone())
     }
 
     /// The box has a code model to review with (the reviewer env is set).
@@ -85,39 +89,41 @@ fn on_event(state: &State, event: &Event) {
         return;
     };
     let result = (|| -> anyhow::Result<()> {
-        let Some(repo) = state.store.repo(owner, repo)? else {
+        let Some(repo) = state.store().repo(owner, repo)? else {
             return Ok(());
         };
-        let Some(issue) = state.store.issue(repo.id, pr.number)? else {
+        let Some(issue) = state.store().issue(repo.id(), pr.number())? else {
             return Ok(());
         };
-        let (repo_id, issue_id, head) = (repo.id, issue.id, pr.head_sha.as_str());
+        let (repo_id, issue_id, head) = (repo.id(), issue.id(), pr.head_sha().as_str());
         match Change::of(action) {
             Change::Over => {
-                state.store.drop_reviews(issue_id)?;
-                if let Some(bot) = state.store.user(Bot::login())? {
-                    state.store.drop_review_request(issue_id, bot.id)?;
+                state.store().drop_reviews(issue_id)?;
+                if let Some(bot) = state.store().user(Bot::login())? {
+                    state.store().drop_review_request(issue_id, bot.id())?;
                 }
                 return Ok(());
             }
-            _ if !state.reviewer.review_on() || !state.store.ai_review(repo_id)? => return Ok(()),
+            _ if !state.reviewer().review_on() || !state.store().ai_review(repo_id)? => {
+                return Ok(())
+            }
             _ if !losos_forge_core::paths::CommitId::is_sha1(head) => return Ok(()),
             Change::Review(reason) => {
                 let since = match reason {
-                    Reason::Pushed => state.store.last_reviewed_head(issue_id)?,
+                    Reason::Pushed => state.store().last_reviewed_head(issue_id)?,
                     Reason::Opened | Reason::Requested => None,
                 };
                 state
-                    .store
+                    .store()
                     .queue_review(repo_id, issue_id, head, since.as_deref(), reason)?;
             }
             Change::Other => return Ok(()),
         }
         // It shows among the pull request's reviewers while it works, the
         // way a person asked for a review does; posting the review clears it.
-        let bot = state.store.ensure_bot(Bot::login(), Bot::name())?;
-        state.store.request_review(issue_id, bot.id, None)?;
-        state.reviewer.wake();
+        let bot = state.store().ensure_bot(Bot::login(), Bot::name())?;
+        state.store().request_review(issue_id, bot.id(), None)?;
+        state.reviewer().wake();
         Ok(())
     })();
     if let Err(e) = result {
@@ -125,30 +131,11 @@ fn on_event(state: &State, event: &Event) {
     }
 }
 
-/// Someone asked a reviewer for a review; the reviewer answers when it is
-/// the one asked.
-pub fn review_requested(state: &State, repo_id: i64, issue_id: i64, head: &str, user_id: i64) {
-    let result = (|| -> anyhow::Result<()> {
-        let bot = state.store.ensure_bot(Bot::login(), Bot::name())?;
-        if user_id != bot.id || !state.reviewer.review_on() || !state.store.ai_review(repo_id)? {
-            return Ok(());
-        }
-        state
-            .store
-            .queue_review(repo_id, issue_id, head, None, Reason::Requested)?;
-        state.reviewer.wake();
-        Ok(())
-    })();
-    if let Err(e) = result {
-        tracing::warn!(error = ?e, "the reviewer could not take a review request");
-    }
-}
-
 /// Listen for pull request events and start the worker thread, on a box
 /// with a code model. What was running when the process stopped is queued
 /// again first.
 pub(crate) fn start(state: actix_web::web::Data<State>) -> std::io::Result<()> {
-    if !state.reviewer.review_on() {
+    if !state.reviewer().review_on() {
         tracing::info!("LosOS Reviewer is off on this box");
         return Ok(());
     }
@@ -158,24 +145,24 @@ pub(crate) fn start(state: actix_web::web::Data<State>) -> std::io::Result<()> {
         .name("reviewer".into())
         .spawn(move || {
             if let Err(e) = state
-                .store
+                .store()
                 .ensure_bot(Bot::login(), Bot::name())
-                .and_then(|_| state.store.requeue_reviews())
+                .and_then(|_| state.store().requeue_reviews())
             {
                 tracing::error!(error = ?e, "the reviewer could not start");
                 return;
             }
             loop {
-                match state.store.next_review_job() {
+                match state.store().next_review_job() {
                     Ok(Some(job)) => {
                         if let Some(wait) = work(&state, &job) {
-                            state.reviewer.wait(wait);
+                            state.reviewer().wait(wait);
                         }
                     }
-                    Ok(None) => state.reviewer.wait(Rest::Idle.duration()),
+                    Ok(None) => state.reviewer().wait(Rest::Idle.duration()),
                     Err(e) => {
                         tracing::error!(error = ?e, "the review queue could not be read");
-                        state.reviewer.wait(Rest::Idle.duration());
+                        state.reviewer().wait(Rest::Idle.duration());
                     }
                 }
             }
@@ -188,34 +175,40 @@ fn work(state: &State, job: &Job) -> Option<Duration> {
     // The row links to the pull request's changed files, where the
     // comments are.
     let target_url = match (
-        state.store.repo_by_id(job.repo_id),
-        state.store.issue_number(job.issue_id),
+        state.store().repo_by_id(job.repo_id()),
+        state.store().issue_number(job.issue_id()),
     ) {
-        (Ok(Some(repo)), Ok(Some(number))) => Bot::files_page(&repo.owner, &repo.name, number),
+        (Ok(Some(repo)), Ok(Some(number))) => Bot::files_page(repo.owner(), repo.name(), number),
         _ => String::new(),
     };
     let status = |step: Step| {
-        let status = NewStatus {
-            state: step.state(),
-            context: Bot::status_context().to_string(),
-            description: step.description(),
-            target_url: target_url.clone(),
-        };
-        if let Err(e) = statuses::set(&state.store, job.repo_id, &job.head, &status, Bot::login()) {
+        let status = NewStatus::build()
+            .state(step.state())
+            .context(Bot::status_context().to_string())
+            .description(step.description())
+            .target_url(target_url.clone())
+            .done();
+        if let Err(e) = statuses::set(
+            state.store(),
+            job.repo_id(),
+            job.head(),
+            &status,
+            Bot::login(),
+        ) {
             tracing::debug!(error = ?e, "the reviewer could not write its status");
         }
     };
-    let Some(ollama) = state.reviewer.config.as_ref() else {
+    let Some(ollama) = state.reviewer().config.as_ref() else {
         let _ = state
-            .store
-            .fail_review_job(job.id, "Build with AI is off on this box.");
+            .store()
+            .fail_review_job(job.id(), "Build with AI is off on this box.");
         return None;
     };
     if let Ok(true) = ollama.has_model() {
     } else {
-        tracing::info!(model = %ollama.config.model, "the code model is not there yet; the review waits");
+        tracing::info!(model = %ollama.config().model(), "the code model is not there yet; the review waits");
         status(Step::NoModel);
-        let _ = state.store.put_back_review(job.id);
+        let _ = state.store().put_back_review(job.id());
         return Some(Rest::Retry.duration());
     }
     status(Step::Reading);
@@ -227,14 +220,14 @@ fn work(state: &State, job: &Job) -> Option<Duration> {
         Ok(Done::Stopped) => None,
         Err(e) => {
             let said = format!("{e:#}");
-            tracing::warn!(error = %said, job = job.id, "a review failed");
+            tracing::warn!(error = %said, job = job.id(), "a review failed");
             let step = Step::after(&said);
             if step == Step::NoMemory {
                 status(step);
-                let _ = state.store.put_back_review(job.id);
+                let _ = state.store().put_back_review(job.id());
                 return Some(Rest::Retry.duration());
             }
-            let _ = state.store.fail_review_job(job.id, &said);
+            let _ = state.store().fail_review_job(job.id(), &said);
             status(step);
             None
         }
@@ -252,32 +245,32 @@ fn review_job(
     job: &Job,
     status: &dyn Fn(Step),
 ) -> anyhow::Result<Done> {
-    let store: &Store = &state.store;
+    let store: &Store = state.store();
     let repo = store
-        .repo_by_id(job.repo_id)?
+        .repo_by_id(job.repo_id())?
         .ok_or_else(|| anyhow::anyhow!("the repository is gone"))?;
     let number = store
-        .issue_number(job.issue_id)?
+        .issue_number(job.issue_id())?
         .ok_or_else(|| anyhow::anyhow!("the pull request is gone"))?;
     let pull = store
-        .issue(repo.id, number)?
+        .issue(repo.id(), number)?
         .ok_or_else(|| anyhow::anyhow!("the pull request is gone"))?;
-    let path = state.config.repo_path(&repo.owner, &repo.name);
+    let path = state.config().repo_path(repo.owner(), repo.name());
     let base = pull
-        .base_branch
+        .base_branch()
         .clone()
-        .unwrap_or(repo.default_branch.clone());
-    let git = |args: &[&str]| state.git.run(&path, args);
+        .unwrap_or(repo.default_branch().clone());
+    let git = |args: &[&str]| state.git().run(&path, args);
 
     // A push is reviewed from the last reviewed head when that head is still
     // in the branch's history; after a force push, from where the branch
     // left its base.
-    let (from, since_last) = match job.since.as_deref() {
-        Some(since) if git(&["merge-base", "--is-ancestor", since, &job.head]).is_ok() => {
+    let (from, since_last) = match job.since().as_deref() {
+        Some(since) if git(&["merge-base", "--is-ancestor", since, job.head()]).is_ok() => {
             (since.to_string(), true)
         }
         _ => (
-            git(&["merge-base", &format!("refs/heads/{base}"), &job.head])?
+            git(&["merge-base", &format!("refs/heads/{base}"), job.head()])?
                 .trim()
                 .to_string(),
             false,
@@ -290,50 +283,50 @@ fn review_job(
         "-M",
         "-U3",
         &from,
-        &job.head,
+        job.head(),
     ])?;
     let mut files = File::all(&diff);
     for f in &mut files {
         if let Some(p) = f.wants_head() {
-            f.head = git(&["show", &format!("{}:{p}", job.head)]).ok();
+            f.set_head(git(&["show", &format!("{}:{p}", job.head())]).ok());
         }
     }
 
-    let total_files = files.iter().filter(|f| f.path.is_some()).count();
+    let total_files = files.iter().filter(|f| f.path().is_some()).count();
     let mut progress = |done: usize, total: usize| {
         let going = store
-            .review_progress(job.id, done.signed(), total.signed())
+            .review_progress(job.id(), done.signed(), total.signed())
             .unwrap_or(false)
-            && store.ai_review(repo.id).unwrap_or(false);
+            && store.ai_review(repo.id()).unwrap_or(false);
         if going {
             status(Step::Reviewing { done, total });
         }
         going
     };
-    let outcome = Review::run(ollama, &pull.title, &files, &mut progress)?;
-    if outcome.stopped {
+    let outcome = Review::run(ollama, pull.title(), &files, &mut progress)?;
+    if outcome.stopped() {
         return Ok(Done::Stopped);
     }
     // Still the review to post: a push while the last answer came in
     // superseded it.
-    if store.review_job(job.id)?.map(|j| j.state) != Some(JobState::Reviewing) {
+    if store.review_job(job.id())?.map(|j| j.state()) != Some(JobState::Reviewing) {
         return Ok(Done::Stopped);
     }
     let bot = store.ensure_bot(Bot::login(), Bot::name())?;
-    let comments: Vec<NewLineComment> = outcome.comments.iter().map(Comment::on_head).collect();
-    let body = outcome.body(&ollama.config.model, since_last);
+    let comments: Vec<NewLineComment> = outcome.comments().iter().map(Comment::on_head).collect();
+    let body = outcome.body(ollama.config().model(), since_last);
     let posted = store.create_review(
-        job.issue_id,
-        bot.id,
+        job.issue_id(),
+        bot.id(),
         ReviewState::Commented,
         &body,
-        &job.head,
+        job.head(),
         &comments,
     )?;
-    store.drop_review_request(job.issue_id, bot.id)?;
-    store.finish_review_job(job.id, Some(posted.id), comments.len().signed())?;
+    store.drop_review_request(job.issue_id(), bot.id())?;
+    store.finish_review_job(job.id(), Some(posted.id()), comments.len().signed())?;
     tracing::info!(
-        repo = %format!("{}/{}", repo.owner, repo.name),
+        repo = %format!("{}/{}", repo.owner(), repo.name()),
         number,
         files = total_files,
         comments = comments.len(),

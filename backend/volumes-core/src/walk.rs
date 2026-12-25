@@ -41,19 +41,22 @@ impl<Port: Link> Walk<Port> {
                 after: self.after,
             };
             let answer = self.port.ask_soon(asked).await?;
-            if answer.head != Reply::Blocks {
-                bail!("{}: {:?}", self.port.box_name(), answer.head);
+            if *answer.head() != Reply::Blocks {
+                bail!("{}: {:?}", self.port.box_name(), answer.head());
             }
-            self.ended = answer.blocks.is_empty();
-            self.page = answer.blocks.into();
+            self.ended = answer.blocks().is_empty();
+            self.page = answer.into_blocks().into();
         }
-        Ok(self.page.front().map(|block| (block.stamp, block.index)))
+        Ok(self
+            .page
+            .front()
+            .map(|block| (block.stamp(), block.index())))
     }
 
     /// Go past the stamp [`Walk::peek`] showed; the block it is of.
     pub fn step(&mut self) -> Option<u64> {
         let block = self.page.pop_front()?;
-        self.after = (block.stamp, block.index);
-        Some(block.index)
+        self.after = (block.stamp(), block.index());
+        Some(block.index())
     }
 }

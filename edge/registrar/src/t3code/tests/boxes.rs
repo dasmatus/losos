@@ -22,9 +22,9 @@ fn only_a_listed_box_gets_a_service_and_its_port_is_its_own() {
     let boxes = Boxes::new(&opts("/nowhere".into(), &["one", "two"], 26000));
     let mut live = [tenant("other", "x"), tenant("two", "x"), tenant("one", "x")];
     boxes.assign(&mut live);
-    assert_eq!(live[0].rented, []);
-    assert_eq!(live[1].rented, [("two:t3code".to_string(), 26001)]);
-    assert_eq!(live[2].rented, [("one:t3code".to_string(), 26000)]);
+    assert_eq!(*live[0].rented(), []);
+    assert_eq!(*live[1].rented(), [("two:t3code".to_string(), 26001)]);
+    assert_eq!(*live[2].rented(), [("one:t3code".to_string(), 26000)]);
     assert!(boxes.share("other", Instant::now()).is_none());
 }
 
@@ -117,7 +117,7 @@ fn a_box_with_an_empty_token_is_no_box() {
     let boxes = Boxes::new(&opts("/nowhere".into(), &["one", "two"], 26000));
     let mut live = [tenant("one", " \n"), tenant("two", "token-two\n")];
     boxes.assign(&mut live);
-    assert_eq!(live[0].rented, []);
+    assert_eq!(*live[0].rented(), []);
     let boxes = Arc::new(boxes);
     let place = boxes.take("key", &[], Instant::now()).expect("a place");
     assert_eq!(place.host(), "two");

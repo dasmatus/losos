@@ -41,7 +41,7 @@ fn an_exit_code_maps_to_success_or_failure() {
 
 fn reason(text: &str) -> String {
     let lines: Vec<String> = text.lines().map(ToString::to_string).collect();
-    Reason(&lines).line().to_string()
+    Reason::new(&lines).line().to_string()
 }
 
 #[test]

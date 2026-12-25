@@ -104,10 +104,11 @@ impl DesktopAction {
 
 /// A desktop job's computer and its steps, worked out on this box: the
 /// computer runs no expressions, so every `${{ }}` is filled in here.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get)]
 pub struct DesktopJob {
-    pub computer: String,
-    pub steps: Vec<Value>,
+    computer: String,
+    steps: Vec<Value>,
 }
 
 impl DesktopJob {

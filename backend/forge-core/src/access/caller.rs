@@ -14,12 +14,13 @@ pub enum Who {
     Admin,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(scopes))]
 pub struct Caller {
-    pub who: Who,
+    who: Who,
     /// `None` for a person LosOS Login signed in, and for the administrator:
     /// no token limits them. A token's scopes otherwise.
-    pub scopes: Option<Vec<String>>,
+    scopes: Option<Vec<String>>,
 }
 
 impl Caller {
@@ -43,7 +44,7 @@ impl Caller {
     pub fn with_token(user: User, token: &Token) -> Caller {
         Caller {
             who: Who::Person(user),
-            scopes: Some(token.scopes.clone()),
+            scopes: Some(token.scopes().clone()),
         }
     }
 
@@ -73,7 +74,7 @@ impl Caller {
     pub fn is_site_admin(&self) -> bool {
         match &self.who {
             Who::Admin => true,
-            Who::Person(user) => user.is_admin && self.allows("admin", true),
+            Who::Person(user) => user.is_admin() && self.allows("admin", true),
             Who::Nobody => false,
         }
     }
@@ -93,8 +94,8 @@ impl Caller {
     #[must_use]
     pub fn share_of(&self, repo: &Repo) -> Option<i64> {
         self.user()
-            .filter(|user| user.is_remote() || (user.id != repo.owner_id && !user.is_admin))
-            .map(|user| user.id)
+            .filter(|user| user.is_remote() || (user.id() != repo.owner_id() && !user.is_admin()))
+            .map(User::id)
     }
 
     /// What this caller may do in `repo`, before the token's scopes. A
@@ -112,14 +113,16 @@ impl Caller {
         };
         match &self.who {
             Who::Admin => Permission::Admin,
-            Who::Nobody => read_if(repo.visibility == Visibility::Public),
+            Who::Nobody => read_if(repo.visibility() == Visibility::Public),
             // A person from another box: what the owner gave them, and
             // public repositories. "Internal" means the people of this box.
             Who::Person(user) if user.is_remote() => {
-                shared.max(read_if(repo.visibility == Visibility::Public))
+                shared.max(read_if(repo.visibility() == Visibility::Public))
             }
-            Who::Person(user) if user.id == repo.owner_id || user.is_admin => Permission::Admin,
-            Who::Person(_) => shared.max(read_if(repo.visibility != Visibility::Private)),
+            Who::Person(user) if user.id() == repo.owner_id() || user.is_admin() => {
+                Permission::Admin
+            }
+            Who::Person(_) => shared.max(read_if(repo.visibility() != Visibility::Private)),
         }
     }
 
@@ -131,7 +134,7 @@ impl Caller {
     pub fn own_branches(&self, permission: Permission) -> Option<String> {
         let user = self.user().filter(|user| user.is_remote())?;
         (permission == Permission::Read && self.allows("repository", true))
-            .then(|| format!("refs/heads/{}/", user.login))
+            .then(|| format!("refs/heads/{}/", user.login()))
     }
 
     /// What this caller may do with the code (clone, push, settings):
@@ -156,7 +159,7 @@ impl Caller {
     #[must_use]
     pub fn may_make_under(&self, owner: &str) -> Option<&User> {
         self.user().filter(|user| {
-            user.login.eq_ignore_ascii_case(owner) && self.allows("repository", true)
+            user.login().eq_ignore_ascii_case(owner) && self.allows("repository", true)
         })
     }
 

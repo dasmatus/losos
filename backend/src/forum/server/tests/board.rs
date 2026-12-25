@@ -162,7 +162,7 @@ pub(super) async fn a_channel_hands_out_only_newer_messages() {
     let res = test::call_service(
         &app,
         test::TestRequest::get()
-            .uri(&format!("/forum/c/lounge/messages?after={}", all[0].id))
+            .uri(&format!("/forum/c/lounge/messages?after={}", all[0].id()))
             .to_request(),
     )
     .await;

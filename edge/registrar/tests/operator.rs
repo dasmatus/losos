@@ -3,13 +3,11 @@
 //! seal script handed each value on its stdin.
 
 pub mod common;
+#[path = "operator/github.rs"]
+mod github;
 
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::IntoResponse;
-use axum::routing::get;
-use axum::{Json, Router};
 use common::Edge;
-use losos_access::{open_answer, seal_request, Answer, HostKey, Keyring, Request, SeededKey};
+use losos_access::{open_answer, Answer, HostKey, Keyring, Request, Seal, SeededKey};
 use losos_registrar::operator::OperatorOpts;
 
 #[path = "operator/four_paths.rs"]
@@ -19,31 +17,6 @@ mod releaser;
 
 /// The listed operator's id in `operators.json`.
 const MATUS_ID: u64 = 330_471_626;
-
-async fn fake_github() -> String {
-    let app = Router::new().route(
-        "/user",
-        get(|headers: HeaderMap| async move {
-            let auth = headers
-                .get("authorization")
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or("");
-            match auth.strip_prefix("Bearer ") {
-                Some("gho_matus") => {
-                    Json(serde_json::json!({"id": MATUS_ID, "login": "dasmatus"})).into_response()
-                }
-                Some("gho_stranger") => {
-                    Json(serde_json::json!({"id": 42, "login": "stranger"})).into_response()
-                }
-                _ => StatusCode::UNAUTHORIZED.into_response(),
-            }
-        }),
-    );
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    url
-}
 
 /// A stand-in for `losos-seal-credential`: `--list` prints the two rows,
 /// a name reads the value from stdin into `sealed-<name>` beside it and
@@ -96,21 +69,21 @@ impl Terminal<'_> {
         body: serde_json::Value,
     ) -> Result<Answer, (u16, String)> {
         let n = nonce();
-        let req = Request {
-            v: 1,
-            host: self.fingerprint.clone(),
-            token: self.token.clone(),
-            method: method.into(),
-            path: path.into(),
-            ts: losos_access::now_secs(),
-            nonce: n.clone(),
-            body,
-        };
-        let sealed = seal_request(self.key, &self.server, &req).unwrap();
+        let req = Request::build()
+            .v(1)
+            .host(self.fingerprint.clone())
+            .token(self.token.clone())
+            .method(method.into())
+            .path(path.into())
+            .ts(losos_access::now_secs())
+            .nonce(n.clone())
+            .body(body)
+            .done();
+        let sealed = Seal::seal_request(self.key, &self.server, &req).unwrap();
         let resp = self
             .edge
-            .client
-            .post(format!("{}/operator/call", self.edge.base))
+            .client()
+            .post(format!("{}/operator/call", self.edge.base()))
             .header("Content-Type", "application/pgp-encrypted")
             .body(sealed)
             .send()
@@ -126,8 +99,8 @@ impl Terminal<'_> {
             return Err((status, text));
         }
         let answer = open_answer(self.key, &self.server, text.as_bytes()).unwrap();
-        assert_eq!(status, answer.status, "the outer status is the inner one");
-        assert_eq!(answer.nonce, n);
+        assert_eq!(status, answer.status(), "the outer status is the inner one");
+        assert_eq!(*answer.nonce(), n);
         Ok(answer)
     }
 }
@@ -138,7 +111,10 @@ async fn tokens_post(
     github: Option<&str>,
     body: serde_json::Value,
 ) -> (u16, serde_json::Value) {
-    let mut req = edge.client.post(format!("{}{path}", edge.base)).json(&body);
+    let mut req = edge
+        .client()
+        .post(format!("{}{path}", edge.base()))
+        .json(&body);
     if let Some(t) = github {
         req = req.bearer_auth(t);
     }
@@ -156,9 +132,11 @@ async fn an_edge_without_access_serves_no_terminal() {
     let edge = Edge::start("no-operator", &[]).await;
     for (path, get) in [("/operator/host-key", true), ("/operator/call", false)] {
         let req = if get {
-            edge.client.get(format!("{}{path}", edge.base))
+            edge.client().get(format!("{}{path}", edge.base()))
         } else {
-            edge.client.post(format!("{}{path}", edge.base)).body("x")
+            edge.client()
+                .post(format!("{}{path}", edge.base()))
+                .body("x")
         };
         assert_eq!(req.send().await.unwrap().status().as_u16(), 404, "{path}");
     }
@@ -178,20 +156,22 @@ fn operator_on(
     let path = dir.join("seal");
     std::fs::write(&path, script).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    opts.github_api_url = github;
-    opts.operator = Some(OperatorOpts {
-        access_dir: dir.path_str("access"),
-        keys_file: dir.path_str("edge-access-keys.asc"),
-        seal_script: Some(dir.path_str("seal")),
-        systemd_run: None,
-    });
+    opts.set_github_api_url(github);
+    opts.set_operator(Some(
+        OperatorOpts::build()
+            .access_dir(dir.path_str("access"))
+            .keys_file(dir.path_str("edge-access-keys.asc"))
+            .seal_script(Some(dir.path_str("seal")))
+            .systemd_run(None)
+            .done(),
+    ));
 }
 
 /// The edge's public host key: its fingerprint and the key itself.
 async fn host_key(edge: &Edge) -> (String, SeededKey) {
     let hk: serde_json::Value = edge
-        .client
-        .get(format!("{}/operator/host-key", edge.base))
+        .client()
+        .get(format!("{}/operator/host-key", edge.base()))
         .send()
         .await
         .unwrap()

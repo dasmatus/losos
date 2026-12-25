@@ -11,8 +11,8 @@ fn asked(daemon: &Daemon, query: &str, variables: &Value) -> Value {
     let headers = [("Remote-User", "ada"), ("Content-Type", "application/json")];
     let body = json!({ "query": query, "variables": variables }).to_string();
     let reply = daemon.send("POST", "/api/graphql", &headers, &body);
-    assert_eq!(reply.body["errors"], Value::Null, "{query}: {reply:?}");
-    reply.body["data"].clone()
+    assert_eq!(reply.body()["errors"], Value::Null, "{query}: {reply:?}");
+    reply.body()["data"].clone()
 }
 
 #[test]
@@ -74,9 +74,9 @@ fn ones_own_profile_names_the_custom_role() {
     let change = r#"mutation { accountProfileUpdate(input: { about: "hi", pronouns: null }) { about roleName }
         accountPageUpdate(input: { words: { title: "Beans", body: null }, accolades: null }) { roleName } }"#;
     let reply = daemon.ask(&[("Remote-User", "noa")], change);
-    assert_eq!(reply.body["errors"], Value::Null, "{reply:?}");
+    assert_eq!(reply.body()["errors"], Value::Null, "{reply:?}");
     assert_eq!(
-        reply.body["data"],
+        reply.body()["data"],
         json!({
             "accountProfileUpdate": { "about": "hi", "roleName": "Gardeners" },
             "accountPageUpdate": { "roleName": "Gardeners" },

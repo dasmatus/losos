@@ -34,21 +34,26 @@ impl Limit {
 }
 
 /// Text a person typed, before anything is sent to `SimpleX`.
-pub struct Typed<'text>(pub &'text str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Typed<'text>(&'text str);
 
 /// A group name that keeps the rules.
-#[derive(Debug, Clone, Copy)]
-pub struct GroupName<'text>(pub(crate) &'text str);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), get)]
+pub struct GroupName<'text>(&'text str);
 
 /// A `SimpleX` link that keeps the rules.
-#[derive(Debug, Clone, Copy)]
-pub struct Link<'text>(pub(crate) &'text str);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), get)]
+pub struct Link<'text>(&'text str);
 
 /// A message to send that keeps the rules.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(parts)]
 pub struct Outgoing<'text> {
-    pub(crate) chat: ChatRef,
-    pub(crate) text: &'text str,
+    chat: ChatRef,
+    text: &'text str,
 }
 
 impl<'text> Outgoing<'text> {
@@ -64,10 +69,11 @@ impl<'text> Outgoing<'text> {
 }
 
 /// Which messages of a conversation to read.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(parts)]
 pub struct Page {
-    pub(crate) chat: ChatRef,
-    pub(crate) after: Option<i64>,
+    chat: ChatRef,
+    after: Option<i64>,
 }
 
 impl Page {

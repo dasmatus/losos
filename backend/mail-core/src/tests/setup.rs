@@ -13,7 +13,7 @@ fn listeners() -> Entry {
         "type": "x:NetworkListener", "key": "name", "only": true,
         "items": [{ "name": "http", "bind": { "127.0.0.1:8096": true }, "protocol": "http" }]
     }]}))
-    .entries
+    .entries_mut()
     .remove(0)
 }
 
@@ -77,7 +77,7 @@ fn a_second_run_changes_nothing() {
 fn a_singleton_is_patched_where_it_differs() {
     let e = plan(&json!({ "entries": [{ "type": "x:Cache", "singleton": true,
             "value": { "messagesLarge": 0, "messages": 33_554_432 } }] }))
-    .entries
+    .entries_mut()
     .remove(0);
     let cur = [json!({ "id": "singleton", "messagesLarge": 536_870_912, "messages": 33_554_432 })];
     assert_eq!(
@@ -93,7 +93,7 @@ fn a_singleton_is_patched_where_it_differs() {
 #[test]
 fn all_reaches_every_object() {
     let e = plan(&json!({ "entries": [{ "type": "x:Application", "all": { "enable": false } }] }))
-        .entries
+        .entries_mut()
         .remove(0);
     let cur = [
         json!({ "id": "w", "enable": true }),
@@ -113,11 +113,11 @@ fn a_reference_is_the_id_an_earlier_entry_found_or_made() {
           "value": { "defaultDomainId": { "$ref": ["x:Domain", "name", "box.home.arpa"] } } }
     ]}));
     let mut found = Found::default();
-    assert!(p.entries[1].set_args(&[], &found).is_err());
+    assert!(p.entries()[1].set_args(&[], &found).is_err());
     let made = json!({ "created": { "i0": { "id": "d1" } } });
-    found.remember(&p.entries[0], &[], Some(&made));
+    found.remember(&p.entries()[0], &[], Some(&made));
     assert_eq!(
-        p.entries[1]
+        p.entries()[1]
             .set_args(&[json!({ "id": "singleton" })], &found)
             .unwrap()
             .unwrap(),
@@ -125,7 +125,7 @@ fn a_reference_is_the_id_an_earlier_entry_found_or_made() {
     );
     let mut found = Found::default();
     found.remember(
-        &p.entries[0],
+        &p.entries()[0],
         &[json!({ "id": "d0", "name": "box.home.arpa" })],
         None,
     );

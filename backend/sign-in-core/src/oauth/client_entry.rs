@@ -9,10 +9,11 @@ use anyhow::{anyhow, bail};
 use serde::Deserialize;
 
 /// One client as the file states it.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get(id))]
 #[serde(deny_unknown_fields)]
 pub(super) struct Entry {
-    pub(super) id: String,
+    id: String,
     name: String,
     #[serde(default)]
     grants: Vec<String>,
@@ -33,10 +34,11 @@ pub(super) struct Entry {
 }
 
 /// The file: `{"clients": [...]}`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get, take)]
 #[serde(deny_unknown_fields)]
 pub(super) struct File {
-    pub(super) clients: Vec<Entry>,
+    clients: Vec<Entry>,
 }
 
 /// The bounds the file is held to, in seconds.
@@ -113,18 +115,18 @@ impl Entry {
             bail!("a client that asks about tokens has no grants and no lifespans");
         }
         let text = read(&path)?;
-        Ok(Client {
-            id: entry.id,
-            name: entry.name,
-            grants,
-            scopes: entry.scopes,
-            access_seconds: 0,
-            refresh_seconds: 0,
-            secret: Some(Digest::parse(text.trim())?),
-            introspect: true,
-            web_session: false,
-            vouches_for: Vec::new(),
-        })
+        Ok(Client::build()
+            .id(entry.id)
+            .name(entry.name)
+            .grants(grants)
+            .scopes(entry.scopes)
+            .access_seconds(0)
+            .refresh_seconds(0)
+            .secret(Some(Digest::parse(text.trim())?))
+            .introspect(true)
+            .web_session(false)
+            .vouches_for(Vec::new())
+            .done())
     }
 
     fn public(entry: Entry, grants: Vec<GrantType>) -> anyhow::Result<Client> {
@@ -150,17 +152,17 @@ impl Entry {
             (false, Some(_)) => bail!("refresh_seconds needs the refresh_token grant"),
             _ => {}
         }
-        Ok(Client {
-            id: entry.id,
-            name: entry.name,
-            grants,
-            scopes: entry.scopes,
-            access_seconds: access,
-            refresh_seconds: refresh,
-            secret: None,
-            introspect: false,
-            web_session: entry.web_session,
-            vouches_for: entry.vouches_for,
-        })
+        Ok(Client::build()
+            .id(entry.id)
+            .name(entry.name)
+            .grants(grants)
+            .scopes(entry.scopes)
+            .access_seconds(access)
+            .refresh_seconds(refresh)
+            .secret(None)
+            .introspect(false)
+            .web_session(entry.web_session)
+            .vouches_for(entry.vouches_for)
+            .done())
     }
 }

@@ -19,7 +19,7 @@ impl Mesh {
     /// Whether `seller`'s box is up in the mesh; `None` when it has no node
     /// there that is known to be its own.
     fn has_up(&self, seller: &str) -> Option<bool> {
-        let hosts = Hosts(&self.windows);
+        let hosts = Hosts::new(&self.windows);
         let mut own = self.nodes.iter();
         let node = own.find(|node| hosts.owner(node) == Some(seller))?;
         Some(node["Status"]["State"] == "ready")
@@ -38,7 +38,7 @@ impl AppState {
         if watched.is_empty() {
             return (BTreeSet::new(), true);
         }
-        let ttl = self.opts.heartbeat_ttl;
+        let ttl = self.opts.heartbeat_ttl();
         // A heartbeat the edge itself turned away proves nothing.
         let shedding = self
             .last_shed
@@ -52,7 +52,7 @@ impl AppState {
             let known = mesh.as_ref().and_then(|mesh| mesh.has_up(seller));
             if known.unwrap_or_else(|| heard.contains(seller)) {
                 online.insert(seller.clone());
-            } else if mesh.is_none() && self.opts.engine_socket.is_some() {
+            } else if mesh.is_none() && self.opts.engine_socket().is_some() {
                 // Neither the mesh nor the box answered: the edge cannot tell
                 // which side is down.
                 can_tell = false;
@@ -62,7 +62,7 @@ impl AppState {
     }
 
     async fn mesh(&self) -> Option<Mesh> {
-        let engine = Socket::at(self.opts.engine_socket.as_deref()?).ok()?;
+        let engine = Socket::at(self.opts.engine_socket().as_deref()?).ok()?;
         Some(Mesh {
             nodes: engine.nodes().await.ok()?,
             windows: self.reg.compute_windows().await,

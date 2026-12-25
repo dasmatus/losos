@@ -16,8 +16,10 @@ use super::heads::Heads;
 use super::pack::{Carried, Pack};
 use super::scratch::Scratch;
 
+#[derive(losos_fields::Fields)]
+#[fields(get(url))]
 pub(super) struct Remote {
-    pub(super) url: String,
+    url: String,
     /// Set from `SPEEDRUN_TOKEN`, or once the server asked for one.
     sign_in: Option<SignIn>,
 }

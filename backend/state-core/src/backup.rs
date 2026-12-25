@@ -44,27 +44,35 @@ pub enum JobState {
 }
 
 /// The last or current backup or restore. Persisted in `state.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(id, state, message, unknown_polls),
+    copy(kind),
+    set(state, finished_at, message, unknown_polls),
+    edit(state, unknown_polls),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Job {
     /// Which of the two it is.
-    pub kind: Kind,
+    kind: Kind,
     /// Its id, unique on the box.
-    pub job: String,
+    #[serde(rename = "job")]
+    id: String,
     /// Where it is.
-    pub state: JobState,
+    state: JobState,
     /// Unix seconds.
-    pub started_at: u64,
+    started_at: u64,
     /// Unix seconds, once it ended.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub finished_at: Option<u64>,
+    finished_at: Option<u64>,
     /// The last line of the script's log on a failure, for the owner.
     #[serde(default)]
-    pub message: String,
+    message: String,
     /// Polls in a row that could not read the unit: the rebuild watcher's
     /// grace, counted here so a restart of lososd does not reset it.
     #[serde(default, skip_serializing_if = "Job::is_zero")]
-    pub unknown_polls: u32,
+    unknown_polls: u32,
 }
 
 impl Job {
@@ -89,9 +97,10 @@ impl Job {
 
 /// Something that cannot happen now: a job already running, an erase under
 /// way. Answered as a 409 with the sentence.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(names(value), new)]
 #[error("{0}")]
-pub struct Busy(pub &'static str);
+pub struct Busy(&'static str);
 
 #[cfg(test)]
 mod tests;

@@ -35,11 +35,11 @@ static STEP: Mutex<Place> = Mutex::new(Place::before_the_first_step());
 /// The install moved on to step `n` of `total`.
 pub fn note_step(title: &str, n: usize, total: usize) {
     if let Ok(mut s) = STEP.lock() {
-        *s = Place {
-            title: title.to_owned(),
-            number: n,
-            total,
-        };
+        *s = Place::build()
+            .title(title.to_owned())
+            .number(n)
+            .total(total)
+            .done();
     }
 }
 
@@ -87,32 +87,36 @@ pub fn read_log() -> Vec<String> {
 struct Reported;
 
 impl Reported {
-    fn spike(stretch: Stretch) -> Spike {
-        Spike {
-            resource: match stretch.resource {
+    fn spike(stretch: &Stretch) -> Spike {
+        Spike::build()
+            .resource(match stretch.resource() {
                 spikes::Resource::Memory => Resource::Memory,
                 spikes::Resource::Processor => Resource::Cpu,
-            },
-            peak: stretch.peak,
-            threshold: stretch.threshold,
-            seconds: stretch.seconds,
-            step: stretch.step,
-            top: stretch
-                .top
-                .into_iter()
-                .map(|process| Process {
-                    name: process.name,
-                    rss_mib: process.rss_mib,
-                    cpu_percent: process.cpu_percent,
-                })
-                .collect(),
-            samples: stretch.samples,
-        }
+            })
+            .peak(stretch.peak())
+            .threshold(stretch.threshold())
+            .seconds(stretch.seconds())
+            .step(stretch.step().clone())
+            .top(
+                stretch
+                    .top()
+                    .iter()
+                    .map(|process| {
+                        Process::build()
+                            .name(process.name().clone())
+                            .rss_mib(process.rss_mib())
+                            .cpu_percent(process.cpu_percent())
+                            .done()
+                    })
+                    .collect(),
+            )
+            .samples(stretch.samples().clone())
+            .done()
     }
 
     /// Same resource, same step: the same spike.
     fn fingerprint(stretch: &Stretch) -> String {
-        Self::spike(stretch.clone()).fingerprint()
+        Self::spike(&stretch.clone()).fingerprint()
     }
 }
 
@@ -158,11 +162,11 @@ impl Watch {
                 let mut sampler = Sampler::new(limits, Reported::fingerprint, &read("/proc/stat"));
                 while !flag.load(Ordering::Relaxed) {
                     std::thread::sleep(Duration::from_secs(1));
-                    let doing = current_step().title;
+                    let doing = current_step().into_title();
                     let mem = memory_percent(&read("/proc/meminfo")).unwrap_or(0);
                     sampler.second(&doing, mem, &read("/proc/stat"), processes);
                 }
-                sampler.finish().into_iter().map(Reported::spike).collect()
+                sampler.finish().iter().map(Reported::spike).collect()
             })
             .ok();
         Watch { stop, thread }
@@ -256,7 +260,7 @@ pub fn failure(message: &str) -> Failure {
     let place = current_step();
     Failure {
         step: place.name(),
-        position: (place.number, place.total),
+        position: (place.number(), place.total()),
         message: Stop::message(message).to_owned(),
         log: read_log(),
     }
@@ -278,10 +282,7 @@ pub fn report_tty() -> u32 {
 /// screen [`report_tty`] that starts again when it is closed. Scrolling a
 /// console back is gone from the kernel, so a long report needs `less`.
 pub fn show(report: &Report) {
-    let page = Page {
-        title: &report.title,
-        body: &report.body,
-    };
+    let page = Page::new(&report.title, &report.body);
     let path = env_path("LOSOS_INSTALL_REPORT", DEFAULT_REPORT);
     let _ = std::fs::write(&path, page.file());
     let view = path.with_extension("view");
@@ -319,7 +320,7 @@ pub fn show(report: &Report) {
 /// Reaches GitHub with curl. A token never goes on a command line: curl
 /// reads it from its standard input as a config line.
 pub struct Curl {
-    pub cancel: Arc<AtomicBool>,
+    cancel: Arc<AtomicBool>,
     dir: PathBuf,
 }
 
@@ -410,68 +411,4 @@ pub fn send_in_background(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_client_id_is_the_credential_or_nothing() {
-        let dir = std::env::temp_dir().join(format!("losos-report-cred-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        assert_eq!(client_id_in(&dir), None);
-        std::fs::write(dir.join(CLIENT_ID_CREDENTIAL), "\n").unwrap();
-        assert_eq!(client_id_in(&dir), None);
-        std::fs::write(dir.join(CLIENT_ID_CREDENTIAL), "Iv23test\n").unwrap();
-        assert_eq!(client_id_in(&dir).as_deref(), Some("Iv23test"));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn a_failure_leaves_the_screen_pointer_out() {
-        let f = failure(&format!(
-            "/etc/losos/disko-script failed (exit status: 7); {}",
-            Stop::tty2_hint()
-        ));
-        assert_eq!(f.message, "/etc/losos/disko-script failed (exit status: 7)");
-    }
-
-    #[test]
-    fn a_stretch_is_reported_as_it_was_seen() {
-        let stretch = |step: &str| Stretch {
-            resource: spikes::Resource::Processor,
-            peak: 97,
-            threshold: 95,
-            seconds: 61,
-            step: step.into(),
-            top: vec![spikes::Process {
-                name: "nix".into(),
-                rss_mib: 3000,
-                cpu_percent: 100,
-            }],
-            samples: vec![96, 97],
-        };
-        let spike = Spike {
-            resource: Resource::Cpu,
-            peak: 97,
-            threshold: 95,
-            seconds: 61,
-            step: "Unpacking".into(),
-            top: vec![Process {
-                name: "nix".into(),
-                rss_mib: 3000,
-                cpu_percent: 100,
-            }],
-            samples: vec![96, 97],
-        };
-        assert_eq!(
-            Reported::fingerprint(&stretch("Unpacking")),
-            spike.fingerprint()
-        );
-        assert_eq!(Reported::spike(stretch("Unpacking")), spike);
-    }
-
-    #[test]
-    fn memory_in_use_is_what_is_not_available() {
-        let meminfo = "MemTotal:        4000000 kB\nMemFree: 1 kB\nMemAvailable:     400000 kB\n";
-        assert_eq!(memory_percent(meminfo), Some(90));
-    }
-}
+mod tests;

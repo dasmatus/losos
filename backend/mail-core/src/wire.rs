@@ -12,24 +12,26 @@ use serde_json::Value;
 use crate::{Login, Refused};
 
 /// One HTTP request to the mail server.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get(method, path, user, secret, body), build)]
 pub struct Request {
-    pub method: &'static str,
-    pub path: String,
+    method: &'static str,
+    path: String,
     /// Basic credentials: the user and the secret.
-    pub user: String,
-    pub secret: String,
-    pub body: Option<Vec<u8>>,
+    user: String,
+    secret: String,
+    body: Option<Vec<u8>>,
     /// The body's type; `None` is JSON, which every call but an upload is.
-    pub content_type: Option<String>,
+    content_type: Option<String>,
 }
 
 /// Its answer.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, take(content_type, body), new, build)]
 pub struct Response {
-    pub status: u16,
-    pub content_type: String,
-    pub body: Vec<u8>,
+    status: u16,
+    content_type: String,
+    body: Vec<u8>,
 }
 
 /// Where requests go: the server over loopback, or a fake in the tests.
@@ -45,8 +47,8 @@ impl Request {
         Request {
             method: "GET",
             path,
-            user: login.user.clone(),
-            secret: login.secret.clone(),
+            user: login.user().clone(),
+            secret: login.secret().clone(),
             body: None,
             content_type: None,
         }

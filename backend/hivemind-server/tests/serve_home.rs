@@ -12,11 +12,11 @@ async fn another_box_cannot_take_over_a_person() {
     let index = Index::open(&dir.path().join("index.db"))
         .await
         .expect("index");
-    let boxes = Boxes {
-        root: dir.path().join("objects"),
-        index: &index,
-        standby: true,
-    };
+    let boxes = Boxes::build()
+        .root(dir.path().join("objects"))
+        .index(&index)
+        .standby(true)
+        .done();
     let person = "ab12".to_string();
     let head = |bytes: Vec<u8>| Frame::Head {
         person: person.clone(),
@@ -41,7 +41,7 @@ async fn another_box_cannot_take_over_a_person() {
 
     let planted = Frame::Objects {
         person: person.clone(),
-        objects: vec![(ObjectId([7; 32]), vec![0; 10])],
+        objects: vec![(ObjectId::new([7; 32]), vec![0; 10])],
     };
     boxes.handle("evil.local", planted).await.expect("planted");
     assert!(!dir.path().join("objects").join(&person).exists());

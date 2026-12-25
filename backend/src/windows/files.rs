@@ -63,10 +63,10 @@ impl Windows {
         let mut kept = Kept::default();
         for person in ready {
             let records = Records::of(person)?;
-            for (name, bytes) in &records.files {
+            for (name, bytes) in records.files() {
                 changed |= File::Public.replace(&self.userdb.join(name), bytes)?;
             }
-            for (name, target) in &records.links {
+            for (name, target) in records.links() {
                 let path = self.userdb.join(name);
                 if std::fs::read_link(&path).ok().as_deref() != Some(Path::new(target)) {
                     let _ = std::fs::remove_file(&path);

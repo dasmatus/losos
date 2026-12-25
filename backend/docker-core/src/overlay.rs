@@ -6,8 +6,9 @@ use serde_json::{json, Value};
 
 /// The box's address on the encrypted data path
 /// (`modules/docker/swarm-link.nix`), or none on a machine without one.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Overlay(pub Option<IpAddr>);
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Overlay(Option<IpAddr>);
 
 impl Overlay {
     /// The address in the file the box writes at boot; empty text is none.

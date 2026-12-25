@@ -13,7 +13,9 @@ use tokio::sync::mpsc;
 pub type Rings = rings::Rings<Instant, Page>;
 
 /// A page's websocket, as the SFU's loop reaches it.
-pub struct Page(pub mpsc::UnboundedSender<RingMsg>);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Page(mpsc::UnboundedSender<RingMsg>);
 
 impl rings::Page for Page {
     fn say(&self, msg: RingMsg) {

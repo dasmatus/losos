@@ -47,7 +47,7 @@ fn only_invited_people_get_in() {
             .err(),
         Some(Refusal::BadDevice)
     );
-    assert_eq!(calls.get(&Sample::call(1)).unwrap().members.len(), 2);
+    assert_eq!(calls.get(&Sample::call(1)).unwrap().members().len(), 2);
 }
 
 #[test]

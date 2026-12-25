@@ -3,10 +3,13 @@ use super::*;
 #[test]
 fn the_mode_comes_from_the_flag_then_colorfgbg() {
     let env = |v: &'static str| move |n: &str| (n == "COLORFGBG").then(|| v.to_string());
-    assert_eq!(detect_mode(Some("light"), &env("15;0")), Mode::Light);
-    assert_eq!(detect_mode(None, &env("0;15")), Mode::Light);
-    assert_eq!(detect_mode(None, &env("15;0")), Mode::Dark);
-    assert_eq!(detect_mode(None, &|_| None), Mode::Dark);
+    assert_eq!(
+        Detect::detect_mode(Some("light"), &env("15;0")),
+        Mode::Light
+    );
+    assert_eq!(Detect::detect_mode(None, &env("0;15")), Mode::Light);
+    assert_eq!(Detect::detect_mode(None, &env("15;0")), Mode::Dark);
+    assert_eq!(Detect::detect_mode(None, &|_| None), Mode::Dark);
 }
 
 #[test]

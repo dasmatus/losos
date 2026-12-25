@@ -5,20 +5,20 @@ use super::{Berth, Bought, Stage, StorageOrder, StoreServer};
 use crate::machines::Place;
 
 fn berth(slot: u16, edge_port: u16) -> Berth {
-    Berth(Place { slot, edge_port })
+    Berth::new(Place::new(slot, edge_port))
 }
 
 fn spec() -> Value {
-    let order = Bought {
-        order_id: "ord_0123456789abcdef01234567".to_string(),
-        host: "seller-box".to_string(),
-        gib: 1,
-    };
-    let server = StoreServer {
-        order: &order,
-        berth: berth(3, 25007),
-        secret: "SECRET",
-    };
+    let order = Bought::build()
+        .order_id("ord_0123456789abcdef01234567".to_string())
+        .host("seller-box".to_string())
+        .gib(1)
+        .done();
+    let server = StoreServer::build()
+        .order(&order)
+        .berth(berth(3, 25007))
+        .secret("SECRET")
+        .done();
     server.spec()
 }
 
@@ -93,10 +93,12 @@ fn a_berth_is_free_on_the_box_and_on_the_edge() {
 
 #[test]
 fn a_stopped_server_gives_up_its_berth_and_keeps_its_room() {
-    let at = |stage| StorageOrder {
-        berth: berth(0, 25000),
-        stage,
-        answered: true,
+    let at = |stage| {
+        StorageOrder::build()
+            .berth(berth(0, 25000))
+            .stage(stage)
+            .answered(true)
+            .done()
     };
     let held = [Stage::Placed, Stage::Made, Stage::Stopped, Stage::Removed]
         .map(|stage| (at(stage).occupies(), at(stage).holds_room()));

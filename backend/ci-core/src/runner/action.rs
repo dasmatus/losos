@@ -12,8 +12,9 @@ use alloc::vec::Vec;
 use serde_json::{json, Map, Value};
 
 /// An `action.yml`, read as JSON.
-#[derive(Clone, Copy)]
-pub struct Manifest<'a>(pub &'a Value);
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Manifest<'a>(&'a Value);
 
 /// How an action runs, by its `runs.using`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

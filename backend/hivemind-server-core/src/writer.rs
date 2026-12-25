@@ -15,8 +15,8 @@ impl WriterId {
     /// still write under different ids.
     #[must_use]
     pub fn of(public: &SignPublic) -> u64 {
-        let mut key = public.ecdsa.clone();
-        key.extend_from_slice(&public.mldsa);
+        let mut key = public.ecdsa().clone();
+        key.extend_from_slice(public.mldsa());
         let hash = blake3::derive_key("losos hivemind 2026-12 writer id", &key);
         let mut first = [0u8; 8];
         first.copy_from_slice(&hash[..8]);

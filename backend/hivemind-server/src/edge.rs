@@ -37,7 +37,7 @@ impl Index {
     /// # Errors
     /// Turso's.
     pub async fn homed(&self) -> Result<Vec<String>, IndexError> {
-        let conn = self.conn.lock().await;
+        let conn = self.conn().lock().await;
         let mut rows = conn
             .query("SELECT person FROM people WHERE role = 'home'", ())
             .await?;
@@ -76,8 +76,8 @@ impl Service {
 
     /// The document the heartbeat sends.
     async fn edge_document(&self) -> String {
-        let peers = self.index.peers().await.unwrap_or_default();
-        EdgeDocument::text(&self.signer.public(), self.standby, &peers)
+        let peers = self.index().peers().await.unwrap_or_default();
+        EdgeDocument::text(&self.signer().public(), self.standby(), &peers)
     }
 
     async fn publish(&self, dir: &Path) -> std::io::Result<()> {
@@ -96,12 +96,12 @@ impl Service {
         let text = tokio::fs::read_to_string(dir.join("candidates"))
             .await
             .unwrap_or_default();
-        let peers = self.index.peers().await.unwrap_or_default();
+        let peers = self.index().peers().await.unwrap_or_default();
         EdgeDocument::candidates(&text, &peers)
     }
 
     async fn hand_over(&self, to: &[String]) {
-        for person in self.index.homed().await.unwrap_or_default() {
+        for person in self.index().homed().await.unwrap_or_default() {
             if let Err(e) = self.push(&person, to).await {
                 eprintln!("<4>hivemind: {person} not handed to {to:?}: {e:?}");
             }

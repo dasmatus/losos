@@ -18,9 +18,9 @@ fn a_finished_purchase_marks_whoever_started_it() {
     assert_eq!(doc.order_stage("one", "paying", 11), Outcome::Unchanged);
     let marked = Outcome::Marked("ana".to_string());
     assert_eq!(doc.order_stage("one", "done", 12), marked);
-    let mark = doc.settings("ana").age.unwrap();
+    let mark = doc.settings("ana").age().unwrap();
     assert_eq!(
-        (mark.age, mark.by, mark.since),
+        (mark.age(), mark.by(), mark.since()),
         (Age::Adult, By::Binance, 12)
     );
     // Asked again, the order is gone and nothing changes.
@@ -35,7 +35,7 @@ fn coins_kept_on_binance_count_and_a_failed_order_does_not() {
     let marked = Outcome::Marked("ana".to_string());
     assert_eq!(doc.order_stage("one", "kept", 11), marked);
     assert_eq!(doc.order_stage("two", "failed", 11), Outcome::Closed);
-    assert!(doc.settings("bo").age.is_none());
+    assert!(doc.settings("bo").age().is_none());
     assert_eq!(doc.marks().len(), 1);
 }
 

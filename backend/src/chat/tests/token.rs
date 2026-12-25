@@ -15,15 +15,19 @@ fn an_encoded_page_token_is_judged_as_the_page_token_it_is() {
         .session(&person("eva", "Eva", &[]), None, None)
         .unwrap();
     let mut none = asked();
-    none.cookie = None;
-    let encoded: String = page.access_token.bytes().fold(String::new(), |mut out, b| {
-        let _ = std::fmt::Write::write_fmt(&mut out, format_args!("%{b:02X}"));
-        out
-    });
-    none.original_url =
-        format!("https://mattbox.local/_matrix/client/v3/sync?access_token={encoded}");
-    let presented = Presented::of(None, &none.original_url);
-    assert_eq!(presented.token(), Some(page.access_token.as_str()));
+    none.set_cookie(None);
+    let encoded: String = page
+        .access_token()
+        .bytes()
+        .fold(String::new(), |mut out, b| {
+            let _ = std::fmt::Write::write_fmt(&mut out, format_args!("%{b:02X}"));
+            out
+        });
+    none.set_original_url(format!(
+        "https://mattbox.local/_matrix/client/v3/sync?access_token={encoded}"
+    ));
+    let presented = Presented::of(None, none.original_url());
+    assert_eq!(presented.token(), Some(page.access_token().as_str()));
     let verdict = r
         .chat
         .authorize(&r.people, &none, presented.token(), &|_| false)

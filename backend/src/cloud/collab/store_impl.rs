@@ -12,7 +12,9 @@ use crate::cloud::Cloud;
 
 /// The cloud's store, as live editing sees it. Weak, because the cloud
 /// holds the mesh that holds this.
-pub struct CloudStore(pub Weak<Cloud>);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct CloudStore(Weak<Cloud>);
 
 fn io_err(e: StoreError) -> io::Error {
     match e {
@@ -29,16 +31,16 @@ impl CloudStore {
             .ok_or_else(|| io::Error::other("the cloud is shutting down"))
     }
 
-    fn info(e: Entry, parent: Option<FileId>) -> FileInfo {
-        FileInfo {
-            id: e.id,
-            owner: e.owner,
-            name: e.name,
-            parent,
-            folder: e.dir,
-            size: e.size,
-            etag: e.etag,
-        }
+    fn info(e: &Entry, parent: Option<FileId>) -> FileInfo {
+        FileInfo::build()
+            .id(e.id())
+            .owner(e.owner().clone())
+            .name(e.name().clone())
+            .parent(parent)
+            .folder(e.dir())
+            .size(e.size())
+            .etag(e.etag().clone())
+            .done()
     }
 }
 
@@ -51,11 +53,11 @@ impl CollabStore for CloudStore {
             Err(e) => return Err(io_err(e)),
         };
         // The owner's root has no folder above it.
-        let parent = match parent_of(&e.path) {
-            Some(p) => Some(cloud.store.stat(&e.owner, p).map_err(io_err)?.id),
+        let parent = match parent_of(e.path()) {
+            Some(p) => Some(cloud.store.stat(e.owner(), p).map_err(io_err)?.id()),
             None => None,
         };
-        Ok(Some(Self::info(e, parent)))
+        Ok(Some(Self::info(&e, parent)))
     }
 
     fn access(&self, login: &str, file: FileId) -> Perm {
@@ -65,7 +67,7 @@ impl CollabStore for CloudStore {
         let Ok(e) = cloud.store.by_id_any(file) else {
             return Perm::None;
         };
-        if e.owner == login {
+        if *e.owner() == login {
             return Perm::Edit;
         }
         if login.contains('@') {
@@ -79,12 +81,15 @@ impl CollabStore for CloudStore {
     fn read(&self, file: FileId) -> io::Result<Vec<u8>> {
         let cloud = self.cloud()?;
         let e = cloud.store.by_id_any(file).map_err(io_err)?;
-        let raw = cloud.store.read_bytes(&e.owner, &e.path).map_err(io_err)?;
+        let raw = cloud
+            .store
+            .read_bytes(e.owner(), e.path())
+            .map_err(io_err)?;
         // A packed LosOS Office document opens as its plain document; live
         // editing never sees the archive container.
-        if crate::office::archive::is_packed(&e.name) {
+        if crate::office::archive::is_packed(e.name()) {
             let package = crate::office::archive::unpack(&raw).map_err(io::Error::other)?;
-            Ok(package.document.into_bytes())
+            Ok(package.into_document().into_bytes())
         } else {
             Ok(raw)
         }
@@ -99,14 +104,17 @@ impl CollabStore for CloudStore {
     ) -> Result<String, WriteError> {
         let cloud = self.cloud()?;
         let e = cloud.store.by_id_any(file).map_err(io_err)?;
-        if e.dir {
+        if e.dir() {
             return Err(io::Error::other("a folder").into());
         }
         // A packed LosOS Office document keeps its archive: only the document
         // member is swapped, media and manifest are preserved.
         let committed: Vec<u8>;
-        let commit_bytes: &[u8] = if crate::office::archive::is_packed(&e.name) {
-            let current = cloud.store.read_bytes(&e.owner, &e.path).map_err(io_err)?;
+        let commit_bytes: &[u8] = if crate::office::archive::is_packed(e.name()) {
+            let current = cloud
+                .store
+                .read_bytes(e.owner(), e.path())
+                .map_err(io_err)?;
             let text = std::str::from_utf8(bytes)
                 .map_err(|e| io::Error::other(format!("document is not UTF-8: {e}")))?;
             committed = crate::office::archive::replace_document(&current, text)
@@ -115,27 +123,25 @@ impl CollabStore for CloudStore {
         } else {
             bytes
         };
-        let mut temp = cloud.store.temp_file(&e.owner).map_err(io_err)?;
+        let mut temp = cloud.store.temp_file(e.owner()).map_err(io_err)?;
         temp.write_all(commit_bytes)?;
         // The checksum is over what is actually committed.
         let sum = crate::cloud::util::sha1_hex(commit_bytes);
         match cloud.store.commit_file(
-            &e.owner,
-            &e.path,
+            e.owner(),
+            e.path(),
             temp,
-            Commit {
-                if_match: Some(if_match),
-                checksum: Some(format!("SHA1:{sum}").as_str()),
-                ..Commit::default()
-            },
+            Commit::default()
+                .with_if_match(Some(if_match))
+                .with_checksum(Some(format!("SHA1:{sum}").as_str())),
         ) {
             Ok(w) => {
-                cloud.changed(&e.owner, &w.entry);
-                Ok(w.entry.etag)
+                cloud.changed(e.owner(), w.entry());
+                Ok(w.entry().etag().clone())
             }
             Err(StoreError::Precondition) => {
                 let now = cloud.store.by_id_any(file).map_err(io_err)?;
-                Err(WriteError::Conflict(now.etag))
+                Err(WriteError::Conflict(now.etag().clone()))
             }
             Err(e) => Err(io_err(e).into()),
         }
@@ -144,10 +150,10 @@ impl CollabStore for CloudStore {
     fn list(&self, folder: FileId) -> io::Result<Vec<FileInfo>> {
         let cloud = self.cloud()?;
         let dir = cloud.store.by_id_any(folder).map_err(io_err)?;
-        let items = cloud.store.list(&dir.owner, &dir.path).map_err(io_err)?;
+        let items = cloud.store.list(dir.owner(), dir.path()).map_err(io_err)?;
         Ok(items
             .into_iter()
-            .map(|e| Self::info(e, Some(folder)))
+            .map(|e| Self::info(&e, Some(folder)))
             .collect())
     }
 }

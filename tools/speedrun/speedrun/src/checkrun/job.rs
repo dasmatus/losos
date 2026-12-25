@@ -22,12 +22,14 @@ pub(crate) enum Outcome {
 /// A relevant file as the key saw it: path, blob and stat.
 pub(crate) type Expected = Vec<(String, ObjectId, Option<StatEntry>)>;
 
+#[derive(losos_fields::Fields)]
+#[fields(get, build)]
 pub(crate) struct JobResult {
-    pub(crate) index: usize,
-    pub(crate) outcome: Outcome,
-    pub(crate) millis: u128,
-    pub(crate) key: String,
-    pub(crate) expected: Expected,
+    index: usize,
+    outcome: Outcome,
+    millis: u128,
+    key: String,
+    expected: Expected,
 }
 
 pub(crate) trait CapOutput {
@@ -56,12 +58,12 @@ impl Repo {
         use_sccache: bool,
     ) -> (Outcome, u128, String) {
         let start = Instant::now();
-        let cwd = match &job.cwd {
-            Some(d) => self.root.join(d),
-            None => self.root.clone(),
+        let cwd = match job.cwd() {
+            Some(d) => self.root().join(d),
+            None => self.root().clone(),
         };
-        let mut cmd = Command::new(&job.program);
-        cmd.args(&job.args).current_dir(&cwd);
+        let mut cmd = Command::new(job.program());
+        cmd.args(job.args()).current_dir(&cwd);
         if let Some(dir) = target_dir {
             cmd.env("CARGO_TARGET_DIR", dir);
         }
@@ -83,7 +85,7 @@ impl Repo {
         };
         match cmd.output() {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (
-                Outcome::Skipped(format!("{} not on PATH", job.program)),
+                Outcome::Skipped(format!("{} not on PATH", job.program())),
                 start.elapsed().as_millis(),
                 String::new(),
             ),
@@ -152,12 +154,14 @@ impl Repo {
 }
 
 /// A check the cache could not answer.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Pending {
-    pub(crate) index: usize,
-    pub(crate) job: CheckJob,
-    pub(crate) key: String,
-    pub(crate) target: Option<PathBuf>,
-    pub(crate) expected: Expected,
+    index: usize,
+    job: CheckJob,
+    key: String,
+    target: Option<PathBuf>,
+    expected: Expected,
 }
 
 /// How much of a check's output is kept: the tail, where errors land.

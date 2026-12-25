@@ -27,7 +27,7 @@ impl Xlsx {
         }
         // Shared strings: the concatenation of every <t> in an <si>.
         let shared = match zip.by_name("xl/sharedStrings.xml") {
-            Ok(entry) => Self::shared_strings(&budget.unpack(entry)?, budget.cells)?,
+            Ok(entry) => Self::shared_strings(&budget.unpack(entry)?, budget.cells())?,
             Err(_) => Vec::new(),
         };
         let workbook = zip

@@ -35,7 +35,7 @@ impl PgpBody {
     /// # Errors
     /// When it is neither, or not such text.
     pub fn parse(doc: &Value) -> Result<PgpBody, Refused> {
-        let field = |key: &str| Fields(doc).text(key).unwrap_or("");
+        let field = |key: &str| Fields::new(doc).text(key).unwrap_or("");
         match field("mime") {
             "encrypted" => Ok(PgpBody::Encrypted {
                 armored: Self::armor(field("armored"), "MESSAGE")?,

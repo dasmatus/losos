@@ -28,11 +28,12 @@ impl Limit {
 }
 
 /// One line of the cart.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(set, new)]
 #[serde(deny_unknown_fields)]
 pub struct Line {
-    pub sku: String,
-    pub quantity: u64,
+    sku: String,
+    quantity: u64,
 }
 
 impl Line {
@@ -51,15 +52,16 @@ impl Line {
 }
 
 /// Where the order ships.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(set(street, city, country), build)]
 #[serde(deny_unknown_fields)]
 pub struct Shipping {
-    pub name: String,
-    pub street: String,
-    pub city: String,
-    pub postal: String,
+    name: String,
+    street: String,
+    city: String,
+    postal: String,
     /// ISO 3166-1 alpha-2.
-    pub country: String,
+    country: String,
 }
 
 impl Shipping {
@@ -84,13 +86,14 @@ impl Shipping {
 }
 
 /// `POST /api/lab/order`'s body.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(items, ship), set(items, from), edit(items, ship), build)]
 #[serde(deny_unknown_fields)]
 pub struct HardwareOrder {
-    pub items: Vec<Line>,
-    pub ship: Shipping,
+    items: Vec<Line>,
+    ship: Shipping,
     /// The EVM address the payment will come from.
-    pub from: String,
+    from: String,
 }
 
 impl HardwareOrder {

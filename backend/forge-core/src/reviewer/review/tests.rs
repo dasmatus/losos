@@ -12,12 +12,12 @@ fn findings_are_read_in_the_shapes_a_small_model_writes() {
     let answer = "L15: `let sql = format!(\"x\")` SQL injection; use a parameter.\n\nL17: no quote here at all\n- L23: `for i in 0..=n {` <off by one; use `0..n`.>\nLGTM\nline 9) `x` y";
     let all = Finding::parse(answer);
     assert_eq!(all.len(), 4);
-    assert_eq!(all[0].line, 15);
-    assert_eq!(all[0].quote.as_deref(), Some("let sql = format!(\"x\")"));
-    assert_eq!(all[0].text, "SQL injection; use a parameter.");
-    assert_eq!(all[1].quote, None);
-    assert_eq!(all[2].text, "off by one; use `0..n`.");
-    assert_eq!(all[3].line, 9);
+    assert_eq!(all[0].line(), 15);
+    assert_eq!(all[0].quote().as_deref(), Some("let sql = format!(\"x\")"));
+    assert_eq!(*all[0].text(), "SQL injection; use a parameter.");
+    assert_eq!(*all[1].quote(), None);
+    assert_eq!(*all[2].text(), "off by one; use `0..n`.");
+    assert_eq!(all[3].line(), 9);
 }
 
 fn piece() -> Piece {
@@ -43,7 +43,7 @@ fn findings_that_do_not_hold_up_against_the_diff_are_dropped() {
         &p,
     );
     assert_eq!(kept.len(), 1, "{kept:?}");
-    assert_eq!(kept[0].line, 12);
+    assert_eq!(kept[0].line(), 12);
 }
 
 struct Recorded {
@@ -84,15 +84,18 @@ fn a_review_puts_the_checks_and_the_models_findings_together() {
     })
     .unwrap();
     assert_eq!(seen, vec![(0, 1), (1, 1)]);
-    assert_eq!(out.comments.len(), 2);
-    assert_eq!(out.comments[0].line, 11);
-    assert!(out.comments[0].from_check);
-    assert!(out.comments[0].body.contains("SQL injection"));
-    assert_eq!(out.comments[1].line, 12);
-    assert!(!out.comments[1].from_check);
-    assert_eq!(out.overview, "Builds a query for rows of t that match a.");
-    assert_eq!(out.files[1].path, "Cargo.lock");
-    assert!(!out.files[1].reviewed);
+    assert_eq!(out.comments().len(), 2);
+    assert_eq!(out.comments()[0].line(), 11);
+    assert!(out.comments()[0].from_check());
+    assert!(out.comments()[0].body().contains("SQL injection"));
+    assert_eq!(out.comments()[1].line(), 12);
+    assert!(!out.comments()[1].from_check());
+    assert_eq!(
+        *out.overview(),
+        "Builds a query for rows of t that match a."
+    );
+    assert_eq!(*out.files()[1].path(), "Cargo.lock");
+    assert!(!out.files()[1].reviewed());
     let asked = model.asked.borrow();
     assert_eq!(asked.len(), 2, "one file: no overview question");
     // The question does not name the lines a check took (that silenced
@@ -113,7 +116,7 @@ fn a_review_stops_when_told_and_says_so() {
         asked: RefCell::new(Vec::new()),
     };
     let out = Review::run(&model, "t", &File::all(diff), &mut |d, _| d < 1).unwrap();
-    assert!(out.stopped);
+    assert!(out.stopped());
     assert_eq!(model.asked.borrow().len(), 2, "one file, then it stopped");
 }
 

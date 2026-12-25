@@ -18,15 +18,15 @@ impl Market {
         let catalogue = self.hardware()?;
         let amount =
             crate::hardware::total(&catalogue.price(&req.items).map_err(MarketError::Invalid)?);
-        req.ship.check(&catalogue.countries)?;
+        req.ship.check(catalogue.countries())?;
         let from = req.from.trim().to_ascii_lowercase();
         address_bytes(&from).ok_or(MarketError::Invalid("from is not an EVM address"))?;
         let chains: Vec<ChainPublic> = self
             .opts
             .usdc
-            .chains
+            .chains()
             .iter()
-            .filter(|chain| chain.network.family == Family::Evm)
+            .filter(|chain| chain.network().family() == Family::Evm)
             .map(UsdcChain::public)
             .collect();
         if chains.is_empty() {
@@ -38,7 +38,7 @@ impl Market {
             buyer: buyer.to_string(),
             lines: req.items,
             amount,
-            currency: catalogue.currency.clone(),
+            currency: catalogue.currency().clone(),
             ship: req.ship,
             from,
             created_at: now,
@@ -52,7 +52,7 @@ impl Market {
         Ok(HardwareInvoice {
             order_id,
             amount,
-            currency: catalogue.currency,
+            currency: catalogue.into_currency(),
             chains,
         })
     }
@@ -92,7 +92,7 @@ impl Market {
         if let Some(order) = next.hardware_orders.get_mut(order_id) {
             order.paid = Some(HardwarePayment {
                 tx: tx.clone(),
-                network: chain.network.key.to_string(),
+                network: chain.network().key().to_string(),
                 paid_at: now_secs(),
             });
         }
@@ -125,21 +125,21 @@ impl Market {
         tx: &str,
         from: [u8; 20],
     ) -> Result<u64, MarketError> {
-        if chain.network.family != Family::Evm {
+        if chain.network().family() != Family::Evm {
             return Err(MarketError::Invalid(
                 "this is paid in USDC on an EVM network",
             ));
         }
-        let token = address_bytes(chain.network.usdc).ok_or(MarketError::Unconfigured)?;
-        let treasury = address_bytes(&chain.treasury).ok_or(MarketError::Unconfigured)?;
-        let url = crate::stablecoin::read_rpc_url(Path::new(&chain.rpc_file)).await?;
+        let token = address_bytes(chain.network().usdc()).ok_or(MarketError::Unconfigured)?;
+        let treasury = address_bytes(chain.treasury()).ok_or(MarketError::Unconfigured)?;
+        let url = crate::stablecoin::read_rpc_url(Path::new(chain.rpc_file())).await?;
         crate::stablecoin::check_chain_id(&url, chain)
             .await
             .inspect_err(|e| {
                 tracing::error!(
                     target: Action::Market.target(),
                     "USDC settlement on {} is misconfigured: {e}",
-                    chain.network.key,
+                    chain.network().key(),
                 );
             })?;
         let receipt = crate::stablecoin::fetch_receipt(&url, tx).await?;

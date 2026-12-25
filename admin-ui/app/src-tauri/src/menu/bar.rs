@@ -32,7 +32,7 @@ struct Held {
 impl Bar {
     pub(super) fn add(app: &App) -> tauri::Result<()> {
         let app = app.handle();
-        let parts = Parts { app };
+        let parts = Parts::new(app);
         let paged = parts.paged()?;
         let go = parts.go()?;
         let menu = Menu::with_items(
@@ -64,12 +64,12 @@ impl Bar {
     fn on_the_box(&self, there: bool) -> tauri::Result<()> {
         let paged = &self.paged;
         for item in [
-            &paged.settings,
-            &paged.search,
-            &paged.sidebar,
-            &paged.handbook,
-            &paged.folder,
-            &paged.sync,
+            paged.settings(),
+            paged.search(),
+            paged.sidebar(),
+            paged.handbook(),
+            paged.folder(),
+            paged.sync(),
         ] {
             item.set_enabled(there)?;
         }
@@ -88,9 +88,9 @@ impl Bar {
             return;
         }
         let shown = bar
-            .pages(app, &held.given.pages, &given.pages)
-            .and_then(|()| bar.open(app, &mut held.open, &given.app))
-            .and_then(|()| bar.on_the_box(!given.pages.is_empty()));
+            .pages(app, held.given.pages(), given.pages())
+            .and_then(|()| bar.open(app, &mut held.open, given.app()))
+            .and_then(|()| bar.on_the_box(!given.pages().is_empty()));
         if shown.is_ok() {
             held.given = given;
         }
@@ -105,16 +105,16 @@ impl Bar {
             self.go.remove_at(3)?;
         }
         let place = |page: &Page| {
-            let id = format!("go:{}", page.to);
-            MenuItem::with_id(app, id, &page.label, true, None::<&str>)
+            let id = format!("go:{}", page.to());
+            MenuItem::with_id(app, id, page.label(), true, None::<&str>)
         };
         for page in new {
-            if page.children.is_empty() {
+            if page.children().is_empty() {
                 self.go.append(&place(page)?)?;
                 continue;
             }
-            let fold = Submenu::new(app, &page.label, true)?;
-            for child in &page.children {
+            let fold = Submenu::new(app, page.label(), true)?;
+            for child in page.children() {
                 fold.append(&place(child)?)?;
             }
             self.go.append(&fold)?;
@@ -132,16 +132,16 @@ impl Bar {
         if let Some(old) = shown.take() {
             self.menu.remove(&old)?;
         }
-        if open.name.is_empty() || open.actions.is_empty() {
+        if open.name().is_empty() || open.actions().is_empty() {
             return Ok(());
         }
-        let own = Submenu::new(app, &open.name, true)?;
-        for choice in &open.actions {
-            let id = format!("run:{}", choice.id);
+        let own = Submenu::new(app, open.name(), true)?;
+        for choice in open.actions() {
+            let id = format!("run:{}", choice.id());
             own.append(&MenuItem::with_id(
                 app,
                 id,
-                &choice.title,
+                choice.title(),
                 true,
                 None::<&str>,
             )?)?;
@@ -164,7 +164,7 @@ impl Bar {
         } else {
             "tui.sync.turnOn"
         };
-        let _ = bar.paged.sync.set_text(t(turn));
+        let _ = bar.paged.sync().set_text(t(turn));
     }
 
     fn chosen(app: &AppHandle, id: &str) {

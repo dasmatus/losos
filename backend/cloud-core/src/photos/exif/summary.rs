@@ -8,38 +8,42 @@ use losos_convert::{Float, Whole};
 use serde::{Deserialize, Serialize};
 
 /// The parts of the tags the views use, worded for people.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(taken, camera, exposure, aperture, focal, lat, lon, width, height),
+    take(exposure)
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
     /// As the camera's clock read it, `2019-06-08T10:12:31`, with no zone:
     /// cameras rarely know theirs.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub taken: Option<String>,
+    taken: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub camera: Option<String>,
+    camera: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub lens: Option<String>,
+    lens: Option<String>,
     /// `1/250 s`
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub exposure: Option<String>,
+    exposure: Option<String>,
     /// `f/2.8`
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub aperture: Option<String>,
+    aperture: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub iso: Option<u32>,
+    iso: Option<u32>,
     /// `50 mm`
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub focal: Option<String>,
+    focal: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub lat: Option<f64>,
+    lat: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub lon: Option<f64>,
+    lon: Option<f64>,
     /// Metres above sea level; below it is negative.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub altitude: Option<f64>,
+    altitude: Option<f64>,
     /// The picture upright, in pixels.
-    pub width: u32,
-    pub height: u32,
+    width: u32,
+    height: u32,
 }
 
 impl Summary {

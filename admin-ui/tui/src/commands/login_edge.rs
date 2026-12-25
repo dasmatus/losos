@@ -28,10 +28,10 @@ impl Io {
         let vault = self.vault();
         let pinned = vault.get_host(&url)?;
         if let Some(pinned) = &pinned {
-            if !same_fingerprint(&pinned.fingerprint, &served.fingerprint) {
+            if !same_fingerprint(pinned.fingerprint(), &served.fingerprint) {
                 return Err(self.refuse_changed_key(
                     &url,
-                    &pinned.fingerprint,
+                    pinned.fingerprint(),
                     &served.fingerprint,
                 ));
             }
@@ -58,7 +58,7 @@ impl Io {
         let confirmed = expected.is_some()
             || pinned
                 .as_ref()
-                .is_some_and(|p| same_fingerprint(&p.fingerprint, &served.fingerprint));
+                .is_some_and(|p| same_fingerprint(p.fingerprint(), &served.fingerprint));
         let (token, key_fingerprint) = if self.terminal() {
             Io::ask_token(&url, &served, &keys, confirmed, key_fingerprint, theme)?
         } else {
@@ -68,19 +68,21 @@ impl Io {
         if !is_token(&token) {
             return Err(Problem::new("losos::token", tr!("tui.login.badToken")));
         }
-        vault.put_host(&HostRecord {
-            url: url.clone(),
-            kind: served.kind,
-            fingerprint: served.fingerprint,
-            public_key: served.public_key,
-            token,
-            key_fingerprint,
-            tls_pin: served.tls_pin.clone(),
-            edge_url: served.edge_url.clone(),
-            access_token: None,
-            refresh_token: None,
-            expires_at: None,
-        })?;
+        vault.put_host(
+            &HostRecord::build()
+                .url(url.clone())
+                .kind(served.kind)
+                .fingerprint(served.fingerprint)
+                .public_key(served.public_key)
+                .token(token)
+                .key_fingerprint(key_fingerprint)
+                .tls_pin(served.tls_pin.clone())
+                .edge_url(served.edge_url.clone())
+                .access_token(None)
+                .refresh_token(None)
+                .expires_at(None)
+                .done(),
+        )?;
         self.line(tr!("tui.login.done", url = &url, kind = served.kind.word()));
         if let Some(pin) = served.tls_pin {
             self.line(tr!("tui.login.certificatePinned", pin = group_pin(&pin)));

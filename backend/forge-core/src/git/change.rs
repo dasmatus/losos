@@ -7,10 +7,12 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// `bytes` of `None` takes `path` away.
+#[derive(losos_fields::Fields)]
+#[fields(get(bytes, message), build)]
 pub struct FileChange<'a> {
-    pub path: &'a str,
-    pub bytes: Option<&'a [u8]>,
-    pub message: &'a str,
+    path: &'a str,
+    bytes: Option<&'a [u8]>,
+    message: &'a str,
 }
 
 impl FileChange<'_> {
@@ -38,19 +40,4 @@ impl FileChange<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::FileChange;
-
-    #[test]
-    fn a_page_is_staged_or_dropped() {
-        let change = FileChange {
-            path: "Guides/Setup.md",
-            bytes: None,
-            message: "Delete Setup",
-        };
-        assert_eq!(change.stage_args("ab")[3], "100644,ab,Guides/Setup.md");
-        assert!(change.drop_line().ends_with("0\tGuides/Setup.md\n"));
-        assert_eq!(FileChange::read_args(None), ["read-tree", "--empty"]);
-        assert_eq!(FileChange::read_args(Some("ab")), ["read-tree", "ab"]);
-    }
-}
+mod tests;

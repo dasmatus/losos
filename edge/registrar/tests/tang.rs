@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use base64::Engine as _;
 use losos_registrar::tang::{
-    ec_thumbprint, lost_secret, sha256_hex, Request, Tang, TangError, TangOpts,
+    lost_secret, sha256_hex, Request, Tang, TangError, TangOpts, Thumbprint,
 };
 
 fn tang_package() -> Option<PathBuf> {
@@ -28,11 +28,11 @@ fn random_hex() -> String {
 async fn a_box_key_answers_until_its_owner_reports_it_stolen() {
     let Some(pkg) = tang_package() else { return };
     let dir = std::env::temp_dir().join(format!("losos-tang-test-{}", random_hex()));
-    let opts = TangOpts {
-        dir: dir.clone(),
-        tangd: pkg.join("libexec/tangd"),
-        keygen: pkg.join("libexec/tangd-keygen"),
-    };
+    let opts = TangOpts::build()
+        .dir(dir.clone())
+        .tangd(pkg.join("libexec/tangd"))
+        .keygen(pkg.join("libexec/tangd-keygen"))
+        .done();
     let tang = Tang::open(opts.clone()).await.unwrap();
 
     let claim = random_hex();
@@ -47,9 +47,9 @@ async fn a_box_key_answers_until_its_owner_reports_it_stolen() {
 
     // The advertisement is tangd's, signed by the key the thumbprint names.
     let adv = tang.serve(&id, Request::Adv(None)).await.unwrap();
-    assert_eq!(adv.status, 200);
-    assert_eq!(adv.content_type.as_deref(), Some("application/jose+json"));
-    let jws: serde_json::Value = serde_json::from_slice(&adv.body).unwrap();
+    assert_eq!(adv.status(), 200);
+    assert_eq!(adv.content_type().as_deref(), Some("application/jose+json"));
+    let jws: serde_json::Value = serde_json::from_slice(adv.body()).unwrap();
     let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(jws["payload"].as_str().unwrap())
         .unwrap();
@@ -66,18 +66,21 @@ async fn a_box_key_answers_until_its_owner_reports_it_stolen() {
                 .any(|o| o == "verify")
         })
         .unwrap();
-    assert_eq!(ec_thumbprint(verify).as_deref(), Some(thumbprint.as_str()));
+    assert_eq!(
+        Thumbprint::ec_thumbprint(verify).as_deref(),
+        Some(thumbprint.as_str())
+    );
     let by_kid = tang
         .serve(&id, Request::Adv(Some(thumbprint.clone())))
         .await
         .unwrap();
-    assert_eq!(by_kid.status, 200);
+    assert_eq!(by_kid.status(), 200);
     // A recovery request that is not a key is tangd's to refuse.
     let rec = tang
         .serve(&id, Request::Rec(thumbprint.clone(), b"{}".to_vec()))
         .await
         .unwrap();
-    assert_eq!(rec.status, 400);
+    assert_eq!(rec.status(), 400);
 
     // Only the box with the claim names the owner's hash.
     let code = "6f1c2a8e-4b3d-4f0a-9c1e-2d7b5a9e8f10";
@@ -104,7 +107,7 @@ async fn a_box_key_answers_until_its_owner_reports_it_stolen() {
     let tang = Tang::open(opts).await.unwrap();
     assert_eq!(tang.mark(&lost_secret(code), false).await.unwrap(), id);
     assert_eq!(
-        tang.serve(&id, Request::Adv(None)).await.unwrap().status,
+        tang.serve(&id, Request::Adv(None)).await.unwrap().status(),
         200
     );
 

@@ -25,16 +25,13 @@ impl Service {
     }
 
     pub(crate) async fn dial_at(&self, name: &str, path: &str) -> Result<Dialled, Error> {
-        let peer = self.index.peer(name).await.map_err(|_| Error::Storage)?;
+        let peer = self.index().peer(name).await.map_err(|_| Error::Storage)?;
         let peer = peer.ok_or(Error::WrongId)?;
-        let pinned = PublicBytes::decode(&peer.public)?;
-        let (ws, _) = tokio_tungstenite::connect_async(format!("{}{path}", peer.url))
+        let pinned = PublicBytes::decode(peer.public())?;
+        let (ws, _) = tokio_tungstenite::connect_async(format!("{}{path}", peer.url()))
             .await
             .map_err(|_| Error::Malformed)?;
-        let me = Me {
-            name: &self.name,
-            signer: &self.signer,
-        };
+        let me = Me::new(self.name(), self.signer());
         Session::dial(ws, &me, name, &pinned).await
     }
 
@@ -52,7 +49,7 @@ impl Service {
                 head: head.clone(),
             })
             .await?;
-            self.index
+            self.index()
                 .add_candidate(person, name)
                 .await
                 .map_err(|_| Error::Storage)?;
@@ -68,7 +65,7 @@ impl Service {
     pub async fn signed_in(&self, person: &str, at: &str) -> Result<Vec<String>, Error> {
         let mut dropped = Vec::new();
         let held = self
-            .index
+            .index()
             .candidates(person)
             .await
             .map_err(|_| Error::Storage)?;
@@ -78,7 +75,7 @@ impl Service {
                 person: person.into(),
             })
             .await?;
-            self.index
+            self.index()
                 .drop_candidate(person, &name)
                 .await
                 .map_err(|_| Error::Storage)?;

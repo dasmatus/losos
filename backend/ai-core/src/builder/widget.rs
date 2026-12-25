@@ -15,21 +15,22 @@ impl Answer {
         // A model sometimes adds a `README.md`: a file with a name a widget
         // cannot have is dropped before the rest is held to the rules.
         let mut files: Vec<WidgetFile> = self
-            .files
+            .files()
             .iter()
-            .filter(|file| is_file_name(&file.name))
+            .filter(|file| is_file_name(file.name()))
             .cloned()
             .collect();
         if !files
             .iter()
-            .any(|file| file.name == ENTRY_FILE && !file.content.trim().is_empty())
+            .any(|file| *file.name() == ENTRY_FILE && !file.content().trim().is_empty())
         {
             return Err(Fault::NoWidget);
         }
         files.truncate(MAX_FILES + 1);
         validate_files(&files).map_err(|_| Fault::Unusable)?;
         files.sort_by(|left, right| {
-            (left.name != ENTRY_FILE, &left.name).cmp(&(right.name != ENTRY_FILE, &right.name))
+            (*left.name() != ENTRY_FILE, left.name())
+                .cmp(&(*right.name() != ENTRY_FILE, right.name()))
         });
         Ok(files)
     }

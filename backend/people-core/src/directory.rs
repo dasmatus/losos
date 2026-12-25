@@ -16,16 +16,16 @@ use crate::random::Random;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Record {
-    pub id: String,
+    id: String,
     /// The computer's name ([`ComputerName::check`]).
-    pub device: String,
+    device: String,
     /// The administrator who joined it, `None` for the spare key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub joined_by: Option<String>,
-    pub created: i64,
+    joined_by: Option<String>,
+    created: i64,
     #[serde(default)]
-    pub last_used: Option<i64>,
-    pub sha256: String,
+    last_used: Option<i64>,
+    sha256: String,
 }
 
 impl Record {
@@ -52,15 +52,16 @@ impl Record {
 }
 
 /// One joined computer as the admin pages see it: everything but the hash.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(id, device, joined_by, last_used), take(id, device))]
 #[serde(rename_all = "camelCase")]
 pub struct Computer {
-    pub id: String,
-    pub device: String,
+    id: String,
+    device: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub joined_by: Option<String>,
-    pub created: i64,
-    pub last_used: Option<i64>,
+    joined_by: Option<String>,
+    created: i64,
+    last_used: Option<i64>,
 }
 
 impl From<&Record> for Computer {

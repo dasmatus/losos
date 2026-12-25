@@ -7,10 +7,11 @@ use serde_json::{json, Value};
 
 /// The shapes, given the box's one bot account: LosOS Reviewer. Its reviews
 /// and comments carry its name and the mark the pages draw beside it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Views<'a> {
-    pub bot_login: &'a str,
-    pub bot_name: &'a str,
+    bot_login: &'a str,
+    bot_name: &'a str,
 }
 
 impl Views<'_> {
@@ -26,30 +27,30 @@ impl Views<'_> {
     #[must_use]
     pub fn review(&self, review: &Review) -> Value {
         json!({
-            "id": review.id,
-            "user": self.author(&review.reviewer),
-            "state": review.state,
-            "body": review.body,
-            "commit_id": review.commit_id,
-            "submitted_at": review.created,
+            "id": review.id(),
+            "user": self.author(review.reviewer()),
+            "state": review.state(),
+            "body": review.body(),
+            "commit_id": review.commit_id(),
+            "submitted_at": review.created(),
         })
     }
 
     #[must_use]
     pub fn line_comment(&self, comment: &LineComment) -> Value {
         json!({
-            "id": comment.id,
-            "review_id": comment.review_id,
-            "in_reply_to": comment.reply_to,
-            "user": self.author(&comment.poster),
-            "path": comment.path,
-            "line": comment.line,
-            "side": comment.side,
-            "commit_id": comment.commit_id,
-            "body": comment.body,
-            "resolved": comment.resolved,
-            "resolved_by": comment.resolved_by.as_ref().map(|login| json!({ "login": login })),
-            "created_at": comment.created,
+            "id": comment.id(),
+            "review_id": comment.review_id(),
+            "in_reply_to": comment.reply_to(),
+            "user": self.author(comment.poster()),
+            "path": comment.path(),
+            "line": comment.line(),
+            "side": comment.side(),
+            "commit_id": comment.commit_id(),
+            "body": comment.body(),
+            "resolved": comment.resolved(),
+            "resolved_by": comment.resolved_by().as_ref().map(|login| json!({ "login": login })),
+            "created_at": comment.created(),
         })
     }
 
@@ -57,21 +58,21 @@ impl Views<'_> {
     #[must_use]
     pub fn comment(comment: &Comment) -> Value {
         json!({
-            "id": comment.id,
-            "user": { "login": comment.poster },
-            "body": comment.body,
-            "created_at": comment.created,
-            "updated_at": comment.updated,
+            "id": comment.id(),
+            "user": { "login": comment.poster() },
+            "body": comment.body(),
+            "created_at": comment.created(),
+            "updated_at": comment.updated(),
         })
     }
 
     fn commit(commit: &Commit) -> Value {
         json!({
-            "sha": commit.sha,
-            "author": { "name": commit.author_name, "email": commit.author_email },
-            "date": commit.date,
-            "subject": commit.subject,
-            "body": commit.body,
+            "sha": commit.sha(),
+            "author": { "name": commit.author_name(), "email": commit.author_email() },
+            "date": commit.date(),
+            "subject": commit.subject(),
+            "body": commit.body(),
         })
     }
 
@@ -82,14 +83,14 @@ impl Views<'_> {
 
     fn file(file: &FileDiff) -> Value {
         json!({
-            "filename": file.path,
-            "previous_filename": file.old_path,
-            "status": file.status,
-            "additions": file.additions,
-            "deletions": file.deletions,
-            "binary": file.binary,
-            "patch": file.patch,
-            "too_large": file.too_large,
+            "filename": file.path(),
+            "previous_filename": file.old_path(),
+            "status": file.status(),
+            "additions": file.additions(),
+            "deletions": file.deletions(),
+            "binary": file.binary(),
+            "patch": file.patch(),
+            "too_large": file.too_large(),
         })
     }
 
@@ -103,15 +104,15 @@ impl Views<'_> {
     pub fn worktree(worktrees: &[Worktree], branch: Option<&str>) -> Value {
         worktrees
             .iter()
-            .find(|tree| Some(tree.branch.as_str()) == branch)
+            .find(|tree| Some(tree.branch().as_str()) == branch)
             .map_or(Value::Null, |tree| {
                 json!({
-                    "id": tree.id,
-                    "owner": { "login": tree.owner },
-                    "computer": tree.computer,
-                    "name": tree.name,
-                    "head": tree.head,
-                    "updated_at": tree.updated,
+                    "id": tree.id(),
+                    "owner": { "login": tree.owner() },
+                    "computer": tree.computer(),
+                    "name": tree.name(),
+                    "head": tree.head(),
+                    "updated_at": tree.updated(),
                 })
             })
     }

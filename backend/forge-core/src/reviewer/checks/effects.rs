@@ -17,7 +17,7 @@ impl Effects {
         for (start, line) in lines.iter().enumerate() {
             let Some(at) = ["useEffect(", "useLayoutEffect("]
                 .iter()
-                .find_map(|k| line.text.find(k).map(|p| p + k.len()))
+                .find_map(|k| line.text().find(k).map(|p| p + k.len()))
             else {
                 continue;
             };
@@ -28,9 +28,9 @@ impl Effects {
             // (its parameters and body are deeper), so a comma there is the
             // second argument: the dependency list.
             let has_list = seen.contains(',');
-            let changed = lines[start..=end].iter().any(|l| l.kind == Kind::Added);
+            let changed = lines[start..=end].iter().any(|l| l.kind() == Kind::Added);
             if !has_list && changed {
-                if let Some(number) = lines[end].new {
+                if let Some(number) = lines[end].number() {
                     out.push(Lead::new(
                         number,
                         "effect-dependencies",
@@ -47,22 +47,24 @@ impl Effects {
     fn lines(piece: &Piece, head: Option<&str>) -> Vec<Line> {
         let Some(text) = head else {
             return piece
-                .lines
+                .lines()
                 .iter()
-                .filter(|l| l.kind != Kind::Removed)
+                .filter(|l| l.kind() != Kind::Removed)
                 .cloned()
                 .collect();
         };
         text.lines()
             .zip(1u32..)
-            .map(|(text, number)| Line {
-                kind: if piece.added_line(number).is_some() {
-                    Kind::Added
-                } else {
-                    Kind::Context
-                },
-                new: Some(number),
-                text: text.to_string(),
+            .map(|(text, number)| {
+                Line::build()
+                    .kind(if piece.added_line(number).is_some() {
+                        Kind::Added
+                    } else {
+                        Kind::Context
+                    })
+                    .number(Some(number))
+                    .text(text.to_string())
+                    .done()
             })
             .collect()
     }
@@ -75,9 +77,9 @@ impl Effects {
         let mut seen = String::new();
         for (i, line) in lines.iter().enumerate().skip(start) {
             let text = if i == start {
-                &line.text[at..]
+                &line.text()[at..]
             } else {
-                &line.text[..]
+                &line.text()[..]
             };
             for c in text.chars() {
                 match c {

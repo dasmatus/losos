@@ -3,10 +3,11 @@
 use crate::ids::{CallId, ParticipantId};
 
 /// One connection to the SFU and the call it is in.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Seat {
-    pub pid: ParticipantId,
-    pub call: CallId,
+    pid: ParticipantId,
+    call: CallId,
 }
 
 impl Seat {
@@ -19,18 +20,4 @@ impl Seat {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn media_stays_in_its_call_and_never_comes_back() {
-        let seat = |pid, call: &str| Seat {
-            pid,
-            call: CallId(call.into()),
-        };
-        let (eva, jan, other) = (seat(1, "a"), seat(2, "a"), seat(3, "b"));
-        assert!(eva.hears(&jan) && jan.hears(&eva));
-        assert!(!eva.hears(&eva));
-        assert!(!eva.hears(&other) && !other.hears(&eva));
-    }
-}
+mod tests;

@@ -21,26 +21,26 @@ impl Repo {
         to: ObjectId,
     ) -> Result<bool> {
         use speedrun_core::object::Mode;
-        if self.root.join(".gitmodules").exists() {
+        if self.root().join(".gitmodules").exists() {
             return Ok(false);
         }
         let changes = store.changed_paths(Some(from), Some(to))?;
-        if changes.iter().any(|c| c.new_mode == Some(Mode::Gitlink)) {
+        if changes.iter().any(|c| c.new_mode() == Some(Mode::Gitlink)) {
             return Ok(false);
         }
         for c in &changes {
-            c.path.plain_checkout_path()?;
+            c.path().plain_checkout_path()?;
         }
         // Removals first, so a file that becomes a directory is gone
         // before anything is written under its name.
-        let gone = changes.iter().filter(|c| c.kind == ChangeKind::Deleted);
-        for c in gone.filter(|c| self.inside_real_dirs(&c.path)) {
-            let dest = self.root.join(&c.path);
+        let gone = changes.iter().filter(|c| *c.kind() == ChangeKind::Deleted);
+        for c in gone.filter(|c| self.inside_real_dirs(c.path())) {
+            let dest = self.root().join(c.path());
             if fs::symlink_metadata(&dest).is_ok_and(|md| !md.is_dir()) {
                 fs::remove_file(&dest)?;
             }
             let mut dir = dest.parent();
-            while let Some(d) = dir.filter(|d| *d != self.root) {
+            while let Some(d) = dir.filter(|d| *d != *self.root()) {
                 if fs::remove_dir(d).is_err() {
                     break;
                 }
@@ -49,33 +49,33 @@ impl Repo {
         }
         let mut checked = BTreeSet::new();
         for c in &changes {
-            let (Some(blob), Some(mode)) = (c.new, c.new_mode) else {
+            let (Some(blob), Some(mode)) = (c.new(), c.new_mode()) else {
                 continue;
             };
-            self.real_dirs_to(&c.path, &mut checked)?;
-            self.write_checkout_file(store, &c.path, mode, blob, None)?;
+            self.real_dirs_to(c.path(), &mut checked)?;
+            self.write_checkout_file(store, c.path(), mode, blob, None)?;
         }
-        let cache_path = self.meta_dir(&self.workspace).join("stat-cache");
+        let cache_path = self.meta_dir(self.workspace()).join("stat-cache");
         let mut cache = cache_path.load_stat_cache();
         for c in &changes {
-            cache.entries.remove(&c.path);
-            let Some(blob) = c.new else { continue };
-            if let Ok(md) = fs::symlink_metadata(self.root.join(&c.path)) {
+            cache.entries_mut().remove(c.path());
+            let Some(blob) = c.new() else { continue };
+            if let Ok(md) = fs::symlink_metadata(self.root().join(c.path())) {
                 let (size, mtime_ns, mode) = md.stat_of(md.file_type().is_symlink())?;
-                cache.entries.insert(
-                    c.path.clone(),
-                    StatEntry {
-                        size,
-                        mtime_ns,
-                        mode,
-                        blob,
-                    },
+                cache.entries_mut().insert(
+                    c.path().clone(),
+                    StatEntry::build()
+                        .size(size)
+                        .mtime_ns(mtime_ns)
+                        .mode(mode)
+                        .blob(blob)
+                        .done(),
                 );
             }
         }
         // The cache matched `from` exactly, so it now matches `to`.
-        let tree = cache.tree.filter(|t| *t == from).map(|_| to);
-        cache_path.save_stat_cache(&cache.entries, tree)?;
+        let tree = cache.tree().filter(|t| *t == from).map(|_| to);
+        cache_path.save_stat_cache(cache.entries(), tree)?;
         Ok(true)
     }
 }

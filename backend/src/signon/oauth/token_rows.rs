@@ -8,35 +8,41 @@ use crate::signon::rules::Level;
 use crate::signon::sql::SqlValue;
 
 /// A token as stored.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(grant_id, client, name, scope, host, issued, expires, used),
+    copy(kind, level),
+    take(name)
+)]
 pub struct TokenRow {
-    pub kind: Opaque,
-    pub grant_id: String,
-    pub client: String,
-    pub name: String,
-    pub scope: String,
-    pub host: String,
-    pub issued: u64,
-    pub expires: u64,
+    kind: Opaque,
+    grant_id: String,
+    client: String,
+    name: String,
+    scope: String,
+    host: String,
+    issued: u64,
+    expires: u64,
     /// A refresh token that was already traded for a new pair.
-    pub used: bool,
+    used: bool,
     /// How far the session that allowed it had got.
-    pub level: Level,
+    level: Level,
 }
 
 /// A new pair to keep: the access token's digest and expiry, and the
 /// refresh token's when there is one.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Pair {
-    pub grant_id: String,
-    pub client: String,
-    pub name: String,
-    pub scope: String,
-    pub host: String,
-    pub level: Level,
-    pub issued: u64,
-    pub access: (String, u64),
-    pub refresh: Option<(String, u64)>,
+    grant_id: String,
+    client: String,
+    name: String,
+    scope: String,
+    host: String,
+    level: Level,
+    issued: u64,
+    access: (String, u64),
+    refresh: Option<(String, u64)>,
 }
 
 impl Grants {
@@ -88,7 +94,7 @@ impl Grants {
     /// When the store fails.
     pub fn issue(&self, pair: &Pair, replacing: Option<&str>) -> anyhow::Result<bool> {
         if let Some(old) = replacing {
-            let marked = self.db.execute(
+            let marked = self.db().execute(
                 "UPDATE tokens SET used = 1 WHERE digest = ?1 AND kind = 2 AND used = 0",
                 &[SqlValue::text(old)],
             )?;
@@ -112,7 +118,7 @@ impl Grants {
         if let Some((digest, expires)) = &pair.refresh {
             statements.push(Self::insert_pair(pair, Opaque::Refresh, digest, *expires));
         }
-        self.db.transaction(&statements)?;
+        self.db().transaction(&statements)?;
         Ok(true)
     }
 
@@ -121,7 +127,7 @@ impl Grants {
     /// # Errors
     /// When the store fails.
     pub fn token(&self, digest: &str) -> anyhow::Result<Option<TokenRow>> {
-        let row = self.db.query_opt(
+        let row = self.db().query_opt(
             "SELECT kind, grant_id, client, name, scope, host, issued, expires, used, level
              FROM tokens WHERE digest = ?1",
             &[SqlValue::text(digest)],
@@ -148,7 +154,7 @@ impl Grants {
     /// # Errors
     /// When the store fails.
     pub fn end_grant(&self, grant_id: &str) -> anyhow::Result<usize> {
-        self.db.execute(
+        self.db().execute(
             "DELETE FROM tokens WHERE grant_id = ?1",
             &[SqlValue::text(grant_id)],
         )
@@ -159,7 +165,7 @@ impl Grants {
     /// # Errors
     /// When the store fails.
     pub fn end_token(&self, digest: &str) -> anyhow::Result<usize> {
-        self.db.execute(
+        self.db().execute(
             "DELETE FROM tokens WHERE digest = ?1",
             &[SqlValue::text(digest)],
         )
@@ -170,7 +176,7 @@ impl Grants {
     /// # Errors
     /// When the store fails.
     pub fn end_person(&self, name: &str) -> anyhow::Result<usize> {
-        self.db.execute(
+        self.db().execute(
             "DELETE FROM tokens WHERE name = ?1",
             &[SqlValue::text(name)],
         )
@@ -182,12 +188,12 @@ impl Grants {
     /// When the store fails.
     pub fn sweep(&self, now: u64) -> anyhow::Result<usize> {
         let now = SqlValue::Int(Self::stamp(now));
-        let tokens = self.db.execute(
+        let tokens = self.db().execute(
             "DELETE FROM tokens WHERE expires <= ?1",
             std::slice::from_ref(&now),
         )?;
         let codes = self
-            .db
+            .db()
             .execute("DELETE FROM device_codes WHERE expires <= ?1", &[now])?;
         Ok(tokens + codes)
     }
