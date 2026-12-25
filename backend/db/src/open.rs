@@ -95,6 +95,7 @@ impl Open {
         if !self.shared {
             let connection = self.connect(name)?;
             Idle(path).refuse_journal()?;
+            self.keep_names(&turn)?;
             return Ok(connection);
         }
         let guard = Guard::take(path, self.read_only)?;
@@ -117,7 +118,19 @@ impl Open {
         if !self.read_only {
             Beside::of(path).give_back()?;
         }
+        self.keep_names(&turn)?;
         Ok(connection)
+    }
+
+    /// Put the names of a new file and its log on the disk. The engine makes
+    /// both when it opens and syncs only what is in them, so a power cut
+    /// could take a file whose rows were committed. Done at every open:
+    /// whoever made them may have been killed before this.
+    fn keep_names(&self, folder: &File) -> Result<()> {
+        if self.read_only {
+            return Ok(());
+        }
+        Ok(folder.sync_all()?)
     }
 
     /// The engine takes its place among the others at the first question.
