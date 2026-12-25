@@ -62,19 +62,13 @@ impl State {
     }
 
     /// Add or replace one skill. A person puts in their own; the seeded
-    /// ones are read-only unless an administrator does it.
+    /// ones and everyone's are an administrator's to change.
     /// # Errors
     /// The reason, when the skill is refused or not the caller's.
     pub fn put_skill(&mut self, who: &str, admin: bool, next: Skill) -> Result<(), String> {
         next.checked()?;
         match self.skills.iter_mut().find(|s| s.slug == next.slug) {
-            Some(kept) if kept.builtin && !admin => Err(format!(
-                "LosOS's {} skill is not yours to change",
-                kept.slug
-            )),
-            Some(kept) if !kept.builtin && kept.owner != who => {
-                Err(format!("not {}'s skill: {}", who, kept.slug))
-            }
+            Some(kept) if !kept.is_kept_by(who, admin) => Err(kept.refusal(who, "change")),
             Some(kept) => {
                 *kept = next;
                 Ok(())
@@ -90,18 +84,15 @@ impl State {
         }
     }
 
-    /// Drop a skill someone made; the built-in only an administrator does.
+    /// Drop a skill, as its keeper ([`Skill::is_kept_by`]).
     /// # Errors
     /// The reason, when there is no such skill or it is not the caller's.
     pub fn drop_skill(&mut self, who: &str, admin: bool, slug: &str) -> Result<(), String> {
         let Some(kept) = self.skills.iter().find(|s| s.slug == slug) else {
             return Err(format!("no such skill: {slug}"));
         };
-        if kept.builtin && !admin {
-            return Err(format!("LosOS's {slug} skill is not yours to retire"));
-        }
-        if !kept.builtin && kept.owner != who {
-            return Err(format!("not {who}'s skill: {slug}"));
+        if !kept.is_kept_by(who, admin) {
+            return Err(kept.refusal(who, "retire"));
         }
         self.skills.retain(|s| s.slug != slug);
         Ok(())

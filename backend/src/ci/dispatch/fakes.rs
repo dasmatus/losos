@@ -1,12 +1,12 @@
 //! In-memory stand-ins for the edge and the forge, for the dispatch tests.
 
-use super::super::net::{EdgeJob, RepoInfo};
-use super::*;
-use serde_json::Map;
-use std::sync::Arc;
+use crate::ci::net::{Claimed, EdgeJob, EdgeSpec, Forge, Mesh, RepoInfo, Report};
+use losos_states::State;
+use serde_json::{Map, Value};
+use std::sync::{Arc, Mutex};
 
 /// id, spec, state, outputs.
-pub(super) type EdgeRow = (String, EdgeSpec, String, Option<Map<String, Value>>);
+pub(super) type EdgeRow = (String, EdgeSpec, State, Option<Map<String, Value>>);
 
 /// An edge that keeps jobs in memory, and lets the test play the box
 /// that runs them.
@@ -25,7 +25,7 @@ impl Mesh for Arc<FakeMesh> {
     fn submit(&self, spec: &EdgeSpec, _archive: &[u8]) -> anyhow::Result<String> {
         let mut jobs = self.jobs.lock().unwrap();
         let id = format!("e{}", jobs.len() + 1);
-        jobs.push((id.clone(), spec.clone(), "queued".into(), None));
+        jobs.push((id.clone(), spec.clone(), State::Queued, None));
         Ok(id)
     }
     fn jobs(&self, wanted: &[(String, i64)]) -> anyhow::Result<Vec<EdgeJob>> {
@@ -35,9 +35,9 @@ impl Mesh for Arc<FakeMesh> {
             .filter_map(|(id, _)| jobs.iter().find(|j| &j.0 == id))
             .map(|(id, _, state, outputs)| EdgeJob {
                 id: id.clone(),
-                state: state.clone(),
+                state: *state,
                 runner: Some("box-2".into()),
-                exit_code: Some(i64::from(state == "failure")),
+                exit_code: Some(i64::from(*state == State::Failure)),
                 outputs: outputs.clone(),
                 log: format!("[{state}]\n"),
                 log_len: 1,
@@ -47,7 +47,7 @@ impl Mesh for Arc<FakeMesh> {
     fn cancel(&self, id: &str) -> anyhow::Result<()> {
         for j in self.jobs.lock().unwrap().iter_mut() {
             if j.0 == id {
-                j.2 = "cancelled".into();
+                j.2 = State::Cancelled;
             }
         }
         Ok(())
@@ -82,12 +82,12 @@ impl FakeMesh {
     pub(super) fn finish(
         &self,
         name_part: &str,
-        state: &str,
+        state: State,
         outputs: Option<&Map<String, Value>>,
     ) {
         for j in self.jobs.lock().unwrap().iter_mut() {
             if j.1.name.contains(name_part) {
-                j.2 = state.into();
+                j.2 = state;
                 j.3 = outputs.cloned();
             }
         }

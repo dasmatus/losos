@@ -1,0 +1,26 @@
+//! `losos-db copy FROM TO`: a consistent copy of a file of tables, taken
+//! while its service runs, for the backup. The service opens the file with
+//! `Open::shared`; nothing in the file is changed here.
+
+use anyhow::{bail, Context, Result};
+use losos_db::Open;
+use std::path::PathBuf;
+use std::time::Duration;
+
+fn main() -> Result<()> {
+    let words: Vec<_> = std::env::args_os().skip(1).collect();
+    let [verb, from, to] = words.as_slice() else {
+        bail!("usage: losos-db copy FROM TO");
+    };
+    if verb != "copy" {
+        bail!("usage: losos-db copy FROM TO");
+    }
+    let (from, to) = (PathBuf::from(from), PathBuf::from(to));
+    if !from.exists() {
+        bail!("{} is not there", from.display());
+    }
+    Open::new()
+        .wait(Duration::from_secs(60))
+        .copy(&from, &to)
+        .with_context(|| format!("copying {}", from.display()))
+}

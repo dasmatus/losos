@@ -94,15 +94,15 @@ export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, com
       // instead of making a second one with the same chat address.
       const byMatrix = new Map<string, ContactSuggestion>();
       for (const c of book) {
-        if (c.source === "contact" && c.matrixId !== undefined) byMatrix.set(c.matrixId, c);
+        if (c.source === "contact" && c.matrixId != null) byMatrix.set(c.matrixId, c);
       }
       const list: Found[] = people.map((p) => {
         const c = byMatrix.get(p.userId);
-        return { user_id: p.userId, display_name: c?.name ?? p.displayName, contactId: c?.contactId };
+        return { user_id: p.userId, display_name: c?.name ?? p.displayName, contactId: c?.contactId ?? undefined };
       });
       for (const c of book) {
-        if (c.source === "contact" && c.matrixId !== undefined && !list.some((p) => p.user_id === c.matrixId)) {
-          list.push({ user_id: c.matrixId, display_name: c.name, contactId: c.contactId });
+        if (c.source === "contact" && c.matrixId != null && !list.some((p) => p.user_id === c.matrixId)) {
+          list.push({ user_id: c.matrixId, display_name: c.name, contactId: c.contactId ?? undefined });
         }
       }
       if (tagView !== null) {

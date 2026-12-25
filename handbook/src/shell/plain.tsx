@@ -72,19 +72,18 @@ export function PlainLanguages(): ReactNode {
   );
 }
 
-/** Folds the sidebar to its rail of glyphs, where `search` replaces the field. */
-export function PlainRail({search}: {search: ReactNode}): ReactNode {
+/** Folds the sidebar to its rail of glyphs. */
+export function PlainRail(): ReactNode {
   const label = useT()('shell.nav.collapse');
   return (
     <noscript>
       <label
         title={label}
-        className="hb-choice hb-rail relative ml-auto flex size-8 shrink-0 items-center justify-center rounded-control text-muted transition-colors duration-150 hover:bg-surface hover:text-ink group-data-[collapsible=icon]/sidebar:ml-0"
+        className="hb-choice hb-rail relative flex size-8 shrink-0 items-center justify-center rounded-control text-muted transition-colors duration-150 hover:bg-surface hover:text-ink"
       >
         <input type="checkbox" id="hb-rail" aria-label={label} />
         <KeylineIcon icon={PanelLeft} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </label>
-      <span className="hb-rail-search">{search}</span>
     </noscript>
   );
 }

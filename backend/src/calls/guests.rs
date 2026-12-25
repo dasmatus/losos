@@ -16,10 +16,11 @@
 //! (`admin-ui/app/src/calls/guests.ts`), and only then trade media keys.
 //! The edge knows enough to knock on the call, never enough to hear it.
 
-use anyhow::{bail, Context};
+use anyhow::Context;
+use losos_calls_core::guest_ask::GuestAsk;
+use losos_calls_core::guest_link::GuestLink;
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 
 /// The edge this box tunnels through, as the SFU talks to it.
@@ -32,33 +33,21 @@ pub struct Edge {
     pub curl: PathBuf,
 }
 
-const ASK_WITHIN: Duration = Duration::from_secs(20);
-
 impl Edge {
     /// The link a guest opens for `invite` into `call`, as the edge made it.
     pub(crate) async fn link(&self, call: &str, invite: &str) -> anyhow::Result<String> {
         let token = tokio::fs::read_to_string(&self.token_file)
             .await
             .with_context(|| format!("reading {}", self.token_file.display()))?;
-        let body = serde_json::json!({
-            "appliance_id": self.id,
-            "token": token.trim(),
-            "call": call,
-            "invite": invite,
-        });
-        // The token goes on stdin, never on a command line.
+        let link = GuestLink { call, invite };
+        let ask = GuestAsk {
+            registrar: &self.registrar,
+            id: &self.id,
+            token: &token,
+            link: &link,
+        };
         let mut child = tokio::process::Command::new(&self.curl)
-            .args(["-sS", "--max-time", "15", "-w", "\n%{http_code}"])
-            .args([
-                "-H",
-                "Content-Type: application/json",
-                "--data-binary",
-                "@-",
-            ])
-            .arg(format!(
-                "{}/calls/guest-link",
-                self.registrar.trim_end_matches('/')
-            ))
+            .args(ask.curl_args())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -66,44 +55,15 @@ impl Edge {
             .spawn()
             .context("starting curl")?;
         if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(body.to_string().as_bytes()).await?;
+            stdin.write_all(ask.body().as_bytes()).await?;
         }
-        let out = tokio::time::timeout(ASK_WITHIN, child.wait_with_output())
+        let out = tokio::time::timeout(GuestAsk::within(), child.wait_with_output())
             .await
             .context("the edge did not answer")??;
         let text = String::from_utf8_lossy(&out.stdout);
-        let (answer, status) = text.rsplit_once('\n').unwrap_or(("", &text));
-        if status.trim() != "200" {
-            bail!(
-                "the edge answered {} {}{}",
-                status.trim(),
-                answer.trim(),
-                String::from_utf8_lossy(&out.stderr).trim()
-            );
-        }
-        let url = serde_json::from_str::<serde_json::Value>(answer)?
-            .get("url")
-            .and_then(|u| u.as_str())
-            .map(str::to_owned)
-            .context("the edge's answer has no url")?;
-        check_link(&url, call, invite)?;
-        Ok(url)
+        let errors = String::from_utf8_lossy(&out.stderr);
+        link.read(&text, &errors).map_err(anyhow::Error::msg)
     }
-}
-
-/// A link is `https://<host>/calls/guest/?call=<call>&invite=<invite>`:
-/// whatever the edge says, the page gets nothing else to hand out.
-pub(crate) fn check_link(url: &str, call: &str, invite: &str) -> anyhow::Result<()> {
-    let rest = url.strip_prefix("https://").context("not an https link")?;
-    let (host, tail) = rest.split_once('/').context("no path")?;
-    let host_ok = !host.is_empty()
-        && host
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b".-:[]".contains(&b));
-    if !host_ok || tail != format!("calls/guest/?call={call}&invite={invite}") {
-        bail!("an unexpected link: {url}");
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -112,22 +72,6 @@ mod tests {
 
     const C: &str = "0123456789abcdef0123456789abcdef";
     const I: &str = "fedcba9876543210fedcba9876543210";
-
-    #[test]
-    fn only_a_link_to_this_call_on_a_plain_host_passes() {
-        let good = format!("https://mattbox.losos.cfd/calls/guest/?call={C}&invite={I}");
-        check_link(&good, C, I).unwrap();
-        for bad in [
-            format!("http://mattbox.losos.cfd/calls/guest/?call={C}&invite={I}"),
-            format!("https://evil.example@mattbox/calls/guest/?call={C}&invite={I}"),
-            format!("https://mattbox.losos.cfd/calls/guest/?call={I}&invite={C}"),
-            format!("https://mattbox.losos.cfd/calls/guest/?call={C}&invite={I}#x"),
-            format!("https://mattbox.losos.cfd/other/?call={C}&invite={I}"),
-            "javascript:alert(1)".to_string(),
-        ] {
-            assert!(check_link(&bad, C, I).is_err(), "{bad}");
-        }
-    }
 
     #[tokio::test]
     async fn the_link_comes_from_the_registrar_with_the_token_on_stdin() {

@@ -293,7 +293,7 @@ export function AskAiDialog({
             {run.state === "answering" && run.ask.state === "failed" && (
               <p className="text-[13px] text-crit" role="alert">
                 {t("together.ai.failed")}
-                {run.ask.error !== undefined && `: ${run.ask.error}`}
+                {run.ask.error != null && `: ${run.ask.error}`}
               </p>
             )}
             {run.state === "answering" && run.ask.cut && <p className="text-[12px] text-faint">{t("together.ai.cut")}</p>}

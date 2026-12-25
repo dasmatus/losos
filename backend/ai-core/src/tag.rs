@@ -31,6 +31,7 @@ pub mod runner;
 mod search;
 mod seeds;
 pub mod skill;
+mod skill_owner;
 mod slug;
 mod state;
 mod system_prompt;

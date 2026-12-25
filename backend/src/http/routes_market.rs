@@ -1,24 +1,23 @@
-//! Text search, apps, the market, your apps, AI, machines, domains and
+//! Text search, apps, the market, your apps, AI, domains and
 //! the configuration.
 
 use super::{
     delete_builder_build, delete_user_app, get_ai, get_apps, get_builder, get_builder_build,
     get_cloud_files, get_cloud_text, get_config, get_domains, get_git_repos, get_git_text,
     get_lab_order, get_market, get_options, get_site, get_user_app, get_user_app_data,
-    get_user_apps, get_vms, post_app_compose, post_app_remove, post_builder_start,
-    post_builder_tried, post_config_sync, post_config_update, post_domain_add, post_domain_remove,
-    post_domain_wallet, post_lab_order, post_lab_order_pay, post_market_close,
-    post_market_coin_key, post_market_coin_pay, post_market_confirm, post_market_fees_pay,
-    post_market_listing, post_market_llm_chat, post_market_llm_models, post_market_onramp,
-    post_market_onramp_status, post_market_order, post_market_payout, post_market_release,
-    post_market_rpc, post_market_taps, post_market_taps_confirm, post_market_taps_stop, post_site,
-    post_user_app, post_user_app_check, post_user_app_data, post_vm_image_remove, post_vm_listing,
-    post_vm_listing_close, post_vm_order, put_vm_image, Routes,
+    get_user_apps, post_app_compose, post_app_remove, post_builder_start, post_builder_tried,
+    post_config_sync, post_config_update, post_domain_add, post_domain_remove, post_domain_wallet,
+    post_lab_order, post_lab_order_pay, post_market_close, post_market_coin_key,
+    post_market_coin_pay, post_market_confirm, post_market_fees_pay, post_market_listing,
+    post_market_llm_chat, post_market_llm_models, post_market_onramp, post_market_onramp_status,
+    post_market_order, post_market_payout, post_market_release, post_market_rpc, post_market_taps,
+    post_market_taps_confirm, post_market_taps_stop, post_site, post_user_app, post_user_app_check,
+    post_user_app_data, Routes,
 };
 use actix_web::web;
 
 impl Routes {
-    /// Search, apps, the market, AI, machines, domains, configuration.
+    /// Search, apps, the market, AI, domains, configuration.
     pub(super) fn market(cfg: &mut web::ServiceConfig) {
         cfg.route("/api/cloud/text", web::get().to(get_cloud_text))
             .route("/api/repos/text", web::get().to(get_git_text))
@@ -85,18 +84,6 @@ impl Routes {
             .route(
                 "/api/builder/builds/{id}/tried",
                 web::post().to(post_builder_tried),
-            )
-            .route("/api/vms", web::get().to(get_vms))
-            .route("/api/vms/orders", web::post().to(post_vm_order))
-            .route("/api/vms/listings", web::post().to(post_vm_listing))
-            .route(
-                "/api/vms/listings/close",
-                web::post().to(post_vm_listing_close),
-            )
-            .route("/api/vms/images", web::put().to(put_vm_image))
-            .route(
-                "/api/vms/images/remove",
-                web::post().to(post_vm_image_remove),
             )
             .route("/api/lab/order", web::get().to(get_lab_order))
             .route("/api/lab/order", web::post().to(post_lab_order))

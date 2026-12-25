@@ -24,13 +24,15 @@ as `checks`, and `devenv shell vm-tests` runs them.
 
 One Cargo workspace ([why](decisions/0003-one-cargo-workspace.md));
 [`crates.json`](../crates.json) says which gates cover each crate, and
-devenv, the git hooks and CI take their crate lists from it.
+devenv and the git hooks take their crate lists from it. CI keeps its own
+list in `ci.yml`.
 
 | Crate | Is | Eaten by |
 |---|---|---|
 | `backend` | `lososd`, the control plane; `losos-ctl`, its command half | the appliance |
 | `backend/access` | the terminal envelope: OpenPGP, signed calls, tokens | `backend`, `edge/registrar`, `edge/vercel`, `admin-ui/tui`, LosOS Desktop (by git) |
 | `backend/access-core` | the rules under it, `no_std`: tokens, the sealed call, a gateway's checks | `backend/access`, which re-exports them |
+| `backend/db` | the tables of the box's services on Turso's engine, and the copy a backup takes | `backend`, the backup |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
 | `backend/chat-core` | the rules of Chat, moderation and app sign-in, `no_std` | `backend` |
 | `backend/mail-core` | the rules of Mail: JMAP, drafts, setup, key discovery, `no_std` | `backend` |

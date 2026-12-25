@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use super::{Machine, Place, Places, Seen};
 use crate::engine::Task;
 use crate::vms::{Shape, Source, VmProvision};
+use losos_states::State;
 
 fn order() -> VmProvision {
     VmProvision {
@@ -103,8 +104,8 @@ fn a_machine_reads_running_failed_or_stopped_from_its_tasks() {
         id: "t".into(),
         service: format!("id-{service}"),
         node: None,
-        state: state.into(),
-        desired: "running".into(),
+        state: State::read(state),
+        desired: State::Running,
         error: String::new(),
         exit_code: None,
         created: String::new(),
@@ -126,7 +127,8 @@ fn a_machine_reads_running_failed_or_stopped_from_its_tasks() {
     };
     let names = ["up", "new", "bad", "off", "gone"].map(str::to_string);
     let words = seen.statuses(names.to_vec());
-    let words: Vec<&str> = words.iter().map(|one| one.status.as_str()).collect();
+    let words = serde_json::to_value(words).expect("JSON");
+    let words: Vec<_> = (0..5).map(|at| &words[at]["status"]).collect();
     assert_eq!(
         words,
         ["Running", "Preparing", "Failed", "Stopped", "Preparing"]

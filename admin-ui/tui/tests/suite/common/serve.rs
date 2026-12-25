@@ -8,7 +8,10 @@ use std::sync::{Arc, Mutex};
 use losos_access::{open, seal, HostKey, Keyring, Replay};
 use serde_json::{json, Value};
 
+use super::graph::Graph;
 use super::{Handler, Login, Mock, EDGE_URL, TOKEN};
+
+mod routed;
 
 /// One answer: status, content type, body.
 type Answer = (u16, &'static str, String);
@@ -22,8 +25,9 @@ struct Door {
     calls: Arc<Mutex<Vec<(String, String, Value)>>>,
     login: Arc<Mutex<Login>>,
     keyless: Arc<AtomicBool>,
-    handler: Box<Handler>,
+    handler: Arc<Handler>,
     replay: Replay,
+    graph: Graph,
 }
 
 pub(super) fn serve(
@@ -58,8 +62,9 @@ pub(super) fn serve(
         calls: mock.calls.clone(),
         login: mock.login.clone(),
         keyless: mock.keyless.clone(),
-        handler,
+        handler: handler.into(),
         replay: Replay::default(),
+        graph: Graph::default(),
     };
     std::thread::spawn(move || {
         for request in server.incoming_requests() {
@@ -134,20 +139,9 @@ impl Door {
         if !login.access.iter().any(|a| a == token) {
             return Self::json(401, &json!({ "error": "sign in" }));
         }
-        if client.as_deref() == Some(losos_access::COMPANION_CLIENT_ID)
-            && (!method.eq_ignore_ascii_case("GET") || path.starts_with("/api/settings"))
-        {
-            return Self::json(
-                403,
-                &json!({ "error": "your AI tools only read", "agents": true }),
-            );
-        }
+        let held = client.as_deref() == Some(losos_access::COMPANION_CLIENT_ID);
         let parsed = serde_json::from_slice(body).unwrap_or(Value::Null);
-        self.calls
-            .lock()
-            .unwrap()
-            .push((method.to_string(), path.to_string(), parsed.clone()));
-        let (status, answer) = (self.handler)(method, path, &parsed);
+        let (status, answer) = self.routed(method, path, parsed, held);
         Self::json(status, &answer)
     }
 
@@ -175,11 +169,7 @@ impl Door {
             }
             Ok(opened) => {
                 let r = &opened.request;
-                self.calls
-                    .lock()
-                    .unwrap()
-                    .push((r.method.clone(), r.path.clone(), r.body.clone()));
-                let (status, answer) = (self.handler)(&r.method, &r.path, &r.body);
+                let (status, answer) = self.routed(&r.method, &r.path, r.body.clone(), false);
                 let sealed = seal(&host, &opened.signer, &r.nonce, status, answer).unwrap();
                 (200, "application/pgp-encrypted", sealed)
             }

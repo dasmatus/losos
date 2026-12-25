@@ -100,8 +100,8 @@
       "free-function": 5
     },
     "admin-ui/tui/src/commands.rs": {
-      "free-function": 58,
-      "short-name": 5
+      "free-function": 54,
+      "short-name": 4
     },
     "admin-ui/tui/src/computer.rs": {
       "constant": 6,
@@ -575,10 +575,9 @@
       "long-doc-comment": 1
     },
     "backend/src/access.rs": {
-      "constant": 7,
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "constant": 5,
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "backend/src/add_disk.rs": {
       "constant": 2,
@@ -632,10 +631,8 @@
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-calls.rs": {
-      "constant": 1,
-      "free-function": 3,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/bin/losos-ci.rs": {
       "long-doc-comment": 1
@@ -651,8 +648,6 @@
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-mcp.rs": {
-      "constant": 2,
-      "free-function": 16,
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-office.rs": {
@@ -678,14 +673,10 @@
       "long-doc-comment": 1
     },
     "backend/src/calls/admit.rs": {
-      "constant": 9,
-      "free-function": 1,
-      "long-doc-comment": 2,
-      "short-name": 2
+      "long-doc-comment": 1
     },
     "backend/src/calls/guests.rs": {
-      "constant": 3,
-      "free-function": 1,
+      "constant": 2,
       "long-doc-comment": 1
     },
     "backend/src/calls/mod.rs": {
@@ -696,10 +687,7 @@
       "long-doc-comment": 1
     },
     "backend/src/calls/relay.rs": {
-      "constant": 3,
-      "free-function": 5,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "backend/src/calls/rooms.rs": {
       "long-doc-comment": 1
@@ -711,25 +699,16 @@
       "short-name": 1
     },
     "backend/src/calls/sfu.rs": {
-      "constant": 1,
-      "free-function": 1,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "long-doc-comment": 1
     },
     "backend/src/calls/stream.rs": {
-      "constant": 4,
-      "free-function": 8,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/calls/tap.rs": {
-      "constant": 2,
-      "free-function": 2,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "long-doc-comment": 1
     },
     "backend/src/calls/wire.rs": {
-      "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/chat.rs": {
@@ -742,65 +721,41 @@
     },
     "backend/src/ci/db.rs": {
       "constant": 3,
-      "free-function": 5,
+      "free-function": 4,
       "long-doc-comment": 1,
       "short-name": 2
     },
     "backend/src/ci/dispatch.rs": {
-      "constant": 8,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 6
-    },
-    "backend/src/ci/expr.rs": {
-      "free-function": 19,
-      "long-doc-comment": 1,
-      "short-name": 11
-    },
-    "backend/src/ci/glob.rs": {
-      "free-function": 5,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/ci/mod.rs": {
-      "free-function": 1,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "backend/src/ci/net.rs": {
       "constant": 1,
       "free-function": 2
     },
-    "backend/src/ci/runner/commands.rs": {
-      "free-function": 3,
-      "short-name": 1
-    },
     "backend/src/ci/runner/job.rs": {
       "constant": 1,
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/ci/runner/mod.rs": {
-      "constant": 1,
-      "free-function": 9,
+      "free-function": 8,
       "short-name": 1
     },
     "backend/src/ci/runner/pm.rs": {
-      "constant": 2,
-      "free-function": 13,
+      "free-function": 2,
       "long-doc-comment": 1,
-      "short-name": 8
+      "short-name": 4
     },
     "backend/src/ci/runner/sandbox.rs": {
-      "free-function": 2,
-      "short-name": 4
+      "free-function": 1,
+      "short-name": 3
     },
     "backend/src/ci/workflow.rs": {
-      "constant": 3,
-      "free-function": 17,
-      "long-doc-comment": 1,
-      "short-name": 4
+      "free-function": 4
     },
     "backend/src/cloud/api.rs": {
       "constant": 1,
@@ -1333,8 +1288,8 @@
     },
     "backend/src/http.rs": {
       "constant": 27,
-      "free-function": 296,
-      "long-doc-comment": 17,
+      "free-function": 286,
+      "long-doc-comment": 16,
       "short-name": 18
     },
     "backend/src/ical.rs": {
@@ -1383,13 +1338,9 @@
       "long-doc-comment": 1
     },
     "backend/src/login.rs": {
-      "constant": 2,
+      "constant": 1,
       "free-function": 3,
       "long-doc-comment": 1
-    },
-    "backend/src/logs/lososd.rs": {
-      "constant": 1,
-      "free-function": 1
     },
     "backend/src/logs/mod.rs": {
       "long-doc-comment": 1
@@ -1602,9 +1553,9 @@
     },
     "backend/src/store.rs": {
       "constant": 5,
-      "free-function": 46,
+      "free-function": 45,
       "long-doc-comment": 1,
-      "short-name": 12
+      "short-name": 11
     },
     "backend/src/store/launch.rs": {
       "constant": 4
@@ -1684,11 +1635,6 @@
     },
     "backend/src/version.rs": {
       "long-doc-comment": 1
-    },
-    "backend/src/vm_upload.rs": {
-      "constant": 2,
-      "free-function": 2,
-      "long-doc-comment": 2
     },
     "backend/src/vouched.rs": {
       "constant": 6,
