@@ -4,9 +4,10 @@
 //! changeable without the two boxes' keys.
 
 use futures_util::{SinkExt, StreamExt};
-use losos_hivemind::codec::{Reader, Writer};
-use losos_hivemind::hybrid::{HybridSignature, KemCiphertext, KemSecret, SignPublic, Signer};
+use losos_hivemind::hybrid::{KemSecret, SignPublic, Signer};
 use losos_hivemind::Error;
+use losos_hivemind_server_core::signature::SignatureBytes;
+use losos_hivemind_server_core::welcome::Welcome;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
@@ -59,19 +60,19 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
         };
         Self::put(&mut ws, hello.encode()).await?;
         let welcome = Self::take(&mut ws).await?;
-        let mut r = Reader(&welcome);
-        let answer_nonce = r.take(32)?.try_into().map_err(|_| Error::Malformed)?;
-        let ecdh = r.bytes()?.to_vec();
-        let mlkem = r.bytes()?.to_vec();
-        let sig = Self::read_sig(&mut r)?;
+        let Welcome {
+            nonce: answer_nonce,
+            ciphertext,
+            signature,
+        } = Welcome::decode(&welcome)?;
         let t = Transcript {
             hello,
             answer_nonce,
-            ciphertext: KemCiphertext { ecdh, mlkem },
+            ciphertext,
         };
-        t.check_welcome(pinned, &sig)?;
+        t.check_welcome(pinned, &signature)?;
         let secret = kem.decapsulate(&t.ciphertext)?;
-        Self::put(&mut ws, Self::sig_bytes(&t.auth(me.signer)?)).await?;
+        Self::put(&mut ws, SignatureBytes::encode(&t.auth(me.signer)?)).await?;
         Ok(Self {
             ws,
             channel: Channel::new(&secret, &t.digest(), true)?,
@@ -101,14 +102,14 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
             answer_nonce: nonce,
             ciphertext,
         };
-        let mut w = Writer::default();
-        w.0.extend_from_slice(&nonce);
-        w.bytes(&t.ciphertext.ecdh);
-        w.bytes(&t.ciphertext.mlkem);
-        w.0.extend_from_slice(&Self::sig_bytes(&t.welcome(me.signer)?));
-        Self::put(&mut ws, w.0).await?;
+        let welcome = Welcome {
+            nonce,
+            ciphertext: t.ciphertext.clone(),
+            signature: t.welcome(me.signer)?,
+        };
+        Self::put(&mut ws, welcome.encode()).await?;
         let auth = Self::take(&mut ws).await?;
-        t.check_auth(&peer_key, &Self::read_sig(&mut Reader(&auth))?)?;
+        t.check_auth(&peer_key, &SignatureBytes::decode(&auth)?)?;
         Ok(Self {
             ws,
             channel: Channel::new(&secret, &t.digest(), false)?,
@@ -156,19 +157,5 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
                 _ => return Err(Error::Malformed),
             }
         }
-    }
-
-    fn sig_bytes(sig: &HybridSignature) -> Vec<u8> {
-        let mut w = Writer::default();
-        w.bytes(&sig.ecdsa);
-        w.bytes(&sig.mldsa);
-        w.0
-    }
-
-    fn read_sig(r: &mut Reader<'_>) -> Result<HybridSignature, Error> {
-        let ecdsa = r.bytes()?.to_vec();
-        let mldsa = r.bytes()?.to_vec();
-        r.end()?;
-        Ok(HybridSignature { ecdsa, mldsa })
     }
 }

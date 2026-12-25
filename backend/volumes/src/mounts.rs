@@ -13,7 +13,7 @@ use tokio::task::JoinHandle;
 use crate::device::{Account, Device};
 use crate::placing::Places;
 use crate::record::Record;
-use crate::relay::Relay;
+use crate::relay::{Hivemind, Relay};
 use crate::rooms::Rooms;
 use crate::share::Shares;
 use crate::writer::Writer;
@@ -76,7 +76,7 @@ impl Mounts {
                 return Ok(known.clone());
             }
         }
-        let fresh = Arc::new(Places::look(&self.hive).await?);
+        let fresh = Arc::new(Places::look(Hivemind(self.hive.clone())).await?);
         *places = Some((Instant::now(), fresh.clone()));
         Ok(fresh)
     }

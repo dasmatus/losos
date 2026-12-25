@@ -310,18 +310,11 @@
       "long-doc-comment": 3,
       "short-name": 4
     },
-    "backend/hivemind-server/src/control.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/hivemind-server/src/handshake.rs": {
-      "long-doc-comment": 1
-    },
     "backend/hivemind-server/src/index.rs": {
       "short-name": 1
     },
     "backend/hivemind-server/src/link.rs": {
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "backend/hivemind/src/codec.rs": {
       "short-name": 2

@@ -379,9 +379,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   in rootless containers, and the mesh is Docker Swarm on the rootless
   daemons of `docker.nix` (`losos.cluster.enable`). nginx holds 80 and 443: `/cloud/`,
   `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
-- `volumes.nix` + `backend/volumes` (`losos-volumes`): the Docker volume
+- `volumes.nix` + `backend/volumes` (`losos-volumes`, its rules in
+  `backend/volumes-core`): the Docker volume
   driver `losos` while the box is in the mesh: a volume in 1 to 5 copies on
-  mutually paired boxes, written by one box at a time. `losos-hivemind` holds
+  mutually paired boxes, written by one box at a time. `losos-hivemind`
+  (`backend/hivemind-server`, its rules in `backend/hivemind-server-core`) holds
   the copies (SQLite files) and answers for them on `/volume` of its LAN port;
   `losos-volumes` (root) is Docker's plugin and serves a mounted volume to the
   kernel over NBD. A flush returns only once a majority of the copies took it;
