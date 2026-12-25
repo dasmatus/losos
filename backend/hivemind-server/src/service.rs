@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use losos_hivemind::hybrid::{SignPublic, Signer};
+use losos_hivemind_server_core::writer::WriterId;
 use losos_volumes::shelf::Shelf;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpListener;
@@ -57,12 +58,7 @@ impl Service {
     /// that share a host name still write under different ids.
     #[must_use]
     pub fn writer_id(public: &SignPublic) -> u64 {
-        let mut key = public.ecdsa.clone();
-        key.extend_from_slice(&public.mldsa);
-        let hash = blake3::derive_key("losos hivemind 2026-12 writer id", &key);
-        let mut first = [0u8; 8];
-        first.copy_from_slice(&hash[..8]);
-        u64::from_le_bytes(first)
+        WriterId::of(public)
     }
 
     /// Answer other boxes on `listener` until the process ends.

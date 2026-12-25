@@ -3,8 +3,8 @@
 
 use alloc::vec::Vec;
 
-use super::kem::{KemCiphertext, KemPublic, KemSecret};
 use super::Label;
+use super::{KemCiphertext, KemPublic, KemSecret};
 use crate::aes::Aes256Gcm;
 use crate::codec::{Reader, Writer};
 use crate::error::Error;

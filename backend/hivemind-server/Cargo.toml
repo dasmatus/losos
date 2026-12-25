@@ -18,8 +18,12 @@ path = "src/lib.rs"
 name = "losos-hivemind"
 path = "src/main.rs"
 
+[package.metadata.losos]
+std = "serves sockets and WebSockets on tokio and keeps objects in files and an index in Turso; the rules are losos-hivemind-server-core"
+
 [dependencies]
 losos-hivemind = { path = "../hivemind" }
+losos-hivemind-server-core = { path = "../hivemind-server-core", features = ["aws"] }
 losos-volumes = { path = "../volumes" }
 anyhow = { workspace = true, features = ["std"] }
 blake3 = "1"
@@ -39,9 +43,6 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 [dev-dependencies]
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util"] }
-
-[package.metadata.losos]
-std = "a network service on tokio over Turso's database files"
 
 [lints]
 workspace = true

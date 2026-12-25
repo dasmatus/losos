@@ -6,17 +6,12 @@
 use std::path::PathBuf;
 
 use losos_hivemind::{Error, Store};
+use losos_hivemind_server_core::admission::{HeadTaken, Standing};
+use losos_hivemind_server_core::batches::Batches;
 
 use crate::files::FileStore;
 use crate::frames::Frame;
 use crate::index::{Index, Role};
-
-/// The largest batch of objects one answer carries, in bytes.
-#[derive(Debug, Clone, Copy)]
-#[repr(usize)]
-enum Batch {
-    Bytes = 8 * 1024 * 1024,
-}
 
 /// This box's objects and index, as the link loop sees them.
 pub struct Boxes<'a> {
@@ -41,13 +36,10 @@ impl Boxes<'_> {
             Frame::Want { person, ids } => Ok(self.answer(&person, &ids)),
             Frame::Ask { person } => {
                 let found = self.index.person(&person).await;
-                let head = match found.map_err(|_| Error::Storage)? {
-                    Some((Role::Shared, head)) => head,
-                    _ => Vec::new(),
-                };
+                let head = Standing::told_head(found.map_err(|_| Error::Storage)?);
                 Ok(vec![Frame::Head { person, head }])
             }
-            Frame::Objects { person, .. } if !self.takes_objects(peer, &person).await? => {
+            Frame::Objects { person, .. } if !self.standing(&person).await?.takes_objects(peer) => {
                 Ok(Vec::new())
             }
             Frame::Objects { person, objects } => {
@@ -68,9 +60,7 @@ impl Boxes<'_> {
                 Ok(Vec::new())
             }
             Frame::Drop { person } => {
-                if self.role(&person).await? == Some(Role::Candidate)
-                    && self.sent_by_home(peer, &person).await?
-                {
+                if self.standing(&person).await?.takes_drop(peer) {
                     FileStore::new(&self.root, &person)
                         .drop_all()
                         .map_err(|_| Error::Storage)?;
@@ -84,19 +74,17 @@ impl Boxes<'_> {
         }
     }
 
-    /// Take `head` for `person` only as a candidate, and only from the box
-    /// already recorded as their home, or from the first box to name it.
+    /// Take `head` for `person` where [`Standing::takes_head`] lets `peer`.
     async fn take_head(&self, peer: &str, person: &str, head: &[u8]) -> Result<(), Error> {
-        let fresh = match self.role(person).await? {
-            None if self.standby => true,
-            Some(Role::Candidate) if self.sent_by_home(peer, person).await? => false,
-            _ => return Ok(()),
-        };
+        let taken = self.standing(person).await?.takes_head(peer, self.standby);
+        if taken == HeadTaken::No {
+            return Ok(());
+        }
         self.index
             .set_person(person, Role::Candidate, head)
             .await
             .map_err(|_| Error::Storage)?;
-        if fresh {
+        if taken == HeadTaken::First {
             self.index
                 .set_home(person, peer)
                 .await
@@ -105,65 +93,31 @@ impl Boxes<'_> {
         Ok(())
     }
 
-    /// Objects of a shared folder come from any paired box; a person's
-    /// only from the box recorded as their home.
-    async fn takes_objects(&self, peer: &str, person: &str) -> Result<bool, Error> {
-        if self.role(person).await? == Some(Role::Shared) {
-            return Ok(true);
-        }
-        self.sent_by_home(peer, person).await
-    }
-
-    /// Whether `peer` is the box recorded as `person`'s home here.
-    async fn sent_by_home(&self, peer: &str, person: &str) -> Result<bool, Error> {
-        let home = self
-            .index
-            .home_of(person)
-            .await
-            .map_err(|_| Error::Storage)?;
-        Ok(home.as_deref() == Some(peer))
-    }
-
-    async fn role(&self, person: &str) -> Result<Option<Role>, Error> {
-        Ok(self
-            .index
-            .person(person)
-            .await
-            .map_err(|_| Error::Storage)?
-            .map(|(r, _)| r))
+    /// How this box has `person`. Only a hive here may have a home box, so
+    /// the index is not asked for one otherwise.
+    async fn standing(&self, person: &str) -> Result<Standing, Error> {
+        let found = self.index.person(person).await;
+        let role = found.map_err(|_| Error::Storage)?.map(|(role, _)| role);
+        let home = match role {
+            None | Some(Role::Shared) => None,
+            Some(_) => {
+                let home = self.index.home_of(person).await;
+                home.map_err(|_| Error::Storage)?
+            }
+        };
+        Ok(Standing { role, home })
     }
 
     /// The objects asked for that this box holds, in batches, then an
     /// empty batch to end the answer.
     fn answer(&self, person: &str, ids: &[losos_hivemind::ObjectId]) -> Vec<Frame> {
         let store = FileStore::new(&self.root, person);
-        let mut frames = Vec::new();
-        let (mut batch, mut size) = (Vec::new(), 0usize);
+        let mut batches = Batches::of(person);
         for id in ids {
-            let Some(sealed) = store.get(id) else {
-                continue;
-            };
-            size += sealed.len();
-            batch.push((*id, sealed));
-            if size >= Batch::Bytes as usize {
-                frames.push(Frame::Objects {
-                    person: person.into(),
-                    objects: std::mem::take(&mut batch),
-                });
-                size = 0;
+            if let Some(sealed) = store.get(id) {
+                batches.add(*id, sealed);
             }
         }
-        if !batch.is_empty() {
-            frames.push(Frame::Objects {
-                person: person.into(),
-                objects: batch,
-            });
-        }
-        // The empty frame ends the answer: ids missing here are not in it.
-        frames.push(Frame::Objects {
-            person: person.into(),
-            objects: Vec::new(),
-        });
-        frames
+        batches.finish()
     }
 }

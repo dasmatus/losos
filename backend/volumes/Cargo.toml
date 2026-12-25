@@ -19,12 +19,15 @@ path = "src/lib.rs"
 name = "losos-volumes"
 path = "src/main.rs"
 
+[package.metadata.losos]
+std = "Docker's plugin on a Unix socket, NBD to the kernel, mount commands and the copies' SQLite files"
+
 [dependencies]
+losos-volumes-core = { path = "../volumes-core" }
 # One SQLite file per copy: a commit is one transaction, so a copy is
 # never half written after a power cut.
 rusqlite = { version = "0.44", features = ["bundled"] }
 rustix = { version = "1", features = ["fs", "process"] }
-serde = { workspace = true, features = ["std"] }
 serde_json = { workspace = true, features = ["std"] }
 anyhow = { workspace = true, features = ["std"] }
 aws-lc-rs = "1.19"
@@ -37,9 +40,6 @@ losos-trace = { git = "https://github.com/losos-project/common", rev = "d5448c25
 [dev-dependencies]
 tempfile = "3"
 tokio = { version = "1", features = ["test-util"] }
-
-[package.metadata.losos]
-std = "serves volumes over NBD and Docker's plugin socket, from SQLite files"
 
 [lints]
 workspace = true
