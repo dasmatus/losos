@@ -74,15 +74,15 @@ losos-office-core = { path = "office-core" }
 losos-workbook-core = { path = "workbook-core" }
 losos-search-core = { path = "search-core" }
 # losos-project/common's generic parts, shared with LosOS Desktop:
-losos-trace = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-grow = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-credentials = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-unit-watch = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-install-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-backup = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-logs = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-mdx = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-grow = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-credentials = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-unit-watch = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-install-core = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-backup = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-logs = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-mdx = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
 # Problem reports (src/install_report.rs): the installer writes and sends
 # them with the same crate the box's problems plugin uses, so the two read
 # alike and the same failure is one GitHub issue.
@@ -186,7 +186,7 @@ if-addrs = "0.16"
 # provider above. rustls is declared with the mesh link.
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 # The plugin runtime (src/plugin/): host and WIT contract are common's.
-losos-plugin-host = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
+losos-plugin-host = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
 
 # LosOS Repos (src/forge/, the losos-repos binary): git's smart HTTP requests
 # may come gzipped (futures-util and base64 above serve it too). Already in

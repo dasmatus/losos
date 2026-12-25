@@ -43,7 +43,7 @@ const NETWORK_SCHEMA: &str = "org.gnome.keyring.NetworkPassword";
 const DEFAULT_REALM: &str = "LosOS Cloud";
 /// What the bookmark is called in the file manager.
 const BOOKMARK_NAME: &str = "LosOS Cloud";
-/// The longest computer name the box takes (backend/src/devices.rs).
+/// The longest computer name the box takes (backend/people-core/src/computer_name.rs).
 const MAX_DEVICE_CHARS: usize = 48;
 
 /// Which of the two.

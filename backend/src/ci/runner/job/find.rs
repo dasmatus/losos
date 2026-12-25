@@ -2,6 +2,7 @@
 //! once per job, and reading its `action.yml`.
 
 use super::Engine;
+use crate::ci::runner::beneath::Kind;
 use crate::ci::workflow::yaml_to_json;
 use losos_ci_core::runner::reference::Reference;
 use serde_json::Value;
@@ -29,14 +30,14 @@ impl Engine<'_, '_> {
                 path,
             } => (repo, git_ref, path),
         };
-        let host = self.job.dirs.actions.join(&repo).join(&git_ref);
+        let host = self.job.dirs.actions.join(format!("{repo}/{git_ref}"));
         if !host.exists() {
             self.log(&format!("Downloading {repo}@{git_ref} from GitHub"));
             let jail = self.job.dirs.beneath();
             let made = jail.create_dir_all(&host).map_err(Into::into);
             let fetched = made.and_then(|()| (self.job.fetch)(&repo, &git_ref));
             if let Err(err) = fetched.and_then(|tarball| jail.unpack(&tarball, &host, true)) {
-                let _ = std::fs::remove_dir_all(&host);
+                let _ = jail.remove_dir_all(&host);
                 self.log(&format!(
                     "##[error]Could not download {repo}@{git_ref}: {err:#}"
                 ));
@@ -53,18 +54,16 @@ impl Engine<'_, '_> {
 
     /// The action's `action.yml` (or `.yaml`), read as JSON.
     pub(super) fn manifest(&mut self, host_dir: &Path, uses: &str) -> Option<Value> {
+        let jail = self.job.dirs.beneath();
         let Some(manifest) = ["action.yml", "action.yaml"]
             .iter()
             .map(|file| host_dir.join(file))
-            .find(|path| path.is_file())
+            .find(|path| jail.kind(path) == Some(Kind::File))
         else {
             self.log(&format!("##[error]{uses} has no action.yml."));
             return None;
         };
-        let read = self
-            .job
-            .dirs
-            .beneath()
+        let read = jail
             .read_to_string(&manifest)
             .map_err(|err| err.to_string())
             .and_then(|yaml| {

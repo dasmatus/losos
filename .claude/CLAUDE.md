@@ -238,8 +238,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   tracing without time, ratatui) with the web UI's panes, catalogue and
   palette, read from `admin-ui/app` by its `build.rs`. It pins a box's
   self-signed certificate by SHA-256 at login. `.#losos-static` (musl) is
-  on every tag's GitHub release (`cli-release.yml`), signed once
-  `admin-ui/tui/release-key.pem` holds a key
+  on every tag's GitHub release (`cli-release.yml`), signed with the
+  key whose public half is `admin-ui/tui/release-key.pem`
   (`docs/provisioning/release-key/`); `admin-ui/tui/install.ts` installs it. Each call is one OpenPGP
   message signed by a key seeded at install (`losos.access.gpgKeys`,
   installer-fixed, never added at runtime) and encrypted to the host's own
@@ -864,7 +864,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     included: a module declares it under `losos.credentials.entries` with
     the units that read it, not as a new plaintext file under `/var/secrets`. Seal with
     `--tpm2-pcrs=` (no PCRs), and list an old plaintext path under `legacy`
-    so the boot unit adopts and deletes it.
+    so the boot unit adopts and deletes it. A script that seals a file moves
+    it into place with `modules/credentials-keep.nix`, never a bare `mv`: a
+    power cut could leave an empty file. `nix/tests/power-cut-secrets.nix`
+    cuts the power to prove it.
 17. The compute window's time zone travels with its bounds and the edge
     evaluates `now` per node in `modules/edge-mesh.nix`. Hoisting it enforced a
     Berlin window in UTC and slid an hour at each DST change.
@@ -915,7 +918,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     (`cargo losos-rules --update`). Never add to it. A crate is also
     `#![no_std]` with `alloc`, or its `[package.metadata.losos]` says why not
     (`std`, `std-dependency`; `docs/decisions/0004-no-std-by-default.md`);
-    `--bare` (`check-no-std`) builds the `no_std` ones for `wasm32v1-none`.
+    `--bare` (`check-no-std`) builds the `no_std` ones that name no
+    `std-dependency` for `wasm32v1-none`.
 28. Two of them hold for TypeScript too: doc comments of five lines at
     most, and enums instead of SCREAMING_CASE top-level constants.
     `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails

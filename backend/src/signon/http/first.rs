@@ -91,19 +91,38 @@ impl Api {
         Envelope::Ok.answer(HttpResponse::Ok(), Some(data))
     }
 
-    /// The signed-in person's second steps (none until they can add one).
+    /// The signed-in person's second steps, also while the session waits at
+    /// one: the sign-in without JavaScript picks its next form by them.
     pub(super) async fn user_info(req: HttpRequest, service: web::Data<Service>) -> HttpResponse {
         let asked = Asked::of(&req);
-        let verdict = web::block(move || service.check(asked.token.as_ref(), "/", Asked::now()))
-            .await
-            .ok();
-        let Some(person) = verdict.and_then(|v| v.person) else {
+        let found = web::block(move || {
+            let person = service
+                .check(asked.token.as_ref(), "/", Asked::now())
+                .person?;
+            let holds = service.store.rows(|rows| rows.summary(&person.name));
+            Some((person, holds))
+        })
+        .await
+        .ok()
+        .flatten();
+        let Some((person, holds)) = found else {
             return Envelope::Ko.answer(HttpResponse::Forbidden(), None);
+        };
+        let holds = match holds {
+            Ok(holds) => holds,
+            Err(e) => {
+                tracing::error!(error = %e, "reading second factors");
+                return Envelope::Ko.answer(HttpResponse::InternalServerError(), None);
+            }
         };
         let data = json!({
             "display_name": person.display_name, "method": "totp",
-            "has_webauthn": false, "has_totp": false, "has_duo": false,
+            "has_webauthn": !holds.passkeys.is_empty(), "has_totp": holds.app,
+            "has_duo": false,
         });
         Envelope::Ok.answer(HttpResponse::Ok(), Some(data))
     }
 }
+
+#[cfg(test)]
+mod tests;

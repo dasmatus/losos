@@ -1,5 +1,9 @@
 //! Build outputs: what an artifact may be called and how large it may be.
 
+mod room;
+
+pub use room::Room;
+
 use alloc::format;
 use alloc::string::String;
 
