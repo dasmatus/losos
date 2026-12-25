@@ -408,7 +408,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   at `/repos/`: nginx serves them, strips `/git` from `/repos/api/` and the
   smart-HTTP paths to the socket. A write with sign-in headers and no
   token is refused when `Sec-Fetch-Site`/`Origin` say another site sent
-  it (`server::cross_site`). `nix/tests/repos.nix` boots it with a laptop.
+  it (`server::cross_site`). Its API is GraphQL at `/repos/api/graphql`, with
+  a schema of its own in `backend/src/forge/graph/schema/`: a new route needs
+  a field there or a reason in `forge/graph/kept.json`
+  (`forge/graph/kept_tests.rs`). `nix/tests/repos.nix` boots it with a laptop.
 - LosOS Wiki (`backend/src/forge/wiki.rs`, `admin-ui/app/src/{wikis,wiki}/`):
   a repository's wiki is `<name>.wiki.git` beside it (`names::repo` refuses
   `.wiki` names, adoption skips them). The repository's people read and write it;
@@ -832,10 +835,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (`merge-conflicts-keep.ts`) and pushes with `LOCKFILE_UPDATE_TOKEN`.
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
-  a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes the
-  new Rust vendor `hash` (`nix/rust-workspace.nix`) or node_modules `hash` back to the branch, and on a push to main
+  a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes a
+  Git crate's new hash (`nix/cargo-git-hashes.json`) or the node_modules `hash` back to the branch, and on a push to main
   that still carries a stale one opens a `bot/dependency-hashes-*` pull
-  request; run the script yourself after touching a lock file.
+  request; run it yourself after moving a Git crate or touching `bun.lock`.
   `discovery` boots the netboot box `nix/tests/discovery/box.nix` on Linux,
   macOS and Windows runners, and `nix/tests/discovery/check.py` has each
   find it and read and write files over SMB and WebDAV.

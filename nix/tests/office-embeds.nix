@@ -69,7 +69,7 @@ pkgs.testers.nixosTest {
       ;
   };
 
-  testScript = ''
+  testScript = import ./repos/graph.nix + ''
     import json
     import urllib.parse
 
@@ -92,19 +92,12 @@ pkgs.testers.nixosTest {
     laptop.succeed(f"cat > {CA} <<'EOF'\n{cert}EOF")
     git_admin = box.succeed("cat /var/lib/losos-repos/admin-token").strip()
 
-    def ok(method, path, body=None, token=None):
-        args = f"-s -o /tmp/forge -w '%{{http_code}}' -X {method} -H 'Authorization: token {token or git_admin}'"
-        if body is not None:
-            box.succeed(f"cat > /tmp/forge-body <<'EOF'\n{json.dumps(body)}\nEOF")
-            args += " -H 'Content-Type: application/json' --data-binary @/tmp/forge-body"
-        code = int(box.succeed(f"curl {args} http://127.0.0.1:3000/api/v1{path}"))
-        out = box.succeed("cat /tmp/forge")
-        assert code in (200, 201, 204), (method, path, code, out)
-        return json.loads(out) if out.strip() else None
+    def ok(field, given=None, token=None):
+        return repos_ok(box, field, given, token=token or git_admin)
 
     def token_for(login):
-        return ok("POST", f"/admin/users/{login}/tokens",
-                  {"name": "laptop", "scopes": ["write:issue", "read:user"], "replace": True})["token"]
+        return ok("adminTokenCreate",
+                  {"login": login, "input": {"name": "laptop", "scopes": ["write:issue", "read:user"], "replace": True}})["token"]
 
     def dav(name, upload=None):
         put = f"-T {upload} " if upload else ""
@@ -125,26 +118,23 @@ pkgs.testers.nixosTest {
         box.wait_for_open_port(9091)
 
     with subtest("the owner's project LOS and Eva's private SEC"):
-        ok("PUT", "/admin/users/notshared", {"full_name": "Matus", "email": "matus@mattbox.local"})
-        ok("PUT", "/admin/users/eva", {"full_name": "Eva", "email": "eva@mattbox.local"})
+        ok("adminAccountEnsure", {"login": "notshared", "input": {"full_name": "Matus", "email": "matus@mattbox.local"}})
+        ok("adminAccountEnsure", {"login": "eva", "input": {"full_name": "Eva", "email": "eva@mattbox.local"}})
         owner = token_for("notshared")
         eva = token_for("eva")
-        ok("POST", "/tracker/projects", {"name": "Garden", "key": "LOS", "visibility": "private"}, token=owner)
-        ok("POST", "/tracker/projects/LOS/labels", {"name": "bug", "color": "#d33a2c"}, token=owner)
+        ok("projectCreate", {"input": {"name": "Garden", "key": "LOS", "visibility": "private"}}, token=owner)
+        ok("labelCreate", {"key": "LOS", "input": {"name": "bug", "color": "#d33a2c"}}, token=owner)
         for fields in [
             {"title": "Fix the rain barrel tap", "category": "started", "labels": ["bug"], "assignee": "notshared"},
             {"title": "Plant tomatoes", "category": "unstarted"},
             {"title": "Buy seeds", "category": "done", "labels": ["bug"]},
         ]:
-            ok("POST", "/tracker/issues", {"project": "LOS", **fields}, token=owner)
-        ok("POST", "/tracker/projects", {"name": "Surprise", "key": "SEC", "visibility": "private"}, token=eva)
-        ok("POST", "/tracker/issues", {"project": "SEC", "title": "Surprise party for Matus"}, token=eva)
+            ok("issueCreate", {"input": {"project": "LOS", **fields}}, token=owner)
+        ok("projectCreate", {"input": {"name": "Surprise", "key": "SEC", "visibility": "private"}}, token=eva)
+        ok("issueCreate", {"input": {"project": "SEC", "title": "Surprise party for Matus"}}, token=eva)
         # The owner may not read it: the tracker says only that there is none.
-        code = box.succeed(
-            f"curl -s -o /dev/null -w '%{{http_code}}' -H 'Authorization: token {owner}'"
-            " http://127.0.0.1:3000/api/v1/tracker/issues/SEC-1"
-        )
-        assert code == "404", code
+        code, _ = repos_ask(box, "trackerIssue", {"key": "SEC-1"}, token=owner)
+        assert code == 404, code
 
     with subtest("a document and a presentation arrive over WebDAV"):
         laptop.wait_until_succeeds(
@@ -166,7 +156,7 @@ pkgs.testers.nixosTest {
         assert '<Board project="LOS" label="bug" layout="board" />' in doc, doc
         assert "Surprise" not in doc, doc
         assert dav("Status.slides") == box.succeed("cat ${status}")
-        moved = ok("GET", "/tracker/issues/LOS-2", token=owner)
+        moved = ok("trackerIssue", {"key": "LOS-2"}, token=owner)
         assert moved["state"]["category"] == "started", moved
 
     if BEFORE:

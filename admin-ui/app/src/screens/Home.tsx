@@ -1,5 +1,6 @@
 import * as React from "react";
 import { AppGrid } from "@/components/AppGrid";
+import { repos } from "@/graph/repos";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { StatusDot } from "@/components/ui/badge";
@@ -22,7 +23,6 @@ import {
 import {
   deriveApps,
   formatBytes,
-  CODE_BASE,
   probeApps,
   recallAvailability,
   rememberAvailability,
@@ -478,11 +478,10 @@ function useAssignedIssues(ask: boolean): number | null {
   React.useEffect(() => {
     if (!ask) return;
     const controller = new AbortController();
-    void fetch(`${CODE_BASE}/api/v1/tracker`, { credentials: "same-origin", headers: { Accept: "application/json" }, signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const body = (await res.json()) as { assigned?: unknown };
-        if (typeof body.assigned === "number") setCount(body.assigned);
+    void repos
+      .run<{ trackerHome: { assigned?: unknown } }>("{ trackerHome { assigned } }", {}, { signal: controller.signal, sessionOnly: true })
+      .then(({ trackerHome: { assigned } }) => {
+        if (typeof assigned === "number") setCount(assigned);
       })
       .catch(() => {});
     return () => controller.abort();
