@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 losos-plugin.workspace = true
 losos-report.workspace = true
+losos-states = { path = "../../states" }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = { version = "0.11", default-features = false }

@@ -1,6 +1,6 @@
-//! Every state LosOS writes down, as one enum of one byte. The words are
-//! the ones in the JSON and the databases. Which of them make sense is up
-//! to each app, which asks with [`State::among`] where a word comes in.
+//! The states LosOS and Docker write down, as one enum of one byte. The
+//! words are the ones in the JSON and the databases. Which of them make
+//! sense is up to each app: [`State::among`] checks a word that comes in.
 #![no_std]
 
 #[cfg(test)]

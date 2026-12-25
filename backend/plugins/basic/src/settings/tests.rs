@@ -77,7 +77,7 @@ fn a_rebuild_is_ours_by_its_job() {
     );
     assert!(Mine::parse("a;b.1").is_none());
     let s = |state: &str, job: &str| Status {
-        state: state.into(),
+        state: losos_states::State::read(state),
         message: "m".into(),
         job: Some(job.into()),
     };

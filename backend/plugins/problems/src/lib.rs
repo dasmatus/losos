@@ -43,6 +43,7 @@ use losos_plugin::{exec, fs, Cache, Clock, Config, Dispatch, Fs, Jobs, Lock, Log
 use losos_plugin::{Plugin, Request, Response};
 use losos_report::problem::{self, Evidence, Kind};
 use losos_report::{Progress, Refusal, Report, System, SystemFiles, Target};
+use losos_states::State as Step;
 use model::{Sent, State};
 use preview::Preview;
 use private_names::{PrivateNames, Unknown};
@@ -322,13 +323,13 @@ fn set_progress(id: &str, value: &Value) {
 }
 
 fn progress_of(id: &str) -> Value {
-    Cache::get_json(&progress_key(id)).unwrap_or_else(|| json!({ "state": "idle" }))
+    Cache::get_json(&progress_key(id)).unwrap_or_else(|| json!({ "state": Step::Idle }))
 }
 
 fn sending(id: &str) -> bool {
     matches!(
-        progress_of(id)["state"].as_str(),
-        Some("starting" | "sign-in")
+        progress_of(id)["state"].as_str().map(Step::read),
+        Some(Step::Starting | Step::SignIn)
     )
 }
 
@@ -346,7 +347,7 @@ fn send_job(input: &[u8]) {
     let Some(target) = target() else {
         set_progress(
             id,
-            &json!({ "state": "failed", "message": "This box does not report problems." }),
+            &json!({ "state": Step::Failed, "message": "This box does not report problems." }),
         );
         return;
     };
@@ -359,13 +360,13 @@ fn send_job(input: &[u8]) {
     let result = target.send(&report, body, &mut transport, &mut |p| match p {
         Progress::SignIn { uri, code, expires } => set_progress(
             id,
-            &json!({ "state": "sign-in", "uri": uri, "code": code,
+            &json!({ "state": Step::SignIn, "uri": uri, "code": code,
                      "expires": Clock::now() + expires }),
         ),
         Progress::Sent { url, existing } => {
             set_progress(
                 id,
-                &json!({ "state": "sent", "url": url, "existing": existing }),
+                &json!({ "state": Step::Sent, "url": url, "existing": existing }),
             );
             if let Ok(_guard) = Lock::acquire("problems") {
                 let mut state = load();
@@ -384,10 +385,9 @@ fn send_job(input: &[u8]) {
     });
     Cache::remove(&cancel_key(id));
     if let Err(refusal) = result {
-        let state = if refusal == Refusal::Cancelled {
-            "cancelled"
-        } else {
-            "failed"
+        let state = match refusal {
+            Refusal::Cancelled => Step::Cancelled,
+            _ => Step::Failed,
         };
         let message = refusal.to_string();
         set_progress(id, &json!({ "state": state, "message": message }));
@@ -422,11 +422,11 @@ fn handle_send(req: &Request, id: &str) -> Response {
         "fingerprint": report.fingerprint,
     });
     Cache::remove(&cancel_key(id));
-    set_progress(id, &json!({ "state": "starting" }));
+    set_progress(id, &json!({ "state": Step::Starting }));
     match Jobs::spawn("send", input.to_string().as_bytes()) {
         Ok(()) => Response::json(
             202,
-            &json!({ "state": "starting", "repository": target.repo }),
+            &json!({ "state": Step::Starting, "repository": target.repo }),
         ),
         Err(e) => {
             Cache::remove(&progress_key(id));
@@ -484,7 +484,7 @@ impl Plugin for ProblemsPlugin {
             ("GET", "/api/problems/{id}/send") => Response::ok(&progress_of(&id)),
             ("POST", "/api/problems/{id}/cancel") => {
                 Cache::set(&cancel_key(&id), b"1", 600);
-                Response::ok(&json!({ "state": "cancelling" }))
+                Response::ok(&json!({ "state": Step::Cancelling }))
             }
             ("POST", "/api/problems/{id}/dismiss") => handle_dismiss(&id),
             _ => Response::error(404, "not found"),

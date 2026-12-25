@@ -15,7 +15,7 @@ impl Kept {
     /// # Errors
     /// What went wrong with the model, in a sentence for the page.
     pub fn answer(&mut self, ask: &Ask, url: &str) -> Result<(), String> {
-        self.state.state = "running".into();
+        self.state.state = losos_states::State::Running;
         save(self);
         for &mode in Mode::order(env_flag("thinking") == Some(true)) {
             let mut turn = Turn::new(mode);
@@ -32,7 +32,7 @@ impl Kept {
             if self.state.answer.is_empty() {
                 return Err("the model gave no answer".into());
             }
-            self.state.state = "done".into();
+            self.state.state = losos_states::State::Done;
             return Ok(());
         }
         Err("the model gave no answer".into())

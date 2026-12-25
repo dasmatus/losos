@@ -1,6 +1,6 @@
-# The one list of words LosOS uses for a state or a status, as one enum.
-# lososd, its sibling services, its plugins and the registrar all read and
-# write their states through it. Pure: it holds no data and does no I/O.
+# The words LosOS and Docker use for a state or a status, as one enum. Mesh CI
+# (lososd's crate and losos-ci-core), the assistant, problems and basic
+# plugins and the registrar read and write theirs through it. Pure: no I/O.
 [package]
 name = "losos-states"
 version = "0.1.0"

@@ -123,4 +123,9 @@ states! {
     Paid = "paid",
     Late = "late",
     Repricing = "repricing",
+
+    // A report on its way to GitHub, beside starting, failed and cancelled.
+    SignIn = "sign-in",
+    Sent = "sent",
+    Cancelling = "cancelling",
 }

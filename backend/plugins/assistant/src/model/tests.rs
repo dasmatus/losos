@@ -77,7 +77,7 @@ fn a_model_without_a_tag_is_its_latest() {
 fn the_owner_never_reaches_the_page() {
     let s = State {
         id: "a".repeat(24),
-        state: "done".into(),
+        state: losos_states::State::Done,
         answer: "Hi".into(),
         cut: false,
         thinking: false,
