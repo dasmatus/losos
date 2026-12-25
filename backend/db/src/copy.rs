@@ -53,14 +53,17 @@ impl Open {
     fn take(&self, from: &Path, bytes: &Bytes) -> Result<()> {
         let turn = Beside::of(from).folder()?;
         turn.lock()?;
+        Idle(from).refuse_kept_here()?;
         if !Beside::of(from).named("-tshm").exists() {
             // Nobody shares the file, and nobody can start to.
             let wait = self.patience().min(Duration::from_secs(5));
             return bytes.read(&Idle(from).hold(wait)?, from);
         }
         drop(turn);
-        let tables = File::open(from)?;
+        // Opened after the writer and closed before it, so that closing it
+        // gives up nobody's lock.
         let writer = self.clone().shared().at(from)?;
+        let tables = File::open(from)?;
         writer.execute_batch("BEGIN IMMEDIATE")?;
         let taken = bytes.read(&tables, from);
         writer.execute_batch("ROLLBACK")?;
