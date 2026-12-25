@@ -64,6 +64,11 @@ losos-states = { path = "states" }
 losos-graph = { path = "graph" }
 # The path rule, which edge to use; LosOS Desktop's network machine shares it.
 losos-edge-path = { path = "edge-path" }
+# The rules of Mesh CI, of calls and of the log reader, without std; src/ci/,
+# src/calls/ and src/logs/ re-export them and do the I/O.
+losos-ci-core = { path = "ci-core" }
+losos-calls-core = { path = "calls-core" }
+losos-logs-core = { path = "logs-core" }
 # The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
@@ -124,11 +129,6 @@ walkdir = "3"
 # on the box.
 oxc = { version = "0.163", default-features = false, features = ["transformer", "codegen", "semantic"] }
 
-# Profile pictures and banners (src/profiles.rs): decoded, turned upright,
-# cropped, scaled and encoded again, so no camera tag (a photo's position
-# among them) is ever stored. PNG, JPEG, GIF and WebP in; PNG and JPEG out.
-# The `image` dependency itself is declared once, below with LosOS Cloud's
-# thumbnails, whose decoders are a superset of these.
 # Live editing in LosOS Cloud (src/cloud/collab/): yrs is the Rust port of
 # Yjs, the CRDT the editor runs in the browser, and speaks its binary
 # format and sync protocol. similar diffs a file written outside the editor
