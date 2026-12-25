@@ -38,7 +38,7 @@ const fullPatterns = [
   "flake.lock",
   "devenv.nix", "devenv.yaml", "devenv.lock",
   "nix/fast-build.nix",
-  "Cargo.toml", "Cargo.lock", "nix/rust-workspace.nix", // the Rust workspace
+  "Cargo.toml", "Cargo.lock", "nix/rust-workspace.nix", "nix/cargo-vendor.nix", "nix/cargo-git-hashes.json",
 ];
 
 const bunWorkspace = ["package.json", "bun.lock", "bunfig.toml"]; // what nix/bun-deps.nix installs
