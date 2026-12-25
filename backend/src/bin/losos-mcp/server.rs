@@ -6,9 +6,10 @@ use serde_json::{json, Value};
 
 use crate::catalogue::Listed;
 use crate::envelope::{Envelope, Outcome};
-use crate::graph::{Graph, Trouble};
+use crate::graph::Graph;
 use crate::local::Local;
 use crate::tools::{Kind, Reach, Tool};
+use crate::trouble::Trouble;
 use crate::verify::Written;
 
 /// JSON-RPC's own error codes.
@@ -25,10 +26,10 @@ pub(crate) struct Server {
 }
 
 impl Server {
-    /// The server for `token`'s person.
-    pub(crate) fn new(token: &str) -> Server {
+    /// The server for the person `graph` asks as.
+    pub(crate) fn new(graph: Graph) -> Server {
         Server {
-            graph: Graph::with(token),
+            graph,
             tools: Tool::all(),
         }
     }
@@ -78,12 +79,17 @@ impl Server {
         json!({ "jsonrpc": "2.0", "id": id, "error": { "code": fault as i32, "message": why } })
     }
 
-    /// The tools list, as MCP answers it.
+    /// The tools list, as MCP answers it: this server's own, and what the
+    /// box lists when it answers.
     pub(crate) fn list(&self) -> Value {
         let own: Vec<&str> = self.tools.iter().map(|tool| tool.name).collect();
+        let ready = self.graph.ready().is_ok();
+        let who = ready.then(|| self.graph.briefly("whoami"));
+        let person = matches!(&who, Some(Ok(me)) if me["companion"] != true);
         let mut list: Vec<Value> = self
             .tools
             .iter()
+            .filter(|tool| person || !tool.never_for_agents())
             .map(|tool| {
                 json!({
                     "name": tool.name, "description": tool.description,
@@ -91,8 +97,11 @@ impl Server {
                 })
             })
             .collect();
-        if self.graph.ready().is_ok() {
-            list.extend(Listed::fetch(&self.graph).listings(&own));
+        // A box that did not say who asks would only be waited for again.
+        if !matches!(who, None | Some(Err(Trouble::Unreached(_)))) {
+            if let Ok(listed) = Listed::fetch(&self.graph) {
+                list.extend(listed.listings(&own));
+            }
         }
         json!({ "tools": list })
     }
@@ -103,7 +112,10 @@ impl Server {
         let args = params.get("arguments").cloned();
         let args = args.unwrap_or_else(|| json!({}));
         let (text, failed) = match self.call(name, &args) {
-            Ok(envelope) => (envelope.to_string(), false),
+            Ok(envelope) => {
+                let failed = envelope["validation"]["status"] == "failed";
+                (envelope.to_string(), failed)
+            }
             Err(why) => (why, true),
         };
         json!({ "content": [{ "type": "text", "text": text }], "isError": failed })
@@ -113,11 +125,8 @@ impl Server {
     pub(crate) fn call(&self, name: &str, args: &Value) -> Result<Value, String> {
         self.graph.ready()?;
         let Some(tool) = self.tools.iter().find(|tool| tool.name == name) else {
-            let listed = Listed::fetch(&self.graph);
-            let tool = listed
-                .named(name)
-                .ok_or_else(|| format!("no such tool: {name}"))?;
-            return Listed::call(tool, args, &self.graph);
+            let listed = Listed::fetch(&self.graph).map_err(|why| why.sentence())?;
+            return Listed::call(listed.named(name)?, args, &self.graph);
         };
         Ok(Envelope::of(
             tool,
@@ -131,7 +140,6 @@ impl Server {
     fn own(tool: &Tool, args: &Value, graph: &Graph) -> Result<Outcome, Trouble> {
         let answer = match tool.reach {
             Reach::Local(_) => return Local::call(tool, args, graph),
-            Reach::Logs(path) => graph.logs(path)?,
             Reach::Field(field) => graph.field(field, args)?,
         };
         if tool.kind == Kind::Read {
