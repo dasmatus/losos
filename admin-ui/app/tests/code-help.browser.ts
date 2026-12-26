@@ -48,7 +48,8 @@ const row = (page: Page, name: string): Locator =>
 
 /** Types over everything, one key at a time, as a person does. */
 async function type(page: Page, words: string): Promise<void> {
-  await editor(page).click();
+  // Not a click: an open list may lie over the middle of the editor.
+  await editor(page).focus();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('Delete');
   await page.keyboard.type(words, { delay: 15 });

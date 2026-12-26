@@ -30,6 +30,7 @@ import {
 } from "@codemirror/view";
 import { cn } from "@/lib/utils";
 import { languageExtension, type EditorLanguage } from "./code-editor-languages";
+import { Echoes } from "./editor/echoes";
 import { flawMark, showFlaws, type EditorFlaw } from "./editor/flaw-mark";
 import { editorColours, editorLook } from "./editor/look";
 import { suggestions } from "./editor/suggestions";
@@ -66,6 +67,7 @@ export function CodeEditor({
   onChangeRef.current = onChange;
   const filesRef = React.useRef(files);
   filesRef.current = files;
+  const echoes = React.useRef(new Echoes());
   const editable = React.useRef(new Compartment());
   const attributes = React.useRef(new Compartment());
 
@@ -76,6 +78,7 @@ export function CodeEditor({
     if (host === null) return;
     // Strict mode mounts twice, and a host keeps its shadow root.
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+    echoes.current = new Echoes();
     const view = new EditorView({
       root: shadow,
       parent: shadow,
@@ -106,9 +109,7 @@ export function CodeEditor({
           attributes.current.of(
             EditorView.contentAttributes.of({ "aria-label": label, "aria-invalid": String(invalid) }),
           ),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChangeRef.current(update.state.doc.toString());
-          }),
+          echoes.current.reports((text) => onChangeRef.current(text)),
         ],
       }),
     });
@@ -123,12 +124,7 @@ export function CodeEditor({
 
   // A value from outside (a build that finished) replaces the text.
   React.useEffect(() => {
-    const view = viewRef.current;
-    if (view === null) return;
-    const current = view.state.doc.toString();
-    if (current !== value) {
-      view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
-    }
+    if (viewRef.current !== null) echoes.current.show(viewRef.current, value);
   }, [value]);
 
   React.useEffect(() => {
