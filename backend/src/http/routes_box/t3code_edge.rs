@@ -9,6 +9,7 @@ use actix_web::{web, HttpRequest, HttpResponse};
 
 impl Routes {
     pub(super) fn t3code(cfg: &mut web::ServiceConfig) {
+        Routes::t3code_tools(cfg);
         cfg.route("/api/t3code/edge", web::get().to(Self::get_t3code_edge));
     }
 

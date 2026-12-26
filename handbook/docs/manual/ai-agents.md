@@ -97,6 +97,13 @@ box does: LosOS Cloud files, photos, calendars and contacts, LosOS Repos,
 LosOS Mail, LosOS Chat, Office, the apps, the box's settings and the rest.
 Each says what it does and what it needs, so you can just ask.
 
+On a box whose edge hosts T3 Code, any signed-in member with relevant access
+can also use the T3 Code virtual environment tools (`t3code_exec`,
+`t3code_file_read`, `t3code_file_write`, `t3code_files`) to run commands and
+read, write or list files in the autobalanced virtual machine. They follow the
+read/write companion setting. The route `GET /api/t3code/edge` stays
+admin-only and is never exposed to AI tools.
+
 Reads always work. A tool that changes something works only once you let
 your AI tools change things; until then the box answers it with "your AI
 tools only read". A tool that cannot be undone, such as deleting a file or

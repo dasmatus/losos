@@ -26,10 +26,15 @@ impl AppState {
             .with_state(self.clone());
         // Mesh CI (`ci`): long claims, big bodies, caps of its own.
         let ci = super::ci::router(self.clone());
+        // T3 Code's environment relay: waits for a box, with its own body cap.
+        let t3env = super::t3code::t3code_env::EnvRoutes::t3code_env_router(self.clone());
         // The same two over GraphQL, each field with its route's own limits.
-        let graph = Endpoint::router(self.clone(), api.clone().merge(ci.clone()))
-            .into_diagnostic()
-            .wrap_err("read the GraphQL schema")?;
+        let graph = Endpoint::router(
+            self.clone(),
+            api.clone().merge(ci.clone()).merge(t3env.clone()),
+        )
+        .into_diagnostic()
+        .wrap_err("read the GraphQL schema")?;
         // Merged after the layers above, so none of them applies: a disk
         // image is gigabytes and takes minutes. `vm::transfer_router` has
         // its own cap, idle timeout and size limit.
@@ -43,7 +48,10 @@ impl AppState {
             // the API's budget (`manage`).
             .merge(super::manage::router(self.clone()))
             .merge(super::llm::chat_router(self.clone()))
-            .merge(ci.merge(super::ci_artifacts::ArtifactRoutes::router(self.clone()))))
+            .merge(
+                ci.merge(super::ci_artifacts::ArtifactRoutes::router(self.clone()))
+                    .merge(t3env),
+            ))
     }
 
     /// The registrar's own routes, the passports, the exit, federation,

@@ -11,6 +11,9 @@ use serde::Deserialize;
 use super::{authenticate, AppState, HeartbeatReq};
 use crate::error::ApiError;
 
+#[path = "t3code_env.rs"]
+pub(super) mod t3code_env;
+
 /// The call's body.
 #[derive(Debug, Deserialize)]
 pub(super) struct T3Req {

@@ -22,7 +22,7 @@ inotify = { version = "0.11", default-features = false }
 # Files below a folder without following a symlink out of it, and the
 # processes an agent leaves behind.
 rustix = { version = "1", features = ["fs", "net", "process", "rand", "stdio"] }
-tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
 
 [dev-dependencies]
 # tests/edge runs the registrar's own door between the shim and the worker.

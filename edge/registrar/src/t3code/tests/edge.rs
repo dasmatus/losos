@@ -3,9 +3,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use losos_t3_core::WorkerSide;
+use losos_t3_core::{EnvAnswer, EnvAsk, Frame, Head, WorkerSide};
 use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, BufReader};
-use tokio::net::{TcpListener, UnixStream};
+use tokio::net::{TcpListener, TcpStream, UnixStream};
 
 use super::{opts, tenant};
 use crate::identity::random_hex;
@@ -17,6 +17,8 @@ use crate::t3code::{Secret, T3Code};
 pub(super) enum Worker {
     /// Says who it is, then repeats what it hears.
     Echo,
+    /// Says who it is, answers one environment frame, and hangs up.
+    Env,
     /// Has another box's secret.
     Stranger,
     /// Takes the connection and says nothing, as a tunnel to a box that
@@ -101,6 +103,10 @@ impl Edge {
                     return;
                 }
                 side.check(&proof).expect("the edge has the secret");
+                if worker == Worker::Env {
+                    Self::answer_env(&mut door).await;
+                    return;
+                }
                 let mut heard = [0; 64];
                 while let Ok(count @ 1..) = door.read(&mut heard).await {
                     if door.write_all(&heard[..count]).await.is_err() {
@@ -109,6 +115,24 @@ impl Edge {
                 }
             });
         }
+    }
+
+    async fn answer_env(door: &mut BufReader<TcpStream>) {
+        let mut head = [0_u8; 5];
+        door.read_exact(&mut head).await.expect("a frame head");
+        let head = Head::read(head).expect("a frame head");
+        let mut body = vec![0_u8; head.length()];
+        door.read_exact(&mut body).await.expect("a frame body");
+        let Frame::EnvAsk(ask) = head.frame(&body).expect("an ask") else {
+            panic!("not an environment ask");
+        };
+        let message = match ask {
+            EnvAsk::ListDir { path } => format!("listed {path}"),
+            _ => "env".to_string(),
+        };
+        let frame = Frame::EnvAnswer(EnvAnswer::Error { message }).write();
+        let frame = frame.expect("an answer frame");
+        door.write_all(&frame).await.expect("sent");
     }
 
     pub(super) async fn connect(&self) -> BufReader<UnixStream> {

@@ -7,12 +7,15 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use losos_t3_core::EnvAsk;
 use miette::Result;
+use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
 
 mod boxes;
 mod carry;
 mod door;
+mod env;
 mod opts;
 mod refusal;
 mod status;
@@ -25,15 +28,25 @@ pub use losos_t3_core::Secret;
 pub use opts::T3Opts;
 pub use status::T3View;
 
+pub(crate) use env::{EnvError, EnvReply};
+
 use crate::config::TenantView;
 use boxes::Boxes;
 use door::Door;
+use env::EnvBridge;
+
+/// Environment requests allowed in flight at once.
+#[repr(usize)]
+enum EnvSlots {
+    InFlight = 32,
+}
 
 /// The door, its boxes and T3's own state, while the edge runs.
 pub(crate) struct T3Code {
     opts: T3Opts,
     boxes: Arc<Boxes>,
     door: JoinHandle<()>,
+    env_slots: Semaphore,
 }
 
 impl T3Code {
@@ -48,7 +61,28 @@ impl T3Code {
             opts: opts.clone(),
             boxes,
             door: tokio::spawn(door.run()),
+            env_slots: Semaphore::new(EnvSlots::InFlight as usize),
         })
+    }
+
+    /// Run one environment request, pinned to `target` or balanced across the
+    /// boxes, for a box that is listed.
+    ///
+    /// # Errors
+    /// See [`EnvError`].
+    pub(crate) async fn env(
+        &self,
+        caller: &str,
+        target: Option<&str>,
+        key: &str,
+        ask: EnvAsk,
+    ) -> Result<EnvReply, EnvError> {
+        let Ok(_slot) = self.env_slots.acquire().await else {
+            return Err(EnvError::Protocol(
+                "the environment queue is closed".to_string(),
+            ));
+        };
+        EnvBridge::run(&self.boxes, caller, target, key, ask).await
     }
 
     /// Keep what a box said of its load in a heartbeat.
