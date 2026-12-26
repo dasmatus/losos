@@ -1,4 +1,4 @@
-//! What a value is, and what a word is for.
+//! What a value is.
 
 /// What a value is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,34 +25,6 @@ impl Kind {
             Kind::Map => "map",
             Kind::Nothing => "()",
             Kind::Any => "any",
-        }
-    }
-}
-
-/// What a word is for, which picks its icon.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Sort {
-    Keyword,
-    /// A name the box gives a script, such as `password`.
-    Given,
-    /// A name the script gives itself.
-    Own,
-    Method,
-    Function,
-    /// `true` and `false`.
-    Value,
-}
-
-impl Sort {
-    #[must_use]
-    pub fn name(self) -> &'static str {
-        match self {
-            Sort::Keyword => "keyword",
-            Sort::Given => "constant",
-            Sort::Own => "variable",
-            Sort::Method => "method",
-            Sort::Function => "function",
-            Sort::Value => "value",
         }
     }
 }

@@ -19,6 +19,7 @@ crate-type = ["cdylib", "rlib"]
 web = ["dep:wasm-bindgen", "rhai/wasm-bindgen"]
 
 [dependencies]
+losos-editor-core = { path = "../editor-core" }
 losos-fields = { path = "../fields" }
 losos-people-core = { path = "../people-core" }
 regex = { version = "1", default-features = false, features = ["unicode"] }

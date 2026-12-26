@@ -1,0 +1,19 @@
+# What a code editor asks of a language, and what it is told: suggestions, a
+# word's meaning, a call's arguments and the mistakes. Each language LosOS
+# has help for is a `Language`; the admin pages' editor reads the answers as
+# JSON and `losos lsp` (backend/lsp-core) as the Language Server Protocol.
+[package]
+name = "losos-editor-core"
+version.workspace = true
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "What a code editor asks of a language and what it is told, for LosOS"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-fields = { path = "../fields" }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

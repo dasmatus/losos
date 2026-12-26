@@ -1,0 +1,66 @@
+{
+  "globals": {
+    "losos": "AppBridge",
+    "useState": "(initial: any) => [@initial, (value: @initial) => void]",
+    "useEffect": "(effect: () => void, when?: any[]) => void",
+    "useMemo": "(make: () => any, when: any[]) => any",
+    "useRef": "(initial: any) => Ref",
+    "useCallback": "(callback: any, when: any[]) => any",
+    "useReducer": "(reduce: (state: any, action: any) => any, initial: any) => [@initial, (action: any) => void]",
+    "useLayoutEffect": "(effect: () => void, when?: any[]) => void",
+    "useCollection": "(name: string) => Collection",
+    "useStored": "(key: string, initial: any) => [@initial, (value: @initial) => void]"
+  },
+  "components": {
+    "Page": { "title": "string" },
+    "Card": { "title": "string" },
+    "Stack": { "gap": "number" },
+    "Row": { "gap": "number", "align": "Align", "justify": "Justify", "wrap": "boolean" },
+    "Text": { "muted": "boolean", "small": "boolean" },
+    "Heading": {},
+    "Button": { "onClick": "(event: PressEvent) => void", "variant": "ButtonLook", "small": "boolean", "disabled": "boolean", "type": "ButtonType", "title": "string" },
+    "Input": { "label": "string", "value": "any", "onChange": "(event: FieldEvent) => void", "placeholder": "string", "type": "InputType", "disabled": "boolean", "min": "any", "max": "any", "step": "any", "onKeyDown": "(event: KeyEvent) => void" },
+    "TextArea": { "label": "string", "value": "any", "onChange": "(event: FieldEvent) => void", "placeholder": "string", "rows": "number", "disabled": "boolean" },
+    "Select": { "label": "string", "value": "any", "onChange": "(event: FieldEvent) => void", "options": "any[]", "disabled": "boolean" },
+    "Checkbox": { "label": "string", "checked": "boolean", "onChange": "(event: FieldEvent) => void", "disabled": "boolean" },
+    "Badge": { "tone": "Tone" },
+    "Progress": { "value": "number", "tone": "Tone" },
+    "Stat": { "label": "string", "value": "any" },
+    "Table": { "columns": "any[]", "rows": "any[]" },
+    "Empty": {},
+    "Fragment": {}
+  },
+  "abouts": {
+    "Page.title": "pageTitle",
+    "Card.title": "cardTitle",
+    "Button.title": "tip",
+    "Button.type": "buttonType",
+    "Button.small": "smallButton",
+    "Select.value": "chosen",
+    "Progress.value": "share",
+    "Stat.label": "caption",
+    "Stat.value": "figure"
+  },
+  "AppBridge": {
+    "metric": "(name: Reading) => Promise<@name>",
+    "lang": "Language",
+    "user": "string"
+  },
+  "Collection": {
+    "items": "Entry[]",
+    "loading": "boolean",
+    "error": "any",
+    "add": "(value: any) => Promise<Entry>",
+    "update": "(id: string, value: any) => Promise<Entry>",
+    "remove": "(id: string) => Promise<void>",
+    "set": "(entries: any) => Promise<void>"
+  },
+  "Entry": { "id": "string", "createdAt": "number" },
+  "Ref": { "current": "any" },
+  "Align:choices": ["start", "center", "end", "baseline", "stretch"],
+  "Justify:choices": ["start", "center", "end", "between", "space-between", "around"],
+  "ButtonLook:choices": ["primary", "secondary", "danger", "ghost"],
+  "ButtonType:choices": ["button", "submit", "reset"],
+  "InputType:choices": ["text", "number", "date", "time", "datetime-local", "email", "url", "tel", "password", "search", "color", "range"],
+  "Tone:choices": ["ok", "warn", "crit", "accent", "neutral"]
+}

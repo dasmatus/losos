@@ -1,0 +1,122 @@
+---
+title: Hilfe beim Schreiben von Code
+sidebar_position: 4.8
+slug: /reference/code-editors
+---
+
+# Hilfe beim Schreiben von Code
+
+Die Editoren auf der Box arbeiten wie der in Visual Studio Code: für
+[Passwortregeln](password-rules.md), [Widgets](../manual/look-and-widgets.md#writing-a-widget),
+[deine Apps](../manual/apps.md#your-apps) und [die Seiten](../manual/pages.md).
+Notizen, Wiki-Seiten und Dokumente haben einen Teil davon, der unten steht.
+
+| Was du tust | Was er zeigt |
+| --- | --- |
+| Ein Wort schreiben oder einen Punkt nach einem Wert | Die Namen und Aufrufe, die dort passen, mit dem, was jeder annimmt und bedeutet. Tab oder Enter schreibt den gewählten. |
+| Strg+Leertaste drücken | Dieselbe Liste an jeder Stelle |
+| Die Klammer eines Aufrufs öffnen | Was der Aufruf annimmt, mit dem aktuellen Argument in Farbe |
+| Auf ein Wort zeigen | Was es bedeutet |
+| Einen Fehler machen | Eine rote Linie darunter, mit dem Grund, wenn du darauf zeigst |
+
+Nach der Wahl eines Aufrufs geht Tab zur nächsten Stelle, die auszufüllen ist.
+Escape schließt die Liste.
+
+## Was vorgeschlagen wird \{#what-is-suggested}
+
+| Wo | Was |
+| --- | --- |
+| Passwortregeln | Die Wörter der Sprache, was sich über ein Passwort erfragen lässt, und deine eigenen Namen |
+| Das Skript eines Widgets | Das Objekt `losos`, die Messwerte und ihre Felder, die Dateien des Widgets und deine eigenen Namen |
+| HTML und CSS eines Widgets | Tags und Eigenschaften, die Farben der Box nach `var(--` und die Dateien des Widgets in `src`, `href` und `url()` |
+| Eine App | Die Komponenten und ihre Props, die Werte, die ein Prop annimmt, die Hooks, was `useCollection` liefert, die Messwerte und deine eigenen Namen |
+| Eine Seite | Die eigenen Blöcke der Seite am Anfang einer Zeile, die Komponenten nach `<` und die Werte ihrer Props |
+| Das Stylesheet der Seiten | Eigenschaften und die Farben der Box |
+| [Notizen](../manual/notes-and-knowledge-bases.md) | Nach `[[` die Notizen und Dateien des Vaults. Nach `[[Notiz#` die Überschriften dieser Notiz. Nach `#` die benutzten Tags. |
+| [Wiki](../manual/wiki.md) | Nach `[[` die Seiten des Bereichs. Nach `#` und einem Buchstaben die benutzten Tags. |
+| Ein Dokument, eine Präsentation oder eine Markdown-Datei | In einem Codeblock, was zu seiner Sprache passt: `js`, `jsx`, `html` oder `css`. In einer Markdown-Datei auch die Sprache selbst. |
+
+Gewöhnlicher Text bekommt keine Vorschläge. Codebeispiele auf einer Seite, in
+einer Notiz oder im Wiki auch nicht.
+
+## Im eigenen Editor \{#in-your-own-editor}
+
+Der Terminal-Client hat dieselbe Hilfe für andere Editoren. `losos lsp` ist ein
+Sprachserver: Ein Editor startet ihn und spricht mit ihm über das
+[Language Server Protocol](https://microsoft.github.io/language-server-protocol/).
+Er braucht keine Box und keine Anmeldung. Die Beschreibungen kommen in der
+Sprache des Editors, wenn das Englisch, Slowakisch oder Deutsch ist, oder in
+der, die `--lang` nennt.
+
+Er richtet sich nach der Endung des Dateinamens:
+
+| Datei | Gelesen als |
+| --- | --- |
+| `.jsx` | Eine App, etwa `app.jsx` im [Repository einer App](../manual/apps.md#your-apps) |
+| `.html`, `.css`, `.js` | Die Dateien eines Widgets. Vorgeschlagen werden die Dateien daneben. |
+| `overview.mdx`, `settings.storage.mdx` | Die Seite mit diesem Namen |
+| `.rhai` | Passwortregeln |
+| `.note` und `.md` unterhalb eines Ordners, in dem `.obsidian` liegt | Eine Notiz. In Links und Tags werden die anderen Notizen und Dateien dieses Ordners vorgeschlagen. |
+| `.md` im Klon eines Wikis, einem Ordner mit der Endung `.wiki` | Eine Wiki-Seite |
+| Jede andere `.md`, `.markdown`, `.paper`, `.slides` oder `.tmplt` | Ein Dokument mit Hilfe in den Codeblöcken. `rhai`-Blöcke werden als Passwortregeln gelesen. |
+
+[Installiere den Client](../manual/terminal.md) und trage den Server im Editor
+ein. Tu das für den Ordner, in dem du schreibst, und nicht für jeden, denn der
+Server liest jedes Skript als eines für die Box.
+
+Neovim, in `init.lua`. Der Server startet in Ordnern mit einer Datei namens
+`.losos`, die leer sein kann:
+
+```lua
+vim.filetype.add({ extension = { rhai = "rhai", mdx = "markdown" } })
+vim.lsp.config("losos", {
+  cmd = { "losos", "lsp" },
+  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css" },
+  root_markers = { ".losos" },
+  workspace_required = true,
+})
+vim.lsp.enable("losos")
+```
+
+Helix, in `.helix/languages.toml` im Ordner. Füge bei Bedarf einen Eintrag wie
+den für `jsx` auch für `html`, `css`, `javascript` oder `markdown` hinzu:
+
+```toml
+[language-server.losos]
+command = "losos"
+args = ["lsp"]
+
+[[language]]
+name = "jsx"
+language-servers = ["losos"]
+
+[[language]]
+name = "rhai"
+scope = "source.rhai"
+file-types = ["rhai"]
+comment-token = "//"
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["losos"]
+```
+
+Visual Studio Code startet einen Sprachserver nur über eine Erweiterung.
+Installiere [Generic LSP Client](https://github.com/llllvvuu/vscode-glspc) und
+füge dies in `.vscode/settings.json` im Ordner ein:
+
+```json
+{
+  "files.associations": { "*.rhai": "rust", "*.mdx": "markdown" },
+  "glspc.serverCommand": "losos",
+  "glspc.serverCommandArguments": ["lsp"],
+  "glspc.languageId": "javascriptreact"
+}
+```
+
+Die Erweiterung bedient eine Sprache pro Ordner. `glspc.languageId` ist
+`javascriptreact` für eine App, `html`, `css` oder `javascript` für ein Widget,
+`markdown` für Seiten und `rust` für Passwortregeln, deren Syntax der von Rust
+ähnlich ist.
+
+Eine App ist auf der Box, sobald du sie pushst. Kopiere ein Widget, eine Seite
+oder die Passwortregeln in ihren Editor auf der Box: Der Server speichert dort
+nie etwas.

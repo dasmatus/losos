@@ -1,7 +1,7 @@
 import { defineMessages } from "./define";
 
 /* What each word of the language of password rules means, as the editor
- * (lib/password-rules/assist.ts) and `losos lsp` describe it. The words are
+ * (components/editor/offers.ts) and `losos lsp` describe it. The words are
  * listed in backend/password-rules-core/src/assist/dictionary.rs. */
 
 export default defineMessages({

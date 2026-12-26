@@ -32,6 +32,8 @@ in
         ./../admin-ui/app/src/styles/tokens.css
         ./../admin-ui/app/src/screens/settings/panes.ts
         ./../admin-ui/themes/brand/salmon-128.png
+        # The pages' blocks, which code-help-core suggests.
+        ./../admin-ui/app/src/pages/blocks.json
       ]
       ++ map (m: ./.. + "/${m}") members
     );

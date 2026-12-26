@@ -6497,10 +6497,13 @@ dependencies = [
  "hex",
  "keyring",
  "losos-access",
+ "losos-cloud-core",
+ "losos-code-help-core",
+ "losos-editor-core",
  "losos-fields",
  "losos-graph",
+ "losos-lsp-core",
  "losos-password-rules-core",
- "losos-password-rules-lsp-core",
  "miette",
  "num-traits",
  "percent-encoding",
@@ -6695,6 +6698,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-code-help-core"
+version = "0.9.0"
+dependencies = [
+ "losos-cloud-core",
+ "losos-documents-core",
+ "losos-editor-core",
+ "losos-fields",
+ "losos-mdx",
+ "losos-script-check-core",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "losos-convert"
 version = "0.9.0"
 
@@ -6772,6 +6789,7 @@ dependencies = [
  "losos-people-core",
  "losos-plugin-host",
  "losos-report",
+ "losos-script-check-core",
  "losos-search-core",
  "losos-secure-chat-core",
  "losos-sheets-core",
@@ -6925,6 +6943,14 @@ dependencies = [
  "tracing-subscriber",
  "vercel_runtime",
  "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "losos-editor-core"
+version = "0.9.0"
+dependencies = [
+ "losos-fields",
+ "serde_json",
 ]
 
 [[package]]
@@ -7106,6 +7132,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-lsp-core"
+version = "0.9.0"
+dependencies = [
+ "losos-editor-core",
+ "losos-fields",
+ "losos-password-rules-core",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-machine"
 version = "0.9.0"
 dependencies = [
@@ -7233,6 +7269,7 @@ dependencies = [
 name = "losos-password-rules-core"
 version = "0.9.0"
 dependencies = [
+ "losos-editor-core",
  "losos-fields",
  "losos-people-core",
  "regex",
@@ -7240,15 +7277,6 @@ dependencies = [
  "serde",
  "serde_json",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "losos-password-rules-lsp-core"
-version = "0.9.0"
-dependencies = [
- "losos-fields",
- "losos-password-rules-core",
- "serde_json",
 ]
 
 [[package]]
@@ -7548,6 +7576,15 @@ version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=d5448c258469e595719a6d8dd10d40a5e120f255#d5448c258469e595719a6d8dd10d40a5e120f255"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "losos-script-check-core"
+version = "0.9.0"
+dependencies = [
+ "losos-documents-core",
+ "losos-fields",
+ "oxc",
 ]
 
 [[package]]
