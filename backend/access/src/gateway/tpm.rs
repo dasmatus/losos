@@ -3,14 +3,12 @@
 //! Everything here is the TPM's own wire format (big-endian, sized
 //! buffers), parsed by hand: four structures and one command's worth of
 //! cryptography do not justify a TSS. The box never talks to a TPM. It reads
-//! what the gateway's TPM produced ([`Public`], [`Attest`], [`Signature`]),
+//! what the gateway's TPM produced ([`Public`], [`Attest`]),
 //! and makes the one input the gateway's TPM has to decrypt
 //! ([`make_credential`]), which is `TPM2_MakeCredential` done in software, as
 //! `tpm2_makecredential --tcti none` does it.
 
-use losos_access_core::gateway::tpm::{
-    Algorithm, Credential, Curve, KeyAttribute, Pcr, QuoteSignature, Tag,
-};
+use losos_access_core::gateway::tpm::{Algorithm, Credential, Curve, KeyAttribute, Pcr, Tag};
 pub use losos_access_core::gateway::tpm::{Attest, Key, Public, TpmError};
 use rand::CryptoRng;
 
@@ -63,12 +61,6 @@ pub fn make_credential(
     Ok((made.id_object().clone(), made.into_encrypted_secret()))
 }
 
-/// The two blobs in the file `tpm2_activatecredential -i` reads.
-#[must_use]
-pub fn credential_file(id_object: &[u8], encrypted_secret: &[u8]) -> Vec<u8> {
-    Credential::new(id_object.to_vec(), encrypted_secret.to_vec()).to_file()
-}
-
 /// Split a `tpm2_makecredential -o` file into its two blobs.
 ///
 /// # Errors
@@ -76,33 +68,6 @@ pub fn credential_file(id_object: &[u8], encrypted_secret: &[u8]) -> Vec<u8> {
 pub fn parse_credential_file(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>), TpmError> {
     let read = Credential::from_file(bytes)?;
     Ok((read.id_object().clone(), read.into_encrypted_secret()))
-}
-
-/// A `TPMT_SIGNATURE` made with ECDSA over SHA-256: `r` and `s`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Signature {
-    r: Vec<u8>,
-    s: Vec<u8>,
-}
-
-impl Signature {
-    /// Read a `TPMT_SIGNATURE`.
-    ///
-    /// # Errors
-    /// Why the TPM's bytes do not hold.
-    pub fn parse(bytes: &[u8]) -> Result<Signature, TpmError> {
-        let (r, s) = QuoteSignature::parse(bytes)?.into_scalars();
-        Ok(Signature { r, s })
-    }
-}
-
-/// Check that `ak` signed `attest`. The attestation key's shape is checked
-/// separately ([`check_ak`]).
-///
-/// # Errors
-/// Why the TPM's bytes do not hold.
-pub fn verify_quote(ak: &Public, attest: &[u8], sig: &Signature) -> Result<(), TpmError> {
-    QuoteSignature::new((sig.r.clone(), sig.s.clone())).verify(ak, attest)
 }
 
 /// One PCR extend in the SHA-256 bank.
