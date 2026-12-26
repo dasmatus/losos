@@ -589,7 +589,7 @@ pkgs.testers.nixosTest {
             assert r == {"added": 0, "updated": 0, "removed": 0, "skipped": 0, "leftOut": 0}, r
             # Once its time is up, LosOS Cloud reads it by itself.
             feed("rota.ics", timetable(3))
-            box.succeed("systemctl stop losos-cloud-photos.timer losos-cloud-photos.service losos-cloud.service", f"rm -f {DB}-tshm && sqlite3 {DB} \"UPDATE calendar_feed SET fetched = 0 WHERE url LIKE '%rota.ics'\"", "systemctl start losos-cloud.service", "until curl -sf --unix-socket /run/losos-cloud/http.sock http://box/status.php; do sleep 1; done")
+            box.succeed("systemctl stop losos-cloud-photos.timer losos-cloud-photos.service losos-cloud.service", f"rm -f {DB}-tshm && sqlite3 {DB} \"UPDATE calendar_feed SET fetched = 0 WHERE url LIKE '%rota.ics'\"", "systemctl start losos-cloud.service && curl -sf --retry 90 --retry-delay 1 --retry-all-errors -o /dev/null --unix-socket /run/losos-cloud/http.sock http://box/status.php")
             # From the laptop: the box's own loopback is refused the admin side.
             retry(lambda _: any(e["summary"] == "Build review" and e["location"] == "Big room"
                                 for e in window(juraj, MONDAY, 1)), timeout=timedelta(seconds=180))
