@@ -7,10 +7,11 @@
   pkgs,
   lib,
   commonSrc,
+  rustPlatform ? pkgs.rustPlatform,
 }:
 
 { pname, crate }:
-pkgs.rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage {
   inherit pname;
   version = "0.1.0";
   src = commonSrc;
