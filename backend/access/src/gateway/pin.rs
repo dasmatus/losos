@@ -17,9 +17,3 @@ use losos_access_core::gateway::pin::TlsPin;
 pub fn spki_pin(der: &[u8]) -> Result<String, String> {
     TlsPin::of(der)
 }
-
-/// Whether `pin` has the shape of one: 32 bytes in standard base64.
-#[must_use]
-pub fn pin_ok(pin: &str) -> bool {
-    TlsPin::new(pin).is_well_formed()
-}
