@@ -31,7 +31,7 @@ pub(crate) enum Limit {
 }
 
 impl Limit {
-    fn secs(self) -> Duration {
+    pub(crate) fn secs(self) -> Duration {
         Duration::from_secs(u64::from(self as u32))
     }
 }

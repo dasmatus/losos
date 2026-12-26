@@ -23,10 +23,21 @@ fn the_spare_key_lists_every_tool_and_the_companion_its_own() {
     assert_eq!(status, 200, "{all}");
     let every = names(&all);
     assert!(every.len() > 150, "{} tools", every.len());
-    for name in ["whoami", "mail_send", "factory_reset", "sdsmm_send"] {
+    for name in [
+        "whoami",
+        "mail_send",
+        "factory_reset",
+        "sdsmm_send",
+        "t3code_exec",
+        "t3code_file_read",
+        "t3code_file_write",
+        "t3code_files",
+    ] {
         assert!(every.iter().any(|n| n == name), "{name} is missing");
     }
-    assert!(!every.iter().any(|n| n.contains("recovery")));
+    assert!(!every
+        .iter()
+        .any(|n| n.contains("recovery") || n == "t3code_edge"));
     let send = all["tools"]
         .as_array()
         .unwrap()
@@ -62,6 +73,29 @@ fn the_spare_key_lists_every_tool_and_the_companion_its_own() {
         !own.iter().any(|n| n == "mail_send" || n == "sdsmm_chats"),
         "{own:?}"
     );
+    for name in ["t3code_file_read", "t3code_files"] {
+        assert!(own.iter().any(|n| n == name), "{own:?}");
+    }
+    assert!(
+        !own.iter()
+            .any(|n| n == "t3code_exec" || n == "t3code_file_write" || n == "t3code_edge"),
+        "{own:?}"
+    );
+    let grants = d.dir.path().join("state/agent-grants.json");
+    std::fs::write(&grants, json!({"ada": {"write": true}}).to_string()).unwrap();
+    let (status, listing) = d.call("GET", "/api/agents/tools", Some(ADA));
+    assert_eq!(status, 200, "{listing}");
+    let granted = names(&listing);
+    for name in [
+        "t3code_exec",
+        "t3code_file_read",
+        "t3code_file_write",
+        "t3code_files",
+    ] {
+        assert!(granted.iter().any(|n| n == name), "{name} is missing");
+    }
+    assert!(!granted.iter().any(|n| n == "t3code_edge"));
+    assert_eq!(d.call("GET", "/api/me", Some(ADA)).1["admin"], false);
 
     assert_eq!(d.call("GET", "/api/agents/tools", None).0, 401);
 }

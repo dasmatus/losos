@@ -9,6 +9,7 @@ use tokio::net::TcpStream;
 use tokio::time::sleep;
 
 use super::agent::Agent;
+use super::env::EnvRunner;
 use super::locks::Locks;
 use super::settings::Settings;
 use crate::files::Sync;
@@ -95,6 +96,10 @@ impl Session {
             }
             Frame::End(stream) => {
                 self.open.remove(&stream);
+            }
+            Frame::EnvAsk(ask) if self.agent.is_none() => {
+                let answer = EnvRunner::run(&ask, &self.home).await;
+                self.engine.send(Frame::EnvAnswer(answer));
             }
             _ => bail!("the edge sent something only a box may send"),
         }

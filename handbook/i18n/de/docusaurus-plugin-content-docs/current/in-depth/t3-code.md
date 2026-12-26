@@ -244,3 +244,18 @@ Auf der Box, nur für Administratoren:
 
 KI-Werkzeuge, die mit der Box verbunden sind, können `GET /api/t3code/edge`
 nicht aufrufen, weil die Antwort den Anmeldecode enthält.
+
+Jedes angemeldete Mitglied mit passendem Zugriff kann auch die virtuelle
+T3-Code-Umgebung benutzen, die der Edge hostet:
+
+| Route | Macht | Werkzeug des Begleiters | Art |
+| --- | --- | --- | --- |
+| `POST /api/t3code/exec` | Führt einen Befehl in der Umgebung aus | `t3code_exec` | schreibend |
+| `POST /api/t3code/file/read` | Liest einen Teil einer Datei darin | `t3code_file_read` | lesend |
+| `POST /api/t3code/file/write` | Schreibt eine Datei darin | `t3code_file_write` | schreibend |
+| `POST /api/t3code/files` | Listet ein Verzeichnis darin auf | `t3code_files` | lesend |
+
+Die Last wird über die genannten Boxen des Edge ausbalanciert: Jeder Aufruf
+geht an die am wenigsten ausgelastete Box, außer du gibst einen Boxnamen oder
+einen festen Schlüssel an. Die Route `GET /api/t3code/edge` bleibt nur für
+Administratoren und wird KI-Werkzeugen nie angeboten.

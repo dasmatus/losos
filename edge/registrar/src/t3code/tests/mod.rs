@@ -2,6 +2,7 @@ mod boxes;
 mod carry;
 mod door;
 mod edge;
+mod env;
 mod refusal;
 mod status;
 

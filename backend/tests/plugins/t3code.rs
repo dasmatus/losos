@@ -7,6 +7,8 @@ use std::sync::{Arc, Mutex};
 
 #[path = "t3code_edge.rs"]
 mod edge;
+#[path = "t3code_env.rs"]
+mod env;
 
 /// The mesh's Docker with the machine up and its disk.
 struct Docker {

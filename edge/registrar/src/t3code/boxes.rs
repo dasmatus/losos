@@ -108,6 +108,11 @@ impl Boxes {
         !self.kept().links.is_empty()
     }
 
+    /// Whether `id` is one of the boxes configured for T3 Code.
+    pub(crate) fn is_listed(&self, id: &str) -> bool {
+        self.ports.contains_key(id)
+    }
+
     /// Take a place for a session of `key` on the best box not in `tried`.
     /// Two shims that ask at once each see the other's place.
     pub(crate) fn take(
@@ -121,6 +126,20 @@ impl Boxes {
         let left: Vec<Candidate> = left.map(|id| kept.candidate(id, now)).collect();
         let host = Choice::of(key, &left).first()?.to_string();
         let link = kept.links.get(&host)?.clone();
+        Some(self.open(&mut kept, key, host, link))
+    }
+
+    /// Take a place on `host` when it is listed and connected.
+    pub(crate) fn take_host(self: &Arc<Self>, host: &str) -> Option<Place> {
+        if !self.is_listed(host) {
+            return None;
+        }
+        let mut kept = self.kept();
+        let link = kept.links.get(host)?.clone();
+        Some(self.open(&mut kept, "", host.to_string(), link))
+    }
+
+    fn open(self: &Arc<Self>, kept: &mut Kept, key: &str, host: String, link: Link) -> Place {
         let number = kept.next;
         kept.next += 1;
         kept.open.push(Open {
@@ -128,12 +147,12 @@ impl Boxes {
             key: key.to_string(),
             host: host.clone(),
         });
-        Some(Place {
+        Place {
             boxes: Arc::clone(self),
             number,
             host,
             link,
-        })
+        }
     }
 
     /// What box `id` may know about itself; `None` when it is not listed.

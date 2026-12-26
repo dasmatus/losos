@@ -5,7 +5,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::pack::{Pack, Unpack};
-use crate::{Broken, FilePath, Gone, Have, Limit, Piece, Put, Root, Start, Stream};
+use crate::{
+    Broken, EnvAnswer, EnvAsk, FilePath, Gone, Have, Limit, Piece, Put, Root, Start, Stream,
+};
 
 /// How the agent ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +56,10 @@ pub enum Frame {
     Have(Have),
     /// Send this file again and whole.
     Want(FilePath),
+    /// The edge asks the machine's environment to do something.
+    EnvAsk(EnvAsk),
+    /// What the machine's environment did.
+    EnvAnswer(EnvAnswer),
 }
 
 impl Frame {
@@ -99,6 +105,8 @@ impl Frame {
             Self::Root(root, digest) => (19, pack.rest(digest).rest(&root.pack()?).body()),
             Self::Have(have) => (20, have.pack()),
             Self::Want(path) => (21, path.bytes().to_vec()),
+            Self::EnvAsk(ask) => (22, ask.pack()?),
+            Self::EnvAnswer(answer) => (23, answer.pack()?),
         })
     }
 
@@ -137,6 +145,8 @@ impl Frame {
             }
             20 => Self::Have(Have::unpack(&mut body)?),
             21 => Self::Want(FilePath::new(body.rest())?),
+            22 => Self::EnvAsk(EnvAsk::unpack(&body.rest())?),
+            23 => Self::EnvAnswer(EnvAnswer::unpack(&body.rest())?),
             _ => return Err(Broken::UnknownKind(kind)),
         };
         body.end()?;

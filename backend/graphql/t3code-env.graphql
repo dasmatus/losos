@@ -1,0 +1,107 @@
+extend type Query {
+  "Read part of a file in the T3 Code environment this box's edge hosts."
+  t3codeFileRead(input: T3CodeFileReadInput!): T3CodeFileReadResult! @route(is: "POST /api/t3code/file/read", reads: true)
+  "List a directory in the T3 Code environment this box's edge hosts."
+  t3codeFiles(input: T3CodeFilesInput!): T3CodeFilesResult! @route(is: "POST /api/t3code/files", reads: true)
+}
+
+extend type Mutation {
+  "Run a command in the T3 Code environment this box's edge hosts."
+  t3codeExec(input: T3CodeExecInput!): T3CodeExecResult! @route(is: "POST /api/t3code/exec")
+  "Write a file in the T3 Code environment this box's edge hosts."
+  t3codeFileWrite(input: T3CodeFileWriteInput!): T3CodeFileWriteResult! @route(is: "POST /api/t3code/file/write")
+}
+
+type T3CodeExecResult {
+  "The T3 Code box that ran the command."
+  box: String!
+  "Null when the command was killed by a signal or timed out."
+  exitCode: Int
+  "The signal that killed the command, if one did."
+  signal: Int
+  stdout: String!
+  stderr: String!
+  "The command ran out of time and was killed."
+  timedOut: Boolean!
+  "Its output was too long and was cut."
+  truncated: Boolean!
+}
+
+type T3CodeFileReadResult {
+  "The T3 Code box that read the file."
+  box: String!
+  content: String!
+  "The file's size in bytes."
+  size: Float!
+  "The byte the content starts at."
+  offset: Float!
+  "The read stopped at the limit, not at the end of the file."
+  truncated: Boolean!
+}
+
+type T3CodeFileWriteResult {
+  "The T3 Code box that wrote the file."
+  box: String!
+  "The bytes written."
+  bytes: Float!
+}
+
+type T3CodeFilesResult {
+  "The T3 Code box that listed the directory."
+  box: String!
+  entries: [T3CodeDirEntry!]!
+  "The directory has more entries than the listing kept."
+  truncated: Boolean!
+}
+
+type T3CodeDirEntry {
+  name: String!
+  "`file`, `dir`, `symlink` or `other`."
+  kind: String!
+  "Its size in bytes."
+  size: Float!
+}
+
+input T3CodeExecInput {
+  command: String!
+  args: [String!]
+  "The directory the command runs in."
+  cwd: String
+  "Seconds it may run, 30 when left out, at most 120."
+  timeoutSecs: Int
+  "Pin the call to one T3 Code box."
+  box: String
+  "The box key for a balanced call."
+  key: String
+}
+
+input T3CodeFileReadInput {
+  path: String!
+  "The byte to read from, 0 when left out."
+  offset: Float
+  "The most bytes to read."
+  limit: Int
+  "Pin the call to one T3 Code box."
+  box: String
+  "The box key for a balanced call."
+  key: String
+}
+
+input T3CodeFileWriteInput {
+  path: String!
+  content: String!
+  "Make the directories leading to the file first."
+  createDirs: Boolean
+  "Pin the call to one T3 Code box."
+  box: String
+  "The box key for a balanced call."
+  key: String
+}
+
+input T3CodeFilesInput {
+  path: String!
+  "Pin the call to one T3 Code box."
+  box: String
+  "The box key for a balanced call."
+  key: String
+}
