@@ -6,7 +6,7 @@ slug: /manual/mesh-ci
 
 # Mesh CI
 
-![Mesh CI: der Runner dieser Box und wann er Jobs anderer Boxen nimmt, dann die Läufe, einer läuft, einer abgebrochen und zwei bestanden, oben Workflow ausführen.](@site/docs/img/mesh-ci-de.png)
+![Mesh CI: der Runner dieser Box und wann er Jobs anderer Boxen nimmt, dann die Läufe, einer abgebrochen, einer fehlgeschlagen und zwei bestanden, oben Workflow ausführen.](@site/docs/img/mesh-ci-de.png)
 
 Mesh CI ist der Build-Dienst des Mesh. Es baut, was du in deine
 Repositorys in [LosOS Repos](losos-repos) pushst, nach den
@@ -46,7 +46,7 @@ unter seinen Auslösern hat. Gib das Repository als `besitzer/name` an,
 einen Branch (den Standard-Branch, wenn du das Feld leer lässt), drücke
 **Workflows suchen** und wähle einen aus.
 
-![Ein bestandener Lauf: seine zwei Jobs, jeder mit der Box im Mesh, auf der er lief, und die Schritte eines Jobs mit Ausgabe und Dauer.](@site/docs/img/mesh-ci-run-de.png)
+![Ein bestandener Lauf: seine vier Jobs, jeder mit der Box im Mesh, auf der er lief, und die Schritte eines Jobs mit Ausgabe und Dauer.](@site/docs/img/mesh-ci-run-de.png)
 
 ## Wo ein Job läuft \{#where-a-job-runs}
 

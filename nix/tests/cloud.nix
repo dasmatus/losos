@@ -334,7 +334,7 @@ pkgs.testers.nixosTest {
 
     with subtest("the handbook's pictures"):
         pending = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) losos-test-desktop/1.0' {BASE}/index.php/login/v2"))
-        handbook_pictures(laptop, BASE, "juraj", PASSWORD, [
+        handbook_pictures(laptop, BASE, "juraj", PASSWORD, team=box, shots=[
             {"name": "cloud-files", "path": "/cloud/files/Documents",
              "waitFor": {"selector": '[data-entry="Price offer Klások.xlsx"]'}},
             {"name": "cloud-photos", "path": "/cloud/photos",

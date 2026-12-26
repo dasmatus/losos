@@ -11,6 +11,12 @@ import type { NotificationAction } from "@/lib/notification-actions";
 
 export type ConfirmationTone = "done" | "success" | "error";
 
+/** A button on a toast that does something on this page, such as an undo. */
+export interface ToastButton {
+  label: string;
+  onClick: () => void;
+}
+
 export interface Confirmation {
   id: string;
   tone: ConfirmationTone;
@@ -21,6 +27,7 @@ export interface Confirmation {
   /** What can be done about it, as icons: join the call a reminder is for,
    *  or the handbook page an error leads to. */
   actions?: readonly NotificationAction[];
+  button?: ToastButton;
   open: boolean;
 }
 

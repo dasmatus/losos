@@ -102,7 +102,7 @@ let
   # (base64, folded at 75 octets), Apple's item1. groups with X-ABLabel,
   # a Matrix ID as IMPP and a mesh address.
   threeCards = pkgs.runCommand "contacts-3.0.vcf" { nativeBuildInputs = [ pkgs.coreutils ]; } ''
-    photo=$(base64 -w0 ${./fixtures/team-story/avatar-eva.png} | fold -w 74 | sed '2,$s/^/ /')
+    photo=$(base64 -w0 ${./fixtures/team-story/faces/eva.jpg} | fold -w 74 | sed '2,$s/^/ /')
     {
       printf 'BEGIN:VCARD\r\nVERSION:3.0\r\n'
       printf 'N:Lipková;Eva;;;\r\nFN:Eva Lipková\r\n'
@@ -110,7 +110,7 @@ let
       printf 'IMPP;X-SERVICE-TYPE=Matrix:matrix:u/eva:teambox.local\r\n'
       printf 'TEL;TYPE=CELL:+421 905 123 456\r\n'
       printf 'X-LOSOS-MESH:eva@teambox.local\r\n'
-      printf 'PHOTO;ENCODING=b;TYPE=PNG:'
+      printf 'PHOTO;ENCODING=b;TYPE=JPEG:'
       printf '%s' "$photo" | sed 's/$/\r/'
       printf '\nEND:VCARD\r\n'
       printf 'BEGIN:VCARD\r\nVERSION:3.0\r\n'
@@ -667,7 +667,7 @@ pkgs.testers.nixosTest {
             browser("film")
 
         with subtest("the handbook's pictures"):
-            handbook_pictures(box, f"https://{HOST}", "juraj", PASSWORD, [
+            handbook_pictures(box, f"https://{HOST}", "juraj", PASSWORD, team=box, shots=[
                 {"name": "contacts", "path": "/contacts",
                  "waitFor": {"selector": 'button:has-text("Eva Lipková")'},
                  "steps": [{"click": {"selector": 'button:has-text("Eva Lipková")'}}],

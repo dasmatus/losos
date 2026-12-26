@@ -154,7 +154,7 @@ pkgs.testers.nixosTest {
     with subtest("the pictures"):
         for plan in ${builtins.toJSON (builtins.attrNames plans)}:
             capture(plan)
-        handbook_pictures(laptop, f"https://{BOX}", "juraj", PASSWORD, [
+        handbook_pictures(laptop, f"https://{BOX}", "juraj", PASSWORD, team=box, shots=[
             {"name": "diagrams", "path": "${opened}",
              "steps": ${builtins.toJSON (ready ++ [ (card "Install on lab-03") ])}, "settle": 1500},
         ])

@@ -6,7 +6,7 @@ slug: /manual/mesh-ci
 
 # Mesh CI
 
-![Mesh CI: this box's runner and when it takes other boxes' jobs, then the runs, one running, one cancelled and two passed, with Run workflow at the top.](../img/mesh-ci.png)
+![Mesh CI: this box's runner and when it takes other boxes' jobs, then the runs, one cancelled, one failed and two passed, with Run workflow at the top.](../img/mesh-ci.png)
 
 Mesh CI is the mesh's build service. It builds what you push to your
 [LosOS Repos](losos-repos) repositories, following the GitHub Actions
@@ -41,7 +41,7 @@ and the job's outputs.
 triggers. Give the repository as `owner/name`, a branch (the default branch
 if you leave it empty), press **Find workflows** and pick one.
 
-![A run that passed: its two jobs, each with the box of the mesh it ran on, and the steps of one with their output and how long each took.](../img/mesh-ci-run.png)
+![A run that passed: its four jobs, each with the box of the mesh it ran on, and the steps of one with their output and how long each took.](../img/mesh-ci-run.png)
 
 ## Where a job runs
 

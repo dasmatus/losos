@@ -431,7 +431,7 @@ pkgs.testers.nixosTest {
 
     with subtest("the handbook's pictures"):
         page = f"/repos/{REPO}"
-        handbook_pictures(laptop, BASE, "juraj", PASSWORD, [
+        handbook_pictures(laptop, BASE, "juraj", PASSWORD, team=box, extra=["eva"], shots=[
             {"name": "git-repos", "path": "/repos/", "waitFor": {"selector": "[data-repos]"}},
             {"name": "git-code", "path": page, "waitFor": {"selector": "[data-readme] h2"}},
             {"name": "git-pull", "path": f"{page}/pulls/1",
