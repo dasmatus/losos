@@ -157,7 +157,7 @@ pkgs.testers.nixosTest {
             ways = [("/api/basic/setup", "mattbox.local", 404), ("/api/basic/setup", "evil.example", 404), ("/basic/setup", "evil.example", 400)]
             for path, name, least in ways:
                 said = subprocess.run(
-                    ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", f"Host: {name}",
+                    ["${pkgs.curl}/bin/curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", f"Host: {name}",
                      "-H", "X-Losos-Basic-Host: 127.0.0.1", "-d", form, f"http://127.0.0.1:18081{path}"],
                     capture_output=True, text=True, timeout=600,
                 ).stdout
