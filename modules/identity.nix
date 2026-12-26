@@ -260,7 +260,6 @@ let
   '';
 in
 {
-  # The credential store every secret here lives in.
   imports = [
     ./credentials.nix
     ./https-only.nix
@@ -294,7 +293,6 @@ in
         # sealed secret is missing or newer than the digest (the store made
         # or adopted it at boot), both are made again here and the secret is
         # sealed in place; lososd, ordered after this unit, reads the new one.
-        # A digest an older build made (PBKDF2) is still read as it is.
         blob=/etc/credstore.encrypted/oidc-lososd
         if [ ! -s ${lososdDigest} ] || [ ! -s "$blob" ] || [ "$blob" -nt ${lososdDigest} ]; then
           secret=$(head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n')
@@ -310,8 +308,10 @@ in
             systemctl --no-block try-restart lososd.service losos-login.service
           fi
         fi
-        # lososd writes the people file here; LosOS Login reads it.
+        # lososd writes the people file here; LosOS Login reads it. On a box
+        # that ran Authelia the file is still that service's group.
         install -d -m 0750 -o root -g ${fileGroup} ${dir}
+        [ ! -f ${peopleFile} ] || chgrp ${fileGroup} ${peopleFile}
       '';
     };
 
