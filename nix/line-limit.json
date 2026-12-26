@@ -427,7 +427,7 @@
     "backend/tests/directory.rs": 328,
     "backend/tests/forge.rs": 856,
     "backend/tests/mesh_http.rs": 396,
-    "backend/tests/plugins.rs": 884,
+    "backend/tests/plugins.rs": 883,
     "backend/tests/rebuild_supervisor.rs": 360,
     "backend/tests/sheets.rs": 798,
     "backend/tests/state_writes.rs": 204,
