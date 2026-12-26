@@ -351,11 +351,14 @@ stdout (handbook: Help while you write code). It is the one command besides
 `losos mcp` whose stdout is a protocol. It opens no keychain and calls no box.
 `backend/lsp-core` holds the messages. A language is the `Language` trait of
 `backend/editor-core`: `backend/password-rules-core/src/assist/` for password
-rules, `backend/code-help-core` for widgets, mini-apps and pages,
-`backend/yaml-help-core` for workflows, Compose files and cloud-init. The keys
-of those three are in its `api/*.json`. The editors of the web UI ask the same
-crates as WebAssembly. The descriptions are the web catalogue's
-`passwordRules.word.*`, `codeHelp.*` and `pages.block.*`.
+rules, `backend/code-help-core` for widgets, mini-apps, pages, notes, wiki
+pages and code blocks, `backend/yaml-help-core` for workflows, Compose files
+and cloud-init. The keys of those three are in its `api/*.json`. For a note or
+a wiki page the client reads the folder around the file
+(`admin-ui/tui/src/commands/lsp/folder.rs`), and only while a link or a tag is
+written. The editors of the web UI ask the same crates as WebAssembly. The
+descriptions are the web catalogue's `passwordRules.word.*`, `codeHelp.*` and
+`pages.block.*`.
 
 ## The AI agent companion
 

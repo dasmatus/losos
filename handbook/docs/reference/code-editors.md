@@ -11,6 +11,7 @@ The editors on the box work as the one in Visual Studio Code does, for
 [your apps](../manual/apps.md#your-apps), [the pages](../manual/pages.md),
 the cloud-init of a [machine](../in-depth/virtual-machines.md) and
 [YAML files in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+Notes, wiki pages and documents have a part of it, listed below.
 
 | What you do | What it shows |
 | --- | --- |
@@ -36,10 +37,14 @@ the list.
 | A [Mesh CI](../manual/mesh-ci.md) workflow | The keys at each level and their values, the actions Mesh CI has and what they take, the jobs in `needs`, and the contexts and functions in `${{ }}` with your own jobs, steps and outputs |
 | A Compose file | The keys the [app format](../in-depth/app-format.md) reads, and the file's own services, volumes, networks, configs and secrets |
 | cloud-init | The keys of a `#cloud-config` file and their values |
+| [Notes](../manual/notes-and-knowledge-bases.md) | After `[[`, the notes and files of the vault. After `[[Note#`, the headings of that note. After `#`, the tags in use. |
+| [Wiki](../manual/wiki.md) | After `[[`, the pages of the space. After `#` and a letter, the tags in use. |
+| A document, a presentation or a Markdown file | In a code block, what fits its language: `js`, `jsx`, `html` or `css`. In a Markdown file also the language itself. |
 
 In YAML a key that the box refuses or does not read is marked too.
 
-Ordinary text on a page gets no suggestions, and neither do code samples in it.
+Ordinary text gets no suggestions. Neither do code samples on a page, in a note
+or in a wiki.
 
 ## In your own editor
 
@@ -59,6 +64,9 @@ It goes by the ending of a file's name:
 | `.rhai` | Password rules |
 | `.yml`, `.yaml` | A workflow in `.github/workflows/` or with `on:` and `jobs:` in it, a Compose file when it is called `compose.yaml` or `docker-compose.yml` or has `services:`, and cloud-init when it starts with `#cloud-config` |
 | `user-data` | cloud-init |
+| `.note`, and `.md` below a folder with `.obsidian` in it | A note. The other notes and files of that folder are suggested in its links and tags. |
+| `.md` in a clone of a wiki, a folder ending in `.wiki` | A wiki page |
+| Any other `.md`, `.markdown`, `.paper`, `.slides` or `.tmplt` | A document, with help in its code blocks. `rhai` blocks are read as password rules. |
 
 [Install the client](../manual/terminal.md) and tell the editor about the
 server. Do it for the folder you write in and not for every folder, because the

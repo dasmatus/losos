@@ -11,6 +11,7 @@ Editory na zariadení fungujú ako editor vo Visual Studio Code: pre
 [vaše aplikácie](../manual/apps.md#your-apps), [stránky](../manual/pages.md),
 cloud-init pre [stroj](../in-depth/virtual-machines.md) a
 [súbory YAML v LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+Poznámky, stránky wiki a dokumenty majú časť tejto pomoci, uvedenú nižšie.
 
 | Čo urobíte | Čo ukáže |
 | --- | --- |
@@ -36,10 +37,14 @@ zoznam zatvorí.
 | Workflow pre [Mesh CI](../manual/mesh-ci.md) | Kľúče na každej úrovni a ich hodnoty, akcie, ktoré Mesh CI má, a čo prijímajú, úlohy v `needs` a kontexty a funkcie v `${{ }}` s vašimi vlastnými úlohami, krokmi a výstupmi |
 | Súbor Compose | Kľúče, ktoré číta [formát aplikácií](../in-depth/app-format.md), a služby, zväzky, siete, konfigurácie a tajomstvá zo súboru |
 | cloud-init | Kľúče súboru `#cloud-config` a ich hodnoty |
+| [Poznámky](../manual/notes-and-knowledge-bases.md) | Po `[[` poznámky a súbory trezoru. Po `[[Poznámka#` nadpisy tej poznámky. Po `#` používané značky. |
+| [Wiki](../manual/wiki.md) | Po `[[` stránky priestoru. Po `#` a písmene používané značky. |
+| Dokument, prezentácia alebo súbor Markdown | V bloku kódu to, čo patrí do jeho jazyka: `js`, `jsx`, `html` alebo `css`. V súbore Markdown aj samotný jazyk. |
 
 V súbore YAML sa označí aj kľúč, ktorý zariadenie odmietne alebo nečíta.
 
-Pri bežnom texte stránky sa nenavrhuje nič, ani pri ukážkach kódu v ňom.
+Pri bežnom texte sa nenavrhuje nič. Ani pri ukážkach kódu na stránke, v poznámke
+alebo vo wiki.
 
 ## Vo vlastnom editore \{#in-your-own-editor}
 
@@ -59,6 +64,9 @@ Riadi sa príponou súboru:
 | `.rhai` | Pravidlá hesla |
 | `.yml`, `.yaml` | Workflow v priečinku `.github/workflows/` alebo s `on:` a `jobs:`, súbor Compose, ak sa volá `compose.yaml` alebo `docker-compose.yml` alebo má `services:`, a cloud-init, ak sa začína na `#cloud-config` |
 | `user-data` | cloud-init |
+| `.note` a `.md` v priečinku, v ktorom alebo nad ktorým je `.obsidian` | Poznámka. V odkazoch a značkách sa navrhujú ostatné poznámky a súbory toho priečinka. |
+| `.md` v klone wiki, teda v priečinku s koncovkou `.wiki` | Stránka wiki |
+| Každý iný `.md`, `.markdown`, `.paper`, `.slides` alebo `.tmplt` | Dokument s pomocou v blokoch kódu. Bloky `rhai` sa čítajú ako pravidlá hesla. |
 
 [Nainštalujte klienta](../manual/terminal.md) a nastavte server v editore.
 Nastavte ho pre priečinok, v ktorom píšete, a nie pre každý, lebo server číta
