@@ -189,6 +189,7 @@ pkgs.testers.nixosTest {
     import time
     import urllib.parse
 
+    ${(import ./screens { inherit pkgs; }).facesScript}
     HOST = "teambox.local"
     PASSWORD = "Correct-Horse-Battery-9"
     EVA_PASSWORD = "Eva-Long-Password-3"
@@ -208,8 +209,7 @@ pkgs.testers.nixosTest {
     box.wait_for_open_port(8082)
     laptop.wait_for_unit("socks.service")
 
-    def curl(args):
-        return laptop.succeed(f"curl -sk {args}")
+    def curl(args): return laptop.succeed(f"curl -sk {args}")
 
     def call(path, cookie=None, method="GET", data=None, token=None, extra=""):
         args = f"-X {method} 'https://{HOST}{path}' {extra}"
@@ -274,9 +274,8 @@ pkgs.testers.nixosTest {
         box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
         juraj = sign_in("juraj", PASSWORD)
-        code, body = call("/api/account", juraj, method="POST",
-                          data={"displayName": "Juraj Sedliačik", "email": "juraj@teambox.local"})
-        assert code == 200, (code, body)
+        assert call("/api/account", juraj, method="POST",
+                    data={"displayName": "Juraj Sedliačik", "email": "juraj@teambox.local"})[0] == 200
         code, body = call(
             "/api/people",
             juraj,
@@ -287,6 +286,7 @@ pkgs.testers.nixosTest {
         assert code == 200, (code, body)
         box.wait_until_succeeds(f"grep -q eva {PEOPLE}")
         eva = sign_in("eva", EVA_PASSWORD)
+        team_faces(box)
 
     with subtest("a box that is alone runs Synapse as the owner, in the owner's data folder"):
         # No mesh, no sharing, no edge: and chat is up.

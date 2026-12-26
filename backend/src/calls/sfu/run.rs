@@ -41,7 +41,7 @@ impl Config {
                     Some(command) => sfu.command(command),
                     None => return,
                 },
-                Some(datagram) = datagrams.recv() => sfu.datagram(&datagram),
+                Some(datagram) = Listener::next(&mut datagrams) => sfu.datagram(&datagram),
                 () = sleep => {}
             }
             let now = Instant::now();
