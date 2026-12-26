@@ -66,6 +66,7 @@ losos-lsp-core = { path = "../../backend/lsp-core" }
 losos-editor-core = { path = "../../backend/editor-core" }
 losos-code-help-core = { path = "../../backend/code-help-core" }
 losos-settings-help-core = { path = "../../backend/settings-help-core" }
+losos-formula-help-core = { path = "../../backend/formula-help-core" }
 losos-state-core = { path = "../../backend/state-core" }
 losos-yaml-help-core = { path = "../../backend/yaml-help-core" }
 losos-cloud-core = { path = "../../backend/cloud-core" }

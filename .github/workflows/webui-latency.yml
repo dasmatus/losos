@@ -83,6 +83,7 @@ jobs:
           bun run rules
           bun run code-help
           bun run settings-help
+          bun run formula-help
 
       - name: build admin UI
         working-directory: admin-ui/app

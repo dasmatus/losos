@@ -128,6 +128,7 @@ fn everything_the_languages_describe_has_words_in_every_language() {
         .chain(Keys::all())
         .chain(SettingsKeys::all())
         .chain(losos_yaml_help_core::Keys::all())
+        .chain(losos_formula_help_core::Keys::all())
     {
         for locale in i18n::Locale::ALL {
             let says = i18n::template(&key, &[], locale);
@@ -163,6 +164,8 @@ fn a_file_is_read_by_its_name_with_the_files_beside_it() {
         first(&ask("user-data", "#cloud-config", 0)),
         "#cloud-config"
     );
+    let tex = ask("notes.tex", "$\\fra$", 5);
+    assert_eq!(first(&tex), "\\frac");
     let heard = ask("main.js", "losos.theem;", 0);
     let flaw = &heard[1]["params"]["diagnostics"][0];
     assert_eq!(flaw["message"], "theem does not exist here.");

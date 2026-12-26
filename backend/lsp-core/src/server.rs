@@ -92,7 +92,7 @@ impl<H: Host> Server<H> {
                 "positionEncoding": "utf-16",
                 "textDocumentSync": { "openClose": true, "change": 1 },
                 "completionProvider": {
-                    "triggerCharacters": [".", "\"", "'", "<", " ", "-", "[", "#"],
+                    "triggerCharacters": [".", "\"", "'", "<", " ", "-", "\\", "[", "#"],
                 },
                 "hoverProvider": true,
                 "signatureHelpProvider": { "triggerCharacters": ["(", ","] },

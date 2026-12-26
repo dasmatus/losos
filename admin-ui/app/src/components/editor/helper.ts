@@ -16,6 +16,9 @@ export interface Helper {
   read(text: string): Draft | null;
   /** The mistakes in a text, for a language that looks for them itself. */
   flaws?(text: string): readonly HelperFlaw[];
+  /** The brackets and quotes closed as they are typed; a language that
+   *  names none gets the usual ones. */
+  pairs?: readonly string[];
   /** For a language whose words are not a script's. */
   words?: Words;
 }
@@ -23,9 +26,9 @@ export interface Helper {
 /** Which letters matter to the list of suggestions. */
 export interface Words {
   /** What was just typed when the list opens by itself. */
-  opens: RegExp;
+  open: RegExp;
   /** What may be typed on while the same list stands. */
-  goesOn: RegExp;
+  more: RegExp;
 }
 
 /** A mistake as a language tells it: a sentence, or the key of one. */
@@ -45,6 +48,16 @@ export function ask<Answer>(helper: Helper, text: string, what: (draft: Draft) =
   try {
     const answer = what(draft);
     return answer === undefined ? null : (JSON.parse(answer) as Answer);
+  } finally {
+    draft.free();
+  }
+}
+
+/** The mistakes a text has, and the text is let go. */
+export function flawsIn(draft: (Draft & { flaws(): string }) | null): HelperFlaw[] {
+  if (draft === null) return [];
+  try {
+    return JSON.parse(draft.flaws()) as HelperFlaw[];
   } finally {
     draft.free();
   }

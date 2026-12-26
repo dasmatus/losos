@@ -11,7 +11,8 @@ Editory na zariadení fungujú ako editor vo Visual Studio Code: pre
 [vaše aplikácie](../manual/apps.md#your-apps), [stránky](../manual/pages.md),
 cloud-init pre [stroj](../in-depth/virtual-machines.md),
 [nastavenia zariadenia ako text](../in-depth/administration.md#advanced), príkaz
-[úlohy](../manual/jobs.md) a [súbory YAML, JSON a skripty v LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+[úlohy](../manual/jobs.md), [súbory YAML, JSON a skripty v LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it)
+a vzorce v [Sheets](../manual/sheets.md) a [Office](../manual/office.md).
 Poznámky, stránky wiki a dokumenty majú časť tejto pomoci, uvedenú nižšie.
 
 | Čo urobíte | Čo ukáže |
@@ -42,6 +43,9 @@ zoznam zatvorí.
 | Súbor JSON | Názvy a hodnoty, ktoré používajú iné objekty v súbore |
 | Príkaz shellu | Slová jazyka `sh`, bežné programy a premenné nastavené vyššie |
 | Nastavenie služby z Obchodu | Nastavenia, ktoré číta jej obraz |
+| Bunka so vzorcom v Sheets a riadok vzorcov nad ňou | Stĺpce hárka, celé stĺpce ako rozsahy tam, kde ich funkcia sčíta, a funkcie |
+| Vzorec rovnice v Office | Príkazy TeXu s tým, čo prijímajú, grécke písmená, šípky a znaky a prostredia po `\begin{` |
+| Hodnoty widgetu zostaveného z údajov | Čo obsahuje vybraný údaj po `m.`, položka po `it.` a čo vedia `stat.` a `fmt.`. V popise len medzi `{` a `}`. |
 | [Poznámky](../manual/notes-and-knowledge-bases.md) | Po `[[` poznámky a súbory trezoru. Po `[[Poznámka#` nadpisy tej poznámky. Po `#` používané značky. |
 | [Wiki](../manual/wiki.md) | Po `[[` stránky priestoru. Po `#` a písmene používané značky. |
 | Dokument, prezentácia alebo súbor Markdown | V bloku kódu to, čo patrí do jeho jazyka: `js`, `jsx`, `html` alebo `css`. V súbore Markdown aj samotný jazyk. |
@@ -67,6 +71,7 @@ Riadi sa príponou súboru:
 | `.jsx` | Aplikácia, napríklad `app.jsx` v [repozitári aplikácie](../manual/apps.md#your-apps) |
 | `.html`, `.css`, `.js` | Súbory widgetu. Navrhujú sa súbory, ktoré sú vedľa neho. |
 | `overview.mdx`, `settings.storage.mdx` | Stránka s týmto názvom |
+| `.tex` | Dokument TeXu, s pomocou vo vnútri jeho vzorcov |
 | `.rhai` | Pravidlá hesla |
 | `.yml`, `.yaml` | Workflow v priečinku `.github/workflows/` alebo s `on:` a `jobs:`, súbor Compose, ak sa volá `compose.yaml` alebo `docker-compose.yml` alebo má `services:`, a cloud-init, ak sa začína na `#cloud-config` |
 | `user-data` | cloud-init |

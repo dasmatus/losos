@@ -11,6 +11,7 @@ use crate::{Draft, Format};
 
 mod blocks;
 mod calls;
+mod expressions;
 mod flaws;
 mod markup;
 mod names;

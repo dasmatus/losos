@@ -37,7 +37,7 @@ Mappe. Eine Zelle wird gespeichert, wenn Sie ihr Eingabefeld verlassen.
 ## Formeln
 
 Eine Formel beginnt mit `=`, zum Beispiel `=Qty*2`,
-`=SUM(Subtotal2:Subtotal9)` oder `=IF(Qty>10;"viele";"wenige")`. Dieselbe
+`=SUM(Qty2:Qty9)` oder `=IF(Qty>10;"viele";"wenige")`. Dieselbe
 kleine Grammatik wird im Gerät und im Browser verwendet: der Browser
 berechnet die Formel in WebAssembly, damit das Raster beim Tippen einen Wert
 zeigt, und der Dienst prüft vor dem Speichern, dass sie sich in einen
@@ -46,6 +46,14 @@ einzelnen SQL-Ausdruck übersetzen lässt. Es gibt nur `SUM`, `AVG`, `MIN`,
 `COALESCE` und `IF`, dazu Arithmetik, Vergleiche und `&` zum Verketten von
 Text. Eine nicht ausdrückbare Formel wird abgelehnt; sie wird nie als SQL
 oder JavaScript ausgeführt.
+
+Klicken Sie auf eine Zelle mit einer Formel, um die Formel statt des
+Ergebnisses zu sehen. Beim Tippen schlägt die Seite Spalten und Funktionen vor
+und markiert, was falsch ist
+([Hilfe beim Schreiben von Code](../reference/code-editors.md)). Enter
+speichert und geht nach unten, Escape behält die alte Formel. Eine Formel liest
+nur, was in eine Zelle getippt wurde, und kann die Ergebnisse einer Spalte mit
+Formeln deshalb nicht verwenden.
 
 ## MDX-Zellen
 
