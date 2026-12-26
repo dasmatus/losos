@@ -390,7 +390,7 @@ pkgs.testers.nixosTest {
 
     with subtest("the handbook's pictures"):
         bt7 = {"selector": '[data-issue-key="SL-7"]'}
-        handbook_pictures(laptop, BASE, "juraj", PASSWORD, [
+        handbook_pictures(laptop, BASE, "juraj", PASSWORD, team=box, extra=["eva", "zuzana"], shots=[
             {"name": "git-issues", "path": "/repos/issues/p/SL", "waitFor": bt7, "settle": 1500},
             {"name": "git-issue", "path": "/repos/issues/p/SL", "waitFor": bt7,
              "steps": [{"click": bt7}, {"waitFor": {"selector": "[data-timeline]"}}],

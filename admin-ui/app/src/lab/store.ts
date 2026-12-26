@@ -6,7 +6,7 @@
 
 import { useSyncExternalStore } from "react";
 import { type Cam, Camera } from "./camera";
-import type { ToastAction } from "@/components/ui/use-toast";
+import type { ToastButton } from "@/components/ui/use-toast";
 import type { MachinesView } from "./canvas/machines";
 import { Core, type Picked, type Snap } from "./core";
 import type { LiveView } from "./live/session";
@@ -65,9 +65,9 @@ export class DiagramStore {
   #ordering: Ordering | null = null;
   get ordering() { return this.#ordering; }
   set ordering(value: Ordering | null) { this.#ordering = value; }
-  #onToast: (text: string, action?: ToastAction) => void = () => {};
+  #onToast: (text: string, action?: ToastButton) => void = () => {};
   get onToast() { return this.#onToast; }
-  set onToast(value: (text: string, action?: ToastAction) => void) { this.#onToast = value; }
+  set onToast(value: (text: string, action?: ToastButton) => void) { this.#onToast = value; }
   private version: Record<Channel, number> = { model: 0, cam: 0, people: 0 };
   private listeners: Record<Channel, Set<() => void>> = { model: new Set(), cam: new Set(), people: new Set() };
 
@@ -121,7 +121,7 @@ export class DiagramStore {
     return id === undefined ? undefined : this.#snap.edges.find((e) => e.id === id);
   }
 
-  toast(text: string, action?: ToastAction): void {
+  toast(text: string, action?: ToastButton): void {
     this.#onToast(text, action);
   }
 

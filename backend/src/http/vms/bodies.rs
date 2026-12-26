@@ -1,7 +1,7 @@
 //! What a machine action's body may hold: one fixed shape per route, read
 //! by actix's typed extractor and capped in size.
 
-use super::super::err;
+use crate::http::reply::Reply;
 use crate::market::Op;
 use actix_web::error::InternalError;
 use actix_web::http::StatusCode;
@@ -23,7 +23,8 @@ impl Bodies {
         web::JsonConfig::default()
             .limit(Body::MostBytes as usize)
             .error_handler(|why, _| {
-                let answer = err(StatusCode::BAD_REQUEST, &format!("the request body: {why}"));
+                let answer =
+                    Reply::err(StatusCode::BAD_REQUEST, &format!("the request body: {why}"));
                 InternalError::from_response(why, answer).into()
             })
     }

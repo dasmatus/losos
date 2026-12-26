@@ -575,7 +575,7 @@ let
                 frame.unlink()
 
     with subtest("the handbook's pictures"):
-        handbook_pictures(laptop, f"https://{BOX}", "juraj", PASSWORD, [
+        handbook_pictures(laptop, f"https://{BOX}", "juraj", PASSWORD, team=boxa, shots=[
             {"name": "mesh-list", "path": "/mesh", "waitFor": {"selector": "main"}, "settle": 2000},
             {"name": "mesh-ci", "path": "/ci",
              "waitFor": {"selector": f"a[href='/ci/runs/{site_run}']"}, "settle": 1500},

@@ -1,7 +1,7 @@
 import { toast as sonner } from "sonner";
 import { Toaster as StatusStack } from "./sonner";
 import { Confirmations } from "./toaster";
-import { confirm, dismissAllConfirmations } from "./use-toast";
+import { confirm, dismissAllConfirmations, type ToastButton } from "./use-toast";
 import type { HandbookEntry } from "@/lib/handbook";
 import { helpAction, type NotificationAction } from "@/lib/notification-actions";
 import { recordNotification, type NotificationSource } from "@/lib/notification-center";
@@ -62,6 +62,8 @@ export interface ConfirmOptions {
   settles?: string;
   /** An icon on it and on its entry under the bell, for the one thing to do next. */
   action?: NotificationAction;
+  /** A named button on the toast alone: the bell keeps links, not functions. */
+  button?: ToastButton;
   /** Who the notification centre credits with this event; "system" by default. */
   source?: NotificationSource;
 }
@@ -118,6 +120,7 @@ function settle(
     title,
     ...(description !== undefined && description.length > 0 ? { description } : {}),
     actions,
+    ...(options.button !== undefined ? { button: options.button } : {}),
     duration: options.duration ?? CONFIRM_MS[tone],
   });
 }

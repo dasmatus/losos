@@ -1,7 +1,10 @@
 //! Who may call a route, and how the audit log names it.
 
-use super::{gate_at, remote_addr, Api, Principal};
+use super::{Api, Principal};
+use crate::http::gate::Gate;
+use crate::http::identity::Identity;
 use actix_web::{HttpRequest, HttpResponse};
+use std::future::{ready, Ready};
 
 /// Who may call a route, and how the audit log names it.
 pub(super) struct Guard;
@@ -19,7 +22,7 @@ impl Guard {
         route: &str,
         mutating: bool,
         answer: impl FnOnce() -> HttpResponse,
-    ) -> HttpResponse {
+    ) -> Ready<HttpResponse> {
         Self::guarded_as(api, req, route, mutating, |_| answer())
     }
 
@@ -34,8 +37,8 @@ impl Guard {
         route: &str,
         mutating: bool,
         answer: impl FnOnce(&Principal) -> HttpResponse,
-    ) -> HttpResponse {
-        Self::guarded_at(api, req, route, None, mutating, answer)
+    ) -> Ready<HttpResponse> {
+        ready(Self::guarded_at(api, req, route, None, mutating, answer))
     }
 
     /// [`guarded_as`] for a route actix did not match itself, a plugin's: the
@@ -48,7 +51,7 @@ impl Guard {
         mutating: bool,
         answer: impl FnOnce(&Principal) -> HttpResponse,
     ) -> HttpResponse {
-        let who = match gate_at(api, req, route, pattern, mutating) {
+        let who = match Gate::gate_at(api, req, route, pattern, mutating) {
             Ok(who) => who,
             Err(refused) => return *refused,
         };
@@ -75,7 +78,11 @@ impl Guard {
         } else {
             "error"
         };
-        api.audit
-            .record_as(route, outcome, &remote_addr(req), Some(who.audit_name()));
+        api.audit.record_as(
+            route,
+            outcome,
+            &Identity::remote_addr(req),
+            Some(who.audit_name()),
+        );
     }
 }
