@@ -224,7 +224,7 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
         .unwrap();
     assert!(!paths.store_installed_file(record.id()).exists());
     let after: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap()).unwrap();
-    assert_eq!(after["installed"].as_array().unwrap().as_slice().len(), 0);
+    assert_eq!(after["installed"].as_array().unwrap().len(), 0);
 }
 
 #[test]

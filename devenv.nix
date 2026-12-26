@@ -145,13 +145,13 @@ in
   inherit (fast) stdenv env;
 
   # ── Toolchain ────────────────────────────────────────────────────────────
-  # stable 1.101.0 matches nix/rust-toolchain.nix, the compiler packages ship
-  # with; wasm32-unknown-unknown builds the plugins and wasm packages.
+  # stable 1.101.0 matches nix/rust-toolchain.nix; wasm32-unknown-unknown builds
+  # plugins/wasm and wasm32v1-none is the no_std target for cargo losos-rules.
   languages.rust = {
     enable = true;
     channel = "stable";
     version = "1.101.0";
-    targets = [ "wasm32-unknown-unknown" ];
+    targets = [ "wasm32-unknown-unknown" "wasm32v1-none" ];
     components = [
       "rustc"
       "cargo"

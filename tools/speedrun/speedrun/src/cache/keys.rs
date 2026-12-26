@@ -44,7 +44,7 @@ impl FileKey for [std::path::PathBuf] {
         let mut hasher = ObjectId::hasher();
         if self.is_empty() {
             let stdin = std::io::stdin();
-            let mut reader = std::io::BufReader::new(stdin.lock());
+            let mut reader = stdin.lock();
             loop {
                 let buf = reader.fill_buf()?;
                 if buf.is_empty() {

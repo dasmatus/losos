@@ -10,7 +10,10 @@ let
   version = "1.101.0";
 
   toolchain = rustBin.stable.${version}.default.override {
-    targets = [ "wasm32-unknown-unknown" ];
+    targets = [
+      "wasm32-unknown-unknown"
+      "wasm32v1-none"
+    ];
   };
 
   devToolchain = rustBin.stable.${version}.default.override {
@@ -18,7 +21,10 @@ let
       "rust-src"
       "rust-analyzer"
     ];
-    targets = [ "wasm32-unknown-unknown" ];
+    targets = [
+      "wasm32-unknown-unknown"
+      "wasm32v1-none"
+    ];
   };
 
   staticToolchain = rustBin.stable.${version}.minimal.override {
