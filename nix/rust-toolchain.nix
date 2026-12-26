@@ -46,7 +46,9 @@ let
   # rustc via RUSTC instead (RUSTC_WRAPPER belongs to cargo-auditable). Rust
   # 1.90+ defaults to -C linker-features=+lld and -C link-self-contained=+linker
   # on x86_64-linux, and oxalica's wrapped ld.lld segfaults host build scripts
-  # under pkgsStatic, so pass both negatives for host crates.
+  # under pkgsStatic, so pass both negatives for host crates. They also link
+  # against buildPackages' glibc cc without pkgsStatic's NIX_CFLAGS_LINK=-static.
+  hostCc = "${pkgs.buildPackages.stdenv.cc}/bin/${pkgs.buildPackages.stdenv.cc.targetPrefix}cc";
   staticRustcWrapper = pkgs.writeShellScript "rustc-static-host-linker" ''
     target=""
     has_crate_name=0
@@ -72,7 +74,12 @@ let
     done
 
     if [ "$has_crate_name" -eq 1 ] && { [ -z "$target" ] || [ "$target" = "x86_64-unknown-linux-gnu" ]; }; then
-      exec "${staticToolchain}/bin/rustc" -C linker-features=-lld -C link-self-contained=-linker "$@"
+      unset NIX_CFLAGS_LINK
+      exec "${staticToolchain}/bin/rustc" \
+        -C "linker=${hostCc}" \
+        -C linker-features=-lld \
+        -C link-self-contained=-linker \
+        "$@"
     fi
     exec "${staticToolchain}/bin/rustc" "$@"
   '';
