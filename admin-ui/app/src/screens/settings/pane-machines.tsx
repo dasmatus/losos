@@ -9,7 +9,6 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { FieldError, Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import type { MarketAccount, MarketOrder, MarketShelfListing, VmCatalogue, VmMachine } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
@@ -22,6 +21,7 @@ import { rememberInvoice } from "./usdc-wallet";
 import { CloudCopyRow, CloudImageButton, type CloudImages } from "./machine-cloud-image";
 import { useCopiedImage } from "./use-copied-image";
 import { ImagesSection } from "./machine-images";
+import { UserDataRow } from "./machine-user-data";
 import { HoldNote, lockedSuffix, StopSelling } from "./holds";
 import { CloudCog, Minus, Plus } from "@keyline-icons/react";
 
@@ -197,7 +197,6 @@ function StartSection({
   const nameId = React.useId();
   const hostId = React.useId();
   const replicasId = React.useId();
-  const userDataId = React.useId();
   const problemId = React.useId();
   const { offered, own } = choices(catalogue, account);
   const all = [...offered, ...own];
@@ -249,7 +248,7 @@ function StartSection({
 
   return (
     <PaneSection title={t("machines.start.title")}>
-      <Group data-testid="machines-start">
+      <Group data-testid="machines-start" className="relative overflow-visible focus-within:z-10">
         <Row>
           <RowText
             title={t("machines.start.image")}
@@ -369,23 +368,7 @@ function StartSection({
           </ButtonGroup>
         </Row>
         {chosen?.cloudInit === true && (
-          <StackRow>
-            <RowText
-              title={t("machines.start.userData")}
-              htmlFor={userDataId}
-              hint={t("machines.start.userDataDetail")}
-            />
-            <Textarea
-              id={userDataId}
-              className="mt-2 font-mono text-[12.5px]"
-              rows={4}
-              spellCheck={false}
-              placeholder={"#cloud-config\n"}
-              value={userData}
-              disabled={disabled}
-              onChange={(event) => setUserData(event.target.value)}
-            />
-          </StackRow>
+          <UserDataRow value={userData} disabled={disabled} onChange={setUserData} />
         )}
         <Row last>
           <RowText

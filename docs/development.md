@@ -308,7 +308,8 @@ cp "$(nix build --no-link --print-out-paths .#checks.x86_64-linux.losos-options-
 ```
 
 `nix flake check` and `nix/tests/admin-ui.nix` use a freshly generated
-document, so a stale fixture affects only a run on a dev machine.
+document. `losos lsp` is built with the fixture, so with a stale one it
+suggests the options of an older LosOS.
 
 ## VM tests
 

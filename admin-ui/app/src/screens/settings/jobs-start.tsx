@@ -5,7 +5,7 @@ import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/c
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
-import { Textarea } from "@/components/ui/textarea";
+import { CodeEditor } from "@/components/code-editor";
 import { Hint } from "@/components/hint";
 import { useT } from "@/lib/i18n-react";
 import type { JobAsk, JobPlace, JobsView } from "./jobs-api";
@@ -120,9 +120,8 @@ export function StartDialog({
             }
           </Labelled>
           <Labelled label={t("jobs.command")} hint={t("jobs.commandHint")}>
-            {(id) => (
-              <Textarea id={id} rows={3} className="font-mono" value={command} spellCheck={false}
-                onChange={(event) => setCommand(event.target.value)} />
+            {() => (
+              <CodeEditor className="h-28" language="shell" label={t("jobs.command")} value={command} onChange={setCommand} />
             )}
           </Labelled>
           <div className="flex items-end gap-3">

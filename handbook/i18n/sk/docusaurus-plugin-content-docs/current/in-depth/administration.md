@@ -274,6 +274,12 @@ riadok pre zoznam.
   `check_body`). Kontroluje každý riadok apply voči dokumentu: deklarovaný,
   nie len na čítanie, hodnota správneho druhu, žiadne `${`.
 
+**Text** vpravo hore ukáže tie isté nastavenia ako text súboru `overrides.nix`,
+s [návrhmi a označenými chybami](../reference/code-editors.md) pri písaní.
+**Použiť tento text** prevezme jeho hodnoty do nastavení a Použiť ich odošle ako
+každú inú zmenu. Odstránená voľba sa vráti na predvolenú hodnotu. Komentáre sa
+nezachovajú.
+
 Klient `losos` v termináli upravuje ten istý dokument bez prehliadača:
 `losos options` vypíše voľby, `losos options get <názov>` ukáže jednu s
 predvolenou hodnotou a prípustnými hodnotami, `losos options set <názov>

@@ -1,16 +1,14 @@
 import * as React from "react";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
-import { markdown } from "@codemirror/lang-markdown";
-import { syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
-import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view";
+import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
-import { markdownHighlight } from "@/lib/markdown-highlight";
 import { cn } from "@/lib/utils";
 import { collab } from "./api";
 import { remoteCursors, type PresenceUser } from "./cursors";
+import { proseSurface } from "./prose-surface";
 
 /* The editor itself: CodeMirror on one Yjs text, kept in step with the box
  * over y-websocket (backend/src/cloud/collab/routes.rs).
@@ -37,26 +35,6 @@ export interface Presence {
   user: PresenceUser;
 }
 
-const theme = EditorView.theme({
-  // The corners are cut here: a list opens over the edge of the box.
-  "&, .cm-scroller": { borderRadius: "inherit" },
-  "&": {
-    height: "100%",
-    color: "var(--ink)",
-    backgroundColor: "var(--surface)", fontSize: "15px",
-  },
-  "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "var(--font-ui)", lineHeight: "1.65" },
-  // Room above the first line for a name beside someone's caret.
-  ".cm-content": { padding: "22px 0 48px", caretColor: "var(--accent)" },
-  ".cm-line": { padding: "0 28px" },
-  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
-  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
-    backgroundColor: "var(--accent-wash)",
-  },
-  ".cm-placeholder": { color: "var(--faint)" },
-});
-
 export interface CollabEditorProps {
   file: number;
   share?: string;
@@ -68,6 +46,9 @@ export interface CollabEditorProps {
   onPresence: (people: Presence[]) => void;
   onEdited: (edit: Edited | null) => void;
   className?: string;
+  /** How the text looks and what it is read as (./language.ts); Markdown
+   * without one. Read when the editor starts. */
+  look?: Extension;
   /** More CodeMirror extensions, after the editor's own: Notes adds link
    * completion and a listener that renders the text beside it. Read when
    * the editor starts. */
@@ -85,6 +66,7 @@ export function CollabEditor({
   onPresence,
   onEdited,
   className,
+  look,
   extensions,
 }: CollabEditorProps) {
   const hostRef = React.useRef<HTMLDivElement>(null);
@@ -96,6 +78,8 @@ export function CollabEditor({
   meRef.current = me;
   const extra = React.useRef(extensions);
   extra.current = extensions;
+  const lookRef = React.useRef(look);
+  lookRef.current = look;
   const awarenessRef = React.useRef<WebsocketProvider["awareness"] | null>(null);
 
   React.useEffect(() => {
@@ -157,11 +141,7 @@ export function CollabEditor({
       state: EditorState.create({
         doc: ytext.toString(),
         extensions: [
-          drawSelection(),
-          EditorView.lineWrapping,
-          markdown(),
-          syntaxHighlighting(markdownHighlight),
-          theme,
+          lookRef.current ?? proseSurface(),
           placeholder(placeholderText),
           keymap.of([...yUndoManagerKeymap, ...defaultKeymap, indentWithTab]),
           editable.current.of([EditorView.editable.of(!readOnly), EditorState.readOnly.of(readOnly)]),

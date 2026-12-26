@@ -76,7 +76,8 @@ cloud images have no stable address or come in an archive the importer cannot re
 
 A cloud image reads **cloud-init**, so the order form takes an optional
 `#cloud-config` document or script (up to 16 KiB) that the machine runs on its
-first start, for example to install an SSH key. The registrar never sends it
+first start, for example to install an SSH key. The form suggests cloud-init's
+keys [while you write](../reference/code-editors.md). The registrar never sends it
 back, since it may hold a password.
 
 ### Your own QCOW2

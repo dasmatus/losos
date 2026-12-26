@@ -22,6 +22,9 @@ zdrojov:
 Zariadenie už neinštaluje Helm charty. Chart, ktorý nainštalovalo staršie
 zariadenie, beží ďalej, kým ho neodstránite.
 
+[Váš vlastný editor](../reference/code-editors.md#in-your-own-editor) vie pri
+písaní súboru navrhovať kľúče, ktoré sú nižšie.
+
 ## Súbor
 
 ```yaml

@@ -34,6 +34,8 @@ in
         ./../admin-ui/themes/brand/salmon-128.png
         # The pages' blocks, which code-help-core suggests.
         ./../admin-ui/app/src/pages/blocks.json
+        # The options `losos lsp` knows in overrides.nix.
+        ./../admin-ui/app/tests/fixtures/options.json
       ]
       ++ map (m: ./.. + "/${m}") members
     );

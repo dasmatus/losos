@@ -305,6 +305,12 @@ Liste.
   `check_body`). Es prüft jede Zeile eines Apply gegen das Dokument:
   deklariert, nicht schreibgeschützt, ein Wert der richtigen Art, kein `${`.
 
+**Text** oben rechts zeigt dieselben Einstellungen als Text von `overrides.nix`,
+mit [Vorschlägen und Markierungen unter Fehlern](../reference/code-editors.md)
+beim Schreiben. **Diesen Text übernehmen** übernimmt seine Werte in die
+Einstellungen, und Anwenden schickt sie wie jede andere Änderung. Eine entfernte
+Option geht auf ihren Standard zurück. Kommentare bleiben nicht erhalten.
+
 Der Terminal-Client `losos` bearbeitet dasselbe Dokument ohne Browser:
 `losos options` listet die Optionen, `losos options get <Name>` zeigt eine
 mit Standard und erlaubten Werten, `losos options set <Name> <Wert>` ändert

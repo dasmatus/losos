@@ -2,6 +2,7 @@ use alloc::{boxed::Box, format, string::String, vec::Vec};
 
 use losos_editor_core::Language;
 use losos_password_rules_core::Written;
+use losos_yaml_help_core::{Kind, YamlFile};
 use serde_json::{json, Value};
 
 use crate::{Host, Server};
@@ -14,6 +15,9 @@ struct Named(String);
 
 impl Host for Named {
     fn read(&self, _uri: &str, text: String) -> Box<dyn Language> {
+        if text.starts_with("services:") {
+            return Box::new(YamlFile::new(Kind::Compose, text));
+        }
         Box::new(Written::new(text, 1_766_700_000))
     }
 

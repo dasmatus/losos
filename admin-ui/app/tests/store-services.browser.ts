@@ -43,7 +43,7 @@ await check('a service has a name the box takes, and its settings travel with it
   await rowOf(page, 'Syncthing').getByTestId('store-remove').waitFor();
   assert.equal(sent.length, 1);
   assert.equal(sent[0]?.target, 'box');
-  assert.deepEqual(sent[0]?.values, { port: "8080", release: 'mysync' });
+  assert.deepEqual(sent[0]?.values, { port: 8080, release: 'mysync' });
   await clean();
 });
 

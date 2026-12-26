@@ -10,9 +10,9 @@ impl Lsp {
         &[(
             "tui.lsp.help",
             Entry {
-                en: Text::One("Help an editor with widgets, apps, pages and password rules, as a language server on stdin and stdout"),
-                sk: Text::One("Pomáhať editoru s widgetmi, aplikáciami, stránkami a pravidlami pre heslá, ako jazykový server na stdin a stdout"),
-                de: Text::One("Einem Editor bei Widgets, Apps, Seiten und Passwortregeln helfen, als Sprachserver auf stdin und stdout"),
+                en: Text::One("Help an editor with widgets, apps, pages, workflows, Compose files, cloud-init and password rules, as a language server on stdin and stdout"),
+                sk: Text::One("Pomáhať editoru s widgetmi, aplikáciami, stránkami, workflowmi, súbormi Compose, cloud-init a pravidlami pre heslá, ako jazykový server na stdin a stdout"),
+                de: Text::One("Einem Editor bei Widgets, Apps, Seiten, Workflows, Compose-Dateien, cloud-init und Passwortregeln helfen, als Sprachserver auf stdin und stdout"),
             },
         )]
     }

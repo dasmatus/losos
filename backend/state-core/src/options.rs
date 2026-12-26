@@ -20,7 +20,19 @@ pub use literal::Literal;
 
 /// One declared option.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
-#[fields(get(editor, fixed))]
+#[fields(
+    get(
+        name,
+        editor,
+        nix_type,
+        description,
+        default,
+        default_text,
+        current,
+        fixed
+    ),
+    copy(hidden)
+)]
 #[serde(rename_all = "camelCase")]
 pub struct OptionDoc {
     /// Dotted, without the `losos.` prefix: `cluster.enable`.
@@ -66,7 +78,8 @@ pub struct OptionDoc {
 }
 
 /// The whole document.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(options))]
 pub struct OptionsDoc {
     /// The shape of the document, [`OptionsDoc::known_version`].
     version: u64,

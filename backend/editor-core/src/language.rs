@@ -22,6 +22,12 @@ pub trait Language {
     /// The call a place is inside the brackets of.
     fn call(&self, at: usize) -> Option<Call>;
 
+    /// Whether a letter just typed before a place opens the list there, or
+    /// nothing where what fits decides that.
+    fn opens(&self, _at: usize, _typed: &str) -> Option<bool> {
+        None
+    }
+
     fn flaws(&self) -> Vec<Flaw>;
 
     /// The parts for the outline.

@@ -275,6 +275,12 @@ line for a list.
   `check_body`). It checks every line of an apply against the document:
   declared, not read-only, a value of the right kind, no `${`.
 
+**Text** at the top right shows the same settings as the text of
+`overrides.nix`, with [suggestions and marks under mistakes](../reference/code-editors.md)
+while you write. **Use this text** takes its values into the settings, and Apply
+sends them like any other change. An option you remove goes back to its
+default. Comments are not kept.
+
 The `losos` terminal client edits the same document without a browser:
 `losos options` lists the options, `losos options get <name>` shows one with
 its default and the values it takes, `losos options set <name> <value>`

@@ -82,6 +82,8 @@ Adresse haben oder in einem Archiv kommen, das der Importer nicht lesen kann).
 Ein Cloud-Image liest **cloud-init**, deshalb nimmt das Bestellformular ein
 optionales `#cloud-config`-Dokument oder Skript (bis 16 KiB) an, das die
 Maschine beim ersten Start ausführt, etwa um einen SSH-Schlüssel einzurichten.
+Das Formular schlägt die Schlüssel von cloud-init
+[beim Schreiben](../reference/code-editors.md) vor.
 Der Registrar gibt es nie zurück, weil es ein Passwort enthalten kann.
 
 ### Eigenes QCOW2 {#your-own-qcow2}

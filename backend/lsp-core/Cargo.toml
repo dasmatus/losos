@@ -18,6 +18,7 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 losos-password-rules-core = { path = "../password-rules-core" }
+losos-yaml-help-core = { path = "../yaml-help-core" }
 
 [lints]
 workspace = true
