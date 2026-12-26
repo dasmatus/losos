@@ -60,7 +60,7 @@ path rule, also read by LosOS Desktop's network machine), `backend/documents-cor
 and profiles, `no_std`), `backend/password-rules-core` (the language of an
 administrator's password rules on Rhai, `no_std`, also built for wasm32) with
 `backend/editor-core` (what a code editor asks of a language), `backend/script-check-core` (the mistakes in a mini-app, with oxc), `backend/code-help-core`
-(help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, never in ordinary text; also built for wasm32), `backend/formula-help-core` (the same for the formulas of Sheets and papers) and `backend/lsp-core` (the language server over them, run by `losos lsp`), `backend/{agents,edge,
+(help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, never in ordinary text; also built for wasm32), `backend/yaml-help-core` (the same for Mesh CI workflows, Compose files and cloud-init), `backend/settings-help-core` (the same for settings in Nix, JSON and `sh`, also built for wasm32), `backend/formula-help-core` (the same for the formulas of Sheets and papers) and `backend/lsp-core` (the language server over them, run by `losos lsp`), `backend/{agents,edge,
 market,mcp,mesh,owner}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
 `mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
@@ -849,12 +849,14 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   on, an edge in reach (`backend/edge-core/src/edge_only.rs`, 409
   `edgeRequired`). Its machine is the unit `losos-t3code-machine`, a `docker
   run` on docker-mesh and not a Swarm service, since a worker cannot make one:
-  port 22350 on loopback, for the tunnel only. The guest is Debian 13's cloud
-  image; Codex, OpenCode and the worker come on a read-only disk
-  (`modules/t3code/tools.nix`), Claude Code, which LosOS may not carry, from
+  port 22350 on loopback, for the tunnel only. The guest is Ubuntu 26.04's
+  cloud image made into a t3os (github.com/pingdotgg/t3os) at its first boot
+  (`t3os.nix` pins it and says what is left out, `setup.nix` skips its steps
+  by stamping them done); t3os, Codex, OpenCode and the worker come on a
+  read-only disk (`modules/t3code/tools.nix`), Claude Code, which LosOS may not carry, from
   npm at each boot. The worker is root and holds a secret made from the box's
-  token (`secret.nix`); the agents are `coder` with no sudo, or one could read
-  it and pass for the edge. `backend/plugins/t3code` (`/api/t3code`) says how
+  token (`secret.nix`); the agents are `coder` with sudo, as t3os has it, so the
+  machine is the boundary and the edge must never trust a worker. `backend/plugins/t3code` (`/api/t3code`) says how
   the machine stands and deletes its disk once T3 Code is off; nothing else
   ever does. lososd itself asks the edge for its state and sign-in code
   (`backend/src/t3code_edge.rs`, `/api/t3code/edge`): no plugin gets the box's

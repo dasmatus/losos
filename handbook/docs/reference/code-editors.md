@@ -8,8 +8,11 @@ slug: /reference/code-editors
 
 The editors on the box work as the one in Visual Studio Code does, for
 [password rules](password-rules.md), [widgets](../manual/look-and-widgets.md#writing-a-widget),
-[your apps](../manual/apps.md#your-apps), [the pages](../manual/pages.md) and the
-formulas of [Sheets](../manual/sheets.md) and [Office](../manual/office.md).
+[your apps](../manual/apps.md#your-apps), [the pages](../manual/pages.md),
+the cloud-init of a [machine](../in-depth/virtual-machines.md), the box's
+[settings as text](../in-depth/administration.md#advanced), the command of a
+[job](../manual/jobs.md), [YAML, JSON and shell files in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it)
+and the formulas of [Sheets](../manual/sheets.md) and [Office](../manual/office.md).
 Notes, wiki pages and documents have a part of it, listed below.
 
 | What you do | What it shows |
@@ -33,12 +36,22 @@ the list.
 | An app | The components and their props, the values a prop takes, the hooks, what `useCollection` gives, the readings, and your own names |
 | A page | The page's own blocks at the start of a line, the components after `<`, and the values their props take |
 | The pages' stylesheet | Properties and the box's colours |
+| A [Mesh CI](../manual/mesh-ci.md) workflow | The keys at each level and their values, the actions Mesh CI has and what they take, the jobs in `needs`, and the contexts and functions in `${{ }}` with your own jobs, steps and outputs |
+| A Compose file | The keys the [app format](../in-depth/app-format.md) reads, and the file's own services, volumes, networks, configs and secrets |
+| cloud-init | The keys of a `#cloud-config` file and their values |
+| The box's settings | Every option by its name, with its default, and the values it takes |
+| A JSON file | The names and values that other objects of the file use |
+| A shell command | The words of `sh`, common programs, and the variables set above |
+| A setting of a service from the Store | The settings its image reads |
 | A cell of formulas in Sheets, and the formula bar over it | The sheet's columns, whole columns as ranges where a function adds them up, and the functions |
 | The formula of an equation in Office | TeX commands with what they take, Greek letters, arrows and signs, and the environments after `\begin{` |
 | The figures of a widget built from readings | What the chosen reading holds after `m.`, the item after `it.`, and what `stat.` and `fmt.` can do. In the caption, only between `{` and `}`. |
 | [Notes](../manual/notes-and-knowledge-bases.md) | After `[[`, the notes and files of the vault. After `[[Note#`, the headings of that note. After `#`, the tags in use. |
 | [Wiki](../manual/wiki.md) | After `[[`, the pages of the space. After `#` and a letter, the tags in use. |
 | A document, a presentation or a Markdown file | In a code block, what fits its language: `js`, `jsx`, `html` or `css`. In a Markdown file also the language itself. |
+
+In YAML a key that the box refuses or does not read is marked too. So is a
+setting whose value the box would refuse, and a name that a JSON object has twice.
 
 Ordinary text gets no suggestions. Neither do code samples on a page, in a note
 or in a wiki.
@@ -60,6 +73,11 @@ It goes by the ending of a file's name:
 | `overview.mdx`, `settings.storage.mdx` | The page of that name |
 | `.tex` | A TeX document, with help inside its formulas |
 | `.rhai` | Password rules |
+| `.yml`, `.yaml` | A workflow in `.github/workflows/` or with `on:` and `jobs:` in it, a Compose file when it is called `compose.yaml` or `docker-compose.yml` or has `services:`, and cloud-init when it starts with `#cloud-config` |
+| `user-data` | cloud-init |
+| `.json`, `.canvas` | JSON |
+| `.sh` | A script for `sh` |
+| `overrides.nix` | The box's settings, held to what the box takes. In any other `.nix` file only the `losos.*` options are suggested. |
 | `.note`, and `.md` below a folder with `.obsidian` in it | A note. The other notes and files of that folder are suggested in its links and tags. |
 | `.md` in a clone of a wiki, a folder ending in `.wiki` | A wiki page |
 | Any other `.md`, `.markdown`, `.paper`, `.slides` or `.tmplt` | A document, with help in its code blocks. `rhai` blocks are read as password rules. |
@@ -75,7 +93,7 @@ Neovim, in `init.lua`. The server starts in folders with a file called
 vim.filetype.add({ extension = { rhai = "rhai", mdx = "markdown" } })
 vim.lsp.config("losos", {
   cmd = { "losos", "lsp" },
-  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css" },
+  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css", "yaml", "json", "sh", "nix" },
   root_markers = { ".losos" },
   workspace_required = true,
 })
@@ -83,7 +101,7 @@ vim.lsp.enable("losos")
 ```
 
 Helix, in `.helix/languages.toml` in the folder. Add an entry like the one for
-`jsx` for `html`, `css`, `javascript` or `markdown` when you need it:
+`jsx` for `html`, `css`, `javascript`, `markdown`, `yaml`, `json`, `bash` or `nix` when you need it:
 
 ```toml
 [language-server.losos]
@@ -118,8 +136,8 @@ Visual Studio Code starts a language server only through an extension. Install
 
 The extension serves one language in a folder. `glspc.languageId` is
 `javascriptreact` for an app, `html`, `css` or `javascript` for a widget,
-`markdown` for pages and `rust` for password rules, whose syntax is close to
-that of Rust.
+`markdown` for pages, `yaml` for YAML files, `json`, `shellscript` or `nix` for those, and `rust` for password rules,
+whose syntax is close to that of Rust.
 
-An app is on the box once you push it. Copy a widget, a page or the password
+An app or a workflow is on the box once you push it. Copy a widget, a page or the password
 rules into their editor on the box: the server never saves anything there.

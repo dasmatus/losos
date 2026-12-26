@@ -350,7 +350,7 @@ jobs:
               check "$plugin" "$plugin" --target wasm32-unknown-unknown --all-targets
             done
             check lab-core admin-ui/lab/core/Cargo.toml --target wasm32-unknown-unknown --lib
-            for name in password-rules code-help formula-help; do check "$name" "backend/$name-core/Cargo.toml" --features web --target wasm32-unknown-unknown --lib; done
+            for name in password-rules code-help settings-help formula-help; do check "$name" "backend/$name-core/Cargo.toml" --features web --target wasm32-unknown-unknown --lib; done
             check tui admin-ui/tui/Cargo.toml --target wasm32-unknown-unknown --all-targets
             if [ -n "$failed" ]; then
               echo "::error::clippy-wasm failed for:$failed"

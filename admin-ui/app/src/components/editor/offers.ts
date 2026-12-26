@@ -24,8 +24,10 @@ export interface Offer {
   about: string | null;
 }
 
-/** The sentence kept under a key; nothing for a name that has none. */
-export const meaning = (about: string | null): string => (about === null ? "" : t(about as MessageKey));
+/** The sentence kept under a key; nothing for a name that has none. A
+ *  setting is described by the words of its declaration, which have spaces. */
+export const meaning = (about: string | null): string =>
+  about === null ? "" : /\s/.test(about) ? about : t(about as MessageKey);
 
 /** Writes a snippet, and where it stops in empty quotes, or after what the
  *  language opens its list for, opens the list again: what fits there is
@@ -48,7 +50,8 @@ function completion(offer: Offer, at: number, count: number, helper: Helper): Su
     // The list keeps the language's own order between equal matches.
     boost: Math.round(((count - at) / count) * 20),
     detail: offer.shape.startsWith(offer.name) ? offer.shape.slice(offer.name.length).trim() : offer.shape,
-    info: () => describe(offer.shape, meaning(offer.about)),
+    // A name alone would only say itself again.
+    ...(offer.about === null && offer.shape === offer.name ? {} : { info: () => describe(offer.shape, meaning(offer.about)) }),
   };
   return offer.snippet === offer.name ? shown : { ...shown, snippet: offer.snippet, apply: write(offer.snippet, helper) };
 }

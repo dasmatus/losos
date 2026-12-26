@@ -1,9 +1,10 @@
 //! Answers for a request the mode refuses.
 
+use crate::http::reply::Reply;
 use actix_web::http::StatusCode;
 use actix_web::HttpResponse;
 
-use super::{err, No};
+use super::No;
 use crate::super_duper_secure::{ChatRef, Error};
 
 /// Answers to a request that `SimpleX` never sees, or that it fails.
@@ -16,12 +17,12 @@ impl Refusal {
             Error::Invalid(_) => StatusCode::BAD_REQUEST,
             _ => StatusCode::BAD_GATEWAY,
         };
-        err(status, &why.to_string())
+        Reply::err(status, &why.to_string())
     }
 
     /// 400 with `msg`.
     pub(super) fn bad(msg: &str) -> HttpResponse {
-        err(StatusCode::BAD_REQUEST, msg)
+        Reply::err(StatusCode::BAD_REQUEST, msg)
     }
 
     /// `kind` (`contact` or `group`) and `id` to a conversation.

@@ -45,7 +45,7 @@ in
     };
     image = lib.mkOption {
       type = lib.types.str;
-      default = "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2";
+      default = "https://cloud-images.ubuntu.com/releases/resolute/release/ubuntu-26.04-server-cloudimg-amd64.img";
       internal = true;
       description = "The cloud image a T3 Code machine's disk is made from; a test names a smaller one.";
     };

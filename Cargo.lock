@@ -6505,6 +6505,9 @@ dependencies = [
  "losos-graph",
  "losos-lsp-core",
  "losos-password-rules-core",
+ "losos-settings-help-core",
+ "losos-state-core",
+ "losos-yaml-help-core",
  "miette",
  "num-traits",
  "percent-encoding",
@@ -6708,6 +6711,7 @@ dependencies = [
  "losos-fields",
  "losos-mdx",
  "losos-script-check-core",
+ "losos-yaml-help-core",
  "serde_json",
  "wasm-bindgen",
 ]
@@ -7152,6 +7156,7 @@ dependencies = [
  "losos-editor-core",
  "losos-fields",
  "losos-password-rules-core",
+ "losos-yaml-help-core",
  "serde_json",
 ]
 
@@ -7621,6 +7626,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-settings-help-core"
+version = "0.9.0"
+dependencies = [
+ "losos-editor-core",
+ "losos-fields",
+ "losos-state-core",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "losos-sheets-core"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=d5448c258469e595719a6d8dd10d40a5e120f255#d5448c258469e595719a6d8dd10d40a5e120f255"
@@ -7809,6 +7826,18 @@ dependencies = [
  "losos-fields",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "losos-yaml-help-core"
+version = "0.9.0"
+dependencies = [
+ "losos-ci-core",
+ "losos-editor-core",
+ "losos-fields",
+ "serde",
+ "serde_json",
+ "serde_yaml",
 ]
 
 [[package]]

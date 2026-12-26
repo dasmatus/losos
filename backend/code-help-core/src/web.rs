@@ -2,11 +2,13 @@
 //! counts, and every answer is JSON (`losos-editor-core`).
 
 use alloc::{
+    boxed::Box,
     string::{String, ToString},
     vec::Vec,
 };
 
 use losos_editor_core::{Flaw, Language};
+use losos_yaml_help_core::{Kind, YamlFile};
 use wasm_bindgen::prelude::*;
 
 use crate::Format;
@@ -23,22 +25,27 @@ pub struct Expression {
 
 /// A file being written.
 #[wasm_bindgen]
-#[derive(Debug)]
 pub struct Draft {
-    draft: crate::Draft,
+    draft: Box<dyn Language>,
 }
 
 #[wasm_bindgen]
 impl Draft {
-    /// `format` is one [`Format::named`] knows, and `files` the names of the
-    /// files beside this one, one a line.
+    /// `format` is one [`Format::named`] knows or `yaml:` with the file's
+    /// name, and `files` the names of the files beside this one, one a line.
     #[wasm_bindgen(constructor)]
     #[must_use]
     pub fn new(format: &str, text: String, files: &str) -> Draft {
+        if let Some(name) = format.strip_prefix("yaml:") {
+            let file = YamlFile::new(Kind::of(name, &text), text);
+            return Draft {
+                draft: Box::new(file),
+            };
+        }
         let format = Format::named(format).unwrap_or(Format::Css);
         let files: Vec<String> = files.lines().map(ToString::to_string).collect();
         Draft {
-            draft: crate::Draft::new(format, text, files),
+            draft: Box::new(crate::Draft::new(format, text, files)),
         }
     }
 

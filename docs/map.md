@@ -55,9 +55,11 @@ list in `ci.yml`.
 | `backend/agents-core` | the API as MCP tools, `no_std`: the catalogue and the grants | `backend` |
 | `backend/owner-core` | schizo mode's wipe orders and the claim's receipt, `no_std` | `backend` |
 | `backend/password-rules-core` | the language of an administrator's password rules on Rhai, `no_std` | `backend`, `admin-ui/tui`, and the web UI as wasm |
-| `backend/editor-core` | what a code editor asks of a language and is told, `no_std` | `backend/{password-rules,code-help,formula-help,lsp}-core`, `admin-ui/tui` |
+| `backend/editor-core` | what a code editor asks of a language and is told, `no_std` | `backend/{password-rules,code-help,settings-help,formula-help,lsp}-core`, `admin-ui/tui` |
 | `backend/script-check-core` | the mistakes in a mini-app or a widget's script, found with oxc, `no_std` | `backend`, `backend/code-help-core` |
+| `backend/settings-help-core` | help while settings, JSON files and shell commands are written, `no_std` | `admin-ui/tui`, and the web UI as wasm |
 | `backend/code-help-core` | help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, `no_std` | `admin-ui/tui`, and the web UI as wasm |
+| `backend/yaml-help-core` | help while Mesh CI workflows, Compose files and cloud-init are written, `no_std` | `admin-ui/tui`, `backend/code-help-core` |
 | `backend/formula-help-core` | help while the formulas of Sheets and of papers are written, `no_std` | `admin-ui/tui`, and the web UI as wasm |
 | `backend/lsp-core` | the Language Server Protocol over those languages without its streams, `no_std` | `admin-ui/tui` |
 | `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend`, `edge/graph`, `edge/registrar` |

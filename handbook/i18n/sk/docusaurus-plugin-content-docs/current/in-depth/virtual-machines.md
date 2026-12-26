@@ -76,7 +76,8 @@ importér neprečíta).
 
 Cloudový obraz číta **cloud-init**, takže objednávkový formulár prijme
 nepovinný dokument `#cloud-config` alebo skript (najviac 16 KiB), ktorý stroj
-spustí pri prvom štarte, napríklad na nastavenie kľúča SSH. Registrátor ho
+spustí pri prvom štarte, napríklad na nastavenie kľúča SSH. Formulár navrhuje kľúče
+cloud-init [už pri písaní](../reference/code-editors.md). Registrátor ho
 nikdy nevracia späť, pretože môže obsahovať heslo.
 
 ### Vlastný QCOW2 {#your-own-qcow2}

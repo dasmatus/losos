@@ -2,12 +2,13 @@
 //! only those the caller may call, and the person's grants to their AI
 //! tools at `/api/agents/grants`.
 
+use crate::http::reply::Reply;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde_json::{json, Value};
 
 use crate::agents::{GrantFile, Grants, Tool};
-use crate::http::{err, Api, Guard, Principal};
+use crate::http::{Api, Guard, Principal};
 
 /// The routes of the agents' tools.
 pub(in crate::http) struct AgentTools;
@@ -18,20 +19,20 @@ impl AgentTools {
         cfg.route(
             "/api/agents/tools",
             web::get().to(|api: web::Data<Api>, req: HttpRequest| async move {
-                AgentTools::list(&api, &req)
+                AgentTools::list(&api, &req).await
             }),
         )
         .route(
             "/api/agents/grants",
             web::get().to(|api: web::Data<Api>, req: HttpRequest| async move {
-                AgentTools::grants(&api, &req)
+                AgentTools::grants(&api, &req).await
             }),
         )
         .route(
             "/api/agents/grants",
             web::post().to(
                 |api: web::Data<Api>, req: HttpRequest, body: web::Bytes| async move {
-                    AgentTools::grant(&api, &req, &body)
+                    AgentTools::grant(&api, &req, &body).await
                 },
             ),
         );
@@ -40,7 +41,7 @@ impl AgentTools {
     /// `GET /api/agents/tools`: `{"tools": [<MCP tool>]}`, each tool's GraphQL
     /// document in its `_meta`. A tool is listed when the caller may call it; the box
     /// still checks every call, so the list is advice.
-    fn list(api: &Api, req: &HttpRequest) -> HttpResponse {
+    async fn list(api: &Api, req: &HttpRequest) -> HttpResponse {
         Guard::guarded_as(api, req, "/api/agents/tools", false, |who| {
             let catalogue = crate::graph_text::GraphText::catalogue();
             let tools: Vec<_> = catalogue
@@ -51,6 +52,7 @@ impl AgentTools {
                 .collect();
             HttpResponse::Ok().json(json!({ "tools": tools }))
         })
+        .await
     }
 
     /// Whether `who` reaches `tool`'s route, as the guard would decide it.
@@ -76,25 +78,26 @@ impl AgentTools {
 
     /// `GET /api/agents/grants`: what the person lets their AI tools do,
     /// `{"write", "admin", "secure"}`.
-    fn grants(api: &Api, req: &HttpRequest) -> HttpResponse {
+    async fn grants(api: &Api, req: &HttpRequest) -> HttpResponse {
         Guard::guarded_as(api, req, "/api/agents/grants", false, |who| match who {
             Principal::Person(person) => {
                 HttpResponse::Ok().json(GrantFile::from_env().of(person.name()))
             }
-            _ => err(StatusCode::FORBIDDEN, "only a person grants their AI tools"),
+            _ => Reply::err(StatusCode::FORBIDDEN, "only a person grants their AI tools"),
         })
+        .await
     }
 
     /// `POST /api/agents/grants`: `{"write"?, "admin"?, "secure"?}`, the
     /// person's own; what the body leaves out stays. Never from the AI
     /// tools themselves, and `admin` only for an administrator.
-    fn grant(api: &Api, req: &HttpRequest, body: &[u8]) -> HttpResponse {
+    async fn grant(api: &Api, req: &HttpRequest, body: &[u8]) -> HttpResponse {
         Guard::guarded_as(api, req, "/api/agents/grants", true, |who| {
             let Principal::Person(person) = who else {
-                return err(StatusCode::FORBIDDEN, "only a person grants their AI tools");
+                return Reply::err(StatusCode::FORBIDDEN, "only a person grants their AI tools");
             };
             let Ok(Value::Object(asked)) = serde_json::from_slice::<Value>(body) else {
-                return err(
+                return Reply::err(
                     StatusCode::BAD_REQUEST,
                     r#"the body is {"write"?, "admin"?, "secure"?}"#,
                 );
@@ -105,21 +108,22 @@ impl AgentTools {
             for (key, value) in asked.iter().filter(|(_, value)| !value.is_null()) {
                 let (Some(on), Some(slot)) = (value.as_bool(), AgentTools::slot(&mut grants, key))
                 else {
-                    return err(StatusCode::BAD_REQUEST, &format!("{key} is not a grant"));
+                    return Reply::err(StatusCode::BAD_REQUEST, &format!("{key} is not a grant"));
                 };
                 *slot = on;
             }
             if grants.admin() && !person.is_admin() {
-                return err(StatusCode::FORBIDDEN, "only an administrator grants admin");
+                return Reply::err(StatusCode::FORBIDDEN, "only an administrator grants admin");
             }
             match file.set(person.name(), grants) {
                 Ok(()) => HttpResponse::Ok().json(grants),
-                Err(_) => err(
+                Err(_) => Reply::err(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "the grants were not kept",
                 ),
             }
         })
+        .await
     }
 
     /// The grant `key` names, to set.

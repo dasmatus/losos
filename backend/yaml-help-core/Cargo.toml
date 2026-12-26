@@ -1,0 +1,26 @@
+# Autocomplete, hover and warnings for the YAML a LosOS box reads: Mesh CI's
+# workflows, an app's Compose file and a machine's cloud-init. `losos lsp`
+# links it, and `backend/code-help-core` takes it into the admin pages. What
+# each file may hold is written in `api/*.json`.
+[package]
+name = "losos-yaml-help-core"
+version.workspace = true
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "Editor help for the YAML files a LosOS box reads"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-ci-core = { path = "../ci-core" }
+losos-editor-core = { path = "../editor-core" }
+losos-fields = { path = "../fields" }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["preserve_order"] }
+serde_yaml = "0.9"
+
+[package.metadata.losos]
+std-dependency = "serde_yaml, the parser the box reads these files with"
+
+[lints]
+workspace = true

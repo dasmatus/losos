@@ -29,6 +29,10 @@ Klick in **Dateien** auf eine Textdatei. Der Editor zeigt:
 - **Live**, solange dein Browser mit der Box verbunden ist;
 - wer die Datei zuletzt geändert hat, und wann.
 
+Eine `.yml`- oder `.yaml`-Datei hat Zeilennummern und Farben, und der Editor
+schlägt vor, was in einen Workflow, eine Compose-Datei und eine
+cloud-init-Datei passt ([Hilfe beim Schreiben von Code](../reference/code-editors.md)).
+
 Die Datei auf der Box wird kurz gespeichert, nachdem jemand aufhört zu
 schreiben, damit auch die Apps für Computer und Telefon die Änderung sehen.
 Jedes Speichern ist eine Version, zu der du zurückkehren kannst. Ändert eine

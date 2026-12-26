@@ -19,14 +19,15 @@ export interface Helper {
   /** The brackets and quotes closed as they are typed; a language that
    *  names none gets the usual ones. */
   pairs?: readonly string[];
-  /** What a name looks like where it is no ordinary word. */
+  /** For a language whose words are not a script's. */
   words?: Words;
 }
 
+/** Which letters matter to the list of suggestions. */
 export interface Words {
-  /** What typing opens the list after. */
+  /** What was just typed when the list opens by itself. */
   open: RegExp;
-  /** What the list stays open over while more is typed. */
+  /** What may be typed on while the same list stands. */
   more: RegExp;
 }
 

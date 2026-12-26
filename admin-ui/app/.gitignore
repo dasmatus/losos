@@ -22,6 +22,7 @@ src/mdx/pkg/
 src/sheets/pkg/
 src/lib/password-rules/pkg/
 src/lib/code-help/pkg/
+src/lib/settings-help/pkg/
 src/lib/formula-help/pkg/
 # Classes the no-JavaScript pages use. Generated from the Rust sources into
 # a SQLite database and the text `@source` scans (scripts/basic-classes.ts).

@@ -130,7 +130,7 @@ export async function prePushGates(opts: {
         if ((await wasm(c, "--all-targets")) !== 0) return 1;
       }
       if ((await wasm("admin-ui/lab/core", "--lib")) !== 0) return 1;
-      for (const crate of ["password-rules-core", "code-help-core", "formula-help-core"]) {
+      for (const crate of ["password-rules-core", "code-help-core", "settings-help-core", "formula-help-core"]) {
         if ((await wasm(`backend/${crate}`, "--features", "web", "--lib")) !== 0) return 1;
       }
       // The TUI's wasm build is nix's losos-tui-wasm (the browser bundle

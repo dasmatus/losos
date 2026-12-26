@@ -8,32 +8,22 @@
  * a constructable stylesheet (a CSSOM write the policy allows) when the
  * editor lives in a shadow root and a `<style>` element otherwise. So the
  * editor is mounted in a shadow root of its own, and the page's classes do
- * not reach inside: everything visible in there is editor/look.ts, drawn
- * from the box's colour variables, which do inherit through the boundary.
+ * not reach inside: everything visible in there is editor/code-surface.ts,
+ * drawn from the box's colour variables, which do inherit through the boundary.
  *
  * ID references do not cross a shadow boundary either, so the editor is
  * named with `aria-label`, not `aria-labelledby`.
  */
 
 import * as React from "react";
-import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
-import {
-  drawSelection,
-  EditorView,
-  highlightActiveLine,
-  highlightActiveLineGutter,
-  keymap,
-  lineNumbers,
-} from "@codemirror/view";
+import { EditorView, keymap, placeholder as emptyText } from "@codemirror/view";
 import { cn } from "@/lib/utils";
 import { languageExtension, type EditorLanguage } from "./code-editor-languages";
+import { codeSurface } from "./editor/code-surface";
 import { Echoes } from "./editor/echoes";
-import { flawMark, showFlaws, type EditorFlaw } from "./editor/flaw-mark";
-import { editorColours, editorLook } from "./editor/look";
-import { suggestions } from "./editor/suggestions";
+import { showFlaws, type EditorFlaw } from "./editor/flaw-mark";
 
 export interface CodeEditorProps {
   value: string;
@@ -42,6 +32,8 @@ export interface CodeEditorProps {
   language: EditorLanguage | Extension;
   /** The accessible name; see the header for why not an id. */
   label: string;
+  /** What an empty editor shows, such as how a file begins. */
+  placeholder?: string;
   /** Names of the other files, offered where a file can be named. */
   files?: readonly string[];
   disabled?: boolean;
@@ -56,6 +48,7 @@ export function CodeEditor({
   onChange,
   language,
   label,
+  placeholder,
   files = [],
   disabled = false,
   invalid = false,
@@ -86,25 +79,10 @@ export function CodeEditor({
       state: EditorState.create({
         doc: value,
         extensions: [
-          lineNumbers(),
-          highlightActiveLineGutter(),
-          highlightActiveLine(),
-          drawSelection(),
+          codeSurface(),
           history(),
-          indentOnInput(),
-          bracketMatching(),
-          closeBrackets(),
-          suggestions(),
-          flawMark(),
-          syntaxHighlighting(editorColours),
-          editorLook,
-          EditorState.tabSize.of(2),
-          keymap.of([
-            ...closeBracketsKeymap,
-            ...historyKeymap,
-            ...defaultKeymap,
-            indentWithTab,
-          ]),
+          keymap.of([...historyKeymap, ...defaultKeymap, indentWithTab]),
+          placeholder === undefined ? [] : emptyText(placeholder),
           languageExtension(language, () => filesRef.current),
           editable.current.of([EditorView.editable.of(!disabled), EditorState.readOnly.of(disabled)]),
           attributes.current.of(
@@ -123,7 +101,8 @@ export function CodeEditor({
     // the flags are followed by the effects below.
   }, [language]);
 
-  // A value from outside (a build that finished) replaces the text.
+  // A value from outside (a build that finished) replaces the text. One the
+  // editor told itself does not: a letter may have been typed since.
   React.useEffect(() => {
     if (viewRef.current !== null) echoes.current.show(viewRef.current, value);
   }, [value]);
