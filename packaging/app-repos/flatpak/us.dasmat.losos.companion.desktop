@@ -1,0 +1,9 @@
+[Desktop Entry]
+Categories=Utility;
+Comment=The LosOS app for your Linux desktop
+Exec=losos-app
+StartupWMClass=losos-app
+Icon=us.dasmat.losos.companion
+Name=LosOS
+Terminal=false
+Type=Application

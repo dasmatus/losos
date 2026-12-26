@@ -1,0 +1,9 @@
+Categories: [Utility]
+License: AGPL-3.0-or-later
+Name: LosOS
+Summary: The LosOS app for Android
+Description: "The LosOS app connects to your LosOS box on the same network, checks its fingerprint, and opens its pages: files, apps, settings and the rest of the admin pages."
+AuthorName: LosOS
+WebSite: https://losos.dasmat.us/
+SourceCode: https://github.com/dasmatus/losos
+IssueTracker: https://github.com/dasmatus/losos/issues

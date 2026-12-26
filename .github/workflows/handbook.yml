@@ -146,6 +146,8 @@ jobs:
           fetch losos-pages-cache build/proxy
           fetch losos-pages-updates build/proxy/updates/main/x86_64
           du -sh build build/proxy 2>/dev/null || true
+      - uses: ./.github/actions/app-repos-site
+        if: github.event_name != 'pull_request'
       # The public site is rooted at / on losos.dasmat.us; the box's copy is
       # rooted at /handbook/ and is built by nix, not here.
       - uses: actions/upload-pages-artifact@v5
