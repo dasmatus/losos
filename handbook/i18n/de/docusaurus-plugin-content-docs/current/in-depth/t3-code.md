@@ -71,10 +71,13 @@ Edge T3 Code noch nicht für diese Box betreibt.
 | Fehlgeschlagen | Es ist stehen geblieben und wird wieder gestartet. Die Zeile der Maschine zeigt ihre letzte Meldung. |
 | Nicht verfügbar | Das Docker des Mesh antwortet gerade nicht. |
 
-Der erste Start der Maschine dauert mehrere Minuten. Sie lädt Debian 13 von
-`cloud.debian.org` und installiert Git aus Debian. Der Edge lädt T3 Code
-aus den Veröffentlichungen seiner Hersteller auf GitHub. Nichts davon ist in LosOS enthalten, beide
-brauchen dafür also eine funktionierende Internetverbindung.
+Der erste Start der Maschine dauert 10 bis 30 Minuten, weil sie
+[t3os](#what-is-on-the-machine) einrichtet und einmal neu startet. Bis dahin
+steht in der Zeile **Startet**. Die Maschine lädt Ubuntu 26.04 von
+`cloud-images.ubuntu.com` und ihre Werkzeuge von deren Herstellern, und der Edge
+lädt T3 Code aus den Veröffentlichungen seiner Hersteller auf GitHub. Nichts
+davon ist in LosOS enthalten, beide brauchen dafür also eine funktionierende
+Internetverbindung.
 
 ## Anmelden {#signing-in}
 
@@ -97,6 +100,34 @@ T3 Connect begrenzt, wie viele Computer ein Konto verbinden kann. Laut der
 sind es mit einem kostenlosen Konto bis zu 3. Der Edge zählt als einer, egal wie
 viele Boxen für ihn arbeiten.
 
+## Was auf der Maschine ist {#what-is-on-the-machine}
+
+Auf jeder Maschine läuft [t3os](https://github.com/pingdotgg/t3os), ein von T3 für
+Programmieragenten eingerichtetes Ubuntu. LosOS bringt t3os 0.0.4 mit, und die
+Maschine richtet es beim ersten Start ein. Ein Agent findet dort:
+
+- **Entwicklerwerkzeuge:** Git, die GitHub CLI, Python, Go, Rust, Compiler für C
+  und C++, Node.js, pnpm, Bun, ffmpeg, Playwright und mehr.
+- **`sudo` ohne Passwort.** Ein Agent installiert, was ihm fehlt.
+- **Einen eigenen Bildschirm.** Claude Code und Codex können Google Chrome oder
+  eine andere App öffnen, ein Bildschirmfoto machen und Maus und Tastatur
+  benutzen. Mit der Sitzung verschwindet der Bildschirm. Du kannst ihn nicht
+  selbst öffnen, bitte den Agenten also um ein Bildschirmfoto.
+- **Hinweise zur Maschine**, die Claude Code und Codex am Anfang jeder Sitzung
+  lesen.
+
+LosOS lässt weg, was ein PC braucht und diese Maschine nicht: den eigenen Server
+für T3 Code, weil deiner auf dem Edge läuft, sowie Tailscale, SSH, WLAN und den
+neueren Linux-Kernel von t3os. Die Nachricht, die t3os nach einer Installation an
+seine Hersteller schickt, ist aus.
+
+t3os fragt einmal am Tag bei GitHub nach, ob es ein neueres t3os gibt. Ein Agent
+sagt dir dann Bescheid und aktualisiert die Maschine nur, wenn du zustimmst.
+
+Eine Maschine aus LosOS 0.9.0 behält ihr Debian. Für t3os schalte T3 Code
+aus, [lösche die Festplatte](#turning-it-off-and-the-disk) und schalte es wieder
+ein.
+
 ## Die Agenten {#the-agents}
 
 Drei Agenten für die Kommandozeile stehen auf jeder Box bereit:
@@ -110,11 +141,6 @@ Drei Agenten für die Kommandozeile stehen auf jeder Box bereit:
 Claude Code kann ein paar Minuten nach der Maschine da sein, und jeder Start
 bringt die neueste Version. Codex und OpenCode werden mit LosOS-Updates neuer.
 Eine eigene Version, die ein Agent in `~/.local/bin` installiert, kommt zuerst.
-
-Für Projekte in JavaScript und TypeScript hat die Maschine
-[Bun](https://bun.sh), das LosOS ebenfalls mitbringt. `bun install` und `bunx`
-ersetzen `npm install` und `npx`, und `node` führt ein Skript mit Bun aus. `npm`
-und Node.js gibt es dort nicht.
 
 Die Agenten haben eigene Konten. Melde dich bei Claude Code, Codex oder einem
 anderen einmal an, in T3 Code unter **Settings** > **Providers**. Der Edge
@@ -180,8 +206,10 @@ Ein Agent darin kann deshalb auch LosOS Repos und LosOS Cloud auf der Box nicht
 benutzen. Nimm für die Projekte, an denen du arbeitest, einen Git-Anbieter im
 Internet.
 
-Die Agenten laufen als Benutzer `coder`, der kein Passwort hat und nicht root
-werden kann.
+Die Agenten laufen als Benutzer `coder`, der mit `sudo` root werden kann. Ein
+Agent kann also alles auf der Maschine lesen und ändern, auch die Dateien und
+Anmeldungen der anderen Agenten dort. Die Grenze ist die Maschine: Auch root
+erreicht von dort nicht mehr als oben beschrieben.
 
 ## Was du vorher wissen solltest {#what-to-know-first}
 

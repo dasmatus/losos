@@ -252,18 +252,17 @@ in
               wantedBy = [ "multi-user.target" ];
               after = [ "local-fs.target" ];
               before = readers;
-              unitConfig.RequiresMountsFor = [
-                store
-                "/var/lib/systemd"
-              ];
+              # Restarted in one step. Stopped first, an old reader that starts
+              # meanwhile keeps it up, and an update makes no new secret.
+              stopIfChanged = false;
+              unitConfig.RequiresMountsFor = "${store} /var/lib/systemd";
               serviceConfig = {
                 Type = "oneshot";
                 RemainAfterExit = true;
                 UMask = "0077";
                 RuntimeDirectory = runtimeName;
                 RuntimeDirectoryMode = "0700";
-                # A restart (every `nixos-rebuild switch` that changes the
-                # script) must not delete the links a running pod reads.
+                # A restart must not delete the links a running pod reads.
                 RuntimeDirectoryPreserve = "yes";
                 ProtectHome = true;
                 NoNewPrivileges = true;

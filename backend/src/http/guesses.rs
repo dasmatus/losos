@@ -1,14 +1,15 @@
-//! Tries at a secret by a caller this box already knows. [`super::gate_at`]
+//! Tries at a secret by a caller this box already knows. [`super::gate::Gate::gate_at`]
 //! counts failed sign-ins per address and forgets them at the next good
 //! one; what a signed-in caller types is counted here, per person or
 //! computer, and only the right secret clears it.
 
+use crate::http::reply::Reply;
 use std::time::Instant;
 
 use actix_web::http::{header, StatusCode};
 use actix_web::HttpResponse;
 
-use super::{err, Api};
+use super::Api;
 use crate::guard::retry_after_secs;
 
 /// Whose secret is tried.
@@ -35,7 +36,7 @@ impl Guesses<'_> {
             api.guesses.record_failure(&key, now);
             return Ok(());
         };
-        let mut answer = err(
+        let mut answer = Reply::err(
             StatusCode::TOO_MANY_REQUESTS,
             "too many failed attempts; slow down",
         );

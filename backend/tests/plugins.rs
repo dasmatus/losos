@@ -20,10 +20,14 @@ use std::time::{Duration, Instant};
 
 #[path = "plugins/bad_directory.rs"]
 mod bad_directory;
+#[path = "plugins/held_port.rs"]
+mod held_port;
 #[path = "plugins/hidden.rs"]
 mod hidden;
 #[path = "plugins/t3code.rs"]
 mod t3code;
+
+use held_port::HeldPort;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -97,17 +101,10 @@ fn store(root: &Path, plugins: &[&str]) -> PathBuf {
     pkg
 }
 
-fn free_port() -> u16 {
-    TcpListener::bind(("127.0.0.1", 0))
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
 struct Daemon {
     child: Child,
     port: u16,
+    _held: HeldPort,
     dir: TempDir,
     store_root: PathBuf,
 }
@@ -175,7 +172,8 @@ impl Daemon {
             .to_string(),
         )
         .unwrap();
-        let port = free_port();
+        let held = HeldPort::new();
+        let port = held.number();
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_lososd"));
         cmd.env("LOSOS_NO_DBUS", "1")
             .env("LOSOS_STATE_DIR", dir.path().join("state"))
@@ -199,6 +197,7 @@ impl Daemon {
         let mut d = Daemon {
             child,
             port,
+            _held: held,
             dir,
             store_root,
         };

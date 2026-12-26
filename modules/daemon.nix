@@ -6,7 +6,7 @@
 # Settings / Change / Apply / FactoryReset / Status), and serves a
 # Bearer-authed loopback JSON API on 127.0.0.1:<losos.admin.apiPort> —
 # the same contract as backend/schema.json (see backend/src/dbus.rs for the
-# bus interface and backend/src/http.rs for the HTTP surface).
+# bus interface and backend/src/http/ for the HTTP surface).
 #
 # The `losos-ctl` facade CLI (same package) relays subcommands over D-Bus, so
 # nothing but the daemon ever rewrites the flake or triggers a rebuild.

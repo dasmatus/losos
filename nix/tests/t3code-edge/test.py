@@ -83,7 +83,7 @@ with subtest("T3's server answers in its own network and nowhere else"):
 
 with subtest("a new agent starts on the less busy box"):
     inside("mkdir -p ~/project && cd ~/project && git init -q")
-    den.succeed("systemd-run --unit=busy sh -c 'yes >/dev/null & yes >/dev/null & wait'")
+    den.succeed("systemd-run --unit=busy --setenv=PATH sh -c 'yes >/dev/null & yes >/dev/null & wait'")
 
     def den_is_busier(last):
         loads = [report(box)["box"].get("load") for box in [den, attic]]
