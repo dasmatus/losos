@@ -69,10 +69,12 @@ nehosťuje T3 Code pre toto zariadenie.
 | Zlyhal | Zastavil sa a spustí sa znova. Riadok stroja ukáže jeho poslednú správu. |
 | Nedostupný | Docker siete mesh práve neodpovedá. |
 
-Prvý štart stroja trvá niekoľko minút. Stiahne Debian 13 z `cloud.debian.org`
-a nainštaluje Git z Debianu. Edge stiahne T3 Code z vydaní jeho tvorcov na
-GitHube. Nič z toho nie je súčasťou LosOS, takže obaja na to potrebujú fungujúce pripojenie
-na internet.
+Prvý štart stroja trvá 10 až 30 minút, lebo si nastaví
+[t3os](#what-is-on-the-machine) a raz sa reštartuje. Dovtedy je v riadku
+**Spúšťa sa**. Stroj stiahne Ubuntu 26.04 z `cloud-images.ubuntu.com` a nástroje
+od ich tvorcov a edge stiahne T3 Code z vydaní jeho tvorcov na GitHube. Nič z
+toho nie je súčasťou LosOS, takže obaja na to potrebujú fungujúce pripojenie na
+internet.
 
 ## Prihlásenie {#signing-in}
 
@@ -92,6 +94,33 @@ T3 Connect obmedzuje, koľko počítačov možno prepojiť s jedným účtom. Po
 sú to s bezplatným účtom najviac 3. Edge sa počíta ako jeden, nech preň pracuje
 koľkokoľvek zariadení.
 
+## Čo je na stroji {#what-is-on-the-machine}
+
+Na každom stroji beží [t3os](https://github.com/pingdotgg/t3os), Ubuntu, ktoré T3
+nastavilo pre programovacích agentov. LosOS obsahuje t3os 0.0.4 a stroj si ho
+nastaví pri prvom štarte. Agent tam nájde:
+
+- **Vývojárske nástroje:** Git, GitHub CLI, Python, Go, Rust, kompilátory pre C a
+  C++, Node.js, pnpm, Bun, ffmpeg, Playwright a ďalšie.
+- **`sudo` bez hesla.** Agent si doinštaluje, čo mu chýba.
+- **Vlastnú obrazovku.** Claude Code a Codex vedia otvoriť Google Chrome alebo inú
+  aplikáciu, urobiť snímku obrazovky a používať myš a klávesnicu. Obrazovka
+  zanikne so sedením. Sami si ju otvoriť neviete, preto si od agenta vypýtajte
+  snímku.
+- **Poznámky o stroji**, ktoré si Claude Code a Codex prečítajú na začiatku každého
+  sedenia.
+
+LosOS vynecháva to, čo potrebuje počítač, ale tento stroj nie: vlastný server T3
+Code, lebo ten váš beží na edge, a tiež Tailscale, SSH, Wi-Fi a novšie jadro
+Linuxu z t3os. Správa, ktorú t3os po inštalácii posiela svojim tvorcom, je
+vypnutá.
+
+t3os sa raz za deň opýta GitHubu, či je k dispozícii novší t3os. Agent vám to
+potom povie a stroj aktualizuje, iba ak súhlasíte.
+
+Stroj vytvorený v LosOS 0.9.0 si ponechá svoj Debian. Ak chcete t3os, vypnite
+T3 Code, [vymažte disk](#turning-it-off-and-the-disk) a znova ho zapnite.
+
 ## Agenti {#the-agents}
 
 Na každom zariadení sú pripravení traja agenti pre príkazový riadok:
@@ -105,10 +134,6 @@ Na každom zariadení sú pripravení traja agenti pre príkazový riadok:
 Claude Code sa môže objaviť pár minút po stroji a každý štart prinesie jeho
 najnovšiu verziu. Codex a OpenCode sa aktualizujú spolu s LosOS. Prednosť
 má vlastná verzia, ktorú agent nainštaluje do `~/.local/bin`.
-
-Na projekty v JavaScripte a TypeScripte má stroj [Bun](https://bun.sh), ktorý je
-tiež súčasťou LosOS. `bun install` a `bunx` nahrádzajú `npm install` a `npx` a
-`node` spustí skript cez Bun. `npm` ani Node.js tam nie sú.
 
 Agenti majú vlastné účty. Do Claude Code, Codexu alebo iného agenta sa prihláste
 raz, v T3 Code v časti **Settings** > **Providers**. Edge prihlásenie uchová,
@@ -169,8 +194,10 @@ preukázal svoju totožnosť.
 Agent v ňom preto nemôže používať ani LosOS Repos či LosOS Cloud na zariadení.
 Projekty, na ktorých pracujete, majte v službe Git na internete.
 
-Agenti bežia ako používateľ `coder`, ktorý nemá heslo a nemôže získať práva
-správcu.
+Agenti bežia ako používateľ `coder`, ktorý cez `sudo` získa práva správcu. Agent
+teda môže čítať a meniť všetko na stroji, aj súbory a prihlásenia ostatných
+agentov. Hranicou je samotný stroj: ani správca sa z neho nedostane ďalej, než je
+opísané vyššie.
 
 ## Čo treba vedieť vopred {#what-to-know-first}
 

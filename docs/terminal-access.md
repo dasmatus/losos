@@ -11,7 +11,7 @@ The signed envelope further down is what an **edge** still uses, and what
 lososd still accepts for a seeded key. A box's terminal no longer sends one.
 
 This page is the contract between the client, `lososd`
-(`backend/src/access.rs`, `backend/src/http.rs`) and the shared Rust crate
+(`backend/src/access.rs`, `backend/src/http/access/`) and the shared Rust crate
 both servers use (`backend/access/`, `losos-access`).
 
 ## Two credentials, both needed
