@@ -9,11 +9,13 @@ use losos_editor_core::{Language, Offer};
 
 use crate::{Draft, Format};
 
+mod blocks;
 mod calls;
 mod expressions;
 mod flaws;
 mod markup;
 mod names;
+mod notes;
 mod pages;
 mod scripts;
 

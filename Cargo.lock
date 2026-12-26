@@ -6497,6 +6497,7 @@ dependencies = [
  "hex",
  "keyring",
  "losos-access",
+ "losos-cloud-core",
  "losos-code-help-core",
  "losos-editor-core",
  "losos-fields",
@@ -6701,6 +6702,7 @@ dependencies = [
 name = "losos-code-help-core"
 version = "0.9.0"
 dependencies = [
+ "losos-cloud-core",
  "losos-documents-core",
  "losos-editor-core",
  "losos-fields",

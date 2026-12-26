@@ -10,6 +10,7 @@ Die Editoren auf der Box arbeiten wie der in Visual Studio Code: für
 [Passwortregeln](password-rules.md), [Widgets](../manual/look-and-widgets.md#writing-a-widget),
 [deine Apps](../manual/apps.md#your-apps), [die Seiten](../manual/pages.md) und die
 Formeln von [Sheets](../manual/sheets.md) und [Office](../manual/office.md).
+Notizen, Wiki-Seiten und Dokumente haben einen Teil davon, der unten steht.
 
 | Was du tust | Was er zeigt |
 | --- | --- |
@@ -35,9 +36,12 @@ Escape schließt die Liste.
 | Eine Zelle mit Formeln in Sheets und die Formelleiste darüber | Die Spalten des Blatts, ganze Spalten als Bereiche, wo eine Funktion sie addiert, und die Funktionen |
 | Die Formel einer Gleichung in Office | TeX-Befehle mit dem, was sie annehmen, griechische Buchstaben, Pfeile und Zeichen und die Umgebungen nach `\begin{` |
 | Die Werte eines Widgets aus Messwerten | Was der gewählte Messwert nach `m.` enthält, der Eintrag nach `it.` und was `stat.` und `fmt.` können. In der Beschriftung nur zwischen `{` und `}`. |
+| [Notizen](../manual/notes-and-knowledge-bases.md) | Nach `[[` die Notizen und Dateien des Vaults. Nach `[[Notiz#` die Überschriften dieser Notiz. Nach `#` die benutzten Tags. |
+| [Wiki](../manual/wiki.md) | Nach `[[` die Seiten des Bereichs. Nach `#` und einem Buchstaben die benutzten Tags. |
+| Ein Dokument, eine Präsentation oder eine Markdown-Datei | In einem Codeblock, was zu seiner Sprache passt: `js`, `jsx`, `html` oder `css`. In einer Markdown-Datei auch die Sprache selbst. |
 
-Gewöhnlicher Text auf einer Seite bekommt keine Vorschläge, Codebeispiele darin
-auch nicht.
+Gewöhnlicher Text bekommt keine Vorschläge. Codebeispiele auf einer Seite, in
+einer Notiz oder im Wiki auch nicht.
 
 ## Im eigenen Editor \{#in-your-own-editor}
 
@@ -57,6 +61,9 @@ Er richtet sich nach der Endung des Dateinamens:
 | `overview.mdx`, `settings.storage.mdx` | Die Seite mit diesem Namen |
 | `.tex` | Ein TeX-Dokument, mit Hilfe in seinen Formeln |
 | `.rhai` | Passwortregeln |
+| `.note` und `.md` unterhalb eines Ordners, in dem `.obsidian` liegt | Eine Notiz. In Links und Tags werden die anderen Notizen und Dateien dieses Ordners vorgeschlagen. |
+| `.md` im Klon eines Wikis, einem Ordner mit der Endung `.wiki` | Eine Wiki-Seite |
+| Jede andere `.md`, `.markdown`, `.paper`, `.slides` oder `.tmplt` | Ein Dokument mit Hilfe in den Codeblöcken. `rhai`-Blöcke werden als Passwortregeln gelesen. |
 
 [Installiere den Client](../manual/terminal.md) und trage den Server im Editor
 ein. Tu das für den Ordner, in dem du schreibst, und nicht für jeden, denn der

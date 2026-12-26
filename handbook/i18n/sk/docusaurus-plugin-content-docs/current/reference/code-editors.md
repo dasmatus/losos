@@ -10,6 +10,7 @@ Editory na zariadení fungujú ako editor vo Visual Studio Code: pre
 [pravidlá hesla](password-rules.md), [widgety](../manual/look-and-widgets.md#writing-a-widget),
 [vaše aplikácie](../manual/apps.md#your-apps), [stránky](../manual/pages.md) a
 vzorce v [Sheets](../manual/sheets.md) a [Office](../manual/office.md).
+Poznámky, stránky wiki a dokumenty majú časť tejto pomoci, uvedenú nižšie.
 
 | Čo urobíte | Čo ukáže |
 | --- | --- |
@@ -35,8 +36,12 @@ zoznam zatvorí.
 | Bunka so vzorcom v Sheets a riadok vzorcov nad ňou | Stĺpce hárka, celé stĺpce ako rozsahy tam, kde ich funkcia sčíta, a funkcie |
 | Vzorec rovnice v Office | Príkazy TeXu s tým, čo prijímajú, grécke písmená, šípky a znaky a prostredia po `\begin{` |
 | Hodnoty widgetu zostaveného z údajov | Čo obsahuje vybraný údaj po `m.`, položka po `it.` a čo vedia `stat.` a `fmt.`. V popise len medzi `{` a `}`. |
+| [Poznámky](../manual/notes-and-knowledge-bases.md) | Po `[[` poznámky a súbory trezoru. Po `[[Poznámka#` nadpisy tej poznámky. Po `#` používané značky. |
+| [Wiki](../manual/wiki.md) | Po `[[` stránky priestoru. Po `#` a písmene používané značky. |
+| Dokument, prezentácia alebo súbor Markdown | V bloku kódu to, čo patrí do jeho jazyka: `js`, `jsx`, `html` alebo `css`. V súbore Markdown aj samotný jazyk. |
 
-Pri bežnom texte stránky sa nenavrhuje nič, ani pri ukážkach kódu v ňom.
+Pri bežnom texte sa nenavrhuje nič. Ani pri ukážkach kódu na stránke, v poznámke
+alebo vo wiki.
 
 ## Vo vlastnom editore \{#in-your-own-editor}
 
@@ -55,6 +60,9 @@ Riadi sa príponou súboru:
 | `overview.mdx`, `settings.storage.mdx` | Stránka s týmto názvom |
 | `.tex` | Dokument TeXu, s pomocou vo vnútri jeho vzorcov |
 | `.rhai` | Pravidlá hesla |
+| `.note` a `.md` v priečinku, v ktorom alebo nad ktorým je `.obsidian` | Poznámka. V odkazoch a značkách sa navrhujú ostatné poznámky a súbory toho priečinka. |
+| `.md` v klone wiki, teda v priečinku s koncovkou `.wiki` | Stránka wiki |
+| Každý iný `.md`, `.markdown`, `.paper`, `.slides` alebo `.tmplt` | Dokument s pomocou v blokoch kódu. Bloky `rhai` sa čítajú ako pravidlá hesla. |
 
 [Nainštalujte klienta](../manual/terminal.md) a nastavte server v editore.
 Nastavte ho pre priečinok, v ktorom píšete, a nie pre každý, lebo server číta

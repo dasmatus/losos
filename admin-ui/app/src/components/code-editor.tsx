@@ -19,7 +19,7 @@ import * as React from "react";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
   drawSelection,
   EditorView,
@@ -38,7 +38,8 @@ import { suggestions } from "./editor/suggestions";
 export interface CodeEditorProps {
   value: string;
   onChange: (value: string) => void;
-  language: EditorLanguage;
+  /** Extensions of the caller's own have to stay the same object. */
+  language: EditorLanguage | Extension;
   /** The accessible name; see the header for why not an id. */
   label: string;
   /** Names of the other files, offered where a file can be named. */

@@ -14,7 +14,7 @@ fn the_first_request_is_initialize_and_only_once() {
     assert_eq!(can["textDocumentSync"]["change"], 1);
     assert_eq!(
         can["completionProvider"]["triggerCharacters"],
-        json!([".", "\"", "'", "<", " ", "-", "\\"])
+        json!([".", "\"", "'", "<", " ", "-", "\\", "[", "#"])
     );
     assert_eq!(answer["result"]["serverInfo"]["name"], "losos");
     let again = editor.ask("initialize", &json!({ "capabilities": {} }));

@@ -11,6 +11,9 @@ use wasm_bindgen::prelude::*;
 
 use crate::Format;
 
+mod blocks;
+mod note;
+
 /// An expression being written.
 #[wasm_bindgen]
 #[derive(Debug)]
