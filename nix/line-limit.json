@@ -542,7 +542,7 @@
     "nix/demo/edge-lan/two-boxes.nix": 356,
     "nix/demo/edgeless/bootstrap.ts": 469,
     "nix/disk-images.nix": 494,
-    "nix/fast-build.nix": 267,
+    "nix/fast-build.nix": 266,
     "nix/hooks/pre-push": 216,
     "nix/options-doc.nix": 333,
     "nix/packages.nix": 593,

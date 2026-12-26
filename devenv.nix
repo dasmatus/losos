@@ -145,13 +145,13 @@ in
   inherit (fast) stdenv env;
 
   # ── Toolchain ────────────────────────────────────────────────────────────
-  # channel = "nixpkgs" on purpose. The repo ships no rust-toolchain.toml
-  # because the Nix builders use nixpkgs' rustc regardless; pinning a
-  # different channel here would mean linting with one compiler and shipping
-  # with another, which is how a clippy-clean tree still fails in CI.
+  # stable 1.101.0 matches nix/rust-toolchain.nix, the compiler packages ship
+  # with; wasm32-unknown-unknown builds the plugins and wasm packages.
   languages.rust = {
     enable = true;
-    channel = "nixpkgs";
+    channel = "stable";
+    version = "1.101.0";
+    targets = [ "wasm32-unknown-unknown" ];
     components = [
       "rustc"
       "cargo"

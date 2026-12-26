@@ -23,9 +23,10 @@
   rustWorkspace,
   # The plugins' opt-level and strip (nix/packages.nix).
   pluginProfile,
+  rustPlatform ? pkgs.rustPlatform,
 }:
 
-pkgs.rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage {
   pname = "losos-ci-pm-plugin";
   inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
   nativeBuildInputs = [

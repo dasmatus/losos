@@ -14,6 +14,13 @@
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Pins the Rust toolchain the appliance and dev shells share
+    # (nix/rust-toolchain.nix). mkRustBin keeps nixpkgs' packages cached.
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Code LosOS shares with LosOS Desktop (see its README). Its disko and
     # impermanence follow the two above, so each is imported once.
     common = {
@@ -77,11 +84,14 @@
       nixpkgs,
       common,
       pm,
+      rust-overlay,
       ...
     }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
+      # Rust 1.101.0 toolchains; mkRustBin leaves nixpkgs packages cached.
+      rust = import ./nix/rust-toolchain.nix { inherit pkgs rust-overlay; };
       # The release this tree is, spelled like its Git tag ("v0.4.0"). CI
       # keeps the file on the newest tag; see its header.
       version = import ./nix/version.nix;
@@ -107,7 +117,7 @@
       # nix/packages.nix.
       packages.${system} =
         import ./nix/packages.nix {
-          inherit pkgs version;
+          inherit pkgs rust version;
           pmSrc = pm;
         }
         # Bootable media, built off nixosConfigurations.install. Separate from
@@ -144,18 +154,6 @@
       # live in exactly one place, devenv.nix, and are not duplicated here.
       devShells.${system} =
         let
-          # The toolchain both shells below share, and the same one
-          # buildRustPackage compiles with, because both come from this
-          # flake's pinned nixpkgs.
-          rust = [
-            pkgs.cargo
-            pkgs.rustc
-            pkgs.clippy
-            pkgs.rustfmt
-            # The wasm32 linker for lososd's plugins (backend/plugins), which
-            # backend's tests/plugins.rs builds.
-            pkgs.lld
-          ];
           # lld as the linker, ccache and sccache in front of the compilers
           # — the same stdenv nix/packages.nix builds the crates with, so
           # `cargo` in either shell links and caches the way `nix build`
@@ -163,16 +161,18 @@
           # both); `env` carries sccache. See the header of
           # nix/fast-build.nix for what each tool buys and for the one
           # piece (edge/vercel on Vercel) it cannot reach.
-          fast = import ./nix/fast-build.nix { inherit pkgs; };
+          fast = import ./nix/fast-build.nix {
+            inherit pkgs;
+            rustToolchain = rust.toolchain;
+          };
           mkShell = pkgs.mkShell.override { inherit (fast) stdenv; };
         in
         {
           default = mkShell {
             nativeBuildInputs =
-              rust
+              [ rust.devToolchain pkgs.lld ]
               ++ fast.packages
               ++ [
-                pkgs.rust-analyzer
                 pkgs.bun
                 pkgs.oras
               ];
@@ -206,7 +206,7 @@
           # also means an upstream Rust release cannot turn CI red on its own.
           ci = mkShell {
             nativeBuildInputs =
-              rust
+              [ rust.toolchain pkgs.lld ]
               ++ fast.packages
               ++ [
                 pkgs.bun
