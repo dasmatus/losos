@@ -116,7 +116,7 @@ pkgs.testers.nixosTest {
         pkgs.samba
         pkgs.wsdd
         pkgs.socat
-        pkgs.python3
+        (pkgs.python3 // { doc = null; }) # nixpkgs cannot build its documentation
         pkgs.glib
         pkgs.gsettings-desktop-schemas
       ];

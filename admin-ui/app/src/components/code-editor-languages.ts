@@ -6,7 +6,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import type { Extension } from "@codemirror/state";
 import { codeHelp } from "@/lib/code-help/language";
 import { passwordRulesLanguage } from "@/lib/password-rules/editor";
-import { jsonHelp, shellHelp, type NixSettings } from "@/lib/settings-help/language";
+import { jsonHelp, shellHelp, NixSettings } from "@/lib/settings-help/language";
 import type { FileLanguage } from "@/widgets/files";
 import { assist } from "./editor/assist";
 import { nixColours } from "./editor/nix-colours";
@@ -41,8 +41,10 @@ function coloured(language: string): Extension {
   }
 }
 
-export function languageExtension(language: EditorLanguage, files: () => readonly string[]): Extension {
-  if (typeof language !== "string") return [nixColours(), assist(language.help)];
+/** A text that is none of these brings its own extensions. */
+export function languageExtension(language: EditorLanguage | Extension, files: () => readonly string[]): Extension {
+  if (language instanceof NixSettings) return [nixColours(), assist(language.help)];
+  if (typeof language !== "string") return language;
   switch (language) {
     case "json":
       return [json(), assist(jsonHelp)];

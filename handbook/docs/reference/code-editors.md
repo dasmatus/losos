@@ -12,6 +12,7 @@ The editors on the box work as the one in Visual Studio Code does, for
 the cloud-init of a [machine](../in-depth/virtual-machines.md), the box's
 [settings as text](../in-depth/administration.md#advanced), the command of a
 [job](../manual/jobs.md) and [YAML, JSON and shell files in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+Notes, wiki pages and documents have a part of it, listed below.
 
 | What you do | What it shows |
 | --- | --- |
@@ -41,11 +42,15 @@ the list.
 | A JSON file | The names and values that other objects of the file use |
 | A shell command | The words of `sh`, common programs, and the variables set above |
 | A setting of a service from the Store | The settings its image reads |
+| [Notes](../manual/notes-and-knowledge-bases.md) | After `[[`, the notes and files of the vault. After `[[Note#`, the headings of that note. After `#`, the tags in use. |
+| [Wiki](../manual/wiki.md) | After `[[`, the pages of the space. After `#` and a letter, the tags in use. |
+| A document, a presentation or a Markdown file | In a code block, what fits its language: `js`, `jsx`, `html` or `css`. In a Markdown file also the language itself. |
 
 In YAML a key that the box refuses or does not read is marked too. So is a
 setting whose value the box would refuse, and a name that a JSON object has twice.
 
-Ordinary text on a page gets no suggestions, and neither do code samples in it.
+Ordinary text gets no suggestions. Neither do code samples on a page, in a note
+or in a wiki.
 
 ## In your own editor
 
@@ -68,6 +73,9 @@ It goes by the ending of a file's name:
 | `.json`, `.canvas` | JSON |
 | `.sh` | A script for `sh` |
 | `overrides.nix` | The box's settings, held to what the box takes. In any other `.nix` file only the `losos.*` options are suggested. |
+| `.note`, and `.md` below a folder with `.obsidian` in it | A note. The other notes and files of that folder are suggested in its links and tags. |
+| `.md` in a clone of a wiki, a folder ending in `.wiki` | A wiki page |
+| Any other `.md`, `.markdown`, `.paper`, `.slides` or `.tmplt` | A document, with help in its code blocks. `rhai` blocks are read as password rules. |
 
 [Install the client](../manual/terminal.md) and tell the editor about the
 server. Do it for the folder you write in and not for every folder, because the

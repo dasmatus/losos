@@ -20,7 +20,7 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { EditorSelection, Prec } from "@codemirror/state";
-import { EditorView, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +42,8 @@ import { Faces } from "../../collab/faces";
 import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
 import { cloudSource, noteHref, notes } from "../../notes/api";
-import { onText, wikilinkCompletion } from "../../notes/editing";
+import { blockAssist } from "@/lib/code-help/blocks";
+import { onText, onView } from "../../notes/editing";
 import { EditorQuickActions, ReaderQuickActions } from "../../quick-text";
 import { PageMenu } from "../paper/page-menu";
 import { activeAt, formatKeys, headingAt, run, type Action, type Words } from "./format";
@@ -191,11 +192,8 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
     () => [
       onText(setText),
       formatKeys(() => wordsRef.current),
-      wikilinkCompletion(() => vaultRef.current),
-      ViewPlugin.define((v) => {
-        setView(v);
-        return { destroy: () => setView(null) };
-      }),
+      blockAssist(),
+      onView(setView),
       EditorView.updateListener.of((u: ViewUpdate) => {
         if (!u.selectionSet && !u.docChanged && !u.focusChanged) return;
         const state = u.state;

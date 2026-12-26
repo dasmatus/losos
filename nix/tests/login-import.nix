@@ -40,6 +40,8 @@ pkgs.testers.nixosTest {
           pkgs.jq
           (pkgs.python3.withPackages (python: [ python.cryptography ]))
         ];
+        # nixpkgs cannot build Python's own manual, which comes with it.
+        documentation.doc.enable = false;
         environment.etc."make-authelia.py".source = ./login-import-database.py;
         virtualisation = {
           memorySize = 1536;

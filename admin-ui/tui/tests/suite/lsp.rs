@@ -10,6 +10,8 @@ use losos_password_rules_core::Word;
 use losos_settings_help_core::Keys as SettingsKeys;
 use serde_json::{json, Value};
 
+mod notes;
+
 /// The messages an editor sends, framed.
 struct Editor {
     sent: String,

@@ -2,17 +2,19 @@
 //! languages say.
 
 use std::cell::OnceCell;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use losos_code_help_core::{Draft, Format, PageFile};
+use losos_code_help_core::{Blocks, Draft, Format, Note, PageFile};
 use losos_editor_core::Language;
 use losos_lsp_core::Host;
 use losos_password_rules_core::Written;
 use losos_settings_help_core::{Command, JsonFile, NixFile, Reach};
 use losos_state_core::options::OptionsDoc;
-use losos_yaml_help_core::{Kind, YamlFile};
+use losos_yaml_help_core::{Kind as YamlKind, YamlFile};
 
+use super::folder::{Folder, Kind};
+use super::samples::Code;
 use crate::i18n::{self, Arg, Locale};
 
 /// The descriptions the admin pages show, in the person's language.
@@ -42,11 +44,35 @@ impl Languages {
         self.options.get_or_init(read).clone()
     }
 
-    /// The names of the files beside one the editor opened from a folder.
-    fn beside(uri: &str) -> Vec<String> {
+    /// Where a file the editor opened from a folder is.
+    fn path(uri: &str) -> PathBuf {
         let path = uri.strip_prefix("file://").unwrap_or_default();
         let path = percent_encoding::percent_decode_str(path).decode_utf8_lossy();
-        let Some(folder) = Path::new(path.as_ref()).parent() else {
+        PathBuf::from(path.as_ref())
+    }
+
+    /// Password rules, as they are at this moment.
+    pub(super) fn rules(text: String) -> Box<dyn Language> {
+        let now = u64::try_from(losos_access::now_secs()).unwrap_or_default();
+        Box::new(Written::new(text, now))
+    }
+
+    /// A note or a wiki page by the folder it is in, else a file whose code
+    /// blocks alone get help.
+    fn markdown(path: &Path, note: bool, text: String) -> Box<dyn Language> {
+        let Some(folder) = Folder::around(path, note) else {
+            return Box::new(Blocks::new(text, Code));
+        };
+        Box::new(match folder.kind() {
+            Kind::Notes => Note::new(text, folder),
+            Kind::Wiki => Note::wiki(text, folder.inside(path), folder),
+        })
+    }
+
+    /// The names of the files beside one the editor opened from a folder.
+    fn beside(uri: &str) -> Vec<String> {
+        let path = Self::path(uri);
+        let Some(folder) = path.parent() else {
             return Vec::new();
         };
         let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
@@ -72,9 +98,12 @@ impl Host for Languages {
             "js" | "mjs" => Format::JavaScript,
             "html" => Format::Html,
             "css" => Format::Css,
-            "yml" | "yaml" => return Box::new(YamlFile::new(Kind::of(uri, &text), text)),
+            "yml" | "yaml" => return Box::new(YamlFile::new(YamlKind::of(uri, &text), text)),
             // cloud-init's own name for its file.
-            _ if name == "user-data" => return Box::new(YamlFile::new(Kind::CloudInit, text)),
+            _ if name == "user-data" => return Box::new(YamlFile::new(YamlKind::CloudInit, text)),
+            "note" => return Self::markdown(&Self::path(uri), true, text),
+            "md" | "markdown" => return Self::markdown(&Self::path(uri), false, text),
+            "paper" | "slides" | "tmplt" => return Box::new(Blocks::new(text, Code)),
             "json" | "canvas" => return Box::new(JsonFile::new(text)),
             "sh" => return Box::new(Command::new(text)),
             "nix" => {
@@ -85,10 +114,7 @@ impl Host for Languages {
                 };
                 return Box::new(NixFile::new(self.options(), text, reach));
             }
-            _ => {
-                let now = u64::try_from(losos_access::now_secs()).unwrap_or_default();
-                return Box::new(Written::new(text, now));
-            }
+            _ => return Self::rules(text),
         };
         Box::new(Draft::new(format, text, Self::beside(uri)))
     }

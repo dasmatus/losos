@@ -13,6 +13,7 @@ das cloud-init einer [Maschine](../in-depth/virtual-machines.md), die
 [Einstellungen der Box als Text](../in-depth/administration.md#advanced), den
 Befehl eines [Jobs](../manual/jobs.md) und
 [YAML-, JSON- und Shell-Dateien in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+Notizen, Wiki-Seiten und Dokumente haben einen Teil davon, der unten steht.
 
 | Was du tust | Was er zeigt |
 | --- | --- |
@@ -42,13 +43,16 @@ Escape schließt die Liste.
 | Eine JSON-Datei | Die Namen und Werte, die andere Objekte der Datei verwenden |
 | Ein Shell-Befehl | Die Wörter von `sh`, gängige Programme und die weiter oben gesetzten Variablen |
 | Eine Einstellung eines Dienstes aus dem Store | Die Einstellungen, die sein Image liest |
+| [Notizen](../manual/notes-and-knowledge-bases.md) | Nach `[[` die Notizen und Dateien des Vaults. Nach `[[Notiz#` die Überschriften dieser Notiz. Nach `#` die benutzten Tags. |
+| [Wiki](../manual/wiki.md) | Nach `[[` die Seiten des Bereichs. Nach `#` und einem Buchstaben die benutzten Tags. |
+| Ein Dokument, eine Präsentation oder eine Markdown-Datei | In einem Codeblock, was zu seiner Sprache passt: `js`, `jsx`, `html` oder `css`. In einer Markdown-Datei auch die Sprache selbst. |
 
 In YAML wird auch ein Schlüssel markiert, den die Box ablehnt oder nicht liest.
 Ebenso eine Einstellung, deren Wert die Box ablehnen würde, und ein Name, den ein
 JSON-Objekt zweimal hat.
 
-Gewöhnlicher Text auf einer Seite bekommt keine Vorschläge, Codebeispiele darin
-auch nicht.
+Gewöhnlicher Text bekommt keine Vorschläge. Codebeispiele auf einer Seite, in
+einer Notiz oder im Wiki auch nicht.
 
 ## Im eigenen Editor \{#in-your-own-editor}
 
@@ -72,6 +76,9 @@ Er richtet sich nach der Endung des Dateinamens:
 | `.json`, `.canvas` | JSON |
 | `.sh` | Ein Skript für `sh` |
 | `overrides.nix` | Die Einstellungen der Box, geprüft daran, was die Box annimmt. In jeder anderen `.nix`-Datei werden nur die Optionen `losos.*` vorgeschlagen. |
+| `.note` und `.md` unterhalb eines Ordners, in dem `.obsidian` liegt | Eine Notiz. In Links und Tags werden die anderen Notizen und Dateien dieses Ordners vorgeschlagen. |
+| `.md` im Klon eines Wikis, einem Ordner mit der Endung `.wiki` | Eine Wiki-Seite |
+| Jede andere `.md`, `.markdown`, `.paper`, `.slides` oder `.tmplt` | Ein Dokument mit Hilfe in den Codeblöcken. `rhai`-Blöcke werden als Passwortregeln gelesen. |
 
 [Installiere den Client](../manual/terminal.md) und trage den Server im Editor
 ein. Tu das für den Ordner, in dem du schreibst, und nicht für jeden, denn der

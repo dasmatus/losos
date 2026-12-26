@@ -12,6 +12,7 @@ Editory na zariadení fungujú ako editor vo Visual Studio Code: pre
 cloud-init pre [stroj](../in-depth/virtual-machines.md),
 [nastavenia zariadenia ako text](../in-depth/administration.md#advanced), príkaz
 [úlohy](../manual/jobs.md) a [súbory YAML, JSON a skripty v LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+Poznámky, stránky wiki a dokumenty majú časť tejto pomoci, uvedenú nižšie.
 
 | Čo urobíte | Čo ukáže |
 | --- | --- |
@@ -41,11 +42,15 @@ zoznam zatvorí.
 | Súbor JSON | Názvy a hodnoty, ktoré používajú iné objekty v súbore |
 | Príkaz shellu | Slová jazyka `sh`, bežné programy a premenné nastavené vyššie |
 | Nastavenie služby z Obchodu | Nastavenia, ktoré číta jej obraz |
+| [Poznámky](../manual/notes-and-knowledge-bases.md) | Po `[[` poznámky a súbory trezoru. Po `[[Poznámka#` nadpisy tej poznámky. Po `#` používané značky. |
+| [Wiki](../manual/wiki.md) | Po `[[` stránky priestoru. Po `#` a písmene používané značky. |
+| Dokument, prezentácia alebo súbor Markdown | V bloku kódu to, čo patrí do jeho jazyka: `js`, `jsx`, `html` alebo `css`. V súbore Markdown aj samotný jazyk. |
 
 V súbore YAML sa označí aj kľúč, ktorý zariadenie odmietne alebo nečíta. Rovnako
 nastavenie s hodnotou, ktorú by zariadenie odmietlo, a názov, ktorý má objekt JSON dvakrát.
 
-Pri bežnom texte stránky sa nenavrhuje nič, ani pri ukážkach kódu v ňom.
+Pri bežnom texte sa nenavrhuje nič. Ani pri ukážkach kódu na stránke, v poznámke
+alebo vo wiki.
 
 ## Vo vlastnom editore \{#in-your-own-editor}
 
@@ -68,6 +73,9 @@ Riadi sa príponou súboru:
 | `.json`, `.canvas` | JSON |
 | `.sh` | Skript pre `sh` |
 | `overrides.nix` | Nastavenia zariadenia, kontrolované podľa toho, čo zariadenie prijme. V inom súbore `.nix` sa navrhujú len možnosti `losos.*`. |
+| `.note` a `.md` v priečinku, v ktorom alebo nad ktorým je `.obsidian` | Poznámka. V odkazoch a značkách sa navrhujú ostatné poznámky a súbory toho priečinka. |
+| `.md` v klone wiki, teda v priečinku s koncovkou `.wiki` | Stránka wiki |
+| Každý iný `.md`, `.markdown`, `.paper`, `.slides` alebo `.tmplt` | Dokument s pomocou v blokoch kódu. Bloky `rhai` sa čítajú ako pravidlá hesla. |
 
 [Nainštalujte klienta](../manual/terminal.md) a nastavte server v editore.
 Nastavte ho pre priečinok, v ktorom píšete, a nie pre každý, lebo server číta

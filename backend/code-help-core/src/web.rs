@@ -13,6 +13,9 @@ use wasm_bindgen::prelude::*;
 
 use crate::Format;
 
+mod blocks;
+mod note;
+
 /// A file being written.
 #[wasm_bindgen]
 pub struct Draft {

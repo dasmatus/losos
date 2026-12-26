@@ -10,8 +10,10 @@ use super::Io;
 use crate::i18n;
 use crate::problem::{Problem, Result};
 
+mod folder;
 mod frames;
 mod languages;
+mod samples;
 
 impl Io {
     /// Answers the editor until it leaves. The status is 0 when it said so

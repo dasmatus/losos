@@ -13,7 +13,10 @@ import { ask, type Helper } from "./helper";
 /* The list of suggestions, from what the language says can stand at the
  * cursor. */
 
-interface Offer {
+/** A suggestion, with the snippet it writes for an editor of another kind. */
+export type Suggestion = Completion & { snippet?: string };
+
+export interface Offer {
   name: string;
   sort: string;
   shape: string;
@@ -38,8 +41,8 @@ function write(text: string, keys: boolean): Completion["apply"] {
   };
 }
 
-function completion(offer: Offer, at: number, count: number, keys: boolean): Completion {
-  const shown: Completion = {
+function completion(offer: Offer, at: number, count: number, keys: boolean): Suggestion {
+  const shown: Suggestion = {
     label: offer.name,
     type: offer.sort,
     // The list keeps the language's own order between equal matches.
@@ -48,7 +51,7 @@ function completion(offer: Offer, at: number, count: number, keys: boolean): Com
     // A name alone would only say itself again.
     ...(offer.about === null && offer.shape === offer.name ? {} : { info: () => describe(offer.shape, meaning(offer.about)) }),
   };
-  return offer.snippet === offer.name ? shown : { ...shown, apply: write(offer.snippet, keys) };
+  return offer.snippet === offer.name ? shown : { ...shown, snippet: offer.snippet, apply: write(offer.snippet, keys) };
 }
 
 /** After a space only the props of a tag and the fields of an object are

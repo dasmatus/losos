@@ -5,6 +5,7 @@ import {
   completionKeymap,
   selectedCompletion,
   type Completion,
+  type CompletionSource,
 } from "@codemirror/autocomplete";
 import { Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, tooltips } from "@codemirror/view";
@@ -46,7 +47,7 @@ const look = EditorView.theme({
   },
   ".cm-suggestion-icon": { width: "16px", height: "16px", flex: "none", color: "var(--muted)" },
   ".cm-suggestion-icon[data-sort=method], .cm-suggestion-icon[data-sort=function]": { color: "var(--person-violet)" },
-  ".cm-suggestion-icon[data-sort=variable], .cm-suggestion-icon[data-sort=constant], .cm-suggestion-icon[data-sort=property]": {
+  ".cm-suggestion-icon[data-sort=variable], .cm-suggestion-icon[data-sort=constant], .cm-suggestion-icon[data-sort=property], .cm-suggestion-icon[data-sort=page]": {
     color: "var(--person-blue)",
   },
   ".cm-suggestion-icon[data-sort=class], .cm-suggestion-icon[data-sort=type], .cm-suggestion-icon[data-sort=colour]": { color: "var(--person-amber)" },
@@ -88,9 +89,11 @@ function passWhole(view: EditorView): boolean {
   return false;
 }
 
-export function suggestions(): Extension {
+/** With `sources`, those alone are asked, and not the languages of the text. */
+export function suggestions(sources?: readonly CompletionSource[]): Extension {
   return [
     autocompletion({
+      ...(sources === undefined ? {} : { override: sources }),
       icons: false,
       defaultKeymap: false,
       addToOptions: [{ render: (offer: Completion) => suggestionIcon(offer.type), position: 20 }],

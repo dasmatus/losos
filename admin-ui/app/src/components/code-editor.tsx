@@ -17,7 +17,7 @@
 
 import * as React from "react";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder as emptyText } from "@codemirror/view";
 import { cn } from "@/lib/utils";
 import { languageExtension, type EditorLanguage } from "./code-editor-languages";
@@ -28,7 +28,8 @@ import { showFlaws, type EditorFlaw } from "./editor/flaw-mark";
 export interface CodeEditorProps {
   value: string;
   onChange: (value: string) => void;
-  language: EditorLanguage;
+  /** Extensions of the caller's own have to stay the same object. */
+  language: EditorLanguage | Extension;
   /** The accessible name; see the header for why not an id. */
   label: string;
   /** What an empty editor shows, such as how a file begins. */

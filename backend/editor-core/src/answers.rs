@@ -70,4 +70,47 @@ impl Offer {
             about: None,
         }
     }
+
+    /// `text` as a snippet that writes exactly that.
+    #[must_use]
+    pub fn literal(text: &str) -> String {
+        let special = |letter: char| matches!(letter, '\\' | '$' | '}');
+        let letters = text.chars();
+        letters
+            .flat_map(|letter| special(letter).then_some('\\').into_iter().chain([letter]))
+            .collect()
+    }
+}
+
+impl Offers {
+    /// The same answer about a part that starts `by` units into a text.
+    #[must_use]
+    pub fn moved(self, by: usize) -> Offers {
+        Offers {
+            range: self.range.start + by..self.range.end + by,
+            ..self
+        }
+    }
+}
+
+impl Hover {
+    /// The same answer about a part that starts `by` units into a text.
+    #[must_use]
+    pub fn moved(self, by: usize) -> Hover {
+        Hover {
+            range: self.range.start + by..self.range.end + by,
+            ..self
+        }
+    }
+}
+
+impl Call {
+    /// The same answer about a part that starts `by` units into a text.
+    #[must_use]
+    pub fn moved(self, by: usize) -> Call {
+        Call {
+            at: self.at + by,
+            ..self
+        }
+    }
 }

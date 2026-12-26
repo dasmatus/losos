@@ -1,0 +1,74 @@
+/* The suggestions in a code block of a document, as the code editor draws
+ * them (components/editor/suggestions.ts). */
+
+.paper-code-list {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  padding: 3px;
+  min-width: min(26em, 92vw);
+  max-width: min(38em, 92vw);
+  max-height: 22em;
+  overflow-y: auto;
+  list-style: none;
+  font-family: var(--font-code, ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 22px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+
+.paper-code-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.paper-code-list li[aria-selected="true"] {
+  background: var(--accent-wash);
+}
+
+.paper-code-list svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.paper-code-list :is([data-sort="method"], [data-sort="function"]) {
+  color: var(--person-violet);
+}
+
+.paper-code-list :is([data-sort="variable"], [data-sort="constant"], [data-sort="property"]) {
+  color: var(--person-blue);
+}
+
+.paper-code-list :is([data-sort="class"], [data-sort="type"], [data-sort="colour"]) {
+  color: var(--person-amber);
+}
+
+.paper-code-list span {
+  flex: none;
+}
+
+.paper-code-list i {
+  margin-left: auto;
+  padding-left: 1.5em;
+  overflow: hidden;
+  font-style: normal;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media print {
+  .paper-code-list {
+    display: none;
+  }
+}
