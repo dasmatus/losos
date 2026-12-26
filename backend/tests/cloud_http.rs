@@ -1068,7 +1068,7 @@ async fn deleting_a_folder_and_its_content_together_works() {
     )
     .await;
     let v: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    assert_eq!(v["entries"].as_array().unwrap().as_slice().len(), 0);
+    assert_eq!(v["entries"].as_array().unwrap().len(), 0);
 }
 
 #[path = "cloud_http/office_document.rs"]

@@ -78,6 +78,8 @@
   pmSrc ? null,
   # losos-project/common at flake.lock's rev, for its two wasm packages.
   commonSrc ? import ./common.nix,
+  # Rust toolchains from nix/rust-toolchain.nix; direct imports get nixpkgs'.
+  rust ? { toolchain = null; rustPlatform = pkgs.rustPlatform; staticRustPlatform = pkgs.pkgsStatic.rustPlatform; },
   ...
 }:
 
@@ -99,7 +101,7 @@ let
   # and are otherwise never invoked; lld is not gated on anything. The
   # header of fast-build.nix says what each one is worth here, and how to
   # turn the caches on for `nix build` on a dev machine.
-  inherit (import ./fast-build.nix { inherit pkgs; }) buildRustPackage;
+  inherit (import ./fast-build.nix { inherit pkgs; rustToolchain = rust.toolchain; }) buildRustPackage;
 
   # lososd's plugins as their release builds had them before the workspace:
   # small modules load faster, and the host keeps one compiled copy each.
@@ -108,14 +110,11 @@ let
     CARGO_PROFILE_RELEASE_STRIP = "debuginfo";
   };
 
-  # Every Rust package below builds from the one workspace: its source and
-  # the crates Cargo.lock names, vendored once (nix/rust-workspace.nix).
+  # Every Rust package below builds from the workspace, vendored once.
   rustWorkspace = import ./rust-workspace.nix { inherit pkgs; };
 
-  # A Lab crate built for wasm32 as the wasm-bindgen web package the Lab
-  # page imports: <wasm>.js, its .d.ts and the .wasm. Plain rustPlatform
-  # rather than fast-build.nix's: the native lld stdenv does not apply, and
-  # rustc links wasm32 with its own rust-lld.
+  # A Lab crate built for wasm32 as the wasm-bindgen package the Lab page
+  # imports, on plain rustPlatform: rust-lld links wasm32 without the lld stdenv.
   labWasm =
     {
       pname,
@@ -124,7 +123,7 @@ let
       wasm,
       features ? [ ],
     }:
-    pkgs.rustPlatform.buildRustPackage {
+    rust.rustPlatform.buildRustPackage {
       inherit pname;
       inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
       nativeBuildInputs = [
@@ -165,7 +164,7 @@ let
   labCorePkg = labPkg "core" losos-lab-core;
 
   # A crate of losos-project/common as a wasm-bindgen web package.
-  commonWasm = import ./common-wasm.nix { inherit pkgs lib commonSrc; };
+  commonWasm = import ./common-wasm.nix { inherit pkgs lib commonSrc; inherit (rust) rustPlatform; };
   # losos-mdx for the browser (common's crates/mdx/README.md): the same
   # parser and allowlist the box renders documents with, so a page's preview
   # and an export cannot disagree. Notes and LosOS Office import it.
@@ -221,7 +220,7 @@ let
         "pages"
       ],
     }:
-    pkgs.rustPlatform.buildRustPackage {
+    rust.rustPlatform.buildRustPackage {
       inherit pname;
       inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
       nativeBuildInputs = [ pkgs.wasm-tools pkgs.lld ];
@@ -281,7 +280,7 @@ in
 images
 // lib.optionalAttrs (pmSrc != null) (
   let
-    pm = import ./pm.nix { inherit pkgs pmSrc; };
+    pm = import ./pm.nix { inherit pkgs pmSrc; inherit (rust) rustPlatform; };
   in
   {
     inherit pm;
@@ -294,6 +293,7 @@ images
         rustWorkspace
         pluginProfile
         ;
+      inherit (rust) rustPlatform;
       baseImage = losos-image-ci-base;
     };
   }
@@ -486,7 +486,7 @@ images
   # source is built by the vendored cmake crate with the static stdenv's musl
   # compiler, so no system library is linked in. The vendored crates do not
   # depend on the target, so it builds from the same workspace vendor.
-  losos-registrar-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
+  losos-registrar-static = rust.staticRustPlatform.buildRustPackage {
     pname = "losos-registrar-static";
     inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
     buildAndTestSubdir = "edge/registrar";
@@ -514,7 +514,7 @@ images
   inherit (import ./hivemind-packages.nix { inherit pkgs buildRustPackage rustWorkspace; })
     losos-hivemind losos-volumes losos-db losos-copy-db;
   # T3 Code's agents on the boxes, and what stands in for them on the edge.
-  inherit (import ./t3-agent-packages.nix { inherit pkgs buildRustPackage rustWorkspace; }) losos-t3-shim losos-t3-worker;
+  inherit (import ./t3-agent-packages.nix { inherit pkgs buildRustPackage rustWorkspace; inherit (rust) staticRustPlatform; }) losos-t3-shim losos-t3-worker;
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo
   # terminal) run via cargo test in CI's test job, as with the crates above.
@@ -536,7 +536,7 @@ images
 
   # The same client for any x86_64 Linux machine, which is where the curl
   # install line puts it: musl, no dynamic library.
-  losos-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
+  losos-static = rust.staticRustPlatform.buildRustPackage {
     pname = "losos-static";
     inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
     buildAndTestSubdir = "admin-ui/tui";
