@@ -12,6 +12,7 @@ mod answer;
 mod api;
 mod blocks;
 mod draft;
+mod expression;
 mod format;
 mod keys;
 mod kind;
@@ -31,6 +32,7 @@ mod web;
 
 pub use blocks::{Blocks, BoxCode, Samples};
 pub use draft::Draft;
+pub use expression::Expression;
 pub use format::Format;
 pub use keys::Keys;
 pub use note::{Note, Page, Vault};

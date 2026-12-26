@@ -22,7 +22,7 @@ pub struct Offer {
 
 /// The suggestions at a place, and the letters they replace.
 #[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
-#[fields(get, new)]
+#[fields(get, new, parts)]
 pub struct Offers {
     range: Range<usize>,
     offers: Vec<Offer>,

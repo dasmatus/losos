@@ -11,6 +11,7 @@ use losos_editor_core::{Offer, Offers, Sort};
 use super::spot::Spot;
 use super::ScriptHelp;
 use crate::answer::Within;
+use crate::api::Frame;
 use crate::kind::Kind;
 use crate::names::Source;
 use crate::token::{Shape, Zone};
@@ -131,7 +132,10 @@ impl ScriptHelp<'_> {
             .iter()
             .map(|global| Self::member(global, called, true));
         offers.extend(globals);
-        offers.extend(Self::keywords(statement));
+        offers.extend(match self.script.api().frame() {
+            Frame::Expression => Self::literals(),
+            _ => Self::keywords(statement),
+        });
         let components = self.script.api().components().into_iter();
         let components = components.filter(|name| !statement && name != "Fragment");
         offers.extend(components.map(|name| Self::component(&name, true)));

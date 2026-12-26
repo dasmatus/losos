@@ -90,9 +90,10 @@ impl Document {
             .map(|(order, offer)| {
                 let snippet = wishes.snippets() && offer.snippet() != offer.name();
                 let text = if snippet {
-                    offer.snippet()
+                    // A snippet's own escape sign, which starts a TeX command.
+                    offer.snippet().replace('\\', "\\\\")
                 } else {
-                    offer.name()
+                    offer.name().clone()
                 };
                 json!({
                     "label": offer.name(),

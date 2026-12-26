@@ -11,8 +11,9 @@ Die Editoren auf der Box arbeiten wie der in Visual Studio Code: für
 [deine Apps](../manual/apps.md#your-apps), [die Seiten](../manual/pages.md),
 das cloud-init einer [Maschine](../in-depth/virtual-machines.md), die
 [Einstellungen der Box als Text](../in-depth/administration.md#advanced), den
-Befehl eines [Jobs](../manual/jobs.md) und
-[YAML-, JSON- und Shell-Dateien in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+Befehl eines [Jobs](../manual/jobs.md),
+[YAML-, JSON- und Shell-Dateien in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it)
+und die Formeln von [Sheets](../manual/sheets.md) und [Office](../manual/office.md).
 Notizen, Wiki-Seiten und Dokumente haben einen Teil davon, der unten steht.
 
 | Was du tust | Was er zeigt |
@@ -43,6 +44,9 @@ Escape schließt die Liste.
 | Eine JSON-Datei | Die Namen und Werte, die andere Objekte der Datei verwenden |
 | Ein Shell-Befehl | Die Wörter von `sh`, gängige Programme und die weiter oben gesetzten Variablen |
 | Eine Einstellung eines Dienstes aus dem Store | Die Einstellungen, die sein Image liest |
+| Eine Zelle mit Formeln in Sheets und die Formelleiste darüber | Die Spalten des Blatts, ganze Spalten als Bereiche, wo eine Funktion sie addiert, und die Funktionen |
+| Die Formel einer Gleichung in Office | TeX-Befehle mit dem, was sie annehmen, griechische Buchstaben, Pfeile und Zeichen und die Umgebungen nach `\begin{` |
+| Die Werte eines Widgets aus Messwerten | Was der gewählte Messwert nach `m.` enthält, der Eintrag nach `it.` und was `stat.` und `fmt.` können. In der Beschriftung nur zwischen `{` und `}`. |
 | [Notizen](../manual/notes-and-knowledge-bases.md) | Nach `[[` die Notizen und Dateien des Vaults. Nach `[[Notiz#` die Überschriften dieser Notiz. Nach `#` die benutzten Tags. |
 | [Wiki](../manual/wiki.md) | Nach `[[` die Seiten des Bereichs. Nach `#` und einem Buchstaben die benutzten Tags. |
 | Ein Dokument, eine Präsentation oder eine Markdown-Datei | In einem Codeblock, was zu seiner Sprache passt: `js`, `jsx`, `html` oder `css`. In einer Markdown-Datei auch die Sprache selbst. |
@@ -70,6 +74,7 @@ Er richtet sich nach der Endung des Dateinamens:
 | `.jsx` | Eine App, etwa `app.jsx` im [Repository einer App](../manual/apps.md#your-apps) |
 | `.html`, `.css`, `.js` | Die Dateien eines Widgets. Vorgeschlagen werden die Dateien daneben. |
 | `overview.mdx`, `settings.storage.mdx` | Die Seite mit diesem Namen |
+| `.tex` | Ein TeX-Dokument, mit Hilfe in seinen Formeln |
 | `.rhai` | Passwortregeln |
 | `.yml`, `.yaml` | Ein Workflow in `.github/workflows/` oder mit `on:` und `jobs:`, eine Compose-Datei, wenn sie `compose.yaml` oder `docker-compose.yml` heißt oder `services:` hat, und cloud-init, wenn sie mit `#cloud-config` beginnt |
 | `user-data` | cloud-init |

@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use losos_code_help_core::{Blocks, Draft, Format, Note, PageFile};
 use losos_editor_core::Language;
+use losos_formula_help_core::TexFile;
 use losos_lsp_core::Host;
 use losos_password_rules_core::Written;
 use losos_settings_help_core::{Command, JsonFile, NixFile, Reach};
@@ -94,6 +95,7 @@ impl Host for Languages {
         let (stem, ending) = name.rsplit_once('.').unwrap_or((name, ""));
         let format = match ending {
             "mdx" => return Box::new(PageFile::new(stem, text)),
+            "tex" => return Box::new(TexFile::new(text)),
             "jsx" => Format::Jsx,
             "js" | "mjs" => Format::JavaScript,
             "html" => Format::Html,

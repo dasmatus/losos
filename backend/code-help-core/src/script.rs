@@ -15,6 +15,7 @@ use crate::reader::{Dialect, Reader};
 use crate::token::{Shape, Zone};
 use crate::value::Script;
 
+mod expression;
 mod flaws;
 mod offers;
 mod spot;
@@ -35,7 +36,7 @@ impl<'a> ScriptHelp<'a> {
         files: &'a [String],
     ) -> ScriptHelp<'a> {
         let dialect = match frame {
-            Frame::Widget => Dialect::Script,
+            Frame::Widget | Frame::Expression => Dialect::Script,
             Frame::App => Dialect::Jsx,
         };
         ScriptHelp {

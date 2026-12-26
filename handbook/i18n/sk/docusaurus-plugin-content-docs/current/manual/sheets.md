@@ -32,7 +32,7 @@ keď opustíte jej pole.
 
 ## Vzorce
 
-Vzorec začína `=`, napríklad `=Qty*2`, `=SUM(Subtotal2:Subtotal9)` alebo
+Vzorec začína `=`, napríklad `=Qty*2`, `=SUM(Qty2:Qty9)` alebo
 `=IF(Qty>10;"veľa";"málo")`. Rovnakú malú gramatiku používa zariadenie aj
 prehliadač: prehliadač vzorec vyhodnotí vo WebAssembly, aby tabuľka ukázala
 hodnotu počas písania, a služba pred uložením overí, že sa dá previesť na
@@ -40,6 +40,12 @@ jediný SQL výraz. Existujú len `SUM`, `AVG`, `MIN`, `MAX`, `COUNT`, `ABS`,
 `ROUND`, `POWER`, `LEN`, `UPPER`, `LOWER`, `COALESCE` a `IF`, plus aritmetika,
 porovnania a `&` na spájanie textu. Vzorec, ktorý nemožno vyjadriť, sa odmietne;
 nikdy sa nespustí ako SQL ani JavaScript.
+
+Kliknutím na bunku so vzorcom uvidíte jej vzorec namiesto výsledku. Počas
+písania stránka navrhuje stĺpce a funkcie a označí, čo je zle
+([Pomoc pri písaní kódu](../reference/code-editors.md)). Enter uloží vzorec a
+prejde nadol, Escape nechá starý. Vzorec číta iba to, čo bolo napísané do
+bunky, takže výsledky zo stĺpca vzorcov použiť nemôže.
 
 ## Bunky MDX
 

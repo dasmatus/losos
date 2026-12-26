@@ -2,6 +2,8 @@ import advancedText from "./advanced-text";
 import app from "./code-help-app";
 import box from "./code-help-box";
 import compose from "./code-help-compose";
+import expressions from "./code-help-expressions";
+import formulas from "./code-help-formulas";
 import machineParts from "./code-help-machine-parts";
 import machines from "./code-help-machines";
 import pages from "./code-help-pages";
@@ -20,6 +22,8 @@ export default {
   ...box,
   ...app,
   ...pages,
+  ...expressions,
+  ...formulas,
   ...yaml,
   ...workflows,
   ...workflowParts,

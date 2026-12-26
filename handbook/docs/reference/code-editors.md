@@ -11,7 +11,8 @@ The editors on the box work as the one in Visual Studio Code does, for
 [your apps](../manual/apps.md#your-apps), [the pages](../manual/pages.md),
 the cloud-init of a [machine](../in-depth/virtual-machines.md), the box's
 [settings as text](../in-depth/administration.md#advanced), the command of a
-[job](../manual/jobs.md) and [YAML, JSON and shell files in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+[job](../manual/jobs.md), [YAML, JSON and shell files in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it)
+and the formulas of [Sheets](../manual/sheets.md) and [Office](../manual/office.md).
 Notes, wiki pages and documents have a part of it, listed below.
 
 | What you do | What it shows |
@@ -42,6 +43,9 @@ the list.
 | A JSON file | The names and values that other objects of the file use |
 | A shell command | The words of `sh`, common programs, and the variables set above |
 | A setting of a service from the Store | The settings its image reads |
+| A cell of formulas in Sheets, and the formula bar over it | The sheet's columns, whole columns as ranges where a function adds them up, and the functions |
+| The formula of an equation in Office | TeX commands with what they take, Greek letters, arrows and signs, and the environments after `\begin{` |
+| The figures of a widget built from readings | What the chosen reading holds after `m.`, the item after `it.`, and what `stat.` and `fmt.` can do. In the caption, only between `{` and `}`. |
 | [Notes](../manual/notes-and-knowledge-bases.md) | After `[[`, the notes and files of the vault. After `[[Note#`, the headings of that note. After `#`, the tags in use. |
 | [Wiki](../manual/wiki.md) | After `[[`, the pages of the space. After `#` and a letter, the tags in use. |
 | A document, a presentation or a Markdown file | In a code block, what fits its language: `js`, `jsx`, `html` or `css`. In a Markdown file also the language itself. |
@@ -67,6 +71,7 @@ It goes by the ending of a file's name:
 | `.jsx` | An app, such as `app.jsx` in [an app's repository](../manual/apps.md#your-apps) |
 | `.html`, `.css`, `.js` | A widget's files. The files beside it are the ones suggested. |
 | `overview.mdx`, `settings.storage.mdx` | The page of that name |
+| `.tex` | A TeX document, with help inside its formulas |
 | `.rhai` | Password rules |
 | `.yml`, `.yaml` | A workflow in `.github/workflows/` or with `on:` and `jobs:` in it, a Compose file when it is called `compose.yaml` or `docker-compose.yml` or has `services:`, and cloud-init when it starts with `#cloud-config` |
 | `user-data` | cloud-init |

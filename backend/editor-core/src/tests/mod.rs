@@ -32,4 +32,7 @@ fn a_page_reads_answers_as_json() {
     assert_eq!(read[0]["holes"], json!({ "name": "x" }));
     assert_eq!(read[0]["translated"], true);
     assert_eq!(read[0]["severity"], "warning");
+    let refused = Flaw::refused(1..2, "a.key", Vec::new());
+    assert_eq!(refused.severity().name(), "error");
+    assert!(refused.translated());
 }

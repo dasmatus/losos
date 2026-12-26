@@ -16,6 +16,13 @@ use crate::Format;
 mod blocks;
 mod note;
 
+/// An expression being written.
+#[wasm_bindgen]
+#[derive(Debug)]
+pub struct Expression {
+    expression: crate::Expression,
+}
+
 /// A file being written.
 #[wasm_bindgen]
 pub struct Draft {
@@ -60,5 +67,38 @@ impl Draft {
     #[must_use]
     pub fn flaws(&self) -> String {
         Flaw::json(&self.draft.flaws())
+    }
+}
+
+#[wasm_bindgen]
+impl Expression {
+    /// `reading` is the name of one, and `items` the expression of the list
+    /// this one is written for each item of.
+    #[wasm_bindgen(constructor)]
+    #[must_use]
+    pub fn new(text: String, reading: String, items: Option<String>) -> Expression {
+        Expression {
+            expression: crate::Expression::new(text, reading, items),
+        }
+    }
+
+    #[must_use]
+    pub fn offers(&self, at: usize) -> Option<String> {
+        Some(self.expression.offers(at)?.json())
+    }
+
+    #[must_use]
+    pub fn hover(&self, at: usize) -> Option<String> {
+        Some(self.expression.hover(at)?.json())
+    }
+
+    #[must_use]
+    pub fn call(&self, at: usize) -> Option<String> {
+        Some(self.expression.call(at)?.json())
+    }
+
+    #[must_use]
+    pub fn flaws(&self) -> String {
+        Flaw::json(&self.expression.flaws())
     }
 }

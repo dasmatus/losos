@@ -20,6 +20,8 @@ mod parts;
 pub(crate) enum Frame {
     Widget,
     App,
+    /// Not a script: an expression of a widget made from a reading.
+    Expression,
 }
 
 /// Something with a name: a member, a prop or a name every script has.
@@ -34,8 +36,10 @@ pub(crate) struct Member {
     about: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(copy(frame))]
 pub(crate) struct Api {
+    frame: Frame,
     /// LosOS's own kinds by name, and the browser's.
     ours: Map<String, Value>,
     browser: Map<String, Value>,
@@ -46,11 +50,16 @@ impl Api {
         let mut ours = Self::read(match frame {
             Frame::Widget => include_str!("../api/widget.json"),
             Frame::App => include_str!("../api/app.json"),
+            Frame::Expression => include_str!("../api/expression.json"),
         });
         ours.extend(Self::read(include_str!("../api/shared.json")));
         Api {
+            frame,
             ours,
-            browser: Self::read(include_str!("../api/browser.json")),
+            browser: match frame {
+                Frame::Expression => Map::new(),
+                _ => Self::read(include_str!("../api/browser.json")),
+            },
         }
     }
 

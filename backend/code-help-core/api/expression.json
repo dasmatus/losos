@@ -1,0 +1,26 @@
+{
+  "globals": { "stat": "Stat", "fmt": "Fmt" },
+  "Stat": {
+    "sum": "(values: number[]) => number",
+    "mean": "(values: number[]) => number",
+    "min": "(values: number[]) => number",
+    "max": "(values: number[]) => number",
+    "count": "(values: any[]) => number",
+    "last": "(values: number[]) => number",
+    "median": "(values: number[]) => number",
+    "p95": "(values: number[]) => number",
+    "ratio": "(part: number, whole: number) => number"
+  },
+  "Fmt": {
+    "bytes": "(value: number, digits?: number) => string",
+    "percent": "(value: number, digits?: number) => string",
+    "number": "(value: number, digits?: number) => string",
+    "duration": "(seconds: number) => string",
+    "date": "(day: any) => string",
+    "time": "(moment: any) => string",
+    "ago": "(milliseconds: number) => string",
+    "plural": "(count: number, one: string, many?: string) => string"
+  },
+  "Array": { "length": "number" },
+  "String": { "length": "number" }
+}
