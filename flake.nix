@@ -820,8 +820,7 @@
         losos-tour-people = import ./nix/tests/tour-people.nix { inherit pkgs; };
         losos-setup-no-js = import ./nix/tests/setup-no-js.nix { inherit pkgs; };
         losos-setup-desktop = import ./nix/tests/setup-desktop.nix { inherit pkgs; };
-        # The game a long wait offers, played during a real wizard wait and a
-        # real rebuild, with the pull request's pictures (nix/tests/wait-game.nix).
+        # The game a long wait offers, played during a real wizard wait and a real rebuild.
         losos-wait-game = import ./nix/tests/wait-game.nix { inherit pkgs; };
         losos-identity = import ./nix/tests/identity.nix { inherit pkgs; };
         losos-login = import ./nix/tests/login.nix { inherit pkgs; };
@@ -983,6 +982,7 @@
         # Not a VM: the option document (nix/options-doc.nix): fails on a type the Advanced pane cannot edit.
         losos-options-doc = self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
+        losos-credentials-update = import ./nix/tests/credentials-update.nix { inherit pkgs; };
         losos-power-cut-secrets = import ./nix/tests/power-cut-secrets.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
