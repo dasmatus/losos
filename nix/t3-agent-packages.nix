@@ -13,6 +13,7 @@
   pkgs,
   buildRustPackage,
   rustWorkspace,
+  staticRustPlatform ? pkgs.pkgsStatic.rustPlatform,
 }:
 let
   program =
@@ -42,5 +43,5 @@ in
       done
     '';
   };
-  losos-t3-worker = program pkgs.pkgsStatic.rustPlatform.buildRustPackage "losos-t3-worker" { };
+  losos-t3-worker = program staticRustPlatform.buildRustPackage "losos-t3-worker" { };
 }

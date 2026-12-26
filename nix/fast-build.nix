@@ -91,6 +91,7 @@
 {
   pkgs,
   lib ? pkgs.lib,
+  rustToolchain ? null,
 }:
 
 let
@@ -191,14 +192,12 @@ let
   '';
 
   # buildRustPackage over the stdenv above. cargoSetupHook writes
-  # `linker = <this stdenv's cc>` into the build's cargo config, which is
-  # how rustc's link ends up on the ccache-and-lld `cc` rather than the
-  # stock one. `rustc` and `cargo` are the stock ones: it is the C
-  # compiler, the linker and the caches that change, not the Rust
-  # toolchain, so the lint shells and the package builds still share one
-  # rustc.
+  # `linker = <this stdenv's cc>` into the build's cargo config, so rustc's
+  # link ends up on the ccache-and-lld `cc`. cargo and rustc default to the
+  # stock ones and follow rustToolchain when the caller pins one.
   rustPlatform = pkgs.makeRustPlatform {
-    inherit (pkgs) rustc cargo;
+    cargo = if rustToolchain != null then rustToolchain else pkgs.cargo;
+    rustc = if rustToolchain != null then rustToolchain else pkgs.rustc;
     inherit stdenv;
   };
 

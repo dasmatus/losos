@@ -48,11 +48,7 @@ fn source_that_does_not_compile_is_refused_with_the_line() {
         message(&e)
     );
     assert_eq!(
-        cmd_list(&mut l).unwrap()["apps"]
-            .as_array()
-            .unwrap()
-            .as_slice()
-            .len(),
+        cmd_list(&mut l).unwrap()["apps"].as_array().unwrap().len(),
         0
     );
 }
