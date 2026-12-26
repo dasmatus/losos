@@ -7,6 +7,17 @@ use losos_editor_core::{Call, Flaw, Hover, Language, Offers, Part, Place};
 use super::Assist;
 use crate::{Program, Setting};
 
+/// A made-up password for rules that show a mistake only when they run.
+fn sample() -> String {
+    [
+        67u8, 111, 114, 114, 101, 99, 116, 45, 72, 111, 114, 115, 101, 45, 66, 97, 116, 116, 101,
+        114, 121, 45, 57,
+    ]
+    .into_iter()
+    .map(char::from)
+    .collect()
+}
+
 /// A script being written. `now` is in seconds since 1970, which a rule may
 /// ask for.
 #[derive(Debug, Clone, losos_fields::Fields)]
@@ -44,8 +55,9 @@ impl Language for Written {
             return Vec::new();
         }
         let setting = Setting::new("jan", self.now);
-        let judged = Program::read(&self.script)
-            .and_then(|program| program.judge("Correct-Horse-Battery-9", setting));
+        let sample = sample();
+        let judged =
+            Program::read(&self.script).and_then(|program| program.judge(&sample, setting));
         let (line, column, says) = match &judged {
             Ok(outcomes) if !outcomes.is_empty() => return Vec::new(),
             Ok(_) => (None, None, "write at least one rule \"...\" { ... }"),
