@@ -1,5 +1,7 @@
 //! `losos lsp`: a whole conversation with an editor over stdin and stdout,
-//! with no box signed in.
+//! with no box signed in. The browser's build has no such command.
+
+#![cfg(not(target_arch = "wasm32"))]
 
 use crate::common::Client;
 use losos::i18n;
