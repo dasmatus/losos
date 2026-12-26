@@ -9,6 +9,7 @@ slug: /reference/code-editors
 Die Editoren auf der Box arbeiten wie der in Visual Studio Code: für
 [Passwortregeln](password-rules.md), [Widgets](../manual/look-and-widgets.md#writing-a-widget),
 [deine Apps](../manual/apps.md#your-apps) und [die Seiten](../manual/pages.md).
+Notizen, Wiki-Seiten und Dokumente haben einen Teil davon, der unten steht.
 
 | Was du tust | Was er zeigt |
 | --- | --- |
@@ -31,9 +32,12 @@ Escape schließt die Liste.
 | Eine App | Die Komponenten und ihre Props, die Werte, die ein Prop annimmt, die Hooks, was `useCollection` liefert, die Messwerte und deine eigenen Namen |
 | Eine Seite | Die eigenen Blöcke der Seite am Anfang einer Zeile, die Komponenten nach `<` und die Werte ihrer Props |
 | Das Stylesheet der Seiten | Eigenschaften und die Farben der Box |
+| [Notizen](../manual/notes-and-knowledge-bases.md) | Nach `[[` die Notizen und Dateien des Vaults. Nach `[[Notiz#` die Überschriften dieser Notiz. Nach `#` die benutzten Tags. |
+| [Wiki](../manual/wiki.md) | Nach `[[` die Seiten des Bereichs. Nach `#` und einem Buchstaben die benutzten Tags. |
+| Ein Dokument, eine Präsentation oder eine Markdown-Datei | In einem Codeblock, was zu seiner Sprache passt: `js`, `jsx`, `html` oder `css`. In einer Markdown-Datei auch die Sprache selbst. |
 
-Gewöhnlicher Text auf einer Seite bekommt keine Vorschläge, Codebeispiele darin
-auch nicht.
+Gewöhnlicher Text bekommt keine Vorschläge. Codebeispiele auf einer Seite, in
+einer Notiz oder im Wiki auch nicht.
 
 ## Im eigenen Editor \{#in-your-own-editor}
 
@@ -52,6 +56,9 @@ Er richtet sich nach der Endung des Dateinamens:
 | `.html`, `.css`, `.js` | Die Dateien eines Widgets. Vorgeschlagen werden die Dateien daneben. |
 | `overview.mdx`, `settings.storage.mdx` | Die Seite mit diesem Namen |
 | `.rhai` | Passwortregeln |
+| `.note` und `.md` unterhalb eines Ordners, in dem `.obsidian` liegt | Eine Notiz. In Links und Tags werden die anderen Notizen und Dateien dieses Ordners vorgeschlagen. |
+| `.md` im Klon eines Wikis, einem Ordner mit der Endung `.wiki` | Eine Wiki-Seite |
+| Jede andere `.md`, `.markdown`, `.paper`, `.slides` oder `.tmplt` | Ein Dokument mit Hilfe in den Codeblöcken. `rhai`-Blöcke werden als Passwortregeln gelesen. |
 
 [Installiere den Client](../manual/terminal.md) und trage den Server im Editor
 ein. Tu das für den Ordner, in dem du schreibst, und nicht für jeden, denn der

@@ -16,6 +16,10 @@ pub enum Sort {
     Value,
     Colour,
     File,
+    /// A page or note a link leads to.
+    Page,
+    Heading,
+    Tag,
 }
 
 impl Sort {
@@ -32,6 +36,9 @@ impl Sort {
             Sort::Value => "value",
             Sort::Colour => "colour",
             Sort::File => "file",
+            Sort::Page => "page",
+            Sort::Heading => "heading",
+            Sort::Tag => "tag",
         }
     }
 
@@ -45,9 +52,10 @@ impl Sort {
             Sort::Class => 7,
             Sort::Property => 10,
             Sort::Value => 12,
-            Sort::Keyword => 14,
+            Sort::Keyword | Sort::Tag => 14,
             Sort::Colour => 16,
             Sort::File => 17,
+            Sort::Page | Sort::Heading => 18,
             Sort::Given => 21,
         }
     }

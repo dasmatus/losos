@@ -162,7 +162,7 @@ let
           waitFor.selector = "[data-wiki-edit]";
           steps = [
             { click.selector = "[data-wiki-edit]"; }
-            { waitFor.selector = "[data-wiki-editor] textarea"; }
+            { waitFor.selector = "[data-wiki-editor] .cm-content"; }
           ];
         }
         {
