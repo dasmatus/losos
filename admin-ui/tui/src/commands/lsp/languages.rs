@@ -1,27 +1,49 @@
 //! Which language a file is in, and the person's own words for what the
 //! languages say.
 
+use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use losos_code_help_core::{Blocks, Draft, Format, Note, PageFile};
 use losos_editor_core::Language;
 use losos_lsp_core::Host;
 use losos_password_rules_core::Written;
+use losos_settings_help_core::{Command, JsonFile, NixFile, Reach};
+use losos_state_core::options::OptionsDoc;
+use losos_yaml_help_core::{Kind as YamlKind, YamlFile};
 
 use super::folder::{Folder, Kind};
 use super::samples::Code;
 use crate::i18n::{self, Arg, Locale};
 
 /// The descriptions the admin pages show, in the person's language.
-#[derive(losos_fields::Fields)]
-#[fields(new)]
 pub(super) struct Languages {
     locale: Locale,
     /// `--lang` was given, which the editor's own language does not change.
     chosen: bool,
+    /// Read when the first Nix file is opened.
+    options: OnceCell<Arc<OptionsDoc>>,
 }
 
 impl Languages {
+    pub(super) fn new(locale: Locale, chosen: bool) -> Languages {
+        Languages {
+            locale,
+            chosen,
+            options: OnceCell::new(),
+        }
+    }
+
+    /// The options a box of this release has.
+    fn options(&self) -> Arc<OptionsDoc> {
+        let read = || {
+            let text = include_str!("../../../../app/tests/fixtures/options.json");
+            Arc::new(OptionsDoc::parse(text).unwrap_or_default())
+        };
+        self.options.get_or_init(read).clone()
+    }
+
     /// Where a file the editor opened from a folder is.
     fn path(uri: &str) -> PathBuf {
         let path = uri.strip_prefix("file://").unwrap_or_default();
@@ -76,9 +98,22 @@ impl Host for Languages {
             "js" | "mjs" => Format::JavaScript,
             "html" => Format::Html,
             "css" => Format::Css,
+            "yml" | "yaml" => return Box::new(YamlFile::new(YamlKind::of(uri, &text), text)),
+            // cloud-init's own name for its file.
+            _ if name == "user-data" => return Box::new(YamlFile::new(YamlKind::CloudInit, text)),
             "note" => return Self::markdown(&Self::path(uri), true, text),
             "md" | "markdown" => return Self::markdown(&Self::path(uri), false, text),
             "paper" | "slides" | "tmplt" => return Box::new(Blocks::new(text, Code)),
+            "json" | "canvas" => return Box::new(JsonFile::new(text)),
+            "sh" => return Box::new(Command::new(text)),
+            "nix" => {
+                let reach = if stem == "overrides" {
+                    Reach::Whole
+                } else {
+                    Reach::Part
+                };
+                return Box::new(NixFile::new(self.options(), text, reach));
+            }
             _ => return Self::rules(text),
         };
         Box::new(Draft::new(format, text, Self::beside(uri)))

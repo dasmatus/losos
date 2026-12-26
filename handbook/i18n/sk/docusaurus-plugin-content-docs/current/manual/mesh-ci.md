@@ -42,6 +42,9 @@ kódom každého kroku a výstupmi úlohy.
 (predvolenú, ak pole necháte prázdne), stlačte **Nájsť workflowy** a jeden
 vyberte.
 
+[Váš vlastný editor](../reference/code-editors.md#in-your-own-editor) vie
+navrhovať, čo do workflowu patrí, a označiť, čo Mesh CI nespustí.
+
 ![Beh, ktorý prešiel: jeho štyri úlohy, každá s boxom mesh siete, na ktorom bežala, a kroky jednej s výstupom a trvaním.](@site/docs/img/mesh-ci-run-sk.png)
 
 ## Kde úloha beží \{#where-a-job-runs}

@@ -17,15 +17,14 @@ import { MeshShareDialog } from "../mesh/share-dialog";
 import { collab, mesh, type DocMeta } from "./api";
 import { CollabEditor, type Connection, type Edited, type Presence } from "./editor";
 import { Faces } from "./faces";
+import { fileSurface } from "./language";
 import { accentFor, boxOf, nameOf } from "./people";
 import { ArrowLeft, Download, Share } from "@keyline-icons/react";
 
-/* /cloud/edit/<file>[?share=<id>]: a text file edited together.
- *
- * Laid out like a note rather than an IDE: the name, where the file lives,
- * who is in it and whether the line to them is up, then the text. A file
- * from another box says which box holds it; when that box is out of reach
- * the page says so and keeps the typing, which merges when it is back. */
+/* /cloud/edit/<file>[?share=<id>]: a text file edited together. Its name,
+ * where it lives, who is in it and whether the line to them is up, then the
+ * text. While the box that holds a file is out of reach the page says so and
+ * keeps the typing, which merges when it is back. */
 
 function errorKey(err: unknown): MessageKey {
   if (err instanceof CloudError) {
@@ -222,6 +221,7 @@ export function EditPage() {
         {...(share !== undefined ? { share } : {})}
         me={me} readOnly={readOnly}
         label={t("collab.label", { name: meta.name })}
+        look={fileSurface(meta.name)}
         placeholderText={t("collab.placeholder")}
         onConnection={setConnection}
         onPresence={setPeople} onEdited={setEdited}

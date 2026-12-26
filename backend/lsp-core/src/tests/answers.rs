@@ -101,3 +101,11 @@ fn a_space_asks_for_nothing_where_no_property_fits() {
     assert_eq!(editor.typed("-", 0, 20), json!([]));
     assert_ne!(editor.typed(".", 0, 20), json!([]));
 }
+
+#[test]
+fn a_language_says_itself_where_a_space_opens_the_list() {
+    let mut editor = Editor::started(true);
+    editor.open("services:\n  web:\n    restart: \n    image: a \n");
+    assert_ne!(editor.typed(" ", 2, 13), json!([]));
+    assert_eq!(editor.typed(" ", 3, 13), json!([]));
+}
