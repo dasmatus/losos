@@ -6,8 +6,11 @@ import { markdown } from "@codemirror/lang-markdown";
 import type { Extension } from "@codemirror/state";
 import { codeHelp } from "@/lib/code-help/language";
 import { passwordRulesLanguage } from "@/lib/password-rules/editor";
+import { jsonHelp, shellHelp, NixSettings } from "@/lib/settings-help/language";
 import type { FileLanguage } from "@/widgets/files";
 import { assist } from "./editor/assist";
+import { nixColours } from "./editor/nix-colours";
+import { shellColours } from "./editor/shell-colours";
 import { yamlColours } from "./editor/yaml-colours";
 
 /* What the code editor (code-editor.tsx) colours and completes a text as.
@@ -17,10 +20,11 @@ import { yamlColours } from "./editor/yaml-colours";
  * left out: it would show each name twice. */
 
 /** A file of a widget or an app, a page, a YAML file by its name
- *  (`user-data` is a machine's cloud-init), or the box's password rules. */
-export type EditorLanguage = FileLanguage | `mdx:${string}` | `yaml:${string}` | "password-rules";
+ *  (`user-data` is a machine's cloud-init), the box's password rules, a shell
+ *  command, a file in Nix, or the box's settings with the options they name. */
+export type EditorLanguage = FileLanguage | `mdx:${string}` | `yaml:${string}` | "password-rules" | "shell" | "nix" | NixSettings;
 
-function coloured(language: EditorLanguage): Extension {
+function coloured(language: string): Extension {
   switch (language) {
     case "html":
       return [htmlLanguage, htmlLanguage.data.of({ autocomplete: htmlCompletionSource }), autoCloseTags, css().support];
@@ -39,10 +43,15 @@ function coloured(language: EditorLanguage): Extension {
 
 /** A text that is none of these brings its own extensions. */
 export function languageExtension(language: EditorLanguage | Extension, files: () => readonly string[]): Extension {
+  if (language instanceof NixSettings) return [nixColours(), assist(language.help)];
   if (typeof language !== "string") return language;
   switch (language) {
     case "json":
-      return json();
+      return [json(), assist(jsonHelp)];
+    case "shell":
+      return [shellColours(), assist(shellHelp)];
+    case "nix":
+      return nixColours();
     case "password-rules":
       return passwordRulesLanguage();
     case "text":

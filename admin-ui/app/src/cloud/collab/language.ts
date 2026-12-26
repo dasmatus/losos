@@ -12,6 +12,12 @@ export function codeLanguageOf(name: string): EditorLanguage | null {
     case "yaml":
     case "yml":
       return `yaml:${name}`;
+    case "json":
+      return "json";
+    case "sh":
+      return "shell";
+    case "nix":
+      return "nix";
     default:
       return null;
   }

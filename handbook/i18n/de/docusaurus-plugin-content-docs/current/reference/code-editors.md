@@ -9,8 +9,10 @@ slug: /reference/code-editors
 Die Editoren auf der Box arbeiten wie der in Visual Studio Code: für
 [Passwortregeln](password-rules.md), [Widgets](../manual/look-and-widgets.md#writing-a-widget),
 [deine Apps](../manual/apps.md#your-apps), [die Seiten](../manual/pages.md),
-das cloud-init einer [Maschine](../in-depth/virtual-machines.md) und
-[YAML-Dateien in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+das cloud-init einer [Maschine](../in-depth/virtual-machines.md), die
+[Einstellungen der Box als Text](../in-depth/administration.md#advanced), den
+Befehl eines [Jobs](../manual/jobs.md) und
+[YAML-, JSON- und Shell-Dateien in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
 Notizen, Wiki-Seiten und Dokumente haben einen Teil davon, der unten steht.
 
 | Was du tust | Was er zeigt |
@@ -37,11 +39,17 @@ Escape schließt die Liste.
 | Ein Workflow für [Mesh CI](../manual/mesh-ci.md) | Die Schlüssel jeder Ebene und ihre Werte, die Actions, die Mesh CI hat, und was sie annehmen, die Jobs in `needs` sowie die Kontexte und Funktionen in `${{ }}` mit deinen eigenen Jobs, Schritten und Ausgaben |
 | Eine Compose-Datei | Die Schlüssel, die das [App-Format](../in-depth/app-format.md) liest, und die Dienste, Volumes, Netzwerke, Configs und Secrets der Datei |
 | cloud-init | Die Schlüssel einer `#cloud-config`-Datei und ihre Werte |
+| Die Einstellungen der Box | Jede Option mit ihrem Namen und Standard, und die Werte, die sie annimmt |
+| Eine JSON-Datei | Die Namen und Werte, die andere Objekte der Datei verwenden |
+| Ein Shell-Befehl | Die Wörter von `sh`, gängige Programme und die weiter oben gesetzten Variablen |
+| Eine Einstellung eines Dienstes aus dem Store | Die Einstellungen, die sein Image liest |
 | [Notizen](../manual/notes-and-knowledge-bases.md) | Nach `[[` die Notizen und Dateien des Vaults. Nach `[[Notiz#` die Überschriften dieser Notiz. Nach `#` die benutzten Tags. |
 | [Wiki](../manual/wiki.md) | Nach `[[` die Seiten des Bereichs. Nach `#` und einem Buchstaben die benutzten Tags. |
 | Ein Dokument, eine Präsentation oder eine Markdown-Datei | In einem Codeblock, was zu seiner Sprache passt: `js`, `jsx`, `html` oder `css`. In einer Markdown-Datei auch die Sprache selbst. |
 
 In YAML wird auch ein Schlüssel markiert, den die Box ablehnt oder nicht liest.
+Ebenso eine Einstellung, deren Wert die Box ablehnen würde, und ein Name, den ein
+JSON-Objekt zweimal hat.
 
 Gewöhnlicher Text bekommt keine Vorschläge. Codebeispiele auf einer Seite, in
 einer Notiz oder im Wiki auch nicht.
@@ -65,6 +73,9 @@ Er richtet sich nach der Endung des Dateinamens:
 | `.rhai` | Passwortregeln |
 | `.yml`, `.yaml` | Ein Workflow in `.github/workflows/` oder mit `on:` und `jobs:`, eine Compose-Datei, wenn sie `compose.yaml` oder `docker-compose.yml` heißt oder `services:` hat, und cloud-init, wenn sie mit `#cloud-config` beginnt |
 | `user-data` | cloud-init |
+| `.json`, `.canvas` | JSON |
+| `.sh` | Ein Skript für `sh` |
+| `overrides.nix` | Die Einstellungen der Box, geprüft daran, was die Box annimmt. In jeder anderen `.nix`-Datei werden nur die Optionen `losos.*` vorgeschlagen. |
 | `.note` und `.md` unterhalb eines Ordners, in dem `.obsidian` liegt | Eine Notiz. In Links und Tags werden die anderen Notizen und Dateien dieses Ordners vorgeschlagen. |
 | `.md` im Klon eines Wikis, einem Ordner mit der Endung `.wiki` | Eine Wiki-Seite |
 | Jede andere `.md`, `.markdown`, `.paper`, `.slides` oder `.tmplt` | Ein Dokument mit Hilfe in den Codeblöcken. `rhai`-Blöcke werden als Passwortregeln gelesen. |
@@ -80,7 +91,7 @@ Neovim, in `init.lua`. Der Server startet in Ordnern mit einer Datei namens
 vim.filetype.add({ extension = { rhai = "rhai", mdx = "markdown" } })
 vim.lsp.config("losos", {
   cmd = { "losos", "lsp" },
-  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css", "yaml" },
+  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css", "yaml", "json", "sh", "nix" },
   root_markers = { ".losos" },
   workspace_required = true,
 })
@@ -88,7 +99,8 @@ vim.lsp.enable("losos")
 ```
 
 Helix, in `.helix/languages.toml` im Ordner. Füge bei Bedarf einen Eintrag wie
-den für `jsx` auch für `html`, `css`, `javascript`, `markdown` oder `yaml` hinzu:
+den für `jsx` auch für `html`, `css`, `javascript`, `markdown`,
+`yaml`, `json`, `bash` oder `nix` hinzu:
 
 ```toml
 [language-server.losos]
@@ -123,7 +135,8 @@ füge dies in `.vscode/settings.json` im Ordner ein:
 
 Die Erweiterung bedient eine Sprache pro Ordner. `glspc.languageId` ist
 `javascriptreact` für eine App, `html`, `css` oder `javascript` für ein Widget,
-`markdown` für Seiten, `yaml` für YAML-Dateien und `rust` für Passwortregeln,
+`markdown` für Seiten, `yaml` für YAML-Dateien, `json`, `shellscript` oder `nix`
+für diese Dateien und `rust` für Passwortregeln,
 deren Syntax der von Rust ähnlich ist.
 
 Eine App oder ein Workflow ist auf der Box, sobald du sie pushst. Kopiere ein Widget, eine Seite

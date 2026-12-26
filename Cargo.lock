@@ -6504,6 +6504,8 @@ dependencies = [
  "losos-graph",
  "losos-lsp-core",
  "losos-password-rules-core",
+ "losos-settings-help-core",
+ "losos-state-core",
  "losos-yaml-help-core",
  "miette",
  "num-traits",
@@ -7607,6 +7609,18 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "losos-settings-help-core"
+version = "0.9.0"
+dependencies = [
+ "losos-editor-core",
+ "losos-fields",
+ "losos-state-core",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

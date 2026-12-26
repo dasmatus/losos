@@ -9,8 +9,9 @@ slug: /reference/code-editors
 Editory na zariadení fungujú ako editor vo Visual Studio Code: pre
 [pravidlá hesla](password-rules.md), [widgety](../manual/look-and-widgets.md#writing-a-widget),
 [vaše aplikácie](../manual/apps.md#your-apps), [stránky](../manual/pages.md),
-cloud-init pre [stroj](../in-depth/virtual-machines.md) a
-[súbory YAML v LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+cloud-init pre [stroj](../in-depth/virtual-machines.md),
+[nastavenia zariadenia ako text](../in-depth/administration.md#advanced), príkaz
+[úlohy](../manual/jobs.md) a [súbory YAML, JSON a skripty v LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
 Poznámky, stránky wiki a dokumenty majú časť tejto pomoci, uvedenú nižšie.
 
 | Čo urobíte | Čo ukáže |
@@ -37,11 +38,16 @@ zoznam zatvorí.
 | Workflow pre [Mesh CI](../manual/mesh-ci.md) | Kľúče na každej úrovni a ich hodnoty, akcie, ktoré Mesh CI má, a čo prijímajú, úlohy v `needs` a kontexty a funkcie v `${{ }}` s vašimi vlastnými úlohami, krokmi a výstupmi |
 | Súbor Compose | Kľúče, ktoré číta [formát aplikácií](../in-depth/app-format.md), a služby, zväzky, siete, konfigurácie a tajomstvá zo súboru |
 | cloud-init | Kľúče súboru `#cloud-config` a ich hodnoty |
+| Nastavenia zariadenia | Každá možnosť podľa názvu, s predvolenou hodnotou, a hodnoty, ktoré prijíma |
+| Súbor JSON | Názvy a hodnoty, ktoré používajú iné objekty v súbore |
+| Príkaz shellu | Slová jazyka `sh`, bežné programy a premenné nastavené vyššie |
+| Nastavenie služby z Obchodu | Nastavenia, ktoré číta jej obraz |
 | [Poznámky](../manual/notes-and-knowledge-bases.md) | Po `[[` poznámky a súbory trezoru. Po `[[Poznámka#` nadpisy tej poznámky. Po `#` používané značky. |
 | [Wiki](../manual/wiki.md) | Po `[[` stránky priestoru. Po `#` a písmene používané značky. |
 | Dokument, prezentácia alebo súbor Markdown | V bloku kódu to, čo patrí do jeho jazyka: `js`, `jsx`, `html` alebo `css`. V súbore Markdown aj samotný jazyk. |
 
-V súbore YAML sa označí aj kľúč, ktorý zariadenie odmietne alebo nečíta.
+V súbore YAML sa označí aj kľúč, ktorý zariadenie odmietne alebo nečíta. Rovnako
+nastavenie s hodnotou, ktorú by zariadenie odmietlo, a názov, ktorý má objekt JSON dvakrát.
 
 Pri bežnom texte sa nenavrhuje nič. Ani pri ukážkach kódu na stránke, v poznámke
 alebo vo wiki.
@@ -64,6 +70,9 @@ Riadi sa príponou súboru:
 | `.rhai` | Pravidlá hesla |
 | `.yml`, `.yaml` | Workflow v priečinku `.github/workflows/` alebo s `on:` a `jobs:`, súbor Compose, ak sa volá `compose.yaml` alebo `docker-compose.yml` alebo má `services:`, a cloud-init, ak sa začína na `#cloud-config` |
 | `user-data` | cloud-init |
+| `.json`, `.canvas` | JSON |
+| `.sh` | Skript pre `sh` |
+| `overrides.nix` | Nastavenia zariadenia, kontrolované podľa toho, čo zariadenie prijme. V inom súbore `.nix` sa navrhujú len možnosti `losos.*`. |
 | `.note` a `.md` v priečinku, v ktorom alebo nad ktorým je `.obsidian` | Poznámka. V odkazoch a značkách sa navrhujú ostatné poznámky a súbory toho priečinka. |
 | `.md` v klone wiki, teda v priečinku s koncovkou `.wiki` | Stránka wiki |
 | Každý iný `.md`, `.markdown`, `.paper`, `.slides` alebo `.tmplt` | Dokument s pomocou v blokoch kódu. Bloky `rhai` sa čítajú ako pravidlá hesla. |
@@ -79,7 +88,7 @@ Neovim, v súbore `init.lua`. Server sa spustí v priečinkoch so súborom
 vim.filetype.add({ extension = { rhai = "rhai", mdx = "markdown" } })
 vim.lsp.config("losos", {
   cmd = { "losos", "lsp" },
-  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css", "yaml" },
+  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css", "yaml", "json", "sh", "nix" },
   root_markers = { ".losos" },
   workspace_required = true,
 })
@@ -87,7 +96,8 @@ vim.lsp.enable("losos")
 ```
 
 Helix, v súbore `.helix/languages.toml` v priečinku. Ak treba, pridajte záznam
-ako pri `jsx` aj pre `html`, `css`, `javascript`, `markdown` alebo `yaml`:
+ako pri `jsx` aj pre `html`, `css`, `javascript`, `markdown`,
+`yaml`, `json`, `bash` alebo `nix`:
 
 ```toml
 [language-server.losos]
@@ -122,7 +132,8 @@ Visual Studio Code spúšťa jazykový server iba cez rozšírenie. Nainštalujt
 
 Rozšírenie obsluhuje v priečinku jeden jazyk. `glspc.languageId` je
 `javascriptreact` pre aplikáciu, `html`, `css` alebo `javascript` pre widget,
-`markdown` pre stránky, `yaml` pre súbory YAML a `rust` pre pravidlá hesla,
+`markdown` pre stránky, `yaml` pre súbory YAML, `json`, `shellscript` alebo `nix`
+pre tieto súbory a `rust` pre pravidlá hesla,
 ktorých syntax je podobná jazyku Rust.
 
 Aplikácia aj workflow sú na zariadení, keď ich pošlete (push). Widget, stránku alebo

@@ -182,7 +182,7 @@
     "admin-ui/app/src/screens/settings/pane-about.tsx": 230,
     "admin-ui/app/src/screens/settings/pane-access.tsx": 575,
     "admin-ui/app/src/screens/settings/pane-account.tsx": 649,
-    "admin-ui/app/src/screens/settings/pane-advanced.tsx": 732,
+    "admin-ui/app/src/screens/settings/pane-advanced.tsx": 729,
     "admin-ui/app/src/screens/settings/pane-backup.tsx": 832,
     "admin-ui/app/src/screens/settings/pane-credentials.tsx": 275,
     "admin-ui/app/src/screens/settings/pane-history.tsx": 438,
