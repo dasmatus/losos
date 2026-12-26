@@ -114,7 +114,7 @@ pkgs.testers.nixosTest {
 
     laptop = _: {
       imports = [ ./patient.nix ];
-      environment.systemPackages = [ pkgs.python3 ];
+      environment.systemPackages = [ (pkgs.python3 // { doc = null; }) ]; # nixpkgs cannot build its documentation
       virtualisation.vlans = [ 1 ];
     };
   };

@@ -90,8 +90,6 @@ impl Rtmp {
             "-nostdin",
             "-fflags",
             "+genpts",
-            "-thread_queue_size",
-            "512",
             // The page's WebM names its tracks in its header; a second of it is
             // enough to start, where ffmpeg's default waits for 5 MB.
             "-probesize",

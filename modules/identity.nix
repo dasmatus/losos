@@ -236,11 +236,6 @@ let
     proxy_set_header Remote-Groups $losos_groups;
     proxy_set_header X-Losos-As "";
   '';
-  basicHttps = ''
-    if ($losos_proto = http) {
-      return 301 https://$host$request_uri;
-    }
-  '';
   askSignIn = ''
     auth_request /internal/losos-authz;
     auth_request_set $losos_user $upstream_http_remote_user;
@@ -268,6 +263,7 @@ in
   # The credential store every secret here lives in.
   imports = [
     ./credentials.nix
+    ./https-only.nix
     ./identity-credentials.nix
     ./login.nix
     ./login-import.nix
@@ -350,6 +346,9 @@ in
       }
       ${lib.optionalString anyAppSignIn appMaps}
     '';
+
+    # Signing in without JavaScript.
+    lososInternal.httpsOnly = [ "/basic/sign-in(/code|/key)?" ];
 
     services.nginx.virtualHosts."losos-front".locations =
       lib.optionalAttrs anyAppSignIn {
@@ -498,6 +497,9 @@ in
           proxyPass = "http://127.0.0.1:${toString port}/auth/api/authz/auth-request";
           extraConfig = ''
             internal;
+            if ($losos_basic_keyless) {
+              return 401;
+            }
             if ($cookie_losos_spare ~* "^[0-9a-f]{64}$") {
               return 200;
             }
@@ -516,18 +518,6 @@ in
         "/api/".extraConfig = askSignIn;
         "= /api/market/llm/chat".extraConfig = askSignIn;
       }
-      # LosOS Login's cookie is Secure, so signing in without JavaScript is
-      # https too.
-      //
-        lib.genAttrs
-          (map (p: "= /basic/${p}") [
-            "sign-in"
-            "sign-in/code"
-            "sign-in/key"
-          ])
-          (_: {
-            extraConfig = basicHttps;
-          })
       # The public routes, past LosOS Login. Exact matches beat the /api/ prefix.
       // lib.genAttrs (map (p: "= ${p}") lanPublicPaths) (_: {
         proxyPass = "http://127.0.0.1:${toString apiPort}";

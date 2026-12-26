@@ -210,6 +210,8 @@ let
   '';
 in
 {
+  imports = [ ./https-only.nix ];
+
   config = lib.mkIf enabled {
     users.users.losos-logs = {
       isSystemUser = true;
@@ -294,6 +296,8 @@ in
       };
     };
 
+    lososInternal.httpsOnly = [ "/basic/settings/logs(/(?s:.*))?" ];
+
     services.nginx.virtualHosts."losos-front".locations =
       # The script page's GraphQL API and its download, after LosOS Login
       # (`askSignIn`), which still answers while lososd does not.
@@ -307,14 +311,10 @@ in
       })
       // {
         # The page without JavaScript, its download and its spare-key
-        # sign-in. https, as every page under /basic/ (LosOS Login's cookie
-        # and the spare key's are Secure).
+        # sign-in, on https (`httpsOnly` above).
         "= /basic/settings/logs" = {
           proxyPass = upstream;
           extraConfig = ''
-            if ($losos_proto = http) {
-              return 301 https://$host$request_uri;
-            }
             ${toReader}
             ${if identity then askLogin else noPerson}
             proxy_set_header Authorization $losos_basic_bearer;
@@ -324,9 +324,6 @@ in
         "^~ /basic/settings/logs/" = {
           proxyPass = upstream;
           extraConfig = ''
-            if ($losos_proto = http) {
-              return 301 https://$host$request_uri;
-            }
             ${toReader}
             ${if identity then askLogin else noPerson}
             proxy_set_header Authorization $losos_basic_bearer;

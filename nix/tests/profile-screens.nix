@@ -60,7 +60,7 @@ pkgs.testers.nixosTest {
       environment.systemPackages = [
         pkgs.curl
         pkgs.bun
-        python
+        (python // { doc = null; }) # nixpkgs cannot build its documentation
       ];
       environment.variables.PLAYWRIGHT_BROWSERS_PATH = "${browsers}";
       networking.hosts."192.168.1.1" = [ "mattbox.local" ];

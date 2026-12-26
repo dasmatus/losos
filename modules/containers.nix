@@ -506,7 +506,7 @@ let
   ) adminHeaders;
 in
 {
-  imports = [ ./api-uploads.nix ./app-window.nix ./basic-setup.nix ./slop-sans.nix ];
+  imports = [ ./api-uploads.nix ./app-window.nix ./basic-setup.nix ./nginx-check.nix ./slop-sans.nix ];
 
   assertions = [
     {
@@ -545,7 +545,7 @@ in
             default "/";
         }
         map $uri $losos_basic_back {
-            "~^/basic/[A-Za-z0-9/_-]*$" $uri;
+            "~^(?<losos_basic_path>/basic/[A-Za-z0-9/_-]*)\z" $losos_basic_path;
             default "/basic/";
         }
         map $cookie_losos_spare $losos_basic_bearer {
@@ -697,7 +697,6 @@ in
               error_page 401 = @losos-basic-sign-in;
             '';
           };
-          "@losos-basic-sign-in".extraConfig = "return 303 /basic/sign-in?next=$losos_basic_back;";
           # An answer from a model split across boxes takes minutes; lososd
           # gives the edge 17 of them.
           "= /api/market/llm/chat" = {
@@ -880,15 +879,7 @@ in
             "/git/" =
               if gitPages then
                 {
-                  tryFiles = "$uri /index.html";
-                  extraConfig =
-                    "rewrite ^/git(/.*)$ /repos$1 permanent;\n"
-                    + lib.optionalString (signInRepos && config.losos.repos.site.requireSignIn) ''
-                      auth_request /internal/losos-app-sign-in;
-                      error_page 401 = @losos-app-sign-in;
-                      error_page 403 @losos-app-held;
-                      error_page 500 =503 @losos-app-waiting;
-                    '';
+                  extraConfig = "rewrite ^/git(/.*)$ /repos$1 permanent;";
                 }
               else
                 {

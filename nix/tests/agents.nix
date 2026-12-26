@@ -104,7 +104,7 @@ pkgs.testers.nixosTest {
           pkgs.curl
           pkgs.jq
           pkgs.libsecret
-          pkgs.python3
+          (pkgs.python3 // { doc = null; }) # nixpkgs cannot build its documentation
           lososPkgs.losos
           claudeCode
           pkgs.codex
