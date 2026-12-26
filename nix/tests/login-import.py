@@ -18,6 +18,16 @@ with subtest("a box with an authenticator app, kept by Authelia alone"):
     )
     before = box.machine.succeed(f"sha256sum {DATABASE}")
 
+with subtest("LosOS Login may read the people file Authelia's group had"):
+    # lososd gives the file to LosOS Login too, but only when it writes it.
+    box.machine.succeed(
+        "systemctl stop lososd.service",
+        f"chgrp 990 {PEOPLE}",
+        "systemctl start losos-identity-setup.service",
+        f"runuser -u losos-login -- cat {PEOPLE} >/dev/null",
+        "systemctl start lososd.service",
+    )
+
 with subtest("the app comes over and is asked for"):
     box.start()
     box.machine.succeed(f"test -e {STATE}/imported")
