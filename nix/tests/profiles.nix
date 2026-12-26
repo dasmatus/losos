@@ -76,7 +76,7 @@ pkgs.testers.nixosTest {
     laptop = _: {
       environment.systemPackages = [
         pkgs.curl
-        python
+        (python // { doc = null; }) # nixpkgs cannot build its documentation
       ];
       virtualisation.vlans = [ 1 ];
     };
