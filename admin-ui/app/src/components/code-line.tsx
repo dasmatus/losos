@@ -7,10 +7,11 @@ import * as React from "react";
 import { closeBrackets, closeBracketsKeymap, closeCompletion, selectedCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { bracketMatching } from "@codemirror/language";
-import { Compartment, EditorState, Prec, type ChangeSpec, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, Prec, Transaction, type ChangeSpec, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder as hint } from "@codemirror/view";
 import { cn } from "@/lib/utils";
 import { assist } from "./editor/assist";
+import { Echoes } from "./editor/echoes";
 import { flawMark } from "./editor/flaw-mark";
 import type { Helper } from "./editor/helper";
 import { editorLook } from "./editor/look";
@@ -85,8 +86,7 @@ export function CodeLine(props: CodeLineProps) {
   const attributes = React.useRef(new Compartment());
   const latest = React.useRef(props);
   latest.current = props;
-  // What was written and has not come back as the value yet.
-  const sent = React.useRef<string[]>([]);
+  const echoes = React.useRef(new Echoes());
 
   React.useEffect(() => {
     const host = hostRef.current;
@@ -102,6 +102,7 @@ export function CodeLine(props: CodeLineProps) {
       return latest.current.onTab !== undefined;
     };
     const enter = (view: EditorView) => written(view) && closeCompletion(view) && press("onEnter")(view);
+    echoes.current = new Echoes();
     const view = new EditorView({
       root: shadow,
       parent: shadow,
@@ -129,9 +130,12 @@ export function CodeLine(props: CodeLineProps) {
             blur: () => latest.current.onBlur?.(),
           }),
           EditorView.updateListener.of((update) => {
+            if (!update.docChanged) return;
             const text = update.state.doc.toString();
-            if (!update.docChanged || text === (sent.current.at(-1) ?? latest.current.value)) return;
-            sent.current.push(text);
+            // The page's own value is no change to tell it of.
+            const outside = update.transactions.some((change) => change.annotation(Transaction.remote));
+            if (outside && text === latest.current.value) return;
+            echoes.current.tell(text);
             latest.current.onChange(text);
           }),
         ],
@@ -151,15 +155,10 @@ export function CodeLine(props: CodeLineProps) {
   React.useEffect(() => {
     const view = viewRef.current;
     if (view === null) return;
-    // A page may answer late: its own words do not undo what came after them.
-    const back = sent.current.lastIndexOf(value);
-    sent.current = sent.current.slice(back + 1);
-    if (back >= 0) return;
-    sent.current = [];
     const text = view.state.doc.toString();
-    if (text === value) return;
+    if (echoes.current.hears(value) || text === value) return;
     const anchor = Math.min(view.state.selection.main.head, value.length);
-    view.dispatch({ changes: { from: 0, to: text.length, insert: value }, selection: { anchor } });
+    view.dispatch({ changes: { from: 0, to: text.length, insert: value }, selection: { anchor }, annotations: Transaction.remote.of(true) });
   }, [value]);
 
   React.useEffect(() => {
