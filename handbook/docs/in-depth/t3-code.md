@@ -230,3 +230,17 @@ On the box, for administrators only:
 
 AI tools connected to the box cannot call `GET /api/t3code/edge`, because its
 answer holds the sign-in code.
+
+Any signed-in member with relevant access can also use the T3 Code virtual
+environment the edge hosts:
+
+| Route | Does | Companion tool | Kind |
+| --- | --- | --- | --- |
+| `POST /api/t3code/exec` | Runs a command in the environment | `t3code_exec` | write |
+| `POST /api/t3code/file/read` | Reads part of a file in it | `t3code_file_read` | read |
+| `POST /api/t3code/file/write` | Writes a file in it | `t3code_file_write` | write |
+| `POST /api/t3code/files` | Lists a directory in it | `t3code_files` | read |
+
+Load is autobalanced across the edge's listed boxes: each call goes to the
+least busy box unless you pass a box name or a sticky key. The route
+`GET /api/t3code/edge` stays admin-only and is never offered to AI tools.

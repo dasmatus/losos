@@ -115,6 +115,7 @@ pub mod store;
 pub mod super_duper_secure;
 pub mod supervisor;
 mod t3code_edge;
+mod t3code_env;
 pub mod tag;
 pub mod textsearch;
 pub mod user_apps;

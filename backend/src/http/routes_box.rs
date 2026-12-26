@@ -8,6 +8,7 @@ use crate::http::system::edge::EdgeRoutes;
 use crate::http::system::state::BoxState;
 use crate::http::system::storage::StorageRoutes;
 mod t3code_edge;
+mod t3code_env;
 
 use super::Routes;
 use actix_web::web;

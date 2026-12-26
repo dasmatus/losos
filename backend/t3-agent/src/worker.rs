@@ -2,6 +2,9 @@
 
 mod agent;
 mod door;
+mod env;
+mod env_exec;
+mod env_file;
 mod leftovers;
 mod locks;
 mod session;

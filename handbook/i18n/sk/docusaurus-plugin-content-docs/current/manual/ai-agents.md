@@ -96,6 +96,14 @@ zariadenie robí: súbory, fotky, kalendáre a kontakty v LosOS Cloud, LosOS
 Repos, LosOS Mail, LosOS Chat, Office, aplikácie, nastavenia zariadenia a
 ostatné. Každý povie, čo robí a čo potrebuje, takže sa stačí opýtať.
 
+Na zariadení, ktorého edge hosťuje T3 Code, môžu všetci prihlásení členovia s
+príslušným prístupom používať aj nástroje virtuálneho prostredia T3 Code
+(`t3code_exec`, `t3code_file_read`, `t3code_file_write`, `t3code_files`) na
+spúšťanie príkazov a čítanie, zápis alebo vypisovanie súborov vo vyvažovanom
+virtuálnom stroji. Riadia sa nastavením, či vaše nástroje AI iba čítajú alebo
+môžu aj meniť. Cesta `GET /api/t3code/edge` zostáva iba pre správcov a
+nástrojom AI sa nikdy nevystavuje.
+
 Čítanie funguje vždy. Nástroj, ktorý niečo mení, funguje až potom, čo
 nástrojom AI dovolíte meniť veci; dovtedy mu zariadenie odpovie, že vaše
 nástroje AI iba čítajú. Nástroj, ktorý sa nedá vrátiť, napríklad zmazanie

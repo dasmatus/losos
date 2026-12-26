@@ -100,6 +100,16 @@ LosOS Cloud, LosOS Repos, LosOS Mail, LosOS Chat, Office, die Apps, die
 Einstellungen der Box und den Rest. Jedes sagt, was es tut und was es
 braucht, also kannst du einfach fragen.
 
+Auf einer Box, deren Edge T3 Code hostet, können alle angemeldeten Mitglieder
+mit passendem Zugriff auch die Werkzeuge der virtuellen T3-Code-Umgebung
+benutzen (`t3code_exec`, `t3code_file_read`, `t3code_file_write`,
+`t3code_files`), um Befehle auszuführen und Dateien in der ausbalancierten
+virtuellen Maschine zu lesen, zu schreiben oder aufzulisten. Diese Werkzeuge
+richten sich nach der Einstellung, ob deine KI-Werkzeuge nur lesen oder auch
+ändern dürfen.
+Die Route `GET /api/t3code/edge` bleibt nur für Administratoren und wird
+KI-Werkzeugen nie zur Verfügung gestellt.
+
 Lesen geht immer. Ein Werkzeug, das etwas ändert, geht erst, wenn du
 deinen KI-Werkzeugen Änderungen erlaubst; bis dahin antwortet die Box,
 dass deine KI-Werkzeuge nur lesen. Ein Werkzeug, das sich nicht rückgängig

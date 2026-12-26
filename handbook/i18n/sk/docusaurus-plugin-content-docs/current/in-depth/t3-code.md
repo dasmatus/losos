@@ -229,3 +229,18 @@ Na zariadení, iba pre správcov:
 
 Nástroje AI pripojené k zariadeniu nemôžu volať `GET /api/t3code/edge`, lebo
 jeho odpoveď obsahuje prihlasovací kód.
+
+Každý prihlásený člen s príslušným prístupom môže používať aj virtuálne
+prostredie T3 Code, ktoré hosťuje edge:
+
+| Cesta | Robí | Nástroj pomocníka | Druh |
+| --- | --- | --- | --- |
+| `POST /api/t3code/exec` | Spustí príkaz v prostredí | `t3code_exec` | zápis |
+| `POST /api/t3code/file/read` | Prečíta časť súboru v ňom | `t3code_file_read` | čítanie |
+| `POST /api/t3code/file/write` | Zapíše súbor v ňom | `t3code_file_write` | zápis |
+| `POST /api/t3code/files` | Vypíše priečinok v ňom | `t3code_files` | čítanie |
+
+Zaťaženie sa vyvažuje medzi vymenovanými zariadeniami edge: každé volanie ide
+na najmenej vyťažené zariadenie, ibaže zadáte názov zariadenia alebo pevný
+kľúč. Cesta `GET /api/t3code/edge` zostáva iba pre správcov a nástrojom AI sa
+nikdy neponúka.

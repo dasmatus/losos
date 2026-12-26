@@ -2,6 +2,7 @@
 
 mod agent;
 mod choice;
+mod env;
 mod files;
 mod frames;
 mod input;

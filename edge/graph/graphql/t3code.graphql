@@ -3,6 +3,19 @@ extend type Query {
   t3code: T3Code! @route(is: "POST /t3code", reads: true)
 }
 
+extend type Mutation {
+  "Run a command or read, write or list files in a T3 Code machine, balanced across the listed boxes."
+  t3codeEnv(input: T3EnvInput!): JSON! @route(is: "POST /t3code/env")
+}
+
+input T3EnvInput {
+  "The box to run on; without it the least busy listed box."
+  box: String
+  "Sessions with the same key share a box, as at the door."
+  key: String
+  ask: JSON!
+}
+
 type T3Code {
   hosted: Boolean!
   "starting, waiting, connected or failed."
