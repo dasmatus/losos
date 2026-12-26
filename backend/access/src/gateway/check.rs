@@ -24,7 +24,6 @@ pub use losos_access_core::gateway::check::{
     MarketSettings, PassportFields, Refusal, Settings, TpmIdentity, Verdict,
 };
 use losos_access_core::gateway::check::{Asked, FeeShare, Measured};
-use losos_access_core::gateway::ekcert::Certificate;
 use rand::CryptoRng;
 
 use super::passport;
@@ -36,12 +35,6 @@ pub const LOSOS_BPS: u32 = FeeShare::Losos.basis_points();
 pub const OWNER_BPS: u32 = FeeShare::Owner.basis_points();
 /// The PCRs quoted, in index order.
 pub const PCRS: [u8; 3] = Measured::pcrs();
-
-/// Certificates from a PEM bundle ([`Anchors::certificates`]).
-#[must_use]
-pub fn roots_from_pem(text: &str) -> Vec<Certificate> {
-    Anchors::certificates(text)
-}
 
 /// What the gateway signs with its Ed25519 key to show it holds it, and
 /// which TLS key its front door presents.
