@@ -6,6 +6,7 @@ use super::codes::{Opaque, UserCode};
 use super::device_rows::{Answer, Pending};
 use super::problem::Problem;
 use super::{Holding, Issued, Oauth};
+use crate::ring_crypto::RingCrypto;
 use crate::signon::rules::Level;
 
 /// The device code flow's timings, in seconds.
@@ -80,10 +81,14 @@ impl Oauth {
     ) -> Result<Started, Problem> {
         let client = self.public_client(client_id, GrantType::DeviceCode)?;
         let scope = Self::scope(client, scope)?;
-        let device_code = Opaque::Device.fresh().map_err(|e| Problem::logged(&e))?;
+        let device_code = Opaque::Device
+            .fresh(&RingCrypto)
+            .map_err(|e| Problem::logged(&e))?;
         let mut tries = 0;
         loop {
-            let user_code = UserCode::Letters.fresh().map_err(|e| Problem::logged(&e))?;
+            let user_code = UserCode::Letters
+                .fresh(&RingCrypto)
+                .map_err(|e| Problem::logged(&e))?;
             let pending = Pending {
                 digest: Opaque::digest(&device_code),
                 user_code: user_code.clone(),

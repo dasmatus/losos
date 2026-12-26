@@ -15,47 +15,17 @@
 //! rebuild. The two lists the picker pins from (LosOS Cloud's files and
 //! LosOS Repos's repositories) are still lososd's own, `pins.rs` there.
 
+use alloc::{format, string::String, vec::Vec};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+
+mod pin;
+pub use pin::Pin;
 
 /// How many pins the sidebar keeps. A sidebar of more is a second app grid.
 pub const MAX_PINS: usize = 24;
 /// Longest catalogue id of a LosOS Cloud app.
 pub const MAX_APP_ID_CHARS: usize = 24;
-
-/// One thing on the sidebar.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
-pub enum Pin {
-    /// An app tile of the Overview, by its id in the page's catalogue
-    /// (`admin-ui/app/src/lib/apps.ts`): the apps of LosOS Cloud, LosOS
-    /// Git and this page's settings.
-    Tile { app: String },
-    /// An app installed from the Apps search, by release name.
-    App { release: String },
-    /// A file or folder in LosOS Cloud. `id` opens it; `path` names it.
-    File { id: u64, path: String, folder: bool },
-    /// A repository on LosOS Repos.
-    Repo { owner: String, name: String },
-    /// An issue of LosOS Repos's tracker, by its key (`LOS-12`).
-    Issue { key: String },
-    /// A project of LosOS Repos's tracker, by its key (`LOS`).
-    Project { key: String },
-}
-
-impl Pin {
-    /// What makes two pins the same pin.
-    fn key(&self) -> String {
-        match self {
-            Pin::Tile { app } => format!("tile:{app}"),
-            Pin::App { release } => format!("app:{release}"),
-            Pin::File { id, .. } => format!("file:{id}"),
-            Pin::Repo { owner, name } => format!("repo:{owner}/{name}"),
-            Pin::Issue { key } => format!("issue:{key}"),
-            Pin::Project { key } => format!("project:{key}"),
-        }
-    }
-}
 
 /// The document on disk, `pins.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,13 +50,13 @@ pub trait Store {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invalid(pub String);
 
-impl std::fmt::Display for Invalid {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for Invalid {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.0)
     }
 }
 
-impl std::error::Error for Invalid {}
+impl core::error::Error for Invalid {}
 
 fn invalid<T>(message: impl Into<String>) -> anyhow::Result<T> {
     Err(anyhow::Error::new(Invalid(message.into())))
@@ -203,7 +173,7 @@ pub fn cmd_put_pins(s: &mut impl Store, pins: &[Pin]) -> anyhow::Result<Value> {
     if pins.len() > MAX_PINS {
         return invalid(format!("The sidebar keeps {MAX_PINS} pins at most."));
     }
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = alloc::collections::BTreeSet::new();
     for pin in pins {
         validate_pin(pin)?;
         if !seen.insert(pin.key()) {

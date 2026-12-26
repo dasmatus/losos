@@ -2,6 +2,7 @@
 //! files, over the forge's internal socket.
 
 use super::{unix_http, Forge, RepoInfo};
+use losos_ci_core::edge::ForgePath;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -10,22 +11,9 @@ pub struct Git {
     pub socket: PathBuf,
 }
 
-impl Git {
-    /// One path segment, percent-encoded.
-    fn segment(part: &str) -> String {
-        percent_encoding::utf8_percent_encode(part, percent_encoding::NON_ALPHANUMERIC).to_string()
-    }
-}
-
 impl Forge for Git {
     fn info(&self, owner: &str, repo: &str, user: &str, git_ref: &str) -> anyhow::Result<RepoInfo> {
-        let path = format!(
-            "/internal/repos/{}/{}/info?user={}&ref={}",
-            Self::segment(owner),
-            Self::segment(repo),
-            Self::segment(user),
-            Self::segment(git_ref)
-        );
+        let path = ForgePath::info(owner, repo, user, git_ref);
         let (code, body) = unix_http(
             &self.socket,
             "GET",
@@ -45,12 +33,7 @@ impl Forge for Git {
     }
 
     fn archive(&self, owner: &str, repo: &str, sha: &str) -> anyhow::Result<Vec<u8>> {
-        let path = format!(
-            "/internal/repos/{}/{}/archive/{}",
-            Self::segment(owner),
-            Self::segment(repo),
-            Self::segment(sha)
-        );
+        let path = ForgePath::archive(owner, repo, sha);
         let (code, body) = unix_http(
             &self.socket,
             "GET",

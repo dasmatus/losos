@@ -38,7 +38,7 @@ impl Page {
     /// The buffer as HTML. Half blocks are drawn as two-colour boxes: a font's
     /// block glyphs rarely fill the line box exactly, and the salmon would show
     /// seams between rows.
-    pub(crate) fn page(buf: &Buffer, theme: Theme) -> String {
+    fn page(buf: &Buffer, theme: Theme) -> String {
         let ground = Page::rgb_of(theme, C::Ground);
         let ink = Page::rgb_of(theme, C::Ink);
         let mut body = String::new();
@@ -100,7 +100,7 @@ impl Page {
 
     /// Headless Chromium's page is shorter than the window it is given, so the
     /// window is taller than the terminal and the shot is cut to it.
-    pub(crate) fn shoot(chromium: &str, html: &Path, png: &Path) -> bool {
+    fn shoot(chromium: &str, html: &Path, png: &Path) -> bool {
         let ran = Command::new(chromium)
             .args([
                 "--headless",
@@ -135,5 +135,26 @@ impl Page {
             .write_image_data(&pixels[..row * HEIGHT as usize])
             .unwrap();
         info.width == WIDTH && info.height >= HEIGHT
+    }
+
+    /// Write `frame` as `<dir>/<stem>.html` and shoot it; whether it was shot.
+    pub(crate) fn write(
+        chromium: &str,
+        dir: &Path,
+        stem: &str,
+        frame: &Buffer,
+        theme: Theme,
+    ) -> bool {
+        let html = dir.join(format!("{stem}.html"));
+        std::fs::write(&html, Page::page(frame, theme)).unwrap();
+        let png = dir.join(format!("{stem}.png"));
+        if Page::shoot(chromium, &html, &png) {
+            std::fs::remove_file(&html).unwrap();
+            println!("screenshots: {}", png.display());
+            true
+        } else {
+            println!("screenshots: {} (no Chromium to shoot it)", html.display());
+            false
+        }
     }
 }

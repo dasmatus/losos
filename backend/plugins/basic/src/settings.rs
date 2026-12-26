@@ -1,14 +1,19 @@
 //! The settings the panes change, written the way the script pages write
 //! them (lib/api.ts's buildOverridesNix): the whole of overrides.nix, the
-//! twelve lines every apply carries and then every other line the box has,
+//! eleven lines every apply carries and then every other line the box has,
 //! sent to `POST /api/apply`, which starts a rebuild. A pane's form sends
 //! only its own fields, each with the value it showed, so a field nobody
 //! touched keeps whatever the box has now.
 
 use crate::host::Host;
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 use serde_json::Value;
 
-/// The twelve lines: the name in overrides.nix, the key in
+mod mine;
+pub use mine::Mine;
+
+/// The eleven lines: the name in overrides.nix, the key in
 /// `GET /api/settings`, and whether it is a string.
 pub const OWNED: &[(&str, &str, bool)] = &[
     ("sharingMyStorage", "sharingMyStorage", false),
@@ -19,7 +24,6 @@ pub const OWNED: &[(&str, &str, bool)] = &[
     ("cluster.shareCompute", "shareCompute", false),
     ("cluster.computeWindow.start", "computeWindowStart", true),
     ("cluster.computeWindow.end", "computeWindowEnd", true),
-    ("hardening.apparmor", "hardeningApparmor", false),
     ("hardening.malloc", "hardeningMalloc", false),
     ("hardening.nosmt", "hardeningNosmt", false),
     ("hardening.usbguard", "hardeningUsbguard", false),
@@ -37,7 +41,7 @@ pub fn nix_string(value: &str) -> String {
     )
 }
 
-/// Every line beyond the twelve the box's file has now, as the options
+/// Every line beyond the eleven the box's file has now, as the options
 /// document lists them (use-settings-form.ts's extrasOf).
 #[must_use]
 pub fn extras_of(options: &Value) -> Vec<(String, String)> {
@@ -186,44 +190,6 @@ impl Status {
     #[must_use]
     pub fn building(&self) -> bool {
         self.state == "building"
-    }
-}
-
-/// The rebuild this browser started: its job and when, kept in a cookie so
-/// the page that comes back after Apply knows which outcome is its own.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Mine {
-    pub job: String,
-    pub since: u64,
-}
-
-impl Mine {
-    #[must_use]
-    pub fn parse(cookie: &str) -> Option<Mine> {
-        let (job, since) = cookie.split_once('.')?;
-        let ok = !job.is_empty()
-            && job.len() <= 64
-            && job
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
-        let since = since.parse().ok()?;
-        ok.then(|| Mine {
-            job: job.to_string(),
-            since,
-        })
-    }
-
-    #[must_use]
-    pub fn cookie(&self) -> String {
-        format!(
-            "losos_basic_job={}.{}; Path=/basic; Max-Age=86400; Secure; HttpOnly; SameSite=Lax",
-            self.job, self.since
-        )
-    }
-
-    #[must_use]
-    pub fn gone() -> String {
-        "losos_basic_job=; Path=/basic; Max-Age=0; Secure; HttpOnly; SameSite=Lax".to_string()
     }
 }
 

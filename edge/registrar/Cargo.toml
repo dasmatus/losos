@@ -63,6 +63,8 @@ futures-util = { version = "0.3", default-features = false }
 losos-access = { path = "../../backend/access" }
 # Run-once jobs on the mesh's Swarm (src/server/jobs.rs), shared with lososd.
 losos-jobs = { path = "../../backend/jobs" }
+# Every state and status word, as one enum.
+losos-states = { path = "../../backend/states" }
 # The credential a box's check makes for a gateway's TPM (`passport check`);
 # the version losos-access uses, so no second copy.
 rand = "0.10"
@@ -98,6 +100,9 @@ tonic = { version = "0.14", default-features = false, features = ["server", "rou
 # signs and verifies but cannot make one. Already in the lock tree through
 # the access crate's pgp.
 rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "getrandom"] }
+
+[package.metadata.losos]
+std = "the edge's web server: axum, tokio, files, processes and nodes' RPC"
 
 [lints]
 workspace = true

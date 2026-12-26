@@ -11,9 +11,14 @@
 //! entrypoint, where this plugin itself reads the metrics, is left out.
 
 use crate::prom::Sample;
+use alloc::collections::BTreeMap;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+
+mod ring;
+pub use ring::Ring;
 
 /// The last hour: 61 samples make 60 minutes.
 pub const KEEP: usize = 61;
@@ -188,26 +193,6 @@ pub fn snapshot(samples: &[Sample], at: u64) -> Snapshot {
         }
     }
     snap
-}
-
-/// One sample a minute, oldest first, at most [`KEEP`].
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct Ring {
-    pub samples: Vec<Snapshot>,
-}
-
-impl Ring {
-    pub fn push(&mut self, snap: Snapshot) {
-        // A sample from before Traefik's restart is no baseline for one after.
-        if let (Some(last), Some(started)) = (self.samples.last(), snap.started) {
-            if last.started.is_some_and(|s| s != started) {
-                self.samples.clear();
-            }
-        }
-        self.samples.push(snap);
-        let extra = self.samples.len().saturating_sub(KEEP);
-        self.samples.drain(..extra);
-    }
 }
 
 /// Seconds since the epoch as RFC 3339, in UTC.

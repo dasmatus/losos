@@ -1,18 +1,19 @@
 //! A stdio MCP server, one session per exchange.
 
-use super::{McpEntry, Transport, IO_TIMEOUT_MS, MAX_LINE_BYTES, MAX_RESPONSE_BYTES};
+use super::lines::JsonLines;
+use super::{McpEntry, Transport, IO_TIMEOUT_MS};
 use serde_json::Value;
-use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
-use std::time::Duration;
+use std::io::{BufReader, Write};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::{Duration, Instant};
 
-/// A stdio MCP session: the child, its stdin and a reader that turns the
-/// child's JSON lines into values. The reader stops at a size cap, and a
-/// request waits at most [`IO_TIMEOUT_MS`].
+/// A stdio MCP session: the child, a thread that writes to it and one that
+/// reads its [`JsonLines`]. Neither side can hold a request past its time:
+/// dropping the session ends the child, and with it both threads.
 pub(super) struct StdioSession {
     child: Child,
-    input: ChildStdin,
+    input: Sender<Vec<u8>>,
     answers: Receiver<Value>,
 }
 
@@ -34,7 +35,7 @@ impl StdioSession {
         let mut child = call
             .spawn()
             .map_err(|e| format!("the MCP {} did not start: {e}", entry.slug))?;
-        let input = child
+        let mut stdin = child
             .stdin
             .take()
             .ok_or_else(|| "no MCP stdin".to_string())?;
@@ -42,24 +43,19 @@ impl StdioSession {
             .stdout
             .take()
             .ok_or_else(|| "no MCP stdout".to_string())?;
-        let (send, answers) = mpsc::channel();
+        let (input, lines) = mpsc::channel::<Vec<u8>>();
         std::thread::spawn(move || {
-            let mut reader = BufReader::new(stdout);
-            let mut seen = 0usize;
-            loop {
-                let mut line = Vec::new();
-                match reader.read_until(b'\n', &mut line) {
-                    Ok(0) | Err(_) => break,
-                    Ok(_) => {}
-                }
-                if line.len() > MAX_LINE_BYTES || seen + line.len() > MAX_RESPONSE_BYTES {
+            for line in lines {
+                if stdin.write_all(&line).and_then(|()| stdin.flush()).is_err() {
                     break;
                 }
-                seen += line.len();
-                if let Ok(value) = serde_json::from_slice::<Value>(&line) {
-                    if send.send(value).is_err() {
-                        break;
-                    }
+            }
+        });
+        let (send, answers) = mpsc::channel();
+        std::thread::spawn(move || {
+            for value in JsonLines::of(BufReader::new(stdout)) {
+                if send.send(value).is_err() {
+                    break;
                 }
             }
         });
@@ -70,27 +66,42 @@ impl StdioSession {
         })
     }
 
-    pub(super) fn request(&mut self, message: &Value) -> Result<Value, String> {
+    /// Send a message that asks for no answer.
+    pub(super) fn notify(&self, message: &Value) -> Result<(), String> {
         let mut line = serde_json::to_vec(message).map_err(|e| format!("the MCP call: {e}"))?;
         line.push(b'\n');
         self.input
-            .write_all(&line)
-            .and_then(|()| self.input.flush())
-            .map_err(|e| format!("the MCP did not read the call: {e}"))?;
-        let wanted = message.get("id").cloned();
+            .send(line)
+            .map_err(|_| "the MCP did not read the call".to_string())
+    }
+
+    /// One call and its answer, at most [`IO_TIMEOUT_MS`] in all.
+    pub(super) fn request(&self, message: &Value) -> Result<Value, String> {
+        self.request_within(message, Duration::from_millis(IO_TIMEOUT_MS))
+    }
+
+    /// The time runs from the send, whatever else the server says meanwhile.
+    fn request_within(&self, message: &Value, most: Duration) -> Result<Value, String> {
+        let until = Instant::now() + most;
+        self.notify(message)?;
+        let wanted = message.get("id");
         loop {
             let answer = self
                 .answers
-                .recv_timeout(Duration::from_millis(IO_TIMEOUT_MS))
+                .recv_timeout(until.saturating_duration_since(Instant::now()))
                 .map_err(|_| "the MCP did not answer".to_string())?;
             // Notifications and another request's answer are not ours.
-            if answer.get("id").is_some() && answer.get("id") == wanted.as_ref() {
+            if answer.get("id").is_some() && answer.get("id") == wanted {
                 return answer.get("result").cloned().ok_or_else(|| {
                     answer.get("error").map_or_else(
                         || "the MCP answered nothing".into(),
                         |e| format!("the MCP refused the call: {e}"),
                     )
                 });
+            }
+            // A server that talks without a pause leaves no wait to time out.
+            if Instant::now() >= until {
+                return Err("the MCP did not answer".into());
             }
         }
     }
@@ -102,3 +113,6 @@ impl Drop for StdioSession {
         let _ = self.child.wait();
     }
 }
+
+#[cfg(test)]
+mod tests;

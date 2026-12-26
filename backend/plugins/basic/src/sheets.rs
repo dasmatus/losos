@@ -3,6 +3,8 @@
 
 use crate::host::Host;
 use crate::{view, web};
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_page::i18n::{Locale, Var};
 use losos_plugin::{Request, Response};
 

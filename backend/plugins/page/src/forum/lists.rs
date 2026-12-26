@@ -2,6 +2,7 @@ use super::{
     el, icons, ui, CategoryView, Context, Html, Links, Messages, Pieces, Site, Size, TopicView,
     Variant, Views, Words,
 };
+use alloc::{format, string::ToString};
 
 // ── Topic lists ─────────────────────────────────────────────────────────
 

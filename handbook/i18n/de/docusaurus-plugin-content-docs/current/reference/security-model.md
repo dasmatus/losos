@@ -60,12 +60,12 @@ Einstellungen, Passwort-Rücksetzungen und Resets.
 
 Standardmäßig an: Härtungsparameter und sysctls für den Kernel, eine Sperrliste
 für Kernelmodule, ein tmpfs-`/tmp` und systemd-Sandboxing für den Webserver,
-mDNS und den Steuerdienst sowie AppArmor um jeden Container. Drei
+mDNS und den Steuerdienst sowie AppArmor um jeden Docker-Container. Drei
 Schutzmaßnahmen, die etwas kaputt machen können, schaltest du im Bereich
 Sicherheit ein: ein gehärteter Speicherallokator, kein SMT, USBGuard. [Härtung](/in-depth/hardening.md)
 beschreibt jeden Schalter und was er kostet.
 
-![Einstellungen, Sicherheit: die vier zusätzlichen Schutzmaßnahmen, AppArmor standardmäßig an und drei aus.](@site/docs/img/settings-security-de.png)
+![Einstellungen, Sicherheit: die drei zusätzlichen Schutzmaßnahmen, alle standardmäßig aus.](@site/docs/img/settings-security-de.png)
 
 ## Bekannte Grenzen, offen gesagt \{#known-limitations-stated-plainly}
 

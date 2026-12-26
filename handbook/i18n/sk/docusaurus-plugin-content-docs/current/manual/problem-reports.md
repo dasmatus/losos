@@ -68,7 +68,8 @@ prezradiť viac, než chcete mať verejne.
 počítači otvorte `github.com/login/device`, prihláste sa a zadajte kód,
 ktorý zobrazí panel. Hlásenie potom odíde ako issue pod vaším účtom na
 GitHube, takže sa vás vývojári môžu na niečo opýtať. Zariadenie si
-prihlásenie ponechá len do odoslania hlásenia.
+prihlásenie ponechá len do odoslania hlásenia. Odošle presne ten text, ktorý
+ste čítali; po hodine hlásenie najprv otvorte znova.
 
 Najprv môžete pridať poznámku, napríklad čo ste robili, keď sa to stalo.
 Pridá sa nad hlásenie.

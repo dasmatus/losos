@@ -18,6 +18,23 @@ company policy, or when the usual pages will not load.
 
 ![The overview with JavaScript off: the sidebar, the box's name and the tiles, as the usual page draws them.](../img/without-javascript.png)
 
+## Setting up a new box
+
+The [first run](../start/first-run) works without JavaScript too, with the
+same five steps, words and look. Until the box has an owner, every address
+leads there. The box carries each step on to the next when you press its
+button. A few things differ:
+
+- **The password rules** tick together, once the password meets all four of
+  them, not one by one.
+- **The spare key** is selected with a click. Copy it with Ctrl+C or print
+  the page with Ctrl+P, which prints the key alone.
+- **A passkey** needs JavaScript. Add one later in Settings.
+
+Open the box over `https://` if you can: the last step then signs you in. If
+you stay on `http://`, the browser goes on with the spare key and drops it
+when you close it.
+
 ## Signing in
 
 Sign in with your name and password, as on LosOS Login. If your account asks
@@ -26,8 +43,9 @@ needs JavaScript, so an account that signs in with one cannot sign in here.
 Use the spare admin key instead. The browser keeps that key until you close
 it.
 
-These pages are https only, like LosOS Login. The box sends an `http://`
-address on to `https://`.
+Signing in is https only, like LosOS Login, so the box sends an `http://`
+address on to `https://`. Only the first run, and a browser that still holds
+the spare key from it, work over `http://`.
 
 ## What works
 

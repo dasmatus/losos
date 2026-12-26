@@ -129,7 +129,7 @@ pub trait Engine: Sync {
     ///
     /// # Errors
     /// As [`Engine::json`].
-    fn secret(
+    fn keep_sealed(
         &self,
         name: &str,
         labels: &Value,

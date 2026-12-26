@@ -1,87 +1,6 @@
-# The script of nix/tests/swarm-hivemind.nix: three boxes pair over
-# hivemind, form one Swarm by themselves, run a service, and lose a box.
-# `image` (the test image's tarball) is set by the Nix file.
-import json
-import time
-
-boxes = [alpha, beta, gamma]
-sock = "/run/losos-hivemind/control.sock"
-docker = "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker"
-
-def ask(node, *words):
-    line = "\t".join(words)
-    out = node.succeed(f"printf '%s\\n' '{line}' | socat -t 60 - UNIX-CONNECT:{sock}").strip()
-    assert out == "ok" or out.startswith("ok\t"), f"{words[0]}: {out}"
-    return out[3:]
-
-def until(what, check, timeout=900):
-    deadline = time.monotonic() + timeout
-    while True:
-        got = check()
-        if got:
-            return got
-        assert time.monotonic() < deadline, f"waited for {what}"
-        time.sleep(10)
-
-def nodes_seen(node):
-    out = node.succeed(f"{docker} node ls --format '{{{{json .}}}}' || true")
-    return [json.loads(l) for l in out.splitlines() if l.strip()]
-
-def serving(node, ip):
-    return node.execute(f"curl -fsS --max-time 5 http://{ip}:18080/")
-
-start_all()
-for node in boxes:
-    node.wait_for_unit("losos-hivemind.service")
-    node.wait_for_unit("losos-docker-mesh.service")
-    node.wait_for_unit("lososd.service")
-
-with subtest("the boxes pair over hivemind and trust each other's mesh keys"):
-    keys = {}
-    for node in boxes:
-        keys[node.name] = until(
-            f"{node.name}'s mesh key",
-            lambda: json.loads(node.succeed("losos-ctl config"))["mesh"].get("key"),
-        )
-    for other in [beta, gamma]:
-        code = ask(alpha, "pair-show")
-        assert ask(other, "pair-type", "ws://alpha.local:2334", code) == "alpha.local"
-    trusted = " ".join(keys.values())
-    for node in boxes:
-        node.succeed(
-            "mkdir -p /run/systemd/system/lososd.service.d && printf '[Service]\\n"
-            f"Environment=\"LOSOS_MESH_TRUSTED_KEYS={trusted}\"\\n'"
-            " > /run/systemd/system/lososd.service.d/keys.conf"
-            " && systemctl daemon-reload && systemctl restart lososd"
-        )
-
-with subtest("they form one Swarm by themselves, with three managers"):
-    def formed():
-        seen = nodes_seen(alpha)
-        ready = [n for n in seen if n["Status"] == "Ready"]
-        return len(ready) == 3 and all(n["ManagerStatus"] for n in ready) and seen
-    def told():
-        for node in boxes:
-            print(node.name, node.execute("journalctl -u lososd -o cat | grep -i -e swarm -e hivemind | tail -20")[1])
-            print(node.name, node.execute("journalctl -u losos-hivemind -o cat | tail -15")[1])
-            print(node.name, node.execute(f"{docker} node ls")[1])
-    try:
-        until("lososd's first Swarm pass", lambda: alpha.execute("journalctl -u lososd | grep -q 'swarm:'")[0] == 0, 180)
-        seen = until("three managers in one Swarm", formed, 600)
-    except AssertionError:
-        told()
-        raise
-    print("docker node ls on alpha:", json.dumps(seen, indent=1))
-    # Which box started the Swarm the others joined depends on timing;
-    # every box ending in one Swarm is what counts.
-    joined = [
-        n.name for n in boxes
-        if n.execute("journalctl -u lososd | grep -q 'swarm: .*joined the Swarm at .* as a manager'")[0] == 0
-    ]
-    assert len(joined) == 2, joined
-    ids = {n.succeed(f"{docker} info --format '{{{{.Swarm.Cluster.ID}}}}'").strip() for n in boxes}
-    assert len(ids) == 1, ids
-
+# The script of nix/tests/swarm-hivemind.nix, after swarm-boxes.py: the
+# Swarm mends itself after a failed join, runs a service and loses a box. `image` (the test image's tarball)
+# is set by the Nix file.
 with subtest("a box left a worker beside its dead manager entry is promoted"):
     gamma.succeed("systemctl stop lososd")
     old = gamma.succeed(f"{docker} info --format '{{{{.Swarm.NodeID}}}}'").strip()
@@ -104,7 +23,12 @@ with subtest("a box left a worker beside its dead manager entry is promoted"):
     # Its box has not offered this node yet, so no manager promotes it.
     time.sleep(60)
     assert new != old and entry(new)["ManagerStatus"] == "", entry(new)
-    gamma.succeed("systemctl start lososd")
+    # The managers cannot dial it back at first. Docker stops its Swarm then,
+    # and with the lock on it stays stopped until lososd restarts the daemon.
+    shut = "INPUT -p tcp --dport 2377 -j REJECT --reject-with tcp-reset"
+    gamma.succeed(f"iptables -I {shut}", "systemctl start lososd")
+    gamma.wait_until_succeeds("journalctl -u lososd | grep -q 'restarting docker-mesh'", 300)
+    gamma.succeed(f"iptables -D {shut}")
     until("gamma a manager again", lambda: (entry(new) or {}).get("ManagerStatus") == "Reachable", 300)
     until("the dead entry gone", lambda: entry(old) is None, 300)
     print(alpha.succeed(f"{docker} node ls"))
@@ -121,7 +45,7 @@ with subtest("a service replicated over the Swarm answers on every box"):
     )
     try:
         for node in boxes:
-            ip = node.succeed("ip -4 -o addr show eth1 | awk '{print $4}' | cut -d/ -f1").strip()
+            ip = address(node)
             until(f"web on {node.name}", lambda: serving(alpha, ip)[0] == 0, 600)
     except AssertionError:
         print(alpha.execute(f"{docker} service ps web --no-trunc")[1])
@@ -155,6 +79,24 @@ with subtest("a box going down is drained first, and comes back active"):
     where.succeed("systemctl start losos-swarm-drain")
     until(f"{where.name} active again", lambda: node_says(where, ".Spec.Availability") == "active")
 
+with subtest("a box whose Swarm key is gone joins again by itself"):
+    for node in boxes:
+        node.succeed("test -s /etc/credstore.encrypted/swarm-unlock-key")
+    old = gamma.succeed(f"{docker} info --format '{{{{.Swarm.NodeID}}}}'").strip()
+    gamma.succeed(
+        "systemctl stop lososd",
+        "rm /etc/credstore.encrypted/swarm-unlock-key",
+        "systemctl restart losos-docker-mesh",
+    )
+    gamma.wait_until_succeeds(f"{docker} info --format '{{{{.Swarm.LocalNodeState}}}}' | grep -qx locked", 300)
+    gamma.succeed("systemctl start lososd")
+    until("gamma under a new node id", lambda: formed() and gamma.succeed(
+        f"{docker} info --format '{{{{.Swarm.NodeID}}}}'").strip() not in ("", old))
+    gamma.succeed("journalctl -u lososd | grep -q 'no key on this box opens its Swarm'")
+    # Its first join is often refused, before its port is open to the others;
+    # the managers clear that nameless entry after five minutes.
+    until("only living entries", lambda: len(nodes_seen(alpha)) == 3)
+
 with subtest("a box switched off: the Swarm moves its task and keeps answering"):
     task = alpha.succeed(f"{docker} service ps web -f desired-state=running --format '{{{{.Node}}}}'").strip()
     victim = next(n for n in boxes if n.name == task)
@@ -171,7 +113,7 @@ with subtest("a box switched off: the Swarm moves its task and keeps answering")
         return out and out[0] != task and out[1] == "Running" and out[0]
     now = until("the task on a living box", moved)
     host = next(n for n in keep if n.name == now)
-    ip = host.succeed("ip -4 -o addr show eth1 | awk '{print $4}' | cut -d/ -f1").strip()
+    ip = address(host)
     until(f"web on {now}", lambda: serving(keep[0], ip)[0] == 0)
     print(keep[0].succeed(f"{docker} node ls"))
     print(keep[0].succeed(f"{docker} service ps web"))

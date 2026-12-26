@@ -34,9 +34,8 @@ trusted names, so it answers on whichever address a request arrived on.
 `losos.tls.enable` (on by default) adds HTTPS on :443 with a certificate the
 box generates itself, valid for two years. Plain HTTP on :80 stays open.
 Browsers do not trust the certificate until you install it. The first-run
-wizard offers a one-line installer for macOS, Linux and Windows
-(`/setup/trust.ts`, `/setup/trust.ps1`, both LAN-only) and the plain download
-(`/setup/losos-ca.crt`). See [Install in depth](install.md).
+wizard hands it out (`/setup/losos-ca.crt`, LAN-only) and has you compare its
+fingerprint with the one on the box's own screen. See [Install in depth](install.md).
 
 ## Look
 

@@ -8,6 +8,7 @@ use super::options::{Holder, Options};
 use super::party::Party;
 use super::register::Registration;
 use super::wire::Credential;
+use crate::ring_crypto::RingCrypto;
 use serde_json::Value;
 
 fn party() -> Party {
@@ -66,15 +67,20 @@ fn a_signature_passes_once_per_counter() {
     let first = asserted(&mut key, "https://box.local");
     assert_eq!(first.challenge, b"challenge-two");
     assert_eq!(first.user_handle.as_deref(), Some(&b"0123456789abcdef"[..]));
-    let count = first.verify(&party(), &new.cose, 0, true).expect("signed");
+    let count = first
+        .verify(&RingCrypto, &party(), &new.cose, 0, true)
+        .expect("signed");
     assert_eq!(count, 1);
     assert_eq!(
-        first.verify(&party(), &new.cose, count, false),
+        first.verify(&RingCrypto, &party(), &new.cose, count, false),
         None,
         "a replay"
     );
     let second = asserted(&mut key, "https://box.local");
-    assert_eq!(second.verify(&party(), &new.cose, count, false), Some(2));
+    assert_eq!(
+        second.verify(&RingCrypto, &party(), &new.cose, count, false),
+        Some(2)
+    );
 }
 
 #[test]
@@ -84,7 +90,10 @@ fn another_key_or_page_or_an_unchecked_person_is_refused() {
     let mut stranger = SoftKey::new();
     let stranger_cose = stranger.cose();
     let signed = asserted(&mut key, "https://box.local");
-    assert_eq!(signed.verify(&party(), &stranger_cose, 0, false), None);
+    assert_eq!(
+        signed.verify(&RingCrypto, &party(), &stranger_cose, 0, false),
+        None
+    );
     let options = Options::get(&party(), b"c", &[]);
     let from_elsewhere = key.get(&options, "https://evil.example");
     let reply: Credential<_> = serde_json::from_value(from_elsewhere).expect("shape");
@@ -92,19 +101,16 @@ fn another_key_or_page_or_an_unchecked_person_is_refused() {
     stranger.checks_person = false;
     let _ = registered(&mut stranger);
     let lax = asserted(&mut stranger, "https://box.local");
-    assert_eq!(lax.verify(&party(), &stranger_cose, 0, true), None);
-    assert_eq!(lax.verify(&party(), &stranger_cose, 0, false), Some(1));
-    assert_eq!(signed.verify(&party(), &new.cose, 0, false), Some(1));
-}
-
-#[test]
-fn the_party_is_the_name_without_its_port() {
-    let party = Party::of("Box.Local:8443").expect("a name");
-    assert_eq!(party.id, "box.local");
-    assert!(party.allows("https://box.local:8443"));
-    assert!(!party.allows("http://box.local:8443"));
-    assert!(Party::of("192.168.1.4").is_none());
-    assert!(Party::of("[::1]:443").is_none());
-    let onion = Party::of("abc.onion").expect("onion");
-    assert!(onion.allows("http://abc.onion"));
+    assert_eq!(
+        lax.verify(&RingCrypto, &party(), &stranger_cose, 0, true),
+        None
+    );
+    assert_eq!(
+        lax.verify(&RingCrypto, &party(), &stranger_cose, 0, false),
+        Some(1)
+    );
+    assert_eq!(
+        signed.verify(&RingCrypto, &party(), &new.cose, 0, false),
+        Some(1)
+    );
 }

@@ -1,15 +1,18 @@
-//! Carrying second factors over from Authelia, once
-//! (`losos-login import-authelia`). Authelia's database is only read: app
-//! secrets are opened with its key ([`key`]) and sealed under LosOS Login's;
-//! passkeys keep their name and handle. A factor already set up here is
-//! never replaced, and [`report`] says what was carried and why not.
+//! Carrying second factors over, once, from Authelia ([`files`]) and from
+//! the session file LosOS Login kept before rqlite ([`old_files`]). The
+//! older store is only read, app secrets stay sealed under LosOS Login's
+//! key, passkeys keep their name and handle, and a factor already set up
+//! here is never replaced. [`command`] is the command line.
 
 pub mod base32;
 pub mod carry;
 pub mod carry_apps;
 pub mod carry_passkeys;
+pub mod command;
 pub mod files;
 pub mod key;
+pub mod old_file;
+pub mod old_files;
 pub mod report;
 pub mod source;
 
@@ -18,5 +21,7 @@ pub mod source;
 mod authelia;
 #[cfg(test)]
 mod key_tests;
+#[cfg(test)]
+mod old_file_tests;
 #[cfg(test)]
 mod tests;

@@ -12,11 +12,11 @@ description = "Which LosOS edge proxy to use: the adverts, the scan and the path
 license = "AGPL-3.0-or-later"
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
 # SHA-256 of the rendezvous weight. The same digest lososd took from ring,
 # without ring's C and assembly for a crate other builds pull in.
-sha2 = "0.11"
+sha2 = { version = "0.11", default-features = false }
 
 [lints]
 workspace = true

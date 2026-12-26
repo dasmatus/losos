@@ -24,7 +24,7 @@ impl Host for Preview {
                 "sharingMyStorage": false, "hostName": "mattbox", "gpuEnable": false,
                 "proxyEnable": true, "clusterEnable": false, "shareCompute": false,
                 "computeWindowStart": "23:00", "computeWindowEnd": "07:00",
-                "hardeningApparmor": false, "hardeningMalloc": false,
+                "hardeningMalloc": false,
                 "hardeningNosmt": false, "hardeningUsbguard": false
             }),
             "/api/options" => json!({"options": [], "stray": []}),

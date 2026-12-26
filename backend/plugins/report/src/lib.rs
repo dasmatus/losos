@@ -18,6 +18,9 @@
 //! This crate adds what only LosOS reports: the box's problems
 //! ([`problem`]), the installer's spikes ([`install`]), and the problems the
 //! handbook already explains ([`known`]), which name the page instead.
+#![no_std]
+
+extern crate alloc;
 
 pub mod install;
 pub mod known;

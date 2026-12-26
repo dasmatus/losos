@@ -1,6 +1,9 @@
 //! The names lososd and its plugins both take, in one place so a rule that
 //! changes on one side changes on the other. Each check is a plain yes or
 //! no; the caller says what was wrong in its own words.
+#![no_std]
+
+extern crate alloc;
 
 /// Longest release name of an installed app: the namespace prefix lososd
 /// puts in front of it still has to fit a DNS label.
@@ -56,6 +59,7 @@ pub fn cloud_path(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::format;
 
     #[test]
     fn release_names() {

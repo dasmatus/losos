@@ -2,6 +2,8 @@
 
 use crate::account::Account;
 use crate::network::Network;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_plugin::http;
 use serde_json::Value;
 
@@ -34,12 +36,11 @@ impl Engine {
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|network| network["Id"].as_str())
-            .filter(|id| Network::is_id(id));
+            .filter_map(|network| network["Id"].as_str());
         // A network removed since it was listed is left out.
         Ok(ids
-            .filter_map(|id| self.get(&format!("/networks/{id}?verbose=true")).ok())
-            .filter_map(|seen| Network::parse(&seen))
+            .filter_map(|id| self.get(&format!("/networks/{id}")).ok())
+            .map(|seen| Network::parse(&seen))
             .collect())
     }
 }

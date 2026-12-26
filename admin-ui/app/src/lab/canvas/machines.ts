@@ -87,5 +87,5 @@ export function machineOf(losos: Record<string, unknown> | undefined): { order?:
 
 /** The dot of a replica status, in the Machines pane's words. */
 export function replicaTone(status: string): "ok" | "warn" | "crit" | "idle" {
-  return status === "Running" ? "ok" : status === "Failed" ? "crit" : status === "Stopped" || status === "Paused" ? "idle" : "warn";
+  return status === "Running" ? "ok" : status === "Failed" ? "crit" : status === "Stopped" ? "idle" : "warn";
 }

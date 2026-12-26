@@ -10,6 +10,7 @@
 
 use serde_json::Value;
 
+use crate::graph::{Ask, Question};
 use crate::http::HttpError;
 use crate::problem::{Problem, Result};
 use crate::tr;
@@ -89,6 +90,27 @@ pub trait Transport: Send + Sync {
     /// When the call fails or the host answers with a problem.
     fn post(&self, path: &str, body: Value) -> Result<Value> {
         self.request("POST", path, body)?.into_result()
+    }
+
+    /// Put a question to the box's GraphQL API and take the field's answer.
+    /// # Errors
+    /// When the box cannot be reached or has no such API yet.
+    fn ask(&self, question: &Question) -> Result<Answer> {
+        Question::answered(self.call(&question.posted())?)
+    }
+
+    /// What `ask` answers.
+    /// # Errors
+    /// When the question fails or the box refuses it.
+    fn query(&self, ask: Ask) -> Result<Value> {
+        self.ask(&ask.with(Value::Null))?.into_result()
+    }
+
+    /// What `ask` answers for `variables`.
+    /// # Errors
+    /// When the question fails or the box refuses it.
+    fn mutate(&self, ask: Ask, variables: Value) -> Result<Value> {
+        self.ask(&ask.with(variables))?.into_result()
     }
 
     /// A whole call. Only a carrier that can say so passes on the raw text

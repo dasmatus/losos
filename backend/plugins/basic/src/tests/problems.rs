@@ -29,7 +29,7 @@ fn a_problem_is_read_sent_and_dismissed_by_forms() {
     f.set(
         "/api/problems/0badc0de",
         json!({"title": "eva-sync.service crashed (SIGSEGV) [0badc0de]",
-               "body": "The whole report", "problem": problem}),
+               "body": "The whole report", "digest": "5ca1ab1e", "problem": problem}),
     );
     f.set("/api/problems/0badc0de/send", json!({"state": "idle"}));
     let r = handle_with(
@@ -43,6 +43,7 @@ fn a_problem_is_read_sent_and_dismissed_by_forms() {
     assert!(page.contains("The whole report"));
     assert!(page.contains("name=\"send\" value=\"0badc0de\""));
     assert!(page.contains("name=\"note\""));
+    assert!(page.contains("name=\"digest\" value=\"5ca1ab1e\""));
     assert!(!page.contains("http-equiv=\"refresh\""));
 
     // Sent with a note: the box gets it as JSON, and the page opens again.
@@ -53,16 +54,18 @@ fn a_problem_is_read_sent_and_dismissed_by_forms() {
             route,
             at,
             "",
-            "send=0badc0de&note=after+an+update",
+            "send=0badc0de&note=after+an+update&digest=5ca1ab1e",
             &[],
         ),
         1000,
     );
     assert_eq!(r.status, 303);
     assert_eq!(location(&r), "/basic/settings/problems?read=0badc0de");
+    let sent = f.posted("/api/problems/0badc0de/send").unwrap();
+    let sent: serde_json::Value = serde_json::from_str(&sent).unwrap();
     assert_eq!(
-        f.posted("/api/problems/0badc0de/send").as_deref(),
-        Some(r#"{"note":"after an update"}"#)
+        sent,
+        json!({"digest": "5ca1ab1e", "note": "after an update"})
     );
 
     // Waiting on GitHub: the code, a way to stop, and a page that looks again.

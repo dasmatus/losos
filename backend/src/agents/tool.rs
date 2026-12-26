@@ -1,9 +1,10 @@
 //! One tool: a route, what it does, and what calling it changes.
 
-use std::collections::BTreeMap;
-
+use losos_graph::Operation;
 use serde::Deserialize;
 use serde_json::{json, Value};
+
+use super::input::{Documented, Input};
 
 /// What calling a tool changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -39,11 +40,7 @@ pub struct Entry {
     #[serde(default)]
     pub secure: bool,
     #[serde(default)]
-    pub query: BTreeMap<String, String>,
-    #[serde(default)]
     pub body: Option<String>,
-    #[serde(default)]
-    pub raw: bool,
 }
 
 /// A tool: its name and its entry, the route split into method and path.
@@ -53,8 +50,12 @@ pub struct Tool {
     pub method: String,
     pub path: String,
     pub entry: Entry,
-    /// The body as `schema.json` documents it, a JSON schema, if it does.
-    pub documented: Option<Value>,
+    /// The body as `schema.json` documents it, if it does.
+    pub documented: Option<Documented>,
+    /// The GraphQL field it is called as; none in [`Catalogue::bare`].
+    ///
+    /// [`Catalogue::bare`]: super::Catalogue::bare
+    pub operation: Option<Operation>,
 }
 
 impl Tool {
@@ -85,6 +86,23 @@ impl Tool {
             .collect()
     }
 
+    /// The field of the GraphQL API the tool called `name` is: the name in
+    /// camelCase, `mailSend` for `mail_send`.
+    #[must_use]
+    pub fn field(name: &str) -> String {
+        let mut field = String::new();
+        for (at, word) in name.split('_').enumerate() {
+            let (first, rest) = word.split_at(word.len().min(1));
+            if at == 0 {
+                field.push_str(first);
+            } else {
+                field.push_str(&first.to_ascii_uppercase());
+            }
+            field.push_str(rest);
+        }
+        field
+    }
+
     /// The description an agent reads: what it does, and the care it asks.
     #[must_use]
     pub fn description(&self) -> String {
@@ -104,15 +122,16 @@ impl Tool {
         text
     }
 
-    /// The tool as MCP's `tools/list` carries it, with the route in `_meta`
-    /// so a client can make the call without a table of its own.
+    /// The tool as MCP's `tools/list` carries it, with its GraphQL document
+    /// in `_meta`: the arguments but `confirm` are the document's variables.
     #[must_use]
     pub fn listing(&self) -> Value {
         let kind = self.kind();
+        let document = self.operation.as_ref().map(|field| &field.document);
         json!({
             "name": self.name,
             "description": self.description(),
-            "inputSchema": crate::agents::input::Input::of(self),
+            "inputSchema": Input::of(self),
             "annotations": {
                 "readOnlyHint": kind == Kind::Read,
                 "destructiveHint": kind == Kind::Destructive,
@@ -120,12 +139,9 @@ impl Tool {
                 "openWorldHint": false,
             },
             "_meta": {
-                "losos/method": self.method,
-                "losos/path": self.path,
+                "losos/document": document,
                 "losos/kind": kind.word(),
                 "losos/secure": self.secure(),
-                "losos/query": self.entry.query.keys().collect::<Vec<_>>(),
-                "losos/rawBody": self.entry.raw,
             },
         })
     }

@@ -26,6 +26,8 @@ use serde::{Deserialize, Serialize};
 use crate::action::Action;
 use crate::tunnel::{ClientFile, ClientService, ServerFile, ServerService};
 
+mod machines;
+
 /// A live tenant, from the registry's point of view, reduced to what the
 /// config needs. `last_seen` is deliberately absent here — it is a runtime
 /// concern of `registry`, not of config generation.
@@ -55,6 +57,9 @@ pub struct TenantView {
     /// The tunnel port its passthrough names go to while a standby serves
     /// for it (`crate::failover`); `None` is its own.
     pub serve_port: Option<u16>,
+    /// Where the rented machines on this box are (`crate::machines`), each a
+    /// tunnel service of its own. Populated by the reconciler.
+    pub machines: Vec<crate::machines::Place>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -610,8 +615,8 @@ fn host_sni(rule: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// The tunnel's service file: `<id>` on the tenant's port, and `<id>:llm` on
-/// its model port when it lends memory. JSON from a `BTreeMap`, so the same
+/// The tunnel's service file: `<id>` on the tenant's port, `<id>:llm` on its
+/// model port, `<id>:vm-<slot>` per machine. JSON from a `BTreeMap`, so the same
 /// tenants in any order give the same bytes.
 fn tunnel_file(tenants: &[TenantView]) -> String {
     let loopback = |port| SocketAddr::from((Ipv4Addr::LOCALHOST, port));
@@ -633,50 +638,17 @@ fn tunnel_file(tenants: &[TenantView]) -> String {
                 },
             );
         }
+        for place in &t.machines {
+            let service = ServerService {
+                token: t.token.clone(),
+                bind: loopback(place.edge_port),
+            };
+            file.services.insert(place.tunnel_service(&t.id), service);
+        }
     }
     let mut out = serde_json::to_string_pretty(&file).expect("a tunnel file serializes");
     out.push('\n');
     out
-}
-
-/// The routes of the virtual machines the market published (`crate::vms`):
-/// one router per machine order, `Host(<host>)`, with its own certificate, to
-/// that order's Service in the mesh. `machines` is `(hostname, service URL)`;
-/// the router is named after the hostname's first label, the order's stem.
-#[must_use]
-pub fn vm_routes(machines: &[(String, String)]) -> Routes {
-    let mut routers = BTreeMap::new();
-    let mut services = BTreeMap::new();
-    for (host, url) in machines {
-        let name = host.split('.').next().unwrap_or(host).to_string();
-        routers.insert(
-            name.clone(),
-            TraefikRouter {
-                rule: format!("Host(`{host}`)"),
-                service: name.clone(),
-                entry_points: vec!["websecure".to_string()],
-                middlewares: Vec::new(),
-                tls: Some(TraefikTls {
-                    cert_resolver: Some("le".to_string()),
-                    domains: vec![TraefikDomain { main: host.clone() }],
-                }),
-            },
-        );
-        services.insert(
-            name,
-            TraefikService {
-                load_balancer: TraefikLoadBalancer {
-                    servers: vec![TraefikServer { url: url.clone() }],
-                },
-            },
-        );
-    }
-    Routes {
-        routers,
-        middlewares: BTreeMap::new(),
-        services,
-        tcp: TcpRoutes::default(),
-    }
 }
 
 /// One box behind this edge with Tor or I2P addresses

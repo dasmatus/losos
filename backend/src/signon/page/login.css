@@ -4,6 +4,11 @@
  * admin pages' pixel field: /auth/field.js draws it on a canvas fixed under
  * everything, and without that script the still frame below shows. */
 
+/* The admin pages' typeface (modules/slop-sans.nix serves it here). */
+@font-face { font-family: "Slop Sans"; font-weight: 100 400; font-display: swap; src: url("/auth/fonts/slop-sans-3.1-400.woff2") format("woff2"); }
+@font-face { font-family: "Slop Sans"; font-weight: 500; font-display: swap; src: url("/auth/fonts/slop-sans-3.1-500.woff2") format("woff2"); }
+@font-face { font-family: "Slop Sans"; font-weight: 600 900; font-display: swap; src: url("/auth/fonts/slop-sans-3.1-600.woff2") format("woff2"); }
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body { height: 100%; margin: 0; }
@@ -14,7 +19,7 @@ html, body { height: 100%; margin: 0; }
 body {
   color: var(--ink, #e2e8ee);
   background: var(--ground, #0a0e12) url("/auth/pixels.svg") center / cover no-repeat fixed;
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 16px/1.5 var(--font-ui, system-ui, sans-serif);
 }
 
 @media (prefers-color-scheme: light) {

@@ -3,6 +3,8 @@
 //! Share are forms posted back to the page, and what the script page asks
 //! in a dialog is asked in one that an address opens.
 
+use alloc::{format, string::String};
+
 mod apps;
 mod asked;
 mod catalogue;

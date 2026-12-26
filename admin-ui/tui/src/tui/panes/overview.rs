@@ -1,8 +1,9 @@
 //! The Overview pane: the web UI's home screen.
 
 use super::super::model::{clip, PaneModel, Row, Section, Span, Tone};
-use super::super::resources::Resource;
+use super::super::resources::{Read, Resource};
 use super::{meter, phase_key, Ctx};
+use crate::graph::Ask;
 use crate::i18n::{format_bytes, t};
 use crate::theme::C;
 use crate::tr;
@@ -33,7 +34,7 @@ impl Ctx<'_> {
     }
 
     fn health_ok(&self) -> Option<bool> {
-        match self.res.get("/api/health") {
+        match self.res.get(Read::Health) {
             Resource::Loading => None,
             Resource::Ok(v) => Some(v["ok"] == Value::Bool(true)),
             Resource::Error { .. } => Some(false),
@@ -58,7 +59,7 @@ impl Ctx<'_> {
             .tone(tone),
         )];
 
-        if let Some(status) = self.res.get("/api/status").data() {
+        if let Some(status) = self.res.get(Read::Box(Ask::BoxStatus)).data() {
             let message = status["message"].as_str().unwrap_or_default().to_string();
             match status["state"].as_str() {
                 Some("building") => sections.push(Section::new("applying").notice(
@@ -92,7 +93,7 @@ impl Ctx<'_> {
         names.push(t("apps.code.name"));
         names.push(t("apps.settings.name"));
         let mut installed = Vec::new();
-        if let Some(apps) = self.res.get("/api/apps").data() {
+        if let Some(apps) = self.res.get(Read::Box(Ask::AppsList)).data() {
             if apps["available"] == Value::Bool(true) {
                 for app in apps["apps"].as_array().into_iter().flatten() {
                     let phase = app["phase"].as_str().unwrap_or("running");
@@ -123,7 +124,7 @@ impl Ctx<'_> {
     /// The storage strip: what is used here, what is lent, what is left.
     fn storage_section(&self, cols: usize) -> Section {
         let saved = self.form.saved.as_ref();
-        let sharing = match self.res.get("/api/state").data() {
+        let sharing = match self.res.get(Read::Box(Ask::BoxState)).data() {
             Some(state) => state["sharing"] == Value::Bool(true),
             None => saved.is_some_and(|s| s.sharing_my_storage.on()),
         };
@@ -134,7 +135,7 @@ impl Ctx<'_> {
         } else {
             "waiting"
         };
-        let disk = self.res.get("/api/storage").data();
+        let disk = self.res.get(Read::Box(Ask::Storage)).data();
         let measured = disk
             .and_then(|d| Some((d["usedBytes"].as_f64()?, d["totalBytes"].as_f64()?)))
             .filter(|(_, total)| *total > 0.0);

@@ -79,9 +79,8 @@ with subtest("claim the box, sign in, and put a document in LosOS Cloud"):
     laptop.wait_until_succeeds(f"curl -sfk https://{HOST}/api/setup/claim | jq -e .ready", timeout=900)
     code, body = call("/api/setup/claim", method="POST", data={"name": "matus", "password": PASSWORD})
     assert code == 200, (code, body)
-    box.wait_for_unit("authelia-losos.service")
+    box.wait_for_unit("losos-login.service")
     box.wait_for_open_port(9091)
-    box.wait_until_succeeds(f"grep -q \"domain: '{HOST}'\" /run/losos-identity/session.yml")
     cookie = None
     for _ in range(60):
         try:

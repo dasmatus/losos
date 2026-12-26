@@ -8,6 +8,9 @@
 //! secret key, able to sign, with an encryption subkey the server can seal
 //! its answers to.
 
+use losos_access_core::client::ArmouredKey;
+pub use losos_access_core::client::{AnswerError, UserKeyError};
+use losos_access_core::envelope::Claims;
 use pgp::composed::{
     ArmorOptions, Deserializable, Message, MessageBuilder, SignedPublicKey, SignedSecretKey,
 };
@@ -20,24 +23,6 @@ use crate::{
     keys::{encryption_subkeys, KeyError, SeededKey},
     post_quantum::SealingSubkeys,
 };
-
-/// Why a key cannot be the owner's key.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum UserKeyError {
-    #[error("that is not an ASCII-armoured OpenPGP key")]
-    NotArmoured,
-    #[error("that is a public key; the secret key is needed")]
-    NotSecret,
-    #[error("this key cannot sign")]
-    CannotSign,
-    #[error("this key has no encryption subkey")]
-    NoEncryption,
-    #[error("that passphrase does not unlock the key")]
-    WrongPassphrase,
-}
-
-const SECRET_BEGIN: &str = "-----BEGIN PGP PRIVATE KEY BLOCK-----";
-const PUBLIC_BEGIN: &str = "-----BEGIN PGP PUBLIC KEY BLOCK-----";
 
 /// The owner's secret key, as exported, possibly still under its passphrase.
 #[derive(Clone)]
@@ -71,15 +56,9 @@ impl UserKey {
     /// # Errors
     /// Why the key or the call was refused.
     pub fn from_armored(text: &str) -> Result<UserKey, UserKeyError> {
-        let trimmed = text.trim_start();
-        if trimmed.starts_with(PUBLIC_BEGIN) {
-            return Err(UserKeyError::NotSecret);
-        }
-        if !trimmed.starts_with(SECRET_BEGIN) {
-            return Err(UserKeyError::NotArmoured);
-        }
+        let armoured = ArmouredKey(text).secret()?;
         let (secret, _) =
-            SignedSecretKey::from_string(trimmed).map_err(|_| UserKeyError::NotArmoured)?;
+            SignedSecretKey::from_string(armoured).map_err(|_| UserKeyError::NotArmoured)?;
         let public = secret.to_public_key();
         let fingerprint = crate::fingerprint_hex(&public.fingerprint());
         let user_ids = public
@@ -266,17 +245,6 @@ pub fn seal_call(
         .map_err(|e| KeyError::Pgp(format!("sealing: {e}")))
 }
 
-/// Why an answer was not believed.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum AnswerError {
-    #[error("the answer could not be decrypted with this key")]
-    NotForUs,
-    #[error("the answer was not signed by the pinned host key")]
-    BadSignature,
-    #[error("the answer is not a terminal answer")]
-    NotAnswer,
-}
-
 /// Open an answer from `server`: it must decrypt with `user`'s key and carry
 /// a signature by `server`. The nonce is the caller's to check.
 ///
@@ -306,7 +274,7 @@ pub fn open_call(
         return Err(AnswerError::BadSignature);
     }
     let answer: Answer = serde_json::from_slice(&plaintext).map_err(|_| AnswerError::NotAnswer)?;
-    if answer.v != 1 {
+    if answer.v != Claims::current_version() {
         return Err(AnswerError::NotAnswer);
     }
     Ok(answer)

@@ -2,6 +2,7 @@
 //! give up on the reasoning and ask again plainly, and when it is done.
 
 use crate::{Budget, Chunk, Mode, Repeats};
+use alloc::string::{String, ToString};
 
 /// What the caller does next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

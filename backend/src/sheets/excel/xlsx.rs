@@ -1,18 +1,22 @@
 //! `.xlsx`: a ZIP of XML, its shared strings, sheet names and links.
 
+use super::budget::Budget;
+use super::notes::Notes;
 use super::sheet_xml::SheetXml;
-use super::{
-    attrs, local, resolve_ref, text_of, zip_path, ImportNote, Imported, MAX_EXCEL, MAX_SHEETS,
-};
+use super::{attrs, local, resolve_ref, text_of, zip_path, Imported, MAX_EXCEL, MAX_SHEETS};
+use crate::sheets::store::clean_name;
 use quick_xml::{events::Event, reader::Reader};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Cursor;
 
 /// The reader of an `.xlsx` workbook.
 pub(super) struct Xlsx;
 
 impl Xlsx {
-    pub(super) fn parse(bytes: &[u8]) -> Result<(Vec<Imported>, Vec<ImportNote>), String> {
+    pub(super) fn parse(
+        bytes: &[u8],
+        budget: &mut Budget,
+    ) -> Result<(Vec<Imported>, Notes), String> {
         let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
         if zip.len() > 2048 {
             return Err("too many entries in the spreadsheet".to_string());
@@ -23,39 +27,39 @@ impl Xlsx {
                 return Err("a spreadsheet entry is too large".to_string());
             }
         }
-        let mut read = |name: &str| -> Result<Vec<u8>, String> {
-            let mut entry = zip.by_name(name).map_err(|e| e.to_string())?;
-            let mut out = Vec::new();
-            std::io::Read::read_to_end(&mut entry, &mut out).map_err(|e| e.to_string())?;
-            if out.len() as u64 > MAX_EXCEL {
-                return Err("a spreadsheet entry is too large".to_string());
-            }
-            Ok(out)
-        };
         // Shared strings: the concatenation of every <t> in an <si>.
-        let shared = match read("xl/sharedStrings.xml") {
-            Ok(xml) => Self::shared_strings(&xml)?,
+        let shared = match zip.by_name("xl/sharedStrings.xml") {
+            Ok(entry) => Self::shared_strings(&budget.unpack(entry)?, budget.cells)?,
             Err(_) => Vec::new(),
         };
-        let workbook = read("xl/workbook.xml").map_err(|_| "no xl/workbook.xml".to_string())?;
+        let workbook = zip
+            .by_name("xl/workbook.xml")
+            .map_err(|_| "no xl/workbook.xml".to_string())?;
+        let workbook = budget.unpack(workbook)?;
         let names = Self::sheet_names(&workbook)?;
-        let rels = read("xl/_rels/workbook.xml.rels")
+        let rels = zip
+            .by_name("xl/_rels/workbook.xml.rels")
             .map_err(|_| "no workbook relationships".to_string())?;
+        let rels = budget.unpack(rels)?;
         let links = Self::links(&rels)?;
         let mut out = Vec::new();
-        let mut notes = Vec::new();
-        for (name, rid) in names.iter().take(MAX_SHEETS) {
+        let mut notes = Notes::default();
+        let mut seen = BTreeSet::new();
+        for (name, rid) in &names {
             let path = links
                 .get(rid)
                 .ok_or_else(|| format!("no relationship for sheet {name}"))?;
-            let xml = read(path)?;
-            out.push(SheetXml::parse(name, &xml, &shared, &mut notes)?);
+            if !seen.insert(path) {
+                return Err(format!("sheet {name} repeats another sheet's cells"));
+            }
+            let xml = budget.unpack(zip.by_name(path).map_err(|e| e.to_string())?)?;
+            out.push(SheetXml::parse(name, &xml, &shared, budget, &mut notes)?);
         }
         Ok((out, notes))
     }
 
-    /// Every `<si>`, each the text of its `<t>`s.
-    fn shared_strings(xml: &[u8]) -> Result<Vec<String>, String> {
+    /// Every `<si>`, each the text of its `<t>`s; no more than cells may be.
+    fn shared_strings(xml: &[u8], most: usize) -> Result<Vec<String>, String> {
         let mut shared = Vec::new();
         let mut r = Reader::from_reader(Cursor::new(xml));
         let mut buf = Vec::new();
@@ -87,6 +91,9 @@ impl Xlsx {
                     }
                     if name == "si" {
                         in_si = false;
+                        if shared.len() >= most {
+                            return Err("the workbook has too many shared strings".to_string());
+                        }
                         shared.push(std::mem::take(&mut one));
                     }
                 }
@@ -98,7 +105,8 @@ impl Xlsx {
         Ok(shared)
     }
 
-    /// Names and relationship ids from workbook.xml.
+    /// Names and relationship ids from workbook.xml, for as many sheets as
+    /// are read.
     fn sheet_names(xml: &[u8]) -> Result<Vec<(String, String)>, String> {
         let mut names: Vec<(String, String)> = Vec::new();
         let mut r = Reader::from_reader(Cursor::new(xml));
@@ -107,15 +115,15 @@ impl Xlsx {
             match r.read_event_into(&mut buf).map_err(|e| e.to_string())? {
                 Event::Start(e) | Event::Empty(e) if local(e.name().as_ref()) == "sheet" => {
                     let a = attrs(&e);
-                    let name = a
-                        .get("name")
-                        .cloned()
-                        .unwrap_or_else(|| "Sheet".to_string());
+                    let name = clean_name(a.get("name").map_or("", String::as_str), "Sheet");
                     let rid = a
                         .iter()
                         .find(|(k, _)| k.as_str() == "id" || k.ends_with(":id"))
                         .map_or_default(|(_, v)| v.clone());
                     names.push((name, rid));
+                    if names.len() == MAX_SHEETS {
+                        break;
+                    }
                 }
                 Event::Eof => break,
                 _ => {}

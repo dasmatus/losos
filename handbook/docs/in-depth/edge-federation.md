@@ -123,7 +123,8 @@ gateway or tier, because a move would break the domain. `GET /api/edge`
 shows the edge as `held`, and moving the box to another cluster
 (`POST /api/edge/cluster`) answers 409 with `heldByDomain`. A ban is the one
 exception: a ban on the held edge, or on its official cluster, moves the box
-like any other, and the hold follows it to the new edge.
+like any other, and the hold follows it to the new edge. An edge this box
+disabled because it was tampered with counts as banned.
 
 ## Hub side: a tenant that may relay
 

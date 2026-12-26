@@ -32,8 +32,7 @@ Schalte es im Bereich
 ## LosOS Sheets
 
 Eine Tabelle, die zugleich eine Datenbank ist, unter
-`https://<Adresse>/sheets`. Raster und lesende SQL-Ansicht nutzen dieselbe
-Arbeitsmappe; eine `mdx`-Spalte wird mit dem Sanitizer des Geräts gerendert.
+`https://<Adresse>/sheets`. Eine `mdx`-Spalte wird mit dem Sanitizer des Geräts gerendert.
 Excel-Dateien lassen sich importieren, und eine Arbeitsmappe wird als
 `.sheets`-Datei (tar.xz) übertragen. Details unter [LosOS Sheets](sheets).
 

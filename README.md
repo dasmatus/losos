@@ -63,9 +63,10 @@ reach over the network. It needs no SSH. It signs in with LosOS Login, the
 box's own sign-in, and then acts as that person. On 64-bit x86 Linux:
 
 ```sh
-curl -fsSLO https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip
-unzip -o losos-pages-updates.zip -d losos-pages-updates
-node losos-pages-updates/install.mjs
+tag=$(curl -fsSL 'https://api.github.com/repos/dasmatus/losos/releases?per_page=1' | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')
+curl -fsSLO "https://github.com/dasmatus/losos/releases/download/$tag/losos-linux-x86_64-$tag"
+curl -fsSLO "https://github.com/dasmatus/losos/releases/download/$tag/losos-linux-x86_64-$tag.sha256"
+sha256sum -c "losos-linux-x86_64-$tag.sha256" && install -Dm755 "losos-linux-x86_64-$tag" ~/.local/bin/losos
 losos login https://<address on the box's screen>
 ```
 

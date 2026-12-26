@@ -39,6 +39,8 @@ directories listed in `modules/impermanence.nix` survive, on an encrypted
   notshared's Docker: what the box does to it and how to install one.
 - [Docker per account](docker.md). A rootless Docker for each account, run by
   a user of its own that only lososd can reach, and Swarm between boxes.
+- [Docker volumes on several boxes](docker-volumes.md). A service's data in
+  copies on paired boxes, so it is there when a box is off.
 - [Build with AI](widget-builder.md). A language model on the box writes a
   widget or an app from a description, and the box checks and tries it.
 - [Edge gateway](master-proxy.md). Reaching the box from the internet without

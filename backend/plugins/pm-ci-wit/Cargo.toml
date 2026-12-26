@@ -11,5 +11,8 @@ license.workspace = true
 losos-wit-bindgen = { path = "../../wit-bindgen" }
 wit-bindgen = { version = "0.64", default-features = false, features = ["macros", "realloc", "std"] }
 
+[package.metadata.losos]
+std-dependency = "wit-bindgen's std feature: the component's allocator and panic handler"
+
 [lints]
 workspace = true

@@ -24,5 +24,8 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 sha1_smol = "1.0.1"
 miniz_oxide = "0.9.1"
 
+[package.metadata.losos]
+std = "speedrun's command line: files, threads and processes; its rules are speedrun-core"
+
 [lints]
 workspace = true

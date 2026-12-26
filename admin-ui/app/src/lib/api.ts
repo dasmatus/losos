@@ -55,8 +55,6 @@ export interface SettingsResponse {
   computeWindowStart: string;
   /** HH:MM. An end before the start wraps midnight. */
   computeWindowEnd: string;
-  /** losos.hardening.apparmor — confines containers, few host programs. */
-  hardeningApparmor: boolean;
   /** losos.hardening.malloc — hardened_malloc; host daemons only, not pods. */
   hardeningMalloc: boolean;
   /** losos.hardening.nosmt — halves the core count. */
@@ -1982,7 +1980,7 @@ export interface VmUpload {
 }
 
 /** One replica, in the few words the page draws. */
-export type VmReplicaStatus = "Running" | "Starting" | "Preparing" | "Stopped" | "Paused" | "Failed";
+export type VmReplicaStatus = "Running" | "Preparing" | "Stopped" | "Failed";
 
 export interface VmMachine {
   order_id: string;
@@ -2032,67 +2030,6 @@ export function postVmListingClose(
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
   return marketPost("/api/vms/listings/close", { listing_id: listingId }, options);
-}
-
-/** POST /api/vms/images/remove — delete one of this box's images. */
-export function postVmImageRemove(
-  uploadId: string,
-  options: RequestOptions = {},
-): Promise<MarketActionResponse> {
-  return marketPost("/api/vms/images/remove", { upload_id: uploadId }, options);
-}
-
-export interface VmImageStored {
-  upload_id: string;
-  size: number;
-  min_disk_gib: number;
-}
-
-/** PUT /api/vms/images?name=&efi= — stream a QCOW2 to the edge.
- *
- * XMLHttpRequest rather than fetch, because a disk image is gigabytes and
- * fetch reports no upload progress. `onProgress` gets 0 to 100. The token
- * rules are `call`'s: a 401 drops the stored token. */
-export function putVmImage(
-  file: Blob,
-  { name, efi }: { name: string; efi: boolean },
-  { onProgress, signal }: { onProgress?: (percent: number) => void; signal?: AbortSignal } = {},
-): Promise<VmImageStored> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const query = new URLSearchParams({ name });
-    if (efi) query.set("efi", "1");
-    xhr.open("PUT", `/api/vms/images?${query.toString()}`);
-    const bearer = getToken();
-    if (bearer !== null) xhr.setRequestHeader("Authorization", `Bearer ${bearer}`);
-    xhr.setRequestHeader("Content-Type", "application/octet-stream");
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && onProgress !== undefined) {
-        onProgress((event.loaded / event.total) * 100);
-      }
-    };
-    xhr.onload = () => {
-      let body: unknown = null;
-      try {
-        body = JSON.parse(xhr.responseText);
-      } catch {
-        /* nginx's own page, not lososd's JSON */
-      }
-      if (xhr.status === 401) {
-        dropToken();
-        reject(new ApiError(401, "unauthorized"));
-      } else if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(body as VmImageStored);
-      } else {
-        const said = (body as { error?: unknown } | null)?.error;
-        reject(new ApiError(xhr.status, typeof said === "string" && said.length > 0 ? said : `HTTP ${xhr.status}`));
-      }
-    };
-    xhr.onerror = () => reject(new ApiError(0, "the upload was cut off"));
-    xhr.onabort = () => reject(new DOMException("aborted", "AbortError"));
-    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
-    xhr.send(file);
-  });
 }
 
 // ── Installed apps ────────────────────────────────────────────────────────
@@ -2630,6 +2567,8 @@ export interface ProblemReport {
   title: string;
   /** The whole issue body, Markdown, exactly as it would be sent. */
   body: string;
+  /** Names this text: sending it asks for it by this. */
+  digest: string;
 }
 
 /** GET /api/problems/{id} — the report, written now from the box's records. */
@@ -2648,14 +2587,12 @@ export type ProblemSending =
 /** POST /api/problems/{id}/send — start the sign-in and the sending. */
 export function postProblemSend(
   id: string,
-  note: string,
-  options: RequestOptions = {},
+  send: { note: string; digest: string },
 ): Promise<ProblemSending> {
   return call<ProblemSending>(`/api/problems/${encodeURIComponent(id)}/send`, {
-    ...options,
     method: "POST",
     contentType: "application/json",
-    body: JSON.stringify({ note }),
+    body: JSON.stringify(send),
   });
 }
 
@@ -3284,9 +3221,9 @@ export function buildOverridesNix(
   settings: SettingsResponse,
   /* Every other `losos.<name>` the file should carry, as Nix literals the
    * Advanced pane produced (lib/option-value.ts): one line each, after the
-   * thirteen above, sorted so the file is stable from one apply to the next
+   * twelve above, sorted so the file is stable from one apply to the next
    * and the commit lososd makes shows only what changed. A name here that is
-   * one of the thirteen would be a second line for the same key; the first
+   * one of the twelve would be a second line for the same key; the first
    * wins in lososd's parser, so the form's own value would silently win over
    * the Advanced pane's. The pane never hands one in (it edits those through
    * the form), and the filter below is the belt to that. */
@@ -3308,7 +3245,6 @@ export function buildOverridesNix(
     `  losos.cluster.shareCompute = ${nixBool(settings.shareCompute)};`,
     `  losos.cluster.computeWindow.start = ${nixString(settings.computeWindowStart)};`,
     `  losos.cluster.computeWindow.end = ${nixString(settings.computeWindowEnd)};`,
-    `  losos.hardening.apparmor = ${nixBool(settings.hardeningApparmor)};`,
     `  losos.hardening.malloc = ${nixBool(settings.hardeningMalloc)};`,
     `  losos.hardening.nosmt = ${nixBool(settings.hardeningNosmt)};`,
     `  losos.hardening.usbguard = ${nixBool(settings.hardeningUsbguard)};`,
@@ -3318,7 +3254,7 @@ export function buildOverridesNix(
   ].join("\n");
 }
 
-/** The thirteen `losos.*` names the lines above always write. */
+/** The twelve `losos.*` names the lines above always write. */
 export const OWNED_NAMES: ReadonlySet<string> = new Set([
   "sharingMyStorage",
   "sharingLocally",
@@ -3329,7 +3265,6 @@ export const OWNED_NAMES: ReadonlySet<string> = new Set([
   "cluster.shareCompute",
   "cluster.computeWindow.start",
   "cluster.computeWindow.end",
-  "hardening.apparmor",
   "hardening.malloc",
   "hardening.nosmt",
   "hardening.usbguard",

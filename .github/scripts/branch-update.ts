@@ -38,12 +38,14 @@ export class BranchUpdater {
   /** Decide for one pull request and act on the decision. */
   async visit(planner: UpdatePlanner, pull: PullSummary): Promise<string> {
     if (pull.draft) return Verdict.Draft;
+    if (pull.held) return Verdict.Held;
     if (pull.fork) return Verdict.Fork;
     const behindBy = await this.api.behindBy(pull.base, pull.head);
     const detail = behindBy === 0 ? null : await this.api.pullDetail(pull.number);
     const checksRunning = detail === null ? false : await this.checksRunning(planner, detail.headSha);
     const verdict = planner.verdictFor({
       draft: pull.draft,
+      held: pull.held,
       fork: pull.fork,
       behindBy,
       mergeable: detail?.mergeable ?? null,

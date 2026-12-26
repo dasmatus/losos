@@ -1,26 +1,31 @@
 //! Swarm networking on rootless Docker (`modules/docker/swarm-net.nix`).
 //!
-//! The kernel refuses a rootless daemon IPVS, so the plugin asks each Docker
-//! for its services every few seconds and writes the same balancing as nftables
-//! rules, plus the peers of the data path, for `losos-swarm-net@<account>`.
+//! What Swarm sends between boxes goes through a `WireGuard` device. The plugin
+//! asks each Docker every few seconds which boxes its overlays reach, fetches
+//! their keys and writes the peers for `losos-swarm-net@<account>`.
+#![no_std]
+
+extern crate alloc;
+
+use alloc::{string::String, vec::Vec};
 
 mod account;
-mod balancer;
 mod engine;
 mod key;
 mod network;
 mod peers;
 mod store;
 mod sync;
+mod turn;
 
 pub use account::Account;
-pub use balancer::Balancer;
 pub use engine::Engine;
 pub use key::Key;
-pub use network::{Network, Service};
+pub use network::Network;
 pub use peers::{Peer, Peers};
 pub use store::Store;
 pub use sync::Sync;
+pub use turn::Turn;
 
 use losos_plugin::{Plugin, Request, Response};
 

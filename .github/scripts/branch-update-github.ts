@@ -2,7 +2,7 @@
 // goes through `request`, which throws on a status the caller did not
 // list as expected, with the path and GitHub's message in the error.
 
-import type { CheckRun, PullSummary } from "./branch-update-plan.ts";
+import { HoldLabel, type CheckRun, type PullSummary } from "./branch-update-plan.ts";
 
 export type PullDetail = {
   readonly headSha: string;
@@ -16,6 +16,7 @@ type Reply = { readonly status: number; readonly body: any };
 type RawPull = {
   number: number;
   draft: boolean;
+  labels: readonly { name: string }[];
   head: { ref: string; sha: string; repo: { full_name: string } | null };
   base: { ref: string };
   mergeable: boolean | null;
@@ -70,6 +71,7 @@ export class GitHubApi {
     return {
       number: raw.number,
       draft: raw.draft,
+      held: raw.labels.some((label) => label.name === HoldLabel.Name),
       fork: raw.head.repo?.full_name !== this.repo,
       head: raw.head.ref,
       base: raw.base.ref,

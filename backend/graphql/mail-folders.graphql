@@ -1,0 +1,84 @@
+extend type Query {
+  "The person's mail filters, in order."
+  mailFilters: MailFilters! @route(is: "GET /api/mail/filters")
+}
+
+extend type Mutation {
+  "Make a mail folder, at the top or inside another one."
+  mailFolderCreate(input: MailFolderCreateInput!): MailFolderCreate! @route(is: "POST /api/mail/folders")
+  "Rename one of the person's mail folders, or move it."
+  mailFolderUpdate(id: String!, input: MailFolderUpdateInput!): MailFolderUpdate! @route(is: "PUT /api/mail/folders/{id}")
+  "Move a folder's mail to the bin, then delete the folder."
+  mailFolderRemove(id: String!): MailFolderRemove! @route(is: "DELETE /api/mail/folders/{id}")
+  "Replace the person's mail filters with this whole list, in order."
+  mailFiltersSet(input: MailFiltersSetInput!): MailFiltersSet! @route(is: "PUT /api/mail/filters")
+}
+
+type MailFolderCreate {
+  id: String!
+}
+
+input MailFolderCreateInput {
+  name: String!
+  parentId: String
+}
+
+type MailFolderUpdate {
+  ok: Boolean!
+}
+
+input MailFolderUpdateInput {
+  name: String
+  parentId: String
+}
+
+type MailFolderRemove {
+  moved: Int!
+}
+
+type MailFilters {
+  filters: [MailFilter!]!
+}
+
+type MailFilter {
+  name: String!
+  enabled: Boolean!
+  "Every condition must hold, or one is enough."
+  match: String!
+  conditions: [MailFilterCondition!]!
+  "The folder it files into, the bin included; null leaves it in the inbox."
+  moveTo: String
+  markRead: Boolean!
+  flag: Boolean!
+}
+
+type MailFilterCondition {
+  field: String!
+  value: String!
+}
+
+type MailFiltersSet {
+  filters: [MailFilter!]!
+}
+
+input MailFiltersSetInput {
+  filters: [MailFilterInput!]!
+}
+
+input MailFilterInput {
+  name: String!
+  "On when left out."
+  enabled: Boolean
+  "all or any: every condition must hold, or one is enough. all when left out."
+  match: String
+  conditions: [MailFilterConditionInput!]!
+  "The folder it files into, the bin included; null leaves it in the inbox."
+  moveTo: String
+  markRead: Boolean
+  flag: Boolean
+}
+
+input MailFilterConditionInput {
+  field: String!
+  value: String!
+}

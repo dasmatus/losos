@@ -13,6 +13,12 @@ impl ServeOpts {
     pub(super) fn parse(rest: &[String]) -> Result<Self> {
         let range = arg(rest, "--port-range").ok_or_else(|| miette!("missing --port-range"))?;
         let (lo, hi) = parse_range(range)?;
+        let (market, inference) = (parse_market(rest)?, Self::inference(rest)?);
+        if let Some(vms) = market.as_ref().and_then(|market| market.vms.as_ref()) {
+            vms.apart_from("--port-range", Some((lo, hi)))?;
+            let models = inference.as_ref().map(|models| models.port_range);
+            vms.apart_from("--llm-port-range", models)?;
+        }
         Ok(Self {
             listen: arg(rest, "--listen")
                 .unwrap_or("127.0.0.1:8443")
@@ -40,9 +46,9 @@ impl ServeOpts {
             compute_windows_file: arg(rest, "--compute-windows-file")
                 .unwrap_or("/var/lib/losos-registrar/compute-windows.json")
                 .to_string(),
-            market: parse_market(rest)?,
+            market,
             onramp: parse_onramp(rest)?,
-            inference: Self::inference(rest)?,
+            inference,
             gateway: Self::gateway(rest),
             github_api_url: arg(rest, "--github-api-url")
                 .unwrap_or(GITHUB_API_URL)

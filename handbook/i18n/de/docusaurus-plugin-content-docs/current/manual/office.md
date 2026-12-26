@@ -24,9 +24,9 @@ An Ort und Stelle bearbeitet es diese Typen:
 
 Ältere Microsoft- und OpenDocument-Formate werden nicht an Ort und Stelle
 bearbeitet. Beim Öffnen bietet es an, sie in eine native Kopie zu
-importieren: `.odt`, `.docx`, `.docm`, `.dotx`, `.doc`, `.rtf`, `.txt`,
-`.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls` und `.csv` werden ein
-`.paper`-Dokument, `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt` und `.odg`
+importieren: `.odt`, `.docx`, `.docm`, `.dotx`, `.txt`,
+`.ods`, `.xlsx`, `.xlsm`, `.xlsb` und `.csv` werden ein
+`.paper`-Dokument, `.odp`, `.pptx`, `.pptm`, `.ppsx` und `.odg`
 werden eine `.slides`-Präsentation. Der Import behält Text, Überschriften,
 Listen, Tabellen und Bilder, soweit er sie lesen kann; die Originaldatei
 bleibt, wie sie ist.
@@ -234,6 +234,8 @@ der Cursor steht, so wie sie aussehen wird. **Präsentieren** spielt sie im
 Vollbild ab; die Pfeiltasten, die Leertaste und Bild ab gehen weiter, Escape
 beendet sie. Der PDF-Knopf druckt ein Dokument als Seiten und eine
 Präsentation mit einer Folie pro Seite.
+
+![Eine Präsentation in Office: links die Folien, in der Mitte das Markdown, rechts die aktuelle Folie und der Knopf Präsentieren](@site/docs/img/office-slides-de.png)
 
 ## Gepackte Dokumente \{#packed-documents}
 

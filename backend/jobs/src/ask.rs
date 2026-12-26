@@ -1,5 +1,6 @@
 //! What a job may ask for.
 
+use alloc::{string::String, vec::Vec};
 use serde::{Deserialize, Serialize};
 
 /// The bounds no operator setting lifts.

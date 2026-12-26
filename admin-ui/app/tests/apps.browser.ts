@@ -57,7 +57,7 @@ const OLD_CHART: AppRecord = { ...MADE, release: 'jellyfin', kind: 'chart', titl
 
 const SETTINGS = {
   sharingMyStorage: false, hostName: 'mattbox', gpuEnable: false, proxyEnable: false, clusterEnable: false,
-  shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00', hardeningApparmor: false,
+  shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00', 
   hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false,
 };
 

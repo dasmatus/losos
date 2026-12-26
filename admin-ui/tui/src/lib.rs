@@ -24,6 +24,8 @@ pub mod computer;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod discover;
 pub mod envelope;
+/// Questions to a box's GraphQL API.
+pub mod graph;
 pub mod http;
 pub mod i18n;
 pub mod keychain;

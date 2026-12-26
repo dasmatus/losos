@@ -3,6 +3,7 @@
 
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
+import { useSiteGo } from "@/lib/site";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Badge } from "@/components/ui/badge";
@@ -82,7 +83,7 @@ function OfficeFiles() {
   const locale = useLocale();
   const [state, setState] = React.useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = React.useState(0);
-  const navigate = useNavigate();
+  const go = useSiteGo();
 
   React.useEffect(() => {
     let live = true;
@@ -107,7 +108,7 @@ function OfficeFiles() {
         </Card>
       )}
       {state.kind === "failed" && (
-        <OfficeErrorDialog error={state.error} onRetry={() => setAttempt((n) => n + 1)} onBack={() => navigate("/")} />
+        <OfficeErrorDialog error={state.error} onRetry={() => setAttempt((n) => n + 1)} onBack={() => go("/cloud/")} />
       )}
       {state.kind === "ready" && state.files.length === 0 && (
         <Card>

@@ -6,6 +6,7 @@ use std::io::Write as _;
 use serde_json::Value;
 
 use super::{colon_hex, group_pin, oauth_problem, same_pin, transport_for, Io};
+use crate::graph::Ask;
 use crate::http::{Http, Trust};
 use crate::oidc::{self, DeviceCode, Granted};
 use crate::problem::{Problem, Result};
@@ -139,7 +140,7 @@ impl Io {
     /// Who the box says the person is, now that the tokens are kept.
     fn greet(&mut self, vault: &Vault, url: &str) -> Result<()> {
         let transport = transport_for(self, &vault.get_host(url)?.expect("just stored"))?;
-        match transport.get("/api/me") {
+        match transport.query(Ask::Whoami) {
             Ok(me) => {
                 self.say_who(url, &me);
                 if account_held(&me) {

@@ -154,7 +154,8 @@ Person sendet oder aufhört zu schreiben.
 Bilder, Videos und Dateien hängst du mit der Büroklammer an, durch Einfügen
 oder durch Hineinziehen. In einem verschlüsselten Raum werden sie
 verschlüsselt, bevor sie deinen Browser verlassen. Das Mikrofon nimmt eine
-Sprachnachricht auf.
+Sprachnachricht auf. Ein Video oder Ton über 4 MB lädt erst, wenn du auf
+Wiedergabe drückst.
 
 Hat das Gerät LosOS Cloud, schickt die Wolken-Schaltfläche neben der
 Büroklammer Dateien direkt aus deiner Cloud. Eine Datei, die dir jemand

@@ -29,7 +29,7 @@ impl Carry {
                 Some(_) => report.skip(Kind::Passkey, &key.name, Some(label), Reason::IdTaken),
                 None => {
                     let handle = self.source.handle(&key.rp_id, &key.name)?;
-                    if rows.carry_passkey(&row, &key.rp_id, handle.as_deref())? {
+                    if rows.carry_passkey(&row, Some(&key.rp_id), handle.as_deref())? {
                         report.passkeys.carried += 1;
                     } else {
                         report.passkeys.present += 1;

@@ -175,13 +175,17 @@ members from `cargo metadata` and checks every `.rs` file in them:
 - no `allow` or `expect` attribute, `#![..]` and `cfg_attr` included;
 - no `unsafe` block, function, impl or trait;
 - every member's `Cargo.toml` says `[lints] workspace = true` and has no
-  lint table of its own.
+  lint table of its own;
+- a crate is `#![no_std]`, or its `Cargo.toml` says why it needs std
+  ([decisions/0004-no-std-by-default.md](decisions/0004-no-std-by-default.md)).
 
 The first four were broken in many files when the rule came in, so their
 counts per file are kept in `nix/cargo-rules.json`; like the line limit,
 a count may fall but never rise, and a file not listed must break none.
 `cargo losos-rules --update` lowers the counts after a cleanup and never
-raises or adds one. The last three hold everywhere, with no baseline.
+raises or adds one. The last four hold everywhere, with no baseline.
+`cargo losos-rules --bare` (devenv's `check-no-std`, pre-commit's `no-std`)
+builds the `no_std` crates for `wasm32v1-none`, which has no std to link.
 Given files, it checks only those. Pre-commit runs it on the staged files,
 devenv's `check-cargo-rules` and CI's clippy job (the `small` shard) on
 the whole workspace.
@@ -204,6 +208,10 @@ The crate lists behind `fmt`, `lint` and `test-rust` are not typed by
 hand: [`crates.json`](../crates.json) says which gates cover each member,
 those scripts loop over it, the git hooks read it too (`nix/hooks/lib.ts`),
 and `check-crates` refuses a manifest that disagrees with the workspace.
+
+A new lososd route needs a line in `backend/sections.json`, one in
+`backend/agents.json` and a field in `backend/graphql/`:
+[graphql.md](graphql.md) has the steps.
 
 On pushes to `main`, a CI job runs `cargo fmt` and opens a pull request
 with the result (`main` refuses a bot push). On any other branch it

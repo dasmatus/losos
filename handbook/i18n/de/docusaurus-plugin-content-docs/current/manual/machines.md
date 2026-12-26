@@ -6,13 +6,6 @@ slug: /manual/machines
 
 # Maschinen
 
-:::note[Noch nicht verfügbar]
-Maschinen lassen sich noch nicht anbieten oder bestellen, weil im Mesh nichts
-sie ausführt. Diese Seite beschreibt, wie sie dann verkauft und betrieben
-werden. Eine noch einbehaltene Zahlung für eine Maschine geht an die Käuferin
-oder den Käufer zurück.
-:::
-
 **Maschinen** unter Mesh in der Seitenleiste (unter `/machines`) ist der Ort,
 an dem eine Box virtuelle Maschinen im Mesh mietet und Maschinen für andere
 Boxen betreibt. Eine Maschine wird **pro Replikat** verkauft: Jedes Replikat
@@ -21,8 +14,8 @@ der Box, die es betreibt.
 
 Bezahlt wird über den [Marktplatz](../in-depth/market). Jeder Verkauf wird
 zur Hälfte zwischen der Besitzerin oder dem Besitzer der betreibenden Box und
-LosOS geteilt. Die Maschinen laufen als Dienste des Docker-Swarm-Mesh auf der Edge, mit
-ihren Festplatten im gemeinsamen Hivemind-Speicher; der Registrar des Edge
+LosOS geteilt. Die Maschinen laufen als Docker-Swarm-Dienste, jede mit
+ihrer Festplatte auf der Box, die sie betreibt; der Registrar des Edge
 verkauft die Replikate und legt die Maschinen an.
 
 ![Der Bereich Mesh auf einer Box ohne Edge; Maschinen liegt unter Mesh.](@site/docs/img/mesh-none-de.png)
@@ -39,15 +32,17 @@ die Seite Maschinen zeigt das Formular.
 
 Der Katalog listet die Größen, die ein Edge verkauft. Wähle eine aus, sag, wie
 viele Replikate du willst, und bezahle. Das Edge legt die Maschinen an; jedes
-Replikat bekommt eine eigene Festplatte, importiert aus dem Image, das der
-Eintrag nennt. Die Seite zeigt die Maschinen, die du mietest, ihren Zustand
+Replikat bekommt eine eigene Festplatte, erstellt aus dem System, das du
+auswählst. Die Seite zeigt die Maschinen, die du mietest, ihren Zustand
 und wann der Zeitraum endet.
 
 ## Betreiben
 
 Eine Box, die teilt, kann auch Maschinen betreiben. Die Seite zeigt, was du
 betreibst und was du verdienst. Das Betreiben nutzt dasselbe Marktplatz-Konto
-wie der Verkauf von Speicher oder Rechenleistung.
+wie der Verkauf von Speicher oder Rechenleistung. Eine Maschine, die du
+betreibst, erreicht das Internet, aber weder deine Box noch die anderen Geräte
+in deinem Heimnetz.
 
 Die Seite des Edge steht unter [Virtuelle Maschinen](../in-depth/virtual-machines):
 wie der Registrar Replikate verkauft, wie Festplatten importiert werden und aus

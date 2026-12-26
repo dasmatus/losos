@@ -1,8 +1,9 @@
 //! The Backup pane.
 
 use super::super::model::{Control, Job, PaneModel, Row, Section, Tone};
-use super::super::resources::Resource;
+use super::super::resources::{Read, Resource};
 use super::{settings_base, Ctx, PaneId};
+use crate::graph::Ask;
 use crate::i18n::{format_bytes, format_unix, t};
 use crate::tr;
 use serde_json::Value;
@@ -10,7 +11,7 @@ use serde_json::Value;
 impl Ctx<'_> {
     pub(super) fn backup(&self) -> PaneModel {
         let base = settings_base(PaneId::Backup);
-        let view = match self.res.get("/api/backup") {
+        let view = match self.res.get(Read::Box(Ask::BackupStatus)) {
             Resource::Loading => {
                 return base.with(vec![Section::new("l")
                     .row(Row::new("l", t("panes.backup.loading")).tone(Tone::Muted))])

@@ -3,6 +3,8 @@
 //! sent from this box's own pages.
 
 use crate::host::Forwarded;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_page::html::Html;
 use losos_plugin::{Request, Response};
 
@@ -157,45 +159,17 @@ pub fn same_site(req: &Request) -> bool {
     if let Some(site) = req.header("sec-fetch-site") {
         return matches!(site, "same-origin" | "none");
     }
+    let from = forwarded(req);
+    // `X-Forwarded-Host` carries no port; a forwarded one is in this.
+    let with_port = Forwarded {
+        host: crate::host::Named::host(req),
+        ..from.clone()
+    };
     match req.header("origin") {
         None => true,
-        Some(origin) => origin == forwarded(req).origin(),
+        Some(origin) => origin == from.origin() || origin == with_port.origin(),
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn forms_decode() {
-        let f = form(b"name=a+b&pw=%26%3D%25&x=%zz&x=2");
-        assert_eq!(field(&f, "name"), Some("a b"));
-        assert_eq!(field(&f, "pw"), Some("&=%"));
-        assert_eq!(field(&f, "x"), Some("2"));
-        assert_eq!(form(b"t=%"), vec![("t".to_string(), "%".to_string())]);
-        assert_eq!(form(b"t=%4"), vec![("t".to_string(), "%4".to_string())]);
-        assert_eq!(field(&form("a=%é".as_bytes()), "a"), Some("%é"));
-    }
-
-    #[test]
-    fn back_stays_on_these_pages() {
-        assert_eq!(safe_back(Some("/basic/storage")), "/basic/storage");
-        assert_eq!(
-            safe_back(Some("/basic/settings/network")),
-            "/basic/settings/network"
-        );
-        for bad in [
-            "https://evil/",
-            "//evil/basic/",
-            "/basic//evil",
-            "/basic/\\evil",
-            "/api/x",
-            "/basic/a b",
-            "/basic/\r\nx",
-        ] {
-            assert_eq!(safe_back(Some(bad)), "/basic/", "{bad}");
-        }
-        assert_eq!(safe_back(None), "/basic/");
-    }
-}
+mod tests;

@@ -60,7 +60,9 @@ impl Store {
             "CREATE INDEX IF NOT EXISTS sessions_name ON sessions (name)",
         ])?;
         super::factor::rows::Rows::new(&db).create()?;
-        Ok(Store { db })
+        let store = Store { db };
+        store.create_known_browsers()?;
+        Ok(store)
     }
 
     pub(crate) fn db(&self) -> &SqlDb {
@@ -93,7 +95,7 @@ impl Store {
         remember: bool,
         now: u64,
     ) -> anyhow::Result<Token> {
-        let token = Token::fresh()?;
+        let token = Token::fresh(&crate::ring_crypto::RingCrypto)?;
         self.db.execute(
             "INSERT INTO sessions (digest, name, level, remember, created, seen)
              VALUES (?1, ?2, ?3, ?4, ?5, ?5)",

@@ -222,7 +222,6 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "hardening",
     "harden",
     "protection",
-    "apparmor",
     "usb",
     "usbguard",
     "memory",

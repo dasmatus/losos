@@ -1,6 +1,7 @@
 //! Cards and arrows written out as JSON Canvas has them.
 
 use crate::model::{Edge, Node};
+use alloc::{format, string::String};
 use serde_json::{Map, Value};
 
 impl Node {

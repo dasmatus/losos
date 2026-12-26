@@ -32,6 +32,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
 
+mod spill;
+
 /// The ALPN both sides insist on.
 pub const ALPN: &[u8] = b"losos-calls-relay/1";
 
@@ -358,10 +360,12 @@ async fn forward(
     tracing::info!("calls relay: {id} takes media on {offered:?}");
 
     let peers: Arc<Mutex<HashMap<(u8, SocketAddr), Instant>>> = Arc::default();
+    let spill = spill::Spill::new(conn.clone());
     let mut tasks = tokio::task::JoinSet::new();
     for (index, socket) in (0..=u8::MAX).zip(sockets.iter()) {
         let socket = socket.clone();
         let conn = conn.clone();
+        let spill = spill.clone();
         let peers = peers.clone();
         tasks.spawn(async move {
             let mut buf = vec![0u8; MAX_PACKET + 1];
@@ -381,14 +385,7 @@ async fn forward(
                         return;
                     }
                 } else {
-                    let conn = conn.clone();
-                    tokio::spawn(async move {
-                        if let Ok(mut s) = conn.open_uni().await {
-                            if s.write_all(&f).await.is_ok() {
-                                let _ = s.finish();
-                            }
-                        }
-                    });
+                    spill.carry(f);
                 }
             }
         });

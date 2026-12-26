@@ -53,7 +53,6 @@ const SETTINGS = {
   shareCompute: false,
   computeWindowStart: '23:00',
   computeWindowEnd: '07:00',
-  hardeningApparmor: false,
   hardeningMalloc: false,
   hardeningNosmt: false,
   hardeningUsbguard: false,
@@ -151,15 +150,15 @@ await check('the seal, the groups in order and every row render', async () => {
   await seal.waitFor();
   const sealText = await seal.innerText();
   assert.ok(sealText.includes("Sealed to this box's TPM"), sealText);
-  assert.ok(sealText.includes('7 secrets'), sealText);
+  assert.ok(sealText.includes('8 secrets'), sealText);
   assert.ok(sealText.includes('TPM'), sealText);
   assert.equal(await seal.getByRole('link', { name: 'How it works' }).getAttribute('href'), '/handbook/reference/credentials/');
 
   const apps = await page.getByTestId('credentials-app').evaluateAll((els) => els.map((e) => e.dataset.app));
-  assert.deepEqual(apps, ['admin', 'login', 'mail', 'backup', 'market', 'weather']);
+  assert.deepEqual(apps, ['admin', 'login', 'mail', 'backup', 'market', 'mesh', 'weather']);
   const titles = await page.getByTestId('credentials-app').evaluateAll((els) =>
     els.map((e) => e.querySelector('h2, h3')?.textContent?.trim()));
-  assert.deepEqual(titles, ['This box', 'LosOS Login', 'LosOS Mail', 'Backups', 'Market', 'weather']);
+  assert.deepEqual(titles, ['This box', 'LosOS Login', 'LosOS Mail', 'Backups', 'Market', 'Mesh', 'weather']);
 
   const spare = await row(page, 'admin-token').innerText();
   for (const part of ['Spare key', 'Made by the box', 'Moved from a plain file', 'Read by lososd.service']) assert.ok(spare.includes(part), `${part} missing:\n${spare}`);
@@ -168,7 +167,7 @@ await check('the seal, the groups in order and every row render', async () => {
   for (const part of ["Admin pages' own key", 'Made again at boot', 'Changed']) assert.ok(own.includes(part), `${part} missing:\n${own}`);
   const factorKey = await row(page, 'login-factor-key').innerText();
   for (const part of ['Authenticator apps', 'Seals the authenticator app secrets', 'Read by losos-login.service']) assert.ok(factorKey.includes(part), `${part} missing:\n${factorKey}`);
-  assert.ok((await row(page, 'mail-master').innerText()).includes('Read by lososd.service, losos-mail.service'));
+  for (const [name, said] of [['mail-master', 'Read by lososd.service, losos-mail.service'], ['swarm-unlock-key', 'Made by the box']] as const) assert.ok((await row(page, name).innerText()).includes(said), name);
   const bucket = await row(page, 'backup-bucket').innerText();
   assert.ok(bucket.includes('Bucket keys') && bucket.includes('Not set'), bucket);
   assert.ok(!bucket.includes('Changed'), bucket);
@@ -182,7 +181,7 @@ await check('the seal, the groups in order and every row render', async () => {
   for (const name of ['oidc-lososd', 'weather-feed']) {
     assert.equal(await row(page, name).getByRole('button', { name: 'Make new' }).count(), 1, name);
   }
-  for (const name of ['admin-token', 'login-factor-key', 'mail-master', 'backup-bucket', 'market-escrow-key']) {
+  for (const name of ['admin-token', 'login-factor-key', 'mail-master', 'backup-bucket', 'market-escrow-key', 'swarm-unlock-key']) {
     assert.equal(await row(page, name).getByRole('button').count(), 0, name);
   }
   assert.equal(await row(page, 'backup-bucket').getByRole('link', { name: 'Set up' }).getAttribute('href'), '/settings/backup');
@@ -257,7 +256,7 @@ for (const [locale, title, seal] of [
     const { page, context, errors } = await open({ locale });
     await page.getByRole('heading', { name: title, level: 1 }).waitFor();
     assert.ok((await page.getByTestId('credentials-seal').innerText()).includes(seal));
-    assert.equal(await page.getByTestId('credential').count(), 7);
+    assert.equal(await page.getByTestId('credential').count(), 8);
     assert.deepEqual(errors, []);
     await context.close();
   });

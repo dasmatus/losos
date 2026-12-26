@@ -328,9 +328,9 @@ in
   scripts.check-rules.exec = ''bun "$DEVENV_ROOT/nix/check-rules.ts" "$@"'';
   scripts.check-rules.description = "Assert short doc comments and no top-level constants in TypeScript (--update after a cleanup).";
 
-  # tools/cargo-losos-rules, the code rules clippy cannot check, ratcheted by
-  # nix/cargo-rules.json; the pre-commit hook and CI's clippy job run it too.
+  # The code rules clippy cannot check (tools/cargo-losos-rules); check-no-std builds the no_std crates.
   scripts.check-cargo-rules.exec = ''cd "$DEVENV_ROOT" && cargo run -q -p cargo-losos-rules -- losos-rules "$@"'';
+  scripts.check-no-std.exec = "check-cargo-rules --bare";
   scripts.check-cargo-rules.description = "Assert the code rules clippy cannot check (--update after a cleanup).";
 
   # flake check only forces each nixosConfiguration's toplevel *derivation*;
@@ -450,7 +450,7 @@ in
     check-pins
     check-crates
     check-lines
-    check-cargo-rules; check-rules
+    check-cargo-rules; check-no-std; check-rules
     test-bots
     lint
     lint-wasm

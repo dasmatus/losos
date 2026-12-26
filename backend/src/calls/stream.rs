@@ -25,114 +25,13 @@ use super::server::State;
 use super::sfu::Command;
 use actix_web::{web, HttpRequest, HttpResponse};
 use actix_ws::{AggregatedMessage, Session};
-use serde::Deserialize;
+use losos_calls_core::stream::{Hello, Limits, Rtmp};
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::sync::oneshot;
-
-/// One chunk of half a second at the bitrate the page records at fits in a
-/// fraction of this; the first chunk carries the `WebM` header too.
-pub const MAX_CHUNK: usize = 4 * 1024 * 1024;
-const HELLO_WITHIN: Duration = Duration::from_secs(15);
-/// How far ffmpeg may fall behind the page, about three minutes of the
-/// page's recording, before the stream is given up.
-const MAX_BACKLOG: usize = 64 * 1024 * 1024;
-/// ffmpeg gets this long to flush and close the RTMP connection.
-const FLUSH_WITHIN: Duration = Duration::from_secs(10);
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Hello {
-    call: String,
-    pid: u64,
-    rtmp: String,
-}
-
-/// An address ffmpeg is allowed to send to: `rtmp://` or `rtmps://`, a
-/// host, a path, nothing ffmpeg would read as an option or a second URL.
-pub(crate) fn valid_rtmp(url: &str) -> bool {
-    let Some(rest) = url
-        .strip_prefix("rtmp://")
-        .or_else(|| url.strip_prefix("rtmps://"))
-    else {
-        return false;
-    };
-    let Some((host, path)) = rest.split_once('/') else {
-        return false;
-    };
-    url.len() <= 1024
-        && !host.is_empty()
-        && !path.is_empty()
-        && url.bytes().all(|b| b.is_ascii_graphic())
-        && !url.contains('|')
-}
-
-/// The ffmpeg command line: `WebM` from stdin, FLV to `rtmp`.
-pub fn ffmpeg_args(rtmp: &str) -> Vec<String> {
-    [
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-nostdin",
-        "-fflags",
-        "+genpts",
-        "-thread_queue_size",
-        "512",
-        // The page's WebM names its tracks in its header; a second of it is
-        // enough to start, where ffmpeg's default waits for 5 MB.
-        "-probesize",
-        "500000",
-        "-analyzeduration",
-        "1000000",
-        "-i",
-        "pipe:0",
-        "-map",
-        "0:v:0",
-        "-map",
-        "0:a:0?",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-tune",
-        "zerolatency",
-        "-pix_fmt",
-        "yuv420p",
-        "-r",
-        "30",
-        "-g",
-        "60",
-        "-b:v",
-        "2500k",
-        "-maxrate",
-        "2500k",
-        "-bufsize",
-        "5000k",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "128k",
-        "-ar",
-        "44100",
-        "-ac",
-        "2",
-        "-f",
-        "flv",
-    ]
-    .into_iter()
-    .map(String::from)
-    .chain([rtmp.to_owned()])
-    .collect()
-}
-
-/// `line` with every copy of `secret` cut out.
-fn redact(line: &str, secret: &str) -> String {
-    line.replace(secret, "<address>")
-}
 
 pub(crate) async fn ws(
     state: web::Data<State>,
@@ -142,9 +41,9 @@ pub(crate) async fn ws(
     let user = state.resolve.resolve(super::person::remote_user(&req));
     let (response, session, stream) = actix_ws::handle(&req, body)?;
     let stream = stream
-        .max_frame_size(MAX_CHUNK)
+        .max_frame_size(Limits::chunk())
         .aggregate_continuations()
-        .max_continuation_size(MAX_CHUNK);
+        .max_continuation_size(Limits::chunk());
     actix_web::rt::spawn(serve(state.into_inner(), session, stream, user));
     Ok(response)
 }
@@ -171,7 +70,7 @@ async fn serve(
     let Some(ffmpeg) = state.ffmpeg.clone() else {
         return end(session, Some("noStreaming")).await;
     };
-    let first = tokio::time::timeout(HELLO_WITHIN, stream.recv()).await;
+    let first = tokio::time::timeout(Limits::hello_within(), stream.recv()).await;
     let Ok(Some(Ok(AggregatedMessage::Text(first)))) = first else {
         let _ = session.close(None).await;
         return;
@@ -179,7 +78,7 @@ async fn serve(
     let Ok(hello) = serde_json::from_str::<Hello>(&first) else {
         return end(session, Some("badMessage")).await;
     };
-    if !valid_rtmp(&hello.rtmp) {
+    if !Rtmp::valid(&hello.rtmp) {
         return end(session, Some("badAddress")).await;
     }
     let checked = async {
@@ -229,7 +128,7 @@ async fn pipe(
     stream: &mut actix_ws::AggregatedMessageStream,
 ) -> Option<&'static str> {
     let child = tokio::process::Command::new(ffmpeg)
-        .args(ffmpeg_args(rtmp))
+        .args(Rtmp::ffmpeg_args(rtmp))
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -249,7 +148,7 @@ async fn pipe(
     actix_web::rt::spawn(async move {
         let mut lines = tokio::io::BufReader::new(stderr).lines();
         while let Ok(Some(line)) = lines.next_line().await {
-            tracing::warn!("ffmpeg: {}", redact(&line, &secret));
+            tracing::warn!("ffmpeg: {}", Rtmp::redact(&line, &secret));
         }
     });
     say(session, serde_json::json!({ "type": "live" })).await;
@@ -287,8 +186,8 @@ async fn pipe(
             _ = &mut writer => break Some("streamFailed"),
             msg = stream.recv() => match msg {
                 Some(Ok(AggregatedMessage::Binary(chunk))) => {
-                    if backlog.fetch_add(chunk.len(), Ordering::Relaxed) + chunk.len() > MAX_BACKLOG {
-                        tracing::warn!("ffmpeg fell {MAX_BACKLOG} bytes behind the page");
+                    if backlog.fetch_add(chunk.len(), Ordering::Relaxed) + chunk.len() > Limits::backlog() {
+                        tracing::warn!("ffmpeg fell {} bytes behind the page", Limits::backlog());
                         break Some("streamFailed");
                     }
                     if chunks.send(chunk).is_err() {
@@ -312,7 +211,7 @@ async fn pipe(
     // ffmpeg gets what is queued and a while to send it; whatever is left
     // after that is dropped, so the stream ends when the page said so.
     drop(chunks);
-    let flushed = tokio::time::timeout(FLUSH_WITHIN, async {
+    let flushed = tokio::time::timeout(Limits::flush_within(), async {
         if !writer.is_finished() {
             let _ = (&mut writer).await;
         }
@@ -324,41 +223,4 @@ async fn pipe(
         let _ = child.kill().await;
     }
     error
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_plain_rtmp_addresses_are_streamed_to() {
-        assert!(valid_rtmp("rtmp://a.rtmp.youtube.com/live2/abcd-efgh"));
-        assert!(valid_rtmp("rtmps://live.example:443/app/key?x=1"));
-        assert!(!valid_rtmp("rtmp://host"));
-        assert!(!valid_rtmp("rtmp:///key"));
-        assert!(!valid_rtmp("http://host/live"));
-        assert!(!valid_rtmp("file:///etc/passwd"));
-        assert!(!valid_rtmp("rtmp://host/live key"));
-        assert!(!valid_rtmp("rtmp://host/a|tee"));
-        assert!(!valid_rtmp("-i rtmp://host/a"));
-        assert!(!valid_rtmp(&format!("rtmp://host/{}", "k".repeat(1100))));
-    }
-
-    #[test]
-    fn the_address_is_the_last_argument_and_cut_from_logs() {
-        let args = ffmpeg_args("rtmp://h/live/secret");
-        assert_eq!(
-            args.last().map(String::as_str),
-            Some("rtmp://h/live/secret")
-        );
-        assert_eq!(args.iter().filter(|a| a.contains("secret")).count(), 1);
-        assert!(args.windows(2).any(|w| w[0] == "-i" && w[1] == "pipe:0"));
-        assert_eq!(
-            redact(
-                "rtmp://h/live/secret: Connection refused",
-                "rtmp://h/live/secret"
-            ),
-            "<address>: Connection refused"
-        );
-    }
 }

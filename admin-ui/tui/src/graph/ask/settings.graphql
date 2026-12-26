@@ -1,0 +1,16 @@
+query {
+  settings {
+    sharingMyStorage
+    sharingLocally
+    hostName
+    gpuEnable
+    proxyEnable
+    clusterEnable
+    shareCompute
+    computeWindowStart
+    computeWindowEnd
+    hardeningMalloc
+    hardeningNosmt
+    hardeningUsbguard
+  }
+}

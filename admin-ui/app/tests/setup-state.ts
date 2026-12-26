@@ -12,7 +12,6 @@ export function trustedState(): Record<string, unknown> {
       fingerprint: 'sha256:' + 'ab'.repeat(32),
       fingerprintDisplay: 'AB:'.repeat(31) + 'AB',
       expires: '2028-01-01T00:00:00Z',
-      install: { node: '/setup/trust.ts', ps1: '/setup/trust.ps1' },
     },
   };
 }

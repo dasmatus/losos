@@ -1,5 +1,5 @@
 use super::*;
-use std::collections::BTreeMap;
+use alloc::collections::BTreeMap;
 
 /// A mail server in memory: folders, which folder each message is in,
 /// one script, and every call made.

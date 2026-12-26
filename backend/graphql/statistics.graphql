@@ -1,0 +1,48 @@
+extend type Query {
+  "Traffic per app over the last minutes."
+  statistics: Statistics! @route(is: "GET /api/statistics")
+}
+
+type Statistics {
+  available: Boolean!
+  "Why available is false, in words for the owner."
+  reason: String
+  "RFC 3339: when the counters started."
+  since: String
+  totals: StatisticsTotals
+  "Requests by class: 1xx to 5xx."
+  codes: JSON
+  "Requests by HTTP version."
+  protocols: JSON
+  perMinute: [StatisticsMinute!]
+  routes: [StatisticsRoute!]
+}
+
+"Empty while the statistics are not available."
+type StatisticsTotals {
+  requests: Float
+  clientErrors: Float
+  serverErrors: Float
+  bytesIn: Float
+  bytesOut: Float
+  openConnections: Float
+}
+
+type StatisticsMinute {
+  "RFC 3339, the start of the minute."
+  at: String!
+  requests: Float!
+  serverErrors: Float!
+  bytesOut: Float!
+  p95Ms: Float
+}
+
+type StatisticsRoute {
+  name: String!
+  host: String
+  port: Int
+  requests: Float!
+  serverErrors: Float!
+  bytesOut: Float!
+  p95Ms: Float
+}

@@ -314,6 +314,13 @@ zostavenia administračného rozhrania (`admin-ui/app/cloud/`,
 ako `losos-tokens.css` a mapuje naň vlastné premenné, takže farba zmenená
 tam pohne všetkými.
 
+Webové rozhranie používa písmo Slop Sans, teda Inter pod licenciou SIL Open
+Font License, ktorý sám podčiarkuje ošúchané anglické frázy. `nix/slop-sans/`
+vezme pripnuté vydanie, doplní stredný a polotučný rez, ktoré mu chýbajú, a
+vynechá tabuľky, ktoré hodnotia celý odsek. `src/styles/type.css` načíta tri
+súbory z `/assets/` a červenú čiaru vynechá pri tlači. Prihlasovacia
+stránka číta tie isté súbory pod `/auth/fonts/` (`modules/slop-sans.nix`).
+
 Vlastníci vidia tieto dve aplikácie ako **LosOS Cloud** a **LosOS Repos**.
 Obe dostanú logá nakreslené z `admin-ui/themes/brand/`.
 `marks.py` zabalí `salmon.png`, živého lososa kisuča vystrihnutého z
@@ -378,7 +385,7 @@ vrstva, ktorá nič nestojí: parametre jadra, sysctl, čierna listina modulov,
 a `lososd`. mDNS je systemd-resolved v sandboxe jeho vlastnej upstream
 jednotky (`modules/mdns.nix`). Čierna listina blokuje aj explicitný `modprobe`.
 Obyčajné `boot.blacklistedKernelModules` to **nerobí**; zastaví iba
-automatické načítanie cez aliasy. `apparmor` obmedzuje kontajnery a je zapnutý. Tri
+automatické načítanie cez aliasy. AppArmor obmedzuje kontajnery a je stále zapnutý. Tri
 voliteľné príznaky nesú to, čo môže niečo pokaziť: `malloc`, `nosmt`, `usbguard`. Systém `iso` modul
 neimportuje, pretože živé médium potrebuje squashfs. `nix/tests/hardening.nix`
 overuje obe polovice, vrátane toho, že nič neblokuje funkcie jadra, ktoré

@@ -16,6 +16,7 @@ use crate::action::Action;
 use crate::opts::AnnounceOpts;
 
 mod client;
+mod dial;
 mod requests;
 
 use client::{Announcer, Beat};

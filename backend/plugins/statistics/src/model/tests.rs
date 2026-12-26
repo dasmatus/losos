@@ -1,5 +1,7 @@
 use super::*;
 use crate::prom::parse;
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 
 fn metrics(notes_200: u32, notes_500: u32, started: u64) -> String {
     let total = notes_200 + notes_500;

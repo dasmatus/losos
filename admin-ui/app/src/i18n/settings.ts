@@ -112,9 +112,9 @@ export default defineMessages({
   },
   "settings.panes.security.label": { en: "Security", sk: "Zabezpečenie", de: "Sicherheit" },
   "settings.panes.security.summary": {
-    en: "Four extra protections that are off by default, and what each one costs.",
-    sk: "Štyri ďalšie ochrany, ktoré sú predvolene vypnuté, a čo každá z nich stojí.",
-    de: "Vier zusätzliche Schutzmaßnahmen, die standardmäßig aus sind, und was jede davon kostet.",
+    en: "Three extra protections that are off by default, and what each one costs.",
+    sk: "Tri ďalšie ochrany, ktoré sú predvolene vypnuté, a čo každá z nich stojí.",
+    de: "Drei zusätzliche Schutzmaßnahmen, die standardmäßig aus sind, und was jede davon kostet.",
   },
   "settings.panes.security.keywords": {
     en: "",
@@ -206,9 +206,9 @@ export default defineMessages({
     de: "Die Assistenten, die Leute im Chat ansprechen: deine Assistenten, die Sichtbarkeit, die sagt, was sie lesen dürfen, und die Fähigkeiten, nach denen sie antworten.",
   },
   "settings.panes.tag.keywords": {
-    en: "assistants ai bots visibility confidentiality privacy clearance skills",
-    sk: "asistenti asistent boti viditeľnosť oprávnenie zručnosti",
-    de: "Assistenten Assistent Bots Sichtbarkeit Vertraulichkeit Freigabe Fähigkeiten KI",
+    en: "assistants ai bots visibility confidentiality privacy clearance skills LosOS Tag",
+    sk: "asistenti asistent boti viditeľnosť oprávnenie zručnosti LosOS Tag značka",
+    de: "Assistenten Assistent Bots Sichtbarkeit Vertraulichkeit Freigabe Fähigkeiten KI LosOS Tag",
   },
   "settings.panes.ai.label": { en: "AI", sk: "AI", de: "KI" },
   "settings.panes.ai.summary": {

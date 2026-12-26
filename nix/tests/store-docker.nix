@@ -176,6 +176,8 @@ pkgs.testers.runNixOSTest {
         box.succeed("curl -fs http://127.0.0.1:18090/hello.txt | grep -qx hello")
 
     with subtest("an update that fails leaves the old service and its route"):
+        # As a save cut short left it: the route is not the working version's.
+        box.succeed("sed -i s/18090/18099/ /var/lib/losos-apps/traefik/losos-store-svc-web.yml")
         box.succeed(f"install -m 0644 ${record "swordfish" 18099 "/bin/false"} {installed}/svc-web.json")
         box.succeed("systemctl restart losos-store-sync")
         box.wait_until_succeeds("journalctl -u losos-store-stack@svc-web | grep -q 'went back to the one before'", timeout=1200)

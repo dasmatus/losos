@@ -4,8 +4,8 @@ import { BotAvatar } from "@/bots/bot-look";
 import { PersonAvatar, type AvatarSize } from "@/components/person";
 import { ACCENTS, getProfiles, type Profile } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { mediaUrl } from "./media";
 import { boxBots, hue } from "./model";
+import { useMedia } from "./use-media";
 
 /* Everyone on this box has one profile (backend/src/profiles.rs): their
  * picture and colour are the ones every other page shows, so chat draws
@@ -59,20 +59,8 @@ function sizeOf(px: number): AvatarSize {
 export function Avatar({ client, id, name, mxc, size = 32, className }: AvatarProps) {
   const bot = boxBots.get(id);
   const profile = useProfile(client, id);
-  const [url, setUrl] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    setUrl(null);
-    if (profile !== null || mxc === null || mxc === undefined || mxc === "") return;
-    let live = true;
-    mediaUrl(client, { url: mxc }, "image/png", Math.max(64, size * 2))
-      .then((found) => {
-        if (live) setUrl(found);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [client, mxc, size, profile]);
+  const own = profile !== null || mxc === null || mxc === undefined || mxc === "" ? null : { url: mxc };
+  const { url } = useMedia(client, own, "image/png", { thumb: Math.max(64, size * 2) });
 
   if (bot !== undefined) {
     return (

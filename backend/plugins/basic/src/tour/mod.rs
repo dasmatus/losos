@@ -4,6 +4,8 @@
 //! lives. The owner's tour for an administrator and the spare key, the
 //! member's for everyone else; a step needing a feature only where it is.
 
+use alloc::{format, vec::Vec};
+
 pub mod facts;
 pub mod step;
 

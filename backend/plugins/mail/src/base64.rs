@@ -1,6 +1,8 @@
 //! Standard base64 with padding, for Basic credentials and the filters'
 //! comment. Small enough not to be a dependency.
 
+use alloc::{string::String, vec::Vec};
+
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 #[must_use]

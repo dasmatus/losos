@@ -14,8 +14,12 @@ use std::fs;
 use std::path::Path;
 
 mod biff;
+mod budget;
+mod notes;
 mod ole;
 mod sheet_xml;
+#[cfg(test)]
+mod tests;
 mod xlsx;
 
 /// The largest spreadsheet file accepted.
@@ -59,8 +63,8 @@ pub fn import_excel(
         .unwrap_or_default()
         .to_ascii_lowercase();
     let (sheets, mut notes) = match ext.as_str() {
-        "xlsx" | "xlsm" => xlsx::Xlsx::parse(&bytes)?,
-        "xls" => parse_xls(&bytes)?,
+        "xlsx" | "xlsm" => xlsx::Xlsx::parse(&bytes, &mut budget::Budget::default())?,
+        "xls" => parse_xls(&bytes, &mut budget::Budget::default())?,
         _ => return Err("use .xlsx, .xlsm or .xls".to_string()),
     };
     if sheets.is_empty() {
@@ -82,16 +86,14 @@ pub fn import_excel(
                 let Some(field) = fields.get(*col) else {
                     continue;
                 };
+                let cell = (*col, excel_row);
                 let formula = imported.formulas.get(&(row_index, *col));
                 let stored = if let Some(source) = formula {
                     match losos_sheets_core::Formula::to_sql(source, &format!("s_{}", sheet.id)) {
                         Ok(_) => Value::String(format!("={source}")),
                         Err(e) => {
-                            notes.push(ImportNote {
-                                sheet: imported.name.clone(),
-                                cell: Some(format!("{}{}", col_name(*col), excel_row)),
-                                message: format!("formula kept as text: {e}"),
-                            });
+                            let reason = format!("formula kept as text: {e}");
+                            notes.cell(&imported.name, cell, &reason);
                             Value::String(source.clone())
                         }
                     }
@@ -99,16 +101,12 @@ pub fn import_excel(
                     value.clone()
                 };
                 if let Err(e) = store.set_cell(&sheet.id, excel_row, &field.id, &stored) {
-                    notes.push(ImportNote {
-                        sheet: imported.name.clone(),
-                        cell: Some(format!("{}{}", col_name(*col), excel_row)),
-                        message: e,
-                    });
+                    notes.cell(&imported.name, cell, &e);
                 }
             }
         }
     }
-    Ok((workbook, notes))
+    Ok((workbook, notes.into_list()))
 }
 
 fn infer(
@@ -375,23 +373,20 @@ fn records(stream: &[u8]) -> Result<Vec<(u16, &[u8])>, String> {
     Ok(out)
 }
 
-fn parse_xls(bytes: &[u8]) -> Result<(Vec<Imported>, Vec<ImportNote>), String> {
+fn parse_xls(
+    bytes: &[u8],
+    budget: &mut budget::Budget,
+) -> Result<(Vec<Imported>, notes::Notes), String> {
     let stream = ole::Ole::workbook(bytes)?;
-    let sheets = biff::Biff::parse(&stream)?;
-    let mut notes = Vec::new();
+    let sheets = biff::Biff::parse(&stream, budget)?;
+    let mut notes = notes::Notes::default();
     // Notes are produced while reading records; keep them on the first
     // sheet so the owner sees why a cached value is there.
-    {
-        let names: Vec<String> = sheets.iter().map(|s| s.name.clone()).collect();
-        for name in names {
-            notes.push(ImportNote {
-                sheet: name,
-                cell: None,
-                message:
-                    ".xls formulas were imported as cached values; save as .xlsx to translate them"
-                        .to_string(),
-            });
-        }
+    for sheet in &sheets {
+        notes.sheet(
+            &sheet.name,
+            ".xls formulas were imported as cached values; save as .xlsx to translate them",
+        );
     }
     Ok((sheets, notes))
 }

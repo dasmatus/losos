@@ -63,10 +63,10 @@ export async function classNames(repo: string): Promise<string[]> {
   const found = new Set<string>();
   for (const dir of ['page/src', 'basic/src']) {
     const abs = `${repo}/backend/plugins/${dir}`;
-    const names = [...new Bun.Glob('*.rs').scanSync({ cwd: abs, onlyFiles: true })].sort();
+    const names = [...new Bun.Glob('**/*.rs').scanSync({ cwd: abs, onlyFiles: true })].sort();
     for (const name of names) {
       // The icons are paths, and the tests' strings are no page's.
-      if (name === 'icons.rs' || name === 'tests.rs') continue;
+      if (/icons\.rs$|(^|\/)tests(\/|\.rs$)/.test(name)) continue;
       const path = `${abs}/${name}`;
       for (const literal of stringLiterals(await Bun.file(path).text())) {
         for (const token of literal.split(/\s+/)) {

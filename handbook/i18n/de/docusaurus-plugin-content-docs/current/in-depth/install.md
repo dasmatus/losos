@@ -155,20 +155,17 @@ andere, was auf die alte Adresse eingerichtet war, neu ein.
 Die erste Seite ist der Einrichtungsassistent. Sein erster Schritt ist, dem
 eigenen Zertifikat der Box zu vertrauen, damit der Rest der Einrichtung und
 jede spätere Anmeldung über HTTPS laufen und dein Browser einen Passkey
-anbieten kann. Der Schritt zeigt eine Zeile zum Einfügen in ein Terminal,
-passend zu dem Rechner, an dem du sitzt. Auf macOS und Linux ist das
-`curl -fsSL http://<address>/setup/trust.ts | node`, auf Windows
-`irm http://<address>/setup/trust.ps1 | iex`. Die Box selbst liefert das
-Skript als Klartext aus, öffne den Link also zuerst in einem Tab, um es
-zu lesen. Das Skript fügt das eine Zertifikat den Speichern hinzu, die deine
-Browser lesen, nur für deinen Benutzer: dem Anmeldeschlüsselbund (login
-keychain) auf macOS, dem Trusted-Root-Speicher des Benutzers auf Windows, den
-NSS-Speichern, die Chrome und Firefox auf Linux verwenden. Es installiert
-nichts anderes, fragt nie nach Administratorrechten und gibt den
-SHA-256-Fingerabdruck des Zertifikats aus, damit du ihn mit dem auf der Seite
-vergleichen kannst. Smartphones bekommen stattdessen den einfachen Download.
-Der manuelle Weg bleibt darunter: Lade `losos-ca.crt` herunter und füge
-es selbst als vertrauenswürdige Zertifizierungsstelle hinzu.
+anbieten kann. Der Schritt gibt dir das Zertifikat, `losos-ca.crt`, und sagt,
+wie du es an deinem Rechner prüfst: Windows zeigt seinen SHA-1-Fingerabdruck,
+ein Mac und ein Smartphone den SHA-256-Fingerabdruck, und unter Linux gibt ihn
+`openssl x509 -in losos-ca.crt -noout -fingerprint -sha256` aus. Vergleiche
+ihn mit dem Fingerabdruck auf dem eigenen Bildschirm der Box und lösche die
+Datei, wenn die beiden nicht übereinstimmen. Die Seite selbst zeigt keinen
+Fingerabdruck: Sie kam über dasselbe unverschlüsselte HTTP wie die Datei, und
+wer das eine austauschen kann, kann auch das andere austauschen. Den
+Bildschirm der Box erreicht nichts aus dem Netzwerk. Stimmen sie überein, füge
+die Datei den vertrauenswürdigen Zertifizierungsstellen des Systems oder des
+Browsers hinzu, wie der Schritt es beschreibt.
 
 :::tip[Lass Chrome die Box finden]
 Wenn das Ablesen eines Bildschirms und das Eintippen einer Adresse der

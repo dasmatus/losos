@@ -1,6 +1,7 @@
 //! The parts of [`crate::choose_path`] that read one rule against the edges.
 
 use super::{weight, Bans, Edge, EdgePath, PathRule, Source, Tier};
+use alloc::vec::Vec;
 
 impl<'a> PathRule<'a> {
     /// The registrar URL the box uses now, when it or its official cluster
@@ -16,6 +17,14 @@ impl<'a> PathRule<'a> {
                 }
             }
         })
+    }
+
+    /// Whether the box leaves the edge `held` names, which is banned or one
+    /// it disabled for tampering. An edge that is only out of reach is kept.
+    pub(crate) fn leaves_hold(held: &EdgePath, edges: &[Edge], bans: &Bans) -> bool {
+        let same = |edge: &Edge| edge.url.trim_end_matches('/') == held.url.trim_end_matches('/');
+        bans.banned(&held.url, held.official_cluster.as_deref())
+            || edges.iter().any(|edge| edge.disabled() && same(edge))
     }
 
     /// The edge among `candidates` the box is on now, so it stays there.

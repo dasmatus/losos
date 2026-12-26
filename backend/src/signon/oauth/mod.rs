@@ -5,29 +5,29 @@
 //! in as before. Clients come from a file ([`clients`]).
 
 pub mod answer;
-pub mod client_entry;
 pub mod clients;
-pub mod codes;
 pub mod device;
 pub mod device_rows;
-pub mod digest;
 pub mod endpoints;
 pub mod exchange;
 pub mod handoff;
 pub mod http;
 pub mod inspect;
 pub mod page;
-pub mod policy;
-pub mod problem;
 pub mod refresh;
-pub mod screen;
 pub mod store;
 pub mod token_rows;
+
+#[cfg(test)]
+mod digest_tests;
+
+pub use losos_sign_in_core::oauth::{codes, digest, policy, problem, screen};
 
 use crate::people::{People, Person, LOCKED};
 use crate::signon::rules::Level;
 use clients::Clients;
 use store::Grants;
+use token_rows::TokenRow;
 
 /// What the token endpoint hands out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +74,16 @@ impl Oauth {
             None
         })?;
         (!person.groups.iter().any(|group| group == LOCKED)).then_some(person)
+    }
+
+    /// Whether whoever `row` was issued to may still hold it: also not when
+    /// their account was disabled or removed since, and is back.
+    pub(crate) fn still_held(&self, row: &TokenRow) -> bool {
+        self.holder(&row.name).is_some()
+            && self
+                .people
+                .holding(&row.name, row.issued)
+                .is_ok_and(|person| person.is_some())
     }
 
     /// The display name of client `id`, for the approval page.

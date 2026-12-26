@@ -1,0 +1,28 @@
+# LosOS Login's rules: cookies, tokens, throttling, passkeys, authenticator
+# codes, OAuth clients and the pages' markup. no_std: the HTTP server, the
+# database, the clock, random bytes and ring are the caller's
+# (backend/src/signon).
+[package]
+name = "losos-sign-in-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "LosOS Login's sign-in rules, passkey checks and page markup, without I/O"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-people-core = { path = "../people-core" }
+anyhow = { version = "1", default-features = false }
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+form_urlencoded = { version = "1", default-features = false, features = ["alloc"] }
+hmac = { version = "0.13", default-features = false }
+percent-encoding = { version = "2", default-features = false, features = ["alloc"] }
+serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1", default-features = false, features = ["alloc", "preserve_order"] }
+sha1 = { version = "0.11", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+tracing = { version = "0.1", default-features = false }
+
+[lints]
+workspace = true

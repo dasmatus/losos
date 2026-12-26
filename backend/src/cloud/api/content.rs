@@ -1,6 +1,7 @@
 //! A file's content up and down, and its earlier versions.
 
-use super::{json_body, locked, ok, pack_upload, param, path_param, store_error, Call};
+use super::packing::Packing;
+use super::{json_body, locked, ok, param, path_param, store_error, Call};
 use crate::cloud::dav::{receive, serve_file, Served};
 use crate::cloud::store::{Commit, StoreError};
 use actix_web::{web, HttpResponse};
@@ -42,12 +43,16 @@ impl Call<'_> {
                     .get("content-length")
                     .and_then(|v| v.to_str().ok())
                     .and_then(|v| v.parse().ok());
+                let pack = param(req, "pack").is_some();
+                if pack && expected.is_some_and(Packing::is_too_large) {
+                    return Ok(Packing::TooLarge.answer());
+                }
                 let (temp, sha) = match receive(cloud, login, body, expected).await {
                     Ok(v) => v,
                     Err(r) => return Ok(*r),
                 };
-                let (temp, sha) = if param(req, "pack").is_some() {
-                    match pack_upload(cloud, login, &path, temp).await {
+                let (temp, sha) = if pack {
+                    match Packing::upload(cloud, login, &path, temp).await {
                         Ok(v) => v,
                         Err(r) => return Ok(*r),
                     }

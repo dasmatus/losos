@@ -125,7 +125,7 @@ pkgs.testers.runNixOSTest {
             box.succeed(f"{run} ': < /dev/kvm'")
 
     with subtest("a killed daemon leaves no container running"):
-        box.succeed(f"{docker} run -d --runtime runc --name left --network host tiny:1 sleep 424242")
+        box.succeed(f"{docker} run -d --runtime losos-runc --name left --network host tiny:1 sleep 424242")
         box.succeed("pgrep -f 'sleep 424242'")
         box.succeed("systemctl kill -s KILL losos-docker-notshared")
         box.wait_until_fails("pgrep -f '^sleep 424242'", timeout=60)

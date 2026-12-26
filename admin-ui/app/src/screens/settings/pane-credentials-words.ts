@@ -17,12 +17,19 @@ const KNOWN = {
   "market-escrow-key": "credentials.name.marketEscrowKey",
   "mesh-config-key": "credentials.name.meshConfigKey",
   "oidc-lososd": "credentials.name.oidcLososd",
+  "swarm-unlock-key": "credentials.name.swarmUnlockKey",
 } as const satisfies Record<string, string>;
 
 type KnownName = keyof typeof KNOWN;
 
 function known(name: string): name is KnownName {
   return Object.prototype.hasOwnProperty.call(KNOWN, name);
+}
+
+/** Whether the value came from the box: a person's always names the pane
+ * they set it on. Docker makes the Swarm's key, so lososd calls it given. */
+export function madeHere(c: Credential): boolean {
+  return c.source === "box" || c.pane === null;
 }
 
 /** The credential's name on the page. */

@@ -46,3 +46,15 @@ async fn a_buyer_who_loops_keeps_only_the_newest_records() {
     }
     panic!("more than 50 ended jobs stay");
 }
+
+#[tokio::test]
+async fn a_job_stopped_before_a_pass_saw_it_run_is_not_free() {
+    let rig = Rig::start("jobs-quick-stop").await;
+    let (_, job) = rig.rent(json!({})).await;
+    rig.docker.all_are("running", 0).await;
+    let id = json!({ "job": job["id"] });
+    let (status, stopped) = rig.call("/market/compute/jobs/stop", id).await;
+    assert_eq!((status, &stopped["outcome"]), (200, &json!("stopped")));
+    assert_eq!(stopped["vcpuHoursCharged"], 1, "{stopped}");
+    assert_eq!(rig.docker.specs().await, Vec::<serde_json::Value>::new());
+}

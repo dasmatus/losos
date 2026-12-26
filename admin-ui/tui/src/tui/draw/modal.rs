@@ -2,7 +2,7 @@
 //! field being edited.
 
 use super::super::app::Modal;
-use super::super::model::{width, wrap, Line, Span};
+use super::super::model::{width, wrap, EditTarget, Line, Span};
 use super::Painter;
 use crate::i18n::t;
 use crate::num::Cells;
@@ -117,7 +117,7 @@ impl Painter<'_> {
                 prompt,
                 masked,
                 value,
-                ..
+                target,
             } => {
                 for text in wrap(prompt, width.saturating_sub(4) as usize) {
                     lines.push(Painter::card(vec![Span::new(text, C::Ink).bold()]));
@@ -125,14 +125,14 @@ impl Painter<'_> {
                 lines.push(Painter::card(vec![]));
                 field = Some((value.clone(), *masked));
                 after.push(Painter::card(vec![]));
-                after.push(Painter::card(vec![Span::new(
-                    t(if *masked {
-                        "tui.edit.hintMasked"
-                    } else {
-                        "tui.edit.hint"
-                    }),
-                    C::Faint,
-                )]));
+                let hint = t(match target {
+                    _ if *masked => "tui.edit.hintMasked",
+                    EditTarget::AddDisk(_) => "tui.edit.hintDisk",
+                    _ => "tui.edit.hint",
+                });
+                for text in wrap(&hint, width.saturating_sub(4) as usize) {
+                    after.push(Painter::card(vec![Span::new(text, C::Faint)]));
+                }
             }
         }
         (lines, field, after)

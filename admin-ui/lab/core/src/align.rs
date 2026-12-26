@@ -5,6 +5,7 @@ use crate::bounds::Bounds;
 use crate::diagram::Diagram;
 use crate::fail::Fail;
 use crate::model::Node;
+use alloc::{string::String, vec::Vec};
 use serde_json::{json, Value};
 
 pub(crate) enum Align {

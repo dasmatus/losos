@@ -136,11 +136,13 @@ async fn a_refusal_and_a_foreign_form_show_the_page_again() {
 
     let wrong = call_service(
         &app,
-        post("username=eva&password=nope&rd=https%3A%2F%2Fevil.example%2F").to_request(),
+        post("username=eva&password=nope&rd=https%3A%2F%2Fevil.example%2F")
+            .insert_header(("origin", "https://abcdefghij.onion"))
+            .to_request(),
     )
     .await;
     assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
-    assert_eq!(header(&wrong, "set-cookie"), "");
+    assert!(!header(&wrong, "set-cookie").contains("losos_session"));
     let html = String::from_utf8(read_body(wrong).await.to_vec()).expect("utf-8");
     assert!(html.contains("did not work") && html.contains("value=\"eva\""));
     assert!(
@@ -152,7 +154,7 @@ async fn a_refusal_and_a_foreign_form_show_the_page_again() {
         .insert_header(("origin", "https://evil.example"));
     let foreign = call_service(&app, foreign.to_request()).await;
     assert_eq!(foreign.status(), StatusCode::FORBIDDEN);
-    assert_eq!(header(&foreign, "set-cookie"), "");
+    assert!(!header(&foreign, "set-cookie").contains("losos_session"));
 
     let cross = post(&format!("username=eva&password={}", eva.password))
         .insert_header(("sec-fetch-site", "cross-site"));

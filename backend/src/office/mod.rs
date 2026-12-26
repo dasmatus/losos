@@ -10,6 +10,7 @@ pub mod actix;
 pub mod archive;
 pub mod capabilities;
 pub mod import;
+mod refusal;
 pub mod store;
 
 pub use capabilities::{Capabilities, OfficeMode, OfficeType};

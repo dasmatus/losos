@@ -1,9 +1,10 @@
-//! Signing in and out, and what the sign-in pages ask about the session:
-//! `firstfactor`, `logout` (and the `/auth/logout` page), `state`,
-//! `user/info` and `health`, with Authelia's request and answer shapes.
+//! Signing in, and what the sign-in pages ask about the session:
+//! `firstfactor`, `state`, `user/info` and `health`, with Authelia's
+//! request and answer shapes. [`super::leaving`] has signing out.
 
 use super::super::cookie::Cookie;
 use super::super::lifetime::Lifetime;
+use super::super::password_sign_in::Origin;
 use super::super::redirect::Target;
 use super::super::service::Service;
 use super::{Asked, Envelope};
@@ -21,15 +22,6 @@ pub(super) struct FirstFactor {
     keep_me_logged_in: bool,
     #[serde(default, rename = "targetURL")]
     target_url: Option<String>,
-}
-
-/// `POST logout`'s body, and the `/auth/logout` page's query.
-#[derive(Debug, Default, Deserialize)]
-pub(super) struct Leaving {
-    #[serde(default, rename = "targetURL")]
-    target_url: Option<String>,
-    #[serde(default)]
-    rd: Option<String>,
 }
 
 /// The handlers.
@@ -55,71 +47,35 @@ impl Api {
             target_url,
         } = body.into_inner();
         let old = asked.token.clone();
-        let address = asked.address.clone();
+        let (address, browser) = (asked.address.clone(), asked.browser.clone());
         let outcome = web::block(move || {
             let now = Asked::now();
             if let Some(old) = old {
                 service.sign_out(&old, &address, now);
             }
-            service.sign_in(&username, &password, &address, keep_me_logged_in, now)
+            let origin = Origin {
+                address: &address,
+                browser: browser.as_ref(),
+            };
+            let token = service.sign_in(&username, &password, origin, keep_me_logged_in, now)?;
+            let browser = service.greet_browser(browser, &username, now);
+            Ok::<_, super::super::service::Refusal>((token, browser))
         })
         .await;
-        let Ok(Ok(token)) = outcome else {
+        let Ok(Ok((token, browser))) = outcome else {
             return Envelope::Ko.answer(HttpResponse::Unauthorized(), None);
         };
         let lasting = keep_me_logged_in.then(|| Lifetime::Remember.seconds());
         let mut reply = HttpResponse::Ok();
         reply.insert_header(("Set-Cookie", Cookie::Session.set(&token, lasting)));
+        if let Some(browser) = browser {
+            reply.append_header(("Set-Cookie", Cookie::Browser.keep(&browser)));
+        }
         let target = target_url
             .as_deref()
             .and_then(|t| Target::check(t, &asked.host));
         let data = target.map(|t| json!({ "redirect": t.as_str() }));
         Envelope::Ok.answer(reply, data)
-    }
-
-    /// End the session; say whether the target is safe to follow.
-    pub(super) async fn logout(
-        req: HttpRequest,
-        body: Option<web::Json<Leaving>>,
-        service: web::Data<Service>,
-    ) -> HttpResponse {
-        let asked = Asked::of(&req);
-        let leaving = body.map_or_default(web::Json::into_inner);
-        let safe = leaving
-            .target_url
-            .as_deref()
-            .and_then(|t| Target::check(t, &asked.host))
-            .is_some();
-        Self::end(&asked, service).await;
-        let mut reply = HttpResponse::Ok();
-        reply.insert_header(("Set-Cookie", Cookie::Session.clear()));
-        Envelope::Ok.answer(reply, Some(json!({ "safeTargetURL": safe })))
-    }
-
-    /// The `/auth/logout?rd=` page every app's Sign out button opens.
-    pub(super) async fn logout_page(
-        req: HttpRequest,
-        query: web::Query<Leaving>,
-        service: web::Data<Service>,
-    ) -> HttpResponse {
-        let asked = Asked::of(&req);
-        let target = query
-            .rd
-            .as_deref()
-            .and_then(|t| Target::check(t, &asked.host));
-        Self::end(&asked, service).await;
-        HttpResponse::Found()
-            .insert_header(("Set-Cookie", Cookie::Session.clear()))
-            .insert_header(("Location", target.as_ref().map_or("/", Target::as_str)))
-            .insert_header(("Cache-Control", "no-store"))
-            .finish()
-    }
-
-    async fn end(asked: &Asked, service: web::Data<Service>) {
-        if let Some(token) = asked.token.clone() {
-            let address = asked.address.clone();
-            let _ = web::block(move || service.sign_out(&token, &address, Asked::now())).await;
-        }
     }
 
     /// Who is signed in, and how far: 0 nobody, 1 password, 2 second step.

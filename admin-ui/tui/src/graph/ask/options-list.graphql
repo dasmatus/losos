@@ -1,0 +1,62 @@
+query {
+  optionsList {
+    available
+    version
+    options {
+      name
+      group
+      editor {
+        kind
+        pattern
+        form
+        min
+        max
+        values
+        inner {
+          kind
+          pattern
+          form
+          min
+          max
+          values
+          inner {
+            kind
+            pattern
+            form
+            min
+            max
+            values
+            inner {
+              kind
+              pattern
+              form
+              min
+              max
+              values
+              reason
+            }
+            reason
+          }
+          reason
+        }
+        reason
+      }
+      nixType
+      description
+      default
+      defaultText
+      current
+      danger
+      fixed
+      readOnly
+      hidden
+      set
+      needs
+    }
+    stray {
+      key
+      value
+    }
+    excluded
+  }
+}

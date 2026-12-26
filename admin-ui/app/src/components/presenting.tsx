@@ -38,7 +38,8 @@ export function PresentingMenuItem() {
 export function PresentingMark() {
   const t = useT();
   const sources = usePresenting();
-  if (sources.length === 0) return null;
+  // A page that only asks whether the screen is shared has nothing to say yet.
+  if (sources.every((source) => source === "asking")) return null;
   const manual = sources.includes("manual");
   const why = sources.includes("system")
     ? t("privacy.why.system")

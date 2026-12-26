@@ -1,5 +1,7 @@
 //! The person's background, for the pages without JavaScript.
 
+use alloc::format;
+use alloc::string::{String, ToString};
 use losos_plugin::Request;
 use serde_json::Value;
 

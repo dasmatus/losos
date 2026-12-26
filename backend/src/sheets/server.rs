@@ -34,11 +34,6 @@ struct CellInput {
 }
 
 #[derive(Deserialize)]
-struct QueryInput {
-    sql: String,
-}
-
-#[derive(Deserialize)]
 struct SheetInput {
     name: Option<String>,
     #[serde(rename = "frozenRow")]
@@ -80,12 +75,6 @@ struct UnmergeInput {
 #[derive(Deserialize)]
 struct MdxInput {
     source: String,
-}
-
-#[derive(Deserialize)]
-struct FormulaInput {
-    source: String,
-    sheet: String,
 }
 
 fn bad(message: impl Into<String>) -> HttpResponse {
@@ -450,39 +439,6 @@ async fn set_cell(
     answer(move || {
         let mut store = Store::open(&dir, &id)?;
         store.set_cell(&sheet, row, &field, &value)
-    })
-    .await
-}
-
-async fn formula_sql(
-    data: web::Data<PathBuf>,
-    id: web::Path<String>,
-    body: web::Json<FormulaInput>,
-) -> HttpResponse {
-    let (dir, id) = (data.as_ref().clone(), id.into_inner());
-    let FormulaInput { source, sheet } = body.into_inner();
-    answer(move || {
-        store::id_ok(&sheet)?;
-        let _ = Store::open(&dir, &id)?;
-        let sql = losos_sheets_core::Formula::to_sql(&source, &format!("s_{sheet}"))?;
-        Ok(json!({ "sql": sql }))
-    })
-    .await
-}
-
-async fn query(
-    data: web::Data<PathBuf>,
-    id: web::Path<String>,
-    body: web::Json<QueryInput>,
-) -> HttpResponse {
-    let (dir, id, sql) = (
-        data.as_ref().clone(),
-        id.into_inner(),
-        body.into_inner().sql,
-    );
-    answer(move || {
-        let store = Store::open(&dir, &id)?;
-        store.query(&sql)
     })
     .await
 }

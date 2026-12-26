@@ -3,7 +3,7 @@
 
 use super::{now_secs, CoinKey, CoinPayment, Market, MarketError, OrderStatus};
 use crate::action::Action;
-use crate::coins::{settle, Coin, Quote, Received, Settlement};
+use crate::coins::{Coin, Quote, Received, Settlement};
 
 /// What a pass found for one order.
 pub(super) struct Found {
@@ -74,7 +74,7 @@ impl Market {
             } else {
                 None
             };
-            let settlement = settle(&c.quote, &received, fresh.as_ref());
+            let settlement = Settlement::of(&c.quote, &received, fresh.as_ref());
             let mut first_seen = c.first_seen.clone();
             if c.quote.coin == Coin::Zec {
                 for r in &received {

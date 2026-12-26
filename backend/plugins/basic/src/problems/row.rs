@@ -2,6 +2,7 @@
 
 use super::{sentence, when};
 use crate::view::Ctx;
+use alloc::{format, string::String};
 use losos_page::html::{el, Html};
 use losos_page::i18n::Var;
 use losos_page::ui::{self, Size, Tone, Variant};

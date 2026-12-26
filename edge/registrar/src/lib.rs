@@ -41,6 +41,7 @@
 pub mod action;
 pub mod announce;
 pub mod bitcoin;
+mod bounded;
 pub mod calls_relay;
 pub mod ci;
 pub mod coins;
@@ -63,6 +64,7 @@ pub mod identity;
 pub mod idle;
 pub mod inference;
 pub mod join;
+pub mod machines;
 pub mod market;
 pub mod meter;
 pub mod monero;

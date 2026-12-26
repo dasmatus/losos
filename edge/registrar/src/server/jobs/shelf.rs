@@ -22,7 +22,12 @@ impl Shelf {
         self.folder.join(format!("{id}.log"))
     }
 
+    /// Keep `text`. An empty one is not written: a second try, after the
+    /// service is gone, reads nothing and must not erase the first.
     pub(super) async fn keep(&self, id: &str, text: &str) -> std::io::Result<()> {
+        if text.is_empty() {
+            return Ok(());
+        }
         tokio::fs::create_dir_all(&self.folder).await?;
         atomic_write(&self.file(id), text.as_bytes(), 0o600).await
     }

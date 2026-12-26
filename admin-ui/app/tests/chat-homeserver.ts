@@ -54,7 +54,8 @@ const replies = topics.map((topic, index) =>
 const space = room("Home", [], { type: "m.space" }) as { state: { events: Event[] } };
 space.state.events.push(state("m.space.child", { via: ["mattbox.local"] }, Id.Holiday));
 
-const sync = {
+/** What the first sync answers. */
+export const sync = {
   next_batch: "s1",
   account_data: { events: [{ type: "m.direct", content: { [Id.Eva]: [Id.Direct] } }] },
   rooms: {

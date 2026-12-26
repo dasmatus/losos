@@ -6,6 +6,7 @@
 export enum Verdict {
   Update = "update",
   Draft = "draft",
+  Held = "labelled no-branch-update",
   Fork = "branch on a fork",
   UpToDate = "up to date",
   Conflict = "conflicts with its base",
@@ -19,9 +20,15 @@ export enum CheckAge {
   StaleAfterMinutes = 7 * 60,
 }
 
+/** The label that keeps the bot off a branch, such as a stack kept linear. */
+export enum HoldLabel {
+  Name = "no-branch-update",
+}
+
 export type PullSummary = {
   readonly number: number;
   readonly draft: boolean;
+  readonly held: boolean;
   readonly fork: boolean;
   readonly head: string;
   readonly base: string;
@@ -29,6 +36,7 @@ export type PullSummary = {
 
 export type PullFacts = {
   readonly draft: boolean;
+  readonly held: boolean;
   readonly fork: boolean;
   readonly behindBy: number;
   readonly mergeable: boolean | null;
@@ -70,6 +78,7 @@ export class UpdatePlanner {
   /** First reason that holds wins; only a clean, idle, behind branch updates. */
   verdictFor(facts: PullFacts): Verdict {
     if (facts.draft) return Verdict.Draft;
+    if (facts.held) return Verdict.Held;
     if (facts.fork) return Verdict.Fork;
     if (facts.behindBy === 0) return Verdict.UpToDate;
     if (facts.mergeable === false) return Verdict.Conflict;

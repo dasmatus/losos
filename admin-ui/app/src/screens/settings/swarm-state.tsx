@@ -132,6 +132,14 @@ export function SwarmStates({
       </>
     );
   }
+  if (state === "locked") {
+    return (
+      <Row last data-testid="swarm-status" data-state="locked">
+        <RowText title={t("swarm.state.locked")} hint={t("swarm.locked")} />
+        {admin ? <LeaveButton busy={busy} canAct={canAct} onLeave={onLeave} /> : null}
+      </Row>
+    );
+  }
   return (
     <Row last data-testid="swarm-status" data-state="other">
       <RowText title={t("swarm.state.other", { state })} />

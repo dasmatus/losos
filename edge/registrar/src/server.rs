@@ -67,9 +67,8 @@ use tokio::net::TcpListener;
 use tokio::sync::{Mutex, Notify, Semaphore};
 
 use crate::action::Action;
-use crate::config::{
-    desired_config_with_hosts, uplink_config, vm_routes, TenantView, UplinkTarget,
-};
+use crate::bounded::{AnswerLimit, BoundedBody};
+use crate::config::{desired_config_with_hosts, uplink_config, Routes, TenantView, UplinkTarget};
 use crate::domains::{self, Doh, DomainError, Domains, DomainsView, Vouched};
 use crate::error::ApiError;
 use crate::gateway::Gateway;
@@ -94,9 +93,11 @@ mod ci;
 mod ci_artifacts;
 mod hardware;
 mod heartbeat;
+mod hosts;
 mod jobs;
 use heartbeat::HeartbeatReq;
 mod llm;
+mod machines;
 mod manage;
 mod names;
 mod open;
@@ -185,10 +186,8 @@ const MAX_INFLIGHT: usize = 64;
 /// same compare the known-id branch does. See [`decoy_probe`].
 const DECOY_TOKEN: &str = "\0decoy\0";
 
-/// The compute-window file carries node names and clock times, no secrets, but
-/// it lives inside the registrar's `StateDirectory` (0700 root) and only the
-/// edge's `losos-mesh-taint.service` — also root — reads it. Owner-only costs
-/// nothing here and keeps the narrow default.
+/// The compute-window file holds no secret, but only root reads it, inside the
+/// registrar's own `StateDirectory`: owner-only is the narrow default.
 const COMPUTE_WINDOWS_FILE_MODE: u32 = 0o600;
 
 /// `relay-routes.json` names boxes, their local edges and their domains, the
@@ -235,8 +234,7 @@ struct AppState {
     onramp: Option<Arc<Onramp>>,
     /// AI models across lending boxes; `None` without `--inference-models`.
     inference: Option<Arc<crate::inference::Inference>>,
-    /// Chat requests in flight (`llm::MAX_CHATS`), which run outside
-    /// [`guard`].
+    /// Chat requests in flight (`llm::MAX_CHATS`), outside [`guard`].
     chats: Arc<Semaphore>,
     /// An open gateway's passport and TPM (`crate::gateway`); `None` (no
     /// `--gateway-key-file`) makes every `/passport*` route a 404.
@@ -349,15 +347,16 @@ struct ClusterJoinReq {
     #[serde(default = "default_window_end")]
     window_end: String,
     /// The IANA zone the two bounds are wall-clock times in — the appliance's
-    /// own time.timeZone. Defaulted rather than required so a client that
-    /// predates the field still joins; see window.rs for why UTC is the right
-    /// default rather than the edge's guess at the owner's zone.
+    /// own time.timeZone. Defaulted so an older client still joins; see
+    /// window.rs for why UTC is the right default.
     #[serde(default = "default_window_tz")]
     window_tz: String,
-    /// Whether the box hosts virtual machines (`crate::vms`). Off for a
-    /// client from before machines, which is the safe direction.
+    /// Whether the box hosts virtual machines (`crate::vms`). Off if unsaid.
     #[serde(default)]
     host_vms: bool,
+    /// The box's node id, once it is in the Swarm (`crate::machines::Hosts`).
+    #[serde(default)]
+    node_id: Option<String>,
 }
 
 fn default_window_start() -> String {
@@ -598,11 +597,10 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
     // The machines' routes come from the open ledger, in the first document
     // too, so a restart does not drop them until the market's first pass.
     if let Some(market) = &state.market {
-        market.forget_cluster_machines().await.into_diagnostic()?;
         if market.vm_opts().is_some_and(|o| o.domain.is_some()) {
             state
                 .discovery
-                .set_vms(vm_routes(&market.vm_routes().await));
+                .set_vms(Routes::to_machines(&market.vm_routes().await));
         }
     }
 
@@ -1264,6 +1262,7 @@ async fn cluster_join(
         window_end: req.window_end,
         tz: req.window_tz,
         host_vms: req.host_vms,
+        node_id: crate::machines::Hosts::node_id(req.node_id),
     };
     if st.reg.set_compute_window(&req.node_name, window).await? {
         // Kick the reconciler so the taint timer sees the new window on its
@@ -2347,10 +2346,7 @@ async fn check_published(
 /// control API means a previous attempt created the object and died before the
 /// order was marked, and counts as success. Nothing is ever deleted — a lapsed
 /// order stops being reported as an entitlement but its volume is the buyer's
-/// data, and removing it is an operator decision.
-///
-/// Compute orders have nothing to provision: they are a ledger credit.
-/// Machine orders are fulfilled by `vm::fulfil` first, on the same pass.
+/// data. `machines::Keeper` fulfils machine orders first, on the same pass.
 /// Which of `watched` (sellers with a running, held slot) are online, and
 /// whether this pass could tell at all. Online is the seller's node `Ready`
 /// in the mesh, which is what serves what they sold; when the control API
@@ -2487,7 +2483,7 @@ async fn fulfil_market(st: &AppState) {
     market.settle_escrow().await;
     st.models_pass(market).await;
     market.taps_pass().await;
-    vm::fulfil(st, market).await;
+    machines::Keeper::pass(st, market).await;
     let pending = market.pending_provisions().await;
     let lapsed = market.lapsed_volumes().await;
     if pending.is_empty() && lapsed.is_empty() {
@@ -3177,6 +3173,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
     let hub_hosts = st.hub_hosts().await;
     st.publish_box_names(&enriched, &extra_hosts, &hub_hosts, &mut zone_names);
     st.assign_llm_ports(&mut enriched).await;
+    st.assign_machines(&mut enriched).await;
     st.failover
         .apply(&mut enriched, std::time::Instant::now())
         .await;
@@ -3698,7 +3695,7 @@ async fn secondary_once(st: &AppState, sec: &Secondary, client: &reqwest::Client
             .and_then(|v| v.to_str().ok())
             .unwrap_or_default()
             .to_string();
-        let Ok(bytes) = reply.bytes().await else {
+        let Ok(bytes) = reply.bytes_within(AnswerLimit::Cluster).await else {
             continue;
         };
         if !secondary::verify_mac(&file.secret, &bytes, &their_mac) {
@@ -3775,9 +3772,8 @@ async fn learn_hub(st: &AppState, client: &reqwest::Client, url: &str) {
         .send()
         .await;
     let Ok(resp) = answer else { return };
-    let Ok(info) = resp.json::<secondary::Info>().await else {
-        return;
-    };
+    let info = resp.json_within::<secondary::Info>(AnswerLimit::Cluster);
+    let Ok(info) = info.await else { return };
     let view = HubView {
         url: url.to_string(),
         cluster: info.official_cluster.filter(|c| crate::relay::dns_label(c)),
@@ -4019,7 +4015,7 @@ async fn pin_hub_tunnel(
     }
     let url = format!("{}/tunnel-pin", registrar_url.trim_end_matches('/'));
     let pin = match client.get(&url).send().await {
-        Ok(r) if r.status().is_success() => match r.text().await {
+        Ok(r) if r.status().is_success() => match r.text_within(AnswerLimit::Pin).await {
             Ok(t) => t.trim().to_string(),
             Err(e) => {
                 tracing::warn!(target: Action::Uplink.target(), "{url}: {e}");

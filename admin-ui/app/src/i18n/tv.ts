@@ -151,7 +151,6 @@ export default defineMessages({
     sk: "Okno výpočtového výkonu",
     de: "Zeitfenster für Rechenleistung",
   },
-  "tv.settings.apparmor": { en: "AppArmor", sk: "AppArmor", de: "AppArmor" },
   "tv.settings.malloc": { en: "Hardened malloc", sk: "Spevnený malloc", de: "Gehärtetes malloc" },
   "tv.settings.nosmt": { en: "No SMT", sk: "Bez SMT", de: "Kein SMT" },
   "tv.settings.usbguard": { en: "USBGuard", sk: "USBGuard", de: "USBGuard" },

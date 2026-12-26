@@ -23,7 +23,7 @@
 # install itself is demonstrated by the installer recordings. What this
 # cannot show is the mesh pooling storage (B3/B4 of the checklist): the join a
 # box accepts here queues a rebuild into mesh mode, and that rebuild needs the
-# real system — see nix/demo/edge-lan/CHECKLIST.md for what covers those steps.
+# real system. nix/demo/shared-storage/ shows those steps.
 #
 # The configured edge URL on both boxes is the plain second edge on the
 # edge VM, as in nix/tests/edge-lan.nix, so the "no edge anywhere" steps are
@@ -250,7 +250,7 @@ pkgs.testers.nixosTest {
     # up with no edge (loopback is 403 by design, so ask from the neighbour).
     box2.succeed("curl -fsS http://box1/ | grep -q '<div id=\"root\">'")
     box1.succeed("curl -fsS http://box2/ | grep -q '<div id=\"root\">'")
-        event("A1", "Both boxes up with no edge gateway anywhere: each searched its network and nothing answered; both admin UIs are served.")
+    event("A1", "Both boxes up with no edge gateway anywhere: each searched its network and nothing answered; both admin UIs are served.")
 
     # A2. Sharing is refused, in the daemon's words, and nothing is written.
     before = {n: m.succeed("cat /var/lib/losos/state.json") for n, m in boxes.items()}

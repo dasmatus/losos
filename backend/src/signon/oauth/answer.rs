@@ -6,13 +6,8 @@ use super::device_rows::Answer;
 use super::Oauth;
 use crate::signon::rules::Level;
 
-/// A code waiting for a person, as the approval page shows it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Waiting {
-    pub client_name: String,
-    pub user_code: String,
-    pub scope: String,
-}
+pub use losos_sign_in_core::oauth::waiting::Waiting;
+
 impl Oauth {
     /// The code a person typed, if it still waits for an answer.
     #[must_use]

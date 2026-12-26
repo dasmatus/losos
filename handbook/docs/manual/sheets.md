@@ -9,10 +9,8 @@ slug: /manual/sheets
 LosOS Sheets is a spreadsheet that is also a database. In LosOS Cloud
 at `https://<address>/cloud/files`, choose **New workbook** in the **New** menu; it
 opens at `/sheets` with the new workbook selected. The box's search finds
-LosOS Sheets and your workbooks by name. The grid you edit and the SQL you
-query are two views of the same file: a grid edit is a database write, and a
-change made through the query view or the file shows up in the grid on the
-next load.
+LosOS Sheets and your workbooks by name. An edit in the grid is a database write,
+and a change made to the file shows up in the grid on the next load.
 
 ![LosOS Sheets with the workbook "Household budget" open on its sheet "Costs"; ribbon tabs File, Home, Edit, Insert, Format, Data, View and Help sit above a grid of columns Item (text), Qty (number), Price (number) and Subtotal (formula) with six cost rows and a Total row. The Subtotal cell of the first row is selected and the Formula bar shows =Qty*Price.](../img/sheets-grid.png)
 
@@ -48,13 +46,6 @@ attributes and URL schemes. A `<script>`, an event handler or a
 `javascript:` link cannot reach the page. Choose **Edit MDX** on a cell to
 change its source.
 
-## The SQL view
-
-**SQL** at the top of the sheet opens a read-only query box. It accepts one
-`SELECT` or `WITH` statement without a semicolon, on a connection with
-`query_only` set. The result is a table of the same database the grid draws.
-Writes, `PRAGMA`, `ATTACH` and multiple statements are refused.
-
 ## Bringing spreadsheets in
 
 In the page, **Import Excel** takes an `.xlsx`, `.xlsm` or `.xls` file.
@@ -62,7 +53,8 @@ Sheet names, headers, typed columns, values and formulas are converted; a
 formula the grammar cannot express is kept as its text and listed under
 **Import notes**. An `.xls` formula is imported as its cached value because
 that format stores formula tokens rather than source text; save as `.xlsx`
-to translate them.
+to translate them. A file with more than 2,000,000 cells, or that unpacks
+to more than 256 MB, is refused.
 
 The same path is a command on the box:
 
@@ -79,6 +71,9 @@ The ribbon's **Export Excel (.xlsx)** and **Export OpenDocument (.ods)**
 download the whole workbook, one sheet per tab, with field names as the
 first row. Formulas are exported as their computed values; MDX cells are
 exported as their source text. Charts, merges and styles are not exported.
+
+In a CSV export, text that another program could run as a formula, such as
+`=1+1`, starts with an apostrophe. Numbers stay as they are.
 
 On the box:
 

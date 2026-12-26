@@ -1,0 +1,107 @@
+extend type Query {
+  "The person's own apps (Your apps), without their code."
+  userApps: UserApps! @route(is: "GET /api/user-apps")
+  "One of Your apps with its source."
+  userAppRead(id: String!): UserAppRead! @route(is: "GET /api/user-apps/{id}")
+  "Everything one of Your apps keeps."
+  userAppData(id: String!): AppData! @route(is: "GET /api/user-apps/{id}/data")
+}
+
+extend type Mutation {
+  "One write to an app's data. Answers one key: item, removed, items or value."
+  userAppDataWrite(id: String!, input: AppDataOpInput!): JSON! @route(is: "POST /api/user-apps/{id}/data")
+  "Save one of Your apps: a React component in JSX, checked and compiled on the box."
+  userAppSave(input: UserAppSaveInput!): UserAppSave! @route(is: "POST /api/user-apps")
+  "Check a JSX source the way user_app_save would, and save nothing."
+  userAppCheck(input: UserAppCheckInput!): UserAppCheck! @route(is: "POST /api/user-apps/check")
+  "Delete one of Your apps and its data."
+  userAppRemove(id: String!): UserAppRemove! @route(is: "DELETE /api/user-apps/{id}")
+}
+
+type UserApps {
+  apps: [UserAppSummary!]!
+  limits: UserAppsLimits!
+}
+
+type UserAppSummary {
+  id: String!
+  name: String!
+  summary: String
+  createdAt: Float!
+  updatedAt: Float!
+}
+
+type UserAppsLimits {
+  apps: Int!
+  nameChars: Int!
+  sourceBytes: Int!
+  dataBytes: Int!
+}
+
+type UserAppRead {
+  app: UserApp!
+}
+
+type UserApp {
+  prompt: String
+  "The JSX the owner keeps."
+  source: String!
+  "The script the app frame runs."
+  code: String!
+  "Absent until the box's first sync after the app was saved."
+  repo: UserAppRepo
+  id: String!
+  name: String!
+  summary: String
+  createdAt: Float!
+  updatedAt: Float!
+}
+
+type UserAppRepo {
+  "`owner/name`, once the box has made it."
+  name: String
+  "`synced`, `local`, `diverged` or `refused`."
+  state: String!
+  detail: String
+}
+
+type AppData {
+  collections: JSON!
+  stored: JSON!
+}
+
+input AppDataOpInput {
+  "add, update, remove, replace or set."
+  op: String!
+  collection: String
+  value: JSON
+  id: String
+  items: [JSON!]
+  key: String
+}
+
+type UserAppSave {
+  app: UserApp!
+  problems: [String!]!
+}
+
+input UserAppSaveInput {
+  id: String
+  name: String!
+  summary: String
+  prompt: String
+  source: String!
+}
+
+type UserAppCheck {
+  code: String
+  problems: [String!]!
+}
+
+input UserAppCheckInput {
+  source: String!
+}
+
+type UserAppRemove {
+  deleted: Boolean!
+}

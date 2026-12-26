@@ -42,6 +42,7 @@ fn main() {
 
     stamp_version(&manifest_dir, &out_dir);
     check_data(&manifest_dir);
+    GraphFiles::join(&manifest_dir, &out_dir);
 }
 
 /// Generate `OUT_DIR/version.rs`: `pub const VERSION` is the tag the tree is.
@@ -142,4 +143,34 @@ fn parse(path: &PathBuf) -> Value {
         .unwrap_or_else(|e| panic!("build.rs: reading {}: {e}", path.display()));
     serde_json::from_str::<Value>(&text)
         .unwrap_or_else(|e| panic!("build.rs: {} is not valid JSON: {e}", path.display()))
+}
+
+/// The GraphQL API's schema: every `.graphql` file under `graphql/`.
+struct GraphFiles;
+
+impl GraphFiles {
+    /// Join them, in name order, into `OUT_DIR/schema.graphql`, which
+    /// `src/graph_text.rs` reads.
+    fn join(manifest_dir: &Path, out_dir: &Path) {
+        let folder = manifest_dir.join("graphql");
+        println!("cargo:rerun-if-changed={}", folder.display());
+        let listed = fs::read_dir(&folder)
+            .unwrap_or_else(|e| panic!("build.rs: listing {}: {e}", folder.display()));
+        let mut files: Vec<PathBuf> = listed
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "graphql"))
+            .collect();
+        files.sort();
+        let text: Vec<String> = files
+            .iter()
+            .map(|path| {
+                fs::read_to_string(path)
+                    .unwrap_or_else(|e| panic!("build.rs: reading {}: {e}", path.display()))
+            })
+            .collect();
+        let target = out_dir.join("schema.graphql");
+        fs::write(&target, text.join("\n"))
+            .unwrap_or_else(|e| panic!("build.rs: writing {}: {e}", target.display()));
+    }
 }

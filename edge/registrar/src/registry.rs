@@ -648,10 +648,8 @@ impl Registry {
 
     pub async fn views(&self) -> Vec<TenantView> {
         let st = self.inner.lock().await;
-        let mut v: Vec<TenantView> = st
-            .tenants
-            .iter()
-            .filter(|(_, t)| t.via.is_none())
+        let direct = st.tenants.iter().filter(|(_, t)| t.via.is_none());
+        let mut v: Vec<TenantView> = direct
             .map(|(id, t)| TenantView {
                 id: id.clone(),
                 hostname: t.hostname.clone(),
@@ -660,6 +658,7 @@ impl Registry {
                 llm_port: None,
                 tls: t.tls.clone(),
                 serve_port: None,
+                machines: Vec::new(),
             })
             .collect();
         v.sort_by(|a, b| a.id.cmp(&b.id));

@@ -7,6 +7,12 @@
 //! ([`model::Ring`]); a request reads them once more for the counts as they
 //! are now. The cache is lososd's memory, so a lososd restart starts the
 //! hour again; Traefik's own counters, and so the totals, carry on.
+#![no_std]
+
+extern crate alloc;
+
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 
 pub mod model;
 pub mod prom;

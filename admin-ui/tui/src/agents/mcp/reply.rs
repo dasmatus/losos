@@ -72,7 +72,7 @@ impl Reply {
     /// What `initialize` tells the agent about the server as a whole.
     pub(super) fn instructions() -> &'static str {
         "The owner's LosOS box: LosOS Cloud, LosOS Repos, LosOS Mail, LosOS Chat, \
-         LosOS Tag, the apps, the box's settings and the rest, one tool per route of its \
+         LosOS Tag, the apps, the box's settings and the rest, one tool per field of its \
          API, acting as the person who signed these tools in. Reads always work; a tool \
          that changes something answers only when the person let their AI tools change \
          things. A destructive tool cannot be undone: ask the person first, then pass \

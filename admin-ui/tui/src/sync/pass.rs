@@ -186,7 +186,11 @@ impl Pass<'_> {
         }
         fs::create_dir_all(at).map_err(|error| Pass::disk(&error))?;
         Local::mark(&mark).map_err(|error| Pass::disk(&error))?;
-        Ok(base.turned(&credential.url, &credential.user, at))
+        // Whose files these are is known before the first of them comes.
+        let base = base.turned(&credential.url, &credential.user, at);
+        base.save(&self.folder.state)
+            .map_err(|error| Pass::disk(&error))?;
+        Ok(base)
     }
 
     fn disk(error: &std::io::Error) -> Problem {

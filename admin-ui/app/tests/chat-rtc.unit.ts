@@ -11,7 +11,7 @@ import type { MatrixEvent, Room } from 'matrix-js-sdk';
 globalThis.location = new URL('https://mattbox.local/chat/') as unknown as Location;
 const rtc = await import('../src/chat/rtc.ts');
 
-const MEMBER = 'org.matrix.msc4143.rtc.member';
+const MEMBER = 'm.rtc.member';
 const SLOT = 'org.matrix.msc4143.rtc.slot';
 const CALL = 'a'.repeat(32);
 const OTHER = 'b'.repeat(32);
@@ -31,7 +31,7 @@ const membership = (
   { ts = now, application = 'org.losos.call', slot = 'org.losos.call#room', user = sender, intent = 'video' }: { ts?: number; application?: string; slot?: string; user?: string; intent?: string } = {},
 ): MatrixEvent =>
   event(MEMBER, sender, {
-    application: { type: application, intent: `m.${intent}`, 'm.call.intent': intent },
+    application: { type: application, intent: `m.${intent}` },
     slot_id: slot,
     transports: { published: [transport(call)], can_subscribe: ['livekit'] },
     member: { user_id: user, device_id: device, id: `${user}:${device}` },
@@ -109,6 +109,10 @@ const voice = membership('@eva:b', 'V', OTHER, { intent: 'audio' });
 assert.deepEqual(rtc.callOfNotification(room([slot()], { sticky: [voice] }), ring(voice.getId()!, { 'm.call.intent': 'video' })), { call: OTHER, video: false });
 assert.deepEqual(rtc.callOfNotification(open, ring('$missing', { 'm.call.intent': 'video' })), { call: '', video: true });
 assert.deepEqual(rtc.callOfNotification(open, ring('$missing')), { call: '', video: false });
+
+// A page older than the stable names still counts.
+const draft = event('org.matrix.msc4143.rtc.member', '@eva:b', { ...first.getContent(), application: { type: 'org.losos.call', 'm.call.intent': 'video' } });
+assert.deepEqual(rtc.liveCall(room([slot()], { sticky: [draft] })), { call: CALL, video: true });
 
 // New private rooms open the slot; any member may then send a membership.
 assert.deepEqual(rtc.slotState, { type: SLOT, state_key: 'org.losos.call#room', content: rtc.SLOT_CONTENT });

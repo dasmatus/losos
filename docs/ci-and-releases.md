@@ -195,7 +195,9 @@ repositories an organisation owns, so on a personal repository
 fallen behind, after each history-scrub run (so after every push to
 `main`), after each `ci` run and hourly. It leaves a branch alone while
 any check on its head commit is still running, because the update would
-cancel that run, and it skips drafts and forks. A branch that conflicts
+cancel that run, and it skips drafts, forks and pull requests labelled
+`no-branch-update`, such as a stack that must keep a linear history. A
+branch that conflicts
 gets one comment per head commit. Stacked pull requests are visited
 bottom up and get the branch below merged in, not `main`. The merge is
 made on GitHub's side with the subject `Merge branch '<base>'`, which the
@@ -437,16 +439,16 @@ channel is `main` for a push to main, the tag for a release (which also moves
 requests never publish.
 
 ```sh
-curl -fsSLO https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip && unzip -o losos-pages-updates.zip losos-registrar SHA256SUMS && sha256sum -c --ignore-missing SHA256SUMS && chmod +x losos-registrar
+oras pull ghcr.io/dasmatus/losos/images:main-x86_64 && sha256sum -c --ignore-missing SHA256SUMS && chmod +x losos-registrar
 ```
 
-That is the newest successful run's `losos-pages-updates` artifact, kept
-90 days, through nightly.link. The update artifacts can also be pulled directly from GHCR, without a hosted
-proxy, with `oras pull ghcr.io/dasmatus/losos/images:main-x86_64`.
+That needs no sign-in and no proxy. The job's step summary carries the
+artifact reference, the URL and the sum.
 
-The job's step summary carries the artifact reference, the URL and the sum.
-`oras pull ghcr.io/dasmatus/losos/images:main-x86_64` fetches the same files
-without the proxy.
+`cli-release.yml` puts the terminal client on each tag's GitHub release:
+`losos-linux-x86_64-<tag>` and its `.sha256`, and a `.sha256.sig` once there
+is a release key. [The release key's page](./provisioning/release-key/README.md)
+says how the key is made and what checks it.
 
 ## Edge market
 

@@ -26,7 +26,7 @@ come with the box; listing and installing them reaches nothing outside it.
 | Letter, ÖNORM A 1080 | Austria | Letterhead 25 mm; left margin 24 mm; place and date right-aligned with the month written out; subject without a label two lines below; paragraph spacing about half the font size; page numbers as "- 2 -". |
 | Úradný list, STN 01 6910 | Slovakia | Margins 25 mm left, at least 15 mm right, at least 25 mm top; 12 pt upright type, single spacing, justified; reference line with tab stops at 5, 9 and 13.5 cm; date as 14. 12. 2026; subject in bold; signature in the right half; attachments and copies below. |
 | Žiadosť občana, STN 01 6910 | Slovakia | A letter from a person to an office: the sender at the top, the office's address, place and date, subject, signature. |
-| Obchodní dopis, ČSN 01 6910 | Czechia | Left and right margins 25 mm; single spacing, justified; reference line; subject in bold with no full stop; salutation ending in a comma. |
+| Obchodní dopis, ČSN 01 6910 | Czechia | Left and right margins 25 mm; single spacing, justified; reference line; subject in bold without a period; salutation ending in a comma. |
 | Business letter, block format | United States | US Letter; one-inch margins; every line flush left; single spaced with a blank line between paragraphs; room to sign. |
 | Memo | United States | US Letter; To, From, Date and Subject lines; no salutation or close. |
 | Business letter, UK | United Kingdom | A4; fully blocked; open punctuation; the long date (14 December 2026); "Yours sincerely" or "Yours faithfully". |

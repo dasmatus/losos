@@ -16,9 +16,12 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
-serde.workspace = true
+serde = { workspace = true, features = ["std"] }
 serde_json.workspace = true
 syn = { version = "3", features = ["full", "visit"] }
+
+[package.metadata.losos]
+std = "a cargo subcommand: reads the tree and runs cargo"
 
 [lints]
 workspace = true

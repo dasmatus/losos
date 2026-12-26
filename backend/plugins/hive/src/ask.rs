@@ -1,5 +1,6 @@
 //! `losos-hivemind ask`: one line to the service, its words back.
 
+use alloc::{format, string::String, vec::Vec};
 use losos_plugin::exec;
 
 /// The service, reached through its own program.
@@ -33,17 +34,23 @@ impl Refused {
 }
 
 impl Service {
+    /// The program that asks `words`. They go to it on stdin and never as
+    /// arguments, which any process on the box can read: one may be a
+    /// pairing code.
+    #[must_use]
+    pub fn command(words: &[&str]) -> exec::Command {
+        exec::Command::new("losos-hivemind")
+            .args(["ask", "-"])
+            .stdin(format!("{}\n", words.join("\t")).into_bytes())
+            .timeout_ms(40_000)
+    }
+
     /// The answer's words after `ok`.
     ///
     /// # Errors
     /// [`Refused`] when the program fails or the service says `error`.
     pub fn ask(words: &[&str]) -> Result<Vec<String>, Refused> {
-        let out = exec::Command::new("losos-hivemind")
-            .arg("ask")
-            .args(words.iter().copied())
-            .timeout_ms(40_000)
-            .output()
-            .map_err(|_| Refused::Down)?;
+        let out = Self::command(words).output().map_err(|_| Refused::Down)?;
         Self::words(out.status, &out.stdout_string())
     }
 

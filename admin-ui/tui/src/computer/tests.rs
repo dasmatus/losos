@@ -1,4 +1,5 @@
 use super::*;
+use crate::envelope::Answer;
 
 #[test]
 fn hostnames_become_device_names() {
@@ -60,4 +61,28 @@ fn bookmarks_are_added_once() {
         std::fs::read_to_string(&file).unwrap(),
         "file:///home/me/Music\ndavs://u@box.local/p/ LosOS Cloud\n"
     );
+}
+
+/// A box from before the GraphQL API.
+struct OldBox;
+
+impl Transport for OldBox {
+    fn request(&self, _method: &str, _path: &str, _body: serde_json::Value) -> Result<Answer> {
+        Ok(Answer {
+            status: 404,
+            body: serde_json::json!({ "error": "no such route" }),
+            sealed: false,
+        })
+    }
+}
+
+#[test]
+fn an_older_box_is_named_as_the_reason() {
+    crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        for service in [Service::Cloud, Service::Repos] {
+            let refused = service.mint(&OldBox, "laptop").unwrap_err();
+            assert_eq!(refused.code, "losos::box");
+            assert!(refused.message.contains("older"), "{}", refused.message);
+        }
+    });
 }

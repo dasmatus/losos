@@ -1,5 +1,6 @@
 //! One line of Ollama's streamed `/api/chat`.
 
+use alloc::string::{String, ToString};
 use serde_json::Value;
 
 /// What one line carried.

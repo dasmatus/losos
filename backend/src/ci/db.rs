@@ -5,6 +5,7 @@
 //! One connection behind a mutex, as LosOS Repos keeps its records
 //! (`crate::forge::db`). The schema grows by appending to [`MIGRATIONS`].
 
+use losos_states::State;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -69,14 +70,6 @@ pub(crate) fn now() -> i64 {
         .map_or(0, |d| d.as_secs().cast_signed())
 }
 
-/// A state is over: nothing more will happen to the run or job.
-pub(crate) fn finished(state: &str) -> bool {
-    matches!(
-        state,
-        "success" | "failure" | "cancelled" | "skipped" | "error"
-    )
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Run {
@@ -96,7 +89,7 @@ pub struct Run {
     pub git_ref: String,
     pub title: String,
     pub actor: String,
-    pub state: String,
+    pub state: State,
     pub message: String,
     pub created: i64,
     pub started: Option<i64>,
@@ -111,7 +104,7 @@ pub struct Job {
     pub job_key: String,
     pub name: String,
     pub matrix: Map<String, Value>,
-    pub state: String,
+    pub state: State,
     /// `box`: this box's own runner. `mesh`: the edge's queue, any box.
     /// `desktop:<computer>`: a LosOS Desktop computer joined to this box.
     pub placement: String,
@@ -172,7 +165,7 @@ fn run_row(r: &Row<'_>) -> rusqlite::Result<Run> {
         git_ref: r.get(11)?,
         title: r.get(12)?,
         actor: r.get(13)?,
-        state: r.get(14)?,
+        state: State::read(&r.get::<_, String>(14)?),
         message: r.get(15)?,
         created: r.get(16)?,
         started: r.get(17)?,
@@ -194,7 +187,7 @@ fn job_row(r: &Row<'_>) -> rusqlite::Result<Job> {
         job_key: r.get(2)?,
         name: r.get(3)?,
         matrix: object(&r.get::<_, String>(4)?),
-        state: r.get(5)?,
+        state: State::read(&r.get::<_, String>(5)?),
         placement: r.get(6)?,
         edge_id: r.get(7)?,
         runner: r.get(8)?,
@@ -215,7 +208,7 @@ pub(crate) struct NewJob<'a> {
     pub(crate) key: &'a str,
     pub(crate) name: &'a str,
     pub(crate) matrix: &'a Map<String, Value>,
-    pub(crate) state: &'a str,
+    pub(crate) state: State,
     pub(crate) placement: &'a str,
     pub(crate) payload: &'a Value,
     pub(crate) continue_on_error: bool,
@@ -223,7 +216,7 @@ pub(crate) struct NewJob<'a> {
 
 impl<'a> NewJob<'a> {
     /// A job that never runs: `skipped` or `error`, named by its key.
-    pub(crate) fn bare(key: &'a str, state: &'a str, matrix: &'a Map<String, Value>) -> Self {
+    pub(crate) fn bare(key: &'a str, state: State, matrix: &'a Map<String, Value>) -> Self {
         NewJob {
             key,
             name: key,
@@ -278,7 +271,7 @@ impl Store {
     pub(crate) fn create_run(
         &self,
         n: &NewRun<'_>,
-        state: &str,
+        state: State,
         message: &str,
     ) -> anyhow::Result<i64> {
         let conn = self.conn();
@@ -289,7 +282,7 @@ impl Store {
             |r| r.get(0),
         )?;
         let now = now();
-        let done = finished(state).then_some(now);
+        let done = state.is_over().then_some(now);
         conn.execute(
             "INSERT INTO runs (owner, repo, private, workflow_file, workflow_name, workflow_text,
                number, event, event_json, sha, git_ref, title, actor, state, message, created, finished)
@@ -308,7 +301,7 @@ impl Store {
                 n.git_ref,
                 n.title,
                 n.actor,
-                state,
+                state.as_str(),
                 message,
                 now,
                 done
@@ -367,7 +360,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub(crate) fn set_run_state(&self, id: i64, state: &str, message: &str) -> anyhow::Result<()> {
+    pub(crate) fn set_run_state(&self, id: i64, state: State, message: &str) -> anyhow::Result<()> {
         let now = now();
         self.conn().execute(
             "UPDATE runs SET state = ?2, message = ?3,
@@ -375,7 +368,7 @@ impl Store {
                finished = CASE WHEN ?2 IN ('success','failure','cancelled','skipped','error')
                           THEN COALESCE(finished, ?4) ELSE NULL END
              WHERE id = ?1",
-            params![id, state, message, now],
+            params![id, state.as_str(), message, now],
         )?;
         Ok(())
     }
@@ -402,12 +395,12 @@ impl Store {
                 key,
                 name,
                 serde_json::to_string(matrix)?,
-                state,
+                state.as_str(),
                 placement,
                 serde_json::to_string(payload)?,
                 continue_on_error,
                 now,
-                finished(state).then_some(now)
+                state.is_over().then_some(now)
             ],
         )?;
         Ok(conn.last_insert_rowid())
@@ -482,7 +475,7 @@ impl Store {
     pub(crate) fn set_job_state(
         &self,
         id: i64,
-        state: &str,
+        state: State,
         runner: Option<&str>,
         exit_code: Option<i64>,
         outputs: Option<&Map<String, Value>>,
@@ -498,7 +491,7 @@ impl Store {
                finished = CASE WHEN ?2 IN ('success','failure','cancelled','skipped','error')
                           THEN COALESCE(finished, ?6) ELSE NULL END
              WHERE id = ?1",
-            params![id, state, runner, exit_code, outputs, now],
+            params![id, state.as_str(), runner, exit_code, outputs, now],
         )?;
         Ok(())
     }

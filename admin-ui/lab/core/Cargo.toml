@@ -19,5 +19,8 @@ crate-type = ["cdylib", "rlib"]
 serde_json = { version = "1", features = ["preserve_order"] }
 wasm-bindgen = "=0.2.127"
 
+[package.metadata.losos]
+std-dependency = "wasm-bindgen, whose glue links std"
+
 [lints]
 workspace = true

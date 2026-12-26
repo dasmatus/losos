@@ -45,27 +45,25 @@
     <meta name="referrer" content="no-referrer" />
     <title>Widget</title>
     <style>
+      @font-face { font-family: "Slop Sans"; font-weight: 100 400; src: url("/assets/slop-sans-3.1-400.woff2") format("woff2"); }
+      @font-face { font-family: "Slop Sans"; font-weight: 500; src: url("/assets/slop-sans-3.1-500.woff2") format("woff2"); }
+      @font-face { font-family: "Slop Sans"; font-weight: 600 900; src: url("/assets/slop-sans-3.1-600.woff2") format("woff2"); }
       html,
       body {
         margin: 0;
         padding: 0;
         background: transparent;
         color: var(--ink, #18212a);
-        font-family:
-          system-ui,
-          -apple-system,
-          "Segoe UI",
-          Roboto,
-          sans-serif;
+        font-family: var(--font-ui, "Slop Sans", system-ui, sans-serif);
         font-size: 13.5px;
         line-height: 1.45;
       }
       body {
         overflow: hidden;
       }
-      a {
-        color: var(--accent, #0e6e7d);
-      }
+      a { color: var(--accent, #0e6e7d); }
+      /* No red line in print, as src/styles/type.css has it. */
+      @media print { *, ::before, ::after { font-variant-ligatures: no-contextual !important; } }
     </style>
   </head>
   <body>

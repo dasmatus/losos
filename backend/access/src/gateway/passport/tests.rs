@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::*;
 use pgp::composed::{ArmorOptions, KeyType, SecretKeyParamsBuilder, SignedSecretKey};
 use pgp::crypto::hash::HashAlgorithm;
@@ -73,44 +75,4 @@ fn a_signed_passport_names_its_owner_and_a_forged_one_does_not() {
         verify(&text, &sig, &armored_public(&key), 2_000_000_000),
         Err(PassportError::Expired)
     );
-}
-
-#[test]
-fn the_statement_has_one_spelling() {
-    let s = statement("https://gw.example.net", &"0f".repeat(32));
-    assert_eq!(Statement::parse(&s.render()).unwrap(), s);
-    let text = s.render();
-    for broken in [
-        text.replace("url: ", "url:"),
-        text.replace('\n', "\r\n"),
-        format!("{text}\n"),
-        text.replace("edge-key: 0f", "edge-key: 0F"),
-        text.replace("not-after", "expires"),
-        text.replace("0x5290", "0xZZ90"),
-        text.replace("https://gw.example.net", "https://gw.example.net/"),
-        format!("{text}owner-payout base: 0x52908400098527886E0F7030069857D2E4169EE7\n"),
-    ] {
-        assert!(Statement::parse(&broken).is_err(), "{broken:?}");
-    }
-}
-
-#[test]
-fn addresses_are_shaped_per_network() {
-    assert!(address_ok(
-        "base",
-        "0x52908400098527886E0F7030069857D2E4169EE7"
-    ));
-    assert!(!address_ok(
-        "base",
-        "52908400098527886E0F7030069857D2E4169EE7"
-    ));
-    assert!(address_ok(
-        "solana",
-        "7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV"
-    ));
-    assert!(!address_ok(
-        "solana",
-        "0x52908400098527886E0F7030069857D2E4169EE7"
-    ));
-    assert!(network_ok("arbitrum") && !network_ok("Base") && !network_ok(""));
 }

@@ -131,7 +131,7 @@ await check('Machines: an ordered machine is a card that shows its replicas', as
     catalogue: { images: [{ id: 'debian-13', name: 'Debian 13' }] },
     listings: [],
     account: { purchases: [{ id: 'ord_1', kind: 'vm', status: 'paid', vm: { image: 'debian-13', name: 'web', address: '10.42.0.7', created: 0, halted: false } }], uploads: [] },
-    machines: [{ order_id: 'ord_1', replicas: [{ name: 'web-0', status: 'Running' }, { name: 'web-1', status: 'Starting' }] }],
+    machines: [{ order_id: 'ord_1', replicas: [{ name: 'web-0', status: 'Running' }, { name: 'web-1', status: 'Preparing' }] }],
   };
   const { page, clean } = await open({ routes: (p) => p.route('**/api/vms', (route) => json(route, 200, vms)) });
   await fresh(page);
@@ -142,7 +142,7 @@ await check('Machines: an ordered machine is a card that shows its replicas', as
   const replicas = page.getByTestId('machine-replicas');
   await replicas.waitFor();
   assert.match(await replicas.innerText(), /web-0[\s\S]*Running/);
-  assert.match(await replicas.innerText(), /web-1[\s\S]*Starting/);
+  assert.match(await replicas.innerText(), /web-1[\s\S]*Preparing/);
   await clean();
 });
 

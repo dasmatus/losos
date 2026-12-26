@@ -1,22 +1,18 @@
 # Swarm networking for the rootless daemons (modules/docker.nix): overlay
 # networks, the routing mesh and service addresses.
 #
-# Docker does the bookkeeping itself: the VXLAN devices, the DNS names, the
-# marks on published ports. Two parts it cannot do without root, and lososd's
-# swarmnet plugin (backend/plugins/swarmnet) with the units here does them:
+# Docker does nearly all of it itself: the VXLAN devices, the DNS names, and
+# with its nftables backend the load balancing. (Its default, IPVS, wants the
+# box's own CAP_NET_ADMIN, which no rootless daemon has.) Left is the data
+# path: VXLAN between boxes goes through a WireGuard device made on the host
+# and moved into the daemon's namespace (swarm-link.nix), so it is encrypted
+# without ESP, which pasta does not carry. lososd's swarmnet plugin
+# (backend/plugins/swarmnet) finds the peers.
 #
-#   load balancing   Docker programs IPVS, whose netlink wants the box's own
-#                    CAP_NET_ADMIN, not a user namespace's. The plugin asks
-#                    Docker which tasks stand behind each service and writes
-#                    the same balancing as an nftables table per sandbox.
-#   the data path    VXLAN between boxes goes through a WireGuard device made
-#                    on the host and moved into the daemon's namespace
-#                    (swarm-link.nix), so it is encrypted without ESP, which
-#                    pasta does not carry. The plugin finds the peers.
-#
-# losos-swarm-net@<account> puts both in place. It runs as docker-<account>
-# inside the daemon's own namespaces: root there, nobody on the box. Each
-# daemon starts it anew once it is up, because its namespaces are new too.
+# losos-swarm-net@<account> gives the device its peers. It runs as
+# docker-<account> inside the daemon's own namespaces: root there, nobody on
+# the box. The mesh's daemon wants it (swarm-unit.nix), since its namespaces
+# are new each time.
 {
   config,
   lib,
@@ -45,11 +41,8 @@ let
     runtimeInputs = [
       pkgs.coreutils
       pkgs.gnugrep
-      pkgs.gnused
       pkgs.iproute2
-      pkgs.iptables
       pkgs.nftables
-      pkgs.procps
       pkgs.util-linux
       pkgs.wireguard-tools
     ];
@@ -61,28 +54,22 @@ in
 
   config = lib.mkIf cfg.enable {
     # Docker's rules and devices need these, and a rootless daemon cannot
-    # load a module. xt_ipvs and ip_vs do no work here, but without them
-    # Docker gives up before it marks a published port.
+    # load a module.
     boot.kernelModules = [
       "br_netfilter"
-      "ip_vs"
-      "ip_vs_rr"
-      "iptable_filter"
-      "iptable_mangle"
-      "iptable_nat"
       "nf_nat"
       "nft_chain_nat"
       "nft_ct"
+      "nft_fib"
+      "nft_fib_ipv4"
+      "nft_fib_ipv6"
       "nft_masq"
       "nft_nat"
       "nft_numgen"
+      "nft_redir"
+      "nft_reject"
+      "nft_reject_ipv4"
       "vxlan"
-      "xt_addrtype"
-      "xt_ipvs"
-      "xt_mark"
-      "xt_MASQUERADE"
-      "xt_nat"
-      "xt_REDIRECT"
     ];
 
     systemd.tmpfiles.rules = [
@@ -92,7 +79,7 @@ in
     ];
 
     systemd.services."losos-swarm-net@" = {
-      description = "Swarm load balancing and data path of the %i Docker";
+      description = "Swarm data path of the %i Docker";
       # Gone with the daemon even when it crashes: a process left in the old
       # namespace would keep the data path's port taken.
       bindsTo = [ "losos-docker-%i.service" ];

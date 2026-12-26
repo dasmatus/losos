@@ -13,13 +13,17 @@
 # account's. Nothing in a container needs them, so none goes in.
 { pkgs, account }:
 let
-  own = if account == "mesh" then "" else ",~2471-2473,~4789,~7946";
+  own = if account == "mesh" then ",~2377" else ",~2471-2473,~4789,~7946";
+  # pasta looks for new ports once a second. The Swarm dials a new manager
+  # back the moment it listens, and refuses it when the port is not open yet,
+  # so the managers' port is open from the start.
+  managers = if account == "mesh" then "--tcp-ports=2377" else "";
 in
 pkgs.writeShellScriptBin "pasta" ''
   words=() ruled=0
   for word in "$@"; do
     case "$word" in
-      --tcp-ports=auto) words+=("--tcp-ports=auto${own}" --tcp-ns=none); ruled=$((ruled + 1)) ;;
+      --tcp-ports=auto) words+=("--tcp-ports=auto${own}" ${managers} --tcp-ns=none); ruled=$((ruled + 1)) ;;
       --udp-ports=auto) words+=("--udp-ports=auto${own}" --udp-ns=none); ruled=$((ruled + 1)) ;;
       *) words+=("$word") ;;
     esac

@@ -1,0 +1,9 @@
+query {
+  whoami {
+    name
+    role
+    admin
+    sections
+    locked
+  }
+}

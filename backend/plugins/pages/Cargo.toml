@@ -19,5 +19,8 @@ serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
 
+[package.metadata.losos]
+std-dependency = "losos-plugin, the SDK, links std"
+
 [lints]
 workspace = true

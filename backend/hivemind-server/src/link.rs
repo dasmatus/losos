@@ -123,13 +123,23 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
         Self::put(&mut self.ws, sealed).await
     }
 
+    /// The next frame's bytes, whatever they are.
+    pub(crate) async fn recv_bytes(&mut self) -> Result<Vec<u8>, Error> {
+        let sealed = Self::take(&mut self.ws).await?;
+        self.channel.open(&sealed).map_err(|_| Error::Malformed)
+    }
+
+    pub(crate) async fn send_bytes(&mut self, plain: &[u8]) -> Result<(), Error> {
+        let sealed = self.channel.seal(plain)?;
+        Self::put(&mut self.ws, sealed).await
+    }
+
     /// The next frame.
     ///
     /// # Errors
     /// [`Error::Malformed`] when the link closes or sends a bad frame.
     pub async fn recv(&mut self) -> Result<Frame, Error> {
-        let sealed = Self::take(&mut self.ws).await?;
-        Frame::decode(&self.channel.open(&sealed).map_err(|_| Error::Malformed)?)
+        Frame::decode(&self.recv_bytes().await?)
     }
 
     pub(crate) async fn put(ws: &mut WebSocketStream<S>, bytes: Vec<u8>) -> Result<(), Error> {

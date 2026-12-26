@@ -25,7 +25,7 @@ export interface HiveView {
   peers: HivePeer[];
 }
 
-async function hiveCall<T>(path: string, init: { method: "GET" | "POST"; body?: unknown; signal?: AbortSignal }): Promise<T> {
+export async function hiveCall<T>(path: string, init: { method: "GET" | "POST"; body?: unknown; signal?: AbortSignal }): Promise<T> {
   const headers: Record<string, string> = {};
   const token = getToken();
   if (token !== null) headers["Authorization"] = `Bearer ${token}`;

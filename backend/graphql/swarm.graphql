@@ -1,0 +1,74 @@
+extend type Query {
+  "The box's Docker Swarm state, manager addresses, join tokens for admins and nodes."
+  swarmStatus: SwarmStatus! @route(is: "GET /api/swarm")
+  """
+  The box's Swarm overlay networks, the boxes on each, and the boxes the encrypted data path
+  reaches.
+  """
+  swarmNetworks: SwarmNetworks! @route(is: "GET /api/swarm/net")
+}
+
+extend type Mutation {
+  "Start a Docker Swarm on this box as its first manager."
+  swarmStart(input: SwarmStartInput): SwarmStatus! @route(is: "POST /api/swarm/init")
+  "Join this box to another Docker Swarm with its manager address and token."
+  swarmJoin(input: SwarmJoinInput!): SwarmStatus! @route(is: "POST /api/swarm/join")
+  "Take this box out of its Docker Swarm."
+  swarmLeave: SwarmStatus! @route(is: "POST /api/swarm/leave")
+}
+
+type SwarmStatus {
+  available: Boolean!
+  state: String!
+  cluster: String
+  advertiseAddr: String
+  managers: [String!]!
+  workerToken: String
+  managerToken: String
+  nodes: [SwarmNode!]!
+}
+
+type SwarmNode {
+  id: String!
+  hostname: String!
+  role: String!
+  status: String!
+  availability: String!
+  addr: String!
+}
+
+type SwarmNetworks {
+  daemons: [SwarmNetDaemon!]!
+}
+
+type SwarmNetDaemon {
+  account: String!
+  networks: [SwarmNetwork!]!
+  address: String
+  boxes: [SwarmNetBox!]!
+  "Boxes this one has no key of yet."
+  waiting: [String!]!
+}
+
+type SwarmNetwork {
+  name: String!
+  "The LAN addresses of the boxes on it, this one's too."
+  boxes: [String!]!
+}
+
+type SwarmNetBox {
+  address: String!
+  at: String!
+}
+
+input SwarmStartInput {
+  "This box's LAN address, found by itself when left out."
+  advertiseAddr: String
+}
+
+input SwarmJoinInput {
+  advertiseAddr: String
+  "host:port."
+  manager: String!
+  token: String!
+}

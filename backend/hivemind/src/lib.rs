@@ -2,7 +2,7 @@
 //! objects that two boxes keep in step by moving only what differs.
 //! Pure and `no_std` + `alloc`: the caller does the I/O, the network and the
 //! key hand-off. Design: `handbook/docs/in-depth/hivemind.md`.
-#![cfg_attr(not(any(test, feature = "aws")), no_std)]
+#![no_std]
 
 extern crate alloc;
 

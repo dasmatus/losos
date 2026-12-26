@@ -29,7 +29,7 @@ export const member = (): ShellMe => person('Guest', false);
 const settings = {
   sharingMyStorage: true, sharingLocally: false, hostName: 'mattbox', gpuEnable: false, proxyEnable: false,
   clusterEnable: true, shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00',
-  hardeningApparmor: false, hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false,
+  hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false,
 };
 
 const assistant = (slug: string, display: string, enabled = true) =>

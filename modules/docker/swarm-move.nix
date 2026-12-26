@@ -10,6 +10,13 @@
 # has left the mesh, or whose docker-mesh is in a Swarm already, sets the old
 # one aside as swarm.old: it would keep the owner's daemon from the apps' own.
 #
+# A box that leaves the mesh sets docker-mesh's Swarm aside the same way. Off
+# the mesh, docker-mesh starts again at boot for any Swarm on disk
+# (mesh-on-demand.nix), which would bring the box back into the edge's. Only
+# a Swarm lososd started or joined from the LAN's Swarm buttons stays: it
+# marks those in its own folder (backend/src/docker/wake.rs), which
+# docker-mesh cannot write.
+#
 # The state is renamed twice around the change of owner, so a box that loses
 # power in between goes on where it was. On a running box (a rebuild) the
 # owner's daemon is stopped for it and started again with what needs it.
@@ -25,8 +32,11 @@ let
 in
 {
   config = lib.mkIf config.losos.docker.enable {
-    systemd.services.losos-docker-mesh = lib.mkIf on {
-      requires = [ "losos-swarm-move.service" ];
+    # Off the mesh too, so a start the path unit asks for at boot waits until
+    # the mesh's Swarm is set aside. Not on the path unit: paths.target comes
+    # before basic.target, and this unit after it.
+    systemd.services.losos-docker-mesh = {
+      requires = lib.mkIf on [ "losos-swarm-move.service" ];
       after = [ "losos-swarm-move.service" ];
     };
     systemd.services.losos-swarm-move = {
@@ -39,6 +49,7 @@ in
       path = [
         pkgs.coreutils
         pkgs.jq
+        pkgs.procps
         config.systemd.package
       ];
       script = ''
@@ -73,6 +84,32 @@ in
           rm -rf "$to"
           mv -T "$to.moving" "$to"
           echo "the mesh's Swarm runs on docker-mesh from now on"
+        fi
+        lan=/var/lib/losos/swarm-lan
+        if ${lib.boolToString on}; then
+          rm -f "$lan"
+        elif [ -s "$to/docker-state.json" ] && ! [ -e "$lan" ]; then
+          # docker-mesh owns $mesh/data: nothing of its may run while root
+          # moves the folder, its user manager and containers included, and
+          # no link may lead root out of it. A stop, not a kill, which would
+          # leave a failed unit and fail the switch.
+          manager="user@$(id -u docker-mesh).service"
+          systemctl stop losos-docker-mesh.path losos-docker-mesh.service "$manager" || true
+          pkill -KILL -u docker-mesh || true
+          # A link there is docker-mesh's doing: remove the link itself,
+          # which leaves nothing for the path unit to start the daemon on.
+          for part in "$mesh" "$mesh/data" "$to"; do
+            if [ -L "$part" ]; then
+              rm -f "$part"
+              echo "removed a link docker-mesh left at $part" >&2
+            fi
+          done
+          if [ -d "$to" ] && [ "$(realpath -e "$to")" = "$to" ]; then
+            rm -rf "$to.old"
+            mv -T "$to" "$to.old"
+            echo "docker-mesh has left the mesh's Swarm"
+          fi
+          systemctl start --no-block "$manager" losos-docker-mesh.path || true
         fi
       '';
       serviceConfig = {

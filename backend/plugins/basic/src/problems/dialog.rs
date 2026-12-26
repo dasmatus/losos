@@ -3,6 +3,7 @@
 
 use super::{sending_state, Reading};
 use crate::view::Ctx;
+use alloc::string::ToString;
 use losos_page::html::{el, Html};
 use losos_page::i18n::{Messages, Var};
 use losos_page::ui::{self, Size, Variant};
@@ -108,12 +109,19 @@ impl Reading {
                     .text(&m.t("problems.report.close")),
             )
         };
+        let digest = self.report.as_ref().and_then(|r| r["digest"].as_str());
         if can_send && self.report.is_some() && !self.waiting() && state != "sent" {
             footer = footer.child(
                 el("form")
                     .id(Self::send_form())
                     .attr("method", "post")
                     .attr("action", &ctx.here)
+                    .child(
+                        el("input")
+                            .attr("type", "hidden")
+                            .attr("name", "digest")
+                            .attr("value", digest.unwrap_or_default()),
+                    )
                     .child(
                         ui::button(Variant::Primary, Size::Md)
                             .attr("type", "submit")

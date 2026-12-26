@@ -35,6 +35,9 @@
 # restarting" or "is shutting down", and later updates are ignored. A
 # splash started for anything but a boot shows the logo at rest, without
 # the opening.
+#
+# The rows are read, sized and placed by panel.script, which goes before
+# this file (modules/splash.nix).
 
 Window.SetBackgroundTopColor(ground.r, ground.g, ground.b);
 Window.SetBackgroundBottomColor(ground.r, ground.g, ground.b);
@@ -318,103 +321,6 @@ message.sprite = Sprite();
 rows = 0;
 panel.h = 0;
 panel.middle = 0;
-
-fun row_image (line)
-{
-  local.style = line.CharAt(0);
-  local.text = line.SubString(1, line.Length());
-  if (line.Length() < 2)
-    return NULL;
-  if (style == "#")
-    return Image.Text(text, accent.r, accent.g, accent.b, 1, font("Bold ", 1.3));
-  if (style == "@")
-    return Image.Text(text, ink.r, ink.g, ink.b, 1, font("Bold ", 1.1));
-  if (style == "!")
-    return Image.Text(text, warn.r, warn.g, warn.b, 1, font("Bold ", 1));
-  if (style == "~")
-    return Image.Text(text, muted.r, muted.g, muted.b, 1, font("", 1));
-  if (style == ">")
-    return Image.Text("▸  " + text, accent.r, accent.g, accent.b, 1, font("Bold ", 1));
-  if (style == "+")
-    return Image.Text("✓  " + text, muted.r, muted.g, muted.b, 1, font("", 1));
-  if (style == "*")
-    return Image.Text("…  " + text, accent.r, accent.g, accent.b, 1, font("", 1));
-  if (style == "-")
-    return Image.Text("✕  " + text, warn.r, warn.g, warn.b, 1, font("Bold ", 1));
-  return Image.Text(text, ink.r, ink.g, ink.b, 1, font("", 1));
-}
-
-# Splits `text` at each `|` into global.row[0 .. rows - 1].
-fun set_rows (text)
-{
-  local.n = 0;
-  local.start = 0;
-  local.len = text.Length();
-  for (local.i = 0; i <= len; i++)
-    {
-      if (i == len || text.CharAt(i) == "|")
-        {
-          global.row[n] = text.SubString(start, i);
-          n++;
-          start = i + 1;
-        }
-    }
-  global.rows = n;
-}
-
-# Works out where everything ends up with the logo at the top: the logo
-# and the panel as one block, centred on the screen.
-fun layout ()
-{
-  local.gap = Math.Int(size * 0.45);
-  local.widest = 0;
-  local.inner = 0;
-  for (local.i = 0; i < rows; i++)
-    {
-      global.image[i] = row_image(row[i]);
-      if (image[i])
-        {
-          widest = Math.Max(widest, image[i].GetWidth());
-          inner += image[i].GetHeight() + gap;
-        }
-      else
-        inner += size;
-    }
-
-  panel.w = Math.Int(Math.Min(screen.w - 2 * pad, Math.Max(widest + 6 * pad, screen.w * 0.42)));
-  panel.h = Math.Int(inner + 3 * pad - gap);
-  panel.x = centred(panel.w);
-  # Near the top of the screen, unless the panel needs the room.
-  logo.top = Math.Int(screen.y + Math.Max(pad, Math.Min(screen.h * 0.08, (screen.h - logo.h - 2 * pad - panel.h) / 2)));
-  panel.y = logo.top + logo.h + 2 * pad;
-  panel.middle = panel.y + panel.h / 2;
-
-  local.y = Math.Int(panel.y + 1.5 * pad);
-  global.pulsing = 0;
-  for (i = 0; i < rows; i++)
-    {
-      global.pulse[i] = row[i].CharAt(0) == ">" || row[i].CharAt(0) == "*";
-      if (pulse[i])
-        global.pulsing = 1;
-      if (!global.row_sprite[i])
-        global.row_sprite[i] = Sprite();
-      if (image[i])
-        {
-          row_sprite[i].SetImage(image[i]);
-          global.row_x[i] = centred(image[i].GetWidth());
-          global.row_y[i] = y;
-          y += image[i].GetHeight() + gap;
-        }
-      else
-        y += size;
-    }
-  while (global.row_sprite[i])
-    {
-      row_sprite[i].SetOpacity(0);
-      i++;
-    }
-  message.y = panel.y + panel.h + pad;
-}
 
 # ── Moving between the two ──────────────────────────────────────────────────
 

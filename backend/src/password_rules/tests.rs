@@ -91,6 +91,26 @@ fn rules_that_leave_somebody_without_a_password_are_refused() {
 }
 
 #[test]
+fn only_the_name_rule_is_tried_for_every_person() {
+    let rule = |check| Rule {
+        label: String::new(),
+        check,
+    };
+    let rules = PasswordRules {
+        rules: vec![
+            rule(Check::Length { min: 128 }),
+            rule(Check::Pattern {
+                regex: "^$".to_string(),
+            }),
+            rule(Check::AvoidsName {}),
+        ],
+    };
+    let now = eva().now;
+    assert_eq!(rules.suit("river", now, ["matus", "ida"]), Ok(()));
+    assert!(rules.suit("river", now, ["matus", "river"]).is_err());
+}
+
+#[test]
 fn a_rule_out_of_bounds_is_refused() {
     let words = |any: &[&str]| Check::Avoids {
         any: any.iter().map(ToString::to_string).collect(),

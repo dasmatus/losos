@@ -70,19 +70,44 @@ impl Jobs {
         } else {
             Seen::lost()
         };
+        let late = job.record.past_limit(now);
         if let Next::End(_) = job.record.look(&seen, now) {
             return self.finish(market, &job).await;
         }
         let kept = market.keep_job(job.clone()).await;
-        if kept.is_err() && job.record.past_limit(now) {
+        if kept.is_err() && late {
             self.runner.remove(&job.record.id).await?;
         }
         kept
     }
 
+    /// End a job for its owner. One last look first: the ledger may not know
+    /// yet that it ran, and a job that ran is not free.
+    pub(super) async fn stop_now(
+        &self,
+        market: &Market,
+        job: &mut RentedJob,
+    ) -> Result<(), MarketError> {
+        if job.record.outcome.is_some() {
+            return Ok(());
+        }
+        let now = now_secs();
+        let there = self.runner.names().await?.contains(&job.record.id);
+        let next = if there {
+            let seen = self.runner.look(&job.record.id).await?;
+            job.record.look(&seen, now)
+        } else {
+            Next::Wait
+        };
+        if next == Next::Wait {
+            job.record.stop(now);
+        }
+        self.finish(market, job).await
+    }
+
     /// Keep what an ended job wrote, settle its hours and remove it. A full
     /// disk loses the first two for now, and never keeps a job running.
-    pub(super) async fn finish(&self, market: &Market, job: &RentedJob) -> Result<(), MarketError> {
+    async fn finish(&self, market: &Market, job: &RentedJob) -> Result<(), MarketError> {
         let id = &job.record.id;
         if let Ok(logs) = self.runner.logs(id).await {
             if let Err(why) = self.shelf.keep(id, &logs.text).await {

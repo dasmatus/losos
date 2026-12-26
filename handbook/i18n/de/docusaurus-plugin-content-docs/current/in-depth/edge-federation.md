@@ -133,7 +133,8 @@ Wechsel die Domain kaputt machen würde. `GET /api/edge` zeigt die Edge als
 (`POST /api/edge/cluster`) antwortet 409 mit `heldByDomain`. Die einzige
 Ausnahme ist eine Sperre: Eine Sperre der gehaltenen Edge oder ihres
 offiziellen Clusters verschiebt die Box wie jede andere, und das Halten
-zieht mit auf die neue Edge.
+zieht mit auf die neue Edge. Eine Edge, die diese Box wegen Manipulation
+abgeschaltet hat, gilt als gesperrt.
 
 ## Hub-Seite: ein Tenant, der weiterleiten darf {#hub-side-a-tenant-that-may-relay}
 

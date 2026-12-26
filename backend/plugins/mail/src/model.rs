@@ -8,9 +8,14 @@
 //! nothing is lost by a slip, and a folder with folders inside it is
 //! refused rather than taking them along.
 
-use crate::sieve::{self, Filter, Invalid};
+use crate::sieve::{self, Filter};
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 use serde::Serialize;
 use serde_json::{json, Value};
+
+mod refused;
+pub use refused::Refused;
 
 /// The longest folder name, in characters.
 pub const MAX_NAME: usize = 100;
@@ -18,23 +23,6 @@ pub const MAX_NAME: usize = 100;
 const BATCH: usize = 256;
 /// Rounds of [`BATCH`] before a delete gives up: 256 000 messages.
 const MAX_ROUNDS: usize = 1000;
-
-/// A request the page cannot have, in words it shows as they are, and what
-/// the journal gets when the words are not the whole story.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Refused {
-    pub status: u16,
-    pub message: String,
-    /// A word the page says the refusal by in its own language.
-    pub code: Option<&'static str>,
-    pub detail: Option<String>,
-}
-
-impl std::fmt::Display for Refused {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.message)
-    }
-}
 
 /// A refusal of `status` with `message`.
 ///
@@ -64,17 +52,6 @@ pub fn refuse_as<T>(
         code: Some(code),
         detail: None,
     })
-}
-
-impl From<Invalid> for Refused {
-    fn from(e: Invalid) -> Self {
-        Refused {
-            status: 400,
-            message: e.0,
-            code: None,
-            detail: None,
-        }
-    }
 }
 
 /// The server answered something this plugin did not expect.

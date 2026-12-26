@@ -131,6 +131,8 @@ pub(crate) enum Limit {
     Nodes,
     Edges,
     UndoSteps,
+    /// How much memory the undo steps may hold that no other step shares.
+    UndoBytes,
     FileBytes,
     NameChars,
     LabelChars,
@@ -142,6 +144,7 @@ impl Limit {
             Limit::Nodes => 5000,
             Limit::Edges => 10_000,
             Limit::UndoSteps => 100,
+            Limit::UndoBytes => 64 << 20,
             Limit::FileBytes => 8 << 20,
             Limit::NameChars => 60,
             Limit::LabelChars => 500,

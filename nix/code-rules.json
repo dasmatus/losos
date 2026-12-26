@@ -416,7 +416,7 @@
       "constant": 2
     },
     "admin-ui/app/src/lib/sensitive.ts": {
-      "constant": 9
+      "constant": 7
     },
     "admin-ui/app/src/lib/shell-hint.ts": {
       "constant": 1
@@ -1010,7 +1010,7 @@
       "constant": 6
     },
     "admin-ui/app/tests/spa-code-blocks.browser.ts": {
-      "constant": 4
+      "constant": 3
     },
     "admin-ui/app/tests/toasts.browser.ts": {
       "constant": 4
@@ -1045,9 +1045,6 @@
     "admin-ui/app/tests/yroom.ts": {
       "constant": 2
     },
-    "admin-ui/tui/install.ts": {
-      "constant": 2
-    },
     "edge/contracts/test-payment.ts": {
       "constant": 11
     },
@@ -1065,9 +1062,6 @@
     },
     "handbook/src/web-ui/i18n.ts": {
       "constant": 2
-    },
-    "modules/setup/trust.ts": {
-      "constant": 4
     },
     "nix/demo/edge-lan/compose.ts": {
       "constant": 1

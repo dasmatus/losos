@@ -9,7 +9,8 @@ pub mod pending;
 pub mod person_rows;
 pub mod rows;
 pub mod seal;
-pub mod totp;
+
+pub use losos_sign_in_core::factor::totp;
 
 #[cfg(test)]
 mod tests;

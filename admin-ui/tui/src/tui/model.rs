@@ -131,7 +131,7 @@ pub enum Control {
         disabled: bool,
         key: SettingKey,
     },
-    /// A bool that is a line of overrides.nix, not one of the twelve
+    /// A bool that is a line of overrides.nix, not one of the eleven
     /// owned settings: the AI pane's switches, written through `form.extra`.
     ExtraToggle {
         on: bool,

@@ -1,4 +1,5 @@
-//! The one rewrite: `PATH::Vec::from_raw_parts(ptr, len, len)` becomes
+//! The rewrites. Errors implement `core`'s trait, so a `no_std` crate can
+//! hold the bindings, and `PATH::Vec::from_raw_parts(ptr, len, len)` becomes
 //! `Box::<[_]>::from_raw(slice_from_raw_parts_mut(ptr, len)).into_vec()`.
 //! The canonical ABI hands over exactly `len` elements, so both free the
 //! same allocation; only the spelling changes.
@@ -7,7 +8,7 @@
 pub(crate) struct Lift<'a>(pub(crate) &'a str);
 
 impl Lift<'_> {
-    /// The source with every same-length-and-capacity call rewritten.
+    /// The source rewritten.
     pub(crate) fn rewritten(&self) -> String {
         let needle = "Vec::from_raw_parts(";
         let mut out = String::with_capacity(self.0.len());
@@ -32,12 +33,12 @@ impl Lift<'_> {
             rest = &call[open + used..];
         }
         out.push_str(rest);
-        out
+        out.replace("std::error::Error", "core::error::Error")
     }
 
     fn boxed(pointer: &str, length: &str) -> String {
         format!(
-            "::std::boxed::Box::<[_]>::from_raw(::core::ptr::slice_from_raw_parts_mut({pointer}, {length})).into_vec()"
+            "::alloc::boxed::Box::<[_]>::from_raw(::core::ptr::slice_from_raw_parts_mut({pointer}, {length})).into_vec()"
         )
     }
 
@@ -83,7 +84,14 @@ mod tests {
     #[test]
     fn same_length_and_capacity_goes_through_a_boxed_slice() {
         let source = "let v = _rt::Vec::from_raw_parts(p.cast(), len3, len3);";
-        let expected = "let v = ::std::boxed::Box::<[_]>::from_raw(::core::ptr::slice_from_raw_parts_mut(p.cast(), len3)).into_vec();";
+        let expected = "let v = ::alloc::boxed::Box::<[_]>::from_raw(::core::ptr::slice_from_raw_parts_mut(p.cast(), len3)).into_vec();";
+        assert_eq!(Lift(source).rewritten(), expected);
+    }
+
+    #[test]
+    fn an_error_implements_cores_trait() {
+        let source = "impl std::error::Error for Refused {}";
+        let expected = "impl core::error::Error for Refused {}";
         assert_eq!(Lift(source).rewritten(), expected);
     }
 

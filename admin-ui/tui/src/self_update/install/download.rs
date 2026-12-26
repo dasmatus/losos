@@ -3,8 +3,10 @@
 use std::io::Read;
 
 use super::agent::Agent;
+use super::Install;
 use crate::problem::Problem;
-use crate::self_update::release::Release;
+use crate::self_update::key::ReleaseKey;
+use crate::self_update::release::{Machine, MatchedAssets, Release};
 
 /// Reading the release, its checksum, and its binary over the network.
 pub(crate) struct Download;
@@ -55,7 +57,46 @@ impl Download {
         })
     }
 
-    pub(crate) fn download_text(agent: &ureq::Agent, url: &str) -> Result<String, Problem> {
+    /// The release's `losos` for `machine`, checked against its published
+    /// SHA-256 and, when there is a release key, that against its signature.
+    pub(crate) fn program(
+        agent: &ureq::Agent,
+        release: &Release,
+        machine: &Machine,
+    ) -> Result<Vec<u8>, Problem> {
+        let assets = release.match_assets(&machine.os, &machine.arch)?;
+        let checksum = Download::download_text(agent, &assets.sha256_url)?;
+        if let Some(key) = &machine.key {
+            Download::signed(agent, &assets, &checksum, key)?;
+        }
+        let expected = Release::parse_sha256(&checksum)?;
+        let bytes = Download::download_bytes(agent, &assets.binary_url)?;
+        Install::verify_sha256(&bytes, &expected)?;
+        Ok(bytes)
+    }
+
+    /// The signature is over the checksum file, and that names the binary
+    /// with its tag, so an old signed release cannot pass for a new one.
+    fn signed(
+        agent: &ureq::Agent,
+        assets: &MatchedAssets,
+        checksum: &str,
+        key: &ReleaseKey,
+    ) -> Result<(), Problem> {
+        let url = assets
+            .signature_url
+            .as_deref()
+            .ok_or_else(|| ReleaseKey::problem("the release carries no signature"))?;
+        key.verify(checksum.as_bytes(), &Download::download_bytes(agent, url)?)?;
+        if checksum.split_whitespace().nth(1) == Some(assets.binary_name.as_str()) {
+            return Ok(());
+        }
+        Err(ReleaseKey::problem(
+            "the release's signature is for another file",
+        ))
+    }
+
+    fn download_text(agent: &ureq::Agent, url: &str) -> Result<String, Problem> {
         agent
             .get(url)
             .set("User-Agent", &Agent::user_agent())
@@ -70,7 +111,7 @@ impl Download {
             })
     }
 
-    pub(crate) fn download_bytes(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, Problem> {
+    fn download_bytes(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, Problem> {
         let response = agent
             .get(url)
             .set("User-Agent", &Agent::user_agent())

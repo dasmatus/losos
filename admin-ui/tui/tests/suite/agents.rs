@@ -106,9 +106,9 @@ fn desk(tools: &[&str]) -> Desk {
         Box::new(|method, path, _| match (method, path) {
             ("GET", "/api/me") => (
                 200,
-                json!({ "name": "matus", "displayName": "Matus", "admin": true }),
+                json!({ "name": "matus", "displayName": "Matus", "admin": true, "sections": [] }),
             ),
-            ("GET", "/api/status") => (200, json!({ "health": "ok" })),
+            ("GET", "/api/status") => (200, mcp::idle()),
             ("GET", "/api/agents/tools") => (200, mcp::tools()),
             ("GET", p) if p.starts_with("/api/cloud/files") => (
                 200,

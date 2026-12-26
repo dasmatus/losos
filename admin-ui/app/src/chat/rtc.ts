@@ -8,8 +8,8 @@ import { RTC_SLOT_ENCRYPTION_PER_MEMBER } from "matrix-js-sdk/lib/matrixrtc";
  * `org.losos.call#room`. MSC4196's `m.call` is defined for the LiveKit
  * transport only, and these calls go through the box's SFU: other clients
  * ignore an application they do not know instead of offering a Join that
- * cannot work. A membership is a sticky `org.matrix.msc4143.rtc.member`
- * event (MSC4354) that publishes an `org.losos.sfu` transport naming the
+ * cannot work. A membership is a sticky `m.rtc.member` event
+ * (MSC4354) that publishes an `org.losos.sfu` transport naming the
  * SFU's call; the homeserver holds a delayed leave (MSC4140) that ends it
  * when the page stops answering. */
 
@@ -61,10 +61,19 @@ export interface RtcMember {
 const record = (raw: unknown): Record<string, unknown> | null =>
   typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
 
+/** Whether `ev` is a membership. matrix-js-sdk sends the stable type; an
+ *  app or a page that is older sends MSC4143's draft one. */
+const isMembership = (ev: MatrixEvent): boolean =>
+  ev.getType() === EventType.RTCMembershipStable || ev.getType() === EventType.RTCMembership;
+
+/** Whether `said` asks for video: `intent`, or its draft name. */
+const wantsVideo = (said: Record<string, unknown>): boolean =>
+  said["intent"] === "m.video" || (said["intent"] === undefined && said["m.call.intent"] === "video");
+
 /** The call and kind a membership of this slot names, read from its
  *  content alone. */
 function membershipCall(ev: MatrixEvent): { member: Record<string, unknown>; transport: SfuTransport; video: boolean } | null {
-  if (ev.getType() !== EventType.RTCMembership) return null;
+  if (!isMembership(ev)) return null;
   const content = ev.getContent();
   const application = record(content["application"]);
   const member = record(content["member"]);
@@ -72,7 +81,7 @@ function membershipCall(ev: MatrixEvent): { member: Record<string, unknown>; tra
   const published = record(content["transports"])?.["published"];
   const transport = Array.isArray(published) ? published.map(sfuTransport).find((t) => t !== null) : undefined;
   if (transport === undefined) return null;
-  return { member, transport, video: application["m.call.intent"] === "video" };
+  return { member, transport, video: wantsVideo(application) };
 }
 
 /** Whether `ev` is a joined membership of this slot, and its parts. A
@@ -133,13 +142,13 @@ export function callOfNotification(room: Room, content: Record<string, unknown>)
   const relation = record(content["m.relates_to"]);
   const parent = relation?.["event_id"];
   const said = typeof parent === "string" ? callOfMembership(room, parent) : null;
-  return { call: said?.call ?? "", video: said?.video ?? content["m.call.intent"] === "video" };
+  return { call: said?.call ?? "", video: said?.video ?? wantsVideo(content) };
 }
 
 /** What `user` needs to take part: the open slot, and the right to send a
  *  membership, which any member has by default. */
 export function mayCall(room: Room, user: string): boolean {
-  return slotOpen(room) && room.currentState.maySendEvent(EventType.RTCMembership, user);
+  return slotOpen(room) && room.currentState.maySendEvent(EventType.RTCMembershipStable, user);
 }
 
 /** Whether `user` can open the slot of an older room. */

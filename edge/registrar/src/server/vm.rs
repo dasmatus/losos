@@ -3,14 +3,14 @@
 //! Two kinds of route live here. The small ones (the catalogue, a buyer's
 //! machines, an upload ticket, removing an upload) are ordinary market routes
 //! inside the router's body cap, timeout and concurrency guard. The two
-//! transfers (a box streaming a buyer's QCOW2 up, a hosting box streaming it
+//! transfers (a box streaming a buyer's QCOW2 up, a machine streaming it
 //! back down) cannot fit a 16 KiB, five-second budget, so [`transfer_router`]
 //! is merged outside those layers with its own: at most [`MAX_TRANSFERS`] at
 //! once, [`TRANSFER_IDLE`] without a byte and the transfer is dropped, and an
 //! upload is held to `--vm-upload-max-gib`. Both are authorised by a
 //! capability in the path rather than an appliance token, because neither
 //! caller holds one: lososd hands the box's token to the ticket route only,
-//! and a replica's importer is only ever told a URL.
+//! and a machine is only ever told a URL.
 
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -27,11 +27,13 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
+use super::machines::Keeper;
 use super::{market_of, market_tenant, AppState, MarketAuth};
 use crate::action::Action;
 use crate::error::ApiError;
+use crate::machines::ReplicaStatus;
 use crate::market::{Market, MarketError};
-use crate::vms::{self, ReplicaStatus, Shape};
+use crate::vms::{self, Shape};
 
 /// Transfers in flight at once, uploads and fetches together. A transfer
 /// holds a connection for minutes, so this is kept well under the guard's
@@ -114,7 +116,7 @@ pub(super) struct MachineView {
 }
 
 /// `POST /market/vms/status`: what each replica of the caller's machines is
-/// doing. The mesh runs none yet, so each reads `Stopped`.
+/// doing. Two calls to the mesh, whatever the number of orders. 503 when the mesh does not answer.
 pub(super) async fn status(
     State(st): State<AppState>,
     Json(req): Json<MarketAuth>,
@@ -124,15 +126,13 @@ pub(super) async fn status(
         return Err(MarketError::Unconfigured.into());
     }
     let orders = market.vm_orders_of(&req.appliance_id).await;
-    Ok(Json(
-        orders
-            .into_iter()
-            .map(|(order_id, _, replicas)| MachineView {
-                replicas: ReplicaStatus::all_stopped(&order_id, replicas),
-                order_id,
-            })
-            .collect(),
-    ))
+    if orders.is_empty() {
+        return Ok(Json(Vec::new()));
+    }
+    let opts = market.vm_opts().ok_or(MarketError::Unconfigured)?;
+    let told = Keeper::of(&st, &market, opts)?.statuses(orders).await?;
+    let view = |(order_id, replicas)| MachineView { order_id, replicas };
+    Ok(Json(told.into_iter().map(view).collect()))
 }
 
 #[derive(Debug, Deserialize)]
@@ -462,11 +462,10 @@ async fn open_part(path: &Path) -> std::io::Result<tokio::fs::File> {
     Ok(tokio::fs::File::from_std(file))
 }
 
-/// `GET /market/vm-images/fetch/{token}`: a stored upload, for a
-/// replica's importer. The token is the credential; it is written only into the
-/// owner's own `DataVolumes`. Serves one byte range when asked
-/// (`Range: bytes=a-b`), which lets the importer read the QCOW2 in place
-/// rather than download it to scratch space first. `HEAD` answers the size.
+/// `GET /market/vm-images/fetch/{token}`: a stored upload, for the
+/// machine that boots it. The token is the credential; only the owner's own
+/// machines are told it. Serves one byte range when asked
+/// (`Range: bytes=a-b`), so a download that broke off goes on. `HEAD` answers the size.
 async fn fetch(
     State(st): State<AppState>,
     UrlPath(token): UrlPath<String>,
@@ -617,35 +616,18 @@ fn parse_range(value: &str, len: u64) -> Range {
 
 // ── fulfilment ───────────────────────────────────────────────────────────
 
-/// The machine half of the market's reconcile pass: drop uploads whose
-/// ticket ran out and publish the routes of the live machines.
-pub(super) async fn fulfil(st: &AppState, market: &Market) {
-    let Some(opts) = market.vm_opts().cloned() else {
-        return;
-    };
+/// Drop the uploads whose ticket ran out, with their files.
+pub(super) async fn sweep(market: &Market, opts: &vms::VmOpts) {
     match market.sweep_uploads().await {
         Ok(dropped) => {
             for id in dropped {
-                delete_upload_files(&opts, &id).await;
+                delete_upload_files(opts, &id).await;
             }
         }
         Err(e) => tracing::error!(
             target: Action::Market.target(),
             "could not drop expired image uploads: {e}",
         ),
-    }
-    publish_routes(st, market, &opts).await;
-}
-
-/// Publish the live machines' routes beside the boxes', so Traefik drops the
-/// routers of halted ones on its next poll.
-async fn publish_routes(st: &AppState, market: &Market, opts: &vms::VmOpts) {
-    if opts.domain.is_none() {
-        return;
-    }
-    let routes = crate::config::vm_routes(&market.vm_routes().await);
-    if st.discovery.set_vms(routes) {
-        tracing::info!(target: Action::Market.target(), "machine routes changed");
     }
 }
 

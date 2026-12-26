@@ -25,7 +25,7 @@ fn cell_text(row: &Value, col: &str) -> String {
 }
 
 #[test]
-fn grid_and_sql_are_two_views_of_one_table() {
+fn the_grid_reads_what_a_cell_was_given() {
     let dir = tempfile::tempdir().unwrap();
     let book = store::create_workbook(dir.path(), "Budget").unwrap();
     let mut s = Store::open(dir.path(), &book.id).unwrap();
@@ -49,16 +49,8 @@ fn grid_and_sql_are_two_views_of_one_table() {
     assert_eq!(cell_text(&rows[0], &double.column), "8");
     assert!(cell_text(&rows[0], &mdx.column).contains("**bold**"));
 
-    // SQL reads the same row. A cell edit is visible to the query view
-    // without a second copy of the data.
+    // An edit is what the next read computes with.
     s.set_cell(&sheet.id, 2, &qty.id, &json!(5)).unwrap();
-    let query = s
-        .query(&format!(
-            "SELECT \"{}\" FROM \"s_{}\"",
-            qty.column, sheet.id
-        ))
-        .unwrap();
-    assert_eq!(query["rows"][0][0].as_f64(), Some(5.0));
     let rows = s.rows(&sheet.id).unwrap();
     assert_eq!(cell_text(&rows[0], &double.column), "10");
 
@@ -66,13 +58,6 @@ fn grid_and_sql_are_two_views_of_one_table() {
     assert!(s
         .set_cell(&sheet.id, 2, &double.id, &json!("=1; DROP TABLE x"))
         .is_err());
-    // The query view is read only, in a read-only connection.
-    assert!(s.query("DELETE FROM \"s_data\"").is_err());
-    assert!(s.query("SELECT 1; SELECT 2").is_err());
-    assert!(s.query("SELECT 1 AS one").is_ok());
-    assert!(s.query("SELECT 1 -- trailing comment").is_err());
-    assert!(s.query("SELECT /* inline */ 1").is_err());
-    assert!(s.query("SELECT 1; SELECT 2").is_err());
 
     let rendered = archive::render_mdx("# Hi\n\n<script>alert(1)</script>").unwrap();
     let html = rendered["html"].as_str().unwrap();
@@ -135,12 +120,6 @@ fn xlsx_import_keeps_types_values_and_formulas() {
     assert_eq!(cell_text(&rows[0], &fields[0].column), "apple");
     assert_eq!(cell_text(&rows[1], &fields[1].column), "6");
     assert_eq!(cell_text(&rows[1], &fields[2].column), "10");
-    assert!(s
-        .query(&format!(
-            "SELECT \"{}\" FROM \"s_{}\"",
-            fields[1].column, sheets[0].id
-        ))
-        .is_ok());
 }
 
 fn push_u16(v: &mut Vec<u8>, n: u16) {

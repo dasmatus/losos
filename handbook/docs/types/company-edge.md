@@ -73,7 +73,8 @@ In short:
    the same network find the edge gateway over mDNS with nothing configured. If the
    edge is *not* on the same network, enter its address under Settings →
    Advanced, in `losos.edgeGateway.registrarUrl`. mDNS announcements do not cross
-   routers.
+   routers. An address on the internet must start with `https://`; `http://`
+   works only on a private network.
 
 ## Managing the boxes from the edge
 
@@ -97,13 +98,13 @@ whether that edge may.
    lists the boxes the edge routes and opens the ones whose owner turned the
    switch on.
 4. A box's page has the LosOS Cloud and LosOS Repos settings from the box's
-   Store pane, its installed apps and the app search. A change rebuilds the
-   box like a change made on the box.
+   Store pane, the switches from its AI pane, its installed apps and the app
+   search. A change rebuilds the box like a change made on the box.
 
 ![A box's page on the company edge: LosOS Cloud and LosOS Repos settings, the installed apps and the app search.](../img/edge-manage-box.png)
 
-The edge cannot see anyone's files, add people, change passwords, or touch
-storage, backups, the network or the switch itself. The box checks each call
+The edge cannot see anyone's files, add people, change passwords, lend the
+box's memory, or touch storage, backups, the network or the switch itself. The box checks each call
 on its own, so a changed page on the edge gets no further. Only an edge on
 the box's own network can manage it, and never the LosOS edge. LosOS does not
 manage anyone's box. When the owner turns the switch off, the edge's next

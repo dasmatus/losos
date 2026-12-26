@@ -20,14 +20,19 @@ import { openFileHref } from "@/lib/intents";
 import { cn } from "@/lib/utils";
 import { saveAttachment, useCloud, useSaved } from "./cloud";
 import { OfficeComment } from "./office-comment";
-import { download, mediaUrl, type MediaSource } from "./media";
+import { download } from "./media";
+import { fileNameOf, formatSize, infoOf, sourceOf } from "./media-content";
 import { OFFICE_COMMENT_EVENT } from "./model";
 import { MentionChip } from "@/components/mention-chip";
 import { mentionSegments } from "@/lib/mentions";
 import { MarkdownText } from "./markdown-body";
 import { GifOrText } from "./gifs/message";
+import { Playable } from "./playable";
+import { useMedia } from "./use-media";
 import { KeylineIcon } from "@/lib/icon";
 import { Brain, CloudCheck, CloudUpload, Download, File, Lock, Wrench } from "@keyline-icons/react";
+
+export { carriesFile, fileNameOf, infoOf, sourceOf } from "./media-content";
 
 /* A message's body. Only the plain `body` is drawn, never `formatted_body`:
  * HTML from other servers would need a sanitiser, and the plain text is
@@ -73,24 +78,6 @@ export function RichText({ text, me, names }: { text: string; me: string; names?
   return <>{parts}</>;
 }
 
-export function sourceOf(content: Record<string, unknown>): MediaSource {
-  const source: MediaSource = {};
-  if (typeof content["url"] === "string") source.url = content["url"];
-  if (typeof content["file"] === "object" && content["file"] !== null) source.file = content["file"] as MediaSource["file"];
-  return source;
-}
-
-export function infoOf(content: Record<string, unknown>): { mimetype: string; size?: number; w?: number; h?: number; duration?: number } {
-  const info = (typeof content["info"] === "object" && content["info"] !== null ? content["info"] : {}) as Record<string, unknown>;
-  const mimetype = typeof info["mimetype"] === "string" ? info["mimetype"] : "application/octet-stream";
-  const out: { mimetype: string; size?: number; w?: number; h?: number; duration?: number } = { mimetype };
-  if (typeof info["size"] === "number") out.size = info["size"];
-  if (typeof info["w"] === "number") out.w = info["w"];
-  if (typeof info["h"] === "number") out.h = info["h"];
-  if (typeof info["duration"] === "number") out.duration = info["duration"];
-  return out;
-}
-
 /* A tool call that the agent has already finished. The Matrix field is
  * additive: an old event has no field at all, and a malformed one yields no
  * rows. Nothing here invents a running, pending or failed step. */
@@ -115,30 +102,6 @@ function toolCallsOf(content: Record<string, unknown>): CompletedToolCall[] {
     });
   }
   return out;
-}
-
-function useMedia(client: MatrixClient, source: MediaSource, mime: string, thumb?: number): string | null | "failed" {
-  const [url, setUrl] = React.useState<string | null | "failed">(null);
-  const key = source.file?.url ?? source.url ?? "";
-  React.useEffect(() => {
-    let live = true;
-    setUrl(null);
-    mediaUrl(client, source, mime, thumb)
-      .then((found) => live && setUrl(found))
-      .catch(() => live && setUrl("failed"));
-    return () => {
-      live = false;
-    };
-    // The source object is rebuilt each render; its URL is what matters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, key, mime, thumb]);
-  return url;
-}
-
-export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} kB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 /** The BlurHash a picture's sender put in its `info` (MSC2448), if any. */
@@ -190,9 +153,9 @@ function Picture({
 function ShownPicture({ client, content, onOpen }: { client: MatrixClient; content: Record<string, unknown>; onOpen: (url: string) => void }) {
   const t = useT();
   const info = infoOf(content);
-  const url = useMedia(client, sourceOf(content), info.mimetype, 640);
+  const { url, failed } = useMedia(client, sourceOf(content), info.mimetype, { thumb: 640 });
   const ratio = info.w !== undefined && info.h !== undefined && info.w > 0 ? Math.min(info.h / info.w, 1.5) : 0.66;
-  if (url === "failed") return <p className="text-[13px] text-muted">{t("chat.media.failed")}</p>;
+  if (failed) return <p className="text-[13px] text-muted">{t("chat.media.failed")}</p>;
   return (
     <NudityGuard src={url}>
       <button
@@ -209,29 +172,6 @@ function ShownPicture({ client, content, onOpen }: { client: MatrixClient; conte
       </button>
     </NudityGuard>
   );
-}
-
-function Playable({ client, content, video }: { client: MatrixClient; content: Record<string, unknown>; video: boolean }) {
-  const t = useT();
-  const info = infoOf(content);
-  const url = useMedia(client, sourceOf(content), info.mimetype);
-  if (url === "failed") return <p className="text-[13px] text-muted">{t("chat.media.failed")}</p>;
-  if (url === null) return <span className="block h-10 w-64 animate-breathe rounded-control bg-sunk" />;
-  return video ? (
-    <video src={url} controls preload="metadata" className="max-h-96 max-w-full rounded-control border border-hair sm:max-w-sm" />
-  ) : (
-    <audio src={url} controls preload="metadata" className="w-72 max-w-full" />
-  );
-}
-
-/** The name a file was sent under. */
-export function fileNameOf(content: Record<string, unknown>): string {
-  return typeof content["filename"] === "string" ? content["filename"] : typeof content["body"] === "string" ? content["body"] : "file";
-}
-
-/** Whether a message carries a file (a picture, video, voice or any file). */
-export function carriesFile(content: Record<string, unknown>): boolean {
-  return ["m.image", "m.video", "m.audio", "m.file"].includes(content["msgtype"] as string) && (typeof content["url"] === "string" || typeof content["file"] === "object");
 }
 
 function FileCard({ client, event, content }: { client: MatrixClient; event: MatrixEvent; content: Record<string, unknown> }) {

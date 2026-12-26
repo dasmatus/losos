@@ -2,6 +2,8 @@ use super::{
     el, ui, Context, Html, Links, Messages, Pieces, PostView, Site, Size, TopicView, Variant,
     Views, Words,
 };
+use alloc::format;
+use alloc::string::{String, ToString};
 
 // ── A topic ─────────────────────────────────────────────────────────────
 

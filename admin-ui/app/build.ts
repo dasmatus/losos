@@ -8,18 +8,19 @@
  * and a handful of files are written at fixed names beside them. */
 import tailwind from "bun-plugin-tailwind";
 import { losos, workers } from "./bundler";
+import { fontFiles, guestFonts } from "./fonts";
 import { basicClasses } from "./scripts/basic-classes.ts";
 import { loginField } from "./login-field";
+import { basicPages } from "./basic-pages";
 import { compilePages } from "./pages";
 import { shellPrecache, stampServiceWorker } from "./precache";
 
 const root = import.meta.dirname;
 const dist = `${root}/dist`;
 
-/* Bun's bundler for the classic scripts below: one file, no imports left.
- * A failed build throws with Bun's messages rather than emitting nothing. */
+/* One file, no imports left. A failed build throws with Bun's messages. */
 async function bundle(config: Bun.BuildConfig): Promise<Bun.BuildOutput> {
-  const result = await Bun.build({ target: "browser", throw: false, ...config });
+  const result = await Bun.build({ target: "browser", throw: false, external: ["/assets/slop-sans-*"], ...config });
   if (!result.success) {
     for (const log of result.logs) console.error(log);
     throw new Error(`bundling ${config.entrypoints.join(", ")} failed`);
@@ -128,26 +129,7 @@ export function copiedFiles(): [string, string][] {
   const nudity = Bun.env["LOSOS_NUDITY_MODEL"];
   if (nudity) list.push(["nudity/model.onnx", nudity]);
   if (Bun.env["LOSOS_RINGTONE"]) list.push(["chat/ringtone.wav", Bun.env["LOSOS_RINGTONE"]]);
-  return list;
-}
-
-/* The pages for a browser with JavaScript off (/basic/, the `basic` plugin
- * in backend/plugins/basic/) are drawn by lososd in Rust, in this bundle's
- * stylesheet, and say what the script pages say. So the catalogue in
- * src/i18n/ is written out once per language as plain JSON,
- * basic/messages.<locale>.json, a key to its text or its plural forms, and
- * the plugin reads the copy in this package. nginx sends /basic/ to lososd,
- * so the files are never served. */
-async function basicMessages() {
-  // Bun runs the TypeScript catalogue as it is.
-  const { MESSAGES } = (await import(`${root}/src/i18n/index.ts`)) as {
-    MESSAGES: Record<string, Record<"en" | "sk" | "de", unknown>>;
-  };
-  for (const locale of ["en", "sk", "de"] as const) {
-    const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(MESSAGES)) out[key] = entry[locale];
-    await Bun.write(`${dist}/basic/messages.${locale}.json`, JSON.stringify(out));
-  }
+  return [...list, ...fontFiles()];
 }
 
 /* The default pages' sources and their table, beside the bundle under
@@ -158,8 +140,7 @@ async function pageSources() {
   for (const [id, source] of Object.entries(sources)) await Bun.write(`${dist}/pages/${id}.mdx`, source);
 }
 
-/* Every page's HTML as the bundler wrote it, with its placeholders made
- * into the classic tags. */
+/* Every page's placeholders made into the classic tags. */
 async function finishPages(outputs: Bun.BuildArtifact[]) {
   for (const out of outputs) {
     if (!out.path.endsWith(".html")) continue;
@@ -224,13 +205,14 @@ async function main() {
     plugins: [tailwind, losos({ publicPath: "/calls/guest/", workers: guestWorkers.urls })],
   });
   await finishPages(guest.outputs);
+  await guestFonts(guest.outputs);
 
   await Bun.write(`${dist}/theme-boot.js`, await themeBoot(true));
   await loginField(root, dist);
   const frame = await appFrame(true);
   await Bun.write(`${dist}/app-frame/runtime.js`, frame.js);
   await Bun.write(`${dist}/app-frame/runtime.css`, frame.css);
-  await basicMessages();
+  await basicPages(root, dist);
   await pageSources();
   for (const [path, src] of copiedFiles()) await Bun.write(`${dist}/${path}`, Bun.file(src));
 

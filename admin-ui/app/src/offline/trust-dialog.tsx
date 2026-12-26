@@ -6,7 +6,7 @@ import { ReadyTrust } from "@/screens/wizard/StepTrust";
 import { useSetupState } from "@/screens/wizard/useSetupState";
 
 /* The first-run wizard's "Trust this box" step, for a device that skipped
- * it: the one-line installer, the certificate and its fingerprint. A lazy
+ * it: the certificate and how to check it. A lazy
  * chunk, loaded only when the banner's button is pressed. */
 
 export default function TrustDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {

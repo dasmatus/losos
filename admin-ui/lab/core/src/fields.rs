@@ -2,6 +2,7 @@
 
 use crate::model::Node;
 use crate::style::Limit;
+use alloc::string::String;
 
 /// A text field of a card and the most characters it may hold.
 #[derive(Clone, Copy)]

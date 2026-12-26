@@ -3,6 +3,7 @@
 use super::facts::Feature;
 use super::{Audience, Facts, Step, Tour};
 use crate::view::Me;
+use alloc::vec;
 use serde_json::json;
 
 fn owner() -> Me {

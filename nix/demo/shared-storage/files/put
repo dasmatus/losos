@@ -1,0 +1,16 @@
+#!/bin/sh
+# Save the request's body as the file the address names. It answers only once
+# the bytes are flushed, so a saved file is one the copies already have.
+name=$QUERY_STRING
+case "$name" in
+  "" | .* | *[!a-z0-9.-]*)
+    printf 'Status: 400 Bad Request\r\n\r\nno such name\n'
+    exit 0
+    ;;
+esac
+if head -c "$CONTENT_LENGTH" > "/data/files/.$name" && sync &&
+  mv "/data/files/.$name" "/data/files/$name" && sync; then
+  printf 'Content-Type: text/plain\r\n\r\nsaved %s on %s\n' "$name" "$BOX"
+else
+  printf 'Status: 500 Not Saved\r\n\r\nnot saved\n'
+fi

@@ -10,13 +10,32 @@ use serde::Deserialize;
 /// One member crate.
 #[derive(Debug, Deserialize)]
 pub(crate) struct Member {
+    pub(crate) name: String,
     pub(crate) manifest_path: PathBuf,
     pub(crate) targets: Vec<Target>,
+    pub(crate) metadata: Option<Metadata>,
+}
+
+/// `[package.metadata]`, the table read here.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct Metadata {
+    pub(crate) losos: Option<StdNeeds>,
+}
+
+/// `[package.metadata.losos]`: why a crate has std.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) struct StdNeeds {
+    /// Why the crate itself needs std.
+    pub(crate) std: Option<String>,
+    /// The dependency that links std under a crate that is `no_std`.
+    pub(crate) std_dependency: Option<String>,
 }
 
 /// One target of a member: a library, a binary, a test, a build script.
 #[derive(Debug, Deserialize)]
 pub(crate) struct Target {
+    pub(crate) kind: Vec<String>,
     pub(crate) src_path: PathBuf,
 }
 
@@ -27,17 +46,55 @@ pub(crate) struct Workspace {
     pub(crate) packages: Vec<Member>,
 }
 
+impl Target {
+    fn is_library(&self) -> bool {
+        self.kind.iter().any(|kind| {
+            kind == "lib"
+                || kind.ends_with("dylib")
+                || kind.ends_with("staticlib")
+                || kind == "rlib"
+        })
+    }
+}
+
 impl Member {
     pub(crate) fn dir(&self) -> &Path {
         self.manifest_path.parent().unwrap_or(Path::new(""))
     }
+
+    fn needs(&self) -> Option<&StdNeeds> {
+        self.metadata.as_ref()?.losos.as_ref()
+    }
+
+    pub(crate) fn std_reason(&self) -> Option<&str> {
+        self.needs()?.std.as_deref().map(str::trim)
+    }
+
+    pub(crate) fn std_link(&self) -> Option<&str> {
+        self.needs()?.std_dependency.as_deref()
+    }
+
+    /// Every library and program. A procedural macro runs in the compiler,
+    /// and tests, examples and build scripts on the developer's machine.
+    pub(crate) fn shipped(&self) -> impl Iterator<Item = &Target> {
+        self.targets
+            .iter()
+            .filter(|target| target.is_library() || target.kind.iter().any(|kind| kind == "bin"))
+    }
+
+    pub(crate) fn has_library(&self) -> bool {
+        self.targets.iter().any(Target::is_library)
+    }
 }
 
 impl Workspace {
-    /// Asks the cargo that ran this (`$CARGO`), or the one on PATH.
+    /// The cargo that ran this (`$CARGO`), or the one on PATH.
+    pub(crate) fn cargo() -> std::ffi::OsString {
+        std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())
+    }
+
     pub(crate) fn load() -> Result<Workspace> {
-        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-        let output = Command::new(cargo)
+        let output = Command::new(Self::cargo())
             .args(["metadata", "--format-version", "1", "--no-deps"])
             .output()
             .context("cannot run `cargo metadata`")?;

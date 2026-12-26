@@ -71,7 +71,7 @@ await check('the forum takes a topic in a category that has topics, and a refusa
   await dialog.getByRole('alert').filter({ hasText: 'does not allow writing' }).waitFor();
   answer = 200;
   await dialog.locator('[data-action=publishNow]').click();
-  await page.getByText('Posted in the forum').waitFor();
+  await page.getByText('Posted in the forum', { exact: true }).waitFor();
   assert.equal(sent.length, 2);
   assert.deepEqual(sent[1], { category: 'general', title: 'Trip plan', body: 'Leave early and take water.\n' });
   assert.deepEqual(errors, []);

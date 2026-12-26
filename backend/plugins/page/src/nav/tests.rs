@@ -1,5 +1,6 @@
 use super::*;
 use crate::i18n::Locale;
+use alloc::{string::String, vec::Vec};
 use serde_json::json;
 
 #[test]

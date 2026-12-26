@@ -3,10 +3,13 @@
 
 use std::collections::BTreeMap;
 
+use losos_graph::Operations;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use super::input::Documented;
 use super::tool::{Entry, Tool};
+use crate::graph_text::GraphText;
 
 /// `agents.json` as it is written.
 #[derive(Debug, Deserialize)]
@@ -25,31 +28,34 @@ pub struct Catalogue {
 impl Catalogue {
     /// The catalogue compiled into lososd.
     /// # Panics
-    /// When `agents.json` or `schema.json` does not parse, which the tests
-    /// in `crate::agents` rule out before a build ships.
+    /// When `agents.json`, `schema.json` or the GraphQL schema does not
+    /// parse, which the tests rule out before a build ships.
     #[must_use]
     pub fn load() -> Catalogue {
         let schema: Value =
             serde_json::from_str(include_str!("../../schema.json")).expect("schema.json parses");
-        Catalogue::with(&schema)
+        Catalogue::with(&schema, &GraphText::operations())
     }
 
-    /// The catalogue without the bodies `schema.json` documents: enough to
-    /// place a call, at a tenth of the parsing.
+    /// The catalogue without the tools' arguments and documents: enough to
+    /// place a call, at a fraction of the parsing.
     /// # Panics
     /// When `agents.json` does not parse, as [`Catalogue::load`].
     #[must_use]
     pub fn bare() -> Catalogue {
-        Catalogue::with(&Value::Null)
+        Catalogue::with(&Value::Null, &Operations::default())
     }
 
-    fn with(schema: &Value) -> Catalogue {
+    fn with(schema: &Value, operations: &Operations) -> Catalogue {
         let table: Table =
             serde_json::from_str(include_str!("../../agents.json")).expect("agents.json parses");
         let tools = table
             .tools
             .into_iter()
-            .map(|(name, entry)| Catalogue::tool(schema, name, entry))
+            .map(|(name, entry)| Tool {
+                operation: operations.get(&Tool::field(&name)).cloned(),
+                ..Catalogue::tool(schema, name, entry)
+            })
             .collect();
         Catalogue {
             tools,
@@ -60,31 +66,28 @@ impl Catalogue {
     fn tool(schema: &Value, name: String, entry: Entry) -> Tool {
         let (method, path) = entry.route.split_once(' ').unwrap_or(("", ""));
         let (method, path) = (method.to_string(), path.to_string());
-        let documented = if entry.raw {
-            None
-        } else {
-            Catalogue::documented(schema, &entry.route)
-        };
+        let documented = Catalogue::documented(schema, &entry.route);
         Tool {
             name,
             method,
             path,
             entry,
             documented,
+            operation: None,
         }
     }
 
     /// The body `schema.json` documents for `route`: a `$defs` schema with
     /// its references filled in, or its own words.
-    fn documented(schema: &Value, route: &str) -> Option<Value> {
+    fn documented(schema: &Value, route: &str) -> Option<Documented> {
         let input = schema["http"]["routes"][route]["in"].as_str()?;
         if input.is_empty() || input == "none" {
             return None;
         }
         let defs = &schema["$defs"];
         Some(match defs.get(input) {
-            Some(def) => Catalogue::resolve(defs, def),
-            None => json!({ "type": "object", "description": format!("The JSON body: {input}") }),
+            Some(def) => Documented::Schema(Catalogue::resolve(defs, def)),
+            None => Documented::Words(input.to_string()),
         })
     }
 

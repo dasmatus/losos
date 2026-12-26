@@ -134,7 +134,6 @@ const KEYS = [
   "shareCompute",
   "computeWindowStart",
   "computeWindowEnd",
-  "hardeningApparmor",
   "hardeningMalloc",
   "hardeningNosmt",
   "hardeningUsbguard",

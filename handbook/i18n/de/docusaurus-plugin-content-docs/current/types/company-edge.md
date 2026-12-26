@@ -81,7 +81,9 @@ Kurz gesagt:
    nur einmal annimmt. Boxen im selben Netz finden die Edge per mDNS ohne
    Konfiguration. Steht die Edge *nicht* im selben Netz, trag ihre Adresse
    unter Einstellungen → Erweitert in `losos.edgeGateway.registrarUrl` ein.
-   mDNS-Ankündigungen gehen nicht über Router hinweg.
+   mDNS-Ankündigungen gehen nicht über Router hinweg. Eine Adresse im
+   Internet muss mit `https://` beginnen; `http://` geht nur in einem
+   privaten Netz.
 
 ## Die Boxen von der Edge aus verwalten \{#managing-the-boxes-from-the-edge}
 
@@ -107,14 +109,15 @@ entscheidet der Besitzer jeder Box.
    an. Die Seite listet die Boxen, die die Edge weiterleitet, und öffnet die,
    deren Besitzer den Schalter eingeschaltet hat.
 4. Die Seite einer Box hat die Einstellungen von LosOS Cloud und LosOS Repos
-   aus dem Bereich Store der Box, ihre installierten Apps und die App-Suche.
+   aus dem Bereich Store der Box, die Schalter aus ihrem Bereich KI, ihre
+   installierten Apps und die App-Suche.
    Eine Änderung baut die Box neu, wie eine Änderung auf der Box selbst.
 
 ![Die Seite einer Box auf der Firmen-Edge: Einstellungen von LosOS Cloud und LosOS Repos, die installierten Apps und die App-Suche.](@site/docs/img/edge-manage-box-de.png)
 
 Die Edge sieht keine Dateien, legt keine Personen an, ändert keine
-Passwörter und rührt Speicher, Sicherungen, Netzwerk und den Schalter selbst
-nicht an. Die Box prüft jeden Aufruf selbst, also kommt eine veränderte
+Passwörter, verleiht den Arbeitsspeicher der Box nicht und rührt Speicher,
+Sicherungen, Netzwerk und den Schalter selbst nicht an. Die Box prüft jeden Aufruf selbst, also kommt eine veränderte
 Seite auf der Edge nicht weiter. Nur eine Edge im eigenen Netz der Box kann
 sie verwalten, nie die LosOS-Edge: LosOS verwaltet keine fremde Box. Schaltet
 der Besitzer den Schalter aus, lehnt die Box den nächsten Aufruf der Edge ab.

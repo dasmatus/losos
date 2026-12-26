@@ -35,7 +35,7 @@ mod calls;
 /// A password drawn fresh on every run, so none is written in the source.
 fn fresh_password() -> String {
     loop {
-        let token = Token::fresh().expect("random");
+        let token = Token::fresh(&losos_ctl::ring_crypto::RingCrypto).expect("random");
         if validate_password(token.expose()).is_ok() {
             return token.expose().to_owned();
         }

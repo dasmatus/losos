@@ -1,14 +1,15 @@
 //! `losos self-update`: replace this executable with a published release,
-//! after checking that the download is the one GitHub published.
+//! after checking that the download is the one that was published.
 
 pub mod install;
+pub mod key;
 pub mod release;
 
 use std::io::Write;
 use std::path::Path;
 
 use install::{Agent, Download, Install};
-use release::Release;
+use release::{Machine, Release};
 
 use crate::commands::Io;
 use crate::problem::Problem;
@@ -52,15 +53,7 @@ impl SelfUpdate {
                 format!("could not find the running losos executable: {error}"),
             )
         })?;
-        SelfUpdate::run_with_paths(
-            io,
-            opts,
-            &api_base,
-            crate::VERSION,
-            &exe,
-            std::env::consts::OS,
-            std::env::consts::ARCH,
-        )
+        SelfUpdate::run_with_paths(io, opts, &api_base, crate::VERSION, &exe, &Machine::this()?)
     }
 
     /// The whole update, with every outside fact passed in.
@@ -73,8 +66,7 @@ impl SelfUpdate {
         api_base: &str,
         current_version: &str,
         exe_path: &Path,
-        os: &str,
-        arch: &str,
+        machine: &Machine,
     ) -> Result<u8, Problem> {
         if !opts.check {
             Install::check_writable_install(exe_path)?;
@@ -99,11 +91,7 @@ impl SelfUpdate {
             SelfUpdate::say(io, &format!("losos {current} is already up to date"))?;
             return Ok(0);
         }
-        let assets = release.match_assets(os, arch)?;
-        let checksum = Download::download_text(&agent, &assets.sha256_url)?;
-        let expected = Release::parse_sha256(&checksum)?;
-        let bytes = Download::download_bytes(&agent, &assets.binary_url)?;
-        Install::verify_sha256(&bytes, &expected)?;
+        let bytes = Download::program(&agent, &release, machine)?;
         Install::atomic_replace(exe_path, &bytes)?;
         SelfUpdate::say(io, &format!("updated losos to {target}"))?;
         Ok(0)

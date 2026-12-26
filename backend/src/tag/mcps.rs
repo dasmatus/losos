@@ -11,7 +11,7 @@
 //! The registry file is a sibling of `tag.json`
 //! (`/var/lib/losos/tag/mcps.json`, or `$LOSOS_TAG_MCPS_FILE`). It is an
 //! allowlist, not an invitation: only entries that pass [`McpEntry::checked`]
-//! are loaded, and only enabled entries whose slug an assistant names are
+//! are ever called, and only enabled entries whose slug an assistant names are
 //! dispatched. A malformed file loads empty rather than failing a turn.
 //!
 //! # The two transports
@@ -40,7 +40,6 @@
 
 use std::net::{IpAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -48,6 +47,9 @@ use serde_json::{json, Value};
 use crate::tag::grant::Grant;
 use crate::tag::EVERYONE;
 
+mod http;
+mod lines;
+mod registry_file;
 mod stdio;
 
 /// Where the registry lives unless the environment moves it.
@@ -122,16 +124,26 @@ fn yes() -> bool {
 }
 
 impl McpEntry {
-    /// Refuse anything that cannot be safely registered: a bad slug, a
-    /// shell-shaped argument, a credential in the entry, an unlisted
-    /// command, or a url that is not local/self-hosted. A `http`/`https`
-    /// url must carry no userinfo or fragment and name a host that is
-    /// exclusively local — loopback, private or link-local, or a name
-    /// whose DNS-resolved addresses are all local; public hosted
-    /// endpoints are refused.
+    /// Whether this may be registered and called now: [`well_formed`], and
+    /// an HTTP server's name resolves to local addresses alone.
+    ///
+    /// [`well_formed`]: McpEntry::well_formed
     /// # Errors
     /// The reason, when the entry is refused.
     pub fn checked(&self) -> Result<(), String> {
+        self.well_formed()?;
+        if let Transport::Http { url } = &self.transport {
+            resolve_local(url)?;
+        }
+        Ok(())
+    }
+
+    /// Refuse what no entry may hold, asking the network nothing: a bad
+    /// slug, a shell-shaped argument, a credential, an unlisted command, or
+    /// a url whose shape or address is not local ([`validate_http_url`]).
+    /// # Errors
+    /// The reason, when the entry is refused.
+    pub(crate) fn well_formed(&self) -> Result<(), String> {
         crate::tag::validate_slug(&self.slug, "an MCP's slug")?;
         let most = usize::from(Self::most_granted());
         if self.granted.len() > most {
@@ -176,7 +188,7 @@ impl McpEntry {
                 }
             }
             Transport::Http { url } => {
-                resolve_local(url)?;
+                validate_http_url(url)?;
             }
         }
         Ok(())
@@ -446,27 +458,10 @@ pub fn load() -> Registry {
     load_from(&file())
 }
 
-/// Load from one path, keeping only entries that pass validation.
+/// Load from one path, keeping only entries that are well formed.
+#[must_use]
 pub fn load_from(path: &Path) -> Registry {
-    let Ok(raw) = std::fs::read_to_string(path) else {
-        return Registry::default();
-    };
-    let Ok(value) = serde_json::from_str::<Value>(&raw) else {
-        return Registry::default();
-    };
-    let list = value
-        .get("entries")
-        .and_then(Value::as_array)
-        .or_else(|| value.as_array())
-        .cloned()
-        .unwrap_or_default();
-    let entries = list
-        .into_iter()
-        .filter_map(|value| serde_json::from_value::<McpEntry>(value).ok())
-        .filter(|entry| entry.checked().is_ok())
-        .take(MAX_ENTRIES)
-        .collect();
-    Registry { entries }
+    Registry::read(path).unwrap_or_default()
 }
 
 /// Write to `file()`, atomically beside it.
@@ -479,7 +474,7 @@ pub(crate) fn save(registry: &Registry) -> Result<(), String> {
 /// The reason, when the file cannot be written.
 pub fn save_to(registry: &Registry, path: &Path) -> Result<(), String> {
     for entry in &registry.entries {
-        entry.checked()?;
+        entry.well_formed()?;
     }
     if registry.entries.len() > MAX_ENTRIES {
         return Err(format!("a box registers at most {MAX_ENTRIES} MCPs"));
@@ -499,7 +494,7 @@ pub fn save_to(registry: &Registry, path: &Path) -> Result<(), String> {
 /// # Errors
 /// The reason, when the entry is refused or not the caller's.
 pub fn install(who: &str, admin: bool, entry: McpEntry) -> Result<McpEntry, String> {
-    let mut registry = load();
+    let mut registry = Registry::read(&file())?;
     let stored = registry.install(who, admin, entry)?;
     save(&registry)?;
     Ok(stored)
@@ -509,7 +504,7 @@ pub fn install(who: &str, admin: bool, entry: McpEntry) -> Result<McpEntry, Stri
 /// # Errors
 /// The reason, when the entry is missing or not the caller's.
 pub fn remove(who: &str, admin: bool, slug: &str) -> Result<(), String> {
-    let mut registry = load();
+    let mut registry = Registry::read(&file())?;
     registry.remove(who, admin, slug)?;
     save(&registry)
 }
@@ -518,92 +513,6 @@ pub fn remove(who: &str, admin: bool, slug: &str) -> Result<(), String> {
 
 fn rpc(id: u64, method: &str, params: &Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })
-}
-
-/// The JSON-RPC answer to one POST, and the session id a server handed us.
-fn http_request(
-    url: &str,
-    message: &Value,
-    session: Option<&str>,
-) -> Result<(Value, Option<String>), String> {
-    let pin = resolve_local(url)?;
-    let headers = tempfile::NamedTempFile::new()
-        .map_err(|e| format!("the MCP headers could not be kept: {e}"))?;
-    let body = serde_json::to_string(message).map_err(|e| format!("the MCP call: {e}"))?;
-    let mut call = Command::new("curl");
-    call.arg("-fsS")
-        .arg("--connect-timeout")
-        .arg("5")
-        .arg("--max-time")
-        .arg((IO_TIMEOUT_MS / 1000).to_string())
-        .arg("--max-filesize")
-        .arg(MAX_RESPONSE_BYTES.to_string())
-        .arg("--resolve")
-        .arg(&pin)
-        .arg("-D")
-        .arg(headers.path())
-        .arg("-X")
-        .arg("POST")
-        .arg("-H")
-        .arg("Content-Type: application/json")
-        .arg("-H")
-        .arg("Accept: application/json, text/event-stream")
-        .arg("-d")
-        .arg(&body);
-    if let Some(session) = session {
-        if !session.is_empty() && session.len() <= 256 && !session.chars().any(char::is_control) {
-            call.arg("-H").arg(format!("Mcp-Session-Id: {session}"));
-        }
-    }
-    let out = call
-        .arg(url)
-        .output()
-        .map_err(|e| format!("the MCP did not answer: {e}"))?;
-    if !out.status.success() {
-        let why = String::from_utf8_lossy(&out.stderr);
-        return Err(format!(
-            "the MCP answered {}: {}",
-            out.status,
-            why.chars().take(160).collect::<String>()
-        ));
-    }
-    if out.stdout.len() > MAX_RESPONSE_BYTES {
-        return Err("the MCP answered too much".into());
-    }
-    let id = message.get("id").cloned();
-    let text = String::from_utf8_lossy(&out.stdout);
-    let mut found = None;
-    for line in text.lines() {
-        let data = line
-            .strip_prefix("data:")
-            .or_else(|| line.strip_prefix("data: "))
-            .unwrap_or(line)
-            .trim();
-        if data.is_empty() || data == "[DONE]" {
-            continue;
-        }
-        if let Ok(value) = serde_json::from_str::<Value>(data) {
-            if value.get("id") == id.as_ref() {
-                found = Some(value);
-            }
-        }
-    }
-    let value = found.ok_or_else(|| "the MCP answer had no matching call".to_string())?;
-    let answer = value.get("result").cloned().ok_or_else(|| {
-        format!(
-            "the MCP refused the call: {}",
-            value.get("error").unwrap_or(&Value::Null)
-        )
-    })?;
-    // The session id travels in the headers, never in a tool's text.
-    let header_text = std::fs::read_to_string(headers.path()).unwrap_or_default();
-    let session_id = header_text.lines().find_map(|line| {
-        let (name, value) = line.split_once(':')?;
-        (name.trim().eq_ignore_ascii_case("mcp-session-id"))
-            .then(|| value.trim().to_string())
-            .filter(|v| !v.is_empty())
-    });
-    Ok((answer, session_id))
 }
 
 /// One JSON-RPC session, then one method. Both transports answer the
@@ -621,21 +530,21 @@ fn exchange(entry: &McpEntry, method: &str, params: &Value) -> Result<Value, Str
     );
     match &entry.transport {
         Transport::Stdio { .. } => {
-            let mut session = stdio::StdioSession::open(entry)?;
+            let session = stdio::StdioSession::open(entry)?;
             let _ = session.request(&init)?;
-            let _ = session.request(&json!({
+            session.notify(&json!({
                 "jsonrpc": "2.0", "method": "notifications/initialized"
-            }));
+            }))?;
             session.request(&rpc(2, method, params))
         }
         Transport::Http { url } => {
-            let (_, session) = http_request(url, &init, None)?;
-            let _ = http_request(
-                url,
+            let server = http::HttpServer(url);
+            let (_, session) = server.request(&init, None)?;
+            let _ = server.request(
                 &json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
                 session.as_deref(),
             )?;
-            let (answer, _) = http_request(url, &rpc(2, method, params), session.as_deref())?;
+            let (answer, _) = server.request(&rpc(2, method, params), session.as_deref())?;
             Ok(answer)
         }
     }

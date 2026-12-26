@@ -6,6 +6,7 @@
 
 use std::path::Path;
 
+use tokio::sync::Mutex;
 use turso::{Builder, Connection, Value};
 
 /// What this box is to a person.
@@ -29,9 +30,10 @@ impl Role {
     }
 }
 
-/// The open index.
+/// The open index. Its one connection refuses a second query while one
+/// runs, so each method holds it until its answer is read.
 pub struct Index {
-    pub(crate) conn: Connection,
+    pub(crate) conn: Mutex<Connection>,
 }
 
 /// Why the index failed.
@@ -61,7 +63,9 @@ impl Index {
         ] {
             conn.execute(table, ()).await?;
         }
-        Ok(Self { conn })
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
     }
 
     /// Record `person` here in `role`, with their latest `head`.
@@ -77,6 +81,8 @@ impl Index {
         let sql = "INSERT INTO people (person, role, head) VALUES (?1, ?2, ?3) \
                    ON CONFLICT(person) DO UPDATE SET role = ?2, head = ?3";
         self.conn
+            .lock()
+            .await
             .execute(sql, (person, role.word(), head.to_vec()))
             .await?;
         Ok(())
@@ -87,8 +93,8 @@ impl Index {
     /// # Errors
     /// Turso's.
     pub async fn person(&self, person: &str) -> Result<Option<(Role, Vec<u8>)>, IndexError> {
-        let mut rows = self
-            .conn
+        let conn = self.conn.lock().await;
+        let mut rows = conn
             .query("SELECT role, head FROM people WHERE person = ?1", (person,))
             .await?;
         let Some(row) = rows.next().await? else {
@@ -112,6 +118,8 @@ impl Index {
     /// Turso's.
     pub async fn set_home(&self, person: &str, home: &str) -> Result<(), IndexError> {
         self.conn
+            .lock()
+            .await
             .execute(
                 "UPDATE people SET home = ?2 WHERE person = ?1",
                 (person, home),
@@ -125,8 +133,8 @@ impl Index {
     /// # Errors
     /// Turso's.
     pub async fn home_of(&self, person: &str) -> Result<Option<String>, IndexError> {
-        let mut rows = self
-            .conn
+        let conn = self.conn.lock().await;
+        let mut rows = conn
             .query("SELECT home FROM people WHERE person = ?1", (person,))
             .await?;
         Ok(match rows.next().await? {
@@ -143,14 +151,12 @@ impl Index {
     /// # Errors
     /// Turso's.
     pub async fn forget(&self, person: &str) -> Result<(), IndexError> {
-        self.conn
-            .execute("DELETE FROM people WHERE person = ?1", (person,))
+        let conn = self.conn.lock().await;
+        conn.execute("DELETE FROM people WHERE person = ?1", (person,))
             .await?;
-        self.conn
-            .execute("DELETE FROM usage WHERE person = ?1", (person,))
+        conn.execute("DELETE FROM usage WHERE person = ?1", (person,))
             .await?;
-        self.conn
-            .execute("DELETE FROM candidates WHERE person = ?1", (person,))
+        conn.execute("DELETE FROM candidates WHERE person = ?1", (person,))
             .await?;
         Ok(())
     }
@@ -161,7 +167,7 @@ impl Index {
     /// Turso's.
     pub async fn add_usage(&self, person: &str, bytes: i64) -> Result<(), IndexError> {
         let sql = "INSERT INTO usage (person, bytes) VALUES (?1, ?2) ON CONFLICT(person) DO UPDATE SET bytes = bytes + ?2";
-        self.conn.execute(sql, (person, bytes)).await?;
+        self.conn.lock().await.execute(sql, (person, bytes)).await?;
         Ok(())
     }
 }

@@ -7,6 +7,7 @@ use super::codes::Opaque;
 use super::problem::Problem;
 use super::token_rows::Pair;
 use super::{Holding, Issued, Oauth};
+use crate::ring_crypto::RingCrypto;
 
 impl Oauth {
     /// A new access token for `holding`, and a refresh token when the client
@@ -19,7 +20,7 @@ impl Oauth {
         now: u64,
         rotating: Option<(&str, &str)>,
     ) -> Result<Issued, Problem> {
-        let fresh = |kind: Opaque| kind.fresh().map_err(|e| Problem::logged(&e));
+        let fresh = |kind: Opaque| kind.fresh(&RingCrypto).map_err(|e| Problem::logged(&e));
         let access = fresh(Opaque::Access)?;
         let refreshes = client.allows(GrantType::RefreshToken)
             && holding
@@ -96,7 +97,7 @@ impl Oauth {
             self.end_reused(&row.grant_id, &row.name);
             return Err(Problem::InvalidGrant);
         }
-        if now >= row.expires || self.holder(&row.name).is_none() {
+        if now >= row.expires || !self.still_held(&row) {
             self.grants
                 .end_grant(&row.grant_id)
                 .map_err(|e| Problem::logged(&e))?;

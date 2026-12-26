@@ -44,24 +44,19 @@ impl Service {
     /// The person behind `token`, past any second step.
     ///
     /// # Errors
-    /// [`Gate::SignIn`] or [`Gate::SecondStep`].
+    /// [`Gate::SignIn`] or [`Gate::SecondStep`], or [`Gate::Unavailable`]
+    /// when the store cannot say whether there is a second step.
     pub fn signed(&self, token: Option<&Token>, now: u64) -> Result<(Token, Person), Gate> {
         let token = token.ok_or(Gate::SignIn)?;
-        let session = self
-            .store
-            .find(token, now)
-            .ok()
-            .flatten()
-            .ok_or(Gate::SignIn)?;
-        let person = self
-            .people
-            .get(&session.name)
-            .ok()
-            .flatten()
-            .ok_or(Gate::SignIn)?;
+        let (session, person) = self.live(token, now).ok_or(Gate::SignIn)?;
         let marked = person.groups.iter().any(|g| g == TWO_FACTOR);
-        if session.level < Level::TwoFactor && (marked || self.has_factor(&person.name)) {
-            return Err(Gate::SecondStep);
+        if session.level < Level::TwoFactor {
+            let holds = self
+                .has_factor(&person.name)
+                .map_err(|_| Gate::Unavailable)?;
+            if marked || holds {
+                return Err(Gate::SecondStep);
+            }
         }
         Ok((token.clone(), person))
     }
@@ -91,8 +86,8 @@ impl Service {
         now: u64,
     ) -> Result<u64, Gate> {
         let (token, person) = self.signed(token, now)?;
-        let keys = [Key::Name(&person.name), Key::Address(address)];
-        if self.throttle.banned(&keys, now) {
+        let inside = Key::Inside(&person.name);
+        if self.throttle.banned(&[inside], now) {
             Event::WhileBanned.record(&person.name, address);
             return Err(Gate::Banned);
         }
@@ -105,7 +100,7 @@ impl Service {
         let right = crate::signin::validate_candidate(password)
             .is_ok_and(|secret| self.password_matches(hash.as_deref(), &secret));
         if !right {
-            let event = if self.throttle.fail(&keys, now) {
+            let event = if self.throttle.fail(&[inside, Key::Address(address)], now) {
                 Event::Banned
             } else {
                 Event::Refused
@@ -113,7 +108,7 @@ impl Service {
             event.record(&person.name, address);
             return Err(Gate::Refused);
         }
-        self.throttle.succeed(&person.name);
+        self.throttle.succeed(inside);
         self.pending.elevate(&token.digest(), now);
         self.pending
             .elevated_until(&token.digest(), now)

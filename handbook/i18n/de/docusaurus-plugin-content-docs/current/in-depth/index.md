@@ -44,6 +44,8 @@ erhalten, und zwar auf einer verschlüsselten Partition `/persist`.
 - [Docker pro Konto](/in-depth/docker.md). Ein Docker ohne root für jedes
   Konto, ausgeführt von einem eigenen Benutzer, den nur lososd erreicht, und
   Swarm zwischen Boxen.
+- [Docker-Volumes auf mehreren Boxen](/in-depth/docker-volumes.md). Die Daten
+  eines Dienstes in Kopien auf gekoppelten Boxen, auch wenn eine Box aus ist.
 - [Mit KI bauen](/in-depth/widget-builder.md). Ein Sprachmodell auf der Box
   schreibt ein Widget oder eine App nach einer Beschreibung, und die Box
   prüft und probiert es aus.

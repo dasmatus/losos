@@ -7,9 +7,10 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use super::mesh::MeshHead;
+use super::prompts::{MadeFrom, Prompts};
 use super::queue::{Job, Runner};
 use super::tools::{unsloth_turn, Dispatch};
-use crate::tag::{Skill, Visibility};
+use crate::tag::Skill;
 
 /// One ask's turn output: the final answer, any **thinking trace** the
 /// model emitted (empty when it emits none), and the tool calls it already
@@ -19,6 +20,7 @@ pub struct TurnResult {
     pub answer: String,
     pub thinking: String,
     pub tool_calls: Vec<crate::chat::AgentToolCall>,
+    pub made_from: MadeFrom,
 }
 
 /// Bridge the self-hosted model's reply to the chat's wire type without
@@ -37,6 +39,7 @@ pub(crate) fn turn_result(reply: crate::tag::unsloth::Reply) -> TurnResult {
                 arguments: call.arguments,
             })
             .collect(),
+        made_from: MadeFrom::default(),
     }
 }
 
@@ -64,23 +67,12 @@ pub fn turn(
         .iter()
         .find(|a| format!("{}{}", crate::tag::TAG_PREFIX, a.slug) == job.assistant)
         .cloned();
-    let (material, wanted) = match job.material.as_ref() {
-        // The route's own shape: hits and the skills the ask named.
-        Some(doc) if doc.get("hits").is_some() => (
-            built_material(&doc["hits"]),
-            doc.get("skills")
-                .and_then(serde_json::Value::as_array)
-                .map_or_default(|skills| {
-                    skills
-                        .iter()
-                        .filter_map(serde_json::Value::as_str)
-                        .map(str::to_string)
-                        .collect::<Vec<_>>()
-                }),
-        ),
-        Some(material) => (built_material(material), Vec::new()),
-        None => (String::new(), Vec::new()),
-    };
+    // The route's own shape names the skills beside the hits.
+    let named = job.material.as_ref().and_then(|doc| doc.get("skills"));
+    let wanted: Vec<String> = named.and_then(Value::as_array).map_or_default(|skills| {
+        let slugs = skills.iter().filter_map(Value::as_str);
+        slugs.map(str::to_string).collect()
+    });
     let wanted = wanted
         .into_iter()
         .map(|slug| {
@@ -103,20 +95,12 @@ pub fn turn(
         rooms: &job.rooms,
         clearance,
     };
-    let material = tag.with_talk(job.room.as_deref(), clearance, material);
     let lang = std::env::var("LOSOS_TAG_LANG").unwrap_or_else(|_| "en".into());
-    if !material.trim().is_empty() {
+    let system = crate::tag::system_prompt(assistant.as_ref(), &knew, &lang);
+    let prompts = Prompts::of(tag, job, &system, clearance);
+    if prompts.has_material {
         say("is reading what it found");
     }
-    let system = crate::tag::system_prompt(assistant.as_ref(), &knew, &lang);
-    let prompt = join_prompt(&system, &material, &job.question);
-    // The mesh's head is another machine: it sees the material only when
-    // the ask read at public clearance, so nothing graded leaves the box.
-    let shared = match clearance {
-        Visibility::Public => material.as_str(),
-        _ => "",
-    };
-    let mesh_prompt = join_prompt(&system, shared, &job.question);
     say("is writing");
     // The bot's own model, else the box-wide, else best-TPS default.
     let model = assistant
@@ -128,52 +112,32 @@ pub fn turn(
     let unsloth = crate::tag::unsloth::Unsloth::from_env(model.as_deref())?;
     match unsloth
         .ensure_model(say)
-        .and_then(|()| unsloth_turn(&unsloth, &prompt, say, &dispatch))
+        .and_then(|()| unsloth_turn(&unsloth, &prompts.local, say, &dispatch))
     {
         // Our built-in dispatcher consumes model tool calls internally
         // (bounded, local-only); chat-facing `tool_calls` stays empty
         // for Unsloth, while `turn_result` keeps main's wire type.
-        Ok(reply) => Ok(turn_result(reply)),
+        Ok(reply) => Ok(TurnResult {
+            made_from: prompts.made_from(reply.used_tools),
+            ..turn_result(reply)
+        }),
 
-        Err(local) => match config.mesh_url.as_deref() {
+        Err(local) => match (config.mesh_url.as_deref(), &prompts.mesh) {
             // The box could not answer itself; a mesh lender on our
             // own infra answers, never a hosted third party.
-            Some(url) => MeshHead {
+            (Some(url), Some(prompt)) => MeshHead {
                 url,
                 model: config.mesh_model.as_deref().unwrap_or(&unsloth.model),
             }
-            .turn(&mesh_prompt)
+            .turn(prompt)
             .map(|answer| TurnResult {
                 answer,
                 thinking: String::new(),
                 tool_calls: Vec::new(),
+                made_from: MadeFrom::Public,
             })
             .map_err(|mesh| format!("the box: {local}; the mesh: {mesh}")),
-            None => Err(local),
+            _ => Err(local),
         },
     }
-}
-
-/// The turn's material from the job's gathered search.
-fn built_material(value: &Value) -> String {
-    let hits = value.as_array().map_or_default(|hits| {
-        hits.iter()
-            .map(|hit| {
-                let path = hit["path"].as_str().unwrap_or("");
-                let lines = hit["snippet"].as_array().map_or_default(|lines| {
-                    lines
-                        .iter()
-                        .filter_map(Value::as_str)
-                        .collect::<Vec<_>>()
-                        .join("")
-                });
-                format!("{path}\n{lines}")
-            })
-            .collect::<Vec<_>>()
-    });
-    hits.join("\n\n")
-}
-
-pub(crate) fn join_prompt(system: &str, material: &str, question: &str) -> String {
-    format!("{system}\n\n<material>{material}</material>\n\nQuestion: {question}")
 }

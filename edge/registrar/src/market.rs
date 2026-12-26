@@ -52,6 +52,7 @@ mod compute_use;
 mod escrow_record;
 mod hardware_orders;
 mod jobs;
+mod machine_order;
 mod machines;
 mod mode;
 mod sharing;
@@ -1071,10 +1072,7 @@ pub fn reserved(state: &MarketState, listing_id: &str, now: u64) -> u64 {
     state
         .orders
         .values()
-        .filter(|o| o.listing_id == listing_id)
-        .filter(|o| {
-            paid_live(o, now) || pending_live(o, now) || holds_volume(o) || holds_replicas(o)
-        })
+        .filter(|o| o.listing_id == listing_id && o.holds_units(now))
         .map(|o| o.quantity)
         .sum()
 }
@@ -1083,19 +1081,17 @@ pub fn reserved(state: &MarketState, listing_id: &str, now: u64) -> u64 {
 /// keeps its replicas reserved until the reconciler has halted every one of
 /// them, so the host is never sold more machines than it can start.
 fn holds_replicas(order: &Order) -> bool {
-    order.status == OrderStatus::Paid
-        && order.kind == Kind::Vm
-        && order.vm.as_ref().is_some_and(|vm| vm.created && !vm.halted)
+    order.vm.as_ref().is_some_and(VmOrder::occupies)
 }
 
 /// Whether what a paid order bought exists: the storage claim bound, the
-/// machines created. Compute is a ledger credit and exists once paid. The
+/// machines seen running. Compute is a ledger credit and exists once paid. The
 /// escrow pays the seller only after this, so a buyer never pays for a
 /// volume the mesh could not give them.
 pub(crate) fn delivered(order: &Order) -> bool {
     match order.kind {
         Kind::Storage => order.volume.is_some(),
-        Kind::Vm => order.vm.as_ref().is_some_and(|vm| vm.created),
+        Kind::Vm => order.vm.as_ref().is_some_and(VmOrder::delivered),
         Kind::Compute => true,
     }
 }
@@ -1331,8 +1327,7 @@ pub fn door_volume(state: &MarketState, order_id: &str, hash: &str, now: u64) ->
 /// what the reconciler creates. `resolve` turns the order's image id into a
 /// disk source, its smallest disk and memory and its firmware; an order whose
 /// image no longer resolves (an upload deleted under it, a catalogue entry the
-/// operator removed) or whose buyer cannot name a namespace is skipped and
-/// stays paid, for the operator to look at.
+/// operator removed) is skipped and stays paid, for the operator to look at.
 #[must_use]
 pub fn pending_vms(
     state: &MarketState,
@@ -1344,11 +1339,10 @@ pub fn pending_vms(
         .values()
         .filter(|o| o.kind == Kind::Vm && paid_live(o, now))
         .filter_map(|o| {
-            let vm = o.vm.as_ref().filter(|vm| !vm.created)?;
+            let vm = o.vm.as_ref().filter(|vm| !vm.running())?;
             let image = resolve(o, vm)?;
             Some(VmProvision {
                 order_id: o.id.clone(),
-                namespace: namespace_for(&o.buyer)?,
                 host: o.seller.clone(),
                 replicas: o.quantity,
                 source: image.source,
@@ -1362,23 +1356,24 @@ pub fn pending_vms(
 }
 
 /// Lapsed machine orders whose replicas are still set to run:
-/// `(order id, namespace, replica count)`.
+/// `(order id, replica count)`.
 #[must_use]
-pub fn lapsed_vms(state: &MarketState, now: u64) -> Vec<(String, String, u64)> {
+pub fn lapsed_vms(state: &MarketState, now: u64) -> Vec<(String, u64)> {
     state
         .orders
         .values()
         .filter(|o| holds_replicas(o) && !paid_live(o, now))
-        .filter_map(|o| Some((o.id.clone(), namespace_for(&o.buyer)?, o.quantity)))
+        .map(|o| (o.id.clone(), o.quantity))
         .collect()
 }
 
 /// Units still buyable.
 #[must_use]
 pub fn available(state: &MarketState, listing: &Listing, now: u64) -> u64 {
-    listing
+    let left = listing
         .capacity
-        .saturating_sub(reserved(state, &listing.id, now))
+        .saturating_sub(reserved(state, &listing.id, now));
+    left.min(state.room_for(listing, now))
 }
 
 // ── wire views ───────────────────────────────────────────────────────────
@@ -1470,9 +1465,8 @@ pub struct CoinView {
     /// The payment link with the exact amount: BIP 21, `monero:` or ZIP 321.
     pub uri: String,
     pub pay_before: u64,
-    /// `waiting`, `seen`, `underpaid`, `confirming`, `paid`, `late` or
-    /// `repricing` (see [`crate::coins::Settlement`]).
-    pub state: &'static str,
+    /// Which [`crate::coins::Settlement`] it is.
+    pub state: losos_states::State,
     pub paid: String,
     /// What is owed when it is short: the quote, or the price now when late.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1489,24 +1483,25 @@ pub struct CoinView {
 impl CoinView {
     pub(crate) fn of(order_id: &str, c: &CoinPayment) -> Self {
         use crate::coins::{format_amount, Settlement};
+        use losos_states::State;
         let coin = c.quote.coin;
         let fmt = |a: u128| format_amount(coin, a);
         let waiting = Settlement::Waiting;
         let settlement = c.settlement.as_ref().unwrap_or(&waiting);
         let (state, paid, due, extra, confirmations) = match *settlement {
-            Settlement::Waiting => ("waiting", 0, None, None, None),
-            Settlement::Seen { paid } => ("seen", paid, None, None, Some(0)),
-            Settlement::Underpaid { paid, due } => ("underpaid", paid, Some(due), None, None),
+            Settlement::Waiting => (State::Waiting, 0, None, None, None),
+            Settlement::Seen { paid } => (State::Seen, paid, None, None, Some(0)),
+            Settlement::Underpaid { paid, due } => (State::Underpaid, paid, Some(due), None, None),
             Settlement::Confirming {
                 paid,
                 confirmations,
                 ..
-            } => ("confirming", paid, None, None, Some(confirmations)),
+            } => (State::Confirming, paid, None, None, Some(confirmations)),
             Settlement::Paid { paid, extra } => {
-                ("paid", paid, None, (extra > 0).then_some(extra), None)
+                (State::Paid, paid, None, (extra > 0).then_some(extra), None)
             }
-            Settlement::Late { paid, due_now } => ("late", paid, Some(due_now), None, None),
-            Settlement::Repricing { paid } => ("repricing", paid, None, None, None),
+            Settlement::Late { paid, due_now } => (State::Late, paid, Some(due_now), None, None),
+            Settlement::Repricing { paid } => (State::Repricing, paid, None, None, None),
         };
         Self {
             coin: coin.key(),
@@ -1563,9 +1558,9 @@ impl OrderView {
                 image: vm.image.clone(),
                 name: vm.name.clone(),
                 address: vm_domain
-                    .filter(|_| vm.service_ip.is_some())
+                    .filter(|_| vm.running())
                     .map(|d| format!("https://{}.{d}", crate::vms::stem(&o.id))),
-                created: vm.created,
+                created: vm.made(),
                 halted: vm.halted,
             }),
             tx: o.tx_hash.clone(),
@@ -2205,7 +2200,7 @@ impl Market {
             .listings
             .values()
             .filter(|l| l.active && self.accepts(&state, &l.seller))
-            .filter(|l| l.kind.sellable().is_ok() && sharing.allows(&l.seller, l.kind))
+            .filter(|l| sharing.allows(&l.seller, l.kind))
             .filter_map(|l| {
                 let left = available(&state, l, now);
                 (left > 0).then(|| PublicListing {
@@ -2241,10 +2236,9 @@ impl Market {
                 }
             }));
         }
-        if new.kind == Kind::Vm && new.capacity > crate::vms::MAX_HOSTED_REPLICAS {
-            return Err(MarketError::Invalid("a box can host at most 50 replicas"));
+        if new.kind == Kind::Vm && new.capacity > crate::machines::Place::per_box() {
+            return Err(MarketError::Invalid("a box can host at most 16 replicas"));
         }
-        new.kind.sellable()?;
         // The price and capacity are validated as an order of one unit and the
         // whole capacity would be, so a listing nobody could ever buy is
         // refused up front.
@@ -2374,152 +2368,6 @@ impl Market {
         self.opts.storage_image.as_deref()
     }
 
-    // ── virtual machines (crate::vms) ───────────────────────────────────
-
-    /// The machine settings, when this edge runs machines.
-    #[must_use]
-    pub fn vm_opts(&self) -> Option<&crate::vms::VmOpts> {
-        self.opts.vms.as_ref()
-    }
-
-    /// The domain machines are published under, when it is set.
-    #[must_use]
-    pub fn vm_domain(&self) -> Option<&str> {
-        self.opts.vms.as_ref().and_then(|v| v.domain.as_deref())
-    }
-
-    /// The image catalogue, read per call like the hardware catalogue.
-    ///
-    /// # Errors
-    /// [`MarketError::Unconfigured`] when the edge runs no machines or its
-    /// catalogue file does not load.
-    pub fn vm_catalogue(&self) -> Result<crate::vms::Catalogue, MarketError> {
-        let opts = self.opts.vms.as_ref().ok_or(MarketError::Unconfigured)?;
-        crate::vms::Catalogue::load(opts.catalogue.as_deref()).map_err(|e| {
-            tracing::error!(target: Action::Market.target(), "virtual machine catalogue: {e}");
-            MarketError::Unconfigured
-        })
-    }
-
-    /// The machine half of a new order, checked: `None` for any other kind,
-    /// which may not carry machine fields.
-    fn vm_order_of(
-        &self,
-        state: &MarketState,
-        buyer: &str,
-        kind: Kind,
-        new: &NewOrder,
-    ) -> Result<Option<VmOrder>, MarketError> {
-        if kind != Kind::Vm {
-            if new.image.is_some() || new.name.is_some() || new.user_data.is_some() {
-                return Err(MarketError::Invalid(
-                    "an image, a name and cloud-init belong on virtual machine orders only",
-                ));
-            }
-            return Ok(None);
-        }
-        // An edge that stopped running machines has nothing to sell.
-        if self.opts.vms.is_none() {
-            return Err(MarketError::NotFound);
-        }
-        if new.quantity > crate::vms::MAX_REPLICAS {
-            return Err(MarketError::Invalid("at most 10 replicas in one order"));
-        }
-        let image = new
-            .image
-            .as_deref()
-            .ok_or(MarketError::Invalid("pick an image for the machine"))?;
-        let name = new
-            .name
-            .as_deref()
-            .ok_or(MarketError::Invalid("give the machine a name"))?;
-        if !crate::vms::display_name_ok(name) {
-            return Err(MarketError::Invalid(
-                "a machine's name is 1 to 40 printable characters",
-            ));
-        }
-        if let Some(user_data) = &new.user_data {
-            crate::vms::check_user_data(user_data)?;
-        }
-        let known = if image.starts_with("upl_") {
-            state
-                .uploads
-                .get(image)
-                .is_some_and(|u| u.owner == buyer && u.stored())
-        } else {
-            self.vm_catalogue()?.image(image).is_some()
-        };
-        if !known {
-            return Err(MarketError::Invalid("no such image"));
-        }
-        Ok(Some(VmOrder {
-            image: image.to_string(),
-            name: name.to_string(),
-            user_data: new.user_data.clone(),
-            created: false,
-            halted: false,
-            service_ip: None,
-        }))
-    }
-
-    /// Machine orders that are paid and live but have no replicas yet.
-    pub async fn pending_vms(&self) -> Vec<VmProvision> {
-        let Some(opts) = &self.opts.vms else {
-            return Vec::new();
-        };
-        let Ok(catalogue) = self.vm_catalogue() else {
-            return Vec::new();
-        };
-        let state = self.state.lock().await;
-        pending_vms(&state, now_secs(), |o, vm| {
-            opts.resolve(&catalogue, &state.uploads, &o.buyer, &vm.image)
-        })
-    }
-
-    /// Lapsed machine orders whose replicas are still set to run.
-    pub async fn lapsed_vms(&self) -> Vec<(String, String, u64)> {
-        lapsed_vms(&*self.state.lock().await, now_secs())
-    }
-
-    /// `(hostname, http://<service ip>)` for every live machine order the
-    /// edge publishes, sorted, for the Traefik file.
-    pub async fn vm_routes(&self) -> Vec<(String, String)> {
-        let Some(domain) = self.vm_domain() else {
-            return Vec::new();
-        };
-        let now = now_secs();
-        let state = self.state.lock().await;
-        let mut routes: Vec<(String, String)> = state
-            .orders
-            .values()
-            .filter(|o| o.kind == Kind::Vm && paid_live(o, now))
-            .filter_map(|o| {
-                let vm = o.vm.as_ref().filter(|vm| vm.created && !vm.halted)?;
-                let ip = vm.service_ip.as_deref()?;
-                ip.parse::<std::net::IpAddr>().ok()?;
-                Some((
-                    format!("{}.{domain}", crate::vms::stem(&o.id)),
-                    format!("http://{ip}:80"),
-                ))
-            })
-            .collect();
-        routes.sort();
-        routes
-    }
-
-    /// `buyer`'s machine orders that have replicas to report on:
-    /// `(order id, namespace, replicas)`.
-    pub async fn vm_orders_of(&self, buyer: &str) -> Vec<(String, String, u64)> {
-        let state = self.state.lock().await;
-        state
-            .orders
-            .values()
-            .filter(|o| o.buyer == buyer && o.kind == Kind::Vm && o.status == OrderStatus::Paid)
-            .filter(|o| o.vm.as_ref().is_some_and(|vm| vm.created))
-            .filter_map(|o| Some((o.id.clone(), namespace_for(&o.buyer)?, o.quantity)))
-            .collect()
-    }
-
     /// Reserve an upload for `owner`: its id and the single-use ticket the box
     /// streams the file to.
     ///
@@ -2614,9 +2462,8 @@ impl Market {
             .cloned()
     }
 
-    /// Forget one of `owner`'s uploads. Refused while an order that has not
-    /// imported it yet still names it; the caller deletes the file.
-    ///
+    /// Forget one of `owner`'s uploads. Refused while an order whose
+    /// machines have not run yet names it; the caller deletes the file.
     /// # Errors
     /// Not the owner's, or still needed.
     pub async fn remove_upload(&self, owner: &str, id: &str) -> Result<(), MarketError> {
@@ -2625,10 +2472,9 @@ impl Market {
         if state.uploads.get(id).is_none_or(|u| u.owner != owner) {
             return Err(MarketError::NotFound);
         }
+        let copying = |vm: &VmOrder| vm.image == id && !vm.delivered();
         let needed = state.orders.values().any(|o| {
-            o.vm.as_ref()
-                .is_some_and(|vm| vm.image == id && !vm.created)
-                && (pending_live(o, now) || paid_live(o, now))
+            o.vm.as_ref().is_some_and(copying) && (pending_live(o, now) || paid_live(o, now))
         });
         if needed {
             return Err(MarketError::Conflict(
@@ -4410,6 +4256,7 @@ mod tests {
             window_end: "07:00".to_string(),
             tz: "UTC".to_string(),
             host_vms: share,
+            node_id: None,
         };
         let sharing = Sharing::from_windows(&BTreeMap::from([
             ("on".to_string(), w(true)),
@@ -4435,10 +4282,7 @@ mod tests {
         o.vm = Some(VmOrder {
             image: "debian-13".to_string(),
             name: "web".to_string(),
-            user_data: None,
-            created: false,
-            halted: false,
-            service_ip: None,
+            ..VmOrder::default()
         });
         o
     }
@@ -4447,7 +4291,8 @@ mod tests {
         crate::vms::VmOpts {
             catalogue: None,
             shape: crate::vms::Shape::default(),
-            storage_class: None,
+            edge_ports: (24000, 24999),
+            emulate: false,
             upload_dir: "/nonexistent".to_string(),
             max_upload_bytes: 1 << 30,
             fetch_base: "https://register.example".to_string(),
@@ -4479,7 +4324,6 @@ mod tests {
             |o: &Order, vm: &VmOrder| opts.resolve(&catalogue, &st.uploads, &o.buyer, &vm.image);
         let todo = pending_vms(&st, 10, resolve);
         assert_eq!(todo.len(), 1);
-        assert_eq!(todo[0].namespace, "market-buyer-box");
         assert_eq!(todo[0].host, "s");
         assert_eq!(todo[0].replicas, 3);
         assert!(matches!(todo[0].source, crate::vms::Source::Http(_)));
@@ -4494,17 +4338,16 @@ mod tests {
             .as_mut()
             .unwrap();
         vm.created = true;
-        vm.service_ip = Some("10.43.0.9".to_string());
+        vm.places = vec![crate::machines::Place {
+            slot: 0,
+            edge_port: 24000,
+        }];
         assert_eq!(pending_vms(&st, 10, |_, _| None).len(), 0);
         // Lapsed but still running: held, and due to be halted.
         assert_eq!(reserved(&st, "lst_1", 200), 3);
         assert_eq!(
             lapsed_vms(&st, 200),
-            vec![(
-                "ord_0123456789abcdef".to_string(),
-                "market-buyer-box".to_string(),
-                3
-            )]
+            vec![("ord_0123456789abcdef".to_string(), 3)]
         );
         // Halted: the host gets its replicas back.
         st.orders

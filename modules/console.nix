@@ -22,6 +22,10 @@
 # request behind it failed. A part that is not running turns the headline
 # into a warning, so the one screen an owner can read says so.
 #
+# It also shows the certificate's fingerprint. The setup page hands the
+# certificate out over plain http, so nothing on that page can vouch for the
+# file. This screen can: nothing on the network reaches it.
+#
 # The URL is plain http:// on purpose: the self-signed certificate
 # modules/tls.nix makes is issued for `<hostName>.local`, so https://<ip> would
 # put a name-mismatch warning in front of the very first page, and :80 stays
@@ -42,52 +46,10 @@ let
     [ "LosOS" ] ++ lib.optional (config.system.image.version != null) config.system.image.version
   );
 
-  # The parts of LosOS the panel lists, in this order, where this box runs
-  # them. `after` is a file the unit waits for on purpose: LosOS Login
-  # starts only once the claim has written the first person
-  # (modules/identity.nix), so before that it is left out rather than
-  # shown as starting for ever.
-  modules =
-    lib.filter
-      (
-        m:
-        # A quadlet's unit (lososInternal.quadlets, modules/quadlets.nix) is
-        # generated at boot and is no systemd.services entry, but the part is
-        # real all the same.
-        (config.systemd.services ? ${m.unit} && config.systemd.services.${m.unit}.enable)
-        || config.lososInternal.quadlets.units ? ${m.unit}
-      )
-      [
-        {
-          unit = "lososd";
-          label = "Admin pages";
-        }
-        {
-          unit = "nginx";
-          label = "Web server";
-        }
-        {
-          unit = "losos-login";
-          label = "LosOS Login";
-          after = "/var/lib/losos-identity/users.yml";
-        }
-        {
-          unit = "losos-cloud";
-          label = "LosOS Cloud";
-        }
-        {
-          unit = "losos-repos";
-          label = "LosOS Repos";
-        }
-        {
-          unit = "dendrite";
-          label = "LosOS Chat";
-        }
-        {
-          unit = "losos-mail";
-          label = "LosOS Mail";
-        }
-      ];
+  # Which parts of LosOS this box runs, and `check`, which reads their state.
+  parts = import ./console/parts.nix { inherit config lib; };
+  # The certificate's fingerprints, as rows.
+  certificate = import ./console/certificate.nix { inherit config lib; };
 
   # A keyfile box says what that costs on the one screen every owner sees
   # (handbook/docs/reference/tpm.md has the long form). The admin pages say the
@@ -110,76 +72,7 @@ let
       fqdn=${lib.escapeShellArg fqdn}
       name=${lib.escapeShellArg name}
 
-      # unit|label|the file it waits for, one per part of LosOS.
-      modules=(${lib.escapeShellArgs (map (m: "${m.unit}|${m.label}|${m.after or ""}") modules)})
-
-      # running, starting or stopped, for one unit. lososd crashing at every
-      # start is `active` for a moment each time, so a unit systemd has
-      # restarted three times or more counts as stopped until it has stayed
-      # up for 15 s, and one restarted once or twice as starting.
-      state_of() {
-        local unit=$1 active=''' restarts=0 since=0 k v now
-        while IFS='=' read -r k v; do
-          case $k in
-            ActiveState) active=$v ;;
-            NRestarts) restarts=''${v:-0} ;;
-            ActiveEnterTimestampMonotonic) since=''${v:-0} ;;
-          esac
-        done < <(systemctl show "$unit" -p ActiveState -p NRestarts -p ActiveEnterTimestampMonotonic 2>/dev/null)
-        now=$(awk '{ printf "%d", $1 * 1000000 }' /proc/uptime)
-        case $active in
-          active)
-            if (( restarts >= 3 && now - since < 15000000 )); then
-              echo stopped
-            elif (( restarts > 0 && now - since < 15000000 )); then
-              echo starting
-            else
-              echo running
-            fi
-            ;;
-          failed) echo stopped ;;
-          *) if (( restarts >= 3 )); then echo stopped; else echo starting; fi ;;
-        esac
-      }
-
-      # The parts as rows: the running ones three to a row (+), then one row
-      # for each starting (*) or stopped (-) one. Sets `parts`, `control`
-      # (lososd's state), `starting` and `stopped`.
-      check() {
-        parts=()
-        control=running
-        starting=0
-        stopped=0
-        local -a up=()
-        local m unit label after state
-        for m in "''${modules[@]}"; do
-          IFS='|' read -r unit label after <<<"$m"
-          if [ -n "$after" ] && [ ! -e "$after" ]; then continue; fi
-          state=$(state_of "$unit")
-          [ "$unit" = lososd ] && control=$state
-          case $state in
-            running) up+=("$label") ;;
-            starting)
-              parts+=("*$label: starting")
-              starting=1
-              ;;
-            stopped)
-              parts+=("-$label: not running")
-              stopped=1
-              ;;
-          esac
-        done
-        local -a running=()
-        local i j line
-        for ((i = 0; i < ''${#up[@]}; i += 3)); do
-          line=''${up[i]}
-          for ((j = i + 1; j < i + 3 && j < ''${#up[@]}; j++)); do
-            line+="  ·  ''${up[j]}"
-          done
-          running+=("+$line")
-        done
-        parts=("''${running[@]}" "''${parts[@]}")
-      }
+      ${parts}
 
       # Global IPv4 addresses on real interfaces. A
       # container runtime adds bridges and veths whose addresses mean
@@ -255,6 +148,7 @@ let
             ""
           )
         ''}
+        ${certificate.rows}
         if (( ''${#parts[@]} )); then
           body+=("''${parts[@]}" "")
         fi
@@ -269,6 +163,13 @@ let
         local -a body
         rows
         body=("" "''${body[@]}")
+        # On a short screen the gaps go first, or the top scrolls away.
+        if (( ''${#body[@]} + 2 >= lines )); then
+          local -a full=()
+          local text
+          for text in "''${body[@]}"; do [ -n "$text" ] && full+=("$text"); done
+          body=("''${full[@]}")
+        fi
 
         # Vertically centred, and a little narrower than the screen so the
         # blue block reads as a panel rather than a background.
@@ -323,7 +224,7 @@ let
         # kernel message lands on top of the banner and nothing else removes
         # it.
         check
-        state="$(addresses | tr '\n' ' ')$(stty -F /dev/tty1 size 2>/dev/null || true)''${parts[*]}"
+        state="$(addresses | tr '\n' ' ')$(cat ${certificate.file} 2>/dev/null || true)$(stty -F /dev/tty1 size 2>/dev/null || true)''${parts[*]}"
         if [ "$state" != "$last" ] || (( ticks >= 10 )); then
           ${lib.optionalString splash "plymouth --ping 2>/dev/null && send"}
           draw

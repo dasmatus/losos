@@ -1,0 +1,8 @@
+mutation ($input: StorageDiskAddInput!) {
+  storageDiskAdd(input: $input) {
+    grow {
+      grew
+      afterBytes
+    }
+  }
+}

@@ -9,7 +9,7 @@ mdx:
 
 Firemný edge má pre ľudí, ktorí ho spravujú, webovú stránku na `/manage/`.
 Ukazuje zariadenia, ktoré edge smeruje, a na každom zariadení, ktorého
-vlastník to dovolí, mení nastavenia LosOS Cloud a LosOS Repos a inštaluje či
+vlastník to dovolí, mení nastavenia LosOS Cloud a LosOS Repos a prepínače AI a inštaluje či
 odstraňuje aplikácie. Oficiálne edge LosOS túto stránku nemajú a zariadenie
 odmietne, aby ho niektorý z nich spravoval.
 
@@ -115,7 +115,7 @@ ako stránka uvádza pod nimi, a čas odpovede berú z poslednej hodiny.
 
 ![Stránka zariadenia: nastavenia LosOS Cloud a LosOS Repos, nainštalované aplikácie a hľadanie aplikácií.](@site/docs/img/edge-manage-box-sk.png)
 
-Stránka zariadenia má tri časti, tie isté ako panel Obchod na samotnom
+Stránka zariadenia má štyri časti, tie isté ako panely Obchod a AI na samotnom
 zariadení:
 
 - **Nastavenia LosOS Cloud a LosOS Repos.** Predvolený jazyk, oblasť
@@ -124,6 +124,9 @@ zariadení:
   prihlásenie, súkromie a nastavenia pushu. Je tu aj federácia LosOS
   cloud s inými zariadeniami. Nastavenie, ktoré zariadenie pevne určilo
   vo vlastnej konfigurácii, sa neukáže.
+- **AI.** Prepínače z [panela AI](/manual/ai.md) na zariadení: ten, ktorý
+  vypne celú AI, a jeden pre každú funkciu. Model, ktorý zariadenie používa,
+  medzi nimi nie je.
 - **Nainštalované aplikácie.** Čo na zariadení beží, s tlačidlom na
   odstránenie každej.
 - **Hľadanie aplikácií.** Hľadanie v obchode s aplikáciami, s tlačidlom na
@@ -139,7 +142,7 @@ ukazuje prebudovanie, kým neskončí.
 Každé volanie zo stránky ide do zariadenia jeho vlastným tunelom a
 rozhoduje zariadenie. Odpovie len vtedy, keď volanie nesie token tunela
 zariadenia a prepínač vlastníka menuje práve tento edge. Potom edge pustí k
-nastaveniam aplikácií a k čítaniu toho, čo číta každá stránka po prihlásení,
+nastaveniam aplikácií, k prepínačom AI a k čítaniu toho, čo číta každá stránka po prihlásení,
 k ničomu inému.
 
 Edge preto nemôže:
@@ -147,6 +150,7 @@ Edge preto nemôže:
 - otvoriť ničie súbory, v LosOS Cloud, LosOS Repos ani nikde inde;
 - pridávať, meniť ani odstraňovať ľudí, ani obnovovať heslá;
 - meniť úložisko, zálohy, sieť, zdieľanie ani aktualizácie;
+- požičiavať pamäť zariadenia modelom AI ani vybrať model, ktorý používa;
 - zapnúť prepínač, ani ho držať zapnutý, keď ho vlastník vypne.
 
 Upravená stránka na edge sa ďalej nedostane, lebo zariadenie kontroluje

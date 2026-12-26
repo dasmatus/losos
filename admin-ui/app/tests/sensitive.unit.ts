@@ -84,6 +84,12 @@ assert.deepEqual(cut('twice: 4242424242424242 and 4242 4242 4242 4242').length, 
 
 // Plain text, for a desktop notification: squares where the numbers were.
 assert.equal(blackOut('Pay SK31 1200 0000 1987 4263 7541 or card 4242 4242 4242 4242.'), 'Pay \u2588\u2588\u2588\u2588 or card \u2588\u2588\u2588\u2588.');
+// Two in a row, with a space or nothing between them, and one after a near miss.
+const two = 'DE89370400440532013000 SK31 1200 0000 1987 4263 7541';
+assert.deepEqual(cut(two), ['DE89370400440532013000', 'SK31 1200 0000 1987 4263 7541']);
+assert.deepEqual(cut(two.replace(' ', '')), ['DE89370400440532013000', 'SK31 1200 0000 1987 4263 7541']);
+assert.deepEqual(cut(`DE89 3704 0044 0532 0130 01 ${two}`), ['DE89370400440532013000', 'SK31 1200 0000 1987 4263 7541']);
+assert.equal(blackOut(two), '\u2588\u2588\u2588\u2588 \u2588\u2588\u2588\u2588');
 assert.equal(blackOut('Hi Eva, chat is up on the box.'), 'Hi Eva, chat is up on the box.');
 
 // Ordinary messages.

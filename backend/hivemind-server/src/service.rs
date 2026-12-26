@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use losos_hivemind::hybrid::{SignPublic, Signer};
+use losos_volumes::shelf::Shelf;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpListener;
 use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
@@ -47,6 +48,8 @@ pub struct Service {
     pub pairing: Pairing,
     /// Whether this box shares its storage ([`Boxes::standby`]).
     pub standby: bool,
+    /// The volume copies this box holds, where it is in the mesh's Swarm.
+    pub shelf: Option<Arc<Shelf>>,
 }
 
 impl Service {
@@ -95,6 +98,7 @@ impl Service {
         };
         match path.as_str() {
             "/link" => self.answer_link(ws).await,
+            "/volume" => self.answer_volumes(ws).await,
             "/pair" if self.pairing.open().await => self.answer_pair(ws).await,
             _ => {}
         }
@@ -116,16 +120,27 @@ impl Service {
         }
     }
 
-    async fn answer_link<S: AsyncRead + AsyncWrite + Unpin>(&self, ws: WebSocketStream<S>) {
+    /// The handshake of a link another box opened, `None` when refused.
+    pub(crate) async fn greet<S: AsyncRead + AsyncWrite + Unpin>(
+        &self,
+        ws: WebSocketStream<S>,
+    ) -> Option<Session<S>> {
         let pinned = self.pinned().await;
         let me = Me {
             name: &self.name,
             signer: &self.signer,
         };
         let answer = Session::answer(ws, &me, |n| pinned.get(n).cloned());
-        let Ok(Ok(mut session)) = tokio::time::timeout(Wait::Handshake.duration(), answer).await
-        else {
+        let greeted = tokio::time::timeout(Wait::Handshake.duration(), answer).await;
+        let session = greeted.ok().and_then(Result::ok);
+        if session.is_none() {
             eprintln!("<4>hivemind: a link was refused at its handshake");
+        }
+        session
+    }
+
+    async fn answer_link<S: AsyncRead + AsyncWrite + Unpin>(&self, ws: WebSocketStream<S>) {
+        let Some(mut session) = self.greet(ws).await else {
             return;
         };
         let boxes = Boxes {

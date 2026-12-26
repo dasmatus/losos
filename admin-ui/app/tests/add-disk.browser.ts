@@ -16,7 +16,7 @@ const { check, finish } = runner();
 const SETTINGS = {
   sharingMyStorage: false, hostName: 'mattbox', gpuEnable: false, proxyEnable: false,
   clusterEnable: false, shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00',
-  hardeningApparmor: false, hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false,
+  hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false,
 };
 
 const DISKS = [

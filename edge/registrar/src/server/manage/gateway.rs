@@ -111,10 +111,8 @@ impl UplinkForm {
             return Some("the id must be a DNS label, as the hub's operator gave it");
         }
         let url = self.registrar_url.trim();
-        if url.len() > MAX_URL
-            || !(url.starts_with("https://") || url.starts_with("http://"))
-            || url.chars().any(|c| c.is_whitespace() || c.is_control())
-        {
+        // Not even in a sign-in or a query: the URL is kept and shown.
+        if url.len() > MAX_URL || !plain_url(url) {
             return Some("the registrar must be an http(s) URL");
         }
         if !host_port(self.tunnel_endpoint.trim()) {
@@ -414,9 +412,8 @@ async fn set_uplink(
         Ok(()) => {
             tracing::info!(
                 target: Action::Serve.target(),
-                "uplink set from the manage page: {} via {}",
-                form.id,
-                form.registrar_url.trim()
+                "uplink set from the manage page: {}",
+                form.id
             );
             Json(serde_json::json!({ "set": true })).into_response()
         }
@@ -606,6 +603,8 @@ mod tests {
         assert!(bad(|f| f.id = "Not A Label".into()));
         assert!(bad(|f| f.registrar_url = "ftp://x".into()));
         assert!(bad(|f| f.registrar_url = "https://x y".into()));
+        assert!(bad(|f| f.registrar_url = "https://me:key@hub.test".into()));
+        assert!(bad(|f| f.registrar_url = "https://hub.test/?key=1".into()));
         assert!(bad(|f| f.tunnel_endpoint = "relay".into()));
         assert!(bad(|f| f.tunnel_endpoint = "relay:0".into()));
         assert!(bad(|f| f.tunnel_endpoint = "re lay:1".into()));

@@ -11,12 +11,12 @@ impl Agent {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn provider() -> rustls::crypto::CryptoProvider {
+    pub(crate) fn provider() -> rustls::crypto::CryptoProvider {
         rustls::crypto::aws_lc_rs::default_provider()
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn provider() -> rustls::crypto::CryptoProvider {
+    pub(crate) fn provider() -> rustls::crypto::CryptoProvider {
         rustls::crypto::ring::default_provider()
     }
 

@@ -37,7 +37,6 @@ losos options unset cache.local.maxSize   # späť na predvolenú hodnotu
 | Mesh         | Hodiny                      | `losos.cluster.computeWindow.{start,end}`           | nenastavené             |
 | Trh          | Zdieľať disk tohto zariadenia so sieťou mesh | `losos.sharingMyStorage`           | vypnuté                 |
 | Hardvér      | Grafika                     | `losos.gpu.enable`                                  | vypnuté                 |
-| Zabezpečenie | Obmedziť programy, ktoré komunikujú so sieťou (AppArmor) | `losos.hardening.apparmor` | zapnuté         |
 | Zabezpečenie | Prísnejšia správa pamäte    | `losos.hardening.malloc`                            | vypnuté                 |
 | Zabezpečenie | Polovičný procesor na uzavretie úniku medzi úlohami (bez SMT) | `losos.hardening.nosmt` | vypnuté         |
 | Zabezpečenie | Ignorovať neskôr pripojené USB zariadenia (USBGuard) | `losos.hardening.usbguard` | vypnuté            |

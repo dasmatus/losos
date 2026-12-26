@@ -24,7 +24,7 @@ on:
       - "admin-ui/app/scripts/appimage-hook.sh"
       - "admin-ui/tui/src/**"
       - "admin-ui/tui/Cargo.*"
-      - "backend/access/**"
+      - "backend/access*/**"
       - "Cargo.lock"
       - ".github/scripts/appimage-smoke.sh"
       - ".github/workflows/appimage.yml"

@@ -7,6 +7,8 @@
 use crate::host::Host;
 use crate::view::Ctx;
 use crate::web;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_page::fold::Fold;
 use losos_page::html::{el, Html};
 use losos_page::i18n::{Messages, Var};
@@ -20,35 +22,13 @@ mod row;
 
 use row::ProblemRow;
 
+mod reading;
+pub use reading::Reading;
+
 /// A problem's id: the fingerprint the problems plugin keys it by.
 #[must_use]
 pub fn id_ok(id: &str) -> bool {
     !id.is_empty() && id.len() <= 32 && id.bytes().all(|b| b.is_ascii_alphanumeric())
-}
-
-/// The report open on the page, as the box answered for it.
-pub struct Reading {
-    pub id: String,
-    pub report: Option<Value>,
-    pub sending: Value,
-}
-
-impl Reading {
-    pub fn read(host: &mut dyn Host, id: &str) -> Reading {
-        Reading {
-            id: id.to_string(),
-            report: host.get(&format!("/api/problems/{id}")),
-            sending: host
-                .get(&format!("/api/problems/{id}/send"))
-                .unwrap_or_else(|| serde_json::json!({ "state": "idle" })),
-        }
-    }
-
-    /// Whether the box is still waiting on GitHub, so the page looks again.
-    #[must_use]
-    pub fn waiting(&self) -> bool {
-        matches!(self.sending["state"].as_str(), Some("starting" | "sign-in"))
-    }
 }
 
 /// A form posted to the pane. Answers where to go next.
@@ -65,7 +45,7 @@ pub fn post(host: &mut dyn Host, req: &Request, here: &str) -> String {
     }
     if let Some(id) = field("send") {
         let note = web::field(&form, "note").unwrap_or_default();
-        let body = serde_json::json!({ "note": note }).to_string();
+        let body = serde_json::json!({ "note": note, "digest": field("digest") }).to_string();
         host.call(
             "POST",
             &format!("/api/problems/{id}/send"),

@@ -39,7 +39,7 @@ let
     '';
 in
 {
-  config = lib.mkIf (config.losos.docker.enable && config.losos.hardening.apparmor) {
+  config = lib.mkIf (config.losos.docker.enable && config.lososInternal.apparmor) {
     security.apparmor = {
       # Where the profiles' abi line is found.
       packages = [ pkgs.apparmor-profiles ];

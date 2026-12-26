@@ -7,6 +7,7 @@ use super::super::factor::totp::Totp;
 use super::super::service::Service;
 use super::super::token::Token;
 use super::gate::Gate;
+use crate::ring_crypto::RingCrypto;
 
 /// A secret to type into an app, or to scan.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,7 +26,7 @@ impl Service {
         if self.seal.is_none() {
             return Err(Gate::Unavailable);
         }
-        let app = Totp::fresh().map_err(|_| Gate::Unavailable)?;
+        let app = Totp::fresh(&RingCrypto).map_err(|_| Gate::Unavailable)?;
         let shown = NewApp {
             secret: app.base32(),
             uri: app.uri(&person.name, host),

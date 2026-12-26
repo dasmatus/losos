@@ -1,0 +1,5 @@
+mutation ($input: EdgePathInput!) {
+  edgePath(input: $input) {
+    preferredUrl
+  }
+}

@@ -69,6 +69,7 @@ struct ClusterJoinReq<'a> {
     /// The box hosts virtual machines: its shared storage is on and its owner
     /// left `losos.vms.host.enable` on.
     host_vms: bool,
+    node_id: Option<&'a str>,
 }
 
 #[derive(Deserialize)]
@@ -131,6 +132,7 @@ pub async fn run(opts: JoinOpts) -> Result<()> {
             window_end: &opts.window_end,
             window_tz: &opts.window_tz,
             host_vms: opts.host_vms,
+            node_id: opts.node_id.as_deref(),
         };
         match attempt(&client, &url, &request).await {
             Ok(response) => return finish(&opts, response).await,
@@ -222,9 +224,7 @@ async fn finish(opts: &JoinOpts, response: ClusterJoinResp) -> Result<()> {
         }
     }
 
-    // Same atomic temp+fsync+rename every other secret this crate writes gets:
-    // `losos-docker-mesh.service` reads the token the moment this unit
-    // exits, and a torn token file is a Swarm join that fails with no clear cause.
+    // Atomic: a torn token file is a Swarm join that fails with no clear cause.
     crate::fsutil::atomic_write(
         std::path::Path::new(&opts.out_token_file),
         response.token.trim().as_bytes(),

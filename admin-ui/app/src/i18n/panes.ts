@@ -739,14 +739,14 @@ export default defineMessages({
     de: "{name} diese Box verwalten lassen",
   },
   "panes.mesh.manage.offDetail": {
-    en: "Its admins could then change LosOS Cloud, LosOS Repos and the apps here from the edge gateway's page.",
-    sk: "Jeho správcovia by potom mohli meniť LosOS Cloud, LosOS Repos a aplikácie tu zo stránky edge gateway.",
-    de: "Seine Admins könnten dann LosOS Cloud, LosOS Repos und die Apps hier von der Seite des Edge-Gateways aus ändern.",
+    en: "Its admins could then change LosOS Cloud, LosOS Repos, the AI switches and the apps here from the edge gateway's page.",
+    sk: "Jeho správcovia by potom mohli meniť LosOS Cloud, LosOS Repos, prepínače AI a aplikácie tu zo stránky edge gateway.",
+    de: "Seine Admins könnten dann LosOS Cloud, LosOS Repos, die KI-Schalter und die Apps hier von der Seite des Edge-Gateways aus ändern.",
   },
   "panes.mesh.manage.active": {
-    en: "{name} can change LosOS Cloud, LosOS Repos and the apps here. It cannot see your files, add people or change anything else.",
-    sk: "{name} môže meniť LosOS Cloud, LosOS Repos a aplikácie tu. Nevidí vaše súbory, nepridáva ľudí a nič iné nemení.",
-    de: "{name} kann LosOS Cloud, LosOS Repos und die Apps hier ändern. Er sieht deine Dateien nicht, fügt keine Personen hinzu und ändert sonst nichts.",
+    en: "{name} can change LosOS Cloud, LosOS Repos, the AI switches and the apps here. It cannot see your files, add people, lend this box's memory or change anything else.",
+    sk: "{name} môže meniť LosOS Cloud, LosOS Repos, prepínače AI a aplikácie tu. Nevidí vaše súbory, nepridáva ľudí, nepožičiava pamäť zariadenia a nič iné nemení.",
+    de: "{name} kann LosOS Cloud, LosOS Repos, die KI-Schalter und die Apps hier ändern. Er sieht deine Dateien nicht, fügt keine Personen hinzu, verleiht keinen Speicher der Box und ändert sonst nichts.",
   },
   "panes.mesh.manage.elsewhere": {
     en: "On for {url}, which this box does not use right now, so nothing manages it.",
@@ -1921,16 +1921,6 @@ export default defineMessages({
     sk: "Celá skupina pokusov o prienik zlyhá namiesto toho, aby potichu uspela. Stojí trochu rýchlosti a trochu pamäte.",
     de: "Lässt eine ganze Familie von Einbruchsversuchen scheitern, statt dass sie still gelingen. Kostet etwas Tempo und etwas Speicher.",
   },
-  "panes.security.apparmor.title": {
-    en: "Confine the programs that face the network",
-    sk: "Obmedziť programy, ktoré komunikujú so sieťou",
-    de: "Programme mit Netzwerkzugang einschränken",
-  },
-  "panes.security.apparmor.detail": {
-    en: "Limits what each one may touch if it is ever taken over. Every container has a rule. Most of the box's own programs don't have one yet.",
-    sk: "Obmedzí, na čo smie každý z nich siahnuť, ak by ho niekto ovládol. Pravidlo má každý kontajner. Väčšina vlastných programov zariadenia ho zatiaľ nemá.",
-    de: "Begrenzt, was jedes davon anfassen darf, falls es je übernommen wird. Für jeden Container gibt es eine Regel. Die meisten eigenen Programme der Box haben noch keine.",
-  },
   "panes.security.nosmt.title": {
     en: "Halve the processor to close a leak between jobs",
     sk: "Polovičný procesor na uzavretie úniku medzi úlohami",
@@ -1942,9 +1932,9 @@ export default defineMessages({
     de: "Schließt die Tür, durch die zwei Aufgaben sonst mithören können. Das ist die teure Option. Ungefähr halbe Geschwindigkeit, und beim Umwandeln von Videos merkst du es.",
   },
   "panes.security.caption": {
-    en: "This box already protects itself in the ways that cost nothing, and those are always on and not listed here. The four above are the ones with a price, so they are yours to decide. If you lend spare capacity to the mesh, the middle two are the ones worth reading twice. They are what stands between somebody else's job and yours.",
-    sk: "Toto zariadenie sa už chráni všetkými spôsobmi, ktoré nič nestoja. Tie sú vždy zapnuté a nie sú tu uvedené. Štyri vyššie niečo stoja, preto je rozhodnutie na vás. Ak požičiavate voľný výkon sieti mesh, prostredné dve si prečítajte dvakrát. Práve ony stoja medzi úlohou niekoho iného a vašou.",
-    de: "Diese Box schützt sich schon auf alle Arten, die nichts kosten. Die sind immer an und hier nicht aufgeführt. Die vier oben haben einen Preis, deshalb entscheidest du. Wenn du freie Rechenleistung ans Mesh verleihst, lohnt es sich, die mittleren beiden zweimal zu lesen. Sie stehen zwischen der Aufgabe von jemand anderem und deiner.",
+    en: "This box already protects itself in the ways that cost nothing, and those are always on and not listed here. The three above are the ones with a price, so they are yours to decide. If you lend spare capacity to the mesh, the last one is worth reading twice. It is what stands between somebody else's job and yours.",
+    sk: "Toto zariadenie sa už chráni všetkými spôsobmi, ktoré nič nestoja. Tie sú vždy zapnuté a nie sú tu uvedené. Tri vyššie niečo stoja, preto je rozhodnutie na vás. Ak požičiavate voľný výkon sieti mesh, poslednú si prečítajte dvakrát. Práve ona stojí medzi úlohou niekoho iného a vašou.",
+    de: "Diese Box schützt sich schon auf alle Arten, die nichts kosten. Die sind immer an und hier nicht aufgeführt. Die drei oben haben einen Preis, deshalb entscheidest du. Wenn du freie Rechenleistung ans Mesh verleihst, lohnt es sich, die letzte zweimal zu lesen. Sie steht zwischen der Aufgabe von jemand anderem und deiner.",
   },
 
   // ── Storage ─────────────────────────────────────────────────────────────
@@ -2679,7 +2669,7 @@ export default defineMessages({
     de: "Kaufen",
   },
   "panes.market.onramp.notice": {
-    en: "Binance sells the USDC, not LosOS. You sign in to Binance, Binance checks who you are, and it shows its rate and fee before you pay. LosOS sends Binance only this wallet's address and the amount, and never sees your identity or payment details.",
+    en: "Binance sells the USDC, not LosOS. You sign in to Binance, Binance checks who you are and shows its rate and fee before you pay. LosOS sends Binance only this wallet's address and the amount, and never sees your identity or payment details.",
     sk: "USDC predáva Binance, nie LosOS. Prihlásite sa do Binance, Binance overí vašu totožnosť a pred platbou ukáže kurz a poplatok. LosOS pošle Binance len adresu tejto peňaženky a sumu a vašu totožnosť ani platobné údaje nikdy nevidí.",
     de: "Die USDC verkauft Binance, nicht LosOS. Du meldest dich bei Binance an, Binance prüft deine Identität und zeigt Kurs und Gebühr, bevor du zahlst. LosOS schickt Binance nur die Adresse dieser Wallet und den Betrag und sieht deine Identität und Zahlungsdaten nie.",
   },

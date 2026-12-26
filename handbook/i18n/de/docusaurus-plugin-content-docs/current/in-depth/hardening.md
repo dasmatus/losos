@@ -7,7 +7,7 @@ mdx:
 
 # Härtung
 
-![Einstellungen, Sicherheit: die vier zusätzlichen Schutzmaßnahmen, AppArmor an und die anderen drei aus.](@site/docs/img/settings-security-de.png)
+![Einstellungen, Sicherheit: die drei zusätzlichen Schutzmaßnahmen, alle standardmäßig aus.](@site/docs/img/settings-security-de.png)
 
 `losos.hardening.enable` ist standardmäßig eingeschaltet. Es setzt:
 
@@ -17,6 +17,10 @@ mdx:
 - eine Blacklist für Kernelmodule, die auch ein explizites `modprobe`
   blockiert
 - ein tmpfs-`/tmp` und `noexec` auf `/dev/shm`
+- `noexec` auf `/var` und `/persist` nur für root zugänglich, damit ein Dienst
+  keine Datei ausführen kann, die ihm dort jemand untergeschoben hat. Einzige
+  Ausnahme ist der Auftragsordner von Mesh CI, denn ein Build führt aus, was
+  er erzeugt hat
 - dbus-broker
 - systemd-Sandboxing für `nginx` und `lososd`
 - die Uhr über NTS (siehe unten)
@@ -70,12 +74,12 @@ weiterhin finden.
 
 ## AppArmor
 
-AppArmor ist standardmäßig an (`losos.hardening.apparmor`). Jeder Container
+AppArmor ist immer an und hat keinen Schalter. Jeder Container
 auf den Dockern der Box läuft unter einem eigenen Profil; was es verweigert,
 steht unter [Docker pro Konto](docker.md#apparmor). Von den eigenen Programmen
 der Box sind nur die wenigen eingeschränkt, für die nixpkgs ein Profil hat.
-Eine Änderung am Schalter gilt ab dem nächsten Neustart, weil der Kernel seine
-Sicherheitsmodule beim Booten wählt.
+Eine früher installierte Box zieht mit dem nächsten Update und Neustart nach,
+auch wenn AppArmor dort ausgeschaltet war.
 
 ## Optional {#opt-in}
 

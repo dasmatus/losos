@@ -38,7 +38,7 @@ async function open(): Promise<{ page: Page; violations: string[] }> {
   await page.route('**/api/status', (route) => json(route, { state: 'idle', progress: 0, message: '' }));
   await page.route('**/api/state', (route) => json(route, { mode: 'local', sharing: false }));
   await page.route('**/api/settings', (route) =>
-    json(route, { sharingMyStorage: false, hostName: 'mattbox', gpuEnable: false, proxyEnable: false, clusterEnable: false, shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00', hardeningApparmor: false, hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false }),
+    json(route, { sharingMyStorage: false, hostName: 'mattbox', gpuEnable: false, proxyEnable: false, clusterEnable: false, shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00', hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false }),
   );
   await page.route('**/api/profiles/eva', (route) =>
     json(route, { name: 'eva', displayName: 'Eva Novak', pronouns: '', about: '', accent: 'violet', accentChosen: false, picture: null, banner: null }),

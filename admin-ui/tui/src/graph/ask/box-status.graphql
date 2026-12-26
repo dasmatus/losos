@@ -1,0 +1,8 @@
+query {
+  boxStatus {
+    state
+    progress
+    message
+    job
+  }
+}

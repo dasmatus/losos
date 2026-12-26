@@ -193,8 +193,8 @@ the box and keeps them. Nothing is fetched from anywhere else. After that
 a call starts without a download.
 
 What leaves the browser is the question, as text, to the box's assistant,
-LosOS Tag, with the last few minutes of the conversation so that "what do
-you think?" has something to be about. The recorded sound stays in the
+LosOS Tag, with the last few minutes of the conversation so that "what's your
+view?" has something to be about. The recorded sound stays in the
 browser and is gone as soon as it has been read. When the person who added
 LosOS leaves the call or closes the page, LosOS leaves with them.
 

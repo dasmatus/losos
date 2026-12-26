@@ -510,7 +510,7 @@ fn expired(when: &str, now_secs: u64) -> bool {
 
 // ── Tools LosOS already implements ─────────────────────────────────────────
 
-/// The 19 tools of `backend/src/bin/losos-mcp.rs`. An external MCP server
+/// The 19 tools of `backend/src/bin/losos-mcp/tools.rs`. An external MCP server
 /// with one of these names duplicates a tool this box already has.
 pub const LOSOS_MCP_TOOL_NAMES: &[&str] = &[
     "box_status",

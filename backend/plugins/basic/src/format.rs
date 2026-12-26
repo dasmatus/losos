@@ -1,6 +1,8 @@
 //! Numbers as the script pages print them (screens/settings/format.ts and
 //! lib/apps.ts), with the reader's decimal mark.
 
+use alloc::format;
+use alloc::string::{String, ToString};
 use losos_page::i18n::{Locale, Messages};
 
 /// A whole number as the nearest `f64`, as `as` would make it.

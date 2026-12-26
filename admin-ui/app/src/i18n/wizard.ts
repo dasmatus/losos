@@ -220,68 +220,81 @@ export default defineMessages({
     sk: "Môžete pokračovať bez inštalácie certifikátu alebo stránku načítať znova a skúsiť to ešte raz.",
     de: "Du kannst ohne das Zertifikat weitermachen oder die Seite neu laden und es noch einmal versuchen.",
   },
-  // TrustCommand.tsx — the one-line installer.
-  "wizard.trust.quick.title": {
-    en: "What the line does",
-    sk: "Čo ten riadok urobí",
-    de: "Was die Zeile tut",
-  },
-  "wizard.trust.quick.osLabel": {
+  // TrustPlatform.tsx: checking the file, then adding it.
+  "wizard.trust.osLabel": {
     en: "This device",
     sk: "Tento prístroj",
     de: "Dieses Gerät",
   },
-  "wizard.trust.quick.unix": {
-    en: "macOS or Linux",
-    sk: "macOS alebo Linux",
-    de: "macOS oder Linux",
+  "wizard.trust.os.windows": {
+    en: "Windows",
+    sk: "Windows",
+    de: "Windows",
   },
-  "wizard.trust.quick.windows": { en: "Windows", sk: "Windows", de: "Windows" },
-  "wizard.trust.quick.bodyUnix": {
-    en: "Open Terminal, paste this line and press Enter. macOS asks for your account password once.",
-    sk: "Otvorte Terminál, vložte tento riadok a stlačte Enter. macOS si raz vypýta heslo k vášmu účtu.",
-    de: "Öffne das Terminal, füge diese Zeile ein und drück Enter. macOS fragt einmal nach deinem Kontopasswort.",
+  "wizard.trust.os.mac": {
+    en: "Mac",
+    sk: "Mac",
+    de: "Mac",
   },
-  "wizard.trust.quick.bodyWindows": {
-    en: "Open PowerShell, paste this line and press Enter. Windows asks whether to install the certificate.",
-    sk: "Otvorte PowerShell, vložte tento riadok a stlačte Enter. Windows sa opýta, či má certifikát nainštalovať.",
-    de: "Öffne PowerShell, füge diese Zeile ein und drück Enter. Windows fragt, ob es das Zertifikat installieren soll.",
+  "wizard.trust.os.linux": {
+    en: "Linux",
+    sk: "Linux",
+    de: "Linux",
   },
-  "wizard.trust.quick.bodyPhone": {
-    en: "Download the certificate, open it, and let your phone install it.",
-    sk: "Stiahnite certifikát, otvorte ho a nechajte telefón, aby ho nainštaloval.",
-    de: "Lade das Zertifikat herunter, öffne es und lass dein Handy es installieren.",
+  "wizard.trust.os.phone": {
+    en: "Phone",
+    sk: "Telefón",
+    de: "Handy",
   },
-  "wizard.trust.quick.copy": { en: "Copy", sk: "Kopírovať", de: "Kopieren" },
-  "wizard.trust.quick.what": {
-    en: "It adds one certificate to the stores your browsers read, for your user only. It installs no software, changes nothing else, and is undone by deleting that one entry.",
-    sk: "Pridá jeden certifikát do úložísk, ktoré čítajú vaše prehliadače, len pre vášho používateľa. Neinštaluje žiadny softvér, nič iné nemení a vráti sa späť zmazaním tej jednej položky.",
-    de: "Sie fügt den Speichern, die deine Browser lesen, ein Zertifikat hinzu, nur für deinen Benutzer. Sie installiert keine Software, ändert sonst nichts und lässt sich durch Löschen dieses einen Eintrags rückgängig machen.",
+  "wizard.trust.check.windows": {
+    en: "Open the file and find Thumbprint on its Details tab.",
+    sk: "Otvorte súbor a na karte Podrobnosti nájdite Odtlačok.",
+    de: "Öffne die Datei und such auf der Registerkarte „Details“ den Fingerabdruck.",
   },
-  "wizard.trust.quick.where": {
-    en: "It comes from this box, on your own network, not from the internet. The box's private key never leaves the box.",
-    sk: "Pochádza z tohto zariadenia, z vašej vlastnej siete, nie z internetu. Súkromný kľúč zariadenia nikdy zariadenie neopustí.",
-    de: "Sie kommt von dieser Box, aus deinem eigenen Netzwerk, nicht aus dem Internet. Der private Schlüssel der Box verlässt die Box nie.",
+  "wizard.trust.check.mac": {
+    en: "Open the file. Keychain Access lists it under the box's name; open it there and find SHA-256 at the end of Details.",
+    sk: "Otvorte súbor. Kľúčenka ho ukáže pod názvom zariadenia; otvorte ho tam a na konci podrobností nájdite SHA-256.",
+    de: "Öffne die Datei. Die Schlüsselbundverwaltung zeigt sie unter dem Namen der Box; öffne sie dort und such am Ende der Details SHA-256.",
   },
-  "wizard.trust.quick.read": {
-    en: "Read the script first",
-    sk: "Najprv si skript prečítajte",
-    de: "Lies das Skript zuerst",
+  "wizard.trust.check.linux": {
+    en: "Open a terminal where the file is and run: openssl x509 -in losos-ca.crt -noout -fingerprint -sha256",
+    sk: "Otvorte terminál v priečinku so súborom a spustite: openssl x509 -in losos-ca.crt -noout -fingerprint -sha256",
+    de: "Öffne ein Terminal im Ordner der Datei und starte: openssl x509 -in losos-ca.crt -noout -fingerprint -sha256",
   },
-  "wizard.trust.quick.readTail": {
-    en: "if you like. It is short, plain text, and says at the top what it does.",
-    sk: "ak chcete. Je krátky, v čistom texte a hneď na začiatku hovorí, čo robí.",
-    de: "wenn du magst. Es ist kurz, reiner Text, und sagt ganz oben, was es tut.",
+  "wizard.trust.check.phone": {
+    en: "Open the file and find SHA-256 in the certificate's details.",
+    sk: "Otvorte súbor a v podrobnostiach certifikátu nájdite SHA-256.",
+    de: "Öffne die Datei und such in den Details des Zertifikats SHA-256.",
   },
-  "wizard.trust.quick.then": {
-    en: "It prints the fingerprint shown above so you can compare the two. Then restart your browser and reopen this page at https://{fqdn}.",
-    sk: "Vypíše odtlačok zobrazený vyššie, aby ste si oba mohli porovnať. Potom reštartujte prehliadač a otvorte túto stránku znova na https://{fqdn}.",
-    de: "Sie gibt den oben gezeigten Fingerabdruck aus, damit du beide vergleichen kannst. Starte danach deinen Browser neu und öffne diese Seite unter https://{fqdn} erneut.",
+  "wizard.trust.match": {
+    en: "It must match the fingerprint on the box's own screen. If it does not, delete the file and stop.",
+    sk: "Musí sa zhodovať s odtlačkom na obrazovke samotného zariadenia. Ak sa nezhoduje, súbor zmažte a nepokračujte.",
+    de: "Er muss mit dem Fingerabdruck auf dem Bildschirm der Box übereinstimmen. Wenn nicht, lösch die Datei und hör auf.",
   },
-  "wizard.trust.byHand": {
-    en: "Or do it by hand: download the certificate and add it to your browser or system as a trusted authority.",
-    sk: "Alebo to urobte ručne: stiahnite certifikát a pridajte ho do prehliadača alebo systému ako dôveryhodnú autoritu.",
-    de: "Oder von Hand: Lade das Zertifikat herunter und füge es deinem Browser oder System als vertrauenswürdige Stelle hinzu.",
+  "wizard.trust.add.windows": {
+    en: "Then choose Install Certificate, Current User, and place it in Trusted Root Certification Authorities.",
+    sk: "Potom zvoľte Inštalovať certifikát, Aktuálny používateľ, a umiestnite ho do Dôveryhodných koreňových certifikačných autorít.",
+    de: "Wähl dann „Zertifikat installieren“, „Aktueller Benutzer“, und leg es unter „Vertrauenswürdige Stammzertifizierungsstellen“ ab.",
+  },
+  "wizard.trust.add.mac": {
+    en: "Then, in the same window, open Trust and choose Always Trust.",
+    sk: "Potom v tom istom okne otvorte Dôvera a zvoľte Vždy dôverovať.",
+    de: "Öffne dann im selben Fenster „Vertrauen“ und wähl „Immer vertrauen“.",
+  },
+  "wizard.trust.add.linux": {
+    en: "Then open your browser's certificate settings and import the file under Authorities, to identify websites.",
+    sk: "Potom v prehliadači otvorte nastavenia certifikátov a súbor importujte medzi Autority, na overovanie webových stránok.",
+    de: "Öffne dann die Zertifikatseinstellungen deines Browsers und importier die Datei unter „Zertifizierungsstellen“, um Websites zu identifizieren.",
+  },
+  "wizard.trust.add.phone": {
+    en: "Then install it in the phone's settings. On an iPhone, also turn it on under General, About, Certificate Trust Settings.",
+    sk: "Potom ho nainštalujte v nastaveniach telefónu. Na iPhone ho zapnite aj v časti Všeobecné, Informácie, Nastavenia dôvery certifikátov.",
+    de: "Installier es dann in den Einstellungen des Handys. Auf dem iPhone schalte es auch unter „Allgemein“, „Info“, „Zertifikatsvertrauenseinstellungen“ ein.",
+  },
+  "wizard.trust.where": {
+    en: "The certificate comes from this box, on your own network. The box's private key never leaves the box.",
+    sk: "Certifikát pochádza z tohto zariadenia, z vašej vlastnej siete. Súkromný kľúč zariadenie nikdy neopustí.",
+    de: "Das Zertifikat kommt von dieser Box, aus deinem eigenen Netzwerk. Der private Schlüssel der Box verlässt die Box nie.",
   },
   "wizard.trust.getCert": {
     en: "Get the certificate",
@@ -304,9 +317,9 @@ export default defineMessages({
     de: "Der Fingerabdruck, den du sehen solltest",
   },
   "wizard.trust.fingerprintBody": {
-    en: "Your browser shows the same fingerprint when it asks whether to trust the certificate. If the two do not match character for character, stop. Something between you and {name} is not this box.",
-    sk: "Keď sa váš prehliadač opýta, či certifikátu dôverovať, zobrazí ten istý odtlačok. Ak sa tieto dva nezhodujú znak po znaku, zastavte sa. Niečo medzi vami a zariadením {name} nie je toto zariadenie.",
-    de: "Dein Browser zeigt denselben Fingerabdruck, wenn er fragt, ob er dem Zertifikat vertrauen soll. Wenn die beiden nicht Zeichen für Zeichen übereinstimmen, hör auf. Dann ist etwas zwischen dir und {name} nicht diese Box.",
+    en: "This page and the file reached you over the same unencrypted connection, so only the screen plugged into {name} can prove the file is the right one. Plug a monitor in for this once.",
+    sk: "Táto stránka aj súbor k vám prišli rovnakým nešifrovaným spojením, takže len obrazovka pripojená k zariadeniu {name} môže dokázať, že súbor je ten pravý. Raz na to pripojte monitor.",
+    de: "Diese Seite und die Datei kamen über dieselbe unverschlüsselte Verbindung, also kann nur der Bildschirm an {name} beweisen, dass die Datei die richtige ist. Schließ dafür einmal einen Monitor an.",
   },
   "wizard.trust.validUntil": {
     en: "Valid until {date}. This box mints a new one before then on its own.",
@@ -643,21 +656,6 @@ export default defineMessages({
   "wizard.desktop.password.submit": { en: "Sign in", sk: "Prihlásiť sa", de: "Anmelden" },
 
   // ── Toasts the wizard raises ──────────────────────────────────────────────
-  "wizard.trust.quick.copiedTitle": {
-    en: "Command copied",
-    sk: "Príkaz je skopírovaný",
-    de: "Befehl kopiert",
-  },
-  "wizard.trust.quick.copiedBody": {
-    en: "Paste it into a terminal on this computer.",
-    sk: "Vložte ho do terminálu na tomto počítači.",
-    de: "Füg ihn in ein Terminal auf diesem Computer ein.",
-  },
-  "wizard.trust.quick.copyFailed": {
-    en: "This browser would not copy it. The line is selected. Press Ctrl+C, or Cmd+C on a Mac.",
-    sk: "Tento prehliadač ho neskopíroval. Riadok je označený. Stlačte Ctrl+C, na Macu Cmd+C.",
-    de: "Dieser Browser wollte ihn nicht kopieren. Die Zeile ist markiert. Drück Strg+C, auf dem Mac Cmd+C.",
-  },
   "wizard.copyFailedTitle": {
     en: "Not copied",
     sk: "Neskopírované",

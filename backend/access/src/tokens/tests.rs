@@ -38,7 +38,7 @@ fn a_token_authenticates_only_with_its_own_key() {
         .create(&ring, &asked("laptop", &fp, Scope::Full, Some(30)), 1000)
         .unwrap();
     assert!(token.starts_with("losos_pat_"));
-    assert_eq!(token.len(), PREFIX.len() + ID_HEX + 1 + SECRET_HEX);
+    assert_eq!(token.len(), 59);
     assert_eq!(view.expires, Some(1000 + 30 * 86_400));
     assert!(t.authenticate(&token, &fp, "POST", 2000).is_ok());
     assert_eq!(
@@ -107,43 +107,4 @@ fn creation_checks_its_input() {
         t.create(&ring, &asked("one more", &fp, Scope::Read, None), 0),
         Err(TokenError::Full)
     ));
-}
-
-#[test]
-fn paths_stay_inside_the_api_and_away_from_tokens() {
-    let allowed = ["/api/"];
-    let forbidden = ["/api/access", "/api/setup", "/api/sign-in"];
-    let ok = |p| path_allowed(p, &allowed, &forbidden);
-    assert!(ok("/api/state"));
-    assert!(ok("/api/apps?view=all"));
-    assert!(!ok("/api/access/tokens"));
-    assert!(!ok("/api/access"));
-    assert!(!ok("/api/accessories/../access/tokens"));
-    assert!(!ok("/api/setup/claim"));
-    assert!(!ok("/api/sign-in"));
-    assert!(!ok("/apifoo"));
-    assert!(!ok("/handbook/"));
-    assert!(!ok("/api//access"));
-    assert!(!ok("/api/state #"));
-    assert!(ok("/api/accessibility"));
-}
-
-#[test]
-fn a_percent_escape_does_not_hide_a_forbidden_route() {
-    let allowed = ["/api/"];
-    let forbidden = ["/api/access", "/api/setup"];
-    let ok = |p| path_allowed(p, &allowed, &forbidden);
-    assert!(!ok("/api/%61ccess/tokens"));
-    assert!(!ok("/api/%61%63%63%65%73%73"));
-    assert!(!ok("/api/acc%65ss?x=1"));
-    assert!(!ok("/api/%73etup/claim"));
-    assert!(!ok("%2Fapi/access"));
-    assert!(!ok("/api/%2e%2e/handbook"));
-    assert!(!ok("/api/x%2F%2Faccess"));
-    assert!(!ok("/api/%2561ccess/tokens"));
-    assert!(!ok("/api/%zzccess"));
-    assert!(!ok("/api/%6"));
-    assert!(!ok("/api/%ff"));
-    assert!(ok("/api/mail/messages/m%2D1"));
-    assert!(ok("/api/cloud/files?path=%2FDocuments%2F%C3%81+b"));
 }

@@ -34,8 +34,12 @@ fn the_spare_key_lists_every_tool_and_the_companion_its_own() {
         .find(|tool| tool["name"] == "mail_send")
         .unwrap();
     assert_eq!(send["annotations"]["destructiveHint"], true);
-    assert_eq!(send["_meta"]["losos/method"], "POST");
-    assert_eq!(send["_meta"]["losos/path"], "/api/mail/send");
+    let document = send["_meta"]["losos/document"].as_str().unwrap();
+    assert!(document.starts_with("mutation("), "{document}");
+    assert!(document.contains("{ mailSend(input: $input)"), "{document}");
+    assert_eq!(send["_meta"]["losos/kind"], "destructive");
+    let input = &send["inputSchema"]["properties"]["input"];
+    assert_eq!(input["properties"]["subject"]["type"], "string", "{input}");
     assert_eq!(
         send["inputSchema"]["properties"]["confirm"]["const"],
         "mail_send"

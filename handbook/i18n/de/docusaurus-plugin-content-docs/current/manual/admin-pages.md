@@ -35,7 +35,7 @@ selbst, wenn die Seite auf einem seiner Untereinträge steht.
 | **Store**         | Die Apps auf dieser Box mit ihren Einstellungen, den Store und die von dort installierten Apps.                                      |
 | **Dokumente**     | Auf einer Box, die einen Ordner mit Dokumenten bearbeitet, diese Dokumente in LosOS Office.                                         |
 | **Cloud**         | LosOS Cloud, solange sie läuft: Dateien mit Notizen, Zuletzt, Favoriten, Mit dir geteilt, Fotos, Papierkorb und Geräten darunter.     |
-| **Speicher**      | Wie voll die Festplatte ist, was den Platz belegt, und die Reserve, die du freigeben kannst.                                        |
+| **Speicher**      | Wie voll die Festplatte ist, was den Platz belegt, und die Reserve, die du freigeben kannst. Auf einer Box, die mit anderen gekoppelt ist, auch ihr **Gemeinsamer Speicher**. |
 | **Mesh**          | Anderen Boxen beitreten, die gekoppelten Boxen (**Schwarm**), die Stunden, in denen diese Box ihre freie Zeit verleiht, **Markt** mit dem Teilen der Festplatte und **Maschinen**. |
 | **Diagramme**     | LosOS Diagrams: Diagramme, Pläne und Boards als Karten auf einer endlosen Fläche, gemeinsam bearbeitet.                             |
 | **Wiki**          | LosOS Wiki, jedes Wiki auf dieser Box.                                                                                              |
@@ -283,7 +283,8 @@ abgemeldetes Gerät. Deine eigenen kleinen Änderungen, wie ein gespeichertes
 Profil, erscheinen nur kurz. Was du mit einer Benachrichtigung tun kannst,
 zeigt ein Symbol darauf, oben rechts und unter der Glocke: antworten,
 anrufen, öffnen oder die Handbuchseite zu einem Fehler. Den Namen eines
-Symbols zeigt der Mauszeiger, wenn er darauf ruht.
+Symbols zeigt der Mauszeiger, wenn er darauf ruht. An einem gemeinsamen
+Computer sieht jede Person nur ihre eigenen.
 
 ![Ein Einstellungsbereich mit einer noch nicht angewendeten Änderung: unten die Leiste mit Verwerfen und Anwenden.](@site/docs/img/settings-apply-bar-de.png)
 

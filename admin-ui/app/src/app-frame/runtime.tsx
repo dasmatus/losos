@@ -5,8 +5,7 @@
  * build.ts's appFrame(), an IIFE like theme-boot.js). It is a
  * classic script on purpose: the frame is an opaque origin (the admin page
  * embeds it with `sandbox="allow-scripts"` and no `allow-same-origin`), and
- * a module script would be fetched in CORS mode, which nginx does not answer
- * for the box's own files.
+ * a module script is fetched in CORS mode, which nginx answers only for fonts.
  *
  * The page sends `load` with the app's compiled script (backend/src/jsx.rs
  * wraps it to read React and these names off `window`), its data, the theme,
@@ -18,6 +17,7 @@
 import * as React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import "../styles/tokens.css";
+import "../styles/type.css";
 import "./ui.css";
 import { UI } from "./ui";
 import { setSnapshot, setWriter, tally, useCollection, useStored, type Op, type Snapshot } from "./data";

@@ -16,28 +16,21 @@ license = "AGPL-3.0-or-later"
 # not compress, and a bzip2 bomb is one more way to spend the server's memory.
 # pqc is RFC 9980: the host key's ML-KEM-768+X25519 subkey (post_quantum.rs).
 pgp = { version = "0.22", default-features = false, features = ["pqc"] }
-# The versions rPGP itself uses, so neither adds a second copy to the tree.
+# The rules, without std or OpenPGP. Everything it holds is re-exported here.
+losos-access-core = { path = "../access-core" }
+# The version rPGP itself uses, so no second copy is added to the tree.
 rand = "0.10"
-sha2 = "0.11"
-hex = "0.4"
-subtle = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-thiserror = "2"
-# A gateway's checks (src/gateway): the TPM's credential activation (RSA-OAEP,
-# AES-CFB, HMAC), its quote (P-256 ECDSA), the maker's EK certificate chain
-# (X.509, RSA or ECDSA) and the gateway's Ed25519 nonce signature. All of
-# them are already in the tree through rPGP; x509-cert is the one new crate.
-rsa = { version = "0.10", default-features = false, features = ["std", "encoding"] }
-aes = "0.9"
-cfb-mode = "0.9"
-cipher = "0.5"
-hmac = "0.13"
-p256 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
-p384 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
-ed25519-dalek = "3"
-x509-cert = { version = "0.3", default-features = false }
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }
+thiserror = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
 base64 = "0.23"
+ed25519-dalek = "3"
+hex = "0.4"
+
+[package.metadata.losos]
+std = "rPGP needs std, and the host key and the tokens are files it owns"
 
 [lints]
 workspace = true

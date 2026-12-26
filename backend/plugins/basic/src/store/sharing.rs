@@ -3,6 +3,8 @@
 
 use super::moment::Moment;
 use super::Store;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_page::html::{El, Html};
 use losos_page::table::Table;
 use losos_page::ui::{self, Size, Variant};

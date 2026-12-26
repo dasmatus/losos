@@ -350,8 +350,6 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
             turn += 1;
             if turn == 1 {
                 Ok(Reply {
-                    answer: String::new(),
-                    thinking: String::new(),
                     tool_calls: vec![
                         ToolCall {
                             id: "a".into(),
@@ -374,6 +372,7 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
                             arguments: "{}".into(),
                         },
                     ],
+                    ..Reply::default()
                 })
             } else {
                 Ok(Reply {

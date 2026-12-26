@@ -46,7 +46,7 @@ async fn a_secret_that_exists_is_used() {
         (409, json!({ "message": "exists" })),
         (200, json!({ "ID": "s1" })),
     ]);
-    let id = engine.secret("vm-1", &json!({}), b"hush").await;
+    let id = engine.keep_sealed("vm-1", &json!({}), b"hush").await;
     assert_eq!(id.expect("the id"), "s1");
     let sent = engine.asked()[0].body.clone().expect("a body");
     assert_eq!(sent["Data"], "aHVzaA==");
@@ -71,7 +71,10 @@ async fn tasks_are_read_with_their_state_and_error() {
     )]);
     let tasks = engine.tasks(json!({ "label": ["a=b"] })).await;
     let task = &tasks.expect("tasks")[0];
-    assert_eq!((task.state.as_str(), &task.node), ("pending", &None));
+    assert_eq!(
+        (task.state, &task.node),
+        (losos_states::State::Pending, &None)
+    );
     assert_eq!(task.error, "no suitable node");
     assert_eq!(task.exit_code, None);
 }

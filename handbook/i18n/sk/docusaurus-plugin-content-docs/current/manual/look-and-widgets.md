@@ -38,6 +38,15 @@ uložíte, bez nového zostavenia.
   zariadení, ktoré vidia ľudia, čo smú meniť vzhľad zariadenia. Každý môžete
   upraviť alebo odstrániť.
 
+## Červená čiara pod ošúchanými frázami \{#the-red-line-under-stock-phrases}
+
+Webové rozhranie používa písmo Slop Sans. Pozná anglické ošúchané frázy,
+napríklad „let that sink in“, a podčiarkne ich načerveno všade, kde sa
+objavia: v tom, čo píšete, v správach a pošte od iných aj na stránkach wiki a
+fóra, ktoré zverejníte. Robí to samo písmo, takže sa žiadny text nikam
+neposiela. Čiara je rada k štýlu, nie pravopisná chyba ani dôkaz o tom, kto
+text napísal. Na vytlačených stránkach nie je.
+
 ## Písanie widgetu \{#writing-a-widget}
 
 **Napísať**, v galérii alebo na paneli Vzhľad, otvorí editor so súbormi

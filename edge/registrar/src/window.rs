@@ -45,7 +45,7 @@ use serde::{Deserialize, Serialize};
 /// `share_compute == false` still carries a window: the owner may flip sharing
 /// back on from the admin UI without touching the hours, and the edge should
 /// then already know them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComputeWindow {
     pub share_compute: bool,
     pub window_start: String,
@@ -73,6 +73,11 @@ pub struct ComputeWindow {
     /// taint. Defaulted so a registry from before machines still loads.
     #[serde(default)]
     pub host_vms: bool,
+    /// The box's node id in the Swarm, which it reads from its own daemon
+    /// once it has joined. `None` before that, and from an older box: then
+    /// no machine is placed on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node_id: Option<String>,
 }
 
 /// `UTC` — what a window means when its row predates the `tz` field.

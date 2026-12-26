@@ -11,11 +11,13 @@ use super::{
 use actix_web::web;
 
 mod agents;
+mod graph;
 
 impl Routes {
     /// Health, the add-on store and LosOS Mail.
     pub(super) fn store(cfg: &mut web::ServiceConfig) {
         agents::AgentTools::routes(cfg);
+        graph::GraphRoute::routes(cfg);
         cfg.route("/api/health", web::get().to(health))
             .route(
                 "/api/store/mcps",

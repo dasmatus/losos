@@ -15,6 +15,23 @@ export default defineMessages({
   "swarm.state.alone": { en: "Not in a Swarm", sk: "Mimo Swarmu", de: "In keinem Swarm" },
   "swarm.state.manager": { en: "Manager", sk: "Manager", de: "Manager" },
   "swarm.state.worker": { en: "Worker", sk: "Worker", de: "Worker" },
+  "swarm.state.locked": { en: "Locked", sk: "Zamknutý", de: "Gesperrt" },
+  "swarm.locked": {
+    en: "The box opens its Swarm a few seconds after a restart. If it stays locked, the key is gone: leave the Swarm, then join it again or start a new one.",
+    sk: "Zariadenie odomkne svoj Swarm pár sekúnd po reštarte. Ak ostane zamknutý, kľúč sa stratil: opustite Swarm a potom sa doň znova pripojte alebo vytvorte nový.",
+    de: "Die Box öffnet ihren Swarm wenige Sekunden nach einem Neustart. Bleibt er gesperrt, ist der Schlüssel verloren: Verlasse den Swarm und tritt ihm wieder bei oder starte einen neuen.",
+  },
+  "credentials.name.swarmUnlockKey.title": { en: "Swarm key", sk: "Kľúč Swarmu", de: "Swarm-Schlüssel" },
+  "credentials.name.swarmUnlockKey.detail": {
+    en: "Opens this box's copy of the mesh's Docker Swarm, which is encrypted on disk, after a restart.",
+    sk: "Po reštarte otvorí kópiu Docker Swarmu siete, ktorú má toto zariadenie na disku zašifrovanú.",
+    de: "Öffnet nach einem Neustart die Kopie des Docker Swarm des Mesh, die auf dieser Box verschlüsselt liegt.",
+  },
+  "credentials.name.swarmUnlockKey.rotate": {
+    en: "A box that is off at that moment could not open its copy again.",
+    sk: "Zariadenie, ktoré je v tej chvíli vypnuté, by svoju kópiu už neotvorilo.",
+    de: "Eine Box, die in dem Moment aus ist, könnte ihre Kopie nicht mehr öffnen.",
+  },
   "swarm.state.unavailable": { en: "Unavailable", sk: "Nedostupné", de: "Nicht verfügbar" },
   "swarm.state.other": { en: "Swarm state: {state}", sk: "Stav Swarmu: {state}", de: "Swarm-Zustand: {state}" },
   "swarm.unavailable": {

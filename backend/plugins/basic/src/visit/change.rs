@@ -6,6 +6,7 @@ use crate::host::Host;
 use crate::store::{Asked, Change};
 use crate::view;
 use crate::{pages, problems, web};
+use alloc::string::{String, ToString};
 use losos_plugin::Response;
 use serde_json::json;
 

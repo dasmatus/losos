@@ -33,7 +33,7 @@ položka sa sama rozbalí, keď ste na jednej z jej podpoložiek.
 | **Obchod**     | Aplikácie na tomto zariadení s ich nastaveniami, obchod a aplikácie nainštalované z neho.                                         |
 | **Dokumenty**  | Na zariadení, ktoré upravuje priečinok dokumentov, tieto dokumenty v LosOS Office.                                                |
 | **Cloud**      | LosOS Cloud, keď beží: súbory s položkami Poznámky, Nedávne, Obľúbené, Zdieľané s vami, Fotky, Kôš a Zariadenia zbalenými pod ním.  |
-| **Úložisko**   | Ako je disk plný, čo zaberá miesto a rezerva, ktorú si môžete vziať.                                                              |
+| **Úložisko**   | Ako je disk plný, čo zaberá miesto a rezerva, ktorú si môžete vziať. Na zariadení spárovanom s ďalšími aj ich **Spoločné úložisko**. |
 | **Mesh**       | Pripojenie k ďalším zariadeniam, spárované zariadenia (**Úľ**), hodiny, keď toto zariadenie požičiava svoj voľný čas, **Trh** so zdieľaním disku a **Stroje**.     |
 | **Diagramy**   | LosOS Diagrams: diagramy, plány a tabule ako karty na nekonečnom plátne, upravované spolu.                                         |
 | **Wiki**       | LosOS Wiki, všetky wikiny na tomto zariadení.                                                                                     |
@@ -259,7 +259,8 @@ v tom, kto sa môže prihlásiť, napríklad odhlásené zariadenie. Vaše vlast
 drobné zmeny, ako uložený profil, sa ukážu len na chvíľu. Čo sa dá
 s upozornením robiť, ukazuje ikona na ňom, vpravo hore aj pod zvončekom:
 odpovedať, zavolať, otvoriť alebo stránka príručky k chybe. Názov ikony
-ukáže kurzor, keď na nej postojí.
+ukáže kurzor, keď na nej postojí. Na spoločnom počítači vidí každý len
+svoje upozornenia.
 
 ![Panel nastavení so zmenou, ktorá ešte nie je použitá: lišta dole s tlačidlami Zahodiť a Použiť.](@site/docs/img/settings-apply-bar-sk.png)
 

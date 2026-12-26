@@ -10,7 +10,7 @@
 //!
 //! The edge side is `edge/registrar/src/calls_relay.rs`. The protocol:
 //!
-//! 1. QUIC to the edge's relay port, ALPN [`ALPN`]. The edge's certificate
+//! 1. QUIC to the edge's relay port, ALPN [`Relay::alpn`]. The edge's certificate
 //!    is self-signed and pinned by its SHA-256, which the box reads from
 //!    the registrar's `GET /calls/relay` over the same URL its tunnel and
 //!    announce already trust.
@@ -18,95 +18,42 @@
 //!    `{"id": <appliance id>, "token": <its edge token>}`; the edge answers
 //!    `{"addresses": ["ip:port", ...]}`, the addresses browsers send to, or
 //!    `{"error": ...}` and closes.
-//! 3. Every datagram, either way, is a [`frame`]: which of those addresses
+//! 3. Every datagram, either way, is a [`Frame`]: which of those addresses
 //!    (one byte), the browser's address, then the packet. A packet larger
 //!    than the connection's datagram limit goes as one frame on a
 //!    unidirectional stream of its own instead.
 
 use anyhow::Context;
+use losos_calls_core::relay::{Answer, Frame, Hello, Relay};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::CryptoProvider;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{DigitallySignedStruct, SignatureScheme};
-use serde::{Deserialize, Serialize};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
 
-/// The ALPN both sides insist on.
-pub const ALPN: &[u8] = b"losos-calls-relay/1";
-
 /// The name the box asks for. The certificate is pinned by its hash, so the
 /// name only has to be well formed.
 const SERVER_NAME: &str = "losos-calls-relay";
-
-/// Largest packet carried. WebRTC keeps its datagrams near 1200 bytes.
-pub const MAX_PACKET: usize = 2048;
-
-/// The front of a frame: which offered address, then the browser's address.
-pub(crate) fn frame(index: u8, peer: SocketAddr, packet: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(packet.len() + 20);
-    out.push(index);
-    match peer.ip() {
-        IpAddr::V4(ip) => {
-            out.push(4);
-            out.extend_from_slice(&ip.octets());
-        }
-        IpAddr::V6(ip) => {
-            out.push(6);
-            out.extend_from_slice(&ip.octets());
-        }
-    }
-    out.extend_from_slice(&peer.port().to_be_bytes());
-    out.extend_from_slice(packet);
-    out
-}
-
-/// The parts of a frame, or `None` for anything malformed.
-pub(crate) fn unframe(frame: &[u8]) -> Option<(u8, SocketAddr, &[u8])> {
-    let (&index, rest) = frame.split_first()?;
-    let (&family, rest) = rest.split_first()?;
-    let (ip, rest) = match family {
-        4 => {
-            let (ip, rest) = rest.split_first_chunk::<4>()?;
-            (IpAddr::V4(Ipv4Addr::from(*ip)), rest)
-        }
-        6 => {
-            let (ip, rest) = rest.split_first_chunk::<16>()?;
-            (IpAddr::V6(Ipv6Addr::from(*ip)), rest)
-        }
-        _ => return None,
-    };
-    let (port, packet) = rest.split_first_chunk::<2>()?;
-    if packet.is_empty() || packet.len() > MAX_PACKET {
-        return None;
-    }
-    Some((
-        index,
-        SocketAddr::new(ip, u16::from_be_bytes(*port)),
-        packet,
-    ))
-}
-
-#[derive(Serialize)]
-struct Hello<'a> {
-    id: &'a str,
-    token: &'a str,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Answer {
-    Welcome { addresses: Vec<SocketAddr> },
-    Refused { error: String },
-}
 
 /// A packet from a browser, as the edge took it.
 pub struct Incoming {
     pub index: u8,
     pub peer: SocketAddr,
     pub packet: Vec<u8>,
+}
+
+impl Incoming {
+    /// The packet in a frame of the edge's, or `None` for a malformed one.
+    fn read(frame: &[u8]) -> Option<Self> {
+        Frame::decode(frame).map(|frame| Incoming {
+            index: frame.index,
+            peer: frame.peer,
+            packet: frame.packet.to_vec(),
+        })
+    }
 }
 
 /// The connection to the edge, and the addresses it took for this box.
@@ -150,7 +97,7 @@ pub async fn connect(edge: Edge<'_>) -> anyhow::Result<(Link, mpsc::Receiver<Inc
             provider,
         }))
         .with_no_client_auth();
-    tls.alpn_protocols = vec![ALPN.to_vec()];
+    tls.alpn_protocols = vec![Relay::alpn().to_vec()];
     let mut client = quinn::ClientConfig::new(Arc::new(
         quinn::crypto::rustls::QuicClientConfig::try_from(tls)?,
     ));
@@ -178,27 +125,15 @@ pub async fn connect(edge: Edge<'_>) -> anyhow::Result<(Link, mpsc::Receiver<Inc
     let answer = tokio::time::timeout(Duration::from_secs(10), recv.read_to_end(64 * 1024))
         .await
         .context("the edge did not answer")??;
-    let addresses = match serde_json::from_slice(&answer).context("the edge's answer")? {
-        Answer::Welcome { addresses } if !addresses.is_empty() => addresses,
-        Answer::Welcome { .. } => anyhow::bail!("the edge offered no address"),
-        Answer::Refused { error } => anyhow::bail!("the edge refused this box: {error}"),
-    };
-    anyhow::ensure!(
-        addresses.len() <= 256,
-        "the edge offered too many addresses"
-    );
+    let answer: Answer = serde_json::from_slice(&answer).context("the edge's answer")?;
+    let addresses = answer.addresses().map_err(anyhow::Error::msg)?;
 
     let (tx, rx) = mpsc::channel(4096);
     let datagrams = conn.clone();
     let to_sfu = tx.clone();
     tokio::spawn(async move {
         while let Ok(d) = datagrams.read_datagram().await {
-            if let Some((index, peer, packet)) = unframe(&d) {
-                let incoming = Incoming {
-                    index,
-                    peer,
-                    packet: packet.to_vec(),
-                };
+            if let Some(incoming) = Incoming::read(&d) {
                 // A full queue drops the packet, as the network would.
                 if let Err(mpsc::error::TrySendError::Closed(_)) = to_sfu.try_send(incoming) {
                     return;
@@ -211,13 +146,9 @@ pub async fn connect(edge: Edge<'_>) -> anyhow::Result<(Link, mpsc::Receiver<Inc
         while let Ok(mut s) = streams.accept_uni().await {
             let tx = tx.clone();
             tokio::spawn(async move {
-                if let Ok(f) = s.read_to_end(MAX_PACKET + 20).await {
-                    if let Some((index, peer, packet)) = unframe(&f) {
-                        let _ = tx.try_send(Incoming {
-                            index,
-                            peer,
-                            packet: packet.to_vec(),
-                        });
+                if let Ok(f) = s.read_to_end(Relay::max_frame()).await {
+                    if let Some(incoming) = Incoming::read(&f) {
+                        let _ = tx.try_send(incoming);
                     }
                 }
             });
@@ -256,7 +187,12 @@ impl Link {
     /// Send `packet` to `peer` from the edge's address `index`. Never
     /// blocks: a packet that cannot go now is dropped, as UDP would.
     pub fn send(&self, index: u8, peer: SocketAddr, packet: &[u8]) {
-        let f = frame(index, peer, packet);
+        let f = Frame {
+            index,
+            peer,
+            packet,
+        }
+        .encode();
         if self
             .conn
             .max_datagram_size()
@@ -345,18 +281,7 @@ impl ServerCertVerifier for Pinned {
 
 /// `--relay-cert`: 64 hex characters.
 /// # Errors
-/// When `s` is not 64 hex characters.
-pub fn parse_sha256(s: &str) -> Result<[u8; 32], String> {
-    let s = s.trim();
-    if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("expected 64 hex characters".into());
-    }
-    let mut out = [0u8; 32];
-    for (i, byte) in out.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).map_err(|e| e.to_string())?;
-    }
-    Ok(out)
+/// When `hex` is not 64 hex characters.
+pub fn parse_sha256(hex: &str) -> Result<[u8; 32], String> {
+    Relay::parse_sha256(hex)
 }
-
-#[cfg(test)]
-mod tests;

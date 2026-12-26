@@ -27,8 +27,8 @@ one offers to import it into a native copy:
 
 | Imported formats | Native copy |
 | --- | --- |
-| `.odt`, `.docx`, `.docm`, `.dotx`, `.doc`, `.rtf`, `.txt`, `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.csv` | `.paper` document |
-| `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt`, `.odg` | `.slides` presentation |
+| `.odt`, `.docx`, `.docm`, `.dotx`, `.txt`, `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.csv` | `.paper` document |
+| `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.odg` | `.slides` presentation |
 
 The import keeps the text, headings, lists, tables and pictures it can read,
 and leaves the original file untouched.
@@ -232,6 +232,8 @@ slides are listed on the left, and the slide the cursor is in is shown on
 the right as it will look. **Present** plays it full screen; the arrow
 keys, Space and Page Down move through it and Escape ends it. The PDF
 button prints a document as pages, or a presentation one slide a page.
+
+![A presentation in Office: the slides down the left, the Markdown in the middle, the current slide on the right, and the Present button](../img/office-slides.png)
 
 ## Packed documents \{#packed-documents}
 

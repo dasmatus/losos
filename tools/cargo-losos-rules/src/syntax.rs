@@ -1,9 +1,10 @@
-//! Rules 1, 2, 4, 5 and 7 over one file's syntax tree.
+//! Rules 1, 2, 4, 5, 7 and 8's `extern crate std`, over one file's syntax tree.
 
 use syn::visit::{self, Visit};
 
 use crate::attrs::{Attributes, Silencer};
 use crate::names::ShortNames;
+use crate::no_std::NoStdCheck;
 use crate::rule::{Finding, Rule};
 
 /// Walks one parsed file and notes every rule it breaks.
@@ -58,6 +59,13 @@ impl<'ast> Visit<'ast> for SyntaxCheck {
             self.note(Rule::AllowAttribute, format!("#[{name}] attribute"));
         }
         visit::visit_attribute(self, attr);
+    }
+
+    fn visit_item(&mut self, node: &'ast syn::Item) {
+        if !self.in_tests() && NoStdCheck::brings_std_back(node) {
+            self.note(Rule::NoStd, "`extern crate std` outside tests".to_owned());
+        }
+        visit::visit_item(self, node);
     }
 
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {

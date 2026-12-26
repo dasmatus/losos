@@ -1,7 +1,8 @@
-//! `wit_bindgen::generate!` for the plugin crates, with one change to the
-//! code it writes: a lifted list or string is rebuilt through a boxed slice
-//! instead of `Vec::from_raw_parts(ptr, len, len)`, which clippy's pedantic
-//! `same_length_and_capacity` refuses. Everything else is wit-bindgen's own.
+//! `wit_bindgen::generate!` for the plugin crates. Errors implement `core`'s
+//! trait, so the crate holding the bindings can be `no_std` (it needs `extern
+//! crate alloc`). A lifted list or string is rebuilt through a boxed slice, as
+//! `Vec::from_raw_parts(ptr, len, len)` trips clippy's pedantic
+//! `same_length_and_capacity`. The rest is wit-bindgen's own.
 
 mod config;
 mod lift;

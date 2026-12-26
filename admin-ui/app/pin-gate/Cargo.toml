@@ -23,5 +23,8 @@ base64 = "0.23"
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros", "net", "io-util", "time"] }
 
+[package.metadata.losos]
+std = "a loopback TLS relay: sockets and threads"
+
 [lints]
 workspace = true

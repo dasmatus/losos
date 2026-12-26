@@ -14,11 +14,12 @@ import { esc, type Line, linesOf, Measure, resolver, textSvg, wrap } from "./exp
 import { parse } from "./markdown";
 import { centred, dash, head, outline, textBox } from "./shapes";
 
-/** The diagram, as an SVG document. */
+/** The diagram, as an SVG document. Measured and drawn in the system's face:
+ *  a picture cannot load the web UI's own font. */
 export function exportSvg(s: DiagramStore): string {
   const { nodes, edges } = s.snap;
   const r = resolver();
-  const family = getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
+  const family = getComputedStyle(document.body).fontFamily.replace(/^"?Slop Sans"?,\s*/, "") || "system-ui, sans-serif";
   const ink = r("var(--ink)");
   const muted = r("var(--muted)");
   const surface = r("var(--surface)");

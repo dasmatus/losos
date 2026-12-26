@@ -24,9 +24,9 @@ Na mieste upravuje tieto typy:
 
 Staršie formáty Microsoftu a OpenDocument sa na mieste neupravujú. Pri
 otvorení ponúkne ich import do natívnej kópie: `.odt`, `.docx`, `.docm`,
-`.dotx`, `.doc`, `.rtf`, `.txt`, `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls`
-a `.csv` sa stanú dokumentom `.paper` a `.odp`, `.pptx`, `.pptm`, `.ppsx`,
-`.ppt` a `.odg` prezentáciou `.slides`. Import zachová text, nadpisy,
+`.dotx`, `.txt`, `.ods`, `.xlsx`, `.xlsm`, `.xlsb`
+a `.csv` sa stanú dokumentom `.paper` a `.odp`, `.pptx`, `.pptm`, `.ppsx`
+a `.odg` prezentáciou `.slides`. Import zachová text, nadpisy,
 zoznamy, tabuľky a obrázky, ktoré vie prečítať; pôvodný súbor zostane tak,
 ako je.
 
@@ -224,6 +224,8 @@ v ktorej je kurzor, sa vpravo ukazuje tak, ako bude vyzerať. **Prezentovať**
 ju prehrá na celú obrazovku; šípky, medzerník a Page Down ňou posúvajú a
 Escape ju ukončí. Tlačidlo PDF vytlačí dokument ako strany a prezentáciu po
 jednej snímke na stranu.
+
+![Prezentácia v Office: vľavo snímky, v strede Markdown, vpravo aktuálna snímka a tlačidlo Prezentovať](@site/docs/img/office-slides-sk.png)
 
 ## Zbalené dokumenty \{#packed-documents}
 

@@ -5,6 +5,7 @@ use crate::diagram::{Diagram, Text};
 use crate::fail::Fail;
 use crate::model::Edge;
 use crate::style::{End, Limit, Side};
+use alloc::string::String;
 use serde_json::{json, Map, Value};
 
 /// One end of an arrow: where it leaves or reaches a card.
@@ -110,7 +111,7 @@ impl Diagram {
         Patch(o).apply_to_arrow(&mut e)?;
         self.checkpoint(None);
         let v = e.json();
-        self.canvas.edges.push(e);
+        self.canvas.edges.push(e.into());
         Ok(json!({ "edge": v }))
     }
 

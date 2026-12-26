@@ -38,7 +38,7 @@ pin_images() {
   local file="$1/stack.json" image id pin
   while read -r image; do
     [[ "$image" != losos-held:* ]] || continue
-    id=$(docker image inspect --format '{{.Id}}' "$image")
+    id=$(docker image inspect --format '{{.Id}}' "$image") || continue
     id=${id#sha256:}
     pin="losos-held:$name.${id:0:16}"
     docker image tag "$image" "$pin"

@@ -84,6 +84,7 @@ impl Tenants {
                 token: token.to_string(),
                 llm_port: None,
                 serve_port: None,
+                machines: Vec::new(),
                 tls: v.tls.clone(),
             });
         }
@@ -136,6 +137,7 @@ impl Tenants {
                 token,
                 llm_port: None,
                 serve_port: None,
+                machines: Vec::new(),
                 tls: r.tls,
             });
         }
