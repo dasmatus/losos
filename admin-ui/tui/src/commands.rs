@@ -2,7 +2,6 @@
 //! docs/edge-terminal.md are the contract behind each one.
 
 use std::collections::HashMap;
-use std::fmt::Write as _;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::{Command as Process, Stdio};
 use std::sync::Arc;
@@ -14,8 +13,8 @@ use serde_json::{json, Value};
 use crate::agents::companion::{self, Companion};
 use crate::agents::{self, Desk, Found, Launch};
 use crate::cli::{
-    self, AgentsCommand, CiCommand, Cli, CloudCommand, Command, CredentialsCommand, EdgeCommand,
-    EscrowCommand, KeyCommand, OptionsCommand, ReposCommand, SecretCommand,
+    self, AgentsCommand, CiCommand, Cli, CloudCommand, Command, EdgeCommand, EscrowCommand,
+    KeyCommand, OptionsCommand, ReposCommand, SecretCommand,
 };
 use crate::computer::{Computer, Service};
 #[cfg(not(target_arch = "wasm32"))]
@@ -40,8 +39,10 @@ use crate::tui::panes::account_held;
 use crate::tui::term;
 mod auth;
 mod companion_login;
+mod credentials;
 mod devices;
 mod event;
+mod graph;
 #[cfg(not(target_arch = "wasm32"))]
 mod login_box;
 #[cfg(not(target_arch = "wasm32"))]
@@ -199,6 +200,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
         Some(Command::Call { method, path, json }) => {
             call(io, host.as_deref(), &method, &path, json.as_deref())
         }
+        Some(Command::Graph(asked)) => io.graph(host.as_deref(), &asked),
         Some(Command::Edge { command }) => edge(io, host.as_deref(), command),
         Some(Command::Bfs {
             edge,
@@ -226,8 +228,8 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
             command: Some(AgentsCommand::Hint),
         }) => agents_hint(io),
         Some(Command::Agents {
-            command: Some(AgentsCommand::Call { method, path }),
-        }) => agents_call(io, host.as_deref(), &method, &path),
+            command: Some(AgentsCommand::Call(asked)),
+        }) => io.companion_graph(host.as_deref(), &asked),
         Some(Command::Agents {
             command: None | Some(AgentsCommand::List),
         }) => agents_list(io),
@@ -258,7 +260,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                 Some(Command::Repos {
                     command: ReposCommand::Credential { action },
                 }) => repos_credential(io, &action),
-                Some(Command::Credentials { command }) => credentials(io, host.as_deref(), command),
+                Some(Command::Credentials { command }) => io.credentials(host.as_deref(), command),
                 Some(Command::Options { command }) => options(io, host.as_deref(), command),
                 Some(Command::Agents {
                     command: Some(AgentsCommand::Install { tools, yes }),
@@ -268,6 +270,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                 }) => agents_remove(io, &tools, yes),
                 Some(
                     Command::Call { .. }
+                    | Command::Graph(_)
                     | Command::Edge { .. }
                     | Command::Bfs { .. }
                     | Command::SelfUpdate { .. }
@@ -275,11 +278,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                     | Command::Agents {
                         command:
                             None
-                            | Some(
-                                AgentsCommand::List
-                                | AgentsCommand::Hint
-                                | AgentsCommand::Call { .. },
-                            ),
+                            | Some(AgentsCommand::List | AgentsCommand::Hint | AgentsCommand::Call(_)),
                     },
                 ) => unreachable!("handled above"),
             }
@@ -771,7 +770,7 @@ fn open(io: &mut Io, named: Option<&str>, theme: Theme) -> Result<u8> {
     };
     let transport = transport_for(io, &host)?;
     let me = if host.kind == HostKind::Box {
-        match transport.get("/api/me") {
+        match transport.query(crate::graph::Ask::Whoami) {
             Ok(me) => Some(me),
             Err(e) if e.code == "losos::login" => return Err(e),
             Err(_) => None,
@@ -1003,131 +1002,6 @@ fn releaser(io: &mut Io, host: Option<&str>, make: bool, replace: bool) -> Resul
     Ok(0)
 }
 
-// ── The box's credentials ────────────────────────────────────────────────
-
-/// The Credentials pane, in a terminal: what each secret is, never its value.
-fn credentials(io: &mut Io, host: Option<&str>, command: CredentialsCommand) -> Result<u8> {
-    let record = pick_host(&io.vault(), host, Some(HostKind::Box))?;
-    if record.kind != HostKind::Box {
-        return Err(Problem::new(
-            "losos::host",
-            tr!("tui.credentials.notBox", url = &record.url),
-        ));
-    }
-    let session = transport_for(io, &record)?;
-    match command {
-        CredentialsCommand::List => {
-            let view = session.get("/api/credentials")?;
-            for line in credential_lines(&view) {
-                io.line(line);
-            }
-        }
-        CredentialsCommand::Rotate { name } => {
-            // The name goes into the path; anything but a credential's own
-            // shape is refused here rather than sent.
-            if name.is_empty()
-                || !name
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            {
-                return Err(Problem::new(
-                    "losos::credential",
-                    tr!("tui.credentials.badName", name = &name),
-                ));
-            }
-            let row = session.post(&format!("/api/credentials/{name}/rotate"), Value::Null)?;
-            let units = strings(row.get("services"));
-            if units.is_empty() {
-                io.line(tr!("tui.credentials.rotated", name = &name));
-            } else {
-                io.line(tr!(
-                    "tui.credentials.rotatedRestarted",
-                    name = &name,
-                    units = units.join(", ")
-                ));
-            }
-        }
-    }
-    Ok(0)
-}
-
-fn strings(v: Option<&Value>) -> Vec<String> {
-    v.and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|s| s.as_str().map(str::to_string))
-        .collect()
-}
-
-/// `GET /api/credentials` as lines: what they are sealed to, then one row
-/// per credential.
-pub fn credential_lines(view: &Value) -> Vec<String> {
-    let mut out = Vec::new();
-    out.push(tr!(match view.get("key").and_then(Value::as_str) {
-        Some("tpm2") => "tui.credentials.sealedTpm",
-        _ => "tui.credentials.sealedHost",
-    }));
-    let list = view
-        .get("credentials")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    if list.is_empty() {
-        out.push(tr!("tui.credentials.none"));
-        return out;
-    }
-    let width = list
-        .iter()
-        .filter_map(|c| c.get("name").and_then(Value::as_str))
-        .map(str::len)
-        .max()
-        .unwrap_or(0);
-    let mut rotatable = Vec::new();
-    for c in &list {
-        let name = c.get("name").and_then(Value::as_str).unwrap_or("");
-        let flag = |k: &str| c.get(k).and_then(Value::as_bool).unwrap_or(false);
-        let state = tr!(
-            match (flag("set"), c.get("source").and_then(Value::as_str)) {
-                (false, _) => "tui.credentials.notSet",
-                (true, Some("owner")) => "tui.credentials.byOwner",
-                (true, _) => "tui.credentials.byBox",
-            }
-        );
-        let when = c
-            .get("updated")
-            .and_then(Value::as_i64)
-            .and_then(|secs| chrono::DateTime::from_timestamp(secs, 0))
-            .map_or_else(|| "-".into(), |d| d.format("%Y-%m-%d").to_string());
-        let mut row = format!("{name:<width$}  {state}  {when}");
-        let services = strings(c.get("services"));
-        if !services.is_empty() {
-            let _ = write!(
-                row,
-                "  {}",
-                tr!("tui.credentials.readBy", units = services.join(", "))
-            );
-        }
-        if flag("adopted") {
-            let _ = write!(row, "  ({})", tr!("tui.credentials.adopted"));
-        }
-        if flag("remade") {
-            let _ = write!(row, "  ({})", tr!("tui.credentials.remade"));
-        }
-        out.push(row);
-        if flag("rotate") {
-            rotatable.push(name.to_string());
-        }
-    }
-    if !rotatable.is_empty() {
-        out.push(String::new());
-        out.push(tr!(
-            "tui.credentials.canRotate",
-            names = rotatable.join(", ")
-        ));
-    }
-    out
-}
-
 /// `losos repos credential <get|store|erase>`, as git runs it.
 fn repos_credential(io: &mut Io, action: &str) -> Result<u8> {
     let input = read_piped(&mut io.stdin)?;
@@ -1141,6 +1015,7 @@ fn repos_credential(io: &mut Io, action: &str) -> Result<u8> {
 /// `losos options`: read and change any `losos.*` through lososd, no Nix.
 #[cfg(not(target_arch = "wasm32"))]
 fn options(io: &mut Io, host: Option<&str>, command: Option<OptionsCommand>) -> Result<u8> {
+    use crate::graph::Ask;
     use crate::options_cli;
 
     let record = pick_host(&io.vault(), host, Some(HostKind::Box))?;
@@ -1154,13 +1029,13 @@ fn options(io: &mut Io, host: Option<&str>, command: Option<OptionsCommand>) -> 
     let command = command.unwrap_or(OptionsCommand::List { filter: None });
     match command {
         OptionsCommand::List { filter } => {
-            let view = session.get("/api/options")?;
+            let view = session.query(Ask::OptionsList)?;
             for line in options_cli::OptionLines::list_lines(&view, filter.as_deref()) {
                 io.line(line);
             }
         }
         OptionsCommand::Get { name } => {
-            let view = session.get("/api/options")?;
+            let view = session.query(Ask::OptionsList)?;
             match options_cli::OptionLines::get_lines(&view, &name) {
                 Ok(lines) => {
                     for line in lines {
@@ -1171,14 +1046,14 @@ fn options(io: &mut Io, host: Option<&str>, command: Option<OptionsCommand>) -> 
             }
         }
         OptionsCommand::Set { name, value, yes } => {
-            let view = session.get("/api/options")?;
+            let view = session.query(Ask::OptionsList)?;
             let settings = read_settings(&session)?;
             let plan =
                 options_cli::plan_set(&view, &settings, &name, &value).map_err(|r| r.problem())?;
             apply_change(io, &session, &plan, yes)?;
         }
         OptionsCommand::Unset { name, yes } => {
-            let view = session.get("/api/options")?;
+            let view = session.query(Ask::OptionsList)?;
             let settings = read_settings(&session)?;
             let plan = options_cli::plan_unset(&view, &settings, &name).map_err(|r| r.problem())?;
             apply_change(io, &session, &plan, yes)?;
@@ -1187,12 +1062,12 @@ fn options(io: &mut Io, host: Option<&str>, command: Option<OptionsCommand>) -> 
     Ok(0)
 }
 
-/// GET /api/settings, the twelve owned settings; no unwrapping.
+/// The box's `settings`, the eleven owned ones.
 #[cfg(not(target_arch = "wasm32"))]
 fn read_settings(
     session: &std::sync::Arc<dyn crate::envelope::Transport>,
 ) -> Result<crate::tui::form::Settings> {
-    let raw = session.get("/api/settings")?;
+    let raw = session.query(crate::graph::Ask::Settings)?;
     serde_json::from_value(raw).map_err(|e| {
         Problem::new(
             "losos::settings",
@@ -1201,7 +1076,7 @@ fn read_settings(
     })
 }
 
-/// POST /api/apply with the whole new `overrides.nix`, once confirmed.
+/// `settingsApply` with the whole new `overrides.nix`, once confirmed.
 #[cfg(not(target_arch = "wasm32"))]
 fn apply_change(
     io: &mut Io,
@@ -1228,9 +1103,9 @@ fn apply_change(
             .help(tr!("tui.options.dangerNeedsYesHelp")));
         }
     }
-    let ack = session.post(
-        "/api/apply",
-        serde_json::Value::String(change.new_body.clone()),
+    let ack = session.mutate(
+        crate::graph::Ask::SettingsApply,
+        json!({ "text": change.new_body }),
     )?;
     let job = ack
         .get("job")
@@ -1763,16 +1638,6 @@ fn kept_companion(keychain: &dyn Keychain, host: Option<&str>) -> Result<Compani
         )
         .help(tr!("tui.agents.noCompanionHelp"))
     })
-}
-
-/// `losos agents call`: one call as the companion makes it, as `losos
-/// call` makes one with the owner's key.
-fn agents_call(io: &mut Io, host: Option<&str>, method: &str, path: &str) -> Result<u8> {
-    let url = kept_companion(io.keychain.as_ref(), host)?.url;
-    let answer = link(io, &url)?.request(method, path, Value::Null)?;
-    let _ = writeln!(io.err, "{}", answer.status);
-    io.line(show(&answer.body));
-    Ok(u8::from(!answer.ok()))
 }
 
 /// Where the session bus is when nothing says: `$XDG_RUNTIME_DIR/bus`, or

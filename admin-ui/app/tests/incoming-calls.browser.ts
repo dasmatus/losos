@@ -41,7 +41,7 @@ async function open(path: string, bell: object = { entries: [], dnd: false }): P
   });
   await page.route('**/chat/answer.html', (route) => route.fulfill({ contentType: 'text/html', body: answering }));
   await page.addInitScript((s) => {
-    if (window.parent === window && localStorage.getItem('losos.notificationCentre.v1') === null) localStorage.setItem('losos.notificationCentre.v1', s);
+    if (window.parent === window && localStorage.getItem('losos.notificationCentre.v2.person:matus') === null) localStorage.setItem('losos.notificationCentre.v2.person:matus', s);
   }, JSON.stringify(bell));
   const dialled = Promise.withResolvers<FakeSocket>();
   await routeWebSocket(page, /\/calls\/api\/rings/, (socket) => {
@@ -55,7 +55,7 @@ async function open(path: string, bell: object = { entries: [], dnd: false }): P
 const say = (box: FakeSocket, what: object) => box.send(JSON.stringify(what));
 const card = (page: Page) => page.locator('[data-ringing]');
 const kept = (page: Page) =>
-  page.evaluate(() => (JSON.parse(localStorage.getItem('losos.notificationCentre.v1') ?? '{"entries":[]}') as { entries: { title: string; actions?: { kind: string; href: string }[] }[] }).entries);
+  page.evaluate(() => (JSON.parse(localStorage.getItem('losos.notificationCentre.v2.person:matus') ?? '{"entries":[]}') as { entries: { title: string; actions?: { kind: string; href: string }[] }[] }).entries);
 
 /* Every action is an icon: drawn, named for a screen reader, and wordless. */
 async function iconsOnly(actions: Locator): Promise<string[]> {
@@ -121,7 +121,7 @@ await check('do not disturb keeps a call quiet and still lists it when missed', 
   await page.waitForTimeout(500);
   assert.equal(await card(page).count(), 0, 'it rang through do not disturb');
   say(box, { type: 'over', call: 'c1', missed: true });
-  await page.waitForFunction(() => localStorage.getItem('losos.notificationCentre.v1')?.includes('Missed call'));
+  await page.waitForFunction(() => localStorage.getItem('losos.notificationCentre.v2.person:matus')?.includes('Missed call'));
   await page.context().close();
 });
 

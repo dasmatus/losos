@@ -7,6 +7,9 @@ use crate::format;
 use crate::host::Host;
 use crate::settings::{self, Mine, Status, Watch};
 use crate::view::{self, Ctx};
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::fmt::Write as _;
 use desk::Desk;
 use losos_page::fold::Fold;
 use losos_page::html::{el, Html};
@@ -16,7 +19,6 @@ use losos_page::shell;
 use losos_page::ui::{self, Size, Toast, Variant};
 use serde_json::Value;
 use setup::SetupPrompt;
-use std::fmt::Write as _;
 
 pub mod desk;
 pub mod setup;
@@ -502,12 +504,7 @@ pub fn hardware(ctx: &Ctx, settings: &Value, rebuild: &Rebuild) -> Html {
 }
 
 pub const HARDWARE: &[&str] = &["gpuEnable"];
-pub const SECURITY: &[&str] = &[
-    "hardeningUsbguard",
-    "hardeningMalloc",
-    "hardeningApparmor",
-    "hardeningNosmt",
-];
+pub const SECURITY: &[&str] = &["hardeningUsbguard", "hardeningMalloc", "hardeningNosmt"];
 pub const NETWORK_SWITCHES: &[&str] = &["proxyEnable"];
 pub const NETWORK_TEXTS: &[&str] = &["hostName"];
 
@@ -519,7 +516,6 @@ pub fn security(ctx: &Ctx, settings: &Value, options: Option<&Value>, rebuild: &
     for (key, word) in [
         ("hardeningUsbguard", "usbguard"),
         ("hardeningMalloc", "malloc"),
-        ("hardeningApparmor", "apparmor"),
         ("hardeningNosmt", "nosmt"),
     ] {
         group = group.child(switch(
@@ -1317,12 +1313,4 @@ pub fn domain_toast(m: &Messages, word: &str) -> Option<Toast> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_old_value_alone_fails_the_pattern() {
-        assert_eq!(not_this("losos-2"), "(?!losos\\u{2d}2$).*");
-        assert_eq!(not_this(""), "(?!$).*");
-    }
-}
+mod tests;

@@ -4,18 +4,21 @@
 //! A person with a second factor is shown [`second_markup`] next.
 
 pub mod assets;
+pub mod form_proof;
 pub mod guard;
-pub mod markup;
 pub mod second;
-pub mod second_markup;
+
+pub use losos_sign_in_core::page::{leave_markup, markup, second_markup};
 
 use super::cookie::Cookie;
 use super::http::Asked;
 use super::lifetime::Lifetime;
+use super::password_sign_in::Origin;
 use super::redirect::Target;
 use super::rules::Decision;
 use super::service::Service;
 use actix_web::{web, HttpRequest, HttpResponse};
+use form_proof::FormProof;
 use markup::{Notice, Page};
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -46,6 +49,8 @@ pub struct Form {
     password: String,
     #[serde(default)]
     remember: Option<String>,
+    #[serde(default)]
+    proof: Option<String>,
     #[serde(default)]
     rd: Option<String>,
 }
@@ -100,12 +105,14 @@ impl SignInPage {
         if let Some(waiting) = waiting.flatten() {
             return Self::second_step(HttpResponse::Ok(), &asked.host, target, &waiting, None);
         }
+        let proof = FormProof::of(&req);
         let page = Page {
             host: asked.host,
             target,
+            proof: proof.field(),
             ..Page::default()
         };
-        Self::html(HttpResponse::Ok(), page.render())
+        proof.keep(Self::html(HttpResponse::Ok(), page.render()))
     }
 
     /// Check the form and sign in, or show it again with one notice.
@@ -119,30 +126,38 @@ impl SignInPage {
             username,
             password,
             remember,
+            proof: shown,
             rd,
         } = form.into_inner();
         let target = rd.as_deref().and_then(|t| Target::check(t, &asked.host));
+        let proof = FormProof::of(&req);
         let mut page = Page {
             host: asked.host.clone(),
             target: target.as_ref().map(|t| t.as_str().to_owned()),
             name: username.clone(),
             notice: Some(Notice::Foreign),
+            proof: proof.field(),
         };
-        if !Self::same_site(&req, &asked.host) {
-            return Self::html(HttpResponse::Forbidden(), page.render());
+        if !Self::own_form(&req, &asked.host, shown.as_deref()) {
+            return proof.keep(Self::html(HttpResponse::Forbidden(), page.render()));
         }
         let remember = remember.is_some();
-        let address = asked.address.clone();
+        let (address, browser) = (asked.address.clone(), asked.browser.clone());
         let outcome = web::block(move || {
             let now = Asked::now();
-            let token = service.sign_in(&username, &password, &address, remember, now)?;
+            let origin = Origin {
+                address: &address,
+                browser: browser.as_ref(),
+            };
+            let token = service.sign_in(&username, &password, origin, remember, now)?;
+            let browser = service.greet_browser(browser, &username, now);
             let waiting = service.waiting(&token, now).is_some();
-            Ok::<_, super::service::Refusal>((token, waiting))
+            Ok::<_, super::service::Refusal>((token, browser, waiting))
         })
         .await;
-        let Ok(Ok((token, waiting))) = outcome else {
+        let Ok(Ok((token, browser, waiting))) = outcome else {
             page.notice = Some(Notice::Refused);
-            return Self::html(HttpResponse::Unauthorized(), page.render());
+            return proof.keep(Self::html(HttpResponse::Unauthorized(), page.render()));
         };
         let lasting = remember.then(|| Lifetime::Remember.seconds());
         let next = if waiting {
@@ -150,9 +165,13 @@ impl SignInPage {
         } else {
             Self::after(target.as_ref())
         };
-        Self::guarded(HttpResponse::SeeOther())
+        let mut reply = Self::guarded(HttpResponse::SeeOther());
+        reply
             .insert_header(("Set-Cookie", Cookie::Session.set(&token, lasting)))
-            .insert_header(("Location", next))
-            .finish()
+            .insert_header(("Location", next));
+        if let Some(browser) = browser {
+            reply.append_header(("Set-Cookie", Cookie::Browser.keep(&browser)));
+        }
+        reply.finish()
     }
 }

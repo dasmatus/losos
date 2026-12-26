@@ -13,7 +13,8 @@ repliziert wird. Sein Kern, das Format und die Regeln der Synchronisation,
 liegt in `backend/hivemind`; der Dienst, der die Hives auf einer Box hält
 und mit gekoppelten Boxen spricht, `losos-hivemind`, liegt in
 `backend/hivemind-server`. Das Umschalten am Edge baut darauf auf (unten);
-replizierte Volumes kommen in einer späteren Version.
+ebenso die
+[Docker-Volumes mit Kopien auf mehreren Boxen](docker-volumes.md).
 
 ## Objekte
 

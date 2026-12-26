@@ -1,11 +1,11 @@
 //! The settings form, the web UI's `use-settings-form.ts` in a terminal.
 //!
-//! `/api/apply` takes the WHOLE of `modules/overrides.nix`, so the draft is
+//! `settingsApply` takes the WHOLE of `modules/overrides.nix`, so the draft is
 //! a complete settings document and every pane edits a slice of it; Apply
-//! writes all twelve lines plus every other line the file already carries,
+//! writes all eleven lines plus every other line the file already carries,
 //! the way the web UI's `buildOverridesNix` does. Nothing takes effect until
 //! Apply, and Apply asks before it starts a rebuild. The shell polls
-//! `/api/status` while one runs.
+//! `boxStatus` while one runs.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,7 +15,7 @@ use serde_json::Value;
 use super::toggle::Toggle;
 use crate::i18n::t;
 
-/// GET /api/settings, the twelve settings the panes own.
+/// What `settings` answers: the eleven settings the panes own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -27,7 +27,6 @@ pub struct Settings {
     pub share_compute: Toggle,
     pub compute_window_start: String,
     pub compute_window_end: String,
-    pub hardening_apparmor: Toggle,
     pub hardening_malloc: Toggle,
     pub hardening_nosmt: Toggle,
     pub hardening_usbguard: Toggle,
@@ -43,14 +42,13 @@ pub enum SettingKey {
     ShareCompute,
     ComputeWindowStart,
     ComputeWindowEnd,
-    HardeningApparmor,
     HardeningMalloc,
     HardeningNosmt,
     HardeningUsbguard,
 }
 
 impl SettingKey {
-    pub const ALL: [SettingKey; 12] = [
+    pub const ALL: [SettingKey; 11] = [
         SettingKey::SharingMyStorage,
         SettingKey::HostName,
         SettingKey::GpuEnable,
@@ -59,7 +57,6 @@ impl SettingKey {
         SettingKey::ShareCompute,
         SettingKey::ComputeWindowStart,
         SettingKey::ComputeWindowEnd,
-        SettingKey::HardeningApparmor,
         SettingKey::HardeningMalloc,
         SettingKey::HardeningNosmt,
         SettingKey::HardeningUsbguard,
@@ -81,7 +78,6 @@ impl Settings {
             SettingKey::ProxyEnable => &mut self.proxy_enable,
             SettingKey::ClusterEnable => &mut self.cluster_enable,
             SettingKey::ShareCompute => &mut self.share_compute,
-            SettingKey::HardeningApparmor => &mut self.hardening_apparmor,
             SettingKey::HardeningMalloc => &mut self.hardening_malloc,
             SettingKey::HardeningNosmt => &mut self.hardening_nosmt,
             SettingKey::HardeningUsbguard => &mut self.hardening_usbguard,
@@ -147,8 +143,8 @@ fn nix_bool(value: bool) -> &'static str {
     }
 }
 
-/// The twelve `losos.*` names the lines below always write.
-pub const OWNED_NAMES: [&str; 12] = [
+/// The eleven `losos.*` names the lines below always write.
+pub const OWNED_NAMES: [&str; 11] = [
     "sharingMyStorage",
     "hostName",
     "gpu.enable",
@@ -157,14 +153,13 @@ pub const OWNED_NAMES: [&str; 12] = [
     "cluster.shareCompute",
     "cluster.computeWindow.start",
     "cluster.computeWindow.end",
-    "hardening.apparmor",
     "hardening.malloc",
     "hardening.nosmt",
     "hardening.usbguard",
 ];
 
 /// The full `modules/overrides.nix` body, as the web UI's
-/// `buildOverridesNix` writes it: the twelve, then every other line the
+/// `buildOverridesNix` writes it: the eleven, then every other line the
 /// file carries, sorted, so the commit lososd makes shows only what changed.
 #[must_use]
 pub fn build_overrides_nix(s: &Settings, extra: &[(String, String)]) -> String {
@@ -201,10 +196,6 @@ pub fn build_overrides_nix(s: &Settings, extra: &[(String, String)]) -> String {
         format!(
             "  losos.cluster.computeWindow.end = {};",
             nix_string(&s.compute_window_end)
-        ),
-        format!(
-            "  losos.hardening.apparmor = {};",
-            nix_bool(s.hardening_apparmor.on())
         ),
         format!(
             "  losos.hardening.malloc = {};",
@@ -310,7 +301,7 @@ pub struct Rebuild {
 pub struct Form {
     pub saved: Option<Settings>,
     pub draft: Option<Settings>,
-    /// GET /api/options, or `{available: false}` when the box has none.
+    /// What `optionsList` answers, or `{available: false}` when the box has none.
     pub options: Option<Value>,
     /// The other `losos.*` lines, as the web UI's `form.extra`: a live
     /// draft Apply writes, not a reread of the option document.
@@ -415,7 +406,7 @@ impl Form {
         self.extra = self.saved_extra.clone();
     }
 
-    /// The body for POST /api/apply.
+    /// The text for `settingsApply`.
     #[must_use]
     pub fn apply_body(&self) -> Option<String> {
         let draft = self.draft.as_ref().filter(|_| self.valid())?;

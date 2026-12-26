@@ -69,7 +69,7 @@ impl Principal {
             ),
             Principal::Edge if !crate::sections::edge_allows(method, section) => (
                 "edge",
-                "the edge may manage only LosOS Cloud, LosOS Repos and the apps on this box",
+                "the edge may manage only LosOS Cloud, LosOS Repos, AI and the apps on this box",
             ),
             _ => return None,
         };

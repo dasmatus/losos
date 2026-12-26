@@ -5,9 +5,24 @@ services() {
   docker service ls --quiet --filter "label=com.docker.stack.namespace=$name"
 }
 
+# Whether Swarm starts the service again however it ended, so that one which
+# ends is never done.
+always() {
+  [[ "$(docker service inspect --format '{{.Spec.TaskTemplate.RestartPolicy.Condition}}' "$1")" == any ]]
+}
+
+# Whether every copy the service wants is running now, or its work is done: it
+# may end, and its last copy ended well.
+complete() {
+  local running wanted
+  IFS=/ read -r running wanted < <(docker service ls --filter "id=$1" --format '{{.Replicas}}')
+  [[ "$running" == "${wanted%% *}" ]] && return 0
+  ! always "$1" && [[ "$(docker service ps --format '{{.CurrentState}}' "$1" | head -n 1)" == Complete* ]]
+}
+
 # One word for the whole stack: ok, wait or failed.
 state() {
-  local ids id word=ok update running wanted
+  local ids id word=ok update
   ids=$(services)
   [[ -n "$ids" ]] || { echo wait; return; }
   for id in $ids; do
@@ -16,11 +31,7 @@ state() {
       rollback* | paused) echo failed; return ;;
       updating) word='wait' ;;
     esac
-    IFS=/ read -r running wanted < <(docker service ls --filter "id=$id" --format '{{.Replicas}}')
-    if [[ "$running" != "${wanted%% *}" ]]; then
-      # A service that runs once and ends has done its work.
-      [[ "$(docker service ps --format '{{.CurrentState}}' "$id" | head -n 1)" == Complete* ]] || word='wait'
-    fi
+    complete "$id" || word='wait'
   done
   echo "$word"
 }
@@ -44,12 +55,17 @@ settled() {
       *) steady=0 ;;
     esac
     ((steady < 5)) || return 0
-    # A first start that only ever crashes: three failed copies in a row.
+    # A first start that only ever ends: no copy up, and two ended ones, which
+    # is all Swarm keeps beside the next (own_swarm's history limit). One that
+    # waited for another service that way may run by now.
     if [[ ! -e "$root/current" ]] && ((SECONDS - start > 240)); then
-      local id
+      local id ends
       for id in $(services); do
+        ! complete "$id" || continue
+        ends='Failed\|Rejected'
+        ! always "$id" || ends+='\|Complete'
         [[ "$(docker service ps --filter desired-state=shutdown --format '{{.CurrentState}}' "$id" \
-          | grep -c '^\(Failed\|Rejected\)')" -lt 3 ]] || return 1
+          | grep -c "^\($ends\)")" -lt 2 ]] || return 1
       done
     fi
     sleep 2

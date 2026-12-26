@@ -9,7 +9,10 @@ use crate::setup::Secret;
 
 /// A password made fresh on every run, so none is written in the source.
 fn password() -> String {
-    Token::fresh().expect("random").expose().to_owned()
+    Token::fresh(&crate::ring_crypto::RingCrypto)
+        .expect("random")
+        .expose()
+        .to_owned()
 }
 
 fn service(dir: &tempfile::TempDir, groups: &[&str], password: &str) -> Service {
@@ -56,22 +59,18 @@ fn wrong_and_unknown_are_one_answer_and_three_tries_ban() {
         Err(Refusal::Wrong)
     );
     assert_eq!(
-        s.sign_in("nobody", &wrong, "192.0.2.3", false, 0),
+        s.sign_in("nobody", &wrong, "192.0.2.2", false, 0),
         Err(Refusal::Wrong)
     );
     assert_eq!(
-        s.sign_in("eva", &wrong, "192.0.2.4", false, 1),
+        s.sign_in("eva", &wrong, "192.0.2.2", false, 1),
         Err(Refusal::Wrong)
     );
     assert_eq!(
-        s.sign_in("eva", &wrong, "192.0.2.5", false, 2),
-        Err(Refusal::Wrong)
-    );
-    assert_eq!(
-        s.sign_in("eva", &right, "192.0.2.6", false, 3),
+        s.sign_in("eva", &right, "192.0.2.2", false, 2),
         Err(Refusal::Banned)
     );
-    assert!(s.sign_in("eva", &right, "192.0.2.6", false, 303).is_ok());
+    assert!(s.sign_in("eva", &right, "192.0.2.2", false, 302).is_ok());
 }
 
 #[test]

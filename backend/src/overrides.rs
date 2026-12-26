@@ -39,7 +39,6 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
   losos.cluster.shareCompute = false;
   losos.cluster.computeWindow.start = "23:00";
   losos.cluster.computeWindow.end = "07:00";
-  losos.hardening.apparmor = true;
   losos.hardening.malloc = false;
   losos.hardening.nosmt = false;
   losos.hardening.usbguard = false;
@@ -63,6 +62,7 @@ pub const RETIRED: &[&str] = &[
     "cluster.kubeletPort",
     "cluster.k3s.",
     "cluster.rke2.",
+    "hardening.apparmor",
 ];
 
 /// Whether `key` (without `losos.`) is one of [`RETIRED`].
@@ -347,12 +347,9 @@ pub fn parse_settings(content: &str) -> Settings {
         ),
         // Each missing key reads FALSE, which is exactly what options.nix
         // declares as its default. So an overrides.nix written before these
-        // four existed parses to today's defaults (AppArmor on, the rest
-        // off) rather than to anything surprising. That property is what lets
+        // three existed parses to today's defaults, all off, rather than to
+        // anything surprising. That property is what lets
         // this land without a migration.
-        hardening_apparmor: d
-            .hardening_apparmor
-            .parsed(lookup_nix("hardening.apparmor", content)),
         hardening_malloc: d
             .hardening_malloc
             .parsed(lookup_nix("hardening.malloc", content)),
@@ -570,17 +567,15 @@ mod tests {
     ///
     /// `parses_the_committed_default_body` cannot catch a typo here, because
     /// every hardening default is `false` and a key that never matches also
-    /// reads `false`. Flipping all four to `true` is what tells a working
+    /// reads `false`. Flipping all three to `true` is what tells a working
     /// lookup apart from one that silently falls through.
     #[test]
     fn hardening_flags_are_read_from_the_file() {
         let body = "{ ... }:\n{\n  \
-             losos.hardening.apparmor = true;\n  \
              losos.hardening.malloc = true;\n  \
              losos.hardening.nosmt = true;\n  \
              losos.hardening.usbguard = true;\n}\n";
         let s = parse_settings(body);
-        assert!(s.hardening_apparmor.on());
         assert!(s.hardening_malloc.on());
         assert!(s.hardening_nosmt.on());
         assert!(s.hardening_usbguard.on());
@@ -630,10 +625,11 @@ mod tests {
             "{ ... }:\n{\n  losos.hostName = \"box2\";\n  losos.aio.https = false; losos.gpu.enable = false;\n  # losos.keyring.enable is gone\n}\n"
         );
         assert!(is_retired("aio.apachePort"));
-        assert!(!is_retired("cloud.trashDays"));
-        assert!(is_retired("tag.opencodeBin"));
+        assert!(is_retired("tag.opencodeBin") && is_retired("hardening.apparmor"));
         assert!(is_retired("tag.spilloverStart"));
-        assert!(!is_retired("tag.model"));
+        assert!(!["cloud.trashDays", "hardening.nosmt", "tag.model"]
+            .into_iter()
+            .any(is_retired));
         assert!(is_retired("edge.gateway.skypilot.port"));
         assert_eq!(drop_retired(DEFAULT_OVERRIDES_NIX), DEFAULT_OVERRIDES_NIX);
     }

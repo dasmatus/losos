@@ -33,7 +33,7 @@ it. A folded entry opens by itself when the page is on one of its entries.
 | **Store**     | The apps on this box with their settings, the store, and the apps installed from it.                                            |
 | **Documents** | On a box that edits a folder of documents, those documents in LosOS Office.                                                     |
 | **Cloud**     | LosOS Cloud, while it runs: files with Notes, Recent, Favorites, Shared with you, Photos, Trash and Devices folded under it.       |
-| **Storage**   | How full the disk is, what is holding the room, and the reserve to claim.                                                        |
+| **Storage**   | How full the disk is, what is holding the room, and the reserve to claim. On a box paired with others also their **Combined storage**. |
 | **Mesh**      | Joining other boxes, the boxes this one is paired with (**Hive**), the hours this one lends its spare time, **Market** with disk sharing, and **Machines**.                     |
 | **Diagrams**  | LosOS Diagrams: diagrams, plans and boards as cards on an endless canvas, edited together.                                        |
 | **Wiki**      | LosOS Wiki, every wiki on this box.                                                                                              |
@@ -254,7 +254,7 @@ who can sign in, such as a device you signed out. Your own small changes,
 such as a saved profile, only show for a moment. What you can do about a
 notification is an icon on it, both at the top right and under the bell:
 reply, call, open, or the handbook page for an error. Rest the pointer on an
-icon for its name.
+icon for its name. On a shared computer, each person sees only their own.
 
 ![A settings pane with a change not applied yet: the apply bar at the bottom with Discard and Apply.](../img/settings-apply-bar.png)
 

@@ -5,6 +5,7 @@
 
 mod calls;
 mod error;
+mod nodes;
 mod services;
 mod socket;
 mod task;
@@ -16,6 +17,7 @@ mod tests;
 
 pub use calls::Engine;
 pub use error::EngineError;
+pub use nodes::Nodes;
 pub use services::Services;
 pub use socket::Socket;
 pub use task::Task;

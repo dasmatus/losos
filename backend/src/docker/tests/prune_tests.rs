@@ -26,3 +26,34 @@ fn its_dead_entry_is_removed_without_a_demotion() {
         "DELETE /nodes/old?force=true HTTP/1.0"
     );
 }
+
+/// Two entries no box ever connected under, one of them made just now, and
+/// an unnamed one that Raft did take in.
+fn refused(now: &str) -> String {
+    let entry = |id: &str, created: &str, more: &str| {
+        format!(
+            r#"{{"ID":"{id}","CreatedAt":"{created}","Description":{{}},"Spec":{{"Role":"manager"}},"Status":{{"State":"unknown"}}{more}}}"#
+        )
+    };
+    let raft = r#","ManagerStatus":{"Reachability":"reachable"}"#;
+    let long_ago = "2026-12-01T10:00:00.620085915Z";
+    let nodes = [
+        entry("refused", long_ago, ""),
+        entry("joining", now, ""),
+        entry("in-raft", long_ago, raft),
+    ];
+    format!("[{}]", nodes.join(","))
+}
+
+#[test]
+fn a_refused_join_is_cleared_once_it_is_old() {
+    let answer = refused(&chrono::Utc::now().to_rfc3339());
+    let (_dir, daemon, rx) = fake(vec![(200, answer.leak()), (200, "")]);
+    daemon.prune_ghosts().unwrap();
+    assert_eq!(rx.recv().unwrap().0, "GET /nodes HTTP/1.0");
+    assert_eq!(
+        rx.recv().unwrap().0,
+        "DELETE /nodes/refused?force=true HTTP/1.0"
+    );
+    assert!(rx.recv().is_err(), "nothing else is removed");
+}

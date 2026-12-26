@@ -61,7 +61,7 @@ impl Oauth {
                 && client
                     .secret
                     .as_ref()
-                    .is_some_and(|digest| digest.matches(&secret))
+                    .is_some_and(|digest| digest.matches(&secret, &crate::ring_crypto::RingCrypto))
         })
     }
 
@@ -92,6 +92,12 @@ impl Oauth {
         if self.holder(&row.name).is_none() {
             if let Err(e) = self.grants.end_person(&row.name) {
                 tracing::error!(error = %e, "ending a held person's tokens");
+            }
+            return Ok(json!({ "active": false }));
+        }
+        if !self.still_held(&row) {
+            if let Err(e) = self.grants.end_grant(&row.grant_id) {
+                tracing::error!(error = %e, "ending an old grant");
             }
             return Ok(json!({ "active": false }));
         }

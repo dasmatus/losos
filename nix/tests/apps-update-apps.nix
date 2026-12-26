@@ -80,6 +80,62 @@ let
       images = [ "${moved}" ];
     } { command = [ "sleep" "100000" ]; };
     third = board "three" "hunter2" meta { };
+    # Works that are done once they end well, one of them at the third try,
+    # beside a service that is up only after the four minutes.
+    once = {
+      release = "once";
+      title = "Once";
+      compose = builtins.toJSON {
+        "x-losos".images = [ "${image}" ];
+        services = {
+          first = {
+            image = "localhost/losos-hello:1";
+            command = [ "true" ];
+            restart = "no";
+          };
+          third = {
+            image = "localhost/losos-hello:1";
+            command = [
+              "sh"
+              "-c"
+              "echo try >> /data/tries; test $(wc -l < /data/tries) -ge 3"
+            ];
+            volumes = [ "tries:/data" ];
+            restart = "on-failure";
+          };
+          slow = {
+            image = "localhost/losos-hello:1";
+            command = [
+              "sh"
+              "-c"
+              "sleep 270; touch /tmp/up; exec sleep 100000"
+            ];
+            tmpfs = "/tmp";
+            healthcheck = {
+              test = "test -e /tmp/up";
+              interval = "5s";
+              timeout = "20s";
+              start_period = "600s";
+            };
+          };
+        };
+        volumes.tries = { };
+      };
+      files = { };
+    };
+    # Ends well each time, and is started again each time.
+    ends = {
+      release = "ends";
+      title = "Ends";
+      compose = builtins.toJSON {
+        "x-losos".images = [ "${image}" ];
+        services.job = {
+          image = "localhost/losos-hello:1";
+          command = [ "true" ];
+        };
+      };
+      files = { };
+    };
   };
   bodies = pkgs.linkFarm "apps-update-bodies" (
     pkgs.lib.mapAttrsToList (name: app: {

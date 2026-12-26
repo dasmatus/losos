@@ -157,7 +157,6 @@ const SETTINGS = {
   shareCompute: false,
   computeWindowStart: '23:00',
   computeWindowEnd: '07:00',
-  hardeningApparmor: false,
   hardeningMalloc: false,
   hardeningNosmt: false,
   hardeningUsbguard: false,
@@ -328,8 +327,7 @@ async function open({
     }
     return json(route, 409, { error: 'not in this test' });
   });
-  // The machines relay: `vms` is GET /api/vms's document; every action and
-  // every image upload is recorded and answered the way lososd does.
+  // The machines relay: `vms` is GET /api/vms's document; actions and uploads are recorded.
   const vmPosts: [string, ...unknown[]][] = [];
   await page.route('**/api/vms', (route) =>
     authed(route) ? json(route, 200, vms) : json(route, 401, { error: 'unauthorized' }),
@@ -338,6 +336,7 @@ async function open({
     if (!authed(route)) return json(route, 401, { error: 'unauthorized' });
     const request = route.request();
     const url = new URL(request.url());
+    if (request.method() === 'GET') return json(route, 200, { copy: null });
     if (request.method() === 'PUT') {
       vmPosts.push(['PUT', url.pathname + url.search, request.postDataBuffer()?.length ?? 0]);
       return json(route, 201, { upload_id: 'upl_9f00', size: 64, min_disk_gib: 1 });
@@ -1308,7 +1307,7 @@ await check('a pane summary lives in a tooltip named with aria-describedby, not 
   await heading.waitFor();
   const describedBy = await heading.getAttribute('aria-describedby');
   assert.ok(describedBy, 'the heading has no aria-describedby');
-  assert.match((await page.locator(`[id="${describedBy}"]`).textContent()) ?? '', /Four extra protections/);
+  assert.match((await page.locator(`[id="${describedBy}"]`).textContent()) ?? '', /Three extra protections/);
   const header = heading.locator('xpath=ancestor::header[1]');
   assert.equal(await header.locator('p:not(.sr-only)').count(), 0, 'the grey summary line is still under the title');
   await heading.focus();
@@ -1412,7 +1411,6 @@ const SWITCH_PANES = {
   '/settings/security': [
     'Ignore USB devices plugged in later',
     'Stricter memory handling',
-    'Confine the programs that face the network',
     'Halve the processor to close a leak between jobs',
   ],
   '/mesh': ['Join the mesh', 'Lend this box while I sleep'],
@@ -3104,7 +3102,7 @@ await check('your machines show each replica and the address they share', async 
   await mine.getByText('web', { exact: true }).waitFor();
   await mine.getByText('vm-0123456789ab-0').waitFor();
   await mine.getByText('running', { exact: true }).waitFor();
-  await mine.getByText('copying its disk', { exact: true }).waitFor();
+  await mine.getByText('getting ready', { exact: true }).waitFor();
   const address = mine.getByRole('link', { name: 'https://vm-0123456789ab.vms.example.net' });
   assert.equal(await address.getAttribute('rel'), 'noreferrer');
   // An uploaded image is offered next to the catalogue.
@@ -3137,7 +3135,7 @@ await check('a hosting box offers replicas at a price per replica-month', async 
   await host.getByLabel('Price per replica-month (EUR)').fill('7,50');
   await host.getByLabel('Replicas you will run').fill('60');
   await host.getByRole('button', { name: 'Offer' }).click();
-  await host.getByText('Offer between 1 and 50 replicas.').waitFor();
+  await host.getByText('Offer between 1 and 16 replicas.').waitFor();
   assert.deepEqual(vmPosts, []);
   await host.getByLabel('Replicas you will run').fill('5');
   await host.getByRole('button', { name: 'Offer' }).click();

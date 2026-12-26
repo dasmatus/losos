@@ -112,3 +112,20 @@ fn fts_queries_quote_every_term() {
     );
     assert_eq!(fts_query(&[]), None);
 }
+
+/// Each `&` below is followed by letters of two and three bytes, so twelve
+/// bytes on is the middle of one for some of them.
+#[test]
+fn an_ampersand_before_other_letters_does_not_stop_the_pass() {
+    let dir = assert_fs::TempDir::new().unwrap();
+    let odd = "<p>&žžžžžžžž &ažžžžžžžž &€€€€€€ &a€€€€€€ &#x17e; konto</p>";
+    std::fs::write(dir.path().join("a.html"), odd).unwrap();
+    std::fs::write(dir.path().join("b.txt"), "second").unwrap();
+    let mut index = Index::open(&dir.path().join("index.sqlite")).unwrap();
+    let read = |path: &Path, size: u64| crate::textsearch::extract::extract(path, size, None);
+    index.sync(dir.path(), &read).unwrap();
+    for (word, path) in [("konto", "a.html"), ("ž", "a.html"), ("second", "b.txt")] {
+        let hits = index.search(&terms(word), 10).unwrap().hits;
+        assert_eq!(hits[0].path, path, "{word}");
+    }
+}

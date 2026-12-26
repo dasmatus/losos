@@ -26,17 +26,16 @@ Die [LosOS-App](offline-and-installing#set-up-from-the-app) installiert ihn
 für dich. Von Hand geht es so:
 
 ```sh
-curl -fsSLO https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip
-unzip -o losos-pages-updates.zip -d losos-pages-updates
-node losos-pages-updates/install.mjs
+tag=$(curl -fsSL 'https://api.github.com/repos/dasmatus/losos/releases?per_page=1' | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')
+curl -fsSLO "https://github.com/dasmatus/losos/releases/download/$tag/losos-linux-x86_64-$tag"
+curl -fsSLO "https://github.com/dasmatus/losos/releases/download/$tag/losos-linux-x86_64-$tag.sha256"
+sha256sum -c "losos-linux-x86_64-$tag.sha256" && install -Dm755 "losos-linux-x86_64-$tag" ~/.local/bin/losos
 ```
 
-Die Zip-Datei ist der neueste Bau des Clients von LosOS auf GitHub, mit dem
-Programm, seiner Prüfsumme und dem Skript. Das Skript prüft das Programm
-gegen die Prüfsumme und legt `losos` nach `~/.local/bin`, oder nach
-`/usr/local/bin`, wenn du es als root ausführst. Es fragt nie nach einem
-Passwort. Lies es vorher, wenn du magst. Es ist kurz und sagt oben, was es
-tut.
+Die Befehle holen das neueste
+[Release](https://github.com/dasmatus/losos/releases) von LosOS von GitHub,
+prüfen das Programm gegen seine veröffentlichte Prüfsumme und legen es nach
+`~/.local/bin`. Stimmt die Prüfsumme nicht, wird nichts installiert.
 
 `losos` hält die Anmeldung im Schlüsselbund des Desktops (GNOME Keyring,
 KWallet oder KeePassXC) über `secret-tool`. Unter Debian und Ubuntu ist das
@@ -187,14 +186,23 @@ neu und löscht keine.
 
 ## In einem Skript
 
-`losos call` sendet eine Anfrage und druckt die Antwort:
+`losos graph` stellt der Box eine Frage in GraphQL und druckt die Antwort als
+JSON:
 
 ```sh
-losos call GET /api/state
+losos graph '{ boxState { mode } }'
 ```
 
 Es endet mit 1, wenn die Box mit einem Fehler antwortet, sodass ein Skript
-das prüfen kann. `losos --help` listet jeden Befehl.
+das prüfen kann. Die Variablen des Dokuments folgen als JSON-Objekt, und `-`
+an seiner Stelle liest es von stdin:
+
+```sh
+losos graph - < question.graphql
+```
+
+`losos call` sendet eine Anfrage an eine Edge und druckt die Antwort.
+`losos --help` listet jeden Befehl.
 
 `login` in einem Skript druckt denselben Link und wartet. Ist das Zertifikat
 das eigene der Box, gib seinen SHA-256 als `--fingerprint` an, den dein
@@ -206,4 +214,5 @@ erneuert. `losos auth login` und `losos auth logout` sind dasselbe wie
 `losos login` und `losos logout`. Mit `--json` schreibt ein Befehl ein
 JSON-Objekt pro Zeile, etwa `{"event":"approve","link":"…","code":"…"}`,
 während er bei LosOS Login auf dich wartet. Wer das Token hat, kann bis zu
-eine Stunde lang als du handeln, also schreib es nirgends auf.
+eine Stunde lang als du handeln, also schreib es nirgends auf. Wie du es mit
+`curl` benutzt, zeigt [Die API der Box](../reference/api.md).

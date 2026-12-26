@@ -61,11 +61,6 @@ let
   noneMarker = "/run/losos/edge-none";
   managedMarker = "/run/losos/edge-managed";
 
-  # The name the edge that manages this box calls it by through the tunnel.
-  # `.invalid` never resolves, so no browser or public route can ask for it:
-  # Traefik on the edge routes a box by its own host names only.
-  manageHost = "losos-manage.invalid";
-
   # Generates client.json at start. The endpoint and the services are
   # templated in; the token is read from its 0600 file so it never lands in
   # the store.
@@ -81,9 +76,8 @@ let
   # yourself. Anything that is not 64 hex characters is refused rather than
   # written, and the unit fails and retries (Restart=always).
   #
-  # A box that lends memory to AI models (modules/inference-lend.nix) serves
-  # a second service, the llama.cpp RPC server's port, under the name the
-  # edge gives it, with the box's own token.
+  # A box that lends memory (modules/inference-lend.nix) or hosts machines
+  # (modules/docker/machines.nix) serves more services with the same token.
   # Opt-in override, or nothing: never a baked-in host. lososd's env file
   # supplies both once a scan has chosen a path. `${VAR:?}` fails the unit
   # (Restart=always) until that file is there, which is the wait for mDNS.
@@ -122,6 +116,7 @@ let
     ${lib.optionalString lend ''
       , ${builtins.toJSON "${cfg.applianceId}:llm"}: { token: $token, local: "127.0.0.1:50052" }
     ''}
+    ${config.lososInternal.machineTunnels}
         }
       }' > ${confDir}/client.json.new
     mv ${confDir}/client.json.new ${confDir}/client.json
@@ -193,7 +188,10 @@ let
 in
 {
   # Wherever the tunnel goes, the box's own TLS for it goes too.
-  imports = [ ./public-tls.nix ];
+  imports = [
+    ./public-tls.nix
+    ./proxy/manage.nix
+  ];
 
   config = lib.mkIf enabled {
     # The registrar binary must exist (file contents can't be asserted at eval).
@@ -243,45 +241,6 @@ in
         RuntimeDirectoryMode = "0700";
       };
     };
-
-    # ── the edge that manages this box ───────────────────────────────────
-    # A company's own edge may change LosOS Cloud, LosOS Repos and the apps,
-    # once the owner switched that on for it on the Mesh page
-    # (backend/src/edge.rs, "management"). Its calls come through this box's
-    # own tunnel, which lands on 127.0.0.1:80, so this server takes loopback
-    # only; the front door's LAN guard turns loopback away, which is why it is
-    # a server of its own. It tells lososd the call came this way and passes
-    # the box's proxy token the edge sends; lososd checks the token and the
-    # owner's switch on every call and opens only the sections
-    # backend/sections.json lists under `edge`. Nothing a person can send
-    # reaches lososd from here: no spare key, no signed-in name.
-    services.nginx.virtualHosts.losos-manage =
-      lib.mkIf (config.losos.admin.enable && config.services.nginx.enable)
-        {
-          serverName = manageHost;
-          listen = [
-            {
-              addr = "0.0.0.0";
-              port = 80;
-            }
-          ];
-          locations."/".return = "404";
-          locations."/api/" = {
-            proxyPass = "http://127.0.0.1:${toString config.losos.admin.apiPort}";
-            extraConfig = ''
-              allow 127.0.0.1;
-              deny all;
-              proxy_set_header X-Real-IP $remote_addr;
-              proxy_set_header X-Losos-Via-Edge 1;
-              proxy_set_header Authorization "";
-              proxy_set_header Remote-User "";
-              proxy_set_header Remote-Groups "";
-              proxy_set_header X-Losos-As "";
-              proxy_read_timeout 600s;
-              proxy_send_timeout 600s;
-            '';
-          };
-        };
 
     # ── losos-registrar announce (register + heartbeat) ─────────────────
     systemd.services.losos-registrar-announce = {

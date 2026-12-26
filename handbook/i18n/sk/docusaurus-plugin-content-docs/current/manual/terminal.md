@@ -26,16 +26,16 @@ Beží na 64-bitovom x86 Linuxe.
 za vás. Ručne ho nainštalujete takto:
 
 ```sh
-curl -fsSLO https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip
-unzip -o losos-pages-updates.zip -d losos-pages-updates
-node losos-pages-updates/install.mjs
+tag=$(curl -fsSL 'https://api.github.com/repos/dasmatus/losos/releases?per_page=1' | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')
+curl -fsSLO "https://github.com/dasmatus/losos/releases/download/$tag/losos-linux-x86_64-$tag"
+curl -fsSLO "https://github.com/dasmatus/losos/releases/download/$tag/losos-linux-x86_64-$tag.sha256"
+sha256sum -c "losos-linux-x86_64-$tag.sha256" && install -Dm755 "losos-linux-x86_64-$tag" ~/.local/bin/losos
 ```
 
-Archív zip je najnovší zostavený klient z GitHubu LosOS, s programom, jeho
-kontrolným súčtom a skriptom. Skript program porovná so súčtom a vloží
-`losos` do `~/.local/bin`, alebo do `/usr/local/bin`, keď ho spustíte ako
-root. Nikdy nepýta heslo. Ak chcete, prečítajte si ho. Je krátky a hore hovorí,
-čo robí.
+Tieto príkazy stiahnu z GitHubu najnovšie
+[vydanie](https://github.com/dasmatus/losos/releases) LosOS, porovnajú
+program s jeho zverejneným kontrolným súčtom a vložia ho do `~/.local/bin`.
+Ak súčet nesedí, nič sa nenainštaluje.
 
 `losos` drží prihlásenie v kľúčenke plochy (GNOME Keyring, KWallet alebo
 KeePassXC) cez `secret-tool`. Na Debiane a Ubuntu je to balík
@@ -179,13 +179,21 @@ všetky súbory a žiadny nezmaže.
 
 ## V skripte
 
-`losos call` pošle jednu požiadavku a vypíše odpoveď:
+`losos graph` položí zariadeniu otázku v GraphQL a vypíše odpoveď v JSON:
 
 ```sh
-losos call GET /api/state
+losos graph '{ boxState { mode } }'
 ```
 
 Skončí s 1, keď zariadenie odpovie chybou, takže to skript vie skontrolovať.
+Premenné dokumentu idú za ním ako objekt JSON a `-` na jeho mieste ho prečíta
+zo stdin:
+
+```sh
+losos graph - < question.graphql
+```
+
+`losos call` pošle jednu požiadavku na edge a vypíše odpoveď.
 `losos --help` vypíše každý príkaz.
 
 `login` v skripte vypíše ten istý odkaz a čaká. Keď je certifikát vlastný
@@ -198,4 +206,5 @@ prístupový token pre iný program; ak čoskoro vyprší, najprv ho obnoví.
 a `losos logout`. S `--json` príkaz vypisuje jeden objekt JSON na riadok,
 napríklad `{"event":"approve","link":"…","code":"…"}`, kým na vás čaká
 v LosOS Login. Kto má token, môže až hodinu konať za vás, preto si ho nikam
-nezapisujte.
+nezapisujte. Ako ho použiť s `curl`, ukazuje
+[API zariadenia](../reference/api.md).

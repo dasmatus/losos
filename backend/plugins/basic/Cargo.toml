@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 losos-plugin.workspace = true
+losos-states.workspace = true
 losos-page.workspace = true
 losos-report.workspace = true
 serde.workspace = true
@@ -20,6 +21,9 @@ serde_json.workspace = true
 [dev-dependencies]
 # The checks draw a changed page from the HTML the pages plugin makes of it.
 losos-mdx.workspace = true
+
+[package.metadata.losos]
+std-dependency = "losos-plugin, the SDK, links std"
 
 [lints]
 workspace = true

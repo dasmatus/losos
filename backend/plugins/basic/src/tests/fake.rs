@@ -1,21 +1,31 @@
 //! A box made of fixtures, which answers for lososd and LosOS Login.
 
-use crate::host::{Answer, Forwarded, Host, LoginAnswer};
+use crate::host::{Answer, Direct, Forwarded, Host, LoginAnswer};
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
 #[derive(Default)]
-pub(super) struct Fake {
-    pub(super) answers: HashMap<String, Answer>,
-    pub(super) calls: Vec<(String, String, Vec<u8>)>,
-    pub(super) login: HashMap<String, LoginAnswer>,
-    pub(super) logins: Vec<(String, Option<String>, Option<Value>)>,
-    pub(super) key: Option<String>,
-    pub(super) files: bool,
+pub(crate) struct Fake {
+    pub(crate) answers: HashMap<String, Answer>,
+    pub(crate) calls: Vec<(String, String, Vec<u8>)>,
+    pub(crate) login: HashMap<String, LoginAnswer>,
+    pub(crate) logins: Vec<(String, Option<String>, Option<Value>)>,
+    pub(crate) key: Option<String>,
+    pub(crate) files: bool,
+    /// lososd's routes asked past the caller, `POST /api/…`, by the key.
+    pub(crate) direct: HashMap<String, Answer>,
+    pub(crate) asked: Vec<(String, Option<String>, Option<Value>)>,
+    /// The address the last call that named one was made from.
+    pub(crate) from: Option<Forwarded>,
+    pub(crate) state: Option<Value>,
+    /// LosOS Login answers from this many pauses on.
+    pub(crate) login_after: u32,
 }
 
 impl Fake {
-    pub(super) fn owner() -> Fake {
+    pub(crate) fn owner() -> Fake {
         let mut f = Fake {
             files: true,
             ..Fake::default()
@@ -27,7 +37,7 @@ impl Fake {
                 "sharingMyStorage": false, "hostName": "losos", "gpuEnable": false,
                 "proxyEnable": true, "clusterEnable": false, "shareCompute": false,
                 "computeWindowStart": "23:00", "computeWindowEnd": "07:00",
-                "hardeningApparmor": false, "hardeningMalloc": false,
+                "hardeningMalloc": false,
                 "hardeningNosmt": false, "hardeningUsbguard": false
             }),
         );
@@ -44,12 +54,12 @@ impl Fake {
         f
     }
 
-    pub(super) fn set(&mut self, path: &str, json: Value) {
+    pub(crate) fn set(&mut self, path: &str, json: Value) {
         self.answers
             .insert(path.to_string(), Answer { status: 200, json });
     }
 
-    pub(super) fn posted(&self, path: &str) -> Option<String> {
+    pub(crate) fn posted(&self, path: &str) -> Option<String> {
         self.calls
             .iter()
             .find(|(m, p, _)| m == "POST" && p == path)
@@ -80,7 +90,29 @@ impl Host for Fake {
             session.map(str::to_string),
             body.cloned(),
         ));
+        if self.login_after > 0 {
+            return None;
+        }
         self.login.get(path).cloned()
+    }
+
+    fn direct(&mut self, ask: &Direct<'_>) -> Answer {
+        let route = format!("{} {}", ask.method, ask.path);
+        let key = ask.key.map(str::to_string);
+        self.from = ask.from.cloned().or(self.from.take());
+        self.asked.push((route.clone(), key, ask.body.cloned()));
+        self.direct.get(&route).cloned().unwrap_or(Answer {
+            status: 404,
+            json: Value::Null,
+        })
+    }
+
+    fn setup_state(&mut self) -> Option<Value> {
+        self.state.clone()
+    }
+
+    fn pause(&mut self, _ms: u32) {
+        self.login_after = self.login_after.saturating_sub(1);
     }
 
     fn key_opens(&mut self, key: &str) -> bool {
@@ -90,6 +122,7 @@ impl Host for Fake {
     fn ui_file(&mut self, path: &str) -> Option<Vec<u8>> {
         match path {
             "index.html" => Some(br#"<link rel="stylesheet" href="/assets/index-AB.css"><link rel="icon" href="/assets/losos-1.png">"#.to_vec()),
+            "basic/setup.html" => Some(br#"<link rel="stylesheet" href="/assets/setup-CD.css">"#.to_vec()),
             "basic/messages.en.json" => Some(
                 serde_json::to_vec(&json!({
                     "settings.applyBar.pending": {"one": "{count} change not applied yet", "other": "{count} changes not applied yet"},

@@ -4,8 +4,8 @@
 # every boot while the Swarm's state is on disk. Leaving the Swarm removes
 # the state, so the daemon stays off after the next boot.
 #
-# The Swarm's ports (2377 for managers, 7946 for gossip) open only while the
-# daemon runs: losos-docker-mesh-ports, bound to it, fills the chain
+# The Swarm's ports (2377 for managers, 7946 for gossip, 4790 for the data
+# path, swarm-link.nix) open only while the daemon runs: losos-docker-mesh-ports, bound to it, fills the chain
 # losos-mesh-in and empties it again, and a firewall reload refills it while
 # that unit is up. Not ExecStartPre on the daemon itself: a control process
 # there would leave the unit's .control cgroup behind, and everything that
@@ -23,8 +23,8 @@ let
   open = pkgs.writeShellScript "losos-mesh-ports-open" ''
     for t in ${pkgs.iptables}/bin/iptables ${pkgs.iptables}/bin/ip6tables; do
       $t -w -F losos-mesh-in 2>/dev/null || continue
-      $t -w -A losos-mesh-in -p tcp -m multiport --dports 2377,7946 -j nixos-fw-accept
-      $t -w -A losos-mesh-in -p udp --dport 7946 -j nixos-fw-accept
+      $t -w -A losos-mesh-in -p tcp -m multiport --dports 2377,4790,7946 -j nixos-fw-accept
+      $t -w -A losos-mesh-in -p udp -m multiport --dports 4790,7946 -j nixos-fw-accept
     done
   '';
   close = pkgs.writeShellScript "losos-mesh-ports-close" ''

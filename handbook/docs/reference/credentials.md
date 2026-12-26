@@ -67,6 +67,8 @@ The others cannot, and the pane says why:
   whenever it needs to be.
 - The key of the mesh's Docker networks: the other boxes know this box by it,
   so a new one would change its address there.
+- The key that opens the mesh's Docker Swarm after a restart: Docker makes it,
+  and every box that manages the Swarm has to have the same one.
 - The bucket's keys: you type those on the Backup pane, which the
   Credentials pane links to.
 

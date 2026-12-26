@@ -1,12 +1,14 @@
 //! A signed-in page drawn: the overview, a settings pane, or a page the
 //! no-script pages only name.
 
+use super::arrival::Arrival;
 use super::Visit;
 use crate::host::Host;
 use crate::settings::Watch;
 use crate::store::{Asked, Store};
 use crate::tour::Tour;
 use crate::{pages, problems, view, web};
+use alloc::{format, string::String};
 use losos_page::html::Html;
 use losos_page::icons;
 use losos_plugin::Response;
@@ -29,12 +31,9 @@ impl Visit<'_> {
             }
             ("/tour", _) => (200, ctx.m.t("tour.menu.take"), Tour::page(host, ctx)),
             // Pages the no-JS frame has no form of yet.
-            ("/setup" | "/pins", _) => {
-                let (key, glyph) = match path.as_str() {
-                    "/setup" => ("home.setup.title", icons::ROCKET_01),
-                    _ => ("pins.edit", icons::PIN),
-                };
-                (200, ctx.m.t(key), pages::later(ctx, &ctx.m.t(key), glyph))
+            ("/pins", _) => {
+                let title = ctx.m.t("pins.edit");
+                (200, title.clone(), pages::later(ctx, &title, icons::PIN))
             }
             (_, Some(p)) if !ctx.me.pane_open(p) => {
                 (404, ctx.m.t("basic.notFound.title"), pages::not_found(ctx))
@@ -56,6 +55,7 @@ impl Visit<'_> {
             self.ctx.refresh = Some(5);
         }
         self.ctx.page = Some("overview");
+        self.arrival = Arrival::of(host, self.cookies, &mut self.ctx);
         let custom = self.custom("overview");
         (
             200,

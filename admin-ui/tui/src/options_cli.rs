@@ -1,9 +1,9 @@
 //! `losos options`, headless: read and change any `losos.*` option through
 //! lososd, without editing Nix files. The box says everything needed at
-//! GET /api/options (every declared `losos.*`, its editor kind, current
+//! `optionsList` (every declared `losos.*`, its editor kind, current
 //! value, `set` literal, `danger`, `fixed`, `readOnly`, `hidden`) and
-//! GET /api/settings (the twelve settings the box always writes); a change
-//! is a POST /api/apply with the WHOLE new `modules/overrides.nix`, built
+//! `settings` (the eleven settings the box always writes); a change
+//! is a `settingsApply` with the WHOLE new `modules/overrides.nix`, built
 //! by `tui::form::build_overrides_nix`. The client check here is a
 //! courtesy: lososd validates every line itself (`backend/src/options.rs`
 //! `check_body`).
@@ -35,7 +35,7 @@ pub fn normalize_name(name: &str) -> &str {
 
 // ── The editor kind ──────────────────────────────────────────────────────
 
-/// One option's editor, as `GET /api/options` describes it (`editor.kind`
+/// One option's editor, as `optionsList` describes it (`editor.kind`
 /// plus its fields); unknown shapes read as opaque.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Editor {
@@ -308,7 +308,7 @@ pub fn value_to_literal(editor: &Editor, value: &str) -> Result<String, ValueErr
 
 // ── The option document ──────────────────────────────────────────────────
 
-/// One declared option, from `GET /api/options`.
+/// One declared option, from `optionsList`.
 #[derive(Debug, Clone)]
 pub struct OptionDoc {
     pub name: String,
@@ -372,7 +372,7 @@ pub fn stray_of(options: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
-/// `GET /api/options` says the document is available.
+/// The box says it has the document.
 pub fn available(options: &Value) -> bool {
     options
         .get("available")
@@ -390,7 +390,7 @@ pub fn find_option(options: &Value, name: &str) -> Option<OptionDoc> {
         .find(|o| o.name == name)
 }
 
-// ── The twelve owned names ───────────────────────────────────────────────
+// ── The eleven owned names ───────────────────────────────────────────────
 
 /// A `losos.*` name the settings always write; it lives in `Settings`, not
 /// in extras.
@@ -416,7 +416,6 @@ fn owned(name: &str) -> Option<(SettingKey, OwnedKind)> {
         "cluster.shareCompute" => (SettingKey::ShareCompute, OwnedKind::Bool),
         "cluster.computeWindow.start" => (SettingKey::ComputeWindowStart, OwnedKind::Time),
         "cluster.computeWindow.end" => (SettingKey::ComputeWindowEnd, OwnedKind::Time),
-        "hardening.apparmor" => (SettingKey::HardeningApparmor, OwnedKind::Bool),
         "hardening.malloc" => (SettingKey::HardeningMalloc, OwnedKind::Bool),
         "hardening.nosmt" => (SettingKey::HardeningNosmt, OwnedKind::Bool),
         "hardening.usbguard" => (SettingKey::HardeningUsbguard, OwnedKind::Bool),
@@ -640,7 +639,7 @@ pub fn plan_unset(options: &Value, settings: &Settings, name: &str) -> Result<Ch
     if !available(options) {
         return Err(Refusal::Unavailable);
     }
-    // The twelve the settings page always writes cannot be unset.
+    // The eleven the settings page always writes cannot be unset.
     if is_owned(name) {
         return Err(Refusal::UnsetOwned {
             name: name.to_string(),
@@ -687,7 +686,6 @@ mod tests {
             share_compute: Toggle::On,
             compute_window_start: "23:00".into(),
             compute_window_end: "07:00".into(),
-            hardening_apparmor: Toggle::Off,
             hardening_malloc: Toggle::Off,
             hardening_nosmt: Toggle::Off,
             hardening_usbguard: Toggle::On,

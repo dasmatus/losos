@@ -1,0 +1,24 @@
+[package]
+name = "losos-machine"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Runs one virtual machine as a container: fetches its disk, writes its cloud-init seed, starts QEMU and shuts it down cleanly"
+
+[dependencies]
+losos-machine-core = { path = "../machine-core" }
+# The answers of QEMU's monitor.
+serde_json = { workspace = true }
+anyhow = "1"
+# How much room the box has left.
+rustix = { version = "1", features = ["fs"] }
+# Children, a Unix socket to QEMU, and the stop signal without unsafe code.
+tokio = { version = "1", features = ["rt", "macros", "process", "fs", "signal", "net", "io-util", "time"] }
+
+[package.metadata.losos]
+std = "runs QEMU: files, a Unix socket, processes and signals, on tokio"
+
+[lints]
+workspace = true

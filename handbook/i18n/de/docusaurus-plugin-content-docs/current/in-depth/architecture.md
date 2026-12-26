@@ -330,6 +330,14 @@ ist absichtlich reines CSS: Das Theme von LosOS Login liefert es Byte für
 Byte als `losos-tokens.css` aus und bildet seine eigenen Variablen darauf ab,
 sodass eine dort geänderte Farbe alle mitzieht.
 
+Die Schrift der Weboberfläche ist Slop Sans, eine Inter unter der SIL Open
+Font License, die abgedroschene englische Wendungen von selbst unterstreicht.
+`nix/slop-sans/` nimmt die festgelegte Version, ergänzt die fehlenden Schnitte
+Medium und Semibold und lässt die Tabellen weg, die einen ganzen Absatz
+bewerten. `src/styles/type.css` lädt die drei Dateien aus `/assets/` und
+lässt die rote Linie beim Drucken weg. Die Anmeldeseite
+liest dieselben Dateien unter `/auth/fonts/` (`modules/slop-sans.nix`).
+
 Besitzer sehen die beiden Apps als **LosOS Cloud** und **LosOS Repos**.
 Beide bekommen Logos, die aus `admin-ui/themes/brand/`
 gezeichnet sind. `marks.py` verpackt `salmon.png`, einen lebenden
@@ -399,7 +407,7 @@ systemd-Sandboxing für `nginx` und `lososd`. mDNS ist systemd-resolved in
 der Sandbox seiner eigenen Upstream-Unit (`modules/mdns.nix`). Die Blacklist
 blockiert auch ein explizites `modprobe`. Ein einfaches
 `boot.blacklistedKernelModules` tut das **nicht**; es verhindert nur das
-automatische Laden über Aliase. `apparmor` schränkt die Container ein und ist an.
+automatische Laden über Aliase. AppArmor schränkt die Container ein und ist immer an.
 Drei Opt-in-Flags tragen das, was etwas kaputt machen kann: `malloc`, `nosmt`,
 `usbguard`. Das System
 `iso` importiert das Modul nicht, weil das Live-Medium squashfs braucht.

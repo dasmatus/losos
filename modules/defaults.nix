@@ -32,10 +32,14 @@ in
   losos.backend.plugins = lib.mkDefault pkgs'.losos-plugins;
   # hivemind, box-to-box sync of people's files (modules/hivemind.nix).
   losos.hivemind.package = lib.mkDefault pkgs'.losos-hivemind;
+  # Docker volumes with copies on paired boxes (modules/volumes.nix).
+  losos.docker.volumes.package = lib.mkDefault pkgs'.losos-volumes;
   # LosOS Sheets ships inside the backend package (modules/sheets.nix).
   losos.sheets.enable = lib.mkDefault true;
   # Rootless Docker per account (modules/docker.nix).
   losos.docker.enable = lib.mkDefault true;
+  # What rented virtual machines run in (modules/docker/machines.nix).
+  lososInternal.machineImage = lib.mkDefault pkgs'.losos-image-machine;
   # LosOS Forum and the blogs ship inside the backend package too
   # (modules/forum.nix).
   losos.forum.enable = lib.mkDefault true;

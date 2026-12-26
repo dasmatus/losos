@@ -13,27 +13,19 @@ This page is for the people who run gateways and the tools around them:
 ## Getting the tool
 
 CI builds `losos-registrar` for the dev machine, linked statically so it
-runs on any x86_64 Linux with nothing installed, and keeps it in the
-`losos-pages-updates` artifact of the `ci` workflow, which
-[nightly.link](https://nightly.link) hands out without a GitHub sign-in.
-One line fetches the newest successful build of `main`, checks it against
-the sums CI wrote beside it, and makes it executable:
+runs on any x86_64 Linux with nothing installed, and pushes it to GitHub's
+own registry, which [`oras`](https://oras.land) reads without a sign-in.
+One line fetches the newest build of `main`, checks it against the sums CI
+wrote beside it, and makes it executable:
 
 ```sh
-curl -fsSLO https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip && unzip -o losos-pages-updates.zip losos-registrar SHA256SUMS && sha256sum -c --ignore-missing SHA256SUMS && chmod +x losos-registrar
+oras pull ghcr.io/dasmatus/losos/images:main-x86_64 && sha256sum -c --ignore-missing SHA256SUMS && chmod +x losos-registrar
 ```
 
-Put another branch in place of `main` for its newest green build. CI also
-pushes the same files to GHCR as the OCI artifact
-`ghcr.io/dasmatus/losos/images:<channel>-x86_64`, a release tag under its
-own name and as `stable`, which `oras pull` fetches. Or build it yourself: `nix build
-.#losos-registrar-static` (the same binary), `nix build .#losos-registrar`
-(for a machine with Nix), or `cargo build` in `edge/registrar/`.
-
-If the hosted update route is unavailable, pull the same artifacts
-directly from GHCR with `oras pull
-ghcr.io/dasmatus/losos/images:main-x86_64`; the `losos-registrar` binary and
-`SHA256SUMS` are included in that artifact.
+Put a release tag in place of `main` for that release, or `stable` for the
+newest one. Or build it yourself: `nix build .#losos-registrar-static` (the
+same binary), `nix build .#losos-registrar` (for a machine with Nix), or
+`cargo build` in `edge/registrar/`.
 
 ## Claiming a gateway
 

@@ -189,61 +189,9 @@ export default defineMessages({
     de: "Wenn der Edge Maschinen veröffentlicht, teilen sich die Replikate dort eine Adresse.",
   },
   "machines.replica.running": { en: "running", sk: "beží", de: "läuft" },
-  "machines.replica.starting": { en: "starting", sk: "štartuje", de: "startet" },
-  "machines.replica.preparing": { en: "copying its disk", sk: "kopíruje disk", de: "kopiert die Festplatte" },
-  "machines.replica.paused": { en: "paused", sk: "pozastavený", de: "pausiert" },
+  "machines.replica.preparing": { en: "getting ready", sk: "pripravuje sa", de: "wird vorbereitet" },
   "machines.replica.stopped": { en: "stopped", sk: "zastavený", de: "angehalten" },
   "machines.replica.failed": { en: "failed", sk: "zlyhal", de: "fehlgeschlagen" },
-
-  // ── This box's images ───────────────────────────────────────────────────
-  "machines.images.title": { en: "Your own images", sk: "Vlastné obrazy", de: "Eigene Images" },
-  "machines.images.file": { en: "QCOW2 file", sk: "Súbor QCOW2", de: "QCOW2-Datei" },
-  "machines.images.name": { en: "Name of the image", sk: "Názov obrazu", de: "Name des Images" },
-  "machines.images.efi": {
-    en: "Boots with UEFI",
-    sk: "Štartuje cez UEFI",
-    de: "Startet mit UEFI",
-  },
-  "machines.images.upload": { en: "Upload", sk: "Nahrať", de: "Hochladen" },
-  "machines.images.pickFirst": {
-    en: "Pick a QCOW2 file first.",
-    sk: "Najprv vyberte súbor QCOW2.",
-    de: "Wähle zuerst eine QCOW2-Datei.",
-  },
-  "machines.images.tooBig": {
-    en: "That file is larger than the edge takes ({limit}).",
-    sk: "Súbor je väčší, než okrajový server prijme ({limit}).",
-    de: "Die Datei ist größer, als der Edge annimmt ({limit}).",
-  },
-  "machines.images.sending": {
-    en: "Sending {name} to the edge, {percent}%",
-    sk: "Posielam {name} na okrajový server, {percent} %",
-    de: "Sende {name} an den Edge, {percent} %",
-  },
-  "machines.images.sendingLabel": { en: "Upload", sk: "Nahrávanie", de: "Hochladen" },
-  "machines.images.stored": {
-    en: "{size} on the edge, needs a {disk} GiB disk",
-    sk: "{size} na okrajovom serveri, potrebuje disk {disk} GiB",
-    de: "{size} auf dem Edge, braucht {disk} GiB Festplatte",
-  },
-  "machines.images.notStored": {
-    en: "Not uploaded yet",
-    sk: "Zatiaľ nenahraný",
-    de: "Noch nicht hochgeladen",
-  },
-  "machines.images.remove": { en: "Remove", sk: "Odstrániť", de: "Entfernen" },
-  "machines.images.storedTitle": { en: "Image uploaded", sk: "Obraz nahraný", de: "Image hochgeladen" },
-  "machines.images.storedBody": {
-    en: "{name} can now be started like any other system.",
-    sk: "{name} sa teraz dá spustiť ako ktorýkoľvek iný systém.",
-    de: "{name} lässt sich jetzt starten wie jedes andere System.",
-  },
-  "machines.images.removedTitle": { en: "Image removed", sk: "Obraz odstránený", de: "Image entfernt" },
-  "machines.images.caption": {
-    en: "QCOW2 only, up to {limit}. The file is kept on the edge, and only your own machines can read it.",
-    sk: "Len QCOW2, najviac {limit}. Súbor zostáva na okrajovom serveri a čítať ho môžu len vaše vlastné stroje.",
-    de: "Nur QCOW2, bis zu {limit}. Die Datei bleibt auf dem Edge, und nur deine eigenen Maschinen können sie lesen.",
-  },
 
   // ── Hosting machines ────────────────────────────────────────────────────
   "machines.host.title": {
@@ -267,9 +215,9 @@ export default defineMessages({
     de: "Replikate, die du betreibst",
   },
   "machines.host.capacityInvalid": {
-    en: "Offer between 1 and 50 replicas.",
-    sk: "Ponúknite 1 až 50 replík.",
-    de: "Biete zwischen 1 und 50 Replikate an.",
+    en: "Offer between 1 and 16 replicas.",
+    sk: "Ponúknite 1 až 16 replík.",
+    de: "Biete zwischen 1 und 16 Replikate an.",
   },
   "machines.host.list": { en: "Offer", sk: "Ponúknuť", de: "Anbieten" },
   "machines.host.offer": {

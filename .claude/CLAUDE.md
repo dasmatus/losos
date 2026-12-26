@@ -41,10 +41,18 @@ root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
-registrar), `backend/access` (the terminal envelope, a path dependency of
-lososd, the registrar and the client), `backend/edge-path` (lososd's edge
+registrar), `backend/states` (every state and status word as one enum,
+`no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
+lososd, the registrar and the client) over `backend/access-core` (its
+`no_std` rules), `backend/machine` over `backend/machine-core`,
+`backend/graph` (`losos-graph`, GraphQL over a service's routes),
+`backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
-and `backend/hivemind-server`, `backend/plugins/*`
+and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
+(the people, group, section and LosOS Login rules, `no_std`; `backend/src`
+adds the files, the clock and ring), `backend/volumes`, `backend/db` (the
+tables of the box's services on Turso's embedded engine,
+`docs/decisions/0006-turso-and-rqlite.md`), `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
 wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
@@ -142,18 +150,18 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   every box as `notshared` (`lososInternal.chatUser`).
 - Swarm networking (`docker/swarm-{net,link,unit}.nix`,
   `backend/plugins/swarmnet`): overlays, the routing mesh and service VIPs on
-  rootless Docker. IPVS's netlink wants the box's own CAP_NET_ADMIN, so the
-  plugin reads each daemon's `/networks/<id>?verbose=true` and writes an
-  nftables table per sandbox (`ingress_sbox` by Docker's mark, `lb_<id>` by
-  VIP) into `/run/losos-swarm-net/plan/<account>`; `losos-swarm-net@<account>`
-  applies them as `docker-<account>` inside the daemon's namespaces. Keep
-  `ip_vs` and `xt_ipvs` loaded though nothing uses them: Docker stops before
-  it marks a port without them. ESP does not cross pasta, so the data path is
+  rootless Docker. The daemons run `--firewall-backend=nftables`: Docker's
+  default load balancer, IPVS, wants the box's own CAP_NET_ADMIN, and Docker
+  publishes no port until it works. ESP does not cross pasta, so the data path is
   WireGuard (4790/udp), a device made on the host and moved into the mesh
   daemon's namespace; its address is `fd` + the SHA-256 of the public key, so
-  a key fetched from 4790/tcp is checked against what Swarm gossips.
+  a key fetched from 4790/tcp is checked against what Swarm gossips. The
+  plugin finds the peers and `losos-swarm-net@mesh` sets them.
   `/var/lib/docker` is bind-mounted per daemon because libnetwork hard-codes
-  it. `nix/tests/swarm-net.nix` boots three boxes.
+  it. `nix/tests/swarm-net.nix` boots three boxes. The mesh Swarm locks at
+  rest: lososd (`docker/lock.rs`) turns autolock on, seals Docker's key as
+  `swarm-unlock-key` and unlocks a restarted daemon; an edge does it in
+  `modules/docker/edge-lock.nix`. `nix/tests/swarm-lock.nix` boots it.
 - `daemon.nix` + `backend/`: `lososd` is a root daemon owning
   `/var/lib/losos/state.json`, exporting one D-Bus method per subcommand
   (`org.losos1`, `/org/losos1`, `org.losos.Control1`) and a Bearer-authed
@@ -178,6 +186,16 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   plugins so far;
   `nix/tests/plugins.nix` boots them with a browser that takes the PR's screenshots
   (`nix/tests/screens/`, reusable by any VM test).
+- `backend/graph` (`losos-graph`) + `backend/graphql/` + `backend/src/graph.rs`:
+  lososd's JSON API as GraphQL at `GET` and `POST /api/graphql`
+  (`docs/graphql.md`, `docs/decisions/0005-graphql-over-the-routes.md`). The
+  schema is hand-written SDL; each root field names its route with
+  `@route(is: "GET /api/state")` and calls it over loopback with the caller's
+  own headers, so sections, guests, mutes, AI-tool grants and the audit log
+  are decided on the route alone: never check in a field. A new route needs a
+  field, or a reason in `kept.json`, beside its `sections.json` and
+  `agents.json` lines; `backend/src/graph/tests.rs` fails otherwise. Limits
+  (32 calls, 4 at once, 4,000 fields, depth 16) are in `schema.rs`.
 - `admin-ui/app`: React 19 + Tailwind SPA on real paths, bundled by Bun. Its `dist/`
   is the front nginx vhost's root (`try_files â€¦ /index.html`), `/api/*` is
   proxied to lososd. Palette in `src/styles/tokens.css`.
@@ -217,9 +235,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   tracing without time, ratatui) with the web UI's panes, catalogue and
   palette, read from `admin-ui/app` by its `build.rs`. It pins a box's
   self-signed certificate by SHA-256 at login. `.#losos-static` (musl) is
-  installed by `install.mjs` (bundled from `admin-ui/tui/install.ts`) out of CI's
-  `losos-pages-updates` artifact,
-  linked through nightly.link (CI's `tui` and `publish-tool` jobs). Each call is one OpenPGP
+  on every tag's GitHub release (`cli-release.yml`), signed once
+  `admin-ui/tui/release-key.pem` holds a key
+  (`docs/provisioning/release-key/`); `admin-ui/tui/install.ts` installs it. Each call is one OpenPGP
   message signed by a key seeded at install (`losos.access.gpgKeys`,
   installer-fixed, never added at runtime) and encrypted to the host's own
   key, carrying a personal access token from the Access tokens pane;
@@ -243,7 +261,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Matrix id `@<name>:<server>`. Calls are a MatrixRTC application of
   their own, `org.losos.call`, one slot per room (`org.losos.call#room`,
   `src/chat/rtc.ts`): `m.call` is LiveKit-only, and this one is str0m.
-  A membership is a sticky `org.matrix.msc4143.rtc.member` event (MSC4354)
+  A membership is a sticky `m.rtc.member` event (MSC4354)
   with a delayed leave (MSC4140), both of which only Synapse has; each
   publishes an `org.losos.sfu` transport, and the page always dials its own
   `/calls/api/ws`. The SFU also tells every page of a person's what rings
@@ -339,6 +357,16 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   in rootless containers, and the mesh is Docker Swarm on the rootless
   daemons of `docker.nix` (`losos.cluster.enable`). nginx holds 80 and 443: `/cloud/`,
   `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
+- `volumes.nix` + `backend/volumes` (`losos-volumes`): the Docker volume
+  driver `losos` while the box is in the mesh: a volume in 1 to 5 copies on
+  mutually paired boxes, written by one box at a time. `losos-hivemind` holds
+  the copies (SQLite files) and answers for them on `/volume` of its LAN port;
+  `losos-volumes` (root) is Docker's plugin and serves a mounted volume to the
+  kernel over NBD. A flush returns only once a majority of the copies took it;
+  a takeover needs promises from a majority and waits out a 30 s lease. The
+  unit must keep the host's mount namespace: `ProtectSystem`, `PrivateTmp`
+  and their like would hide every volume from Docker.
+  `nix/tests/swarm-volumes.nix` cuts the power of two boxes in turn.
 - `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
   backend crate): LosOS Repos, the box's Git server.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
@@ -538,7 +566,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   makes new values for the rotatable ones; no value is ever in the API.
   `nix/tests/credentials.nix` boots it with and without a TPM.
 - `hardening.nix` (install only): KSPP primitives, on by default, with
-  `apparmor` on for the containers and `malloc`, `nosmt`, `usbguard` opt-in.
+  AppArmor always on for the containers (`lososInternal.apparmor`; the old
+  `losos.hardening.apparmor` is retired) and `malloc`, `nosmt`, `usbguard` opt-in.
   `modules/docker/apparmor.nix` holds the containers' profiles: rootless
   dockerd can apply none, so the host loads them and `docker/runtime.nix`, a
   front before runc and krun, names one in each container's config. Never
@@ -723,15 +752,25 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   the start, the rest given back at the end). `idle/owner.rs` leaves
   `docker-mesh`'s CPU out of the owner's load, or a rented job would close the
   window it runs in. `nix/tests/swarm-jobs.nix` boots two boxes.
-- `edge/registrar/src/{vms,server/vm}.rs` + `modules/edge-vms.nix`:
-  virtual machines on the mesh, sold per replica-month through the market
-  with a fixed 50/50 fee the escrow invoice carries. Nothing runs them yet:
-  `market/machines.rs` refuses new listings and orders
-  (`Kind::sellable`), and at start the edge forgets machines an older
-  build placed, so their held payments are refunded.
+- `edge/registrar/src/{machines,vms,server/vm}` + `backend/machine/` +
+  `modules/docker/{machines,fence}.nix` + `modules/edge-vms.nix`: virtual
+  machines on the mesh, sold per replica-month through the market with a
+  fixed 50/50 fee the escrow invoice carries. Each replica is one Swarm
+  service, held to its box by the `losos.node` engine label, running
+  `losos-machine` (QEMU as uid 8006 in `nix/machine-image.nix`, no
+  capabilities) with its disk in a Docker volume there; a lapse scales it to
+  0 and keeps the disk. An nft table in docker-mesh's own network namespace
+  keeps uid 8006 off the box and the LAN, and dockerd does not start without
+  it. A box has 16 places: slot `n` is `127.0.0.1:22200+n` and the tunnel
+  service `<box>:vm-<n>`, which the edge opens on its own loopback.
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
+  An image can also come out of the caller's own files in LosOS Cloud
+  (`backend/src/vm_upload/`, `/api/vms/images/cloud`): lososd copies it, one
+  at a time, and the edge keeps it unencrypted.
+  `nix/tests/cloud-image.nix` boots an edge and a box for it.
+  `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
 - CI is `.github/workflows/ci.yml`, kept in step with `devenv.nix` by hand.
@@ -870,7 +909,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     baseline at all no `allow`/`expect`, no `unsafe`, and `[lints]
     workspace = true` in every member. The old findings of the first four
     are counted in `nix/cargo-rules.json`, which only falls
-    (`cargo losos-rules --update`). Never add to it.
+    (`cargo losos-rules --update`). Never add to it. A crate is also
+    `#![no_std]` with `alloc`, or its `[package.metadata.losos]` says why not
+    (`std`, `std-dependency`; `docs/decisions/0004-no-std-by-default.md`);
+    `--bare` (`check-no-std`) builds the `no_std` ones for `wasm32v1-none`.
 28. Two of them hold for TypeScript too: doc comments of five lines at
     most, and enums instead of SCREAMING_CASE top-level constants.
     `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails
@@ -1069,7 +1111,7 @@ through LosOS Repos's admin API (admin token at
 when behind, and when a clone has pushed ahead fast-forwards, gates
 the new `overrides.nix` the same way, and rebuilds; a diverged history is
 reported, never touched. There is deliberately **no CI runner**
-behind this. `POST /api/config/sync` runs one pass on demand. The fifteen settings the other panes own are linked
+behind this. `POST /api/config/sync` runs one pass on demand. The fourteen settings the other panes own are linked
 from the Advanced pane, not edited twice; `OWNED` in
 `admin-ui/app/src/lib/option-value.ts` and `OWNED_NAMES` in `lib/api.ts`
 are that list, and `buildOverridesNix` filters extras against it so the
@@ -1179,7 +1221,7 @@ blocks explicit `modprobe` (plain `boot.blacklistedKernelModules` does **not** â
 it only stops alias autoloading), `boot.tmp.useTmpfs`, dbus-broker, and systemd
 sandboxing on `nginx`/`lososd`. mDNS is systemd-resolved (`mdns.nix`,
 `losos.mdns.*`, set by modules and kept off the Advanced pane), on every
-physical interface and with LLMNR off; there is no Avahi. `apparmor` is on; three opt-in flags, `malloc`,
+physical interface and with LLMNR off; there is no Avahi. AppArmor is always on; three opt-in flags, `malloc`,
 `nosmt` and `usbguard`, carry what can break something. Not imported by
 `iso`: the live medium needs squashfs. `nix/tests/hardening.nix` asserts both halves,
 including that nothing blocks the kernel surface rootless Docker, containerd

@@ -4,6 +4,7 @@ use super::Me;
 use crate::i18n::Messages;
 use crate::icons;
 use crate::shell::{self, NavEntry};
+use alloc::{string::ToString, vec, vec::Vec};
 
 impl Me {
     /// The Forum's fold, when it is shared: its categories, its latest

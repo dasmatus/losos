@@ -28,9 +28,8 @@ address you reached the box by. Turn it off in the **Store** pane if the box is 
 
 ## LosOS Sheets
 
-A spreadsheet that is also a database, at `https://<address>/sheets`. The
-grid and a read-only SQL view read the same workbook; an `mdx` column
-renders with the box's sanitizer. Excel files import, and a workbook
+A spreadsheet that is also a database, at `https://<address>/sheets`. An
+`mdx` column renders with the box's sanitizer. Excel files import, and a workbook
 travels as a `.sheets` (tar.xz) file. [LosOS Sheets](sheets) has the details.
 
 ## The Store pane \{#the-apps-pane}

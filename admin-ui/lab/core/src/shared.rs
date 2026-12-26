@@ -7,8 +7,9 @@ use crate::fail::Fail;
 use crate::file::Parsed;
 use crate::model::{Canvas, Edge, Node};
 use crate::style::Limit;
+use alloc::collections::BTreeSet;
+use alloc::string::String;
 use serde_json::{json, Value};
-use std::collections::HashSet;
 
 /// Puts back the commas that two people's edits, merged as text, can lose
 /// or double: one too many before a `]` or `}` or after another comma, or
@@ -64,7 +65,7 @@ impl Repair {
     }
 
     /// The rest of a string, escapes and all, as it is.
-    fn string(chars: &mut std::str::Chars<'_>, out: &mut String) {
+    fn string(chars: &mut core::str::Chars<'_>, out: &mut String) {
         let mut escaped = false;
         for s in chars.by_ref() {
             out.push(s);
@@ -83,18 +84,19 @@ impl Diagram {
     /// The shared text as it is now: the canvas read again from it, the
     /// undo history dropped (undo is the room's, per person).
     pub(crate) fn sync(&mut self, text: &str) -> Result<Value, Fail> {
-        let doc = Parsed::from_text(text).or_else(|_| Parsed::from_text(&Repair::commas(text)))?;
+        let mut doc =
+            Parsed::from_text(text).or_else(|_| Parsed::from_text(&Repair::commas(text)))?;
+        self.adopt_name(&mut doc.extra);
         let mut canvas = Canvas {
-            extra: doc.extra.clone(),
+            extra: doc.extra.into(),
             ..Canvas::default()
         };
-        self.adopt_name(&mut canvas.extra);
         let mut skipped = 0;
-        let mut seen = HashSet::new();
+        let mut seen = BTreeSet::new();
         for v in &doc.nodes {
             match Node::read(v) {
                 Some(n) if canvas.nodes.len() < Limit::Nodes.get() && seen.insert(n.id.clone()) => {
-                    canvas.nodes.push(n);
+                    canvas.nodes.push(n.into());
                 }
                 _ => skipped += 1,
             }
@@ -107,7 +109,7 @@ impl Diagram {
                         && seen.contains(&e.to_node)
                         && seen.insert(e.id.clone()) =>
                 {
-                    canvas.edges.push(e);
+                    canvas.edges.push(e.into());
                 }
                 _ => skipped += 1,
             }

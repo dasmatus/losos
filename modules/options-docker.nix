@@ -4,9 +4,12 @@
 {
   imports = [
     ./docker.nix
+    ./volumes.nix
     ./swarm-drain.nix
     ./docker/swarm-move.nix
     ./docker/apparmor.nix
+    ./docker/machines.nix
+    ./docker/lock.nix
     ./docker/swarm-net.nix
   ];
 
@@ -39,5 +42,21 @@
         with runc. A box without /dev/kvm uses runc either way.
       '';
     };
+    volumes.package = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      description = ''
+        The losos-volumes service: Docker's volume driver `losos`, whose
+        volumes have copies on several paired boxes. It runs while the box
+        is in the mesh. Null leaves it off.
+      '';
+    };
+  };
+
+  options.lososInternal.apparmor = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    internal = true;
+    description = "AppArmor, for the containers above all. Only a VM test turns it off.";
   };
 }

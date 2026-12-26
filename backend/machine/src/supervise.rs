@@ -1,0 +1,109 @@
+//! The life of one machine: disk, seed, QEMU, and a clean end.
+
+use std::os::unix::fs::PermissionsExt as _;
+use std::process::ExitStatus;
+use std::time::Duration;
+
+use anyhow::{ensure, Context as _};
+use losos_machine_core::{DiskPlan, Engine, Paths, Qemu, SeedPlan, Spec};
+use tokio::process::Child;
+use tokio::signal::unix::{signal, Signal, SignalKind};
+
+use crate::disk::Disk;
+use crate::program::Run;
+use crate::qmp::Qmp;
+use crate::seed::Seed;
+
+/// One machine and where its files are.
+pub(crate) struct Machine {
+    spec: Spec,
+    paths: Paths,
+}
+
+impl Machine {
+    #[must_use]
+    pub(crate) fn new(spec: Spec, paths: Paths) -> Self {
+        Self { spec, paths }
+    }
+
+    /// Run the machine until it ends or Swarm stops it. A guest that
+    /// switches itself off ends the task, and Swarm starts it again.
+    ///
+    /// # Errors
+    /// The disk cannot be made, or QEMU fails.
+    pub(crate) async fn run(self) -> anyhow::Result<()> {
+        let mut stop = signal(SignalKind::terminate())?;
+        let engine = self.engine()?;
+        tokio::select! {
+            made = self.prepare() => made?,
+            _ = stop.recv() => return Ok(()),
+        }
+        let qemu = Qemu {
+            spec: &self.spec,
+            paths: &self.paths,
+            engine,
+        };
+        println!("starting the machine");
+        let mut child = Run(qemu.program())
+            .as_guest()
+            .kill_on_drop(true)
+            .spawn()
+            .context("starting QEMU")?;
+        let ended = tokio::select! {
+            ended = child.wait() => ended?,
+            _ = stop.recv() => self.shut_down(&mut child, &mut stop).await?,
+        };
+        ensure!(ended.success(), "QEMU ended with {ended}");
+        Ok(())
+    }
+
+    async fn prepare(&self) -> anyhow::Result<()> {
+        let run = self.paths.run();
+        std::fs::create_dir_all(run)?;
+        // QEMU makes its socket here; nobody else in the container writes.
+        std::fs::set_permissions(run, std::fs::Permissions::from_mode(0o1777))?;
+        let paths = &self.paths;
+        let plan = DiskPlan {
+            spec: &self.spec,
+            paths,
+        };
+        Disk { plan }.ready().await?;
+        let plan = SeedPlan {
+            name: &self.spec.name,
+            paths,
+        };
+        Seed { plan }.write().await
+    }
+
+    fn engine(&self) -> anyhow::Result<Engine> {
+        let kvm = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open("/dev/kvm");
+        Engine::of(kvm.is_ok(), self.spec.emulate)
+    }
+
+    /// Press the power button and wait. Swarm kills the task when its own
+    /// patience ends; a second stop kills the machine at once.
+    async fn shut_down(&self, child: &mut Child, stop: &mut Signal) -> anyhow::Result<ExitStatus> {
+        println!("switching the machine off");
+        if let Err(why) = Qmp::power_button(self.paths.monitor().as_ref()).await {
+            eprintln!("the power button does not work: {why:#}");
+            child.kill().await?;
+        }
+        tokio::select! {
+            ended = child.wait() => return Ok(ended?),
+            () = tokio::time::sleep(Duration::from_secs(80)) => {}
+            _ = stop.recv() => {}
+        }
+        eprintln!("the machine did not switch off in time");
+        child.kill().await?;
+        Ok(child.wait().await?)
+    }
+}
+
+impl Drop for Machine {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(self.paths.seed());
+    }
+}

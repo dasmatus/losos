@@ -173,7 +173,7 @@ What the edge adds over a server at home:
   choose "My box was stolen". The code stays in the browser: the page sends
   the edge only a value made from it. From then on the edge refuses that
   box's key, so the box does not open anywhere, at home included, until the
-  owner chooses "I have it back" on the same page. The recovery code still
+  owner chooses "I have it back" on that page. The recovery code still
   opens it at the box's own screen.
 - The box tells the edge that value once Settings, Backup has a recovery
   code, and again when the code changes. Only the box that made the key can

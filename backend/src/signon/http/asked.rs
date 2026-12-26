@@ -6,6 +6,7 @@
 use super::super::cookie::Cookie;
 use super::super::token::Token;
 use actix_web::HttpRequest;
+use losos_sign_in_core::page::page_rules::PageRules;
 
 /// The parts of a request the service needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +15,8 @@ pub struct Asked {
     pub address: String,
     pub path: String,
     pub token: Option<Token>,
+    /// The cookie of a browser that may be known.
+    pub browser: Option<Token>,
 }
 
 impl Asked {
@@ -43,23 +46,14 @@ impl Asked {
             address,
             path,
             token,
+            browser: Cookie::Browser.read(&header("cookie")),
         }
     }
 
     /// The host and the path of `https://host/path?query`.
     #[must_use]
     pub fn split_url(url: &str) -> Option<(String, String)> {
-        let rest = url
-            .strip_prefix("https://")
-            .or_else(|| url.strip_prefix("http://"))?;
-        let cut = rest.find(['/', '?']).unwrap_or(rest.len());
-        let (host, tail) = rest.split_at(cut);
-        let path = if tail.starts_with('/') {
-            tail.to_owned()
-        } else {
-            format!("/{tail}")
-        };
-        (!host.is_empty()).then(|| (host.to_owned(), path))
+        PageRules::split_url(url)
     }
 
     /// The current time in seconds since the epoch.
@@ -68,29 +62,5 @@ impl Asked {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Asked;
-
-    #[test]
-    fn splits_the_original_address() {
-        let split = |u: &str| Asked::split_url(u);
-        assert_eq!(
-            split("https://box.local/cloud/?a=1"),
-            Some(("box.local".into(), "/cloud/?a=1".into()))
-        );
-        assert_eq!(
-            split("https://box.local"),
-            Some(("box.local".into(), "/".into()))
-        );
-        assert_eq!(
-            split("https://box.local?x"),
-            Some(("box.local".into(), "/?x".into()))
-        );
-        assert_eq!(split("https:///x"), None);
-        assert_eq!(split("box.local/x"), None);
     }
 }

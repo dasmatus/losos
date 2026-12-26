@@ -65,7 +65,6 @@ const SETTINGS = {
   shareCompute: false,
   computeWindowStart: "23:00",
   computeWindowEnd: "07:00",
-  hardeningApparmor: true,
   hardeningMalloc: false,
   hardeningNosmt: false,
   hardeningUsbguard: false,
@@ -677,9 +676,9 @@ const options = (overrides: Record<string, string | null> = {}) => ({
   stray: [],
   excluded: DOC.excluded,
 });
-/* GET /api/site: Cloud, Git, and the AI switches an edge may set. */
+/* GET /api/site: Cloud, Repos, and the AI switches an edge may set. */
 const SITE_OPTION =
-  /^(cloud\.trashDays|git\.site\..+|ai\..+|assistant\.enable|builder\.enable|tag\.enable|inference\.lend\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
+  /^(cloud\.trashDays|repos\.site\..+|ai\.(disable|thinking|(office|review|issues)\.enable)|assistant\.enable|builder\.enable|tag\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
 const site = (overrides: Record<string, string | null> = {}) => {
   const doc = options(overrides);
   return {
@@ -1150,7 +1149,7 @@ async function chatRoutes(page: Page, scene: ChatScene) {
     }
     if (p.endsWith("/messages")) return json(route, 200, { chunk: [], start: "p", end: undefined });
     if (p.includes("/media/download/") || p.includes("/media/thumbnail/"))
-      return route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(await Bun.file(SALMON).arrayBuffer()) });
+      return route.fulfill({ status: 200, contentType: "image/png", path: SALMON });
     if (p.endsWith("/media/config")) return json(route, 200, { "m.upload.size": 104857600 });
     if (p.includes("/profile/")) {
       const who = decodeURIComponent(p.split("/profile/")[1]!.split("/")[0]!);
@@ -1340,7 +1339,6 @@ async function open({
               (_, i) => ["4F", "9A", "C2", "17", "E8", "3B", "D0", "6C"][i % 8],
             ).join(":"),
             expires: "2028-10-06T00:00:00Z",
-            install: { node: "/setup/trust.ts", ps1: "/setup/trust.ps1" },
           }
         : null,
     }),
@@ -2003,7 +2001,7 @@ const stubOfficeMarkdown =
         return route.fulfill({
           status: 200,
           contentType: "image/png",
-          body: Buffer.from(await Bun.file(SALMON).arrayBuffer()),
+          path: SALMON,
         });
       const byId = /^\/files\/by-id\/(\d+)$/.exec(p);
       if (byId)

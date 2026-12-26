@@ -1,8 +1,10 @@
 //! One open diagram: the canvas, its undo history, where new ids come from,
 //! its name and whether it changed since it was last kept.
 
+use crate::history::History;
 use crate::model::Canvas;
 use crate::style::Limit;
+use alloc::{format, string::String};
 use serde_json::{Map, Value};
 
 /// Ids: sixteen hex digits, as Obsidian writes them, from a counter mixed
@@ -34,60 +36,6 @@ impl Ids {
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         z ^ (z >> 31)
-    }
-}
-
-/// Undo and redo, as whole canvases. The steps of one drag share a gesture
-/// number and make one step.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct History {
-    undo: Vec<Canvas>,
-    redo: Vec<Canvas>,
-    gesture: Option<u64>,
-}
-
-impl History {
-    pub(crate) fn clear(&mut self) {
-        *self = History::default();
-    }
-    pub(crate) fn can_undo(&self) -> bool {
-        !self.undo.is_empty()
-    }
-    pub(crate) fn can_redo(&self) -> bool {
-        !self.redo.is_empty()
-    }
-
-    /// Keeps `before` as the step to go back to.
-    pub(crate) fn keep(&mut self, before: &Canvas, gesture: Option<u64>) {
-        if gesture.is_some() && gesture == self.gesture {
-            return;
-        }
-        self.gesture = gesture;
-        self.undo.push(before.clone());
-        if self.undo.len() > Limit::UndoSteps.get() {
-            self.undo.remove(0);
-        }
-        self.redo.clear();
-    }
-
-    /// Forgets the last step kept, for a change refused after it.
-    pub(crate) fn forget(&mut self) -> Option<Canvas> {
-        self.gesture = None;
-        self.undo.pop()
-    }
-
-    pub(crate) fn back(&mut self, now: &Canvas) -> Option<Canvas> {
-        let prev = self.undo.pop()?;
-        self.redo.push(now.clone());
-        self.gesture = None;
-        Some(prev)
-    }
-
-    pub(crate) fn forward(&mut self, now: &Canvas) -> Option<Canvas> {
-        let next = self.redo.pop()?;
-        self.undo.push(now.clone());
-        self.gesture = None;
-        Some(next)
     }
 }
 

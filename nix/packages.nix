@@ -90,7 +90,7 @@ let
   # Only derivations may come out of this file — every attribute here becomes a
   # flake package, and a non-derivation breaks `nix flake check` and
   # `nix flake show` for everything else too.
-  images = import ./images.nix { inherit pkgs; };
+  images = import ./images.nix { inherit pkgs; } // import ./machine-image.nix { inherit pkgs buildRustPackage rustWorkspace; };
   # What Mesh CI's jobs run in unless they name an image.
   losos-image-ci-base = import ./ci-base-image.nix { inherit pkgs; };
 
@@ -333,8 +333,7 @@ images
       hash = "sha256-GRrJUprlBu4L7vprLJRaFy2rnQfR6AKikKTkA4ImZYs=";
     }}";
     # The nudity warning (src/lib/nudity.ts): Marqo's nsfw-image-detection-384
-    # (Apache-2.0), exported to ONNX at a fixed revision. Its safetensors in
-    # that repository are Marqo's own, byte for byte; the export's report
+    # (Apache-2.0), exported to ONNX at a fixed revision. The export's report
     # gives the largest logit difference against PyTorch as 7e-7. Copied to
     # nudity/model.onnx and only fetched by a page that turned the warning on.
     env.LOSOS_NUDITY_MODEL = "${pkgs.fetchurl {
@@ -342,6 +341,7 @@ images
       hash = "sha256-6TUOV2YIr+S1egif/rDrr6E4nNzqSILdYd8oxF8cJNI=";
     }}";
     env.LOSOS_RINGTONE = "${import ./ringtone { inherit pkgs; }}"; # what a call rings with, rendered by the build
+    env.LOSOS_FONTS = "${import ./slop-sans { inherit pkgs; }}"; # the typeface (src/styles/type.css)
 
     # The terminal client's build.rs stamps the tag over this file's own
     # (LOSOS_VERSION, what losos and losos-static read too), because the
@@ -579,16 +579,11 @@ images
     meta.mainProgram = "speedrun";
   };
 
-  # losos-hivemind (modules/hivemind.nix). Its suites run via cargo test
-  # in the lint lane (crates.json lists both hivemind crates).
-  losos-hivemind = buildRustPackage {
-    pname = "losos-hivemind";
-    version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
-    buildAndTestSubdir = "backend/hivemind-server";
-    doCheck = false;
-    meta.mainProgram = "losos-hivemind";
-  };
+  # Paired boxes, Docker's volumes on them, and copies of services' tables.
+  inherit (import ./hivemind-packages.nix { inherit pkgs buildRustPackage rustWorkspace; })
+    losos-hivemind losos-volumes
+    losos-db losos-copy-db
+    ;
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo
   # terminal) run via cargo test in CI's test job, as with the crates above.

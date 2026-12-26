@@ -34,7 +34,7 @@ const { check, finish } = runner();
 const SETTINGS = {
   sharingMyStorage: false, hostName: 'mattbox', gpuEnable: false, proxyEnable: false, clusterEnable: false,
   shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00',
-  hardeningApparmor: false, hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false,
+  hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false,
 };
 
 const CRASH = {
@@ -105,7 +105,7 @@ async function open({ path = '/settings/problems', view = VIEW, sending = [{ sta
     return json(route, 200, {
       title: `${p.title} [${id}]`,
       body: `${p.title}\n\n### Journal\n\neva-sync: the calendar answered with something it cannot read\n`,
-      problem: p,
+      problem: p, digest: '5ca1ab1e',
     });
   }));
   await page.route('**/api/problems/*/*', guard((route: Route) => {
@@ -224,7 +224,7 @@ await check('a report opens whole, sends its note, shows the code and then the i
     await dialog.getByTestId('problem-sent').getByRole('link').getAttribute('href'),
     'https://github.com/dasmatus/losos/issues/7',
   );
-  assert.deepEqual(calls, [{ id: CRASH.id, what: 'send', method: 'POST', body: '{"note":"After a phone sync."}' }]);
+  assert.deepEqual(calls, [{ id: CRASH.id, what: 'send', method: 'POST', body: '{"note":"After a phone sync.","digest":"5ca1ab1e"}' }]);
   assert.deepEqual(errors, []);
   await context.close();
 });

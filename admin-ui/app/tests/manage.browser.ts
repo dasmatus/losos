@@ -38,7 +38,7 @@ const BOXES = [
   { id: 'reception', hostname: 'reception', seenAgoSecs: 300, managed: false },
 ];
 const DOC = await Bun.file(Bun.env.LOSOS_OPTIONS_JSON ?? 'tests/fixtures/options.json').json();
-const SITE_NAMES = /^(cloud\.trashDays|repos\.site\..+|ai\..+|assistant\.enable|builder\.enable|tag\.enable|inference\.lend\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
+const SITE_NAMES = /^(cloud\.trashDays|repos\.site\..+|ai\.(disable|thinking|(office|review|issues)\.enable)|assistant\.enable|builder\.enable|tag\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
 const SITE = {
   available: true,
   version: DOC.version,
@@ -534,7 +534,6 @@ const SETTINGS = {
   shareCompute: false,
   computeWindowStart: '23:00',
   computeWindowEnd: '07:00',
-  hardeningApparmor: false,
   hardeningMalloc: false,
   hardeningNosmt: false,
   hardeningUsbguard: false,
@@ -602,7 +601,7 @@ await check("the owner's switch lets the company edge in use manage the box, and
   await toggle(page, name);
   // The toast's live region repeats the line, prefixed; the row's own text is exact.
   await page.getByText('Office edge can manage this box now', { exact: true }).first().waitFor();
-  await page.getByText(/can change LosOS Cloud, LosOS Repos and the apps here/).waitFor();
+  await page.getByText(/can change LosOS Cloud, LosOS Repos, the AI switches and the apps here/).waitFor();
   assert.equal(await page.getByRole('switch', { name, exact: true }).isChecked(), true);
   await toggle(page, name);
   await page.getByText('No edge gateway manages this box now', { exact: true }).first().waitFor();

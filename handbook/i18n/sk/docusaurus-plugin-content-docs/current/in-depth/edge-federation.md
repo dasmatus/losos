@@ -123,7 +123,8 @@ obsluhuje. Volá ho ďalej, aj keď je preč, a neprejde na inú bránu ani
 `held` a presun zariadenia do iného klastra (`POST /api/edge/cluster`)
 odpovie 409 s `heldByDomain`. Jedinou výnimkou je zákaz: zákaz drženého
 edge alebo jeho oficiálneho klastra presunie zariadenie ako každé iné a
-držanie ide s ním na nový edge.
+držanie ide s ním na nový edge. Edge, ktorý zariadenie vyplo pre zásah doň,
+sa počíta ako zakázaný.
 
 ## Strana hubu: tenant, ktorý smie preposielať {#hub-side-a-tenant-that-may-relay}
 
