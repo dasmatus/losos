@@ -10,13 +10,13 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { git, GitError, type WikiPage } from "@/repos/api";
 import { when, whenFull } from "@/repos/format";
 import { Markdown } from "@/repos/markdown";
-import { pageHref, pageTree, wikiLinks, wikiName, type PageNode } from "./links";
+import { WikiText } from "./text";
+import { folderOf, pageHref, pageTree, wikiLinks, wikiName, type PageNode } from "./links";
 import { ArrowRight, File, Folder } from "@keyline-icons/react";
 
 /** Clicks on links below `base` move inside the page instead of loading
@@ -221,6 +221,7 @@ export function WikiEditor({
   owner,
   repo,
   page,
+  names,
   parent = "",
   initialTitle = "",
   onSaved,
@@ -229,6 +230,8 @@ export function WikiEditor({
   owner: string;
   repo: string;
   page: WikiPage | null;
+  /** The pages of the space, for the links between them. */
+  names: readonly string[];
   parent?: string;
   initialTitle?: string;
   onSaved: (page: WikiPage) => void;
@@ -283,16 +286,7 @@ export function WikiEditor({
           <TabsTrigger value="preview">{t("wiki.edit.preview")}</TabsTrigger>
         </TabsList>
         <TabsContent value="write">
-          <FieldLabel htmlFor={`${id}-text`} className="sr-only">
-            {t("wiki.edit.text")}
-          </FieldLabel>
-          <Textarea
-            id={`${id}-text`}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            className="min-h-72 font-mono text-[13px]"
-            placeholder={t("wiki.edit.placeholder")}
-          />
+          <WikiText owner={owner} repo={repo} folder={creating ? parent : folderOf(page.name)} names={names} value={text} onChange={setText} />
         </TabsContent>
         <TabsContent value="preview" className="min-h-72 rounded-control border border-line px-4 py-3">
           {text.trim() === "" ? (

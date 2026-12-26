@@ -62,7 +62,8 @@ and `app.js`. **Add a file** adds another, such as `data.json` for the
 script to `fetch` or `dot.svg` for an `<img>`. The editor suggests as you
 type: the `losos` object, the names of the readings, the box's colour
 variables after `var(--` and the widget's own file names. Ctrl+Space asks
-for suggestions anywhere.
+for suggestions anywhere, and a mistake in the script gets a red line
+([Help while you write code](../reference/code-editors.md)).
 
 ![The widget editor: the files and their code on the left, the live preview in the real sandboxed frame on the right, and the Help tab.](../img/widget-write-one.png)
 

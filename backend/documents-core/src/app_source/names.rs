@@ -58,7 +58,8 @@ impl Names {
     }
 
     /// Whether every app has `name` without making it.
-    pub(super) fn bound(name: &str) -> bool {
+    #[must_use]
+    pub fn bound(name: &str) -> bool {
         [Names::Hooks, Names::Components, Names::Data, Names::Browser]
             .iter()
             .any(|list| list.has(name))

@@ -353,7 +353,7 @@ function AppEditor({ app }: { app?: UserApp }) {
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
-        <Card>
+        <Card className="focus-within:z-10">
           <CardContent className="flex flex-col gap-4 pt-4">
             <Tabs value={tab} onValueChange={setTab}>
               <TabsList>

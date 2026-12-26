@@ -39,7 +39,8 @@ A page is made of three kinds of thing, in the order you write them:
 - **The page's blocks**: the parts LosOS draws, such as the apps or the
   disk, each on a line of its own, like `<Apps />`. A block you leave out
   is not shown. The editor lists the blocks of the page you are editing,
-  and what each one draws.
+  and what each one draws, and suggests them as you type
+  ([Help while you write code](../reference/code-editors.md)).
 - **Components**: the ones a LosOS document can use (Callout, Columns,
   Steps, Badge and the others), and `Button`.
 

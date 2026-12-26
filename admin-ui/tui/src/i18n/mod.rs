@@ -249,7 +249,7 @@ pub fn template(key: &str, vars: &[(&str, Arg)], locale: Locale) -> String {
     }
 }
 
-fn interpolate(template: &str, vars: &[(&str, Arg)], locale: Locale) -> String {
+pub(crate) fn interpolate(template: &str, vars: &[(&str, Arg)], locale: Locale) -> String {
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
     while let Some(open) = rest.find('{') {

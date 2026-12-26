@@ -6,18 +6,17 @@ mod dictionary;
 mod explain;
 mod kind;
 mod names;
-mod offer;
-mod place;
 mod reader;
 mod snippet;
 mod suggest;
 mod types;
+mod written;
 
 pub use dictionary::Word;
-pub use kind::{Kind, Sort};
-pub use offer::{Call, Hover, Offer, Offers, Sentence};
-pub use place::Place;
+pub use kind::Kind;
+pub use written::Written;
 
+use losos_editor_core::Place;
 use reader::Reader;
 
 /// A script being written, read as far as it can be. Places in it are
@@ -35,11 +34,5 @@ impl<'a> Assist<'a> {
             place: Place::new(script),
             reader: Reader::new(script),
         }
-    }
-
-    /// Between lines and offsets of this script.
-    #[must_use]
-    pub fn place(&self) -> &Place<'a> {
-        &self.place
     }
 }

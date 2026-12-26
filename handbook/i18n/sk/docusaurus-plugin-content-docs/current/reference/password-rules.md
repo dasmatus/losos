@@ -74,70 +74,10 @@ sieť a nespúšťa programy.
 
 ## Pomoc pri písaní \{#help-while-you-type}
 
-Editor na stránke funguje ako editor vo Visual Studio Code:
-
-| Čo urobíte | Čo ukáže |
-| --- | --- |
-| Píšete slovo alebo bodku za hodnotou | Názvy a volania, ktoré tam patria, s tým, čo každé prijíma a znamená. Tab alebo Enter zapíše vybrané. |
-| Stlačíte Ctrl+medzerník | Ten istý zoznam na ľubovoľnom mieste |
-| Otvoríte zátvorku volania | Čo volanie prijíma, s farebne vyznačeným aktuálnym argumentom |
-| Ukážete na slovo | Čo znamená |
-| Urobíte chybu | Červenú čiaru pod ňou |
-
-Po výbere volania prejde Tab na ďalšie miesto, ktoré treba vyplniť. Escape
-zoznam zatvorí.
-
-## Vo vlastnom editore \{#in-your-own-editor}
-
-Terminálový klient má rovnakú pomoc pre iné editory. `losos lsp` je jazykový
-server: editor ho spustí a hovorí s ním cez
-[Language Server Protocol](https://microsoft.github.io/language-server-protocol/).
-Dáva návrhy, opisy, čo volanie prijíma, chyby a zoznam pravidiel. Nepotrebuje
-zariadenie ani prihlásenie. Opisy sú v jazyku editora, ak je to angličtina,
-slovenčina alebo nemčina, alebo v tom, ktorý určí `--lang`.
-
-[Nainštalujte klienta](../manual/terminal.md), uložte pravidlá do súboru s
-príponou `.rhai` a nastavte server v editore.
-
-Neovim, v súbore `init.lua`:
-
-```lua
-vim.filetype.add({ extension = { rhai = "rhai" } })
-vim.lsp.config("losos", { cmd = { "losos", "lsp" }, filetypes = { "rhai" } })
-vim.lsp.enable("losos")
-```
-
-Helix, v súbore `languages.toml`:
-
-```toml
-[language-server.losos]
-command = "losos"
-args = ["lsp"]
-
-[[language]]
-name = "rhai"
-scope = "source.rhai"
-file-types = ["rhai"]
-comment-token = "//"
-indent = { tab-width = 4, unit = "    " }
-language-servers = ["losos"]
-```
-
-Visual Studio Code spúšťa jazykový server iba cez rozšírenie. Nainštalujte
-[Generic LSP Client](https://github.com/llllvvuu/vscode-glspc) a pridajte toto do
-`.vscode/settings.json` v priečinku s pravidlami. Pravidlá zobrazí vo farbách
-jazyka Rust, ktorý má podobnú syntax:
-
-```json
-{
-  "files.associations": { "*.rhai": "rust" },
-  "glspc.serverCommand": "losos",
-  "glspc.serverCommandArguments": ["lsp"],
-  "glspc.languageId": "rust"
-}
-```
-
-Hotové pravidlá skopírujte do stránky. Server ich nikdy neuloží do zariadenia.
+Editor navrhuje, čo sa hodí, povie, čo slovo znamená, a vyznačí chybu.
+[Pomoc pri písaní kódu](code-editors.md) uvádza, čo všetko robí a ako to isté
+mať v Neovime, Helixe alebo Visual Studio Code: pravidlá uložte do súboru s
+príponou `.rhai`.
 
 ## Limity \{#limits}
 

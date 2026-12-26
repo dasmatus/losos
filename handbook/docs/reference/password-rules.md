@@ -74,72 +74,10 @@ clock. A script reads no file and no network, and runs no program.
 
 ## Help while you type
 
-The editor on the page works as the one in Visual Studio Code does:
-
-| What you do | What it shows |
-| --- | --- |
-| Type a word, or a dot after a value | The names and calls that fit there, with what each one takes and means. Tab or Enter writes the chosen one. |
-| Press Ctrl+Space | The same list at any place |
-| Open the bracket of a call | What the call takes, with the current argument in colour |
-| Point at a word | What it means |
-| Make a mistake | A red line under it |
-
-After you choose a call, Tab moves to the next place to fill in. Escape closes
-the list.
-
-## In your own editor
-
-The terminal client has the same help for other editors. `losos lsp` is a
-language server: an editor starts it and speaks the
-[Language Server Protocol](https://microsoft.github.io/language-server-protocol/)
-with it. It gives suggestions, descriptions, what a call takes, mistakes and
-the list of rules. It needs no box and no sign-in. Descriptions come in the
-editor's language when that is English, Slovak or German, or in the one
-`--lang` names.
-
-[Install the client](../manual/terminal.md), keep the rules in a file that ends
-in `.rhai`, and tell the editor about the server.
-
-Neovim, in `init.lua`:
-
-```lua
-vim.filetype.add({ extension = { rhai = "rhai" } })
-vim.lsp.config("losos", { cmd = { "losos", "lsp" }, filetypes = { "rhai" } })
-vim.lsp.enable("losos")
-```
-
-Helix, in `languages.toml`:
-
-```toml
-[language-server.losos]
-command = "losos"
-args = ["lsp"]
-
-[[language]]
-name = "rhai"
-scope = "source.rhai"
-file-types = ["rhai"]
-comment-token = "//"
-indent = { tab-width = 4, unit = "    " }
-language-servers = ["losos"]
-```
-
-Visual Studio Code starts a language server only through an extension. Install
-[Generic LSP Client](https://github.com/llllvvuu/vscode-glspc) and add this to
-`.vscode/settings.json` in the folder with the rules. It shows the rules in the
-colours of Rust, whose syntax is close:
-
-```json
-{
-  "files.associations": { "*.rhai": "rust" },
-  "glspc.serverCommand": "losos",
-  "glspc.serverCommandArguments": ["lsp"],
-  "glspc.languageId": "rust"
-}
-```
-
-When the rules are done, copy them into the page. The server never saves them to
-a box.
+The editor suggests what fits, says what a word means and marks a mistake.
+[Help while you write code](code-editors.md) lists what it does, and how to
+have the same in Neovim, Helix or Visual Studio Code: keep the rules in a file
+that ends in `.rhai`.
 
 ## Limits
 

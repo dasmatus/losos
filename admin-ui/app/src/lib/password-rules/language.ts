@@ -3,6 +3,7 @@
  * ./pkg is gitignored: `bun run rules` writes it in a checkout and the Nix
  * build copies the losos-password-rules-wasm package into it. */
 
+import { ask, Loader, type Helper } from "@/components/editor/helper";
 import init, { Draft, Rules } from "./pkg/losos_password_rules_core.js";
 import wasmUrl from "./pkg/losos_password_rules_core_bg.wasm?url";
 
@@ -24,22 +25,16 @@ export interface Answer {
   flaw: Flaw | null;
 }
 
-let ready: Promise<unknown> | null = null;
-let loaded = false;
+const loader = new Loader(() => init({ module_or_path: wasmUrl }));
 
 /** Fetches the language once for the page; a failed fetch is tried again. */
-export function loadLanguage(): Promise<unknown> {
-  ready ??= init({ module_or_path: wasmUrl }).then(
-    () => {
-      loaded = true;
-    },
-    (error: unknown) => {
-      ready = null;
-      throw error;
-    },
-  );
-  return ready;
-}
+export const loadLanguage = (): Promise<unknown> => loader.load();
+
+/** Help while the rules are written; the form marks their mistake. */
+export const rulesHelper: Helper = {
+  load: loadLanguage,
+  read: (script) => (loader.loaded ? new Draft(script) : null),
+};
 
 /** A script of rules, read once and asked at every keystroke. */
 export class BoxRules {
@@ -79,14 +74,7 @@ export function exampleRule(id: string, says: string): string {
   return Rules.example(id, says) ?? "";
 }
 
-/** Asks one thing about a script being written; null until the language is
- *  loaded, or where there is nothing to say. */
-export function askDraft<Answer>(script: string, ask: (draft: Draft) => string): Answer | null {
-  if (!loaded) return null;
-  const draft = new Draft(script);
-  try {
-    return JSON.parse(ask(draft)) as Answer | null;
-  } finally {
-    draft.free();
-  }
+/** Where a flaw is, `[from, to]`; null until the language is loaded. */
+export function markOf(script: string, line: number, column: number): [number, number] | null {
+  return ask(rulesHelper, script, (draft) => (draft as Draft).mark(line, column));
 }

@@ -605,14 +605,14 @@ function Space({
           <WikiEditor
             owner={owner}
             repo={repo}
+            names={names}
             page={null}
-            parent={mode.parent}
-            initialTitle={mode.title}
+            parent={mode.parent} initialTitle={mode.title}
             onSaved={saved}
             onCancel={() => setMode({ kind: "read" })}
           />
         ) : mode.kind === "edit" && opened.data !== null ? (
-          <WikiEditor owner={owner} repo={repo} page={opened.data} onSaved={saved} onCancel={() => setMode({ kind: "read" })} />
+          <WikiEditor owner={owner} repo={repo} page={opened.data} names={names} onSaved={saved} onCancel={() => setMode({ kind: "read" })} />
         ) : w !== null && !w.exists ? (
           <Empty className="m-4 border-0">
             <EmptyHeader>

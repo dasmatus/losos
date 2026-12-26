@@ -38,7 +38,8 @@ Stránka sa skladá z troch druhov vecí v poradí, v akom ich napíšete:
 - **Bloky stránky**: časti, ktoré kreslí LosOS, napríklad aplikácie alebo
   disk, každý na samostatnom riadku, napríklad `<Apps />`. Blok, ktorý
   vynecháte, sa nezobrazí. Editor uvádza bloky upravovanej stránky a čo
-  ktorý kreslí.
+  ktorý kreslí, a počas písania ich navrhuje
+  ([Pomoc pri písaní kódu](../reference/code-editors.md)).
 - **Komponenty**: tie, ktoré môže použiť dokument LosOS (Callout, Columns,
   Steps, Badge a ďalšie), a `Button`.
 

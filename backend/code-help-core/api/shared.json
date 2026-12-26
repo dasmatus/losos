@@ -1,0 +1,50 @@
+{
+  "Reading:choices": ["uptime.days", "storage.bytes", "mesh.compute", "apps.list", "rebuilds.recent", "box.settings", "box.status"],
+  "uptime.days": {
+    "days": "UptimeDay[]",
+    "upRatio": "number",
+    "outages": "number",
+    "longestOutageSeconds": "number",
+    "observedDays": "number",
+    "source": "Source"
+  },
+  "UptimeDay": { "date": "string", "value": "number | null", "note": "string" },
+  "storage.bytes": {
+    "usedBytes": "number | null",
+    "totalBytes": "number | null",
+    "reserveBytes": "number | null",
+    "freeBytes": "number | null",
+    "usedRatio": "number | null",
+    "source": "Source"
+  },
+  "mesh.compute": {
+    "joined": "boolean",
+    "sharingStorage": "boolean",
+    "sharingCompute": "boolean",
+    "windowStart": "string",
+    "windowEnd": "string",
+    "windowHours": "number",
+    "givenSeconds": "number | null",
+    "takenSeconds": "number | null",
+    "source": "Source"
+  },
+  "apps.list": { "apps": "BoxApp[]", "hostName": "string" },
+  "BoxApp": { "id": "string", "name": "string", "path": "string", "reachable": "boolean | null", "onMesh": "boolean" },
+  "rebuilds.recent": { "entries": "Rebuild[]", "current": "Rebuild | null", "busy": "boolean" },
+  "Rebuild": { "job": "string", "state": "Progress", "message": "string", "startedAt": "number", "seenAt": "number" },
+  "box.settings": {
+    "hostName": "string",
+    "https": "boolean",
+    "mode": "\"local\" | \"mesh\"",
+    "gpu": "boolean",
+    "proxy": "boolean",
+    "clusterEnable": "boolean",
+    "shareCompute": "boolean",
+    "computeWindowStart": "string",
+    "computeWindowEnd": "string"
+  },
+  "box.status": { "state": "Progress", "progress": "number", "message": "string", "job": "string | null" },
+  "Source:choices": ["box", "browser", "unknown"],
+  "Progress:choices": ["idle", "building", "done", "failed"],
+  "Language:choices": ["en", "sk", "de"]
+}

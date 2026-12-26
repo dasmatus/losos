@@ -151,6 +151,9 @@ apps** on the Store page. **Make an app** opens the editor. Describe the app
 on the **Build with AI** tab, or write its code on the **Code** tab. The
 preview beside it is the real app, so you can use it before you save it.
 It does not store what you enter; the saved app keeps its data on the box.
+The **Code** tab suggests the components, their props and the readings as you
+type, and marks mistakes
+([Help while you write code](../reference/code-editors.md)).
 
 Each saved app has its own page. An app is one React component built from
 the LosOS components, which the box checks and compiles when you save. It

@@ -1,7 +1,8 @@
 use alloc::{format, string::String, vec::Vec};
 
 use super::Ask;
-use crate::{Assist, Kind, Program, Sort, Word};
+use crate::{Assist, Kind, Program, Word};
+use losos_editor_core::Sort;
 
 mod explain;
 mod offers;

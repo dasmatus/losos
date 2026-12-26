@@ -76,72 +76,10 @@ keine Datei und kein Netzwerk und startet kein Programm.
 
 ## Hilfe beim Schreiben \{#help-while-you-type}
 
-Der Editor auf der Seite arbeitet wie der in Visual Studio Code:
-
-| Was Sie tun | Was er zeigt |
-| --- | --- |
-| Ein Wort schreiben oder einen Punkt nach einem Wert | Die Namen und Aufrufe, die dort passen, mit dem, was jeder annimmt und bedeutet. Tab oder Enter schreibt den gewählten. |
-| Strg+Leertaste drücken | Dieselbe Liste an jeder Stelle |
-| Die Klammer eines Aufrufs öffnen | Was der Aufruf annimmt, mit dem aktuellen Argument in Farbe |
-| Auf ein Wort zeigen | Was es bedeutet |
-| Einen Fehler machen | Eine rote Linie darunter |
-
-Nach der Wahl eines Aufrufs geht Tab zur nächsten Stelle, die auszufüllen ist.
-Escape schließt die Liste.
-
-## Im eigenen Editor \{#in-your-own-editor}
-
-Der Terminal-Client hat dieselbe Hilfe für andere Editoren. `losos lsp` ist ein
-Sprachserver: Ein Editor startet ihn und spricht mit ihm über das
-[Language Server Protocol](https://microsoft.github.io/language-server-protocol/).
-Er liefert Vorschläge, Beschreibungen, was ein Aufruf annimmt, Fehler und die
-Liste der Regeln. Er braucht keine Box und keine Anmeldung. Die Beschreibungen
-kommen in der Sprache des Editors, wenn das Englisch, Slowakisch oder Deutsch
-ist, oder in der, die `--lang` nennt.
-
-[Installieren Sie den Client](../manual/terminal.md), speichern Sie die Regeln in
-einer Datei mit der Endung `.rhai` und tragen Sie den Server im Editor ein.
-
-Neovim, in `init.lua`:
-
-```lua
-vim.filetype.add({ extension = { rhai = "rhai" } })
-vim.lsp.config("losos", { cmd = { "losos", "lsp" }, filetypes = { "rhai" } })
-vim.lsp.enable("losos")
-```
-
-Helix, in `languages.toml`:
-
-```toml
-[language-server.losos]
-command = "losos"
-args = ["lsp"]
-
-[[language]]
-name = "rhai"
-scope = "source.rhai"
-file-types = ["rhai"]
-comment-token = "//"
-indent = { tab-width = 4, unit = "    " }
-language-servers = ["losos"]
-```
-
-Visual Studio Code startet einen Sprachserver nur über eine Erweiterung.
-Installieren Sie [Generic LSP Client](https://github.com/llllvvuu/vscode-glspc)
-und fügen Sie dies in `.vscode/settings.json` im Ordner mit den Regeln ein. Es
-zeigt die Regeln in den Farben von Rust, dessen Syntax ähnlich ist:
-
-```json
-{
-  "files.associations": { "*.rhai": "rust" },
-  "glspc.serverCommand": "losos",
-  "glspc.serverCommandArguments": ["lsp"],
-  "glspc.languageId": "rust"
-}
-```
-
-Kopieren Sie die fertigen Regeln in die Seite. Der Server speichert sie nie auf
-einer Box.
+Der Editor schlägt vor, was passt, sagt, was ein Wort bedeutet, und markiert
+einen Fehler. [Hilfe beim Schreiben von Code](code-editors.md) zählt auf, was er
+tut und wie Sie dasselbe in Neovim, Helix oder Visual Studio Code bekommen:
+Speichern Sie die Regeln in einer Datei mit der Endung `.rhai`.
 
 ## Grenzen \{#limits}
 

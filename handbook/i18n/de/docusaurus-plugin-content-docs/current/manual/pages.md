@@ -41,7 +41,8 @@ sie schreibst:
 - **Die Blöcke der Seite**: die Teile, die LosOS zeichnet, etwa die Apps
   oder die Platte, jeder in einer eigenen Zeile, etwa `<Apps />`. Ein Block,
   den du weglässt, wird nicht gezeigt. Der Editor listet die Blöcke der
-  Seite, die du bearbeitest, und was jeder zeichnet.
+  Seite, die du bearbeitest, und was jeder zeichnet, und schlägt sie beim
+  Tippen vor ([Hilfe beim Schreiben von Code](../reference/code-editors.md)).
 - **Komponenten**: die, die ein LosOS-Dokument verwenden kann (Callout,
   Columns, Steps, Badge und die anderen), und `Button`.
 

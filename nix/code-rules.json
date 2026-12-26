@@ -50,9 +50,6 @@
     "admin-ui/app/src/apps/app-frame.tsx": {
       "constant": 1
     },
-    "admin-ui/app/src/apps/names.ts": {
-      "constant": 4
-    },
     "admin-ui/app/src/apps/screens.tsx": {
       "constant": 3
     },
@@ -803,9 +800,6 @@
       "constant": 7
     },
     "admin-ui/app/src/widgets/catalogue.ts": {
-      "constant": 3
-    },
-    "admin-ui/app/src/widgets/completions.ts": {
       "constant": 3
     },
     "admin-ui/app/src/widgets/custom-editor.tsx": {

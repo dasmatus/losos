@@ -6,7 +6,9 @@ use alloc::{
     string::{String, ToString},
 };
 
-use super::kind::{Kind, Sort};
+use losos_editor_core::Sort;
+
+use super::kind::Kind;
 
 /// A word: its name, what it is for, what it is called on, what it takes as
 /// `name: kind` and what it answers.
@@ -126,6 +128,12 @@ impl Word {
     #[must_use]
     pub fn name(self) -> &'static str {
         self.0 .0
+    }
+
+    /// The key of its description in the web catalogue.
+    #[must_use]
+    pub fn about(self) -> String {
+        format!("passwordRules.word.{}", self.name())
     }
 
     #[must_use]

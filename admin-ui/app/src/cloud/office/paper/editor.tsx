@@ -47,10 +47,10 @@ import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
 import { postOfficeComment } from "./chat";
 import { commentRange, commentsOf, CommentsPane, quoteRange } from "./comments";
+import { codeHelpPlugin } from "./code-help";
 import { contextSections } from "./context";
 import {
-  applyMark,
-  clearFormatting,
+  applyMark, clearFormatting,
   deleteSlide,
   duplicateSlide,
   hardBreak,
@@ -349,7 +349,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       schema,
       plugins: [
         ...sync.plugins,
-        findPlugin(),
+        codeHelpPlugin(), findPlugin(),
         markdownRules(),
         keymap({
           "Mod-f": () => {

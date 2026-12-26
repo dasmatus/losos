@@ -38,17 +38,15 @@ export interface Presence {
 }
 
 const theme = EditorView.theme({
+  // The corners are cut here: a list opens over the edge of the box.
+  "&, .cm-scroller": { borderRadius: "inherit" },
   "&": {
     height: "100%",
     color: "var(--ink)",
-    backgroundColor: "var(--surface)",
-    fontSize: "15px",
+    backgroundColor: "var(--surface)", fontSize: "15px",
   },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": {
-    fontFamily: "var(--font-ui)",
-    lineHeight: "1.65",
-  },
+  ".cm-scroller": { fontFamily: "var(--font-ui)", lineHeight: "1.65" },
   // Room above the first line for a name beside someone's caret.
   ".cm-content": { padding: "22px 0 48px", caretColor: "var(--accent)" },
   ".cm-line": { padding: "0 28px" },
@@ -211,7 +209,7 @@ export function CollabEditor({
     <div
       ref={hostRef}
       data-testid="collab-editor"
-      className={cn("min-h-[60dvh] overflow-hidden rounded-card border border-line bg-surface shadow-card", className)}
+      className={cn("min-h-[60dvh] rounded-card border border-line bg-surface shadow-card", className)}
     />
   );
 }

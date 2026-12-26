@@ -18,13 +18,8 @@
 import * as React from "react";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import {
-  bracketMatching,
-  HighlightStyle,
-  indentOnInput,
-  syntaxHighlighting,
-} from "@codemirror/language";
-import { Compartment, EditorState } from "@codemirror/state";
+import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
   drawSelection,
   EditorView,
@@ -36,16 +31,15 @@ import {
 import { tags } from "@lezer/highlight";
 import { cn } from "@/lib/utils";
 import { languageExtension, type EditorLanguage } from "./code-editor-languages";
-import { flawMark, showFlaw, type EditorFlaw } from "./editor/flaw-mark";
+import { Echoes } from "./editor/echoes";
+import { flawMark, showFlaws, type EditorFlaw } from "./editor/flaw-mark";
 import { suggestions } from "./editor/suggestions";
 
 const theme = EditorView.theme({
-  "&": {
-    height: "100%",
-    color: "var(--ink)",
-    backgroundColor: "var(--surface)",
-    fontSize: "12.5px",
-  },
+  // The corners are cut here and not on the box around it, which would cut
+  // the lists that open over its edge too.
+  "&": { height: "100%", color: "var(--ink)", backgroundColor: "var(--surface)", fontSize: "12.5px" },
+  "&, .cm-scroller": { borderRadius: "inherit" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": {
     fontFamily: "var(--font-code, ui-monospace, SFMono-Regular, Menlo, monospace)",
@@ -87,14 +81,15 @@ const highlight = HighlightStyle.define([
 export interface CodeEditorProps {
   value: string;
   onChange: (value: string) => void;
-  language: EditorLanguage;
+  /** Extensions of the caller's own have to stay the same object. */
+  language: EditorLanguage | Extension;
   /** The accessible name; see the header for why not an id. */
   label: string;
   /** Names of the other files, offered where a file can be named. */
   files?: readonly string[];
   disabled?: boolean;
   invalid?: boolean;
-  /** The mistake to underline; the same object as long as it stands. */
+  /** A mistake the caller found; the same object as long as it stands. */
   flaw?: EditorFlaw | null;
   className?: string;
 }
@@ -107,7 +102,7 @@ export function CodeEditor({
   files = [],
   disabled = false,
   invalid = false,
-  flaw = null,
+  flaw,
   className,
 }: CodeEditorProps) {
   const hostRef = React.useRef<HTMLDivElement>(null);
@@ -116,6 +111,7 @@ export function CodeEditor({
   onChangeRef.current = onChange;
   const filesRef = React.useRef(files);
   filesRef.current = files;
+  const echoes = React.useRef(new Echoes());
   const editable = React.useRef(new Compartment());
   const attributes = React.useRef(new Compartment());
 
@@ -126,6 +122,7 @@ export function CodeEditor({
     if (host === null) return;
     // Strict mode mounts twice, and a host keeps its shadow root.
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+    echoes.current = new Echoes();
     const view = new EditorView({
       root: shadow,
       parent: shadow,
@@ -156,9 +153,7 @@ export function CodeEditor({
           attributes.current.of(
             EditorView.contentAttributes.of({ "aria-label": label, "aria-invalid": String(invalid) }),
           ),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChangeRef.current(update.state.doc.toString());
-          }),
+          echoes.current.reports((text) => onChangeRef.current(text)),
         ],
       }),
     });
@@ -173,16 +168,11 @@ export function CodeEditor({
 
   // A value from outside (a build that finished) replaces the text.
   React.useEffect(() => {
-    const view = viewRef.current;
-    if (view === null) return;
-    const current = view.state.doc.toString();
-    if (current !== value) {
-      view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
-    }
+    if (viewRef.current !== null) echoes.current.show(viewRef.current, value);
   }, [value]);
 
   React.useEffect(() => {
-    if (viewRef.current !== null) showFlaw(viewRef.current, flaw);
+    if (viewRef.current !== null && flaw !== undefined) showFlaws(viewRef.current, flaw === null ? [] : [flaw]);
   }, [flaw]);
 
   React.useEffect(() => {
@@ -205,7 +195,7 @@ export function CodeEditor({
       data-testid="code-editor"
       data-invalid={invalid ? "" : undefined}
       className={cn(
-        "h-80 overflow-hidden rounded-control border border-line bg-surface",
+        "h-80 rounded-control border border-line bg-surface",
         "focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/35",
         "data-invalid:border-crit",
         disabled && "opacity-70",

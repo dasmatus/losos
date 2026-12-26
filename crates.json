@@ -292,10 +292,28 @@
       "why": "The language of the box's own password rules, on Rhai. backend holds new passwords to it, and the admin pages run it as WebAssembly (feature web)."
     },
     {
-      "path": "backend/password-rules-lsp-core",
+      "path": "backend/editor-core",
       "fmt": true,
       "test": true,
-      "why": "The language server for the box's own password rules: which message answers which. Pure and no_std; losos lsp in admin-ui/tui does the I/O."
+      "why": "What a code editor asks of a language and is told: suggestions, hovers, calls, mistakes, and places in a text. Pure and no_std; every language written on a box answers in these types."
+    },
+    {
+      "path": "backend/lsp-core",
+      "fmt": true,
+      "test": true,
+      "why": "The Language Server Protocol over any language of editor-core: which message answers which. Pure and no_std; losos lsp in admin-ui/tui does the I/O."
+    },
+    {
+      "path": "backend/script-check-core",
+      "fmt": true,
+      "test": true,
+      "why": "The mistakes in a mini-app or a widget's script, found with oxc. no_std; lososd holds an app to it before it compiles one, and the editors mark the same mistakes."
+    },
+    {
+      "path": "backend/code-help-core",
+      "fmt": true,
+      "test": true,
+      "why": "Help while widgets, mini-apps, pages, notes, wiki pages and code blocks are written. no_std; losos lsp links it, and the admin pages run it as WebAssembly (feature web)."
     },
     {
       "path": "backend/people-core",
