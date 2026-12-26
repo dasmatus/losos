@@ -36,9 +36,32 @@ let
     rustc = toolchain;
   };
 
-  staticRustPlatform = pkgs.pkgsStatic.makeRustPlatform {
+  baseStaticRustPlatform = pkgs.pkgsStatic.makeRustPlatform {
     cargo = staticToolchain;
     rustc = staticToolchain;
+  };
+
+  # Rust 1.90+ defaults to rustc's self-contained lld on x86_64-linux, whose
+  # oxalica wrapper reads NIX_LDFLAGS (musl flags in pkgsStatic) for host build
+  # scripts and makes them segfault. Disable that linker for the host target.
+  staticRustPlatform = baseStaticRustPlatform // {
+    buildRustPackage =
+      args:
+      let
+        addRustflags =
+          attrs:
+          attrs
+          // {
+            env = (attrs.env or { }) // {
+              CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS =
+                "-C force-frame-pointers=yes -C link-self-contained=-linker";
+            };
+          };
+      in
+      if builtins.isFunction args then
+        baseStaticRustPlatform.buildRustPackage (finalAttrs: addRustflags (args finalAttrs))
+      else
+        baseStaticRustPlatform.buildRustPackage (addRustflags args);
   };
 in
 {
