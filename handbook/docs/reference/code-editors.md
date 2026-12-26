@@ -9,6 +9,7 @@ slug: /reference/code-editors
 The editors on the box work as the one in Visual Studio Code does, for
 [password rules](password-rules.md), [widgets](../manual/look-and-widgets.md#writing-a-widget),
 [your apps](../manual/apps.md#your-apps) and [the pages](../manual/pages.md).
+Notes, wiki pages and documents have a part of it, listed below.
 
 | What you do | What it shows |
 | --- | --- |
@@ -31,8 +32,12 @@ the list.
 | An app | The components and their props, the values a prop takes, the hooks, what `useCollection` gives, the readings, and your own names |
 | A page | The page's own blocks at the start of a line, the components after `<`, and the values their props take |
 | The pages' stylesheet | Properties and the box's colours |
+| [Notes](../manual/notes-and-knowledge-bases.md) | After `[[`, the notes and files of the vault. After `[[Note#`, the headings of that note. After `#`, the tags in use. |
+| [Wiki](../manual/wiki.md) | After `[[`, the pages of the space. After `#` and a letter, the tags in use. |
+| A document, a presentation or a Markdown file | In a code block, what fits its language: `js`, `jsx`, `html` or `css`. In a Markdown file also the language itself. |
 
-Ordinary text on a page gets no suggestions, and neither do code samples in it.
+Ordinary text gets no suggestions. Neither do code samples on a page, in a note
+or in a wiki.
 
 ## In your own editor
 
@@ -50,6 +55,9 @@ It goes by the ending of a file's name:
 | `.html`, `.css`, `.js` | A widget's files. The files beside it are the ones suggested. |
 | `overview.mdx`, `settings.storage.mdx` | The page of that name |
 | `.rhai` | Password rules |
+| `.note`, and `.md` below a folder with `.obsidian` in it | A note. The other notes and files of that folder are suggested in its links and tags. |
+| `.md` in a clone of a wiki, a folder ending in `.wiki` | A wiki page |
+| Any other `.md`, `.markdown`, `.paper`, `.slides` or `.tmplt` | A document, with help in its code blocks. `rhai` blocks are read as password rules. |
 
 [Install the client](../manual/terminal.md) and tell the editor about the
 server. Do it for the folder you write in and not for every folder, because the

@@ -34,7 +34,9 @@ function coloured(language: EditorLanguage): Extension {
   }
 }
 
-export function languageExtension(language: EditorLanguage, files: () => readonly string[]): Extension {
+/** A text that is none of these brings its own extensions. */
+export function languageExtension(language: EditorLanguage | Extension, files: () => readonly string[]): Extension {
+  if (typeof language !== "string") return language;
   switch (language) {
     case "json":
       return json();

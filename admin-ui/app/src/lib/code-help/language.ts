@@ -4,10 +4,22 @@
  * Nix build copies the losos-code-help-wasm package into it. */
 
 import { Loader, type Helper, type HelperFlaw } from "@/components/editor/helper";
-import init, { Draft } from "./pkg/losos_code_help_core.js";
+import init, { Blocks, Draft, Note } from "./pkg/losos_code_help_core.js";
 import wasmUrl from "./pkg/losos_code_help_core_bg.wasm?url";
 
 const loader = new Loader(() => init({ module_or_path: wasmUrl }));
+
+/** A note or a page of a wiki, for its links and tags. */
+export async function readNote(text: string, folder?: string): Promise<Note> {
+  await loader.load();
+  return new Note(text, folder);
+}
+
+/** A Markdown file, for its code blocks. */
+export const blockHelp = {
+  load: () => loader.load(),
+  read: (text: string): Blocks | null => (loader.loaded ? new Blocks(text) : null),
+} satisfies Helper;
 
 /** `format` is `html`, `css`, `javascript`, `jsx` or `mdx:` and a page. */
 export function codeHelp(format: string, files: () => readonly string[]): Helper {
