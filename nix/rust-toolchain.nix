@@ -41,27 +41,59 @@ let
     rustc = staticToolchain;
   };
 
-  # Rust 1.90+ defaults to rustc's self-contained lld on x86_64-linux, whose
-  # oxalica wrapper reads NIX_LDFLAGS (musl flags in pkgsStatic) for host build
-  # scripts and makes them segfault. Disable that linker for the host target.
+  # Cargo ignores RUSTFLAGS/CARGO_TARGET_<HOST>_RUSTFLAGS for host build scripts
+  # and proc-macros when --target x86_64-unknown-linux-musl is passed, so wrap
+  # rustc via RUSTC instead (RUSTC_WRAPPER belongs to cargo-auditable). Rust
+  # 1.90+ defaults to -C linker-features=+lld and -C link-self-contained=+linker
+  # on x86_64-linux, and oxalica's wrapped ld.lld segfaults host build scripts
+  # under pkgsStatic, so pass both negatives for host crates.
+  staticRustcWrapper = pkgs.writeShellScript "rustc-static-host-linker" ''
+    target=""
+    has_crate_name=0
+    next_is_target=0
+
+    for arg in "$@"; do
+      if [ "$next_is_target" -eq 1 ]; then
+        target="$arg"
+        next_is_target=0
+        continue
+      fi
+      case "$arg" in
+        --target)
+          next_is_target=1
+          ;;
+        --target=*)
+          target="''${arg#--target=}"
+          ;;
+        --crate-name|--crate-name=*)
+          has_crate_name=1
+          ;;
+      esac
+    done
+
+    if [ "$has_crate_name" -eq 1 ] && { [ -z "$target" ] || [ "$target" = "x86_64-unknown-linux-gnu" ]; }; then
+      exec "${staticToolchain}/bin/rustc" -C linker-features=-lld -C link-self-contained=-linker "$@"
+    fi
+    exec "${staticToolchain}/bin/rustc" "$@"
+  '';
+
   staticRustPlatform = baseStaticRustPlatform // {
     buildRustPackage =
       args:
       let
-        addRustflags =
+        addRustc =
           attrs:
           attrs
           // {
             env = (attrs.env or { }) // {
-              CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS =
-                "-C force-frame-pointers=yes -C link-self-contained=-linker";
+              RUSTC = "${staticRustcWrapper}";
             };
           };
       in
       if builtins.isFunction args then
-        baseStaticRustPlatform.buildRustPackage (finalAttrs: addRustflags (args finalAttrs))
+        baseStaticRustPlatform.buildRustPackage (finalAttrs: addRustc (args finalAttrs))
       else
-        baseStaticRustPlatform.buildRustPackage (addRustflags args);
+        baseStaticRustPlatform.buildRustPackage (addRustc args);
   };
 in
 {
