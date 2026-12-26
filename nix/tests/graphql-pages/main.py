@@ -40,8 +40,9 @@ def run(plan):
     box.succeed(
         "mkdir -p /etc/nixos/modules",
         """printf '{ ... }:\\n{\\n  losos.hostName = "mattbox";\\n}\\n' > /etc/nixos/modules/overrides.nix""",
-        "cd /etc/nixos && git init -q -b main && git add -A && "
-        "git -c user.name=box -c user.email=box@mattbox.local commit -qm Start",
+        # Moved in whole: lososd commits here too, and may take the lock.
+        "cp -r /etc/nixos /etc/nixos-start && cd /etc/nixos-start && git init -q -b main && git add -A && "
+        "git -c user.name=box -c user.email=box@mattbox.local commit -qm Start && mv .git /etc/nixos/",
     )
     boot(laptop)
     laptop.wait_for_unit("multi-user.target")

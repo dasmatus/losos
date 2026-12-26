@@ -131,8 +131,9 @@ pkgs.testers.nixosTest {
             "pvcreate /dev/vdb && vgcreate persist-vg /dev/vdb && lvcreate -L 512M -n persist persist-vg",
             "mkfs.ext4 -q /dev/persist-vg/persist && mkdir -p /persist && mount /dev/persist-vg/persist /persist",
             "mkdir -p /etc/nixos/modules && printf '{ ... }:\\n{\\n}\\n' > /etc/nixos/modules/overrides.nix",
-            "cd /etc/nixos && git init -q -b main && git add -A && "
-            "git -c user.name=box -c user.email=box@mattbox.local commit -qm Start",
+            # Moved in whole: lososd commits here too, and may take the lock.
+            "cp -r /etc/nixos /etc/nixos-start && cd /etc/nixos-start && git init -q -b main && git add -A && "
+            "git -c user.name=box -c user.email=box@mattbox.local commit -qm Start && mv .git /etc/nixos/",
         )
         # The problems plugin finds it at its next scan, within a minute.
         box.succeed("systemd-run --unit=tides sh -c 'exit 3'")
