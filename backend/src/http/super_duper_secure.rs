@@ -3,11 +3,13 @@
 
 #![forbid(unsafe_code)]
 
+use crate::http::chat::session::ChatSession;
+use crate::http::reply::Reply;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde_json::json;
 
-use super::{chat_person, err, Api};
+use super::Api;
 use crate::super_duper_secure::{Bridge, Error, WsTransport};
 
 mod refusal;
@@ -139,9 +141,9 @@ impl Caller {
     fn of(api: &web::Data<Api>, req: &HttpRequest) -> Result<Caller, No> {
         let route = req.match_pattern().unwrap_or_default();
         let writes = req.method() != actix_web::http::Method::GET;
-        let person = chat_person(api, req, &route, writes)?;
+        let person = ChatSession::chat_person(api, req, &route, writes)?;
         let bridge = api.super_duper_secure.clone();
-        let bridge = bridge.ok_or_else(|| Box::new(err(StatusCode::NOT_FOUND, "off")))?;
+        let bridge = bridge.ok_or_else(|| Box::new(Reply::err(StatusCode::NOT_FOUND, "off")))?;
         let shown = match person.display_name().trim() {
             "" => person.name().clone(),
             shown => shown.to_string(),
@@ -169,7 +171,7 @@ impl Caller {
             Ok(Ok(value)) if key.is_empty() => HttpResponse::Ok().json(value),
             Ok(Ok(value)) => HttpResponse::Ok().json(json!({ key: value })),
             Ok(Err(e)) => Refusal::of(&e),
-            Err(_) => err(StatusCode::BAD_GATEWAY, "SimpleX error"),
+            Err(_) => Reply::err(StatusCode::BAD_GATEWAY, "SimpleX error"),
         }
     }
 }

@@ -6,6 +6,7 @@ use super::*;
 fn a_bad_plugin_directory_stops_the_daemon() {
     // A writable package: lososd refuses to start rather than run without.
     let dir = TempDir::new().unwrap();
+    let held = HeldPort::new();
     let root = dir.path().join("store");
     let pkg = root.join("0000-losos-plugins");
     std::fs::create_dir_all(&pkg).unwrap();
@@ -16,7 +17,7 @@ fn a_bad_plugin_directory_stops_the_daemon() {
         .env("LOSOS_NO_DBUS", "1")
         .env("LOSOS_STATE_DIR", dir.path().join("state"))
         .env("LOSOS_ADMIN_TOKEN_FILE", dir.path().join("token"))
-        .env("LOSOS_ADMIN_PORT", free_port().to_string())
+        .env("LOSOS_ADMIN_PORT", held.number().to_string())
         .env("LOSOS_PLUGIN_DIR", &pkg)
         .env("LOSOS_PLUGIN_TRUST_ROOT", &root)
         .output()
@@ -32,7 +33,7 @@ fn a_bad_plugin_directory_stops_the_daemon() {
         .env("LOSOS_NO_DBUS", "1")
         .env("LOSOS_STATE_DIR", dir.path().join("state"))
         .env("LOSOS_ADMIN_TOKEN_FILE", dir.path().join("token"))
-        .env("LOSOS_ADMIN_PORT", free_port().to_string())
+        .env("LOSOS_ADMIN_PORT", held.number().to_string())
         .env("LOSOS_PLUGIN_DIR", &pkg)
         .output()
         .unwrap();

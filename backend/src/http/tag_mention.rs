@@ -2,7 +2,8 @@
 //! remember it, and queue an ask when it names the assistant.
 
 use super::tag_hear::Listener;
-use super::{tag_material, tag_reader_of};
+use crate::http::tag::material::TagMaterial;
+use crate::http::tag::reader::TagReader;
 use crate::tag::cache::CacheEvent;
 use crate::tag::heard::Heard;
 use crate::tag::queue::{Fresh, Origin};
@@ -52,11 +53,13 @@ impl Listener {
             tracing::info!(sender = %heard.sender(), "a mention from outside the box's people went unanswered");
             return;
         };
-        let reader = tag_reader_of(self.api(), &asker);
+        let reader = TagReader::tag_reader_of(self.api(), &asker);
         let question = heard.question(&state);
         let mut job = Fresh::ask(reader.name(), self.name(), Origin::Mention, &question);
         job.set_room(Some(room.to_string()));
-        job.set_material(tag_material(self.api(), &reader, assistant.clearance(), &question).ok());
+        job.set_material(
+            TagMaterial::tag_material(self.api(), &reader, assistant.clearance(), &question).ok(),
+        );
         job.set_rooms(reader.rooms().iter().cloned().collect());
         if let Err(error) = self.api().tag.enqueue(job) {
             tracing::warn!(%error, "the tag took no ask");
