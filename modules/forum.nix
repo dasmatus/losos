@@ -148,7 +148,7 @@ in
       "d ${stateDir} 0700 losos-forum losos-forum -"
     ];
 
-    # The sidebar's Forum and Blogs entries (backend/src/http.rs, /api/me).
+    # The sidebar's Forum and Blogs entries (backend/src/http/me.rs, /api/me).
     systemd.services.lososd.environment.LOSOS_FORUM_SOCKET = socket;
 
     # Public, like LosOS Cloud and LosOS Repos: through an edge this is how

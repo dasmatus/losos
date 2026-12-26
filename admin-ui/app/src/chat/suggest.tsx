@@ -9,7 +9,7 @@ import { Send } from "@keyline-icons/react";
 
 /* The tag's suggestion, above the composer: the box's one line on whether
  * this room asks for an assistant just now — what looks like questions a
- * person asked with none answered (backend/http.rs `get_tag_suggest`).
+ * person asked with none answered (backend/src/http/tag/suggest.rs).
  *
  * The pill proposes the built-in assistant only, and only while the box
  * itself does: `suggest` false draws nothing. "No thanks" puts it away

@@ -1,10 +1,13 @@
 //! Plugin routes: lososd hands a request a plugin answers (its manifest's
 //! routes) to the plugin, gated like every other route, and the answer back.
 
+use crate::http::gate::Gate;
+use crate::http::identity::Identity;
+use crate::http::reply::Reply;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
-use super::{err, gate_at, remote_addr, Api, Guard, Principal};
+use super::{Api, Guard, Principal};
 
 /// The handler every plugin route goes through.
 pub(super) struct PluginRoute;
@@ -65,10 +68,10 @@ impl PluginRoute {
         use crate::plugin::wit as t;
         let method = req.method().as_str().to_ascii_uppercase();
         let Some(matched) = api.plugins.route(&method, req.path()) else {
-            return err(StatusCode::NOT_FOUND, "not found");
+            return Reply::err(StatusCode::NOT_FOUND, "not found");
         };
         if body.len() > matched.route.max_body {
-            return err(
+            return Reply::err(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "the request body is too large",
             );
@@ -81,7 +84,7 @@ impl PluginRoute {
         let who = if matched.route.unguarded || section == "public" {
             None
         } else {
-            match gate_at(&api, &req, &pattern, Some(&pattern), mutating) {
+            match Gate::gate_at(&api, &req, &pattern, Some(&pattern), mutating) {
                 Ok(who) => Some(who),
                 Err(refused) => return *refused,
             }
@@ -104,7 +107,7 @@ impl PluginRoute {
                 })
                 .collect(),
             body: body.to_vec(),
-            caller: Self::caller(who.as_ref(), remote_addr(&req), section),
+            caller: Self::caller(who.as_ref(), Identity::remote_addr(&req), section),
         };
         let plugins = api.plugins.clone();
         let plugin = matched.plugin.clone();

@@ -2,7 +2,10 @@
 //! send one, the browser's upload, and removing one.
 
 use super::vms::bodies::{Bodies, RemoveImage};
-use super::{err, error_response, field_str, gate_at, Api, Guard};
+use super::{Api, Guard};
+use crate::http::asked::Asked;
+use crate::http::gate::Gate;
+use crate::http::reply::Reply;
 use crate::losos::Losos;
 use crate::market::{ConfigEnv, Op, Refused};
 use crate::vm_upload::edge_pipe::EdgePipe;
@@ -49,9 +52,9 @@ impl Ticket {
         Ok(Self {
             tls_key,
             registrar_url: registrar_url.clone(),
-            upload_path: field_str(&ticket, "upload_path")
+            upload_path: Asked::field_str(&ticket, "upload_path")
                 .context("the edge's upload ticket named no path")?,
-            upload_id: field_str(&ticket, "upload_id"),
+            upload_id: Asked::field_str(&ticket, "upload_id"),
             max_bytes: ticket.get("max_bytes").and_then(Value::as_u64),
         })
     }
@@ -117,7 +120,7 @@ impl super::Routes {
         payload: web::Payload,
     ) -> HttpResponse {
         let route = "/api/vms/images";
-        let who = match gate_at(&api, &req, route, None, true) {
+        let who = match Gate::gate_at(&api, &req, route, None, true) {
             Ok(who) => who,
             Err(refused) => return *refused,
         };
@@ -138,16 +141,16 @@ impl super::Routes {
         });
         let pipe = match pipe.await.map_err(anyhow::Error::from).flatten() {
             Ok(pipe) => pipe,
-            Err(error) => return error_response(&error),
+            Err(error) => return Reply::error_response(&error),
         };
         match Answer::of_upload(pipe, payload).await {
             Ok(answer) => match answer.stored() {
                 Ok(kept) => HttpResponse::Ok().json(kept),
-                Err(refused) => error_response(&refused.into()),
+                Err(refused) => Reply::error_response(&refused.into()),
             },
             Err(error) => {
                 tracing::error!(?error, "image upload to the edge failed");
-                err(StatusCode::BAD_GATEWAY, "the upload did not reach the edge")
+                Reply::err(StatusCode::BAD_GATEWAY, "the upload did not reach the edge")
             }
         }
     }

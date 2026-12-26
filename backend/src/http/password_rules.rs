@@ -1,13 +1,13 @@
 //! The box's own password rules (`crate::password_rules`): reading them,
 //! saving them, and holding every new password to them.
 
-use std::future::ready;
+use crate::http::reply::Reply;
 
 use actix_web::error::InternalError;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
-use super::{err, error_response, not_standalone, Api, Guard};
+use super::{Api, Guard};
 use crate::password_rules::{PasswordRules, Setting};
 use crate::sent::Sent;
 use crate::setup::Secret;
@@ -44,7 +44,7 @@ impl Wanted {
         web::JsonConfig::default()
             .limit(Body::MostBytes as usize)
             .error_handler(|why, _| {
-                let answer = err(
+                let answer = Reply::err(
                     StatusCode::BAD_REQUEST,
                     &format!(
                         "body must be JSON: {{\"script\": \"...\", \"example\": \"...\"}} ({why})"
@@ -57,10 +57,10 @@ impl Wanted {
     /// `GET /api/password-rules`: anyone signed in, since anyone may be
     /// choosing a new password.
     async fn read(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        ready(()).await;
         Guard::guarded(&api, &req, "/api/password-rules", false, || {
             HttpResponse::Ok().json(api.login.password_rules())
         })
+        .await
     }
 
     /// `POST /api/people/password-rules`: replace them all.
@@ -69,31 +69,31 @@ impl Wanted {
         req: HttpRequest,
         wanted: web::Json<Sent<Wanted>>,
     ) -> HttpResponse {
-        ready(()).await;
         let wanted = wanted.into_inner().into_value();
         Guard::guarded_as(&api, &req, "/api/people/password-rules", true, |who| {
             if !api.people.headers() {
-                return not_standalone();
+                return Reply::not_standalone();
             }
             let name = who.person().map_or("", |person| person.name().as_str());
             let setting = Setting::new(name, crate::login::now());
             let rules = PasswordRules::new(wanted.script);
             let people = match api.people.list() {
                 Ok(people) => people,
-                Err(why) => return error_response(&why),
+                Err(why) => return Reply::error_response(&why),
             };
             let names = people.iter().map(|person| person.name().as_str());
             let fits = rules
                 .validate(&wanted.example, setting)
                 .and_then(|()| rules.suit(&wanted.example, setting, names));
             if let Err(why) = fits {
-                return err(StatusCode::BAD_REQUEST, &why);
+                return Reply::err(StatusCode::BAD_REQUEST, &why);
             }
             match api.login.set_password_rules(&rules) {
                 Ok(()) => HttpResponse::Ok().json(rules),
-                Err(why) => error_response(&why),
+                Err(why) => Reply::error_response(&why),
             }
         })
+        .await
     }
 }
 

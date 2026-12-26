@@ -1,6 +1,8 @@
 //! `/api/market/jobs`: jobs rented from the mesh, relayed to the edge.
 
-use super::{field_str, post_market, relayed, Api};
+use super::Api;
+use crate::http::asked::Asked;
+use crate::http::market::relay::MarketRelay;
 use crate::market::{Compute, Op};
 use crate::sent::Sent;
 use actix_web::{web, HttpRequest, HttpResponse};
@@ -21,14 +23,14 @@ impl super::Routes {
     }
 
     async fn get_rented(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        relayed(&api, &req, "/api/market/jobs", false, |losos| {
+        MarketRelay::relayed(&api, &req, "/api/market/jobs", false, |losos| {
             crate::losos::cmd_market_op(losos, &Op::Compute(Compute::Jobs))
         })
         .await
     }
 
     async fn post_rent(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-        post_market(api, req, body, "/api/market/jobs", |doc| {
+        MarketRelay::post_market(api, req, body, "/api/market/jobs", |doc| {
             Some(Op::Compute(Compute::Rent {
                 ask: Sent::read(doc.clone()).ok()?,
                 paid: doc["paid"].as_bool().unwrap_or(false),
@@ -42,8 +44,8 @@ impl super::Routes {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
-        post_market(api, req, body, "/api/market/jobs/logs", |doc| {
-            let job = field_str(doc, "job")?;
+        MarketRelay::post_market(api, req, body, "/api/market/jobs/logs", |doc| {
+            let job = Asked::field_str(doc, "job")?;
             Some(Op::Compute(Compute::Logs { job }))
         })
         .await
@@ -54,8 +56,8 @@ impl super::Routes {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
-        post_market(api, req, body, "/api/market/jobs/stop", |doc| {
-            let job = field_str(doc, "job")?;
+        MarketRelay::post_market(api, req, body, "/api/market/jobs/stop", |doc| {
+            let job = Asked::field_str(doc, "job")?;
             Some(Op::Compute(Compute::Stop { job }))
         })
         .await

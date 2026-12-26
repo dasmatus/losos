@@ -2,6 +2,9 @@
 //! (`crate::graph`). This only asks who is calling; each field's own route
 //! decides what they may do.
 
+use crate::http::gate::Gate;
+use crate::http::identity::Identity;
+use crate::http::reply::Reply;
 use std::time::Instant;
 
 use actix_web::http::{Method, StatusCode};
@@ -10,7 +13,7 @@ use losos_graph::{Asked, Refused, Schema};
 
 use crate::graph::body::Body;
 use crate::graph::{Graph, Loopback};
-use crate::http::{err, gate_at, identify, remote_addr, Api};
+use crate::http::Api;
 
 /// The room a request has around the largest body a field's route takes.
 enum Room {
@@ -65,7 +68,7 @@ impl GraphRoute {
         }
         let body = match Body::new(body).read(Room::most()).await {
             Ok(body) => body,
-            Err(unread) => return err(unread.status(), unread.sentence()),
+            Err(unread) => return Reply::err(unread.status(), unread.sentence()),
         };
         let kind = req.headers().get("content-type");
         let kind = kind.and_then(|value| value.to_str().ok());
@@ -92,7 +95,7 @@ impl GraphRoute {
 
     fn refused(refused: Refused) -> HttpResponse {
         let status = StatusCode::from_u16(refused.status()).unwrap_or(StatusCode::BAD_REQUEST);
-        err(status, &refused.to_string())
+        Reply::err(status, &refused.to_string())
     }
 
     /// The refusal of a caller this box does not know, or who has to slow
@@ -100,14 +103,14 @@ impl GraphRoute {
     /// part of the box. The throttle comes first: an address it holds back
     /// must not learn here that its guess was right.
     fn nobody(api: &Api, req: &HttpRequest) -> Option<HttpResponse> {
-        let remote = remote_addr(req);
+        let remote = Identity::remote_addr(req);
         let held = api.throttle.check(&remote, Instant::now()).is_err();
-        if !held && identify(api, req).is_some() {
+        if !held && Identity::identify(api, req).is_some() {
             api.throttle.record_success(&remote);
             return None;
         }
         let writes = req.method() != Method::GET;
-        gate_at(api, req, "/api/graphql", None, writes)
+        Gate::gate_at(api, req, "/api/graphql", None, writes)
             .err()
             .map(|refused| *refused)
     }
@@ -116,7 +119,7 @@ impl GraphRoute {
     fn loopback(api: &Api, req: &HttpRequest) -> Loopback {
         Loopback::build()
             .port(api.port)
-            .remote(remote_addr(req))
+            .remote(Identity::remote_addr(req))
             .passed(GraphRoute::passed(req))
             .terminal(req.headers().contains_key("x-losos-terminal"))
             .reads(req.method() == Method::GET)

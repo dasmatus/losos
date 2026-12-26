@@ -3,7 +3,7 @@
  *   PENDING  POST /api/passkey/register/begin
  *   PENDING  POST /api/passkey/register/finish
  *
- * NEITHER ROUTE EXISTS. backend/src/http.rs serves nine routes and none of
+ * NEITHER ROUTE EXISTS. backend/src/http/ serves nine routes and none of
  * them is this; there is no WebAuthn relying-party code in the crate at all.
  * Until there is, `createPasskey` fails on its first request with a 404 and
  * step 2 says, in words, that this box cannot register a passkey yet — see

@@ -3,10 +3,11 @@
 //! shares its storage (`crate::losos::cmd_vm_op`). Onboarding is the
 //! market's; the bodies are in `bodies`, the images in `vm_images`.
 
+use crate::http::market::relay::MarketRelay;
 pub(super) mod bodies;
 
 use self::bodies::{Bodies, CloseListing, NewListing, NewOrder};
-use super::{relayed, Api};
+use super::Api;
 use crate::market::Op;
 use actix_web::{web, HttpRequest, HttpResponse};
 
@@ -36,7 +37,7 @@ impl super::Routes {
     /// ...}` when the box does not share its storage or no official edge
     /// sells machines.
     async fn get_vms(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        relayed(&api, &req, "/api/vms", false, crate::losos::cmd_vms).await
+        MarketRelay::relayed(&api, &req, "/api/vms", false, crate::losos::cmd_vms).await
     }
 
     /// One machine action, relayed to the edge.
@@ -46,7 +47,7 @@ impl super::Routes {
         route: &'static str,
         op: Op,
     ) -> HttpResponse {
-        relayed(&api, &req, route, true, move |losos| {
+        MarketRelay::relayed(&api, &req, route, true, move |losos| {
             crate::losos::cmd_vm_op(losos, &op)
         })
         .await

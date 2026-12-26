@@ -1,11 +1,14 @@
 //! Saving an assistant of LosOS Tag. Both halves ask another program, the
 //! box's models and then Synapse, so they run off the HTTP workers.
 
+use crate::http::gate::Gate;
+use crate::http::reply::Reply;
+use crate::http::tag::reader::TagReader;
 use actix_web::error::InternalError;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
-use super::{err, gate_at, tag_who, Api, Guard};
+use super::{Api, Guard};
 use crate::sent::Sent;
 use crate::tag::Assistant;
 
@@ -36,7 +39,7 @@ impl Saving {
         web::JsonConfig::default()
             .limit(Body::MostBytes as usize)
             .error_handler(|why, _| {
-                let answer = err(StatusCode::BAD_REQUEST, &format!("an assistant: {why}"));
+                let answer = Reply::err(StatusCode::BAD_REQUEST, &format!("an assistant: {why}"));
                 InternalError::from_response(why, answer).into()
             })
     }
@@ -49,11 +52,11 @@ impl Saving {
         body: web::Json<Sent<Assistant>>,
     ) -> HttpResponse {
         let route = "/api/tag/assistants";
-        let who = match gate_at(&api, &req, route, None, true) {
+        let who = match Gate::gate_at(&api, &req, route, None, true) {
             Ok(who) => who,
             Err(refused) => return *refused,
         };
-        let (person, admin) = tag_who(&who);
+        let (person, admin) = TagReader::tag_who(&who);
         let saving = Saving::of(person, admin, body.into_inner().value().clone());
         let answer = saving.answer(api.clone()).await;
         Guard::audit_outcome(&api, &req, route, &answer, &who);
@@ -80,8 +83,8 @@ impl Saving {
     async fn answer(self, api: web::Data<Api>) -> HttpResponse {
         match web::block(move || self.save(&api)).await {
             Ok(Ok(())) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
-            Ok(Err(why)) => err(StatusCode::BAD_REQUEST, &why),
-            Err(why) => err(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
+            Ok(Err(why)) => Reply::err(StatusCode::BAD_REQUEST, &why),
+            Err(why) => Reply::err(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
         }
     }
 

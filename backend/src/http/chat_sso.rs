@@ -1,9 +1,10 @@
 //! Single sign-on for other Matrix apps (Element and the rest): the two
 //! addresses lososd answers for it. The tickets are `crate::chat`'s.
 
+use crate::http::chat::session::ChatSession;
 use actix_web::{http::StatusCode, web, HttpRequest, HttpResponse};
 
-use super::{chat_person, chat_refused, Api};
+use super::Api;
 use crate::chat::Encoded as _;
 
 /// The two addresses of single sign-on, as actix handlers.
@@ -19,7 +20,7 @@ impl SingleSignOn {
         let query = url::form_urlencoded::parse(req.query_string().as_bytes())
             .find(|(k, _)| k == "redirectUrl")
             .map_or_default(|(_, v)| v.into_owned());
-        let person = match chat_person(&api, &req, "/api/chat/sso", false) {
+        let person = match ChatSession::chat_person(&api, &req, "/api/chat/sso", false) {
             Ok(p) => p,
             Err(refused) if refused.status() == StatusCode::UNAUTHORIZED => {
                 // Back to the same address once signed in. https, because LosOS
@@ -45,7 +46,7 @@ impl SingleSignOn {
                 .insert_header(("Location", next))
                 .insert_header(("Cache-Control", "no-store"))
                 .finish(),
-            Ok(Err(e)) => chat_refused(&e),
+            Ok(Err(e)) => ChatSession::chat_refused(&e),
             Err(_) => HttpResponse::ServiceUnavailable().finish(),
         }
     }
@@ -68,7 +69,7 @@ impl SingleSignOn {
                 .content_type("application/xml; charset=utf-8")
                 .insert_header(("Cache-Control", "no-store"))
                 .body(xml),
-            Err(e) => chat_refused(&e),
+            Err(e) => ChatSession::chat_refused(&e),
         }
     }
 }

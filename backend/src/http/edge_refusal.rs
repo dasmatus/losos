@@ -1,8 +1,8 @@
 //! The edge's refusals: settings that need a gateway in reach, or that a
 //! gateway holds the box against, each as a 409 with a flag a pane keys on.
 
-use super::err;
 use super::refusal::Refusal;
+use crate::http::reply::Reply;
 use actix_web::http::StatusCode;
 use actix_web::HttpResponse;
 
@@ -88,13 +88,13 @@ impl Refusal<'_> {
         // A move to a secondary cluster with no gateway in reach, or one a
         // custom domain holds the box against.
         if let Some(why) = error.downcast_ref::<crate::edge::ClusterNotInReach>() {
-            return Some(err(StatusCode::CONFLICT, &why.to_string()));
+            return Some(Reply::err(StatusCode::CONFLICT, &why.to_string()));
         }
         if let Some(why) = error.downcast_ref::<crate::edge::PathNotInReach>() {
-            return Some(err(StatusCode::CONFLICT, &why.to_string()));
+            return Some(Reply::err(StatusCode::CONFLICT, &why.to_string()));
         }
         if let Some(why) = error.downcast_ref::<crate::edge::PathNotUsable>() {
-            return Some(err(StatusCode::CONFLICT, &why.to_string()));
+            return Some(Reply::err(StatusCode::CONFLICT, &why.to_string()));
         }
         if let Some(why) = error.downcast_ref::<crate::edge::HeldByDomain>() {
             return Some(

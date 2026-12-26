@@ -394,7 +394,6 @@
     "backend/src/forge/tracker/store.rs": 1511,
     "backend/src/forge/transport.rs": 396,
     "backend/src/forge/wiki.rs": 379,
-    "backend/src/http.rs": 7155,
     "backend/src/install_report.rs": 414,
     "backend/src/installer.rs": 425,
     "backend/src/installer_io.rs": 760,

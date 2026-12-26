@@ -1,6 +1,7 @@
 //! The owner's jobs on the boxes of the Swarm: list, start, read, stop.
 
-use super::{err, error_response, Api, Guard};
+use super::{Api, Guard};
+use crate::http::reply::Reply;
 use crate::jobs::{JobEngine, JobError, Jobs};
 use crate::sent::Sent;
 use actix_web::http::StatusCode;
@@ -8,7 +9,6 @@ use actix_web::{web, HttpRequest, HttpResponse};
 use losos_jobs::{Ask, Record};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::future::ready;
 
 /// `POST /api/jobs`: a job and the box it goes to.
 #[derive(Deserialize)]
@@ -49,13 +49,12 @@ impl super::Routes {
             JobError::Refused(_) => StatusCode::BAD_REQUEST,
             JobError::NoSwarm => StatusCode::CONFLICT,
             JobError::NoSuchBox | JobError::NoSuchJob => StatusCode::NOT_FOUND,
-            JobError::Failed(why) => return error_response(why),
+            JobError::Failed(why) => return Reply::error_response(why),
         };
-        err(status, &why.to_string())
+        Reply::err(status, &why.to_string())
     }
 
     async fn get_jobs(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        ready(()).await;
         Guard::guarded(&api, &req, "/api/jobs", false, || {
             let jobs = Jobs::of_box();
             let boxes = jobs.engine().boxes().unwrap_or_else(|why| {
@@ -67,17 +66,17 @@ impl super::Routes {
                     let all: Vec<Value> = all.iter().map(Self::job_view).collect();
                     HttpResponse::Ok().json(json!({ "boxes": boxes, "jobs": all }))
                 }
-                Err(why) => error_response(&why),
+                Err(why) => Reply::error_response(&why),
             }
         })
+        .await
     }
 
     async fn post_job(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-        ready(()).await;
         Guard::guarded_as(&api, &req, "/api/jobs", true, |who| {
             let sent = serde_json::from_slice::<Sent<Start>>(&body);
             let Ok(start) = sent.map(Sent::into_value) else {
-                return err(
+                return Reply::err(
                     StatusCode::BAD_REQUEST,
                     "body must be JSON: {node, image, vcpu, memoryMib, maxSeconds, command?}",
                 );
@@ -89,6 +88,7 @@ impl super::Routes {
                 Err(why) => Self::job_error(&why),
             }
         })
+        .await
     }
 
     async fn get_job_logs(
@@ -96,7 +96,6 @@ impl super::Routes {
         req: HttpRequest,
         id: web::Path<String>,
     ) -> HttpResponse {
-        ready(()).await;
         Guard::guarded(
             &api,
             &req,
@@ -111,6 +110,7 @@ impl super::Routes {
                 Err(why) => Self::job_error(&why),
             },
         )
+        .await
     }
 
     async fn post_job_stop(
@@ -118,7 +118,6 @@ impl super::Routes {
         req: HttpRequest,
         id: web::Path<String>,
     ) -> HttpResponse {
-        ready(()).await;
         Guard::guarded(
             &api,
             &req,
@@ -129,5 +128,6 @@ impl super::Routes {
                 Err(why) => Self::job_error(&why),
             },
         )
+        .await
     }
 }

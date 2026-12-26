@@ -3,12 +3,13 @@
 
 use super::vm_images::Ticket;
 use super::vms::bodies::Bodies;
-use super::{err, error_response, gate_at, Api, Guard, Principal};
+use super::{Api, Guard, Principal};
+use crate::http::gate::Gate;
+use crate::http::reply::Reply;
 use crate::vm_upload::cloud_file::CloudFile;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use anyhow::Context;
-use std::future::ready;
 
 /// `POST /api/vms/images/cloud`'s body.
 #[derive(serde::Deserialize)]
@@ -50,10 +51,10 @@ impl super::Routes {
 
     /// `GET /api/vms/images/cloud`: the running copy, or the last one.
     async fn get_image_copy(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        ready(()).await;
         Guard::guarded(&api, &req, "/api/vms/images/cloud", false, || {
             HttpResponse::Ok().json(api.image_copies.view())
         })
+        .await
     }
 
     /// `DELETE /api/vms/images/cloud?id=`: call that copy off, or dismiss it
@@ -63,10 +64,10 @@ impl super::Routes {
         req: HttpRequest,
         which: web::Query<WhichCopy>,
     ) -> HttpResponse {
-        ready(()).await;
         Guard::guarded(&api, &req, "/api/vms/images/cloud", true, || {
             HttpResponse::Ok().json(api.image_copies.stop(&which.id))
         })
+        .await
     }
 
     /// `POST /api/vms/images/cloud` `{path, name, efi?}`: copy a file of the
@@ -78,7 +79,7 @@ impl super::Routes {
         body: web::Json<FromCloud>,
     ) -> HttpResponse {
         let route = "/api/vms/images/cloud";
-        let who = match gate_at(&api, &req, route, None, true) {
+        let who = match Gate::gate_at(&api, &req, route, None, true) {
             Ok(who) => who,
             Err(refused) => return *refused,
         };
@@ -89,7 +90,7 @@ impl super::Routes {
 
     async fn begin_copy(api: &web::Data<Api>, who: &Principal, wanted: FromCloud) -> HttpResponse {
         let Some(login) = who.image_login() else {
-            return err(
+            return Reply::err(
                 StatusCode::FORBIDDEN,
                 "only a person can send one of their own files",
             );
@@ -98,7 +99,7 @@ impl super::Routes {
         let begun = web::block(move || wanted.start(&starting, &login)).await;
         match begun.map_err(anyhow::Error::from).flatten() {
             Ok(()) => HttpResponse::Accepted().json(api.image_copies.view()),
-            Err(error) => error_response(&error),
+            Err(error) => Reply::error_response(&error),
         }
     }
 }

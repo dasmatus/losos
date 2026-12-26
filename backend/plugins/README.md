@@ -25,7 +25,7 @@ The host itself (loading, trust, manifests, the imports, limits), the contract
 [losos-project/common](https://github.com/losos-project/common)'s
 `crates/plugin-host`, `wit/` and `crates/plugin-sdk`, shared with LosOS Desktop
 and taken as git dependencies pinned to a commit. lososd supplies its own parts
-through `plugin::Host` in `src/http.rs`: the section check a dispatched call
+through `plugin::Host` in `src/plugin/host_side.rs`: the section check a dispatched call
 goes through, and its own routes.
 
 ## Where plugins load from

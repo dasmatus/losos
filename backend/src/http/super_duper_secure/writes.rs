@@ -1,12 +1,13 @@
 //! The routes that change something: groups, invitations, links, sending.
 
+use crate::http::reply::Reply;
 use actix_web::error::InternalError;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{err, Api, Caller, Refusal, SecureChat};
+use super::{Api, Caller, Refusal, SecureChat};
 
 /// The body a write route takes, as its refusals name it.
 #[derive(Clone, Copy)]
@@ -36,7 +37,7 @@ impl Shape {
         web::JsonConfig::default()
             .limit(Body::MostBytes as usize)
             .error_handler(move |e, _| {
-                let answer = err(
+                let answer = Reply::err(
                     StatusCode::BAD_REQUEST,
                     &format!("body must be JSON: {}", self.text()),
                 );

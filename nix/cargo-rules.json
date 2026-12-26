@@ -1096,12 +1096,6 @@
     "backend/src/host_name/clash.rs": {
       "short-name": 1
     },
-    "backend/src/http.rs": {
-      "constant": 26,
-      "free-function": 280,
-      "long-doc-comment": 14,
-      "short-name": 15
-    },
     "backend/src/install_report.rs": {
       "constant": 4,
       "free-function": 18,

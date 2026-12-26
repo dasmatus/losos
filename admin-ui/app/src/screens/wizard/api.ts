@@ -143,7 +143,7 @@ function parseCertificate(value: unknown): SetupCertificate | null {
 
 // ── POST /api/set-password ────────────────────────────────────────────────
 
-/* backend/src/http.rs `post_set_password`. A second password from the same
+/* backend/src/http/account/password.rs. A second password from the same
  * tab, once the claim has closed the window: it replaces the owner's
  * password in the people file (backend/src/people.rs). It never reads the
  * old one back. */

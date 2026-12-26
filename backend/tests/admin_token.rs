@@ -3,7 +3,7 @@
 //! will not accept as that secret.
 
 use assert_fs::TempDir;
-use losos_ctl::http::ensure_token;
+use losos_ctl::http::AdminToken;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
@@ -37,7 +37,7 @@ fn a_token_file_that_is_not_a_minted_token_is_replaced() {
         let path = dir.path().join("token");
         std::fs::write(&path, junk).unwrap();
 
-        let token = ensure_token(&path).unwrap();
+        let token = AdminToken::ensure_token(&path).unwrap();
 
         assert!(is_minted_token(&token), "accepted {junk:?} as a token");
         assert_ne!(token, junk.trim(), "kept {junk:?} as the secret");
@@ -50,11 +50,11 @@ fn a_minted_token_survives_a_restart() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("token");
 
-    let first = ensure_token(&path).unwrap();
+    let first = AdminToken::ensure_token(&path).unwrap();
     assert!(is_minted_token(&first));
     // Rotating means deleting the file; a restart on its own must not.
-    assert_eq!(ensure_token(&path).unwrap(), first);
-    assert_eq!(ensure_token(&path).unwrap(), first);
+    assert_eq!(AdminToken::ensure_token(&path).unwrap(), first);
+    assert_eq!(AdminToken::ensure_token(&path).unwrap(), first);
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn a_trailing_newline_is_tolerated_but_not_re_minted_over() {
     let token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     std::fs::write(&path, format!("{token}\n")).unwrap();
 
-    assert_eq!(ensure_token(&path).unwrap(), token);
+    assert_eq!(AdminToken::ensure_token(&path).unwrap(), token);
     // An operator's editor added the newline; that is not corruption, so the
     // file is left exactly as it was.
     assert_eq!(
@@ -79,7 +79,7 @@ fn a_minted_token_is_never_left_world_readable() {
     let secrets = dir.path().join("secrets");
     let path = secrets.join("losos-admin-token");
 
-    ensure_token(&path).unwrap();
+    AdminToken::ensure_token(&path).unwrap();
 
     assert_eq!(mode_of(&path), 0o600, "the token is equivalent to root");
     assert_eq!(mode_of(&secrets), 0o700, "the directory holding it too");
@@ -103,5 +103,5 @@ fn an_unreadable_token_file_is_an_error_not_a_fresh_token() {
     // means the daemon does not know whether a token already exists, and
     // minting a second one would silently lock out whoever holds the first.
     std::fs::create_dir(&path).unwrap();
-    assert!(ensure_token(&path).is_err());
+    assert!(AdminToken::ensure_token(&path).is_err());
 }

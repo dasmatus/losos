@@ -379,7 +379,7 @@ let
   # ── A message's HTML ──────────────────────────────────────────────────
   # LosOS Mail shows an HTML message in `<iframe sandbox>` from lososd's
   # /api/mail/messages/<id>/html, never inside the Mail page. The document
-  # gets backend/src/http.rs's MAIL_FRAME_CSP, the same text as here: a CSP
+  # gets backend/src/http/mail/html.rs's policy, the same text as here: a CSP
   # sandbox (no script, no same origin), inline style for the message's own
   # look, and no load from anywhere, so a remote picture cannot tell its
   # sender the message was opened. X-Frame-Options is dropped on that one

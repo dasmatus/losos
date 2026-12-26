@@ -20,7 +20,8 @@ src/
   io_backend.rs   the real Losos: files, environment, paths
   supervisor.rs   rebuild spawning, polling and outcome recording
   dbus.rs         the zbus service
-  http.rs         the actix-web admin API
+  http.rs         the actix-web admin API: its state and its route tables
+  http/           the handlers, one folder per area
   facade.rs       the zbus client the CLI uses
   installer.rs    the installer's pure planner
   installer_io.rs the installer's effects, and its entry point

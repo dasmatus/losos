@@ -1,13 +1,13 @@
 //! `/api/windows`: the caller's own Windows sign-in (`crate::windows`).
 
-use std::future::ready;
+use crate::http::reply::Reply;
 
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{err, error_response, guesses::Guesses, Api, Guard, Routes};
+use super::{guesses::Guesses, Api, Guard, Routes};
 
 /// What `POST /api/windows` takes.
 #[derive(Deserialize)]
@@ -48,20 +48,20 @@ impl Routes {
                 "share": status.share(),
                 "host": host.trim(),
             })),
-            Err(e) => error_response(&e),
+            Err(e) => Reply::error_response(&e),
         }
     }
 
     /// `GET /api/windows`: whether the box's Windows shares are on, and
     /// whether Windows takes the caller's LosOS password yet.
     async fn get_windows(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        ready(()).await;
         Guard::guarded_as(&api, &req, "/api/windows", false, |who| {
             match who.person() {
                 Some(person) => Self::windows_answer(&api, person.name()),
                 None => HttpResponse::Ok().json(json!({ "on": api.people.windows_on() })),
             }
         })
+        .await
     }
 
     /// `POST /api/windows`: `{"password"}`. A person whose password this
@@ -72,32 +72,32 @@ impl Routes {
         req: HttpRequest,
         typed: Option<web::Json<Typed>>,
     ) -> HttpResponse {
-        ready(()).await;
         Guard::guarded_as(&api, &req, "/api/windows", true, |who| {
             let Some(person) = who.person() else {
-                return err(
+                return Reply::err(
                     StatusCode::CONFLICT,
                     "the spare key has no account of its own",
                 );
             };
             if !api.people.windows_on() {
-                return err(StatusCode::CONFLICT, "the Windows share is off");
+                return Reply::err(StatusCode::CONFLICT, "the Windows share is off");
             }
             let Some(typed) = &typed else {
-                return err(
+                return Reply::err(
                     StatusCode::BAD_REQUEST,
                     r#"body must be JSON: {"password": "..."}"#,
                 );
             };
             Self::learn_password(&api, person.name(), &typed.password)
         })
+        .await
     }
 
     /// Check `password` as `name`'s own, which also hands it to Windows.
     fn learn_password(api: &Api, name: &str, password: &str) -> HttpResponse {
         let secret = match crate::signin::validate_candidate(password) {
             Ok(secret) => secret,
-            Err(e) => return err(StatusCode::BAD_REQUEST, &e),
+            Err(e) => return Reply::err(StatusCode::BAD_REQUEST, &e),
         };
         let guesses = Guesses::Password(name);
         if let Err(wait) = guesses.spend(api) {
@@ -112,7 +112,7 @@ impl Routes {
                 "error": "that is not your password",
                 "wrongPassword": true,
             })),
-            Err(e) => error_response(&e),
+            Err(e) => Reply::error_response(&e),
         }
     }
 }
