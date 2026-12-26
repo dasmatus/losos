@@ -14,6 +14,14 @@ inputs:
   nixpkgs:
     url: github:NixOS/nixpkgs/cdaea047fcab9e534ffff5011e32872ec500665d
 
+  # Rust 1.101.0 toolchain (nix/rust-toolchain.nix), the same revision
+  # flake.lock pins, for devenv's Rust language module.
+  rust-overlay:
+    url: github:oxalica/rust-overlay/88bc42d9c5909c2ef279c8231f6f128805dae3a8
+    inputs:
+      nixpkgs:
+        follows: nixpkgs
+
   # Required explicitly by devenv for the git-hooks.hooks options in
   # devenv.nix. Follows nixpkgs so the hooks lint with the same rustc that
   # everything else in this repo uses; an unfollowed git-hooks would pull a

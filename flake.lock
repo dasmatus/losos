@@ -124,13 +124,34 @@
         "url": "https://github.com/losos-project/pm"
       }
     },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798273644,
+        "narHash": "sha256-oU9IMC79Amgv5Jl6PtP6srMdS56c/ApC9rKzVBIEIxg=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "88bc42d9c5909c2ef279c8231f6f128805dae3a8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "common": "common",
         "disko": "disko",
         "impermanence": "impermanence",
         "nixpkgs": "nixpkgs",
-        "pm": "pm"
+        "pm": "pm",
+        "rust-overlay": "rust-overlay"
       }
     }
   },
