@@ -6,7 +6,7 @@ slug: /manual/mesh-ci
 
 # Mesh CI
 
-![Mesh CI: runner tohto boxu a kedy berie úlohy iných boxov, potom behy, jeden beží, jeden zrušený a dva prešli, a hore Spustiť workflow.](@site/docs/img/mesh-ci-sk.png)
+![Mesh CI: runner tohto boxu a kedy berie úlohy iných boxov, potom behy, jeden zrušený, jeden zlyhal a dva prešli, a hore Spustiť workflow.](@site/docs/img/mesh-ci-sk.png)
 
 Mesh CI je služba siete na zostavovanie. Zostaví, čo pushnete do svojich
 repozitárov v [LosOS Repos](losos-repos), podľa workflowov GitHub Actions v
@@ -42,7 +42,7 @@ kódom každého kroku a výstupmi úlohy.
 (predvolenú, ak pole necháte prázdne), stlačte **Nájsť workflowy** a jeden
 vyberte.
 
-![Beh, ktorý prešiel: jeho dve úlohy, každá s boxom mesh siete, na ktorom bežala, a kroky jednej s výstupom a trvaním.](@site/docs/img/mesh-ci-run-sk.png)
+![Beh, ktorý prešiel: jeho štyri úlohy, každá s boxom mesh siete, na ktorom bežala, a kroky jednej s výstupom a trvaním.](@site/docs/img/mesh-ci-run-sk.png)
 
 ## Kde úloha beží \{#where-a-job-runs}
 

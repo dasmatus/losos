@@ -599,7 +599,7 @@ pkgs.testers.nixosTest {
 
         with subtest("the handbook's pictures"):
             review = {"selector": 'button:has-text("Salmon Linux 0.1 review")'}
-            handbook_pictures(box, f"https://{HOST}", "juraj", PASSWORD, [
+            handbook_pictures(box, f"https://{HOST}", "juraj", PASSWORD, team=box, shots=[
                 {"name": "calendar-week", "path": "/calendar", "waitFor": review,
                  "steps": [{"waitFor": {"selector": 'button:has-text("Stand-up")'}}],
                  "settle": 1500},
