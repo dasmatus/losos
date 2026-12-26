@@ -221,16 +221,6 @@ impl Link {
         *self.closed.borrow() || self.out.is_closed()
     }
 
-    /// Wait until the link closes.
-    pub async fn wait_closed(&self) {
-        let mut rx = self.closed.subscribe();
-        while !*rx.borrow_and_update() {
-            if rx.changed().await.is_err() {
-                return;
-            }
-        }
-    }
-
     /// Ask the other box something and wait for its answer.
     pub(crate) async fn request(&self, op: Op) -> Result<Value, MeshError> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);

@@ -216,14 +216,6 @@ pub fn pane_section() -> El {
 }
 
 #[must_use]
-pub fn group_title(text: &str) -> Html {
-    el("h2")
-        .class("px-1.5 pb-1.5 text-[12.5px] font-medium text-muted")
-        .text(text)
-        .into()
-}
-
-#[must_use]
 pub fn group() -> El {
     el("div")
         .class("overflow-hidden rounded-card border border-line bg-surface text-ink shadow-card")

@@ -3,7 +3,7 @@
 
 use super::{Document, People};
 use crate::setup::Secret;
-use crate::windows::{Account, Status, Windows};
+use crate::windows::{Account, Status};
 use std::sync::PoisonError;
 
 impl People {
@@ -21,13 +21,6 @@ impl People {
                     .done()
             })
             .collect()
-    }
-
-    /// The same file, with the Windows shares kept by `windows`.
-    #[must_use]
-    pub fn with_windows(mut self, windows: Windows) -> People {
-        self.windows = Some(windows);
-        self
     }
 
     /// Whether the Windows shares are on.
