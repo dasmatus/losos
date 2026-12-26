@@ -84,13 +84,26 @@ pkgs.testers.nixosTest {
   };
 
   testScript = ''
+    def listening(machine):
+        return machine.execute("pgrep -f '[w]atch-keystroke'")[0] == 0
+
     def menu_shown(machine, times):
         # The installer notes the menu in tty1's text, under the picture.
         # Answering inside its 30 s matters more than reading it first:
         # OCR under emulation is slower than that.
         def shown(_):
-            return machine.get_tty_text("1").count("firmware menu on the boot screen") >= times
+            lines = machine.get_tty_text("1").count("firmware menu on the boot screen")
+            return lines >= times and listening(machine)
         retry(shown)
+
+    def press(machine, key, taken):
+        # Plymouth drops a key that comes just before a menu listens, so press
+        # again until it is taken. A menu that never takes it fails in a minute.
+        def pressed(_):
+            machine.send_key(key)
+            machine.sleep(6)
+            return taken()
+        retry(pressed, timeout_seconds=60)
 
     splash.start()
 
@@ -106,8 +119,7 @@ pkgs.testers.nixosTest {
         # The panel's opening, slow under emulation, well inside the 30 s.
         splash.sleep(8)
         splash.screenshot("menu")
-        splash.send_key("1")
-        splash.wait_until_tty_matches("1", "firmware mode: BIOS")
+        press(splash, "1", lambda: "firmware mode: BIOS" in splash.get_tty_text("1"))
 
     with subtest("the steps, with the running one marked"):
         splash.wait_for_text("Erasing and encrypting")
@@ -134,13 +146,12 @@ pkgs.testers.nixosTest {
         splash.succeed("systemctl restart plymouth-start.service")
         splash.succeed("systemctl restart losos-installer.service")
         menu_shown(splash, 2)
-        splash.send_key("2")
+        press(splash, "2", lambda: "cannot install for UEFI" in splash.get_tty_text("2"))
         splash.wait_for_text("The install failed")
         splash.wait_for_text("UEFI")
         splash.screenshot("failed")
         splash.send_key("ret")
         splash.wait_until_fails("plymouth --ping")
-        splash.wait_until_tty_matches("2", "cannot install for UEFI")
 
     with subtest("without the splash, the same on tty1 in text"):
         text.start()
@@ -163,7 +174,7 @@ pkgs.testers.nixosTest {
         text.shutdown()
         chip.start()
         menu_shown(chip, 1)
-        chip.send_key("1")
+        press(chip, "1", lambda: "firmware mode: BIOS" in chip.get_tty_text("1"))
         chip.wait_until_tty_matches("1", "unlock menu on the boot screen")
         chip.sleep(8)
         chip.screenshot("unlock-menu")
@@ -172,13 +183,8 @@ pkgs.testers.nixosTest {
         chip.wait_until_tty_matches("1", "unlock: The TPM chip and a Tang server")
         chip.sleep(8)
         chip.screenshot("unlock-tang")
-        chip.send_key("ret")
-        # A key pressed before the menu listens again is lost, and the menu
-        # then runs out to Automatic.
-        chip.wait_until_succeeds("pgrep -f '[w]atch-keystroke'")
-        chip.sleep(2)
-        chip.send_key("4")
-        chip.wait_until_tty_matches("1", "unlock: A key on the boot partition")
+        press(chip, "ret", lambda: listening(chip))
+        press(chip, "4", lambda: "unlock: A key on" in chip.get_tty_text("1"))
         chip.wait_for_text("Erasing and encrypting")
         chip.succeed("touch /run/losos-go")
         chip.wait_for_text("The disks are ready")
