@@ -6,6 +6,7 @@ use super::super::tap::Tap;
 use super::socket::{Datagram, Out, Socket};
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Instant;
 use tokio::net::UdpSocket;
 use tokio::sync::mpsc;
 
@@ -68,6 +69,7 @@ impl Listener {
                             .data(buf[..len].to_vec())
                             .source(source)
                             .destination(destination)
+                            .arrived(Instant::now())
                             .done();
                         if queue.send(datagram).await.is_err() {
                             return;
@@ -77,6 +79,16 @@ impl Listener {
                 }
             }
         });
+    }
+
+    /// The next datagram worth reading. Dropping the future loses none.
+    pub(super) async fn next(datagrams: &mut mpsc::Receiver<Datagram>) -> Option<Datagram> {
+        loop {
+            let datagram = datagrams.recv().await?;
+            if !datagram.missed() {
+                return Some(datagram);
+            }
+        }
     }
 
     /// Take what the edge hands down `link` from now on.
@@ -102,6 +114,7 @@ impl Listener {
                     .data(taken.packet().clone())
                     .source(taken.peer())
                     .destination(destination)
+                    .arrived(Instant::now())
                     .done();
                 if queue.send(datagram).await.is_err() {
                     return;
@@ -110,3 +123,6 @@ impl Listener {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;
