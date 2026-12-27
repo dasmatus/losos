@@ -1,0 +1,30 @@
+name: FlatPark publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published release tag to notify FlatPark about, e.g. v0.8.0"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpark-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions/flatpark-publish
+      - uses: ./.github/actions/flatpark-publish
+        with:
+          tag: ${{ inputs.tag || github.event.release.tag_name }}
+          token: ${{ github.token }}

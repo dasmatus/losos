@@ -2407,12 +2407,11 @@ jobs:
             ${{ steps.stage.outputs.edgeName }}.sha256
             release.json
           token: ${{ secrets.GITHUB_TOKEN }}
-      # The curl download in the release notes only works once the GHCR
-      # package is public. A package pushed with GITHUB_TOKEN can start out
-      # private, and nothing else here would notice, so check the way a
-      # stranger would: an anonymous token and a HEAD on the layer. A warning,
-      # not a failure, because the release above is already published and
-      # visibility is a one-time switch in the package's settings.
+      - uses: ./.ci/.github/actions/flatpark-publish
+        with:
+          tag: ${{ matrix.tag }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      # Warn (not fail) if the GHCR QCOW2 layer is private, since the release notes' anonymous curl download needs it public.
       - name: check the QCOW2 layer is publicly downloadable
         env:
           REPO: ${{ github.repository }}
