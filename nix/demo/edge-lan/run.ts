@@ -321,7 +321,7 @@ async function boxQemu(n: number, boot: string): Promise<void> {
     ...(!demo && existsSync(iso) ? ["-cdrom", iso] : []), "-boot", `order=${boot}`,
     "-netdev", buildLanNetdev(lanPort),
     "-device", `virtio-net-pci,netdev=lan,mac=52:54:00:b0:1${n}:01`,
-    "-netdev", `user,id=host,restrict=${demo ? "on" : "off"},hostfwd=tcp:127.0.0.1:${portOf(n)}-:80`,
+    "-netdev", `user,id=host,restrict=${demo ? "on" : "off"},hostfwd=tcp:127.0.0.1:${portOf(n)}-:443`,
     "-device", `virtio-net-pci,netdev=host,mac=52:54:00:b0:1${n}:02`,
     ...(demo ? [...firmwareArgs(join(state, `box${n}-vars.fd`)), ...buildSlowArgs(haveKvm())] : await tpmArgs(join(state, `tpm${n}`), n)),
     "-device", "virtio-rng-pci",
