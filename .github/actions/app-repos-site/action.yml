@@ -1,0 +1,28 @@
+# Copies the published app repositories from the app-repos branch into the
+# built handbook site. The handbook workflow keeps owning the Pages deploy;
+# this only adds /flatpak, /fdroid and /altstore under the existing site.
+name: "Add the LosOS app repos to the Pages site"
+description: "Copy the app repos from the app-repos branch into handbook/build before upload-pages-artifact."
+runs:
+  using: composite
+  steps:
+    - name: fetch the app-repos branch
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_WORKSPACE"
+        if ! git ls-remote --exit-code --heads origin app-repos >/dev/null 2>&1; then
+          echo "::notice::no app-repos branch yet; the site goes out without the LosOS app repos"
+          exit 0
+        fi
+        git fetch --depth=1 origin app-repos
+        mkdir -p handbook/build
+        for dir in flatpak fdroid altstore; do
+          if git cat-file -e "FETCH_HEAD:$dir" 2>/dev/null; then
+            rm -rf "handbook/build/$dir"
+            git archive FETCH_HEAD "$dir" | tar -x -C handbook/build
+            echo "copied $dir from $(git rev-parse --short FETCH_HEAD)"
+          else
+            echo "::notice::the app-repos branch has no $dir yet; the site goes out without it"
+          fi
+        done
