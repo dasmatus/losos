@@ -86,7 +86,7 @@ Full mode boots each box from the installer ISO on a 40 GB disk with a virtual
 TPM, waits for the unattended install to finish writing the disk, then boots
 the installed box. Light mode boots both boxes directly from overlays of the
 demo image. The two keep separate box disks, so either can be run after the
-other; run `stage2.ts down` in between.
+other; run `bash stage2.sh down` in between.
 
 ## What the demo shows
 
@@ -131,5 +131,5 @@ boxes do not refuse to share in steps 1 and 7; add `--edge none` to see that.
 - The VMs' `.local` names exist only on their own multicast LAN, and VM-to-VM
   mDNS works automatically. `--host-mdns` tap bridging is not active with this
   LAN; use the forwards `http://127.0.0.1:18081/`, `http://127.0.0.1:18082/`
-  and `http://127.0.0.1:18443/` instead. `stage2.ts host-mdns-off` still
+  and `http://127.0.0.1:18443/` instead. `bash stage2.sh host-mdns-off` still
   removes a leftover `vde-tap77` device from an older run.

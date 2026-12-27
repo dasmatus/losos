@@ -126,7 +126,7 @@ booted here with a second NIC on the multicast LAN; the edge-side option it turn
   TPM showing a published image, LosOS's payout addresses) is official ([Edge
   gateway, Official
   edges](https://losos.dasmat.us/in-depth/master-proxy#official-edges)).
-- The LAN's addresses come from [`../lan-dhcp.ts`](../lan-dhcp.ts), a small DHCP
+- The LAN's addresses come from [`../lan-dhcp.py`](../lan-dhcp.py), a small DHCP
   server `run.ts` keeps running beside the VMs, where a site has its router. It
   names no router, so a box from the demo disk has no internet.
 - `publish`, on boxes made with `build --iso`, names the boxes `boxa` and `boxb` and turns their edge path on
