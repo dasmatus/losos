@@ -30,9 +30,9 @@ launch_vm() {
 
 start_dhcp() {
   stop_pid "$STATE_DIR/dhcp.pid"
-  local bun_bin; bun_bin="$(command -v bun 2>/dev/null || true)"
-  [ -n "$bun_bin" ] || die "bun is required to run lan-dhcp.ts"
-  nohup "$bun_bin" "$DIR/lan-dhcp.ts" "$LAN_PORT" >/dev/null 2>&1 &
+  local py; py="$(command -v python3 2>/dev/null || true)"
+  [ -n "$py" ] || die "python3 is required to run lan-dhcp.py"
+  nohup "$py" "$DIR/lan-dhcp.py" "$LAN_PORT" >/dev/null 2>&1 &
   echo $! > "$STATE_DIR/dhcp.pid"
 }
 
