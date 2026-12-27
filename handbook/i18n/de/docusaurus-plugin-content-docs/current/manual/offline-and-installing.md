@@ -4,6 +4,9 @@ sidebar_position: 1.6
 slug: /manual/offline-and-installing
 ---
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
 # Offline und die Web-App installieren
 
 Die Web-App der Box lässt sich wie eine App auf deinem Computer oder Telefon
@@ -70,23 +73,48 @@ synchron.
 
 ## Die LosOS-App auf dem Computer \{#the-losos-app-on-a-computer}
 
-Jedes Release enthält die LosOS-App für Linux, Windows und Mac, auf der
-Release-Seite unter **Assets**.
+Unter Linux liegt die App im **Flatpak-Remote von LosOS**: Füge das Remote
+einmal hinzu, und die App installiert und aktualisiert sich wie jede andere
+Flatpak-App. Jedes Release enthält die LosOS-App für Linux, Windows und Mac
+auch auf der Release-Seite unter **Assets**.
 
-- **Linux.** Lade `losos-app-linux-x86_64-<version>.AppImage` herunter,
-  mach die Datei ausführbar (`chmod +x`) und starte sie. Alles, was sie
-  braucht, steckt in der Datei, also startet sie auf jedem 64-Bit-Linux mit
-  glibc 2.35 oder neuer (Ubuntu 22.04, Debian 12 und später), ohne dass du
-  etwas installierst. Wo FUSE fehlt, etwa in einem Container, starte sie
-  mit `--appimage-extract-and-run`.
-- **Windows.** Lade `losos-app-windows-x86_64-<version>.exe` herunter und
-  starte sie; installiert wird nichts. Sie ist noch nicht codesigniert:
-  Wenn SmartScreen sie stoppt, wähle **Weitere Informationen**, dann
-  **Trotzdem ausführen**.
-- **Mac.** Öffne `losos-app-macos-<version>.dmg` und zieh LosOS in den
-  Ordner Programme. Sie ist noch nicht notarisiert: Klicke beim ersten Mal
-  mit der rechten Maustaste darauf, wähle **Öffnen** und dann noch einmal
-  **Öffnen**.
+<Tabs groupId="computer">
+<TabItem value="flatpak" label="Linux · Flatpak von LosOS" default>
+
+Füge das Remote hinzu und installiere die App:
+
+```sh
+flatpak remote-add --if-not-exists --user losos https://losos.dasmat.us/flatpak/losos.flatpakrepo
+flatpak install --user losos us.dasmat.losos.companion
+```
+
+Das Remote bringt die Freedesktop-Laufzeitumgebung mit, die die App braucht,
+also geht die Installation auch ohne ein Flathub-Remote, und
+`flatpak update` holt neue Versionen.
+
+Oder lade `losos-app-linux-x86_64-<version>.AppImage` herunter, mach die
+Datei ausführbar (`chmod +x`) und starte sie. Alles, was sie braucht, steckt
+in der Datei, also startet sie auf jedem 64-Bit-Linux mit glibc 2.35 oder
+neuer (Ubuntu 22.04, Debian 12 und später), ohne dass du etwas installierst.
+Wo FUSE fehlt, etwa in einem Container, starte sie mit
+`--appimage-extract-and-run`.
+
+</TabItem>
+<TabItem value="windows" label="Windows">
+
+Lade `losos-app-windows-x86_64-<version>.exe` herunter und starte sie;
+installiert wird nichts. Sie ist noch nicht codesigniert: Wenn SmartScreen
+sie stoppt, wähle **Weitere Informationen**, dann **Trotzdem ausführen**.
+
+</TabItem>
+<TabItem value="mac" label="Mac">
+
+Öffne `losos-app-macos-<version>.dmg` und zieh LosOS in den Ordner
+Programme. Sie ist noch nicht notarisiert: Klicke beim ersten Mal mit der
+rechten Maustaste darauf, wähle **Öffnen** und dann noch einmal **Öffnen**.
+
+</TabItem>
+</Tabs>
 
 ### Den Computer aus der App einrichten \{#set-up-from-the-app}
 
@@ -170,19 +198,41 @@ Die App richtet sich nach den Einstellungen deines Computers.
 
 ## Die LosOS-App auf dem Handy \{#the-losos-app-on-a-phone}
 
-Jedes Release enthält die LosOS-App für Android und für iPhone und iPad,
-auf der Release-Seite unter **Assets**.
+Auf Android liegt die App im **LosOS-Repository bei F-Droid**, und auf iPhone
+und iPad in der **LosOS-Quelle bei AltStore**, sodass jeder Store sie aktuell
+hält. Jedes Release enthält die LosOS-App für Android und für iPhone und
+iPad auch auf der Release-Seite unter **Assets**.
 
-- **Android.** Lade `losos-android-<version>.apk` herunter und öffne es.
-  Android fragt einmal, ob du Installationen aus deinem Browser oder
-  Dateimanager erlaubst.
-- **iPhone und iPad.** Die App ist nicht im App Store. Installiere
-  [AltStore](https://altstore.io) oder SideStore, füge die Quelle
-  `https://losos.dasmat.us/altstore.json` hinzu und installiere daraus
-  **LosOS**. AltStore signiert die App auf deinem Handy mit deiner eigenen
-  Apple-ID und hält sie aus derselben Quelle aktuell. Mit einer kostenlosen
-  Apple-ID muss AltStore die App alle sieben Tage erneuern; das macht es
-  selbst, solange dein Computer mit AltServer im selben Netz ist.
+<Tabs groupId="phone">
+<TabItem value="fdroid" label="Android · F-Droid" default>
+
+1. Wenn du F-Droid noch nicht hast, installiere es von
+   [fdroid.org](https://f-droid.org).
+2. Öffne in F-Droid **Einstellungen**, dann **Repositories**, dann das **+**
+   und gib die Adresse `https://losos.dasmat.us/fdroid/repo` mit dem
+   Fingerabdruck
+   `C130ED3DB3560E2EEC370655C3C809B309337AD3AA0C656259556D3DE461D9C8`
+   ein (veröffentlicht unter
+   [losos.dasmat.us/fdroid/repo/fingerprint.txt](https://losos.dasmat.us/fdroid/repo/fingerprint.txt)).
+3. Suche nach **LosOS** und installiere sie. F-Droid bietet dann ihre
+   Updates an.
+
+Oder lade `losos-android-<version>.apk` aus einem Release herunter und öffne
+es. Android fragt einmal, ob du Installationen aus deinem Browser oder
+Dateimanager erlaubst, und die Updates sind dann manuell.
+
+</TabItem>
+<TabItem value="altstore" label="iPhone und iPad · AltStore">
+
+Die App ist nicht im App Store. Installiere [AltStore](https://altstore.io)
+oder SideStore, füge die Quelle `https://losos.dasmat.us/altstore.json` hinzu
+und installiere daraus **LosOS**. AltStore signiert die App auf deinem Handy
+mit deiner eigenen Apple-ID und hält sie aus derselben Quelle aktuell. Mit
+einer kostenlosen Apple-ID muss AltStore die App alle sieben Tage erneuern;
+das macht es selbst, solange dein Computer mit AltServer im selben Netz ist.
+
+</TabItem>
+</Tabs>
 
 Wenn sich die App zum ersten Mal mit einer Box verbindet, zeigt sie den
 Fingerabdruck ihres Zertifikats. Vergleiche ihn mit dem unter **Zugriff** in

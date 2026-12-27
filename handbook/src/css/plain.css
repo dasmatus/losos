@@ -111,3 +111,10 @@ html:not([data-hb-js]) {
   background: var(--sunk);
   text-decoration: none;
 }
+
+/* ── A page's tabs ────────────────────────────────────────────────────── */
+/* Without a script no tab can be picked, so every panel shows, stacked in
+ * the tab buttons' order under them. */
+html:not([data-hb-js]) [role='tabpanel'][hidden] {
+  display: block;
+}
