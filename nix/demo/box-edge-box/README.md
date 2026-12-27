@@ -3,13 +3,13 @@
 Two LosOS boxes and an edge gateway between them, as VMs on one private
 network, set up and taken through the demo's steps by one line:
 
-    curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run -
+    curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.sh | bash -s -- 
 
 The script downloads pre-built images from the GitHub release, and the demo
 disk, too large for a release asset, from the project's registry on ghcr.io. It
 checks them against their `.sha256` sidecars. It never evaluates or builds any
 LosOS Nix code. Options go after `--`, for example
-`| bun run - --light --host-mdns`.
+`| bash -s -- --light --host-mdns`.
 
 ## Options
 
@@ -29,7 +29,7 @@ the images it needs, pre-releases included. `--tag TAG` names one instead. `LOSO
 
 ## The two stages
 
-[`bootstrap.ts`](bootstrap.ts) is stage one. It surveys the machine (Linux on
+[`bootstrap.sh`](bootstrap.sh) is stage one. It surveys the machine (Linux on
 x86_64, KVM, processors, memory, free disk, optional Nix, runtime tools, OVMF
 and mDNS) and resolves the release's assets:
 
@@ -37,16 +37,16 @@ and mDNS) and resolves the release's assets:
 - light, the default, needs `losos-demo-<tag>.qcow2`;
 - full (`--full`) needs `losos-installer-<tag>.iso`.
 
-It writes stage two to `~/.local/share/losos-demo/stage2.ts` with the machine
-survey and resolved asset list at the top, then runs it. Stage two can be run
+It writes stage two to `~/.local/share/losos-demo/stage2.sh` with the machine
+survey and resolved asset list in `config.json`, then runs it. Stage two can be run
 again on its own:
 
-    bun stage2.ts                download missing images and run the demo
-    bun stage2.ts download       download only (build is an alias)
-    bun stage2.ts demo           same as run
-    bun stage2.ts down           stop the VMs; keep disks/images
-    bun stage2.ts host-mdns-off  remove the host network device
-    bun stage2.ts clean          stop everything and delete the demo folder
+    bash stage2.sh                download missing images and run the demo
+    bash stage2.sh download       download only (build is an alias)
+    bash stage2.sh demo           same as run
+    bash stage2.sh down           stop the VMs; keep disks/images
+    bash stage2.sh host-mdns-off  remove the host network device
+    bash stage2.sh clean          stop everything and delete the demo folder
 
 Images are downloaded into `<dir>/images` with `aria2c` when present. If
 `aria2c` is missing, stage two recommends installing it and falls back to `curl
@@ -61,7 +61,7 @@ answer. They are given 15 minutes, not systemd's 90 seconds, to find their disk.
 The VMs share a virtual LAN over QEMU's built-in loopback multicast socket
 (`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
 `vde_switch` is needed and automatic mDNS edge discovery works between VMs.
-Stage two runs [`lan-dhcp.ts`](../lan-dhcp.ts) beside them, which gives the VMs
+Stage two runs [`lan-dhcp.ts`](../lan-dhcp.ts) (needs `bun`) beside them, which gives the VMs
 their addresses on it.
 Set `LOSOS_LAN_PORT` to change the port (default `23456`).
 

@@ -13,7 +13,7 @@ import {
   rmSync,
 } from "node:fs";
 import { join } from "node:path";
-import { directUrl, pickRelease, releaseEndpoint, resolveReleaseAssets } from "../box-edge-box/bootstrap.ts";
+import { directUrl, pickRelease, releaseEndpoint, resolveReleaseAssets } from "../box-edge-box/release.ts";
 import { fileNonEmpty } from "./host.ts";
 import { die, log } from "./ui.ts";
 import { have } from "./tools.ts";

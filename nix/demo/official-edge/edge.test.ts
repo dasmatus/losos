@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { buildEdgeArgs as boxArgs, officialEdge as boxEdge } from "../box-edge-box/bootstrap.ts";
+import { buildEdgeArgs as boxArgs, officialEdge as boxEdge } from "../box-edge-box/release.ts";
 import { buildEdgeArgs as edgelessArgs, officialEdge as edgelessEdge } from "../edgeless/bootstrap.ts";
 
 for (const [name, officialEdge, buildEdgeArgs] of [
