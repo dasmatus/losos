@@ -35,10 +35,10 @@ export class VmLab {
       }
       this.launch([...this.baseArgs(name, this.cfg.boxMem), ...this.ovmfArgs(name), "-drive", "file=" + disk + ",if=none,id=hd,format=qcow2,discard=unmap", "-device", "virtio-blk-pci,drive=hd,bootindex=0", ...this.tpmArgs(n), ...this.boxNets(n)], name);
     }
-    DemoLog.say("box " + n + ": http://127.0.0.1:" + (18081 + n - 1) + "/");
+    DemoLog.say("box " + n + ": https://127.0.0.1:" + (18081 + n - 1) + "/");
   }
 
-  private boxNets(n: number): string[] { return ["-netdev", buildLanNetdev(this.cfg.lanPort), "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:b0:1" + n + ":01", "-netdev", "user,id=host,hostfwd=tcp:127.0.0.1:" + (18080 + n) + "-:80", "-device", "virtio-net-pci,netdev=host,mac=52:54:00:b0:1" + n + ":02", ...buildEdgeArgs(this.cfg.officialEdge)]; }
+  private boxNets(n: number): string[] { return ["-netdev", buildLanNetdev(this.cfg.lanPort), "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:b0:1" + n + ":01", "-netdev", "user,id=host,hostfwd=tcp:127.0.0.1:" + (18080 + n) + "-:443", "-device", "virtio-net-pci,netdev=host,mac=52:54:00:b0:1" + n + ":02", ...buildEdgeArgs(this.cfg.officialEdge)]; }
   private tpmArgs(n: number): string[] { const sock = this.startSwtpm(n); return ["-chardev", "socket,id=chrtpm,path=" + sock, "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"]; }
   private baseArgs(name: string, mem: number): string[] { return ["-name", name, "-machine", this.cfg.kvm ? "q35,accel=kvm" : "q35,accel=tcg", "-cpu", this.cfg.kvm ? "host" : "max", "-smp", "2", "-m", String(mem), "-device", "virtio-rng-pci", ...buildSlowArgs(this.cfg.kvm)]; }
   private ovmfArgs(name: string): string[] { if (!this.tools.ovmf.vars) return ["-bios", this.tools.ovmf.code]; const vars = join(this.stateDir, name + "-efivars.fd"); if (!existsSync(vars)) writeFileSync(vars, readFileSync(this.tools.ovmf.vars)); return ["-drive", "if=pflash,format=raw,unit=0,readonly=on,file=" + this.tools.ovmf.code, "-drive", "if=pflash,format=raw,unit=1,file=" + vars]; }
