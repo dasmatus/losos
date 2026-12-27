@@ -61,7 +61,7 @@ answer. They are given 15 minutes, not systemd's 90 seconds, to find their disk.
 The VMs share a virtual LAN over QEMU's built-in loopback multicast socket
 (`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
 `vde_switch` is needed and automatic mDNS edge discovery works between VMs.
-Stage two runs [`lan-dhcp.ts`](../lan-dhcp.ts) (needs `bun`) beside them, which gives the VMs
+Stage two runs [`lan-dhcp.py`](../lan-dhcp.py) beside them, which gives the VMs
 their addresses on it.
 Set `LOSOS_LAN_PORT` to change the port (default `23456`).
 

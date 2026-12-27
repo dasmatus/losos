@@ -143,7 +143,7 @@ copy_file() {
   cp "$src" "$DIR/$name"; chmod "$mode" "$DIR/$name"; case "$src" in "$DIR/.tmp-"*) rm -f "$src" ;; esac
 }
 for name in stage2.sh stage2-lib.sh stage2-images.sh stage2-vm.sh; do copy_file "$name" "$name" 755; done
-copy_file "lan-dhcp.ts" "../lan-dhcp.ts" 644
+copy_file "lan-dhcp.py" "../lan-dhcp.py" 644
 ASSETS_JSON="$(printf '%s' "$RELEASE_JSON" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["assets"]))')"
 MODE="$MODE" RELEASE_TAG="$RELEASE_TAG" DIR="$DIR" KVM="$KVM" BOX_MEM="$BOX_MEM" HOST_MDNS="$HOST_MDNS" SU_CMD="$SU_CMD" NIX_BIN="$NIX_BIN" NIX_ARGS="$NIX_ARGS" LAN_PORT="$LAN_PORT" EDGE="$EDGE" ASSETS_JSON="$ASSETS_JSON" \
 python3 - <<'PY'
