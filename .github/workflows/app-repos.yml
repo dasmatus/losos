@@ -24,7 +24,7 @@ concurrency:
 jobs:
   test:
     name: "App repos: tests"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.event == 'push' &&
@@ -44,7 +44,7 @@ jobs:
   flatpak:
     name: "App repos: Flatpak"
     needs: test
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     environment: flatpak
     if: >-
       github.event_name != 'workflow_run' ||
@@ -86,7 +86,7 @@ jobs:
   fdroid:
     name: "App repos: F-Droid"
     needs: test
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     environment: fdroid
     if: >-
       github.event_name != 'workflow_run' ||
@@ -105,8 +105,8 @@ jobs:
       - name: install fdroidserver
         run: |
           set -euo pipefail
-          sudo DEBIAN_FRONTEND=noninteractive apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends fdroidserver jq
+          sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends fdroidserver jq
+          pipx install fdroidserver==2.4.6 && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: build and sign the F-Droid repository
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,7 +126,7 @@ jobs:
   altstore:
     name: "App repos: AltStore"
     needs: test
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     environment: altstore
     if: >-
       github.event_name != 'workflow_run' ||
@@ -159,7 +159,7 @@ jobs:
   publish:
     name: "App repos: publish branch"
     needs: [flatpak, fdroid, altstore]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: write
