@@ -40,7 +40,7 @@ impl UnlockChoice {
             return Ok(choice);
         }
         let env = |key: &str| std::env::var(key).ok();
-        let mut preset = Preset::read(
+        let preset = Preset::read(
             env("LOSOS_UNLOCK").as_deref(),
             env("LOSOS_UNLOCK_TANG").as_deref(),
             parse_tang,
@@ -54,10 +54,7 @@ impl UnlockChoice {
             }
             Some(mode) => (Some(mode), "preset on this medium"),
             None => match screen.ask(chip, edge_named && !args.edgeless) {
-                Some((mode, tang)) => {
-                    preset.set_tang(tang.or_else(|| preset.tang().clone()));
-                    (Some(mode), "chosen on the installer's screen")
-                }
+                Some(mode) => (Some(mode), "chosen on the installer's screen"),
                 None => Self::automatic(args.edgeless, &registrar, edge_named, chip),
             },
         };

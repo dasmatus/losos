@@ -97,13 +97,12 @@ obmedzenie.
 Na počítači s čipom TPM2 sa obrazovka inštalátora opýta hneď po menu
 firmvéru, skôr než čokoľvek zmaže:
 
-| Kláves | Voľba                                  | Čo urobí                                                                                |
-| ------ | -------------------------------------- | --------------------------------------------------------------------------------------- |
-| 1      | Automatic                              | Rozhodne inštalátor, ako je opísané nižšie.                                             |
-| 2      | The TPM chip                           | Kľúč disku sa zapečatí iba na čip.                                                      |
-| 3      | The TPM chip and a Tang server at home | Obrazovka sa potom opýta na server. Pozri [nižšie](#opening-the-disk-only-at-home).     |
-| 4      | A key on the boot partition            | Žiadna ochrana pre disk, ktorý opustí dom.                                              |
-| 5      | The TPM chip and the edge              | Iba na médiu pripravenom pre edge. Pozri [nižšie](#opening-the-disk-with-the-edge).     |
+| Kláves | Voľba                       | Čo urobí                                                                            |
+| ------ | --------------------------- | ----------------------------------------------------------------------------------- |
+| 1      | Automatic                   | Rozhodne inštalátor, ako je opísané nižšie.                                         |
+| 2      | The TPM chip                | Kľúč disku sa zapečatí iba na čip.                                                  |
+| 3      | A key on the boot partition | Žiadna ochrana pre disk, ktorý opustí dom.                                          |
+| 4      | The TPM chip and the edge   | Iba na médiu pripravenom pre edge. Pozri [nižšie](#opening-the-disk-with-the-edge). |
 
 Stlačte číslo pri voľbe. Ak do 30 sekúnd neodpoviete, inštalátor vezme
 Automatic, takže médium, ktoré inštaluje samo, nikdy nečaká. Počítač bez
@@ -121,10 +120,11 @@ spôsobom a menu neukáže.
 ## Disk sa otvorí iba doma \{#opening-the-disk-only-at-home}
 
 Zariadenie sa dá nastaviť tak, aby samotný čip nestačil. Dajte inštalátoru
-server Tang vo vlastnej sieti zariadenia: na obrazovke inštalátora zvoľte
-"The TPM chip and a Tang server at home" a keď sa obrazovka opýta, napíšte
-adresu servera a jeho odtlačok, napríklad
-`http://192.168.1.1:7500#THUMBPRINT`. Prázdna odpoveď vás vráti do menu.
+server Tang vo vlastnej sieti zariadenia, s adresou a odtlačkom. Obrazovka
+inštalátora sa naň nepýta. Zostavte médium s
+`losos.installer.unlock = "tang"` a serverom v
+`losos.installer.unlockTang`, alebo spustite inštaláciu ručne príkazom
+`losos-install --tang http://192.168.1.1:7500#THUMBPRINT`.
 
 Tang je malý server kľúčov. OpenWrt má balík `tang` a NixOS má
 `services.tang`. Odtlačok (thumbprint) vypíše na serveri

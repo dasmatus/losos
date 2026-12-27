@@ -51,9 +51,8 @@ os-release (`NAME=LosOS`, `IMAGE_VERSION`), and keeps `ID=nixos`.
   testing in a VM. The menu is part of the installer ISO only. The installed
   appliance never shows it.
 - **Choose how the disk opens, or let it choose.** On a machine with a TPM
-  chip a second menu follows: Automatic, the TPM chip alone, the chip and a
-  Tang server at home, a key on the boot partition, and on a stick made for
-  an edge, the chip and the edge. Press the number. With no answer within
+  chip a second menu follows: Automatic, the TPM chip alone, a key on
+  the boot partition, and on a stick made for an edge, the chip and the edge. Press the number. With no answer within
   30 seconds it takes Automatic. [TPM and the disk key](../reference/tpm.md#choosing-at-install)
   explains each choice.
 - **Connect the network.** The installer clones the flake at run time.
