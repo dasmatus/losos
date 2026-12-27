@@ -9,7 +9,9 @@ and leaves that directory as the previous publish left it.
 - Flatpak: <https://losos.dasmat.us/flatpak/losos.flatpakrepo> is the remote
   file and <https://losos.dasmat.us/flatpak/repo> is its OSTree repository. It
   uses the newest published `losos-app-linux-x86_64-<tag>.AppImage` and
-  verifies its `.sha256`.
+  verifies its `.sha256`. The repository also mirrors
+  `org.freedesktop.Platform/x86_64/26.08` from Flathub, so installing the app
+  works without a Flathub remote.
 - F-Droid: <https://losos.dasmat.us/fdroid/repo> lists every published
   `losos-android-<tag>.apk`, each verified against its `.sha256`.
 - AltStore: <https://losos.dasmat.us/altstore/source.json> lists every
@@ -36,12 +38,19 @@ and iPad, add <https://losos.dasmat.us/altstore/source.json> or the existing
 
 The workflow runs on `release: [published]`, when the `Linux AppImage` or
 `Mobile release` workflow completes for a tag push, on a daily schedule, and on
-`workflow_dispatch`. It has four build/test jobs and one publish job:
+`workflow_dispatch`. The existing daily schedule refreshes the Flatpak runtime
+mirror along with the rest of the repositories. Its weekly counterpart,
+`.github/workflows/flatpak-runtime-updates.yml`, runs every Monday, checks
+Flathub for a newer stable non-EOL `org.freedesktop.Platform` x86_64 branch and
+opens a pull request bumping `packaging/app-repos/flatpak/runtime-version` and
+every reference to the old version when one exists. It does not downgrade or
+propose an EOL branch. The publish workflow has four build/test jobs and one
+publish job:
 
 - `test` runs `bun test packaging/app-repos/scripts`.
-- `flatpak` builds a Flatpak from the AppImage, signs its commits and summary
-  when the signing key exists, and writes `flatpak/repo/` and
-  `flatpak/losos.flatpakrepo`.
+- `flatpak` builds a Flatpak from the AppImage, mirrors the Flathub runtime
+  into its repository, signs its commits and summary when the signing key
+  exists, and writes `flatpak/repo/` and `flatpak/losos.flatpakrepo`.
 - `fdroid` runs `fdroid update` over the APKs and writes `fdroid/repo/`. When
   the signing secrets are absent it still downloads, verifies and builds the
   repository with the LosOS app icons to check the build, but marks it not
@@ -131,8 +140,10 @@ missing variables rather than silently changing from signed to unsigned.
 - `packaging/app-repos/scripts/flatpakrepo.ts` and
   `packaging/app-repos/scripts/fdroid-config.ts` generate the two metadata
   files, with tests beside them.
-- `packaging/app-repos/scripts/build-flatpak.sh` and
-  `packaging/app-repos/scripts/build-fdroid.sh` build and sign the repos.
+- `packaging/app-repos/scripts/build-flatpak.sh`,
+  `packaging/app-repos/scripts/mirror-flatpak-runtime.sh` and
+  `packaging/app-repos/scripts/build-fdroid.sh` build and sign the repos and
+  mirror the Flatpak runtime.
 - `packaging/app-repos/scripts/publish-repos.ts` updates the orphan branch.
 - `.github/actions/app-repos-site/action.yml` adds the repos to the handbook
   Pages artifact.
