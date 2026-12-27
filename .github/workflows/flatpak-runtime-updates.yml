@@ -1,0 +1,106 @@
+name: flatpak-runtime-updates
+
+on:
+  schedule:
+    # ~04:37 UTC Mondays, offset from the weekly lockfile refresh.
+    - cron: "37 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: flatpak-runtime-updates
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: "bot: weekly Flatpak runtime bump"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The PR branch is pushed later with LOCKFILE_UPDATE_TOKEN so the
+          # resulting push/PR can trigger downstream CI.
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: install Flatpak and add Flathub
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends flatpak
+          flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: check Flathub for a newer runtime
+        id: bump
+        run: bun packaging/app-repos/scripts/update-flatpak-runtime.ts
+      - name: open or update pull request
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          LOCKFILE_UPDATE_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN }}
+          OLD_VERSION: ${{ steps.bump.outputs.old }}
+          NEW_VERSION: ${{ steps.bump.outputs.new }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${LOCKFILE_UPDATE_TOKEN}" ]; then
+            echo "LOCKFILE_UPDATE_TOKEN is required for branch pushes that trigger CI." >&2
+            exit 1
+          fi
+
+          branch="bot/flatpak-runtime-${NEW_VERSION}"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "no Flatpak runtime files changed"
+            exit 0
+          fi
+
+          body="$(mktemp)"
+          cat >"$body" <<EOF
+          ## Summary
+          - bump the mirrored Freedesktop runtime from \`${OLD_VERSION}\` to \`${NEW_VERSION}\`
+          - update the pin and every file that names the old runtime version
+          - checked against Flathub's stable non-EOL \`org.freedesktop.Platform\` x86_64 branches
+          EOF
+          git commit -m "chore(app-repos): bump Freedesktop runtime to ${NEW_VERSION}"
+          auth_header="$(
+            printf 'x-access-token:%s' "$LOCKFILE_UPDATE_TOKEN" | base64 -w0
+          )"
+          remote_sha="$(
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth_header}" \
+              ls-remote origin "refs/heads/$branch" | awk '{print $1}'
+          )"
+          push_args=(origin "$branch")
+          if [ -n "$remote_sha" ]; then
+            push_args=(--force-with-lease="refs/heads/$branch:$remote_sha" origin "$branch")
+          fi
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth_header}" \
+            push "${push_args[@]}"
+
+          export GH_TOKEN="${LOCKFILE_UPDATE_TOKEN}"
+          number="$(
+            gh pr list \
+              --base "$DEFAULT_BRANCH" \
+              --state open \
+              --json number,headRefName,isCrossRepository \
+              --jq \
+              '.[] | select(.headRefName == "'"$branch"'" and (.isCrossRepository | not)) | .number' \
+              | head -n1
+          )"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" \
+              --title "chore(app-repos): bump Freedesktop runtime to ${NEW_VERSION}" \
+              --body-file "$body"
+          else
+            head_ref="${GITHUB_REPOSITORY_OWNER}:$branch"
+            gh pr create \
+              --base "$DEFAULT_BRANCH" \
+              --head "$head_ref" \
+              --title "chore(app-repos): bump Freedesktop runtime to ${NEW_VERSION}" \
+              --body-file "$body"
+          fi

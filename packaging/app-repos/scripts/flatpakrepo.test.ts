@@ -10,6 +10,8 @@ test('points Flatpak at the repo and carries the public key when signed', () => 
   expect(text).toContain('Comment=The LosOS app for Linux\n');
   expect(text).toContain('GPGKey=mQINTestKey\n');
   expect(text).not.toContain('Tauri');
+  expect(text).not.toContain('RuntimeRepo');
+  expect(text.toLowerCase()).not.toContain('flathub');
 });
 
 test('leaves GPGKey out when unsigned', () => {

@@ -10,6 +10,7 @@ mkdir -p "$OUT_INPUT"
 OUT=$(cd "$OUT_INPUT" && pwd)
 PACKAGING=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=$(cd "$PACKAGING/../.." && pwd)
+runtime=$(cat "$PACKAGING/flatpak/runtime-version")
 BASE_URL=${SITE_URL:-https://losos.dasmat.us}
 TMP_BASE=${RUNNER_TEMP:-${TMPDIR:-/tmp}}
 WORK=$(mktemp -d "$TMP_BASE/losos-flatpak.XXXXXX")
@@ -56,7 +57,7 @@ chmod +x "$downloads/$image_name"
 
 build="$WORK/build"
 flatpak build-init "$build" us.dasmat.losos.companion \
-  org.freedesktop.Sdk//26.08 org.freedesktop.Platform//26.08 stable
+  "org.freedesktop.Sdk//$runtime" "org.freedesktop.Platform//$runtime" stable
 mkdir -p "$build/files/bin" "$build/files/share/applications" \
   "$build/files/share/metainfo" "$build/files/share/icons/hicolor"
 mv "$downloads/squashfs-root" "$build/files/appimage"
@@ -144,6 +145,9 @@ if [ "$signed" = true ]; then
   update_args+=(--gpg-sign="$key_id" --gpg-homedir="$gpg_home")
 fi
 flatpak build-export "${export_args[@]}" "$repo" "$build" stable
+flatpak build-update-repo "${update_args[@]}" "$repo"
+bash "$ROOT/packaging/app-repos/scripts/mirror-flatpak-runtime.sh" \
+  "$repo" "$key_id" "$gpg_home"
 flatpak build-update-repo "${update_args[@]}" "$repo"
 rm -f "$repo/.lock"
 rm -rf "$repo/tmp"
