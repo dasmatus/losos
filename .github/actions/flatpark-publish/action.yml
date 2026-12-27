@@ -1,0 +1,52 @@
+name: "Publish to FlatPark"
+description: "Notify FlatPark once a published release carries the LosOS app Linux AppImage."
+
+inputs:
+  tag:
+    description: "Release tag to publish to FlatPark"
+    required: true
+  app-id:
+    description: "Flatpak application id on FlatPark"
+    required: false
+    default: "us.dasmat.losos.companion"
+  token:
+    description: "GitHub token used to check whether the release is published and carries the Linux AppImage"
+    required: false
+    default: "${{ github.token }}"
+
+runs:
+  using: composite
+  steps:
+    - name: check the release is published and carries the AppImage
+      id: check
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        cfg=$(mktemp)
+        resp=$(mktemp)
+        trap 'rm -f "$cfg" "$resp"' EXIT
+        (umask 077 && printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" > "$cfg")
+        status=$(curl -sS -o "$resp" -w '%{http_code}' -K "$cfg" \
+          "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}")
+        if [ "$status" != "200" ] || [ "$(jq -r '.draft' "$resp")" = "true" ]; then
+          echo "::notice::${TAG} is not a published release yet; skipping FlatPark notify"
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        if ! jq -e '.assets | any(.name | test("^losos-app-linux-x86_64-.*\\.AppImage$"))' "$resp" > /dev/null; then
+          echo "::notice::${TAG} has no Linux AppImage asset yet; skipping FlatPark notify"
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        echo "ready=true" >> "$GITHUB_OUTPUT"
+
+    - name: notify FlatPark
+      if: steps.check.outputs.ready == 'true'
+      continue-on-error: true
+      uses: flatpark/publish-action@b67fca1b80b095541bc011967e0a35292bed14d8 # v1.0.2
+      with:
+        app-id: ${{ inputs.app-id }}
+        tag: ${{ inputs.tag }}
