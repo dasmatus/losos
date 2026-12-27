@@ -3,14 +3,14 @@
 Run two complete edgeless LosOS appliances on one private LAN with one line:
 
 ```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.sh | bash -s --
 ```
 
 The script downloads pre-built images from the GitHub release, and the demo
 disk, too large for a release asset, from the project's registry on ghcr.io. It
 checks them against their `.sha256` sidecars. It never evaluates or builds any
-LosOS Nix flake. Options go after `--`, for example `| bun run - --host-mdns`
-or `| bun run - --iso`.
+LosOS Nix flake. Options go after `--`, for example `| bash -s -- --host-mdns`
+or `| bash -s -- --iso`.
 
 ## Options
 
@@ -29,7 +29,7 @@ the images it needs, pre-releases included. `--tag TAG` names one instead. `LOSO
 
 ## The two stages
 
-[`bootstrap.ts`](bootstrap.ts) is stage one. It surveys the machine (Linux on
+[`bootstrap.sh`](bootstrap.sh) is stage one. It surveys the machine (Linux on
 x86_64, KVM, processors, memory, free disk, optional Nix, runtime tools, OVMF
 and mDNS), picks the box memory, and resolves the release's assets:
 
@@ -60,7 +60,7 @@ Stage two starts no edge gateway VM. The two boxes share a virtual LAN over
 QEMU's built-in loopback multicast socket
 (`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
 `vde_switch` is needed and the boxes discover each other by mDNS. Stage two runs
-[`lan-dhcp.ts`](../lan-dhcp.ts) beside them, which gives them their addresses. Set
+[`lan-dhcp.py`](../lan-dhcp.py) beside them, which gives them their addresses. Set
 `LOSOS_LAN_PORT` to change the port (default `23457`). In default mode it boots
 two edgeless boxes, `boxa` and `boxb`, from CoW QCOW2 overlays of
 `losos-demo-<tag>.qcow2` with OVMF so the downloaded image stays unchanged. In
@@ -92,11 +92,11 @@ memory, and the demo folder should have 20 GB free (about 100 GB for `--iso`).
 socket LAN. VM-to-VM mDNS works automatically; use the forwards
 `https://127.0.0.1:18081/` and `https://127.0.0.1:18082/` instead. This is the
 only operation that asks for root. An existing tap is never removed unless this
-demo created it. `stage2.ts host-mdns-off`, `down` and `clean` remove a
+demo created it. `bash stage2.sh host-mdns-off`, `down` and `clean` remove a
 leftover `vde-tap77` device from an older run.
 
 `clean` stops the VMs and removes the demo folder, including the generated
-`stage2.ts`, images and disks. Run `down` instead to keep disks and images.
+`stage2.sh`, images and disks. Run `down` instead to keep disks and images.
 
 The demo's boxes discover each other only through mDNS on their private LAN.
 
