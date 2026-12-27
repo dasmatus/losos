@@ -1,0 +1,200 @@
+name: App repos
+
+# Builds the LosOS app's Flatpak, F-Droid and AltStore repos from published
+# releases, pushes the orphan app-repos branch, then dispatches handbook.yml.
+# Setup and URL details: docs/app-repos.md.
+
+on:
+  release:
+    types: [published]
+  workflow_run:
+    workflows: ["Linux AppImage", "Mobile release"]
+    types: [completed]
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-repos
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: "App repos: tests"
+    runs-on: ubuntu-24.04
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch || '', 'v') &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion != 'cancelled')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+          sparse-checkout: packaging/app-repos
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun test packaging/app-repos/scripts
+
+  flatpak:
+    name: "App repos: Flatpak"
+    needs: test
+    runs-on: ubuntu-24.04
+    environment: flatpak
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch || '', 'v') &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion != 'cancelled')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+          sparse-checkout: packaging/app-repos
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: install Flatpak, the runtime and the AppStream tools
+        run: |
+          set -euo pipefail
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            flatpak ostree gnupg appstream appstream-compose jq
+          sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y --noninteractive flathub \
+            org.freedesktop.Platform/x86_64/26.08 org.freedesktop.Sdk/x86_64/26.08
+      - name: build and sign the Flatpak repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+          FLATPAK_GPG_PASSPHRASE: ${{ secrets.FLATPAK_GPG_PASSPHRASE }}
+        run: bash packaging/app-repos/scripts/build-flatpak.sh out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: losos-app-repo-flatpak
+          path: out
+          if-no-files-found: error
+          retention-days: 7
+
+  fdroid:
+    name: "App repos: F-Droid"
+    needs: test
+    runs-on: ubuntu-24.04
+    environment: fdroid
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch || '', 'v') &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion != 'cancelled')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+          sparse-checkout: "packaging/app-repos\nadmin-ui/app/src-tauri/icons"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: install fdroidserver
+        run: |
+          set -euo pipefail
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends fdroidserver jq
+      - name: build and sign the F-Droid repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEY_PASSWORD }}
+        run: bash packaging/app-repos/scripts/build-fdroid.sh out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: losos-app-repo-fdroid
+          path: out
+          if-no-files-found: error
+          retention-days: 7
+
+  altstore:
+    name: "App repos: AltStore"
+    needs: test
+    runs-on: ubuntu-24.04
+    environment: altstore
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch || '', 'v') &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion != 'cancelled')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+          sparse-checkout: |
+            packaging/app-repos
+            handbook/scripts
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: build the AltStore source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bun packaging/app-repos/scripts/gen-altstore.ts out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: losos-app-repo-altstore
+          path: out
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: "App repos: publish branch"
+    needs: [flatpak, fdroid, altstore]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    if: >-
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'push' &&
+        startsWith(github.event.workflow_run.head_branch || '', 'v') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.conclusion != 'cancelled')) &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/download-artifact@v8
+        with:
+          name: losos-app-repo-flatpak
+          path: ${{ runner.temp }}/incoming/flatpak
+      - uses: actions/download-artifact@v8
+        with:
+          name: losos-app-repo-fdroid
+          path: ${{ runner.temp }}/incoming/fdroid
+      - uses: actions/download-artifact@v8
+        with:
+          name: losos-app-repo-altstore
+          path: ${{ runner.temp }}/incoming/altstore
+      - name: commit and push the app repos branch
+        id: publish
+        run: bun packaging/app-repos/scripts/publish-repos.ts "$RUNNER_TEMP/incoming"
+      - name: refresh the handbook Pages deploy
+        if: steps.publish.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run handbook.yml --ref main

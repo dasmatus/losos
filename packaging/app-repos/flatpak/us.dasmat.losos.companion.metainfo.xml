@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>us.dasmat.losos.companion</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>LosOS</name>
+  <summary>The LosOS app for your Linux desktop</summary>
+  <description>
+    <p>The LosOS app connects to your LosOS box on the same network, checks its fingerprint, and opens its pages: files, apps, settings and the rest of the admin pages.</p>
+  </description>
+  <launchable type="desktop-id">us.dasmat.losos.companion.desktop</launchable>
+  <provides>
+    <binary>losos-app</binary>
+  </provides>
+  <url type="homepage">https://losos.dasmat.us/</url>
+  <developer id="us.dasmat.losos">
+    <name>LosOS</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+</component>
