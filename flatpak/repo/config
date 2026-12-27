@@ -1,0 +1,10 @@
+[core]
+repo_version=1
+mode=archive-z2
+indexed-deltas=true
+
+[flatpak]
+title=LosOS app
+comment=The LosOS app for Linux
+description=The LosOS app for Linux, from the project's published AppImage releases.
+homepage=https://losos.dasmat.us/

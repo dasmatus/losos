@@ -1,0 +1,28 @@
+{
+  "name": "LosOS",
+  "identifier": "us.dasmat.losos.source",
+  "subtitle": "The LosOS app for iPhone and iPad",
+  "website": "https://losos.dasmat.us/",
+  "apps": [
+    {
+      "name": "LosOS",
+      "bundleIdentifier": "us.dasmat.losos.companion",
+      "developerName": "LosOS",
+      "subtitle": "Your LosOS box from your phone",
+      "localizedDescription": "Connect to your LosOS box on the same network, check its fingerprint once, and use its pages: files, apps, settings and the rest of the admin pages.",
+      "iconURL": "https://raw.githubusercontent.com/dasmatus/losos/main/admin-ui/app/src-tauri/icons/ios/AppIcon-1024.png",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "0.8.0",
+          "date": "2026-12-16T12:42:15Z",
+          "localizedDescription": "LosOS v0.8.0. Release notes: https://github.com/dasmatus/losos/releases/tag/v0.8.0",
+          "downloadURL": "https://github.com/dasmatus/losos/releases/download/v0.8.0/losos-ios-v0.8.0.ipa",
+          "size": 3441188,
+          "minOSVersion": "15.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
