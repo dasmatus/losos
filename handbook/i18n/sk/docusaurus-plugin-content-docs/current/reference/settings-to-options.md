@@ -59,6 +59,7 @@ losos options unset cache.local.maxSize   # späť na predvolenú hodnotu
 | Čo zostavuje nočná prestavba         | `losos.upgradeFlakeUri`            | `git+file:///etc/nixos#install`, vlastný repozitár zariadenia |
 | Základný hardening                   | `losos.hardening.enable`           | zapnuté                                    |
 | Režim odomykania disku               | `losos.tpm.enable`                 | podľa toho, čo našiel inštalátor           |
+| Server Tang pri každom štarte        | `losos.tpm.unlockServer`           | žiadny; Nastavenia, Zabezpečenie           |
 | UEFI alebo BIOS                      | `losos.bios`                       | podľa toho, čo našiel inštalátor           |
 | Disky                                | `losos.targetDrives`               | podľa toho, čo našiel inštalátor           |
 | Platnosť certifikátu                 | `losos.tls.validityDays`           | 730                                        |

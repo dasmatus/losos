@@ -1739,6 +1739,22 @@
         "out": "{\"added\":\"/dev/<name>\",\"grow\":growResponse}",
         "note": "Admin only and audited. Re-probes the disks, refuses anything that is not blank (400 with the sentence), refuses a confirmation that is not exactly the disk's name, then runs pvcreate (no --yes) and vgextend persist-vg and grows /persist into it."
       },
+      "GET /api/unlock-server": {
+        "auth": true,
+        "out": "{\"available\":true,\"installed\":[\"<url>\"],\"url\":\"...\"|null,\"thumbprint\":\"...\"|null,\"inUse\":false}",
+        "note": "Admin only. The Tang server the box asks at every start beside its TPM2 (losos.tpm.unlockServer). available is false on a box that keeps no disk key in a TPM; installed lists servers given at install, which only a reinstall changes; inUse is true once the box has started through the server and the chip alone no longer opens the disk. HTTP-only: it backs a settings screen."
+      },
+      "POST /api/unlock-server": {
+        "auth": true,
+        "in": "{\"url\":\"http://192.168.1.1:7500\",\"thumbprint\":\"<tang-show-keys>\"}",
+        "out": "changeResponse",
+        "note": "Admin only and audited. Makes the recovery code a passphrase of the disk, seals the disk key to the TPM2 and the server and opens it again, then writes the setting and rebuilds. 400 with the sentence when the server does not answer with that key; 409 while a rebuild runs."
+      },
+      "DELETE /api/unlock-server": {
+        "auth": true,
+        "out": "changeResponse",
+        "note": "Admin only and audited. Takes the setting away and rebuilds; the rebuilt system gives the TPM2 its own key slot back."
+      },
       "POST /api/set-password": {
         "auth": true,
         "in": "{\"user\":\"...\" (optional, defaults to notshared),\"password\":\"...\"}",

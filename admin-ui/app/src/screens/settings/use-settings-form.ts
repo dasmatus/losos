@@ -118,9 +118,9 @@ export interface SettingsForm {
   discard: () => void;
   apply: () => void;
   factoryReset: () => void;
-  /** Update now (History pane): take the channel's newest version and, when
-   *  that took something, follow the rebuild that installs it like an Apply.
-   *  Resolves to the History document; rejects with the box's refusal. */
+  /** Follow a rebuild another request starts, like an Apply. */
+  follow: (trigger: () => Promise<{ job: string }>, starting: MessageKey, helpFor?: () => HandbookEntry) => Promise<void>;
+  /** Update now (History pane): take the newest version and follow its rebuild. */
   updateNow: () => Promise<ConfigUpdateResponse>;
 }
 
@@ -513,9 +513,8 @@ export function useSettingsForm(): SettingsForm {
     async (
       trigger: () => Promise<{ job: string }>,
       starting: MessageKey,
-      /* The handbook page a refusal leads to; the default is the apply page,
-       * and apply() names the sharing page when the box refuses a mesh switch
-       * (lososd answers 409 while no edge is reachable). */
+      /* The handbook page a refusal leads to: the apply page, or the sharing
+       * page when the box refuses a mesh switch with no edge (a 409). */
       helpFor: (error: unknown) => HandbookEntry = () => "apply-fails",
     ) => {
       sawBuildingRef.current = false;
@@ -674,6 +673,7 @@ export function useSettingsForm(): SettingsForm {
     discard,
     apply,
     factoryReset,
+    follow: runRebuild,
     updateNow,
   };
 }

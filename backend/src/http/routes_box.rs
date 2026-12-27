@@ -7,6 +7,7 @@ use crate::http::system::credentials::CredentialRoutes;
 use crate::http::system::edge::EdgeRoutes;
 use crate::http::system::state::BoxState;
 use crate::http::system::storage::StorageRoutes;
+use crate::http::system::unlock_server::UnlockServerRoutes;
 mod t3code_edge;
 mod t3code_env;
 
@@ -80,6 +81,15 @@ impl Routes {
             .route(
                 "/api/storage/disks",
                 web::post().to(StorageRoutes::post_storage_disks),
+            )
+            .route("/api/unlock-server", web::get().to(UnlockServerRoutes::get))
+            .route(
+                "/api/unlock-server",
+                web::post().to(UnlockServerRoutes::post),
+            )
+            .route(
+                "/api/unlock-server",
+                web::delete().to(UnlockServerRoutes::delete),
             )
             .route(
                 "/api/set-password",

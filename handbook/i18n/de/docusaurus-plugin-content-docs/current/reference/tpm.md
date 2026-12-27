@@ -163,9 +163,36 @@ Was sich dadurch ändert:
   Abfrage, bis jemand den Code eingibt.
 - Die Festplatte allein bleibt unlesbar wie auf jeder Box mit TPM.
 
-Wie das TPM selbst steht die Einstellung in `modules/install-target.nix`
-(`tpm.tang`). Ein- oder ausschalten lässt sie sich also nur durch eine
+Ein Server, den du dem Installer gegeben hast, steht in
+`modules/install-target.nix` (`tpm.tang`). Ihn ändert nur eine
 Neuinstallation.
+
+### Auf einer schon installierten Box {#on-a-box-that-is-already-installed}
+
+Öffne Einstellungen, Sicherheit, "Festplatte nur zu Hause öffnen". Gib Adresse
+und Fingerabdruck des Servers ein und wähle **Einschalten**. Schreib dir vorher
+den Wiederherstellungscode aus Einstellungen, Sicherung auf.
+
+Die Box prüft, ob der Server mit diesem Schlüssel antwortet, macht den
+Wiederherstellungscode zu einer Passphrase der Festplatte, siegelt den
+Festplattenschlüssel und öffnet ihn zur Probe wieder. Schlägt etwas davon fehl,
+ändert sich nichts. Danach baut sie sich neu, und die Seite zeigt "Neustart
+nötig". Die Einstellung greift in zwei Schritten:
+
+1. Der nächste Start fragt den Server.
+2. Ist ein Start über den Server gelungen, entfernt die Box den eigenen Zugang
+   des Chips zur Festplatte, und die Seite zeigt "Ein". Bis dahin könnte der
+   Chip die Festplatte noch allein öffnen.
+
+**Ausschalten** baut die Box neu und gibt dem Chip seinen eigenen Zugang
+zurück. Der Wiederherstellungscode öffnet die Festplatte dann nicht mehr. Das
+Zurücksetzen auf Werkseinstellungen tut dasselbe. Startest du im Bootmenü eine
+ältere Version aus der Zeit vor dem Einschalten, fragt die Box nach dem
+Wiederherstellungscode.
+
+Auf einer Box ohne TPM-Chip fehlt der Abschnitt. Eine Box, die mit einem
+Tang-Server oder der Edge installiert wurde, zeigt diesen Server dort an, ohne
+dass sich etwas ändern lässt.
 
 ![Die Passphrasen-Abfrage beim Start mit dem LosOS-Logo über Please enter passphrase for disk persist.](@site/docs/img/passphrase-prompt.png)
 

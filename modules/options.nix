@@ -459,8 +459,8 @@ in
         code: a stolen box then does not open anywhere.
 
         Set by the installer (`losos-install --tang URL#THUMBPRINT`,
-        `--tang-edge [URL]`) into install-target.nix, like `tpm.enable`.
-        Needs `tpm.enable`.
+        `--tang-edge [URL]`) into install-target.nix, like `tpm.enable`, or
+        later by `tpm.unlockServer`. Needs `tpm.enable`.
       '';
     };
 

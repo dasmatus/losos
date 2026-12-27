@@ -149,8 +149,31 @@ Server kľúč nikdy nevidí. Dozvie sa iba to, že zariadenie naštartovalo.
   niekto kód nezadá.
 - Samotný disk zostáva nečitateľný ako na každom zariadení s TPM.
 
-Ako samotné TPM, aj toto nastavenie je v `modules/install-target.nix`
-(`tpm.tang`), takže zapnúť alebo vypnúť ho možno iba novou inštaláciou.
+Server zadaný inštalátoru je v `modules/install-target.nix` (`tpm.tang`),
+takže ho zmení iba nová inštalácia.
+
+### Na už nainštalovanom zariadení {#on-a-box-that-is-already-installed}
+
+Otvorte Nastavenia, Zabezpečenie, „Otvárať disk iba doma“. Zadajte adresu
+a odtlačok kľúča servera a zvoľte **Zapnúť**. Najprv si zapíšte kód na
+obnovenie z panela Záloha.
+
+Zariadenie overí, či server odpovedá s daným kľúčom, urobí z kódu na obnovenie
+prístupovú frázu disku, zapečatí kľúč disku a na skúšku ho znova otvorí. Ak
+niečo z toho zlyhá, nič sa nezmení. Potom sa prestaví a stránka ukáže „Treba
+reštart“. Nastavenie začne platiť v dvoch krokoch:
+
+1. Najbližší štart sa spýta servera.
+2. Keď zariadenie raz naštartuje cez server, odstráni vlastný prístup čipu
+   k disku a stránka ukáže „Zapnuté“. Dovtedy by čip ešte otvoril disk sám.
+
+**Vypnúť** zariadenie prestaví a vráti čipu jeho vlastný prístup. Kód na
+obnovenie potom disk už neotvorí. To isté urobí obnovenie továrenských
+nastavení. Ak sa v ponuke pri štarte vrátite k staršej verzii spred zapnutia,
+zariadenie si vypýta kód na obnovenie.
+
+Na zariadení bez čipu TPM táto časť chýba. Zariadenie nainštalované so
+serverom Tang alebo s edge tu tento server ukáže, no zmeniť ho nemožno.
 
 ![Výzva na zadanie prístupovej frázy disku pri štarte s logom LosOS nad textom Please enter passphrase for disk persist.](@site/docs/img/passphrase-prompt.png)
 

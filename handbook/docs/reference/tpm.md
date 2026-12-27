@@ -149,8 +149,32 @@ What that changes:
   someone types the code.
 - The disk alone is still unreadable, as on any TPM box.
 
-Like the TPM itself, the setting is in `modules/install-target.nix`
-(`tpm.tang`), so the way to turn it on or off is a reinstall.
+A server given to the installer is in `modules/install-target.nix`
+(`tpm.tang`), so only a reinstall changes it.
+
+### On a box that is already installed
+
+Open Settings, Security, "Open the disk only at home". Type the server's
+address and thumbprint and choose **Turn on**. Write down the recovery code
+from Settings, Backup first.
+
+The box checks that the server answers with that key, makes the recovery code
+a passphrase of the disk, seals the disk key and opens it again as a test. If
+any of that fails, nothing changes. Then it rebuilds, and the page says
+"Restart needed". The setting takes effect in two steps:
+
+1. The next start asks the server.
+2. Once a start has gone through the server, the box removes the chip's own
+   way into the disk, and the page says "On". Until then the chip could still
+   open the disk alone.
+
+**Turn off** rebuilds the box and gives the chip its own way in again. The
+recovery code then no longer opens the disk. A factory reset does the same.
+If you go back to an older version from the boot menu, one from before the
+server was turned on, the box asks for the recovery code.
+
+The section is missing on a box without a TPM chip. A box installed with a
+Tang server or the edge shows that server there, with nothing to change.
 
 ![The disk passphrase prompt on boot showing the LosOS logo above Please enter passphrase for disk persist.](../img/passphrase-prompt.png)
 

@@ -311,8 +311,7 @@ fn apply_restored_settings<L: Losos>(l: &mut L) -> anyhow::Result<()> {
     let Some(body) = l.take_restored_overrides()? else {
         return Ok(());
     };
-    let checked = check_restored(l, &body);
-    let code = match checked {
+    let code = match check_restored(l, &body) {
         Ok(code) => code,
         Err(e) => {
             tracing::warn!(error = %e, "the restored settings were not applied");
@@ -324,6 +323,7 @@ fn apply_restored_settings<L: Losos>(l: &mut L) -> anyhow::Result<()> {
         }
     };
     let before = l.read_overrides()?;
+    let code = crate::unlock_server::UnlockServer::kept(&before, &code);
     if before == code {
         return Ok(());
     }

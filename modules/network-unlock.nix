@@ -42,6 +42,7 @@ let
   jwe = "/etc/keys/persist.jwe";
   codeFile = "/var/secrets/losos-recovery-code";
   stateDir = "/var/lib/losos-unlock";
+  diskKey = "${import ./disk-key.nix { inherit pkgs; }}/bin/losos-disk-key";
   edges = builtins.filter (t: t.edge) tang;
   # The installer's {"url", "claim"}: the edge key's address and the secret
   # that names this box's owner to it.
@@ -50,6 +51,9 @@ let
   caBundle = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
 in
 {
+  # The same, chosen later on Settings, Security.
+  imports = [ ./unlock-server.nix ];
+
   config = lib.mkIf on {
     assertions = [
       {
@@ -108,6 +112,7 @@ in
       try=1
       while :; do
         if timeout 20 clevis decrypt < /etc/clevis/persist.jwe > /clevis-persist/decrypted; then
+          : > /run/losos-tang-opened
           exit 0
         fi
         [ "$(date +%s)" -lt "$until" ] || break
@@ -138,11 +143,8 @@ in
     ];
 
     # The recovery code as a LUKS passphrase, so a box that cannot reach a
-    # server can still be opened by its owner at the console. Authenticated
-    # with the keyfile inside /persist; the code is read from its file and
-    # never put on a command line. The slot it went into is remembered, so a
-    # new code (after an erase or a restore) replaces the old one rather than
-    # adding a second.
+    # server can still be opened by its owner at the console. A new code
+    # (after an erase or a restore) replaces the old one (disk-key.sh).
     systemd.services.losos-unlock-recovery = {
       description = "Add the recovery code as the disk's console passphrase";
       after = [ "lososd.service" ];
@@ -150,41 +152,34 @@ in
         codeFile
         keyfile
       ];
-      path = [
-        pkgs.cryptsetup
-        pkgs.coreutils
-        pkgs.gnugrep
+      serviceConfig = {
+        Type = "oneshot";
+        # 4: no recovery code yet. The path unit starts this again with one.
+        SuccessExitStatus = 4;
+        ExecStart = "${diskKey} recovery";
+      };
+    };
+    # A server chosen on an installed box (unlock-server.nix): the TPM2 can
+    # still open the disk alone until this boot has shown the server does.
+    systemd.services.losos-forget-chip = {
+      description = "Take the disk away from the TPM2 alone";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      after = [
+        "network-online.target"
+        "lososd.service"
+      ];
+      unitConfig.ConditionPathExists = [
+        "/run/losos-tang-opened"
+        keyfile
       ];
       serviceConfig = {
         Type = "oneshot";
-        StateDirectory = "losos-unlock";
-        StateDirectoryMode = "0700";
-        UMask = "0077";
+        RemainAfterExit = true;
+        ExecStart = "${diskKey} forget-chip";
+        Restart = "on-failure";
+        RestartSec = "5min";
       };
-      script = ''
-        code=$(tr -d '\n' < ${codeFile})
-        [ -n "$code" ] || exit 0
-        if printf '%s' "$code" | cryptsetup open --test-passphrase --key-file=- ${device} 2>/dev/null; then
-          exit 0
-        fi
-        old=""
-        [ -s ${stateDir}/slot ] && old=$(cat ${stateDir}/slot)
-        # The free slot luksAddKey will take is the first one; read it back
-        # from the header afterwards by testing the code against each slot.
-        printf '%s' "$code" | cryptsetup luksAddKey --key-file=${keyfile} --new-keyfile=- ${device}
-        for slot in $(seq 0 31); do
-          if printf '%s' "$code" | cryptsetup open --test-passphrase --key-slot "$slot" --key-file=- ${device} 2>/dev/null; then
-            if [ -n "$old" ] && [ "$old" != "$slot" ]; then
-              cryptsetup luksKillSlot --key-file=${keyfile} ${device} "$old" || true
-            fi
-            printf '%s\n' "$slot" > ${stateDir}/slot
-            echo "recovery code added as the console passphrase (slot $slot)"
-            exit 0
-          fi
-        done
-        echo "added the recovery code but could not find its slot" >&2
-        exit 1
-      '';
     };
     # The edge learns the hash of the owner's lost-box secret, made from the
     # recovery code exactly as the edge's /tang/lost page makes it in the

@@ -549,8 +549,7 @@
             ./modules/disko.nix
             ./modules/boot.nix
             ./modules/boot-assessment.nix
-            # losos.tpm.tang: the disk opens only with the TPM2 and a Tang
-            # server on the box's own network.
+            # The disk opens only with the TPM2 and a Tang server at home.
             ./modules/network-unlock.nix
             # LosOS and its release tag in the boot menu, os-release and the
             # console banners.
@@ -764,6 +763,7 @@
         # losos.tpm.tang: the TPM2 and a Tang server on the network, the
         # recovery code at the console without one.
         losos-network-unlock = import ./nix/tests/network-unlock.nix { inherit pkgs common; };
+        losos-unlock-server = import ./nix/tests/unlock-server.nix { inherit pkgs common; };
         # losos-install --tang-edge: the edge is the box's Tang server, and
         # refuses it once the owner reports it stolen.
         losos-edge-unlock = import ./nix/tests/edge-unlock.nix { inherit pkgs common; };

@@ -61,6 +61,7 @@ Optionen vollständig.
 | Was der nächtliche Neubau baut       | `losos.upgradeFlakeUri`            | `git+file:///etc/nixos#install`, das eigene Repository der Box |
 | Die Härtungsbasis                    | `losos.hardening.enable`           | an                                         |
 | Der Entsperrmodus der Festplatte     | `losos.tpm.enable`                 | was der Installer vorgefunden hat          |
+| Ein Tang-Server, gefragt bei jedem Start | `losos.tpm.unlockServer`           | keiner; unter Einstellungen, Sicherheit    |
 | UEFI oder BIOS                       | `losos.bios`                       | was der Installer vorgefunden hat          |
 | Die Festplatten                      | `losos.targetDrives`               | was der Installer vorgefunden hat          |
 | Gültigkeitsdauer des Zertifikats     | `losos.tls.validityDays`           | 730                                        |

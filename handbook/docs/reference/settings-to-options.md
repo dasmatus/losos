@@ -60,6 +60,7 @@ options in full.
 | What the nightly rebuild builds      | `losos.upgradeFlakeUri`            | `git+file:///etc/nixos#install`, the box's own repository |
 | The hardening baseline               | `losos.hardening.enable`           | on                                         |
 | The disk unlock mode                 | `losos.tpm.enable`                 | what the installer found                    |
+| A Tang server asked at every start   | `losos.tpm.unlockServer`           | none; set on Settings, Security            |
 | UEFI or BIOS                         | `losos.bios`                       | what the installer found                    |
 | The disks                            | `losos.targetDrives`               | what the installer found                    |
 | Certificate lifetime                 | `losos.tls.validityDays`           | 730                                         |

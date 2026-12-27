@@ -94,6 +94,7 @@ import native from "./native";
 import together from "./together";
 import tour from "./tour";
 import tourPeople from "./tour-people";
+import unlockServer from "./unlock-server";
 import userApps from "./user-apps";
 import users from "./users";
 import widgets from "./widgets";
@@ -130,11 +131,10 @@ export const MESSAGES = {
   ...look,
   ...pictures,
   ...agents,
-  ...details,
-  ...report,
+  ...details, ...report,
   ...machines,
   ...advanced,
-  ...access,
+  ...access, ...unlockServer,
   ...credentials,
   ...credentialsRqlite,
   ...swarm,

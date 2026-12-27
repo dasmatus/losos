@@ -118,6 +118,7 @@ mod t3code_edge;
 mod t3code_env;
 pub mod tag;
 pub mod textsearch;
+pub mod unlock_server;
 pub mod user_apps;
 pub mod vcard;
 pub mod version;

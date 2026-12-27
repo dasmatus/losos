@@ -5,18 +5,38 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-/// One boolean option to set, `losos.<key> = <on>;`.
+/// What a [`Patch`] sets an option to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Value<'a> {
+    Switch(bool),
+    /// A string that needs no escaping, or `null`.
+    Text(Option<&'a str>),
+}
+
+/// One option to set, `losos.<key> = <value>;`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Patch<'a> {
     key: &'a str,
-    on: bool,
+    value: Value<'a>,
 }
 
 impl<'a> Patch<'a> {
     /// `losos.<key>` set to `on`.
     #[must_use]
     pub fn new(key: &'a str, on: bool) -> Self {
-        Patch { key, on }
+        Patch {
+            key,
+            value: Value::Switch(on),
+        }
+    }
+
+    /// `losos.<key>` set to a string, or to `null`. The caller has checked
+    /// that `text` holds nothing Nix would read as more than a string.
+    pub(crate) fn text(key: &'a str, text: Option<&'a str>) -> Self {
+        Patch {
+            key,
+            value: Value::Text(text),
+        }
     }
 
     /// `losos.sharingMyStorage`, the switch `change --mode` turns.
@@ -30,7 +50,11 @@ impl<'a> Patch<'a> {
     /// key is matched as a whole name, and never inside a comment.
     #[must_use]
     pub fn into_lines(self, lines: &[String]) -> Vec<String> {
-        let new = format!("  losos.{} = {};", self.key, self.on);
+        let new = match self.value {
+            Value::Switch(on) => format!("  losos.{} = {on};", self.key),
+            Value::Text(Some(text)) => format!("  losos.{} = \"{text}\";", self.key),
+            Value::Text(None) => format!("  losos.{} = null;", self.key),
+        };
         let mut out = lines.to_vec();
         let assigned = lines
             .iter()

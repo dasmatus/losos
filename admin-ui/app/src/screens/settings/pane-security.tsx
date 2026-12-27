@@ -2,6 +2,7 @@ import * as React from "react";
 import { NoTpmNotice, runsWithoutTpm } from "@/components/no-tpm-notice";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
+import { UnlockServerSection } from "./unlock-server-section";
 import type { SettingsForm } from "./use-settings-form";
 
 /* The three extra protections, and what each one costs.
@@ -25,7 +26,8 @@ import type { SettingsForm } from "./use-settings-form";
  * Above the three sits the one protection no switch can add: a box the
  * installer put in keyfile mode says here that its disk key is on the boot
  * partition. The installer decided that, so the notice offers a page to read
- * and not a control.
+ * and not a control. Below them, on a box with a TPM, the disk can be made to
+ * open only at home (unlock-server-section.tsx).
  */
 
 export function SecurityPane({ form }: { form: SettingsForm }) {
@@ -36,36 +38,39 @@ export function SecurityPane({ form }: { form: SettingsForm }) {
   const disabled = form.locked || !form.ready;
 
   return (
-    <PaneSection title={t("panes.security.group")}>
-      {runsWithoutTpm(form.options) && <NoTpmNotice className="mb-5" />}
-      <Group>
-        <SwitchRow
-          id={usbguardId}
-          title={t("panes.security.usbguard.title")}
-          description={t("panes.security.usbguard.detail")}
-          checked={form.draft?.hardeningUsbguard ?? false}
-          disabled={disabled}
-          onCheckedChange={(next) => form.set("hardeningUsbguard", next)}
-        />
-        <SwitchRow
-          id={mallocId}
-          title={t("panes.security.malloc.title")}
-          description={t("panes.security.malloc.detail")}
-          checked={form.draft?.hardeningMalloc ?? false}
-          disabled={disabled}
-          onCheckedChange={(next) => form.set("hardeningMalloc", next)}
-        />
-        <SwitchRow
-          id={nosmtId}
-          title={t("panes.security.nosmt.title")}
-          description={t("panes.security.nosmt.detail")}
-          checked={form.draft?.hardeningNosmt ?? false}
-          disabled={disabled}
-          onCheckedChange={(next) => form.set("hardeningNosmt", next)}
-          last
-        />
-      </Group>
-      <GroupCaption>{t("panes.security.caption")}</GroupCaption>
-    </PaneSection>
+    <>
+      <PaneSection title={t("panes.security.group")}>
+        {runsWithoutTpm(form.options) && <NoTpmNotice className="mb-5" />}
+        <Group>
+          <SwitchRow
+            id={usbguardId}
+            title={t("panes.security.usbguard.title")}
+            description={t("panes.security.usbguard.detail")}
+            checked={form.draft?.hardeningUsbguard ?? false}
+            disabled={disabled}
+            onCheckedChange={(next) => form.set("hardeningUsbguard", next)}
+          />
+          <SwitchRow
+            id={mallocId}
+            title={t("panes.security.malloc.title")}
+            description={t("panes.security.malloc.detail")}
+            checked={form.draft?.hardeningMalloc ?? false}
+            disabled={disabled}
+            onCheckedChange={(next) => form.set("hardeningMalloc", next)}
+          />
+          <SwitchRow
+            id={nosmtId}
+            title={t("panes.security.nosmt.title")}
+            description={t("panes.security.nosmt.detail")}
+            checked={form.draft?.hardeningNosmt ?? false}
+            disabled={disabled}
+            onCheckedChange={(next) => form.set("hardeningNosmt", next)}
+            last
+          />
+        </Group>
+        <GroupCaption>{t("panes.security.caption")}</GroupCaption>
+      </PaneSection>
+      <UnlockServerSection form={form} />
+    </>
   );
 }

@@ -1,0 +1,29 @@
+extend type Query {
+  "The Tang server the box asks at every start before its disk opens."
+  unlockServer: UnlockServer! @route(is: "GET /api/unlock-server")
+}
+
+extend type Mutation {
+  "Open the disk only while this Tang server answers. Seals the disk key to it and rebuilds."
+  unlockServerSet(input: UnlockServerSetInput!): Change! @route(is: "POST /api/unlock-server")
+  "Open the disk with the TPM chip alone again, and rebuild."
+  unlockServerClear: Change! @route(is: "DELETE /api/unlock-server")
+}
+
+type UnlockServer {
+  "False on a box that keeps no disk key in a TPM chip."
+  available: Boolean!
+  "The Tang servers given at install, which only a reinstall changes."
+  installed: [String!]!
+  url: String
+  thumbprint: String
+  "The box has started through the server, and the chip alone no longer opens the disk."
+  inUse: Boolean!
+}
+
+input UnlockServerSetInput {
+  "Such as http://192.168.1.1:7500."
+  url: String!
+  "What tang-show-keys prints on the server."
+  thumbprint: String!
+}

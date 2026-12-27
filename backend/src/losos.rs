@@ -904,9 +904,7 @@ pub(crate) fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<Strin
 /// declared type and refused by name when it does not fit — typed as
 /// [`crate::options::Rejected`], which the HTTP layer answers as a 400 with
 /// the sentence. A box without the document (an older build) keeps the
-/// first gate only.
-///
-/// The body it replaces is read first, so the commit can say what changed.
+/// first gate only. The body it replaces is read first, for the commit.
 pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
     if let Some(doc) = l.read_options_doc()? {
         doc.check_body(nix_code)?;
@@ -921,6 +919,7 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
     // Sharing as `kindashared` needs more than any edge: a local edge gateway.
     crate::edge::Gate::local(&now, &want, &edge)?;
     crate::edge::MeshName::check(nix_code)?;
+    crate::unlock_server::UnlockServer::unchanged(&before, nix_code)?;
     let body = Overrides::new(nix_code).without_retired();
     l.write_overrides(&body)?;
     let commit = commit_settings(l, "Change", &before, &body);
