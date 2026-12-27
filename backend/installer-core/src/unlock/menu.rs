@@ -11,7 +11,8 @@ use alloc::vec::Vec;
 use alloc::{format, vec};
 
 /// The menu's entries in the order they are numbered. `None` is the
-/// installer's own pick.
+/// installer's own pick. A Tang server is not among them: `--tang` or a
+/// medium's preset names one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choices {
     entries: Vec<Option<Mode>>,
@@ -37,7 +38,7 @@ impl Choices {
             return None;
         }
         // The edge comes last, so the other numbers never move.
-        let mut entries = vec![None, Some(Mode::Tpm), Some(Mode::Tang), Some(Mode::Keyfile)];
+        let mut entries = vec![None, Some(Mode::Tpm), Some(Mode::Keyfile)];
         if edge {
             entries.push(Some(Mode::TangEdge));
         }
@@ -110,7 +111,7 @@ impl Answer {
             Answer::Automatic => "Automatic",
             Answer::Way(Mode::Tpm) => "The TPM chip",
             Answer::Way(Mode::TangEdge) => "The TPM chip and the edge",
-            Answer::Way(Mode::Tang) => "The TPM chip and a Tang server at home",
+            Answer::Way(Mode::Tang) => "The TPM chip and a Tang server",
             Answer::Way(Mode::Keyfile) => "A key on the boot partition (no protection)",
         }
     }

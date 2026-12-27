@@ -106,13 +106,12 @@ führt das als bekannte Einschränkung.
 Auf einem Rechner mit TPM2-Chip fragt der Bildschirm des Installers gleich
 nach dem Firmware-Menü, bevor er etwas löscht:
 
-| Taste | Wahl                                   | Was sie bewirkt                                                                            |
-| ----- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
-| 1     | Automatic                              | Der Installer entscheidet, wie unten beschrieben.                                          |
-| 2     | The TPM chip                           | Der Festplattenschlüssel wird nur an den Chip gesiegelt.                                   |
-| 3     | The TPM chip and a Tang server at home | Der Bildschirm fragt dann nach dem Server. Siehe [unten](#opening-the-disk-only-at-home). |
-| 4     | A key on the boot partition            | Kein Schutz für eine Festplatte, die das Haus verlässt.                                    |
-| 5     | The TPM chip and the edge              | Nur auf einem Medium für eine Edge. Siehe [unten](#opening-the-disk-with-the-edge).        |
+| Taste | Wahl                        | Was sie bewirkt                                                                     |
+| ----- | --------------------------- | ----------------------------------------------------------------------------------- |
+| 1     | Automatic                   | Der Installer entscheidet, wie unten beschrieben.                                   |
+| 2     | The TPM chip                | Der Festplattenschlüssel wird nur an den Chip gesiegelt.                            |
+| 3     | A key on the boot partition | Kein Schutz für eine Festplatte, die das Haus verlässt.                             |
+| 4     | The TPM chip and the edge   | Nur auf einem Medium für eine Edge. Siehe [unten](#opening-the-disk-with-the-edge). |
 
 Drücke die Zahl neben der Wahl. Ohne Antwort in 30 Sekunden nimmt der
 Installer Automatic, ein Medium, das allein installiert, wartet also nie.
@@ -132,11 +131,11 @@ diesem Weg und zeigt kein Menü.
 ## Die Festplatte nur zu Hause öffnen \{#opening-the-disk-only-at-home}
 
 Du kannst eine Box so einrichten, dass der Chip allein nicht reicht. Gib dem
-Installer einen Tang-Server im eigenen Netz der Box: Wähle auf dem
-Bildschirm des Installers "The TPM chip and a Tang server at home" und gib
-Adresse und Fingerabdruck des Servers ein, wenn der Bildschirm fragt, zum
-Beispiel `http://192.168.1.1:7500#THUMBPRINT`. Eine leere Antwort führt
-zurück zum Menü.
+Installer einen Tang-Server im eigenen Netz der Box, mit Adresse und
+Fingerabdruck. Der Bildschirm des Installers fragt nicht danach. Baue das
+Medium mit `losos.installer.unlock = "tang"` und dem Server in
+`losos.installer.unlockTang`, oder starte die Installation von Hand mit
+`losos-install --tang http://192.168.1.1:7500#THUMBPRINT`.
 
 Tang ist ein kleiner Schlüsselserver. OpenWrt hat ein Paket `tang`, NixOS
 hat `services.tang`. Den Fingerabdruck (Thumbprint) zeigt

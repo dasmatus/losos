@@ -53,8 +53,8 @@ bootovacom menu, v bannerch na konzole aj v os-release (`NAME=LosOS`,
   než na akýkoľvek disk zapíše. BIOS slúži hlavne na testovanie vo VM. Menu je
   súčasťou iba inštalačného ISO. Nainštalované zariadenie ho nikdy nezobrazí.
 - **Zvoľte, ako sa disk otvára, alebo to nechajte na inštalátor.** Na
-  počítači s čipom TPM nasleduje druhé menu: Automatic, iba čip TPM, čip a
-  server Tang doma, kľúč na bootovacom oddiele a na médiu pripravenom pre
+  počítači s čipom TPM nasleduje druhé menu: Automatic, iba čip TPM,
+  kľúč na bootovacom oddiele a na médiu pripravenom pre
   edge aj čip a edge. Stlačte číslo. Ak do 30 sekúnd neodpoviete, zvolí
   Automatic. [TPM a kľúč disku](/reference/tpm.md#choosing-at-install)
   vysvetľuje každú voľbu.

@@ -9,7 +9,7 @@ use alloc::{format, vec};
 
 /// What the medium was built with.
 #[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
-#[fields(get(tang), copy(fixed), set(tang), new)]
+#[fields(get(tang), copy(fixed), new)]
 pub struct Preset<Server> {
     /// A fixed way. None (`ask`): the installer decides by itself.
     fixed: Option<Mode>,
