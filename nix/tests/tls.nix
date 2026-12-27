@@ -66,6 +66,10 @@ pkgs.testers.nixosTest {
     CERT = "/var/lib/losos-tls/cert.pem"
     KEY = "/var/lib/losos-tls/key.pem"
 
+
+    def fingerprint():
+        return machine.succeed(f"openssl x509 -in {CERT} -noout -fingerprint -sha256").strip()
+
     with subtest("the key is readable by nginx and nobody else"):
         # 0640 root:nginx, not 0600 root. NixOS runs the whole nginx unit as the
         # nginx user rather than starting as root and dropping privileges, so a
@@ -139,13 +143,31 @@ pkgs.testers.nixosTest {
         assert "losos" in machine.succeed("curl -sS http://127.0.0.1/")
 
     with subtest("the certificate is stable across a restart"):
-        # ConditionPathExists=! is what stops a new certificate being minted on
-        # every boot. Without it the owner's devices would reject the appliance
-        # after any reboot, with nothing saying why.
-        before = machine.succeed(f"openssl x509 -in {CERT} -noout -fingerprint -sha256").strip()
+        # The unit re-checks the pair on every run and keeps a usable one.
+        # Minting a new certificate on every boot would make the owner's
+        # devices reject the appliance after any reboot, with nothing saying why.
+        before = fingerprint()
         machine.succeed("systemctl restart losos-tls-cert.service")
-        after = machine.succeed(f"openssl x509 -in {CERT} -noout -fingerprint -sha256").strip()
-        assert before == after, "the certificate was regenerated; every trusted device breaks"
+        assert fingerprint() == before, "the certificate was regenerated; every trusted device breaks"
+
+    with subtest("a pair cut off by a power cut is remade"):
+        # What happened on a real box: a power cut during the first write left
+        # both files empty, and the generator, which ran only when the
+        # certificate was absent, never ran again, so nginx never started.
+        before = fingerprint()
+        machine.succeed(f": > {CERT}", f": > {KEY}")
+        machine.succeed("systemctl restart losos-tls-cert.service", "systemctl reload-or-restart nginx.service")
+        machine.wait_for_open_port(443)
+        assert fingerprint() != before, "the empty pair was kept"
+        out = machine.succeed(f"curl -sS --cacert {CERT} --resolve mattbox.local:443:127.0.0.1 https://mattbox.local/")
+        assert "losos" in out, f"HTTPS did not serve after the remake: {out!r}"
+
+    with subtest("a key that does not belong to the certificate is remade with it"):
+        before = fingerprint()
+        machine.succeed(f"openssl genrsa -out {KEY}.other 2048", f"cp {KEY}.other {KEY}", f"rm {KEY}.other")
+        machine.succeed("systemctl restart losos-tls-cert.service", "systemctl reload-or-restart nginx.service")
+        machine.wait_for_open_port(443)
+        assert fingerprint() != before, "the mismatched pair was kept"
 
     with subtest("the binary cache reached the running nix"):
         # Eight files in this repo discussed "our own binary cache" and none
