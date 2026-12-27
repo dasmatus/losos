@@ -251,8 +251,8 @@ set `losos.edgeGateway.registrarUrl` yourself; there is no default host.
 :::
 
 `nix/demo/edge-lan/run.ts` starts all of this on one machine as VMs on a
-virtual switch: the edge, which is also the LAN's router, and two boxes
-installed from the ISO. It runs the verification checklist
+virtual switch: the edge, which is also the LAN's router, and two boxes,
+copies of the preinstalled demo disk. It runs the verification checklist
 (`nix/demo/edge-lan/CHECKLIST.md`). With no edge, both boxes refuse edge-routed
 sharing, though they can still form a LAN Swarm. The edge starts, and both find
 it and allow sharing. The edge stops, they refuse again, and it starts again.

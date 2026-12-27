@@ -11,20 +11,25 @@
 // "Finding the edge", and backend/src/edge.rs.
 //
 // Usage:
-//   nix/demo/edge-lan/run.ts build [--tag TAG] [--iso PATH] [--edge-qcow2 PATH]
+//   nix/demo/edge-lan/run.ts build [--tag TAG] [--demo-qcow2 PATH]
+//                        [--edge-qcow2 PATH] [--iso [PATH]]
 //                                             download the release images, or
-//                                             use the paths given
-//   nix/demo/edge-lan/run.ts up               start the edge, install each
-//                                             box from the ISO, boot and
-//                                             claim them (prints the admin
-//                                             keys)
+//                                             use the paths given; --iso makes
+//                                             the boxes from the installer ISO
+//                                             instead of the demo disk
+//   nix/demo/edge-lan/run.ts up               start the edge, make each box
+//                                             (a copy of the demo disk, or an
+//                                             install), boot and claim them
+//                                             (prints the admin keys)
 //   nix/demo/edge-lan/run.ts walk             the walkthrough, over the API:
 //                                             scenario A (edge off) then B
 //   nix/demo/edge-lan/run.ts join [N]         turn a box's mesh join on for
-//                                             real (a rebuild on the box)
+//                                             real (a rebuild on the box, so
+//                                             only after build --iso)
 //   nix/demo/edge-lan/run.ts publish          name the boxes boxa, boxb, …,
 //                                             turn their edge path on (a
-//                                             rebuild each), and reach every
+//                                             rebuild each, so only after
+//                                             build --iso), and reach every
 //                                             box by its public name through
 //                                             the edge
 //   nix/demo/edge-lan/run.ts edge off|on      power the edge off, or back on
@@ -35,13 +40,13 @@
 //
 // Host requirements:
 //   * bun on the PATH; no Nix needed when qemu-system-x86_64, qemu-img,
-//     swtpm and OVMF are installed (qemu, swtpm, edk2-ovmf);
+//     OVMF and, for --iso, swtpm are installed (qemu, edk2-ovmf, swtpm);
 //   * a runtime tool that is missing falls back to `nix shell nixpkgs#<pkg>`
 //     only when Nix is installed, and never to the LosOS flake;
 //   * aria2c is optional but makes the release downloads much faster;
 //   * /dev/kvm for a demo that takes minutes rather than hours — without it
-//     QEMU falls back to software emulation and each install takes about 45
-//     minutes;
+//     QEMU falls back to software emulation, and an install from the ISO takes
+//     about 45 minutes;
 //   * no root: the VMs share QEMU's loopback multicast socket LAN (mcast
 //     230.0.0.1), and the host reaches them through QEMU port forwards on
 //     127.0.0.1.
@@ -56,7 +61,8 @@
 //                                  answer
 //   LOSOS_LAN_PORT        23458    the QEMU multicast socket LAN port
 //   LOSOS_BOX_MEM/CPUS/DISK_GB, LOSOS_BOX_PASSWORD, LOSOS_BOX_VNC
-//                                  (7 by default; box N's VNC is +N-1)
+//                                  (7 by default; box N's VNC is +N-1);
+//                                  DISK_GB is for --iso only
 //
 // State lives in $LOSOS_DEMO_STATE (default nix/demo/edge-lan/state,
 // gitignored): the release images, the disks, QMP sockets, logs, and the
@@ -64,12 +70,16 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "./release.ts";
-import { accelArgs, firmware, haveKvm, runTool, toolOutput, type Firmware } from "./tools.ts";
+import { buildLanNetdev, buildSlowArgs } from "../box-edge-box/bootstrap.ts";
+import { build } from "./build.ts";
+import { startDhcp, stopDhcp } from "./dhcp.ts";
+import { fileNonEmpty, isSocket, readPid, tail } from "./host.ts";
+import { tpmArgs } from "./swtpm.ts";
+import { accelArgs, firmwareArgs, haveKvm, runTool, toolOutput } from "./tools.ts";
 import { die, log, sleep } from "./ui.ts";
 
 const env = process.env as Record<string, string | undefined>;
@@ -99,36 +109,7 @@ const lanPort = Number(env.LOSOS_LAN_PORT ?? 23458);
 if (!Number.isInteger(lanPort) || lanPort < 1024 || lanPort > 65535) {
   die(`LOSOS_LAN_PORT must be an integer in 1024..65535, not ${env.LOSOS_LAN_PORT}`);
 }
-const lanNetdev = `socket,id=lan,mcast=230.0.0.1:${lanPort},localaddr=127.0.0.1`;
 
-function isSocket(path: string): boolean {
-  try {
-    return statSync(path).isSocket();
-  } catch {
-    return false;
-  }
-}
-function fileNonEmpty(path: string): boolean {
-  try {
-    return statSync(path).size > 0;
-  } catch {
-    return false;
-  }
-}
-function pidAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  return spawnSync("kill", ["-0", String(pid)], { stdio: "ignore" }).status === 0;
-}
-function readPid(path: string): number {
-  try {
-    return Number(readFileSync(path, "utf8").trim());
-  } catch {
-    return NaN;
-  }
-}
-function tail(path: string, count: number): void {
-  try { process.stderr.write(readFileSync(path, "utf8").trimEnd().split("\n").slice(-count).join("\n") + "\n"); } catch {}
-}
 // ── QMP ────────────────────────────────────────────────────────────────────
 // QMP over the VM's unix socket: greeting, qmp_capabilities, then the one
 // command. Events arriving in between are skipped.
@@ -205,7 +186,7 @@ async function qmpQuiet(sock: string, execute: string, args?: unknown): Promise<
 // ── Boxes: ports, keys, API ────────────────────────────────────────────────
 // Everything about box N is keyed on N: disk, TPM state, QMP socket, MACs,
 // the host port (box_port + N - 1) and the admin key. The two boxes are
-// identical installs from the same ISO, which is the point: nothing on a box
+// identical copies of one image, which is the point: nothing on a box
 // is demo-specific or knows about the other.
 function portOf(n: number): number {
   return boxPort + n - 1;
@@ -264,14 +245,6 @@ function compactEdge(doc: any): string {
 }
 
 // ── the edge ───────────────────────────────────────────────────────────────
-function edgeVars(fw: Firmware): string {
-  const vars = join(state, "edge-vars.fd");
-  if (!existsSync(vars)) {
-    copyFileSync(fw.vars as string, vars);
-    chmodSync(vars, 0o644);
-  }
-  return vars;
-}
 async function edgeUp(): Promise<void> {
   const qmpSock = join(state, "edge.qmp");
   if (await alive(qmpSock)) {
@@ -285,23 +258,16 @@ async function edgeUp(): Promise<void> {
     log("creating the edge's copy-on-write disk");
     runTool("qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b", realpathSync(base), overlay);
   }
-  const fw = firmware();
-  const firmwareArgs = fw.bios
-    ? ["-bios", fw.bios]
-    : [
-        "-drive", `if=pflash,format=raw,unit=0,readonly=on,file=${fw.code}`,
-        "-drive", `if=pflash,format=raw,unit=1,file=${edgeVars(fw)}`,
-      ];
   log(`starting the edge VM (serial console in ${join(state, "edge.log")})`);
   rmSync(qmpSock, { force: true });
   runTool(
     "qemu-system-x86_64",
     "-name", "losos-edge", "-machine", "q35", ...accelArgs, "-smp", "2", "-m", "2048",
-    ...firmwareArgs,
+    ...firmwareArgs(join(state, "edge-vars.fd")),
     "-drive", `file=${overlay},if=virtio,format=qcow2,discard=unmap`,
     "-netdev", `user,id=wan,hostfwd=tcp:127.0.0.1:${edgeApiPort}-:8443,hostfwd=tcp:127.0.0.1:${edgeHttpsPort}-:443`,
     "-device", "virtio-net-pci,netdev=wan,mac=52:54:00:ed:9e:00",
-    "-netdev", lanNetdev,
+    "-netdev", buildLanNetdev(lanPort),
     "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:ed:9e:01",
     "-device", "virtio-rng-pci",
     "-display", "none",
@@ -342,44 +308,22 @@ async function edgeOff(): Promise<void> {
 async function boxQemu(n: number, boot: string): Promise<void> {
   // boot: "d" (install medium first) or "c" (disk first)
   rmSync(join(state, `box${n}.qmp`), { force: true });
-  const tpmDir = join(state, `tpm${n}`);
-  mkdirSync(tpmDir, { recursive: true });
-  // swtpm: the installer enrols the disk key into it, so the installed box
-  // unlocks with no passphrase. Same state dir for the install and every boot.
-  const tpmSock = join(tpmDir, "swtpm-sock"), pidFile = join(tpmDir, "swtpm.pid"), logFile = join(tpmDir, "swtpm.log");
-  if (!isSocket(tpmSock) || !pidAlive(readPid(pidFile))) {
-    const stale = readPid(pidFile);
-    if (pidAlive(stale)) spawnSync("kill", [String(stale)], { stdio: "ignore" });
-    rmSync(tpmSock, { force: true });
-    rmSync(pidFile, { force: true });
-    runTool(
-      "swtpm", "socket", "--tpm2", "--tpmstate", `dir=${tpmDir}`,
-      "--ctrl", `type=unixio,path=${tpmSock}`, "--pid", `file=${pidFile}`,
-      "--log", `file=${logFile}`, "-d",
-    );
-  }
-  let ready = false;
-  for (let i = 0; i < 50; i++) {
-    if (isSocket(tpmSock) && pidAlive(readPid(pidFile))) { ready = true; break; }
-    await sleep(100);
-  }
-  if (!ready) { tail(logFile, 40); die(`swtpm for box ${n} did not start; see ${logFile}`); }
-  // Two NICs: the LAN (DHCP from the edge, mDNS to find it) and a restricted
-  // user network that carries ONLY the host's port forward to the web UI —
-  // restrict=on means the box cannot reach anything through it, so its one
-  // road to the internet is the edge's NAT, and the edge going away really
-  // does leave it with no edge anywhere.
+  const iso = join(state, "losos.iso");
+  const demo = onDemoDisk(n);
+  // Two NICs: the LAN (DHCP from ../lan-dhcp.ts, mDNS to find the edge) and a
+  // user network with the host's port forward to the web UI. It is restricted,
+  // so the box reaches nothing through it and the edge going away leaves it
+  // with no edge anywhere. A box from the ISO downloads its system over it.
   runTool(
     "qemu-system-x86_64",
     "-name", `losos-box${n}`, "-machine", "q35", ...accelArgs, "-smp", boxCpus, "-m", boxMem,
     "-drive", `file=${join(state, `box${n}.qcow2`)},if=virtio,format=qcow2,discard=unmap`,
-    "-cdrom", join(state, "losos.iso"), "-boot", `order=${boot}`,
-    "-netdev", lanNetdev,
+    ...(!demo && existsSync(iso) ? ["-cdrom", iso] : []), "-boot", `order=${boot}`,
+    "-netdev", buildLanNetdev(lanPort),
     "-device", `virtio-net-pci,netdev=lan,mac=52:54:00:b0:1${n}:01`,
-    "-netdev", `user,id=host,restrict=on,hostfwd=tcp:127.0.0.1:${portOf(n)}-:80`,
+    "-netdev", `user,id=host,restrict=${demo ? "on" : "off"},hostfwd=tcp:127.0.0.1:${portOf(n)}-:80`,
     "-device", `virtio-net-pci,netdev=host,mac=52:54:00:b0:1${n}:02`,
-    "-chardev", `socket,id=chrtpm,path=${tpmSock}`,
-    "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0",
+    ...(demo ? [...firmwareArgs(join(state, `box${n}-vars.fd`)), ...buildSlowArgs(haveKvm())] : await tpmArgs(join(state, `tpm${n}`), n)),
     "-device", "virtio-rng-pci",
     "-display", "none", "-vnc", `127.0.0.1:${boxVnc + n - 1}`,
     "-qmp", `unix:${join(state, `box${n}.qmp`)},server,nowait`,
@@ -396,17 +340,37 @@ async function screenDigest(n: number): Promise<string> {
   return createHash("sha256").update(readFileSync(ppm)).digest("hex").slice(0, 16);
 }
 
+// Whether box N is a copy of the demo disk: it boots only by UEFI, has no
+// encryption, so no TPM, and no /etc/nixos, so it cannot rebuild itself.
+function onDemoDisk(n: number): boolean {
+  const marker = join(state, `installed${n}`);
+  return fileNonEmpty(marker) && readFileSync(marker, "utf8").startsWith("demo disk");
+}
+
+function requireRebuild(n: number): void {
+  if (onDemoDisk(n)) {
+    die(`box ${n} runs from the demo disk, which cannot rebuild itself; for this step run: ${arg0} clean, then build --iso and up`);
+  }
+}
+
 async function boxInstall(n: number): Promise<void> {
-  if (!existsSync(join(state, "losos.iso"))) die(`no ISO; run: ${arg0} build`);
   const installedMarker = join(state, `installed${n}`);
   if (fileNonEmpty(installedMarker)) {
-    log(`box ${n} already installed (${join(state, `box${n}.qcow2`)})`);
+    log(`box ${n} already made (${join(state, `box${n}.qcow2`)})`);
     return;
   }
   if (await alive(join(state, `box${n}.qmp`))) die(`box ${n}'s VM is already running`);
   const disk = join(state, `box${n}.qcow2`);
   const serialLog = join(state, `box${n}-serial.log`), tpmLog = join(state, `tpm${n}`, "swtpm.log");
+  const base = join(state, "box-base.qcow2");
+  if (!existsSync(base) && !existsSync(join(state, "losos.iso"))) die(`no image for the boxes; run: ${arg0} build`);
   rmSync(disk, { force: true });
+  if (existsSync(base)) {
+    log(`box ${n}: creating its copy-on-write copy of the demo disk`);
+    runTool("qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", realpathSync(base), disk);
+    writeFileSync(installedMarker, `demo disk ${realpathSync(base)}\n`);
+    return;
+  }
   runTool("qemu-img", "create", "-q", "-f", "qcow2", disk, `${boxDiskGb}G`);
   log(`box ${n}: booting the installer ISO; it installs itself unattended (${haveKvm() ? "a few minutes" : "about 45 minutes without KVM"})`);
   log(`watch it on VNC 127.0.0.1:${5900 + boxVnc + n - 1} if you like`);
@@ -457,6 +421,16 @@ async function boxBoot(n: number): Promise<void> {
   await boxQemu(n, "c");
 }
 
+// A clean restart. Resetting the VM is a power cut, and on a box started a
+// minute ago that loses what it has not written yet, its certificate included.
+async function boxRestart(n: number): Promise<void> {
+  const sock = join(state, `box${n}.qmp`);
+  await qmpQuiet(sock, "system_powerdown");
+  for (let i = 0; i < 90 && (await alive(sock)); i++) await sleep(2000);
+  if (await alive(sock)) die(`box ${n} did not shut down in 3 minutes`);
+  await boxBoot(n);
+}
+
 async function waitBox(n: number): Promise<void> {
   // Until the web UI answers.
   log(`box ${n}: waiting for the web UI (http://127.0.0.1:${portOf(n)}/)`);
@@ -505,10 +479,8 @@ async function eachBox(fn: (n: number) => Promise<void>): Promise<void> {
 }
 
 async function cmdUp(): Promise<void> {
-  // The edge is the LAN's DHCP server and its road to the internet, and the
-  // installer needs both; so it is up for the install and the first boot.
-  // `walk` switches it off before scenario A.
-  await edgeUp();
+  startDhcp(state, lanPort);
+  await edgeUp(); // `walk` switches it off before scenario A
   // Sequential: two software-emulated installs at once would halve each
   // other's speed, and the heuristic that reads completion off the console
   // is per box anyway.
@@ -565,6 +537,7 @@ function requireClaimed(): void {
 
 async function cmdWalk(): Promise<void> {
   requireClaimed();
+  startDhcp(state, lanPort);
   await eachBox(waitBox);
 
   log("Scenario A — no edge proxy anywhere.");
@@ -592,8 +565,7 @@ async function cmdWalk(): Promise<void> {
 
   if (boxes >= 2) {
     log("A4. Rebooting box 2; it must come back saying the same.");
-    await qmpQuiet(join(state, "box2.qmp"), "system_reset");
-    await sleep(20000);
+    await boxRestart(2);
     await waitBox(2);
     await waitEdgeBox(2, false);
     await refuseMesh(2);
@@ -610,7 +582,7 @@ async function cmdWalk(): Promise<void> {
   );
   log(
     `B2. The gate is open: the Join switch is live on every box. '${arg0} join N' performs the real ` +
-      `join (a rebuild on the box); for the pooled-storage steps B3/B4 run: nix run .#losos-demo`,
+      `join (a rebuild, on boxes made with build --iso); for the pooled-storage steps B3/B4 run: nix run .#losos-demo`,
   );
 
   log("B5. Powering the edge off; both boxes notice within two scans and refuse again:");
@@ -632,6 +604,7 @@ async function cmdJoin(args: string[]): Promise<void> {
   const n = args[0] !== undefined ? Number.parseInt(args[0], 10) : 1;
   if (!Number.isInteger(n) || n < 1) die(`join: bad box number ${args[0]}`);
   if (!fileNonEmpty(keyOf(n))) die(`box ${n} is not claimed; run: ${arg0} up`);
+  requireRebuild(n);
   const r = await boxApi(n, "POST", "/api/change", JSON.stringify({ mode: "mesh" }));
   console.log(r.json ? JSON.stringify(r.json, null, 2) : r.text);
   if (r.status !== 200) die(`box ${n} refused (${r.status}); is the edge up?`);
@@ -670,6 +643,7 @@ function through(name: string, path: string): { status: number; text: string } {
 
 async function cmdPublish(): Promise<void> {
   requireClaimed();
+  for (let n = 1; n <= boxes; n++) requireRebuild(n);
   if (!(await alive(join(state, "edge.qmp")))) await edgeUp();
   await waitEdge(true);
   for (let n = 1; n <= boxes; n++) {
@@ -770,6 +744,7 @@ async function cmdDown(): Promise<void> {
     }
   }
   await edgeOff();
+  stopDhcp(state);
   log(`down (disks kept in ${state})`);
 }
 

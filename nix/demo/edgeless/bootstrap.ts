@@ -18,7 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, homedir } from "node:os";
 import { join, resolve } from "node:path";
 type ReleaseAsset = { name?: unknown; browser_download_url?: unknown; size?: unknown };
-type Release = { tag_name?: unknown; html_url?: unknown; assets?: unknown; draft?: unknown; prerelease?: unknown };
+type Release = { tag_name?: unknown; html_url?: unknown; assets?: unknown; draft?: unknown };
 export type ResolvedAsset = { role: string; name: string; url: string; size: number; sha256Url?: string };
 export type ReleaseResult = { ok: true; tag: string; htmlUrl: string; assets: ResolvedAsset[] } | { ok: false; error: string };
 const apiBase = "https://api.github.com/repos/dasmatus/losos/releases";
@@ -41,8 +41,7 @@ export function resolveReleaseAssets(release: Release, mode: "demo" | "iso"): Re
   return { ok: true, tag, htmlUrl, assets: [{ role, name, url, size, ...(shaUrl ? { sha256Url: shaUrl } : {}) }] };
 }
 export function pickRelease(releases: Release[], mode: "demo" | "iso"): Release {
-  const usable = releases.filter((r) => r.draft !== true && resolveReleaseAssets(r, mode).ok);
-  return usable.find((r) => r.prerelease !== true) ?? usable[0] ?? releases[0] ?? {};
+  return releases.find((r) => r.draft !== true && resolveReleaseAssets(r, mode).ok) ?? releases[0] ?? {};
 }
 export async function directUrl(url: string, sha: string): Promise<string> {
   const registry = "https://ghcr.io/v2/";
@@ -85,8 +84,7 @@ function say(...lines: string[]): void { console.log(...lines); }
 function die(message: string): never { process.stderr.write(`losos-edgeless-demo: ${message}\n`); process.exit(1); }
 function row(label: string, value: string, note: string = ""): void { say(`  ${label.padEnd(10)} ${value.padEnd(34)} ${note}`); }
 function which(cmd: string): string | null {
-  const p = spawnSync("which", [cmd], { encoding: "utf8" }), out = p.status === 0 ? (p.stdout ?? "").trim().split("\n")[0] ?? "" : "";
-  return out || null;
+  const p = spawnSync("which", [cmd], { encoding: "utf8" }), out = p.status === 0 ? (p.stdout ?? "").trim().split("\n")[0] ?? "" : ""; return out || null;
 }
 async function fetchRelease(tag: string, mode: "demo" | "iso"): Promise<Release> {
   const endpoint = releaseEndpoint(tag);
@@ -428,7 +426,7 @@ function hostMdnsOff() {
   if (ip && asRoot([ip, "link", "del", tap]) === 0) log("removed " + tap);
 }
 function down() {
-  hostMdnsOff();
+  hostMdnsOff(); stopPid(join(stateDir, "dhcp.pid"));
   for (const name of ["boxa", "boxb"]) { stopPid(join(stateDir, name + ".pid")); stopPid(join(stateDir, "tpm-" + name, "swtpm.pid")); }
   log("down (disks and images kept in " + config.dir + ")");
 }
@@ -437,11 +435,12 @@ function clean() {
   rmSync(config.dir, { recursive: true, force: true });
   log("deleted " + config.dir);
 }
+function startDhcp() { stopPid(join(stateDir, "dhcp.pid")); const lan = spawn(process.execPath, [join(config.dir, "lan-dhcp.ts"), String(config.lanPort)], { detached: true, stdio: "ignore" }); lan.unref(); writeFileSync(join(stateDir, "dhcp.pid"), String(lan.pid)); } // the LAN's only source of addresses
 async function runDemo() {
   const tools = requireRuntime();
   await downloadAssets();
   mkdirSync(stateDir, { recursive: true });
-  startBox(tools, 1); startBox(tools, 2);
+  startDhcp(); startBox(tools, 1); startBox(tools, 2);
   hostMdnsUp();
   log("demo started in " + config.dir + "; stop with: bun " + process.argv[1] + " down");
 }
@@ -458,11 +457,12 @@ async function main() {
 main().catch((error) => die(error instanceof Error ? error.message : String(error)));
 `;
   const stage2Config = { mode, tag: releaseTag, dir, kvm, boxMem, hostMdns, mdnsHost, suCmd, nix, nixArgs, lanPort, assets: selected.assets, officialEdge: boxEdge };
+  const dhcp = "lan-dhcp.ts", here = Bun.file(join(import.meta.dir, "..", dhcp)), beside = await here.exists() ? here : await fetch("https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/" + dhcp);
+  if (beside instanceof Response && !beside.ok) die(`could not fetch ${dhcp} (HTTP ${beside.status})`); else writeFileSync(join(dir, dhcp), await beside.text());
   writeFileSync(stage2Path, shebang + body.replace("__CONFIG__", JSON.stringify(stage2Config)), { mode: 0o755 });
   writeFileSync(markerPath, JSON.stringify({ version: 2, stage2: "stage2.ts", tag: releaseTag, mode }, null, 2) + "\n", { mode: 0o600 });
   say(`Wrote ${stage2Path} (${mode} mode, release ${releaseTag}).`);
-  if (writeOnly) { say(`Run it with: bun ${stage2Path}`); process.exit(0); }
-  say("");
+  if (writeOnly) { say(`Run it with: bun ${stage2Path}`); process.exit(0); } else say("");
   const child = spawn(process.execPath, [stage2Path], { stdio: "inherit" });
   child.on("exit", (code) => process.exit(code ?? 1));
 }

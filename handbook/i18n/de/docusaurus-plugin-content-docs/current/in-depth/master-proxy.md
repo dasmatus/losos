@@ -275,8 +275,8 @@ einen Standard-Host gibt es nicht.
 :::
 
 `nix/demo/edge-lan/run.ts` startet das alles auf einem Rechner als VMs an einem
-virtuellen Switch: die Edge, die zugleich der Router des LAN ist, und zwei vom
-ISO installierte Boxen. Es arbeitet die Verifikations-Checkliste ab
+virtuellen Switch: die Edge, die zugleich der Router des LAN ist, und zwei
+Boxen, Kopien der vorinstallierten Demo-Festplatte. Es arbeitet die Verifikations-Checkliste ab
 (`nix/demo/edge-lan/CHECKLIST.md`). Ohne Edge verweigern beide Boxen das
 edge-geroutete Teilen, können aber trotzdem ein LAN-Swarm-Mesh bilden. Die Edge
 startet, beide finden sie und erlauben das Teilen. Die Edge stoppt, beide

@@ -251,8 +251,8 @@ iba ak sami nastavíte `losos.edgeGateway.registrarUrl`; predvolený hostiteľ n
 :::
 
 `nix/demo/edge-lan/run.ts` spustí toto všetko na jednom stroji ako VM na
-virtuálnom prepínači: edge, ktorý je zároveň routerom LAN, a dve zariadenia
-nainštalované z ISO. Vykoná overovací kontrolný zoznam
+virtuálnom prepínači: edge, ktorý je zároveň routerom LAN, a dve zariadenia,
+kópie predinštalovaného ukážkového disku. Vykoná overovací kontrolný zoznam
 (`nix/demo/edge-lan/CHECKLIST.md`). Bez edge obe zariadenia odmietnu zdieľanie
 smerované cez edge, hoci stále môžu vytvoriť Swarm v LAN. Edge sa spustí, obe
 ho nájdu a povolia zdieľanie. Edge sa zastaví, znova odmietnu, a potom sa znova

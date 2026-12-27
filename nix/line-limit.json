@@ -538,7 +538,7 @@
     "modules/splash/losos.script": 523,
     "nix/demo/box-edge-box/bootstrap.ts": 557,
     "nix/demo/box-edge-box/demo.nix": 369,
-    "nix/demo/edge-lan/run.ts": 847,
+    "nix/demo/edge-lan/run.ts": 822,
     "nix/demo/edge-lan/two-boxes.nix": 356,
     "nix/demo/edgeless/bootstrap.ts": 469,
     "nix/disk-images.nix": 494,

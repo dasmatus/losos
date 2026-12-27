@@ -19,10 +19,10 @@ const lists = {
   unfinished: [published("v0.9.0", { draft: true }), { tag_name: "v0.8.1", assets: [] }, published("v0.8.0", { prerelease: true })],
 };
 
-test("the newest release with its images is taken, a stable one first", () => {
+test("the newest tagged release with its images is taken, pre-release or not", () => {
   for (const pick of [(l: object[]) => boxPick(l, "light"), (l: object[]) => boxPick(l, "full"), (l: object[]) => edgelessPick(l, "demo"), (l: object[]) => edgelessPick(l, "iso")]) {
     expect(pick(lists.onlyPre).tag_name).toBe("v0.9.0");
-    expect(pick(lists.stable).tag_name).toBe("v1.0.0");
+    expect(pick(lists.stable).tag_name).toBe("v1.1.0");
     expect(pick(lists.unfinished).tag_name).toBe("v0.8.0");
     expect(pick([{ tag_name: "v0.8.1", assets: [] }]).tag_name).toBe("v0.8.1");
     expect(pick([])).toEqual({});
