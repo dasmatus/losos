@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { buildSlowArgs as boxSlow, directUrl as boxUrl, pickRelease as boxPick, resolveReleaseAssets as boxAssets } from "./box-edge-box/bootstrap.ts";
+import { buildSlowArgs as boxSlow, directUrl as boxUrl, pickRelease as boxPick, resolveReleaseAssets as boxAssets } from "./box-edge-box/release.ts";
 import { buildSlowArgs as edgelessSlow, directUrl as edgelessUrl, pickRelease as edgelessPick, resolveReleaseAssets as edgelessAssets } from "./edgeless/bootstrap.ts";
 
 const realFetch = globalThis.fetch;

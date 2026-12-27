@@ -7,7 +7,7 @@ import {
   releaseEndpoint,
   resolveReleaseAssets,
   selectDownloader,
-} from "./box-edge-box/bootstrap.ts";
+} from "./box-edge-box/release.ts";
 import {
   buildAria2Args as edgelessAria2Args,
   buildLanNetdev as edgelessBuildLanNetdev,

@@ -74,7 +74,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, s
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildLanNetdev, buildSlowArgs } from "../box-edge-box/bootstrap.ts";
+import { buildLanNetdev, buildSlowArgs } from "../box-edge-box/release.ts";
 import { build } from "./build.ts";
 import { startDhcp, stopDhcp } from "./dhcp.ts";
 import { fileNonEmpty, isSocket, readPid, tail } from "./host.ts";
