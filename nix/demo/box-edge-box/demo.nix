@@ -1,6 +1,6 @@
 # Box, edge, box: two LosOS boxes and an edge gateway on one network, as
 # small VMs. This is the light mode of the demo that
-# nix/demo/box-edge-box/bootstrap.ts sets up (its full mode installs two real
+# nix/demo/box-edge-box/bootstrap.ts sets up (its --full mode installs two real
 # boxes from the ISO instead and needs KVM), and it is a check:
 # `checks.losos-box-edge-box`.
 #

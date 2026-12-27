@@ -22,9 +22,8 @@ or `| bun run - --iso`.
     --dir DIR          where stage two, images and VMs live
     -h, --help         show help
 
-Stage one lists the releases on GitHub and takes the newest stable one that has
-the images it needs. While every release is a pre-release, it takes the newest
-of those. `--tag TAG` names one instead. `LOSOS_DEMO_EDGE`, `LOSOS_DEMO_DIR`,
+Stage one lists the releases on GitHub and takes the newest tagged one that has
+the images it needs, pre-releases included. `--tag TAG` names one instead. `LOSOS_DEMO_EDGE`, `LOSOS_DEMO_DIR`,
 `LOSOS_RELEASE_TAG`, `LOSOS_DEMO_HOST_MDNS=1`, `LOSOS_DEMO_SU` and
 `LOSOS_NIX_ARGS` are the matching environment variables.
 
@@ -60,7 +59,8 @@ answer. They are given 15 minutes, not systemd's 90 seconds, to find their disk.
 Stage two starts no edge gateway VM. The two boxes share a virtual LAN over
 QEMU's built-in loopback multicast socket
 (`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
-`vde_switch` is needed and the boxes discover each other by mDNS. Set
+`vde_switch` is needed and the boxes discover each other by mDNS. Stage two runs
+[`lan-dhcp.ts`](../lan-dhcp.ts) beside them, which gives them their addresses. Set
 `LOSOS_LAN_PORT` to change the port (default `23457`). In default mode it boots
 two edgeless boxes, `boxa` and `boxb`, from CoW QCOW2 overlays of
 `losos-demo-<tag>.qcow2` with OVMF so the downloaded image stays unchanged. In

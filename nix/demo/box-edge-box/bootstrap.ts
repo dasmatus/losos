@@ -3,9 +3,9 @@
 //
 //   curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run -
 //
-// Surveys this machine, picks full (two boxes installed from the installer ISO,
-// with KVM, 14 GiB and 60 GB) or light (two boxes from the demo disk, 6 GiB and
-// 15 GB), finds the newest GitHub release's pre-built images, writes
+// Surveys this machine, sets up light (two boxes from the preinstalled demo disk,
+// 6 GiB and 15 GB) or, with --full, two boxes installed from the installer ISO
+// (KVM, 14 GiB and 60 GB), finds the newest GitHub release's pre-built images, writes
 // $LOSOS_DEMO_DIR/stage2.ts and runs it. Images come from that release (the demo disk
 // from ghcr.io) into <dir>/images with aria2c (or curl / fetch) and are checked against their
 // .sha256 sidecars. No Nix flake is evaluated or built; QEMU, swtpm and
@@ -14,7 +14,7 @@
 // LOSOS_DEMO_SU).
 //
 // Options (after `bun run - --` when piped):
-//   --full | --light   pick the size instead of letting the checks pick
+//   --full | --light   install from the ISO, or use the demo disk (the default)
 //   --tag TAG          fetch this release instead of the newest one
 //   --edge URL|none    the official edge the boxes know (default https://losos-edge.onrender.com)
 //   --host-mdns        accepted for cleanup, like --pull; tap bridging is inactive
@@ -28,7 +28,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 type ReleaseAsset = { name?: unknown; browser_download_url?: unknown; size?: unknown };
-type Release = { tag_name?: unknown; html_url?: unknown; assets?: unknown; draft?: unknown; prerelease?: unknown };
+type Release = { tag_name?: unknown; html_url?: unknown; assets?: unknown; draft?: unknown };
 export type ResolvedAsset = { role: string; name: string; url: string; size: number; sha256Url?: string };
 export type ReleaseResult = { ok: true; tag: string; htmlUrl: string; assets: ResolvedAsset[] } | { ok: false; error: string };
 const apiBase = "https://api.github.com/repos/dasmatus/losos/releases";
@@ -63,8 +63,7 @@ export function resolveReleaseAssets(release: Release, mode: "full" | "light"): 
   return { ok: true, tag, htmlUrl, assets: resolved };
 }
 export function pickRelease(releases: Release[], mode: "full" | "light"): Release {
-  const usable = releases.filter((r) => r.draft !== true && resolveReleaseAssets(r, mode).ok);
-  return usable.find((r) => r.prerelease !== true) ?? usable[0] ?? releases[0] ?? {};
+  return releases.find((r) => r.draft !== true && resolveReleaseAssets(r, mode).ok) ?? releases[0] ?? {};
 }
 export async function directUrl(url: string, sha: string): Promise<string> {
   const registry = "https://ghcr.io/v2/";
@@ -108,8 +107,7 @@ function say(...lines: string[]): void { console.log(...lines); }
 function die(message: string): never { process.stderr.write(`losos-demo: ${message}\n`); process.exit(1); }
 function row(label: string, value: string, note: string = ""): void { say(`  ${label.padEnd(10)} ${value.padEnd(34)} ${note}`); }
 function which(cmd: string): string | null {
-  const p = spawnSync("which", [cmd], { encoding: "utf8" });
-  const out = p.status === 0 ? (p.stdout ?? "").trim().split("\n")[0] ?? "" : "";
+  const p = spawnSync("which", [cmd], { encoding: "utf8" }), out = p.status === 0 ? (p.stdout ?? "").trim().split("\n")[0] ?? "" : "";
   return out || null;
 }
 async function fetchRelease(tag: string, mode: "full" | "light"): Promise<Release> {
@@ -217,7 +215,7 @@ async function main(): Promise<void> {
   if (memGib < 6) { lightOk = false; say(`Only ${memGib} GiB of memory: the light demo needs 6.`); }
   if (diskGb < 15) { lightOk = false; say(`Only ${diskGb} GB of free disk: the light demo needs 15.`); }
   if (mode === "auto") {
-    if (fullOk) mode = "full"; else if (lightOk) { mode = "light"; say(`Light demo: ${whyNotFull}.`); } else die("this machine is too small for either demo");
+    if (lightOk) mode = "light"; else die("this machine is too small for the demo");
   } else if (mode === "full" && !fullOk) say(`Full demo asked for, though: ${whyNotFull}. Carrying on.`);
   else if (mode === "light" && !lightOk) say("Light demo asked for on a machine below its needs. Carrying on.");
   else if (mode !== "full" && mode !== "light") die(`LOSOS_DEMO_MODE is full, light or auto, not ${mode}`);
@@ -270,8 +268,7 @@ function sleepFor(seconds) { if (seconds > 0) spawnSync("sleep", [String(seconds
 function readPid(path) { try { return Number(readFileSync(path, "utf8").trim()) || 0; } catch { return 0; } }
 function alive(pid) { return Number.isInteger(pid) && pid > 0 && spawnSync("kill", ["-0", String(pid)], { stdio: "ignore" }).status === 0; }
 function which(cmd) {
-  const p = spawnSync("which", [cmd], { encoding: "utf8" });
-  return p.status === 0 ? (p.stdout || "").trim().split("\\n")[0] || null : null;
+  const p = spawnSync("which", [cmd], { encoding: "utf8" }); return p.status === 0 ? (p.stdout || "").trim().split("\\n")[0] || null : null;
 }
 function stopPid(pidFile) {
   const pid = readPid(pidFile);
@@ -468,7 +465,7 @@ function boxNets(n) {
 }
 function tpmArgs(tools, n) { const sock = startSwtpm(tools, n); return ["-chardev", "socket,id=chrtpm,path=" + sock, "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"]; }
 function startBox(tools, n) {
-  const name = "box" + n, disk = join(stateDir, name + ".qcow2");
+  const name = "box" + n, disk = join(stateDir, name + (config.mode === "light" ? "-demo.qcow2" : ".qcow2")); // an ISO install left here is not the demo disk
   if (config.mode === "light") {
     overlay(tools, assetPath("demo-disk"), disk);
     launch(tools, [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), "-drive", "file=" + disk + ",if=none,id=hd,format=qcow2,discard=unmap", "-device", "virtio-blk-pci,drive=hd,bootindex=0", ...boxNets(n)], name);
@@ -517,7 +514,7 @@ function hostMdnsOff() {
 }
 function down() {
   hostMdnsOff();
-  for (const name of ["box1", "box2", "edge"]) stopPid(join(stateDir, name + ".pid"));
+  for (const name of ["box1", "box2", "edge", "dhcp"]) stopPid(join(stateDir, name + ".pid"));
   for (const n of [1, 2]) stopPid(join(stateDir, "tpm" + n, "swtpm.pid"));
   log("down (disks and images kept in " + config.dir + ")");
 }
@@ -526,11 +523,12 @@ function clean() {
   rmSync(config.dir, { recursive: true, force: true });
   log("deleted " + config.dir);
 }
+function startDhcp() { stopPid(join(stateDir, "dhcp.pid")); const lan = spawn(process.execPath, [join(config.dir, "lan-dhcp.ts"), String(config.lanPort)], { detached: true, stdio: "ignore" }); lan.unref(); writeFileSync(join(stateDir, "dhcp.pid"), String(lan.pid)); } // the LAN's only source of addresses
 async function runDemo() {
   const tools = requireRuntime();
   await downloadAssets();
   mkdirSync(stateDir, { recursive: true });
-  startEdge(tools); startBox(tools, 1); startBox(tools, 2);
+  startDhcp(); startEdge(tools); startBox(tools, 1); startBox(tools, 2);
   hostMdnsUp();
   log("demo started in " + config.dir + "; stop with: bun " + process.argv[1] + " down");
 }
@@ -547,6 +545,8 @@ async function main() {
 main().catch((error) => die(error instanceof Error ? error.message : String(error)));
 `;
   const stage2Config = { mode, tag: releaseTag, dir, kvm, boxMem, hostMdns, mdnsHost, suCmd, nix, nixArgs, lanPort, assets: selected.assets, officialEdge: boxEdge };
+  const dhcp = "lan-dhcp.ts", here = Bun.file(join(import.meta.dir, "..", dhcp)), beside = await here.exists() ? here : await fetch("https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/" + dhcp);
+  if (beside instanceof Response && !beside.ok) die(`could not fetch ${dhcp} (HTTP ${beside.status})`); else writeFileSync(join(dir, dhcp), await beside.text());
   writeFileSync(stage2Path, shebang + body.replace("__CONFIG__", JSON.stringify(stage2Config)), { mode: 0o755 });
   say(`Wrote ${stage2Path} (${mode} demo, release ${releaseTag}).`);
   if (writeOnly) { say(`Run it with: bun ${stage2Path}`); process.exit(0); }
