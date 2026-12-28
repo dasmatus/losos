@@ -75,6 +75,8 @@ a aplikácia sa nainštaluje a aktualizuje ako každá iná aplikácia Flatpak.
 Každé vydanie obsahuje aplikáciu LosOS pre Linux, Windows aj Mac aj na
 stránke vydania v časti **Assets**.
 
+[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/us.dasmat.losos.companion)
+
 <Tabs groupId="computer">
 <TabItem value="flatpak" label="Linux · Flatpak LosOS" default>
 

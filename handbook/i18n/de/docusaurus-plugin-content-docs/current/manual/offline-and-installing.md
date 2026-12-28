@@ -78,6 +78,8 @@ einmal hinzu, und die App installiert und aktualisiert sich wie jede andere
 Flatpak-App. Jedes Release enthält die LosOS-App für Linux, Windows und Mac
 auch auf der Release-Seite unter **Assets**.
 
+[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/us.dasmat.losos.companion)
+
 <Tabs groupId="computer">
 <TabItem value="flatpak" label="Linux · Flatpak von LosOS" default>
 
