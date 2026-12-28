@@ -550,7 +550,7 @@ in
     cache.substituters = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       # The local cache server fetches signed per-store-path OCI artifacts
-      # from GHCR with oras on demand. The Pages copy was a static fallback but
+      # from GHCR with aria2c on demand. The Pages copy was a static fallback but
       # is not reliable; keep only the GHCR-backed proxy by default.
       default = [
         "http://127.0.0.1:8787"

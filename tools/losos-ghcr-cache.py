@@ -2,44 +2,59 @@
 """Small on-demand Nix cache backed by the public GHCR OCI artifacts.
 
 The publisher stores one signed narinfo/NAR pair at nix-cache:<store-hash>.
-Nix talks to this process over HTTP; oras fetches an artifact only when Nix
-asks for a path, and the signed narinfo is otherwise left intact. The URL
-field is rewritten to this local server because it is not covered by the Nix
-cache signature.
+Nix talks HTTP; aria2c fetches an artifact when Nix asks, signed narinfo intact.
+The URL field is rewritten locally because it is not covered by the signature.
 """
 import http.server
 import os
 import re
 import shutil
-import signal
 import socket
-import subprocess
+import sys
 import tempfile
 import threading
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-REPOSITORY = os.environ.get("LOSOS_GHCR_CACHE", "ghcr.io/dasmatus/losos/nix-cache")
-CACHE = Path(os.environ.get("LOSOS_GHCR_CACHE_DIR", "/var/cache/losos-ghcr-cache"))
-HOST = os.environ.get("LOSOS_GHCR_CACHE_HOST", "127.0.0.1")
-PORT = int(os.environ.get("LOSOS_GHCR_CACHE_PORT", "8787"))
-# Behind the box's local copy (modules/cache.nix) this directory only bridges
-# a narinfo request and the NAR request after it; the copy keeps the lasting
-# one. Unset, artifacts are kept (the installer medium and CI).
-KEEP_SECONDS = int(os.environ.get("LOSOS_GHCR_CACHE_KEEP_SECONDS", "0"))
-# Hard ceiling on one artifact pull. Killing the process group (below) makes
-# this a deadline that always fires; Nix gets a 404 and moves on.
-PULL_TIMEOUT = int(os.environ.get("LOSOS_GHCR_CACHE_PULL_TIMEOUT", "600"))
+# Beside this file in every layout (checkout, dev shell, packaged pair).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ghcr_pull
+
+def _load_config():
+    """All settings, grouped by subsystem; the environment is queried here, once."""
+    env = os.environ
+    def text(name, default): return env.get(name) or default
+    def num(name, default): return int(text(name, str(default)))
+    return {
+        "listen": {"host": text("LOSOS_GHCR_CACHE_HOST", "127.0.0.1"), "port": num("LOSOS_GHCR_CACHE_PORT", 8787),
+                   "listen_fds": num("LISTEN_FDS", 0), "listen_pid": num("LISTEN_PID", 0),
+                   "server_version": text("LOSOS_GHCR_CACHE_SERVER_VERSION", "LosOS-GHCR-Cache/1")},
+        "upstream": {"repository": text("LOSOS_GHCR_CACHE", "ghcr.io/dasmatus/losos/nix-cache"),
+                     "aria2c": text("LOSOS_GHCR_CACHE_ARIA2C", "aria2c"), "pull_timeout": num("LOSOS_GHCR_CACHE_PULL_TIMEOUT", 600),
+                     "registry_url": text("LOSOS_GHCR_CACHE_REGISTRY_URL", "")},
+        # Behind the box's local copy, storage only bridges narinfo->NAR; unset (installer, CI), artifacts are kept.
+        "storage": {"cache": Path(text("LOSOS_GHCR_CACHE_DIR", "/var/cache/losos-ghcr-cache")),
+                    "keep_seconds": num("LOSOS_GHCR_CACHE_KEEP_SECONDS", 0)},
+        # After failure_limit failed pulls a path answers 404 for the cooldown, instead of stalling installs.
+        "protection": {"failure_limit": num("LOSOS_GHCR_CACHE_FAILURE_LIMIT", 3),
+                       "cooldown_seconds": num("LOSOS_GHCR_CACHE_COOLDOWN", 600)},
+        "cache_info": {"store_dir": text("LOSOS_GHCR_CACHE_STORE_DIR", "/nix/store"),
+                       "priority": text("LOSOS_GHCR_CACHE_PRIORITY", "25"), "want_mass_query": text("LOSOS_GHCR_CACHE_WANT_MASS_QUERY", "1")},
+    }
+
+
+# Cached result of the one environment query below; later os.environ changes do not affect a running proxy.
+CONFIG = _load_config()
+CACHE = CONFIG["storage"]["cache"]
+KEEP_SECONDS = CONFIG["storage"]["keep_seconds"]
+PULL_TIMEOUT = CONFIG["upstream"]["pull_timeout"]
+FAILURE_LIMIT = CONFIG["protection"]["failure_limit"]
+COOLDOWN_SECONDS = CONFIG["protection"]["cooldown_seconds"]
 STORE_HASH = re.compile(r"^[0-9a-df-np-sv-z]{32}$")
 NAR_NAME = re.compile(r"^[0-9a-df-np-sv-z]{1,64}\.nar(?:\.(?:zst|xz|bz2))?$")
 locks = {}
 locks_guard = threading.Lock()
-# A pull that timed out or failed N times in a row makes the next request for
-# the same path answer 404 for a cooldown instead of trying again, so one bad
-# artifact cannot hold a whole install hostage while Nix retries in a loop.
-FAILURE_LIMIT = int(os.environ.get("LOSOS_GHCR_CACHE_FAILURE_LIMIT", "3"))
-COOLDOWN_SECONDS = int(os.environ.get("LOSOS_GHCR_CACHE_COOLDOWN", "600"))
 failures = {}
 failures_guard = threading.Lock()
 
@@ -71,40 +86,6 @@ def sweep():
                     shutil.rmtree(directory, ignore_errors=True)
             except FileNotFoundError:
                 pass
-
-
-def pull_with_deadline(temporary, hash_value):
-    """oras in its own process group, killed by group on timeout.
-
-    subprocess.run(timeout=...) only SIGKILLs the child and relies on its
-    pipes draining to observe the death; an oras wedged in a kernel loop was
-    observed to outlive that path and spin for hours, taking the install's
-    last substitute with it. Killing the process group and reaping the child
-    here is the deadline that always fires.
-    """
-    proc = subprocess.Popen(
-        ["oras", "pull", "--output", temporary, f"{REPOSITORY}:{hash_value}"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        stdin=subprocess.DEVNULL,
-        start_new_session=True,
-    )
-    try:
-        return proc.wait(timeout=PULL_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        proc.wait()
-        raise
-    except BaseException:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        proc.wait()
-        raise
 
 
 def record_failure(hash_value):
@@ -140,18 +121,11 @@ def fetch_artifact(hash_value):
                 # thread tries; concurrent requests wait on the path lock.
                 failures[hash_value] = (strikes, time.time())
         CACHE.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="losos-oras-", dir=CACHE) as temporary:
-            try:
-                code = pull_with_deadline(temporary, hash_value)
-            except subprocess.TimeoutExpired:
-                print(f"losos-ghcr-cache: pull {hash_value} timed out after {PULL_TIMEOUT}s", flush=True)
-                record_failure(hash_value)
-                return False
-            except OSError as err:
-                print(f"losos-ghcr-cache: pull {hash_value} failed: {err}", flush=True)
-                record_failure(hash_value)
-                return False
-            if code:
+        with tempfile.TemporaryDirectory(prefix="losos-ghcr-", dir=CACHE) as temporary:
+            upstream = CONFIG["upstream"]
+            pulled = ghcr_pull.pull(upstream["repository"], hash_value, Path(temporary),
+                                    upstream["aria2c"], PULL_TIMEOUT, upstream["registry_url"])
+            if not pulled:
                 record_failure(hash_value)
                 return False
             root = Path(temporary)
@@ -193,7 +167,7 @@ def fetch_artifact(hash_value):
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    server_version = "LosOS-GHCR-Cache/1"
+    server_version = CONFIG["listen"]["server_version"]
 
     def log_message(self, fmt, *args):
         print("losos-ghcr-cache:", fmt % args, flush=True)
@@ -222,7 +196,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path.lstrip("/")
         if path == "nix-cache-info":
-            return self.respond(200, b"StoreDir: /nix/store\nWantMassQuery: 1\nPriority: 25\n",
+            info = CONFIG["cache_info"]
+            return self.respond(200, f"StoreDir: {info['store_dir']}\nWantMassQuery: {info['want_mass_query']}\nPriority: {info['priority']}\n".encode(),
                                 "text/x-nix-cache-info")
         if path.endswith(".narinfo"):
             hash_value = path[:-8]
@@ -243,17 +218,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.respond(404, b"not found\n")
 
 
-class SocketHTTPServer(http.server.ThreadingHTTPServer):
-    def server_bind(self):
-        pass
+# Backlog 128, not socketserver's 5: Nix bursts narinfo queries and a dropped
+# SYN past its 5s connect-timeout disables this substituter (#2226).
+class CacheHTTPServer(http.server.ThreadingHTTPServer): request_queue_size = 128
 
-    def server_activate(self):
-        pass
+
+class SocketHTTPServer(http.server.ThreadingHTTPServer):
+    def server_bind(self): pass
+
+    def server_activate(self): pass
 
     @classmethod
     def from_fd(cls, fd, handler):
-        # Inherit a listening socket from systemd socket activation.
-        # Detect family from the socket; systemd may pass IPv4 or IPv6.
+        # Inherit systemd's listening socket; detect family from the socket.
         for family in (socket.AF_INET6, socket.AF_INET):
             try:
                 sock = socket.fromfd(fd, family, socket.SOCK_STREAM)
@@ -274,13 +251,12 @@ class SocketHTTPServer(http.server.ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
-    listen_fds = int(os.environ.get("LISTEN_FDS", "0") or "0")
-    listen_pid = int(os.environ.get("LISTEN_PID", "0") or "0")
-    if listen_fds >= 1 and listen_pid == os.getpid():
+    listen, repository = CONFIG["listen"], CONFIG["upstream"]["repository"]
+    if listen["listen_fds"] >= 1 and listen["listen_pid"] == os.getpid():
         # FD 3 is the first socket passed by systemd (SD_LISTEN_FDS_START).
         server = SocketHTTPServer.from_fd(3, Handler)
-        print(f"losos-ghcr-cache: serving {REPOSITORY} via systemd socket activation", flush=True)
+        print(f"losos-ghcr-cache: serving {repository} via systemd socket activation", flush=True)
     else:
-        print(f"losos-ghcr-cache: serving {REPOSITORY} on http://{HOST}:{PORT}/", flush=True)
-        server = http.server.ThreadingHTTPServer((HOST, PORT), Handler)
+        print(f"losos-ghcr-cache: serving {repository} on http://{listen['host']}:{listen['port']}/", flush=True)
+        server = CacheHTTPServer((listen["host"], listen["port"]), Handler)
     server.serve_forever()

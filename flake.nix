@@ -176,7 +176,7 @@
               ++ fast.packages
               ++ [
                 pkgs.bun
-                pkgs.oras
+                pkgs.aria2
               ];
             inherit (fast) env;
             # The git hooks (nix/hooks) run CI's gates before a commit
@@ -796,7 +796,7 @@
         # gateways in one secondary cluster, a box; failover, bans, the hold.
         losos-edge-clusters = import ./nix/tests/edge-clusters.nix { inherit pkgs; };
         losos-edge-lan-two-boxes = import ./nix/demo/edge-lan/two-boxes.nix { inherit pkgs; };
-        # Two boxes and an edge gateway: nix/demo/box-edge-box/bootstrap.ts's light mode.
+        # Two boxes and an edge gateway: nix/demo/box-edge-box/bootstrap.sh's light mode.
         losos-box-edge-box = import ./nix/demo/box-edge-box/demo.nix { inherit pkgs; };
         losos-edge-market = import ./nix/tests/market-vm.nix { inherit pkgs; };
         losos-edge-dns = import ./nix/tests/edge-dns.nix { inherit pkgs; };

@@ -12,14 +12,15 @@ dazwischen ein, als virtuelle Maschinen in einem privaten Netz, und zeigt,
 was sie zusammen tun:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run -
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.sh | bash -s --
 ```
 
-Außer [Bun](https://bun.sh) und [Nix](https://nixos.org/download) muss
-vorher nichts installiert sein. Fehlt Nix, gibt das Skript die Zeile aus,
-die es installiert, und hört auf. Nichts braucht root (außer `--host-mdns`, siehe unten), nichts
-wird außerhalb von `/nix` und dem Demo-Ordner (`~/.local/share/losos-demo`)
-installiert, und nur dieser Rechner erreicht die VMs.
+Vorher muss nichts installiert sein. Fehlen die Werkzeuge (QEMU, swtpm,
+OVMF) und ist Nix nicht installiert, um sie zu holen, meldet das Skript
+das und hält an. Nichts braucht root (außer `--host-mdns`, siehe unten),
+nichts wird außerhalb von `/nix` und dem Demo-Ordner
+(`~/.local/share/losos-demo`) installiert, und nur dieser Rechner erreicht
+die VMs.
 
 ## Was das Skript tut \{#what-the-script-does}
 
@@ -40,7 +41,7 @@ Rechner ausführen kann:
 | Dauer | etwa eine halbe Stunde mit KVM | etwa 15 Minuten, mit oder ohne KVM, nach dem ersten Bauen |
 
 `--full` oder `--light` am Ende des Einzeilers wählt die Größe selbst, zum
-Beispiel `... | bun run - --light`.
+Beispiel `... | bash -s -- --light`.
 
 ## Was Sie sehen \{#what-you-see}
 
@@ -74,7 +75,7 @@ sie teilen könnte. Ist der Rechner online, erscheinen die Ablehnungen aus den
 Schritten 1 und 7 deshalb nicht. Mit `--edge none` sehen Sie sie:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run - --edge none
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.sh | bash -s -- --edge none
 ```
 
 `--edge` nimmt auch die Adresse einer anderen Edge. Die öffentliche Edge
@@ -100,7 +101,7 @@ eingeschaltetem mDNS) und ob Programme ihn nach `.local`-Namen fragen
 (nss-mdns oder nss-resolve). Ist beides da, fügen Sie `--host-mdns` hinzu:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run - --host-mdns
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.sh | bash -s -- --host-mdns
 ```
 
 Es legt ein Netzwerkgerät an, `vde-tap77`, das diesen Rechner ins Netz der

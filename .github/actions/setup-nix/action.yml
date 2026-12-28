@@ -74,8 +74,8 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        oras=$(nix build nixpkgs#oras --no-link --print-out-paths)
-        echo "$oras/bin" >> "$GITHUB_PATH"
+        aria2=$(nix build nixpkgs#aria2 --no-link --print-out-paths)
+        echo "$aria2/bin" >> "$GITHUB_PATH"
         # The script beside this action comes last: merge-conflicts checks
         # the repository out under bot/, so the workspace root has neither.
         for cache_script in tools/losos-ghcr-cache.py \
@@ -84,7 +84,7 @@ runs:
           [ -f "$cache_script" ] && break
         done
         test -f "$cache_script"
-        nohup env PATH="$oras/bin:$PATH" \
+        nohup env PATH="$aria2/bin:$PATH" \
           LOSOS_GHCR_CACHE_DIR="$RUNNER_TEMP/losos-ghcr-cache" \
           python3 "$cache_script" \
           > "$RUNNER_TEMP/losos-ghcr-cache.log" 2>&1 &

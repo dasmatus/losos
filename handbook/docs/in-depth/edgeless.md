@@ -99,21 +99,20 @@ directions without replacing the old pins or delivering new shares.
 
 ## Presenter demo
 
-The same complete two-appliance run can be shown in a browser with Bun and
-Nix:
+The same complete two-appliance run can be shown in a browser with Nix:
 
 ```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run - --edge none
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.sh | bash -s -- --edge none
 ```
 
-Add `--pause` after the final `-` to wait for Enter at each step. The demo
+Options go after `--`. The demo
 forwards the two appliances to `https://127.0.0.1:18081/` and
 `https://127.0.0.1:18082/` and writes their temporary credentials and
 presenter instructions. `--host-mdns` optionally joins the host to vlan 77
 so it can open `boxa.local` and `boxb.local`; creating that tap is the only
 step that needs root. The normal flake check opens no host ports.
 
-The generated `~/.local/share/losos-edgeless-demo/stage2.ts` can be run again
+The generated `~/.local/share/losos-edgeless-demo/stage2.sh` can be run again
 with `build`, `demo`, `down` or `clean`. The test driver stops both VMs when the
 run ends. See
 [the demo README](https://github.com/dasmatus/losos/tree/main/nix/demo/edgeless) for all

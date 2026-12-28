@@ -7,7 +7,7 @@
 # and lososd looks for that edge besides the LAN, exactly as if
 # losos.edgeGateway.registrarUrl named it: a gateway on the LAN still comes
 # first, and it is found but not dialled for a tunnel. It lets the demo
-# scripts (nix/demo/*/bootstrap.ts) name an edge for the published images
+# scripts (nix/demo/*/bootstrap.sh) name an edge for the published images
 # without building one. With no such credential, which is every box on real
 # hardware, the unit's condition skips it and nothing changes.
 #
