@@ -48,8 +48,9 @@ checksum-verified; without `aria2c` the download falls back to
 
 Open <http://127.0.0.1:8080/mesh> (box 1) and <http://127.0.0.1:8081/mesh> (box
 2) while it runs and sign in with the password `up` printed, to watch the Mesh
-panes change. The host needs `bun`; it does not need Nix when system
-`qemu-system-x86_64`, `qemu-img`, OVMF firmware and, for `--iso`, `swtpm` are installed. The
+panes change. The host needs `bun` and `python3`; it does not need Nix when
+system `qemu-system-x86_64`, `qemu-img`, OVMF firmware and, for `--iso`,
+`swtpm` are installed. The
 VMs share QEMU's built-in loopback multicast socket LAN
 (`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
 `vde_switch` is needed; set `LOSOS_LAN_PORT` to change the port (default

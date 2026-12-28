@@ -36,20 +36,20 @@ and mDNS), picks the box memory, and resolves the release's assets:
 - default mode needs `losos-demo-<tag>.qcow2`;
 - `--iso` needs `losos-installer-<tag>.iso`.
 
-It writes stage two to `~/.local/share/losos-edgeless-demo/stage2.ts` with the
-machine survey and resolved asset at the top, then runs it. Stage two can be
-run again on its own:
+It writes stage two to `~/.local/share/losos-edgeless-demo/stage2.sh` with the
+machine survey and resolved asset list in `config.json`, then runs it. Stage
+two can be run again on its own:
 
-    bun stage2.ts                download missing images and boot the demo
-    bun stage2.ts download       download only (build is an alias)
-    bun stage2.ts demo           same as run
-    bun stage2.ts down           stop the VMs; keep disks/images
-    bun stage2.ts host-mdns-off  remove the host network device
-    bun stage2.ts clean          stop everything and delete the demo folder
+    bash stage2.sh                download missing images and boot the demo
+    bash stage2.sh download       download only (build is an alias)
+    bash stage2.sh demo           same as run
+    bash stage2.sh down           stop the VMs; keep disks/images
+    bash stage2.sh host-mdns-off  remove the host network device
+    bash stage2.sh clean          stop everything and delete the demo folder
 
 Images are downloaded into `<dir>/images` with `aria2c` when present. If
-`aria2c` is missing, stage two recommends installing it and falls back to
-`curl -fSL -C -` and then to built-in `fetch()`. A cached image is reused when
+`aria2c` is missing, stage two falls back to `curl -fSL -C -`; with neither
+tool it stops. A cached image is reused when
 its SHA-256 sidecar or expected size matches; downloads are verified against
 the sidecar when one exists.
 

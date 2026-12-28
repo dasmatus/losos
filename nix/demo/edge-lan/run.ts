@@ -310,7 +310,7 @@ async function boxQemu(n: number, boot: string): Promise<void> {
   rmSync(join(state, `box${n}.qmp`), { force: true });
   const iso = join(state, "losos.iso");
   const demo = onDemoDisk(n);
-  // Two NICs: the LAN (DHCP from ../lan-dhcp.ts, mDNS to find the edge) and a
+  // Two NICs: the LAN (DHCP from ../lan-dhcp.py, mDNS to find the edge) and a
   // user network with the host's port forward to the web UI. It is restricted,
   // so the box reaches nothing through it and the edge going away leaves it
   // with no edge anywhere. A box from the ISO downloads its system over it.
