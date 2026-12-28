@@ -12,15 +12,14 @@ nimi edge, ako virtuálne stroje na súkromnej sieti, a krok po kroku ukáže, �
 robia spolu:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run -
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.sh | bash -s --
 ```
 
-Okrem [Bunu](https://bun.sh) a [Nixu](https://nixos.org/download) netreba
-nič inštalovať vopred. Ak Nix chýba, skript vypíše riadok, ktorý ho
-nainštaluje, a skončí. Nič
-nepotrebuje root (okrem `--host-mdns`, nižšie), nič sa neinštaluje mimo
-`/nix` a priečinka ukážky (`~/.local/share/losos-demo`) a k virtuálnym
-strojom sa dostane len tento počítač.
+Nič netreba inštalovať vopred. Ak chýbajú nástroje (QEMU, swtpm, OVMF)
+a nie je nainštalovaný Nix, ktorý by ich stiahol, skript to oznámi
+a skončí. Nič nepotrebuje root (okrem `--host-mdns`, nižšie), nič sa
+neinštaluje mimo `/nix` a priečinka ukážky (`~/.local/share/losos-demo`)
+a k virtuálnym strojom sa dostane len tento počítač.
 
 ## Čo skript robí \{#what-the-script-does}
 
@@ -40,7 +39,7 @@ Ukážka má dve veľkosti a skript vyberie väčšiu, ktorú počítač dokáž
 | Trvá | asi pol hodiny s KVM | asi 15 minút, s KVM aj bez, po prvom zostavení |
 
 `--full` alebo `--light` na konci riadku vyberie veľkosť ručne, napríklad
-`... | bun run - --light`.
+`... | bash -s -- --light`.
 
 ## Čo uvidíte \{#what-you-see}
 
@@ -73,7 +72,7 @@ takže keď je počítač online, odmietnutia z krokov 1 a 7 neuvidíte. Ak ich
 chcete vidieť, pridajte `--edge none`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run - --edge none
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.sh | bash -s -- --edge none
 ```
 
 Za `--edge` môže byť aj adresa iného edge. Verejný edge žiadne zariadenie
@@ -98,7 +97,7 @@ počítač mDNS responder (Avahi alebo systemd-resolved so zapnutým mDNS) a
 je oboje, pridajte `--host-mdns`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run - --host-mdns
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.sh | bash -s -- --host-mdns
 ```
 
 Vytvorí jedno sieťové zariadenie, `vde-tap77`, ktoré pripojí tento počítač

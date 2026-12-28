@@ -107,22 +107,21 @@ Pins zu ersetzen oder neue Freigaben zuzustellen.
 
 ## Demo für Präsentationen
 
-Derselbe vollständige Ablauf mit zwei Boxen lässt sich mit Bun und Nix im
+Derselbe vollständige Ablauf mit zwei Boxen lässt sich mit Nix im
 Browser zeigen:
 
 ```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run - --edge none
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.sh | bash -s -- --edge none
 ```
 
-Füge `--pause` nach dem letzten `-` hinzu, um bei jedem Schritt auf die
-Eingabetaste zu warten. Die Demo leitet die beiden Boxen an
+Optionen stehen nach `--`. Die Demo leitet die beiden Boxen an
 `https://127.0.0.1:18081/` und `https://127.0.0.1:18082/` weiter und
 schreibt ihre temporären Zugangsdaten sowie Hinweise für die Präsentation.
 Mit `--host-mdns` kommt der Host optional in VLAN 77, damit er `boxa.local`
 und `boxb.local` öffnen kann. Nur das Anlegen dieses Taps benötigt Root.
 Der normale Flake-Check öffnet keine Host-Ports.
 
-Die erzeugte Datei `~/.local/share/losos-edgeless-demo/stage2.ts` kann mit
+Die erzeugte Datei `~/.local/share/losos-edgeless-demo/stage2.sh` kann mit
 `build`, `demo`, `down` oder `clean` erneut ausgeführt werden. Der Testtreiber
 stoppt beide VMs, wenn der Ablauf endet. Alle Optionen und das Aufräumen
 beschreibt [die README der Demo](https://github.com/dasmatus/losos/tree/main/nix/demo/edgeless).

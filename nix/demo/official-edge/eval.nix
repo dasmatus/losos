@@ -31,8 +31,8 @@ assert must (
 assert must (
   !(onBox { losos.edgeGateway.registrarUrl = "https://own.test"; } ? losos-edge-from-host)
 ) "the host's edge outranks the box's own setting";
-assert must (lib.all (script: lib.hasInfix "\"${url}\"" (builtins.readFile script)) [
-  ../box-edge-box/bootstrap.ts
-  ../edgeless/bootstrap.ts
-]) "a bootstrap.ts does not default to ${url}";
+assert must (lib.all (script: lib.hasInfix ":-${url}}" (builtins.readFile script)) [
+  ../box-edge-box/bootstrap.sh
+  ../edgeless/bootstrap.sh
+]) "a bootstrap.sh does not default to ${url}";
 pkgs.runCommand "losos-demo-edge-eval" { } "touch $out"

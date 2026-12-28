@@ -12,15 +12,14 @@ them, as virtual machines on a private network, and shows step by step what
 they do together:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run -
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.sh | bash -s --
 ```
 
-Nothing has to be installed first except [Bun](https://bun.sh) and
-[Nix](https://nixos.org/download). Without Nix, the script prints the line
-that installs it and stops. Nothing
-needs root (except `--host-mdns`, below), nothing is installed outside
-`/nix` and the demo folder (`~/.local/share/losos-demo`), and only this
-computer can reach the VMs.
+Nothing has to be installed first. If the runtime tools (QEMU, swtpm,
+OVMF) are missing and Nix is not installed to fetch them, the script says
+so and stops. Nothing needs root (except `--host-mdns`, below), nothing is
+installed outside `/nix` and the demo folder (`~/.local/share/losos-demo`),
+and only this computer can reach the VMs.
 
 ## What the script does
 
@@ -41,7 +40,7 @@ can run:
 | Takes | about half an hour with KVM | about 15 minutes, KVM or not, after the first build |
 
 `--full` or `--light` at the end of the one-liner picks the size yourself,
-for example `... | bun run - --light`.
+for example `... | bash -s -- --light`.
 
 ## What you see
 
@@ -73,7 +72,7 @@ computer online the refusals in steps 1 and 7 do not appear. Add `--edge none`
 to see them:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run - --edge none
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.sh | bash -s -- --edge none
 ```
 
 `--edge` also takes the address of another edge. The public one publishes no
@@ -97,7 +96,7 @@ programs ask it for `.local` names (nss-mdns or nss-resolve). If both are
 there, add `--host-mdns`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run - --host-mdns
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.sh | bash -s -- --host-mdns
 ```
 
 It makes one network device, `vde-tap77`, which puts this computer on the

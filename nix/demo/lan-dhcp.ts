@@ -1,8 +1,7 @@
 // The DHCP server of the demos' virtual LAN, QEMU's multicast socket on
 // loopback. Nothing else there gives out addresses: the edge image and the
 // boxes only ask for one. It answers DHCP and no other traffic, and names no
-// router, so the LAN leads nowhere. The bootstrap.ts scripts, which are piped
-// from curl, put this file beside their stage two.
+// router, so the LAN leads nowhere.
 import { createSocket } from "node:dgram";
 
 // The Ethernet frame that answers `ask`, or null when it is no DHCP request.

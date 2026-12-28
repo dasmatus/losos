@@ -49,8 +49,8 @@ again on its own:
     bash stage2.sh clean          stop everything and delete the demo folder
 
 Images are downloaded into `<dir>/images` with `aria2c` when present. If
-`aria2c` is missing, stage two recommends installing it and falls back to `curl
--fSL -C -` and then to built-in `fetch()`. A cached image is reused when its
+`aria2c` is missing, stage two falls back to `curl -fSL -C -`; with neither
+tool it stops. A cached image is reused when its
 SHA-256 sidecar or expected size matches; downloads are verified against the
 sidecar when one exists. The edge gateway and the boxes run from CoW QCOW2
 overlays so the downloaded images stay unchanged.
