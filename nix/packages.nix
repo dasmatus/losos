@@ -20,12 +20,12 @@
 #                loopback API proxied at /api/*. See admin-ui/app/ and
 #                modules/containers.nix.
 #
-#                Its node_modules (nix/bun-deps.nix) is the one derivation here that
-#                needs the network on a machine that cannot substitute it. That
-#                costs a red CI job at worst, never a failed install: the
-#                output has no store references, modules/cache.nix points every
-#                box through its configured proxy, and flake.nix puts this path in the
-#                ISO's storeContents.
+#                Its node_modules (nix/bun-deps.nix) and the files it copies in
+#                (nix/admin-ui-assets.nix) are derivations that need the network
+#                on a machine that cannot substitute them, and their bytes
+#                leave no store reference in this output — so CI publishes
+#                them as their own packages (publish-binaries.yml), not as
+#                part of this closure (#2224).
 #   losos-registrar — the Rust edge registration + Traefik and tunnel config
 #                reconciler (`serve`) and appliance registration client
 #                (`announce`, `join`). Built via the same buildRustPackage
@@ -86,6 +86,7 @@
 let
   inherit (pkgs) lib;
   bunDeps = import ./bun-deps.nix { inherit pkgs; };
+  adminUiAssets = import ./admin-ui-assets.nix { inherit pkgs; };
 
   # Only derivations may come out of this file — every attribute here becomes a
   # flake package, and a non-derivation breaks `nix flake check` and
@@ -301,6 +302,10 @@ images
 // {
   inherit losos-image-ci-base;
   inherit losos-basic-classes;
+  losos-segmenter-model = adminUiAssets.segmenterModel;
+  losos-nudity-model = adminUiAssets.nudityModel;
+  losos-ringtone = adminUiAssets.ringtone;
+  losos-slop-sans = adminUiAssets.fonts;
   inherit losos-lab-core losos-mdx-wasm losos-sheets-wasm losos-password-rules-wasm losos-code-help-wasm losos-settings-help-wasm losos-formula-help-wasm;
 
   losos-admin-ui = pkgs.stdenvNoCC.mkDerivation {
@@ -322,22 +327,12 @@ images
     };
 
     nativeBuildInputs = [ pkgs.bun ];
-    # The person segmenter behind a call's black background (src/calls/background.ts):
-    # MediaPipe's selfie segmenter, Apache-2.0, copied beside the chat page.
-    env.LOSOS_SEGMENTER_MODEL = "${pkgs.fetchurl {
-      url = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite";
-      hash = "sha256-GRrJUprlBu4L7vprLJRaFy2rnQfR6AKikKTkA4ImZYs=";
-    }}";
-    # The nudity warning (src/lib/nudity.ts): Marqo's nsfw-image-detection-384
-    # (Apache-2.0), exported to ONNX at a fixed revision. The export's report
-    # gives the largest logit difference against PyTorch as 7e-7. Copied to
-    # nudity/model.onnx and only fetched by a page that turned the warning on.
-    env.LOSOS_NUDITY_MODEL = "${pkgs.fetchurl {
-      url = "https://huggingface.co/KanariKanaru/nsfw-image-detection-384-onnx/resolve/8edc47eedf74b30fd379673bc202fe3b754b1538/model.onnx";
-      hash = "sha256-6TUOV2YIr+S1egif/rDrr6E4nNzqSILdYd8oxF8cJNI=";
-    }}";
-    env.LOSOS_RINGTONE = "${import ./ringtone { inherit pkgs; }}"; # what a call rings with, rendered by the build
-    env.LOSOS_FONTS = "${import ./slop-sans { inherit pkgs; }}"; # the typeface (src/styles/type.css)
+    # The copied-in files (nix/admin-ui-assets.nix), each also a flake package
+    # so the cache publish stores it beside this output.
+    env.LOSOS_SEGMENTER_MODEL = "${adminUiAssets.segmenterModel}";
+    env.LOSOS_NUDITY_MODEL = "${adminUiAssets.nudityModel}";
+    env.LOSOS_RINGTONE = "${adminUiAssets.ringtone}"; # what a call rings with, rendered by the build
+    env.LOSOS_FONTS = "${adminUiAssets.fonts}"; # the typeface (src/styles/type.css)
 
     # The terminal client's build.rs stamps the tag over this file's own
     # (LOSOS_VERSION, what losos and losos-static read too), because the

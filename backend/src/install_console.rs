@@ -75,7 +75,10 @@ impl Console {
         match activity {
             Activity::Fetch => self.clone_flake(argv),
             Activity::Format if argv.first().is_some_and(|exe| exe == "disko") => {
-                self.live("Partitioning, encrypting and mounting disks", argv)
+                let pre = crate::install_models::begin();
+                let done = self.live("Partitioning, encrypting and mounting disks", argv);
+                crate::install_models::finish(pre);
+                done
             }
             Activity::Format => self.live("Partitioning and formatting disks", argv),
             Activity::Seal => {

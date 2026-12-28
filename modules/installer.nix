@@ -95,12 +95,11 @@ let
   # full path, util-linux for lsblk (drive detection), coreutils for cp/chmod
   # (laying the flake), systemd for systemd-cryptenroll (sealing the disk key
   # to the TPM2 right after the format), clevis for `--tang` (the same key
-  # sealed to the TPM2 and a Tang server), curl for `--tang-edge` (asking
-  # the edge for the box's Tang key, and sending a problem report), less for
-  # showing that report on screen 7 (src/install_report.rs). nixos-install
-  # comes from the installer medium's own PATH (--prefix preserves the rest
-  # of PATH). cryptsetup/lvm2 mirror the old wrap in case disko reaches for
-  # them directly.
+  # sealed to the TPM2 and a Tang server), curl for `--tang-edge` (asking the
+  # edge for its Tang key), aria2c for the format step's model pre-download,
+  # less for the report on screen 7. nixos-install comes from the medium's
+  # own PATH (--prefix preserves the rest of PATH). cryptsetup/lvm2 mirror
+  # the old wrap in case disko reaches for them directly.
   tools = lib.makeBinPath [
     pkgs.less
     pkgs.disko
@@ -111,6 +110,7 @@ let
     pkgs.lvm2
     pkgs.clevis
     pkgs.curl
+    pkgs.aria2
     config.systemd.package
   ];
 

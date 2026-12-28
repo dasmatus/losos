@@ -1,0 +1,84 @@
+# Publishes the Rust binaries — and the files the admin UI build copies
+# in — to the GHCR Nix cache, from its own GitHub environment.
+#
+# Why separate from ci.yml's publish-cache: that job pushes the
+# reference closure of eight outputs, and three kinds of path are not
+# references of any of them, so they were never cached at all (#2224):
+#
+#   * the admin UI's copied-in files (nix/admin-ui-assets.nix, its
+#     node_modules, the wasm packages it embeds) — the output holds
+#     their bytes, not their store paths;
+#   * losos-plugins, referenced only by lososd's unit environment;
+#   * the runtime models (face-models, sensitive-model), referenced
+#     only by the services that serve them.
+#
+# An install that could not substitute losos-admin-ui then had to fetch
+# the segmenter model inside its builder, from a network that could
+# not reach the host. This workflow lists those paths explicitly
+# (proxy-push skips tags GHCR already has, so overlapping publish-cache
+# is harmless) and pre-downloads the two admin UI models with aria2c
+# before building, seeding the store so the fetch is a lookup.
+#
+# The `rust-binaries` environment scopes the cache signing key to this
+# job: move NIX_CACHE_SIGNING_KEY into it (Settings → Environments) to
+# keep the key out of every other job; until then the repository-level
+# secret applies here as it does in ci.yml.
+name: publish rust binaries
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-binaries-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: "rust: publish binaries and models to GHCR"
+    runs-on: ubuntu-latest
+    environment: rust-binaries
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/stamp-release
+      # A head start, not a gate: when seeding fails (aria2c missing,
+      # host unreachable), the proxy-push build below fetches the
+      # models itself, as fetchurl always could in CI.
+      - name: pre-download the admin UI models with aria2
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          aria2c=$(nix build --no-link --print-out-paths nixpkgs#aria2)/bin/aria2c
+          dir="$RUNNER_TEMP/models"; mkdir -p "$dir"
+          python3 - > "$RUNNER_TEMP/models.txt" <<'PY'
+          import base64, re
+          text = open("nix/admin-ui-assets.nix").read()
+          pairs = re.findall(r'url = "(https://[^"]+)";\s*\n\s*hash = "sha256-([A-Za-z0-9+/=]+)";', text)
+          for url, b64 in pairs:
+              print(url, base64.b64decode(b64).hex())
+          PY
+          while read -r url hex; do
+            file=$(basename "$url")
+            "$aria2c" -x16 -s16 -k1M --max-tries=3 --dir="$dir" --out="$file" "$url"
+            [ "$(sha256sum "$dir/$file" | cut -d' ' -f1)" = "$hex" ]
+            nix-store --add-fixed sha256 "$dir/$file"
+          done < "$RUNNER_TEMP/models.txt"
+      - uses: ./.github/actions/proxy-push
+        with:
+          installables: >-
+            .#losos-ctl .#losos-registrar .#losos-plugins
+            .#losos-admin-ui .#losos-admin-ui.nodeModules .#losos-basic-classes
+            .#losos-segmenter-model .#losos-nudity-model .#losos-ringtone .#losos-slop-sans
+            .#losos-lab-core .#losos-mdx-wasm .#losos-sheets-wasm .#losos-tui-wasm
+            .#losos-password-rules-wasm .#losos-code-help-wasm .#losos-settings-help-wasm .#losos-formula-help-wasm
+            .#losos-face-models .#losos-sensitive-model
+          signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
