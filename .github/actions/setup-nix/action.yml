@@ -51,7 +51,7 @@ runs:
         extra-conf: |
           experimental-features = nix-command flakes
           extra-substituters = http://127.0.0.1:8787
-          extra-trusted-public-keys = losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg=
+          extra-trusted-public-keys = losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg= losos-2:Vg+zsRtKEueQbbcncDv1QcO7gOsGm7APjnkSfNz37lI=
           connect-timeout = 5
           fallback = false
           always-allow-substitutes = true

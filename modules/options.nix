@@ -630,7 +630,7 @@ in
       # with (`nix key generate-secret --key-name losos-1`; the repository
       # variable `NIX_CACHE_PUBLIC_KEY` holds this same value). Public, so it
       # belongs in the tree; the secret half never does.
-      default = [ "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg=" ];
+      default = [ "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg=" "losos-2:Vg+zsRtKEueQbbcncDv1QcO7gOsGm7APjnkSfNz37lI=" ];
       description = ''
         Public keys trusted for `losos.cache.substituters`. The default is the
         LosOS cache's signing key; rotate both together.
