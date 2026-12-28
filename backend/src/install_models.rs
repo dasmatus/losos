@@ -6,9 +6,9 @@
 //!
 //! Nothing here may fail an install: a substituted install never needs
 //! the files, and one that must build the UI fetches them again exactly
-//! as it did before. The pre-download only turns that fetch — one
+//! as it did before. The pre-download only turns that fetch (one
 //! connection inside a fixed-output builder, after the format step's
-//! dead time has passed — into a lookup of bytes already verified.
+//! dead time has passed) into a lookup of bytes already verified.
 
 use crate::installer_io;
 use losos_installer_core::models::{Model, MODELS};
@@ -25,8 +25,8 @@ pub struct Predownload {
     running: Vec<(Model, Child)>,
 }
 
-/// Start downloading every model beside the install. `None` — nothing
-/// for [`finish`] to do — when downloads are off
+/// Start downloading every model beside the install. `None` (nothing
+/// for [`finish`] to do) when downloads are off
 /// (`LOSOS_SKIP_MODEL_PREDOWNLOAD`), when the scratch directory cannot
 /// be made, or when aria2c cannot start; each is only a warning.
 #[must_use]
@@ -67,8 +67,8 @@ pub fn begin() -> Option<Predownload> {
     Some(Predownload { dir, running })
 }
 
-/// Wait for the downloads [`begin`] started — bounded by [`TAIL`] past
-/// the format step — verify each file, and seed the store with the
+/// Wait for the downloads [`begin`] started, bounded by [`TAIL`] past
+/// the format step, then verify each file and seed the store with the
 /// bytes that check out.
 pub fn finish(predownload: Option<Predownload>) {
     let Some(mut pre) = predownload else {

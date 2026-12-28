@@ -23,7 +23,7 @@
 #                Its node_modules (nix/bun-deps.nix) and the files it copies in
 #                (nix/admin-ui-assets.nix) are derivations that need the network
 #                on a machine that cannot substitute them, and their bytes
-#                leave no store reference in this output — so CI publishes
+#                leave no store reference in this output, so CI publishes
 #                them as their own packages (publish-binaries.yml), not as
 #                part of this closure (#2224).
 #   losos-registrar — the Rust edge registration + Traefik and tunnel config

@@ -78,15 +78,7 @@
     always-allow-substitutes = true;
   };
 
-  outputs =
-    {
-      self,
-      nixpkgs,
-      common,
-      pm,
-      rust-overlay,
-      ...
-    }:
+  outputs = { self, nixpkgs, common, pm, rust-overlay, ... }:
     let
       system = "x86_64-linux";
       pkgs0 = nixpkgs.legacyPackages.${system};
@@ -722,16 +714,11 @@
       };
       nixosModules.edge = {
         imports = [
-          ./modules/options.nix
-          ./modules/cache.nix
-          ./modules/edge.nix
-          ./modules/edge-credentials.nix
-          ./modules/edge-vms.nix
-          ./modules/edge-inference.nix
-          ./modules/edge-gateway.nix
-          ./modules/edge-hidden.nix
-          ./modules/edge-exit.nix
-          ./modules/logs.nix
+          ./modules/options.nix ./modules/cache.nix
+          ./modules/edge.nix ./modules/edge-credentials.nix
+          ./modules/edge-vms.nix ./modules/edge-inference.nix
+          ./modules/edge-gateway.nix ./modules/edge-hidden.nix
+          ./modules/edge-exit.nix ./modules/logs.nix
         ];
         _module.args.self = self;
       };

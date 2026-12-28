@@ -1,7 +1,7 @@
 # The files the admin UI build copies into its output (admin-ui/app/build.ts):
 # the two call models, the ringtone and the typeface.
 #
-# Each is its own derivation — and its own flake package (packages.nix) — so
+# Each is its own derivation (and its own flake package in packages.nix), so
 # the cache publish can store it on its own. Copied into losos-admin-ui's
 # output, a file like these leaves no store-path reference behind, and the
 # publish (proxy-push, which walks references) then never carries it: an

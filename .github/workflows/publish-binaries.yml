@@ -1,12 +1,12 @@
-# Publishes the Rust binaries — and the files the admin UI build copies
-# in — to the GHCR Nix cache, from its own GitHub environment.
+# Publishes the Rust binaries and the files the admin UI build copies
+# in, to the GHCR Nix cache, from its own GitHub environment.
 #
 # Why separate from ci.yml's publish-cache: that job pushes the
 # reference closure of eight outputs, and three kinds of path are not
 # references of any of them, so they were never cached at all (#2224):
 #
 #   * the admin UI's copied-in files (nix/admin-ui-assets.nix, its
-#     node_modules, the wasm packages it embeds) — the output holds
+#     node_modules, the wasm packages it embeds): the output holds
 #     their bytes, not their store paths;
 #   * losos-plugins, referenced only by lososd's unit environment;
 #   * the runtime models (face-models, sensitive-model), referenced

@@ -3,7 +3,7 @@
 //! `losos-admin-ui` copies them in (nix/admin-ui-assets.nix, which this
 //! mirrors); they are published to the binary cache as their own packages,
 //! but a cache miss at install time otherwise leaves `nixos-install` to
-//! fetch them from inside a fixed-output builder — one slow connection,
+//! fetch them from inside a fixed-output builder: one slow connection,
 //! no progress, and an install that stops when the host is unreachable
 //! (#2224). Downloading them with aria2c during the format step, while
 //! the disks are busy anyway, and seeding the store with the verified
@@ -43,8 +43,8 @@ pub const MODELS: [Model; 2] = [
 
 impl Model {
     /// The aria2c arguments that fetch this model into `dir`: parallel
-    /// connections like the demo scripts use, one attempt, short timeouts
-    /// — the format step is a head start, not a new place to hang.
+    /// connections like the demo scripts use, one attempt, short timeouts;
+    /// the format step is a head start, not a new place to hang.
     #[must_use]
     pub fn aria2_args(&self, dir: &str) -> Vec<String> {
         let mut args: Vec<String> = [
