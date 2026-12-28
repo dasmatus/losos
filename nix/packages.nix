@@ -115,7 +115,7 @@ let
   rustWorkspace = import ./rust-workspace.nix { inherit pkgs; };
 
   # A Lab crate built for wasm32 as the wasm-bindgen package the Lab page
-  # imports, on plain rustPlatform: rust-lld links wasm32 without the lld stdenv.
+  # imports. ring's C build needs an unwrapped clang for wasm32, not host gcc.
   labWasm =
     {
       pname,
@@ -127,10 +127,8 @@ let
     rust.rustPlatform.buildRustPackage {
       inherit pname;
       inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
-      nativeBuildInputs = [
-        (import ./wasm-bindgen.nix { inherit pkgs; lockFile = ../Cargo.lock; })
-        pkgs.lld
-      ];
+      nativeBuildInputs = [ (import ./wasm-bindgen.nix { inherit pkgs; lockFile = ../Cargo.lock; }) pkgs.lld ];
+      env = { CC_wasm32_unknown_unknown = "${pkgs.llvmPackages.clang-unwrapped}/bin/clang"; AR_wasm32_unknown_unknown = "${pkgs.llvmPackages.llvm}/bin/llvm-ar"; };
       buildPhase = ''
         runHook preBuild
         cargo build --release --offline --target wasm32-unknown-unknown -p ${package} ${

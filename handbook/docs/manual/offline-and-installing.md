@@ -75,10 +75,10 @@ the app installs and updates like any other Flatpak app. Each release also
 carries the app for Linux, Windows and Mac under **Assets** on the release
 page.
 
-[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/us.dasmat.losos.companion)
-
 <Tabs groupId="computer">
 <TabItem value="flatpak" label="Linux · Flatpak remote" default>
+
+[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/us.dasmat.losos.companion)
 
 Add the remote and install the app:
 
