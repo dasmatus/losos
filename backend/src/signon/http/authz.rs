@@ -19,18 +19,18 @@ impl Api {
     ) -> HttpResponse {
         let asked = Asked::of(&req);
         let verdict =
-            web::block(move || service.check(asked.token.as_ref(), &asked.path, Asked::now()))
+            web::block(move || service.check(asked.token().as_ref(), asked.path(), Asked::now()))
                 .await
                 .ok();
         let Some(verdict) = verdict else {
             return HttpResponse::ServiceUnavailable().finish();
         };
-        match (verdict.decision, verdict.person) {
+        match (verdict.decision(), verdict.person()) {
             (Decision::Allow, Some(person)) => HttpResponse::Ok()
-                .insert_header(("Remote-User", person.name.as_str()))
-                .insert_header(("Remote-Groups", person.groups.join(",")))
-                .insert_header(("Remote-Name", Self::header_safe(&person.display_name)))
-                .insert_header(("Remote-Email", Self::header_safe(&verdict.email)))
+                .insert_header(("Remote-User", person.name().as_str()))
+                .insert_header(("Remote-Groups", person.groups().join(",")))
+                .insert_header(("Remote-Name", Self::header_safe(person.display_name())))
+                .insert_header(("Remote-Email", Self::header_safe(verdict.email())))
                 .insert_header(("Cache-Control", "no-store"))
                 .finish(),
             (Decision::Deny, Some(_)) => HttpResponse::Forbidden().finish(),

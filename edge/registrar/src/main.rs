@@ -121,11 +121,21 @@ async fn async_main() -> ExitCode {
             }
         },
         Ok(Mode::EchKey(opts)) => match losos_registrar::ech::load_or_make(
-            std::path::Path::new(&opts.key_file),
-            &opts.public_name,
+            std::path::Path::new(opts.key_file()),
+            opts.public_name(),
         ) {
             Ok(key) => {
                 println!("{}", key.config_list_base64());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                tracing::error!("{:?}", e);
+                ExitCode::FAILURE
+            }
+        },
+        Ok(Mode::T3Secret(opts)) => match opts.secret() {
+            Ok(secret) => {
+                println!("{}", secret.hex());
                 ExitCode::SUCCESS
             }
             Err(e) => {

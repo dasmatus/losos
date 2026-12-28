@@ -8,6 +8,14 @@ use core::time::Duration;
 
 use serde::Deserialize;
 
+mod asked;
+mod backlog;
+mod said;
+
+pub use asked::Asked;
+pub use backlog::Backlog;
+pub use said::Said;
+
 /// How much and how long a stream may take.
 pub struct Limits;
 
@@ -43,9 +51,9 @@ impl Limits {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Hello {
-    pub call: String,
-    pub pid: u64,
-    pub rtmp: String,
+    call: String,
+    pid: u64,
+    rtmp: String,
 }
 
 /// An RTMP address. It carries the stream key, so it stays out of the logs.
@@ -82,8 +90,6 @@ impl Rtmp {
             "-nostdin",
             "-fflags",
             "+genpts",
-            "-thread_queue_size",
-            "512",
             // The page's WebM names its tracks in its header; a second of it is
             // enough to start, where ffmpeg's default waits for 5 MB.
             "-probesize",

@@ -6,9 +6,9 @@ slug: /manual/wiki
 
 # LosOS Wiki
 
-LosOS Wiki keeps documentation the way a team wiki does: spaces of pages
-in a tree, written in the browser, and each space also published as a site
-of its own. **Wiki** in the sidebar opens it at `/wikis`.
+LosOS Wiki keeps documentation in spaces. A space is a tree of pages, written
+in the browser and also published as a site of its own. **Wiki** in the sidebar
+opens it at `/wikis`.
 
 It is also the box's directory of wikis. One list shows every wiki on the
 box that you may read:
@@ -31,7 +31,7 @@ A space is the wiki of a repository in [LosOS Repos](losos-repos). Its pages
 are Markdown files in a Git repository of their own beside the code,
 `<repository>.wiki.git`, the same layout GitHub uses.
 
-Who may do what follows the repository:
+Who may do what depends on the repository:
 
 | The repository is | Who reads the space | Who writes it |
 | --- | --- | --- |
@@ -49,11 +49,10 @@ open it in LosOS Repos and choose **Wiki** in its menu.
 
 - Each page is one file. "Getting started" is `Getting-started.md`.
 - A page below another is a file in a folder: **New page below this one**
-  on `Guides` makes `Guides/<title>.md`. The tree on the left follows the
-  folders.
+  on `Guides` makes `Guides/<title>.md`. The tree on the left shows the folders.
 - `Home` opens first. Without one, the first page does.
-- `_Sidebar.md` and `_Footer.md` frame every page beside them and below
-  them. A folder can have its own.
+- `_Sidebar.md` is shown beside every page and `_Footer.md` below it. A folder
+  can have its own.
 - `[[Page]]` and `[[Page|text]]` link to a page of the same space, and so
   does a plain link to `Page` or `Page.md`. Inside a folder, links start
   from that folder.
@@ -87,11 +86,11 @@ pages pushed with Git are the same files.
 ![The Salmon Linux space as a published site.](../img/wiki-site.png)
 
 Each space is also a site at `https://<box>/wiki/<owner>/<repository>/`,
-like a project's pages on GitHub Pages: the page tree, the page, and a
-search of the space, with nothing to change it. It is open to whoever may
-read the space, so a public space reads without signing in, also through
-an edge. People who may write see **Edit**, which opens the page in
-LosOS Wiki. `https://<box>/wiki/` lists every space you may read.
+with the page tree, the page, and a search of the space. Nothing on it can be
+edited. It is open to whoever may read the space, so a public space can be read
+without signing in, also through an edge. People who may write see **Edit**,
+which opens the page in LosOS Wiki. `https://<box>/wiki/` lists every space you
+may read.
 
-When LosOS Repos keeps its pages behind LosOS Login
-(`losos.repos.site.requireSignIn`), the published sites are behind it too.
+When LosOS Repos requires a sign-in with LosOS Login for its pages
+(`losos.repos.site.requireSignIn`), the published sites require it too.

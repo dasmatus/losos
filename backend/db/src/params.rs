@@ -9,7 +9,9 @@ pub trait Params {
 }
 
 /// The values an iterator gives.
-pub struct ParamsFromIter<Each>(pub Each);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct ParamsFromIter<Each>(Each);
 
 impl<Each: IntoIterator> Params for ParamsFromIter<Each>
 where

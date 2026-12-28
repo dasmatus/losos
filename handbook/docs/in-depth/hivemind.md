@@ -10,9 +10,9 @@ mdx:
 Hivemind is how one box serves the people of another box that is too
 busy, and how pooled storage is replicated between boxes. Its core,
 the format and the sync rules, is in `backend/hivemind`; the service that
-keeps hives on a box and talks to paired boxes, `losos-hivemind`, is in
-`backend/hivemind-server`. The edge's failover is built on it (below);
-so are [Docker volumes with copies on several boxes](docker-volumes.md).
+keeps hives on a box and connects to paired boxes, `losos-hivemind`, is in
+`backend/hivemind-server`. The edge's failover uses it (below); so do [Docker
+volumes with copies on several boxes](docker-volumes.md).
 
 ## Objects
 
@@ -23,18 +23,19 @@ A person's files are kept as objects of three kinds:
   chunks and not the rest;
 - a **file**: its size and the list of its chunks;
 - a **folder**: its entries, each with a name, a version vector and the box
-  that wrote it. A deleted entry stays as a tombstone.
+  that wrote it. A deleted entry stays, marked as deleted (a tombstone).
 
 An object's id is BLAKE3 keyed with a key of that person's, over the
-object's plaintext. A box that holds the objects but not the key sees ids
-that tell it nothing, and cannot check whether a known file is among them.
+object's plaintext. A box that holds the objects but not the key sees only ids.
+It cannot derive the content from them, and cannot check whether a known file
+is among them.
 
 ## Sealing
 
 Each object is sealed with AES-256-GCM under a key derived from the
 person's key and the object's id. Every content has its own key, so the
-same object always seals to the same bytes and sending it twice is
-harmless. A box that receives an object opens it and checks that it hashes
+same object always seals to the same bytes and sending it twice changes
+nothing. A box that receives an object opens it and checks that it hashes
 to the id it asked for, so a changed or swapped object is refused.
 
 ## Syncing
@@ -43,12 +44,13 @@ A box sends only its **head**: the id of the person's root folder and the
 version vector, under 100 bytes. Equal heads end the exchange.
 
 - **Lazy fetch.** A box serving a visitor asks for the folders on the path
-  the visitor opens and, for a file, its chunks. Nothing else moves.
+  the visitor opens and, for a file, its chunks. Nothing else is transferred.
 - **Push.** The box that has everything lists what the other lacks. A box
-  that keeps whole subtrees is asked about each folder once and never
-  walked into; a lazy box is asked about each id.
+  that keeps whole subtrees is asked about each folder once. If it holds the
+  folder, it is not asked about anything inside. A lazy box is asked about each
+  id.
 
-A ten-byte edit in the middle of a 200 KB file moves four objects, about
+A ten-byte edit in the middle of a 200 KB file transfers four objects, about
 10 KB: the new root, the folder, the file's chunk list and one chunk.
 
 ## Merging
@@ -63,8 +65,8 @@ Writes made on two boxes at once merge without losing either:
   taken;
 - two folders changed at once are merged entry by entry.
 
-The result is the same whichever box merges, and in whatever order the
-versions meet.
+The result is the same whichever box merges, and in whatever order the versions
+are merged.
 
 ## Pairing
 
@@ -72,15 +74,15 @@ Two boxes trust each other only once their owner pairs them. One box shows
 a 20-character code; the owner types it on the other. Each side proves it
 knows the code over its own name, link address and public key, so a box in
 the middle without the code can put neither its key nor its address in
-place of either side's. A box writes under an id drawn from its key, not its
+place of either side's. A box writes under an id derived from its key, not its
 name, so two boxes with the same name never overwrite each other's edits. A code works once, right or
 wrong, and for ten minutes. The pairing path answers only while a code is
 showing.
 
 ## The link
 
-Paired boxes talk over a WebSocket on the LAN port 2334. The link opens
-with a handshake in which both boxes sign everything said so far with
+Paired boxes connect over a WebSocket on the LAN port 2334. The link opens
+with a handshake in which both boxes sign every message sent so far with
 their keys, ECDSA P-521 and ML-DSA-87 together, and the dialling box sends
 a key made for that link alone, P-521 and ML-KEM-1024 together. Every
 frame after the handshake is sealed with AES-256-GCM under keys from that
@@ -90,12 +92,12 @@ paired is refused at the handshake.
 
 ## Candidates
 
-A person's hive lives on their home box, the first box the edge sent them
-to. While the home box is busy, it hands their head to the paired boxes
+A person's hive is stored on their home box, the first box the edge sent them
+to. While the home box is busy, it sends their head to the paired boxes
 the edge suggests, and the box they sign in on fetches only what they open.
 The other candidates delete their copy at once; the one they used deletes
-it when the session ends. Only a box that shares its storage takes in
-other people's data, and it holds only sealed objects it has no key for.
+it when the session ends. Only a box that shares its storage accepts other
+people's data, and it holds only sealed objects it has no key for.
 
 ## Failover
 
@@ -103,12 +105,12 @@ Each heartbeat tells the edge how busy the box is and, from hivemind, its
 key, whether it shares its storage and which boxes it is paired with. When
 a box has been busier than 1.5 per core for a minute, or its heartbeat is a
 minute late, the edge sends its names to one paired box that shares its
-storage, both sides having paired each other, and goes back once the home
-box has been calm for five minutes. The edge still only passes TLS
+storage, both sides having paired each other, and goes back once the home box
+has not been busy for five minutes. The edge still only passes TLS
 through: before that, the home box has sent its own certificates over the
 paired link, and the standby answers at the home's names with them. While
-busy, the heartbeat's answer names the candidates, and the home box hands
-its people to them as above. The edge holds no key and reads nothing.
+busy, the heartbeat's answer names the candidates, and the home box sends them
+its people's heads as above. The edge holds no key and reads nothing.
 
 ## Shared folders
 

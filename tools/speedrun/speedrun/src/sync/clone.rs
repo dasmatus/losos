@@ -96,13 +96,13 @@ impl CloneRepo for std::path::Path {
         heads: &[(String, ObjectId)],
         jobs: usize,
     ) -> Result<()> {
-        let repo = Repo {
-            root: self.to_path_buf(),
-            main_root: self.to_path_buf(),
-            common: self.join(".speedrun"),
-            workspace: "main".to_string(),
-            is_main: true,
-        };
+        let repo = Repo::build()
+            .root(self.to_path_buf())
+            .main_root(self.to_path_buf())
+            .common(self.join(".speedrun"))
+            .workspace("main".to_string())
+            .is_main(true)
+            .done();
         let has_main = heads.iter().any(|(n, _)| n == "main");
         let main_head = heads
             .iter()
@@ -114,13 +114,13 @@ impl CloneRepo for std::path::Path {
             if !has_main {
                 repo.set_workspace_head("main", head)?;
             }
-            let tree = local.commit_of(&head)?.tree;
+            let tree = local.commit_of(&head)?.tree();
             repo.checkout_tree(local, tree, None, jobs)?;
-            reflink = local.reflink_registry(&repo.root, tree)?;
+            reflink = local.reflink_registry(repo.root(), tree)?;
         }
         for (name, head) in heads.iter().filter(|(n, _)| n != "main") {
             let view = repo.workspace_view(name)?;
-            let tree = local.commit_of(head)?.tree;
+            let tree = local.commit_of(head)?.tree();
             view.checkout_tree_ex(local, tree, None, true, jobs, Some(&reflink))?;
         }
         Ok(())

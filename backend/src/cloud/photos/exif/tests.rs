@@ -47,30 +47,30 @@ fn a_cameras_tags_become_a_summary_and_a_list() {
         rationals(Tag::GPSLongitude, &[(17, 1), (6, 1), (0, 1)]),
     ]);
     let (s, fields) = read(Some(&raw), 4000, 3000);
-    assert_eq!(s.taken.as_deref(), Some("2019-06-08T10:12:31"));
-    assert_eq!(s.camera.as_deref(), Some("NIKON D5"));
-    assert_eq!(s.exposure.as_deref(), Some("1/250 s"));
-    assert_eq!(s.aperture.as_deref(), Some("f/2.8"));
-    assert_eq!(s.focal.as_deref(), Some("50 mm"));
-    assert!((s.lat.unwrap() - 48.143_333).abs() < 1e-4);
-    assert!((s.lon.unwrap() - 17.1).abs() < 1e-4);
-    assert_eq!((s.width, s.height), (4000, 3000));
-    let names: Vec<&str> = fields.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(s.taken().as_deref(), Some("2019-06-08T10:12:31"));
+    assert_eq!(s.camera().as_deref(), Some("NIKON D5"));
+    assert_eq!(s.exposure().as_deref(), Some("1/250 s"));
+    assert_eq!(s.aperture().as_deref(), Some("f/2.8"));
+    assert_eq!(s.focal().as_deref(), Some("50 mm"));
+    assert!((s.lat().unwrap() - 48.143_333).abs() < 1e-4);
+    assert!((s.lon().unwrap() - 17.1).abs() < 1e-4);
+    assert_eq!((s.width(), s.height()), (4000, 3000));
+    let names: Vec<&str> = fields.iter().map(|f| f.name().as_str()).collect();
     assert!(
         names.contains(&"Make") && names.contains(&"GPSLatitude"),
         "{names:?}"
     );
-    let gps = fields.iter().find(|f| f.name == "GPSLatitude").unwrap();
-    assert_eq!(gps.group, "place");
+    let gps = fields.iter().find(|f| *f.name() == "GPSLatitude").unwrap();
+    assert_eq!(*gps.group(), "place");
 }
 
 #[test]
 fn a_picture_without_tags_still_has_its_size() {
     let (s, fields) = read(None, 640, 480);
-    assert_eq!((s.width, s.height, s.taken), (640, 480, None));
+    assert_eq!((s.width(), s.height(), s.taken()), (640, 480, &None));
     assert_eq!(fields, [] as [crate::cloud::photos::exif::Field; 0]);
     let (s, _) = read(Some(b"not exif"), 1, 1);
-    assert_eq!(s.camera, None);
+    assert_eq!(*s.camera(), None);
 }
 
 #[test]
@@ -81,17 +81,25 @@ fn half_a_position_or_an_unset_clock_is_nothing() {
         rationals(Tag::GPSLatitude, &[(33, 1), (52, 1), (0, 1)]),
     ]);
     let (s, _) = read(Some(&raw), 1, 1);
-    assert_eq!((s.taken, s.lat, s.lon), (None, None, None));
+    assert_eq!((s.taken(), s.lat(), s.lon()), (&None, None, None));
 }
 
 #[test]
-fn the_make_is_said_once() {
-    assert_eq!(
-        camera(Some("Canon".into()), Some("Canon EOS R6".into())).as_deref(),
-        Some("Canon EOS R6")
-    );
-    assert_eq!(
-        camera(Some("Apple".into()), Some("iPhone 15".into())).as_deref(),
-        Some("Apple iPhone 15")
-    );
+fn the_tags_left_out_go_by_the_readers_names() {
+    for tag in [
+        Tag::MakerNote,
+        Tag::JPEGInterchangeFormat,
+        Tag::JPEGInterchangeFormatLength,
+        Tag::ExifVersion,
+        Tag::FlashpixVersion,
+        Tag::InteroperabilityIndex,
+        Tag::InteroperabilityVersion,
+        Tag::ComponentsConfiguration,
+        Tag::StripOffsets,
+        Tag::StripByteCounts,
+    ] {
+        assert!(!Field::listed(&tag.to_string(), None), "{tag}");
+    }
+    assert_eq!(Tag::Make.to_string(), "Make");
+    assert_eq!(Tag::Model.to_string(), "Model");
 }

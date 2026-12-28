@@ -26,7 +26,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Spinner } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { sharedApp, type CustomRole, type LoginRules, type PeopleResponse, type PersonEntry, type Role } from "@/lib/api";
+import { sharedApp, type CustomRole, type LoginRules, type PeopleResponse, type PersonEntry, type Role, useMe } from "@/lib/api";
 import { paneHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
@@ -202,10 +202,10 @@ export function UsersPane({ locked }: { locked: boolean }) {
     <>
       <PeopleSection view={state.view} people={people} disabled={locked || people.busy} />
       <RoleTableSection />
-      {state.view.roles !== undefined && (
+      {state.view.roles != null && (
         <CustomRolesSection view={state.view} people={people} disabled={locked || people.busy} />
       )}
-      {state.view.rules !== undefined && (
+      {state.view.rules != null && (
         <RulesSection rules={state.view.rules} people={people} disabled={locked || people.busy} />
       )}
       <PasswordRulesSection disabled={locked || people.busy} />
@@ -234,6 +234,7 @@ function PeopleSection({
   disabled: boolean;
 }) {
   const t = useT();
+  useMe(); // what the person may use decides what is drawn
   const sectionName = useSectionName();
   const [editing, setEditing] = React.useState<PersonEntry | null>(null);
   const [resetting, setResetting] = React.useState<PersonEntry | null>(null);
@@ -244,7 +245,6 @@ function PeopleSection({
   const bodyId = React.useId();
   const resetTitleId = React.useId();
   const resetBodyId = React.useId();
-
   return (
     <PaneSection data-testid="users-people" title={t("users.list.title")}>
       <Group>
@@ -354,13 +354,11 @@ function PeopleSection({
                   </Button>
                 </div>
               )}
-              {"age" in person && (
-                <div className="flex flex-wrap justify-end gap-2 pt-0.5">
-                  <Button size="sm" variant="ghost" disabled={disabled} data-testid="users-age-edit" onClick={() => setAging(person)}>
-                    {t("pictures.age.edit")}
-                  </Button>
-                </div>
-              )}
+              <div className="flex flex-wrap justify-end gap-2 pt-0.5">
+                <Button size="sm" variant="ghost" disabled={disabled} data-testid="users-age-edit" onClick={() => setAging(person)}>
+                  {t("pictures.age.edit")}
+                </Button>
+              </div>
               {!you && (person.picture != null || person.banner != null) && (
                 <div className="flex flex-wrap justify-end gap-2 pt-0.5">
                   {(["picture", "banner"] as const)

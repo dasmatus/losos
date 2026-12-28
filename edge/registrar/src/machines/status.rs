@@ -10,8 +10,8 @@ use crate::engine::Task;
 /// One replica and its word.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplicaStatus {
-    pub name: String,
-    pub status: State,
+    name: String,
+    status: State,
 }
 
 impl ReplicaStatus {
@@ -41,10 +41,11 @@ impl Serialize for ReplicaStatus {
 }
 
 /// The market's services and their tasks, as Swarm listed them.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(services), set(tasks), edit(services), new)]
 pub struct Seen {
-    pub services: Vec<Value>,
-    pub tasks: Vec<Task>,
+    services: Vec<Value>,
+    tasks: Vec<Task>,
 }
 
 impl Seen {
@@ -75,12 +76,12 @@ impl Seen {
         let mine = || {
             self.tasks
                 .iter()
-                .filter(|task| service["ID"] == *task.service)
+                .filter(|task| service["ID"] == *task.service())
         };
-        if mine().any(|task| task.state == State::Running && task.desired == State::Running) {
+        if mine().any(|task| *task.state() == State::Running && *task.desired() == State::Running) {
             return State::Running;
         }
-        let failed = mine().filter(|task| matches!(task.state, State::Failed | State::Rejected));
+        let failed = mine().filter(|task| matches!(*task.state(), State::Failed | State::Rejected));
         if failed.count() > 2 {
             State::Failed
         } else {

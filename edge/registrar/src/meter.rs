@@ -23,6 +23,10 @@
 //! Everything here is a pure function over [`Taps`]; `crate::market::Market`
 //! keeps it in the market's ledger and moves the money.
 
+mod due;
+mod reasons;
+
+pub use due::MeterDue;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -91,110 +95,124 @@ pub enum EndReason {
     GroupFailed,
 }
 
-impl EndReason {
-    #[must_use]
-    pub const fn message(self) -> &'static str {
-        match self {
-            Self::Buyer => "You stopped it.",
-            Self::GroupLeft => {
-                "A box that ran this model left its group. Start the model again to use another group."
-            }
-            Self::TapClosed => "The wallet closed one of its taps.",
-            Self::GroupFailed => {
-                "The boxes picked for this model could not run it. Start it again to use other boxes."
-            }
-        }
-    }
-}
-
 /// One buyer's pay-as-you-go use of one model on one network.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        buyer,
+        model,
+        group,
+        network,
+        wallet,
+        spend_per_hour,
+        taps,
+        created_at,
+        requests,
+        tokens_in,
+        tokens_out,
+        billed_e6
+    ),
+    copy(state, reason),
+    edit(state, created_at, opened_at)
+)]
 pub struct Meter {
-    pub id: String,
+    id: String,
     /// The buyer's appliance id.
-    pub buyer: String,
-    pub model: String,
+    buyer: String,
+    model: String,
     /// The group of boxes the model runs on for this meter.
-    pub group: String,
-    pub network: String,
+    group: String,
+    network: String,
     /// The wallet that opened the taps, once the edge has seen them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wallet: Option<String>,
+    wallet: Option<String>,
     /// What the buyer allowed per hour, base units, over all its taps.
-    pub spend_per_hour: u64,
-    pub taps: Vec<String>,
-    pub state: MeterState,
+    spend_per_hour: u64,
+    taps: Vec<String>,
+    state: MeterState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<EndReason>,
-    pub created_at: u64,
+    reason: Option<EndReason>,
+    created_at: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub opened_at: Option<u64>,
+    opened_at: Option<u64>,
     #[serde(default)]
-    pub requests: u64,
+    requests: u64,
     #[serde(default)]
-    pub tokens_in: u64,
+    tokens_in: u64,
     #[serde(default)]
-    pub tokens_out: u64,
+    tokens_out: u64,
     /// Billed in all, millionths of a base unit.
     #[serde(default)]
-    pub billed_e6: u64,
+    billed_e6: u64,
 }
 
 /// A transaction the edge sent for a tap and is following.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(amount, at), edit(at), build)]
 pub struct Sent {
     /// What a settle bills, base units. Zero for a close.
-    pub amount: u64,
-    pub tx: String,
-    pub sent_at: u64,
+    amount: u64,
+    tx: String,
+    #[serde(rename = "sent_at")]
+    at: u64,
 }
 
 /// One seller's tap, as the edge keeps it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id, meter, network, payee, rate, opened, settled_at, closed_at, accrued_e6, paid, settle,
+        close, done
+    ),
+    set(settled_at, settle, close, done),
+    edit(closed_at, settle, close)
+)]
 pub struct Tap {
-    pub id: String,
-    pub meter: String,
-    pub buyer: String,
-    pub seller: String,
-    pub network: String,
+    id: String,
+    meter: String,
+    buyer: String,
+    seller: String,
+    network: String,
     /// The seller's payout address the tap pays, as the quote named it.
-    pub payee: String,
+    payee: String,
     /// The seller's share of every request, in millionths.
-    pub share_ppm: u32,
+    share_ppm: u32,
     /// The most the escrow lets the edge bill per hour, base units.
-    pub rate: u64,
-    pub fee_bps: u32,
+    rate: u64,
+    fee_bps: u32,
     /// The escrow has the tap.
     #[serde(default)]
-    pub opened: bool,
+    opened: bool,
     /// The escrow's `settledAt`: billing time starts from here.
     #[serde(default)]
-    pub settled_at: u64,
+    settled_at: u64,
     /// The escrow's `closedAt`, once closed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub closed_at: Option<u64>,
+    closed_at: Option<u64>,
     /// Used and not yet settled, millionths of a base unit.
     #[serde(default)]
-    pub accrued_e6: u64,
+    accrued_e6: u64,
     /// Settled in all, base units, fee included.
     #[serde(default)]
-    pub paid: u64,
+    paid: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub settle: Option<Sent>,
+    settle: Option<Sent>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub close: Option<Sent>,
+    close: Option<Sent>,
     /// The tap is finished: closed and settled to its close.
     #[serde(default)]
-    pub done: bool,
+    done: bool,
 }
 
 /// The pay-as-you-go part of a market ledger.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit, take(meters))]
 pub struct Taps {
     #[serde(default)]
-    pub meters: BTreeMap<String, Meter>,
+    meters: BTreeMap<String, Meter>,
     #[serde(default)]
-    pub taps: BTreeMap<String, Tap>,
+    taps: BTreeMap<String, Tap>,
 }
 
 impl Taps {
@@ -205,35 +223,44 @@ impl Taps {
 }
 
 /// A tap as the escrow records it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(rate, fee_bps, settled_at, closed_at),
+    copy(buyer, seller),
+    set(buyer, seller, settled_at, closed_at),
+    edit(rate, settled_at, closed_at),
+    build
+)]
 pub struct ChainTap {
     /// The buyer's wallet, `0x` lowercase on EVM or base58 on Solana.
-    pub buyer: [u8; 32],
-    pub seller: [u8; 32],
-    pub rate: u64,
-    pub fee_bps: u32,
-    pub settled_at: u64,
-    pub closed_at: Option<u64>,
+    buyer: [u8; 32],
+    seller: [u8; 32],
+    rate: u64,
+    fee_bps: u32,
+    settled_at: u64,
+    closed_at: Option<u64>,
 }
 
 /// What the escrow holds for one wallet, read from the chain.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(balance), build)]
 #[serde(rename_all = "camelCase")]
 pub struct WalletView {
     /// Base units.
-    pub balance: u64,
+    balance: u64,
     /// What the wallet asked to withdraw.
-    pub asked: u64,
+    asked: u64,
     /// When it may take it, unix seconds; zero without an ask.
-    pub not_before: u64,
+    not_before: u64,
 }
 
 /// One member of a quote: a seller, what they lend, and where they are paid.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Payee {
-    pub seller: String,
-    pub mib: u64,
-    pub address: String,
+    seller: String,
+    mib: u64,
+    address: String,
 }
 
 /// Why a request is not served.
@@ -245,21 +272,6 @@ pub enum Refusal {
     Rate,
     /// The meter is not open.
     Closed,
-}
-
-impl Refusal {
-    #[must_use]
-    pub const fn message(self) -> &'static str {
-        match self {
-            Self::Balance => {
-                "the balance cannot cover this request; top it up, or ask for fewer tokens"
-            }
-            Self::Rate => {
-                "this model has used what you allowed per hour; wait a little, or allow more"
-            }
-            Self::Closed => "this model is not running for you; start it again",
-        }
-    }
 }
 
 /// Split a million parts between the payees by the memory they lend. The
@@ -291,16 +303,17 @@ pub fn rate_for(spend_per_hour: u64, share_ppm: u32) -> u64 {
 }
 
 /// What a quote asks for.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct QuoteSpec<'a> {
-    pub buyer: &'a str,
-    pub model: &'a str,
-    pub group: &'a str,
-    pub network: &'a str,
-    pub spend_per_hour: u64,
-    pub fee_bps: u32,
-    pub payees: &'a [Payee],
-    pub now: u64,
+    buyer: &'a str,
+    model: &'a str,
+    group: &'a str,
+    network: &'a str,
+    spend_per_hour: u64,
+    fee_bps: u32,
+    payees: &'a [Payee],
+    now: u64,
 }
 
 /// Write down a meter and its taps, waiting for the wallet. `ids` makes one
@@ -442,7 +455,7 @@ pub fn confirm(
 pub fn tap_room(tap: &Tap, now: u64) -> u64 {
     let (since, owed) = match &tap.settle {
         Some(s) => (
-            s.sent_at.max(tap.settled_at),
+            s.at.max(tap.settled_at),
             tap.accrued_e6.saturating_sub(s.amount.saturating_mul(E6)),
         ),
         None => (tap.settled_at, tap.accrued_e6),
@@ -560,65 +573,11 @@ pub fn bill(state: &mut Taps, meter_id: &str, cost: u64, tokens_in: u64, tokens_
 }
 
 /// A settle the edge should send now: the tap and what it bills, base units.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Due {
-    pub tap: String,
-    pub amount: u64,
-}
-
-/// Taps worth settling now. `every` is the network's cadence, `at` the
-/// amount that settles at once (zero for any amount); a closed tap, a meter
-/// that is ending and a wallet that asked to withdraw settle at once.
-/// Nothing is ever billed past what the wallet holds.
-#[must_use]
-pub fn due(
-    state: &Taps,
-    now: u64,
-    network: &str,
-    every: u64,
-    at: u64,
-    views: &BTreeMap<String, WalletView>,
-) -> Vec<Due> {
-    let mut out = Vec::new();
-    let mut spent: BTreeMap<&str, u64> = BTreeMap::new();
-    for tap in state.taps.values() {
-        if tap.network != network || !tap.opened || tap.done || tap.settle.is_some() {
-            continue;
-        }
-        let Some(meter) = state.meters.get(&tap.meter) else {
-            continue;
-        };
-        let Some(wallet) = meter.wallet.as_deref() else {
-            continue;
-        };
-        let amount = tap.accrued_e6 / E6;
-        if amount == 0 {
-            continue;
-        }
-        let view = views.get(wallet).copied().unwrap_or_default();
-        let urgent = tap.closed_at.is_some() || meter.state != MeterState::Open || view.asked > 0;
-        let old = now.saturating_sub(tap.settled_at) >= every;
-        if !(urgent || old || (at > 0 && amount >= at)) {
-            continue;
-        }
-        // The escrow's cap, with the edge's own margin.
-        let end = tap.closed_at.unwrap_or(now).min(now);
-        let elapsed = end.saturating_sub(tap.settled_at).min(MAX_ACCRUAL_SECS);
-        let cap =
-            u64::try_from(u128::from(tap.rate) * u128::from(elapsed) / 3600).unwrap_or(u64::MAX);
-        let used = spent.entry(wallet).or_default();
-        let left = view.balance.saturating_sub(*used);
-        let amount = amount.min(cap).min(left);
-        if amount == 0 {
-            continue;
-        }
-        *used += amount;
-        out.push(Due {
-            tap: tap.id.clone(),
-            amount,
-        });
-    }
-    out
+    tap: String,
+    amount: u64,
 }
 
 /// A settle of `amount` landed: the escrow now says the tap was settled to
@@ -805,425 +764,4 @@ pub fn earned(state: &Taps, seller: &str) -> (u64, u64) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const NOW: u64 = 1_800_000_000;
-    const HOUR: u64 = 3600;
-
-    fn payees(mibs: &[u64]) -> Vec<Payee> {
-        mibs.iter()
-            .enumerate()
-            .map(|(n, mib)| Payee {
-                seller: format!("box{n}"),
-                mib: *mib,
-                address: format!("0x{n:040x}"),
-            })
-            .collect()
-    }
-    fn key_of(address: &str) -> Option<[u8; 32]> {
-        let n = u8::from_str_radix(address.trim_start_matches("0x"), 16).ok()?;
-        let mut k = [0u8; 32];
-        k[31] = n;
-        Some(k)
-    }
-    fn ids() -> impl FnMut(&str) -> Option<String> {
-        let mut n = 0;
-        move |p: &str| {
-            n += 1;
-            Some(format!("{p}_{n}"))
-        }
-    }
-    fn spec(payees: &[Payee], spend: u64) -> QuoteSpec<'_> {
-        QuoteSpec {
-            buyer: "buyer",
-            model: "big",
-            group: "grp_1",
-            network: "base",
-            spend_per_hour: spend,
-            fee_bps: 400,
-            payees,
-            now: NOW,
-        }
-    }
-
-    /// A ledger with one open meter on three boxes, settled to `NOW`.
-    fn open(spend: u64) -> (Taps, String) {
-        let p = payees(&[16_384, 8_192, 8_192]);
-        let mut state = Taps::default();
-        let id = quote(&mut state, &spec(&p, spend), ids()).unwrap();
-        let chain = chain_of(&state, &id, 7);
-        confirm(&mut state, &id, &chain, key_of, |_| "0xwallet".into(), NOW).unwrap();
-        (state, id)
-    }
-    fn chain_of(state: &Taps, meter: &str, wallet: u8) -> BTreeMap<String, ChainTap> {
-        state.meters[meter]
-            .taps
-            .iter()
-            .map(|id| {
-                let t = &state.taps[id];
-                let mut buyer = [0u8; 32];
-                buyer[0] = wallet;
-                (
-                    id.clone(),
-                    ChainTap {
-                        buyer,
-                        seller: key_of(&t.payee).unwrap(),
-                        rate: t.rate,
-                        fee_bps: t.fee_bps,
-                        settled_at: NOW,
-                        closed_at: None,
-                    },
-                )
-            })
-            .collect()
-    }
-    fn rich() -> WalletView {
-        WalletView {
-            balance: 50_000_000,
-            asked: 0,
-            not_before: 0,
-        }
-    }
-    #[test]
-    fn shares_follow_the_memory_and_always_add_up() {
-        assert_eq!(shares(&payees(&[2, 1, 1])), [500_000, 250_000, 250_000]);
-        let odd = shares(&payees(&[1, 1, 1]));
-        assert_eq!(odd.iter().sum::<u32>(), 1_000_000);
-        assert_eq!(odd, [333_334, 333_333, 333_333]);
-        assert_eq!(shares(&payees(&[7])), [1_000_000]);
-    }
-    #[test]
-    fn the_rates_together_allow_at_least_what_the_buyer_allowed() {
-        let s = shares(&payees(&[3, 3, 3]));
-        let total: u64 = s.iter().map(|&p| rate_for(1_000_000, p)).sum();
-        assert!((1_000_000..1_000_003).contains(&total), "{total}");
-        assert_eq!(rate_for(1, 1), 1);
-    }
-    #[test]
-    fn a_quote_needs_a_sane_limit_and_one_to_sixteen_boxes() {
-        let mut state = Taps::default();
-        let none: Vec<Payee> = Vec::new();
-        assert!(quote(&mut state, &spec(&none, 1_000_000), ids()).is_err());
-        let many = payees(&[1; 17]);
-        assert!(quote(&mut state, &spec(&many, 1_000_000), ids()).is_err());
-        let p = payees(&[1]);
-        assert!(quote(&mut state, &spec(&p, MIN_SPEND_PER_HOUR - 1), ids()).is_err());
-        assert!(quote(&mut state, &spec(&p, MAX_SPEND_PER_HOUR + 1), ids()).is_err());
-        assert!(state.meters.is_empty() && state.taps.is_empty());
-    }
-    #[test]
-    fn a_buyer_cannot_pile_up_quotes() {
-        let mut state = Taps::default();
-        let p = payees(&[1]);
-        let mut ids = ids();
-        for _ in 0..MAX_QUOTED_PER_BUYER {
-            quote(&mut state, &spec(&p, 1_000_000), &mut ids).unwrap();
-        }
-        assert!(quote(&mut state, &spec(&p, 1_000_000), &mut ids).is_err());
-        tidy(&mut state, NOW + QUOTE_SECS);
-        assert!(state.meters.values().all(|m| m.state == MeterState::Lapsed));
-        quote(&mut state, &spec(&p, 1_000_000), &mut ids).unwrap();
-    }
-    #[test]
-    fn confirm_wants_every_tap_as_quoted_from_one_wallet() {
-        let p = payees(&[2, 1]);
-        let mut state = Taps::default();
-        let id = quote(&mut state, &spec(&p, 1_000_000), ids()).unwrap();
-        let good = chain_of(&state, &id, 7);
-        let wallet = |_: &[u8; 32]| "0xw".to_string();
-
-        let mut missing = good.clone();
-        missing.pop_first();
-        assert!(confirm(&mut state, &id, &missing, key_of, wallet, NOW).is_err());
-
-        let mut other_seller = good.clone();
-        other_seller.values_mut().next().unwrap().seller = [9; 32];
-        assert!(confirm(&mut state, &id, &other_seller, key_of, wallet, NOW).is_err());
-
-        let mut cheap = good.clone();
-        cheap.values_mut().next().unwrap().fee_bps = 0;
-        assert!(confirm(&mut state, &id, &cheap, key_of, wallet, NOW).is_err());
-
-        let mut fast = good.clone();
-        fast.values_mut().next().unwrap().rate += 1;
-        assert!(confirm(&mut state, &id, &fast, key_of, wallet, NOW).is_err());
-
-        let mut two = good.clone();
-        two.values_mut().next().unwrap().buyer = [8; 32];
-        assert!(confirm(&mut state, &id, &two, key_of, wallet, NOW).is_err());
-
-        let mut shut = good.clone();
-        shut.values_mut().next().unwrap().closed_at = Some(NOW);
-        assert!(confirm(&mut state, &id, &shut, key_of, wallet, NOW).is_err());
-
-        assert_eq!(state.meters[&id].state, MeterState::Quoted);
-        confirm(&mut state, &id, &good, key_of, wallet, NOW).unwrap();
-        assert_eq!(state.meters[&id].state, MeterState::Open);
-        assert_eq!(state.meters[&id].wallet.as_deref(), Some("0xw"));
-        // Again is fine; a lapsed quote is not.
-        confirm(&mut state, &id, &good, key_of, wallet, NOW).unwrap();
-        let id2 = quote(&mut state, &spec(&p, 1_000_000), |p: &str| {
-            Some(format!("{p}_x"))
-        })
-        .unwrap();
-        tidy(&mut state, NOW + QUOTE_SECS);
-        let late = chain_of(&state, &id2, 7);
-        assert!(confirm(&mut state, &id2, &late, key_of, wallet, NOW).is_err());
-    }
-    #[test]
-    fn billing_splits_by_share_and_adds_up_exactly() {
-        let (mut state, id) = open(1_000_000);
-        bill(&mut state, &id, 1_000_001, 10, 20);
-        let parts: Vec<u64> = state.meters[&id]
-            .taps
-            .iter()
-            .map(|t| state.taps[t].accrued_e6)
-            .collect();
-        assert_eq!(parts.iter().sum::<u64>(), 1_000_001);
-        assert_eq!(parts[0], 500_000);
-        assert_eq!(state.meters[&id].tokens_out, 20);
-        assert_eq!(state.meters[&id].requests, 1);
-    }
-    #[test]
-    fn a_request_may_cost_no_more_than_the_wallet_holds() {
-        let (mut state, id) = open(100_000_000);
-        let poor = WalletView {
-            balance: 10,
-            asked: 0,
-            not_before: 0,
-        };
-        let room = headroom(&state, &id, &poor, NOW + HOUR).unwrap();
-        assert_eq!(room, 10 * E6);
-        bill(&mut state, &id, room, 1, 1);
-        assert_eq!(
-            headroom(&state, &id, &poor, NOW + HOUR),
-            Err(Refusal::Balance)
-        );
-        // An ask to withdraw takes the money out of reach at once.
-        let asking = WalletView {
-            balance: 1_000,
-            asked: 1_000,
-            not_before: NOW + NOTICE_SECS,
-        };
-        assert_eq!(
-            headroom(&state, &id, &asking, NOW + HOUR),
-            Err(Refusal::Balance)
-        );
-    }
-    #[test]
-    fn a_request_may_cost_no_more_than_the_hour_allows() {
-        // A dollar an hour over three taps.
-        let (mut state, id) = open(1_000_000);
-        // Inside the clock margin nothing may be billed yet.
-        assert_eq!(headroom(&state, &id, &rich(), NOW + 60), Err(Refusal::Rate));
-        let room = headroom(&state, &id, &rich(), NOW + HOUR).unwrap();
-        // About a dollar less the two minutes' margin.
-        assert!(
-            room > 960_000 * E6 / 1_000 && room <= 1_000_000 * E6,
-            "{room}"
-        );
-        bill(&mut state, &id, room, 1, 1);
-        assert_eq!(
-            headroom(&state, &id, &rich(), NOW + HOUR),
-            Err(Refusal::Rate)
-        );
-        // Time frees it up again.
-        assert!(headroom(&state, &id, &rich(), NOW + 2 * HOUR).is_ok());
-        // Never more than a week's worth, however long the tap was idle.
-        let (state, id) = open(1_000_000);
-        let year = headroom(&state, &id, &rich(), NOW + 365 * 24 * HOUR).unwrap();
-        let week = headroom(&state, &id, &rich(), NOW + MAX_ACCRUAL_SECS).unwrap();
-        assert_eq!(year, week);
-    }
-    #[test]
-    fn a_closed_or_ending_meter_serves_nothing() {
-        let (mut state, id) = open(1_000_000);
-        let first = state.meters[&id].taps[0].clone();
-        closed(&mut state, &first, NOW + 10);
-        assert_eq!(
-            headroom(&state, &id, &rich(), NOW + HOUR),
-            Err(Refusal::Closed)
-        );
-        assert_eq!(state.meters[&id].state, MeterState::Ending);
-        let (mut state, id) = open(1_000_000);
-        assert!(end(&mut state, &id, EndReason::Buyer));
-        assert_eq!(
-            headroom(&state, &id, &rich(), NOW + HOUR),
-            Err(Refusal::Closed)
-        );
-        assert!(!end(&mut state, &id, EndReason::Buyer));
-    }
-    #[test]
-    fn settles_wait_for_a_dollar_or_a_day_and_never_exceed_the_cap() {
-        let (mut state, id) = open(10_000_000);
-        let views = BTreeMap::from([("0xwallet".to_string(), rich())]);
-        let at = NOW + HOUR;
-        bill(&mut state, &id, 900_000 * E6, 1, 1);
-        assert_eq!(
-            due(
-                &state,
-                at,
-                "base",
-                EVM_SETTLE_EVERY_SECS,
-                EVM_SETTLE_AT,
-                &views
-            )
-            .len(),
-            0
-        );
-        bill(&mut state, &id, 300_000 * E6, 1, 1);
-        // The first tap has half of 1.2 dollars; the others a quarter each.
-        let d = due(
-            &state,
-            at,
-            "base",
-            EVM_SETTLE_EVERY_SECS,
-            EVM_SETTLE_AT,
-            &views,
-        );
-        assert!(d.is_empty(), "{d:?}");
-        let d = due(
-            &state,
-            NOW + EVM_SETTLE_EVERY_SECS,
-            "base",
-            EVM_SETTLE_EVERY_SECS,
-            EVM_SETTLE_AT,
-            &views,
-        );
-        assert_eq!(d.iter().map(|d| d.amount).sum::<u64>(), 1_200_000);
-        // Another network's cadence does not touch it.
-        assert_eq!(
-            due(&state, NOW + 30 * HOUR, "solana", 1, 0, &views).len(),
-            0
-        );
-        // Over the cap (one second after the tap opened), only the cap.
-        let d = due(&state, NOW + 1, "base", 0, 0, &views);
-        assert!(d.iter().all(|d| d.amount <= 10_000_000 / 3600 + 1), "{d:?}");
-    }
-    #[test]
-    fn settles_never_bill_past_the_balance() {
-        let (mut state, id) = open(10_000_000);
-        bill(&mut state, &id, 6_000_000 * E6, 1, 1);
-        let views = BTreeMap::from([(
-            "0xwallet".to_string(),
-            WalletView {
-                balance: 2_000_000,
-                asked: 0,
-                not_before: 0,
-            },
-        )]);
-        let d = due(&state, NOW + 2 * HOUR, "base", 0, 0, &views);
-        assert_eq!(d.iter().map(|d| d.amount).sum::<u64>(), 2_000_000);
-    }
-    #[test]
-    fn an_ask_to_withdraw_or_a_close_settles_at_once() {
-        let (mut state, id) = open(10_000_000);
-        bill(&mut state, &id, 3 * E6, 1, 1);
-        let quiet = BTreeMap::from([("0xwallet".to_string(), rich())]);
-        let at = NOW + HOUR;
-        assert_eq!(
-            due(
-                &state,
-                at,
-                "base",
-                EVM_SETTLE_EVERY_SECS,
-                EVM_SETTLE_AT,
-                &quiet
-            )
-            .len(),
-            0
-        );
-        let asking = BTreeMap::from([("0xwallet".to_string(), WalletView { asked: 1, ..rich() })]);
-        assert_ne!(
-            due(
-                &state,
-                at,
-                "base",
-                EVM_SETTLE_EVERY_SECS,
-                EVM_SETTLE_AT,
-                &asking
-            )
-            .len(),
-            0
-        );
-        end(&mut state, &id, EndReason::Buyer);
-        assert_ne!(
-            due(
-                &state,
-                at,
-                "base",
-                EVM_SETTLE_EVERY_SECS,
-                EVM_SETTLE_AT,
-                &quiet
-            )
-            .len(),
-            0
-        );
-        assert_eq!(to_close(&state, "base").len(), 3);
-    }
-
-    #[test]
-    fn a_closed_tap_is_billed_only_up_to_its_close() {
-        let (mut state, id) = open(3_600_000);
-        let first = state.meters[&id].taps[0].clone();
-        bill(&mut state, &id, 10_000_000 * E6, 1, 1);
-        closed(&mut state, &first, NOW + 100);
-        let views = BTreeMap::from([("0xwallet".to_string(), rich())]);
-        let d = due(&state, NOW + 10 * HOUR, "base", 0, 0, &views);
-        let mine = d.iter().find(|d| d.tap == first).unwrap();
-        // Half the dollar-per-second rate (its share), for 100 seconds.
-        assert_eq!(mine.amount, state.taps[&first].rate * 100 / 3600);
-        settled(&mut state, &first, mine.amount, NOW + 100);
-        assert!(state.taps[&first].done);
-        // What it could not bill is not billed later.
-        assert!(due(&state, NOW + 20 * HOUR, "base", 0, 0, &views)
-            .iter()
-            .all(|d| d.tap != first));
-    }
-
-    #[test]
-    fn a_settle_in_flight_counts_as_landed_for_the_cap() {
-        let (mut state, id) = open(3_600_000);
-        let first = state.meters[&id].taps[0].clone();
-        bill(&mut state, &id, 2_000_000 * E6, 1, 1);
-        let before = tap_room(&state.taps[&first], NOW + HOUR);
-        state.taps.get_mut(&first).unwrap().settle = Some(Sent {
-            amount: 1_000_000,
-            tx: "0x1".into(),
-            sent_at: NOW + HOUR,
-        });
-        // Billing time restarts at the send, and the sent part is not owed.
-        let after = tap_room(&state.taps[&first], NOW + HOUR + 600);
-        assert!(after < before);
-        settled(&mut state, &first, 1_000_000, NOW + HOUR + 5);
-        assert_eq!(state.taps[&first].accrued_e6, 0);
-        assert_eq!(state.taps[&first].paid, 1_000_000);
-        assert_eq!(state.taps[&first].settled_at, NOW + HOUR + 5);
-    }
-
-    #[test]
-    fn an_ending_meter_ends_once_every_tap_is_done() {
-        let (mut state, id) = open(1_000_000);
-        end(&mut state, &id, EndReason::GroupLeft);
-        let taps = state.meters[&id].taps.clone();
-        for t in &taps {
-            closed(&mut state, t, NOW + 50);
-        }
-        // Nothing owed: done at once.
-        assert_eq!(tidy(&mut state, NOW + 60), std::slice::from_ref(&id));
-        assert_eq!(state.meters[&id].state, MeterState::Ended);
-        assert!(!group_in_use(&state, "grp_1"));
-    }
-
-    #[test]
-    fn earnings_are_per_seller() {
-        let (mut state, id) = open(1_000_000);
-        bill(&mut state, &id, 4 * E6, 1, 1);
-        let first = state.meters[&id].taps[0].clone();
-        settled(&mut state, &first, 2, NOW + 60);
-        assert_eq!(earned(&state, "box0"), (2, 0));
-        assert_eq!(earned(&state, "box1"), (0, 1));
-        assert_eq!(earned(&state, "nobody"), (0, 0));
-    }
-}
+mod tests;

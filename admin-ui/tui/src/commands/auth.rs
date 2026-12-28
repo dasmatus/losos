@@ -44,7 +44,7 @@ impl Io {
     fn auth_url(&self, given: Option<&str>) -> Result<String> {
         match given {
             Some(url) => Ok(url.to_string()),
-            None => Ok(pick_host(&self.vault(), None, None)?.url),
+            None => Ok(pick_host(&self.vault(), None, None)?.into_url()),
         }
     }
 
@@ -52,7 +52,7 @@ impl Io {
     fn auth_status(&mut self, host: Option<&str>) -> Result<u8> {
         let record = pick_host(&self.vault(), host, Some(HostKind::Box))?;
         let me = transport_for(self, &record)?.query(Ask::Whoami)?;
-        self.say_who(&record.url, &me);
+        self.say_who(record.url(), &me);
         Ok(0)
     }
 
@@ -61,9 +61,9 @@ impl Io {
     fn auth_token(&mut self, host: Option<&str>) -> Result<u8> {
         let record = pick_host(&self.vault(), host, Some(HostKind::Box))?;
         if !record.login_session() {
-            let ended = tr!("tui.login.ended", url = &record.url);
+            let ended = tr!("tui.login.ended", url = record.url());
             return Err(Problem::new("losos::login", ended)
-                .help(tr!("tui.login.endedHelp", url = &record.url)));
+                .help(tr!("tui.login.endedHelp", url = record.url())));
         }
         let token = self.box_link(&record).access_token()?;
         let text = token.clone();
@@ -75,8 +75,8 @@ impl Io {
     pub(super) fn box_link(&self, record: &HostRecord) -> BoxLink {
         BoxLink::new(
             self.keychain.clone(),
-            &record.url,
-            Lock::path_for(&self.env, &record.url),
+            record.url(),
+            Lock::path_for(&self.env, record.url()),
             losos_access::now_secs,
         )
     }
@@ -105,13 +105,13 @@ impl Io {
             ));
         };
         let key = if host.login_session() {
-            let http = companion::http_for(host.tls_pin.as_deref());
+            let http = companion::http_for(host.tls_pin().as_deref());
             let told = oidc::Granted::revoke(
                 &http,
                 &url,
                 losos_access::TUI_CLIENT_ID,
-                host.access_token.as_deref().unwrap_or(""),
-                host.refresh_token.as_deref().unwrap_or(""),
+                host.access_token().as_deref().unwrap_or(""),
+                host.refresh_token().as_deref().unwrap_or(""),
             );
             if told {
                 "tui.logout.login"

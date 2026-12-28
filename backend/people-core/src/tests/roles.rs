@@ -15,30 +15,33 @@ fn groups(list: &[&str]) -> Vec<String> {
 #[test]
 fn the_role_is_read_off_the_groups() {
     assert_eq!(
-        Standing::of(&groups(&[Group::Owner.name(), Group::Admins.name()])).role,
+        Standing::of(&groups(&[Group::Owner.name(), Group::Admins.name()])).role(),
         Role::Owner
     );
     assert_eq!(
-        Standing::of(&groups(&[Group::Admins.name()])).role,
+        Standing::of(&groups(&[Group::Admins.name()])).role(),
         Role::Admin
     );
     assert_eq!(
-        Standing::of(&groups(&[Group::Moderators.name(), "losos-backup"])).role,
+        Standing::of(&groups(&[Group::Moderators.name(), "losos-backup"])).role(),
         Role::Moderator
     );
-    assert_eq!(Standing::of(&groups(&["losos-backup"])).role, Role::Member);
-    assert_eq!(Standing::of(&groups(&[])).role, Role::Member);
     assert_eq!(
-        Standing::of(&groups(&[Group::Guests.name(), "losos-account"])).role,
+        Standing::of(&groups(&["losos-backup"])).role(),
+        Role::Member
+    );
+    assert_eq!(Standing::of(&groups(&[])).role(), Role::Member);
+    assert_eq!(
+        Standing::of(&groups(&[Group::Guests.name(), "losos-account"])).role(),
         Role::Guest
     );
     let custom = Standing::of(&groups(&["losos-role-helpers", "losos-backup"]));
-    assert_eq!(custom.role, Role::Member);
-    assert_eq!(custom.custom.as_deref(), Some("helpers"));
+    assert_eq!(custom.role(), Role::Member);
+    assert_eq!(custom.custom().as_deref(), Some("helpers"));
     // A custom role with the moderation section moderates.
     let mods = Standing::of(&groups(&["losos-role-desk", Group::Moderators.name()]));
-    assert_eq!(mods.role, Role::Moderator);
-    assert_eq!(mods.custom.as_deref(), Some("desk"));
+    assert_eq!(mods.role(), Role::Moderator);
+    assert_eq!(mods.custom().as_deref(), Some("desk"));
 }
 
 #[test]
@@ -75,10 +78,7 @@ fn a_role_bundle_replaces_what_came_with_it() {
     let mut presets = BTreeMap::new();
     presets.insert(
         "helpers".to_string(),
-        Preset {
-            name: "Helpers".into(),
-            sections: groups(&["backup", "account"]),
-        },
+        Preset::new("Helpers".into(), groups(&["backup", "account"])),
     );
     assert_eq!(
         Preset::normalize(&groups(&["losos-role-helpers", "losos-storage"]), &presets).unwrap(),

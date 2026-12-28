@@ -111,7 +111,7 @@ type Mode = "none" | "local" | "injected";
 /** A box's escrow key from the invoice. An escrowed payment always names
  *  both; one without them would be a deposit the edge alone could move,
  *  which the contract refuses anyway. */
-function boxKey(key: string | undefined): string {
+function boxKey(key: string | null | undefined): string {
   if (!key) throw new Error("the invoice names no escrow key");
   return key;
 }

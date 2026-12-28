@@ -7,17 +7,17 @@ struct Fixture;
 
 impl Fixture {
     fn grant(wrap: Option<KeyWrap>) -> Grant {
-        Grant {
-            person: "ada".to_string(),
-            home: 1,
-            candidate: 2,
-            groups: vec!["losos-owner".to_string()],
-            issued: 1_000,
-            expires: 1_060,
-            nonce: [9u8; 32],
-            level: SessionLevel::SecondStep,
-            key_wrap: wrap,
-        }
+        Grant::build()
+            .person("ada".to_string())
+            .home(1)
+            .candidate(2)
+            .groups(vec!["losos-owner".to_string()])
+            .issued(1_000)
+            .expires(1_060)
+            .nonce([9u8; 32])
+            .level(SessionLevel::SecondStep)
+            .key_wrap(wrap)
+            .done()
     }
 }
 
@@ -42,7 +42,7 @@ fn a_changed_kem_half_changes_the_secret() {
         .expect("public")
         .encapsulate()
         .expect("encap");
-    ct.mlkem[0] ^= 1;
+    ct.mlkem_mut()[0] ^= 1;
     assert_ne!(secret.decapsulate(&ct).ok(), Some(sent));
 }
 
@@ -66,7 +66,7 @@ fn signatures_need_both_halves() {
         .expect("key")
         .sign(b"head")
         .expect("sign");
-    sig.mldsa = other.mldsa;
+    sig.set_mldsa(other.into_mldsa());
     assert_eq!(public.verify(b"head", &sig), Err(Error::WrongId));
 }
 
@@ -98,8 +98,11 @@ fn a_grant_carries_the_key_to_its_candidate_only() {
     let wrap = KeyWrap::to(&session.public().expect("public"), &[3u8; 32]).expect("wrap");
     let bytes = Fixture::grant(Some(wrap)).signed(&home).expect("sign");
     let grant = Grant::verify(&bytes, &home.public(), 2, 1_010).expect("verify");
-    assert_eq!(grant.level, SessionLevel::SecondStep);
-    assert_eq!(grant.key_wrap.expect("wrap").open(&session), Ok([3u8; 32]));
+    assert_eq!(grant.level(), SessionLevel::SecondStep);
+    assert_eq!(
+        grant.key_wrap().as_ref().expect("wrap").open(&session),
+        Ok([3u8; 32])
+    );
     assert_eq!(
         Grant::verify(&bytes, &home.public(), 3, 1_010),
         Err(Error::WrongId)
@@ -119,7 +122,7 @@ fn a_grant_lives_one_minute() {
         Err(Error::Expired)
     );
     let mut long = Fixture::grant(None);
-    long.expires = 2_000;
+    long.set_expires(2_000);
     let bytes = long.signed(&home).expect("sign");
     assert_eq!(
         Grant::verify(&bytes, &home.public(), 2, 1_010),

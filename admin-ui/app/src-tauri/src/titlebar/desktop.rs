@@ -32,14 +32,14 @@ impl Desktop {
 
     /// The desktop's layout, less what its compositor has no use for.
     fn allowed(layout: &str, said: Compositor) -> Titlebar {
-        if !said.buttons {
+        if !said.buttons() {
             return Titlebar::default();
         }
         let mut bar = Titlebar::laid_out(layout);
         for side in [&mut bar.left, &mut bar.right] {
             side.retain(|name| match name.as_str() {
-                "minimize" => said.minimize,
-                "maximize" => said.maximize,
+                "minimize" => said.minimize(),
+                "maximize" => said.maximize(),
                 _ => true,
             });
         }
@@ -88,27 +88,4 @@ impl Desktop {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_compositor_with_its_own_buttons_leaves_none() {
-        let own = Compositor {
-            buttons: false,
-            ..Compositor::default()
-        };
-        assert_eq!(
-            Desktop::allowed(":minimize,close", own),
-            Titlebar::default()
-        );
-        let tiling = Compositor {
-            minimize: false,
-            ..Compositor::default()
-        };
-        let bar = Desktop::allowed("close:minimize,maximize", tiling);
-        assert_eq!(
-            (bar.left, bar.right),
-            (vec!["close".into()], vec!["maximize".into()])
-        );
-    }
-}
+mod tests;

@@ -18,17 +18,21 @@
 #     target nixpkgs' rustc has no standard library for. The fixture is only
 #     for pm's own tests and is never embedded, so a rustc wrapper builds it
 #     for wasm32-unknown-unknown instead.
-{ pkgs, pmSrc }:
+{
+  pkgs,
+  pmSrc,
+  rustPlatform ? pkgs.rustPlatform,
+}:
 
 let
   inherit (pkgs) lib;
 
-  vendorRoot = pkgs.rustPlatform.fetchCargoVendor {
+  vendorRoot = rustPlatform.fetchCargoVendor {
     name = "pm";
     src = pmSrc;
     hash = "sha256-ZWQcjRKR98GAFgYoLrJkCDORtqNbjGA5QfJHFKcOzgA=";
   };
-  vendorPlugins = pkgs.rustPlatform.fetchCargoVendor {
+  vendorPlugins = rustPlatform.fetchCargoVendor {
     name = "pm-plugins";
     src = pmSrc;
     cargoRoot = "plugins";
@@ -73,7 +77,7 @@ let
 
   clang = pkgs.llvmPackages.clang-unwrapped;
 in
-pkgs.rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage {
   pname = "pm";
   version = "0.1.0-${builtins.substring 0 7 (pmSrc.rev or "dirty")}";
   src = pmSrc;

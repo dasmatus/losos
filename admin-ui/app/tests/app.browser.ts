@@ -663,7 +663,7 @@ const MARKET = {
   },
 };
 
-/* A sharing box on an edge that runs machines: two systems in the
+/* A sharing box on an edge that sells machines: two systems in the
  * catalogue, one image of its own on the edge, one host offering replicas,
  * and one machine of its own with two replicas, one up and one importing. */
 const VMS = {
@@ -1731,7 +1731,7 @@ await check('a paid period greys Stop selling, and Pay out sends what is ready',
   await page.getByRole('button', { name: 'Pay out' }).click();
   await sent;
   await page.locator('[data-toast]').filter({ hasText: '€9.60 is on its way to you.' }).waitFor();
-  assert.deepEqual(marketPosts, [['/api/market/release', {}]]);
+  assert.deepEqual(marketPosts, [['/api/market/release', null]]);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -3043,7 +3043,7 @@ await check('a box that does not share its disk sees the Machines pane greyed, w
 await check('the other reasons each get their own sentence', async () => {
   for (const [reason, text] of [
     ['noOfficialEdge', 'No LosOS edge in reach'],
-    ['notOffered', 'This edge runs no machines'],
+    ['notOffered', 'This edge offers no machines'],
   ] as const) {
     const { page, errors } = await open({ path: '/machines', stored: true, vms: { available: false, reason } });
     await page.getByTestId('machines-unavailable').getByText(text).waitFor();

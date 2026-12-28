@@ -32,18 +32,22 @@ impl Case {
     }
 
     fn share(from: &TestHive, to: &mut TestHive) {
-        for (id, sealed) in &from.store.objects {
-            to.store.put(*id, sealed.clone()).expect("put");
+        for (id, sealed) in from.store().objects() {
+            to.store_mut().put(*id, sealed.clone()).expect("put");
         }
     }
 
     fn names(hive: &TestHive, root: &ObjectId, dir: &str) -> Vec<String> {
-        let folder = hive.lookup(root, &[dir]).expect("lookup").expect("dir").id;
+        let folder = hive
+            .lookup(root, &[dir])
+            .expect("lookup")
+            .expect("dir")
+            .id();
         let entries = hive.entries(&folder).expect("entries");
         entries
             .into_iter()
-            .filter(|e| !e.deleted)
-            .map(|e| e.name)
+            .filter(|e| !e.deleted())
+            .map(losos_hivemind::Entry::into_name)
             .collect()
     }
 
@@ -85,7 +89,7 @@ fn one_file_edited_on_both_keeps_both() {
         .lookup(&merged, &["notes", "plan (from box1).md"])
         .expect("l")
         .expect("copy");
-    assert_eq!(a.read_file(&copy.id).expect("read"), b"a's plan");
+    assert_eq!(a.read_file(&copy.id()).expect("read"), b"a's plan");
 }
 
 #[test]
@@ -101,7 +105,7 @@ fn an_edit_wins_over_a_concurrent_delete() {
         .lookup(&merged, &["notes", "plan.md"])
         .expect("l")
         .expect("kept");
-    assert_eq!(a.read_file(&kept.id).expect("read"), b"kept");
+    assert_eq!(a.read_file(&kept.id()).expect("read"), b"kept");
 }
 
 #[test]

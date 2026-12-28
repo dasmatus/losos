@@ -29,11 +29,14 @@ macro_rules! app {
         actix_web::test::init_service(
             actix_web::App::new()
                 .configure(|c| {
-                    losos_ctl::signon::http::Route::register(c, $fixture.service.clone())
+                    losos_ctl::signon::http::Route::register(c, $fixture.service().clone())
                 })
                 .configure(|c| losos_ctl::signon::page::SignInPage::register(c, Default::default()))
                 .configure(|c| {
-                    losos_ctl::signon::oauth::http::OauthRoute::register(c, $fixture.oauth.clone())
+                    losos_ctl::signon::oauth::http::OauthRoute::register(
+                        c,
+                        $fixture.oauth().clone(),
+                    )
                 }),
         )
         .await

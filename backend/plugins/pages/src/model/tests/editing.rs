@@ -7,7 +7,7 @@ fn the_editor_sees_the_default_until_a_save_and_when_it_moves_on() {
     assert_eq!(got["custom"], false);
     assert_eq!(got["source"], got["default"]);
     assert_eq!(got["defaultChanged"], false);
-    cmd_put(&mut s, "overview", "<Apps />\n", &admin()).unwrap();
+    Put::cmd_put(&mut s, "overview", "<Apps />\n", &admin()).unwrap();
     let got = cmd_get(&mut s, "overview").unwrap();
     assert_eq!(got["custom"], true);
     assert_eq!(got["source"], "<Apps />\n");
@@ -20,7 +20,7 @@ fn the_editor_sees_the_default_until_a_save_and_when_it_moves_on() {
 #[test]
 fn a_reset_removes_the_page_and_keeps_its_history() {
     let mut s = Fake::new();
-    cmd_put(&mut s, "settings.storage", "Hello\n\n<Disk />\n", &admin()).unwrap();
+    Put::cmd_put(&mut s, "settings.storage", "Hello\n\n<Disk />\n", &admin()).unwrap();
     let list = cmd_reset(&mut s, "settings.storage", &admin()).unwrap();
     assert_eq!(list["pages"], json!({}));
     assert!(!s.files.contains_key("settings.storage.mdx"));
@@ -69,7 +69,7 @@ fn the_stylesheet_is_saved_versioned_and_removed() {
 #[test]
 fn a_page_blocks_json_dropped_is_left_out_of_the_list() {
     let mut s = Fake::new();
-    cmd_put(&mut s, "overview", "<Apps />\n", &admin()).unwrap();
+    Put::cmd_put(&mut s, "overview", "<Apps />\n", &admin()).unwrap();
     let mut meta = meta(&mut s);
     meta.pages.insert("gone".into(), Saved::default());
     s.files.insert(META_FILE.into(), meta_text(&meta));

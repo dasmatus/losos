@@ -18,12 +18,13 @@ use wayland_protocols::xdg::shell::client::{
 };
 
 /// The compositor's answer. One that says nothing leaves all to the app.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, with(buttons, minimize))]
 pub(crate) struct Compositor {
     /// The app may draw buttons at all.
-    pub(crate) buttons: bool,
-    pub(crate) minimize: bool,
-    pub(crate) maximize: bool,
+    buttons: bool,
+    minimize: bool,
+    maximize: bool,
 }
 
 impl Default for Compositor {
@@ -162,23 +163,4 @@ delegate_noop!(Compositor: ignore WlSurface);
 delegate_noop!(Compositor: ignore ZxdgDecorationManagerV1);
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_what_the_compositor_can_do_is_offered() {
-        let list = |able: &[WmCapabilities]| -> Vec<u8> {
-            able.iter()
-                .flat_map(|able| u32::from(*able).to_ne_bytes())
-                .collect()
-        };
-        let mut said = Compositor::default();
-        said.can(&list(&[
-            WmCapabilities::Fullscreen,
-            WmCapabilities::Maximize,
-        ]));
-        assert!(said.maximize && !said.minimize && said.buttons);
-        said.can(&[]);
-        assert!(!said.maximize);
-    }
-}
+mod tests;

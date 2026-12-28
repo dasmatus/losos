@@ -2,10 +2,11 @@
 //! paid by.
 
 use super::{
-    available, expire_stale, fee_bps_for, fee_offset_for, namespace_for, now_secs, pending_live,
-    quote, random_id, CheckoutView, Kind, Market, MarketError, MarketState, NewOrder, Order,
-    OrderStatus, Sharing, COINS_PAUSED, MAX_PENDING_PER_BUYER, NO_ESCROW_KEYS, USDC_HOLD_SECS,
+    available, expire_stale, fee_bps_for, fee_offset_for, now_secs, pending_live, quote, random_id,
+    CheckoutView, Kind, Market, MarketError, MarketState, NewOrder, Order, OrderStatus, Sharing,
+    COINS_PAUSED, MAX_PENDING_PER_BUYER, NO_ESCROW_KEYS, USDC_HOLD_SECS,
 };
+use crate::storage::Berth;
 
 impl Market {
     pub(crate) async fn create_order(
@@ -34,24 +35,23 @@ impl Market {
         let mut invoice = crate::stablecoin::invoice(
             &opts,
             &order.id,
-            crate::stablecoin::PayTo {
-                evm: order.pay_to.as_deref(),
-                solana: order.pay_to_solana.as_deref(),
-            },
+            crate::stablecoin::PayTo::new(order.pay_to.as_deref(), order.pay_to_solana.as_deref()),
             order.boxes.as_ref(),
             order.amount,
             order.fee + order.fee_offset,
             order.created_at.saturating_add(USDC_HOLD_SECS),
         );
-        invoice.fee_offset = (order.fee_offset > 0)
-            .then(|| crate::stablecoin::cents_to_usdc(order.fee_offset).to_string());
-        if invoice.chains.is_empty() && coins.is_empty() {
+        invoice.set_fee_offset(
+            (order.fee_offset > 0)
+                .then(|| crate::stablecoin::cents_to_usdc(order.fee_offset).to_string()),
+        );
+        if invoice.chains().is_empty() && coins.is_empty() {
             if order.boxes.is_none() && (order.pay_to.is_some() || order.pay_to_solana.is_some()) {
                 return Err(MarketError::Conflict(NO_ESCROW_KEYS));
             }
             return Err(MarketError::Conflict("the seller has no payout address"));
         }
-        invoice.coins = coins.iter().map(|c| c.key()).collect();
+        invoice.set_coins(coins.iter().map(|c| c.key()).collect());
         Ok(CheckoutView {
             mode: self.mode,
             order_id: order.id.clone(),
@@ -88,10 +88,8 @@ impl Market {
         if !sharing.allows(&listing.seller, listing.kind) {
             return Err(MarketError::NotFound);
         }
-        if matches!(listing.kind, Kind::Storage | Kind::Vm) && namespace_for(buyer).is_none() {
-            return Err(MarketError::Invalid(
-                "appliance id cannot name a storage namespace",
-            ));
+        if listing.kind == Kind::Storage && new.quantity > Berth::most_gib() {
+            return Err(MarketError::Invalid("at most 4096 GiB in one order"));
         }
         if listing.seller == buyer {
             return Err(MarketError::Invalid("cannot buy your own listing"));
@@ -134,10 +132,7 @@ impl Market {
             state.escrow_keys.get(buyer),
             state.escrow_keys.get(&listing.seller),
         ) {
-            (Some(b), Some(s)) => Some(crate::escrow_boxes::OrderBoxes {
-                buyer: b.clone(),
-                seller: s.clone(),
-            }),
+            (Some(b), Some(s)) => Some(crate::escrow_boxes::OrderBoxes::new(b.clone(), s.clone())),
             _ => None,
         };
         let order = Order {
@@ -155,8 +150,7 @@ impl Market {
             created_at: now,
             paid_at: None,
             expires_at: None,
-            volume: None,
-            claim: None,
+            storage: None,
             vm,
             tx_hash: None,
             pay_to: seller.payout.clone(),

@@ -1,0 +1,145 @@
+extend type Query {
+  "Whether people can write now, and how the fediverse finds the blogs."
+  status: Status! @route(is: "GET /api/forum/status")
+  "Every category anyone may see, in the Forum's order."
+  categories: [Category!]! @route(is: "GET /api/forum/categories")
+  "A category and one page of its topics, 30 to a page, counted from 0."
+  category(slug: String!, page: Int): CategoryPage! @route(is: "GET /api/forum/categories/{slug}")
+  "A topic and one page of its posts, 30 to a page, counted from 0."
+  topic(id: Int!, page: Int): TopicPage! @route(is: "GET /api/forum/topics/{id}")
+  "The conversation under something; no topic while nobody has said anything."
+  comments(ref: String!): Comments! @route(is: "GET /api/forum/comments")
+  "The newest things a person wrote, for someone signed in."
+  writtenBy(name: String!): [Written!]! @route(is: "GET /api/forum/people/{name}")
+}
+
+extend type Mutation {
+  startTopic(input: TopicInput!): Topic! @route(is: "POST /api/forum/topics")
+  "Reply in the topic `id`."
+  reply(id: Int!, input: ReplyInput!): Post! @route(is: "POST /api/forum/topics/{id}/replies")
+  "Comment under something. The first comment opens its topic in Blog comments."
+  comment(input: CommentInput!): Commented! @route(is: "POST /api/forum/comments")
+}
+
+type Status {
+  "Whether people can write."
+  open: Boolean!
+  "`noEdge`, `secondaryPath` or `unknownTier` while they cannot."
+  reason: String
+  "Whether posts go out to the fediverse now."
+  federating: Boolean!
+  "The name the fediverse knows the box by."
+  host: String
+  "The signed-in person's name."
+  me: String
+}
+
+type Category {
+  id: Int!
+  slug: String!
+  name: String!
+  description: String!
+  "`topics` (a board of threads) or `channel` (one live conversation)."
+  kind: String!
+  position: Int!
+  topics: Int!
+  posts: Int!
+  last: Last
+}
+
+"The newest post of a category: its topic, author and time in seconds."
+type Last {
+  topic: Int!
+  title: String!
+  author: String!
+  at: Float!
+}
+
+type CategoryPage {
+  category: Category!
+  topics: [Topic!]!
+}
+
+type Topic {
+  id: Int!
+  "The slug of its category."
+  category: String!
+  title: String!
+  author: String!
+  "In seconds."
+  created: Float!
+  "When the newest post came, in seconds."
+  bumped: Float!
+  pinned: Boolean!
+  locked: Boolean!
+  replies: Int!
+  "What the topic is the conversation under."
+  ref: String
+  url: String
+}
+
+type Post {
+  id: Int!
+  topic: Int!
+  author: String!
+  "The words as they were written."
+  body: String!
+  "The words as the page shows them."
+  html: String!
+  "In seconds."
+  created: Float!
+  "In seconds."
+  edited: Float
+  "For a reply from another server, the address of the note it was."
+  remote: String
+}
+
+type TopicPage {
+  topic: Topic!
+  posts: [Post!]!
+}
+
+type Comments {
+  topic: Topic
+  posts: [Post!]!
+}
+
+type Commented {
+  topic: Topic!
+  post: Post!
+}
+
+type Written {
+  "`topic`, `reply`, `message` (in a channel) or `article`."
+  kind: String!
+  "The topic's, the channel's or the article's title."
+  title: String!
+  "The start of the words, on one line."
+  excerpt: String!
+  url: String!
+  "In seconds."
+  at: Float!
+}
+
+input TopicInput {
+  "The slug of a category that takes topics."
+  category: String!
+  title: String!
+  body: String!
+}
+
+input ReplyInput {
+  body: String!
+}
+
+input CommentInput {
+  "A name for what is commented on, such as `blog:ana/hello`."
+  ref: String!
+  "The topic's title, when this is the first comment."
+  title: String!
+  "Where the thing is read."
+  url: String
+  body: String!
+  "Refused unless it is the signed-in person."
+  author: String
+}

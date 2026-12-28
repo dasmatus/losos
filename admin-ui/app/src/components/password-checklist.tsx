@@ -2,16 +2,14 @@ import { Circle, CircleCheck } from "@keyline-icons/react";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
-import { keeps } from "@/lib/password-rules/check";
-import { sentenceOf } from "@/lib/password-rules/sentence";
-import type { Rule } from "@/lib/password-rules/types";
+import type { BoxRules } from "@/lib/password-rules/language";
 import { cn } from "@/lib/utils";
 import { MIN_PASSWORD_CHARS, passwordRules, type PasswordRuleId } from "@/screens/wizard/api";
 
 /* What a new password has to keep, each with a tick that fills in as the
  * person types. On screen before the first keystroke, so a refusal never
  * cites a rule they have not seen: the four every password keeps
- * (backend/src/setup.rs), then the box's own (backend/src/password_rules.rs). */
+ * (backend/people-core/src/password.rs), then the box's own (backend/src/password_rules.rs). */
 
 const baseSentences: Record<PasswordRuleId, MessageKey> = {
   length: "wizard.signin.rule.length",
@@ -26,15 +24,10 @@ interface Line {
   met: boolean | null;
 }
 
-const seconds = () => Math.floor(Date.now() / 1000);
-
 /** Whether the password can be sent: nothing here says it breaks a rule. */
-export function passwordReady(password: string, rules: Rule[] | null, name: string): boolean {
-  const setting = { name, now: seconds() };
-  return (
-    passwordRules(password).every((rule) => rule.met) &&
-    (rules ?? []).every((rule) => keeps(rule.check, password, setting) !== false)
-  );
+export function passwordReady(password: string, rules: BoxRules | null, name: string): boolean {
+  const own = rules?.judge(password, name)?.rules ?? [];
+  return passwordRules(password).every((rule) => rule.met) && own.every((rule) => rule.kept);
 }
 
 export function PasswordChecklist({
@@ -44,23 +37,24 @@ export function PasswordChecklist({
 }: {
   password: string;
   /** The box's own rules (`usePasswordRules`). */
-  rules?: Rule[] | null;
+  rules?: BoxRules | null;
   /** The sign-in name of the person the password is for. */
   name?: string;
 }) {
   const t = useT();
-  const setting = { name, now: seconds() };
+  const answer = rules === null ? { rules: [], flaw: null } : rules.judge(password, name);
+  // Rules this page cannot judge are the box's to check.
+  const own =
+    answer === null || answer.flaw !== null
+      ? [{ id: "own", sentence: t("passwordRules.own"), met: null }]
+      : answer.rules.map(({ says, kept }, at) => ({ id: `own-${at}`, sentence: says, met: password !== "" && kept }));
   const lines: Line[] = [
     ...passwordRules(password).map(({ id, met }) => ({
       id,
       met,
       sentence: t(baseSentences[id], { count: MIN_PASSWORD_CHARS }),
     })),
-    ...(rules ?? []).map((rule, at) => ({
-      id: `own-${at}`,
-      met: password !== "" && keeps(rule.check, password, setting),
-      sentence: sentenceOf(t, rule),
-    })),
+    ...own,
   ];
   return (
     <ul

@@ -1,17 +1,10 @@
 name: Linux AppImage
 
-# The LosOS app for Linux as one AppImage that starts with nothing but
-# glibc 2.35 or newer on the machine (admin-ui/app/scripts/linux-appimage.sh
-# carries the how). It is built in an Ubuntu 22.04 container, so the file
-# starts on that and on everything newer, then started in bare containers
-# of five distributions with nothing installed on top
-# (.github/scripts/appimage-smoke.sh), and each one's screen is kept.
-#
-# On a version tag, or a Run workflow with a tag, the file is attached to
-# that tag's release with its .sha256, like desktop-release.yml's Windows
-# and Mac files. The build scripts come from the workflow's own commit, so
-# an older tag gets today's AppImage of its own tree. dry_run builds and
-# tests only.
+# The LosOS app for Linux as one AppImage needing only glibc 2.35+ (built in
+# Ubuntu 22.04, smoke-started in five bare distros with screenshots kept; see
+# admin-ui/app/scripts/linux-appimage.sh and .github/scripts/appimage-smoke.sh).
+# On a version tag or Run workflow with a tag, it attaches to that release with
+# its .sha256, built from the workflow commit; dry_run builds and tests only.
 
 on:
   pull_request:
@@ -83,6 +76,7 @@ jobs:
         with:
           path: .ci
           sparse-checkout: |
+            .github/actions
             .github/scripts
             admin-ui/app/scripts
       - uses: oven-sh/setup-bun@v2
@@ -103,6 +97,11 @@ jobs:
             target
           key: appimage-${{ hashFiles('Cargo.lock', 'admin-ui/app/src-tauri/Cargo.lock') }}
           restore-keys: appimage-
+      # The crates' version is part of the build: the app sends its own in its
+      # user agent.
+      - uses: ./.ci/.github/actions/stamp-release
+        with:
+          tag: ${{ inputs.tag }}
       - name: the AppImage
         id: build
         working-directory: admin-ui/app
@@ -175,7 +174,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/actions/flatpark-publish
+            .github/scripts
       - uses: actions/download-artifact@v8
         with:
           name: losos-app-appimage
@@ -192,3 +193,7 @@ jobs:
           export RELEASE_BODY="### LosOS for Linux"$'\n\n'"$link"$'\n\n'"$how"
           cd out
           ../.github/scripts/attach-release-asset.sh desktop-linux "$FILE" "$FILE.sha256"
+      - uses: ./.github/actions/flatpark-publish
+        with:
+          tag: ${{ env.TAG }}
+          token: ${{ github.token }}

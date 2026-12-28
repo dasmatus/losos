@@ -16,7 +16,7 @@ use serde_json::Value;
 impl Store<'_> {
     pub(super) fn installed(&self) -> Html {
         let m = self.messages();
-        if self.shelf.installed.is_empty() {
+        if self.shelf.installed().is_empty() {
             return Self::nothing(&m.t("store.noneInstalled"));
         }
         let mut table = Table::of(&[
@@ -26,7 +26,7 @@ impl Store<'_> {
             (&m.t("store.col.added"), "max-md:hidden"),
         ])
         .with_actions(&m.t("store.col.actions"));
-        for record in &self.shelf.installed {
+        for record in self.shelf.installed() {
             table.push(self.record(record));
         }
         table.drawn("store-installed")
@@ -73,7 +73,7 @@ impl Store<'_> {
     /// Remove, for a record this person may take away: a service is the
     /// whole box's, so an administrator's alone.
     pub(super) fn remove_button(&self, record: &Value) -> Html {
-        if record["kind"] == "service" && !self.ctx.me.admin {
+        if record["kind"] == "service" && !self.ctx.me().admin() {
             return Html::new();
         }
         let name = record["name"].as_str().unwrap_or_default();
@@ -95,7 +95,7 @@ impl Store<'_> {
     ) -> Html {
         el("form")
             .attr("method", "post")
-            .attr("action", &self.asked.view.href())
+            .attr("action", &self.asked.view().href())
             .class("inline-flex")
             .child(
                 ui::button(look, Size::Sm)
@@ -110,11 +110,11 @@ impl Store<'_> {
 
     /// This page's address with `key` in its query, which opens a dialog.
     pub(super) fn with(&self, key: &str, value: &str) -> String {
-        let sep = if self.asked.view == StoreView::All {
+        let sep = if self.asked.view() == StoreView::All {
             '?'
         } else {
             '&'
         };
-        format!("{}{sep}{key}={}", self.asked.view.href(), encode(value))
+        format!("{}{sep}{key}={}", self.asked.view().href(), encode(value))
     }
 }

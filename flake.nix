@@ -14,6 +14,13 @@
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Pins the Rust toolchain the appliance and dev shells share
+    # (nix/rust-toolchain.nix). mkRustBin keeps nixpkgs' packages cached.
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Code LosOS shares with LosOS Desktop (see its README). Its disko and
     # impermanence follow the two above, so each is imported once.
     common = {
@@ -77,11 +84,14 @@
       nixpkgs,
       common,
       pm,
+      rust-overlay,
       ...
     }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
+      # Rust 1.101.0 toolchains; mkRustBin leaves nixpkgs packages cached.
+      rust = import ./nix/rust-toolchain.nix { inherit pkgs rust-overlay; };
       # The release this tree is, spelled like its Git tag ("v0.4.0"). CI
       # keeps the file on the newest tag; see its header.
       version = import ./nix/version.nix;
@@ -107,7 +117,7 @@
       # nix/packages.nix.
       packages.${system} =
         import ./nix/packages.nix {
-          inherit pkgs version;
+          inherit pkgs rust version;
           pmSrc = pm;
         }
         # Bootable media, built off nixosConfigurations.install. Separate from
@@ -144,18 +154,6 @@
       # live in exactly one place, devenv.nix, and are not duplicated here.
       devShells.${system} =
         let
-          # The toolchain both shells below share, and the same one
-          # buildRustPackage compiles with, because both come from this
-          # flake's pinned nixpkgs.
-          rust = [
-            pkgs.cargo
-            pkgs.rustc
-            pkgs.clippy
-            pkgs.rustfmt
-            # The wasm32 linker for lososd's plugins (backend/plugins), which
-            # backend's tests/plugins.rs builds.
-            pkgs.lld
-          ];
           # lld as the linker, ccache and sccache in front of the compilers
           # — the same stdenv nix/packages.nix builds the crates with, so
           # `cargo` in either shell links and caches the way `nix build`
@@ -163,16 +161,18 @@
           # both); `env` carries sccache. See the header of
           # nix/fast-build.nix for what each tool buys and for the one
           # piece (edge/vercel on Vercel) it cannot reach.
-          fast = import ./nix/fast-build.nix { inherit pkgs; };
+          fast = import ./nix/fast-build.nix {
+            inherit pkgs;
+            rustToolchain = rust.toolchain;
+          };
           mkShell = pkgs.mkShell.override { inherit (fast) stdenv; };
         in
         {
           default = mkShell {
             nativeBuildInputs =
-              rust
+              [ rust.devToolchain pkgs.lld ]
               ++ fast.packages
               ++ [
-                pkgs.rust-analyzer
                 pkgs.bun
                 pkgs.oras
               ];
@@ -206,7 +206,7 @@
           # also means an upstream Rust release cannot turn CI red on its own.
           ci = mkShell {
             nativeBuildInputs =
-              rust
+              [ rust.toolchain pkgs.lld ]
               ++ fast.packages
               ++ [
                 pkgs.bun
@@ -564,7 +564,6 @@
             ./modules/splash.nix
             # The end of the launch film's score, played at power-on.
             ./modules/startup-sound.nix
-            ./modules/dbus-reply-fix.nix
             # The AI master switch and the effective flags lososd reads.
             ./modules/ai.nix
             # The model the widget builder asks, on loopback.
@@ -622,7 +621,7 @@
             # Office documents in the browser: the native LosOS Office
             # editors and their import path (backend/src/office/).
             ./modules/office.nix
-            # LosOS Sheets: libSQL-backed workbooks with MDX cells, at /sheets.
+            # LosOS Sheets: workbooks on Turso's engine with MDX cells, at /sheets.
             ./modules/sheets.nix
             # LosOS Forum and everyone's blog, at /forum/ and /blog/.
             ./modules/forum.nix
@@ -747,8 +746,7 @@
       };
 
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
-      # at its top what it asserts. Most boot VMs, which CI (no KVM) never
-      # builds.
+      # at its top what it asserts. Most boot VMs, which CI never builds.
       # LosOS Office's VM tests are listed in nix/tests/office-checks.nix.
       checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // {
         # The Bend law gate (nix/bend.nix): every law LAWS.bend states must
@@ -822,17 +820,17 @@
         losos-tour-people = import ./nix/tests/tour-people.nix { inherit pkgs; };
         losos-setup-no-js = import ./nix/tests/setup-no-js.nix { inherit pkgs; };
         losos-setup-desktop = import ./nix/tests/setup-desktop.nix { inherit pkgs; };
-        # The game a long wait offers, played during a real wizard wait and a
-        # real rebuild, with the pull request's pictures (nix/tests/wait-game.nix).
+        # The game a long wait offers, played during a real wizard wait and a real rebuild.
         losos-wait-game = import ./nix/tests/wait-game.nix { inherit pkgs; };
         losos-identity = import ./nix/tests/identity.nix { inherit pkgs; };
         losos-login = import ./nix/tests/login.nix { inherit pkgs; };
-        # Second factors through the move to rqlite (nix/tests/login-carry.nix).
+        losos-login-rqlite = import ./nix/tests/login-rqlite.nix { inherit pkgs; };
+        losos-no-js-code = import ./nix/tests/no-js-code.nix { inherit pkgs; };
         losos-login-carry = import ./nix/tests/login-carry.nix { inherit pkgs; };
+        losos-login-import = import ./nix/tests/login-import.nix { inherit pkgs; };
         losos-chat = import ./nix/tests/chat.nix { inherit pkgs; };
         losos-chat-gifs = import ./nix/tests/chat-gifs.nix { inherit pkgs; };
-        # LosOS Contacts: the book in LosOS Cloud, vCard in and out, and the
-        # pickers in Mail and Chat (nix/tests/contacts.nix).
+        # The contact book, vCard in and out, and the pickers in Mail and Chat.
         losos-contacts = import ./nix/tests/contacts.nix { inherit pkgs; };
         # Super duper secure messaging mode: two people over a local SimpleX relay.
         losos-super-duper-secure = import ./nix/tests/super-duper-secure.nix { inherit pkgs; };
@@ -895,8 +893,7 @@
         # commits, drawn with JavaScript on and off, and the editor beside
         # the page, with the pull request's pictures (nix/tests/pages.nix).
         losos-pages = import ./nix/tests/pages.nix { inherit pkgs; };
-        # Settings › Logs: the journal, its redaction and the page that works
-        # while lososd is down (nix/tests/logs.nix).
+        # Settings › Logs: the redacted journal, also while lososd is down.
         losos-logs = import ./nix/tests/logs.nix { inherit pkgs; };
         # The Mesh page while the box has paused sharing for want of an edge,
         # with the pull request's pictures (nix/tests/sharing-pause.nix).
@@ -913,6 +910,7 @@
         losos-network-wait = import ./nix/tests/network-wait.nix { inherit pkgs; };
         losos-app-sign-in = import ./nix/tests/app-sign-in.nix { inherit pkgs; };
         losos-graphql = import ./nix/tests/graphql.nix { inherit pkgs; };
+        losos-graphql-pages = import ./nix/tests/graphql-pages.nix { inherit pkgs; };
         # Your apps: Chromium on a laptop asks the box for an app, watches it
         # written, uses it and saves it, keeps every screen (app-builder.nix).
         losos-app-builder = import ./nix/tests/app-builder.nix { inherit pkgs; };
@@ -935,9 +933,8 @@
           screens = true;
         };
         losos-cloud = import ./nix/tests/cloud.nix { inherit pkgs; };
-        # One frame across the admin pages, LosOS Cloud and its documents,
-        # the palette's keys on all of them, uploads from the browser and a
-        # 4.5 GiB copy over WebDAV (nix/tests/cloud-shell.nix).
+        # One frame across the admin pages, LosOS Cloud and its documents, the
+        # palette's keys, browser uploads and a 4.5 GiB copy over WebDAV.
         losos-cloud-shell = import ./nix/tests/cloud-shell.nix { inherit pkgs; };
         losos-live-edge-proof = import ./nix/demo/live-edge/proof.nix { inherit pkgs; };
         # How fast LosOS Cloud and LosOS Repos take files in on a two-core,
@@ -948,6 +945,7 @@
         losos-context-menu = import ./nix/tests/context-menu.nix { inherit pkgs; };
         # Photos: camera details and faces, read on the box (nix/tests/cloud-photos.nix).
         losos-cloud-photos = import ./nix/tests/cloud-photos.nix { inherit pkgs; };
+        losos-cloud-old-tables = import ./nix/tests/cloud-old-tables.nix { inherit pkgs; };
         # Notes on a kitchen garden vault, and the folder published as a
         # knowledge base, on and off the mesh (nix/tests/notes.nix).
         losos-notes = import ./nix/tests/notes.nix { inherit pkgs; };
@@ -959,8 +957,7 @@
         losos-ask-ai = import ./nix/tests/ask-ai.nix { inherit pkgs; };
         losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
         losos-chat-bots = import ./nix/tests/chat-bots.nix { inherit pkgs; };
-        # Two boxes sharing a note and editing it together, apart and
-        # together again (nix/tests/mesh-collab.nix).
+        # Two boxes sharing a note, editing it together, apart and together again.
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };
         losos-windows = import ./nix/tests/windows.nix { inherit pkgs; };
         # Apps as Swarm stacks of notshared's Docker, with no cluster: the
@@ -974,9 +971,8 @@
         losos-store-quadlet-text = import ./nix/tests/store-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
           inherit pkgs;
-          # The real option document, so the Advanced pane is drawn from
-          # every option the install configuration declares and the check
-          # fails on any row it cannot draw (tests/advanced.browser.mjs).
+          # Every option the install configuration declares: the check fails
+          # on a row the Advanced pane cannot draw (tests/advanced.browser.ts).
           optionsJson = self.checks.${system}.losos-options-doc;
           # The check is the shipped package with its browser checks added.
           ui = self.packages.${system}.losos-admin-ui;
@@ -984,19 +980,22 @@
           voice = self.packages.${system}.losos-voice;
         };
         # Not a VM: the option document (nix/options-doc.nix): fails on a type the Advanced pane cannot edit.
-        losos-options-doc =
-          self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
+        losos-options-doc = self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
+        losos-credentials-update = import ./nix/tests/credentials-update.nix { inherit pkgs; };
+        losos-power-cut-secrets = import ./nix/tests/power-cut-secrets.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
-        # Rootless Docker per account, its limits, its AppArmor profiles, Swarms, their networks and volumes.
         losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
         losos-docker-limits = import ./nix/tests/docker-limits.nix { inherit pkgs; };
         losos-docker-apparmor = import ./nix/tests/docker-apparmor.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
+        losos-docker-ports = import ./nix/tests/docker-ports.nix { inherit pkgs; };
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
         losos-swarm-machines = import ./nix/tests/swarm-machines.nix { inherit pkgs; };
+        losos-t3code = import ./nix/tests/t3code.nix { inherit pkgs; };
+        losos-t3code-edge = import ./nix/tests/t3code-edge.nix { inherit pkgs; };
         losos-cloud-image = import ./nix/tests/cloud-image.nix { inherit pkgs; };
         losos-swarm-lock = import ./nix/tests/swarm-lock.nix { inherit pkgs; };
         losos-swarm-move = import ./nix/tests/swarm-move.nix { inherit pkgs; };
@@ -1005,7 +1004,7 @@
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-shared-storage = import ./nix/demo/shared-storage/demo.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
-        # Backups on storage bought on the mesh, ciphertext only on the edge.
+        losos-copy-db = import ./nix/tests/copy-db.nix { inherit pkgs; };
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
         # Two appliances join one Swarm through an edge; no volume moves between them.
         losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
@@ -1015,13 +1014,13 @@
         # Not a VM: the Sheets module's service, socket and nginx route.
         losos-sheets = import ./nix/tests/sheets.nix {
           inherit pkgs;
-          inherit (nixpkgs) lib;
           inherit (self.nixosConfigurations.install) config;
         };
+        losos-sheets-carry = import ./nix/tests/sheets-carry.nix { inherit pkgs; };
         # LosOS Forum and the blogs, with a fediverse server of the test's own.
         losos-forum = import ./nix/tests/forum.nix { inherit pkgs; };
-        # Not a VM: the browser package of the Sheets formula engine, loaded
-        # the way the CSR page loads it (nix/tests/sheets-wasm.nix).
+        losos-older-tables = import ./nix/tests/older-tables.nix { inherit pkgs; };
+        # Not a VM: the Sheets formula engine, loaded the way the CSR page does.
         losos-sheets-wasm = import ./nix/tests/sheets-wasm.nix {
           inherit pkgs;
           sheetsWasm = self.packages.${system}.losos-sheets-wasm;

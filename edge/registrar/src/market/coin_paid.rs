@@ -11,14 +11,8 @@ impl Market {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         let mut changed = false;
-        for Found {
-            id,
-            settlement,
-            txs,
-            network,
-            first_seen,
-        } in found
-        {
+        for row in found {
+            let (id, settlement, txs, network, first_seen) = row.into_parts();
             let Some(o) = next.orders.get_mut(&id) else {
                 continue;
             };
@@ -43,7 +37,7 @@ impl Market {
             if !paid {
                 continue;
             }
-            let coin = c.quote.coin;
+            let coin = c.quote.coin();
             if !live {
                 tracing::warn!(
                     target: Action::Market.target(),

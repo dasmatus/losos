@@ -8,9 +8,11 @@ use alloc::string::{String, ToString};
 use serde_json::Value;
 
 /// The link of one invite into one call.
+#[derive(losos_fields::Fields)]
+#[fields(get, new)]
 pub struct GuestLink<'a> {
-    pub call: &'a str,
-    pub invite: &'a str,
+    call: &'a str,
+    invite: &'a str,
 }
 
 impl GuestLink<'_> {

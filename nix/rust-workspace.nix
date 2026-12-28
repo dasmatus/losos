@@ -1,8 +1,8 @@
 # The Rust workspace (Cargo.toml at the root) as Nix sees it: one source
 # with every member, because cargo loads them all to read the workspace,
 # and one vendored copy of the crates Cargo.lock names, which every Rust
-# package here builds from. Its hash is the vendor directory's, so a change
-# to Cargo.lock changes it (.github/scripts/fix-hashes.py rewrites it).
+# package here builds from (nix/cargo-vendor.nix). A change to Cargo.lock
+# changes nothing here.
 { pkgs }:
 let
   inherit (pkgs) lib;
@@ -13,6 +13,7 @@ let
     "admin-ui/tui"
     "backend"
     "edge/contracts/solana"
+    "edge/graph"
     "edge/registrar"
     "edge/vercel"
     "tools/cargo-losos-rules"
@@ -31,25 +32,21 @@ in
         ./../admin-ui/app/src/styles/tokens.css
         ./../admin-ui/app/src/screens/settings/panes.ts
         ./../admin-ui/themes/brand/salmon-128.png
+        # The pages' blocks, which code-help-core suggests.
+        ./../admin-ui/app/src/pages/blocks.json
+        # The options `losos lsp` knows in overrides.nix.
+        ./../admin-ui/app/tests/fixtures/options.json
       ]
       ++ map (m: ./.. + "/${m}") members
     );
   };
 
-  cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
-    name = "losos-cargo-vendor";
-    src = lib.fileset.toSource {
-      root = ./..;
-      fileset = lib.fileset.unions [
-        ./../Cargo.toml
-        ./../Cargo.lock
-      ];
-    };
-    # The branch's vendor hash before the merge:
-    # "sha256-MIa0Y+5/IYXF9Sk3KLIAqsSlw/9S1Z4EIBT0ZKgXROE="
-    # The branch's vendor hash on its side of the merge:
-    # "sha256-DQg6Hr2H2ft6pXiWEdPyM5SLXnQUy4PZd8KlW1URsbQ="
-    hash = "sha256-IAUZewJGstKmo4RJ6MB29B5tRXHQ9jbmyNeK2aMDiV8=";
+  # The version every crate shares, which is the release (nix/version.nix).
+  inherit ((lib.importTOML ./../Cargo.toml).workspace.package) version;
+
+  cargoDeps = import ./cargo-vendor.nix {
+    inherit pkgs;
+    lockFile = ./../Cargo.lock;
   };
 
   # The C libraries come from the crates Cargo.lock names, as in every

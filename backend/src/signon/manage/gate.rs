@@ -49,10 +49,10 @@ impl Service {
     pub fn signed(&self, token: Option<&Token>, now: u64) -> Result<(Token, Person), Gate> {
         let token = token.ok_or(Gate::SignIn)?;
         let (session, person) = self.live(token, now).ok_or(Gate::SignIn)?;
-        let marked = person.groups.iter().any(|g| g == TWO_FACTOR);
-        if session.level < Level::TwoFactor {
+        let marked = person.groups().iter().any(|g| g == TWO_FACTOR);
+        if session.level() < Level::TwoFactor {
             let holds = self
-                .has_factor(&person.name)
+                .has_factor(person.name())
                 .map_err(|_| Gate::Unavailable)?;
             if marked || holds {
                 return Err(Gate::SecondStep);
@@ -67,7 +67,7 @@ impl Service {
     /// [`Gate::Elevate`] past the window, or as [`Service::signed`].
     pub fn owner(&self, token: Option<&Token>, now: u64) -> Result<(Token, Person), Gate> {
         let (token, person) = self.signed(token, now)?;
-        self.pending
+        self.pending()
             .elevated_until(&token.digest(), now)
             .ok_or(Gate::Elevate)?;
         Ok((token, person))
@@ -86,31 +86,31 @@ impl Service {
         now: u64,
     ) -> Result<u64, Gate> {
         let (token, person) = self.signed(token, now)?;
-        let inside = Key::Inside(&person.name);
-        if self.throttle.banned(&[inside], now) {
-            Event::WhileBanned.record(&person.name, address);
+        let inside = Key::Inside(person.name());
+        if self.throttle().banned(&[inside], now) {
+            Event::WhileBanned.record(person.name(), address);
             return Err(Gate::Banned);
         }
         let hash = self
-            .people
-            .with_hash(&person.name)
+            .people()
+            .with_hash(person.name())
             .ok()
             .flatten()
             .map(|(_, h)| h);
         let right = crate::signin::validate_candidate(password)
             .is_ok_and(|secret| self.password_matches(hash.as_deref(), &secret));
         if !right {
-            let event = if self.throttle.fail(&[inside, Key::Address(address)], now) {
+            let event = if self.throttle().fail(&[inside, Key::Address(address)], now) {
                 Event::Banned
             } else {
                 Event::Refused
             };
-            event.record(&person.name, address);
+            event.record(person.name(), address);
             return Err(Gate::Refused);
         }
-        self.throttle.succeed(inside);
-        self.pending.elevate(&token.digest(), now);
-        self.pending
+        self.throttle().succeed(inside);
+        self.pending().elevate(&token.digest(), now);
+        self.pending()
             .elevated_until(&token.digest(), now)
             .ok_or(Gate::Unavailable)
     }
@@ -120,7 +120,7 @@ impl Service {
     /// send them to a second step at once.
     pub(super) fn changed(&self, token: &Token, name: &str, address: &str, event: Event) {
         if event == Event::FactorAdded {
-            if let Err(e) = self.store.raise(token, Level::TwoFactor) {
+            if let Err(e) = self.store().raise(token, Level::TwoFactor) {
                 tracing::error!(error = %e, "raising a session");
             }
         }

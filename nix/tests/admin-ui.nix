@@ -83,9 +83,25 @@ ui.overrideAttrs (old: {
       LOSOS_VOICE_DIR = voice;
       # tests/office-templates.unit.ts reads the store's templates, which
       # live beside lososd, outside this package's source.
-      LOSOS_STORE_TEMPLATES = "${../../backend/src/store/templates}";
-      # tests/password-rules.unit.ts runs the cases lososd's tests run too.
-      LOSOS_PASSWORD_RULE_CASES = "${../../backend/password-rules.json}";
+      LOSOS_STORE_TEMPLATES = "${../../backend/store-core/src/templates}";
+      # The GraphQL schemas, as tests/graph.unit.ts and the harness read them
+      # (scripts/graph/areas.ts): a new area's folder is added here too.
+      LOSOS_GRAPHQL_ROOT = "${
+        lib.fileset.toSource {
+          root = ../..;
+          fileset = lib.fileset.unions [
+            ../../backend/graphql
+            ../../backend/graphql-cloud
+            ../../backend/graphql-kb
+            ../../backend/graphql-office
+            ../../backend/src/forge/graph/schema
+            ../../backend/src/forum/graph
+            ../../backend/src/logs/logs.graphql
+            ../../backend/src/calls/calls.graphql
+            ../../edge/graph/graphql-manage
+          ];
+        }
+      }";
     }
     // lib.optionalAttrs (optionsJson != null) {
       LOSOS_OPTIONS_JSON = optionsJson;

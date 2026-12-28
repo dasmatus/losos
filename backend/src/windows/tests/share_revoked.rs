@@ -34,7 +34,7 @@ fn an_old_sign_in_goes_even_when_the_shares_cannot_be_written() {
     // Nothing for the people who stay can be written without the cloud.
     std::fs::remove_dir_all(b.root.join("cloud")).unwrap();
     let mut out = eva.clone();
-    out.disabled = true;
+    out.set_disabled(true);
     b.w.sync(&[out, oma]).unwrap();
     let passwd = read(b.root.join("windows/smbpasswd"));
     assert!(passwd.starts_with("losos-win-oma:") && passwd.lines().count() == 1);

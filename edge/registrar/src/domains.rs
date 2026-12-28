@@ -11,7 +11,7 @@
 //! The edge's zone (`--dns-zone`, e.g. `boxes.losos.cfd`, rendered by
 //! [`crate::zone`] and served by Knot on the edge) carries one name per box:
 //! [`box_label`] of the box's UUID. That UUID is the one-way derivative of
-//! the recovery code (`backend/src/boxid.rs`) that the box sends with its
+//! the recovery code (`backend/state-core/src/box_id.rs`) that the box sends with its
 //! payout address or coin key; the edge has it from its market store. The
 //! name is published only while buyers can pay the box: a USDC payout
 //! address its wallet signed, or a watch-only key for a coin the edge takes.
@@ -73,6 +73,9 @@
 //! reconciler reports what it finds there ([`WalletSeen`]); that never
 //! decides whether the domain is routed.
 
+mod normal;
+
+pub use normal::Normal;
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::PathBuf;
@@ -125,26 +128,39 @@ pub const DEFAULT_DOH_URL: &str = "https://cloudflare-dns.com/dns-query";
 pub const ENS_RESOLVER: &str = "dnsname.ens.eth";
 
 /// Everything `serve --dns-zone ...` was given.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(
+        zone,
+        zone_file,
+        nameservers,
+        hostmaster,
+        ipv4,
+        ipv6,
+        doh_url,
+        public_domain
+    ),
+    build
+)]
 pub struct DomainsOpts {
     /// `domains.json`.
-    pub state_file: String,
+    state_file: String,
     /// The zone the edge is authoritative for, no trailing dot.
-    pub zone: String,
+    zone: String,
     /// Where the rendered zone file goes; Knot loads it from there.
-    pub zone_file: String,
+    zone_file: String,
     /// The zone's NS names, no trailing dot. A name inside the zone gets the
     /// edge's addresses as glue.
-    pub nameservers: Vec<String>,
+    nameservers: Vec<String>,
     /// SOA RNAME as a domain (`hostmaster.boxes.losos.cfd`).
-    pub hostmaster: String,
+    hostmaster: String,
     /// The edge's public addresses: what every box name resolves to.
-    pub ipv4: Vec<Ipv4Addr>,
-    pub ipv6: Vec<Ipv6Addr>,
+    ipv4: Vec<Ipv4Addr>,
+    ipv6: Vec<Ipv6Addr>,
     /// DNS-over-HTTPS (JSON) endpoint used to look the owner's records up.
-    pub doh_url: String,
+    doh_url: String,
     /// The edge's own apex. Nobody may claim a name under it or the zone.
-    pub public_domain: String,
+    public_domain: String,
 }
 
 impl DomainsOpts {
@@ -223,66 +239,6 @@ pub fn box_names(
     names
 }
 
-/// Lowercase, strip one trailing dot, and check `s` is a hostname a stranger
-/// may route here: ASCII letters, digits and hyphens (an internationalised
-/// name in its `xn--` form), at least two labels, no label over 63, 253 in
-/// all, a top-level label that is not all digits (no IP addresses), and
-/// nothing under the edge's own names.
-///
-/// # Errors
-/// A sentence for the owner.
-pub fn normalize_domain(raw: &str, opts: &DomainsOpts) -> Result<String, DomainError> {
-    let s = raw.trim().to_ascii_lowercase();
-    let s = s.strip_suffix('.').unwrap_or(&s).to_string();
-    if s.is_empty() {
-        return Err(DomainError::Invalid("type a domain name"));
-    }
-    if !s.is_ascii() {
-        return Err(DomainError::Invalid(
-            "write an internationalised name in its xn-- form",
-        ));
-    }
-    if s.len() > 253 {
-        return Err(DomainError::Invalid(
-            "that name is longer than 253 characters",
-        ));
-    }
-    let labels: Vec<&str> = s.split('.').collect();
-    if labels.len() < 2 {
-        return Err(DomainError::Invalid(
-            "use a full domain name, such as cloud.example.org",
-        ));
-    }
-    for label in &labels {
-        let ok = !label.is_empty()
-            && label.len() <= 63
-            && !label.starts_with('-')
-            && !label.ends_with('-')
-            && label
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-        if !ok {
-            return Err(DomainError::Invalid(
-                "a domain name has only letters, digits, hyphens and dots",
-            ));
-        }
-    }
-    if labels
-        .last()
-        .is_some_and(|tld| tld.bytes().all(|b| b.is_ascii_digit()))
-    {
-        return Err(DomainError::Invalid("an IP address is not a domain name"));
-    }
-    for own in [&opts.public_domain, &opts.zone] {
-        if !own.is_empty() && (s == **own || s.ends_with(&format!(".{own}"))) {
-            return Err(DomainError::Invalid(
-                "that name belongs to the edge; use a domain of your own",
-            ));
-        }
-    }
-    Ok(s)
-}
-
 /// Why a claim is not live, as the owner should read it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -323,40 +279,42 @@ pub enum WalletSeen {
 }
 
 /// A box's wallet, bound to its names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(address))]
 pub struct WalletBinding {
     /// `0x` + 40 lowercase hex.
-    pub address: String,
+    address: String,
     /// The `personal_sign` of [`wallet_message`] that let the edge publish it.
-    pub signature: String,
-    pub bound_at: u64,
+    signature: String,
+    bound_at: u64,
 }
 
 /// One box's claim on one domain.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(domain, tenant, checked_at), set(checked_at))]
 pub struct Claim {
-    pub domain: String,
+    domain: String,
     /// The tenant (appliance id) that made the claim.
-    pub tenant: String,
-    pub created_at: u64,
+    tenant: String,
+    created_at: u64,
     #[serde(default)]
-    pub checked_at: Option<u64>,
+    checked_at: Option<u64>,
     /// Set while the domain is live (routed). Cleared when it lapses.
     #[serde(default)]
-    pub verified_at: Option<u64>,
+    verified_at: Option<u64>,
     /// Failed checks in a row since the domain went live.
     #[serde(default)]
-    pub failures: u32,
+    failures: u32,
     #[serde(default)]
-    pub txt_found: bool,
+    txt_found: bool,
     #[serde(default)]
-    pub points_here: bool,
+    points_here: bool,
     #[serde(default)]
-    pub problem: Option<Problem>,
+    problem: Option<Problem>,
     /// The wallet record at the domain, looked up while the box has a
     /// wallet bound; `None` otherwise.
     #[serde(default)]
-    pub wallet: Option<WalletSeen>,
+    wallet: Option<WalletSeen>,
 }
 
 impl Claim {
@@ -383,14 +341,15 @@ impl Claim {
 /// nothing to a buyer: a wallet finds the name only through a resolver that
 /// validates it from the DNS root, which needs the parent zone to delegate
 /// this zone and publish its DS.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(names), build)]
 pub struct Published {
     /// The address the lookup looked for.
-    pub address: String,
-    pub checked_at: u64,
+    address: String,
+    checked_at: u64,
     /// Each name the lookup got an answer for. A name whose lookup failed
     /// is left out and looked up again.
-    pub names: BTreeMap<String, WalletSeen>,
+    names: BTreeMap<String, WalletSeen>,
 }
 
 impl Published {
@@ -417,23 +376,25 @@ impl Published {
 }
 
 /// Everything persisted in `domains.json`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit(claims, published))]
 pub struct DomainsState {
     #[serde(default)]
-    pub claims: Vec<Claim>,
+    claims: Vec<Claim>,
     /// Bound wallets, by tenant.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub wallets: BTreeMap<String, WalletBinding>,
+    wallets: BTreeMap<String, WalletBinding>,
     /// What public DNS shows of each bound box's names, by tenant.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub published: BTreeMap<String, Published>,
+    published: BTreeMap<String, Published>,
 }
 
 /// A box buyers can pay, reduced to the two facts this module uses.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(box_uuid))]
 pub struct Vouched {
-    pub box_uuid: String,
-    pub tenant: String,
+    box_uuid: String,
+    tenant: String,
 }
 
 impl Vouched {
@@ -441,7 +402,7 @@ impl Vouched {
     /// other) that sent a well-formed box UUID.
     #[must_use]
     pub fn from_seller(tenant: &str, seller: Option<&crate::market::Seller>) -> Option<Self> {
-        let uuid = seller?.box_uuid.as_deref()?;
+        let uuid = seller?.box_uuid().as_deref()?;
         crate::market::valid_box_uuid(uuid).then(|| Self {
             box_uuid: uuid.to_string(),
             tenant: tenant.to_string(),
@@ -454,17 +415,18 @@ impl Vouched {
 pub type NamedAnswers = (Vec<(String, u16, String)>, bool);
 
 /// What one DNS-over-HTTPS round found for a claim.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(set(wallet), build)]
 pub struct Observed {
     /// TXT strings at `_losos-challenge.<domain>`, or why the lookup failed.
-    pub txt: Result<Vec<String>, String>,
+    txt: Result<Vec<String>, String>,
     /// `(type, data)` answers for the domain's A and AAAA queries, CNAME
     /// steps included, or why a lookup failed.
-    pub addrs: Result<Vec<(u16, String)>, String>,
+    addrs: Result<Vec<(u16, String)>, String>,
     /// TXT answers for the domain itself, as `(name, type, data)`, and
     /// whether the resolver validated them (DNSSEC's AD bit). `None` when
     /// the box has no wallet bound and nothing was asked.
-    pub wallet: Option<Result<NamedAnswers, String>>,
+    wallet: Option<Result<NamedAnswers, String>>,
 }
 
 /// The pure half of a check: given what DNS said, the claim's next state.
@@ -723,63 +685,64 @@ impl From<serde_json::Error> for DomainError {
 /// One domain as its own box sees it, `live` or `waiting`.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct DomainView {
-    pub domain: String,
-    pub status: State,
+    domain: String,
+    status: State,
     /// `_losos-challenge.<domain>`.
-    pub txt_name: String,
+    txt_name: String,
     /// The TXT value to publish; `None` while buyers cannot pay the box,
     /// since the token is made from its UUID.
-    pub txt_value: Option<String>,
-    pub txt_found: bool,
-    pub points_here: bool,
-    pub problem: Option<Problem>,
-    pub checked_at: Option<u64>,
-    pub verified_at: Option<u64>,
+    txt_value: Option<String>,
+    txt_found: bool,
+    points_here: bool,
+    problem: Option<Problem>,
+    checked_at: Option<u64>,
+    verified_at: Option<u64>,
     /// The wallet record at the domain, while a wallet is bound.
-    pub wallet: Option<WalletSeen>,
+    wallet: Option<WalletSeen>,
 }
 
 /// The box's bound wallet as its owner sees it.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct WalletView {
-    pub address: String,
-    pub bound_at: u64,
+    address: String,
+    bound_at: u64,
     /// The TXT value at every name below and for the owner's own domains.
-    pub record: String,
+    record: String,
     /// What public DNS showed of each of the box's names when the edge last
     /// looked ([`Published`]); a name not looked up yet is absent.
-    pub published: BTreeMap<String, WalletSeen>,
-    pub published_at: Option<u64>,
+    published: BTreeMap<String, WalletSeen>,
+    published_at: Option<u64>,
 }
 
 /// `POST /domains/list`, and the answer to every change.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(set(relay_pass))]
 pub struct DomainsView {
     /// Whether this box may add a domain: buyers can pay it and it sent its
     /// UUID.
-    pub eligible: bool,
+    eligible: bool,
     /// Why not, when not.
-    pub reason: Option<Problem>,
+    reason: Option<Problem>,
     /// `<label>.<zone>`: what a CNAME points at. `None` until eligible.
-    pub target: Option<String>,
+    target: Option<String>,
     /// The edge's addresses, for a domain at a zone apex, where a CNAME is
     /// not allowed.
-    pub addresses: Vec<String>,
-    pub max_domains: usize,
-    pub domains: Vec<DomainView>,
+    addresses: Vec<String>,
+    max_domains: usize,
+    domains: Vec<DomainView>,
     /// The box's relay pass, on an edge with a route table
     /// (`crate::routes`); set by the handler, never by [`view`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay_pass: Option<String>,
+    relay_pass: Option<String>,
     /// The box's id on this edge and the edge's zone: what
     /// [`wallet_message`] names.
     #[serde(rename = "box")]
-    pub box_id: String,
-    pub zone: String,
+    box_id: String,
+    zone: String,
     /// The names the edge serves for this box in its zone ([`box_names`]),
     /// which carry the wallet record while one is bound.
-    pub names: Vec<String>,
-    pub wallet: Option<WalletView>,
+    names: Vec<String>,
+    wallet: Option<WalletView>,
 }
 
 /// Build a box's view. `hostname` is the box's name on the edge. Pure.
@@ -960,8 +923,10 @@ pub fn live_routes(state: &DomainsState) -> BTreeMap<String, Vec<String>> {
 }
 
 /// The persisted store.
+#[derive(losos_fields::Fields)]
+#[fields(get(opts))]
 pub struct Domains {
-    pub opts: DomainsOpts,
+    opts: DomainsOpts,
     path: PathBuf,
     state: Mutex<DomainsState>,
 }
@@ -1189,610 +1154,4 @@ pub fn txt_strings(data: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const UUID: &str = "0b1c2d3e-4f50-4617-8899-aabbccddeeff";
-
-    fn opts() -> DomainsOpts {
-        DomainsOpts {
-            state_file: "/x/domains.json".to_string(),
-            zone: "boxes.losos.cfd".to_string(),
-            zone_file: "/x/zone".to_string(),
-            nameservers: vec!["ns1.boxes.losos.cfd".to_string()],
-            hostmaster: "hostmaster.boxes.losos.cfd".to_string(),
-            ipv4: vec!["203.0.113.7".parse().unwrap()],
-            ipv6: vec!["2001:db8::7".parse().unwrap()],
-            doh_url: DEFAULT_DOH_URL.to_string(),
-            public_domain: "losos.cfd".to_string(),
-        }
-    }
-
-    fn vouched() -> Vouched {
-        Vouched {
-            box_uuid: UUID.to_string(),
-            tenant: "a".to_string(),
-        }
-    }
-
-    fn claim(domain: &str, tenant: &str) -> Claim {
-        add(&DomainsState::default(), tenant, domain, 100)
-            .unwrap()
-            .claims
-            .remove(0)
-    }
-
-    fn good(o: &DomainsOpts, domain: &str) -> Observed {
-        Observed {
-            txt: Ok(vec![challenge_token(domain, UUID, "a")]),
-            addrs: Ok(vec![
-                (5, format!("{}.", o.target_for(UUID))),
-                (1, "203.0.113.7".to_string()),
-            ]),
-            wallet: None,
-        }
-    }
-
-    /// A wallet's key, its address and its signature of the binding.
-    fn wallet(tenant: &str) -> (String, String) {
-        let secret = [7u8; 32];
-        let key = k256::ecdsa::SigningKey::from_bytes((&secret).into()).unwrap();
-        let address = crate::stablecoin::address_of(key.verifying_key());
-        let message = wallet_message("boxes.losos.cfd", tenant, &address);
-        let signature = crate::stablecoin::sign_personal(&secret, message.as_bytes());
-        (address, signature)
-    }
-
-    #[test]
-    fn a_wallet_binds_only_with_its_own_signature_for_this_box_and_edge() {
-        let o = opts();
-        let (address, signature) = wallet("mattbox");
-        let s = bind_wallet(
-            &DomainsState::default(),
-            &o,
-            "mattbox",
-            &address.to_uppercase().replace("0X", "0x"),
-            &signature,
-            5,
-        )
-        .unwrap();
-        let w = &s.wallets["mattbox"];
-        assert_eq!(w.address, address);
-        assert_eq!(w.bound_at, 5);
-        // Binding the same address again keeps the first time.
-        let again = bind_wallet(&s, &o, "mattbox", &address, &signature, 9).unwrap();
-        assert_eq!(again.wallets["mattbox"].bound_at, 5);
-
-        // The same signature binds no other box, and no other edge's zone.
-        assert!(matches!(
-            bind_wallet(
-                &DomainsState::default(),
-                &o,
-                "otherbox",
-                &address,
-                &signature,
-                5
-            ),
-            Err(DomainError::Invalid(_))
-        ));
-        let elsewhere = DomainsOpts {
-            zone: "boxes.other.example".to_string(),
-            ..opts()
-        };
-        assert!(bind_wallet(
-            &DomainsState::default(),
-            &elsewhere,
-            "mattbox",
-            &address,
-            &signature,
-            5
-        )
-        .is_err());
-        // Nor another address, nor garbage.
-        assert!(bind_wallet(
-            &DomainsState::default(),
-            &o,
-            "mattbox",
-            "0x1111111111111111111111111111111111111111",
-            &signature,
-            5
-        )
-        .is_err());
-        assert!(bind_wallet(
-            &DomainsState::default(),
-            &o,
-            "mattbox",
-            "mattbox.eth",
-            &signature,
-            5
-        )
-        .is_err());
-        assert!(bind_wallet(&DomainsState::default(), &o, "mattbox", &address, "0x00", 5).is_err());
-
-        let gone = unbind_wallet(&s, "mattbox");
-        assert!(gone.wallets.is_empty());
-        assert_eq!(unbind_wallet(&gone, "mattbox"), gone);
-    }
-
-    #[test]
-    fn the_view_names_the_box_and_its_wallet() {
-        let o = opts();
-        let (address, signature) = wallet("mattbox");
-        let s = DomainsState::default();
-        let v = view(&s, "mattbox", Some("Mattbox.boxes.losos.cfd"), None, &o);
-        assert_eq!(v.box_id, "mattbox");
-        assert_eq!(v.zone, "boxes.losos.cfd");
-        assert_eq!(v.names, vec!["mattbox.boxes.losos.cfd".to_string()]);
-        assert_eq!(v.wallet, None);
-        // A hostname outside the zone is not the edge's to sign for; the
-        // label joins once buyers can pay it.
-        let v = view(
-            &s,
-            "mattbox",
-            Some("mattbox.losos.cfd"),
-            Some(&vouched()),
-            &o,
-        );
-        assert_eq!(v.names, vec![o.target_for(UUID)]);
-
-        let s = bind_wallet(&s, &o, "mattbox", &address, &signature, 5).unwrap();
-        let s = add(&s, "mattbox", "cloud.example.org", 6).unwrap();
-        let v = view(&s, "mattbox", None, None, &o);
-        let w = v.wallet.unwrap();
-        assert_eq!(w.address, address);
-        assert_eq!(w.record, ens_record(&address));
-        let json = serde_json::to_value(view(&s, "mattbox", None, None, &o)).unwrap();
-        assert_eq!(json["box"], "mattbox");
-        assert!(json.get("box_id").is_none());
-        // Another box sees none of it.
-        assert_eq!(view(&s, "otherbox", None, None, &o).wallet, None);
-        // Removed tenants lose their wallet with their claims.
-        let mut pruned = s.clone();
-        assert!(prune(&mut pruned, |t| t != "mattbox", 7));
-        assert!(pruned.wallets.is_empty() && pruned.claims.is_empty());
-    }
-
-    #[test]
-    fn the_wallet_record_at_an_owners_domain_is_read_as_ens_reads_it() {
-        let a = "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed";
-        let txt = |name: &str, text: &str| (name.to_string(), 16, format!("\"{text}\""));
-        let record = ens_record(a);
-        let d = "example.org";
-        assert_eq!(
-            wallet_seen(d, &[txt("example.org.", &record)], true, a),
-            WalletSeen::Found
-        );
-        assert_eq!(
-            wallet_seen(d, &[txt("Example.org", &record.to_uppercase())], true, a),
-            WalletSeen::Found
-        );
-        assert_eq!(
-            wallet_seen(d, &[txt("example.org", &record)], false, a),
-            WalletSeen::Unsigned
-        );
-        assert_eq!(
-            wallet_seen(d, &[txt("example.org", "v=spf1 -all")], true, a),
-            WalletSeen::Missing
-        );
-        assert_eq!(wallet_seen(d, &[], true, a), WalletSeen::Missing);
-        assert_eq!(
-            wallet_seen(
-                d,
-                &[txt(
-                    "example.org",
-                    &ens_record("0x1111111111111111111111111111111111111111")
-                )],
-                true,
-                a
-            ),
-            WalletSeen::Other
-        );
-        // The right address is not enough: another resolver, or one whose
-        // answer wallets cannot decode, does not pay this wallet.
-        for wrong in [
-            record.replace(ENS_RESOLVER, "nonexistent.invalid"),
-            format!("ENS1 2.dnsname.ens.eth a[60]={a}"),
-            format!("{record} extra"),
-        ] {
-            assert_eq!(
-                wallet_seen(d, &[txt("example.org", &wrong)], true, a),
-                WalletSeen::Other,
-                "{wrong}"
-            );
-            // Nor does it pay beside the right record, in either order.
-            let both = [record.as_str(), &wrong, &record].map(|text| txt(d, text));
-            assert_eq!(wallet_seen(d, &both[..2], true, a), WalletSeen::Other);
-            assert_eq!(wallet_seen(d, &both[1..], true, a), WalletSeen::Other);
-        }
-        // ENS reads the first character-string only: the record split after
-        // the resolver names no address to it.
-        let (head, tail) = record.split_at("ENS1 dnsname.ens.eth ".len());
-        let split = (d.to_string(), 16, format!("\"{head}\" \"{tail}\""));
-        assert_eq!(wallet_seen(d, &[split], true, a), WalletSeen::Other);
-        // A CNAME's target carrying the record is not the domain carrying it.
-        let cname = [
-            (d.to_string(), 5, "abc.boxes.losos.cfd.".to_string()),
-            txt("abc.boxes.losos.cfd", &record),
-        ];
-        assert_eq!(wallet_seen(d, &cname, true, a), WalletSeen::Cname);
-        assert_eq!(wallet_seen(d, &cname[1..], true, a), WalletSeen::Missing);
-    }
-
-    #[test]
-    fn a_domain_check_reports_the_wallet_record_without_routing_on_it() {
-        let o = opts();
-        let v = vouched();
-        let a = "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed";
-        let c = claim("cloud.example.org", "a");
-        let mut seen = good(&o, "cloud.example.org");
-        seen.wallet = Some(Ok((
-            vec![("cloud.example.org".to_string(), 16, ens_record(a))],
-            true,
-        )));
-        let live = evaluate(&c, Some(&v), Some(a), &o, false, &seen, 200);
-        assert!(live.live());
-        assert_eq!(live.wallet, Some(WalletSeen::Found));
-        // A failed lookup keeps the last word; no wallet clears it.
-        seen.wallet = Some(Err("timeout".into()));
-        assert_eq!(
-            evaluate(&live, Some(&v), Some(a), &o, false, &seen, 300).wallet,
-            Some(WalletSeen::Found)
-        );
-        seen.wallet = None;
-        assert_eq!(
-            evaluate(&live, Some(&v), None, &o, false, &seen, 300).wallet,
-            None
-        );
-        // The record missing never takes the domain down.
-        seen.wallet = Some(Ok((Vec::new(), true)));
-        let still = evaluate(&live, Some(&v), Some(a), &o, false, &seen, 400);
-        assert!(still.live());
-        assert_eq!(still.wallet, Some(WalletSeen::Missing));
-    }
-
-    #[test]
-    fn doh_answers_carry_their_names_and_the_ad_bit() {
-        let body = serde_json::json!({
-            "Status": 0, "AD": true,
-            "Answer": [{"name": "example.org.", "type": 16, "TTL": 300, "data": "\"ENS1 x\""}]
-        });
-        assert_eq!(
-            parse_doh_named(&body).unwrap(),
-            (
-                vec![("example.org.".to_string(), 16, "\"ENS1 x\"".to_string())],
-                true
-            )
-        );
-        assert!(
-            !parse_doh_named(&serde_json::json!({"Status": 3}))
-                .unwrap()
-                .1
-        );
-    }
-
-    #[test]
-    fn the_label_is_stable_short_and_not_the_uuid() {
-        let l = box_label(UUID);
-        assert_eq!(l.len(), 16);
-        assert_eq!(l, box_label(UUID));
-        assert!(!UUID.contains(&l));
-        assert_ne!(l, box_label("0b1c2d3e-4f50-4617-8899-aabbccddeef0"));
-        assert!(l.bytes().all(|b| b.is_ascii_hexdigit()));
-    }
-
-    #[test]
-    fn the_token_binds_domain_box_and_tenant() {
-        let t = challenge_token("cloud.example.org", UUID, "tenant-1");
-        assert!(t.starts_with(CHALLENGE_PREFIX));
-        assert_eq!(t.len(), CHALLENGE_PREFIX.len() + 32);
-        assert!(!t.contains("tenant-1"));
-        assert_ne!(t, challenge_token("www.example.org", UUID, "tenant-1"));
-        assert_ne!(t, challenge_token("cloud.example.org", UUID, "tenant-2"));
-        assert_ne!(
-            t,
-            challenge_token(
-                "cloud.example.org",
-                "0b1c2d3e-4f50-4617-8899-aabbccddeef0",
-                "tenant-1"
-            )
-        );
-    }
-
-    #[test]
-    fn domain_names_are_normalised_and_checked() {
-        let o = opts();
-        assert_eq!(
-            normalize_domain(" Cloud.Example.ORG. ", &o).unwrap(),
-            "cloud.example.org"
-        );
-        assert_eq!(normalize_domain("example.org", &o).unwrap(), "example.org");
-        assert_eq!(
-            normalize_domain("xn--bcher-kva.example", &o).unwrap(),
-            "xn--bcher-kva.example"
-        );
-        for bad in [
-            "",
-            "localhost",
-            "büecher.example",
-            "-a.example.org",
-            "a-.example.org",
-            "a..example.org",
-            "a_b.example.org",
-            "*.example.org",
-            "10.0.0.1",
-            "a.example.org/path",
-            "mattbox.losos.cfd",
-            "losos.cfd",
-            "x.boxes.losos.cfd",
-        ] {
-            assert!(normalize_domain(bad, &o).is_err(), "{bad:?} was accepted");
-        }
-        let long = format!("{}.org", "a".repeat(64));
-        assert!(normalize_domain(&long, &o).is_err());
-    }
-
-    #[test]
-    fn a_domain_goes_live_only_with_both_records_and_a_ready_account() {
-        let o = opts();
-        let c = claim("cloud.example.org", "mattbox");
-        let v = vouched();
-
-        let live = evaluate(
-            &c,
-            Some(&v),
-            None,
-            &o,
-            false,
-            &good(&o, "cloud.example.org"),
-            200,
-        );
-        assert_eq!(live.verified_at, Some(200));
-        assert_eq!(live.problem, None);
-        assert!(live.txt_found && live.points_here);
-
-        let no_cname = Observed {
-            addrs: Ok(vec![(1, "198.51.100.1".to_string())]),
-            ..good(&o, "cloud.example.org")
-        };
-        let w = evaluate(&c, Some(&v), None, &o, false, &no_cname, 200);
-        assert_eq!(w.verified_at, None);
-        assert_eq!(w.problem, Some(Problem::NotPointing));
-        assert!(w.txt_found);
-
-        let no_txt = Observed {
-            txt: Ok(vec!["v=spf1 -all".to_string()]),
-            ..good(&o, "cloud.example.org")
-        };
-        let w = evaluate(&c, Some(&v), None, &o, false, &no_txt, 200);
-        assert_eq!(w.problem, Some(Problem::TxtMissing));
-
-        // Another box's token, or this box's for another domain, is wrong.
-        let other = Observed {
-            txt: Ok(vec![challenge_token(
-                "cloud.example.org",
-                UUID,
-                "tenant-other",
-            )]),
-            ..good(&o, "cloud.example.org")
-        };
-        let w = evaluate(&c, Some(&v), None, &o, false, &other, 200);
-        assert_eq!(w.problem, Some(Problem::TxtWrong));
-        assert_eq!(w.verified_at, None);
-
-        let w = evaluate(
-            &c,
-            None,
-            None,
-            &o,
-            false,
-            &good(&o, "cloud.example.org"),
-            200,
-        );
-        assert_eq!(w.problem, Some(Problem::NoPayout));
-        assert_eq!(w.verified_at, None);
-
-        let w = evaluate(
-            &c,
-            Some(&v),
-            None,
-            &o,
-            true,
-            &good(&o, "cloud.example.org"),
-            200,
-        );
-        assert_eq!(w.problem, Some(Problem::TakenElsewhere));
-    }
-
-    #[test]
-    fn an_apex_with_the_edge_address_counts_as_pointing() {
-        let o = opts();
-        assert!(points_here(&[(1, "203.0.113.7".into())], "x", &o));
-        assert!(points_here(&[(28, "2001:db8::7".into())], "x", &o));
-        assert!(!points_here(&[(1, "203.0.113.8".into())], "x", &o));
-        assert!(points_here(&[(5, "X.".into())], "x", &o));
-        assert!(!points_here(&[(16, "203.0.113.7".into())], "x", &o));
-    }
-
-    #[test]
-    fn a_live_domain_survives_two_bad_lookups_and_lapses_on_the_third() {
-        let o = opts();
-        let v = vouched();
-        let c = evaluate(
-            &claim("cloud.example.org", "mattbox"),
-            Some(&v),
-            None,
-            &o,
-            false,
-            &good(&o, "cloud.example.org"),
-            200,
-        );
-        let gone = Observed {
-            txt: Ok(vec![]),
-            addrs: Err("timeout".into()),
-            wallet: None,
-        };
-        let c1 = evaluate(&c, Some(&v), None, &o, false, &gone, 300);
-        assert!(c1.live() && c1.failures == 1);
-        assert_eq!(c1.problem, Some(Problem::LookupFailed));
-        let c2 = evaluate(&c1, Some(&v), None, &o, false, &gone, 400);
-        assert!(c2.live() && c2.failures == 2);
-        // A good answer in between resets the count.
-        let back = evaluate(
-            &c2,
-            Some(&v),
-            None,
-            &o,
-            false,
-            &good(&o, "cloud.example.org"),
-            450,
-        );
-        assert!(back.live() && back.failures == 0);
-        let c3 = evaluate(
-            &evaluate(&c2, Some(&v), None, &o, false, &gone, 500),
-            Some(&v),
-            None,
-            &o,
-            false,
-            &gone,
-            600,
-        );
-        assert!(!c3.live());
-        // No longer payable: offline at once, no grace.
-        let s = evaluate(
-            &c,
-            None,
-            None,
-            &o,
-            false,
-            &good(&o, "cloud.example.org"),
-            300,
-        );
-        assert!(!s.live());
-    }
-
-    #[test]
-    fn claims_are_bounded_and_a_live_domain_is_not_taken_twice() {
-        let mut s = DomainsState::default();
-        for i in 0..MAX_PER_TENANT {
-            s = add(&s, "a", &format!("d{i}.example.org"), 1).unwrap();
-        }
-        assert!(matches!(
-            add(&s, "a", "more.example.org", 1),
-            Err(DomainError::Conflict(_))
-        ));
-        // Idempotent for the same box.
-        assert_eq!(add(&s, "a", "d0.example.org", 2).unwrap(), s);
-        // Waiting claims do not block another box; a live one does.
-        let s = add(&s, "b", "d0.example.org", 3).unwrap();
-        let mut s2 = s.clone();
-        s2.claims[0].verified_at = Some(5);
-        assert!(matches!(
-            add(&s2, "c", "d0.example.org", 6),
-            Err(DomainError::Conflict(_))
-        ));
-        assert!(matches!(
-            remove(&s, "c", "d0.example.org"),
-            Err(DomainError::NotFound)
-        ));
-        let s3 = remove(&s, "b", "d0.example.org").unwrap();
-        assert_eq!(s3.claims.len(), MAX_PER_TENANT);
-    }
-
-    #[test]
-    fn stale_claims_and_removed_tenants_are_pruned() {
-        let mut s = add(&DomainsState::default(), "a", "x.example.org", 0).unwrap();
-        s = add(&s, "gone", "y.example.org", 0).unwrap();
-        s = add(&s, "a", "z.example.org", 0).unwrap();
-        s.claims[2].verified_at = Some(1);
-        assert!(prune(&mut s, |t| t == "a", PENDING_TTL_SECS + 1));
-        let left: Vec<&str> = s.claims.iter().map(|c| c.domain.as_str()).collect();
-        assert_eq!(left, ["z.example.org"]);
-    }
-
-    #[test]
-    fn live_routes_give_each_domain_to_one_tenant() {
-        let mut s = add(&DomainsState::default(), "a", "x.example.org", 0).unwrap();
-        s = add(&s, "b", "x.example.org", 0).unwrap();
-        s = add(&s, "b", "y.example.org", 0).unwrap();
-        s.claims[0].verified_at = Some(20);
-        s.claims[1].verified_at = Some(10);
-        s.claims[2].verified_at = Some(30);
-        let r = live_routes(&s);
-        assert_eq!(r.get("a"), None);
-        assert_eq!(
-            r.get("b").unwrap(),
-            &vec!["x.example.org".to_string(), "y.example.org".to_string()]
-        );
-    }
-
-    #[test]
-    fn the_view_hides_the_token_until_buyers_can_pay() {
-        let o = opts();
-        let s = add(&DomainsState::default(), "a", "x.example.org", 0).unwrap();
-        let v = view(&s, "a", None, None, &o);
-        assert!(!v.eligible);
-        assert_eq!(v.reason, Some(Problem::NoPayout));
-        assert_eq!(v.target, None);
-        assert_eq!(v.domains[0].txt_value, None);
-        assert_eq!(v.domains[0].txt_name, "_losos-challenge.x.example.org");
-        let v = view(&s, "a", None, Some(&vouched()), &o);
-        assert!(v.eligible);
-        assert_eq!(v.target.as_deref(), Some(o.target_for(UUID).as_str()));
-        assert_eq!(
-            v.domains[0].txt_value.as_deref(),
-            Some(challenge_token("x.example.org", UUID, "a").as_str())
-        );
-        assert_eq!(v.addresses, ["203.0.113.7", "2001:db8::7"]);
-        assert_eq!(view(&s, "b", None, Some(&vouched()), &o).domains.len(), 0);
-    }
-
-    #[test]
-    fn doh_answers_are_read_with_nxdomain_as_empty() {
-        let body = serde_json::json!({
-            "Status": 0,
-            "Answer": [
-                {"name": "cloud.example.org", "type": 5, "TTL": 300, "data": "abc.boxes.losos.cfd."},
-                {"name": "abc.boxes.losos.cfd", "type": 1, "TTL": 300, "data": "203.0.113.7"}
-            ]
-        });
-        assert_eq!(
-            parse_doh(&body).unwrap(),
-            vec![
-                (5, "abc.boxes.losos.cfd.".to_string()),
-                (1, "203.0.113.7".to_string())
-            ]
-        );
-        assert_eq!(
-            parse_doh(&serde_json::json!({"Status": 3})).unwrap(),
-            vec![]
-        );
-        assert!(parse_doh(&serde_json::json!({"Status": 2})).is_err());
-        assert!(parse_doh(&serde_json::json!({})).is_err());
-    }
-
-    #[test]
-    fn txt_presentation_form_is_unquoted_and_joined() {
-        assert_eq!(txt_text("\"losos-domain-v1=ab\""), "losos-domain-v1=ab");
-        assert_eq!(txt_text("\"losos-\" \"domain\""), "losos-domain");
-        assert_eq!(txt_text("plain"), "plain");
-        assert_eq!(txt_text("\"a\\\"b\""), "a\"b");
-        assert_eq!(txt_strings("\"losos-\" \"domain\""), ["losos-", "domain"]);
-        assert_eq!(txt_strings("\"\""), [""]);
-        assert_eq!(txt_strings("plain"), ["plain"]);
-    }
-
-    #[test]
-    fn only_a_payable_seller_with_the_box_uuid_vouches() {
-        use crate::market::Seller;
-        let s = |uuid: Option<&str>| Seller {
-            box_uuid: uuid.map(str::to_string),
-            payout: Some("0x00000000000000000000000000000000000000aa".to_string()),
-            payout_solana: None,
-        };
-        let v = Vouched::from_seller("t", Some(&s(Some(UUID)))).unwrap();
-        assert_eq!((v.box_uuid.as_str(), v.tenant.as_str()), (UUID, "t"));
-        assert!(Vouched::from_seller("t", Some(&s(None))).is_none());
-        assert!(Vouched::from_seller("t", Some(&s(Some("not-a-uuid")))).is_none());
-        assert!(Vouched::from_seller("t", None).is_none());
-    }
-}
+mod tests;

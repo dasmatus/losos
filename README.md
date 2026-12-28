@@ -10,7 +10,7 @@ login shell: you administer it from a web page, and it upgrades itself.
 </picture>
 
 The root filesystem is a tmpfs rebuilt on every boot. Only listed directories
-survive, on an encrypted `/persist` partition.
+are kept, on an encrypted `/persist` partition.
 
 **Owner's handbook: [losos.dasmat.us](https://losos.dasmat.us)** (source in
 [`handbook/`](handbook/); every box also serves it at `/handbook/`).
@@ -24,6 +24,7 @@ the handbook's last chapter.
 | **LosOS Cloud**  | Files, photos, calendars, contacts and boards for everyone who signs in, at `<host>.local/cloud/`; the LosOS app syncs with it |
 | **Mesh storage** | Optional. Spare disk for the mesh as the `shared` user, pooled by Hivemind |
 | **Mesh compute** | Optional. Spare CPU for the mesh inside a time window, only when idle    |
+| **T3 Code**      | Optional. Coding agents in virtual machines of their own, used through T3 Connect |
 | **LosOS Repos**  | The box's own Git server at `<host>.local/repos/`                        |
 | **Admin UI**     | Settings page at `<host>.local` (or the IP on the box's screen), LAN only |
 | **Edge gateway** | Optional. Public access through a tunnel to a VPS, no inbound port at home |
@@ -43,11 +44,10 @@ the handbook's last chapter.
 3. Boot the stick with a network connection. The installer wipes every fixed
    disk, encrypts them and installs without prompting.
 
-In a mesh, a machine with no stick can be netbooted instead:
-`nix build
+In a mesh, a machine with no stick can be netbooted instead: `nix build
 .#nixosConfigurations.netboot.config.system.build.netbootImage`, serve the
-result over HTTP and point iPXE at `boot.ipxe`. It installs with the mesh's
-own configuration and keeps the boxes in step; see
+result over HTTP and point iPXE at `boot.ipxe`. It installs with the mesh's own
+configuration and keeps the boxes' configuration in sync; see
 [Autoprovision](https://losos.dasmat.us/in-depth/autoprovision) in the
 handbook.
 
@@ -72,7 +72,7 @@ losos login https://<address on the box's screen>
 
 `login` prints a link. Open it, sign in to LosOS Login and approve the
 terminal. [The terminal client](https://losos.dasmat.us/manual/terminal/)
-walks through all of it.
+describes every step.
 
 ## Develop
 
@@ -84,8 +84,8 @@ devenv shell vm-tests
 
 See [docs/development.md](docs/development.md) and
 [`.claude/CLAUDE.md`](.claude/CLAUDE.md) for architecture notes and known
-pitfalls, [docs/map.md](docs/map.md) for the one-page map of the tree, and
-[CONTRIBUTING.md](CONTRIBUTING.md) for the newcomer's path.
+problems, [docs/map.md](docs/map.md) for a one-page overview of the tree, and
+[CONTRIBUTING.md](CONTRIBUTING.md) for how to start contributing.
 
 | Folder      | What is in it                                                     |
 | ----------- | ----------------------------------------------------------------- |

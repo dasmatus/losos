@@ -1,5 +1,6 @@
 //! What Podman and Mesh CI's pm plugin print about a container.
 
+use alloc::format;
 use alloc::string::String;
 use serde_json::{Map, Value};
 
@@ -36,6 +37,32 @@ impl Podman {
         Some(code.parse().unwrap_or(-1))
     }
 
+    /// The state in what the plugin printed: its last line.
+    #[must_use]
+    pub fn last_line(printed: &str) -> &str {
+        printed.lines().last().unwrap_or("")
+    }
+
+    /// Whether the container ran and ended.
+    #[must_use]
+    pub fn exited(state: &str) -> bool {
+        state.starts_with("exited")
+    }
+
+    /// Whether the container is known not to run. An empty state says
+    /// nothing: the plugin could not be asked.
+    #[must_use]
+    pub fn down(state: &str) -> bool {
+        !state.is_empty() && !state.starts_with("running")
+    }
+
+    /// Why `pm container <request>` failed: the last line it complained in.
+    #[must_use]
+    pub fn failure(request: &str, complaint: &str) -> String {
+        let why = complaint.trim().lines().last().unwrap_or("failed");
+        format!("pm container {request}: {why}")
+    }
+
     /// Whether a state such as `running healthy` says healthy.
     #[must_use]
     pub fn healthy(state: &str) -> bool {
@@ -58,31 +85,4 @@ impl Podman {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Podman;
-    use alloc::string::{String, ToString};
-    use alloc::vec::Vec;
-
-    #[test]
-    fn k8s_file_lines_join_their_parts() {
-        let mut got = Vec::new();
-        let mut partial = String::new();
-        Podman::k8s_lines(
-            "2026-10-21T10:00:00Z stdout P hel\n2026-10-21T10:00:00Z stdout F lo\n2026-10-21T10:00:01Z stderr F two words",
-            &mut partial,
-            &mut |line| got.push(line.to_string()),
-        );
-        assert_eq!(got, ["hello", "two words"]);
-        assert!(Podman::noise(&"a".repeat(64)));
-        assert!(!Podman::noise("Pulling postgres:16"));
-    }
-
-    #[test]
-    fn states_say_how_a_container_ended() {
-        assert_eq!(Podman::exit_code("exited 3"), Some(3));
-        assert_eq!(Podman::exit_code("exited "), Some(-1));
-        assert_eq!(Podman::exit_code("running healthy"), None);
-        assert!(Podman::healthy("running healthy"));
-        assert!(!Podman::healthy("running starting"));
-    }
-}
+mod tests;

@@ -86,15 +86,15 @@ These are on **Settings → Advanced** too:
 | Option                          | Default | What                                            |
 | ------------------------------- | ------- | ----------------------------------------------- |
 | `losos.cache.local.enable`      | on      | Keep the copy                                   |
-| `losos.cache.local.maxSize`     | `8g`    | Most space it takes; the oldest unused go first |
+| `losos.cache.local.maxSize`     | `8g`    | Most space it takes; the longest unused are deleted first |
 | `losos.cache.local.minFree`     | `4g`    | Free space it always leaves for your files      |
 | `losos.cache.local.shareOnLan`  | off     | Let other boxes on your network use it          |
 | `losos.cache.local.peers`       | none    | Other boxes' copies to ask first                |
 
-With several boxes at home, turn on `shareOnLan` on one and list it in
-`peers` on the others, as `http://<name>.local:8790`. They then download
-each update from the internet once between them. Only addresses on your own
-network are let in.
+With several boxes at home, turn on `shareOnLan` on one and list it in `peers`
+on the others, as `http://<name>.local:8790`. They then download each update
+from the internet once between them. Only addresses on your own network can
+connect.
 
 ## When the box is off
 

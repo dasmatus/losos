@@ -28,19 +28,21 @@ impl Flag {
 }
 
 /// A new credential, as registration reports it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(cose))]
 pub struct Attested {
-    pub id: Vec<u8>,
-    pub cose: Vec<u8>,
+    id: Vec<u8>,
+    cose: Vec<u8>,
 }
 
 /// Parsed authenticator data.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(sign_count, attested), take(attested))]
 pub struct AuthData {
-    pub rp_hash: Vec<u8>,
-    pub flags: u8,
-    pub sign_count: u32,
-    pub attested: Option<Attested>,
+    rp_hash: Vec<u8>,
+    flags: u8,
+    sign_count: u32,
+    attested: Option<Attested>,
 }
 
 impl AuthData {

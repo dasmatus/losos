@@ -28,12 +28,14 @@ export interface NewApp {
 }
 
 export class LoginRefusal extends Error {
-  readonly status: number;
-  readonly reason: string;
+  readonly #status: number;
+  get status() { return this.#status; }
+  readonly #reason: string;
+  get reason() { return this.#reason; }
   constructor(status: number, reason: string) {
     super(`LosOS Login refused (${status}${reason ? `, ${reason}` : ""})`);
-    this.status = status;
-    this.reason = reason;
+    this.#status = status;
+    this.#reason = reason;
   }
 }
 

@@ -55,8 +55,13 @@ impl EdgePipe {
             })
     }
 
-    /// Start an upload to `<registrar_url><upload_path>`.
-    pub(crate) fn open(registrar_url: &str, upload_path: &str) -> anyhow::Result<Self> {
+    /// Start an upload to `<registrar_url><upload_path>`, which goes only to
+    /// the holder of `tls_key`: the edge that proved itself.
+    pub(crate) fn open(
+        registrar_url: &str,
+        upload_path: &str,
+        tls_key: &str,
+    ) -> anyhow::Result<Self> {
         if !Self::is_upload_path(upload_path) {
             anyhow::bail!("the edge named an upload path that is not one");
         }
@@ -65,6 +70,7 @@ impl EdgePipe {
         curl.args(["--silent", "--show-error"])
             .args(["--proto", "=https", "--proto-redir", "=https"])
             .args(["--max-redirs", "0"])
+            .args(["--pinnedpubkey", &format!("sha256//{tls_key}")])
             // A transfer that moves nothing for two minutes is dead.
             .args(["--speed-limit", "1", "--speed-time", "120"])
             // The edge's answer is one small JSON object or a sentence.
@@ -93,12 +99,6 @@ impl EdgePipe {
             stdin,
             _config: config,
         })
-    }
-
-    /// A stand-in for curl, for the tests.
-    #[cfg(test)]
-    pub(super) fn of_script(script: &str) -> anyhow::Result<Self> {
-        Self::start(Command::new("sh").args(["-c", script]), None)
     }
 
     /// Send some of the image. Blocks while the edge is slow. An error means
@@ -146,20 +146,4 @@ impl Drop for EdgePipe {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_the_upload_route_with_a_ticket_is_written_into_the_config() {
-        let ticket = "ab".repeat(32);
-        let good = format!("/market/vm-images/upload/{ticket}");
-        assert!(EdgePipe::is_upload_path(&good));
-        assert!(!EdgePipe::is_upload_path("/market/vm-images/upload/short"));
-        assert!(!EdgePipe::is_upload_path(&format!(
-            "{good}\"\nurl = \"https://elsewhere"
-        )));
-        assert!(!EdgePipe::is_upload_path(&format!(
-            "/market/orders/{ticket}"
-        )));
-    }
-}
+mod tests;

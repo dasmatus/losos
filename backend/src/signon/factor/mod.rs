@@ -1,5 +1,5 @@
 //! Second factors: authenticator apps ([`totp`]) and passkeys (the
-//! [`super::passkey`] checks), kept in the session file ([`rows`]), with
+//! [`super::passkey`] checks), kept in the store ([`rows`]), with
 //! app secrets sealed ([`seal`]), half-done steps in memory
 //! ([`pending`]) and factors carried over from Authelia ([`imported_rows`]).
 

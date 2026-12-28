@@ -6,15 +6,16 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::common::engine_stub::EngineStub;
-use super::common::{Edge, KubeStub, MeshFixture, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
+use super::common::{Edge, MeshFixture, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use super::{buyer_account, parse, Net};
 
 /// A market edge whose mesh runs machines, and everything it talks to.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit(engine, edge))]
 pub(crate) struct Rig {
-    pub(crate) net: Net,
-    pub(crate) kube: KubeStub,
-    pub(crate) engine: EngineStub,
-    pub(crate) edge: Edge,
+    net: Net,
+    engine: EngineStub,
+    edge: Edge,
 }
 
 impl Rig {
@@ -36,40 +37,36 @@ impl Rig {
         services: Vec<Value>,
     ) -> Self {
         let net = Net::start().await;
-        let kube = KubeStub::start(200).await;
         let edge = Edge::start_market_tweaked(
             tag,
             &Self::tenants(),
             &net.base,
-            MeshFixture::enabled(&kube.base),
+            MeshFixture::enabled(),
             move |opts, dir| {
                 if let Some(ledger) = ledger {
                     // The harness key is a test key: seed the test ledger.
                     std::fs::write(dir.join("market-test.json"), ledger.to_string())
                         .expect("seed market-test.json");
                 }
-                opts.engine_socket = Some(dir.join("docker.sock"));
-                let market = opts.market.as_mut().expect("the market is on");
-                market.vms = Some(losos_registrar::vms::VmOpts {
-                    catalogue: None,
-                    shape: losos_registrar::vms::Shape::default(),
-                    edge_ports: (24000, 24999),
-                    emulate: false,
-                    upload_dir: dir.path_str("vm-images"),
-                    max_upload_bytes: max_upload,
-                    fetch_base: "https://register.example.test".to_string(),
-                    domain: Some(Self::domain().to_string()),
-                });
+                opts.set_engine_socket(Some(dir.join("docker.sock")));
+                let market = opts.market_mut().as_mut().expect("the market is on");
+                market.set_vms(Some(
+                    losos_registrar::vms::VmOpts::build()
+                        .catalogue(None)
+                        .shape(losos_registrar::vms::Shape::default())
+                        .edge_ports((24000, 24999))
+                        .emulate(false)
+                        .upload_dir(dir.path_str("vm-images"))
+                        .max_upload_bytes(max_upload)
+                        .fetch_base("https://register.example.test".to_string())
+                        .domain(Some(Self::domain().to_string()))
+                        .done(),
+                ));
             },
         )
         .await;
-        let engine = EngineStub::at(&edge.dir.join("docker.sock"), services);
-        Self {
-            net,
-            kube,
-            engine,
-            edge,
-        }
+        let engine = EngineStub::at(&edge.dir().join("docker.sock"), services);
+        Self { net, engine, edge }
     }
 
     /// Buyer and seller on the market, the seller also cleared for the mesh
@@ -111,7 +108,6 @@ impl Rig {
 
     pub(crate) async fn end(self) {
         self.edge.shutdown().await;
-        self.kube.shutdown().await;
         drop(self.net);
     }
 }

@@ -23,11 +23,11 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use common::{Edge, KubeStub, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
+use common::{Edge, Mesh, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use losos_registrar::solana::base58_encode;
 use losos_registrar::solana_escrow::{
-    associated_token_address, check_final, config_address, find_program_address, key,
-    vault_address, SYSTEM_PROGRAM, TOKEN_PROGRAM,
+    associated_token_address, check_final, config_address, key, vault_address, Addresses,
+    SYSTEM_PROGRAM, TOKEN_PROGRAM,
 };
 use losos_registrar::stablecoin::{network, payout_message, UsdcChain, USDC_SOLANA_DEVNET};
 use ring::signature::{Ed25519KeyPair, KeyPair};
@@ -462,7 +462,7 @@ fn deposit_in(program: &str, treasury: &[u8; 32], nonce: &[u8; 32]) -> [u8; 32] 
     let program = key(program).expect("program");
     let mint = key(USDC_SOLANA_DEVNET).expect("mint");
     let config = config_address(&program, treasury, &mint);
-    find_program_address(&[b"deposit", &config, nonce], &program).0
+    Addresses::find_program_address(&[&b"deposit"[..], &config, nonce], &program).0
 }
 
 /// The nonce of payment `n`, made up at run time: `CodeQL` reads a literal
@@ -584,10 +584,8 @@ fn tenants() -> Vec<TenantSpec> {
     ]
 }
 
-async fn mesh() -> &'static KubeStub {
-    Box::leak(Box::new(
-        KubeStub::start_with_claim_phase(201, "Bound").await,
-    ))
+async fn mesh() -> &'static Mesh {
+    Box::leak(Box::new(Mesh::start(true).await))
 }
 
 /// The default edge: no direct payments, Solana held in the escrow.
@@ -597,11 +595,11 @@ async fn start(
     genesis: &str,
     treasury: &str,
     state: Option<&Value>,
-    kube: &KubeStub,
+    swarm: &Mesh,
 ) -> Edge {
     let genesis = genesis.to_string();
     let treasury = treasury.to_string();
-    let kube_api = kube.base.clone();
+    let on_mesh = swarm.options();
     Edge::start_market_full(
         tag,
         &tenants(),
@@ -610,18 +608,16 @@ async fn start(
         state,
         move |opts, dir| {
             std::fs::write(dir.join("usdc-releaser-key"), RELEASER_KEY).expect("key");
-            std::fs::write(dir.join("kube.token"), common::KUBE_TOKEN).expect("kube token");
-            opts.kube_api = kube_api;
-            opts.kube_token_file = Some(dir.path_str("kube.token"));
-            let market = opts.market.as_mut().expect("market on");
-            market.direct_pay = false;
-            market.usdc.chains = vec![UsdcChain {
-                network: network("solana-devnet").unwrap(),
-                rpc_file: dir.path_str("usdc-rpc-url"),
-                pay: Some(PROGRAM.to_string()),
-                treasury,
-                genesis: Some(genesis),
-            }];
+            on_mesh(opts);
+            let market = opts.market_mut().as_mut().expect("market on");
+            market.set_direct_pay(false);
+            market.usdc_mut().set_chains(vec![UsdcChain::build()
+                .network(network("solana-devnet").unwrap())
+                .rpc_file(dir.path_str("usdc-rpc-url"))
+                .pay(Some(PROGRAM.to_string()))
+                .treasury(treasury)
+                .genesis(Some(genesis))
+                .done()]);
         },
     )
     .await
@@ -847,7 +843,7 @@ async fn wait_until<F: std::future::Future<Output = bool>>(
 }
 
 fn ledger(edge: &Edge) -> Value {
-    let raw = std::fs::read(edge.dir.join("market-test.json")).expect("ledger");
+    let raw = std::fs::read(edge.dir().join("market-test.json")).expect("ledger");
     serde_json::from_slice(&raw).expect("JSON")
 }
 

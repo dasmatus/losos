@@ -129,39 +129,26 @@ impl StoreView {
         Self::every()
             .into_iter()
             .filter(|view| open && *view != Self::All && (admin || !view.whole_box()))
-            .map(|view| NavEntry {
-                key: format!("apps-{}", view.id()),
-                href: Some(view.href()),
-                label: messages.t(&view.label()),
-                glyph: view.glyph(),
-                ..NavEntry::default()
+            .map(|view| {
+                NavEntry::default()
+                    .with_key(format!("apps-{}", view.id()))
+                    .with_href(Some(view.href()))
+                    .with_label(messages.t(&view.label()))
+                    .with_glyph(view.glyph())
             })
             .collect()
     }
 
     /// Marks this page in `nav` as the one on screen.
     pub fn mark(self, nav: &mut [NavEntry]) {
-        if let Some(store) = nav.iter_mut().find(|entry| entry.key == "apps") {
-            store.current = self == Self::All;
-            for child in &mut store.children {
-                child.current = child.href == Some(self.href());
+        if let Some(store) = nav.iter_mut().find(|entry| *entry.key() == "apps") {
+            store.set_current(self == Self::All);
+            for child in store.children_mut() {
+                child.set_current(*child.href() == Some(self.href()));
             }
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::StoreView;
-
-    #[test]
-    fn a_page_is_found_by_its_word_and_kept_from_who_may_not_open_it() {
-        for view in StoreView::every() {
-            assert_eq!(StoreView::asked(Some(view.id()), true), view);
-        }
-        assert_eq!(StoreView::asked(Some("media"), false), StoreView::All);
-        assert_eq!(StoreView::asked(Some("skills"), false), StoreView::Skills);
-        assert_eq!(StoreView::asked(Some("nowhere"), true), StoreView::All);
-        assert_eq!(StoreView::asked(None, true), StoreView::All);
-    }
-}
+mod tests;

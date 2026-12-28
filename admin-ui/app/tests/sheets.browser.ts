@@ -329,14 +329,14 @@ await check("font family and size are written with the cell's style", async () =
   const { page, context, errors, writes } = await open();
   await page.getByLabel("Qty 2").waitFor();
   await page.getByRole("tab", { name: "Format" }).click();
-  await page.getByTestId("sheets-font").selectOption("mono");
-  await page.getByTestId("sheets-font-size").selectOption("16");
-  await page.waitForTimeout(150);
+  for (const [id, value] of [["sheets-font", "mono"], ["sheets-font-size", "16"]] as const) {
+    await page.getByTestId(id).selectOption(value);
+    await page.locator(`[data-testid="${id}"] option[value="${value}"]:checked`).waitFor({ state: "attached" });
+  }
   const styles = writes.filter((w) => w.path.endsWith("/styles"));
   assert.equal(styles.length >= 2, true, "both font controls must write a style");
   const last = (styles[styles.length - 1]?.body as { changes: { style: Record<string, unknown> }[] }).changes[0]?.style;
-  assert.equal(last?.fontFamily, "mono");
-  assert.equal(last?.fontSize, 16);
+  assert.deepEqual([last?.fontFamily, last?.fontSize], ["mono", 16]);
   assert.deepEqual(errors, []);
   await context.close();
 });

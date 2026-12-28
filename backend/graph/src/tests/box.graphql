@@ -24,4 +24,5 @@ type Disk {
 input SaveInput {
   name: String!
   size: Int
+  tags: [String!]
 }

@@ -16,17 +16,17 @@ zariadení.
 ## Projekty a kľúče \{#projects-and-keys}
 
 Každá úloha patrí do projektu a každý projekt má krátky kľúč. Úloha sa volá
-kľúčom a číslom: `BT-12` je úloha 12 projektu s kľúčom `BT`. Toto meno
-zostáva úlohe celý život, takže ho môžete pokojne napísať do commitu, chatu
-alebo e-mailu.
+kľúčom a číslom: `BT-12` je úloha 12 projektu s kľúčom `BT`. Toto meno sa
+nikdy nezmení, takže ho môžete pokojne napísať do commitu, chatu alebo
+e-mailu.
 
 Repozitár dostane vlastný projekt, keď niekto prvýkrát otvorí jeho
 **Úlohy**. Kľúč vznikne z mena repozitára a čísla úloh projektu sú čísla
-repozitára: `BT-12` a `backup-tool#12` sú tá istá úloha. Projekt môže stáť
-aj sám, bez repozitára, pre prácu, ktorá nie je kód. Vytvorí ho **Nový
+repozitára: `BT-12` a `backup-tool#12` sú tá istá úloha. Projekt môže
+existovať aj bez repozitára, pre prácu, ktorá nie je kód. Vytvorí ho **Nový
 projekt** v bočnom paneli. Projekt je buď súkromný, otvorený len ľuďom,
-ktorých doň pridáte, a tým, ktorí vidia jeho repozitár, alebo otvorený
-každému s účtom na zariadení, ktorý potom môže jeho úlohy aj meniť.
+ktorých doň pridáte, a tým, ktorí vidia jeho repozitár, alebo otvorený každému
+s účtom na zariadení, ktorý potom môže jeho úlohy aj meniť.
 
 ## Stav, priorita a ostatné \{#status-priority-and-the-rest}
 
@@ -40,7 +40,7 @@ Okrem stavu má úloha:
 
 - prioritu: naliehavá, vysoká, stredná, nízka alebo žiadna;
 - jedného riešiteľa;
-- štítky, ktoré vzniknú na mieste, keď napíšete nové meno;
+- štítky; keď napíšete nové meno, vytvorí sa nový;
 - odhad v bodoch (1, 2, 3, 5, 8, 13 alebo 21);
 - termín;
 - cyklus (pozri nižšie);
@@ -50,7 +50,7 @@ Okrem stavu má úloha:
 Dve úlohy môžu súvisieť: jedna blokuje druhú, jedna je duplikátom druhej,
 čím sa duplikát zruší, alebo jednoducho súvisia.
 
-Každá úloha si pamätá svoju históriu: kto ju vytvoril, každú zmenu stavu,
+Každá úloha uchováva svoju históriu: kto ju vytvoril, každú zmenu stavu,
 priority, riešiteľa, štítku či cyklu, každý komentár a commity a pull
 requesty, ktoré ju spomenuli.
 
@@ -67,7 +67,7 @@ nástenku so stĺpcom pre každý stav. Na nástenke kartu potiahnete do iného
 stĺpca, aby ste zmenili jej stav, alebo hore a dole, aby ste zmenili
 poradie. **Filter** zúži zoznam podľa stavu, priority, riešiteľa, štítku,
 cyklu a ďalšieho a **Zobrazenie** vyberie, ako sa zoskupuje a zoraďuje.
-**Uložiť pohľad** si filter a rozloženie zapamätá pod menom v bočnom paneli;
+**Uložiť pohľad** uloží filter a rozloženie pod menom v bočnom paneli;
 pohľad si môžete nechať pre seba alebo ho zdieľať s každým, kto vidí
 projekt.
 
@@ -181,7 +181,7 @@ menia jeho správcovia.
 Nástenky LosOS Cloud sa prevezmú raz, pri prvom štarte s úlohami: každá
 nástenka sa stane projektom so stĺpcami ako pracovným postupom, jej karty
 úlohami so štítkami, riešiteľmi, termínmi a komentármi a jej členovia
-členmi projektu. Nástenka, ktorá patrila repozitáru, naplní projekt toho
-repozitára, a karta, ktorá ukazovala na jeho úlohu, presunie tú úlohu
-namiesto toho, aby vytvorila druhú. Kópia v LosOS Cloud zostane, ako bola.
-Čo sa prenieslo, je vypísané v `/var/lib/losos-repos/boards/import.json`.
+členmi projektu. Nástenka, ktorá patrila repozitáru, sa prevezme do projektu
+toho repozitára, a karta, ktorá odkazovala na jeho úlohu, presunie tú úlohu
+namiesto toho, aby vytvorila druhú. Kópia v LosOS Cloud zostane, ako bola. Čo
+sa prenieslo, je vypísané v `/var/lib/losos-repos/boards/import.json`.

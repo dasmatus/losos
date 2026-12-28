@@ -80,7 +80,7 @@ impl Store<'_> {
         let m = self.messages();
         let open = self
             .shelf
-            .list
+            .list()
             .as_ref()
             .and_then(|list| list["runAs"].as_array());
         let accounts: Vec<(String, String)> = ["notshared", "shared", "kindashared"]
@@ -163,13 +163,4 @@ impl Store<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Store;
-
-    #[test]
-    fn a_service_starts_with_a_name_the_box_takes() {
-        assert_eq!(Store::service_name("Home Assistant"), "home-assistant");
-        assert_eq!(Store::service_name("7zip & more!"), "zip-more");
-        assert_eq!(Store::service_name("!!!"), "service");
-    }
-}
+mod tests;

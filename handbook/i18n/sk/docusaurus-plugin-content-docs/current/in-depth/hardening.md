@@ -40,14 +40,14 @@ neexistuje, preto ich `modules/hardening.nix` nastavuje priamo.
 
 ## Hodiny {#the-clock}
 
-Hodiny nastavuje chrony cez NTS (Network Time Security), takže zariadenie
-vie, ktorý server odpovedal a že odpoveď nikto nezmenil. Pýta sa piatich
+Hodiny nastavuje chrony cez NTS (Network Time Security), takže zariadenie môže
+overiť, ktorý server odpovedal a že odpoveď nikto nezmenil. Pýta sa piatich
 serverov rôznych organizácií a dva z nich sa musia zhodnúť. Na obyčajné NTP
 nikdy neprejde. V sieti, ktorá blokuje TCP port 4460, beží zariadenie podľa
 vlastných hardvérových hodín, ktoré sa odchyľujú len pomaly.
 
-Zariadenie s vybitou batériou hodín naštartuje v minulosti, kde ešte žiadny
-certifikát neplatí. Do prvej aktualizácie preto chrony neberie do úvahy
+Zariadenie s vybitou batériou hodín naštartuje s dátumom v minulosti, keď ešte
+žiadny certifikát neplatí. Do prvej aktualizácie preto chrony neberie do úvahy
 dátumy certifikátov, no ich mená a podpisy overuje stále.
 
 ## mDNS {#mdns}
@@ -58,10 +58,10 @@ používateľom v sandboxe svojej upstream jednotky a ničomu inému na
 zariadení nedáva spôsob, ako ohlasovať služby. Jeho druhý protokol mien,
 LLMNR, je zapnutý len vtedy, keď je zapnutý priečinok pre Windows
 (`losos.cloud.windows.enable`): Windows nájde zariadenie podľa holého
-názvu a na jeho adresu sa pýta cez LLMNR. Avahi bežalo ako root s ľahším sandboxom, lebo
-potrebovalo netlink, aby sledovalo sieťové rozhrania. Je preč a nebeží
-vedľa resolved, pretože dva respondery na jednom porte odpovedajú na každú
-otázku dvakrát.
+názvu a na jeho adresu sa pýta cez LLMNR. Avahi bežalo ako root s menej
+prísnym sandboxom, lebo potrebovalo netlink, aby zisťovalo zmeny sieťových
+rozhraní. Je odstránené a nebeží vedľa resolved, pretože dva respondery na
+jednom porte odpovedajú na každú otázku dvakrát.
 
 mDNS je zapnuté na každom fyzickom sieťovom rozhraní, bez zoznamu mien,
 lebo meno je jediná cesta k zariadeniu bez obrazovky a bez shellu.
@@ -74,8 +74,8 @@ AppArmor je stále zapnutý a nemá prepínač. Každý kontajner
 v Dockeroch zariadenia dostane vlastný profil; čo profil odmieta, opisuje
 [Docker pre každý účet](docker.md#apparmor). Z vlastných programov zariadenia
 sú obmedzené len tie, pre ktoré má profil nixpkgs. Skôr nainštalované
-zariadenie sa pridá pri najbližšej aktualizácii a reštarte, aj keď malo
-AppArmor vypnutý.
+zariadenie dostane AppArmor pri najbližšej aktualizácii a reštarte, aj keď
+malo AppArmor vypnutý.
 
 ## Voliteľné {#opt-in}
 

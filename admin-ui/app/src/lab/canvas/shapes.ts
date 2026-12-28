@@ -5,7 +5,7 @@
  * Obsidian. The export draws the same paths. */
 
 export class Shapes {
-  static readonly all = [
+  static readonly #all = [
     "pill",
     "diamond",
     "parallelogram",
@@ -17,6 +17,7 @@ export class Shapes {
     "cloud",
     "note",
   ] as const;
+  static get all() { return Shapes.#all; }
 }
 export type Shape = (typeof Shapes.all)[number];
 

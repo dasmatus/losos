@@ -1,0 +1,84 @@
+# The tracker's projects, their members and their repositories.
+
+extend type Query {
+  "A project, with its members."
+  project(key: String!): Project! @route(is: "GET /api/v1/tracker/projects/{key}")
+  "The project a repository belongs to."
+  repoProject(owner: String!, repo: String!): Project! @route(is: "GET /api/v1/tracker/repos/{owner}/{repo}")
+}
+
+extend type Mutation {
+  "Makes a project."
+  projectCreate(input: ProjectInput!): Project! @route(is: "POST /api/v1/tracker/projects")
+  "Changes a project: what is left out stays, a null lead means nobody."
+  projectEdit(key: String!, input: ProjectInput!): Project! @route(is: "PATCH /api/v1/tracker/projects/{key}")
+  "Adds a person to a project, or changes what they may do."
+  memberSet(key: String!, login: String!, input: MemberInput!): Boolean! @route(is: "PUT /api/v1/tracker/projects/{key}/members/{login}")
+  "Takes a person out of a project."
+  memberRemove(key: String!, login: String!): Boolean! @route(is: "DELETE /api/v1/tracker/projects/{key}/members/{login}")
+  "Puts a repository in a project."
+  projectRepoLink(key: String!, owner: String!, repo: String!): Boolean! @route(is: "PUT /api/v1/tracker/projects/{key}/repos/{owner}/{repo}")
+  "Takes a repository out of a project."
+  projectRepoUnlink(key: String!, owner: String!, repo: String!): Boolean! @route(is: "DELETE /api/v1/tracker/projects/{key}/repos/{owner}/{repo}")
+}
+
+type Project {
+  id: Int!
+  "`LOS`."
+  key: String!
+  name: String!
+  description: String!
+  color: String!
+  lead: String
+  "`private` or `internal`."
+  visibility: String!
+  archived: Boolean!
+  created: String!
+  updated: String!
+  repos: [ProjectRepo!]!
+  permission: String!
+  states: [WorkflowState!]!
+  labels: [TrackerLabel!]!
+  cycles: [Cycle!]!
+  "On the front page only."
+  counts: ProjectCounts
+  "When the project is asked for by its key."
+  members: [Member!]
+}
+
+type ProjectRepo {
+  owner: String!
+  name: String!
+  defaultBranch: String!
+}
+
+type ProjectCounts {
+  total: Int!
+  open: Int!
+  started: Int!
+}
+
+type Member {
+  login: String!
+  "`read`, `write` or `admin`."
+  role: String!
+}
+
+input ProjectInput {
+  "For `projectCreate`, which makes one from the name when it is left out. `projectEdit` ignores it."
+  key: String
+  name: String
+  description: String
+  color: String
+  visibility: String
+  "For `projectEdit`. `projectCreate` ignores it: whoever makes a project leads it."
+  lead: String
+  "For `projectEdit`; `projectCreate` ignores it."
+  archived: Boolean
+  "`owner/name` of a repository to start with, for `projectCreate`; `projectEdit` ignores it."
+  repo: String
+}
+
+input MemberInput {
+  role: String!
+}

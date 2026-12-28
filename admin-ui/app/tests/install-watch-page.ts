@@ -56,15 +56,20 @@ export async function openInstall(
     );
 
     class FakeEventSource {
-      readyState = 0;
-      onopen: ((event: Event) => void) | null = null;
-      onerror: ((event: Event) => void) | null = null;
+      #readyState = 0;
+      get readyState() { return this.#readyState; }
+      #onopen: ((event: Event) => void) | null = null;
+      get onopen() { return this.#onopen; }
+      set onopen(value: ((event: Event) => void) | null) { this.#onopen = value; }
+      #onerror: ((event: Event) => void) | null = null;
+      get onerror() { return this.#onerror; }
+      set onerror(value: ((event: Event) => void) | null) { this.#onerror = value; }
       private readonly listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
 
       constructor(_url: string) {
         window.setTimeout(() => {
-          this.readyState = 1;
-          this.onopen?.(new Event('open'));
+          this.#readyState = 1;
+          this.#onopen?.(new Event('open'));
           for (const item of queued) {
             const message = new MessageEvent<string>(item.event, { data: JSON.stringify(item.data) });
             for (const listener of this.listeners.get(item.event) ?? []) listener(message);
@@ -81,7 +86,7 @@ export async function openInstall(
       removeEventListener(): void {}
 
       close(): void {
-        this.readyState = 2;
+        this.#readyState = 2;
       }
     }
 

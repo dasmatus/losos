@@ -66,30 +66,30 @@ impl Service {
             .fill(&mut fresh)
             .map_err(|_| Gate::Unavailable)?;
         let (handle, ids) = self
-            .store
+            .store()
             .rows(|rows| {
-                let handle = rows.handle_or(&person.name, &fresh)?;
+                let handle = rows.handle_or(person.name(), &fresh)?;
                 let ids: Vec<Vec<u8>> = rows
-                    .passkeys(&person.name)?
+                    .passkeys(person.name())?
                     .into_iter()
-                    .map(|key| key.id)
+                    .map(PasskeyRow::into_id)
                     .collect();
                 Ok((handle, ids))
             })
             .map_err(|_| Gate::Unavailable)?;
         let purpose = Purpose::Register {
             digest: token.digest(),
-            name: person.name.clone(),
+            name: person.name().clone(),
         };
         let challenge = self
-            .pending
+            .pending()
             .challenge(purpose, now)
             .map_err(|_| Gate::Unavailable)?;
-        let holder = Holder {
-            handle: &handle,
-            name: &person.name,
-            display_name: &person.display_name,
-        };
+        let holder = Holder::build()
+            .handle(&handle)
+            .name(person.name())
+            .display_name(person.display_name())
+            .done();
         Ok(Options::create(&party, &holder, &challenge, &ids))
     }
 
@@ -112,24 +112,24 @@ impl Service {
         let key = Registration::check(&party, reply).ok_or(Gate::Refused)?;
         let expected = Purpose::Register {
             digest: token.digest(),
-            name: person.name.clone(),
+            name: person.name().clone(),
         };
-        if self.pending.take(&key.challenge, now) != Some(expected) {
+        if self.pending().take(key.challenge(), now) != Some(expected) {
             return Err(Gate::Refused);
         }
-        let row = PasskeyRow {
-            id: key.id,
-            name: person.name.clone(),
-            label: Label::clean(label),
-            cose: key.cose,
-            sign_count: key.sign_count,
-            created: now,
-            used: None,
-        };
-        self.store
+        let row = PasskeyRow::build()
+            .id(key.id().clone())
+            .name(person.name().clone())
+            .label(Label::clean(label))
+            .cose(key.cose().clone())
+            .sign_count(key.sign_count())
+            .created(now)
+            .used(None)
+            .done();
+        self.store()
             .rows(|rows| rows.add_passkey(&row))
             .map_err(|_| Gate::Refused)?;
-        self.changed(&token, &person.name, address, Event::FactorAdded);
+        self.changed(&token, person.name(), address, Event::FactorAdded);
         Ok(())
     }
 
@@ -148,13 +148,13 @@ impl Service {
         let (token, person) = self.owner(token, now)?;
         let id = Base64Url::decode(id).ok_or(Gate::Refused)?;
         let removed = self
-            .store
-            .rows(|rows| rows.remove_passkey(&person.name, &id))
+            .store()
+            .rows(|rows| rows.remove_passkey(person.name(), &id))
             .map_err(|_| Gate::Unavailable)?;
         if !removed {
             return Err(Gate::Refused);
         }
-        self.changed(&token, &person.name, address, Event::FactorRemoved);
+        self.changed(&token, person.name(), address, Event::FactorRemoved);
         Ok(())
     }
 }

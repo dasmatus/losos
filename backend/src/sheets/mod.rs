@@ -1,17 +1,13 @@
-//! LosOS Sheets: a spreadsheet whose cells are rows in a real SQLite /
-//! libSQL table. An edit is a parameterized statement against that file, and
-//! nobody's own SQL is run on it. A `.sheets` file is this database plus its
-//! MDX document in a tar.xz, so a workbook travels as one file.
-//!
-//! The name "Turso" is a claim about the format, not a runtime dependency:
-//! libSQL opens the same SQLite file format the bundled SQLite driver here
-//! writes, and the store keeps to the portable subset. No network client is
-//! needed for the appliance's local workbooks.
+//! LosOS Sheets: a spreadsheet whose cells are rows in a real SQL table. An
+//! edit is a parameterized statement against that file, and nobody's own SQL
+//! is run on it. A `.sheets` file is this database plus its MDX document in a
+//! tar.xz. The engine is Turso's, inside this program (`losos-db`).
 
 pub mod archive;
 pub mod excel;
 pub mod export;
 pub mod server;
+mod shelf;
 pub mod store;
 
 pub use archive::{export_workbook, import_sheets, render_mdx};

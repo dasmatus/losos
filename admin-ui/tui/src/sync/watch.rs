@@ -7,8 +7,10 @@ use super::status::{Stage, Status};
 use crate::problem::Result;
 
 /// Syncing that keeps going.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Watch<'a> {
-    pub pass: Pass<'a>,
+    pass: Pass<'a>,
 }
 
 impl Watch<'_> {
@@ -22,17 +24,17 @@ impl Watch<'_> {
         mut goes_on: impl FnMut() -> bool,
         mut seen: impl FnMut(&Status),
     ) -> Result<()> {
-        let _held = self.pass.folder.lock()?;
+        let _held = self.pass.folder().lock()?;
         #[cfg(windows)]
         let shown = super::explorer::Explorer::show(&self.pass);
-        let mut goes_on = || goes_on() && self.pass.folder.wanted();
+        let mut goes_on = || goes_on() && self.pass.folder().wanted();
         while goes_on() {
             let started = Instant::now();
             let done = self.once(&mut seen);
             let failed = done.is_err();
             #[cfg(windows)]
             if let (Some(shown), Ok(report)) = (&shown, &done) {
-                shown.mark(&report.settled);
+                shown.mark(report.settled());
             }
             let rest = Watch::rest(started.elapsed(), failed);
             let until = Instant::now() + rest;
@@ -41,7 +43,7 @@ impl Watch<'_> {
             }
         }
         #[cfg(windows)]
-        if let Some(shown) = shown.filter(|_| !self.pass.folder.wanted()) {
+        if let Some(shown) = shown.filter(|_| !self.pass.folder().wanted()) {
             shown.end();
         }
         Ok(())
@@ -52,9 +54,9 @@ impl Watch<'_> {
     /// # Errors
     /// The pass's own.
     pub fn once(&self, mut seen: impl FnMut(&Status)) -> Result<super::Report> {
-        let state = &self.pass.folder.state;
+        let state = self.pass.folder().state();
         let mut last = Status::load(state);
-        if matches!(last.stage, Stage::Off | Stage::Failed) {
+        if matches!(last.stage(), Stage::Off | Stage::Failed) {
             last = self.pass.status();
             seen(&last);
         }
@@ -69,12 +71,12 @@ impl Watch<'_> {
             }
         };
         self.pass.settle(&mut tell).inspect_err(|problem| {
-            tell(&Status {
-                stage: Stage::Failed,
-                folder: self.pass.folder.at.display().to_string(),
-                detail: Some(problem.message.clone()),
-                ..Status::default()
-            });
+            tell(
+                &Status::default()
+                    .with_stage(Stage::Failed)
+                    .with_folder(self.pass.folder().at().display().to_string())
+                    .with_detail(Some(problem.message().clone())),
+            );
         })
     }
 
@@ -87,15 +89,4 @@ impl Watch<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_slow_look_rests_longer_and_a_failure_a_minute() {
-        let rest = |millis, failed| Watch::rest(Duration::from_millis(millis), failed).as_secs();
-        assert_eq!(rest(5, false), 10);
-        assert_eq!(rest(2_000, false), 40);
-        assert_eq!(rest(120_000, false), 600);
-        assert_eq!(rest(5, true), 60);
-    }
-}
+mod tests;

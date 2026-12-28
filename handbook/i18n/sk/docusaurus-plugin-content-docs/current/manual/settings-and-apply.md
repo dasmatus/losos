@@ -46,7 +46,7 @@ k zariadeniu sa nič nedostane.
    **Zmeny** na Prehľade tieto úlohy vypisuje a ukazuje, či sa každá
    podarila.
 3. Zariadenie sa prepne na nový systém. Niektoré zmeny uprostred reštartujú
-   riadiaceho démona zariadenia. Démon si úlohu prevezme späť sám.
+   riadiaceho démona zariadenia. Démon potom v úlohe sám pokračuje.
 4. Upozornenie povie *Zmeny sú použité* alebo *Zmeny sa nepodarilo použiť*
    s dôvodom, ktorý zariadenie uviedlo.
 
@@ -54,13 +54,12 @@ k zariadeniu sa nič nedostane.
 
 ![Panel História: každá použitá zmena, zmena režimu a reset je commit vo vlastnom opise zariadenia, od najnovšieho.](@site/docs/img/settings-history-sk.png)
 
-- **Názov**: zariadenie odpovedá na `<name>.local` a aplikácie rozdávajú
-  odkazy s týmto menom. Po premenovaní sa k zariadeniu dostanete na novom
-  mene alebo na jeho IP adrese, ktorá sa nemení.
-  Nové zariadenie príde s vylosovaným menom, napríklad `quiet-losos`; meno,
-  ktoré nastavíte tu, ostane natrvalo.
-- **Šifrovať pripojenie**: keď ho vypnete, zariadenie hovorí iba obyčajným
-  HTTP a krok s certifikátom aj prístupové kľúče (passkeys) zmiznú s ním.
+- **Názov**: zariadenie odpovedá na `<name>.local` a aplikácie vytvárajú odkazy
+  s týmto menom. Po premenovaní sa k zariadeniu dostanete na novom mene alebo
+  na jeho IP adrese, ktorá sa nemení. Nové zariadenie príde s vylosovaným
+  menom, napríklad `quiet-losos`; meno, ktoré nastavíte tu, ostane natrvalo.
+- **Šifrovať pripojenie**: keď ho vypnete, zariadenie používa iba obyčajné HTTP
+  a krok s certifikátom ani prístupové kľúče (passkeys) nie sú dostupné.
 
 ## Nastavenia, ktoré nie sú Nix \{#settings-that-are-not-nix}
 
@@ -68,14 +67,14 @@ Dve veci na správcovských stránkach platia hneď, bez zostavenia, pretože s�
 to dokumenty, ktoré zariadenie uchováva, a nie časti jeho opisu:
 
 - **Vzhľad**, teda obrázok pozadia, závoj a ručne písané widgety. Drží ho
-  riadiaci démon zariadenia, takže každý prehliadač vidí to isté.
+  riadiaci démon zariadenia, takže každý prehliadač ukazuje to isté.
 - **Vaša nástenka** widgetov. Drží ju prehliadač, v ktorom ste ju
   usporiadali.
 
 ## Úplný zoznam \{#the-full-list}
 
-[Tabuľka nastavení a volieb](../reference/settings-to-options) priraďuje
-každé pole panelov k voľbe Nixu, ktorá je za ním, pre deň, keď budete chcieť
-zmeniť niečo, čo panely neponúkajú.
+[Tabuľka nastavení a volieb](../reference/settings-to-options) priraďuje každé
+pole panelov k voľbe Nixu, ktorú nastavuje. Použite ju, keď chcete zmeniť
+niečo, čo panely neponúkajú.
 
-![Panel Rozšírené: každá voľba losos s aktuálnou hodnotou a editorom podľa typu a odkazy na panely, ktoré vlastnia tie bežné.](@site/docs/img/settings-advanced-sk.png)
+![Panel Rozšírené: každá voľba losos s aktuálnou hodnotou a editorom podľa typu a odkazy na panely, ktoré upravujú tie bežné.](@site/docs/img/settings-advanced-sk.png)

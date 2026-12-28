@@ -1,4 +1,6 @@
-//! The value type shared by SQLite and rqlite statements and results.
+//! The value type shared by local and rqlite statements and results.
+
+use losos_db::Value;
 
 /// One value in a statement or a result row.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,5 +61,28 @@ impl From<Vec<u8>> for SqlValue {
 impl From<&[u8]> for SqlValue {
     fn from(value: &[u8]) -> Self {
         Self::Blob(value.to_vec())
+    }
+}
+
+impl From<&SqlValue> for Value {
+    fn from(value: &SqlValue) -> Self {
+        match value {
+            SqlValue::Null => Self::Null,
+            SqlValue::Int(number) => Self::Integer(*number),
+            SqlValue::Text(text) => Self::Text(text.clone()),
+            SqlValue::Blob(bytes) => Self::Blob(bytes.clone()),
+        }
+    }
+}
+
+impl From<Value> for SqlValue {
+    fn from(value: Value) -> Self {
+        match value {
+            Value::Null => Self::Null,
+            Value::Integer(number) => Self::Int(number),
+            Value::Real(number) => Self::Text(number.to_string()),
+            Value::Text(text) => Self::Text(text),
+            Value::Blob(bytes) => Self::Blob(bytes),
+        }
     }
 }

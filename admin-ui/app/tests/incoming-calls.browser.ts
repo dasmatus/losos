@@ -34,10 +34,11 @@ async function open(path: string, bell: object = { entries: [], dnd: false }): P
   await page.route('**/api/settings', (route) => route.fulfill({ json: { hostName: 'mattbox', proxyEnable: false } }));
   await page.route('**/api/profiles', (route) => route.fulfill({ json: { people: [{ name: 'eva', displayName: 'Eva', accent: 'violet', picture: null, banner: null }] } }));
   await page.route('**/cloud/api/**', (route: Route) => route.fulfill({ json: { devices: [] } }));
-  await page.route('**/calls/api/health', (route) => route.fulfill({ body: 'ok' }));
+  await page.route('**/calls/api/calls', (route) => route.fulfill({ json: { ready: true } }));
   await page.route('**/calls/api/decline', (route) => {
-    declined.push((route.request().postDataJSON() as { call: string }).call);
-    return route.fulfill({ status: 204 });
+    const { call } = route.request().postDataJSON() as { call: string };
+    declined.push(call);
+    return route.fulfill({ json: { call } });
   });
   await page.route('**/chat/answer.html', (route) => route.fulfill({ contentType: 'text/html', body: answering }));
   await page.addInitScript((s) => {

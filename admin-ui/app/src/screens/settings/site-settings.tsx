@@ -1,11 +1,10 @@
 import * as React from "react";
-import { FieldError, Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { nixString, type OptionDoc } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { nixUnquote, toLiteral } from "@/lib/option-value";
-import { cn } from "@/lib/utils";
+import { NumberRow } from "./number-row";
 import { Group, GroupCaption, PaneSection, Row, RowText, SwitchRow } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 
@@ -230,71 +229,3 @@ export function SelectRow({
     </Row>
   );
 }
-
-/* A whole number of something, or nothing (null, which the placeholder
- * names). Commits on blur or Enter, as the Advanced pane's fields do. */
-function NumberRow({
-  id,
-  slot,
-  title,
-  unit,
-  empty,
-  off = false,
-  last,
-}: {
-  id: string;
-  slot: Slot;
-  title: string;
-  unit: string;
-  /** What an empty field means: "Never", "No limit", "30 by default". */
-  empty: string;
-  off?: boolean;
-  last?: boolean;
-}) {
-  const errorId = React.useId();
-  const shown = slot.raw === null || slot.raw === "null" ? "" : slot.raw;
-  const [text, setText] = React.useState(shown);
-  // The draft moved under us (discard, a reload): follow it.
-  React.useEffect(() => setText(shown), [shown]);
-
-  const commit = () => {
-    const trimmed = text.trim();
-    if (trimmed === shown) return;
-    // An empty field is null where the option takes one, else the default:
-    // no line at all.
-    if (trimmed.length === 0) slot.set(slot.option.editor.kind === "nullable" ? "null" : null);
-    else slot.set(trimmed);
-  };
-
-  return (
-    <Row last={last} data-option={slot.option.name} className="max-sm:flex-col max-sm:items-stretch">
-      <RowText htmlFor={id} title={title} />
-      <div className="flex shrink-0 flex-col items-end gap-1 max-sm:items-stretch">
-        <span className="flex items-center gap-2">
-          <Input
-            id={id}
-            value={text}
-            placeholder={empty}
-            inputMode="numeric"
-            autoComplete="off"
-            disabled={slot.disabled || off}
-            aria-invalid={slot.problem !== null}
-            aria-describedby={slot.problem !== null ? errorId : undefined}
-            className={cn("numeric w-[7.5rem] text-right")}
-            onChange={(event) => setText(event.target.value)}
-            onBlur={commit}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                commit();
-              }
-            }}
-          />
-          <span className="w-9 text-[13px] text-muted">{unit}</span>
-        </span>
-        <FieldError id={errorId}>{slot.problem}</FieldError>
-      </div>
-    </Row>
-  );
-}
-

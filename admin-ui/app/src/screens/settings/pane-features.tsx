@@ -7,9 +7,11 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import type { OptionDoc } from "@/lib/api";
 import { featurePaneOwns } from "@/lib/option-value";
-import { draftOn } from "./pane-advanced";
+import { firstOff } from "./needs";
+import { edgeMissing } from "./needs-edge";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import { slotFor, type Slot } from "./site-settings";
+import { useEdge } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
 import { Info } from "@keyline-icons/react";
 
@@ -36,13 +38,15 @@ import { Info } from "@keyline-icons/react";
  * removes the line, so the file never restates a default that an update
  * may change and the bar is not armed by it.
  *
- * An option whose document `needs` another is greyed while that one is off
- * in the draft, with a line saying why — the same rule the Advanced pane
- * applies (draftOn).
+ * An option whose document `needs` another is greyed while that one, or one
+ * it needs in turn, is off in the draft, with a line naming the first that
+ * is off: the same rule the Advanced pane applies (needs.ts). One that
+ * works only through an edge is greyed while none is in reach (needs-edge.ts).
  */
 
 export function FeaturesPane({ form }: { form: SettingsForm }) {
   const t = useT();
+  const edge = useEdge();
   const options = form.options;
   const disabled = form.locked || !form.ready;
 
@@ -75,21 +79,22 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
 
   /* What the box declares, in the document's order (sorted by name). A
    * feature the box does not declare draws no row. */
-  const rows: { option: OptionDoc; slot: Slot; needs: string | null; gated: boolean }[] = [];
+  const rows: { option: OptionDoc; slot: Slot; off: string | null }[] = [];
   for (const option of options.options) {
     if (!featurePaneOwns(option)) continue;
     const slot = slotFor(form, option.name);
     if (slot === null) continue;
-    const needs = option.needs ?? null;
-    rows.push({ option, slot, needs, gated: needs !== null && !draftOn(form, needs) });
+    rows.push({ option, slot, off: firstOff(form, option) });
   }
 
   return (
     <>
       <PaneSection data-testid="features-pane">
         <Group>
-          {rows.map(({ option, slot, needs, gated }, index) => {
+          {rows.map(({ option, slot, off }, index) => {
             const id = option.name.replace(/\.enable$/, "");
+            const on = slot.raw === "true";
+            const noEdge = edgeMissing(option.name, on, edge);
             return (
               <SwitchRow
                 key={option.name}
@@ -97,13 +102,15 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
                 option={option.name}
                 title={featureText(id, "title") ?? prettify(id)}
                 description={
-                  gated && needs !== null
-                    ? t("advanced.needs", { name: needs })
-                    : (featureText(id, "detail") ?? option.description.trim())
+                  noEdge !== null
+                    ? t(noEdge)
+                    : off !== null
+                      ? t("advanced.needs", { name: off })
+                      : (featureText(id, "detail") ?? option.description.trim())
                 }
-                checked={slot.raw === "true"}
-                disabled={disabled || gated}
-                onCheckedChange={(on) => slot.set(on ? "true" : "false")}
+                checked={on}
+                disabled={disabled || off !== null || noEdge !== null}
+                onCheckedChange={(next) => slot.set(next ? "true" : "false")}
                 last={index === rows.length - 1}
               />
             );

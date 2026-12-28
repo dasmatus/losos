@@ -1,0 +1,17 @@
+{
+  ".agents/skills/losos-vm-testing/SKILL.md": {
+    "em-dash": 16
+  },
+  ".agents/skills/losos-vm-testing/references/commands.md": {
+    "em-dash": 14
+  },
+  ".agents/skills/losos-vm-testing/references/matrix.md": {
+    "em-dash": 12
+  },
+  ".agents/skills/losos-vm-testing/scripts/preflight.sh": {
+    "em-dash": 2
+  },
+  ".agents/skills/losos-vm-testing/scripts/probe-box.sh": {
+    "em-dash": 2
+  }
+}

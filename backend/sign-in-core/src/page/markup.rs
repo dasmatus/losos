@@ -7,19 +7,20 @@ use alloc::string::String;
 use core::fmt::Write;
 
 /// What the page shows beside its form.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(set(notice), with(host, target, proof), build)]
 pub struct Page {
     /// The name the box was opened by.
-    pub host: String,
+    host: String,
     /// Where to go after signing in, already checked.
-    pub target: Option<String>,
+    target: Option<String>,
     /// The name typed last time, kept after a refusal.
-    pub name: String,
+    name: String,
     /// A line to show above the form.
-    pub notice: Option<Notice>,
+    notice: Option<Notice>,
     /// What shows that the form comes from this page
     /// (`form_proof`).
-    pub proof: String,
+    proof: String,
 }
 
 /// Why the form is shown again.
@@ -124,35 +125,4 @@ impl Page {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Notice, Page};
-    use alloc::string::String;
-
-    #[test]
-    fn escapes_what_a_visitor_typed() {
-        let page = Page {
-            host: "box.local".into(),
-            target: Some("/x?a=1&b=\"2\"".into()),
-            name: "<script>alert(1)</script>".into(),
-            notice: Some(Notice::Refused),
-            proof: String::new(),
-        }
-        .render();
-        assert!(!page.contains("<script>"));
-        assert!(page.contains("&lt;script&gt;"));
-        assert!(page.contains("value=\"/x?a=1&amp;b=&quot;2&quot;\""));
-        assert!(page.contains("role=\"alert\""));
-    }
-
-    #[test]
-    fn has_no_inline_script_and_no_inline_style() {
-        let page = Page::default().render();
-        assert!(!page.contains("<script>"));
-        assert_eq!(page.matches("<script").count(), 2);
-        assert!(page.contains("<script src=\"/auth/passkey.js\" defer>"));
-        assert!(page.contains("<script src=\"/auth/field.js\" defer>"));
-        assert!(!page.contains("style="));
-        assert!(!page.contains("<style"));
-        assert!(!page.contains("Create an account"));
-    }
-}
+mod tests;

@@ -43,7 +43,7 @@ let
   offlineFlake = import ../offline-flake.nix { inherit self pkgs; };
   inherit (offlineFlake) repo inputSources;
 
-  # What losos-install writes for this VM (installer.rs, render_target):
+  # What losos-install writes for this VM (losos-installer-core, TargetFile):
   # the one empty disk, no TPM, BIOS firmware.
   drive = "/dev/vda";
   target = {

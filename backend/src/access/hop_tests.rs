@@ -25,20 +25,20 @@ fn server(raw: Option<Vec<u8>>) -> u16 {
 }
 
 async fn ask(raw: Option<Vec<u8>>, patience: Duration) -> std::io::Result<RawAnswer> {
-    let hop = Hop {
-        port: server(raw),
-        admin_token: None,
-        remote: "127.0.0.1",
-        person: None,
-        passed: &[],
-        terminal: false,
-    };
-    let call = RawCall {
-        method: "GET",
-        path: "/api/me",
-        content_type: None,
-        payload: &[],
-    };
+    let hop = Hop::build()
+        .port(server(raw))
+        .admin_token(None)
+        .remote("127.0.0.1")
+        .person(None)
+        .passed(&[])
+        .terminal(false)
+        .done();
+    let call = RawCall::build()
+        .method("GET")
+        .path("/api/me")
+        .content_type(None)
+        .payload(&[])
+        .done();
     hop.send_within(&call, patience).await
 }
 
@@ -60,7 +60,7 @@ async fn an_answer_is_whole_or_an_error() {
     };
     let most = 8 << 20;
     let whole = ask(told(most, most), patience).await.unwrap();
-    assert_eq!((whole.status, whole.body.len()), (200, most));
+    assert_eq!((whole.status(), whole.body().len()), (200, most));
     for (length, sent) in [(most + 1, most + 1), (most * 2, most * 2), (10, 9)] {
         let cut = ask(told(length, sent), patience).await.err().unwrap();
         assert_eq!(cut.kind(), std::io::ErrorKind::InvalidData, "{length}");

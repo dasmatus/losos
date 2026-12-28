@@ -23,7 +23,7 @@ import { Alert, BadgeCheck, Check, Info, X } from "@keyline-icons/react";
 
 /* The names every box ships with: losos.hostName's default, and the one
  * older boxes shipped with. The edge turns away a second mesh node by the
- * same name (backend/src/edge.rs, STOCK_NAME and LEGACY_STOCK_NAME). */
+ * same name (backend/edge-core/src/mesh_name.rs). */
 const STOCK_NAMES = ["losos", "mattbox"];
 
 /* Joining the mesh, and the hours this box lends while nobody is using it.
@@ -130,8 +130,8 @@ function signalBars(ms: number | undefined): number {
   return 1;
 }
 
-function Signal({ ms }: { ms?: number }) {
-  const n = signalBars(ms);
+function Signal({ ms }: { ms: number | null | undefined }) {
+  const n = signalBars(ms ?? undefined);
   const bars = ["h-1", "h-1.5", "h-2.5", "h-3.5"] as const;
   return (
     <span data-signal={String(n)} className="inline-flex h-3.5 items-end gap-px" aria-hidden>
@@ -152,7 +152,7 @@ function trustedWord(t: ReturnType<typeof useT>, edge: EdgeProxy): string {
  * secondary. Only when no gateway of its own cluster answers does it go
  * straight to an official edge: tertiary. The first row says which one the
  * box is on now, each edge row which one that edge would be. */
-function tierWord(t: ReturnType<typeof useT>, tier: EdgeTier | undefined): string {
+function tierWord(t: ReturnType<typeof useT>, tier: EdgeTier | null | undefined): string {
   return t(tier === "tertiary" ? "panes.mesh.tier.tertiary" : tier === "primary" ? "panes.mesh.tier.primary" : "panes.mesh.tier.secondary");
 }
 
@@ -175,7 +175,7 @@ function LinkRow({
       : t("panes.mesh.link.tertiary", { name: path.name });
   const detail =
     tier === "secondary"
-      ? path.cluster !== undefined
+      ? path.cluster != null
         ? t("panes.mesh.link.secondaryDetail", { cluster: path.cluster })
         : t("panes.mesh.link.secondaryLone")
       : cluster !== null
@@ -197,7 +197,7 @@ function LinkRow({
 }
 
 /* The box turns sharing off by itself after a long stretch with no edge and
- * back on a minute after one answers (backend/src/edge.rs, `sharing_step`).
+ * back on a minute after one answers (backend/edge-core/src/pause.rs).
  * While it is paused this row says so above the edges, in both states. */
 function PausedRow({ at, reachable }: { at: number; reachable: boolean }) {
   const t = useT();
@@ -276,7 +276,7 @@ function lastLookedAt(edge: EdgeResponse): number | null {
 function edgeDetail(t: ReturnType<typeof useT>, edge: EdgeProxy): string {
   const via = t(edge.source === "configured" ? "panes.mesh.edge.viaInternet" : "panes.mesh.edge.viaLan");
   const cluster = edge.cluster ?? edge.officialCluster;
-  return cluster !== undefined
+  return cluster != null
     ? t("panes.mesh.edge.inCluster", { via, cluster, url: edge.url })
     : t("panes.mesh.edge.where", { via, url: edge.url });
 }
@@ -383,7 +383,7 @@ function GatewayDetail({
           <dd>{edge.version ?? t("panes.mesh.edge.versionUnknown")}</dd>
           <dt className="text-muted">{t("panes.mesh.edge.latency")}</dt>
           <dd>
-            {edge.latencyMs !== undefined
+            {edge.latencyMs != null
               ? t("panes.mesh.edge.latencyMs", { ms: edge.latencyMs })
               : t("panes.mesh.edge.versionUnknown")}
           </dd>
@@ -468,7 +468,7 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
                 held={state.edge.held ?? null}
                 leftBanned={state.edge.leftBanned ?? null}
               /> : null}
-            {path !== null && state.edge.publicTls !== undefined ? (
+            {path !== null && state.edge.publicTls != null ? (
               <TlsRow tls={state.edge.publicTls} />
             ) : null}
             {connected !== null ? (
@@ -511,7 +511,7 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
             edge={picked}
             inUse={connectedUrl === picked.url}
             preferred={preferred === picked.url}
-            admin={admin}
+            admin={admin === true}
             busy={busy}
             onClose={() => setPicked(null)}
             onConnect={() => void connect(picked.url, picked.member ?? picked.name)}
@@ -600,7 +600,7 @@ export function ClusterGroup({ view, locked }: { view: EdgeView; locked: boolean
   const me = useMe();
   const [busy, setBusy] = React.useState<string | null>(null);
   const { state } = view;
-  if (state.kind !== "known" || state.edge.clusters === undefined) return null;
+  if (state.kind !== "known" || state.edge.clusters == null) return null;
   const mine = state.edge.cluster ?? null;
   const rows = [...state.edge.clusters];
   if (mine !== null && !rows.some((c) => c.name === mine)) rows.push({ name: mine, gateways: [] });
@@ -747,7 +747,7 @@ export function ManageGroup({ view, locked }: { view: EdgeView; locked: boolean 
   const me = useMe();
   const [busy, setBusy] = React.useState(false);
   const { state } = view;
-  if (state.kind !== "known" || state.edge.manage === undefined) return null;
+  if (state.kind !== "known" || state.edge.manage == null) return null;
   if (me !== null && !me.admin) return null;
   const manage = state.edge.manage;
   const on = manage.managedBy !== null;
@@ -814,7 +814,7 @@ export function MeshPane({ form }: { form: SettingsForm }) {
   const disabled = form.locked || !form.ready;
   /* modules/cluster.nix asserts a name of the box's own before it may join,
    * read off the draft so renaming the box in Network frees the switch for
-   * the same apply. lososd refuses the same apply (`check_mesh`). Only
+   * the same apply. lososd refuses the same apply (`MeshName::check`). Only
    * turning on is held back: a box already joined can leave. The Swarm join
    * itself needs no edge, whether the tunnel is on or not. */
   const needs =

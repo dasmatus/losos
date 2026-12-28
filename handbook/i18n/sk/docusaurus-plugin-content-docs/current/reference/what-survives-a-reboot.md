@@ -31,13 +31,13 @@ o 00:07 zmizne.
 ## Dve veci, ktoré sú dokumenty, nie nastavenia \{#two-things-that-are-documents-not-settings}
 
 Zariadenie uchováva **Vzhľad**, teda pozadie, závoj a ručne písané widgety,
-pod `/var`. Rozloženie nástenky si pamätá váš prehliadač. Obe prežijú
+pod `/var`. Rozloženie nástenky ukladá váš prehliadač. Obe prežijú
 reštart, ale ani jedno nie je súčasťou opisu zariadenia a obe môžete zmeniť
 bez prestavby.
 
 ## Koľko miesta zaberajú záznamy \{#how-much-room-the-logs-take}
 
-Záznamy pod `/var` majú strop, takže disk zaplniť nemôžu:
+Záznamy pod `/var` majú obmedzenú veľkosť, takže disk zaplniť nemôžu:
 
 - Systémový žurnál zaberá najviac 512 MB a nič staršie ako mesiac.
   Veľkosť nastavuje `losos.logs.journalMaxUse` na paneli Rozšírené.

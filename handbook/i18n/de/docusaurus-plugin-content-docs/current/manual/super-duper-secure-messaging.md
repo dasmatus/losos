@@ -23,13 +23,13 @@ in Matrix.
 - **Tor standardmäßig.** Jede Verbindung zu SimpleX-Relays geht über Tor;
   `.onion`-Adressen der Relays werden bevorzugt; kein Relay sieht die
   IP-Adresse der Box.
-- **Privates Nachrichtenrouting.** Der Server des Empfängers erfährt nicht,
-  mit welchem Server die Box spricht.
+- **Privates Nachrichtenrouting.** Der Server des Empfängers sieht nicht, mit
+  welchem Server die Box sich verbindet.
 - **Verschlüsselt im Ruhezustand.** Die SimpleX-Datenbank auf der Box ist
   verschlüsselt (SQLCipher, zufälliger Schlüssel, an das TPM oder ohne
   TPM an den eigenen Schlüssel der Box gebunden, nie im Klartext abgelegt).
 - **Keine Nachrichteninhalte im Log.** Nachrichteninhalte werden nie
-  protokolliert; nichts berührt Synapse oder Matrix; von der Box geht
+  protokolliert; nichts läuft über Synapse oder Matrix; von der Box geht
   nichts anderes aus als für SimpleX-Relays verschlüsselte Daten.
 
 ## Ausschalten
@@ -44,7 +44,7 @@ werden können:
 - `losos.superDuperSecureMessaging.tor.enable` schickt jede Verbindung zu SimpleX-Relays durch Tor und bevorzugt `.onion`-Adressen; standardmäßig ist es eingeschaltet.
 - `losos.superDuperSecureMessaging.tor.socksPort` setzt den SOCKS-Port von Tor auf dem Loopback-Interface der Box nur für simplex-chat; er ist `9065`.
 - `losos.superDuperSecureMessaging.smpServers` listet SimpleX-SMP-Relay-Server, die statt der vorgegebenen Server von SimpleX verwendet werden; eine leere Liste behält die Vorgaben.
-- `losos.superDuperSecureMessaging.suggestions.enable` zeigt den Hinweis auf Vertraulichkeit, wenn eine Unterhaltung etwas berührt, das das Gesetz vertraulich zu halten verlangt; standardmäßig ist es eingeschaltet.
+- `losos.superDuperSecureMessaging.suggestions.enable` zeigt den Hinweis auf Vertraulichkeit, wenn eine Unterhaltung etwas enthält, das das Gesetz vertraulich zu halten verlangt; standardmäßig ist es eingeschaltet.
 - `losos.superDuperSecureMessaging.port` setzt den WebSocket-API-Port von simplex-chat auf dem Loopback-Interface; er ist `5225`.
 
 ## Tor ausschalten
@@ -77,27 +77,27 @@ Relay-Server können sie nicht lesen; Gruppen sind nur Text.
 
 ## Hinweis auf Vertraulichkeit
 
-Berührt eine Matrix-Unterhaltung (eine Direktnachricht oder ein Raum) etwas,
+Enthält eine Matrix-Unterhaltung (eine Direktnachricht oder ein Raum) etwas,
 das das Gesetz vertraulich zu halten verlangt,
 erscheint über dem Nachrichtenfeld ein Hinweis. Du kannst weiter
 schreiben, aber **Senden**, Anhänge und Sprachnachrichten
 bleiben in diesem Gespräch gesperrt, bis du
 es auf SDSMM umstellst. Sein Titel lautet „Das Gesetz verlangt, dass das
-vertraulich bleibt“, darunter stehen der Grund und das Gesetz dahinter. Er
-bietet nur eine Schaltfläche, **Zu SDSMM wechseln**. Er lässt sich nicht schließen, nur wechseln. Abschalten
-lässt er sich nur mit `losos.superDuperSecureMessaging.suggestions.enable`
-unter **Einstellungen** > **Funktionen** oder **Einstellungen** >
-**Erweitert**.
+vertraulich bleibt“, darunter stehen der Grund und das Gesetz, das es
+verlangt. Er bietet nur eine Schaltfläche, **Zu SDSMM wechseln**. Er lässt
+sich nicht schließen, nur wechseln. Abschalten lässt er sich nur mit
+`losos.superDuperSecureMessaging.suggestions.enable` unter **Einstellungen** >
+**Funktionen** oder **Einstellungen** > **Erweitert**.
 
-Wessen Recht er nennt, folgt der Zeitzone des Browsers. In der Slowakei
+Wessen Recht er nennt, hängt von der Zeitzone des Browsers ab. In der Slowakei
 nennt er die slowakischen Gesetze unten. Im übrigen EWR (die EU, Island,
 Liechtenstein und Norwegen) nennt er nur EU-Recht wie die DSGVO. Überall
-sonst, die Schweiz eingeschlossen, kann er nicht wissen, welches Recht gilt:
-Sein Titel lautet dann „Das muss nach dem Gesetz meist vertraulich bleiben“,
-und der Grund nennt die Pflicht (ärztliche Schweigepflicht, Bankgeheimnis,
-Geschäftsgeheimnis) ohne ein Gesetz zu zitieren.
+sonst, die Schweiz eingeschlossen, geht aus der Zeitzone nicht hervor, welches
+Recht gilt: Sein Titel lautet dann „Das muss nach dem Gesetz meist vertraulich
+bleiben“, und der Grund nennt die Pflicht (ärztliche Schweigepflicht,
+Bankgeheimnis, Geschäftsgeheimnis) ohne ein Gesetz zu zitieren.
 
-Die Gründe, die er kennt, und das Recht, das er in der Slowakei nennt:
+Die Gründe, die er erkennt, und das Recht, das er in der Slowakei nennt:
 
 | Grund | Das Gesetz, das er nennt |
 | --- | --- |
@@ -111,19 +111,18 @@ Die Gründe, die er kennt, und das Recht, das er in der Slowakei nennt:
 | Insiderinformationen | EU-Marktmissbrauchsverordnung Nr. 596/2014 |
 | Passwörter und Zugangscodes | Art. 32 DSGVO; Cybersicherheitsgesetz Nr. 69/2018 |
 
-Die Entscheidung fällt in deinem Browser, nie auf der Box; was du tippst
-oder bekommst, wird zur Prüfung nirgends hingeschickt. Zuerst entscheiden
-starke Signale: eine Karten- oder IBAN-Nummer mit gültigen Prüfziffern,
-eine gültige Geburtsnummer, ein Passwort samt Wert, eine genannte NDA.
-Alles andere prüft ein kleines mehrsprachiges Modell,
-**multilingual-e5-small** (MIT-Lizenz, 118 MB), das der Browser einmal von
-der Box lädt und behält. Es vergleicht die Nachricht mit beschrifteten
-Beispielen auf Englisch, Deutsch und Slowakisch und meldet sich nur, wenn
-die Nachricht klar näher an einem Grund liegt als an alltäglichem Plaudern.
-Auf zwei Kernen braucht es etwa 20 ms pro Nachricht. Auf dem Testsatz des
-Projekts erkannte es 98 von 108 Nachrichten mit Grund und markierte 1 von
-33 alltäglichen. Ist die KI auf der Box aus, entscheiden nur die starken
-Signale.
+Die Entscheidung wird in deinem Browser getroffen, nie auf der Box; was du
+tippst oder bekommst, wird zur Prüfung nirgends hingeschickt. Zuerst laufen
+exakte Prüfungen: eine Karten- oder IBAN-Nummer mit gültigen Prüfziffern, eine
+gültige Geburtsnummer, ein Passwort samt Wert, eine genannte NDA. Alles andere
+prüft ein kleines mehrsprachiges Modell, **multilingual-e5-small**
+(MIT-Lizenz, 118 MB), das der Browser einmal von der Box lädt und behält. Es
+vergleicht die Nachricht mit beschrifteten Beispielen auf Englisch, Deutsch
+und Slowakisch und zeigt den Hinweis nur, wenn die Nachricht den Beispielen
+eines Grundes klar ähnlicher ist als alltäglichem Plaudern. Auf zwei Kernen
+braucht es etwa 20 ms pro Nachricht. Auf dem Testsatz des Projekts erkannte es
+98 von 108 Nachrichten mit Grund und markierte 1 von 33 alltäglichen. Ist die
+KI auf der Box aus, laufen nur die exakten Prüfungen.
 
 Umgeschaltet wird nur per Klick. Ein Klick schreibt eine Nachricht mit
 einem Einladungslink in die Matrix-Unterhaltung für die anderen; nichts

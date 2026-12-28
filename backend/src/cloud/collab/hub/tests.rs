@@ -1,6 +1,8 @@
 use super::*;
-use crate::cloud::collab::room::Access;
-use crate::cloud::collab::store::MemStore;
+use crate::cloud::collab::room::{Access, MAX_TEXT};
+use crate::cloud::collab::store::memory::MemStore;
+
+mod copies;
 
 fn hub(store: &Arc<MemStore>, dir: &Path) -> Arc<Hub> {
     Hub::with_timing(
@@ -144,23 +146,23 @@ async fn only_text_opens() {
     let h = hub(&store, &dir);
     assert!(matches!(
         h.open(DocKey::File(bin)).await,
-        Err(OpenError::NotText)
+        Err(OpenError::No(Unopenable::NotText))
     ));
     assert!(matches!(
         h.open(DocKey::File(folder)).await,
-        Err(OpenError::Folder)
+        Err(OpenError::No(Unopenable::Folder))
     ));
     assert!(matches!(
         h.open(DocKey::File(big)).await,
-        Err(OpenError::TooLarge)
+        Err(OpenError::No(Unopenable::TooLarge))
     ));
     assert!(matches!(
         h.open(DocKey::File(999)).await,
-        Err(OpenError::NotFound)
+        Err(OpenError::No(Unopenable::NotFound))
     ));
     assert!(matches!(
         h.open(DocKey::Copy("../x".into(), 1)).await,
-        Err(OpenError::BadKey)
+        Err(OpenError::No(Unopenable::BadKey))
     ));
 }
 
@@ -171,21 +173,6 @@ async fn a_packed_document_is_held_to_its_text_not_its_pictures() {
     store.report_size(paper, MAX_TEXT as u64 + 1);
     let doc = hub(&store, &dir).open(DocKey::File(paper)).await;
     assert_eq!(doc.ok().map(|d| d.room.text()), Some("# Talk\n".into()));
-}
-
-#[tokio::test]
-async fn a_copy_keeps_its_state_with_no_file() {
-    let dir = tempdir();
-    let store = Arc::new(MemStore::new());
-    let h = hub(&store, &dir);
-    let key = DocKey::Copy("abc123".into(), 7);
-    let doc = h.open(key.clone()).await.unwrap();
-    doc.room.replace_text("typed offline\n");
-    settle().await;
-    drop(doc);
-    settle().await;
-    let doc = h.open(key).await.unwrap();
-    assert_eq!(doc.room.text(), "typed offline\n");
 }
 
 fn tempdir() -> PathBuf {

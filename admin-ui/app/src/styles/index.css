@@ -17,6 +17,7 @@
 @import "./type.css";
 @import "./theme.css";
 @import "./hint-cursor.css";
+@import "./dialog.css";
 @import "./basic.css";
 @import "./desktop-stage.css";
 @import "./presenting.css";
@@ -46,44 +47,23 @@
  * In theme.css, imported at the top, so the handbook can share it. */
 
 @keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes pop {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: translateY(4px) scale(0.985); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes breathe {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 /* The status stack (components/ui/sonner.tsx) on LosOS tokens. The
@@ -226,6 +206,20 @@
   }
 }
 
+/* The calling avatar's ring: two waves growing out and fading. */
+@keyframes call-ring-pulse {
+  from { transform: scale(1); opacity: 0.65; }
+  to { transform: scale(1.65); opacity: 0; }
+}
+.call-ring-wave,
+.call-ring-wave-delayed {
+  pointer-events: none;
+  border-radius: 9999px;
+  border-width: 2px;
+  animation: call-ring-pulse 2s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+.call-ring-wave-delayed { animation-delay: 1s; }
+
 /* ── Base ─────────────────────────────────────────────────────────────── */
 
 @layer base {
@@ -262,73 +256,6 @@
   /* The UA sheet's [hidden] rule loses to any class that sets display. */
   [hidden] {
     display: none !important;
-  }
-
-  /* Native <dialog>, which is what components/ui/dialog.tsx is built on:
-   * it brings the focus trap, the Escape handling and the top layer without
-   * a library, and a library is what would have injected a <style> element
-   * the CSP then refuses. */
-  dialog {
-    /* `margin: auto` is what centres a modal dialog in the top layer, and
-     * Tailwind's preflight zeroes the margin on every element — including
-     * this one, which left the dialog pinned to the top-left corner with a
-     * correctly dimmed backdrop behind it. Restoring it here, at element
-     * specificity, beats the preflight's universal selector. */
-    margin: auto;
-    max-width: min(32rem, calc(100vw - 2rem));
-    max-height: calc(100dvh - 4rem);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    overflow: visible;
-  }
-
-  /* In and out as transitions, not keyframes: a dialog closed halfway in
-   * turns round from where it is. `display` and `overlay` are discrete, so
-   * the closed dialog stays in the top layer for the fade out, and
-   * @starting-style is where an opening one comes from. */
-  dialog {
-    opacity: 0;
-    scale: 0.97;
-    transition:
-      opacity 120ms var(--ease-exit),
-      scale 120ms var(--ease-exit),
-      overlay 120ms allow-discrete,
-      display 120ms allow-discrete;
-  }
-
-  dialog[open] {
-    opacity: 1;
-    scale: 1;
-    transition-duration: 200ms;
-    transition-timing-function: var(--ease-snap);
-  }
-
-  @starting-style {
-    dialog[open] {
-      opacity: 0;
-      scale: 0.97;
-    }
-  }
-
-  dialog::backdrop {
-    background-color: rgb(10 14 18 / 0);
-    backdrop-filter: blur(2px);
-    transition:
-      background-color 140ms ease-out,
-      overlay 140ms allow-discrete,
-      display 140ms allow-discrete;
-  }
-
-  dialog[open]::backdrop {
-    background-color: rgb(10 14 18 / 0.45);
-  }
-
-  @starting-style {
-    dialog[open]::backdrop {
-      background-color: rgb(10 14 18 / 0);
-    }
   }
 
   /* The hand says "this does something". Tailwind v4's preflight gives a

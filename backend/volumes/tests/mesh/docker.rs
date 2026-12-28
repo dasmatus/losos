@@ -24,7 +24,7 @@ async fn an_account_never_reaches_anothers_volume() {
     assert_eq!(kept["Volume"]["Status"]["copies"], 3);
     assert_eq!(kept["Volume"]["Name"], "db");
 
-    let folder = hive.run.join("root/notshared");
+    let folder = hive.run().join("root/notshared");
     let folder = std::fs::metadata(folder).expect("folder");
     assert_eq!(folder.mode() & 0o777, 0o710, "only its Docker may enter");
     let me = std::fs::metadata("/proc/self").expect("this process");
@@ -41,7 +41,7 @@ async fn an_account_never_reaches_anothers_volume() {
 async fn a_volume_on_a_box_that_is_off_gets_no_empty_stand_in() {
     let hive = Hive::new(3);
     hive.create("mesh", "3").await.expect("made");
-    hive.mesh.cut("box2", true);
+    hive.mesh().cut("box2", true);
     hive.create("mesh", "3").await.expect("two copies tell");
     let named = json!({ "Name": "db" });
     hive.call("mesh", "Remove", &named).await.expect("deleted");
@@ -51,7 +51,7 @@ async fn a_volume_on_a_box_that_is_off_gets_no_empty_stand_in() {
     // Three copies were not all on the one box that is off.
     let refused = hive.create("mesh", "3").await.expect_err("too few boxes");
     assert!(!refused.contains("may be on a box"), "{refused}");
-    hive.mesh.cut("box2", false);
+    hive.mesh().cut("box2", false);
     hive.create("mesh", "1").await.expect("every box was asked");
 }
 
@@ -63,7 +63,7 @@ async fn a_mount_that_fails_leaves_nothing_listening() {
     let given = json!({ "Name": "db", "ID": "one" });
     let failed = hive.call("mesh", "Mount", &given).await;
     failed.expect_err("no disk");
-    let socket = hive.run.join("disk.sock");
+    let socket = hive.run().join("disk.sock");
     assert!(socket.exists(), "it got as far as the disk");
     tokio::task::yield_now().await;
     assert!(UnixStream::connect(&socket).await.is_err(), "still served");
@@ -75,21 +75,21 @@ async fn a_mount_that_fails_leaves_nothing_listening() {
 async fn a_volume_is_never_mounted_through_a_link() {
     let hive = Hive::new(1);
     hive.create("mesh", "1").await.expect("made");
-    let elsewhere = hive.run.join("elsewhere");
+    let elsewhere = hive.run().join("elsewhere");
     std::fs::create_dir(&elsewhere).expect("folder");
-    symlink(&elsewhere, hive.run.join("root/mesh/db")).expect("link");
+    symlink(&elsewhere, hive.run().join("root/mesh/db")).expect("link");
     let given = json!({ "Name": "db", "ID": "one" });
     let failed = hive.call("mesh", "Mount", &given).await;
     let said = failed.expect_err("a link");
     assert!(said.contains("no folder at"), "{said}");
-    assert!(!hive.run.join("disk.sock").exists(), "no disk was made");
+    assert!(!hive.run().join("disk.sock").exists(), "no disk was made");
 }
 
 #[tokio::test]
 async fn an_account_that_was_switched_off_is_refused() {
     let hive = Hive::new(1);
     hive.create("mesh", "1").await.expect("made");
-    hive.mounts.dismiss("mesh");
+    hive.mounts().dismiss("mesh");
     let named = json!({ "Name": "db" });
     let refused = hive.call("mesh", "Remove", &named).await;
     assert!(refused.expect_err("off").contains("switched off"));

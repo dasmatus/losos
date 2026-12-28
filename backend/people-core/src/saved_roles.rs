@@ -11,10 +11,11 @@ use crate::refused::{BadDetails, Refused};
 use crate::role_groups::Preset;
 
 /// Every custom role, by id.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct SavedRoles {
     #[serde(default)]
-    pub roles: BTreeMap<String, Preset>,
+    roles: BTreeMap<String, Preset>,
 }
 
 impl SavedRoles {
@@ -33,14 +34,14 @@ impl SavedRoles {
         let id = match id {
             Some(id) if self.roles.contains_key(id) => id.to_string(),
             Some(id) => return Err(Refused::Unknown(id.to_string()).into()),
-            None => self.new_id(&preset.name)?,
+            None => self.new_id(preset.name())?,
         };
         if self
             .roles
             .iter()
-            .any(|(other, saved)| *other != id && saved.name.eq_ignore_ascii_case(&preset.name))
+            .any(|(other, saved)| *other != id && saved.name().eq_ignore_ascii_case(preset.name()))
         {
-            return Err(Refused::Taken(preset.name).into());
+            return Err(Refused::Taken(preset.into_name()).into());
         }
         self.roles.insert(id.clone(), preset);
         Ok(id)
@@ -60,7 +61,7 @@ impl SavedRoles {
     /// An id for a role called `name` that no other role has.
     fn new_id(&self, name: &str) -> Result<String, BadDetails> {
         if self.roles.len() >= Self::most() {
-            return Err(BadDetails(format!(
+            return Err(BadDetails::new(format!(
                 "a box keeps at most {} roles of its own",
                 Self::most()
             )));
@@ -103,22 +104,21 @@ impl Preset {
     pub fn checked(name: &str, sections: &[String], known: &[&str]) -> Result<Preset, BadDetails> {
         let name = name.trim();
         if name.is_empty() || name.chars().count() > 40 || name.chars().any(char::is_control) {
-            return Err(BadDetails(
+            return Err(BadDetails::new(
                 "a role's name is one line of 1 to 40 characters".into(),
             ));
         }
         let mut parts: Vec<String> = Vec::new();
         for section in sections {
             if !known.contains(&section.as_str()) {
-                return Err(BadDetails(format!("{section} is not a part of the box")));
+                return Err(BadDetails::new(format!(
+                    "{section} is not a part of the box"
+                )));
             }
             if !parts.contains(section) {
                 parts.push(section.clone());
             }
         }
-        Ok(Preset {
-            name: name.to_string(),
-            sections: parts,
-        })
+        Ok(Preset::new(name.to_string(), parts))
     }
 }

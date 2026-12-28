@@ -5,11 +5,11 @@ sidebar_position: 5
 
 # Slovník pojmov
 
-![Kam ktoré slovo patrí: zariadenia, edge, oficiálny edge LosOS, firemný edge a spoločný priestor mesh siete.](@site/docs/img/setup-types-sk.svg)
+![Čo slová označujú: zariadenia, edge, oficiálny edge LosOS, firemný edge a spoločný priestor mesh siete.](@site/docs/img/setup-types-sk.svg)
 
-**Admin stránky.** Vlastná webová stránka zariadenia na `/`, dostupná iba
-z LAN, kde zariadenie nastavujete a staráte sa oň. Je to jednostránková
-aplikácia, ktorú zariadenie poskytuje samo.
+**Admin stránky.** Vlastná webová stránka zariadenia na `/`, dostupná iba z
+LAN, kde zariadenie nastavujete a spravujete. Je to jednostránková aplikácia,
+ktorú zariadenie poskytuje samo.
 
 **Použiť.** Stlačenie tlačidla, ktoré z upravených nastavení urobí
 prestavbu zariadenia.
@@ -27,8 +27,8 @@ patrí projektu. **Firemný edge** patrí komukoľvek inému.
 **Find my box.** Stránka na edge LosOS, ktorá z prehliadača Chrome nájde
 zariadenie vo vašej LAN.
 
-**Režim s keyfile.** Režim odomykania disku pre počítače bez TPM. Kľúč leží
-na bootovacom oddiele.
+**Režim s keyfile.** Režim odomykania disku pre počítače bez TPM. Kľúč je
+uložený na bootovacom oddiele.
 
 **LosOS Cloud.** Vlastná súborová služba zariadenia: súbory, fotky,
 kalendáre, kontakty a tabule, s ktorou sa synchronizuje aplikácia LosOS.
@@ -38,8 +38,8 @@ kalendáre, kontakty a tabule, s ktorou sa synchronizuje aplikácia LosOS.
 **Trh.** Platba za zdieľaný disk a CPU a ich nákup, v USDC, Bitcoine alebo
 Monere, alebo kartou tam, kde edge karty prijíma. Funguje iba na edge LosOS.
 
-**Mesh.** Cluster zariadení za jedným edge. Spájajú voľný disk, ktorý mesh
-replikuje, a voľné CPU, ktoré každé zariadenie požičiava vo svojich
+**Mesh.** Cluster zariadení pripojených k jednému edge. Spájajú voľný disk,
+ktorý mesh replikuje, a voľné CPU, ktoré každé zariadenie požičiava vo svojich
 hodinách, keď je nečinné.
 
 **Overrides.** Jediný súbor s nastaveniami, ktoré ste si zvolili,

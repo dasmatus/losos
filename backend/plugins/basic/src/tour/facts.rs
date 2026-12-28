@@ -17,7 +17,7 @@ impl Audience {
     /// An administrator or the spare key runs the box; anyone else uses it.
     #[must_use]
     pub fn of(me: &Me) -> Audience {
-        if me.admin || me.spare_key {
+        if me.admin() || me.spare_key() {
             Audience::Owner
         } else {
             Audience::Member
@@ -40,9 +40,10 @@ pub enum Feature {
 }
 
 /// The features this box has, for this person.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Facts {
-    pub features: Vec<Feature>,
+    features: Vec<Feature>,
 }
 
 impl Facts {
@@ -54,7 +55,7 @@ impl Facts {
     /// The box's answers, as the script page's features.ts reads them. The
     /// options and the names are an administrator's to read.
     pub fn read(host: &mut dyn Host, me: &Me) -> Facts {
-        let (options, names) = if me.admin {
+        let (options, names) = if me.admin() {
             (host.get("/api/options"), host.get("/api/domains"))
         } else {
             (None, None)
@@ -72,7 +73,7 @@ impl Facts {
             .as_ref()
             .and_then(|d| d["names"].as_array())
             .is_some_and(|n| !n.is_empty());
-        let person = me.name.is_some() && !me.spare_key;
+        let person = me.name().is_some() && !me.spare_key();
         let found = [
             (
                 Feature::Office,
@@ -94,11 +95,11 @@ impl Facts {
             (Feature::Profile, person && me.pane_open("account")),
             (
                 Feature::People,
-                (me.sign_in == SignIn::ThisBox) && me.pane_open("users"),
+                (*me.sign_in() == SignIn::ThisBox) && me.pane_open("users"),
             ),
             (
                 Feature::SignIn,
-                person && (me.sign_in == SignIn::ThisBox) && me.pane_open("account"),
+                person && (*me.sign_in() == SignIn::ThisBox) && me.pane_open("account"),
             ),
         ];
         Facts {

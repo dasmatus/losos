@@ -20,7 +20,7 @@ impl Fetch {
             }
             for id in wants {
                 asked.push(id);
-                let sealed = from.store.get(&id).expect("home holds it");
+                let sealed = from.store().get(&id).expect("home holds it");
                 walk.receive(to, id, sealed).expect("checks out");
             }
         }

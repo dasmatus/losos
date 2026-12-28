@@ -10,6 +10,8 @@ use core::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use serde::{Deserialize, Serialize};
 
+mod link;
+
 /// What both sides of the link agree on.
 pub struct Relay;
 
@@ -50,13 +52,14 @@ impl Relay {
 }
 
 /// One packet on the link.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(index, packet), copy(peer), build)]
 pub struct Frame<'a> {
     /// Which of the edge's offered addresses.
-    pub index: u8,
+    index: u8,
     /// The browser's address.
-    pub peer: SocketAddr,
-    pub packet: &'a [u8],
+    peer: SocketAddr,
+    packet: &'a [u8],
 }
 
 impl<'a> Frame<'a> {
@@ -108,10 +111,11 @@ impl<'a> Frame<'a> {
 }
 
 /// The first thing the box says: the pair it registers with.
-#[derive(Serialize)]
+#[derive(Serialize, losos_fields::Fields)]
+#[fields(new)]
 pub struct Hello<'a> {
-    pub id: &'a str,
-    pub token: &'a str,
+    id: &'a str,
+    token: &'a str,
 }
 
 /// What the edge says to it.

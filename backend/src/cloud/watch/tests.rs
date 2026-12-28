@@ -1,6 +1,7 @@
 use super::*;
 use crate::cloud::{Changed, Config};
 use std::fs;
+use std::time::Duration;
 use tokio::sync::broadcast::{error::TryRecvError, Receiver};
 
 fn cloud() -> (assert_fs::TempDir, Arc<Cloud>) {
@@ -41,43 +42,9 @@ fn next_change(changes: &mut Receiver<Changed>) -> Changed {
 }
 
 #[test]
-fn a_folder_covers_the_names_below_it() {
-    let mut p = Pending::default();
-    let now = Instant::now();
-    p.add("a", "x/y".into(), now);
-    p.add("a", "x".into(), now);
-    p.add("a", "xy".into(), now);
-    p.add("b", "x/y".into(), now);
-    assert_eq!(
-        p.take(),
-        vec![
-            ("a".into(), "x".into()),
-            ("a".into(), "xy".into()),
-            ("b".into(), "x/y".into())
-        ]
-    );
-    assert!(p.wait(now).is_none());
-}
-
-#[test]
-fn waiting_ends_when_quiet_or_after_the_cap() {
-    let mut p = Pending::default();
-    let t0 = Instant::now();
-    p.add("a", "f".into(), t0);
-    assert_eq!(p.wait(t0), Some(QUIET));
-    // Events every half second keep pushing the quiet point out, but
-    // never past the cap.
-    let late = (t0 + AT_MOST)
-        .checked_sub(Duration::from_millis(100))
-        .unwrap();
-    p.add("a", "f".into(), late);
-    assert_eq!(p.wait(late), Some(Duration::from_millis(100)));
-}
-
-#[test]
 fn files_written_behind_the_stores_back_get_rows_and_etags() {
     let (dir, cloud) = cloud();
-    let root_etag = cloud.store.stat("matus", "").unwrap().etag;
+    let root_etag = cloud.store.stat("matus", "").unwrap().into_etag();
     spawn(cloud.clone()).unwrap();
     let files = dir.path().join("matus/files");
 
@@ -88,8 +55,8 @@ fn files_written_behind_the_stores_back_get_rows_and_etags() {
     assert!(eventually(|| cloud
         .store
         .stat("matus", "Trip/Day 1/notes.txt")
-        .is_ok_and(|e| e.size == 5)));
-    assert_ne!(cloud.store.stat("matus", "").unwrap().etag, root_etag);
+        .is_ok_and(|e| e.size() == 5)));
+    assert_ne!(*cloud.store.stat("matus", "").unwrap().etag(), root_etag);
 
     // Rewritten in place: a new ETag, and the listeners hear of it.
     let mut changes = cloud.subscribe();
@@ -99,9 +66,12 @@ fn files_written_behind_the_stores_back_get_rows_and_etags() {
     assert!(eventually(|| cloud
         .store
         .stat("matus", "Trip/Day 1/notes.txt")
-        .is_ok_and(|e| e.size == 12 && e.etag != before.etag)));
+        .is_ok_and(|e| e.size() == 12 && *e.etag() != *before.etag())));
     let heard = next_change(&mut changes);
-    assert_eq!((heard.owner.as_str(), heard.file_id), ("matus", before.id));
+    assert_eq!(
+        (heard.owner.as_str(), heard.file_id),
+        ("matus", before.id())
+    );
 
     // Renamed keeps nothing behind; deleted is gone from the table.
     fs::rename(files.join("Trip/Day 1"), files.join("Trip/First day")).unwrap();

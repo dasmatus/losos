@@ -114,12 +114,13 @@ anfordern**, schreib eine Zusammenfassung, wenn du magst, und drück
 **Review abschicken**. Wer den Pull-Request geöffnet hat, kann den eigenen
 nur kommentieren.
 
-Ein Kommentar zu einer Zeile beginnt einen Thread. Antworte darunter und
-drück **Erledigt**, wenn die Sache geklärt ist; ein erledigter Thread
-klappt sich zusammen, und **Wieder öffnen** holt ihn zurück. Ein Thread,
-dessen Zeile sich seitdem geändert hat, ist als veraltet markiert.
+Ein Kommentar zu einer Zeile beginnt einen Thread. Antworte darunter und drück
+**Erledigt**, wenn die Sache geklärt ist; ein erledigter Thread klappt sich
+zusammen, und **Wieder öffnen** öffnet ihn erneut. Ein Thread, dessen Zeile
+sich seitdem geändert hat, ist als veraltet markiert.
 
-**Reviewer** rechts bittet Leute um ein Review und zeigt, wo jeder steht.
+**Reviewer** rechts bittet Leute um ein Review und zeigt den Stand jedes
+Reviews.
 
 ### Checks \{#checks}
 
@@ -137,18 +138,18 @@ Der Kasten zum Mergen bietet drei Wege:
 - **Fast-Forward** zieht den Basis-Branch bis zum Branch vor, wenn die
   Basis nichts hat, was dem Branch fehlt.
 
-**`<branch>` danach löschen** entfernt den Branch nach dem Mergen. Einen
-Merge mit Konflikten lehnt die Box ab; merge den Basis-Branch in deinen,
-pushe und versuch es noch einmal. **Ohne Mergen schließen** legt einen
-Pull-Request beiseite, und **Wieder öffnen** holt ihn zurück.
+**`<branch>` danach löschen** entfernt den Branch nach dem Mergen. Einen Merge
+mit Konflikten lehnt die Box ab; merge den Basis-Branch in deinen, pushe und
+versuch es noch einmal. **Ohne Mergen schließen** schließt einen Pull-Request,
+ohne seinen Branch zu mergen, und **Wieder öffnen** öffnet ihn erneut.
 
 ![Ein gemergter Pull-Request im Reiter Unterhaltung: die Beschreibung, ein zustimmendes Review mit einem Zeilenkommentar, die bestandenen Checks und der Merge, rechts der Reviewer.](@site/docs/img/git-pull-de.png)
 
 ## Worktrees \{#worktrees}
 
 Ein Worktree ist ein Checkout eines Repositorys auf einem Rechner, angelegt
-mit `git worktree add`. Gib jedem einen Namen und sag, auf welchem Rechner
-er liegt, dann trägt jeder Push von dort beides mit:
+mit `git worktree add`. Gib jedem einen Namen und sag, auf welchem Rechner er
+liegt, dann schickt jeder Push von dort beides mit:
 
 ```sh
 git config extensions.worktreeConfig true
@@ -192,9 +193,9 @@ unter ihrem Namen zeigt, etwa `@eva:kitchenbox.local`.
 
 ![Evas eigene Box fragt, bevor sie mattbox.local sagt, wer Eva ist.](@site/docs/img/git-other-box-vouch.png)
 
-Ihre Box sagt deiner nur die Chat-Adresse und den Namen. Dein Gerät prüft
-die Antwort beim Chat-Server ihrer Box, bevor es ihr glaubt. Wer ein Konto
-auf deinem Gerät hat, meldet sich wie bisher mit LosOS Login an.
+Ihre Box sagt deiner nur die Chat-Adresse und den Namen. Dein Gerät prüft die
+Antwort beim Chat-Server ihrer Box, bevor es sie annimmt. Wer ein Konto auf
+deinem Gerät hat, meldet sich wie bisher mit LosOS Login an.
 
 So angemeldet kann sie kommentieren, reviewen und Pull-Requests öffnen. In
 deine Branches pushen kann sie nicht. Sie pusht in Branches, deren Name mit
@@ -207,8 +208,8 @@ Benutzername ist egal.
 git push https://<name>.local/repos/notshared/site.git HEAD:eva@kitchenbox.local/hours
 ```
 
-Zusammenführen dürfen nur du und deine Admins. **Abmelden** beendet ihren
-Besuch auf diesem Computer.
+Zusammenführen dürfen nur du und deine Admins. **Abmelden** beendet ihre
+Anmeldung auf diesem Computer.
 
 ![Ein Pull-Request aus Evas eigenem Branch, mit einer Antwort des Repository-Besitzers.](@site/docs/img/git-other-box-pull.png)
 

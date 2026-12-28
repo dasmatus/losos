@@ -65,10 +65,10 @@ copies it:
 git clone https://<name>.local/repos/notshared/notes.git
 ```
 
-git asks for a name and a token. `losos repos setup`, from
-[the terminal client](terminal#use-losos-cloud-and-losos-repos-from-this-computer),
-makes a token for one computer and hands it to git, so cloning and pushing
-then need no password.
+git asks for a name and a token. `losos repos setup`, from [the terminal
+client](terminal#use-losos-cloud-and-losos-repos-from-this-computer), makes a
+token for one computer and gives it to git, so cloning and pushing then need
+no password.
 
 Every repository is also kept as a [speedrun](https://github.com/dasmatus/losos/tree/main/tools/speedrun)
 store beside its git copy, and the two hold the same history: a commit has
@@ -110,11 +110,11 @@ with your review until you send it. When you are done, pick **Comment**,
 The person who opened the pull request can only comment on their own.
 
 A comment on a line starts a thread. Reply under it, and press **Resolve**
-when it is settled; a resolved thread folds away and **Open again** brings
-it back. A thread whose line has changed since is shown as outdated.
+when it is settled; a resolved thread collapses and **Open again** reopens it.
+A thread whose line has changed since is shown as outdated.
 
-**Reviewers** on the right asks people for a review and shows where each
-one stands.
+**Reviewers** on the right asks people for a review and shows the state of
+each review.
 
 ### Checks
 
@@ -130,18 +130,18 @@ The merge box offers three ways:
 - **Fast-forward** moves the base branch up to the branch, when the base
   has nothing the branch lacks.
 
-**Delete `<branch>` afterwards** removes the branch once it is merged. The
-box refuses a merge that has conflicts; merge the base branch into yours,
-push, and try again. **Close without merging** sets a pull request aside, and **Reopen**
-brings it back.
+**Delete `<branch>` afterwards** removes the branch once it is merged. The box
+refuses a merge that has conflicts; merge the base branch into yours, push,
+and try again. **Close without merging** closes a pull request and leaves its
+branch unmerged, and **Reopen** opens it again.
 
 ![A merged pull request on the Conversation tab: the description, an approving review with one line comment, the passed checks and the merge, with the reviewer on the right.](../img/git-pull.png)
 
 ## Worktrees
 
-A worktree is one checkout of a repository on one computer, made with
-`git worktree add`. Give each one a name and say which computer it is on,
-and every push from it carries both:
+A worktree is one checkout of a repository on one computer, made with `git
+worktree add`. Give each one a name and say which computer it is on, and every
+push from it sends both:
 
 ```sh
 git config extensions.worktreeConfig true
@@ -184,9 +184,9 @@ their chat address, the one LosOS Chat shows under their name, such as
 
 ![Eva's own box asks before it tells mattbox.local who Eva is.](../img/git-other-box-vouch.png)
 
-Their box tells yours only their chat address and their name. Your box
-checks the answer with their box's chat server before it believes it.
-People with an account on your box sign in with LosOS Login as before.
+Their box tells yours only their chat address and their name. Your box checks
+the answer with their box's chat server before it accepts it. People with an
+account on your box sign in with LosOS Login as before.
 
 Signed in this way, they can comment, review and open pull requests. They
 cannot push to your branches. They push to branches whose names start with
@@ -199,7 +199,7 @@ it.
 git push https://<name>.local/repos/notshared/site.git HEAD:eva@kitchenbox.local/hours
 ```
 
-Only you and your admins merge. Sign out ends their visit on this computer.
+Only you and your admins merge. Sign out ends their sign-in on this computer.
 
 ![A pull request from Eva's own branch, with an answer from the repository's owner.](../img/git-other-box-pull.png)
 
@@ -212,10 +212,9 @@ push, pull request, comment, merge and check result there.
 
 ![A repository's settings with Talk about this repository in LosOS Chat turned on and a link to the room.](../img/git-repository-room.png)
 
-A **Chat** button then sits in the repository's header for everyone who is
+A **Chat** button is then in the repository's header for everyone who is
 signed in. For a public repository anyone can join the room, from their own
-box's chat too. For a private one people join when you invite them from
-chat.
+box's chat too. For a private one people join when you invite them from chat.
 
 Turning the switch off stops the posts. The room and what is in it stay in
 your chat.

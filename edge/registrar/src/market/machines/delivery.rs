@@ -19,6 +19,6 @@ impl Market {
     /// Record that every replica of `order_id` runs, which is what its
     /// seller is paid for.
     pub(crate) async fn mark_vm_ran(&self, order_id: &str) -> Result<(), MarketError> {
-        self.mark_machine(order_id, |vm| vm.ran = true).await
+        self.mark_machine(order_id, |vm| vm.set_ran(true)).await
     }
 }

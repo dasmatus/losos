@@ -10,6 +10,9 @@
 //! The node is reached over JSON-RPC with its cookie, read on every call
 //! because `bitcoind` writes a new one each time it starts.
 
+mod descriptor;
+
+pub(crate) use descriptor::Descriptor;
 use std::path::Path;
 use std::time::Duration;
 
@@ -19,15 +22,16 @@ use crate::coins::Received;
 use crate::market::MarketError;
 
 /// Where the edge's node listens and how it signs in.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct BtcOpts {
     /// `http://127.0.0.1:8332`, or https. Same rule as a USDC endpoint.
-    pub rpc: String,
+    rpc: String,
     /// The node's `.cookie`, `__cookie__:<password>`.
-    pub cookie_file: String,
+    cookie_file: String,
     /// The watch-only wallet the order addresses are imported into. Made on
     /// first use, with private keys disabled.
-    pub wallet: String,
+    wallet: String,
 }
 
 /// The wallet name when none is given.
@@ -83,36 +87,6 @@ fn base58check_encode(body: &[u8]) -> String {
     let mut raw = body.to_vec();
     raw.extend_from_slice(&sha256d(body)[..4]);
     crate::solana::base58_encode(&raw)
-}
-
-/// The ranged descriptor for what the seller pasted, before the node checks
-/// it: a descriptor as given (without its checksum), or the receive chain of
-/// an extended public key. `None` for anything else, a private key included.
-pub(crate) fn descriptor_for(key: &str) -> Option<String> {
-    let key = key.trim();
-    if key.is_empty() || key.len() > 1024 || key.chars().any(char::is_whitespace) {
-        return None;
-    }
-    if names_a_private_key(key) {
-        return None;
-    }
-    if FUNCTIONS.iter().any(|f| key.starts_with(f)) {
-        let body = key.split('#').next()?;
-        return body.contains("/*").then(|| body.to_string());
-    }
-    let raw = base58check_decode(key)?;
-    // version 4, depth 1, fingerprint 4, child 4, chain code 32, key 33.
-    if raw.len() != 78 {
-        return None;
-    }
-    let (_, as_read, script) = PREFIXES.iter().find(|(v, _, _)| raw[..4] == *v)?;
-    let mut body = raw;
-    body[..4].copy_from_slice(as_read);
-    let xpub = base58check_encode(&body);
-    Some(match *script {
-        "sh-wpkh" => format!("sh(wpkh({xpub}/0/*))"),
-        _ => format!("wpkh({xpub}/0/*)"),
-    })
 }
 
 /// Whether an extended private key (`xprv`, `tprv`, `zprv`, ...) starts the
@@ -271,7 +245,7 @@ impl<'a> Node<'a> {
     /// checksum. Refused when it is not ranged, carries a private key, or
     /// names another network's keys (the node will not parse those).
     pub(crate) async fn check_key(&self, key: &str) -> Result<String, MarketError> {
-        let desc = descriptor_for(key).ok_or(MarketError::Invalid(
+        let desc = Descriptor::descriptor_for(key).ok_or(MarketError::Invalid(
             "that is not an extended public key or a ranged descriptor",
         ))?;
         let Ok(info) = self
@@ -387,86 +361,18 @@ impl<'a> Node<'a> {
             if amount == 0 {
                 continue;
             }
-            out.push(Received {
-                tx: txid,
-                amount,
-                confirmations: confirmations.unsigned_abs(),
-                first_seen: tx.get("timereceived").and_then(Value::as_u64).unwrap_or(0),
-            });
+            out.push(
+                Received::build()
+                    .tx(txid)
+                    .amount(amount)
+                    .confirmations(confirmations.unsigned_abs())
+                    .first_seen(tx.get("timereceived").and_then(Value::as_u64).unwrap_or(0))
+                    .done(),
+            );
         }
         Ok(out)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // BIP 84's test vector account: m/84'/0'/0' of "abandon abandon ...
-    // about", as a zpub and as the xpub bitcoind reads.
-    const ZPUB: &str = "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs";
-    const XPUB_84: &str = "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V";
-
-    #[test]
-    fn a_zpub_reads_as_the_xpub_of_native_segwit() {
-        assert_eq!(descriptor_for(ZPUB), Some(format!("wpkh({XPUB_84}/0/*)")));
-        assert_eq!(
-            descriptor_for(XPUB_84),
-            Some(format!("wpkh({XPUB_84}/0/*)"))
-        );
-    }
-
-    #[test]
-    fn a_descriptor_passes_without_its_checksum() {
-        let d = format!("wpkh([73c5da0a/84h/0h/0h]{XPUB_84}/0/*)");
-        assert_eq!(descriptor_for(&format!("{d}#abcdefgh")), Some(d.clone()));
-        // Not ranged: one address, not one per order.
-        assert_eq!(descriptor_for(&format!("wpkh({XPUB_84}/0/0)")), None);
-    }
-
-    #[test]
-    fn a_public_key_holding_the_letters_prv_passes() {
-        // Random base58 contains "prv" now and then; only a key's prefix says
-        // whether it is private. The node's `hasprivatekeys` has the last word.
-        let d = "wpkh([73c5da0a/84h/1h/0h]tpubDCprvXq/0/*)";
-        assert_eq!(descriptor_for(d), Some(d.to_string()));
-    }
-
-    #[test]
-    fn private_keys_and_noise_are_refused() {
-        assert_eq!(descriptor_for("xprvNotARealKeyOnlyTheShapeOfOneNotARealKeyOnlyTheShapeOfOneNotARealKeyOnlyTheShapeOfOneNotARealKeyOnlyTheShapeOfOne"), None);
-        assert_eq!(descriptor_for("wpkh(tprv8ZgxMBicQKsPd/0/*)"), None);
-        assert_eq!(
-            descriptor_for("wpkh([73c5da0a/84h/1h/0h]tprv8ZgxMBicQKsPd/0/*)"),
-            None
-        );
-        assert_eq!(
-            descriptor_for("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu"),
-            None
-        );
-        assert_eq!(descriptor_for(""), None);
-        assert_eq!(descriptor_for("wpkh(a b/0/*)"), None);
-        // A flipped character breaks the checksum.
-        let mut broken = ZPUB.to_string();
-        broken.replace_range(20..21, "X");
-        assert_eq!(descriptor_for(&broken), None);
-    }
-
-    #[test]
-    fn test_edges_watch_test_chains_and_live_edges_main() {
-        for chain in ["test", "testnet4", "signet", "regtest"] {
-            assert!(chain_fits(chain, true));
-            assert!(!chain_fits(chain, false));
-        }
-        assert!(chain_fits("main", false));
-        assert!(!chain_fits("main", true));
-    }
-
-    #[test]
-    fn amounts_turn_into_satoshis() {
-        assert_eq!(sats(&json!(0.000_123_45)), Some(12_345));
-        assert_eq!(sats(&json!(1e-8)), Some(1));
-        assert_eq!(sats(&json!(20_999_999.976_9)), Some(2_099_999_997_690_000));
-        assert_eq!(sats(&json!(-0.1)), None);
-    }
-}
+mod tests;

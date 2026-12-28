@@ -81,8 +81,8 @@ add the LosOS certificate to the firmware's `db`, next to Microsoft's:
 ### Keep Microsoft's certificates
 
 Add LosOS to the list. Don't replace the list with LosOS. Three things on a
-normal PC are signed under Microsoft's certificates and stop booting the
-moment those certificates leave `db`:
+normal PC are signed under Microsoft's certificates and stop booting as soon
+as those certificates are removed from `db`:
 
 - Windows' own boot manager.
 - Other Linux distributions, whose first-stage loader (shim) Microsoft signs.
@@ -123,7 +123,7 @@ LosOS certificate once.
 
 ## Verifying a download by hand
 
-Each release carries `SHA256SUMS` and a detached signature, `SHA256SUMS.sig`,
+Each release includes `SHA256SUMS` and a detached signature, `SHA256SUMS.sig`,
 made with the same certificate that signs the medium:
 
 ```sh
@@ -146,18 +146,18 @@ Compare the certificate's fingerprint with the one in the release notes,
 and with `nix/keys/secure-boot-db.pem` in the repository. All three are the same
 file.
 
-## Where the key lives
+## Where the key is kept \{#where-the-key-lives}
 
-The private key never enters a Nix build or a box. The owner makes it
-once, on their own computer, with `docs/provisioning/secure-boot/keygen.ts`, and
-keeps it offline. The only other copy is the repository secret CI signs
-with. The certificate is committed as `nix/keys/secure-boot-db.pem`. Until that
-file carries one, releases say *Not signed* and the stick needs Secure Boot
-off. The test suite checks the mechanism with a throwaway key it generates
-and discards. `nix/tests/secure-boot.nix` boots the signed medium under OVMF's
-Secure Boot build and shows the firmware's own *enabled* flag from inside.
-The firmware in that test holds Microsoft's certificates beside the test
-key, and a Microsoft-signed shim still starts on it. It also watches the
-firmware refuse the same medium under Microsoft-only keys, a tampered copy,
-and the unsigned build, and refuse the shim once Microsoft's certificates
-are gone.
+The private key never enters a Nix build or a box. The owner makes it once, on
+their own computer, with `docs/provisioning/secure-boot/keygen.ts`, and keeps
+it offline. The only other copy is the repository secret CI signs with. The
+certificate is committed as `nix/keys/secure-boot-db.pem`. Until that file
+contains one, releases say *Not signed* and the stick needs Secure Boot off.
+The test suite checks the mechanism with a temporary key it generates and
+deletes. `nix/tests/secure-boot.nix` boots the signed medium under OVMF's
+Secure Boot build and shows the firmware's own *enabled* flag from inside. The
+firmware in that test holds Microsoft's certificates beside the test key, and
+a Microsoft-signed shim still starts on it. It also checks that the firmware
+refuses the same medium under Microsoft-only keys, a tampered copy, and the
+unsigned build, and refuses the shim once Microsoft's certificates are
+removed.

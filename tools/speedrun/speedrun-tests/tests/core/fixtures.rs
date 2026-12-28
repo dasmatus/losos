@@ -42,14 +42,16 @@ pub(crate) fn snapshot(
     let map = files_of(store, files);
     let tree = store.build_tree(&map).unwrap();
     store
-        .put(&Object::Commit(Commit {
-            tree,
-            parents: parents.to_vec(),
-            message: "snap".into(),
-            author: "test".into(),
-            time: 1_700_000_000,
-            git: None,
-        }))
+        .put(&Object::Commit(
+            Commit::build()
+                .tree(tree)
+                .parents(parents.to_vec())
+                .message("snap".into())
+                .author("test".into())
+                .time(1_700_000_000)
+                .git(None)
+                .done(),
+        ))
         .unwrap()
 }
 
@@ -59,7 +61,7 @@ pub(crate) fn one_file(path: &str, data: &[u8]) -> BTreeMap<String, Vec<u8>> {
 
 pub(crate) fn tree_of(store: &mut MemoryStore, commit: ObjectId) -> ObjectId {
     match store.get(&commit).unwrap().unwrap() {
-        Object::Commit(c) => c.tree,
+        Object::Commit(c) => c.tree(),
         other => panic!("not a commit: {other:?}"),
     }
 }

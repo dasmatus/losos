@@ -157,7 +157,7 @@ function Entries({ dir, link }: { dir: Dir; link: (path: string, dir: boolean) =
                 </span>
               </TableCell>
               <TableCell className="w-0 text-right whitespace-nowrap text-muted max-sm:hidden">
-                {isDir ? "" : formatBytes(e.size)}
+                {e.size === null ? "" : formatBytes(e.size)}
               </TableCell>
             </TableRow>
           );

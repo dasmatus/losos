@@ -92,7 +92,7 @@ function ReviewerRow({ repo, pr, reviewer, name, canDrop, reload }: RowProps) {
   const s = reviewerLook(reviewer.state);
   const bot = reviewer.is_bot === true;
   const progress = useBotProgress(repo, pr, bot);
-  const stale = reviewer.commit_id !== undefined && pr.head.sha !== null && reviewer.commit_id !== pr.head.sha && reviewer.state !== "requested";
+  const stale = reviewer.commit_id != null && pr.head.sha !== null && reviewer.commit_id !== pr.head.sha && reviewer.state !== "requested";
   const about = [t(s.key), stale ? t("git.reviewer.earlier", { sha: short(reviewer.commit_id) }) : null, progress?.line ?? null]
     .filter((x) => x !== null)
     .join(" · ");

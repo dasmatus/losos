@@ -38,13 +38,13 @@ impl Jobs {
         let names = self.runner.names().await?;
         let live = market.live_jobs().await;
         for name in &names {
-            if !live.iter().any(|job| job.record.id == *name) {
+            if !live.iter().any(|job| *job.record().id() == *name) {
                 self.runner.remove(name).await?;
             }
         }
         let now = now_secs();
         for job in live {
-            let id = job.record.id.clone();
+            let id = job.record().id().clone();
             if let Err(why) = self.look_at(market, job, names.contains(&id), now).await {
                 tracing::warn!(target: "losos_registrar::market", "job {id}: {why}");
             }
@@ -64,19 +64,19 @@ impl Jobs {
         now: u64,
     ) -> Result<(), MarketError> {
         let seen = if there {
-            self.runner.look(&job.record.id).await?
-        } else if now < job.record.created_at + Grace::Appear.seconds() {
+            self.runner.look(job.record().id()).await?
+        } else if now < job.record().created_at() + Grace::Appear.seconds() {
             return Ok(());
         } else {
             Seen::lost()
         };
-        let late = job.record.past_limit(now);
-        if let Next::End(_) = job.record.look(&seen, now) {
+        let late = job.record().past_limit(now);
+        if let Next::End(_) = job.record_mut().look(&seen, now) {
             return self.finish(market, &job).await;
         }
         let kept = market.keep_job(job.clone()).await;
         if kept.is_err() && late {
-            self.runner.remove(&job.record.id).await?;
+            self.runner.remove(job.record().id()).await?;
         }
         kept
     }
@@ -88,19 +88,19 @@ impl Jobs {
         market: &Market,
         job: &mut RentedJob,
     ) -> Result<(), MarketError> {
-        if job.record.outcome.is_some() {
+        if job.record().outcome().is_some() {
             return Ok(());
         }
         let now = now_secs();
-        let there = self.runner.names().await?.contains(&job.record.id);
+        let there = self.runner.names().await?.contains(job.record().id());
         let next = if there {
-            let seen = self.runner.look(&job.record.id).await?;
-            job.record.look(&seen, now)
+            let seen = self.runner.look(job.record().id()).await?;
+            job.record_mut().look(&seen, now)
         } else {
             Next::Wait
         };
         if next == Next::Wait {
-            job.record.stop(now);
+            job.record_mut().stop(now);
         }
         self.finish(market, job).await
     }
@@ -108,9 +108,9 @@ impl Jobs {
     /// Keep what an ended job wrote, settle its hours and remove it. A full
     /// disk loses the first two for now, and never keeps a job running.
     async fn finish(&self, market: &Market, job: &RentedJob) -> Result<(), MarketError> {
-        let id = &job.record.id;
+        let id = job.record().id();
         if let Ok(logs) = self.runner.logs(id).await {
-            if let Err(why) = self.shelf.keep(id, &logs.text).await {
+            if let Err(why) = self.shelf.keep(id, logs.text()).await {
                 tracing::warn!(target: "losos_registrar::market", "the output of {id} is lost: {why}");
             }
         }

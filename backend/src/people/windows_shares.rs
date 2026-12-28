@@ -3,31 +3,24 @@
 
 use super::{Document, People};
 use crate::setup::Secret;
-use crate::windows::{Account, Status, Windows};
+use crate::windows::{Account, Status};
 use std::sync::PoisonError;
 
-impl Account {
+impl People {
     /// Everyone in the file, as the Windows shares need them.
-    pub(super) fn everyone(doc: &Document) -> Vec<Account> {
-        doc.users
+    pub(super) fn windows_accounts(doc: &Document) -> Vec<Account> {
+        doc.users()
             .iter()
-            .map(|(name, record)| Account {
-                name: name.clone(),
-                display_name: record.displayname.clone(),
-                groups: record.groups.clone(),
-                disabled: record.disabled,
-                hash: record.password.clone(),
+            .map(|(name, record)| {
+                Account::build()
+                    .name(name.clone())
+                    .display_name(record.displayname().clone())
+                    .groups(record.groups().clone())
+                    .disabled(record.disabled())
+                    .hash(record.password().clone())
+                    .done()
             })
             .collect()
-    }
-}
-
-impl People {
-    /// The same file, with the Windows shares kept by `windows`.
-    #[must_use]
-    pub fn with_windows(mut self, windows: Windows) -> People {
-        self.windows = Some(windows);
-        self
     }
 
     /// Whether the Windows shares are on.
@@ -44,9 +37,9 @@ impl People {
             return Ok(None);
         };
         let _one = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        Ok(Account::everyone(&self.read()?)
+        Ok(Self::windows_accounts(&self.read()?)
             .into_iter()
-            .find(|account| account.name == name)
+            .find(|account| account.name() == name)
             .map(|account| windows.status(&account)))
     }
 
@@ -55,7 +48,7 @@ impl People {
     pub(crate) fn sync_windows(&self) -> anyhow::Result<()> {
         if let Some(windows) = &self.windows {
             let _one = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-            windows.sync(&Account::everyone(&self.read()?))?;
+            windows.sync(&Self::windows_accounts(&self.read()?))?;
         }
         Ok(())
     }
@@ -63,8 +56,8 @@ impl People {
     /// `secret` is `name`'s password in `doc`: Windows may take it too.
     pub(super) fn learn_windows(&self, doc: &Document, name: &str, secret: &Secret) {
         if let Some(windows) = &self.windows {
-            let everyone = Account::everyone(doc);
-            if let Some(account) = everyone.iter().find(|account| account.name == name) {
+            let everyone = Self::windows_accounts(doc);
+            if let Some(account) = everyone.iter().find(|account| account.name() == name) {
                 windows.learn(account, secret, &everyone);
             }
         }
@@ -82,3 +75,6 @@ impl People {
         }
     }
 }
+
+#[cfg(test)]
+mod shared_for_tests;

@@ -5,7 +5,7 @@
 //! what LosOS Cloud keeps (`losos.cloud.trashDays`), LosOS Repos's site
 //! settings and the switches of the AI pane, without `POST /api/apply`,
 //! which writes any option and is admin only. A company edge the owner lets manage the box
-//! (`crate::edge::manageable`) reaches these two routes and nothing that
+//! (`crate::edge::Manager::candidate`) reaches these two routes and nothing that
 //! writes the rest of `overrides.nix`.
 //!
 //! The change is still an apply: [`patch`] rewrites only the named lines,
@@ -14,8 +14,8 @@
 
 use serde_json::Value;
 
-use crate::options::{fits, join, OptionsDoc, Rejected};
-use crate::overrides::parse_line;
+use crate::options::{OptionsDoc, Rejected};
+use crate::overrides::{Line, Overrides};
 
 /// The options this route may read and write, by name or by prefix (a name
 /// ending in `.`), without the `losos.` prefix. The AI ones are the rows of
@@ -38,7 +38,7 @@ pub const OPTIONS: &[&str] = &[
 
 /// The name this build writes. An older client (or a persisted
 /// overrides.nix) still says `git.site.…`; canonicalise it the way
-/// `options::canonical` does for Apply, so both spellings land on
+/// `options::Alias` does for Apply, so both spellings land on
 /// the one `repos.site.…` option.
 fn canonical_name(name: &str) -> String {
     name.strip_prefix("git.")
@@ -53,10 +53,10 @@ pub fn is_site(name: &str) -> bool {
     })
 }
 
-/// `GET /api/site`: [`join`] cut down to the site options. `stray` is left
+/// `GET /api/site`: [`OptionsDoc::join`] cut down to the site options. `stray` is left
 /// empty, because the lines it lists are none of this route's business.
 pub(crate) fn view(doc: &OptionsDoc, overrides: &str) -> Value {
-    let mut v = join(doc, overrides);
+    let mut v = doc.join(overrides);
     if let Some(obj) = v.as_object_mut() {
         if let Some(Value::Array(options)) = obj.get_mut("options") {
             options.retain(|o| o["name"].as_str().is_some_and(is_site));
@@ -76,30 +76,32 @@ pub(crate) fn check(doc: &OptionsDoc, name: &str, raw: Option<&str>) -> Result<(
     let owned = canonical_name(name);
     let name = &owned;
     if !is_site(name) {
-        return Err(Rejected(format!(
+        return Err(Rejected::new(format!(
             "losos.{name} is not a setting of LosOS Cloud or LosOS Repos, or an AI switch"
         )));
     }
     let Some(opt) = doc.find(name) else {
-        return Err(Rejected(format!(
+        return Err(Rejected::new(format!(
             "losos.{name} is not an option this box declares"
         )));
     };
-    if let Some(owner) = &opt.fixed {
-        return Err(Rejected(format!(
+    if let Some(owner) = opt.fixed() {
+        return Err(Rejected::new(format!(
             "losos.{name} is set by the {owner} and cannot be changed from here"
         )));
     }
     let Some(raw) = raw else { return Ok(()) };
     if raw.contains("${") {
-        return Err(Rejected(format!(
+        return Err(Rejected::new(format!(
             "losos.{name} must not contain Nix interpolation"
         )));
     }
     if raw.contains(['\n', '\r']) {
-        return Err(Rejected(format!("losos.{name} must be one line")));
+        return Err(Rejected::new(format!("losos.{name} must be one line")));
     }
-    fits(&opt.editor, raw).map_err(|why| Rejected(format!("losos.{name} {why}")))
+    opt.editor()
+        .fits(raw)
+        .map_err(|why| Rejected::new(format!("losos.{name} {why}")))
 }
 
 /// `overrides` with each named option set to its literal, or its line
@@ -116,17 +118,18 @@ pub(crate) fn patch(
         let owned = canonical_name(raw_name);
         let name = &owned;
         let alone = |l: &String| {
-            parse_line(l).is_some_and(|(k, _)| k == *name)
+            Line::new(l).assignment().is_some_and(|(k, _)| k == *name)
                 && l.matches('=').count() == 1
                 && !l.contains('{')
         };
         let held = |l: &String| {
-            crate::overrides::assignments(l)
+            Overrides::new(l)
+                .assignments()
                 .iter()
                 .any(|(k, _)| k == name)
         };
         if lines.iter().any(|l| held(l) && !alone(l)) {
-            return Err(Rejected(format!(
+            return Err(Rejected::new(format!(
                 "losos.{name} shares its line in overrides.nix with another setting; change it on the Advanced pane"
             )));
         }
@@ -152,7 +155,7 @@ pub(crate) fn patch(
                     match lines.iter().rposition(|l| l.trim() == "}") {
                         Some(i) => lines.insert(i, line),
                         None => {
-                            return Err(Rejected(
+                            return Err(Rejected::new(
                                 "overrides.nix has no closing brace on a line of its own"
                                     .to_string(),
                             ))

@@ -40,13 +40,13 @@ impl RepoInit for std::path::Path {
             marker.init_common()?;
             out!("initialised speedrun repository in {}", self.display());
         }
-        Ok(Repo {
-            root: self.to_path_buf(),
-            main_root: self.to_path_buf(),
-            common: marker,
-            workspace: "main".to_string(),
-            is_main: true,
-        })
+        Ok(Repo::build()
+            .root(self.to_path_buf())
+            .main_root(self.to_path_buf())
+            .common(marker)
+            .workspace("main".to_string())
+            .is_main(true)
+            .done())
     }
 
     fn resolve_remote(&self) -> Option<PathBuf> {

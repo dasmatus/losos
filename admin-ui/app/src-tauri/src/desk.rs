@@ -29,35 +29,43 @@ pub(crate) enum Stage {
     Failed,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, losos_fields::Fields)]
+#[fields(copy(part), build)]
 pub(crate) struct Step {
-    pub(crate) part: Part,
-    pub(crate) stage: Stage,
+    part: Part,
+    stage: Stage,
     /// What went wrong, or where it is now.
-    pub(crate) detail: Option<String>,
+    detail: Option<String>,
 }
 
 /// An AI tool found on this computer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(id), build)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Tool {
-    pub(crate) id: String,
-    pub(crate) name: String,
-    pub(crate) installed: bool,
+    id: String,
+    name: String,
+    installed: bool,
 }
 
 /// The desk as the native page sees it.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, losos_fields::Fields)]
+#[fields(
+    get(tools),
+    set(name, running, problem),
+    edit(steps, tools),
+    take(tools)
+)]
 pub(crate) struct View {
     /// The box, once one was opened.
-    pub(crate) url: Option<String>,
+    url: Option<String>,
     /// Who `losos` is signed in as there.
-    pub(crate) name: Option<String>,
-    pub(crate) running: bool,
-    pub(crate) steps: Vec<Step>,
-    pub(crate) tools: Vec<Tool>,
+    name: Option<String>,
+    running: bool,
+    steps: Vec<Step>,
+    tools: Vec<Tool>,
     /// Why the last sign-in ended without one.
-    pub(crate) problem: Option<Failure>,
+    problem: Option<Failure>,
 }
 
 #[derive(Default)]
@@ -84,7 +92,7 @@ impl Desk {
             stop.stop();
         }
         held.visit += 1;
-        let (url, pin) = place.map_or((None, None), |at| (Some(at.url), at.pin));
+        let (url, pin) = place.map_or((None, None), |at| (Some(at.url().clone()), at.into_pin()));
         held.pin = pin;
         held.view = View {
             url,
@@ -98,7 +106,7 @@ impl Desk {
         let held = self.held();
         let url = held.view.url.clone()?;
         let pin = held.pin.clone();
-        Some((Place { url, pin }, held.visit))
+        Some((Place::new(url, pin), held.visit))
     }
 
     pub(crate) fn view(&self) -> View {
@@ -142,48 +150,4 @@ impl Desk {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn place(url: &str) -> Place {
-        Place {
-            url: url.into(),
-            pin: Some("ab".into()),
-        }
-    }
-
-    #[test]
-    fn work_for_a_box_left_behind_changes_nothing() {
-        let desk = Desk::default();
-        let first = desk.begin(Some(place("https://a.local")));
-        assert!(desk.change(first, |v| v.name = Some("eva".into())));
-        let second = desk.begin(Some(place("https://b.local")));
-        assert!(!desk.change(first, |v| v.name = Some("eva".into())));
-        assert_eq!(desk.view().name, None);
-        assert_eq!(desk.place(), Some((place("https://b.local"), second)));
-        desk.begin(None);
-        assert_eq!(desk.place(), None);
-    }
-
-    #[test]
-    fn one_setup_runs_at_a_time() {
-        let desk = Desk::default();
-        let visit = desk.begin(Some(place("https://a.local")));
-        assert!(desk.claim(visit, Vec::new()));
-        assert!(!desk.claim(visit, Vec::new()));
-        desk.change(visit, |v| v.running = false);
-        assert!(desk.claim(visit, Vec::new()));
-        assert!(!desk.claim(visit + 1, Vec::new()));
-    }
-
-    #[test]
-    fn the_page_sees_no_certificate_and_camel_case_names() {
-        let desk = Desk::default();
-        desk.begin(Some(place("https://a.local")));
-        let seen = serde_json::to_value(desk.view()).unwrap();
-        assert_eq!(seen["url"], "https://a.local");
-        assert!(seen.get("pin").is_none());
-        assert_eq!(serde_json::to_value(Part::Agents).unwrap(), "agents");
-        assert_eq!(serde_json::to_value(Stage::Waiting).unwrap(), "waiting");
-    }
-}
+mod tests;

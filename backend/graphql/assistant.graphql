@@ -1,7 +1,7 @@
 extend type Query {
   "The box's AI master switch and each AI feature as it is now."
   aiFeatures: Ai! @route(is: "GET /api/ai")
-  "Whether the box's writing assistant can answer, and the person's recent asks."
+  "Whether the box's writing assistant can answer, with which model, and where it may be used."
   assistantStatus: AssistantStatus! @route(is: "GET /api/assistant")
   "One ask of the writing assistant and its answer so far."
   assistantAskRead(id: String!): AssistantAsk! @route(is: "GET /api/assistant/asks/{id}")

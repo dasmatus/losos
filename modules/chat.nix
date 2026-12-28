@@ -526,10 +526,9 @@ in
             '';
           }
           // lib.optionalAttrs federation {
-            "= /.well-known/matrix/server".extraConfig = ''
-              ${lib.optionalString lanName lanOnly}
-              ${json { "m.server" = "${serverName}:443"; }}
-            '';
+            "= /.well-known/matrix/server".extraConfig =
+              lib.optionalString lanName lanOnly + "try_files /.losos-none @losos-matrix-server;";
+            "@losos-matrix-server".extraConfig = json { "m.server" = "${serverName}:443"; };
             "/_matrix/federation/" = {
               proxyPass = "http://127.0.0.1:${toString port}";
               recommendedProxySettings = false;

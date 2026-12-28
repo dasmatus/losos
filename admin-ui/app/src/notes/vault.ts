@@ -1,45 +1,12 @@
 import { LinkIndex, isNote, noteName } from "./links";
 import type { Resolver } from "./markdown";
+import type { VaultNote, VaultFile, VaultIndex } from "./vault-index";
+export type { ScannedLink, VaultNote, VaultFile, VaultIndex } from "./vault-index";
 
 /* A vault as the box lists it (backend/src/cloud/notes/mod.rs), with the
  * links resolved: which note each link means, the backlinks, the tags and
  * the graph. One model serves LosOS Cloud's Notes and a knowledge base's
  * pages; where text and files come from is the `Source`. */
-
-export interface ScannedLink {
-  target: string;
-  embed: boolean;
-}
-
-export interface VaultNote {
-  id: number;
-  path: string;
-  size: number;
-  mtime: number;
-  etag: string;
-  title: string | null;
-  aliases: string[];
-  tags: string[];
-  links: ScannedLink[];
-  private: boolean;
-}
-
-export interface VaultFile {
-  id: number;
-  path: string;
-  mime: string;
-  size: number;
-}
-
-export interface VaultIndex {
-  root: string;
-  name: string;
-  folderId: number;
-  notes: VaultNote[];
-  canvases: VaultNote[];
-  files: VaultFile[];
-  folders: string[];
-}
 
 export interface Hit {
   path: string;
@@ -97,15 +64,21 @@ export function displayName(note: Pick<VaultNote, "path" | "title">): string {
 }
 
 export class Vault {
-  readonly byPath = new Map<string, VaultNote>();
-  readonly resolved = new Map<string, Resolved>();
-  readonly backlinks = new Map<string, Set<string>>();
-  readonly tags = new Map<string, Set<string>>();
+  readonly #byPath = new Map<string, VaultNote>();
+  get byPath() { return this.#byPath; }
+  readonly #resolved = new Map<string, Resolved>();
+  get resolved() { return this.#resolved; }
+  readonly #backlinks = new Map<string, Set<string>>();
+  readonly #tags = new Map<string, Set<string>>();
+  get tags() { return this.#tags; }
   private readonly links: LinkIndex<VaultNote, VaultFile | VaultNote>;
 
-  constructor(readonly index: VaultIndex) {
+  readonly #index: VaultIndex;
+  get index() { return this.#index; }
+  constructor(index: VaultIndex) {
+    this.#index = index;
     const all = [...index.notes, ...index.canvases];
-    for (const n of all) this.byPath.set(n.path, n);
+    for (const n of all) this.#byPath.set(n.path, n);
     // Canvases are linked by their full name, as attachments are.
     this.links = new LinkIndex(index.notes, [...index.files, ...index.canvases]);
     for (const n of all) {
@@ -118,34 +91,34 @@ export class Vault {
         }
         const file = this.links.file(l.target, n.path);
         if (file !== null) {
-          if (this.byPath.has(file.path)) {
+          if (this.#byPath.has(file.path)) {
             if (!r.out.includes(file.path)) r.out.push(file.path);
           } else if (!r.files.includes(file.path)) r.files.push(file.path);
           continue;
         }
         if (!r.missing.includes(l.target)) r.missing.push(l.target);
       }
-      this.resolved.set(n.path, r);
+      this.#resolved.set(n.path, r);
       for (const to of r.out) {
-        let set = this.backlinks.get(to);
-        if (set === undefined) this.backlinks.set(to, (set = new Set()));
+        let set = this.#backlinks.get(to);
+        if (set === undefined) this.#backlinks.set(to, (set = new Set()));
         set.add(n.path);
       }
       for (const tag of n.tags) {
         const key = tag.toLowerCase();
-        let set = this.tags.get(key);
-        if (set === undefined) this.tags.set(key, (set = new Set()));
+        let set = this.#tags.get(key);
+        if (set === undefined) this.#tags.set(key, (set = new Set()));
         set.add(n.path);
       }
     }
   }
 
   get notes(): readonly VaultNote[] {
-    return this.index.notes;
+    return this.#index.notes;
   }
 
   note(path: string): VaultNote | undefined {
-    return this.byPath.get(path);
+    return this.#byPath.get(path);
   }
 
   /** A link's note from the note at `from`. */
@@ -160,11 +133,11 @@ export class Vault {
         const n = this.links.note(target, from);
         if (n !== null) return { path: n.path };
         const canvas = /\.canvas$/i.test(target) ? this.links.file(target, from) : null;
-        return canvas !== null && this.byPath.has(canvas.path) ? { path: canvas.path } : null;
+        return canvas !== null && this.#byPath.has(canvas.path) ? { path: canvas.path } : null;
       },
       file: (target) => {
         const f = this.links.file(target, from);
-        return f === null || this.byPath.has(f.path) ? null : source.fileUrl(f.path);
+        return f === null || this.#byPath.has(f.path) ? null : source.fileUrl(f.path);
       },
       href: (path, sub) => source.href(path, sub),
     };
@@ -173,8 +146,8 @@ export class Vault {
   /** Tags with how many notes carry each, most first. */
   tagCounts(): { tag: string; count: number }[] {
     const shown = new Map<string, string>();
-    for (const n of this.index.notes) for (const t of n.tags) if (!shown.has(t.toLowerCase())) shown.set(t.toLowerCase(), t);
-    return [...this.tags.entries()]
+    for (const n of this.#index.notes) for (const t of n.tags) if (!shown.has(t.toLowerCase())) shown.set(t.toLowerCase(), t);
+    return [...this.#tags.entries()]
       .map(([key, set]) => ({ tag: shown.get(key) ?? key, count: set.size }))
       .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   }
@@ -183,15 +156,15 @@ export class Vault {
   tagged(tag: string): VaultNote[] {
     const want = tag.toLowerCase();
     const out = new Set<string>();
-    for (const [key, set] of this.tags) if (key === want || key.startsWith(`${want}/`)) for (const p of set) out.add(p);
-    return [...out].map((p) => this.byPath.get(p)).filter((n): n is VaultNote => n !== undefined);
+    for (const [key, set] of this.#tags) if (key === want || key.startsWith(`${want}/`)) for (const p of set) out.add(p);
+    return [...out].map((p) => this.#byPath.get(p)).filter((n): n is VaultNote => n !== undefined);
   }
 
   /** Notes that mention this one's name in their text without linking it
    * are Obsidian's "unlinked mentions"; this is the linked half. */
   linkedFrom(path: string): VaultNote[] {
-    return [...(this.backlinks.get(path) ?? [])]
-      .map((p) => this.byPath.get(p))
+    return [...(this.#backlinks.get(path) ?? [])]
+      .map((p) => this.#byPath.get(p))
       .filter((n): n is VaultNote => n !== undefined)
       .sort((a, b) => displayName(a).localeCompare(displayName(b)));
   }
@@ -210,12 +183,12 @@ export class Vault {
       seen.add(k);
       edges.push({ source: a, target: b });
     };
-    for (const n of this.byPath.values()) {
+    for (const n of this.#byPath.values()) {
       const kind: NodeKind = isNote(n.path) ? "note" : "canvas";
       add(`n:${n.path}`, kind, displayName(n), n.path);
     }
-    for (const n of this.byPath.values()) {
-      const r = this.resolved.get(n.path);
+    for (const n of this.#byPath.values()) {
+      const r = this.#resolved.get(n.path);
       if (r === undefined) continue;
       for (const to of r.out) edge(`n:${n.path}`, `n:${to}`);
       if (options.attachments) {
@@ -284,22 +257,22 @@ export class Vault {
     const prefix = folder === "" ? "" : `${folder}/`;
     for (let i = 1; ; i++) {
       const name = `${prefix}${i === 1 ? clean : `${clean} ${i}`}.note`;
-      if (!this.byPath.has(name)) return name;
+      if (!this.#byPath.has(name)) return name;
     }
   }
 
   /** The note a site or a vault opens on: index, README or Home, or one
    * named like the vault, else the first. */
   home(): VaultNote | null {
-    const top = this.index.notes.filter((n) => !n.path.includes("/"));
+    const top = this.#index.notes.filter((n) => !n.path.includes("/"));
     const named = (name: string) => top.find((n) => noteName(n.path).toLowerCase() === name.toLowerCase());
     return (
       named("index") ??
       named("README") ??
       named("Home") ??
-      (this.index.name !== "" ? named(this.index.name) : undefined) ??
+      (this.#index.name !== "" ? named(this.#index.name) : undefined) ??
       top[0] ??
-      this.index.notes[0] ??
+      this.#index.notes[0] ??
       null
     );
   }

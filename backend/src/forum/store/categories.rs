@@ -1,4 +1,5 @@
 use super::{params, Category, Error, Last, OptionalExtension, Person, Result, Store, Text};
+use losos_forum_core::{rights::Rights, text::NewCategory};
 
 impl Store {
     pub(crate) fn categories(&self) -> Result<Vec<Category>> {
@@ -11,34 +12,35 @@ impl Store {
         )?;
         let mut out: Vec<Category> = stmt
             .query_map([], |r| {
-                Ok(Category {
-                    id: r.get(0)?,
-                    slug: r.get(1)?,
-                    name: r.get(2)?,
-                    description: r.get(3)?,
-                    kind: r.get(4)?,
-                    position: r.get(5)?,
-                    topics: r.get(6)?,
-                    posts: r.get(7)?,
-                    last: None,
-                })
+                Ok(Category::build()
+                    .id(r.get(0)?)
+                    .slug(r.get(1)?)
+                    .name(r.get(2)?)
+                    .description(r.get(3)?)
+                    .kind(r.get(4)?)
+                    .position(r.get(5)?)
+                    .topics(r.get(6)?)
+                    .posts(r.get(7)?)
+                    .last(None)
+                    .done())
             })?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         let mut last = db.prepare(
             "SELECT t.id, t.title, p.author, p.created FROM posts p JOIN topics t ON p.topic_id = t.id
              WHERE t.category_id = ?1 ORDER BY p.id DESC LIMIT 1",
         )?;
         for c in &mut out {
-            c.last = last
-                .query_row([c.id], |r| {
-                    Ok(Last {
-                        topic: r.get(0)?,
-                        title: r.get(1)?,
-                        author: r.get(2)?,
-                        at: r.get(3)?,
-                    })
+            c.set_last(
+                last.query_row([c.id()], |r| {
+                    Ok(Last::build()
+                        .topic(r.get(0)?)
+                        .title(r.get(1)?)
+                        .author(r.get(2)?)
+                        .at(r.get(3)?)
+                        .done())
                 })
-                .optional()?;
+                .optional()?,
+            );
         }
         Ok(out)
     }
@@ -46,7 +48,7 @@ impl Store {
     pub(crate) fn category(&self, slug: &str) -> Result<Category> {
         self.categories()?
             .into_iter()
-            .find(|c| c.slug == slug)
+            .find(|c| *c.slug() == slug)
             .ok_or(Error::NotFound)
     }
 
@@ -59,26 +61,8 @@ impl Store {
         description: &str,
         kind: &str,
     ) -> Result<Category> {
-        if !who.admin {
-            return Err(Error::Forbidden);
-        }
-        if !Text::slug_ok(slug) {
-            return Err(Error::Invalid(
-                "a short name is lowercase letters, digits and dashes".into(),
-            ));
-        }
-        if !matches!(kind, "topics" | "channel") {
-            return Err(Error::Invalid(
-                "a category holds topics or is a channel".into(),
-            ));
-        }
-        let name = Text::title_ok(name)?;
-        let description = description.trim();
-        if description.chars().count() > 500 {
-            return Err(Error::Invalid(
-                "a description is at most 500 characters".into(),
-            ));
-        }
+        Rights::administer(who)?;
+        let new = NewCategory::check(slug, name, description, kind)?;
         {
             let db = self.db();
             let position: i64 = db.query_row(
@@ -89,7 +73,14 @@ impl Store {
             let done = db.execute(
                 "INSERT INTO categories (slug, name, description, kind, position, created)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (slug) DO NOTHING",
-                params![slug, name, description, kind, position, Text::now()],
+                params![
+                    slug,
+                    new.name(),
+                    new.description(),
+                    kind,
+                    position,
+                    Text::now()
+                ],
             )?;
             if done == 0 {
                 return Err(Error::Invalid(format!(

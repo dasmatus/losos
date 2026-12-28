@@ -30,17 +30,18 @@ use needs::Needs;
 use serde_json::{Map, Value};
 
 /// A parsed workflow file.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(file, name, doc, jobs), edit(jobs))]
 pub struct Workflow {
     /// `.github/workflows/ci.yml`.
-    pub file: String,
+    file: String,
     /// `name:`, or the file's path as GitHub shows it.
-    pub name: String,
-    pub on: Vec<Trigger>,
+    name: String,
+    on: Vec<Trigger>,
     /// The whole document as JSON, for the planner.
-    pub doc: Map<String, Value>,
+    doc: Map<String, Value>,
     /// The jobs in file order.
-    pub jobs: Vec<String>,
+    jobs: Vec<String>,
 }
 
 impl Workflow {
@@ -71,7 +72,7 @@ impl Workflow {
             Self::check_job(id, job, jobs)?;
         }
         let order: Vec<String> = jobs.keys().cloned().collect();
-        Needs { jobs }.cycle_free(&order)?;
+        Needs::new(jobs).cycle_free(&order)?;
         let name = doc
             .get("name")
             .map(Loose::to_text)
@@ -123,7 +124,7 @@ impl Workflow {
     pub fn dispatchable(&self) -> bool {
         self.on
             .iter()
-            .any(|trigger| trigger.event == "workflow_dispatch")
+            .any(|trigger| *trigger.event() == "workflow_dispatch")
     }
 
     /// What the file says about job `id`; null when it has none.

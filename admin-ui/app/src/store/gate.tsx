@@ -14,22 +14,22 @@ import { Alert as AlertIcon } from "@keyline-icons/react";
 export interface StoreGate {
   open: boolean;
   /** "primary" | "secondary" | "tertiary", when the box has an edge. */
-  tier?: string;
+  tier?: string | null;
   /** "noEdge" | "secondaryPath" | "unknownTier", when closed. */
-  reason?: string;
+  reason?: string | null;
   /** The box's own sentence, when closed. */
-  message?: string;
+  message?: string | null;
 }
 
 /** Reading a gate the box sent with the MCP list. */
 export class GateReading {
   /** True only for a gate the box sent and that is shut. */
-  static closed(gate: StoreGate | undefined): boolean {
-    return gate !== undefined && !gate.open;
+  static closed(gate: StoreGate | null | undefined): boolean {
+    return gate != null && !gate.open;
   }
 
   /** The sentence for a closed gate's reason; an unknown one reads as no edge. */
-  static reasonKey(reason: string | undefined): MessageKey {
+  static reasonKey(reason: string | null | undefined): MessageKey {
     switch (reason) {
       case "secondaryPath":
         return "storeMcps.gate.secondaryPath";
@@ -42,7 +42,7 @@ export class GateReading {
 }
 
 /** Why add-ons are off, above the shelf; nothing while the gate is open. */
-export function GateNotice({ gate, className }: { gate: StoreGate | undefined; className?: string }) {
+export function GateNotice({ gate, className }: { gate: StoreGate | null | undefined; className?: string }) {
   const t = useT();
   if (!GateReading.closed(gate)) return null;
   return (

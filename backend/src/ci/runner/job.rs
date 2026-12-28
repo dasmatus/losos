@@ -15,9 +15,9 @@ pub use losos_ci_core::runner::outcome::Outcome;
 use super::beneath::Beneath;
 use super::commands::{self, Command, Masks, Pairs};
 use super::sandbox::{Dirs, Exec, Exit, Sandbox};
+use hashed::Hashed;
 use losos_ci_core::expr::{Loose, Scope};
 use losos_ci_core::runner::contexts::Contexts;
-use losos_ci_core::runner::hashing::HashPatterns;
 use losos_ci_core::runner::outcome::Post;
 use losos_ci_core::runner::recipe::Request;
 use losos_ci_core::runner::shell::Shell;
@@ -25,26 +25,27 @@ use losos_ci_core::runner::step::{Step, StepResult};
 use losos_states::State;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Fetch `owner/repo` at `ref` from GitHub into a directory.
 pub type Fetch<'a> = &'a dyn Fn(&str, &str) -> anyhow::Result<Vec<u8>>;
 
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Job<'a> {
-    pub payload: &'a Value,
-    pub dirs: &'a Dirs,
+    payload: &'a Value,
+    dirs: &'a Dirs,
     /// This box's name, `runner.name`.
-    pub runner_name: &'a str,
-    pub sandbox: &'a mut dyn Sandbox,
-    pub fetch: Fetch<'a>,
+    runner_name: &'a str,
+    sandbox: &'a mut dyn Sandbox,
+    fetch: Fetch<'a>,
     /// pm, for `uses: losos-project/pm`.
-    pub pm: Option<&'a super::pm::Tool>,
+    pm: Option<&'a super::pm::Tool>,
     /// Keeps an artifact with the run: its name and gzipped tar.
-    pub keep: &'a dyn Fn(&str, &[u8]) -> anyhow::Result<()>,
-    pub stop: &'a dyn Fn() -> bool,
-    pub log: &'a mut dyn FnMut(&str),
+    keep: &'a dyn Fn(&str, &[u8]) -> anyhow::Result<()>,
+    stop: &'a dyn Fn() -> bool,
+    log: &'a mut dyn FnMut(&str),
 }
 
 struct Engine<'j, 'a> {
@@ -58,43 +59,6 @@ struct Engine<'j, 'a> {
     posts: Vec<Post>,
     counter: u32,
     parser: commands::Parser,
-}
-
-/// GitHub's `hashFiles`: SHA-256 over the SHA-256 of each matching file,
-/// in path order; empty when nothing matches.
-fn hash_files(workspace: &Path, patterns: &[String]) -> String {
-    let mut files: Vec<(String, PathBuf)> = walkdir::WalkDir::new(workspace)
-        .into_iter()
-        .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_file())
-        .filter_map(|e| {
-            let rel = e
-                .path()
-                .strip_prefix(workspace)
-                .ok()?
-                .to_string_lossy()
-                .into_owned();
-            Some((rel, e.path().to_path_buf()))
-        })
-        .filter(|(rel, _)| HashPatterns(patterns).take(rel))
-        .collect();
-    if files.is_empty() {
-        return String::new();
-    }
-    files.sort();
-    let mut all = ring::digest::Context::new(&ring::digest::SHA256);
-    for (_, path) in files {
-        if let Ok(bytes) = Beneath::new(workspace).read(&path) {
-            all.update(ring::digest::digest(&ring::digest::SHA256, &bytes).as_ref());
-        }
-    }
-    all.finish()
-        .as_ref()
-        .iter()
-        .fold(String::new(), |mut out, b| {
-            let _ = write!(out, "{b:02x}");
-            out
-        })
 }
 
 /// `name<<DELIMITER` pairs and plain ones, from a file command's file.
@@ -117,17 +81,17 @@ impl Engine<'_, '_> {
 
     fn file(&self, name: &str) -> (PathBuf, String) {
         (
-            self.job.dirs.temp.join(name),
-            format!("{}/{name}", self.job.sandbox.inside().temp),
+            self.job.dirs.temp().join(name),
+            format!("{}/{name}", self.job.sandbox.inside().temp()),
         )
     }
 
     fn contexts(&self) -> Contexts<'_> {
-        Contexts {
-            payload: self.job.payload,
-            runner_name: self.job.runner_name,
-            inside: self.job.sandbox.inside(),
-        }
+        Contexts::build()
+            .payload(self.job.payload)
+            .runner_name(self.job.runner_name)
+            .inside(self.job.sandbox.inside())
+            .done()
     }
 
     fn path_value(&self) -> String {
@@ -183,12 +147,12 @@ impl Engine<'_, '_> {
                 }
                 lines.push(c);
             };
-            let e = Exec {
-                argv,
-                env: &env,
-                cwd,
-                timeout,
-            };
+            let e = Exec::build()
+                .argv(argv)
+                .env(&env)
+                .cwd(cwd)
+                .timeout(timeout)
+                .done();
             let stop = self.job.stop;
             match image {
                 Some((img, entry)) => self
@@ -210,7 +174,9 @@ impl Engine<'_, '_> {
                 _ => {}
             }
         }
-        let (jail, mut log) = (self.job.dirs.beneath(), |l: &str| (self.job.log)(l));
+        let (jail, mut log) = (self.job.dirs.beneath(), |l: &str| {
+            (self.job.log)(&self.masks.hide(l));
+        });
         for (k, v) in read_pairs(&jail, &env_host, &mut log) {
             if Pairs::may_set(&k, &v) {
                 self.env.insert(k, v);
@@ -257,7 +223,7 @@ impl Engine<'_, '_> {
     ) -> bool {
         let mut failed = false;
         for (i, raw) in list.iter().enumerate() {
-            let step = Step(raw);
+            let step = Step::new(raw);
             let id = step.id(i);
             let mut c = ctx.clone();
             c.insert("steps".into(), Value::Object(steps.clone()));
@@ -265,30 +231,27 @@ impl Engine<'_, '_> {
                 c.insert("job".into(), Contexts::job(self.failed));
             }
             let any_failed = failed || (!composite && self.failed);
-            let workspace = self.job.dirs.workspace.clone();
-            let hasher = move |p: &[String]| hash_files(&workspace, p);
-            let before = Scope {
-                failed: any_failed,
-                cancelled: (self.job.stop)(),
-                hash_files: Some(&hasher),
-                ..Scope::new(&c)
-            };
+            let workspace = self.job.dirs.workspace().clone();
+            let hasher = move |p: &[String]| Hashed::new(&workspace).files(p);
+            let before = Scope::new(&c)
+                .with_failed(any_failed)
+                .with_cancelled((self.job.stop)())
+                .with_hash_files(Some(&hasher));
             let env = match step.env(outer_env, &self.env, &before) {
                 Ok(e) => e,
                 Err(why) => {
                     self.log(&format!("##[error]{why}"));
                     failed = true;
+                    self.failed |= !composite;
                     steps.insert(id, StepResult::of(State::Failure).context(State::Failure));
                     continue;
                 }
             };
             c.insert("env".into(), json!(env));
-            let scope = Scope {
-                failed: any_failed,
-                cancelled: (self.job.stop)(),
-                hash_files: Some(&hasher),
-                ..Scope::new(&c)
-            };
+            let scope = Scope::new(&c)
+                .with_failed(any_failed)
+                .with_cancelled((self.job.stop)())
+                .with_hash_files(Some(&hasher));
             let name = step.title(i, &scope);
             let run_it = match step.runs(&scope) {
                 Ok(b) => b,
@@ -309,7 +272,7 @@ impl Engine<'_, '_> {
             let conclusion = result.conclusion(step.may_fail(&scope));
             self.log(&format!(
                 "##[result]{} {}s",
-                result.outcome,
+                result.outcome(),
                 started.elapsed().as_secs()
             ));
             self.log("##[endgroup]");
@@ -331,21 +294,21 @@ impl Engine<'_, '_> {
         scope: &Scope<'_>,
     ) -> StepResult {
         let timeout = step.timeout(scope);
-        let workspace = &self.job.sandbox.inside().workspace;
+        let workspace = self.job.sandbox.inside().workspace();
         let cwd = step.cwd(workspace, defaults, scope);
-        if let Some(run) = step.0.get("run") {
-            let shell = Shell::asked(step.0, defaults, scope);
+        if let Some(run) = step.value().get("run") {
+            let shell = Shell::asked(step.value(), defaults, scope);
             let ran = scope
                 .interpolate(&Loose::to_text(run))
                 .map_err(|e| format!("run: {e}"))
                 .and_then(|script| self.run_script(&script, &shell, env, &cwd, timeout));
             return self.or_failure(ran);
         }
-        let Some(uses) = step.0.get("uses").map(Loose::to_text) else {
+        let Some(uses) = step.value().get("uses").map(Loose::to_text) else {
             return self.or_failure(Err("A step has run: or uses:.".into()));
         };
         match step.with(scope) {
-            Ok(with) => self.uses(&uses, &with, scope.contexts, env, &cwd, timeout),
+            Ok(with) => self.uses(&uses, &with, scope.contexts(), env, &cwd, timeout),
             Err(e) => self.or_failure(Err(format!("with: {e}"))),
         }
     }
@@ -369,7 +332,7 @@ impl Engine<'_, '_> {
     ) -> Result<StepResult, String> {
         let shell = Shell::named(shell)?;
         self.counter += 1;
-        let file = format!("_step_{}.{}", self.counter, shell.extension);
+        let file = format!("_step_{}.{}", self.counter, shell.extension());
         let (host, inside) = self.file(&file);
         let written = self.job.dirs.beneath().write(&host, script.as_bytes());
         written.map_err(|e| e.to_string())?;
@@ -391,11 +354,11 @@ impl Engine<'_, '_> {
             return StepResult::of(State::Failure);
         };
         let request = Request::of(with);
-        let recipe = super::pm::Recipe {
-            tool,
-            dirs: self.job.dirs,
-            request: &request,
-        };
+        let recipe = super::pm::Recipe::build()
+            .tool(tool)
+            .dirs(self.job.dirs)
+            .request(&request)
+            .done();
         let stop = self.job.stop;
         let ran = {
             let masks = &self.masks;
@@ -407,7 +370,7 @@ impl Engine<'_, '_> {
             Ok((exit, made)) => {
                 let mut outputs = Map::new();
                 if let Some(first) = made.first() {
-                    let inside = format!("{}/{first}", self.job.sandbox.inside().workspace);
+                    let inside = format!("{}/{first}", self.job.sandbox.inside().workspace());
                     self.log(&format!("Packaged {inside}"));
                     outputs.insert("archive".into(), json!(inside));
                 }
@@ -421,10 +384,7 @@ impl Engine<'_, '_> {
         if let Some(why) = exit.complaint() {
             self.log(&why);
         }
-        StepResult {
-            outcome: exit.outcome(),
-            outputs,
-        }
+        StepResult::new(exit.outcome(), outputs)
     }
 }
 
@@ -442,7 +402,7 @@ pub fn run(job: &mut Job<'_>) -> Outcome {
     };
     let github = e.contexts().github();
     let _ = e.job.dirs.beneath().write(
-        &e.job.dirs.temp.join("_event.json"),
+        &e.job.dirs.temp().join("_event.json"),
         &serde_json::to_vec_pretty(github.get("event").unwrap_or(&json!({}))).unwrap_or_default(),
     );
     let ctx = e.contexts().base(e.failed);
@@ -472,19 +432,17 @@ pub fn run(job: &mut Job<'_>) -> Outcome {
     for post in posts.into_iter().rev() {
         let mut c = ctx.clone();
         c.insert("steps".into(), Value::Object(steps.clone()));
-        let scope = Scope {
-            failed: e.failed,
-            cancelled: (e.job.stop)(),
-            ..Scope::new(&c)
-        };
+        let scope = Scope::new(&c)
+            .with_failed(e.failed)
+            .with_cancelled((e.job.stop)());
         if !post.runs(&scope) {
             continue;
         }
-        e.log(&format!("##[group]{}", post.name));
-        let ws = e.job.sandbox.inside().workspace.clone();
+        e.log(&format!("##[group]{}", post.name()));
+        let ws = e.job.sandbox.inside().workspace().clone();
         let mut state = Map::new();
         let exit = e.exec(
-            &post.argv,
+            post.argv(),
             &post.full_env(),
             &ws,
             Duration::from_secs(3600),
@@ -501,18 +459,17 @@ pub fn run(job: &mut Job<'_>) -> Outcome {
     let mut c = ctx.clone();
     c.insert("steps".into(), Value::Object(steps));
     let scope = Scope::new(&c);
-    let outputs = Outcome::outputs(e.job.payload, &scope, &e.masks);
-    let state = Outcome::state((e.job.stop)(), e.failed);
-    Outcome { state, outputs }
+    let outputs = Outcome::outputs_of(e.job.payload, &scope, &e.masks);
+    let state = Outcome::state_of((e.job.stop)(), e.failed);
+    Outcome::new(state, outputs)
 }
 
 mod actions;
 mod find;
+mod hashed;
 mod uses;
 
-/// Tells the tests' job directories apart.
 #[cfg(test)]
-static TEST_DIRS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
+mod guard_tests;
 #[cfg(test)]
 mod tests;

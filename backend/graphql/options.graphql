@@ -11,7 +11,8 @@ extend type Query {
 extend type Mutation {
   """
   Change settings of LosOS Cloud and LosOS Repos, each a Nix literal or null for the default,
-  and rebuild.
+  and rebuild. A name has a dot in it, which GraphQL takes only in a variable:
+  `mutation($input: SiteSettingsSetInput!)`.
   """
   siteSettingsSet(input: SiteSettingsSetInput!): Change! @route(is: "POST /api/site")
 }
@@ -69,5 +70,6 @@ type OptionsStrayItem {
 }
 
 input SiteSettingsSetInput {
+  "Each name, such as cloud.trashDays, with a Nix literal in a string ('30', 'true'), or null."
   set: JSON!
 }

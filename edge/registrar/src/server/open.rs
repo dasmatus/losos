@@ -20,6 +20,7 @@ use crate::opts::ServeOpts;
 use crate::registry::Registry;
 use crate::relay::Enrolment;
 use crate::secondary::Peers;
+use crate::t3code::T3Code;
 
 impl AppState {
     /// Everything the API serves from, opened around `reg`.
@@ -38,7 +39,8 @@ impl AppState {
         let ci = Self::open_ci(&opts).await?;
         let tang = Self::open_tang(&opts).await?;
         let ech = Self::open_ech(&opts)?;
-        let opts_secondary = opts.secondary.clone();
+        let t3code = opts.t3code().as_ref().map(T3Code::open).transpose()?;
+        let opts_secondary = opts.secondary().clone();
         Ok(AppState {
             reg,
             notify: Arc::new(Notify::new()),
@@ -61,11 +63,11 @@ impl AppState {
             domains,
             doh,
             enrolment: opts
-                .enrol_dir
+                .enrol_dir()
                 .as_deref()
                 .map(|dir| Arc::new(Enrolment::new(dir))),
             enrolled: Arc::new(TenantCache::default()),
-            exit: opts.exit.clone().map(Exit::new),
+            exit: opts.exit().clone().map(Exit::new),
             routes,
             passes: Arc::new(std::sync::Mutex::new(HashMap::new())),
             transfers: Arc::new(Semaphore::new(vm::MAX_TRANSFERS)),
@@ -90,6 +92,7 @@ impl AppState {
             hub: Arc::new(std::sync::Mutex::new(None)),
             discovery: Discovery::default(),
             ech,
+            t3code: t3code.map(Arc::new),
             opts: Arc::new(opts),
         })
     }
@@ -97,7 +100,7 @@ impl AppState {
     /// Opened before the API accepts: the edge key is made here on the first
     /// start if the file is missing, so the private half never travels.
     fn open_gateway(opts: &ServeOpts) -> Result<Option<Arc<Gateway>>> {
-        Ok(match &opts.gateway {
+        Ok(match opts.gateway() {
             Some(g) => Some(Arc::new(
                 Gateway::open(g.clone()).wrap_err("open the gateway's edge key")?,
             )),
@@ -108,7 +111,7 @@ impl AppState {
     /// The calls relay, its certificate made here so `GET /calls/relay` can
     /// name it before `serve` binds the relay.
     fn open_calls_relay(opts: &ServeOpts) -> Result<Option<Arc<crate::calls_relay::Relay>>> {
-        Ok(match &opts.calls_relay {
+        Ok(match opts.calls_relay() {
             Some(c) => Some(Arc::new(crate::calls_relay::Relay::new(c.clone())?)),
             None => None,
         })
@@ -116,7 +119,7 @@ impl AppState {
 
     /// The manage page's key, made on the first start like the terminal's.
     fn open_manage(opts: &ServeOpts) -> Result<Option<Arc<manage::Manage>>> {
-        Ok(match &opts.manage {
+        Ok(match opts.manage() {
             None => None,
             Some(m) => Some(Arc::new(manage::Manage::load(m)?)),
         })
@@ -125,7 +128,7 @@ impl AppState {
     /// Opened before the API accepts: the key is made on the first start,
     /// and a seeded key that does not parse stops the edge here.
     fn open_operator(opts: &ServeOpts) -> Result<Option<Arc<crate::operator::Operator>>> {
-        Ok(match &opts.operator {
+        Ok(match opts.operator() {
             None => None,
             Some(o) => {
                 let hostname =
@@ -134,8 +137,8 @@ impl AppState {
                 tracing::info!(
                     target: Action::Authenticate.target(),
                     "terminal access ready: key {}, {} seeded key(s){}",
-                    op.host.fingerprint(),
-                    op.ring.keys().len(),
+                    op.host().fingerprint(),
+                    op.ring().keys().len(),
                     if op.can_seal() { "" } else { ", no seal script" }
                 );
                 Some(Arc::new(op))
@@ -146,11 +149,11 @@ impl AppState {
     /// Made on the first start like the manage key, so the zone's first
     /// render already carries it.
     fn open_ech(opts: &ServeOpts) -> Result<Option<Arc<crate::ech::EchKey>>> {
-        Ok(match &opts.ech {
+        Ok(match opts.ech() {
             None => None,
             Some(e) => Some(Arc::new(crate::ech::load_or_make(
-                Path::new(&e.key_file),
-                &e.public_name,
+                Path::new(e.key_file()),
+                e.public_name(),
             )?)),
         })
     }

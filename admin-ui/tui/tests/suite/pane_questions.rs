@@ -61,6 +61,9 @@ fn every_job_reaches_its_route_with_its_body() {
         let host = Fixture::new(box_route);
         let done = job.run(&host);
         assert!(done.is_ok(), "{job:?}: {done:?}");
-        assert_eq!(host.calls(), [("POST".to_string(), path.to_string(), body)]);
+        assert_eq!(
+            host.recorded(),
+            [("POST".to_string(), path.to_string(), body)]
+        );
     }
 }

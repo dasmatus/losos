@@ -45,10 +45,10 @@ impl<Any: Engine> Runner<Any> {
 
     /// Hand a job to the Swarm, on a box that has joined it.
     pub(super) async fn start(&self, job: &RentedJob) -> Result<(), MarketError> {
-        let record = &job.record;
+        let record = job.record();
         let nodes = self
             .engine
-            .nodes_labelled("losos.node", &record.node)
+            .nodes_labelled("losos.node", record.node())
             .await
             .map_err(|why| Self::down(&why))?;
         if nodes.is_empty() {
@@ -56,18 +56,22 @@ impl<Any: Engine> Runner<Any> {
                 "the box this job would run on has not joined the mesh",
             ));
         }
-        let order = job.paid.as_ref().map_or("", |draw| draw.order_id.as_str());
-        let place = Place {
-            name: &record.id,
-            node: &record.node,
-            windowed: true,
-            labels: &[
-                ("losos.job.owner", &record.owner),
-                ("losos.job.order", order),
-            ],
-        };
+        let order = job
+            .paid()
+            .as_ref()
+            .map_or("", |draw| draw.order_id().as_str());
+        let labels = [
+            ("losos.job.owner", record.owner().as_str()),
+            ("losos.job.order", order),
+        ];
+        let place = Place::build()
+            .name(record.id())
+            .node(record.node())
+            .windowed(true)
+            .labels(&labels)
+            .done();
         self.engine
-            .create_service(place.spec(&record.ask))
+            .create_service(place.spec(record.ask()))
             .await
             .map(|_| ())
             .map_err(|why| Self::down(&why))

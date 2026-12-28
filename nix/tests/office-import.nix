@@ -48,6 +48,7 @@ pkgs.testers.nixosTest {
 
   testScript = ''
     import json
+    import shlex
 
     SOCK = "--unix-socket /run/losos-cloud/http.sock"
     DAV = "http://box/remote.php/dav/files/matus"
@@ -65,9 +66,14 @@ pkgs.testers.nixosTest {
             f"-H 'X-Losos-Cloud-User: {user}' -H 'Host: mattbox.local' {args}"
         ).strip()
 
-    def file_id(name):
-        listing = json.loads(cloud("matus", "http://box/cloud/api/files?path="))
-        return next(e["id"] for e in listing["entries"] if e["name"] == name)
+    ${builtins.readFile ./graph/ask.py}
+    ${builtins.readFile ./graph/files.py}
+    files = Files(lambda args: cloud("matus", args), "http://box/cloud/api/graphql")
+    PREPARE = """mutation($input: OfficeFileInput!) {
+      officeImportPrepare(input: $input) { html name target } }"""
+
+    def prepare(fid):
+        return files.ask(PREPARE, args="-H 'Origin: https://mattbox.local'", input={"fileId": str(fid)})
 
     mattbox.start()
     mattbox.wait_for_unit("losos-cloud.service")
@@ -77,11 +83,8 @@ pkgs.testers.nixosTest {
 
     with subtest("prepare consolidates a DOCX without creating a native file"):
         cloud("matus", f"-T ${fixtures}/Trip.docx '{DAV}/Trip.docx'")
-        fid = file_id("Trip.docx")
-        body = json.dumps({"fileId": str(fid)})
-        prepared = json.loads(cloud(
-            "matus", f"{ORIGIN} -d '{body}' http://box/cloud/api/office/import/prepare"
-        ))
+        fid = files.id("Trip.docx")
+        prepared = prepare(fid)
         html = prepared["html"]
         assert prepared["name"] == "Trip.docx" and prepared["target"] == "paper", prepared
         assert '<section id="office"' in html, html
@@ -89,9 +92,7 @@ pkgs.testers.nixosTest {
         assert 'data-losos-media="word/media/tent.png"' in html, html
         assert '<w-t>Trip plan</w-t>' in html, html
         assert 'data-losos-change' not in html, html
-        assert all(e["name"] != "Trip.paper" for e in json.loads(
-            cloud("matus", "http://box/cloud/api/files?path=")
-        )["entries"])
+        assert "Trip.paper" not in files.names()
 
     with subtest("create writes the media and the native document after validation"):
         create = json.dumps({
@@ -109,11 +110,8 @@ pkgs.testers.nixosTest {
 
     with subtest("a PPTX keeps all slides in presentation order"):
         cloud("matus", f"-T ${fixtures}/Trip.pptx '{DAV}/Trip.pptx'")
-        fid = file_id("Trip.pptx")
-        body = json.dumps({"fileId": str(fid)})
-        html = json.loads(cloud(
-            "matus", f"{ORIGIN} -d '{body}' http://box/cloud/api/office/import/prepare"
-        ))["html"]
+        fid = files.id("Trip.pptx")
+        html = prepare(fid)["html"]
         slides = [
             html.index('data-losos-part="ppt/slides/slide3.xml"'),
             html.index('data-losos-part="ppt/slides/slide1.xml"'),
@@ -123,23 +121,18 @@ pkgs.testers.nixosTest {
 
     with subtest("an XLSX keeps workbook sheet order and shared strings"):
         cloud("matus", f"-T ${fixtures}/Trip.xlsx '{DAV}/Trip.xlsx'")
-        fid = file_id("Trip.xlsx")
-        body = json.dumps({"fileId": str(fid)})
-        html = json.loads(cloud(
-            "matus", f"{ORIGIN} -d '{body}' http://box/cloud/api/office/import/prepare"
-        ))["html"]
+        fid = files.id("Trip.xlsx")
+        html = prepare(fid)["html"]
         assert html.index('data-losos-sheet="Budget"') < html.index('data-losos-sheet="Trip"'), html
         assert 'data-losos-part="xl/sharedStrings.xml"' in html, html
 
     with subtest("a bad create fails and leaves no native document"):
         cloud("matus", f"-T ${fixtures}/Trip.docx '{DAV}/Bad.docx'")
-        fid = file_id("Bad.docx")
+        fid = files.id("Bad.docx")
         bad = json.dumps({"fileId": str(fid), "body": "", "media": {}})
         assert status(
             "matus", f"{ORIGIN} -d '{bad}' http://box/cloud/api/office/import/create"
         ) == "400"
-        assert all(e["name"] != "Bad.paper" for e in json.loads(
-            cloud("matus", "http://box/cloud/api/files?path=")
-        )["entries"])
+        assert "Bad.paper" not in files.names()
   '';
 }

@@ -8,17 +8,17 @@ slug: /manual/calls
 
 Ľudia na zariadení si môžu z LosOS chatu volať, hlasom alebo s videom, v
 priamej správe alebo v miestnosti s najviac ôsmimi ľuďmi. Hovor ide cez
-zariadenie a zariadenie ho nevidí ani nepočuje. Každý snímok obrazu a zvuku
-zašifruje prehliadač, ktorý ho posiela, a dešifrujú ho až prehliadače,
-ktoré ho prijímajú.
+zariadenie a zariadenie ho nevie dešifrovať. Každý snímok obrazu a zvuku
+zašifruje prehliadač, ktorý ho posiela, a dešifrujú ho až prehliadače, ktoré
+ho prijímajú.
 
 Hovory sa riadia štandardom MatrixRTC, ktorý Matrix používa na hovory v
 miestnostiach, ako vlastný typ hovoru LosOS, `org.losos.call`, s jedným
 hovorom na miestnosť. Každý v hovore zverejní členstvo, ktoré uvádza server
 hovorov zariadenia, `losos-calls`. Aplikácia Matrix, ktorá tento typ hovoru
-nepozná, ho preto nechá tak a neponúkne **Pripojiť sa**, ktoré by
-nefungovalo. Zvonenie, odmietnutie a výmena kľúčov používajú vlastné
-udalosti MatrixRTC. Obraz a zvuk idú cez `losos-calls`, nie cez LiveKit.
+nepodporuje, ho preto ignoruje a neponúkne **Pripojiť sa**, ktoré by
+nefungovalo. Zvonenie, odmietnutie a výmena kľúčov používajú vlastné udalosti
+MatrixRTC. Obraz a zvuk idú cez `losos-calls`, nie cez LiveKit.
 
 ## Kedy sú hovory k dispozícii \{#when-calls-are-there}
 
@@ -167,36 +167,36 @@ hovor, a až potom si odovzdajú kľúče hovoru. Kto má odkaz bez časti za
 
 ## LosOS v hovore \{#losos-in-the-call}
 
-**Pridať LosOS** privedie do hovoru asistenta zariadenia. Počúva, a keď
-niekto povie jeho meno, odpovie nahlas, všetkým, vlastným hlasom. Povedzte
-„LosOS, čo je v piatok na zozname?“ a odpovie. Asi dvadsať sekúnd po
-odpovedi môže ten istý človek pokračovať bez mena. „Stop“ ho umlčí, nech
-to povie ktokoľvek, rovnako ako **Prestať hovoriť** v jeho paneli.
-**Odstrániť LosOS** ho z hovoru vyberie.
+**Pridať LosOS** pridá do hovoru asistenta zariadenia. Počúva, a keď niekto
+povie jeho meno, odpovie nahlas, všetkým, vlastným hlasom. Povedzte „LosOS, čo
+je v piatok na zozname?“ a odpovie. Asi dvadsať sekúnd po odpovedi môže ten
+istý človek pokračovať bez mena. „Stop“ ho umlčí, nech to povie ktokoľvek,
+rovnako ako **Prestať hovoriť** v jeho paneli. **Odstrániť LosOS** ho z hovoru
+vyberie.
 
 Jeho dlaždica má namiesto obrázka robota a vidí ju každý v hovore, takže
 nikoho nepočúva bez toho, aby to vedel.
 
-Hovory sú šifrované od konca ku koncu, takže ich zariadenie nepočuje, a
-nepočuje ich ani asistent, ktorý beží na zariadení. LosOS sa preto pripojí
-z prehliadača toho, kto ho pridal, ako druhý člen hovoru, s kľúčmi, ktoré
-tento človek už má. Počúva a hovorí práve tento prehliadač:
+Hovory sú šifrované od konca ku koncu, takže ich zariadenie nevie dešifrovať,
+a nevie to ani asistent, ktorý beží na zariadení. LosOS sa preto pripojí z
+prehliadača toho, kto ho pridal, ako druhý člen hovoru, s kľúčmi, ktoré tento
+človek už má. Počúva a hovorí práve tento prehliadač:
 
-- Whisper, rozpoznávač reči, mení hlas každého na text. Každý človek
-  prichádza vo vlastnom prúde, takže sa vie, kto čo povedal.
+- Whisper, rozpoznávač reči, mení hlas každého na text. Zvuk každého človeka
+  prichádza vo vlastnom prúde, takže text ukazuje, kto čo povedal.
 - Kokoro, syntetizátor reči, hovorí odpoveď.
-- Oba bežia ako WebAssembly na počítači toho človeka. Novší počítač
-  stíha, na pomalom prídu odpovede neskôr.
+- Oba bežia ako WebAssembly na počítači toho človeka. Novší počítač to robí
+  bez oneskorenia, na pomalom prídu odpovede neskôr.
 
 Prvýkrát si prehliadač stiahne dva modely, spolu asi 150 MB, zo zariadenia
 a ponechá si ich. Z ničoho iného sa nič nesťahuje. Potom už hovor začne
 bez sťahovania.
 
-Z prehliadača odchádza otázka, ako text, k asistentovi zariadenia, LosOS
-Tag, spolu s posledným úsekom rozhovoru, aby „čo si o tom myslíš?“ malo
-o čom byť. Zaznamenaný zvuk zostáva v prehliadači a zmizne hneď, ako sa
-prečíta. Keď človek, ktorý LosOS pridal, opustí hovor alebo zavrie stránku,
-LosOS odíde s ním.
+Z prehliadača odchádza otázka, ako text, k asistentovi zariadenia, LosOS Tag,
+spolu s posledným úsekom rozhovoru, aby sa dalo odpovedať na otázku ako „čo si
+o tom myslíš?“. Zaznamenaný zvuk zostáva v prehliadači a vymaže sa hneď, ako
+sa prevedie na text. Keď človek, ktorý LosOS pridal, opustí hovor alebo zavrie
+stránku, LosOS odíde s ním.
 
 Odpoveď sa číta nahlas všetkým v hovore, takže asistent predvolene
 nepoužíva súbory, poštu ani miestnosti toho, kto ho pridal. **Môže použiť
@@ -208,34 +208,34 @@ zariadenie nedodáva rečové modely a tlačidlo zmizne.
 
 ## Hovor s vašimi asistentmi \{#calling-your-assistants}
 
-Každý asistent, ktorého vytvoríte v LosOS Tag, je v LosOS Chate človek ako
-každý iný a chat s ním je obyčajný chat, s tlačidlom telefónu a kamery v
-záhlaví. Stlačte jedno z nich a hovor sa začne s asistentom, ktorý v ňom už
-je: netreba hovoriť jeho meno ani stláčať **Pridať LosOS**. Pri kamere
-odpovedá s tvárou, ktorá žmurká, pri premýšľaní hľadí nahor a otvára ústa
-podľa hlasitosti hlasu. Pri telefóne je to hlasový hovor.
+Každý asistent, ktorého vytvoríte v LosOS Tag, je v LosOS Chate uvedený ako
+človek a chat s ním je obyčajný chat, s tlačidlom telefónu a kamery v záhlaví.
+Stlačte jedno z nich a hovor sa začne s asistentom, ktorý v ňom už je: netreba
+hovoriť jeho meno ani stláčať **Pridať LosOS**. Pri kamere ukazuje jeho
+dlaždica animovanú tvár, ktorá žmurká, počas prípravy odpovede hľadí nahor a
+pri hlasnejšom hlase otvára ústa viac. Pri telefóne je to hlasový hovor.
 
 Každý asistent má hlas, ktorý zostáva z hovoru na hovor rovnaký a vyberá sa
-podľa mena. Stačí hovoriť. Odpovedá s tým, čo smiete čítať aj vy, lebo
-odpoveď počujete len vy, takže **Môže použiť moje súbory, poštu a
-miestnosti** je od začiatku zapnuté a v jeho paneli to môžete vypnúť. Čo
-vie a čo smie, nastavíte v **Nastavenia → LosOS Tag** pri danom asistentovi.
+podľa mena. Stačí hovoriť. Odpovedá s tým, čo smiete čítať aj vy, lebo odpoveď
+počujete len vy, takže **Môže použiť moje súbory, poštu a miestnosti** je od
+začiatku zapnuté a v jeho paneli to môžete vypnúť. Čo môže čítať a čo smie
+robiť, nastavíte v **Nastavenia → LosOS Tag** pri danom asistentovi.
 
 Funguje ako LosOS v skupinovom hovore. Pripája sa z vášho prehliadača, takže
-hovor zostane šifrovaný, a potrebuje tie isté dva rečové modely. Vidí váš
+hovor zostane šifrovaný, a potrebuje tie isté dva rečové modely. Dostáva váš
 hlas, nie váš obraz: kamera ide ľuďom v hovore a asistentovi nikdy. Keď
-zložíte, je preč.
+zložíte, odíde z hovoru.
 
-## Čo vidí zariadenie \{#what-the-box-sees}
+## Čo môže zariadenie čítať \{#what-the-box-sees}
 
 Zariadenie každý snímok posunie ostatným v hovore bez toho, aby ho otvorilo.
-Vie, kto je v ktorom hovore a kedy, aké veľké sú snímky a ako často
-prichádzajú. Obraz ani zvuk nikdy nemá, okrem vysielania podcastu, ktoré
-mu niekto pošle, aby ho odovzdalo ďalej.
+Môže prečítať, kto je v ktorom hovore a kedy, aké veľké sú snímky a ako často
+prichádzajú. Obraz ani zvuk nikdy nemá, okrem vysielania podcastu, ktoré mu
+niekto pošle, aby ho odovzdalo ďalej.
 
-Pridanie LosOS na tom pre zariadenie nič nemení: pripojí sa z prehliadača
-a drží rovnaký druh kľúčov, takže zariadenie stále vidí iba zašifrované
-snímky. Počuje to, čo sa rozhodne priniesť ten, kto ho pridal.
+Pridanie LosOS na tom pre zariadenie nič nemení: pripojí sa z prehliadača a
+drží rovnaký druh kľúčov, takže zariadenie stále dostáva iba zašifrované
+snímky. LosOS počuje hovor len vtedy, keď ho doň niekto z hovoru pridá.
 
 Prehliadač každého človeka si pre hovor vytvorí vlastný kľúč. Prehliadače
 si kľúče odovzdávajú v šifrovaných správach chatu medzi zariadeniami, ktoré
@@ -248,7 +248,7 @@ menia:
   tým, ktorí zostali. Ten, kto odišiel, neotvorí nič, čo sa pošle potom.
 - Každých päť minút všetci aj tak prejdú na ďalší kľúč.
 
-Kľúče sú len v pamäti prehliadača a s koncom hovoru zmiznú. Nič sa
+Kľúče sú len v pamäti prehliadača a po skončení hovoru sa vymažú. Nič sa
 neukladá, takže kľúč, ktorý by sa našiel neskôr, z hovoru neotvorí nič.
 
 Jednu hranicu je dobré poznať. Prehliadač posiela svoj kľúč zariadeniam

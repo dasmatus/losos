@@ -44,6 +44,7 @@ function ScopeWords() {
 
 /** Wraps a scope's title in the hint, when the scope has a description. */
 export function HintScopeTitle({ children }: { children: React.ReactElement }) {
+  "use no memo"; // marks the title drawn inside it at every render
   const shared = React.useContext(HintScopeContext);
   const setTitled = shared?.setTitled;
   React.useLayoutEffect(() => {

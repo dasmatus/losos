@@ -8,6 +8,7 @@
  * and a handful of files are written at fixed names beside them. */
 import tailwind from "bun-plugin-tailwind";
 import { losos, workers } from "./bundler";
+import { KeepAsWritten } from "./compiler/keep-as-written";
 import { fontFiles, guestFonts } from "./fonts";
 import { basicClasses } from "./scripts/basic-classes.ts";
 import { loginField } from "./login-field";
@@ -162,7 +163,8 @@ export function pages(): string[] {
   return list.map((p) => `${root}/${p}`);
 }
 
-const production = { "process.env.NODE_ENV": '"production"' };
+/* The React Compiler keeps what a component drew until what it read changes. */
+const production = { splitting: true, minify: true, reactCompiler: true, naming, define: { "process.env.NODE_ENV": '"production"' } };
 
 async function main() {
   // Tailwind scans the class list this writes (src/styles/index.css).
@@ -171,18 +173,17 @@ async function main() {
   // public/ as it is: the widget frame, the app frame's page, the backgrounds.
   await Bun.$`cp -r ${root}/public/. ${dist}/`;
 
+  const keep = await KeepAsWritten.scan(`${root}/src`);
   const siteWorkers = await workers({ minify: true, publicPath: "/", outdir: dist });
   const site = await bundle({
     entrypoints: pages(),
     outdir: dist,
     root,
-    splitting: true,
-    minify: true,
     publicPath: "/",
-    naming,
-    define: production,
-    plugins: [tailwind, losos({ publicPath: "/", workers: siteWorkers.urls })],
+    ...production,
+    plugins: [tailwind, losos({ publicPath: "/", workers: siteWorkers.urls, keep })],
   });
+  console.log(keep.summary);
   await finishPages(site.outputs);
 
   /* The guest call page (guest.html, src/calls/guest-main.tsx), built on
@@ -197,12 +198,9 @@ async function main() {
     entrypoints: [`${root}/guest.html`],
     outdir: guestDir,
     root,
-    splitting: true,
-    minify: true,
     publicPath: "/calls/guest/",
-    naming,
-    define: production,
-    plugins: [tailwind, losos({ publicPath: "/calls/guest/", workers: guestWorkers.urls })],
+    ...production,
+    plugins: [tailwind, losos({ publicPath: "/calls/guest/", workers: guestWorkers.urls, keep })],
   });
   await finishPages(guest.outputs);
   await guestFonts(guest.outputs);

@@ -27,7 +27,7 @@ impl Io {
     ) -> Result<u8> {
         let vault = self.vault();
         let pinned = vault.get_host(url)?;
-        let old = pinned.as_ref().and_then(|host| host.tls_pin.as_deref());
+        let old = pinned.as_ref().and_then(|host| host.tls_pin().as_deref());
         if let (Some(old), Some(new)) = (old, tls_pin) {
             if !same_pin(old, new) {
                 return Err(self.refuse_changed_certificate(url, old, new));
@@ -51,19 +51,21 @@ impl Io {
         )
         .map_err(|e| oauth_problem(url, e))?;
         let granted = self.grant(&http, url, &code, theme)?;
-        vault.put_host(&HostRecord {
-            url: url.to_string(),
-            kind: HostKind::Box,
-            fingerprint: String::new(),
-            public_key: String::new(),
-            token: String::new(),
-            key_fingerprint: String::new(),
-            tls_pin: tls_pin.map(str::to_string),
-            edge_url: None,
-            access_token: Some(granted.access_token),
-            refresh_token: Some(granted.refresh_token),
-            expires_at: Some(granted.expires_at),
-        })?;
+        vault.put_host(
+            &HostRecord::build()
+                .url(url.to_string())
+                .kind(HostKind::Box)
+                .fingerprint(String::new())
+                .public_key(String::new())
+                .token(String::new())
+                .key_fingerprint(String::new())
+                .tls_pin(tls_pin.map(str::to_string))
+                .edge_url(None)
+                .access_token(Some(granted.access_token().clone()))
+                .refresh_token(Some(granted.refresh_token().clone()))
+                .expires_at(Some(granted.expires_at()))
+                .done(),
+        )?;
         self.greet(&vault, url)?;
         if let Some(pin) = tls_pin {
             self.line(tr!("tui.login.certificatePinned", pin = group_pin(pin)));
@@ -101,7 +103,7 @@ impl Io {
     ) -> Result<Granted> {
         if !self.terminal() {
             let heading = tr!("tui.login.signIn", url = url);
-            self.ask_approval(&heading, code.link(), &code.user_code);
+            self.ask_approval(&heading, code.link(), code.user_code());
             return oidc::finish(
                 http,
                 url,
@@ -127,12 +129,13 @@ impl Io {
         let mut screen = SignIn::waiting(
             url.to_string(),
             code.link().to_string(),
-            code.user_code.clone(),
+            code.user_code().clone(),
             rx,
         );
         term::run(&mut screen, theme)?;
-        match screen.granted {
-            Some(granted) if !screen.cancelled => granted.map_err(|e| oauth_problem(url, e)),
+        let stopped = screen.cancelled();
+        match screen.into_granted() {
+            Some(granted) if !stopped => granted.map_err(|e| oauth_problem(url, e)),
             _ => Err(Problem::cancelled()),
         }
     }

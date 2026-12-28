@@ -33,6 +33,12 @@ starý prestane platiť.
 Stránka odpovedá na adrese edge v lokálnej sieti, na tej, podľa ktorej ho
 zariadenia nachádzajú, napríklad `http://<edge>.local:8443/manage/`.
 
+Skripty môžu cez GraphQL na `POST /manage/api/graphql` čítať zoznam zariadení,
+štatistiky a vlastné nastavenia edge, s kľúčom na správu ako tokenom Bearer.
+Môžu tam aj nastaviť uplink a klaster, zabudnúť zariadenie a pripraviť návrh
+nastavení. Zmeny v samotnom zariadení a podpísaný súbor s nastaveniami idú
+naďalej cez trasy s JSON, ktoré volá aj stránka.
+
 ## Prihlásenie
 
 Stránka si vypýta kľúč na správu a overí ho na edge, až potom pokračuje.
@@ -47,7 +53,7 @@ odpovie, že nespravuje zariadenia, je `losos.edgeGateway.manage.enable` vypnut�
 ![Zoznam zariadení na edge: dve spravované tu, jedno, ktorého vlastník správu nezapol.](@site/docs/img/edge-manage-boxes-sk.png)
 
 **Zariadenia** ukazuje každé zariadenie, ktoré edge smeruje, podľa mena a s
-časom, kedy sa edge naposledy ozvalo. Zoznam sa obnovuje každých 10 sekúnd.
+časom jeho posledného heartbeatu. Zoznam sa obnovuje každých 10 sekúnd.
 
 - **Spravované tu** znamená, že vlastník zariadenia zapol na stránke Mesh
   zariadenia **Nechať firemný edge gateway spravovať toto zariadenie**.
@@ -57,20 +63,20 @@ odpovie, že nespravuje zariadenia, je `losos.edgeGateway.manage.enable` vypnut�
 
 Zariadenie pri každom heartbeate povie, či to vlastník dovoľuje, takže zmena
 na zariadení sa tu ukáže do jedného heartbeatu. Zariadenie, ktoré heartbeaty
-prestane posielať, zo zoznamu zmizne.
+prestane posielať, sa zo zoznamu odstráni.
 
 ## Nastavenia edge
 
 Na počítači s [edge bránou](edge-federation.md) skupina **Nastavenia edge**
-nesie vlastné voľby edge. Kým brána nie je prevzatá, najprv ju prevezmite
-podpísaným súborom s nastaveniami vlastníkom.
+obsahuje nastavenia samotného edge. Kým brána nie je prevzatá, najprv ju
+prevezmite podpísaným súborom s nastaveniami vlastníkom.
 
 Každé pole môže ostať prázdne; prázdne ponechá hodnotu zverejneného obrazu.
 Polia, ktoré už sú v aktuálnom podpísanom súbore, sú vyplnené a každé pole
 ukazuje predvolenú hodnotu obrazu.
 
 - **Odstrániť tiché zariadenie po (sekundách)** je, ako dlho smie zariadenie
-  mlčať, kým jeho trasy zmiznú.
+  neposielať heartbeat, kým sa jeho trasy odstránia.
 - **Znovu kontrolovať trasy každých (sekúnd)** je, ako často edge znovu
   skontroluje svoje trasy.
 - **Trh** platí tam, kde zverejnený obraz prevádzkuje trh: poplatok trhu v
@@ -140,7 +146,7 @@ ukazuje prebudovanie, kým neskončí.
 ## Čo edge nemôže
 
 Každé volanie zo stránky ide do zariadenia jeho vlastným tunelom a
-rozhoduje zariadenie. Odpovie len vtedy, keď volanie nesie token tunela
+rozhoduje zariadenie. Odpovie len vtedy, keď volanie obsahuje token tunela
 zariadenia a prepínač vlastníka menuje práve tento edge. Potom edge pustí k
 nastaveniam aplikácií, k prepínačom AI a k čítaniu toho, čo číta každá stránka po prihlásení,
 k ničomu inému.
@@ -153,9 +159,9 @@ Edge preto nemôže:
 - požičiavať pamäť zariadenia modelom AI ani vybrať model, ktorý používa;
 - zapnúť prepínač, ani ho držať zapnutý, keď ho vlastník vypne.
 
-Upravená stránka na edge sa ďalej nedostane, lebo zariadenie kontroluje
+Upravená stránka na edge nezíska širší prístup, lebo zariadenie kontroluje
 každé volanie samo. Prepínač patrí edge, ktorý zariadenie používalo, keď ho
-vlastník zapol. Ak zariadenie neskôr prejde na iný edge, ten ho nezdedí. Keď
-vlastník prepínač vypne, ďalšie volanie edge zariadenie odmietne a po
-najbližšom heartbeate sa tu ukáže ako **Nezapnuté**. Otvorená stránka
+vlastník zapol. Ak zariadenie neskôr prejde na iný edge, prepínač preň
+neplatí. Keď vlastník prepínač vypne, ďalšie volanie edge zariadenie odmietne
+a po najbližšom heartbeate sa tu ukáže ako **Nezapnuté**. Otvorená stránka
 zariadenia v tej chvíli oznámi, že zariadenie edge odmietlo.

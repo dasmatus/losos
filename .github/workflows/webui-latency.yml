@@ -80,6 +80,10 @@ jobs:
           bun run lab:core
           bun run mdx
           bun run sheets
+          bun run rules
+          bun run code-help
+          bun run settings-help
+          bun run formula-help
 
       - name: build admin UI
         working-directory: admin-ui/app

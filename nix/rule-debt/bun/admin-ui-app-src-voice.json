@@ -1,0 +1,11 @@
+{
+  "admin-ui/app/src/voice/dialog.ts": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/voice/kokoro.ts": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/voice/whisper-load.ts": {
+    "em-dash": 1
+  }
+}

@@ -23,13 +23,15 @@ pub(super) enum Outcome {
 }
 
 /// Everything a step needs.
+#[derive(losos_fields::Fields)]
+#[fields(get(base), edit(base), build)]
 pub(super) struct Apply<'a> {
-    pub(super) local: &'a Local,
-    pub(super) remote: &'a Remote,
-    pub(super) here: &'a Tree<Here>,
-    pub(super) there: &'a Tree<There>,
-    pub(super) base: &'a mut Base,
-    pub(super) device: &'a str,
+    local: &'a Local,
+    remote: &'a Remote,
+    here: &'a Tree<Here>,
+    there: &'a Tree<There>,
+    base: &'a mut Base,
+    device: &'a str,
 }
 
 impl Apply<'_> {
@@ -55,7 +57,7 @@ impl Apply<'_> {
             Step::Compare(path) => return self.compare(path),
             Step::DeleteHere(path) => self.delete_here(path),
             Step::DeleteThere(path) => {
-                let etag = self.there.get(path).map_or("", |there| &*there.etag);
+                let etag = self.there.get(path).map_or("", |there| &**there.etag());
                 let told = self.remote.delete(path, etag)?;
                 Ok(self.told(path, told, |apply, _| apply.base.forget(path)))
             }
@@ -111,21 +113,18 @@ impl Apply<'_> {
             Here::File(stamp) => stamp.clone(),
             _ => Stamp::default(),
         };
-        let agreed = Agreed {
-            folder: there.folder,
-            etag: there.etag.clone(),
-            stamp,
-        };
+        let agreed = Agreed::build()
+            .folder(there.folder())
+            .etag(there.etag().clone())
+            .stamp(stamp)
+            .done();
         self.base.agree(path, agreed);
     }
 
     /// The folder `path` is on both sides. Its `ETag` is taken from the next
     /// listing, for what goes into it changes it.
     fn folder_agreed(&mut self, path: &str) {
-        let agreed = Agreed {
-            folder: true,
-            ..Agreed::default()
-        };
+        let agreed = Agreed::default().with_folder(true);
         self.base.agree(path, agreed);
     }
 

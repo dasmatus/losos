@@ -21,6 +21,9 @@ export function titleOf(name: string): string {
   return (name.split("/").pop() ?? name).replaceAll("-", " ");
 }
 
+/** The folder a page is in, "" at the top of the space. */
+export const folderOf = (name: string): string => name.slice(0, Math.max(name.lastIndexOf("/"), 0));
+
 /** A page's address below `base` (`/wiki/<owner>/<space>`), parts escaped. */
 export function pageHref(base: string, name: string): string {
   return name === "" ? `${base}/` : `${base}/${name.split("/").map(encodeURIComponent).join("/")}`;
@@ -48,7 +51,7 @@ export function pageAt(base: string, pathname: string): string {
  *  absolute links only, so they are made absolute below `base`. A link
  *  inside a page in a folder starts from that folder. */
 export function wikiLinks(text: string, base: string, from = "", raw?: (file: string) => string): string {
-  const folder = from.includes("/") ? from.slice(0, from.lastIndexOf("/")) : "";
+  const folder = folderOf(from);
   // A picture kept in the wiki, `![](diagram.png)`, comes from its file.
   const file = (target: string) => {
     const parts: string[] = target.startsWith("/") || folder === "" ? [] : folder.split("/");

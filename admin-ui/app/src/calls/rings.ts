@@ -1,4 +1,6 @@
 import * as React from "react";
+import { callsReady } from "@/calls/ready";
+import { declineCall } from "@/graph/sfu/calls";
 
 /* The calls that ring this person, as the box's call service tells every
  * page (GET /calls/api/rings, backend/src/calls/rings.rs). Only a document
@@ -30,16 +32,18 @@ enum Wait {
 }
 
 class RingWatch {
-  rings: readonly Ring[] = [];
-  readonly listeners = new Set<() => void>();
-  readonly overs = new Set<RingOver>();
+  #rings: readonly Ring[] = [];
+  get rings() { return this.#rings; }
+  readonly #listeners = new Set<() => void>();
+  readonly #overs = new Set<RingOver>();
+  get overs() { return this.#overs; }
   private socket: WebSocket | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private wait: number = Wait.First;
   private users = 0;
 
   /** Listen while anyone on the page wants to know. */
-  readonly use = (): (() => void) => {
+  readonly #use = (): (() => void) => {
     this.users += 1;
     if (this.users === 1) void this.dial();
     return () => {
@@ -51,30 +55,30 @@ class RingWatch {
       this.set([]);
     };
   };
+  get use() { return this.#use; }
 
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+  readonly #subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
   };
+  get subscribe() { return this.#subscribe; }
 
   /** Take a ring off this page at once: it was answered or declined here. */
   drop(call: string): void {
-    this.set(this.rings.filter((ring) => ring.call !== call));
+    this.set(this.#rings.filter((ring) => ring.call !== call));
   }
 
   private set(rings: readonly Ring[]): void {
-    if (rings.length === 0 && this.rings.length === 0) return;
-    this.rings = rings;
-    for (const listener of this.listeners) listener();
+    if (rings.length === 0 && this.#rings.length === 0) return;
+    this.#rings = rings;
+    for (const listener of this.#listeners) listener();
   }
 
   private async dial(): Promise<void> {
-    // A box without calls answers with the admin page, or with nobody.
-    const health = await fetch("/calls/api/health", { credentials: "same-origin" }).catch(() => null);
-    const said = health?.ok === true ? await health.text().catch(() => "") : "";
+    const ready = await callsReady().catch(() => null);
     if (this.users === 0 || this.socket !== null) return;
-    if (said !== "ok") {
-      if (health === null || health.status >= 500) this.again();
+    if (ready !== true) {
+      if (ready === null) this.again();
       return;
     }
     const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/calls/api/rings`);
@@ -106,12 +110,12 @@ class RingWatch {
       this.set(said.rings);
     } else if (said.type === "ring") {
       const { ring } = said;
-      this.set([...this.rings.filter((other) => other.call !== ring.call), ring]);
+      this.set([...this.#rings.filter((other) => other.call !== ring.call), ring]);
     } else if (said.type === "over") {
       const { call, missed } = said;
-      const ring = this.rings.find((one) => one.call === call);
+      const ring = this.#rings.find((one) => one.call === call);
       this.drop(call);
-      for (const over of this.overs) over(ring, missed, call);
+      for (const over of this.#overs) over(ring, missed, call);
     }
   }
 }
@@ -147,10 +151,5 @@ export function dropRing(call: string): void {
  *  people in it are told. */
 export function declineRing(call: string): void {
   watch.drop(call);
-  void fetch("/calls/api/decline", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ call }),
-  }).catch(() => undefined);
+  void declineCall({ input: { call } }).catch(() => undefined);
 }

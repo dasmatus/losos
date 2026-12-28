@@ -5,12 +5,13 @@ use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use serde_json::Value;
 
 /// The route behind a field: `GET /api/jobs/{id}/logs`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(reads))]
 pub struct Route {
-    pub method: String,
-    pub pattern: String,
+    method: String,
+    pattern: String,
     /// Whether calling it changes nothing.
-    pub reads: bool,
+    reads: bool,
 }
 
 /// The body a call carries.
@@ -22,14 +23,15 @@ pub enum Payload {
 }
 
 /// One call of a route, ready to be carried to it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, set(target), take(payload), build)]
 pub struct Call {
-    pub method: String,
+    method: String,
     /// The route's pattern, as the route table spells it.
-    pub pattern: String,
+    pattern: String,
     /// The path with its arguments filled in, and the query string.
-    pub target: String,
-    pub payload: Payload,
+    target: String,
+    payload: Payload,
 }
 
 impl Route {
@@ -39,7 +41,9 @@ impl Route {
     pub fn parse(spelled: &str) -> Option<Route> {
         let (method, pattern) = spelled.split_once(' ')?;
         let known = matches!(method, "GET" | "POST" | "PUT" | "PATCH" | "DELETE");
-        (known && pattern.starts_with('/')).then(|| Route {
+        let whole = |segment: &str| !segment.contains(['{', '}']) || Self::param(segment).is_some();
+        let spelled = pattern.starts_with('/') && pattern.split('/').all(whole);
+        (known && spelled).then(|| Route {
             method: method.to_string(),
             pattern: pattern.to_string(),
             reads: method == "GET",
@@ -61,6 +65,12 @@ impl Route {
             Some(name) => (name, true),
             None => (inside, false),
         })
+    }
+
+    /// Whether this argument is the body, not a part of the URL.
+    pub(crate) fn carries(&self, name: &str) -> bool {
+        let filled = self.params().any(|param| param == name);
+        self.method != "GET" && !filled && matches!(name, "input" | "text")
     }
 
     /// The call these arguments make: one named in the path fills it, and

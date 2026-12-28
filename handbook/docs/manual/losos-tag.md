@@ -18,7 +18,7 @@ your clearance and write skills.
 ## Visibility
 
 A bot reads at one of the same three visibility levels LosOS Repos uses
-for a repository, from tightest to widest:
+for a repository, from most to least restrictive:
 
 - **Private**: your own data, your bots and the people you add. This is
   the default.
@@ -28,10 +28,10 @@ for a repository, from tightest to widest:
   reach it without signing in.
 
 The rule is one line: **a bot only reads what its visibility allows.**
-Private is the tightest, public the widest. Your own clearance (what the
+Private is the most restrictive, public the least. Your own clearance (what the
 tag and the companion in your AI tools read as you) uses the same three
-words and is yours to set on the same pane. A tag is a reader, never a
-publisher: it never pushes, clones or publishes anything.
+words and is yours to set on the same pane. A tag only reads: it never pushes,
+clones or publishes anything.
 
 Whatever its visibility, a bot never reads past what you could open
 yourself: the files in LosOS Cloud only for the box's owner, whose files
@@ -47,19 +47,19 @@ a name, a colour, a mascot, a visibility and a maker. **New Assistant** opens on
 compact dialog for both creating and editing. Say there what the assistant
 does, in a sentence or two; the mascot you pick is the one Chat shows. Tag one bot in a message and it answers; tag two and both
 answer. If a bot tags another bot in its reply, the turn passes on for up to
-three handoffs, so two bots can carry a thread without looping forever. A bot reads only up to its own visibility,
-whatever its persona says: the box's setting is the rule, not the
-model's mood.
+three handoffs, so two bots can answer each other in a thread without looping
+forever. A bot reads only up to its own visibility, whatever its persona says:
+the box enforces this setting, whatever text the model writes.
 
 You can also make one without leaving Chat: **Message someone > New Assistant**
 opens the very same dialog, and the new assistant joins that picker as a
 participant you can message.
 
-An ask does not disappear while it runs. The assistant posts one line as
-soon as it starts (`LosOS Tag is thinking…`), rewrites that same line as it
+You can see the progress of an ask while it runs. The assistant posts one line
+as soon as it starts (`LosOS Tag is thinking…`), rewrites that same line as it
 moves on (`is reading what it found`, `is writing`), and leaves the
-answer in its place when the turn is done, so a slow ask looks like work
-rather than silence. The line is in English, whatever the page's language.
+answer in its place when the turn is done, so you can see that a slow ask is
+still running. The line is in English, whatever the page's language.
 
 ![A room in LosOS Chat where Matus asked @LosOS which ferry they booked: under his message, LosOS Tag's one line reads LosOS Tag is reading what it found…](../img/losos-tag-status.png)
 
@@ -69,14 +69,14 @@ rather than silence. The line is in English, whatever the page's language.
 
 An assistant is a member of a room like anyone else. Pick it under **Who is
 in it** when you make a room, or invite it to a room later. It then answers
-the messages that name it with `@`, mention it or reply to it, and it stays
-quiet otherwise. In a room of just you and the assistant it answers
+the messages that name it with `@`, mention it or reply to it, and it writes
+nothing otherwise. In a room of just you and the assistant it answers
 everything. You can remove it again from the room's settings.
 
-An assistant hears only the rooms it is a member of. It reads the room's
+An assistant reads only the rooms it is a member of. It reads the room's
 last messages before it answers, including what the other assistants there
 said, so you don't have to repeat yourself. Apart from the questions put to
-it, what it heard is kept in memory and never written to disk. The turn
+it, what it read is kept in memory and never written to disk. The turn
 passes only to an assistant that is in the same room.
 
 Assistants can't read end-to-end encrypted rooms. A room you make with an
@@ -98,11 +98,11 @@ answer.
 ## What the tag never does
 
 Whatever its visibility, a tag never calls `sudo` or a shell, and never
-buys, sells, rents or lends storage or compute. It also never touches the
-owner's directories on disk; those files are read and written through LosOS
+buys, sells, rents or lends storage or compute. It also never opens the owner's
+directories on disk; those files are read and written through LosOS
 Cloud's own application. Web search and browser actions use native tool
 calling on the box's self-hosted Unsloth endpoint. Queries stay on the box,
-no names, files or mail ever enter a query, and nothing leaves for a hosted
+no names, files or mail ever enter a query, and nothing is sent to a hosted
 service.
 
 ## Bigger models, over the mesh
@@ -111,10 +111,10 @@ Assistants use the box's one model, the same as every other AI
 feature (`ai.model`, Qwen 3.5 0.8B or 2B by the box's memory; see
 [AI](./ai.md)). An assistant that names a model
 of its own keeps it, and a box with more memory can set `ai.model` to a
-larger one. A box too small to hold a local model asks over the mesh instead. The edge
-runs a head per model group while member boxes lend their memory
-([the mesh](../in-depth/mesh), [AI models](../in-depth/ai-models)), so a
-4 GiB box can ask Qwen 3.8 Max or DeepSeek R1: the head answers, and the
-lenders hold the weights. The ask queue pauses what nobody waits on
+larger one. A box without enough memory for a local model uses one over the mesh
+instead. The edge runs a head per model group while member boxes lend their
+memory ([the mesh](../in-depth/mesh), [AI models](../in-depth/ai-models)), so a
+4 GiB box can ask Qwen 3.8 Max or DeepSeek R1: the head answers, and the lending
+boxes keep the weights in memory. The ask queue pauses what nobody waits on
 while the box is short of memory, and resumes it on its own; nothing is
 dropped.

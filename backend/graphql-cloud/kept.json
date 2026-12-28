@@ -1,0 +1,22 @@
+{
+  "about": "The routes of LosOS Cloud's API that are not a field of its GraphQL API, each with the reason. The service answers these and the GraphQL endpoint, and nothing else below /cloud/api/ (src/cloud/graph.rs).",
+  "kept": {
+    "GET /cloud/api/files/content": "file bytes",
+    "PUT /cloud/api/files/content": "file bytes",
+    "GET /cloud/api/files/versions/{id}/{mtime}": "file bytes",
+    "GET /cloud/api/preview/{id}": "picture bytes",
+    "GET /cloud/api/photos/faces/{id}": "picture bytes",
+    "GET /cloud/api/contacts/{id}/photo": "picture bytes",
+    "PUT /cloud/api/contacts/{id}/photo": "picture bytes",
+    "POST /cloud/api/contacts/import": "file bytes",
+    "GET /cloud/api/contacts/export": "file bytes",
+    "POST /cloud/api/calendar/import": "file bytes",
+    "GET /cloud/api/mesh/incoming/{id}/files/{file}": "file bytes",
+    "GET /cloud/api/collab/ws": "a WebSocket",
+    "GET /cloud/api/office/media/{id}/{name}": "picture bytes",
+    "PUT /cloud/api/office/media/{id}/{name}": "picture bytes",
+    "POST /cloud/api/office/import/create": "a document with its pictures' bytes",
+    "GET /cloud/api/office/pdf/{id}": "file bytes",
+    "POST /cloud/api/office/pdf/{id}": "file bytes"
+  }
+}

@@ -82,7 +82,7 @@ await check('each step is there only when the box reports its feature', async ()
     [['Chat and calls'], { me: { ...ME, shared: ['chat'] } }],
     [['Describe a widget, get a widget'], { options: options(option('builder.enable', true)) }],
     [['Put a face to your name', 'Bring your people'], { me: { ...ME, standalone: true, picture: '/api/profiles/matus/picture?v=1' } }],
-    [['Bring your people'], { me: { ...ME, standalone: true } }],
+    [['Put a face to your name', 'Bring your people'], { me: { ...ME, standalone: true, picture: null } }],
   ];
   for (const [added, box] of cases) {
     const title = added.join(', ');

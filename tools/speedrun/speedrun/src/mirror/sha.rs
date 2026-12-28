@@ -8,8 +8,9 @@ use crate::error::{Area, Result};
 use super::catfile::Kind;
 
 /// A git SHA-1.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(super) struct GitSha(pub(super) [u8; 20]);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, losos_fields::Fields)]
+#[fields(names(value), copy, edit, new)]
+pub(super) struct GitSha([u8; 20]);
 
 /// A SHA-1 as 40 hex digits, on the stack.
 pub(super) struct GitHex([u8; 40]);

@@ -6,27 +6,33 @@ use super::Place;
 
 /// What the buyer asked for on a machine order, and what the edge has done
 /// about it. Rides on [`crate::market::Order`] as `vm`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(image, name, user_data, halted, places),
+    set(created, ran, halted, places),
+    edit(places),
+    with(image, name, user_data)
+)]
 pub struct VmOrder {
     /// A catalogue id or one of the buyer's upload ids (`upl_…`).
-    pub image: String,
+    image: String,
     /// What the buyer calls it.
-    pub name: String,
+    name: String,
     #[serde(default)]
-    pub user_data: Option<String>,
+    user_data: Option<String>,
     /// Every replica's Swarm service exists.
     #[serde(default)]
-    pub created: bool,
+    created: bool,
     /// Every replica has been seen running. Swarm takes a service that can
     /// never start, so `created` alone earns the seller nothing.
     #[serde(default)]
-    pub ran: bool,
+    ran: bool,
     /// Every replica was halted after the order lapsed.
     #[serde(default)]
-    pub halted: bool,
+    halted: bool,
     /// Where each replica is reached, chosen before it is made.
     #[serde(default)]
-    pub places: Vec<Place>,
+    places: Vec<Place>,
 }
 
 impl VmOrder {

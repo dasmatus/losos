@@ -1,59 +1,57 @@
-//! Authelia's database, opened read-only: its schema version, the check
+//! Authelia's database, read from a copy: its schema version, the check
 //! value its key must open, the authenticator apps, the passkeys and the
 //! handles they name people by.
 
-use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
+use super::old_tables::OldTables;
+use losos_db::OptionalExtension;
 use std::path::Path;
 
 /// One authenticator app, its secret still sealed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct App {
-    pub name: String,
-    pub algorithm: String,
-    pub digits: i64,
-    pub period: i64,
-    pub sealed: Vec<u8>,
+    name: String,
+    algorithm: String,
+    digits: i64,
+    period: i64,
+    sealed: Vec<u8>,
 }
 
 /// One passkey, its public key still sealed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Passkey {
-    pub rp_id: String,
-    pub name: String,
-    pub label: String,
-    pub kid: String,
-    pub sealed: Vec<u8>,
-    pub sign_count: i64,
-    pub legacy: bool,
-    pub created: Option<i64>,
-    pub used: Option<i64>,
+    rp_id: String,
+    name: String,
+    label: String,
+    kid: String,
+    sealed: Vec<u8>,
+    sign_count: i64,
+    legacy: bool,
+    created: Option<i64>,
+    used: Option<i64>,
 }
 
 /// The database.
 pub struct Source {
-    conn: Connection,
+    conn: OldTables,
 }
 
 impl Source {
-    /// Open the file at `path` read-only; it is never written.
+    /// Open the file at `path`; it is never written.
     ///
     /// # Errors
-    /// When the file is missing or SQLite cannot open it.
+    /// When the file is missing or cannot be read.
     pub fn open(path: &Path) -> anyhow::Result<Source> {
-        if !path.exists() {
-            anyhow::bail!("there is no Authelia database at {}", path.display());
-        }
-        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        Ok(Source {
-            conn: Connection::open_with_flags(path, flags)?,
-        })
+        let conn = OldTables::open(path)?;
+        Ok(Source { conn })
     }
 
     /// The schema version of the last migration Authelia ran.
     ///
     /// # Errors
-    /// When SQLite fails or no migration is recorded.
-    pub fn version(&self) -> rusqlite::Result<i64> {
+    /// When the file cannot be read or no migration is recorded.
+    pub fn version(&self) -> losos_db::Result<i64> {
         self.conn.query_row(
             "SELECT version_after FROM migrations ORDER BY id DESC LIMIT 1",
             [],
@@ -64,8 +62,8 @@ impl Source {
     /// The sealed value Authelia checks its key with, if it keeps one.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn check(&self) -> rusqlite::Result<Option<Vec<u8>>> {
+    /// When the file cannot be read.
+    pub fn check(&self) -> losos_db::Result<Option<Vec<u8>>> {
         self.conn
             .query_row(
                 "SELECT value FROM encryption WHERE name = 'check'",
@@ -78,8 +76,8 @@ impl Source {
     /// Every authenticator app.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn apps(&self) -> rusqlite::Result<Vec<App>> {
+    /// When the file cannot be read.
+    pub fn apps(&self) -> losos_db::Result<Vec<App>> {
         let mut query = self.conn.prepare(
             "SELECT username, algorithm, digits, period, secret FROM totp_configurations
              ORDER BY id",
@@ -99,8 +97,8 @@ impl Source {
     /// Every passkey, with its times as seconds since the epoch.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn passkeys(&self) -> rusqlite::Result<Vec<Passkey>> {
+    /// When the file cannot be read.
+    pub fn passkeys(&self) -> losos_db::Result<Vec<Passkey>> {
         let mut query = self.conn.prepare(
             "SELECT rpid, username, description, kid, public_key, sign_count, legacy,
                     CAST(strftime('%s', created_at) AS INTEGER),
@@ -126,12 +124,12 @@ impl Source {
     /// The handle `name`'s passkeys for `rp_id` name them by, if any.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn handle(&self, rp_id: &str, name: &str) -> rusqlite::Result<Option<Vec<u8>>> {
+    /// When the file cannot be read.
+    pub fn handle(&self, rp_id: &str, name: &str) -> losos_db::Result<Option<Vec<u8>>> {
         self.conn
             .query_row(
                 "SELECT userid FROM webauthn_users WHERE rpid = ?1 AND username = ?2",
-                params![rp_id, name],
+                (rp_id, name),
                 |row| row.get::<_, String>(0),
             )
             .optional()

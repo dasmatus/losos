@@ -33,13 +33,13 @@ fn only_the_people_list_is_reachable() {
 
 #[test]
 fn the_list_carries_no_password_hash() {
-    let list = Joined::people(&[Listed {
-        name: "ada".into(),
-        display_name: "Ada Lovelace".into(),
-        email: "ada@example.com".into(),
-        groups: vec!["losos-admins".into()],
-        disabled: false,
-    }]);
+    let list = Joined::people(&[Listed::build()
+        .name("ada".into())
+        .display_name("Ada Lovelace".into())
+        .email("ada@example.com".into())
+        .groups(vec!["losos-admins".into()])
+        .disabled(false)
+        .done()]);
     assert_eq!(list["people"][0]["displayName"], "Ada Lovelace");
     assert!(!list.to_string().contains("password"));
 }

@@ -1,6 +1,8 @@
 //! Every command, run as a script runs it, against a box and an edge on
 //! loopback that open and seal the envelope with losos-access's server half.
 
+mod basics;
+
 use std::sync::Arc;
 
 use crate::common::{fake_bin, mock, owner, Client, TOKEN};
@@ -64,118 +66,81 @@ fn login_box(client: &Client, url: &str) -> crate::common::Run {
 }
 
 #[test]
-fn prints_its_version_and_its_commands() {
-    let client = Client::new();
-    let r = client.run(&["--version"], "");
-    assert_eq!(r.code, 0);
-    assert!(r.out.starts_with("losos "), "{}", r.out);
-    let r = client.run(&["--help"], "");
-    assert_eq!(r.code, 0);
-    for command in ["login", "logout", "hosts", "key", "call", "edge", "ci"] {
-        assert!(
-            r.out.contains(&format!("  {command} ")),
-            "{command} missing from {}",
-            r.out
-        );
-    }
-    let r = client.run(&["--help", "--lang", "sk"], "");
-    assert!(r.out.contains("Príkazy"), "{}", r.out);
-    let r = client.run(&["call"], "");
-    assert_eq!(r.code, 2, "a usage error");
-    assert!(r.err.contains("<METHOD>"), "{}", r.err);
-}
-
-#[test]
-fn takes_global_options_before_the_command_and_refuses_a_url_there() {
-    let client = Client::new();
-    let r = client.run(&["--lang", "sk", "-v", "hosts"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    let r = client.run(&["--theme", "light", "key", "list"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    let r = client.run(&["--lang", "en", "call", "GET"], "");
-    assert_eq!(r.code, 2, "a usage error");
-    assert!(r.err.contains("<PATH>"), "{}", r.err);
-    let r = client.run(&["mattbox.local", "hosts"], "");
-    assert_eq!(r.code, 2, "a usage error");
-    assert!(r.err.contains("--host mattbox.local"), "{}", r.err);
-}
-
-#[test]
 fn imports_a_key_lists_it_and_refuses_a_public_key() {
     let client = Client::new();
     let me = owner();
-    let r = client.run(&["key", "import", path(&me.file)], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.out.contains("owner@example.org"));
+    let r = client.run(&["key", "import", path(me.file())], "");
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert!(r.out().contains("owner@example.org"));
     let r = client.run(&["key", "list"], "");
-    assert!(r.out.contains("owner@example.org"));
+    assert!(r.out().contains("owner@example.org"));
 
     let mut public = tempfile::NamedTempFile::new().unwrap();
-    std::io::Write::write_all(&mut public, me.key.armored_public().as_bytes()).unwrap();
+    std::io::Write::write_all(&mut public, me.key().armored_public().as_bytes()).unwrap();
     let r = client.run(&["key", "import", path(&public)], "");
-    assert_eq!(r.code, 1);
-    assert!(r.err.contains("losos::key"), "{}", r.err);
+    assert_eq!(r.code(), 1);
+    assert!(r.err().contains("losos::key"), "{}", r.err());
 
     let r = client.run(&["key", "import", "/nonexistent/key.asc"], "");
-    assert_eq!(r.code, 1);
+    assert_eq!(r.code(), 1);
 }
 
 #[test]
 fn logs_in_to_a_box_from_a_script_and_calls_it() {
     let me = owner();
-    let host = mock(false, me.key.armored_public(), box_handler());
+    let host = mock(false, me.key().armored_public(), box_handler());
     let client = Client::new();
 
-    let r = login_box(&client, &host.url);
-    assert_eq!(r.code, 0, "{}", r.err);
+    let r = login_box(&client, host.url());
+    assert_eq!(r.code(), 0, "{}", *r.err());
     assert!(
-        r.out.contains("WDJBMJHT"),
+        r.out().contains("WDJBMJHT"),
         "the device code is shown:\n{}",
-        r.out
+        r.out()
     );
-    assert!(r.out.contains("matus"), "who signed in:\n{}", r.out);
-    assert!(r.out.contains("owner"), "{}", r.out);
+    assert!(r.out().contains("matus"), "who signed in:\n{}", r.out());
+    assert!(r.out().contains("owner"), "{}", r.out());
     assert!(
-        !r.out.contains("TLS"),
+        !r.out().contains("TLS"),
         "plain HTTP pins no certificate: {}",
-        r.out
+        r.out()
     );
     assert!(
-        host.login
+        host.login()
             .lock()
             .unwrap()
-            .shown
+            .shown()
             .iter()
             .any(|t| t.starts_with("authelia_at_")),
         "the call carried a LosOS Login token"
     );
 
     let r = client.run(&["hosts"], "");
-    assert!(r.out.contains(&host.url), "{}", r.out);
-    assert!(r.out.contains("LosOS Login"), "{}", r.out);
+    assert!(r.out().contains(host.url()), "{}", r.out());
+    assert!(r.out().contains("LosOS Login"), "{}", r.out());
 
     let r = client.run(&["call", "GET", "/api/state"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert_eq!(r.err.trim(), "200");
-    let body: Value = serde_json::from_str(&r.out).unwrap();
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert_eq!(r.err().trim(), "200");
+    let body: Value = serde_json::from_str(r.out()).unwrap();
     assert_eq!(body["mode"], "local");
 
     let r = client.run(&["call", "post", "/api/fail", "{\"a\":1}"], "");
-    assert_eq!(r.code, 1, "the inner status decides");
-    assert_eq!(r.err.trim(), "500");
+    assert_eq!(r.code(), 1, "the inner status decides");
+    assert_eq!(r.err().trim(), "500");
     assert_eq!(
-        host.calls.lock().unwrap().last().unwrap().2,
+        host.calls().lock().unwrap().last().unwrap().2,
         json!({ "a": 1 })
     );
 
     let r = client.run(&["call", "GET", "/api/state", "{oops"], "");
-    assert_eq!(r.code, 1);
+    assert_eq!(r.code(), 1);
 
-    let r = client.run(&["logout", &host.url], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert_ne!(host.login.lock().unwrap().revoked.len(), 0);
+    let r = client.run(&["logout", host.url()], "");
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert_ne!(host.login().lock().unwrap().revoked().len(), 0);
     let r = client.run(&["call", "GET", "/api/state"], "");
-    assert_eq!(r.code, 1, "no host left");
+    assert_eq!(r.code(), 1, "no host left");
 }
 
 #[test]
@@ -185,17 +150,17 @@ fn a_plain_refusal_is_shown_as_not_sealed() {
     let stranger = HostKeyPublic::new();
     let edge = mock(true, &stranger.0, edge_handler());
     let client = Client::new();
-    client.run(&["key", "import", path(&me.file)], "");
+    client.run(&["key", "import", path(me.file())], "");
     let r = client.run(
-        &["login", &edge.url, "--fingerprint", &edge.fingerprint()],
+        &["login", edge.url(), "--fingerprint", &edge.fingerprint()],
         TOKEN,
     );
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     let r = client.run(&["call", "GET", "/overview"], "");
-    assert_eq!(r.code, 1);
+    assert_eq!(r.code(), 1);
     let note = losos::i18n::template("tui.call.notSealed", &[], losos::i18n::Locale::En);
-    assert_eq!(r.err.trim(), format!("401, {note}"));
-    assert!(r.out.contains("error"), "{}", r.out);
+    assert_eq!(r.err().trim(), format!("401, {note}"));
+    assert!(r.out().contains("error"), "{}", r.out());
 }
 
 struct HostKeyPublic(String);
@@ -214,82 +179,82 @@ impl HostKeyPublic {
 #[test]
 fn refuses_loudly_when_a_pinned_host_shows_another_key() {
     let me = owner();
-    let edge = mock(true, me.key.armored_public(), edge_handler());
+    let edge = mock(true, me.key().armored_public(), edge_handler());
     let client = Client::new();
-    client.run(&["key", "import", path(&me.file)], "");
+    client.run(&["key", "import", path(me.file())], "");
     let first = edge.fingerprint();
-    let r = client.run(&["login", &edge.url, "--fingerprint", &first], TOKEN);
-    assert_eq!(r.code, 0, "{}", r.err);
+    let r = client.run(&["login", edge.url(), "--fingerprint", &first], TOKEN);
+    assert_eq!(r.code(), 0, "{}", *r.err());
 
-    *edge.host.lock().unwrap() = losos_access::HostKey::generate("LosOS edge <other>").unwrap();
+    *edge.host().lock().unwrap() = losos_access::HostKey::generate("LosOS edge <other>").unwrap();
     let r = client.run(
-        &["login", &edge.url, "--fingerprint", &edge.fingerprint()],
+        &["login", edge.url(), "--fingerprint", &edge.fingerprint()],
         TOKEN,
     );
-    assert_eq!(r.code, 2);
+    assert_eq!(r.code(), 2);
     assert!(
-        r.err.contains(&losos::vault::group_fingerprint(&first)),
+        r.err().contains(&losos::vault::group_fingerprint(&first)),
         "{}",
-        r.err
+        r.err()
     );
 
     // Calls stop too: the answer is no longer signed by the pinned key.
     let r = client.run(&["call", "GET", "/overview"], "");
-    assert_eq!(r.code, 1);
+    assert_eq!(r.code(), 1);
 }
 
 #[test]
 fn logs_in_to_an_edge_and_runs_the_edge_commands() {
     let me = owner();
-    let edge = mock(true, me.key.armored_public(), edge_handler());
+    let edge = mock(true, me.key().armored_public(), edge_handler());
     let client = Client::new();
-    client.run(&["key", "import", path(&me.file)], "");
+    client.run(&["key", "import", path(me.file())], "");
     let r = client.run(
-        &["login", &edge.url, "--fingerprint", &edge.fingerprint()],
+        &["login", edge.url(), "--fingerprint", &edge.fingerprint()],
         TOKEN,
     );
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.out.contains("edge"), "{}", r.out);
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert!(r.out().contains("edge"), "{}", r.out());
 
     let r = client.run(&["edge", "secret", "list"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     assert!(
-        r.out.contains("usdc-releaser-key") && r.out.contains("2025-10-09T08:53:20Z"),
+        r.out().contains("usdc-releaser-key") && r.out().contains("2025-10-09T08:53:20Z"),
         "{}",
-        r.out
+        r.out()
     );
 
     let r = client.run(
         &["edge", "secret", "set", "usdc-rpc-base"],
         "https://base.example/key\n",
     );
-    assert_eq!(r.code, 0, "{}", r.err);
-    let calls = edge.calls.lock().unwrap().clone();
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    let calls = edge.calls().lock().unwrap().clone();
     assert_eq!(
         calls.last().unwrap().2,
         json!({ "name": "usdc-rpc-base", "value": "https://base.example/key" })
     );
-    assert!(!r.out.contains("https://base.example/key"));
+    assert!(!r.out().contains("https://base.example/key"));
 
     let r = client.run(&["edge", "secret", "set", "usdc-rpc-base"], "");
-    assert_eq!(r.code, 1, "an empty value is refused");
+    assert_eq!(r.code(), 1, "an empty value is refused");
 
     let r = client.run(&["edge", "reconcile"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
 
     let r = client.run(&["edge", "escrow", "releaser"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     assert!(
-        r.out.contains("0xabc") && r.out.contains("1.5 ETH") && r.out.contains("rpc down"),
+        r.out().contains("0xabc") && r.out().contains("1.5 ETH") && r.out().contains("rpc down"),
         "{}",
-        r.out
+        r.out()
     );
 
     let r = client.run(&["edge", "escrow", "releaser", "--replace"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.out.contains("0xdef"));
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert!(r.out().contains("0xdef"));
     assert_eq!(
-        edge.calls.lock().unwrap().last().unwrap().2,
+        edge.calls().lock().unwrap().last().unwrap().2,
         json!({ "replace": true })
     );
 
@@ -297,21 +262,21 @@ fn logs_in_to_an_edge_and_runs_the_edge_commands() {
         &["edge", "secret", "list", "--host", "https://not.logged.in"],
         "",
     );
-    assert_eq!(r.code, 1);
+    assert_eq!(r.code(), 1);
 }
 
 #[test]
 fn edge_commands_refuse_a_box() {
     let me = owner();
-    let host = mock(false, me.key.armored_public(), box_handler());
+    let host = mock(false, me.key().armored_public(), box_handler());
     let client = Client::new();
-    assert_eq!(login_box(&client, &host.url).code, 0);
-    let r = client.run(&["edge", "reconcile", "--host", &host.url], "");
-    assert_eq!(r.code, 1);
+    assert_eq!(login_box(&client, host.url()).code(), 0);
+    let r = client.run(&["edge", "reconcile", "--host", host.url()], "");
+    assert_eq!(r.code(), 1);
     assert!(
-        r.err.contains("not an edge") || r.err.contains("edge"),
+        r.err().contains("not an edge") || r.err().contains("edge"),
         "{}",
-        r.err
+        r.err()
     );
 }
 
@@ -332,27 +297,31 @@ fn gh_log(log: &std::path::Path) -> Vec<(String, String)> {
 #[test]
 fn sets_up_ci_through_gh_and_ci_can_call_the_edge() {
     let me = owner();
-    let edge = mock(true, me.key.armored_public(), edge_handler());
+    let edge = mock(true, me.key().armored_public(), edge_handler());
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("gh.log");
     let mut client = Client::new();
     client
         .set("LOSOS_GH", &fake_bin("gh"))
         .set("FAKE_GH_LOG", log.to_str().unwrap());
-    client.run(&["key", "import", path(&me.file)], "");
+    client.run(&["key", "import", path(me.file())], "");
     client.run(
-        &["login", &edge.url, "--fingerprint", &edge.fingerprint()],
+        &["login", edge.url(), "--fingerprint", &edge.fingerprint()],
         TOKEN,
     );
 
     let r = client.run(
-        &["ci", "setup", "--edge", &edge.url, "--repo", "owner/repo"],
+        &["ci", "setup", "--edge", edge.url(), "--repo", "owner/repo"],
         &format!("{TOKEN}\n"),
     );
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.out.contains("BEGIN PGP PUBLIC KEY BLOCK"), "{}", r.out);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     assert!(
-        !r.out.contains("PRIVATE KEY"),
+        r.out().contains("BEGIN PGP PUBLIC KEY BLOCK"),
+        "{}",
+        r.out()
+    );
+    assert!(
+        !r.out().contains("PRIVATE KEY"),
         "the CI key's secret half is never printed"
     );
 
@@ -375,14 +344,14 @@ fn sets_up_ci_through_gh_and_ci_can_call_the_edge() {
             .unwrap()
     };
     assert_eq!(value("LOSOS_EDGE_TOKEN"), TOKEN);
-    assert_eq!(value("LOSOS_EDGE_URL"), edge.url);
+    assert_eq!(value("LOSOS_EDGE_URL"), *edge.url());
 
     // The CI key is the client's own, separate from the owner's, and kept.
     let ci_key = UserKey::from_armored(&value("LOSOS_CI_GPG_KEY")).unwrap();
-    assert_ne!(ci_key.fingerprint(), me.key.fingerprint());
+    assert_ne!(ci_key.fingerprint(), me.key().fingerprint());
     assert!(!ci_key.needs_passphrase());
     let r = client.run(&["key", "list"], "");
-    assert!(r.out.contains("LosOS CI <owner/repo>"), "{}", r.out);
+    assert!(r.out().contains("LosOS CI <owner/repo>"), "{}", r.out());
 
     // Once the edge seeds it, a runner with only the four values gets in,
     // with an empty keychain.
@@ -395,20 +364,20 @@ fn sets_up_ci_through_gh_and_ci_can_call_the_edge() {
         .set("LOSOS_EDGE_URL", &value("LOSOS_EDGE_URL"))
         .set("LOSOS_EDGE_HOST_KEY", &value("LOSOS_EDGE_HOST_KEY"));
     let r = runner.run(&["edge", "reconcile"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     let r = runner.run(&["call", "GET", "/overview"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
 
-    runner.env.remove("LOSOS_EDGE_TOKEN");
+    runner.env_mut().remove("LOSOS_EDGE_TOKEN");
     let r = runner.run(&["edge", "reconcile"], "");
-    assert_eq!(r.code, 1);
-    assert!(r.err.contains("LOSOS_EDGE_TOKEN"), "{}", r.err);
+    assert_eq!(r.code(), 1);
+    assert!(r.err().contains("LOSOS_EDGE_TOKEN"), "{}", r.err());
 }
 
 #[test]
 fn prints_the_four_names_and_no_secret_when_gh_is_signed_out() {
     let me = owner();
-    let edge = mock(true, me.key.armored_public(), edge_handler());
+    let edge = mock(true, me.key().armored_public(), edge_handler());
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("gh.log");
     let mut client = Client::new();
@@ -416,74 +385,74 @@ fn prints_the_four_names_and_no_secret_when_gh_is_signed_out() {
         .set("LOSOS_GH", &fake_bin("gh"))
         .set("FAKE_GH_LOG", log.to_str().unwrap())
         .set("FAKE_GH_SIGNED_OUT", "1");
-    client.run(&["key", "import", path(&me.file)], "");
+    client.run(&["key", "import", path(me.file())], "");
     client.run(
-        &["login", &edge.url, "--fingerprint", &edge.fingerprint()],
+        &["login", edge.url(), "--fingerprint", &edge.fingerprint()],
         TOKEN,
     );
 
-    let r = client.run(&["ci", "setup", "--edge", &edge.url], TOKEN);
-    assert_eq!(r.code, 0, "{}", r.err);
+    let r = client.run(&["ci", "setup", "--edge", edge.url()], TOKEN);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     for name in [
         "LOSOS_CI_GPG_KEY",
         "LOSOS_EDGE_TOKEN",
         "LOSOS_EDGE_URL",
         "LOSOS_EDGE_HOST_KEY",
     ] {
-        assert!(r.out.contains(name), "{name}: {}", r.out);
+        assert!(r.out().contains(name), "{name}: {}", r.out());
     }
-    assert!(!r.out.contains(TOKEN) && !r.out.contains("PRIVATE KEY"));
+    assert!(!r.out().contains(TOKEN) && !r.out().contains("PRIVATE KEY"));
     assert_eq!(gh_log(&log).len(), 0);
 
-    let r = client.run(&["ci", "setup", "--edge", &edge.url, "--print"], TOKEN);
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.out.contains(TOKEN) && r.out.contains("PRIVATE KEY"));
+    let r = client.run(&["ci", "setup", "--edge", edge.url(), "--print"], TOKEN);
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert!(r.out().contains(TOKEN) && r.out().contains("PRIVATE KEY"));
 
     let r = client.run(&["ci", "setup", "--edge", "https://not.logged.in"], TOKEN);
-    assert_eq!(r.code, 1);
+    assert_eq!(r.code(), 1);
 }
 
 #[test]
 fn removes_a_key_and_names_the_hosts_left_without_one() {
     let me = owner();
-    let edge = mock(true, me.key.armored_public(), edge_handler());
+    let edge = mock(true, me.key().armored_public(), edge_handler());
     let client = Client::new();
-    client.run(&["key", "import", path(&me.file)], "");
+    client.run(&["key", "import", path(me.file())], "");
     client.run(
-        &["login", &edge.url, "--fingerprint", &edge.fingerprint()],
+        &["login", edge.url(), "--fingerprint", &edge.fingerprint()],
         TOKEN,
     );
-    let spaced = losos::vault::group_fingerprint(me.key.fingerprint());
+    let spaced = losos::vault::group_fingerprint(me.key().fingerprint());
     let r = client.run(&["key", "remove", &spaced], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.out.contains(&edge.url), "{}", r.out);
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert!(r.out().contains(edge.url()), "{}", r.out());
     let r = client.run(&["call", "GET", "/overview"], "");
-    assert_eq!(r.code, 1, "the host's key is gone");
+    assert_eq!(r.code(), 1, "the host's key is gone");
 }
 
 #[test]
 fn works_through_secret_tool() {
     let store = tempfile::tempdir().unwrap();
     let me = owner();
-    let host = mock(false, me.key.armored_public(), box_handler());
+    let host = mock(false, me.key().armored_public(), box_handler());
     let mut client = Client::with(Arc::new(SecretTool::new(fake_bin("secret-tool"))));
     // The fake reads its store from the environment of the test process.
     std::env::set_var("FAKE_SECRET_STORE", store.path());
     client.set("FAKE_SECRET_STORE", store.path().to_str().unwrap());
-    let r = login_box(&client, &host.url);
-    assert_eq!(r.code, 0, "{}", r.err);
+    let r = login_box(&client, host.url());
+    assert_eq!(r.code(), 0, "{}", *r.err());
     let r = client.run(&["call", "GET", "/api/state"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     let r = client.run(&["hosts"], "");
-    assert!(r.out.contains(&host.url));
+    assert!(r.out().contains(host.url()));
 }
 
 #[test]
 fn says_so_in_one_sentence_when_there_is_no_secret_service() {
     let client = Client::with(Arc::new(SecretTool::new("/nonexistent/secret-tool")));
     let r = client.run(&["hosts"], "");
-    assert_eq!(r.code, 1);
-    assert!(r.err.contains("secret-tool"), "{}", r.err);
+    assert_eq!(r.code(), 1);
+    assert!(r.err().contains("secret-tool"), "{}", r.err());
 }
 
 #[test]
@@ -492,31 +461,31 @@ fn a_box_does_not_send_its_sign_in_through_the_edge() {
     use losos::vault::Vault;
 
     let me = owner();
-    let host = mock(false, me.key.armored_public(), box_handler());
+    let host = mock(false, me.key().armored_public(), box_handler());
     let keychain = Arc::new(MemoryKeychain::new());
     let client = Client::with(keychain.clone());
-    let r = login_box(&client, &host.url);
-    assert_eq!(r.code, 0, "{}", r.err);
+    let r = login_box(&client, host.url());
+    assert_eq!(r.code(), 0, "{}", *r.err());
     assert!(
-        !r.out.contains(crate::common::EDGE_URL),
+        !r.out().contains(crate::common::EDGE_URL),
         "a LosOS Login sign-in is not carried by the edge: {}",
-        r.out
+        r.out()
     );
     let vault = Vault::new(keychain);
-    let mut record = vault.get_host(&host.url).unwrap().unwrap();
-    assert!(record.edge_url.is_none());
+    let mut record = vault.get_host(host.url()).unwrap().unwrap();
+    assert!(record.edge_url().is_none());
 
     // Even a stored edge address is not used: the token would cross it in
     // the clear. Nothing is listening on the discard port, and the mock,
     // standing in for that edge, sees no call.
-    let before = host.calls.lock().unwrap().len();
-    vault.remove_host(&host.url).unwrap();
-    record.url = "http://127.0.0.1:9".into();
-    record.edge_url = Some(host.url.clone());
+    let before = host.calls().lock().unwrap().len();
+    vault.remove_host(host.url()).unwrap();
+    record.set_url("http://127.0.0.1:9".into());
+    record.set_edge_url(Some(host.url().clone()));
     vault.put_host(&record).unwrap();
     let r = client.run(&["call", "GET", "/api/state"], "");
-    assert_ne!(r.code, 0, "{}", r.out);
-    assert_eq!(host.calls.lock().unwrap().len(), before);
+    assert_ne!(r.code(), 0, "{}", *r.out());
+    assert_eq!(host.calls().lock().unwrap().len(), before);
 }
 
 /// A box that lists three options (one careful) and records every apply.
@@ -565,15 +534,15 @@ fn options_set_and_unset_write_one_line_and_refuse_bad_values() {
     let me = owner();
     let host = mock(
         false,
-        me.key.armored_public(),
+        me.key().armored_public(),
         options_handler(applied.clone()),
     );
     let client = Client::new();
-    let r = login_box(&client, &host.url);
-    assert_eq!(r.code, 0, "{}", r.err);
+    let r = login_box(&client, host.url());
+    assert_eq!(r.code(), 0, "{}", *r.err());
 
     let r = client.run(&["options", "set", "cloud.trashDays", "14"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     {
         let bodies = applied.lock().unwrap();
         assert_eq!(bodies.len(), 1);
@@ -589,7 +558,7 @@ fn options_set_and_unset_write_one_line_and_refuse_bad_values() {
     }
 
     let r = client.run(&["options", "unset", "cloud.trashDays"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     assert!(!applied.lock().unwrap()[1].contains("trashDays"));
 
     // Refused before anything is sent: out of range, wrong kind, unknown,
@@ -608,7 +577,7 @@ fn options_set_and_unset_write_one_line_and_refuse_bad_values() {
         vec!["options", "set", "upgradeFlakeUri", "a\nb", "--yes"],
     ] {
         let r = client.run(&args, "");
-        assert_eq!(r.code, 1, "{args:?}: {}", r.out);
+        assert_eq!(r.code(), 1, "{args:?}: {}", *r.out());
     }
     assert_eq!(
         applied.lock().unwrap().len(),
@@ -626,7 +595,7 @@ fn options_set_and_unset_write_one_line_and_refuse_bad_values() {
         ],
         "",
     );
-    assert_eq!(r.code, 1);
+    assert_eq!(r.code(), 1);
     assert_eq!(applied.lock().unwrap().len(), 2);
     let r = client.run(
         &[
@@ -638,10 +607,10 @@ fn options_set_and_unset_write_one_line_and_refuse_bad_values() {
         ],
         "",
     );
-    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(r.code(), 0, "{}", *r.err());
     assert_eq!(applied.lock().unwrap().len(), 3);
 
     let r = client.run(&["options", "list", "cloud"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    assert!(r.out.contains("losos.cloud.trashDays"), "{}", r.out);
+    assert_eq!(r.code(), 0, "{}", *r.err());
+    assert!(r.out().contains("losos.cloud.trashDays"), "{}", r.out());
 }

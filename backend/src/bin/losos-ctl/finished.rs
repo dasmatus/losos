@@ -8,11 +8,13 @@ use losos_ctl::installer_io::Splash;
 use losos_report::install;
 
 /// A finished install, shown on the splash.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Finished {
-    pub(crate) splash: Splash,
+    splash: Splash,
     /// The disk was written, not only planned.
-    pub(crate) installed: bool,
-    pub(crate) tpm: bool,
+    installed: bool,
+    tpm: bool,
 }
 
 impl Finished {
@@ -28,7 +30,7 @@ impl Finished {
             install_screen::Offer::None
         };
         let lines: Vec<String> = spikes.iter().map(install::Spike::line).collect();
-        let rows = install_screen::finished_with(self.installed, self.tpm, &lines, &offer);
+        let rows = install_screen::Ending::finished(self.installed, self.tpm, &lines, &offer);
         if let (Some(target), Some(report)) = (target, report) {
             offer_report(self.splash, &rows, &target, &report);
         } else {

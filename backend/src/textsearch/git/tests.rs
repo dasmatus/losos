@@ -19,23 +19,7 @@ fn sh(dir: &Path, args: &[&str]) {
 }
 
 fn terms(q: &str) -> Vec<String> {
-    crate::textsearch::terms(q)
-}
-
-#[test]
-fn parses_grep_output() {
-    let out = b"HEAD:a b.txt\x001\x00hello Tax\nHEAD:d/x:y.md\x0012\x00tax rate\n";
-    assert_eq!(
-        parse(out),
-        [
-            ("a b.txt".to_string(), 1, "hello Tax".to_string()),
-            ("d/x:y.md".to_string(), 12, "tax rate".to_string()),
-        ]
-    );
-    assert_eq!(
-        parse(b"garbage"),
-        [] as [(std::string::String, u64, std::string::String); 0]
-    );
+    crate::textsearch::Marks::terms(q)
 }
 
 #[test]

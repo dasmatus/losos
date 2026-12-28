@@ -39,14 +39,14 @@ changed since its last review. It posts one review per run, as the account
 - an overview of what the pull request does;
 - a table of the changed files, each with one sentence on what changed;
 - comments on single lines, where it found a problem. When one changed line
-  fixes it, the comment carries the line as a suggestion.
+  fixes it, the comment contains the line as a suggestion.
 
 It only comments. It never approves, asks for changes, pushes or merges.
 
-You answer its comments and resolve them like anyone else's. To have it
-look again, pick **LosOS Reviewer** under **Reviewers** on the pull request,
-even after it has reviewed once. Anyone who may ask for reviews on the pull
-request can do this.
+You answer its comments and resolve them like anyone else's. To have it review
+again, pick **LosOS Reviewer** under **Reviewers** on the pull request, even
+after it has reviewed once. Anyone who may ask for reviews on the pull request
+can do this.
 
 While it works, the pull request's checks show a **LosOS Reviewer** row
 with its progress, for example "Reviewing: 2 of 5 files done", and the
@@ -59,12 +59,12 @@ number of comments when it is finished.
 LosOS Reviewer reads each changed file in pieces of up to 80 lines. For each
 piece, two things happen:
 
-- The box checks the new lines for a short list of mistakes it can be sure
-  of: SQL put together from values, shell variables without quotes in
-  commands that change files, keys and tokens written into the code, a
-  shared default list in Python, a range one step past the end in Rust,
-  `==` in JavaScript and TypeScript, a React effect without a dependency
-  list, and a file name that no longer has its folders taken off.
+- The box checks the new lines for a short list of mistakes it can detect
+  without the model: SQL put together from values, shell variables without
+  quotes in commands that change files, keys and tokens written into the code,
+  a shared default list in Python, a range one step past the end in Rust, `==`
+  in JavaScript and TypeScript, a React effect without a dependency list, and a
+  file name that no longer has its folders taken off.
 - LosOS Reviewer asks the model whether the new lines have a bug. It keeps
   a comment from the model only if it names a line the pull request adds
   and quotes the code on that line, and drops everything else.
@@ -92,8 +92,8 @@ you merge.
 Reviews run one at a time, one question at a time, in the order they were
 asked for. A new push replaces a review that hasn't finished for the same
 pull request, and turning the switch off drops the reviews still waiting.
-On two cores, a piece takes about 10 to 20 seconds, so LosOS Reviewer gets
-through a pull request of a few files in a few minutes. A build in Build with AI and a
+On two cores, a piece takes about 10 to 20 seconds, so LosOS Reviewer finishes
+a pull request of a few files in a few minutes. A build in Build with AI and a
 review share the model, and each waits for the other's current question.
 
 LosOS Repos can reach only addresses on the box itself. The reviewer does not

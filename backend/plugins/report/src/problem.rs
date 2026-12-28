@@ -16,6 +16,7 @@ use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
 use core::fmt::Write as _;
 
 mod evidence;
+mod sentence;
 pub use evidence::Evidence;
 
 mod family;
@@ -26,17 +27,18 @@ pub use kind::Kind;
 pub const JOURNAL_LINES: usize = 200;
 
 /// One problem, as the journal named it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(unit, process, signal, result), copy(kind), build)]
 pub struct Problem {
-    pub kind: Kind,
+    kind: Kind,
     /// `lososd.service`, when it happened in a unit.
-    pub unit: Option<String>,
+    unit: Option<String>,
     /// The program's name as the kernel had it, `lososd`.
-    pub process: Option<String>,
+    process: Option<String>,
     /// The signal's name without `SIG`: `SEGV`.
-    pub signal: Option<String>,
+    signal: Option<String>,
     /// systemd's result for a failed unit: `exit-code`, `timeout`, `signal`.
-    pub result: Option<String>,
+    result: Option<String>,
 }
 
 /// Signals that mean the program itself went wrong, by number on `x86_64`
@@ -103,32 +105,6 @@ impl Problem {
         };
         format!("{subject} {what} [{}]", self.fingerprint())
     }
-
-    /// One sentence that says what happened, for the report and the page.
-    #[must_use]
-    pub fn sentence(&self) -> String {
-        let unit = self.unit.as_deref();
-        let process = self.process.as_deref();
-        match (self.kind, unit, process) {
-            (Kind::Failed, Some(u), _) => format!(
-                "The service **{u}** failed: `{}`.",
-                self.result.as_deref().unwrap_or("failed")
-            ),
-            (Kind::Crashed, Some(u), _) => format!(
-                "The main process of **{u}** crashed with SIG{}.",
-                self.signal.as_deref().unwrap_or("?")
-            ),
-            (Kind::Crashed, None, Some(p)) => format!(
-                "The program **{p}** crashed with SIG{}.",
-                self.signal.as_deref().unwrap_or("?")
-            ),
-            (Kind::OutOfMemory, _, Some(p)) => {
-                format!("The kernel killed **{p}** because the box ran out of memory.")
-            }
-            (Kind::StoodStill, _, _) => "The box stood still for more than a minute.".to_owned(),
-            _ => format!("**{}** stopped.", self.subject()),
-        }
-    }
 }
 
 /// The handbook page for this problem, when it is one the handbook
@@ -141,8 +117,8 @@ pub fn documented(problem: &Problem, evidence: &Evidence) -> Option<Known> {
     if problem.kind != Kind::Failed {
         return None;
     }
-    let tail = evidence.journal.len().saturating_sub(20);
-    let mut text = evidence.journal[tail..].join("\n");
+    let tail = evidence.journal().len().saturating_sub(20);
+    let mut text = evidence.journal()[tail..].join("\n");
     text.push('\n');
     text.push_str(problem.result.as_deref().unwrap_or(""));
     known::documented(&text)
@@ -187,16 +163,16 @@ pub fn build(
     let private_out = |t: &str| t.redacted(private);
     let lines = |ls: &[String]| ls.iter().map(|l| private_out(l)).collect::<Vec<_>>();
     let mut body = format!("{}\n\n", private_out(&problem.sentence()));
-    if evidence.count > 1 {
+    if evidence.count() > 1 {
         let _ = write!(
             body,
             "It happened {} times, first at {} and last at {}.\n\n",
-            evidence.count,
-            utc(evidence.first),
-            utc(evidence.last)
+            evidence.count(),
+            utc(evidence.first()),
+            utc(evidence.last())
         );
-    } else if evidence.last > 0 {
-        let _ = write!(body, "It happened at {}.\n\n", utc(evidence.last));
+    } else if evidence.last() > 0 {
+        let _ = write!(body, "It happened at {}.\n\n", utc(evidence.last()));
     }
     let unit = problem.unit.as_deref().map(private_out);
     body.push_str(&system.table(&[
@@ -207,8 +183,8 @@ pub fn build(
         ),
     ]));
     let mut remaining = Limit::Body.chars().saturating_sub(body.len() + 600);
-    if !evidence.state.is_empty() {
-        let block = lines(&evidence.state).details(
+    if !evidence.state().is_empty() {
+        let block = lines(evidence.state()).details(
             &format!("State of {}", unit.as_deref().unwrap_or("the unit")),
             remaining / 4,
         );
@@ -216,10 +192,10 @@ pub fn build(
         body.push_str(&block);
     }
     let from = unit.clone().unwrap_or_else(|| "the kernel".to_owned());
-    body.push_str(&lines(&evidence.journal).details(
+    body.push_str(&lines(evidence.journal()).details(
         &format!(
             "Journal of {from} around it ({})",
-            evidence.journal.counted()
+            evidence.journal().counted()
         ),
         remaining,
     ));

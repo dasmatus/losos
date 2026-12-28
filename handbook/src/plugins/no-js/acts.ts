@@ -31,16 +31,20 @@ const slack = (property: string): number => (property === 'opacity' || property.
 
 /** Acts the scenes out and writes down what every part does as keyframes. */
 export class Acts {
-  readonly names = new Map<string, string>();
-  readonly rules: string[] = [];
+  readonly #names = new Map<string, string>();
+  readonly #rules: string[] = [];
+  get rules() { return this.#rules; }
 
-  constructor(readonly scenes: Map<string, Cast>) {
+  readonly #scenes: Map<string, Cast>;
+  get scenes() { return this.#scenes; }
+  constructor(scenes: Map<string, Cast>) {
+    this.#scenes = scenes;
     for (const [name, cast] of scenes) this.play(name, cast);
   }
 
   play(name: string, cast: Cast): void {
     if (name === 'plain') {
-      this.rules.push(days(cast));
+      this.#rules.push(days(cast));
       return;
     }
     if (styled.includes(name)) return;
@@ -69,16 +73,16 @@ export class Acts {
       still.push(`animation:${moving.map((name) => `${name} 1s linear both`).join(',')}`);
       still.push('animation-timeline:--scene','animation-range:contain');
     }
-    if (still.length) this.rules.push(`${selector}{${still.join(';')}}`);
+    if (still.length) this.#rules.push(`${selector}{${still.join(';')}}`);
   }
 
   /** The name of the keyframes with this body, written once however many parts share them. */
   keyframes(body: string): string {
-    const known = this.names.get(body);
+    const known = this.#names.get(body);
     if (known) return known;
-    const name = `hb-act-${this.names.size}`;
-    this.names.set(body, name);
-    this.rules.push(`@keyframes ${name}{${body}}`);
+    const name = `hb-act-${this.#names.size}`;
+    this.#names.set(body, name);
+    this.#rules.push(`@keyframes ${name}{${body}}`);
     return name;
   }
 }

@@ -7,20 +7,22 @@ use losos_page::store_view::StoreView;
 use losos_plugin::Request;
 
 /// The query of `/basic/apps`, read.
+#[derive(losos_fields::Fields)]
+#[fields(get(install, remove, share, open, again, origin), copy(view))]
 pub(crate) struct Asked {
-    pub(crate) view: StoreView,
+    view: StoreView,
     /// The catalogue entry whose install dialog is open.
-    pub(super) install: Option<String>,
+    install: Option<String>,
     /// The app whose removal is to be confirmed.
-    pub(super) remove: Option<String>,
+    remove: Option<String>,
     /// The dialog that shares a config.
-    pub(super) share: bool,
+    share: bool,
     /// The share to show: what was pasted, or empty to ask for it.
-    pub(super) open: Option<String>,
+    open: Option<String>,
     /// Read the sources that failed once more.
-    pub(crate) again: bool,
+    again: bool,
     /// Where the browser reached the box, for a share's whole address.
-    pub(super) origin: String,
+    origin: String,
 }
 
 impl Asked {
@@ -33,7 +35,7 @@ impl Asked {
             share: web::query(req, "share").is_some(),
             open: web::query(req, "open"),
             again: web::query(req, "again").is_some(),
-            origin: format!("{}://{}", from.proto, from.host),
+            origin: format!("{}://{}", from.proto(), from.host()),
         }
     }
 
@@ -59,31 +61,4 @@ impl Asked {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn token(open: &str) -> Option<String> {
-        Asked {
-            view: StoreView::Sharing,
-            install: None,
-            remove: None,
-            share: false,
-            open: Some(open.to_string()),
-            again: false,
-            origin: String::new(),
-        }
-        .token()
-    }
-
-    #[test]
-    fn a_token_is_read_out_of_what_was_pasted() {
-        assert_eq!(token(" abc-1 ").as_deref(), Some("abc-1"));
-        assert_eq!(
-            token("https://box.local/api/store/share/abc-1?x=1").as_deref(),
-            Some("abc-1")
-        );
-        assert_eq!(token("/share/abc.2/").as_deref(), Some("abc.2"));
-        assert_eq!(token("not a token"), None);
-        assert_eq!(token(""), None);
-    }
-}
+mod tests;

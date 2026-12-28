@@ -157,7 +157,7 @@ pkgs.testers.nixosTest {
       };
   };
 
-  testScript = ''
+  testScript = import ./repos/graph.nix + ''
     import json
     import os
     import re
@@ -194,15 +194,13 @@ pkgs.testers.nixosTest {
     def curl(args):
         return laptop.succeed(f"curl -s --cacert /etc/losos-boxes.pem {args}")
 
-    def call(url, cookie=None, method="GET", data=None, token=None, auth=None):
+    def call(url, cookie=None, method="GET", data=None, token=None):
         """(status, JSON or text) of one request from the laptop."""
         args = f"-o /tmp/answer -w '%{{http_code}}' -X {method} '{url}'"
         if cookie:
             args += f" -H 'Cookie: {cookie}'"
         if token:
             args += f" -H 'Authorization: Bearer {token}'"
-        if auth:
-            args += f" -H 'Authorization: {auth}'"
         if data is not None:
             args += f" -H 'Content-Type: application/json' -d '{json.dumps(data)}'"
         code = int(curl(args))
@@ -212,23 +210,12 @@ pkgs.testers.nixosTest {
         except ValueError:
             return code, out
 
-    def forge(method, path, body=None, token=None):
-        """LosOS Repos's API on mattbox's loopback port."""
-        args = f"-s -o /tmp/forge -w '%{{http_code}}' -X {method}"
-        args += f" -H 'Authorization: token {token or git_admin}'"
-        if body is not None:
-            args += f" -H 'Content-Type: application/json' -d '{json.dumps(body)}'"
-        code = int(mattbox.succeed(f"curl {args} http://127.0.0.1:3000/api/v1{path}"))
-        out = mattbox.succeed("cat /tmp/forge")
-        try:
-            return code, json.loads(out)
-        except ValueError:
-            return code, out
+    def forge(field, given=None, token=None):
+        """A field of LosOS Repos on its loopback port: (status, value)."""
+        return repos_ask(mattbox, field, given, token=token or git_admin)
 
-    def ok(method, path, body=None, token=None):
-        code, doc = forge(method, path, body, token)
-        assert code in (200, 201, 204), (method, path, code, doc)
-        return doc
+    def ok(field, given=None, token=None):
+        return repos_ok(mattbox, field, given, token=token or git_admin)
 
     def claim(base, b, name, password):
         laptop.wait_until_succeeds(
@@ -297,14 +284,14 @@ pkgs.testers.nixosTest {
         mattbox.fail("curl -sfk --resolve mattbox.local:8448:127.0.0.1 https://mattbox.local:8448/_matrix/key/v2/server")
 
     with subtest("Matus has a public repository with its main branch"):
-        ok("PUT", "/admin/users/notshared", {"full_name": "Matus", "email": "matus@mattbox.local"})
-        owner = ok("POST", "/admin/users/notshared/tokens",
-                   {"name": "laptop", "scopes": ["write:repository", "write:issue", "read:user"], "replace": True})["token"]
-        ok("POST", "/user/repos", {
+        ok("adminAccountEnsure", {"login": "notshared", "input": {"full_name": "Matus", "email": "matus@mattbox.local"}})
+        owner = ok("adminTokenCreate",
+                   {"login": "notshared", "input": {"name": "laptop", "scopes": ["write:repository", "write:issue", "read:user"], "replace": True}})["token"]
+        ok("repoCreate", {"input": {
             "name": "site",
             "description": "The family website",
             "visibility": "public",
-        }, token=owner)
+        }}, token=owner)
         laptop.succeed(
             "mkdir -p /tmp/main && cd /tmp/main && git init -q -b main",
             "printf '# Our website\\n\\nOpening hours, the menu and how to find us.\\n' > /tmp/main/README.md",
@@ -327,7 +314,7 @@ pkgs.testers.nixosTest {
 
     with subtest("Matus gives the repository a room in LosOS Chat"):
         shots("room", "room", "--test", "losos-repos-federation")
-        repo = ok("GET", f"/repos/{REPO}")
+        repo = ok("repo", repos_at(REPO))
         room = repo["chat_room"]
         assert room and room.startswith("!") and repo["chat_via"] == "mattbox.local", repo
         kept = json.loads(mattbox.succeed("cat /var/lib/losos/git-rooms.json"))
@@ -369,7 +356,12 @@ pkgs.testers.nixosTest {
         assert code == 201, (code, session)
         assert session["login"] == EVA and session["matrix_id"] == EVA_ID, session
         eva_git = session["token"]
-        code, me = call(f"{MATT}/git/api/v1/user", auth=f"token {eva_git}")
+        as_eva = {
+            "token": eva_git,
+            "extra": "--cacert /etc/losos-boxes.pem",
+            "url": f"{MATT}/repos/api/graphql",
+        }
+        code, me = repos_ask(laptop, "me", **as_eva)
         assert code == 200 and me["matrix_id"] == EVA_ID and me["full_name"] == "Eva", (code, me)
 
     with subtest("she proposes a change from a branch under her own name"):
@@ -384,20 +376,18 @@ pkgs.testers.nixosTest {
         assert "eva@kitchenbox.local/" in out, out
         laptop.fail("cd /tmp/eva && git push -q origin HEAD:hours 2>&1")
         laptop.succeed(f"cd /tmp/eva && git push -q origin HEAD:{EVA}/hours")
-        code, pull = call(f"{MATT}/git/api/v1/repos/{REPO}/pulls", method="POST", auth=f"token {eva_git}", data={
+        code, pull = repos_ask(laptop, "pullCreate", repos_at(REPO, input={
             "title": "Open on Saturday mornings",
             "body": "We start on Saturdays from next week.",
             "head": f"{EVA}/hours",
             "base": "main",
-        })
-        assert code == 201 and pull["number"] == 1, (code, pull)
-        code, doc = call(f"{MATT}/git/api/v1/repos/{REPO}/issues/1/comments", method="POST",
-                         auth=f"token {eva_git}", data={"body": "The menu page can wait for another one."})
-        assert code == 201, (code, doc)
-        ok("POST", f"/repos/{REPO}/issues/1/comments", {"body": "Thanks Eva, looks right."}, token=owner)
+        }), **as_eva)
+        assert code == 200 and pull["number"] == 1, (code, pull)
+        code, doc = repos_ask(laptop, "repoCommentCreate", repos_at(REPO, number=1, input={"body": "The menu page can wait for another one."}), **as_eva)
+        assert code == 200, (code, doc)
+        ok("repoCommentCreate", repos_at(REPO, number=1, input={"body": "Thanks Eva, looks right."}), token=owner)
         # She cannot merge.
-        code, doc = call(f"{MATT}/git/api/v1/repos/{REPO}/pulls/1/merge", method="POST",
-                         auth=f"token {eva_git}", data={"Do": "merge"})
+        code, doc = repos_ask(laptop, "pullMerge", repos_at(REPO, number=1, input={"style": "merge"}), **as_eva)
         assert code == 403, (code, doc)
 
     with subtest("the room on mattbox says what happened"):
@@ -434,7 +424,7 @@ pkgs.testers.nixosTest {
         shots("chat", "chat", "--test", "losos-repos-federation")
 
     with subtest("Matus merges, and the merge reaches Eva's box"):
-        ok("POST", f"/repos/{REPO}/pulls/1/merge", {"Do": "merge"}, token=owner)
+        ok("pullMerge", repos_at(REPO, number=1, input={"style": "merge"}), token=owner)
         for _ in range(90):
             if any("merged pull request #1" in n for n in notices(KITCHEN, eva, eva_chat, room)):
                 break
@@ -444,7 +434,7 @@ pkgs.testers.nixosTest {
         laptop.succeed("cd /tmp/eva && git pull -q origin main && grep -q 'Sat 9 to 12' hours.html")
 
     with subtest("a repository without its room gets no notices"):
-        ok("PATCH", f"/repos/{REPO}", {"chat_room": ""}, token=owner)
+        ok("repoEdit", repos_at(REPO, input={"chat_room": ""}), token=owner)
         before = len(notices(MATT, matus, matus_chat, room))
         laptop.succeed(
             "cd /tmp/main && git pull -q origin main 2>/dev/null || true",
@@ -457,6 +447,6 @@ pkgs.testers.nixosTest {
         assert len(notices(MATT, matus, matus_chat, room)) == before
         # The room ID set by hand through the API, with no room lososd made
         # for it, gets nothing either.
-        ok("PATCH", f"/repos/{REPO}", {"chat_room": "!elsewhere:mattbox.local"}, token=owner)
+        ok("repoEdit", repos_at(REPO, input={"chat_room": "!elsewhere:mattbox.local"}), token=owner)
   '';
 }

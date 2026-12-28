@@ -1,0 +1,24 @@
+# The rules of losos-mcp, the box's features as one MCP server: the tools it
+# lists, the JSON-RPC it speaks, the GraphQL requests a call makes and the
+# envelope each answer comes in. no_std: stdin and stdout, curl, the token,
+# the parsed schema and the files are the binary's
+# (backend/src/bin/losos-mcp.rs).
+[package]
+name = "losos-mcp-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+description = "The box's MCP server without I/O: its tools, JSON-RPC, requests and checked answers"
+license.workspace = true
+
+[dependencies]
+losos-agents-core = { path = "../agents-core" }
+serde_json = { workspace = true }
+sha2 = { version = "0.11", default-features = false }
+
+[dev-dependencies]
+losos-fields = { path = "../fields" }
+
+[lints]
+workspace = true

@@ -6,14 +6,15 @@
 
 use clap::{Args, Parser, Subcommand};
 use losos_ctl::facade::{call_backend, BackendFailure};
+use losos_ctl::install_screen::{Ending, FirmwareMenu, Offer, Row, Sending};
 use losos_ctl::installer::{parse_tang, resolve_tpm, staged_claim, Tang};
 use losos_ctl::installer_io::{
     booted_in_bios, load_gpg_keys, request_edge_tang, run_install, secure_boot_state, tpm_present,
     Flags, Splash,
 };
 use losos_ctl::model::Mode;
-use losos_ctl::overrides::validate_apply;
-use losos_ctl::{install_report, install_screen, install_watch::ActiveWatch};
+use losos_ctl::overrides::{HostName, Overrides};
+use losos_ctl::{install_report, install_watch::ActiveWatch};
 use losos_report::{install, Progress, Report, Target};
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
@@ -231,7 +232,7 @@ impl InstallArgs {
 
 /// `--host-name`: one DNS label, as an Apply would take it.
 fn parse_host_name(name: &str) -> Result<String, String> {
-    if losos_ctl::overrides::valid_host_name(name) {
+    if HostName::is_valid(name) {
         Ok(name.to_string())
     } else {
         Err(
@@ -433,14 +434,14 @@ fn main() -> ExitCode {
 
     // The domain check is local too: it is delv and nothing of lososd's.
     if let Command::EdgeDomain { url } = &cli.command {
-        let Some(name) = losos_ctl::edge::domain_of(url) else {
+        let Some(name) = losos_ctl::edge::DomainCheck::name_of(url) else {
             eprintln!("losos-ctl: {url} is not an https:// name");
             return ExitCode::FAILURE;
         };
         let check = losos_ctl::io_backend::check_domain(&name);
         println!(
             "{}",
-            serde_json::json!({ "name": name, "signed": check.signed, "ech": check.ech })
+            serde_json::json!({ "name": name, "signed": check.signed(), "ech": check.ech() })
         );
         return if check.passed() {
             ExitCode::SUCCESS
@@ -489,7 +490,7 @@ fn splash_firmware(splash: Splash) -> Option<bool> {
     );
     let key = splash.key(Some("123"), Some(FIRMWARE_MENU_TIMEOUT), |left| {
         let secs = left.as_secs() + u64::from(left.subsec_nanos() > 0);
-        splash.show(&install_screen::firmware_menu(banner, secs));
+        splash.show(&FirmwareMenu::rows(banner, secs));
     });
     let mode = key.as_deref().and_then(FirmwareMode::parse);
     println!(
@@ -503,9 +504,8 @@ fn splash_firmware(splash: Splash) -> Option<bool> {
     mode.and_then(FirmwareMode::bios_override)
 }
 
-/// Report a stopped install: on stderr always, and under the splash on its
-/// panel too, which waits for a key before the login wrapper takes the
-/// splash down and opens a shell under the log.
+/// Report a stopped install on stderr, and on the splash's panel too, which waits
+/// for a key before the login wrapper opens a shell under the log.
 fn install_failed(splash: Option<Splash>, error: &str) -> ExitCode {
     install_failed_with(splash, error, "", &[])
 }
@@ -525,7 +525,6 @@ fn install_failed_with(
     eprintln!("{banner}");
     // Always try tty2 so a failure is explicit even when the splash is up.
     if let Ok(mut tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty2") {
-        use std::io::Write;
         let _ = write!(tty, "{banner}");
     }
     if let Some(splash) = splash {
@@ -546,14 +545,14 @@ fn install_failed_with(
             (Some(_), Some(_)) => install::spike_report(spikes, &install_report::system(), false),
         };
         let offer = match (&documented, &report) {
-            (_, Some(_)) => install_screen::Offer::Report,
-            (Some(known), None) => install_screen::Offer::Documented {
+            (_, Some(_)) => Offer::Report,
+            (Some(known), None) => Offer::Documented {
                 title: known.title_in("en").to_owned(),
-                url: install_report::handbook_url(known),
+                url: losos_installer_core::report::Stop::handbook_url(known.page()),
             },
-            (None, None) => install_screen::Offer::None,
+            (None, None) => Offer::None,
         };
-        let rows = install_screen::failed_with(error, &lines, &offer);
+        let rows = Ending::failed(error, &lines, &offer);
         if let (Some(target), Some(report)) = (target, report) {
             offer_report(splash, &rows, &target, &report);
         } else {
@@ -567,7 +566,7 @@ fn install_failed_with(
 /// Shows `rows`, which offer a report, with the report on screen 7, and
 /// sends it when the person presses R: the code on the panel, any key to
 /// stop, the issue's address at the end. Returns once they move on.
-fn offer_report(splash: Splash, rows: &[install_screen::Row], target: &Target, report: &Report) {
+fn offer_report(splash: Splash, rows: &[Row], target: &Target, report: &Report) {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
     install_report::show(report);
@@ -575,7 +574,7 @@ fn offer_report(splash: Splash, rows: &[install_screen::Row], target: &Target, r
     let mut key = splash.key(None, None, |_| {});
     while matches!(key.as_deref(), Some("r" | "R")) {
         let cancel = Arc::new(AtomicBool::new(false));
-        splash.show(&install_screen::send_starting());
+        splash.show(&Sending::starting());
         let stop = cancel.clone();
         let sending = install_report::send_in_background(
             target.clone(),
@@ -586,8 +585,8 @@ fn offer_report(splash: Splash, rows: &[install_screen::Row], target: &Target, r
                     return;
                 }
                 splash.show(&match progress {
-                    Progress::SignIn { uri, code, .. } => install_screen::send_code(&uri, &code),
-                    Progress::Sent { url, existing } => install_screen::send_done(&url, existing),
+                    Progress::SignIn { uri, code, .. } => Sending::code(&uri, &code),
+                    Progress::Sent { url, existing } => Sending::done(&url, existing),
                 });
             },
         );
@@ -599,7 +598,7 @@ fn offer_report(splash: Splash, rows: &[install_screen::Row], target: &Target, r
             let result = sending.join().unwrap_or(Err("The sender stopped.".into()));
             if let Err(why) = &result {
                 if why != "Cancelled." {
-                    splash.show(&install_screen::send_failed(why));
+                    splash.show(&Sending::failed(why));
                 }
             }
             ended.store(true, Ordering::Relaxed);
@@ -651,20 +650,20 @@ fn run(cli: Cli) -> Result<(), BackendFailure> {
         Command::Config { .. } => call_backend("Config", &())?,
         Command::Apply => {
             let mut input = String::new();
-            std::io::stdin()
-                .read_to_string(&mut input)
-                .map_err(|e| BackendFailure(format!("losos-ctl apply: cannot read stdin — {e}")))?;
-            // Validate locally so an obviously bad payload fails immediately
-            // without a round trip. lososd validates again on its side — this
-            // is a convenience, never the security boundary.
-            let code = validate_apply(&input)
-                .map_err(|e| BackendFailure(format!("losos-ctl apply: {e}")))?;
+            std::io::stdin().read_to_string(&mut input).map_err(|e| {
+                BackendFailure::new(format!("losos-ctl apply: cannot read stdin — {e}"))
+            })?;
+            // Validated here only so a bad payload fails without a round trip;
+            // lososd validates again, and that is the boundary.
+            let code = Overrides::new(&input)
+                .check_apply()
+                .map_err(|e| BackendFailure::new(format!("losos-ctl apply: {e}")))?;
             call_backend("Apply", &(code,))?
         }
         Command::SetPassword { user } => {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).map_err(|e| {
-                BackendFailure(format!("losos-ctl set-password: cannot read stdin — {e}"))
+                BackendFailure::new(format!("losos-ctl set-password: cannot read stdin — {e}"))
             })?;
             // Exactly one trailing newline, not `trim`: `echo` and every heredoc
             // add one, and a password is allowed to end in a space. Trimming
@@ -675,7 +674,7 @@ fn run(cli: Cli) -> Result<(), BackendFailure> {
             // Checked locally so an obviously bad password fails without a round
             // trip; lososd validates again, and that is the boundary.
             losos_ctl::setup::validate_password(password)
-                .map_err(|e| BackendFailure(format!("losos-ctl set-password: {e}")))?;
+                .map_err(|e| BackendFailure::new(format!("losos-ctl set-password: {e}")))?;
             call_backend("SetPassword", &(user.as_str(), password))?
         }
         // Handled before the bus is ever touched.
@@ -734,32 +733,33 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         Ok(keys) => keys,
         Err(e) => return install_failed(splash, &e),
     };
-    let mut opts = Flags {
-        tpm,
-        tang: choice.tang,
-        bios,
-        drives: args.drives.clone().map(|d| d.0),
-        no_install: args.no_install,
-        disko_script: args.disko_script.clone(),
-        emit_target: args.emit_target.clone(),
-        gpg_keys,
-    }
-    .into_options();
-    opts.edgeless = args.edgeless;
-    opts.host_name = args
-        .host_name
-        .clone()
-        .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(&mut rand::rng()).0);
-    if let Some(edge) = &choice.tang_edge {
-        match InstallArgs::tang_edge(edge, &opts.keyfile, opts.tpm) {
-            Ok(tang) => opts.tang.push(tang),
+    let mut opts = Flags::build()
+        .tpm(tpm)
+        .tang(choice.tang().clone())
+        .bios(bios)
+        .drives(args.drives.clone().map(|d| d.0))
+        .no_install(args.no_install)
+        .disko_script(args.disko_script.clone())
+        .emit_target(args.emit_target.clone())
+        .gpg_keys(gpg_keys)
+        .done()
+        .into_options();
+    opts.set_edgeless(args.edgeless);
+    opts.set_host_name(args.host_name.clone().unwrap_or_else(|| {
+        losos_ctl::host_name::HostName::pick(rand::random())
+            .value()
+            .clone()
+    }));
+    if let Some(edge) = choice.tang_edge() {
+        match InstallArgs::tang_edge(edge, opts.keyfile(), opts.tpm()) {
+            Ok(tang) => opts.tang_mut().push(tang),
             Err(e) => return install_failed(splash, &e),
         }
     }
     // Sample memory and processor while the install runs from memory.
     let watch = on_installer_iso.then(install_report::Watch::start);
-    let watcher = (on_installer_iso && opts.emit_target.is_none())
-        .then(|| losos_ctl::install_watch::Watch::start_from_env(&opts.host_name))
+    let watcher = (on_installer_iso && opts.emit_target().is_none())
+        .then(|| losos_ctl::install_watch::Watch::start_from_env(opts.host_name()))
         .flatten();
     for url in watcher.iter().flat_map(ActiveWatch::urls) {
         losos_ctl::installer_io::log_line(&format!("losos-install: watch this install at {url}"));
@@ -768,20 +768,20 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         .inspect_err(|e| losos_ctl::install_watch::Watch::mark_failed(&format!("{e:#}")));
     let spikes = watch.map_or_default(install_report::Watch::finish);
     let disks = opts
-        .drives
+        .drives()
         .as_ref()
         .map_or_else(|| "picked by the installer".to_owned(), |d| d.join(", "));
     match result {
         Ok(()) => {
-            let installed = !opts.no_install && opts.disko_script.is_none();
+            let installed = !opts.no_install() && opts.disko_script().is_none();
             losos_ctl::install_watch::Watch::mark_succeeded(installed);
             if let Some(splash) = splash {
-                finished::Finished {
-                    splash,
-                    installed,
-                    tpm: opts.tpm,
-                }
-                .show(&spikes);
+                finished::Finished::build()
+                    .splash(splash)
+                    .installed(installed)
+                    .tpm(opts.tpm())
+                    .done()
+                    .show(&spikes);
             }
             ExitCode::SUCCESS
         }
@@ -794,10 +794,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
 /// destructive work, and the install half lays it into the clone
 /// (backend/src/installer.rs) and records the box on the mirror.
 fn provision_flow(provision: &ProvisionArgs) -> ExitCode {
-    use losos_ctl::autoprovision::{
-        check_box_name, default_box_name, Mesh, MIRROR_BOX_ENV, MIRROR_KEYS_ENV, MIRROR_URL_ENV,
-        STAGE_ENV,
-    };
+    use losos_ctl::autoprovision::{BoxName, Mesh, MeshVar, StagePath};
 
     let url = provision
         .mirror
@@ -805,8 +802,8 @@ fn provision_flow(provision: &ProvisionArgs) -> ExitCode {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .or_else(|| {
-            std::env::var(MIRROR_URL_ENV)
-                .ok()
+            MeshVar::MirrorUrl
+                .value()
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
         });
@@ -822,33 +819,33 @@ fn provision_flow(provision: &ProvisionArgs) -> ExitCode {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .or_else(|| {
-            std::env::var(MIRROR_BOX_ENV)
-                .ok()
+            MeshVar::BoxName
+                .value()
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
         })
         .unwrap_or_else(|| {
             let id = std::fs::read_to_string("/etc/machine-id").unwrap_or_default();
-            default_box_name(&id)
+            BoxName::from_machine_id(&id)
         });
-    if let Err(why) = check_box_name(&name) {
+    if let Err(why) = BoxName::check(&name) {
         eprintln!("autoprovision: {why}");
         return ExitCode::FAILURE;
     }
     // The provision plan needs the stage, the mirror and the name; it gets
     // them the same way a plain install gets its work dir: the environment
     // the driver owns.
-    let stage = std::path::PathBuf::from(losos_ctl::autoprovision::STAGE_DIR);
+    let stage = std::path::PathBuf::from(StagePath::Dir.as_str());
     let keys = if provision.mesh_keys.is_empty() {
-        Mesh::keys_from(std::env::var(MIRROR_KEYS_ENV).ok().as_deref())
+        Mesh::keys_from(MeshVar::TrustedKeys.value().as_deref())
     } else {
         Mesh::keys_from(Some(&provision.mesh_keys.join(" ")))
     };
     match losos_ctl::installer_io::stage_provision(&url, &name, &stage, &keys) {
         Ok(stage) => {
-            std::env::set_var(MIRROR_URL_ENV, &url);
-            std::env::set_var(MIRROR_BOX_ENV, &name);
-            std::env::set_var(STAGE_ENV, &stage);
+            std::env::set_var(MeshVar::MirrorUrl.name(), &url);
+            std::env::set_var(MeshVar::BoxName.name(), &name);
+            std::env::set_var(MeshVar::Stage.name(), &stage);
             install_flow(&provision.install)
         }
         Err(e) => {

@@ -262,7 +262,7 @@ function PageSourceEditor({ id }: { id: PageId }) {
           <CodeEditor
             value={text}
             onChange={setText}
-            language="mdx"
+            language={`mdx:${id}`}
             label={t("pages.editor.label", { name })}
             invalid={problems.length > 0}
             className="h-64 shrink-0 rounded-md border border-line md:h-80"

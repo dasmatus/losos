@@ -20,8 +20,8 @@ eingerichtet hat, bekommt die des Besitzers.
 
 ## Im Browser \{#in-the-browser}
 
-LosOS Cloud sitzt im selben Rahmen wie die anderen Seiten der Box: dieselbe
-Leiste oben und dieselbe Seitenleiste, seine Orte unter **Cloud**.
+LosOS Cloud ist aufgebaut wie die anderen Seiten der Box: dieselbe Leiste oben
+und dieselbe Seitenleiste, seine Orte unter **Cloud**.
 
 - **Dateien** zeigt deine Ordner. Zieh Dateien oder ganze Ordner auf die
   Seite, um sie hochzuladen, oder nimm **Hochladen**. Eine Datei, die auf
@@ -34,11 +34,10 @@ Leiste oben und dieselbe Seitenleiste, seine Orte unter **Cloud**.
   mit einem Stern markiert hast.
 - **Fotos** zeigt alle Bilder nach dem Aufnahmedatum und die Personen
   darauf. Siehe [Fotos](#photos).
-- **Papierkorb** behält gelöschte Dateien 30 Tage oder so lange, wie es
-  der Bereich **Store** sagt. Stell eine wieder her oder lösche sie
-  endgültig. Was du über die
-  [Netzwerkfreigabe](files-on-your-computer#the-network-share) löschst,
-  landet nicht darin.
+- **Papierkorb** behält gelöschte Dateien 30 Tage oder so lange, wie es der
+  Bereich **Store** sagt. Stell eine wieder her oder lösche sie endgültig. Was
+  du über die [Netzwerkfreigabe](files-on-your-computer#the-network-share)
+  löschst, kommt nicht hinein.
 - **Geräte** listet die Computer und Telefone, die synchronisieren, und
   meldet eins ab.
 - <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd>, ein Doppelpunkt

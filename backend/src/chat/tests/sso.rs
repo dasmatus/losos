@@ -6,12 +6,14 @@ impl Rig {
     /// A token Synapse gave another Matrix app (single sign-on), not one of
     /// lososd's page sessions.
     fn app_token(&self, name: &str) -> String {
-        let mut s = self.hs.state.lock().unwrap();
-        s.next += 1;
-        let n = s.next;
+        let mut s = self.hs.state().lock().unwrap();
+        *s.next_mut() += 1;
+        let n = s.next();
         let t = format!("app{n}");
-        s.tokens
-            .insert(t.clone(), (format!("@{name}:{SERVER}"), format!("APP{n}")));
+        s.tokens_mut().insert(
+            t.clone(),
+            (format!("@{name}:mattbox.local"), format!("APP{n}")),
+        );
         t
     }
 }
@@ -26,7 +28,7 @@ fn another_matrix_app_needs_only_its_token_and_a_live_person() {
         .session(&person("eva", "Eva", &[]), None, None)
         .unwrap();
     let mut none = asked();
-    none.cookie = None;
+    none.set_cookie(None);
     let ask = |a: &Asked, t: Option<&str>, muted: &dyn Fn(&str) -> bool| {
         r.chat.authorize(&r.people, a, t, muted).unwrap()
     };
@@ -46,7 +48,7 @@ fn another_matrix_app_needs_only_its_token_and_a_live_person() {
     assert_eq!(ask(&none, Some(&app), &|_| false), Verdict::Allow);
     // The page's own device still wants LosOS Login.
     assert_eq!(
-        ask(&none, Some(&page.access_token), &|_| false),
+        ask(&none, Some(page.access_token()), &|_| false),
         Verdict::SignIn
     );
     // Unknown tokens never reach the homeserver unchecked.
@@ -67,20 +69,21 @@ fn another_matrix_app_needs_only_its_token_and_a_live_person() {
         ),
     ] {
         let mut a = none.clone();
-        a.original_method = method.into();
-        a.original_url = url.into();
+        a.set_original_method(method.into());
+        a.set_original_url(url.into());
         assert_eq!(ask(&a, None, &|_| false), Verdict::Allow, "{method} {url}");
     }
     let mut register = none.clone();
-    register.original_method = "POST".into();
-    register.original_url = "https://mattbox.local/_matrix/client/v3/register".into();
+    register.set_original_method("POST".into());
+    register.set_original_url("https://mattbox.local/_matrix/client/v3/register".into());
     assert_eq!(ask(&register, None, &|_| false), Verdict::SignIn);
 
     // Muted: reads, never speaks.
     let mut say = none.clone();
-    say.original_method = "PUT".into();
-    say.original_url =
-        "https://mattbox.local/_matrix/client/v3/rooms/!r:mattbox/send/m.room.message/1".into();
+    say.set_original_method("PUT".into());
+    say.set_original_url(
+        "https://mattbox.local/_matrix/client/v3/rooms/!r:mattbox/send/m.room.message/1".into(),
+    );
     assert_eq!(ask(&say, Some(&app), &|n| n == "eva"), Verdict::Refuse);
     assert_eq!(ask(&none, Some(&app), &|n| n == "eva"), Verdict::Allow);
 
@@ -104,20 +107,16 @@ fn page_devices_are_kept_across_a_restart() {
         .chat
         .session(&person("eva", "Eva", &[]), None, None)
         .unwrap();
-    let config = Config {
-        homeserver: "127.0.0.1:8008".into(),
-        server_name: SERVER.into(),
-        as_token_file: r.dir.path().join("as_token"),
-        login: "127.0.0.1:9091".into(),
-        federation: false,
-        page_devices: Some(r.dir.path().join("page-devices.json")),
-    };
-    let again = Chat::new(config, Box::new(r.hs.clone()), Box::new(r.gate.clone()));
+    let again = Chat::new(
+        config(&r.dir),
+        Box::new(Shared(r.hs.clone())),
+        Box::new(Shared(r.gate.clone())),
+    );
     let mut none = asked();
-    none.cookie = None;
+    none.set_cookie(None);
     assert_eq!(
         again
-            .authorize(&r.people, &none, Some(&page.access_token), &|_| false)
+            .authorize(&r.people, &none, Some(page.access_token()), &|_| false)
             .unwrap(),
         Verdict::SignIn
     );
@@ -129,15 +128,11 @@ fn page_devices_are_kept_across_a_restart() {
     );
     // A list that does not read: every device is a page's again.
     std::fs::write(r.dir.path().join("page-devices.json"), "not json").unwrap();
-    let broken = Config {
-        homeserver: "127.0.0.1:8008".into(),
-        server_name: SERVER.into(),
-        as_token_file: r.dir.path().join("as_token"),
-        login: "127.0.0.1:9091".into(),
-        federation: false,
-        page_devices: Some(r.dir.path().join("page-devices.json")),
-    };
-    let broken = Chat::new(broken, Box::new(r.hs.clone()), Box::new(r.gate.clone()));
+    let broken = Chat::new(
+        config(&r.dir),
+        Box::new(Shared(r.hs.clone())),
+        Box::new(Shared(r.gate.clone())),
+    );
     assert_eq!(
         broken
             .authorize(&r.people, &none, Some(&app), &|_| false)

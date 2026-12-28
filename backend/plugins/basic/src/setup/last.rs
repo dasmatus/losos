@@ -12,7 +12,7 @@ use serde_json::Value;
 impl Setup<'_> {
     /// The last step: who this browser is signed in as, or how to be.
     pub(super) fn finish(mut self, host: &mut dyn Host) -> Response {
-        if self.progress.signed.is_some() {
+        if self.progress.signed().is_some() {
             return self.home();
         }
         if self.http() {
@@ -21,7 +21,7 @@ impl Setup<'_> {
         if self.no_login(host) {
             return self.signed(Signed::NoLogin);
         }
-        let session = self.cookies.session.as_deref();
+        let session = self.cookies.session().as_deref();
         let opens = session.is_some_and(|session| {
             host.login(
                 "GET",
@@ -30,14 +30,14 @@ impl Setup<'_> {
                 Some(session),
                 None,
             )
-            .is_some_and(|answer| answer.status == 200)
+            .is_some_and(|answer| answer.status() == 200)
         });
         if opens {
             return self
                 .signed(Signed::Person)
                 .header("set-cookie", &web::spare_gone());
         }
-        if web::query(self.req, "tried").is_some() && self.cookies.spare.is_some() {
+        if web::query(self.req, "tried").is_some() && self.cookies.spare().is_some() {
             return self.signed(Signed::Address);
         }
         let phase = if signin::login_up(host, &web::forwarded(self.req)) {
@@ -63,17 +63,19 @@ impl Setup<'_> {
         path: &str,
         body: Option<&Value>,
     ) -> Answer {
-        host.direct(&Direct {
-            method,
-            path,
-            key: self.cookies.spare.as_deref(),
-            from: None,
-            body,
-        })
+        host.direct(
+            &Direct::build()
+                .method(method)
+                .path(path)
+                .key(self.cookies.spare().as_deref())
+                .from(None)
+                .body(body)
+                .done(),
+        )
     }
 
     pub(super) fn signed(&mut self, how: Signed) -> Response {
-        self.progress.signed = Some(how);
+        self.progress.set_signed(Some(how));
         self.home()
     }
 

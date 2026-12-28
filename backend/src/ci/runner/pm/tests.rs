@@ -70,12 +70,12 @@ fn recipes_stay_in_the_workspace_and_keys_are_hex() {
         config: root.clone(),
     };
     let go = |recipe: &str, trust: &[&str], command: &str| {
-        let request = Request {
-            command: command.into(),
-            recipe: recipe.into(),
-            permissive: false,
-            trust: trust.iter().map(std::string::ToString::to_string).collect(),
-        };
+        let request = Request::build()
+            .command(command.into())
+            .recipe(recipe.into())
+            .permissive(false)
+            .trust(trust.iter().map(std::string::ToString::to_string).collect())
+            .done();
         let recipe = Recipe {
             tool: &tool,
             dirs: &dirs,
@@ -95,7 +95,7 @@ fn recipes_stay_in_the_workspace_and_keys_are_hex() {
         .join("pm-config/pm/trusted")
         .join(format!("{key}.pub"))
         .exists());
-    std::fs::write(dirs.workspace.join("a.cpkg"), "").unwrap();
-    assert_eq!(archives(&dirs.workspace), ["a.cpkg"]);
+    std::fs::write(dirs.workspace().join("a.cpkg"), "").unwrap();
+    assert_eq!(archives(dirs.workspace()), ["a.cpkg"]);
     let _ = std::fs::remove_dir_all(root);
 }

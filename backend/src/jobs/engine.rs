@@ -1,18 +1,6 @@
 //! What running a job asks of the Swarm.
 
-use losos_jobs::{Logs, Record, Seen};
-use serde::Serialize;
-
-/// One box of the Swarm that can take a job.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct JobBox {
-    /// The engine's `losos.node` label, which places the job.
-    pub node: String,
-    pub name: String,
-    pub ready: bool,
-    pub vcpus: u64,
-    pub memory_mib: u64,
-}
+use losos_jobs::{JobBox, Logs, Record, Seen};
 
 /// A Swarm manager that runs jobs. [`crate::docker::Daemon`] is the real one.
 pub trait JobEngine {

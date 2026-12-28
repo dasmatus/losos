@@ -9,12 +9,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use losos_hivemind_server_core::edge_document::EdgeDocument;
 use turso::Value;
 
-use crate::hex::Hex;
 use crate::index::{Index, IndexError};
-use crate::public::PublicBytes;
 use crate::service::Service;
+
+pub use losos_hivemind_server_core::fingerprint::Fingerprint;
 
 /// How often the files are read and written.
 #[derive(Debug, Clone, Copy)]
@@ -30,24 +31,13 @@ impl Pace {
     }
 }
 
-/// A box's key as the edge knows it: hex of the BLAKE3 hash of its
-/// encoded hybrid public key, the same on both ends of a pairing.
-pub struct Fingerprint;
-
-impl Fingerprint {
-    #[must_use]
-    pub fn of(public: &[u8]) -> String {
-        Hex::encode(blake3::hash(public).as_bytes())
-    }
-}
-
 impl Index {
     /// The people whose home this box is.
     ///
     /// # Errors
     /// Turso's.
     pub async fn homed(&self) -> Result<Vec<String>, IndexError> {
-        let conn = self.conn.lock().await;
+        let conn = self.conn().lock().await;
         let mut rows = conn
             .query("SELECT person FROM people WHERE role = 'home'", ())
             .await?;
@@ -84,19 +74,10 @@ impl Service {
         }
     }
 
-    /// The document the heartbeat sends: hex only, so written by hand.
+    /// The document the heartbeat sends.
     async fn edge_document(&self) -> String {
-        let key = Fingerprint::of(&PublicBytes::encode(&self.signer.public()));
-        let peers = self.index.peers().await.unwrap_or_default();
-        let peers: Vec<String> = peers
-            .iter()
-            .map(|p| format!("\"{}\"", Fingerprint::of(&p.public)))
-            .collect();
-        format!(
-            "{{\"key\":\"{key}\",\"standby\":{},\"peers\":[{}]}}\n",
-            self.standby,
-            peers.join(",")
-        )
+        let peers = self.index().peers().await.unwrap_or_default();
+        EdgeDocument::text(&self.signer().public(), self.standby(), &peers)
     }
 
     async fn publish(&self, dir: &Path) -> std::io::Result<()> {
@@ -115,23 +96,12 @@ impl Service {
         let text = tokio::fs::read_to_string(dir.join("candidates"))
             .await
             .unwrap_or_default();
-        let peers = self.index.peers().await.unwrap_or_default();
-        let mut names: Vec<String> = text
-            .lines()
-            .filter_map(|key| {
-                let peer = peers
-                    .iter()
-                    .find(|p| Fingerprint::of(&p.public) == key.trim());
-                peer.map(|p| p.name.clone())
-            })
-            .collect();
-        names.sort();
-        names.dedup();
-        names
+        let peers = self.index().peers().await.unwrap_or_default();
+        EdgeDocument::candidates(&text, &peers)
     }
 
     async fn hand_over(&self, to: &[String]) {
-        for person in self.index.homed().await.unwrap_or_default() {
+        for person in self.index().homed().await.unwrap_or_default() {
             if let Err(e) = self.push(&person, to).await {
                 eprintln!("<4>hivemind: {person} not handed to {to:?}: {e:?}");
             }

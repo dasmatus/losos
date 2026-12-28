@@ -1,0 +1,85 @@
+alpha α  beta β  gamma γ  delta δ  epsilon ϵ  varepsilon ε  zeta ζ  eta η
+theta θ  iota ι  kappa κ  lambda λ  mu μ  nu ν  xi ξ  pi π  rho ρ  sigma σ
+tau τ  upsilon υ  phi ϕ  varphi φ  chi χ  psi ψ  omega ω  Gamma Γ  Delta Δ
+Theta Θ  Lambda Λ  Xi Ξ  Pi Π  Sigma Σ  Phi Φ  Psi Ψ  Omega Ω  infty ∞
+partial ∂  nabla ∇  cdot ⋅  times ×  div ÷  pm ±  mp ∓  leq ≤  geq ≥  neq ≠
+approx ≈  equiv ≡  sim ∼  propto ∝  in ∈  notin ∉  subset ⊂  subseteq ⊆
+supset ⊃  cup ∪  cap ∩  emptyset ∅  forall ∀  exists ∃  neg ¬  land ∧  lor ∨  to →
+rightarrow →  leftarrow ←  Rightarrow ⇒  Leftrightarrow ⇔  mapsto ↦
+iint ∬  oint ∮  ldots …  dots …  cdots ⋯  vdots ⋮  ddots ⋱  angle ∠  perp ⟂
+parallel ∥  circ ∘  degree °  ell ℓ  hbar ℏ
+alef ℵ  alefsym ℵ  aleph ℵ  Alpha Α  amalg ⨿  approxeq ≊  arceq ≘  ascnode ☊
+ast ∗  asymp ≍  awint ⨑  backepsilon ϶  backprime ‵  backsim ∽  backsimeq ⋍
+barwedge ⊼  Bbbk 𝕜  because ∵  Beta Β  beth ℶ  between ≬  bigcap ⋂  bigcirc ◯
+bigcup ⋃  bigcupdot ⨃  bigdoublevee ⨈  bigdoublewedge ⨇  bigodot ⨀  bigoplus ⨁
+bigotimes ⨂  bigsqcap ⨅  bigsqcup ⨆  bigstar ★  bigtimes ⨉  bigtriangledown ▽
+bigtriangleup △  biguplus ⨄  bigvee ⋁  bigwedge ⋀  blacklozenge ⧫
+blacksquare ■  blacktriangle ▴  blacktriangledown ▾  blacktriangleleft ◀
+blacktriangleright ▶  bot ⊥  botdoteq ⩦  bowtie ⋈  Box ◻  boxdot ⊡  boxminus ⊟
+boxplus ⊞  boxtimes ⊠  bull ∙  bullet ∙  Bumpeq ≎  bumpeq ≏  Cap ⋒  cdotp ·
+checkmark ✓  Chi Χ  circeq ≗  circlearrowleft ↺  circlearrowright ↻
+circledast ⊛  circledcirc ⊚  circleddash ⊝  circledR Ⓡ  circledS Ⓢ  cirfnint ⨐
+clubs ♣  clubsuit ♣  cnums ℂ  Coloneq ⩴  coloneq ≔  Coloneqq ⩴  coloneqq ≔
+complement ∁  Complex ℂ  cong ≅  coprod ∐  copyright ©  Cup ⋓  curlyeqprec ⋞
+curlyeqsucc ⋟  curlyvee ⋎  curlywedge ⋏  curvearrowleft ↶  curvearrowright ↷
+dag †  Dagger ‡  dagger †  daleth ℸ  Darr ⇓  dArr ⇓  darr ↓  dashcolon ∹
+dashleftarrow ⇠  dashrightarrow ⇢  dashv ⊣  dblcolon ∷  ddag ‡  ddagger ‡
+diagdown ⟍  diagup ⟋  Diamond ◊  diamond ⋄  diamonds ♢  diamondsuit ♢
+digamma ϝ  divideontimes ⋇  Doteq ≑  doteq ≐  doteqdot ≑  dotplus ∔
+dotsminusdots ∺  doublebarwedge ⩞  doublecap ⋒  doublecup ⋓  Downarrow ⇓
+downarrow ↓  downdownarrows ⇊  downharpoonleft ⇃  downharpoonright ⇂
+Epsilon Ε  eqcirc ≖  eqcolon ≕  eqdef ≝  eqqcolon ≕  eqsim ≂  eqslantgtr ⪖
+eqslantless ⪕  Eta Η  eth ð  exist ∃  fallingdotseq ≒  fcmp ⨾  fint ⨏  Finv Ⅎ
+flat ♭  frown ⌢  Game ⅁  ge ≥  geqq ≧  geqslant ⩾  gets ←  gg ≫  ggg ⋙
+gggtr ⋙  gimel ℷ  gnapprox ⪊  gneq ⪈  gneqq ≩  gnsim ⋧  gtrapprox ⪆  gtrdot ⋗
+gtreqless ⋛  gtreqqless ⪌  gtrless ≷  gtrsim ≳  Harr ⇔  hArr ⇔  harr ↔
+hearts ♡  heartsuit ♡  hookleftarrow ↩  hookrightarrow ↪  hslash ℏ  iddots ⋰
+iff ⟺  iiiint ⨌  iiint ∭  Im ℑ  image ℑ  imageof ⊷  imath ı  impliedby ⟸
+implies ⟹  infin ∞  intBar ⨎  intbar ⨍  intclockwise ∱  intercal ⊺  Iota Ι
+isin ∈  jmath ȷ  Join ⨝  Kappa Κ  kernelcontraction ∻  lang ⟨  lAngle ⟪
+langle ⟨  Larr ⇐  lArr ⇐  larr ←  lBrace ⦃  lceil ⌈  le ≤  leadsto ⇝
+Leftarrow ⇐  leftarrowtail ↢  leftharpoondown ↽  leftharpoonup ↼
+leftleftarrows ⇇  leftrightarrow ↔  leftrightarrows ⇆  leftrightharpoons ⇋
+leftrightsquigarrow ↭  leftthreetimes ⋋  leqq ≦  leqslant ⩽  lessapprox ⪅
+lessdot ⋖  lesseqgtr ⋚  lesseqqgtr ⪋  lessgtr ≶  lesssim ≲  lfloor ⌊  lgroup ⟮
+lhd ⊲  lightning ↯  ll ≪  llangle ⦉  llbracket ⟦  llcorner ⌞  Lleftarrow ⇚
+lll ⋘  llless ⋘  llparenthesis ⦇  lmoustache ⎰  lnapprox ⪉  lneq ⪇  lneqq ≨
+lnot ¬  lnsim ⋦  Longleftarrow ⟸  longleftarrow ⟵  Longleftrightarrow ⟺
+longleftrightarrow ⟷  longmapsto ⟼  Longrightarrow ⟹  longrightarrow ⟶
+looparrowleft ↫  looparrowright ↬  lozenge ◊  lq ‘  Lrarr ⇔  lrArr ⇔  lrarr ↔
+lrcorner ⌟  Lsh ↰  ltimes ⋉  lVert ‖  maltese ✠  mathsterling £  measeq ≞
+measuredangle ∡  mho ℧  mid ∣  minuso ⦵  models ⊨  Mu Μ  multimap ⊸  N ℕ
+natnums ℕ  natural ♮  ncong ≇  ne ≠  nearrow ↗  nequiv ≢  nexists ∄  ngeq ≱
+ngtr ≯  ngtrless ≹  ngtrsim ≵  ni ∋  nLeftarrow ⇍  nleftarrow ↚
+nLeftrightarrow ⇎  nleftrightarrow ↮  nleq ≰  nless ≮  nlessgt ≸  nlesssim ≴
+nmid ∤  notni ∌  nparallel ∦  nprec ⊀  npreceq ⋠  nRightarrow ⇏  nrightarrow ↛
+nsim ≁  nsubset ⊄  nsubseteq ⊈  nsucc ⊁  nsucceq ⋡  nsupset ⊅  nsupseteq ⊉
+ntriangleleft ⋪  ntrianglelefteq ⋬  ntriangleright ⋫  ntrianglerighteq ⋭  Nu Ν
+nVDash ⊯  nVdash ⊮  nvDash ⊭  nvdash ⊬  nwarrow ↖  odot ⊙  oiiint ∰  oiint ∯
+ointctrclockwise ∳  Omicron Ο  omicron ο  ominus ⊖  oplus ⊕  origof ⊶
+oslash ⊘  otimes ⊗  owns ∋  P ¶  pitchfork ⋔  plusmn ±  pounds £  prec ≺
+precapprox ⪷  preccurlyeq ≼  preceq ⪯  precnapprox ⪹  precneqq ⪵  precnsim ⋨
+precsim ≾  prime ′  questeq ≟  R ℝ  rang ⟩  rAngle ⟫  rangle ⟩  Rarr ⇒  rArr ⇒
+rarr →  ratio ∶  rBrace ⦄  rceil ⌉  Re ℜ  real ℜ  Reals ℝ  reals ℝ
+restriction ↾  rfloor ⌋  rgroup ⟯  rhd ⊳  Rho Ρ  rightarrowtail ↣
+rightharpoondown ⇁  rightharpoonup ⇀  rightleftarrows ⇄  rightleftharpoons ⇌
+rightrightarrows ⇉  rightsquigarrow ⇝  rightthreetimes ⋌  risingdotseq ≓
+rmoustache ⎱  rq ’  rrangle ⦊  rrbracket ⟧  Rrightarrow ⇛  rrparenthesis ⦈
+Rsh ↱  rtimes ⋊  rupee ₹  rVert ‖  S §  searrow ↘  sect §  setminus ∖  sharp ♯
+simeq ≃  smile ⌣  spades ♠  spadesuit ♠  sphericalangle ∢  sqcap ⊓  sqcup ⊔
+sqsubset ⊏  sqsubseteq ⊑  sqsupset ⊐  sqsupseteq ⊒  square □  star ⋆  stareq ≛
+sub ⊂  sube ⊆  Subset ⋐  subseteqq ⫅  subsetneq ⊊  subsetneqq ⫋  succ ≻
+succapprox ⪸  succcurlyeq ≽  succeq ⪰  succnapprox ⪺  succneqq ⪶  succnsim ⋩
+succsim ≿  sumint ⨋  supe ⊇  Supset ⋑  supseteq ⊇  supseteqq ⫆  supsetneq ⊋
+supsetneqq ⫌  swarrow ↙  Tau Τ  therefore ∴  thetasym ϑ  top ⊤  triangle △
+triangledown ▿  triangleleft ◁  trianglelefteq ⊴  triangleq ≜  triangleright ▷
+trianglerighteq ⊵  twoheadleftarrow ↞  twoheadrightarrow ↠  Uarr ⇑  uArr ⇑
+uarr ↑  ulcorner ⌜  unlhd ⊴  unrhd ⊵  Uparrow ⇑  uparrow ↑  Updownarrow ⇕
+updownarrow ↕  upharpoonleft ↿  upharpoonright ↾  uplus ⊎  Upsilon Υ
+upuparrows ⇈  urcorner ⌝  varDelta Δ  varGamma Γ  varkappa ϰ  varLambda Λ
+varnothing ∅  varointclockwise ∲  varOmega Ω  varPhi Φ  varPi Π  varpi ϖ
+varPsi Ψ  varrho ϱ  varSigma Σ  varsigma ς  varTheta Θ  vartheta ϑ
+vartriangle ▵  vartriangleleft ⊲  vartriangleright ⊳  varUpsilon Υ  varXi Ξ
+vcentcolon ∶  VDash ⊫  Vdash ⊩  vDash ⊨  vdash ⊢  vee ∨  veebar ⊻  veeeq ≚
+Vert ‖  Vvdash ⊪  wedge ∧  wedgeq ≙  weierp ℘  wp ℘  wr ≀  yen ¥  Yleft ⤙
+Yright ⤚  Z ℤ  Zeta Ζ

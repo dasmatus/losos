@@ -4,15 +4,18 @@
 //! box's, keeps the fresh ones a trusted key signed, and acts on them.
 
 use super::mesh::Mesh;
-use super::offer::{Offer, Step};
-use super::{Account, Daemon, Engine, Swarm};
-use crate::autoprovision::{Mesh as Mirror, MIRROR_BOX_ENV, MIRROR_KEYS_ENV};
+use super::{Account, Daemon, Engine, Step, Swarm};
+use crate::autoprovision::{Mesh as Mirror, MeshVar};
 use crate::mesh_folder::MeshFolder;
-use crate::mesh_sign::{MeshKey, Seal};
+use crate::mesh_sign::MeshKey;
 use anyhow::Context as _;
 
+mod heard;
 mod node;
 mod rescue;
+mod unfinished;
+
+pub(in crate::docker) use unfinished::Unfinished;
 
 /// One box's side of the exchange: its folder, name, key and engine.
 pub struct HiveSwarm {
@@ -21,6 +24,7 @@ pub struct HiveSwarm {
     key: MeshKey,
     trusted: Vec<String>,
     engine: Daemon,
+    unfinished: Unfinished,
 }
 
 impl HiveSwarm {
@@ -28,12 +32,6 @@ impl HiveSwarm {
     /// when the box joins the Swarm over hivemind.
     fn socket_var() -> &'static str {
         "LOSOS_SWARM_HIVEMIND"
-    }
-
-    /// How long an offer counts after it was signed: boxes write theirs
-    /// every pass, so an older one is from a box that went away.
-    fn fresh_secs() -> i64 {
-        180
     }
 
     /// How often a pass runs.
@@ -52,14 +50,17 @@ impl HiveSwarm {
         let key_file = std::env::var_os("LOSOS_MESH_KEY_FILE")
             .context("the Swarm exchange needs the mesh key (LOSOS_MESH_KEY_FILE)")?;
         let key = MeshKey::from_hex(&std::fs::read_to_string(key_file)?)?;
-        let mut trusted = Mirror::keys_from(std::env::var(MIRROR_KEYS_ENV).ok().as_deref());
+        let mut trusted = Mirror::keys_from(MeshVar::TrustedKeys.value().as_deref());
         trusted.push(key.public());
         Ok(Some(Self {
             folder: MeshFolder::named(socket, "losos swarm folder v1", "losos swarm key v1"),
-            box_name: std::env::var(MIRROR_BOX_ENV).unwrap_or_else(|_| "mesh-box".into()),
+            box_name: MeshVar::BoxName
+                .value()
+                .unwrap_or_else(|| "mesh-box".into()),
             key,
             trusted,
             engine: Daemon::of(Account::Mesh),
+            unfinished: Unfinished::default(),
         }))
     }
 
@@ -126,73 +127,36 @@ impl HiveSwarm {
         self.folder.write(&format!("{path}.sig"), &seal)?;
         let heard = self.heard(now, boxes)?;
         self.tend_nodes(&swarm, &mine, &heard);
-        let step = self.step(&mine, &swarm, &heard)?;
-        self.act(step, heard.len())
+        let step = self.step(&mine, &swarm, &heard, now)?;
+        if let (Step::Stay, Swarm::Other { word }) = (&step, &swarm) {
+            return Ok(format!("not in the Swarm yet, Docker says {word}"));
+        }
+        self.act(&step, heard.len())
     }
 
     /// Do what the plan says, and say what was done.
-    fn act(&self, step: Step, heard: usize) -> anyhow::Result<String> {
+    fn act(&self, step: &Step, heard: usize) -> anyhow::Result<String> {
         let advertise = Mesh::detect_advertise_addr().context("no LAN address to advertise")?;
-        let (managers, token, as_manager, moved) = match step {
-            Step::Stay => return Ok(format!("in the Swarm ({heard} boxes heard)")),
-            Step::Wait { starter } => {
-                return Ok(format!("waiting for {starter} to start the Swarm"))
-            }
-            Step::Init => {
-                self.engine.swarm_init(&advertise)?;
-                return Ok(format!("started a Swarm, advertising {advertise}"));
-            }
+        match step {
+            Step::Stay | Step::Wait { .. } => {}
+            Step::Init => self.engine.swarm_init(&advertise)?,
             Step::Join {
-                managers,
-                token,
-                as_manager,
-            } => (managers, token, as_manager, false),
+                managers, token, ..
+            } => self.join(managers, token, &advertise)?,
             Step::Move {
-                managers,
-                token,
-                as_manager,
-            } => (managers, token, as_manager, true),
-        };
-        if moved {
-            self.engine.swarm_leave()?;
+                managers, token, ..
+            } => {
+                self.engine.leave_mesh()?;
+                self.join(managers, token, &advertise)?;
+            }
         }
-        self.engine
-            .swarm_join_token(&managers, &token, &advertise)?;
-        let role = if as_manager { "manager" } else { "worker" };
-        let left = moved.then_some("left its own Swarm and ");
-        let left = left.unwrap_or_default();
-        Ok(format!(
-            "{left}joined the Swarm at {} as a {role}",
-            managers.join(",")
-        ))
+        Ok(step.said(heard, &advertise))
     }
 
-    /// Every other box's offer that is signed by a trusted key, names the
-    /// box it sits under, and was signed in the last few minutes.
-    fn heard(&self, now: i64, boxes: Vec<String>) -> anyhow::Result<Vec<(String, Offer)>> {
-        let mut heard = Vec::new();
-        for name in boxes {
-            if name == self.box_name {
-                continue;
-            }
-            let path = format!("{name}/swarm");
-            let Some(text) = self.folder.read(&path)? else {
-                continue;
-            };
-            let seal = self.folder.read(&format!("{path}.sig"))?;
-            let Ok(signed) = Seal::verify(seal.as_deref(), &text, &self.trusted) else {
-                tracing::debug!(box_name = %name, "swarm: an offer that does not verify");
-                continue;
-            };
-            let fresh =
-                signed.check_time(now, None).is_ok() && signed.at >= now - Self::fresh_secs();
-            if signed.box_name != name || !fresh {
-                continue;
-            }
-            if let Some(offer) = Offer::parse(&text) {
-                heard.push((name, offer));
-            }
-        }
-        Ok(heard)
+    /// Join, and take note when Docker answers with an error.
+    fn join(&self, managers: &[String], token: &str, advertise: &str) -> anyhow::Result<()> {
+        self.engine
+            .swarm_join_token(managers, token, advertise)
+            .inspect_err(|_| self.unfinished.join_failed())
     }
 }

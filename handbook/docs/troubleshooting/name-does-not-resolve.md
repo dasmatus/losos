@@ -21,7 +21,7 @@ and your computer has to listen for it. Windows, macOS, iPhones, Android and
 most Linux desktops do. These do not:
 
 - **The host of a virtual machine** on a NAT network, which is the default
-  in both libvirt and VirtualBox. The host never hears the guest's
+  in both libvirt and VirtualBox. The host never receives the guest's
   announcement. This is the usual case during a demo.
 - **A computer on another network**, or behind a router that blocks
   multicast between Wi-Fi and wired clients, as some "AP isolation"

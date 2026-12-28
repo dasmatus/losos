@@ -70,7 +70,7 @@ curl -H "Authorization: Bearer <spare key>" -H "Content-Type: application/json" 
 
 Die Antwort nennt das Konto in LosOS Cloud, das zurückgesetzt wurde. Melde
 dich bei LosOS Login mit deinem Anmeldenamen und dem neuen Passwort an;
-LosOS Cloud und LosOS Repos folgen.
+LosOS Cloud und LosOS Repos nehmen das neue Passwort dann auch an.
 
 ## Du hast keins von beiden \{#you-have-neither}
 
@@ -78,9 +78,9 @@ Die Box behält dein Passwort nur als Hash. Einen Link zum Zurücksetzen gibt
 es nicht, weil die Box keine Mails verschickt, und auch keine Shell, auf der
 man ein Zurücksetzen ausführen könnte. Bevor du neu installierst, prüf, ob
 noch jemand auf der Box Administrator ist: Diese Person setzt jedem außer dem
-Besitzer ein neues Passwort. Für den Besitzer führt der einzige Weg zurück
-über eine **Neuinstallation**, die die Festplatte löscht, und danach über das
-Wiederherstellen deiner Dateien aus der anderen Kopie, die du aufbewahrst,
+Besitzer ein neues Passwort. Der Besitzer bekommt nur durch eine
+**Neuinstallation** wieder Zugang, die die Festplatte löscht, und danach durch
+das Wiederherstellen deiner Dateien aus der anderen Kopie, die du aufbewahrst,
 etwa dem Ordner des Desktop-Clients oder den Uploads vom Handy.
 
 ## Damit es nicht wieder passiert \{#preventing-the-next-time}

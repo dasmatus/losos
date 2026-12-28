@@ -25,6 +25,7 @@ impl Reference {
             if path.split('/').any(|part| part == "..") {
                 return Err("A local action stays inside the workspace.".to_string());
             }
+            let path = path.trim_start_matches('/');
             return Ok(Reference::Local(path.to_string()));
         }
         Self::remote(uses)
@@ -44,8 +45,10 @@ impl Reference {
                     .all(|symbol| symbol.is_ascii_alphanumeric() || others.contains(symbol))
         };
         let name = |text: &str| made_of(text, "-_.") && text != "..";
-        let ref_fits = made_of(git_ref, "-_./") && !git_ref.contains("..");
-        if !name(owner) || !name(repo) || !ref_fits || path.split('/').any(|part| part == "..") {
+        let ref_fits =
+            made_of(git_ref, "-_./") && !git_ref.contains("..") && !git_ref.starts_with('/');
+        let path_fits = !path.starts_with('/') && path.split('/').all(|part| part != "..");
+        if !name(owner) || !name(repo) || !ref_fits || !path_fits {
             return None;
         }
         Some(Reference::Remote {
@@ -55,70 +58,32 @@ impl Reference {
         })
     }
 
+    /// Where GitHub serves the tree of `repo` at `git_ref`.
+    #[must_use]
+    pub fn tarball(repo: &str, git_ref: &str) -> String {
+        format!("https://codeload.github.com/{repo}/tar.gz/{git_ref}")
+    }
+
     /// The action's folder as the steps see it.
     #[must_use]
     pub fn inside(&self, inside: &Inside) -> String {
         match self {
             Reference::Local(path) => {
-                format!("{}/{}", inside.workspace, path.trim_end_matches('/'))
+                format!("{}/{}", inside.workspace(), path.trim_end_matches('/'))
             }
             Reference::Remote {
                 repo,
                 git_ref,
                 path,
-            } if path.is_empty() => format!("{}/{repo}/{git_ref}", inside.actions),
+            } if path.is_empty() => format!("{}/{repo}/{git_ref}", inside.actions()),
             Reference::Remote {
                 repo,
                 git_ref,
                 path,
-            } => format!("{}/{repo}/{git_ref}/{path}", inside.actions),
+            } => format!("{}/{repo}/{git_ref}/{path}", inside.actions()),
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Inside, Reference, String};
-
-    #[test]
-    fn a_uses_names_a_repository_or_a_folder() {
-        let remote = |uses: &str| match Reference::parse(uses) {
-            Ok(Reference::Remote {
-                repo,
-                git_ref,
-                path,
-            }) => Some((repo, git_ref, path)),
-            _ => None,
-        };
-        assert_eq!(
-            remote("actions/setup-node@v4"),
-            Some(("actions/setup-node".into(), "v4".into(), String::new()))
-        );
-        assert_eq!(
-            remote("github/codeql-action/init@v3"),
-            Some(("github/codeql-action".into(), "v3".into(), "init".into()))
-        );
-        for bad in [
-            "../x@v1",
-            "a/b",
-            "a/b@",
-            "a/b@../c",
-            "a/b/../c@v1",
-            "a b/c@v1",
-        ] {
-            assert!(Reference::parse(bad).is_err(), "{bad}");
-        }
-        assert_eq!(
-            Reference::parse("./a/../../b").unwrap_err(),
-            "A local action stays inside the workspace."
-        );
-    }
-
-    #[test]
-    fn an_action_has_a_folder_inside() {
-        let at = |uses: &str| Reference::parse(uses).unwrap().inside(&Inside::container());
-        assert_eq!(at("./.github/greet/"), "/github/workspace/.github/greet");
-        assert_eq!(at("a/b@v1"), "/github/actions/a/b/v1");
-        assert_eq!(at("a/b/c@v1"), "/github/actions/a/b/v1/c");
-    }
-}
+mod tests;

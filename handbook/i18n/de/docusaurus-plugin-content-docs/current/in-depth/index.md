@@ -13,8 +13,8 @@ mdx:
 
 Der Rest dieses Handbuchs richtet sich an die Besitzer einer Box. Dieses
 Kapitel ist für die Leute, die LosOS bauen, eine Edge betreiben oder ein
-Release erstellen: wie die Teile zusammenspielen, warum jedes dort sitzt, wo
-es sitzt, und wie man sie ändert.
+Release erstellen: wie die Teile zusammenarbeiten, warum jedes dort ist, wo es
+ist, und wie man sie ändert.
 
 LosOS ist eine NixOS-Appliance für einen Mini-PC. Sie betreibt LosOS Cloud für
 deine eigenen Dateien und kann freien Speicherplatz und CPU-Leistung an ein
@@ -60,11 +60,11 @@ erhalten, und zwar auf einer verschlüsselten Partition `/persist`.
   optionalen Schalter.
 - [Startbewertung](/in-depth/boot-assessment.md). GRUB zählt die Versuche einer
   neuen Generation und kehrt von selbst zur letzten guten zurück.
-- [TPM und der Festplattenschlüssel](/reference/tpm.md). Was der Chip leistet und
-  worauf eine Box ohne ihn verzichtet.
+- [TPM und der Festplattenschlüssel](/reference/tpm.md). Was der Chip leistet
+  und was einer Box ohne ihn fehlt.
 - [Sicherheitsmodell](/reference/security-model.md). Wogegen geschützt wird und wogegen
   nicht.
-- [Architektur](/in-depth/architecture.md). Wie die Teile zusammenspielen.
+- [Architektur](/in-depth/architecture.md). Wie die Teile zusammenarbeiten.
 
 ## Im Vergleich mit Alternativen {#compared-with-alternatives}
 

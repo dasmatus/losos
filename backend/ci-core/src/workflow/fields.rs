@@ -7,10 +7,12 @@ use alloc::vec::Vec;
 use serde_json::{json, Map, Value};
 
 /// A job's YAML with the scope of one of its combinations.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(super) struct JobFields<'a> {
-    pub(super) id: &'a str,
-    pub(super) job: &'a Value,
-    pub(super) scope: &'a Scope<'a>,
+    id: &'a str,
+    job: &'a Value,
+    scope: &'a Scope<'a>,
 }
 
 impl JobFields<'_> {

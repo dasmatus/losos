@@ -6,16 +6,15 @@ slug: /manual/office-templates
 
 # Dokumentvorlagen
 
-**Store › Vorlagen** bietet Vorlagen für LosOS Office für
-Briefe, wissenschaftliche Arbeiten und Firmenpapiere, jede nach einer
-nationalen Norm oder dem Leitfaden, den man im jeweiligen Land einhalten
-soll, und für Unternehmen mit den Angaben, die das Gesetz des Landes
-verlangt. **Installieren**
+**Store › Vorlagen** bietet Vorlagen für LosOS Office für Briefe,
+wissenschaftliche Arbeiten und Firmenpapiere, jede nach einer nationalen Norm
+oder dem Leitfaden, den man im jeweiligen Land einhalten soll, und für
+Unternehmen mit den Angaben, die das Gesetz des Landes verlangt. **Installieren**
 legt eine Kopie (`.tmplt`) unter **Templates/&lt;Land&gt;** in deiner LosOS
 Cloud ab, wo LosOS Office sie öffnet. Installierst du erneut, bleibt deine
 Kopie erhalten, deine Änderungen an einer Vorlage werden also nie
 überschrieben. Die Vorlagen kommen mit der Box; Liste und Installation
-erreichen nichts außerhalb.
+verbinden sich mit nichts außerhalb.
 
 ![Store, Vorlagen mit dem Abschnitt für Briefe und Anträge samt DIN 5008 Form B, Úradný list STN 01 6910 und ÖNORM A 1080 mit Installieren-Schaltflächen sowie Abschnitten für wissenschaftliche Arbeiten und Unternehmen.](@site/docs/img/store-templates-de.png)
 
@@ -49,11 +48,11 @@ eine Kopie lässt sich also anpassen.
 
 ## Für Unternehmen
 
-Rechnungen und Geschäftsbriefe tragen die Angaben, die ein Unternehmen laut
-Gesetz drucken muss. Die Zahlen in jeder Rechnung sind ein Beispiel und
-gehen auf; ersetze sie durch deine. Wird keine Umsatzsteuer berechnet,
-nennt die Rechnung den Hinweis, den das Gesetz stattdessen verlangt
-(Reverse Charge, steuerfreie Leistung).
+Rechnungen und Geschäftsbriefe enthalten die Angaben, die ein Unternehmen laut
+Gesetz drucken muss. Die Zahlen in jeder Rechnung sind ein Beispiel und gehen
+auf; ersetze sie durch deine. Wird keine Umsatzsteuer berechnet, nennt die
+Rechnung den Hinweis, den das Gesetz stattdessen verlangt (Reverse Charge,
+steuerfreie Leistung).
 
 | Vorlage | Land | Inhalt |
 |---|---|---|
@@ -75,11 +74,11 @@ deine Steuerberatung.
 
 ## Briefblöcke
 
-Eine Briefvorlage setzt Anschriftfeld, Informationsblock und Absenderzeile
-mit `<LetterPart part="…">`-Blöcken. Wo jeder sitzt, sagt der Schlüssel
-`letter:` der Vorlage, gemessen vom Blattrand, damit die Anschrift beim
-Druck in 100 % im Fenster eines DL- oder C6/5-Umschlags liegt. Falz- und
-Lochmarken werden auf der Seite gezeichnet und am linken Rand gedruckt.
+Eine Briefvorlage setzt Anschriftfeld, Informationsblock und Absenderzeile mit
+`<LetterPart part="…">`-Blöcken. Wo jeder steht, bestimmt der Schlüssel
+`letter:` der Vorlage, gemessen vom Blattrand, damit die Anschrift beim Druck
+in 100 % im Fenster eines DL- oder C6/5-Umschlags liegt. Falz- und Lochmarken
+werden auf der Seite gezeichnet und am linken Rand gedruckt.
 
 ## Quellen
 

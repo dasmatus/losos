@@ -23,7 +23,7 @@ Größe:
   Schlüssel, Adressen und die Daten aus [Bilder und Meldungen](pictures).
 
 Die Balken zeichnet dein Browser. Der verborgene Text wird gar nicht
-gemalt, auch nicht unscharf, also holt ihn keine Aufnahme zurück. Eine
+gemalt, auch nicht unscharf, also enthält ihn keine Aufnahme. Eine
 Desktop-Benachrichtigung über eine neue Nachricht sagt nur, dass eine
 Nachricht kam.
 
@@ -31,7 +31,7 @@ Solange der Modus an ist, steht neben der Glocke unten in der Seitenleiste
 ein Zeichen mit einem durchgestrichenen Auge. Halte den Zeiger darüber, um
 zu sehen, warum er an ist.
 
-![Einstellungen, Dein Konto im Präsentationsmodus: Das Feld für das neue Passwort ist mit einem gestreiften Balken verdeckt und neben der Glocke unten in der Seitenleiste sitzt ein durchgestrichenes Auge.](@site/docs/img/presentation-mode-de.png)
+![Einstellungen, Dein Konto im Präsentationsmodus: Das Feld für das neue Passwort ist mit einem gestreiften Balken verdeckt und neben der Glocke unten in der Seitenleiste ist ein durchgestrichenes Auge.](@site/docs/img/presentation-mode-de.png)
 
 ## Ein- und ausschalten
 
@@ -51,7 +51,7 @@ gilt in allen Tabs dieses Browsers und nach dem Neuladen.
 
 :::note[In allen anderen Fällen schaltest du ihn selbst ein]
 
-Eine Webseite merkt nicht, wenn ein anderes Programm den Bildschirm
+Eine Webseite kann nicht erkennen, wenn ein anderes Programm den Bildschirm
 aufnimmt, etwa eine Videoanruf-App oder ein Bildschirmrekorder. Drück
 **Alt+Shift+H** oder nutz den Schalter in deinem Menü, bevor du anfängst.
 

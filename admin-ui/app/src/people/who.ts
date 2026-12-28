@@ -1,6 +1,7 @@
+import { chatStatus } from "@/graph/box/chat";
 import type { PersonLike } from "@/components/person";
 import type { ProfileLike } from "@/components/profile-card";
-import { call, getMe, suggestContacts, type ContactSuggestion } from "@/lib/api";
+import { getMe, suggestContacts, type ContactSuggestion } from "@/lib/api";
 import { loadPeople } from "@/lib/mentions";
 
 /* Who a name or a picture on a page stands for. A page knows one of a
@@ -12,7 +13,7 @@ export interface Who extends Partial<Pick<PersonLike, "picture" | "accent">> {
   /** Their sign-in name, for someone on this box. */
   name?: string | undefined;
   /** `@name:server`. */
-  matrixId?: string | undefined;
+  matrixId?: string | null | undefined;
   address?: string | undefined;
   /** The page knows it is the reader, whose own address nobody looks up. */
   self?: boolean;
@@ -39,7 +40,7 @@ let chatServer: Promise<string | null> | null = null;
 
 /** The part after the colon in this box's own Matrix IDs. */
 function serverName(): Promise<string | null> {
-  chatServer ??= call<{ serverName?: string }>("/api/chat").then(
+  chatServer ??= chatStatus<{ serverName?: string | null }>().then(
     (view) => view.serverName ?? null,
     () => null,
   );
@@ -48,7 +49,7 @@ function serverName(): Promise<string | null> {
 
 function isThem(found: ContactSuggestion, who: Who): boolean {
   if (who.name !== undefined) return found.key === `box:${who.name}`;
-  if (who.matrixId !== undefined) return found.matrixId === who.matrixId;
+  if (who.matrixId != null) return found.matrixId === who.matrixId;
   const address = who.address?.toLowerCase();
   return address !== undefined && found.emails.some((email) => email.toLowerCase() === address);
 }
@@ -57,7 +58,7 @@ function isThem(found: ContactSuggestion, who: Who): boolean {
 async function isMe(who: Who, me: string): Promise<boolean> {
   if (who.self === true) return true;
   if (who.name !== undefined) return who.name === me;
-  if (who.matrixId === undefined || localPart(who.matrixId) !== me) return false;
+  if (who.matrixId == null || localPart(who.matrixId) !== me) return false;
   const server = await serverName();
   return server === null || who.matrixId.endsWith(`:${server}`);
 }
@@ -74,7 +75,7 @@ export async function meet(who: Who): Promise<Met> {
   const found = near.find((person) => isThem(person, who));
   const name = self ? me : (found?.key.slice("box:".length) ?? who.name ?? null);
   const known = people.find((person) => person.name === name);
-  const matrixId = found?.matrixId ?? who.matrixId;
+  const matrixId = found?.matrixId ?? who.matrixId ?? undefined;
   const emails = found?.emails ?? (who.address === undefined ? [] : [who.address]);
   return {
     profile: known ?? {

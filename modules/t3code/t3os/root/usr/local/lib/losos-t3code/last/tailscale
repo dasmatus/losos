@@ -1,0 +1,4 @@
+#!/bin/sh
+# For t3os's screen daemon alone, which would show each screen on a tailnet.
+echo "tailscale: this machine is on no tailnet" >&2
+exit 1

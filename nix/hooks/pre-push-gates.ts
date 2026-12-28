@@ -89,6 +89,15 @@ export async function prePushGates(opts: {
     }
   }
 
+  // The code rules and the no_std build, over the whole workspace. A merge
+  // runs no pre-commit, and pre-commit's `cargo-rules` reads staged files only.
+  await run("code-rules-all", () => hookBun(["nix/check-code.ts"]));
+  if (changed.some((l) => /\.rs$|(^|\/)Cargo\.(toml|lock)$|^nix\/(cargo-rules\.json$|rule-debt\/)/.test(l))) {
+    const rules = ["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules"];
+    await run("cargo-rules-all", () => hookCargo(rules));
+    await run("no-std", () => hookCargo([...rules, "--bare"]));
+  }
+
   // The tear property suites, CI's tear job. The rust lane runs them as
   // test:<crate> when it reaches those crates; the passed-on-this-tree mark
   // then makes these a no-op, so the lane adds coverage without a re-run.
@@ -121,6 +130,9 @@ export async function prePushGates(opts: {
         if ((await wasm(c, "--all-targets")) !== 0) return 1;
       }
       if ((await wasm("admin-ui/lab/core", "--lib")) !== 0) return 1;
+      for (const crate of ["password-rules-core", "code-help-core", "settings-help-core", "formula-help-core"]) {
+        if ((await wasm(`backend/${crate}`, "--features", "web", "--lib")) !== 0) return 1;
+      }
       // The TUI's wasm build is nix's losos-tui-wasm (the browser bundle
       // install.ts serves beside the boxes' pages). The window in Cargo.toml
       // switches the sources over by target, so one clippy run.

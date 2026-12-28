@@ -30,8 +30,9 @@ pub enum CertError {
 }
 
 /// One certificate, a gateway's or a maker's.
-#[derive(Clone, Copy)]
-pub struct EkCert<'a>(pub &'a Certificate);
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct EkCert<'a>(&'a Certificate);
 
 impl<'a> EkCert<'a> {
     /// Parse DER. Some makers size the TPM's NV index larger than the
@@ -76,7 +77,7 @@ impl<'a> EkCert<'a> {
         use rsa::traits::PublicKeyParts;
         let Key::Rsa {
             modulus, exponent, ..
-        } = &ek.key
+        } = ek.key()
         else {
             return Err(CertError::WrongKey);
         };

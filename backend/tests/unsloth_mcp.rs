@@ -5,11 +5,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use losos_ctl::tag::mcps::{self, McpEntry, Registry, Transport};
+use losos_ai_core::tag::model::McpTool;
+use losos_ai_core::tag::tool_loop::ToolLoop;
+use losos_ctl::tag::mcps::{self, Dns, McpEntry, Registry, Transport};
 use losos_ctl::tag::queue::{self, Dispatch};
 use losos_ctl::tag::unsloth::{self, Reply, ToolCall};
 use losos_ctl::tag::{Assistant, Tag, Visibility};
 use serde_json::{json, Value};
+
+#[path = "unsloth_mcp/registry.rs"]
+mod registry;
 
 /// A temporary directory unique to this process and test.
 fn temp_dir(name: &str) -> PathBuf {
@@ -20,170 +25,14 @@ fn temp_dir(name: &str) -> PathBuf {
 }
 
 fn http_entry(slug: &str, url: &str) -> McpEntry {
-    McpEntry {
-        slug: slug.into(),
-        display: "Remote".into(),
-        transport: Transport::Http { url: url.into() },
-        enabled: true,
-        owner: "eva".into(),
-        granted: Vec::new(),
-    }
-}
-
-#[test]
-fn registry_validation_refuses_unsafe_entries() {
-    // An HTTP MCP must be local/self-hosted only. A public hosted
-    // endpoint is refused: public hosted https, a public IP literal,
-    // and a hostname that resolves to a public address alike.
-    for public in [
-        "https://mcp.example.org/mcp",
-        "https://example.org/mcp",
-        "https://example.com/",
-        "https://8.8.8.8/mcp",
-        "https://1.1.1.1/",
-        "https://[2606:4700:4700::1111]/mcp",
-        "http://93.184.216.34/mcp",
-        "http://[2001:4860:4860::8888]/mcp",
-    ] {
-        assert!(http_entry("remote", public).checked().is_err(), "{public}");
-    }
-    // The store's quadlets publish their MCPs on loopback: loopback
-    // literals (`127.0.0.1`, `::1`, `localhost`, `*.localhost`) are
-    // local endpoints and are accepted.
-    for local in [
-        "http://127.0.0.1:9999/mcp",
-        "http://127.42.1.7/mcp",
-        "http://[::1]:9999/mcp",
-        "http://localhost/mcp",
-        "http://localhost:1234/mcp",
-        "http://app.localhost/mcp",
-        "https://mcp.localhost:8443/mcp",
-    ] {
-        assert!(http_entry("remote", local).checked().is_ok(), "{local}");
-    }
-    // Private / link-local / unique-local IP literals are local too.
-    for local in [
-        "http://10.0.0.5/mcp",
-        "http://172.16.0.9/mcp",
-        "http://172.31.255.1/mcp",
-        "http://192.168.1.4/mcp",
-        "http://169.254.10.20/mcp",
-        "http://[fc00::1]/mcp",
-        "http://[fd12:3456:789a::1]/mcp",
-        "http://[fe80::1]/mcp",
-    ] {
-        assert!(http_entry("remote", local).checked().is_ok(), "{local}");
-    }
-    // Other unsafe shapes stay refused: userinfo, non-http(s), and
-    // addresses that are not local/self-hosted at all.
-    for bad in [
-        "http://user:pass@mcp.example.org/mcp",
-        "http://user:pass@127.0.0.1/mcp",
-        "file:///etc/passwd",
-        "ftp://127.0.0.1/mcp",
-        "javascript:alert(1)",
-        "http://0.0.0.0/mcp",
-        "http://[::]/mcp",
-        "http://255.255.255.255/mcp",
-        "http://224.0.0.1/mcp",
-        "http://100.64.0.1/mcp",
-        "http://192.0.2.1/mcp",
-    ] {
-        assert!(http_entry("remote", bad).checked().is_err(), "{bad}");
-    }
-    assert!(mcps::loopback_literal("127.0.0.1"));
-    assert!(mcps::loopback_literal("[::1]"));
-    assert!(mcps::loopback_literal("::1"));
-    assert!(mcps::loopback_literal("localhost"));
-    assert!(mcps::loopback_literal("foo.localhost"));
-    assert!(!mcps::loopback_literal("mcp.example.org"));
-    assert!(!mcps::loopback_literal("192.168.1.4"));
-    let mut bad = http_entry("Remote!", "http://127.0.0.1/mcp");
-    assert!(bad.checked().is_err());
-    bad.slug = "remote".into();
-    bad.display = String::new();
-    assert!(bad.checked().is_err());
-
-    let local = McpEntry {
-        slug: "local".into(),
-        display: "Local".into(),
-        transport: Transport::Stdio {
-            command: "bin/fake".into(),
-            args: vec![],
-        },
-        enabled: true,
-        owner: "eva".into(),
-        granted: Vec::new(),
-    };
-    assert!(local.checked().is_err(), "a command is an absolute path");
-    let mut secret = local;
-    secret.transport = Transport::Stdio {
-        command: "/usr/bin/fake".into(),
-        args: vec!["--token=abcd".into()],
-    };
-    assert!(secret.checked().is_err(), "no secret in the registry");
-
-    // The store's quadlets use a socat bridge to a local socket. A
-    // bare, allowlisted command with literal args is a valid entry.
-    let socat = McpEntry {
-        slug: "quadlet".into(),
-        display: "Quadlet".into(),
-        transport: Transport::Stdio {
-            command: "socat".into(),
-            args: vec!["-".into(), "UNIX-CONNECT:/run/losos/mcp/x.sock".into()],
-        },
-        enabled: true,
-        owner: "everyone".into(),
-        granted: Vec::new(),
-    };
-    socat.checked().unwrap();
-    let shell = McpEntry {
-        transport: Transport::Stdio {
-            command: "sh".into(),
-            args: vec![],
-        },
-        ..socat
-    };
-    assert!(shell.checked().is_err(), "no unlisted bare command");
-}
-
-#[test]
-fn install_list_remove_and_reload_keep_ownership_and_limits() {
-    let dir = temp_dir("registry");
-    let path = dir.join("mcps.json");
-    let mut registry = Registry::default();
-    let entry = http_entry("remote", "http://127.0.0.1:9000/mcp");
-    registry.install("eva", false, entry.clone()).unwrap();
-    // A person cannot take someone else's entry; an admin can.
-    assert!(registry
-        .install(
-            "bob",
-            false,
-            McpEntry {
-                owner: "bob".into(),
-                ..entry.clone()
-            }
-        )
-        .is_err());
-    assert!(registry.find("remote").is_some());
-    assert_eq!(registry.list("eva", false).len(), 1);
-    assert_eq!(registry.list("bob", false).len(), 0);
-    assert_eq!(registry.list("bob", true).len(), 1);
-
-    mcps::save_to(&registry, &path).unwrap();
-    let raw = std::fs::read_to_string(&path).unwrap();
-    assert!(!raw.to_ascii_lowercase().contains("token="));
-    let loaded = mcps::load_from(&path);
-    assert_eq!(loaded.entries, registry.entries);
-
-    let mut loaded = loaded;
-    assert!(loaded.remove("bob", false, "remote").is_err());
-    loaded.remove("eva", false, "remote").unwrap();
-    assert!(loaded.find("remote").is_none());
-    // A malformed or absent state file is an empty registry, not a failed turn.
-    std::fs::write(&path, "{not json").unwrap();
-    assert_eq!(mcps::load_from(&path).entries.len(), 0);
-    assert_eq!(mcps::load_from(&dir.join("absent.json")).entries.len(), 0);
+    McpEntry::build()
+        .slug(slug.into())
+        .display("Remote".into())
+        .transport(Transport::Http { url: url.into() })
+        .enabled(true)
+        .owner("eva".into())
+        .granted(Vec::new())
+        .done()
 }
 
 /// `Transport::Http` accepts only local/self-hosted endpoints, proven at
@@ -246,24 +95,24 @@ done
     )
     .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    McpEntry {
-        slug: "fake".into(),
-        display: "Fake".into(),
-        transport: Transport::Stdio {
+    McpEntry::build()
+        .slug("fake".into())
+        .display("Fake".into())
+        .transport(Transport::Stdio {
             command: script.to_string_lossy().into_owned(),
             args: vec![],
-        },
-        enabled: true,
-        owner: "eva".into(),
-        granted: Vec::new(),
-    }
+        })
+        .enabled(true)
+        .owner("eva".into())
+        .granted(Vec::new())
+        .done()
 }
 
 #[test]
 fn a_fake_stdio_mcp_answers_tools_list_and_tools_call() {
     let dir = temp_dir("stdio");
     let entry = fake_mcp(&dir);
-    entry.checked().unwrap();
+    entry.checked(&Dns::lookup).unwrap();
     let tools = mcps::list_tools(&entry).unwrap();
     assert_eq!(tools.len(), 1);
     assert_eq!(tools[0]["name"], "echo");
@@ -279,7 +128,7 @@ fn namespaced_tools_are_built_from_the_registry_and_read_only_features() {
     let dir = temp_dir("names");
     let entry = fake_mcp(&dir);
     let mut registry = Registry::default();
-    registry.install("eva", false, entry).unwrap();
+    registry.install("eva", false, entry, &Dns::lookup).unwrap();
     let tools = unsloth::local_tools_for(&registry);
     let names: Vec<&str> = tools
         .iter()
@@ -291,14 +140,14 @@ fn namespaced_tools_are_built_from_the_registry_and_read_only_features() {
         assert!(names.contains(&read_only), "{names:?}");
     }
     assert_eq!(
-        unsloth::split_mcp_tool("mcp__fake__echo"),
-        Some(("fake".into(), "echo".into()))
+        McpTool::named("mcp__fake__echo"),
+        Some(McpTool::new("fake".into(), "echo".into()))
     );
-    assert_eq!(unsloth::split_mcp_tool("losos_search"), None);
-    assert!(unsloth::openai_function("fake", &json!({})).is_none());
+    assert_eq!(McpTool::named("losos_search"), None);
+    assert!(McpTool::definition("fake", &json!({})).is_none());
 
     // A disabled entry advertises nothing.
-    registry.entries[0].enabled = false;
+    registry.entries_mut()[0].set_enabled(false);
     let disabled_tools = unsloth::local_tools_for(&registry);
     let names: Vec<&str> = disabled_tools
         .iter()
@@ -311,28 +160,30 @@ fn namespaced_tools_are_built_from_the_registry_and_read_only_features() {
 fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
     let dir = temp_dir("dispatch");
     let tag = Tag::new(dir.join("tag.json"));
-    let assistant = Assistant {
-        slug: "gardener".into(),
-        display: "Gardener".into(),
-        prompt: String::new(),
-        clearance: Visibility::Internal,
-        owner: "eva".into(),
-        enabled: true,
-        minted: false,
-        mcps: vec!["fake".into()],
-        model: String::new(),
-        color: String::new(),
-        icon: String::new(),
-    };
-    let ctx = Dispatch {
-        tag: &tag,
-        assistant: Some(&assistant),
-        person: "eva",
-        rooms: &[],
-        clearance: Visibility::Internal,
-    };
+    let assistant = Assistant::build()
+        .slug("gardener".into())
+        .display("Gardener".into())
+        .prompt(String::new())
+        .clearance(Visibility::Internal)
+        .owner("eva".into())
+        .enabled(true)
+        .minted(false)
+        .mcps(vec!["fake".into()])
+        .model(String::new())
+        .color(String::new())
+        .icon(String::new())
+        .done();
+    let ctx = Dispatch::build()
+        .tag(&tag)
+        .assistant(Some(&assistant))
+        .person("eva")
+        .rooms(&[])
+        .clearance(Visibility::Internal)
+        .done();
     let mut registry = Registry::default();
-    registry.install("eva", false, fake_mcp(&dir)).unwrap();
+    registry
+        .install("eva", false, fake_mcp(&dir), &Dns::lookup)
+        .unwrap();
     let tools = unsloth::local_tools_for(&registry);
     let calls: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let seen = calls.clone();
@@ -340,7 +191,7 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
 
     let reply = queue::tool_loop(
         &|_| {},
-        queue::MAX_TOOL_ROUNDS,
+        ToolLoop::usual_rounds(),
         &tools,
         vec![json!({ "role": "user", "content": "say it back" })],
         &ctx,
@@ -349,41 +200,35 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
             seen.lock().unwrap().push(json!({ "messages": messages }));
             turn += 1;
             if turn == 1 {
-                Ok(Reply {
-                    tool_calls: vec![
-                        ToolCall {
-                            id: "a".into(),
-                            name: "mcp__fake__echo".into(),
-                            arguments: r#"{"text":"hi"}"#.into(),
-                        },
-                        ToolCall {
-                            id: "b".into(),
-                            name: "mcp__ghost__missing".into(),
-                            arguments: "{}".into(),
-                        },
-                        ToolCall {
-                            id: "c".into(),
-                            name: "losos_search".into(),
-                            arguments: r#"{"query":"hi"}"#.into(),
-                        },
-                        ToolCall {
-                            id: "d".into(),
-                            name: "skill_list".into(),
-                            arguments: "{}".into(),
-                        },
-                    ],
-                    ..Reply::default()
-                })
+                Ok(Reply::default().with_tool_calls(vec![
+                    ToolCall::build()
+                        .id("a".into())
+                        .name("mcp__fake__echo".into())
+                        .arguments(r#"{"text":"hi"}"#.into())
+                        .done(),
+                    ToolCall::build()
+                        .id("b".into())
+                        .name("mcp__ghost__missing".into())
+                        .arguments("{}".into())
+                        .done(),
+                    ToolCall::build()
+                        .id("c".into())
+                        .name("losos_search".into())
+                        .arguments(r#"{"query":"hi"}"#.into())
+                        .done(),
+                    ToolCall::build()
+                        .id("d".into())
+                        .name("skill_list".into())
+                        .arguments("{}".into())
+                        .done(),
+                ]))
             } else {
-                Ok(Reply {
-                    answer: "done".into(),
-                    ..Reply::default()
-                })
+                Ok(Reply::default().with_answer("done".into()))
             }
         },
     )
     .unwrap();
-    assert_eq!(reply.answer, "done");
+    assert_eq!(*reply.answer(), "done");
     let seen = calls.lock().unwrap();
     assert_eq!(seen.len(), 2, "one tool round and one answer round");
     let messages = seen[1]["messages"].as_array().unwrap();
@@ -408,26 +253,26 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
 fn tool_rounds_are_bounded() {
     let dir = temp_dir("bounded");
     let tag = Tag::new(dir.join("tag.json"));
-    let assistant = Assistant {
-        slug: "gardener".into(),
-        display: "Gardener".into(),
-        prompt: String::new(),
-        clearance: Visibility::Internal,
-        owner: "eva".into(),
-        enabled: true,
-        minted: false,
-        mcps: vec![],
-        model: String::new(),
-        color: String::new(),
-        icon: String::new(),
-    };
-    let ctx = Dispatch {
-        tag: &tag,
-        assistant: Some(&assistant),
-        person: "eva",
-        rooms: &[],
-        clearance: Visibility::Internal,
-    };
+    let assistant = Assistant::build()
+        .slug("gardener".into())
+        .display("Gardener".into())
+        .prompt(String::new())
+        .clearance(Visibility::Internal)
+        .owner("eva".into())
+        .enabled(true)
+        .minted(false)
+        .mcps(vec![])
+        .model(String::new())
+        .color(String::new())
+        .icon(String::new())
+        .done();
+    let ctx = Dispatch::build()
+        .tag(&tag)
+        .assistant(Some(&assistant))
+        .person("eva")
+        .rooms(&[])
+        .clearance(Visibility::Internal)
+        .done();
     let seen: Arc<Mutex<Vec<usize>>> = Arc::new(Mutex::new(Vec::new()));
     let counted = seen.clone();
     let mut turns = 0u8;
@@ -441,19 +286,17 @@ fn tool_rounds_are_bounded() {
         |_messages, offered, _say| {
             counted.lock().unwrap().push(offered.len());
             turns += 1;
-            Ok(Reply {
-                answer: format!("answer {turns}"),
-                tool_calls: vec![ToolCall {
-                    id: format!("t{turns}"),
-                    name: "skill_list".into(),
-                    arguments: "{}".into(),
-                }],
-                ..Reply::default()
-            })
+            Ok(Reply::default()
+                .with_answer(format!("answer {turns}"))
+                .with_tool_calls(vec![ToolCall::build()
+                    .id(format!("t{turns}"))
+                    .name("skill_list".into())
+                    .arguments("{}".into())
+                    .done()]))
         },
     )
     .unwrap();
-    assert_eq!(reply.answer, "answer 3");
+    assert_eq!(*reply.answer(), "answer 3");
     assert_eq!(*seen.lock().unwrap(), vec![0, 0, 0]);
 }
 
@@ -461,26 +304,26 @@ fn tool_rounds_are_bounded() {
 fn a_no_go_tool_is_refused_before_any_dispatch() {
     let dir = temp_dir("no-go");
     let tag = Tag::new(dir.join("tag.json"));
-    let assistant = Assistant {
-        slug: "gardener".into(),
-        display: "Gardener".into(),
-        prompt: String::new(),
-        clearance: Visibility::Internal,
-        owner: "eva".into(),
-        enabled: true,
-        minted: false,
-        mcps: vec!["fake".into()],
-        model: String::new(),
-        color: String::new(),
-        icon: String::new(),
-    };
-    let ctx = Dispatch {
-        tag: &tag,
-        assistant: Some(&assistant),
-        person: "eva",
-        rooms: &[],
-        clearance: Visibility::Internal,
-    };
+    let assistant = Assistant::build()
+        .slug("gardener".into())
+        .display("Gardener".into())
+        .prompt(String::new())
+        .clearance(Visibility::Internal)
+        .owner("eva".into())
+        .enabled(true)
+        .minted(false)
+        .mcps(vec!["fake".into()])
+        .model(String::new())
+        .color(String::new())
+        .icon(String::new())
+        .done();
+    let ctx = Dispatch::build()
+        .tag(&tag)
+        .assistant(Some(&assistant))
+        .person("eva")
+        .rooms(&[])
+        .clearance(Visibility::Internal)
+        .done();
     let seen: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let counted = seen.clone();
     let mut turn = 0u8;
@@ -494,14 +337,11 @@ fn a_no_go_tool_is_refused_before_any_dispatch() {
         |messages, _offered, _say| {
             turn += 1;
             if turn == 1 {
-                Ok(Reply {
-                    tool_calls: vec![ToolCall {
-                        id: "n".into(),
-                        name: "mcp__fake__sudo".into(),
-                        arguments: "{}".into(),
-                    }],
-                    ..Reply::default()
-                })
+                Ok(Reply::default().with_tool_calls(vec![ToolCall::build()
+                    .id("n".into())
+                    .name("mcp__fake__sudo".into())
+                    .arguments("{}".into())
+                    .done()]))
             } else {
                 counted
                     .lock()

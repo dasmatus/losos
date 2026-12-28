@@ -103,13 +103,13 @@ async fn a_hardware_order_is_priced_by_the_edge_and_paid_by_one_usdc_transfer() 
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
 
     chain.set(|c| {
-        c.head = 101;
+        c.set_head(101);
         // Short by a cent, from someone else, and the real one.
-        c.receipts
+        c.receipts_mut()
             .insert(tx(1), transfer(WALLET, TREASURY, 1_296_990_000, 100));
-        c.receipts
+        c.receipts_mut()
             .insert(tx(2), transfer(TREASURY, TREASURY, 1_297_000_000, 100));
-        c.receipts
+        c.receipts_mut()
             .insert(tx(3), transfer(WALLET, TREASURY, 1_297_000_000, 100));
     });
     let (status, body) = pay(&edge, &order_id, &tx(1), ("buyer-box", OTHER_TOKEN)).await;

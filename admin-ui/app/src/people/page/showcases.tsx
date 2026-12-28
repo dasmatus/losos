@@ -4,7 +4,8 @@ import { useLoaded } from "@/home/load";
 import type { Profile } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
-import { git } from "@/repos/api";
+import { myRepos } from "@/graph/repos/repos";
+import type { Repo } from "@/repos/api";
 import { gp } from "@/repos/paths";
 import { BookOpen, MessagesSquare, Plus, Trophy } from "@keyline-icons/react";
 import { writtenBy } from "../activity";
@@ -53,7 +54,7 @@ export function Showcases({
   const t = useT();
   const on = (part: Showcase): boolean => page.showcases.includes(part);
   const forum = useLoaded(on("forum"), (signal) => writtenBy(profile, { signal }), profile.name);
-  const repos = useLoaded(on("repos"), async (signal) => theirRepos(await git.repos(signal), profile), profile.name);
+  const repos = useLoaded(on("repos"), async (signal) => theirRepos(await myRepos<Repo[]>({ signal }), profile), profile.name);
 
   const controls = (part: Showcase, at: number): Arranging | undefined => {
     if (!arranging) return undefined;

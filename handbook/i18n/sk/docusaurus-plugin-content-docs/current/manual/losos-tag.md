@@ -13,7 +13,7 @@ tým, čo našlo jeho vlastné vyhľadávanie: vaše súbory v LosOS Cloude,
 kód v LosOS Repose, vaša pošta, miestnosti chatu. Nič neopúšťa box;
 odpoveď beží na vlastnom modeli boxu.
 
-Značka býva v **Nastavenia › LosOS značka**, kde spravujete svojich
+Značku nastavíte v **Nastavenia › LosOS značka**, kde spravujete svojich
 botov, nastavujete vlastné oprávnenie na čítanie a píšete zručnosti
 pre dopyty.
 
@@ -26,14 +26,14 @@ v rovnakom poradí — súkromné, interné, verejné:
   Toto je predvolené.
 - **Tento box** (interné): každý, kto má na boxe účet, po prihlásení.
   Bot s touto viditeľnosťou môže čítať čokoľvek na boxe.
-- **Verejné**: čokoľvek, čo môže box ukázať cez okraj, pre kohokoľvek,
+- **Verejné**: čokoľvek, čo môže box ukázať cez edge, pre kohokoľvek,
   kto sa k boxu dostane bez prihlásenia.
 
 Pravidlo je jeden riadok: **bot číta len to, čo mu dovolí jeho
-viditeľnosť.** Súkromné je najprísnejšie, verejné najvoľnejšie. Vaše
+viditeľnosť.** Súkromné je najprísnejšie, verejné najmenej prísne. Vaše
 vlastné oprávnenie (to, čo značka a spoločník vo vašich AI nástrojoch
 číta za vás) používa tie isté tri slová a nastavíte ho na rovnakej
-stránke. Značka je vždy čitateľ, nikdy vydavateľ: nič neposiela,
+stránke. Značka iba číta: nič neposiela,
 neklonuje ani nezverejňuje.
 
 Nech je viditeľnosť akákoľvek, bot nikdy nečíta viac, než by ste otvorili
@@ -50,19 +50,20 @@ s menom, farbou a maskotom, viditeľnosťou a tvorcom. **Nový asistent**
 otvorí jeden kompaktný dialóg na vytvorenie aj úpravu. Jednou či dvoma
 vetami v ňom napíšte, čo asistent robí; maskot, ktorého
 vyberiete, zobrazí chat. Označte ho v správe a odpovie; označte dvoch a
-odpovedia obaja, a odpoveď, ktorá označí iného bota, odovzdá ťah ďalej,
-najviac tri odovzdania, takže dvaja boti môžu niesť vlákno medzi sebou
-bez nekonečnej slučky. Bot číta len do vlastnej viditeľnosti, nech jeho
-persona hovorí čokoľvek: nastavenie boxu je pravidlo, nie nálada modelu.
+odpovedia obaja, a odpoveď, ktorá označí iného bota, odovzdá odpovedanie jemu,
+najviac tri odovzdania, takže si dvaja boti môžu vo vlákne odpovedať bez
+nekonečnej slučky. Bot číta len do vlastnej viditeľnosti, nech jeho
+persona hovorí čokoľvek: box toto nastavenie vynucuje, nech model napíše
+čokoľvek.
 
 Bota môžete vytvoriť aj priamo v Chate: **Napísať niekomu > Nový asistent**
 otvorí ten istý dialóg a nový asistent sa pridá do výberu ako účastník,
 ktorému môžete napísať.
 
-Dopyt počas behu nemizne. Asistent hneď na začiatku napíše jeden
+Priebeh dopytu vidíte, kým beží. Asistent hneď na začiatku napíše jeden
 riadok (`LosOS Tag is thinking…`), ten istý riadok prepisuje, ako sa posúva
 ďalej (`is reading what it found`, `is writing`), a po dokončení na jeho miesto
-položí odpoveď — pomalý dopyt tak vyzerá ako práca, nie ako ticho. Riadok
+položí odpoveď — pri pomalom dopyte tak vidíte, že ešte beží. Riadok
 je po anglicky, nech je stránka v akomkoľvek jazyku.
 
 ![Miestnosť v LosOS Chat, kde sa Matus spýtal @LosOS, ktorý trajekt rezervovali: pod jeho správou je jediný riadok LosOS Tag, LosOS Tag is reading what it found…](@site/docs/img/losos-tag-status-sk.png)
@@ -74,14 +75,14 @@ je po anglicky, nech je stránka v akomkoľvek jazyku.
 Asistent je členom miestnosti ako ktokoľvek iný. Vyberte ho pri vytváraní
 miestnosti v časti **Kto v nej bude** alebo ho pozvite neskôr. Potom
 odpovedá na správy, ktoré ho oslovia cez `@`, spomenú ho alebo odpovedajú na
-jeho správu, a inak mlčí. V miestnosti, kde ste iba vy a asistent, odpovedá
-na všetko. Odobrať ho môžete v nastaveniach miestnosti.
+jeho správu, a inak nič nepíše. V miestnosti, kde ste iba vy a asistent,
+odpovedá na všetko. Odobrať ho môžete v nastaveniach miestnosti.
 
-Asistent počuje iba miestnosti, ktorých je členom. Pred odpoveďou si
+Asistent číta iba miestnosti, ktorých je členom. Pred odpoveďou si
 prečíta posledné správy miestnosti vrátane toho, čo povedali ostatní
 asistenti, takže sa nemusíte opakovať. Okrem otázok, ktoré dostane, drží to, čo
-počul, iba v pamäti a na disk to nezapisuje. Slovo sa odovzdá iba asistentovi,
-ktorý je v tej istej miestnosti.
+prečítal, iba v pamäti a na disk to nezapisuje. Odpovedanie sa odovzdá iba
+asistentovi, ktorý je v tej istej miestnosti.
 
 Asistenti nevedia čítať miestnosti šifrované end-to-end. Miestnosť, ktorú
 vytvoríte s asistentom, preto nie je šifrovaná a dialóg vám to povie.
@@ -93,22 +94,22 @@ aj z Elementu alebo inej aplikácie Matrix prihlásenej k vášmu boxu.
 
 ## Zručnosti
 
-Zručnosť je pokyn, ktorý si dopyt môže vziať — vstavané prichádzajú s
+Zručnosť je pokyn pripojený k dopytu — vstavané prichádzajú s
 boxom (*Nájdi, kde som to napísal*, *Zhrň toto vlákno*, *Čo mi ušlo*,
 *Naplánuj to*) a vlastné si môžete napísať. Zručnosť nikdy nezvyšuje
-viditeľnosť a nikdy nedarí nástroj; hovorí len ako postupovať pri
+viditeľnosť a nikdy nepridelí nástroj; hovorí len ako postupovať pri
 odpovedi.
 
 ## Čo značka nikdy nerobí
 
 Pri akejkoľvek viditeľnosti značka nikdy nevolá `sudo` ani shell, nikdy
 nekupuje, nepredáva, neprenajíma ani nepožičiava úložisko či výpočty a
-nikdy sa nedotýka ničoho na disku v adresároch vlastníka — jeho súbory
+nikdy neotvára nič na disku v adresároch vlastníka — jeho súbory
 sa čítajú a píšu cez vlastnú aplikáciu LosOS Cloudu, nie cez asistenta.
 Webové vyhľadávanie a akcie prehliadača idú cez natívne volanie
-nástrojov na vlastnom sebavedomom Unsloth koncovom bode boxu; dopyty
-ostávajú v boxe, žiadne mená, súbory ani pošta neopustia box a nič
-neodchádza k hostovanej službe.
+nástrojov na koncovom bode Unsloth, ktorý beží na boxe; dopyty
+ostávajú v boxe, žiadne mená, súbory ani pošta neopustia box a nič sa neposiela
+hostovanej službe.
 
 ## Väčšie modely, cez mesh
 
@@ -116,11 +117,11 @@ Asistenti používajú jeden model zariadenia, ten istý ako každá iná
 funkcia AI: (`ai.model`, Qwen 3.5 0.8B alebo 2B podľa pamäte
 zariadenia; pozri [AI](./ai.md)). Asistent, ktorý má vlastný
 model, si ho nechá, a box s väčšou pamäťou môže nastaviť `ai.model` na
-väčší. Box, ktorý
-neudrží ani tento, sa pýta cez sieť: v meshi edge prevádzkuje hlavu
+väčší. Box, ktorý nemá dosť pamäte ani naň, použije model cez sieť: v meshi edge
+prevádzkuje hlavu
 pre každú skupinu modelov a boxy jej požičiavajú pamäť
 ([mesh](../in-depth/mesh), [AI modely](../in-depth/ai-models)), takže
 4 GiB box sa môže opýtať Qwen 3.8 Max alebo DeepSeek R1 — hlava
-odpovedá, požičiavatelia držia váhy. Front dopytov pozastaví to, na čo
-nikto nečaká, kým má box málo pamäte, a obnoví ho sám; nič sa
+odpovedá, požičiavajúce boxy majú váhy v pamäti. Front dopytov pozastaví to, na
+čo nikto nečaká, kým má box málo pamäte, a obnoví ho sám; nič sa
 nezahodí.

@@ -17,9 +17,9 @@ use std::fmt::Write as _;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 mod settling;
+mod sources;
 
 /// How long a quote holds. A payment first seen inside the window counts at
 /// the quoted amount however long it then waits for its blocks.
@@ -149,72 +149,6 @@ impl PriceSource {
             PriceSource::Kraken { .. } => "Kraken",
             PriceSource::CoinGecko { .. } => "CoinGecko",
         }
-    }
-
-    fn url(&self, coin: Coin) -> String {
-        match self {
-            PriceSource::Kraken { base } => format!(
-                "{}/0/public/Ticker?pair={}",
-                base.trim_end_matches('/'),
-                coin.kraken_pair()
-            ),
-            PriceSource::CoinGecko { base } => {
-                let id = coin.gecko_id();
-                format!(
-                    "{}/api/v3/simple/price?ids={id}&vs_currencies=usd",
-                    base.trim_end_matches('/')
-                )
-            }
-        }
-    }
-
-    /// The price in micro-dollars per whole coin from this source's reply.
-    pub fn read(&self, coin: Coin, reply: &Value) -> Option<u128> {
-        let text = match self {
-            // {"error":[],"result":{"XXBTZUSD":{"c":["67123.40000","0.01"],…}}}
-            // The result key is Kraken's own pair name, so take the only one.
-            PriceSource::Kraken { .. } => {
-                if reply
-                    .get("error")
-                    .and_then(Value::as_array)
-                    .is_some_and(|e| !e.is_empty())
-                {
-                    return None;
-                }
-                let result = reply.get("result")?.as_object()?;
-                if result.len() != 1 {
-                    return None;
-                }
-                let pair = result.values().next()?;
-                pair.get("c")?.get(0)?.as_str()?.to_string()
-            }
-            // {"bitcoin":{"usd":67123.4}}
-            PriceSource::CoinGecko { .. } => match reply.get(coin.gecko_id())?.get("usd")? {
-                Value::Number(n) => n.to_string(),
-                Value::String(s) => s.clone(),
-                _ => return None,
-            },
-        };
-        parse_micros(&text).filter(|&p| p > 0)
-    }
-
-    pub(crate) async fn fetch(&self, coin: Coin) -> Result<u128, PriceError> {
-        let client = reqwest::Client::builder()
-            .timeout(PRICE_TIMEOUT)
-            .build()
-            .map_err(|_| PriceError::Unreachable(self.name()))?;
-        let reply: Value = client
-            .get(self.url(coin))
-            .header("accept", "application/json")
-            .send()
-            .await
-            .and_then(reqwest::Response::error_for_status)
-            .map_err(|_| PriceError::Unreachable(self.name()))?
-            .json()
-            .await
-            .map_err(|_| PriceError::Unreadable(self.name()))?;
-        self.read(coin, &reply)
-            .ok_or(PriceError::Unreadable(self.name()))
     }
 }
 
@@ -362,17 +296,18 @@ impl PriceBook {
 
 // ── Quotes ────────────────────────────────────────────────────────────────
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(usd_cents, amount, pay_before), copy(coin))]
 pub struct Quote {
-    pub coin: Coin,
+    coin: Coin,
     /// What the order costs, in US cents.
-    pub usd_cents: u64,
+    usd_cents: u64,
     /// The agreed price, micro-dollars per whole coin.
-    pub price_micros: u128,
+    price_micros: u128,
     /// What the buyer pays, in the coin's smallest unit.
-    pub amount: u128,
-    pub quoted_at: u64,
-    pub pay_before: u64,
+    amount: u128,
+    quoted_at: u64,
+    pay_before: u64,
 }
 
 impl Quote {
@@ -449,15 +384,16 @@ pub(crate) fn confirmations_for(coin: Coin, usd_cents: u64) -> u64 {
 // ── What the node saw, and what the buyer is told ─────────────────────────
 
 /// One payment to the order's address as the node reports it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set(first_seen), edit(amount), take(tx), build)]
 pub struct Received {
     /// The transaction, for the explorer link where the chain has one.
-    pub tx: String,
-    pub amount: u128,
+    tx: String,
+    amount: u128,
     /// 0 while it is in the mempool.
-    pub confirmations: u64,
+    confirmations: u64,
     /// When the node first saw it, mempool included.
-    pub first_seen: u64,
+    first_seen: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

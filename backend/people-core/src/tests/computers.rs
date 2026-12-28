@@ -22,17 +22,11 @@ fn answers_split_into_status_and_body() {
     let raw = b"HTTP/1.0 201 Created\r\nContent-Type: application/json\r\n\r\n{\"sha1\":\"abc\"}";
     assert_eq!(
         HttpAnswer::read(raw),
-        Some(HttpAnswer {
-            status: 201,
-            body: "{\"sha1\":\"abc\"}".to_string()
-        })
+        Some(HttpAnswer::new(201, "{\"sha1\":\"abc\"}".to_string()))
     );
     assert_eq!(
         HttpAnswer::read(b"HTTP/1.1 204 No Content\r\n\r\n"),
-        Some(HttpAnswer {
-            status: 204,
-            body: String::new()
-        })
+        Some(HttpAnswer::new(204, String::new()))
     );
     assert_eq!(HttpAnswer::read(b"garbage"), None);
 }
@@ -60,7 +54,7 @@ fn cloud_answers_mean_what_the_client_needs() {
 fn git_answers_mean_what_the_client_needs() {
     let ok = r#"{"id":2,"name":"LosOS on laptop","token":"e617fd66","last_eight":"e617fd66","scopes":["read:user","write:repository"]}"#;
     assert_eq!(
-        Minted::token(201, ok),
+        Minted::token(200, ok),
         Minted::Credential("e617fd66".into())
     );
     assert!(matches!(Minted::token(201, "{}"), Minted::Unavailable(_)));

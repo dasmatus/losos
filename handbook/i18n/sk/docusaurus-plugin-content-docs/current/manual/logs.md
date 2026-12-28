@@ -13,7 +13,7 @@ zlyhá, práve tu zariadenie povie prečo, a prečítate si to v prehliadači.
 Nikto sa nemusí prihlasovať priamo do zariadenia.
 
 Panel môže otvoriť iba správca alebo ten, kto má náhradný kľúč správcu.
-Riadky prezrádzajú veľa o každom, kto zariadenie používa.
+Riadky obsahujú veľa údajov o každom, kto zariadenie používa.
 
 ![Nastavenia, Záznamy: riadok filtrov Služba, Závažnosť, Od a Obsahuje, tlačidlá Zobraziť a Sledovať a Stiahnuť, potom riadky riadiacej služby z 8. októbra 2026, každý s časom, odznakom závažnosti (Info, Upozornenie alebo Chyba), službou a správou. Jeden riadok s upozornením už ukazuje heslo ako [hidden].](@site/docs/img/settings-logs-sk.png)
 
@@ -21,7 +21,7 @@ Riadky prezrádzajú veľa o každom, kto zariadenie používa.
 
 Panel sa otvorí na riadkoch riadiacej služby od posledného spustenia
 zariadenia, najnovšie dole. Každý riadok ukazuje čas, závažnosť, službu,
-ktorá ho zapísala, a čo povedala. Keď na službu nabehnete myšou, uvidíte jej
+ktorá ho zapísala, a správu. Keď na službu nabehnete myšou, uvidíte jej
 celý názov jednotky a číslo procesu.
 
 Filter nad riadkami vyberá:
@@ -46,7 +46,7 @@ riadiacej služby.
 
 ## Čo je skryté
 
-Skôr než riadok opustí denník, zariadenie skryje všetko, čo vyzerá ako
+Skôr než zariadenie riadok ukáže, skryje všetko, čo vyzerá ako
 tajomstvo, a namiesto toho ukáže `[hidden]`: heslá a tokeny zapísané ako
 `password=…` alebo `"token": "…"`, údaje v hlavičke `Authorization` alebo
 `Cookie`, heslo v adrese, súkromné kľúče, známe formáty tokenov a dlhé
@@ -54,12 +54,12 @@ reťazce hex alebo base64, ako kľúče zvyčajne vyzerajú. Náhradný kľúč 
 je skrytý všade, kde sa objaví. To isté platí pre vyhľadávanie aj pre
 stiahnutý súbor, takže ani jedno nenájde tajomstvo podľa jeho znakov.
 
-Radšej skryje viac: aj dlhý kontrolný súčet.
+Môže skryť aj text, ktorý tajomstvom nie je, napríklad dlhý kontrolný súčet.
 
 ## Keď sa stránky správy nenačítajú
 
-Záznamy prináša malá samostatná čítačka, nie riadiaca služba, takže panel
-funguje, aj keď riadiaca služba stojí alebo sa reštartuje. Vtedy ho často
+Záznamy poskytuje malá samostatná služba, nie riadiaca služba, takže panel
+funguje, aj keď je riadiaca služba zastavená alebo sa reštartuje. Vtedy ho často
 potrebujete najviac.
 
 Ak ostatné stránky čakajú alebo ukazujú chybu, otvorte

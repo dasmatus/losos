@@ -35,39 +35,39 @@ pub const NOT_ON_THIS_HOST: [&str; 4] = [
 #[derive(Debug, Serialize)]
 pub struct Status {
     /// Always `"vercel"`; lets a page tell this host from a real edge.
-    pub host: &'static str,
+    host: &'static str,
     /// `"postgres"` or `"memory"`.
-    pub store: &'static str,
-    pub heartbeat_ttl_secs: u64,
-    pub generated_at_unix: u64,
-    pub tenants: Vec<TenantStatus>,
-    pub compute_windows: BTreeMap<String, ComputeWindow>,
-    pub not_on_this_host: [&'static str; 4],
+    store: &'static str,
+    heartbeat_ttl_secs: u64,
+    generated_at_unix: u64,
+    tenants: Vec<TenantStatus>,
+    compute_windows: BTreeMap<String, ComputeWindow>,
+    not_on_this_host: [&'static str; 4],
 }
 
 #[derive(Debug, Serialize)]
 pub struct TenantStatus {
-    pub id: String,
-    pub hostname: String,
-    pub tunnel_port: u16,
-    pub seen_ago_secs: u64,
+    id: String,
+    hostname: String,
+    tunnel_port: u16,
+    seen_ago_secs: u64,
     /// The box's last idle report, if one is younger than the TTL. Stale is
     /// not idle — the same rule the mesh taint applies.
-    pub idle: Option<bool>,
+    idle: Option<bool>,
 }
 
 impl Status {
     pub(crate) fn from_snapshot(snapshot: Snapshot, ttl: Duration, store: &'static str) -> Self {
         let tenants = snapshot
-            .tenants
-            .into_iter()
+            .tenants()
+            .iter()
             .map(|(id, t)| TenantStatus {
-                id,
-                hostname: t.hostname,
-                tunnel_port: t.tunnel_port,
-                seen_ago_secs: t.seen_ago_secs,
+                id: id.clone(),
+                hostname: t.hostname().clone(),
+                tunnel_port: t.tunnel_port(),
+                seen_ago_secs: t.seen_ago_secs(),
                 idle: t
-                    .idle
+                    .idle()
                     .filter(|(_, ago)| Duration::from_secs(*ago) < ttl)
                     .map(|(idle, _)| idle),
             })
@@ -80,7 +80,7 @@ impl Status {
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs()),
             tenants,
-            compute_windows: snapshot.compute_windows,
+            compute_windows: snapshot.into_compute_windows(),
             not_on_this_host: NOT_ON_THIS_HOST,
         }
     }

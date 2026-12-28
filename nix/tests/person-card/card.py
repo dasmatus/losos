@@ -12,10 +12,12 @@ with subtest("the box says what the two share, to the one who asks"):
     # Eva's own mailbox answers Eva: she sent both and binned neither.
     theirs = call("/api/mail/with?person=matus", eva)["messages"]
     assert {m["subject"] for m in theirs} == {"Plan for the lake", "Old plan"}, theirs
-    wrote = call("/api/forum/people/eva", matus)["items"]
+    written = '{ writtenBy(name: "eva") { kind title } }'
+    wrote = graph(written, matus)[0]["writtenBy"]
     assert [(i["kind"], i["title"]) for i in wrote] == [("topic", "Who has the big ladder?")], wrote
-    for path in ("/api/chat/rooms?with=eva", "/api/mail/with?person=eva", "/api/forum/people/eva"):
+    for path in ("/api/chat/rooms?with=eva", "/api/mail/with?person=eva"):
         assert ask(path)[0] == 401, path
+    assert graph(written)[1]["extensions"]["status"] == 401
 
 with subtest("Eva's page is hers to write, and an administrator can take it down"):
     page = call("/api/profiles/eva", matus)["page"]
@@ -89,13 +91,14 @@ with subtest("Eva's page shows what she put on it, and Matus arranges his"):
     ], LOOKS)
 
 with subtest("one press puts Eva in the address book"):
-    assert call("/cloud/api/contacts", matus) == {"contacts": []}
+    cards = Contacts(lambda args: laptop.succeed(f"curl -sk {args}"), f"{BASE}/cloud/api/graphql")
+    assert cards.all(matus) == {"contacts": []}
     capture("added", [shot("added", "/settings/users", "[data-person=eva]", [
         {"click": {"selector": "[data-person=eva] [data-testid=person-name]"}},
         {"click": {"selector": "[data-testid=person-card-add]"}},
         {"waitFor": {"selector": "[data-testid=person-card-in-book]"}, "timeout": 120000},
     ])], LOOKS[:1])
-    book = call("/cloud/api/contacts", matus)["contacts"]
+    book = cards.all(matus)["contacts"]
     assert len(book) == 1, book
     assert (book[0]["name"], book[0]["matrix"], book[0]["emails"][0]["value"]) == ("Eva Novak", EVA_ID, "eva@mattbox.home.arpa"), book
     assert book[0].get("photo"), book
@@ -104,5 +107,5 @@ if BEFORE:
     with subtest("the same pages from before this change"):
         box.succeed("/run/booted-system/specialisation/before/bin/switch-to-configuration test >&2")
         box.wait_for_open_port(8082)
-        assert ask(f"/cloud/api/contacts/{book[0]['id']}", matus, method="DELETE")[0] < 300
+        cards.remove(matus, book[0]["id"])
         capture("before", pages(), LOOKS)

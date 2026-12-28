@@ -1,0 +1,114 @@
+extend type Query {
+  "Who is signed in, and how much space their files take."
+  me: Me! @route(is: "GET /cloud/api/me")
+  "What is in the trash, and after how many days it goes for good."
+  trash: Trash! @route(is: "GET /cloud/api/trash")
+  "The devices signed in with an app password."
+  devices: Devices! @route(is: "GET /cloud/api/devices")
+  "The app that asks to be let in, by the token in its address."
+  connection(token: String!): Connection! @route(is: "GET /cloud/api/connect/{token}")
+  "The person's calendars and address books, with how much is in each."
+  collections: Collections! @route(is: "GET /cloud/api/collections")
+}
+
+extend type Mutation {
+  "Takes something out of the trash."
+  trashRestore(input: TrashInput!): Entry! @route(is: "POST /cloud/api/trash/restore")
+  "Deletes one thing in the trash for good."
+  trashDelete(input: TrashInput!): Boolean! @route(is: "POST /cloud/api/trash/delete")
+  "Deletes everything in the trash for good."
+  trashEmpty: TrashEmptied! @route(is: "POST /cloud/api/trash/empty")
+  "Signs a device out: its app password stops working."
+  deviceRevoke(id: Int!): Boolean! @route(is: "DELETE /cloud/api/devices/{id}")
+  "Lets the app that asks in."
+  connectionGrant(token: String!): ConnectionGranted! @route(is: "POST /cloud/api/connect/{token}")
+  "Makes an app password for a phone app that opened its own page. Shown this once."
+  appPasswordCreate(input: AppPasswordCreateInput!): AppPassword! @route(is: "POST /cloud/api/connect-v1")
+}
+
+type Me {
+  login: String!
+  name: String!
+  email: String!
+  "Bytes."
+  used: Float!
+  "Bytes."
+  free: Float!
+  product: String!
+}
+
+type Trash {
+  entries: [Trashed!]!
+  days: Int!
+}
+
+"A file or folder in the trash."
+type Trashed {
+  id: Int!
+  "Where it was."
+  original: String!
+  name: String!
+  dir: Boolean!
+  "Bytes."
+  size: Float!
+  "Unix seconds."
+  deleted: Float!
+}
+
+type TrashEmptied {
+  "How many things were deleted."
+  deleted: Int!
+}
+
+type Devices {
+  devices: [Device!]!
+}
+
+type Device {
+  id: Int!
+  name: String!
+  "Unix seconds."
+  created: Float!
+  "Unix seconds."
+  lastUsed: Float!
+}
+
+type Connection {
+  "What the app calls itself."
+  client: String!
+  "Unix seconds."
+  created: Float!
+  granted: Boolean!
+}
+
+type ConnectionGranted {
+  granted: Boolean!
+}
+
+type AppPassword {
+  server: String!
+  login: String!
+  appPassword: String!
+}
+
+type Collections {
+  collections: [Collection!]!
+}
+
+type Collection {
+  "`calendar` or `addressbook`."
+  kind: String!
+  uri: String!
+  name: String!
+  color: String
+  components: String
+  count: Int!
+}
+
+input TrashInput {
+  id: Int!
+}
+
+input AppPasswordCreateInput {
+  client: String!
+}

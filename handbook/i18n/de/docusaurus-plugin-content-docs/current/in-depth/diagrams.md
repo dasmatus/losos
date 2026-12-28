@@ -11,13 +11,13 @@ mdx:
 
 LosOS Diagrams ist eine Fläche für Flussdiagramme, Pläne, Mindmaps, Boards
 und Netzwerkzeichnungen, geschrieben als Karten und Pfeile. Seine Dateien
-sind JSON Canvas, das Format von Obsidian Canvas, also wandert eine
-`.canvas`-Datei ohne Verlust zwischen beiden. Es ist ein Bildschirm der
-Admin-Oberfläche unter `/diagrams`, in der Seitenleiste unter
-**Diagramme**, und füllt das Fenster: oben eine Leiste, links die Ebenen,
-in der Mitte die Fläche mit den Werkzeugen an ihrem Fuß, rechts die
-Eigenschaften. Wie der Rest der Admin-Oberfläche antwortet es nur im
-lokalen Netz. Die alte Adresse `/lab/` leitet dich zur neuen weiter.
+sind JSON Canvas, das Format von Obsidian Canvas, also lässt sich eine
+`.canvas`-Datei ohne Verlust in beiden verwenden. Es ist ein Bildschirm der
+Admin-Oberfläche unter `/diagrams`, in der Seitenleiste unter **Diagramme**,
+und füllt das Fenster: oben eine Leiste, links die Ebenen, in der Mitte die
+Fläche mit den Werkzeugen an ihrem unteren Rand, rechts die Eigenschaften. Wie
+der Rest der Admin-Oberfläche antwortet es nur im lokalen Netz. Die alte
+Adresse `/lab/` leitet dich zur neuen weiter.
 
 ## Die Fläche
 
@@ -27,11 +27,12 @@ lokalen Netz. Die alte Adresse `/lab/` leitet dich zur neuen weiter.
   Shift+0 geht zurück auf 100 %. In der oberen Leiste zoomen Minus und
   Plus heraus und hinein, und die Prozentzahl dazwischen zeigt das ganze
   Diagramm.
-- **Werkzeuge.** Die Leiste am Fuß der Fläche bestimmt, was ein Klick tut:
-  **Auswählen** (V), **Ansicht verschieben** (H), **Text** (T), **Notiz**
+- **Werkzeuge.** Die Leiste am unteren Rand der Fläche bestimmt, was ein Klick
+  tut: **Auswählen** (V), **Ansicht verschieben** (H), **Text** (T), **Notiz**
   (N), **Formen** (R), **Rahmen** (G) für eine Gruppe, **Webseite** (L),
-  **Datei aus LosOS Cloud**, **Gerät**, **Maschine** und **Vorlage**. Ein Werkzeug bleibt für eine Karte bereit; Escape legt es
-  weg. Ein Doppelklick auf leere Fläche macht eine Textkarte.
+  **Datei aus LosOS Cloud**, **Gerät**, **Maschine** und **Vorlage**. Ein
+  Werkzeug bleibt für eine Karte ausgewählt; Escape hebt die Auswahl auf. Ein
+  Doppelklick auf leere Fläche macht eine Textkarte.
 - **Karten.** Der Text einer Karte ist Markdown: Überschriften, Listen und
   Aufgabenlisten, Zitate und Hinweise, Code, Links, `**fett**`,
   `*kursiv*`, `~~durchgestrichen~~` und `==markiert==`. Doppelklick oder
@@ -101,7 +102,7 @@ Ein Diagramm aus LosOS Cloud ist live: Öffne dieselbe Datei in einem
 anderen Tab oder auf einem anderen Rechner, und alle bearbeiten ein
 Diagramm. LosOS Cloud hält es im selben Live-Raum wie eine Textdatei und
 schreibt jede Änderung einen Moment später in die Datei, also gibt es
-nichts zu speichern. Die Gesichter aller, die es offen haben, stehen in
+nichts zu speichern. Die Profilbilder aller, die es offen haben, stehen in
 der oberen Leiste. Der Zeiger jeder Person bewegt sich auf der Fläche der
 anderen, mit ihrem Profilbild und Namen daneben, und ihre Auswahl ist in
 ihrer Farbe umrandet. Eine Person von einer anderen Box zeigt ihre
@@ -158,4 +159,4 @@ Box. Die Seite zeichnet die Fläche als SVG.
   Bildschirmfotos, und `nix/tests/diagrams-together.nix` startet zwei
   Boxen, teilt ein Diagramm von einer zur anderen und lässt beide darin
   zeichnen.
-- Der Vertrag des Kerns ist `admin-ui/lab/core/README.md`.
+- Die Schnittstelle des Kerns beschreibt `admin-ui/lab/core/README.md`.

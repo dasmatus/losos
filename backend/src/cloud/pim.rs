@@ -5,9 +5,13 @@
 //! what a query needs (component, UID, first and last moment) is read out
 //! of it. [`crate::cloud::caldav`] serves this over `CalDAV` and `CardDAV`.
 
+mod changed;
+
 use crate::cloud::store::{Result, Store, StoreError};
+use crate::cloud::tables::Tables;
 use crate::cloud::util::{now, sha1_hex};
-use rusqlite::{params, OptionalExtension};
+pub(crate) use changed::Changed;
+use losos_db::{params, OptionalExtension};
 
 pub const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS dav_collection (
@@ -70,58 +74,76 @@ impl Kind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        owner,
+        uri,
+        name,
+        description,
+        color,
+        components,
+        timezone,
+        position,
+        sync
+    ),
+    copy(kind)
+)]
 pub struct Collection {
-    pub id: i64,
-    pub owner: String,
-    pub kind: Kind,
-    pub uri: String,
-    pub name: String,
-    pub description: String,
-    pub color: Option<String>,
+    id: i64,
+    owner: String,
+    kind: Kind,
+    uri: String,
+    name: String,
+    description: String,
+    color: Option<String>,
     /// Calendars: which components it takes, `VEVENT,VTODO`.
-    pub components: String,
-    pub timezone: Option<String>,
-    pub position: i64,
+    components: String,
+    timezone: Option<String>,
+    position: i64,
     /// The current sync token's number; it grows with every change.
-    pub sync: i64,
+    sync: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(id, uri, data, etag, component, first, last, modified), take(data))]
 pub struct Object {
-    pub id: i64,
-    pub uri: String,
-    pub data: String,
-    pub etag: String,
-    pub component: Option<String>,
-    pub uid: Option<String>,
-    pub first: Option<i64>,
-    pub last: Option<i64>,
-    pub modified: i64,
+    id: i64,
+    uri: String,
+    data: String,
+    etag: String,
+    component: Option<String>,
+    uid: Option<String>,
+    first: Option<i64>,
+    last: Option<i64>,
+    modified: i64,
 }
 
 /// What came back from a sync-token query: changed and deleted names.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Changes {
-    pub changed: Vec<String>,
-    pub deleted: Vec<String>,
+    changed: Vec<String>,
+    deleted: Vec<String>,
 }
 
 /// Fields for a new or changed collection.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(with(name, color, components), build)]
 pub struct CollectionFields {
-    pub name: Option<String>,
-    pub description: Option<String>,
-    pub color: Option<String>,
-    pub components: Option<String>,
-    pub timezone: Option<String>,
-    pub position: Option<i64>,
+    name: Option<String>,
+    description: Option<String>,
+    color: Option<String>,
+    components: Option<String>,
+    timezone: Option<String>,
+    position: Option<i64>,
 }
 
 const COLS: &str =
     "id, owner, kind, uri, name, description, color, components, timezone, position, sync";
 
-fn collection_row(r: &rusqlite::Row) -> rusqlite::Result<Collection> {
+fn collection_row(r: &losos_db::Row) -> losos_db::Result<Collection> {
     Ok(Collection {
         id: r.get(0)?,
         owner: r.get(1)?,
@@ -139,7 +161,7 @@ fn collection_row(r: &rusqlite::Row) -> rusqlite::Result<Collection> {
 
 const OBJ_COLS: &str = "id, uri, data, etag, component, uid, first, last, modified";
 
-fn object_row(r: &rusqlite::Row) -> rusqlite::Result<Object> {
+fn object_row(r: &losos_db::Row) -> losos_db::Result<Object> {
     Ok(Object {
         id: r.get(0)?,
         uri: r.get(1)?,
@@ -175,7 +197,7 @@ pub(crate) fn collections(store: &Store, owner: &str, kind: Kind) -> Result<Vec<
             "SELECT {COLS} FROM dav_collection WHERE owner = ?1 AND kind = ?2 ORDER BY position, id"
         ))?;
         let rows = st.query_map(params![owner, kind.as_str()], collection_row)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
     })
 }
 
@@ -252,11 +274,7 @@ pub(crate) fn create(
             ],
         )
         .map_err(|e| match e {
-            rusqlite::Error::SqliteFailure(ref s, _)
-                if s.code == rusqlite::ErrorCode::ConstraintViolation =>
-            {
-                StoreError::Exists
-            }
+            clash if clash.is_constraint() => StoreError::Exists,
             e => e.into(),
         })
     });
@@ -266,7 +284,7 @@ pub(crate) fn create(
 
 pub(crate) fn update(store: &Store, c: &Collection, f: &CollectionFields) -> Result<()> {
     store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         if let Some(v) = &f.name {
             tx.execute(
                 "UPDATE dav_collection SET name = ?1 WHERE id = ?2",
@@ -322,7 +340,7 @@ pub(crate) fn objects(store: &Store, c: &Collection) -> Result<Vec<Object>> {
             "SELECT {OBJ_COLS} FROM dav_object WHERE collection = ?1 ORDER BY uri"
         ))?;
         let rows = st.query_map(params![c.id], object_row)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
     })
 }
 
@@ -396,7 +414,7 @@ pub(crate) fn put(
     }
     let etag = format!("\"{}\"", sha1_hex(data.as_bytes()));
     let created = store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         let existing: Option<String> = tx
             .query_row(
                 "SELECT etag FROM dav_object WHERE collection = ?1 AND uri = ?2",
@@ -461,7 +479,7 @@ pub(crate) fn delete_object(
     if_match: Option<&str>,
 ) -> Result<()> {
     store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         let have: Option<String> = tx
             .query_row(
                 "SELECT etag FROM dav_object WHERE collection = ?1 AND uri = ?2",
@@ -493,12 +511,12 @@ pub(crate) fn delete_object(
 }
 
 fn log_change(
-    tx: &rusqlite::Transaction,
+    tx: &losos_db::Transaction,
     collection: i64,
     sync: i64,
     uri: &str,
     deleted: bool,
-) -> rusqlite::Result<()> {
+) -> losos_db::Result<()> {
     tx.execute(
         "INSERT OR REPLACE INTO dav_change (collection, sync, uri, deleted) VALUES (?1, ?2, ?3, ?4)",
         params![collection, sync, uri, deleted],
@@ -506,44 +524,13 @@ fn log_change(
     Ok(())
 }
 
-/// Every name changed or deleted after sync token `since`. `None` when the
-/// token is not one this collection gave out (the client starts over).
-pub(crate) fn changes_since(store: &Store, c: &Collection, since: i64) -> Result<Option<Changes>> {
-    if since > c.sync || since < 1 {
-        return Ok(None);
-    }
-    store.with_db(|db| {
-        let mut st = db.prepare(
-            "SELECT uri, deleted FROM dav_change WHERE collection = ?1 AND sync > ?2
-             ORDER BY sync",
-        )?;
-        let mut last: std::collections::BTreeMap<String, bool> =
-            std::collections::BTreeMap::default();
-        for row in st.query_map(params![c.id, since], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?))
-        })? {
-            let (uri, deleted) = row?;
-            last.insert(uri, deleted);
-        }
-        let mut out = Changes::default();
-        for (uri, deleted) in last {
-            if deleted {
-                out.deleted.push(uri);
-            } else {
-                out.changed.push(uri);
-            }
-        }
-        Ok(Some(out))
-    })
-}
-
 /// What a query needs from an object.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Facts {
-    pub component: Option<String>,
-    pub uid: Option<String>,
-    pub first: Option<i64>,
-    pub last: Option<i64>,
+    component: Option<String>,
+    uid: Option<String>,
+    first: Option<i64>,
+    last: Option<i64>,
 }
 
 /// The content lines of an iCalendar or vCard text, unfolded.

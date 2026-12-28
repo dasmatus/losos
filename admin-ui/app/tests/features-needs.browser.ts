@@ -10,6 +10,8 @@ import { launch, runner, serve } from './harness.ts';
 enum Name {
   Ordering = 'lab.ordering.enable',
   Tunnel = 'edgeGateway.tunnel.enable',
+  T3Code = 't3code.enable',
+  Sharing = 'sharingMyStorage',
 }
 
 const { origin, close: closeServer } = await serve({ csp: true });
@@ -35,18 +37,21 @@ const settings = {
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-async function open(tunnel: boolean): Promise<{ page: Page; applies: string[] }> {
+const reach = { lanSearched: true, configuredUrl: null, checkedAt: 1, edges: [], official: false };
+
+async function open(tunnel: boolean, sharing = false, edge: object = { reachable: true }, set: Record<string, string> = {}): Promise<{ page: Page; applies: string[] }> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const applies: string[] = [];
   await page.route('**/api/**', (route) => json(route, 200, {}));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
-  await page.route('**/api/settings', (route) => json(route, 200, { ...settings, proxyEnable: tunnel }));
+  await page.route('**/api/settings', (route) => json(route, 200, { ...settings, proxyEnable: tunnel, sharingMyStorage: sharing }));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
+  await page.route('**/api/edge', (route) => json(route, 200, { ...reach, ...edge }));
   await page.route('**/api/options', (route) => json(route, 200, {
     available: true,
     version: doc.version,
-    options: doc.options.map((option: object) => ({ ...option, set: null })),
+    options: doc.options.map((option: { name: string }) => ({ ...option, set: set[option.name] ?? null })),
     stray: [],
     excluded: doc.excluded,
   }));
@@ -79,6 +84,45 @@ await check('with the tunnel on, ordering is switched on and Apply writes its li
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   for (let tries = 0; applies.length === 0 && tries < 100; tries++) await page.waitForTimeout(50);
   assert.ok(applies[0]?.includes(`losos.${Name.Ordering} = true;`), applies[0] ?? 'nothing was applied');
+  await page.close();
+});
+
+const t3Code = (page: Page) => page.locator(`[data-option="${Name.T3Code}"]`);
+
+await check('T3 Code follows what it needs up to disk sharing, and names that', async () => {
+  const { page } = await open(false);
+  await t3Code(page).waitFor();
+  assert.equal(await t3Code(page).locator('input[role="switch"]').isDisabled(), true);
+  const text = await t3Code(page).innerText();
+  assert.ok(text.includes(`losos.${Name.Sharing}`), text);
+  await page.close();
+  const shared = await open(false, true);
+  await t3Code(shared.page).waitFor();
+  assert.equal(await t3Code(shared.page).locator('input[role="switch"]').isDisabled(), false);
+  await shared.page.close();
+});
+
+await check('T3 Code cannot be turned on with no edge in reach, and says so', async () => {
+  for (const [edge, words] of [
+    [{ reachable: false }, 'Needs an edge gateway in reach.'],
+    [{ reachable: false, edgeless: true }, 'This box runs without an edge, so that stays off.'],
+  ] as const) {
+    const { page } = await open(false, true, edge);
+    await t3Code(page).getByText(words).waitFor();
+    assert.equal(await t3Code(page).locator('input[role="switch"]').isDisabled(), true);
+    await page.close();
+  }
+});
+
+await check('T3 Code that is on can be turned off with no edge in reach', async () => {
+  const { page, applies } = await open(false, true, { reachable: false }, { [Name.T3Code]: 'true' });
+  await t3Code(page).waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await t3Code(page).locator('input[role="switch"]').isDisabled(), false);
+  await t3Code(page).locator('[data-slot="switch"]').click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  for (let tries = 0; applies.length === 0 && tries < 100; tries++) await page.waitForTimeout(50);
+  assert.ok(applies.length === 1 && !applies[0]?.includes(`losos.${Name.T3Code} = true;`), applies[0] ?? 'nothing was applied');
   await page.close();
 });
 

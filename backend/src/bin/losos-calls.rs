@@ -6,7 +6,9 @@
 //! [`losos_ctl::calls`].
 
 use clap::Parser;
-use losos_ctl::calls::{guests, person, relay, rooms, server, sfu, tap};
+use losos_calls_core::addresses::Addresses;
+use losos_calls_core::relay::Relay;
+use losos_ctl::calls::{guests, person, rooms, server, sfu, tap};
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -28,14 +30,14 @@ struct Cli {
     /// port to IP and browsers must be told OFFERED. Repeat for more;
     /// without any, every address of every interface that is up, except
     /// loopback and the clusters' own interfaces.
-    #[arg(long = "address", value_parser = parse_address)]
+    #[arg(long = "address", value_parser = Addresses::bind_and_offered)]
     addresses: Vec<(IpAddr, IpAddr)>,
     /// This box's Matrix server name: only its people start calls.
     #[arg(long)]
     server_name: String,
     /// The box's homeserver on loopback, `127.0.0.1:PORT`: who is in a room
     /// is asked of it before a call starts.
-    #[arg(long, value_parser = parse_loopback)]
+    #[arg(long, value_parser = Addresses::loopback)]
     homeserver: String,
     /// Take media through the edge's relay at `HOST:PORT`, over QUIC, and
     /// open no UDP port here (`modules/calls.nix` with `losos.proxy` on).
@@ -43,7 +45,7 @@ struct Cli {
     #[arg(long, requires_all = ["relay_cert", "relay_id", "relay_token_file"])]
     relay: Option<String>,
     /// SHA-256 of the relay's certificate, in hex, from `GET /calls/relay`.
-    #[arg(long, value_parser = relay::parse_sha256)]
+    #[arg(long, value_parser = Relay::parse_sha256)]
     relay_cert: Option<[u8; 32]>,
     /// The appliance id this box registers with the edge under.
     #[arg(long)]
@@ -67,32 +69,11 @@ struct Cli {
     tap: Option<PathBuf>,
 }
 
-/// Interfaces whose addresses no browser can reach: the meshes' overlays,
-/// container bridges and veths.
-const SKIP_INTERFACES: &[&str] = &[
-    "cali", "vxlan", "tunl", "flannel", "cni", "kube", "docker", "podman", "veth", "virbr", "lo",
-];
-
-fn parse_address(s: &str) -> Result<(IpAddr, IpAddr), String> {
-    let (bind, offered) = s.split_once('=').unwrap_or((s, s));
-    let ip = |v: &str| v.parse::<IpAddr>().map_err(|e| format!("{v}: {e}"));
-    Ok((ip(bind)?, ip(offered)?))
-}
-
-/// A homeserver address on loopback, the one place the SFU's question about
-/// a room may go: a person's token never leaves the box.
-fn parse_loopback(s: &str) -> Result<String, String> {
-    match s.parse::<SocketAddr>() {
-        Ok(addr) if addr.ip().is_loopback() => Ok(s.to_string()),
-        _ => Err(format!("{s}: not a loopback address and port")),
-    }
-}
-
 fn host_addresses() -> anyhow::Result<Vec<IpAddr>> {
     let mut v: Vec<IpAddr> = if_addrs::get_if_addrs()?
         .into_iter()
         .filter(|i| !i.is_loopback() && !i.is_link_local() && i.is_oper_up())
-        .filter(|i| !SKIP_INTERFACES.iter().any(|p| i.name.starts_with(p)))
+        .filter(|i| Addresses::reachable(&i.name))
         .map(|i| i.ip())
         .collect();
     v.sort();
@@ -132,43 +113,46 @@ fn main() -> anyhow::Result<()> {
         let socket = rt.block_on(tokio::net::UdpSocket::bind(addr))?;
         let offered = SocketAddr::new(*offered, cli.udp_port);
         tracing::info!("media on udp {addr}, offered as {offered}");
-        sockets.push(sfu::Media { socket, offered });
+        sockets.push(sfu::Media::new(socket, offered));
     }
     let relay = cli.relay(&rt)?;
-    let config = sfu::Config {
-        server_name: cli.server_name.clone(),
-        sockets,
-        relay,
-        tap,
-    };
+    let config = sfu::Config::build()
+        .server_name(cli.server_name.clone())
+        .sockets(sockets)
+        .relay(relay)
+        .tap(tap)
+        .done();
     std::thread::Builder::new()
         .name("sfu".into())
-        .spawn(move || rt.block_on(sfu::run(config, rx)))?;
+        .spawn(move || rt.block_on(config.run(rx)))?;
 
-    let state = server::State {
-        commands,
-        resolve: Arc::new(person::Login {
-            server_name: cli.server_name.clone(),
-        }),
-        rooms: Arc::new(rooms::Synapse {
-            homeserver: Box::new(losos_ctl::chat::Loopback(cli.homeserver.clone())),
-        }),
-        ffmpeg: cli.ffmpeg.clone(),
-        edge: match (&cli.registrar, &cli.relay_id, &cli.relay_token_file) {
-            (Some(registrar), Some(id), Some(token_file)) => Some(Arc::new(guests::Edge {
-                registrar: registrar.clone(),
-                id: id.clone(),
-                token_file: token_file.clone(),
-                curl: cli.curl.clone(),
-            })),
-            _ => None,
-        },
-    };
+    let state = server::State::build()
+        .commands(commands)
+        .resolve(Arc::new(person::Login::new(cli.server_name.clone())))
+        .rooms(Arc::new(rooms::Synapse::new(Box::new(
+            losos_ctl::chat::Loopback::new(cli.homeserver.clone()),
+        ))))
+        .ffmpeg(cli.ffmpeg.clone())
+        .edge(
+            match (&cli.registrar, &cli.relay_id, &cli.relay_token_file) {
+                (Some(registrar), Some(id), Some(token_file)) => Some(Arc::new(
+                    guests::Edge::build()
+                        .registrar(registrar.clone())
+                        .id(id.clone())
+                        .token_file(token_file.clone())
+                        .curl(cli.curl.clone())
+                        .done(),
+                )),
+                _ => None,
+            },
+        )
+        .graph(server::graph::Caller::schema()?)
+        .done();
     actix_web::rt::System::new().block_on(async move {
         let app = move || {
             actix_web::App::new()
                 .app_data(actix_web::web::Data::new(state.clone()))
-                .configure(server::routes)
+                .configure(server::State::routes)
         };
         let http = actix_web::HttpServer::new(app).workers(2);
         let http = match cli.listen.strip_prefix("unix:") {

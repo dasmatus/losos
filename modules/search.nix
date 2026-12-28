@@ -3,7 +3,8 @@
 #
 #   losos-search-index   a timer-driven pass over the owner's LosOS Cloud
 #                        files that reads only what changed since the last
-#                        one into an SQLite full-text index, as `losos-cloud`
+#                        one into an index of the words in them, on Turso's
+#                        engine (backend/db), as `losos-cloud`
 #   losos-search-cloud   one search of that index per connection
 #   losos-search-git     one `git grep` over the repositories' default
 #                        branches per connection, as `losos-repos`
@@ -29,7 +30,13 @@ let
   search = "${pkg}/bin/losos-search";
 
   stateDir = "/var/lib/losos-search";
-  db = "${stateDir}/cloud.sqlite";
+  db = "${stateDir}/words.db";
+  # The index of builds before Turso: the new one is made from the files.
+  beforeTurso = map (end: "${stateDir}/cloud.sqlite${end}") [
+    ""
+    "-wal"
+    "-shm"
+  ];
   # The owner's files as LosOS Cloud keeps them (modules/cloud.nix).
   files = "/var/lib/losos-cloud/notshared/files";
   withCloud = config.losos.cloud.enable;
@@ -94,6 +101,7 @@ in
             Type = "oneshot";
             User = "losos-cloud";
             Group = "losos-cloud";
+            ExecStartPre = "${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArgs beforeTurso}";
             ExecStart = lib.escapeShellArgs [
               search
               "index"
@@ -110,6 +118,8 @@ in
             # "-": the folder appears on the owner's first sign-in.
             BindReadOnlyPaths = [ "-${files}" ];
             MemoryMax = "256M";
+            # A PDF too big for the limit costs that PDF and not the whole pass.
+            OOMPolicy = "continue";
             CPUQuota = "50%";
             TimeoutStartSec = "6h";
           };
@@ -142,7 +152,7 @@ in
               User = "losos-cloud";
               Group = "losos-cloud";
               ExecStart = "${search} cloud --db ${db}";
-              # Read-write: SQLite keeps its reader locks next to the file.
+              # Read-write: the engine keeps its readers' locks next to the file.
               BindPaths = [ "-${stateDir}" ];
               MemoryMax = "64M";
             };

@@ -30,11 +30,9 @@
 #   /run/losos-ci/api.sock             lososd: its `ci` plugin, and joined
 #                                      LosOS Desktop computers' jobs (root)
 #
-# A job of another box must not reach this box's network: an owner rule
-# refuses every new connection of uid `shared` to a private, link-local or
-# loopback address, DNS aside. That is the runner's pods (rootless Podman's
-# network is a process of the user) and the shared side's own services,
-# which only answer on loopback and connect out to the internet.
+# A job of another box must not reach this box's network: an owner rule refuses
+# uid `shared` (the runner's pods and the shared side's own services) every
+# new connection to a private, link-local or loopback address, DNS aside.
 #
 # /var/lib is on /persist through impermanence's whole-/var entry.
 {
@@ -141,6 +139,8 @@ let
 in
 {
   config = lib.mkIf live {
+    # A job sees the box's store in place of its image's (nix/ci-base-image.nix).
+    system.extraDependencies = cfg.pmPlugin.baseImageContents;
     users.groups.losos-ci = { };
     users.groups.losos-ci-events = { };
     users.users.losos-ci = {

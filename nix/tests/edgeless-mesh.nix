@@ -19,7 +19,7 @@
 let
   box =
     name:
-    { lib, pkgs, ... }:
+    { config, lib, pkgs, ... }:
     {
       imports = [ (import ./appliance-vm.nix { inherit self; } name) ];
       # extendModules' additions are not in _module.args.modules, so state the
@@ -28,7 +28,7 @@ let
       environment.systemPackages = [
         pkgs.curl
         pkgs.jq
-        pkgs.sqlite
+        (import ./cloud-tables.nix { inherit pkgs; inherit (self.packages.x86_64-linux) losos-copy-db; })
       ];
     };
   screens = import ./screens { inherit pkgs; };
@@ -131,14 +131,22 @@ pkgs.testers.nixosTest {
         body, code = m.succeed(f"curl {args}").rsplit("\n", 1)
         return int(code), body
 
+    ${builtins.readFile ./graph/ask.py}
+    MESH_BOX = "{ meshBox { name key me } }"
+    SHARE = """mutation($input: ShareCreateInput!) {
+      shareCreate(input: $input) { id state } }"""
+    RECEIVED = "{ sharesReceived { id state } }"
+
+    def graph(m, requester=None):
+        requester = requester or other(m)
+        return Graph(lambda args: curl(requester, args), f"{base(m)}/cloud/api/graphql")
+
     def mesh_box(m, cookie):
-        code, body = call(m, "GET", "/cloud/api/mesh/box", cookie)
-        assert code == 200, (m.name, code, body)
-        return json.loads(body)
+        return graph(m).ask(MESH_BOX, cookie)
 
     def file_id(m, path):
         return int(m.succeed(
-            "sqlite3 /var/lib/losos-cloud/cloud.db "
+            "cloud-tables cloud.db "
             + shlex.quote(f"select id from files where owner='notshared' and path='{path}'")
         ).strip())
 
@@ -161,7 +169,7 @@ pkgs.testers.nixosTest {
 
     def pin(m, peer):
         return m.succeed(
-            "sqlite3 /var/lib/losos-cloud/.mesh/mesh.db "
+            "cloud-tables .mesh/mesh.db "
             + shlex.quote(f"select key from pins where name='{peer.name}.local'")
         ).strip()
 
@@ -304,7 +312,7 @@ pkgs.testers.nixosTest {
 
                 code, body = call(m, "GET", "/mesh/v1/link", peer=peer)
                 assert code == 400, (m.name, code, body)
-                code, body = call(m, "GET", "/cloud/api/mesh/box", peer=peer)
+                code, body = graph(peer, m).answer(MESH_BOX)
                 assert code == 401, (m.name, code, body)
                 advertised[m.name] = mesh_box(m, cookies[m.name])
                 assert advertised[m.name]["name"] == f"{m.name}.local", advertised[m.name]
@@ -313,26 +321,18 @@ pkgs.testers.nixosTest {
         with subtest("a claimed owner shares a real file and the peer accepts and downloads it"):
             upload(boxa, "Booth plan.md", NOTE)
             note_id = file_id(boxa, "Booth plan.md")
-            code, body = call(
-                boxa,
-                "POST",
-                "/cloud/api/mesh/shares",
-                cookies[boxa.name],
-                {"fileId": note_id, "to": "eva@labbox.local", "perm": "read"},
+            shared = graph(boxa).ask(
+                SHARE, cookies[boxa.name], input={"fileId": note_id, "to": "eva@labbox.local", "perm": "read"}
             )
-            assert code == 201, (code, body)
-            shared = json.loads(body)
             share_id = shared["id"]
             boxa.wait_until_succeeds(
-                f"curl -skf {base(boxb)}/cloud/api/mesh/incoming "
+                f"curl -skf {base(boxb)}/cloud/api/graphql --url-query {shlex.quote('query=' + RECEIVED)} "
                 f"-H {shlex.quote('Cookie: ' + cookies[boxb.name])} "
-                f"| jq -e '.[] | select(.id == \"{share_id}\" and .state == \"pending\")'",
+                f"| jq -e '.data.sharesReceived[] | select(.id == \"{share_id}\" and .state == \"pending\")'",
                 timeout=180,
             )
-            code, body = call(
-                boxb, "POST", f"/cloud/api/mesh/incoming/{share_id}/accept", cookies[boxb.name]
-            )
-            assert code == 200 and json.loads(body)["state"] == "accepted", (code, body)
+            accept = "mutation($id: String!) { shareAccept(id: $id) { state } }"
+            assert graph(boxb).ask(accept, cookies[boxb.name], id=share_id) == {"state": "accepted"}
             code, body = call(
                 boxb,
                 "GET",
@@ -340,10 +340,11 @@ pkgs.testers.nixosTest {
                 cookies[boxb.name],
             )
             assert code == 200 and body == NOTE, (code, body)
+            sent = f"query={{ sharesSent(fileId: {note_id}) {{ id state }} }}"
             boxb.wait_until_succeeds(
-                f"curl -skf '{base(boxa)}/cloud/api/mesh/shares?fileId={note_id}' "
+                f"curl -skf {base(boxa)}/cloud/api/graphql --url-query {shlex.quote(sent)} "
                 f"-H {shlex.quote('Cookie: ' + cookies[boxa.name])} "
-                f"| jq -e '.[] | select(.id == \"{share_id}\" and .state == \"accepted\")'",
+                f"| jq -e '.data.sharesSent[] | select(.id == \"{share_id}\" and .state == \"accepted\")'",
                 timeout=180,
             )
         with subtest("the handbook's pictures of the edgeless mesh"):
@@ -353,7 +354,7 @@ pkgs.testers.nixosTest {
         with subtest("both databases pin exactly the key the peer advertises"):
             for m, peer in ((boxa, boxb), (boxb, boxa)):
                 m.wait_until_succeeds(
-                    "sqlite3 /var/lib/losos-cloud/.mesh/mesh.db "
+                    "cloud-tables .mesh/mesh.db "
                     + shlex.quote(f"select 1 from pins where name='{peer.name}.local'")
                     + " | grep -q 1",
                     timeout=120,
@@ -385,42 +386,32 @@ pkgs.testers.nixosTest {
             marks = {m.name: journal_mark(m) for m in BOXES.values()}
 
         with subtest("the old pin refuses boxa's dial without delivering the new offer"):
-            code, body = call(
-                boxa,
-                "POST",
-                "/cloud/api/mesh/shares",
-                cookies[boxa.name],
-                {"fileId": note_id, "to": "eva@labbox.local", "perm": "read"},
+            shared = graph(boxa).ask(
+                SHARE, cookies[boxa.name], input={"fileId": note_id, "to": "eva@labbox.local", "perm": "read"}
             )
-            assert code == 201, (code, body)
-            dial_offer = json.loads(body)["id"]
+            dial_offer = shared["id"]
             boxa.wait_until_succeeds(
                 f"journalctl -u losos-cloud --after-cursor='{marks[boxa.name]}' "
                 "| grep -F 'answers with a different key than before'",
                 timeout=120,
             )
             state = boxa.succeed(
-                "sqlite3 /var/lib/losos-cloud/.mesh/mesh.db "
+                "cloud-tables .mesh/mesh.db "
                 + shlex.quote(f"select state from outgoing where id='{dial_offer}'")
             ).strip()
             assert state == "unsent", state
-            code, body = call(boxb, "GET", "/cloud/api/mesh/incoming", cookies[boxb.name])
-            assert code == 200 and all(s["id"] != dial_offer for s in json.loads(body)), body
+            received = graph(boxb).ask(RECEIVED, cookies[boxb.name])
+            assert all(s["id"] != dial_offer for s in received), received
             assert pin(boxa, boxb) == old_pins[(boxa.name, boxb.name)]
         event("5", "labbox rotated its mesh key. teambox refused to dial it, kept the old pin and did not deliver the new offer.")
 
         with subtest("the old pin also refuses boxb's answering-direction handshake"):
             upload(boxb, "answer-note.txt", ANSWER_NOTE)
             answer_id = file_id(boxb, "answer-note.txt")
-            code, body = call(
-                boxb,
-                "POST",
-                "/cloud/api/mesh/shares",
-                cookies[boxb.name],
-                {"fileId": answer_id, "to": "juraj@teambox.local", "perm": "read"},
+            shared = graph(boxb).ask(
+                SHARE, cookies[boxb.name], input={"fileId": answer_id, "to": "juraj@teambox.local", "perm": "read"}
             )
-            assert code == 201, (code, body)
-            answer_offer = json.loads(body)["id"]
+            answer_offer = shared["id"]
             boxa.wait_until_succeeds(
                 f"journalctl -u losos-cloud --after-cursor='{marks[boxa.name]}' "
                 "| grep -F 'mesh: refused a link' | grep -F 'different key'",
@@ -431,8 +422,8 @@ pkgs.testers.nixosTest {
                 "| grep -F 'the other box refused: key-changed'",
                 timeout=120,
             )
-            code, body = call(boxa, "GET", "/cloud/api/mesh/incoming", cookies[boxa.name])
-            assert code == 200 and all(s["id"] != answer_offer for s in json.loads(body)), body
+            received = graph(boxa).ask(RECEIVED, cookies[boxa.name])
+            assert all(s["id"] != answer_offer for s in received), received
             assert pin(boxa, boxb) == old_pins[(boxa.name, boxb.name)]
             assert pin(boxb, boxa) == old_pins[(boxb.name, boxa.name)]
         event("6", "The answering direction refused the changed key too. Both original pins remain and no new offer crossed. The walk is complete; the driver will stop both VMs.")

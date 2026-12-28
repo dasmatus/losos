@@ -5,9 +5,10 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 /// One sample a minute, oldest first, at most [`KEEP`].
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct Ring {
-    pub samples: Vec<Snapshot>,
+    samples: Vec<Snapshot>,
 }
 
 impl Ring {

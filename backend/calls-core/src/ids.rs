@@ -57,10 +57,17 @@ impl fmt::Display for UserId {
 
 /// 128 random bits as hex. Knowing it is not enough to join: the person
 /// must also be listed.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct CallId(pub String);
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, losos_fields::Fields)]
+#[fields(names(value), get, new)]
+pub struct CallId(String);
 
 impl CallId {
+    /// 128 random bits as a call or an invite carries them.
+    #[must_use]
+    pub fn hex(bits: [u8; 16]) -> String {
+        format!("{:032x}", u128::from_be_bytes(bits))
+    }
+
     /// # Errors
     /// When `id` is not shaped like one.
     pub fn parse(id: &str) -> Result<Self, Refusal> {

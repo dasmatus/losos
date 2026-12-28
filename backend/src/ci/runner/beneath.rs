@@ -7,7 +7,7 @@ use super::sandbox::Dirs;
 use rustix::fs::{Mode, OFlags, ResolveFlags};
 use std::fs::File;
 use std::io::{self, Read, Write};
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsRawFd as _, OwnedFd};
 use std::path::{Component, Path, PathBuf};
 
 mod tree;
@@ -46,7 +46,7 @@ impl Open {
 impl Dirs {
     /// The job's whole folder: the agent's, the workspace and the rest.
     pub(crate) fn beneath(&self) -> Beneath {
-        Beneath::new(&self.root)
+        Beneath::new(self.root())
     }
 }
 
@@ -106,6 +106,18 @@ impl Beneath {
         self.open(path, &Open::Write)?.write_all(bytes)
     }
 
+    /// Remove the folder `path` and all in it, without following a link on
+    /// the way there or below it.
+    pub(crate) fn remove_dir_all(&self, path: &Path) -> io::Result<()> {
+        let at = self.root.join(self.inside(path)?);
+        let (Some(parent), Some(name)) = (at.parent(), at.file_name()) else {
+            return Err(io::ErrorKind::InvalidInput.into());
+        };
+        let parent = self.folder(parent)?;
+        let held = PathBuf::from(format!("/proc/self/fd/{}", parent.as_raw_fd()));
+        std::fs::remove_dir_all(held.join(name))
+    }
+
     /// Make `path` and the folders before it, one name at a time, each
     /// opened without following a link, so none of them can lead outside.
     pub(crate) fn create_dir_all(&self, path: &Path) -> io::Result<()> {
@@ -131,43 +143,4 @@ impl Beneath {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Beneath;
-    use std::os::unix::fs::symlink;
-
-    /// A job plants links to the box's data; the runner follows none.
-    #[test]
-    fn a_planted_link_leads_nowhere() {
-        let root = std::env::temp_dir().join(format!("losos-beneath-{}", std::process::id()));
-        let outside = root.join("outside");
-        let job = root.join("job");
-        std::fs::create_dir_all(&outside).unwrap();
-        std::fs::create_dir_all(job.join("steps")).unwrap();
-        std::fs::write(outside.join("mail"), "secret").unwrap();
-        symlink(outside.join("mail"), job.join("steps/log")).unwrap();
-        symlink(&outside, job.join("away")).unwrap();
-        let b = Beneath::new(&job);
-
-        assert!(b.read(&job.join("steps/log")).is_err());
-        assert!(b.write(&job.join("steps/log"), b"").is_err());
-        assert!(b.set_mode(&job.join("steps/log"), 0o777).is_err());
-        assert!(b.write(&job.join("away/done"), b"").is_err());
-        assert!(b.create_dir_all(&job.join("away/steps/1")).is_err());
-        assert!(b.read(&job.join("../outside/mail")).is_err());
-        assert!(b.read(&outside.join("mail")).is_err());
-        assert_eq!(
-            std::fs::read_to_string(outside.join("mail")).unwrap(),
-            "secret"
-        );
-        assert!(!outside.join("done").exists() && !outside.join("steps").exists());
-
-        b.create_dir_all(&job.join("steps/2")).unwrap();
-        b.write(&job.join("steps/2/run.sh"), b"true\n").unwrap();
-        b.set_mode(&job.join("steps/2"), 0o777).unwrap();
-        assert_eq!(
-            b.read_to_string(&job.join("steps/2/run.sh")).unwrap(),
-            "true\n"
-        );
-        let _ = std::fs::remove_dir_all(root);
-    }
-}
+mod tests;

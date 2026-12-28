@@ -1,0 +1,89 @@
+{
+  "admin-ui/app/src/screens/Home.tsx": {
+    "em-dash": 8
+  },
+  "admin-ui/app/src/screens/Settings.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/screens/settings/add-disk-dialog.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/screens/settings/ai-models.tsx": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/src/screens/settings/apply-bar.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/screens/settings/capacity-meter.tsx": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/screens/settings/format.ts": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/screens/settings/hour-strip.tsx": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/screens/settings/http.ts": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/screens/settings/pane-about.tsx": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/screens/settings/pane-features.tsx": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/screens/settings/pane-hardware.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/screens/settings/pane-mesh.tsx": {
+    "em-dash": 9
+  },
+  "admin-ui/app/src/screens/settings/pane-network.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/screens/settings/pane-reset.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/screens/settings/pane-security.tsx": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/screens/settings/pane-tag.tsx": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/screens/settings/panes.ts": {
+    "em-dash": 8
+  },
+  "admin-ui/app/src/screens/settings/rows.tsx": {
+    "em-dash": 6
+  },
+  "admin-ui/app/src/screens/settings/usdc-wallet.tsx": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/src/screens/settings/use-settings-form.ts": {
+    "em-dash": 10
+  },
+  "admin-ui/app/src/screens/settings/use-storage.ts": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/screens/settings/window.ts": {
+    "em-dash": 5
+  },
+  "admin-ui/app/src/screens/wizard/api.ts": {
+    "em-dash": 9
+  },
+  "admin-ui/app/src/screens/wizard/claim.ts": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/screens/wizard/copy.ts": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/screens/wizard/passkey.ts": {
+    "em-dash": 10
+  },
+  "admin-ui/app/src/screens/wizard/useSetupState.ts": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/screens/wizard/wizard.css": {
+    "em-dash": 2
+  }
+}

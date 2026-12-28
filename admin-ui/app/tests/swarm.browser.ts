@@ -152,7 +152,7 @@ await check('leaving a Swarm returns the box to alone, and an unavailable daemon
   await worker.section.locator('[data-testid="swarm-status"][data-state="worker"]').waitFor();
   await worker.section.getByRole('button', { name: 'Leave Swarm', exact: true }).click();
   await worker.section.locator('[data-testid="swarm-status"][data-state="alone"]').waitFor();
-  assert.deepEqual(worker.calls, [{ path: '/api/swarm/leave', body: {} }]);
+  assert.deepEqual(worker.calls, [{ path: '/api/swarm/leave', body: null }]);
   await worker.context.close();
 
   const down = await open(Fixture.down());
@@ -171,7 +171,7 @@ await check('a Swarm that stays locked can be left', async () => {
   assert.match(await row.innerText(), /Locked/);
   await row.getByRole('button', { name: 'Leave Swarm', exact: true }).click();
   await section.locator('[data-testid="swarm-status"][data-state="alone"]').waitFor();
-  assert.deepEqual(calls, [{ path: '/api/swarm/leave', body: {} }]);
+  assert.deepEqual(calls, [{ path: '/api/swarm/leave', body: null }]);
   await context.close();
 });
 

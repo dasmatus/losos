@@ -3,8 +3,11 @@
 //! the tables, what a board import writes into them, and reading a
 //! board back; editing comes with the board page.
 
+mod listed;
+
 use crate::cloud::store::{Result, Store, StoreError};
-use rusqlite::params;
+pub(crate) use listed::Listed;
+use losos_db::params;
 use serde::Serialize;
 
 pub const SCHEMA: &str = r"
@@ -77,92 +80,75 @@ pub(crate) fn init(store: &Store) -> Result<()> {
     store.with_db(|db| Ok(db.execute_batch(SCHEMA)?))
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(id, title, owner, archived), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Board {
-    pub id: i64,
-    pub title: String,
-    pub color: Option<String>,
-    pub owner: String,
-    pub archived: bool,
-    pub updated: i64,
+    id: i64,
+    title: String,
+    color: Option<String>,
+    owner: String,
+    archived: bool,
+    updated: i64,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(id), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Column {
-    pub id: i64,
-    pub title: String,
-    pub position: i64,
-    pub cards: Vec<Card>,
+    id: i64,
+    title: String,
+    position: i64,
+    cards: Vec<Card>,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(id, done_at), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Card {
-    pub id: i64,
-    pub title: String,
-    pub description: String,
-    pub position: i64,
-    pub due: Option<i64>,
-    pub archived: bool,
-    pub done_at: Option<i64>,
-    pub labels: Vec<String>,
-    pub assignees: Vec<String>,
-    pub comments: Vec<Comment>,
+    id: i64,
+    title: String,
+    description: String,
+    position: i64,
+    due: Option<i64>,
+    archived: bool,
+    done_at: Option<i64>,
+    labels: Vec<String>,
+    assignees: Vec<String>,
+    comments: Vec<Comment>,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "camelCase")]
 pub struct Comment {
-    pub author: String,
-    pub body: String,
-    pub created: i64,
+    author: String,
+    body: String,
+    created: i64,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 #[serde(rename_all = "camelCase")]
 pub struct Label {
-    pub id: i64,
-    pub name: String,
-    pub color: Option<String>,
+    id: i64,
+    name: String,
+    color: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Full {
     #[serde(flatten)]
-    pub board: Board,
-    pub labels: Vec<Label>,
-    pub members: Vec<String>,
-    pub columns: Vec<Column>,
-}
-
-/// The boards a person owns or was given.
-pub(crate) fn list(store: &Store, login: &str) -> Result<Vec<Board>> {
-    store.with_db(|db| {
-        let mut st = db.prepare(
-            "SELECT id, title, color, owner, archived, updated FROM board
-             WHERE owner = ?1 OR id IN (SELECT board_id FROM board_member WHERE login = ?1)
-             ORDER BY archived, title, id",
-        )?;
-        let rows = st.query_map(params![login], |r| {
-            Ok(Board {
-                id: r.get(0)?,
-                title: r.get(1)?,
-                color: r.get(2)?,
-                owner: r.get(3)?,
-                archived: r.get(4)?,
-                updated: r.get(5)?,
-            })
-        })?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
-    })
+    board: Board,
+    labels: Vec<Label>,
+    members: Vec<String>,
+    columns: Vec<Column>,
 }
 
 /// One board with everything on it, if `login` may see it.
 pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
-    let board = list(store, login)?
+    let board = Listed::list(store, login)?
         .into_iter()
         .find(|b| b.id == id)
         .ok_or(StoreError::NotFound)?;
@@ -177,13 +163,13 @@ pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
                     color: r.get(2)?,
                 })
             })?;
-            rows.collect::<rusqlite::Result<Vec<_>>>()?
+            rows.collect::<losos_db::Result<Vec<_>>>()?
         };
         let members = {
             let mut st =
                 db.prepare("SELECT login FROM board_member WHERE board_id = ?1 ORDER BY login")?;
             let rows = st.query_map(params![id], |r| r.get(0))?;
-            rows.collect::<rusqlite::Result<Vec<String>>>()?
+            rows.collect::<losos_db::Result<Vec<String>>>()?
         };
         let mut columns = {
             let mut st = db.prepare(
@@ -197,7 +183,7 @@ pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
                     cards: Vec::new(),
                 })
             })?;
-            rows.collect::<rusqlite::Result<Vec<_>>>()?
+            rows.collect::<losos_db::Result<Vec<_>>>()?
         };
         for col in &mut columns {
             let mut st = db.prepare(
@@ -218,7 +204,7 @@ pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
                     comments: Vec::new(),
                 })
             })?;
-            col.cards = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+            col.cards = rows.collect::<losos_db::Result<Vec<_>>>()?;
             for card in &mut col.cards {
                 let mut st = db.prepare(
                     "SELECT l.name FROM card_label c JOIN board_label l ON l.id = c.label_id
@@ -226,12 +212,12 @@ pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
                 )?;
                 card.labels = st
                     .query_map(params![card.id], |r| r.get(0))?
-                    .collect::<rusqlite::Result<Vec<String>>>()?;
+                    .collect::<losos_db::Result<Vec<String>>>()?;
                 let mut st = db
                     .prepare("SELECT login FROM card_assignee WHERE card_id = ?1 ORDER BY login")?;
                 card.assignees = st
                     .query_map(params![card.id], |r| r.get(0))?
-                    .collect::<rusqlite::Result<Vec<String>>>()?;
+                    .collect::<losos_db::Result<Vec<String>>>()?;
                 let mut st = db.prepare(
                     "SELECT author, body, created FROM card_comment WHERE card_id = ?1 ORDER BY created, id",
                 )?;
@@ -243,7 +229,7 @@ pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
                             created: r.get(2)?,
                         })
                     })?
-                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                    .collect::<losos_db::Result<Vec<_>>>()?;
             }
         }
         Ok(Full {

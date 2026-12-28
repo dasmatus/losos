@@ -9,7 +9,7 @@
 # losos-registrar `announce` service registers this appliance with the edge
 # (POST /register) and heartbeats so the edge keeps the Traefik route alive.
 #
-# Which edge: lososd decides (backend/src/edge.rs, "the path"), and tells
+# Which edge: lososd decides (backend/edge-core/src/drive.rs), and tells
 # the two units here through /run/losos/edge-path.env — an edge found on the
 # LAN first, a configured override (losos.edgeGateway.registrarUrl,
 # losos.edgeGateway.tunnelEndpoint) when the owner set one and the LAN has
@@ -116,7 +116,7 @@ let
     ${lib.optionalString lend ''
       , ${builtins.toJSON "${cfg.applianceId}:llm"}: { token: $token, local: "127.0.0.1:50052" }
     ''}
-    ${config.lososInternal.machineTunnels}
+    ${config.lososInternal.tunnelEntries}
         }
       }' > ${confDir}/client.json.new
     mv ${confDir}/client.json.new ${confDir}/client.json

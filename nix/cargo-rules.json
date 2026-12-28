@@ -37,9 +37,6 @@
     "admin-ui/lab/core/src/lib.rs": {
       "short-name": 1
     },
-    "admin-ui/lab/core/src/model.rs": {
-      "short-name": 1
-    },
     "admin-ui/lab/core/src/pieces.rs": {
       "short-name": 6
     },
@@ -67,9 +64,9 @@
     },
     "admin-ui/tui/src/agents/companion.rs": {
       "constant": 6,
-      "free-function": 16,
+      "free-function": 14,
       "long-doc-comment": 1,
-      "short-name": 4
+      "short-name": 2
     },
     "admin-ui/tui/src/agents/jsonc.rs": {
       "free-function": 12
@@ -86,7 +83,7 @@
     },
     "admin-ui/tui/src/bfs.rs": {
       "constant": 8,
-      "free-function": 12,
+      "free-function": 10,
       "long-doc-comment": 1,
       "short-name": 3
     },
@@ -97,21 +94,21 @@
       "short-name": 1
     },
     "admin-ui/tui/src/cli.rs": {
-      "free-function": 5
+      "free-function": 2
     },
     "admin-ui/tui/src/commands.rs": {
-      "free-function": 54,
+      "free-function": 49,
       "short-name": 4
     },
     "admin-ui/tui/src/computer.rs": {
       "constant": 6,
-      "free-function": 10,
+      "free-function": 8,
       "long-doc-comment": 1,
       "short-name": 1
     },
     "admin-ui/tui/src/discover.rs": {
       "constant": 6,
-      "free-function": 7,
+      "free-function": 5,
       "long-doc-comment": 1
     },
     "admin-ui/tui/src/envelope.rs": {
@@ -161,7 +158,7 @@
     },
     "admin-ui/tui/src/theme.rs": {
       "constant": 1,
-      "free-function": 4,
+      "free-function": 2,
       "long-doc-comment": 1,
       "short-name": 7
     },
@@ -172,8 +169,8 @@
     },
     "admin-ui/tui/src/tui/draw.rs": {
       "constant": 2,
-      "free-function": 5,
-      "short-name": 4
+      "free-function": 3,
+      "short-name": 2
     },
     "admin-ui/tui/src/tui/edge.rs": {
       "long-doc-comment": 1,
@@ -181,9 +178,8 @@
     },
     "admin-ui/tui/src/tui/form.rs": {
       "constant": 2,
-      "free-function": 8,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 6,
+      "long-doc-comment": 1
     },
     "admin-ui/tui/src/tui/login.rs": {
       "long-doc-comment": 1
@@ -197,7 +193,7 @@
     },
     "admin-ui/tui/src/tui/panes.rs": {
       "constant": 4,
-      "free-function": 29,
+      "free-function": 27,
       "long-doc-comment": 1,
       "short-name": 3
     },
@@ -244,7 +240,7 @@
     },
     "backend/access/src/envelope.rs": {
       "constant": 3,
-      "free-function": 6,
+      "free-function": 3,
       "short-name": 2
     },
     "backend/access/src/gateway/check.rs": {
@@ -306,22 +302,15 @@
     },
     "backend/edge-path/src/lib.rs": {
       "constant": 2,
-      "free-function": 19,
+      "free-function": 18,
       "long-doc-comment": 3,
       "short-name": 4
-    },
-    "backend/hivemind-server/src/control.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/hivemind-server/src/handshake.rs": {
-      "long-doc-comment": 1
     },
     "backend/hivemind-server/src/index.rs": {
       "short-name": 1
     },
     "backend/hivemind-server/src/link.rs": {
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "backend/hivemind/src/codec.rs": {
       "short-name": 2
@@ -345,7 +334,7 @@
     },
     "backend/plugins/assistant/src/model.rs": {
       "constant": 5,
-      "free-function": 7
+      "free-function": 5
     },
     "backend/plugins/basic/src/custom.rs": {
       "constant": 2,
@@ -359,13 +348,13 @@
       "short-name": 1
     },
     "backend/plugins/basic/src/lib.rs": {
-      "free-function": 8
+      "free-function": 6
     },
     "backend/plugins/basic/src/pages.rs": {
       "constant": 6,
-      "free-function": 39,
+      "free-function": 38,
       "long-doc-comment": 1,
-      "short-name": 17
+      "short-name": 15
     },
     "backend/plugins/basic/src/problems.rs": {
       "free-function": 7,
@@ -373,19 +362,19 @@
     },
     "backend/plugins/basic/src/settings.rs": {
       "constant": 2,
-      "free-function": 7,
+      "free-function": 4,
       "long-doc-comment": 1,
       "short-name": 1
     },
     "backend/plugins/basic/src/signin.rs": {
       "constant": 1,
-      "free-function": 13,
+      "free-function": 11,
       "long-doc-comment": 1,
-      "short-name": 6
+      "short-name": 4
     },
     "backend/plugins/basic/src/view.rs": {
       "constant": 3,
-      "free-function": 8,
+      "free-function": 6,
       "short-name": 4
     },
     "backend/plugins/basic/src/web.rs": {
@@ -397,7 +386,6 @@
       "long-doc-comment": 1
     },
     "backend/plugins/hidden/src/lib.rs": {
-      "constant": 2,
       "free-function": 6,
       "long-doc-comment": 1,
       "short-name": 2
@@ -409,7 +397,7 @@
     },
     "backend/plugins/look/src/model.rs": {
       "constant": 8,
-      "free-function": 20,
+      "free-function": 19,
       "long-doc-comment": 3,
       "short-name": 9
     },
@@ -425,7 +413,7 @@
     },
     "backend/plugins/mail/src/model.rs": {
       "constant": 3,
-      "free-function": 20,
+      "free-function": 19,
       "long-doc-comment": 1
     },
     "backend/plugins/mail/src/sieve.rs": {
@@ -468,7 +456,6 @@
       "short-name": 1
     },
     "backend/plugins/page/src/i18n.rs": {
-      "constant": 1,
       "short-name": 3
     },
     "backend/plugins/page/src/icons.rs": {
@@ -480,9 +467,9 @@
     },
     "backend/plugins/page/src/logs.rs": {
       "constant": 3,
-      "free-function": 9,
+      "free-function": 7,
       "long-doc-comment": 1,
-      "short-name": 8
+      "short-name": 6
     },
     "backend/plugins/page/src/nav.rs": {
       "constant": 3,
@@ -497,7 +484,7 @@
     },
     "backend/plugins/page/src/ui.rs": {
       "constant": 2,
-      "free-function": 40
+      "free-function": 39
     },
     "backend/plugins/pages/src/lib.rs": {
       "free-function": 5,
@@ -506,7 +493,7 @@
     },
     "backend/plugins/pages/src/model.rs": {
       "constant": 6,
-      "free-function": 15,
+      "free-function": 14,
       "long-doc-comment": 1
     },
     "backend/plugins/pins/src/lib.rs": {
@@ -529,12 +516,12 @@
     },
     "backend/plugins/problems/src/lib.rs": {
       "constant": 2,
-      "free-function": 22,
+      "free-function": 21,
       "long-doc-comment": 1
     },
     "backend/plugins/problems/src/model.rs": {
       "constant": 3,
-      "free-function": 9
+      "free-function": 8
     },
     "backend/plugins/report/src/install.rs": {
       "constant": 1,
@@ -576,19 +563,11 @@
     },
     "backend/src/access.rs": {
       "constant": 5,
-      "free-function": 3,
+      "free-function": 2,
       "long-doc-comment": 1
-    },
-    "backend/src/add_disk.rs": {
-      "constant": 2,
-      "free-function": 8,
-      "long-doc-comment": 1,
-      "short-name": 3
     },
     "backend/src/ai.rs": {
-      "constant": 1,
-      "free-function": 5,
-      "long-doc-comment": 1
+      "free-function": 5
     },
     "backend/src/app_names.rs": {
       "constant": 1,
@@ -596,47 +575,18 @@
       "long-doc-comment": 1,
       "short-name": 2
     },
-    "backend/src/app_repo.rs": {
-      "constant": 6,
-      "free-function": 10,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
     "backend/src/apps.rs": {
-      "free-function": 6,
-      "long-doc-comment": 1,
-      "short-name": 6
-    },
-    "backend/src/apps/compose_request.rs": {
-      "constant": 3,
-      "free-function": 1,
-      "short-name": 1
-    },
-    "backend/src/apps/model.rs": {
-      "constant": 1,
-      "free-function": 3
-    },
-    "backend/src/apps/ports.rs": {
-      "free-function": 4
-    },
-    "backend/src/autoprovision.rs": {
-      "constant": 11,
-      "free-function": 8,
-      "long-doc-comment": 5
+      "free-function": 3,
+      "short-name": 3
     },
     "backend/src/backup.rs": {
       "constant": 2,
-      "free-function": 7,
-      "long-doc-comment": 1
-    },
-    "backend/src/bin/losos-app-shape.rs": {
+      "free-function": 1,
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-calls.rs": {
-      "constant": 1,
-      "free-function": 3,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/bin/losos-ci.rs": {
       "long-doc-comment": 1
@@ -649,9 +599,6 @@
     },
     "backend/src/bin/losos-mail.rs": {
       "free-function": 4,
-      "long-doc-comment": 1
-    },
-    "backend/src/bin/losos-mcp.rs": {
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-office.rs": {
@@ -671,21 +618,10 @@
       "free-function": 2,
       "long-doc-comment": 1
     },
-    "backend/src/boxid.rs": {
-      "constant": 1,
-      "free-function": 2,
-      "long-doc-comment": 1
-    },
-    "backend/src/builder.rs": {
-      "constant": 23,
-      "free-function": 36,
-      "long-doc-comment": 7
-    },
     "backend/src/calls/admit.rs": {
       "long-doc-comment": 1
     },
     "backend/src/calls/guests.rs": {
-      "constant": 3,
       "long-doc-comment": 1
     },
     "backend/src/calls/mod.rs": {
@@ -696,29 +632,17 @@
       "long-doc-comment": 1
     },
     "backend/src/calls/relay.rs": {
-      "constant": 1,
-      "free-function": 3,
       "long-doc-comment": 1
     },
     "backend/src/calls/rooms.rs": {
       "long-doc-comment": 1
     },
-    "backend/src/calls/server.rs": {
-      "constant": 2,
-      "free-function": 11,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
     "backend/src/calls/sfu.rs": {
-      "constant": 1,
-      "free-function": 1,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "long-doc-comment": 1
     },
     "backend/src/calls/stream.rs": {
-      "free-function": 5,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/calls/tap.rs": {
       "long-doc-comment": 1
@@ -727,46 +651,20 @@
       "long-doc-comment": 1
     },
     "backend/src/chat.rs": {
-      "constant": 9,
-      "free-function": 9,
-      "long-doc-comment": 3,
-      "short-name": 4
-    },
-    "backend/src/chat/sso.rs": {
       "long-doc-comment": 1
     },
-    "backend/src/ci/api.rs": {
-      "free-function": 18,
-      "long-doc-comment": 1,
-      "short-name": 5
-    },
-    "backend/src/ci/db.rs": {
-      "constant": 3,
-      "free-function": 4,
-      "long-doc-comment": 1,
-      "short-name": 2
-    },
     "backend/src/ci/dispatch.rs": {
-      "constant": 8,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 6
-    },
-    "backend/src/ci/expr.rs": {
-      "free-function": 1
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/ci/mod.rs": {
-      "free-function": 1,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "backend/src/ci/net.rs": {
-      "constant": 1,
-      "free-function": 2
+      "constant": 1
     },
     "backend/src/ci/runner/job.rs": {
-      "constant": 1,
-      "free-function": 3,
+      "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/ci/runner/mod.rs": {
@@ -783,11 +681,11 @@
       "short-name": 3
     },
     "backend/src/ci/workflow.rs": {
-      "free-function": 6
+      "free-function": 4
     },
     "backend/src/cloud/api.rs": {
       "constant": 1,
-      "free-function": 10,
+      "free-function": 9,
       "short-name": 3
     },
     "backend/src/cloud/auth.rs": {
@@ -797,25 +695,22 @@
     },
     "backend/src/cloud/boards.rs": {
       "constant": 1,
-      "free-function": 3
+      "free-function": 2
     },
     "backend/src/cloud/caldav.rs": {
-      "constant": 3,
-      "free-function": 39,
-      "long-doc-comment": 1,
-      "short-name": 11
+      "free-function": 23,
+      "short-name": 5
     },
     "backend/src/cloud/calendar.rs": {
-      "constant": 9,
+      "constant": 8,
       "free-function": 42,
       "long-doc-comment": 1,
       "short-name": 16
     },
     "backend/src/cloud/collab/diff.rs": {
       "constant": 1,
-      "free-function": 2,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/cloud/collab/hub.rs": {
       "free-function": 1,
@@ -837,13 +732,13 @@
     },
     "backend/src/cloud/contacts.rs": {
       "constant": 6,
-      "free-function": 26,
+      "free-function": 24,
       "long-doc-comment": 2,
-      "short-name": 11
+      "short-name": 8
     },
     "backend/src/cloud/dav.rs": {
       "constant": 5,
-      "free-function": 41,
+      "free-function": 40,
       "long-doc-comment": 2,
       "short-name": 23
     },
@@ -854,7 +749,7 @@
     "backend/src/cloud/mesh/db.rs": {
       "constant": 3,
       "free-function": 3,
-      "short-name": 8
+      "short-name": 7
     },
     "backend/src/cloud/mesh/dial.rs": {
       "constant": 2,
@@ -862,18 +757,16 @@
       "long-doc-comment": 1
     },
     "backend/src/cloud/mesh/identity.rs": {
-      "constant": 2,
-      "free-function": 8,
+      "free-function": 5,
       "long-doc-comment": 1
     },
     "backend/src/cloud/mesh/link.rs": {
-      "constant": 4,
-      "free-function": 9,
+      "constant": 3,
+      "free-function": 6,
       "long-doc-comment": 1,
-      "short-name": 3
+      "short-name": 2
     },
     "backend/src/cloud/mesh/mod.rs": {
-      "constant": 2,
       "free-function": 3,
       "long-doc-comment": 1,
       "short-name": 9
@@ -893,45 +786,37 @@
       "short-name": 1
     },
     "backend/src/cloud/nc.rs": {
-      "constant": 3,
-      "free-function": 13,
+      "free-function": 11,
+      "long-doc-comment": 1
+    },
+    "backend/src/cloud/notes/kb.rs": {
+      "constant": 2,
+      "free-function": 17,
+      "long-doc-comment": 1,
+      "short-name": 4
+    },
+    "backend/src/cloud/notes/mod.rs": {
+      "free-function": 6,
       "long-doc-comment": 1,
       "short-name": 1
     },
-    "backend/src/cloud/notes/kb.rs": {
-      "constant": 4,
-      "free-function": 20,
-      "long-doc-comment": 1,
-      "short-name": 6
-    },
-    "backend/src/cloud/notes/mod.rs": {
-      "constant": 2,
-      "free-function": 12,
-      "long-doc-comment": 1,
-      "short-name": 2
-    },
     "backend/src/cloud/notes/scan.rs": {
-      "free-function": 11,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "long-doc-comment": 1
     },
     "backend/src/cloud/office.rs": {
       "constant": 1,
-      "free-function": 22,
+      "free-function": 14,
       "long-doc-comment": 1,
-      "short-name": 7
+      "short-name": 4
     },
     "backend/src/cloud/photos/exif.rs": {
-      "constant": 1,
-      "free-function": 10,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/cloud/photos/faces.rs": {
-      "constant": 5,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 7
+      "constant": 2,
+      "free-function": 6,
+      "long-doc-comment": 1
     },
     "backend/src/cloud/photos/index.rs": {
       "constant": 2,
@@ -946,20 +831,17 @@
     },
     "backend/src/cloud/pim.rs": {
       "constant": 3,
-      "free-function": 23,
+      "free-function": 22,
       "long-doc-comment": 1,
-      "short-name": 17
+      "short-name": 16
     },
     "backend/src/cloud/preview.rs": {
-      "constant": 3,
-      "free-function": 7,
+      "free-function": 6,
       "long-doc-comment": 1
     },
     "backend/src/cloud/search.rs": {
-      "constant": 2,
-      "free-function": 9,
-      "long-doc-comment": 2,
-      "short-name": 2
+      "free-function": 3,
+      "short-name": 1
     },
     "backend/src/cloud/server.rs": {
       "free-function": 7,
@@ -967,7 +849,7 @@
     },
     "backend/src/cloud/share.rs": {
       "constant": 1,
-      "free-function": 4
+      "free-function": 3
     },
     "backend/src/cloud/store.rs": {
       "constant": 4,
@@ -976,53 +858,38 @@
       "short-name": 6
     },
     "backend/src/cloud/util.rs": {
-      "constant": 3,
       "free-function": 10,
-      "long-doc-comment": 1,
       "short-name": 1
     },
     "backend/src/cloud/watch.rs": {
-      "constant": 3,
-      "free-function": 5,
-      "long-doc-comment": 1
-    },
-    "backend/src/cloud/webcal.rs": {
-      "constant": 4,
-      "free-function": 6,
-      "long-doc-comment": 1
-    },
-    "backend/src/cloud/xml.rs": {
-      "constant": 9,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/src/cloud_share.rs": {
-      "constant": 2,
-      "free-function": 5,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/src/companion.rs": {
-      "constant": 5,
+      "constant": 1,
       "free-function": 3,
       "long-doc-comment": 1
     },
-    "backend/src/compose.rs": {
+    "backend/src/cloud/webcal.rs": {
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "backend/src/cloud/xml.rs": {
       "constant": 4,
-      "free-function": 15,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "free-function": 6,
+      "short-name": 1
+    },
+    "backend/src/cloud_share.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "backend/src/companion.rs": {
+      "long-doc-comment": 1
     },
     "backend/src/config_repo.rs": {
-      "constant": 13,
-      "free-function": 8,
-      "long-doc-comment": 2
+      "constant": 4,
+      "free-function": 4,
+      "long-doc-comment": 1
     },
     "backend/src/contacts.rs": {
-      "free-function": 2,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "long-doc-comment": 1
     },
     "backend/src/credentials.rs": {
       "constant": 1,
@@ -1044,23 +911,11 @@
       "free-function": 3,
       "long-doc-comment": 1
     },
-    "backend/src/edge.rs": {
-      "constant": 24,
-      "free-function": 38,
-      "long-doc-comment": 11,
-      "short-name": 1
-    },
     "backend/src/erase.rs": {
-      "constant": 4,
-      "free-function": 22,
+      "constant": 3,
+      "free-function": 21,
       "long-doc-comment": 2,
-      "short-name": 24
-    },
-    "backend/src/escrow_key.rs": {
-      "constant": 1,
-      "free-function": 8,
-      "long-doc-comment": 3,
-      "short-name": 1
+      "short-name": 23
     },
     "backend/src/facade.rs": {
       "constant": 3,
@@ -1071,122 +926,79 @@
       "long-doc-comment": 1,
       "short-name": 1
     },
-    "backend/src/fleet.rs": {
+    "backend/src/forge/api.rs": {
       "constant": 1,
+      "free-function": 37,
+      "long-doc-comment": 1,
+      "short-name": 4
+    },
+    "backend/src/forge/auth.rs": {
       "free-function": 1,
       "long-doc-comment": 1
     },
-    "backend/src/forge/api.rs": {
-      "constant": 1,
-      "free-function": 47,
-      "long-doc-comment": 1,
-      "short-name": 7
-    },
-    "backend/src/forge/auth.rs": {
-      "constant": 1,
-      "free-function": 4,
-      "long-doc-comment": 2
-    },
     "backend/src/forge/code.rs": {
-      "constant": 2,
-      "free-function": 12,
-      "long-doc-comment": 1
+      "free-function": 10
     },
     "backend/src/forge/db.rs": {
-      "constant": 7,
-      "free-function": 11,
-      "long-doc-comment": 2,
-      "short-name": 7
+      "constant": 6,
+      "free-function": 7,
+      "long-doc-comment": 1
     },
     "backend/src/forge/events.rs": {
-      "constant": 3,
+      "constant": 2,
       "free-function": 10,
       "long-doc-comment": 1,
       "short-name": 1
     },
     "backend/src/forge/gitcmd.rs": {
-      "constant": 3,
-      "free-function": 6,
-      "long-doc-comment": 1,
-      "short-name": 6
+      "long-doc-comment": 1
     },
     "backend/src/forge/internal.rs": {
       "free-function": 5,
       "long-doc-comment": 1
     },
     "backend/src/forge/matrix.rs": {
-      "constant": 3,
-      "free-function": 15,
+      "constant": 1,
+      "free-function": 8,
       "long-doc-comment": 1,
-      "short-name": 2
+      "short-name": 1
     },
     "backend/src/forge/mod.rs": {
       "free-function": 2,
       "long-doc-comment": 1
     },
-    "backend/src/forge/names.rs": {
-      "constant": 4,
-      "free-function": 6,
-      "long-doc-comment": 1
-    },
     "backend/src/forge/pulls.rs": {
-      "constant": 3,
-      "free-function": 38,
-      "long-doc-comment": 1,
-      "short-name": 5
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/forge/reviewer/api.rs": {
       "free-function": 5,
-      "long-doc-comment": 1
-    },
-    "backend/src/forge/reviewer/checks.rs": {
-      "constant": 2,
-      "free-function": 18,
       "long-doc-comment": 1
     },
     "backend/src/forge/reviewer/jobs.rs": {
       "constant": 2,
       "free-function": 1,
       "long-doc-comment": 1,
-      "short-name": 3
+      "short-name": 1
     },
     "backend/src/forge/reviewer/mod.rs": {
       "long-doc-comment": 1
     },
-    "backend/src/forge/reviewer/model.rs": {
-      "constant": 1,
-      "free-function": 4
-    },
-    "backend/src/forge/reviewer/patch.rs": {
-      "constant": 3,
-      "free-function": 6,
-      "long-doc-comment": 1
-    },
-    "backend/src/forge/reviewer/review.rs": {
-      "constant": 8,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
     "backend/src/forge/reviewer/worker.rs": {
-      "constant": 4,
-      "free-function": 5,
+      "free-function": 4,
       "long-doc-comment": 1
     },
     "backend/src/forge/seed.rs": {
-      "constant": 2,
-      "free-function": 15,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 12,
+      "long-doc-comment": 1
     },
     "backend/src/forge/server.rs": {
       "constant": 4,
-      "free-function": 9,
-      "long-doc-comment": 1
+      "free-function": 9
     },
     "backend/src/forge/statuses.rs": {
-      "constant": 2,
-      "free-function": 4,
+      "constant": 1,
+      "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/forge/tracker/adopt.rs": {
@@ -1194,66 +1006,44 @@
       "long-doc-comment": 1
     },
     "backend/src/forge/tracker/api.rs": {
-      "free-function": 74,
-      "short-name": 27
+      "free-function": 62,
+      "short-name": 22
     },
     "backend/src/forge/tracker/boards.rs": {
-      "free-function": 7,
+      "free-function": 4,
       "long-doc-comment": 1
     },
     "backend/src/forge/tracker/hooks.rs": {
       "constant": 1,
-      "free-function": 6,
+      "free-function": 5,
       "long-doc-comment": 1,
       "short-name": 2
-    },
-    "backend/src/forge/tracker/ics.rs": {
-      "free-function": 5,
-      "short-name": 3
     },
     "backend/src/forge/tracker/mod.rs": {
-      "constant": 5,
-      "free-function": 9,
+      "constant": 1,
+      "free-function": 1,
       "long-doc-comment": 1,
-      "short-name": 5
-    },
-    "backend/src/forge/tracker/query.rs": {
-      "free-function": 2,
-      "short-name": 6
-    },
-    "backend/src/forge/tracker/refs.rs": {
-      "constant": 2,
-      "free-function": 6,
-      "short-name": 2
+      "short-name": 1
     },
     "backend/src/forge/tracker/store.rs": {
       "constant": 4,
-      "free-function": 19,
-      "short-name": 8
+      "free-function": 17,
+      "short-name": 7
     },
     "backend/src/forge/transport.rs": {
-      "constant": 3,
-      "free-function": 15,
-      "long-doc-comment": 2,
-      "short-name": 2
-    },
-    "backend/src/forge/wiki.rs": {
-      "constant": 5,
-      "free-function": 29,
-      "long-doc-comment": 1,
-      "short-name": 4
-    },
-    "backend/src/forge/worktrees.rs": {
-      "constant": 2,
       "free-function": 9,
       "long-doc-comment": 1,
       "short-name": 1
     },
-    "backend/src/forum/activitypub/actor.rs": {
-      "short-name": 2
+    "backend/src/forge/wiki.rs": {
+      "free-function": 16,
+      "long-doc-comment": 1,
+      "short-name": 1
     },
-    "backend/src/forum/server/api.rs": {
-      "short-name": 9
+    "backend/src/forge/worktrees.rs": {
+      "free-function": 6,
+      "long-doc-comment": 1,
+      "short-name": 1
     },
     "backend/src/forum/server/articles.rs": {
       "short-name": 6
@@ -1263,9 +1053,6 @@
     },
     "backend/src/forum/server/board.rs": {
       "short-name": 5
-    },
-    "backend/src/forum/server/comments.rs": {
-      "short-name": 2
     },
     "backend/src/forum/server/ctx.rs": {
       "short-name": 1
@@ -1291,9 +1078,6 @@
     "backend/src/forum/server/write.rs": {
       "short-name": 8
     },
-    "backend/src/forum/store/mod.rs": {
-      "short-name": 1
-    },
     "backend/src/forum/store/text.rs": {
       "short-name": 3
     },
@@ -1309,84 +1093,50 @@
       "long-doc-comment": 2,
       "short-name": 1
     },
-    "backend/src/host_name.rs": {
-      "long-doc-comment": 1
-    },
     "backend/src/host_name/clash.rs": {
-      "long-doc-comment": 1,
       "short-name": 1
-    },
-    "backend/src/http.rs": {
-      "constant": 28,
-      "free-function": 290,
-      "long-doc-comment": 16,
-      "short-name": 18
-    },
-    "backend/src/ical.rs": {
-      "constant": 10,
-      "free-function": 35,
-      "long-doc-comment": 1,
-      "short-name": 15
     },
     "backend/src/install_report.rs": {
-      "constant": 8,
-      "free-function": 26,
+      "constant": 4,
+      "free-function": 18,
       "long-doc-comment": 1
     },
-    "backend/src/install_screen.rs": {
-      "constant": 8,
-      "free-function": 17,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/src/install_unlock.rs": {
-      "free-function": 4,
-      "long-doc-comment": 2
-    },
     "backend/src/installer.rs": {
-      "constant": 7,
-      "free-function": 8,
+      "constant": 5,
+      "free-function": 5,
       "short-name": 1
     },
     "backend/src/installer_io.rs": {
-      "constant": 8,
-      "free-function": 17,
+      "free-function": 15,
       "long-doc-comment": 12
     },
     "backend/src/io_backend.rs": {
-      "constant": 19,
-      "free-function": 56,
-      "long-doc-comment": 17,
+      "constant": 13,
+      "free-function": 53,
+      "long-doc-comment": 15,
       "short-name": 2
     },
     "backend/src/jsx.rs": {
-      "constant": 8,
-      "free-function": 13,
-      "long-doc-comment": 2
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/lib.rs": {
       "long-doc-comment": 1
     },
     "backend/src/login.rs": {
-      "constant": 2,
+      "constant": 1,
       "free-function": 3,
       "long-doc-comment": 1
-    },
-    "backend/src/logs/lososd.rs": {
-      "constant": 1
     },
     "backend/src/logs/mod.rs": {
       "long-doc-comment": 1
     },
     "backend/src/logs/server.rs": {
-      "constant": 4,
-      "free-function": 19,
-      "long-doc-comment": 1,
-      "short-name": 18
+      "long-doc-comment": 1
     },
     "backend/src/losos.rs": {
       "constant": 5,
-      "free-function": 61,
+      "free-function": 60,
       "long-doc-comment": 28,
       "short-name": 57
     },
@@ -1399,93 +1149,47 @@
       "short-name": 1
     },
     "backend/src/mail.rs": {
-      "constant": 17,
-      "free-function": 64,
-      "long-doc-comment": 1,
-      "short-name": 5
+      "long-doc-comment": 1
     },
     "backend/src/mail_pgp.rs": {
-      "constant": 3,
-      "free-function": 18,
+      "free-function": 7,
       "long-doc-comment": 1,
-      "short-name": 3
+      "short-name": 1
     },
     "backend/src/mail_setup.rs": {
-      "constant": 3,
-      "free-function": 16,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/src/market.rs": {
-      "constant": 27,
-      "free-function": 21,
-      "long-doc-comment": 4,
-      "short-name": 1
-    },
-    "backend/src/mesh_sign.rs": {
+      "free-function": 1,
       "long-doc-comment": 1
-    },
-    "backend/src/mesh_sign/held.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/src/model.rs": {
-      "free-function": 3,
-      "long-doc-comment": 6,
-      "short-name": 3
     },
     "backend/src/moderation.rs": {
-      "constant": 8,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 3
-    },
-    "backend/src/monero_key.rs": {
-      "constant": 2,
-      "free-function": 4
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/office/actix.rs": {
       "constant": 1,
-      "free-function": 10
+      "free-function": 6
     },
     "backend/src/office/archive.rs": {
-      "constant": 16,
-      "free-function": 17,
-      "long-doc-comment": 2,
-      "short-name": 1
-    },
-    "backend/src/office/capabilities.rs": {
+      "constant": 3,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "backend/src/office/import.rs": {
-      "constant": 11,
-      "free-function": 40
+      "constant": 1,
+      "free-function": 2
     },
     "backend/src/office/mod.rs": {
       "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/office/store.rs": {
-      "free-function": 3,
+      "free-function": 2,
       "long-doc-comment": 1,
       "short-name": 1
     },
     "backend/src/office_rooms.rs": {
       "constant": 3,
-      "free-function": 5,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/src/options.rs": {
-      "constant": 3,
-      "free-function": 9,
-      "long-doc-comment": 5,
-      "short-name": 1
-    },
-    "backend/src/overrides.rs": {
-      "constant": 3,
-      "free-function": 18,
-      "long-doc-comment": 12,
-      "short-name": 8
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/people.rs": {
       "constant": 8,
@@ -1493,14 +1197,12 @@
       "long-doc-comment": 1
     },
     "backend/src/pictures.rs": {
-      "constant": 6,
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "short-name": 5
+      "constant": 1,
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/pins.rs": {
-      "constant": 8,
-      "free-function": 20,
+      "free-function": 2,
       "long-doc-comment": 1,
       "short-name": 2
     },
@@ -1509,37 +1211,21 @@
       "free-function": 2
     },
     "backend/src/profiles.rs": {
-      "constant": 8,
-      "free-function": 8,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/src/receipt.rs": {
-      "constant": 1,
+      "constant": 5,
       "free-function": 3,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "long-doc-comment": 1
     },
     "backend/src/recovery.rs": {
-      "constant": 4,
-      "free-function": 7,
-      "long-doc-comment": 10
+      "constant": 2,
+      "free-function": 2
     },
     "backend/src/repos_rooms.rs": {
-      "constant": 1,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/roles.rs": {
       "constant": 3,
       "free-function": 4
-    },
-    "backend/src/schizo.rs": {
-      "constant": 4,
-      "free-function": 6,
-      "long-doc-comment": 1,
-      "short-name": 1
     },
     "backend/src/sections.rs": {
       "constant": 1,
@@ -1552,23 +1238,15 @@
       "long-doc-comment": 1
     },
     "backend/src/sheets/archive.rs": {
-      "constant": 5,
-      "free-function": 9,
+      "free-function": 5,
       "long-doc-comment": 1
     },
     "backend/src/sheets/excel.rs": {
-      "constant": 4,
-      "free-function": 19,
-      "long-doc-comment": 1,
-      "short-name": 6
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/sheets/export.rs": {
-      "constant": 5,
-      "free-function": 18,
-      "short-name": 2
-    },
-    "backend/src/sheets/mod.rs": {
-      "long-doc-comment": 1
+      "free-function": 4
     },
     "backend/src/sheets/server.rs": {
       "constant": 1,
@@ -1577,7 +1255,7 @@
     },
     "backend/src/sheets/store.rs": {
       "constant": 1,
-      "free-function": 13,
+      "free-function": 10,
       "short-name": 3
     },
     "backend/src/signin.rs": {
@@ -1593,112 +1271,61 @@
       "long-doc-comment": 1
     },
     "backend/src/store.rs": {
-      "constant": 5,
-      "free-function": 46,
-      "long-doc-comment": 1,
-      "short-name": 12
-    },
-    "backend/src/store/launch.rs": {
-      "constant": 4
-    },
-    "backend/src/store/templates.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/src/store/templates/install.rs": {
-      "long-doc-comment": 1,
-      "short-name": 2
-    },
-    "backend/src/super_duper_secure/ws.rs": {
-      "short-name": 2
+      "free-function": 10
     },
     "backend/src/supervisor.rs": {
-      "constant": 4,
-      "free-function": 14,
-      "long-doc-comment": 3
-    },
-    "backend/src/tag.rs": {
-      "constant": 26,
-      "free-function": 16,
-      "long-doc-comment": 3,
-      "short-name": 1
-    },
-    "backend/src/tag/mcps.rs": {
-      "constant": 14,
-      "free-function": 21,
-      "long-doc-comment": 4,
-      "short-name": 2
-    },
-    "backend/src/tag/queue.rs": {
-      "constant": 8,
+      "constant": 3,
       "free-function": 10,
       "long-doc-comment": 2
     },
-    "backend/src/tag/tools.rs": {
+    "backend/src/tag.rs": {
       "constant": 1,
-      "free-function": 5
+      "long-doc-comment": 1
+    },
+    "backend/src/tag/mcps.rs": {
+      "constant": 2,
+      "free-function": 12,
+      "long-doc-comment": 1
+    },
+    "backend/src/tag/queue.rs": {
+      "free-function": 5,
+      "long-doc-comment": 2
+    },
+    "backend/src/tag/tools.rs": {
+      "free-function": 2
     },
     "backend/src/tag/turn.rs": {
       "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/tag/unsloth.rs": {
-      "constant": 9,
-      "free-function": 10,
-      "long-doc-comment": 2,
-      "short-name": 2
-    },
-    "backend/src/tag/views.rs": {
-      "free-function": 4
-    },
-    "backend/src/textsearch/extract.rs": {
-      "constant": 15,
-      "free-function": 10,
+      "constant": 1,
+      "free-function": 1,
       "long-doc-comment": 1
     },
-    "backend/src/textsearch/git.rs": {
-      "constant": 3,
+    "backend/src/textsearch/extract.rs": {
       "free-function": 5,
       "long-doc-comment": 1
     },
-    "backend/src/textsearch/index.rs": {
-      "constant": 3,
+    "backend/src/textsearch/git.rs": {
       "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "backend/src/textsearch/index.rs": {
       "long-doc-comment": 1
     },
     "backend/src/textsearch/mod.rs": {
       "constant": 3,
-      "free-function": 7,
+      "free-function": 5,
       "long-doc-comment": 1,
-      "short-name": 3
+      "short-name": 2
     },
     "backend/src/user_apps.rs": {
-      "constant": 10,
-      "free-function": 28,
+      "free-function": 17,
       "long-doc-comment": 1,
       "short-name": 12
     },
-    "backend/src/vcard.rs": {
-      "constant": 5,
-      "free-function": 23,
-      "long-doc-comment": 2,
-      "short-name": 17
-    },
     "backend/src/version.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/src/vouched.rs": {
-      "constant": 6,
-      "free-function": 5,
-      "long-doc-comment": 1
-    },
-    "backend/src/windows.rs": {
-      "constant": 4,
-      "free-function": 4,
-      "long-doc-comment": 2
-    },
-    "backend/src/zcash_key.rs": {
-      "constant": 5,
-      "free-function": 1,
       "long-doc-comment": 1
     },
     "backend/tear/tests/sheets_core.rs": {
@@ -1740,15 +1367,14 @@
       "constant": 2
     },
     "backend/tests/plugins.rs": {
-      "constant": 6,
+      "constant": 4,
       "long-doc-comment": 1
     },
     "backend/tests/rebuild_supervisor.rs": {
       "constant": 2
     },
     "backend/tests/recovery.rs": {
-      "constant": 1,
-      "long-doc-comment": 1
+      "constant": 1
     },
     "backend/tests/reviewer.rs": {
       "constant": 1
@@ -1783,12 +1409,12 @@
     },
     "edge/contracts/solana/src/lib.rs": {
       "constant": 29,
-      "free-function": 36,
+      "free-function": 35,
       "long-doc-comment": 4,
       "short-name": 10
     },
     "edge/contracts/solana/src/state.rs": {
-      "constant": 9,
+      "constant": 8,
       "free-function": 4,
       "long-doc-comment": 4
     },
@@ -1805,8 +1431,8 @@
       "long-doc-comment": 2
     },
     "edge/registrar/src/bitcoin.rs": {
-      "constant": 7,
-      "free-function": 7,
+      "constant": 5,
+      "free-function": 6,
       "long-doc-comment": 1
     },
     "edge/registrar/src/calls_relay.rs": {
@@ -1826,13 +1452,13 @@
     },
     "edge/registrar/src/config.rs": {
       "constant": 2,
-      "free-function": 9,
-      "long-doc-comment": 5
+      "free-function": 8,
+      "long-doc-comment": 4
     },
     "edge/registrar/src/domains.rs": {
-      "constant": 14,
-      "free-function": 21,
-      "long-doc-comment": 5,
+      "constant": 13,
+      "free-function": 20,
+      "long-doc-comment": 4,
       "short-name": 2
     },
     "edge/registrar/src/ech.rs": {
@@ -1841,7 +1467,7 @@
       "long-doc-comment": 1
     },
     "edge/registrar/src/edge_settings.rs": {
-      "constant": 2,
+      "constant": 1,
       "free-function": 9,
       "long-doc-comment": 1
     },
@@ -1859,9 +1485,9 @@
     },
     "edge/registrar/src/exit.rs": {
       "constant": 2,
-      "free-function": 15,
+      "free-function": 13,
       "long-doc-comment": 1,
-      "short-name": 4
+      "short-name": 3
     },
     "edge/registrar/src/exit/preshared.rs": {
       "long-doc-comment": 1
@@ -1888,7 +1514,7 @@
       "short-name": 2
     },
     "edge/registrar/src/hidden.rs": {
-      "constant": 5,
+      "constant": 3,
       "free-function": 6,
       "long-doc-comment": 1,
       "short-name": 1
@@ -1921,10 +1547,10 @@
       "long-doc-comment": 1
     },
     "edge/registrar/src/market.rs": {
-      "constant": 27,
-      "free-function": 43,
-      "long-doc-comment": 19,
-      "short-name": 5
+      "constant": 25,
+      "free-function": 31,
+      "long-doc-comment": 15,
+      "short-name": 3
     },
     "edge/registrar/src/market/hardware_orders.rs": {
       "long-doc-comment": 1
@@ -1933,7 +1559,7 @@
       "long-doc-comment": 1
     },
     "edge/registrar/src/market/taps.rs": {
-      "constant": 11,
+      "constant": 4,
       "free-function": 4,
       "long-doc-comment": 5
     },
@@ -1941,13 +1567,13 @@
       "long-doc-comment": 1
     },
     "edge/registrar/src/meter.rs": {
-      "constant": 16,
-      "free-function": 21,
+      "constant": 14,
+      "free-function": 20,
       "long-doc-comment": 3
     },
     "edge/registrar/src/monero.rs": {
-      "constant": 9,
-      "free-function": 12,
+      "constant": 7,
+      "free-function": 10,
       "long-doc-comment": 1
     },
     "edge/registrar/src/official.rs": {
@@ -1958,7 +1584,7 @@
     },
     "edge/registrar/src/onramp.rs": {
       "constant": 12,
-      "free-function": 12,
+      "free-function": 10,
       "long-doc-comment": 2,
       "short-name": 1
     },
@@ -1969,8 +1595,8 @@
     },
     "edge/registrar/src/opts.rs": {
       "constant": 2,
-      "free-function": 25,
-      "long-doc-comment": 13,
+      "free-function": 21,
+      "long-doc-comment": 10,
       "short-name": 7
     },
     "edge/registrar/src/passthrough.rs": {
@@ -1990,7 +1616,7 @@
     },
     "edge/registrar/src/registry.rs": {
       "free-function": 2,
-      "long-doc-comment": 13
+      "long-doc-comment": 11
     },
     "edge/registrar/src/relay.rs": {
       "constant": 1,
@@ -1999,22 +1625,22 @@
       "short-name": 2
     },
     "edge/registrar/src/routes.rs": {
-      "constant": 6,
+      "constant": 5,
       "free-function": 3,
       "long-doc-comment": 2,
       "short-name": 1
     },
     "edge/registrar/src/secondary.rs": {
-      "constant": 7,
-      "free-function": 8,
+      "constant": 6,
+      "free-function": 7,
       "long-doc-comment": 1,
       "short-name": 1
     },
     "edge/registrar/src/server.rs": {
-      "constant": 22,
-      "free-function": 105,
-      "long-doc-comment": 20,
-      "short-name": 4
+      "constant": 21,
+      "free-function": 91,
+      "long-doc-comment": 18,
+      "short-name": 3
     },
     "edge/registrar/src/server/ci.rs": {
       "constant": 2,
@@ -2045,7 +1671,7 @@
       "long-doc-comment": 1
     },
     "edge/registrar/src/server/operator.rs": {
-      "free-function": 13,
+      "free-function": 11,
       "long-doc-comment": 1,
       "short-name": 2
     },
@@ -2053,14 +1679,9 @@
       "free-function": 4,
       "long-doc-comment": 1
     },
-    "edge/registrar/src/server/storage.rs": {
-      "constant": 8,
-      "free-function": 24,
-      "long-doc-comment": 3
-    },
     "edge/registrar/src/server/tang.rs": {
       "constant": 2,
-      "free-function": 12,
+      "free-function": 11,
       "long-doc-comment": 1,
       "short-name": 1
     },
@@ -2070,19 +1691,19 @@
       "long-doc-comment": 2
     },
     "edge/registrar/src/slots.rs": {
-      "constant": 6,
-      "free-function": 21,
-      "long-doc-comment": 3,
+      "constant": 4,
+      "free-function": 19,
+      "long-doc-comment": 2,
       "short-name": 10
     },
     "edge/registrar/src/solana.rs": {
       "constant": 4,
-      "free-function": 10,
+      "free-function": 9,
       "long-doc-comment": 1
     },
     "edge/registrar/src/solana_escrow.rs": {
-      "constant": 23,
-      "free-function": 41,
+      "constant": 20,
+      "free-function": 39,
       "long-doc-comment": 1,
       "short-name": 3
     },
@@ -2100,13 +1721,13 @@
     },
     "edge/registrar/src/tang.rs": {
       "constant": 5,
-      "free-function": 8,
+      "free-function": 6,
       "long-doc-comment": 1,
       "short-name": 3
     },
     "edge/registrar/src/tunnel.rs": {
       "constant": 16,
-      "free-function": 43,
+      "free-function": 41,
       "long-doc-comment": 3,
       "short-name": 4
     },
@@ -2148,8 +1769,8 @@
       "constant": 1
     },
     "edge/registrar/tests/common/mod.rs": {
-      "constant": 9,
-      "long-doc-comment": 3
+      "constant": 7,
+      "long-doc-comment": 2
     },
     "edge/registrar/tests/compute_windows.rs": {
       "long-doc-comment": 3
@@ -2173,8 +1794,7 @@
       "constant": 1
     },
     "edge/registrar/tests/manage.rs": {
-      "constant": 2,
-      "long-doc-comment": 1
+      "constant": 2
     },
     "edge/registrar/tests/market.rs": {
       "constant": 3,
@@ -2185,15 +1805,14 @@
       "long-doc-comment": 1
     },
     "edge/registrar/tests/onramp.rs": {
-      "constant": 6,
+      "constant": 4,
       "long-doc-comment": 1
     },
     "edge/registrar/tests/operator.rs": {
       "constant": 2
     },
     "edge/registrar/tests/opts_parsing.rs": {
-      "constant": 10,
-      "long-doc-comment": 1
+      "constant": 10
     },
     "edge/registrar/tests/provision.rs": {
       "constant": 1,

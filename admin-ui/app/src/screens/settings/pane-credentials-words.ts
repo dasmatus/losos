@@ -17,6 +17,8 @@ const KNOWN = {
   "market-escrow-key": "credentials.name.marketEscrowKey",
   "mesh-config-key": "credentials.name.meshConfigKey",
   "oidc-lososd": "credentials.name.oidcLososd",
+  "rqlite-password": "credentials.name.rqlitePassword",
+  "rqlite-tls-key": "credentials.name.rqliteTlsKey",
   "swarm-unlock-key": "credentials.name.swarmUnlockKey",
 } as const satisfies Record<string, string>;
 

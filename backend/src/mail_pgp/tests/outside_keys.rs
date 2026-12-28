@@ -24,8 +24,8 @@ fn outside_keys_come_from_contacts_autocrypt_wkd_then_the_keyserver() {
     // The direct method answers.
     web.0.lock().unwrap().insert(asked[1].clone(), bin.clone());
     let found = keys.find("eva", "friend@example.org", Vec::new).unwrap();
-    assert_eq!((found.len(), found[0].source), (1, Source::Wkd));
-    assert_eq!(found[0].fingerprint, fp);
+    assert_eq!((found.len(), found[0].source()), (1, Source::Wkd));
+    assert_eq!(*found[0].fingerprint(), fp);
 
     // A key WKD serves for some other address is not taken.
     let stranger = key("Stranger <x@example.org>", None);
@@ -40,7 +40,7 @@ fn outside_keys_come_from_contacts_autocrypt_wkd_then_the_keyserver() {
 
     // Autocrypt: learned from the sender's own mail, newer wins, and the
     // web is not asked once it is known.
-    let header = autocrypt_header("friend@example.org", &bin);
+    let header = Autocrypt::header("friend@example.org", &bin);
     keys.learn(
         "eva",
         "eva@mattbox.home.arpa",
@@ -50,11 +50,11 @@ fn outside_keys_come_from_contacts_autocrypt_wkd_then_the_keyserver() {
     );
     web.1.lock().unwrap().clear();
     let found = keys.find("eva", "friend@example.org", Vec::new).unwrap();
-    assert_eq!((found.len(), found[0].source), (1, Source::Autocrypt));
+    assert_eq!((found.len(), found[0].source()), (1, Source::Autocrypt));
     assert!(web.1.lock().unwrap().is_empty());
     // An older message does not replace it; a header for someone else
     // than the sender is ignored.
-    let stranger_header = autocrypt_header(
+    let stranger_header = Autocrypt::header(
         "friend@example.org",
         &stranger.to_public_key().to_bytes().unwrap(),
     );
@@ -73,7 +73,7 @@ fn outside_keys_come_from_contacts_autocrypt_wkd_then_the_keyserver() {
         &stranger_header,
     );
     let found = keys.find("eva", "friend@example.org", Vec::new).unwrap();
-    assert_eq!(found[0].fingerprint, fp);
+    assert_eq!(*found[0].fingerprint(), fp);
     // Adam learned nothing.
     assert!(keys.peers("adam").is_empty());
 
@@ -88,6 +88,6 @@ fn outside_keys_come_from_contacts_autocrypt_wkd_then_the_keyserver() {
         .find("eva", "friend@example.org", || vec![card])
         .unwrap();
     assert_eq!(found.len(), 2);
-    assert_eq!(found[0].source, Source::Contacts);
-    assert_eq!(found[1].source, Source::Autocrypt);
+    assert_eq!(found[0].source(), Source::Contacts);
+    assert_eq!(found[1].source(), Source::Autocrypt);
 }

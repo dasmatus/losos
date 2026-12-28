@@ -2,7 +2,7 @@
 
 use super::super::{Field, Store};
 use crate::cloud::convert::{Index, Unsigned};
-use rusqlite::params;
+use losos_db::params;
 use serde_json::{json, Value};
 
 impl Store {

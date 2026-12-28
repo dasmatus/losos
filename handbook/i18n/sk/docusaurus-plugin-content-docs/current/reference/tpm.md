@@ -54,8 +54,8 @@ zväzku. Zvonku zväzok otvoriť nedokáže, pretože je v ňom.
 
 Inštalátor zväzok šifruje stále rovnako. Mení sa to, kde je kľúč pri štarte.
 Bez čipu inštalátor vloží kľúč do initrd ako `/crypto_keyfile.bin`. Initrd
-leží na bootovacom oddiele (ESP) a bootovací oddiel nie je šifrovaný. Kľúč
-leží hneď vedľa zámky.
+leží na bootovacom oddiele (ESP) a bootovací oddiel nie je šifrovaný. Kľúč aj
+zväzok, ktorý otvára, sú na tom istom disku.
 
 Má to dva dôsledky.
 
@@ -66,10 +66,11 @@ Má to dva dôsledky.
    skopíruje kľúč z initrd a otvorí zväzok. Stačia na to
    bežné linuxové nástroje a pár minút. Odhalí to súbory vlastníka
    v LosOS Cloud, repozitáre v LosOS Repos, admin kľúč a zvyšok `/persist`.
-2. Kľúč úložiska pre mesh príde o svoj čip a vráti sa k obyčajnému súboru
-   na `/var/secrets/losos-shared-key`, na tom istom zväzku ako dáta, ktoré
-   chráni. Kópia `/persist`, ktorá opustí zariadenie, si kľúč vezme so sebou, a chyba, ktorá službe dovolí čítať
-   ľubovoľný súbor ako root, prečíta obe polovice.
+2. Kľúč úložiska pre mesh nie je zapečatený v čipe. Je to obyčajný súbor na
+   `/var/secrets/losos-shared-key`, na tom istom zväzku ako dáta, ktoré
+   chráni. Kópia `/persist`, ktorá opustí zariadenie, obsahuje aj kľúč, a
+   chyba, ktorá službe dovolí čítať ľubovoľný súbor ako root, sprístupní kľúč
+   aj dáta.
 
 Sieťová strana sa nemení. LAN guard, prihlasovanie, tunel, hardening
 a oddelenie oboch účtov fungujú rovnako s čipom aj bez neho.
@@ -78,8 +79,8 @@ a oddelenie oboch účtov fungujú rovnako s čipom aj bez neho.
 
 LosOS zapečatí kľúč bez naviazania na merania firmvéru (PCR). Zariadenie
 každú noc aktualizuje svoj bootloader a kernel bez toho, aby na to niekto
-dohliadal. Kľúč naviazaný na tieto merania by po aktualizácii zamkol
-zariadenie mimo jeho vlastného disku a zariadenie nemá shell, z ktorého by sa
+dohliadal. Kľúč naviazaný na tieto merania by po aktualizácii už neotvoril
+vlastný disk zariadenia a zariadenie nemá shell, z ktorého by sa
 z toho dalo zotaviť.
 
 :::warning[Zlodej s celým zariadením]
@@ -168,13 +169,13 @@ tunel.
 
 Čo edge pridáva oproti serveru doma:
 
-- **Vypínač pre ukradnuté zariadenie.** Otvorte na edgei `/tang/lost`,
-  napríklad `https://edge.example.org/tang/lost`, zadajte kód na obnovu
-  zariadenia a zvoľte „Zariadenie mi ukradli“. Kód zostane v prehliadači:
-  stránka pošle edgeu iba hodnotu, ktorá sa z neho vypočíta. Odvtedy edge
-  kľúč toho zariadenia odmieta, takže sa zariadenie neotvorí nikde, ani
-  doma, kým na tej istej stránke nezvolíte „Zariadenie mám späť“. Na vlastnej
-  obrazovke zariadenia ho kód na obnovu stále otvorí.
+- **Stránka, ktorá zablokuje ukradnuté zariadenie.** Otvorte na edgei
+  `/tang/lost`, napríklad `https://edge.example.org/tang/lost`, zadajte kód na
+  obnovu zariadenia a zvoľte „Zariadenie mi ukradli“. Kód zostane v
+  prehliadači: stránka pošle edgeu iba hodnotu, ktorá sa z neho vypočíta.
+  Odvtedy edge kľúč toho zariadenia odmieta, takže sa zariadenie neotvorí
+  nikde, ani doma, kým na tej istej stránke nezvolíte „Zariadenie mám späť“. Na
+  vlastnej obrazovke zariadenia ho kód na obnovu stále otvorí.
 - Zariadenie túto hodnotu edgeu oznámi, hneď ako má Nastavenia, Záloha kód
   na obnovu, a znova, keď sa kód zmení. Môže to urobiť iba zariadenie, ktoré
   kľúč vytvorilo, s tajomstvom, ktoré inštalátor uložil na šifrovaný disk.
@@ -196,7 +197,7 @@ zariadenie čaká na výzve, kým niekto nezadá kód na obnovu.
 
 Inštalátor zapíše režim odomykania do `modules/install-target.nix`. Admin
 stránky ho zmeniť nemôžu, pretože riadok preň v `overrides.nix` by sa
-dostal do konfliktu s tým od inštalátora. Cesta k TPM vedie cez
+dostal do konfliktu s tým od inštalátora. Prechod na TPM vyžaduje
 preinštalovanie.
 
 1. Skopírujte si súbory zo zariadenia. Preinštalovanie disk naformátuje.

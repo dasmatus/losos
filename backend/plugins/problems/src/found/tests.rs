@@ -46,8 +46,8 @@ fn echoes_of_one_crash_are_one_problem() {
     .distinct()
     .without(None);
     assert_eq!(out.len(), 1);
-    assert_eq!(out[0].problem.kind, Kind::Crashed);
-    assert!(out[0].problem.unit.is_some());
+    assert_eq!(out[0].problem().kind(), Kind::Crashed);
+    assert!(out[0].problem().unit().is_some());
     assert_eq!(
         Found::among(&[Journal::segfault(500)])
             .distinct()
@@ -63,10 +63,10 @@ fn a_hung_service_is_hung_and_not_crashed() {
     entries.push(Journal::exit("y.service", "6", 100));
     let out = Found::among(&entries).distinct().without(None);
     assert_eq!(out.len(), 2);
-    assert_eq!(out[0].problem.result.as_deref(), Some("watchdog"));
+    assert_eq!(out[0].problem().result().as_deref(), Some("watchdog"));
     // An abort of its own is still a crash.
-    assert_eq!(out[1].problem.unit.as_deref(), Some("y.service"));
-    assert_eq!(out[1].problem.kind, Kind::Crashed);
+    assert_eq!(out[1].problem().unit().as_deref(), Some("y.service"));
+    assert_eq!(out[1].problem().kind(), Kind::Crashed);
 }
 
 #[test]
@@ -76,9 +76,9 @@ fn what_a_pause_ended_is_one_problem() {
     entries.extend(Journal::hung(&["later.service"], 1400));
     entries.push(Journal::exit("z.service", "11", 1211));
     let out = Found::among(&entries).distinct().without(stall);
-    let kinds: Vec<Kind> = out.iter().map(|e| e.problem.kind).collect();
+    let kinds: Vec<Kind> = out.iter().map(|e| e.problem().kind()).collect();
     assert_eq!(kinds, [Kind::Failed, Kind::Crashed, Kind::StoodStill]);
-    assert_eq!(out[0].problem.unit.as_deref(), Some("later.service"));
+    assert_eq!(out[0].problem().unit().as_deref(), Some("later.service"));
 
     // A service the next scan finds ended by the same pause adds nothing;
     // another pause counts.
@@ -86,8 +86,11 @@ fn what_a_pause_ended_is_one_problem() {
     assert_eq!(state.record(&out[2..]).len(), 1);
     let again = Found::among(&Journal::hung(&["systemd-logind.service"], 1215));
     state.record(&again.distinct().without(stall));
-    assert_eq!(state.problems[0].count, 1);
+    assert_eq!(state.problems()[0].count(), 1);
     let next = Found::among(&Journal::hung(&["systemd-oomd.service"], 9210));
     state.record(&next.distinct().without(Stall::between(9000, 9210)));
-    assert_eq!((state.problems.len(), state.problems[0].count), (1, 2));
+    assert_eq!(
+        (state.problems().len(), state.problems()[0].count()),
+        (1, 2)
+    );
 }

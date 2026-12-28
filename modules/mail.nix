@@ -319,7 +319,7 @@ let
   };
 
   # Stalwart with its administrator: the name lososd uses
-  # (backend/src/mail.rs, MASTER_USER) and the secret from the unit's
+  # (backend/mail-core/src/login.rs) and the secret from the unit's
   # credential directory, in the environment of this process alone.
   start = pkgs.writeShellScript "losos-mail-start" ''
     secret=$(< "$CREDENTIALS_DIRECTORY/mail-master")

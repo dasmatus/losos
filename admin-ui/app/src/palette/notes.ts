@@ -1,14 +1,16 @@
 import * as React from "react";
 import { StickyNote, Tag } from "@keyline-icons/react";
 import { notesAddress } from "@/cloud/notes/address";
-import { onNotesPage, openVault, quietGet, recentVault, shownVault } from "@/cloud/notes/vault-store";
+import { onNotesPage, openVault, recentVault, shownVault } from "@/cloud/notes/vault-store";
+import { vaultSearch } from "@/graph/cloud/notes";
 import { sharedApp } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { folderOf } from "@/notes/links";
-import { displayName, type Hit, type VaultNote } from "@/notes/vault";
+import { displayName, type VaultNote } from "@/notes/vault";
 import type { Item } from "./items";
 import { fold } from "./match";
-import { remoteItems, remoteNote, type Note } from "./remote-rows";
+import { remoteItems, remoteNote } from "./remote-rows";
+import type { Note } from "./row";
 import { useRemote, type Answer } from "./sources";
 
 /* The notes in the search: the vault Notes has open, else the one it opens
@@ -43,7 +45,7 @@ async function searchNotes(query: string, signal: AbortSignal): Promise<Answer<F
   const tags = !query.startsWith("#")
     ? []
     : vault.tagCounts().filter(({ tag }) => fold(tag).includes(wanted.slice(1))).map(({ tag, count }): Found => ({ kind: "tag", root, tag, count }));
-  const { hits } = await quietGet<{ hits: Hit[] }>(`/notes/search?path=${encodeURIComponent(root)}&q=${encodeURIComponent(query)}`, signal);
+  const { hits } = await vaultSearch({ path: root, q: query }, { signal, quiet: true });
   const lines = new Map<string, string>();
   for (const hit of hits) if (!lines.has(hit.path)) lines.set(hit.path, hit.text);
   // A note found by its name alone has an empty line.

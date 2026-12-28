@@ -8,13 +8,15 @@ use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
 use serde_json::{json, Value};
 
 /// One key on a pretend device.
+#[derive(losos_fields::Fields)]
+#[fields(get(id, handle), set(counter, checks_person))]
 pub(crate) struct SoftKey {
     pair: EcdsaKeyPair,
-    pub(crate) id: Vec<u8>,
-    pub(crate) counter: u32,
-    pub(crate) handle: Vec<u8>,
+    id: Vec<u8>,
+    counter: u32,
+    handle: Vec<u8>,
     /// Whether the device checks a PIN before it signs.
-    pub(crate) checks_person: bool,
+    checks_person: bool,
 }
 
 /// base64url without padding, as browsers write it.

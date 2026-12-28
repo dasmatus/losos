@@ -51,9 +51,9 @@ export default defineMessages({
     de: "Miete virtuelle Maschinen im Mesh pro Replikat, mit LosOS, gängigen Linux- und BSD-Systemen oder deinem eigenen QCOW2-Image, oder betreibe sie auf dieser Box.",
   },
   "settings.panes.machines.keywords": {
-    en: "",
-    sk: "virtuálny stroj virtuálne stroje obraz replika server prenájom hosťovať",
-    de: "virtuelle Maschine Maschinen Image Replikat Server mieten hosten",
+    en: "T3 Code",
+    sk: "virtuálny stroj virtuálne stroje obraz replika server prenájom hosťovať T3 Code",
+    de: "virtuelle Maschine Maschinen Image Replikat Server mieten hosten T3 Code",
   },
   "settings.panes.apps.label": { en: "Store", sk: "Obchod", de: "Store" },
   "settings.panes.apps.summary": {

@@ -11,23 +11,31 @@ use crate::gateway::ekcert::EkCert;
 /// One published gateway image: the PCR 11 its unified kernel image leaves
 /// behind, and the Authenticode hashes of every program the firmware may
 /// start on the way to it (the image itself, the kernel inside it).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Image {
-    pub name: String,
-    pub pcr11: String,
-    pub apps: Vec<String>,
+    name: String,
+    pcr11: String,
+    apps: Vec<String>,
 }
 
 /// What the box trusts, from files shipped with it.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(
+    get,
+    set(images),
+    edit(tpm_roots, payouts),
+    with(tpm_roots, payouts),
+    build
+)]
 pub struct Anchors {
-    pub tpm_roots: Vec<Certificate>,
+    tpm_roots: Vec<Certificate>,
     /// The makers' intermediate CAs, for a gateway whose TPM does not carry
     /// its own chain.
-    pub tpm_intermediates: Vec<Certificate>,
-    pub images: Vec<Image>,
+    tpm_intermediates: Vec<Certificate>,
+    images: Vec<Image>,
     /// Network to LosOS's payout address there. Empty: no gateway passes.
-    pub payouts: BTreeMap<String, String>,
+    payouts: BTreeMap<String, String>,
 }
 
 impl Anchors {

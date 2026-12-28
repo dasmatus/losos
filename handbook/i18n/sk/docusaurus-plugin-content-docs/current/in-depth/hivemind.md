@@ -10,10 +10,10 @@ mdx:
 Hivemind je spôsob, akým jeden box obsluhuje ľudí iného boxu, ktorý je
 príliš vyťažený, a akým sa replikuje spoločné úložisko medzi boxmi.
 Jeho jadro, formát a pravidlá synchronizácie, je v `backend/hivemind`;
-služba, ktorá drží úle na boxe a hovorí so spárovanými boxmi,
-`losos-hivemind`, je v `backend/hivemind-server`. Presun cez edge je
-postavený na ňom (nižšie); aj
-[zväzky Dockera s kópiami na viacerých boxoch](docker-volumes.md).
+služba, ktorá uchováva úle na boxe a pripája sa k spárovaným boxom,
+`losos-hivemind`, je v `backend/hivemind-server`. Presun cez edge ho používa
+(nižšie); rovnako aj [zväzky Dockera s kópiami na viacerých
+boxoch](docker-volumes.md).
 
 ## Objekty
 
@@ -24,20 +24,19 @@ Súbory človeka sú uložené ako objekty troch druhov:
   kúsky a nie zvyšok;
 - **súbor**: jeho veľkosť a zoznam jeho kúskov;
 - **priečinok**: jeho položky, každá s menom, vektorom verzií a boxom,
-  ktorý ju zapísal. Zmazaná položka ostáva ako náhrobok.
+  ktorý ju zapísal. Zmazaná položka ostáva označená ako zmazaná (tombstone).
 
 Identifikátor objektu je BLAKE3 s kľúčom daného človeka nad otvoreným
-textom objektu. Box, ktorý objekty drží, ale kľúč nie, vidí
-identifikátory, ktoré mu nič nepovedia, a nevie overiť, či je medzi nimi
-známy súbor.
+textom objektu. Box, ktorý objekty drží, ale kľúč nie, vidí iba identifikátory.
+Nevie z nich odvodiť obsah a nevie overiť, či je medzi nimi známy súbor.
 
 ## Zapečatenie
 
 Každý objekt je zapečatený AES-256-GCM pod kľúčom odvodeným z kľúča
 človeka a identifikátora objektu. Každý obsah má vlastný kľúč, takže ten
-istý objekt sa vždy zapečatí na tie isté bajty a poslať ho dvakrát
-neuškodí. Box, ktorý objekt prijme, ho otvorí a overí, že sa hashuje na
-identifikátor, o ktorý žiadal, takže zmenený či zamenený objekt odmietne.
+istý objekt sa vždy zapečatí na tie isté bajty a poslať ho dvakrát nič nezmení.
+Box, ktorý objekt prijme, ho otvorí a overí, že sa hashuje na identifikátor, o
+ktorý žiadal, takže zmenený či zamenený objekt odmietne.
 
 ## Synchronizácia
 
@@ -48,9 +47,9 @@ ukončia.
 - **Lenivé načítanie.** Box, ktorý obsluhuje návštevníka, si vypýta
   priečinky na ceste, ktorú návštevník otvorí, a pri súbore jeho kúsky.
   Nič iné sa neprenáša.
-- **Odoslanie.** Box, ktorý má všetko, vypíše, čo druhému chýba. Box,
-  ktorý drží celé podstromy, sa na každý priečinok pýta raz a dnu sa
-  nevstupuje; lenivého boxu sa pýta na každý identifikátor.
+- **Odoslanie.** Box, ktorý má všetko, vypíše, čo druhému chýba. Boxu, ktorý
+  drží celé podstromy, sa na každý priečinok pýta raz. Ak priečinok má, na jeho
+  obsah sa už nepýta. Lenivého boxu sa pýta na každý identifikátor.
 
 Úprava desiatich bajtov v strede 200 KB súboru prenesie štyri objekty,
 asi 10 KB: nový koreň, priečinok, zoznam kúskov súboru a jeden kúsok.
@@ -67,8 +66,8 @@ Zápisy urobené na dvoch boxoch naraz sa zlúčia bez straty:
   obsadené;
 - dva naraz zmenené priečinky sa zlúčia položku po položke.
 
-Výsledok je rovnaký, nech zlučuje ktorýkoľvek box a v akomkoľvek poradí
-sa verzie stretnú.
+Výsledok je rovnaký, nech zlučuje ktorýkoľvek box a v akomkoľvek poradí sa
+verzie zlučujú.
 
 ## Párovanie
 
@@ -82,20 +81,19 @@ minút. Cesta párovania odpovedá, len kým sa kód ukazuje.
 
 ## Spojenie
 
-Spárované boxy sa rozprávajú cez WebSocket na porte 2334 v LAN. Spojenie
-sa otvorí podaním rúk, v ktorom oba boxy podpíšu všetko doteraz povedané
-svojimi kľúčmi, ECDSA P-521 a ML-DSA-87 spolu, a volajúci box pošle kľúč
-urobený len pre toto spojenie, P-521 a ML-KEM-1024 spolu. Každý rámec po
-podaní rúk je zapečatený AES-256-GCM kľúčmi z tejto výmeny, jedným pre
-každý smer, a očíslovaný, takže box uprostred rámec neprečíta ani ho
-nezopakuje, neprehodí či nevráti. Nespárovaný box je odmietnutý pri
-podaní rúk.
+Spárované boxy sa spájajú cez WebSocket na porte 2334 v LAN. Spojenie
+sa otvorí handshakom, v ktorom oba boxy podpíšu všetky doteraz poslané správy
+svojimi kľúčmi, ECDSA P-521 a ML-DSA-87 spolu, a box, ktorý sa pripája, pošle
+kľúč urobený len pre toto spojenie, P-521 a ML-KEM-1024 spolu. Každý rámec po
+handshaku je zapečatený AES-256-GCM kľúčmi z tejto výmeny, jedným pre každý
+smer, a očíslovaný, takže box uprostred rámec neprečíta ani ho nezopakuje,
+neprehodí či nevráti. Nespárovaný box je odmietnutý pri handshaku.
 
 ## Kandidáti
 
-Úľ človeka žije na jeho domovskom boxe, prvom boxe, na ktorý ho edge
-poslal. Kým je domovský box vyťažený, odovzdá hlavu človeka spárovaným
-boxom, ktoré navrhne edge, a box, na ktorom sa človek prihlási, si stiahne
+Úľ človeka je uložený na jeho domovskom boxe, prvom boxe, na ktorý ho edge
+poslal. Kým je domovský box vyťažený, pošle hlavu človeka spárovaným boxom,
+ktoré navrhne edge, a box, na ktorom sa človek prihlási, si stiahne
 len to, čo otvorí. Ostatní kandidáti svoju kópiu hneď zmažú; ten použitý ju
 zmaže na konci relácie. Údaje iných ľudí prijme len box, ktorý zdieľa svoje
 úložisko, a drží len zapečatené objekty, ku ktorým nemá kľúč.
@@ -106,11 +104,11 @@ Každý heartbeat povie edgeu, aký je box vyťažený, a od hivemindu jeho kľ�
 či zdieľa úložisko a s ktorými boxmi je spárovaný. Keď je box minútu
 vyťaženejší ako 1,5 na jadro alebo jeho heartbeat mešká minútu, edge pošle
 jeho mená jednému spárovanému boxu, ktorý zdieľa úložisko a s ktorým sa
-spárovali navzájom, a vráti ich, keď je domáci box päť minút pokojný. Edge
+spárovali navzájom, a vráti ich, keď domáci box päť minút nie je vyťažený. Edge
 stále len prepúšťa TLS: domáci box už predtým poslal svoje certifikáty po
 spárovanom spojení a záložný box s nimi odpovedá na mená domáceho. Kým je
-box vyťažený, odpoveď na heartbeat menuje kandidátov a domáci box im odovzdá
-svojich ľudí ako vyššie. Edge nedrží žiadny kľúč a nič nečíta.
+box vyťažený, odpoveď na heartbeat menuje kandidátov a domáci box im pošle
+hlavy svojich ľudí ako vyššie. Edge nedrží žiadny kľúč a nič nečíta.
 
 ## Zdieľané priečinky
 

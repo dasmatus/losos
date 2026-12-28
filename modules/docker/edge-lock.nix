@@ -2,7 +2,9 @@
 # (lock.nix) but has no lososd to keep its key. modules/edge-mesh.nix runs
 # both; each needs docker, coreutils and systemd-creds on the unit's path,
 # DOCKER_HOST, and docker answering.
+{ pkgs }:
 let
+  keepSecret = import ../credentials-keep.nix { inherit pkgs; };
   sealed = "/var/lib/losos-mesh/swarm-unlock-key.cred";
   creds = "systemd-creds --no-ask-password --name=swarm-unlock-key";
 in
@@ -27,7 +29,7 @@ in
   lock = ''
     seal() {
       docker swarm unlock-key -q | ${creds} --tpm2-pcrs= encrypt - ${sealed}.new &&
-        chmod 0600 ${sealed}.new && mv ${sealed}.new ${sealed}
+        ${keepSecret} ${sealed}.new ${sealed}
     }
     install -d -m 0700 ${builtins.dirOf sealed}
     if [ "$(docker info --format '{{.Swarm.Cluster.Spec.EncryptionConfig.AutoLockManagers}}')" != true ]; then

@@ -69,6 +69,19 @@ pkgs.testers.nixosTest {
         machine.succeed("systemctl start losos-search-index.service")
 
     machine.wait_for_unit("sockets.target")
+    # The timer's first pass is due three minutes after boot. On a slow machine
+    # that is mid-test, and it would take the changes a pass here must report.
+    machine.succeed("systemctl stop losos-search-index.timer")
+
+    with subtest("the index of a build before Turso is cleared away"):
+        machine.succeed(
+            "install -d -m 0700 -o losos-cloud -g losos-cloud /var/lib/losos-search",
+            "touch /var/lib/losos-search/cloud.sqlite{,-wal,-shm}",
+            "chown losos-cloud:losos-cloud /var/lib/losos-search/cloud.sqlite*",
+        )
+        index()
+        left = machine.succeed("ls /var/lib/losos-search")
+        assert "cloud.sqlite" not in left, left
 
     with subtest("before the owner's folder exists, the index pass succeeds and finds nothing"):
         index()

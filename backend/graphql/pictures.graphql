@@ -16,6 +16,7 @@ extend type Mutation {
 }
 
 type PictureSettings {
+  "everyone, strangers or nobody."
   blur: String!
   "Chat IDs and mail addresses, in lower case."
   trusted: [String!]!
@@ -30,20 +31,23 @@ type PictureSettings {
 }
 
 type AgeMark {
+  "adult or child."
   age: String!
-  "A finished Binance purchase, or an administrator in People."
+  "binance for a finished Binance purchase, admin for an administrator in People."
   by: String!
   "Seconds since 1970."
   since: Float!
 }
 
 input PicturesSettingsSetInput {
+  "everyone: all but trusted senders' pictures arrive blurred. strangers: only those of people not on this box, in the contacts or trusted. nobody: none. nobody needs an adult mark."
   blur: String
   nudityCheck: Boolean
   detailsCheck: Boolean
 }
 
 input PicturesTrustInput {
+  "A chat ID such as @ana:box.local, or a mail address."
   id: String!
   trusted: Boolean!
 }

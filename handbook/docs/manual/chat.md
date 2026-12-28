@@ -23,7 +23,7 @@ reads them.
 ## When chat is there
 
 Chat is on by default, on every box. It needs no mesh, no edge and no shared
-storage: a box that sits alone on a desk has it. **Chat** is in the sidebar of
+storage: a box used on its own has it. **Chat** is in the sidebar of
 the admin pages as soon as the box is claimed.
 
 Chat belongs to the owner's account on the box and keeps everything in its
@@ -58,7 +58,7 @@ Everyone's chat address is `@<sign-in name>:<name>.local`, for example
 
 ## Message keys
 
-Your encrypted messages need keys, and chat looks after them for you.
+Your encrypted messages need keys, and chat makes and stores them for you.
 
 The first time you open chat, your browser asks you to make a passkey for
 chat on this box. Confirm it the way you unlock this computer or phone
@@ -88,8 +88,8 @@ address too, so you type it only once.
 The key button below the list of conversations opens **Message keys** at
 any time. It lists your devices, lets you verify each one, and shows your
 recovery key on a device that has unlocked your messages. Keep a copy of
-it somewhere safe apart from this computer: it is the way back in if you
-lose your passkey. Without the passkey, the recovery key or another
+it somewhere safe apart from this computer: you need it to read your messages if
+you lose your passkey. Without the passkey, the recovery key or another
 device, a new device cannot read messages sent before it signed in.
 Nobody can recover them for you, and that includes the box's
 administrator.
@@ -124,9 +124,9 @@ mode](super-duper-secure-messaging).
 
 ## In a conversation
 
-Hover over a message to reply, reply in a thread, edit or delete it. The
-quick reactions show in a pill under it. Press one to add it, and press it
-again to take it back. Right-click a message for the same and to copy its text
+Hover over a message to reply, reply in a thread, edit or delete it. The quick
+reactions show in a bar under it. Press one to add it, and press it again to
+remove it. Right-click a message for the same and to copy its text
 ([the right-click menu](admin-pages#the-right-click-menu)). A room's
 threads are listed under it in the sidebar, the latest first; click one
 to open it, and the arrow at its top to go back.
@@ -149,7 +149,7 @@ conversation it goes to.
 
 ## Formatting a message
 
-The box you write in understands Markdown, the same writing Notes uses. You
+The field you write in supports Markdown, the same syntax Notes uses. You
 see it as you type: `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`,
 `` `code` ``, fenced code blocks, lists, task lists `- [ ]`, quotes `>`,
 headings, links, tables, maths `$x^2$` and callouts `> [!tip]`. The marks
@@ -173,7 +173,7 @@ Chat leaves a few Notes features out and shows them as typed:
 The text that is sent is the Markdown itself, so other Matrix apps show it
 as plain text.
 
-A small row of faces under a message shows who has read up to there.
+A small row of profile pictures under a message shows who has read up to there.
 
 ![Juraj's conversation with Eva Lipková in LosOS Chat: its thread is a row under her name in the sidebar, and beside it his edited message about the boot times, her question with two reactions and a reply in a thread, his answer with a picture, and the paper clip, the cloud button and the microphone.](../img/chat.png)
 
@@ -188,7 +188,7 @@ Settings › Advanced set `chat.gifs.giphy.key` to it, turn on
 `chat.gifs.giphy.enable`, and pick the strongest rating searches may show
 with `chat.gifs.giphy.rating` (`g` unless you change it). The GIF button
 beside the emoji button in the composer then searches GIPHY, or shows what
-is trending, and a click sends the GIF. GIPHY's terms want the search and
+is trending, and a click sends the GIF. GIPHY's terms require the search and
 every picture to go straight from each browser to GIPHY, never through the
 box, so GIPHY sees what people search for and which GIFs they look at. The
 box keeps no copy: the message holds the GIF's id and a link to it on GIPHY,
@@ -248,9 +248,10 @@ from the network it is on.
 
 ![The same room in the chat of a second box, joined from kitchenbox.local.](../img/chat-other-box.png)
 
-To talk to Matrix servers on the internet as well, the box needs a domain of
-your own that they can reach. `losos.chat.federation.enable` in **Settings**
-> **Advanced** turns talking to other servers off altogether.
+To write to people on Matrix servers on the internet as well, the box needs a
+domain of your own that they can reach. `losos.chat.federation.enable` in
+**Settings** > **Advanced** turns the connection to other servers off
+completely.
 
 A repository in [LosOS Repos](losos-repos#a-chat-room-for-a-repository) can have
 a room here, where LosOS Repos posts what happens in it. People of other boxes

@@ -23,21 +23,21 @@ impl Repo {
         label: &str,
         jobs: usize,
     ) -> Result<MergeKind> {
-        if let Some(pending) = self.pending_merge(&self.workspace)? {
+        if let Some(pending) = self.pending_merge(self.workspace())? {
             return Err(Fail::new(
                 "speedrun::merge-pending",
-                format!("the merge from {} is not finished", pending.label),
+                format!("the merge from {} is not finished", pending.label()),
             )
             .help(format!(
                 "remove the conflict markers from {}, or run `speedrun merge --abort`",
-                pending.paths.join(", ")
+                pending.paths().join(", ")
             )));
         }
-        let Some(current) = snap.head else {
+        let Some(current) = snap.head() else {
             // No local history yet: adopt the other head wholesale.
-            let tree = store.commit_of(&other)?.tree;
+            let tree = store.commit_of(&other)?.tree();
             self.set_head(other)?;
-            self.checkout_tree(store, tree, Some(&snap.files), jobs)?;
+            self.checkout_tree(store, tree, Some(snap.files()), jobs)?;
             return Ok(MergeKind::FastForward);
         };
         if current == other {
@@ -46,10 +46,10 @@ impl Repo {
         // The usual pull: other descends from us. A walk back from other
         // finds us in a few steps; merge_base would read our whole history.
         if store.is_ancestor(current, other)? {
-            let tree = store.commit_of(&other)?.tree;
+            let tree = store.commit_of(&other)?.tree();
             self.set_head(other)?;
-            if !self.checkout_delta(store, snap.tree, tree)? {
-                self.checkout_tree(store, tree, Some(&snap.files), jobs)?;
+            if !self.checkout_delta(store, snap.tree(), tree)? {
+                self.checkout_tree(store, tree, Some(snap.files()), jobs)?;
             }
             info!(%label, snapshot = %other.short(), "fast-forward");
             return Ok(MergeKind::FastForward);
@@ -64,44 +64,46 @@ impl Repo {
             return Ok(MergeKind::AlreadyUpToDate);
         }
         if base == Some(current) {
-            let tree = store.commit_of(&other)?.tree;
+            let tree = store.commit_of(&other)?.tree();
             self.set_head(other)?;
-            self.checkout_tree(store, tree, Some(&snap.files), jobs)?;
+            self.checkout_tree(store, tree, Some(snap.files()), jobs)?;
             info!(%label, snapshot = %other.short(), "fast-forward");
             return Ok(MergeKind::FastForward);
         }
         let base_tree = match base {
-            Some(b) => Some(store.commit_of(&b)?.tree),
+            Some(b) => Some(store.commit_of(&b)?.tree()),
             None => None,
         };
-        let other_tree = store.commit_of(&other)?.tree;
-        let outcome = store.merge_trees(base_tree, snap.tree, other_tree)?;
-        if !outcome.conflicts.is_empty() {
+        let other_tree = store.commit_of(&other)?.tree();
+        let outcome = store.merge_trees(base_tree, snap.tree(), other_tree)?;
+        if !outcome.conflicts().is_empty() {
             // Leave the worktree as the merge result: everything that
             // merged, our side of every conflict, and conflict markers in
             // each text file both sides changed. The next snapshot after
             // the markers are gone records the merge with both parents.
-            self.checkout_tree(store, outcome.tree, Some(&snap.files), jobs)?;
-            let trees = (base_tree, snap.tree, other_tree);
-            let marked = self.mark_conflicts(store, trees, &outcome.conflicts, label)?;
-            self.save_pending_merge(&PendingMerge {
-                other,
-                label: label.to_string(),
-                paths: marked.clone(),
-            })?;
-            return Err(Fail::merge_conflict(label, &outcome.conflicts, &marked));
+            self.checkout_tree(store, outcome.tree(), Some(snap.files()), jobs)?;
+            let trees = (base_tree, snap.tree(), other_tree);
+            let marked = self.mark_conflicts(store, trees, outcome.conflicts(), label)?;
+            self.save_pending_merge(
+                &PendingMerge::build()
+                    .other(other)
+                    .label(label.to_string())
+                    .paths(marked.clone())
+                    .done(),
+            )?;
+            return Err(Fail::merge_conflict(label, outcome.conflicts(), &marked));
         }
-        let commit = Commit {
-            tree: outcome.tree,
-            parents: vec![current, other],
-            message: format!("speedrun: merge {label}"),
-            author: self.author(),
-            time: crate::repo::UnixSecs::now().0,
-            git: None,
-        };
+        let commit = Commit::build()
+            .tree(outcome.tree())
+            .parents(vec![current, other])
+            .message(format!("speedrun: merge {label}"))
+            .author(self.author())
+            .time(crate::repo::UnixSecs::now().value())
+            .git(None)
+            .done();
         let id = store.put(&Object::Commit(commit))?;
         self.set_head(id)?;
-        self.checkout_tree(store, outcome.tree, Some(&snap.files), jobs)?;
+        self.checkout_tree(store, outcome.tree(), Some(snap.files()), jobs)?;
         info!(%label, snapshot = %id.short(), "merged");
         Ok(MergeKind::Merged(id))
     }

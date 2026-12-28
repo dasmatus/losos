@@ -14,7 +14,7 @@ impl Market {
         let watch = key
             .watch()
             .ok_or(MarketError::Conflict("the seller does not take that coin"))?;
-        let seller = crate::monero::parse_address(watch.address)
+        let seller = crate::monero::MoneroAddress::parse_address(watch.address())
             .map_err(|_| MarketError::Conflict("the seller does not take that coin"))?;
         let test = self.mode == Mode::Test;
         let height = Self::xmr_net_fits(&node, &seller, test).await?;

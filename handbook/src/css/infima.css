@@ -89,9 +89,12 @@ body {
   text-rendering: optimizeLegibility;
   padding-bottom: var(--bottom-nav);
 }
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* In the base layer, as in the web UI: a part that draws its own focus wins. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 code,
 kbd,

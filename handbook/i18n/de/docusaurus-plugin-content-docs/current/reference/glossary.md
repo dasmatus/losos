@@ -5,11 +5,11 @@ sidebar_position: 5
 
 # Glossar
 
-![Wo die Begriffe hingehören: Boxen, die Edge, die offizielle LosOS-Edge, eine Firmen-Edge und der Pool des Mesh.](@site/docs/img/setup-types-de.svg)
+![Was die Begriffe bezeichnen: Boxen, die Edge, die offizielle LosOS-Edge, eine Firmen-Edge und der Pool des Mesh.](@site/docs/img/setup-types-de.svg)
 
 **Admin-Seiten.** Die eigene Webseite der Box unter `/`, nur im LAN
-erreichbar, auf der du die Box einrichtest und dich um sie kümmerst. Sie ist
-eine Single-Page-App, die die Box selbst ausliefert.
+erreichbar, auf der du die Box einrichtest und verwaltest. Sie ist eine
+Single-Page-App, die die Box selbst ausliefert.
 
 **Anwenden.** Der Druck auf die Schaltfläche, die geänderte Einstellungen in
 einen Neubau der Box umsetzt.
@@ -28,8 +28,8 @@ und den Marktplatz. Die **LosOS-Edge** ist die des Projekts. Eine
 **Find my box.** Die Seite auf der LosOS-Edge, die aus einem Chrome-Browser
 eine Box in deinem LAN findet.
 
-**Keyfile-Modus.** Der Entsperrmodus der Festplatte für Rechner ohne TPM.
-Der Schlüssel liegt auf der Boot-Partition.
+**Keyfile-Modus.** Der Entsperrmodus der Festplatte für Rechner ohne TPM. Der
+Schlüssel ist auf der Boot-Partition gespeichert.
 
 **LosOS Cloud.** Der eigene Dateidienst der Box: Dateien, Fotos, Kalender,
 Kontakte und Boards, mit dem sich die LosOS-App synchronisiert.
@@ -40,9 +40,10 @@ Kontakte und Boards, mit dem sich die LosOS-App synchronisiert.
 werden und selbst welche kaufen, in USDC, Bitcoin oder Monero, oder per
 Karte, wo die Edge Karten annimmt. Er läuft nur auf der LosOS-Edge.
 
-**Mesh.** Der Cluster der Boxen hinter einer Edge. Sie legen freien
-Speicherplatz zusammen, den das Mesh repliziert, und freie CPU-Leistung, die
-jede Box innerhalb ihrer Stunden verleiht, solange sie untätig ist.
+**Mesh.** Der Cluster der Boxen, die mit einer Edge verbunden sind. Sie legen
+freien Speicherplatz zusammen, den das Mesh repliziert, und freie
+CPU-Leistung, die jede Box innerhalb ihrer Stunden verleiht, solange sie
+untätig ist.
 
 **Overrides.** Die eine Datei mit den Einstellungen, die du gewählt hast,
 `modules/overrides.nix`. Die Box ist der LosOS-Quellcode plus diese Datei.

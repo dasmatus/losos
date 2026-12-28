@@ -21,7 +21,7 @@
 import assert from '../../assert.ts';
 import { launch } from '../../harness.ts';
 import { losos } from '../../../bundler.ts';
-import { matrixToken, startFront } from '../calls/front.ts';
+import { matrixToken, startCall, startFront } from '../calls/front.ts';
 
 /* Paths as tests/ has them. */
 const here = (p) => `${import.meta.dir}/../../${p}`;
@@ -145,13 +145,7 @@ const tab = async (user) => {
 };
 const state = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.state)));
 
-const created = await (
-  await fetch(`${api('jan')}/calls`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room: '!room:calls.test', token: matrixToken('jan'), video: false }),
-  })
-).json();
+const created = (await startCall(api('jan'), { room: '!room:calls.test', token: matrixToken('jan'), video: false })).body;
 const call = created.call;
 const socket = (name) => `ws://${front}/as/${name}/calls/api/ws`;
 const JAN = { user: '@jan:calls.test', device: 'JAN1' };

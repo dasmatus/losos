@@ -9,7 +9,7 @@ sidebar_label: Vitajte
 # Príručka LosOS
 
 LosOS je malé zariadenie pre domácnosť alebo firmu. Uchováva vaše súbory,
-fotky, kalendár a kód a stará sa samo o seba. Nemá obrazovku na prihlásenie,
+fotky, kalendár a kód a samo sa aktualizuje. Nemá obrazovku na prihlásenie,
 shell ani SSH. Pristupujete k nemu z webového prehliadača v tej istej sieti
 a raz za noc sa samo zostaví nanovo a reštartuje.
 
@@ -22,7 +22,7 @@ vydanie, nájdu svoje v kapitole [Do hĺbky](/in-depth/index.md).
 ## Kde túto príručku nájdete \{#where-this-handbook-is}
 
 - **Priamo na zariadení**, na `http://<address>/handbook/`, kde `<address>`
-  je to, čo ukazuje obrazovka zariadenia. Zariadenie nesie celú príručku
+  je to, čo ukazuje obrazovka zariadenia. Zariadenie obsahuje celú príručku
   aj s vyhľadávaním, takže ju môžete čítať, aj keď nejde internet alebo keď
   sa k zariadeniu dostane iba vaša lokálna sieť. Odkazuje na ňu panel
   **O zariadení** na admin stránkach.
@@ -31,10 +31,10 @@ vydanie, nájdu svoje v kapitole [Do hĺbky](/in-depth/index.md).
 
 ## Začnite tu \{#start-here}
 
-- Máte v rukách nové zariadenie: [Čo je LosOS](/start/what-is-losos.md), potom
+- Máte nové zariadenie: [Čo je LosOS](/start/what-is-losos.md), potom
   [Inštalácia](/start/install.md) a [Prvé spustenie](/start/first-run.md).
 - Rozhodujete sa, ako ho nasadiť: [Typy nasadenia](/types/index.md) uvádzajú
-  každú podobu, akú môže inštalácia LosOS mať, od jedného zariadenia v domácej
+  každý spôsob, ako sa dá LosOS nasadiť, od jedného zariadenia v domácej
   sieti po firmu s vlastným edge.
 - Niečo nefunguje a máte k dispozícii iba lokálnu sieť:
   [Keď niečo nefunguje](/troubleshooting/index.md) je zoradené podľa toho, čo
@@ -52,5 +52,5 @@ V celej príručke `<address>` znamená IP adresu na obrazovke zariadenia,
 napríklad `192.168.1.23`, a `<name>` znamená názov, ktorý ste zariadeniu dali
 pri nastavení. Zariadenie odpovedá na `http://<address>` aj na
 `http://<name>.local`. Druhú adresu nájdu iba počítače, ktoré vedia
-preložiť mDNS názvy, takže IP adresa je vždy istá voľba. Pozrite si
+preložiť mDNS názvy, takže ak si nie ste istí, použite IP adresu. Pozrite si
 [Prístup k zariadeniu](/start/reaching-the-box.md).

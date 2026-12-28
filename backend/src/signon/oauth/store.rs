@@ -1,45 +1,35 @@
 //! The device flow's store: device codes waiting for a person, and the
-//! tokens handed out, in SQLite or rqlite. Every code and token is kept as
+//! tokens handed out, in rqlite. Every code and token is kept as
 //! its SHA-256, so a copy opens nothing. [`super::device_rows`] has the
 //! codes and [`super::token_rows`] the tokens.
 
-use crate::signon::sql::{SqlDb, SqlValue};
-use std::path::Path;
+use crate::signon::sql::{RqliteAt, SqlDb, SqlValue};
 
 /// The grants store.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit)]
 pub struct Grants {
-    pub(super) db: SqlDb,
+    db: SqlDb,
 }
 
 impl Grants {
-    /// Open (or create) the file at `path`.
-    ///
-    /// # Errors
-    /// When SQLite cannot open or set up the file.
-    pub fn open(path: &Path) -> anyhow::Result<Grants> {
-        Self::setup(SqlDb::open_sqlite(path)?)
-    }
-
     /// A store in memory, for tests.
     ///
     /// # Errors
-    /// When SQLite cannot set up the tables.
+    /// When the tables cannot be made.
     pub fn memory() -> anyhow::Result<Grants> {
-        Self::setup(SqlDb::memory_sqlite()?)
+        Self::setup(SqlDb::memory()?)
     }
 
-    /// A store backed by an rqlite node at `url`.
+    /// A store backed by the rqlite node at `access`.
     ///
     /// # Errors
-    /// When `url` is not a usable `http://` rqlite URL or setup fails.
-    pub fn rqlite(url: &str) -> anyhow::Result<Grants> {
-        Self::setup(SqlDb::open_rqlite(url)?)
+    /// When the URL is not an `https://` one or setup fails.
+    pub fn rqlite(access: &RqliteAt) -> anyhow::Result<Grants> {
+        Self::setup(SqlDb::open_rqlite(access)?)
     }
 
     fn setup(db: SqlDb) -> anyhow::Result<Grants> {
-        if !db.is_rqlite() {
-            db.execute_batch(&["PRAGMA journal_mode = WAL;"])?;
-        }
         db.execute_batch(&[
             "CREATE TABLE IF NOT EXISTS device_codes (
                digest TEXT PRIMARY KEY, user_code TEXT NOT NULL UNIQUE, client TEXT NOT NULL,
@@ -74,7 +64,7 @@ impl Grants {
         Ok(())
     }
 
-    /// Seconds as SQLite keeps them.
+    /// Seconds as the store keeps them.
     pub(super) fn stamp(seconds: u64) -> i64 {
         i64::try_from(seconds).unwrap_or(i64::MAX)
     }
@@ -86,29 +76,4 @@ impl Grants {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_token_from_before_levels_counts_as_one_factor() {
-        let grants = Grants::memory().expect("store");
-        grants
-            .db
-            .execute_batch(&[
-                "ALTER TABLE tokens DROP COLUMN level",
-                "INSERT INTO tokens VALUES ('d', 1, 'g', 'losos-tui', 'eva', '', 'box', 1, 2, 0)",
-            ])
-            .expect("an older store");
-        for _ in 0..2 {
-            grants.add_level("tokens").expect("added");
-        }
-        let level = grants
-            .db
-            .query_opt("SELECT level FROM tokens WHERE name = 'eva'", &[])
-            .expect("read")
-            .expect("kept")
-            .int(0)
-            .expect("a level");
-        assert_eq!(level, 1);
-    }
-}
+mod tests;

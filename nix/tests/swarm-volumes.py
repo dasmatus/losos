@@ -156,6 +156,8 @@ with subtest("an account that gets a Docker later is answered without a restart"
 
 with subtest("an account that is switched off loses a volume still in use"):
     at = "/var/lib/losos-volumes/mesh/kept"
+    # The restart above took every Docker on this box with it.
+    wait("Docker again", lambda: back.execute(f"{docker} volume ls")[0] == 0, 300)
     use = "--mount type=volume,src=kept,dst=/data,volume-driver=losos,volume-opt=size=64M,volume-opt=copies=1"
     back.succeed(f"{docker} run -d --name holds --network none {use} count:1 sleep 3600", timeout=300)
     beat = "while sleep 1; do date > beat && sync beat && echo wrote || echo refused; done"

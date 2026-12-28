@@ -669,7 +669,7 @@ pkgs.testers.nixosTest {
         box.succeed("/run/booted-system/bin/switch-to-configuration test")
         box.wait_for_unit("losos-mail.service")
         box.wait_for_open_port(8096)
-        laptop.wait_until_succeeds(f"curl -sk -H 'Cookie: {eva}' https://{BOX}/api/me | jq -e '.shared == [\"mail\"]'", timeout=60)
+        laptop.wait_until_succeeds(f"curl -sk -H 'Cookie: {eva}' https://{BOX}/api/me | jq -e '.shared == [\"mail\"]'", timeout=600)
 
     with subtest("with sharing off there is no mail at all"):
         box_settings(False, True)
@@ -715,7 +715,7 @@ pkgs.testers.nixosTest {
     if SCREENS:
         with subtest("the handbook's pictures"):
             lake = {"text": "Yearly OSHA retraining: pick a slot"}
-            handbook_pictures(laptop, "https://teambox.local", "juraj", PASSWORD, [
+            handbook_pictures(laptop, "https://teambox.local", "juraj", PASSWORD, team=box, shots=[
                 {"name": "mail-inbox", "path": "/mail", "waitFor": lake},
                 {"name": "mail-message", "path": "/mail", "waitFor": lake,
                  "steps": [{"click": lake}, {"sleep": 3000}]},

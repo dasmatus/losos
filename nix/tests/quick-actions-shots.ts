@@ -18,6 +18,8 @@
 // --before takes the same states with the admin UI as it was before, where
 // a selection brings up nothing.
 
+import { fileId } from "./graph/ask.ts";
+
 const join = (...parts: string[]): string => parts.join("/");
 
 const VIEW = { width: 1280, height: 900 };
@@ -118,20 +120,6 @@ async function signIn(page, base: string, name: string, password: string) {
     [name, password, `${base}/cloud/`],
   );
   if (status !== 200) throw new Error(`sign-in refused: ${status}`);
-}
-
-/** A file's number in LosOS Cloud, from its folder's listing. */
-async function fileId(p, folder: string, name: string): Promise<number> {
-  const id = await p.evaluate(
-    async ([folder, name]) => {
-      const r = await fetch(`/cloud/api/files?path=${encodeURIComponent(folder)}`);
-      const body = await r.json();
-      return body.entries.find((e) => e.name === name)?.id ?? null;
-    },
-    [folder, name],
-  );
-  if (id === null) throw new Error(`${folder}/${name} is not in LosOS Cloud`);
-  return id;
 }
 
 const quick = (p) => p.locator("[data-slot=quick-actions]");

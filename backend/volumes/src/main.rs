@@ -13,6 +13,7 @@ use losos_volumes::docker::Docker;
 use losos_volumes::mounts::Mounts;
 use losos_volumes::placing::Places;
 use losos_volumes::plugin::Plugin;
+use losos_volumes::relay::Hivemind;
 use tokio::net::UnixListener;
 use tokio::signal::unix::{signal, SignalKind};
 use tokio::task::JoinHandle;
@@ -32,24 +33,7 @@ impl Config {
         let file = Self::path("LOSOS_VOLUMES_ACCOUNTS", "/etc/losos/volume-accounts");
         let all = std::fs::read_to_string(&file).context("no accounts are set")?;
         let users = std::fs::read_to_string("/etc/passwd")?;
-        let read = |entry: &str| {
-            let (name, sub) = entry.split_once(':').context("an account with no ids")?;
-            let user = format!("docker-{name}");
-            let line = users
-                .lines()
-                .map(|line| line.split(':').collect::<Vec<_>>());
-            let line = line
-                .into_iter()
-                .find(|words| words.first() == Some(&user.as_str()));
-            let line = line.with_context(|| format!("no user {user}"))?;
-            anyhow::Ok(Account {
-                name: name.to_string(),
-                user: line.get(2).context("no user id")?.parse()?,
-                group: line.get(3).context("no group id")?.parse()?,
-                first_sub_id: sub.parse()?,
-            })
-        };
-        all.split_whitespace().map(read).collect()
+        Account::all(&all, &users)
     }
 }
 
@@ -78,7 +62,7 @@ impl Service {
     /// `losos-volumes survey`: the mesh's storage as one line of JSON, for
     /// lososd's hive plugin, which reaches programs but not sockets.
     async fn survey() -> ExitCode {
-        let looked = Places::look(&Self::hive()).await;
+        let looked = Places::look(Hivemind::new(Self::hive())).await;
         let told = match looked {
             Ok(places) => serde_json::to_string(&places.survey().await).map_err(Into::into),
             Err(error) => Err(error),
@@ -114,7 +98,7 @@ impl Service {
             }
             for (name, _) in &served {
                 let socket = format!("/run/losos-docker/{name}/docker.sock");
-                if let Err(error) = Docker(socket.as_ref()).introduce().await {
+                if let Err(error) = Docker::new(socket.as_ref()).introduce().await {
                     tracing::debug!("{name}: {error:#}");
                 }
             }
@@ -132,7 +116,7 @@ impl Service {
     ) -> anyhow::Result<()> {
         let accounts = Config::accounts()?;
         served.retain(|(name, serving)| {
-            let stays = accounts.iter().any(|account| account.name == *name);
+            let stays = accounts.iter().any(|account| *account.name() == *name);
             if !stays {
                 tracing::info!("no longer answering the Docker of {name}");
                 mounts.dismiss(name);
@@ -142,9 +126,9 @@ impl Service {
             stays
         });
         for account in accounts {
-            if served.iter().all(|(name, _)| *name != account.name) {
+            if served.iter().all(|(name, _)| *name != *account.name()) {
                 mounts.admit(&account)?;
-                let name = account.name.clone();
+                let name = account.name().clone();
                 let serving = Self::serve(run, account, mounts.clone())?;
                 tracing::info!("answering the Docker of {name}");
                 served.push((name, serving));
@@ -170,12 +154,12 @@ impl Service {
         account: Account,
         mounts: Arc<Mounts>,
     ) -> anyhow::Result<JoinHandle<()>> {
-        let socket = run.join(format!("{}.sock", account.name));
+        let socket = run.join(format!("{}.sock", account.name()));
         let _ = std::fs::remove_file(&socket);
         let listener = UnixListener::bind(&socket)?;
         std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600))?;
-        chown(&socket, Some(account.user), Some(account.group))?;
-        let router = Plugin { account, mounts }.router();
+        chown(&socket, Some(account.user()), Some(account.group()))?;
+        let router = Plugin::new(account, mounts).router();
         Ok(tokio::spawn(async move {
             if let Err(error) = axum::serve(listener, router).await {
                 tracing::error!("the plugin socket ended: {error}");

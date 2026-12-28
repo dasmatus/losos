@@ -14,14 +14,14 @@ impl Rows<'_> {
     /// When the database fails.
     pub fn add_carried_columns(&self) -> anyhow::Result<()> {
         for (column, kind) in [("rp_id", "TEXT"), ("handle", "BLOB")] {
-            let row = self.db.query_opt(
+            let row = self.db().query_opt(
                 "SELECT COUNT(*) FROM pragma_table_info('passkeys') WHERE name = ?1",
                 &[SqlValue::text(column)],
             )?;
             let present = row.map_or(Ok(0), |row| row.int(0))?;
             if present == 0 {
                 let sql = format!("ALTER TABLE passkeys ADD COLUMN {column} {kind}");
-                self.db.execute_batch(&[&sql])?;
+                self.db().execute_batch(&[&sql])?;
             }
         }
         Ok(())
@@ -40,18 +40,18 @@ impl Rows<'_> {
     ) -> anyhow::Result<bool> {
         let rp_id = rp_id.map_or(SqlValue::Null, SqlValue::text);
         let handle = handle.map_or(SqlValue::Null, SqlValue::blob);
-        let added = self.db.execute(
+        let added = self.db().execute(
             "INSERT OR IGNORE INTO passkeys
                (id, name, label, cose, sign_count, created, used, rp_id, handle)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             &[
-                SqlValue::blob(&key.id),
-                SqlValue::text(&key.name),
-                SqlValue::text(&key.label),
-                SqlValue::blob(&key.cose),
-                SqlValue::Int(i64::from(key.sign_count)),
-                SqlValue::Int(Self::stamp(key.created)),
-                key.used
+                SqlValue::blob(key.id()),
+                SqlValue::text(key.name()),
+                SqlValue::text(key.label()),
+                SqlValue::blob(key.cose()),
+                SqlValue::Int(i64::from(key.sign_count())),
+                SqlValue::Int(Self::stamp(key.created())),
+                key.used()
                     .map_or(SqlValue::Null, |used| SqlValue::Int(Self::stamp(used))),
                 rp_id,
                 handle,
@@ -72,7 +72,7 @@ impl Rows<'_> {
         step: u64,
         now: u64,
     ) -> anyhow::Result<bool> {
-        let added = self.db.execute(
+        let added = self.db().execute(
             "INSERT OR IGNORE INTO totp (name, sealed, created, used_step)
              VALUES (?1, ?2, ?3, ?4)",
             &[
@@ -91,7 +91,7 @@ impl Rows<'_> {
     /// # Errors
     /// When the database fails.
     pub fn carried(&self, id: &[u8]) -> anyhow::Result<(Option<String>, Option<Vec<u8>>)> {
-        let row = self.db.query_opt(
+        let row = self.db().query_opt(
             "SELECT rp_id, handle FROM passkeys WHERE id = ?1",
             &[SqlValue::blob(id)],
         )?;

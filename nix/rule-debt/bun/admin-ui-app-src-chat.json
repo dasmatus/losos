@@ -1,0 +1,26 @@
+{
+  "admin-ui/app/src/chat/composer.tsx": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/src/chat/room-list.tsx": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/src/chat/room-row.tsx": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/src/chat/suggest.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/chat/thread-panel.tsx": {
+    "lint-silencer": 2
+  },
+  "admin-ui/app/src/chat/timeline.tsx": {
+    "lint-silencer": 2
+  },
+  "admin-ui/app/src/chat/unsloth-models.ts": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/chat/use-media.ts": {
+    "lint-silencer": 1
+  }
+}

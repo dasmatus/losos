@@ -25,19 +25,19 @@ struct Storage {
 impl Storage {
     fn open(route: fn(&str, &str, &Value) -> (u16, Value), columns: u16) -> Self {
         i18n::set_locale(Locale::En);
-        let host = HostRecord {
-            url: "https://mattbox.local".into(),
-            kind: HostKind::Box,
-            fingerprint: "3F2A9C1E0B7D44A1C2D3E4F5061728394A5B6C7D".into(),
-            public_key: String::new(),
-            token: String::new(),
-            key_fingerprint: "B".repeat(40),
-            tls_pin: None,
-            edge_url: None,
-            access_token: None,
-            refresh_token: None,
-            expires_at: None,
-        };
+        let host = HostRecord::build()
+            .url("https://mattbox.local".into())
+            .kind(HostKind::Box)
+            .fingerprint("3F2A9C1E0B7D44A1C2D3E4F5061728394A5B6C7D".into())
+            .public_key(String::new())
+            .token(String::new())
+            .key_fingerprint("B".repeat(40))
+            .tls_pin(None)
+            .edge_url(None)
+            .access_token(None)
+            .refresh_token(None)
+            .expires_at(None)
+            .done();
         let mut app = App::new(host, Arc::new(Fixture::new(route)));
         app.boot();
         app.open_at(PaneId::Storage);
@@ -67,7 +67,10 @@ impl Storage {
     fn prompt(&mut self) -> String {
         let model = self.app.model(80);
         let rows = model.rows();
-        let blank = rows.iter().position(|row| row.key == "disk-vdb").unwrap();
+        let blank = rows
+            .iter()
+            .position(|row| *row.key() == "disk-vdb")
+            .unwrap();
         self.press(&vec![Key::Char('j'); blank]);
         self.press(&[Key::Enter]);
         self.screen()

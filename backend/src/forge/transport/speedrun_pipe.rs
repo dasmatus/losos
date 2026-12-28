@@ -3,14 +3,15 @@
 
 use actix_web::{web, HttpRequest, HttpResponse};
 use futures_util::StreamExt;
+use losos_forge_core::wire::{Service, Verb};
 use std::path::PathBuf;
 use std::process::Stdio;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
 
 use super::super::server::{self, State};
-use super::speedrun::{RepoPath, SpeedrunCalls, Verb};
-use super::{authorize, internal, pushed, Allowed, Answer, Service};
+use super::speedrun::{RepoPath, SpeedrunCalls};
+use super::{authorize, internal, pushed, Allowed, Answer};
 
 impl SpeedrunCalls {
     /// Who may call, and a refusal for whoever may not.
@@ -22,7 +23,7 @@ impl SpeedrunCalls {
     ) -> Result<(PathBuf, Allowed), Box<HttpResponse>> {
         let (owner, repo) = path.into_inner();
         let bin = state
-            .config
+            .config()
             .speedrun
             .clone()
             .ok_or_else(|| Box::new(Self::git_only()))?;
@@ -39,10 +40,10 @@ impl SpeedrunCalls {
             .headers()
             .get("content-type")
             .and_then(|v| v.to_str().ok());
-        if kind != Some("application/x-speedrun") {
+        if kind != Some(Verb::content_type()) {
+            let expected = format!("Expected {}.", Verb::content_type());
             return Err(Box::new(
-                HttpResponse::UnsupportedMediaType()
-                    .json(server::message("Expected application/x-speedrun.")),
+                HttpResponse::UnsupportedMediaType().json(server::message(&expected)),
             ));
         }
         Ok((bin, allowed))
@@ -91,7 +92,10 @@ impl SpeedrunCalls {
             ..
         } = allowed;
         let receive = service == Service::ReceivePack;
-        let before = match (receive && !wiki).then(|| state.git.refs(&dir)).transpose() {
+        let before = match (receive && !wiki)
+            .then(|| state.git().refs(&dir))
+            .transpose()
+        {
             Ok(b) => b,
             Err(e) => return internal(e),
         };
@@ -125,17 +129,17 @@ impl SpeedrunCalls {
             }
             tracing::info!(repo = %dir.display(), "speedrun push");
         });
-        let rest = Answer {
+        let rest = Answer::new(
             stdout,
-            child: Some(child),
-            after: after.map(|f| Box::new(f) as Box<dyn FnOnce() + Send>),
-        }
+            Some(child),
+            after.map(|f| Box::new(f) as Box<dyn FnOnce() + Send>),
+        )
         .into_stream();
         let head = futures_util::stream::iter(
             (!first.is_empty()).then(|| Ok::<_, std::io::Error>(web::Bytes::from(first))),
         );
         HttpResponse::Ok()
-            .content_type("application/x-speedrun")
+            .content_type(Verb::content_type())
             .insert_header(("Cache-Control", "no-cache, max-age=0, must-revalidate"))
             .streaming(head.chain(rest))
     }

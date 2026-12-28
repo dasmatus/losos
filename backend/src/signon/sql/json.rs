@@ -45,15 +45,26 @@ impl Wire {
         Ok(())
     }
 
-    pub(super) fn parse_results(body: &[u8]) -> anyhow::Result<Vec<usize>> {
-        let document: Value = serde_json::from_slice(body)?;
-        let results = document
-            .get("results")
-            .and_then(Value::as_array)
-            .ok_or_else(|| anyhow!("rqlite reply has no results"))?;
-        let mut out = Vec::with_capacity(results.len());
-        for result in results {
+    /// The result of each of `sent` statements. rqlite answers 200 with an
+    /// error and no results while it starts, and that is not "no rows".
+    fn results(body: &[u8], sent: usize) -> anyhow::Result<Vec<Value>> {
+        let mut document: Value = serde_json::from_slice(body)?;
+        Self::check_error(&document)?;
+        let Some(Value::Array(results)) = document.get_mut("results").map(Value::take) else {
+            bail!("rqlite reply has no results");
+        };
+        for result in &results {
             Self::check_error(result)?;
+        }
+        if results.len() != sent {
+            bail!("rqlite answered {} of {sent} statements", results.len());
+        }
+        Ok(results)
+    }
+
+    pub(super) fn parse_results(body: &[u8], sent: usize) -> anyhow::Result<Vec<usize>> {
+        let mut out = Vec::with_capacity(sent);
+        for result in Self::results(body, sent)? {
             let affected = result
                 .get("rows_affected")
                 .and_then(Value::as_u64)
@@ -64,14 +75,7 @@ impl Wire {
     }
 
     pub(super) fn parse_rows(body: &[u8]) -> anyhow::Result<Vec<SqlRow>> {
-        let document: Value = serde_json::from_slice(body)?;
-        let results = document
-            .get("results")
-            .and_then(Value::as_array)
-            .ok_or_else(|| anyhow!("rqlite query has no results"))?;
-        for result in results {
-            Self::check_error(result)?;
-        }
+        let results = Self::results(body, 1)?;
         let Some(result) = results.first() else {
             return Ok(Vec::new());
         };

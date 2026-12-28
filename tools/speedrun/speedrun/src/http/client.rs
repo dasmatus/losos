@@ -20,15 +20,15 @@ use super::scratch::Scratch;
 impl Remote {
     pub(super) fn push(mut self, repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<()> {
         let snap = repo.ensure_snapshot(store, jobs)?;
-        let Some(head) = snap.head else {
+        let Some(head) = snap.head() else {
             let why = "the current workspace has no snapshot yet (its worktree is empty)";
             return Err(Fail::new("speedrun::nothing-to-push", why));
         };
         let heads = self.heads()?;
-        let ws = &repo.workspace;
-        let old = heads.0.get(ws).copied();
+        let ws = repo.workspace();
+        let old = heads.value().get(ws).copied();
         if old == Some(head) {
-            out!("{ws} is up to date at {}", self.url);
+            out!("{ws} is up to date at {}", self.url());
             return Ok(());
         }
         if let Some(o) = old {
@@ -42,7 +42,7 @@ impl Remote {
         }
         // What the server's heads reach and is here too is never sent.
         let mut known = Vec::new();
-        for id in heads.0.values() {
+        for id in heads.value().values() {
             if store.has(id)? {
                 known.push(*id);
             }
@@ -64,12 +64,12 @@ impl Remote {
         };
         let out = Scratch::new("answer");
         self.call(Method::Post, "receive", Some(body.path()), out.path())?;
-        Self::check_answer(&out.text(), ws, &self.url)?;
+        Self::check_answer(&out.text(), ws, self.url())?;
         info!(workspace = %ws, objects = plan.len(), bytes, "push");
         out!(
             "pushed {ws} {} object(s), {bytes} byte(s) to {}",
             plan.len(),
-            self.url
+            self.url()
         );
         Ok(())
     }
@@ -93,8 +93,8 @@ impl Remote {
     pub(super) fn pull(mut self, repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<()> {
         let snap = repo.ensure_snapshot(store, jobs)?;
         let heads = self.heads()?;
-        let ws = &repo.workspace;
-        let Some(remote_head) = heads.0.get(ws).copied() else {
+        let ws = repo.workspace();
+        let Some(remote_head) = heads.value().get(ws).copied() else {
             let why = format!("remote has no workspace '{ws}'");
             return Err(Fail::new("speedrun::no-remote-workspace", why));
         };
@@ -105,8 +105,12 @@ impl Remote {
                 .filter_map(|n| repo.workspace_head(n).ok().flatten())
                 .collect();
             let got = self.fetch(store, &[remote_head], &haves)?;
-            info!(workspace = %ws, objects = got.objects, bytes = got.bytes, "fetch");
-            out!("fetched {} object(s), {} byte(s)", got.objects, got.bytes);
+            info!(workspace = %ws, objects = got.objects(), bytes = got.bytes(), "fetch");
+            out!(
+                "fetched {} object(s), {} byte(s)",
+                got.objects(),
+                got.bytes()
+            );
         }
         match repo.merge_into(store, &snap, remote_head, "the remote", jobs)? {
             MergeKind::AlreadyUpToDate => out!("already up to date"),
@@ -126,19 +130,19 @@ impl Remote {
         let common = dst.join(".speedrun");
         common.init_common()?;
         let mut local = FsStore::new_known_empty(&common);
-        let wants: Vec<ObjectId> = heads.0.values().copied().collect();
+        let wants: Vec<ObjectId> = heads.value().values().copied().collect();
         let got = if wants.is_empty() {
             Carried::default()
         } else {
             self.fetch(&mut local, &wants, &[])?
         };
-        let heads: Vec<(String, ObjectId)> = heads.0.into_iter().collect();
+        let heads: Vec<(String, ObjectId)> = heads.into_value().into_iter().collect();
         for (name, head) in &heads {
             common.join("refs/workspaces").join(name).write_ref(*head)?;
         }
         dst.land_clone(&mut FsStore::new(&common), &heads, jobs)?;
-        info!(objects = got.objects, bytes = got.bytes, "clone");
-        let (count, bytes, n) = (got.objects, got.bytes, heads.len());
+        info!(objects = got.objects(), bytes = got.bytes(), "clone");
+        let (count, bytes, n) = (got.objects(), got.bytes(), heads.len());
         out!(
             "cloned {count} object(s), {bytes} byte(s), {n} workspace(s) into {}",
             dst.display()

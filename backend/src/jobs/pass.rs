@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use losos_jobs::{Next, Record, Seen};
+use losos_jobs::{Next, Record};
 
 use super::{JobEngine, Store};
 use crate::docker::{Account, Daemon};
@@ -11,24 +11,22 @@ use crate::docker::{Account, Daemon};
 /// The clock of the pass.
 enum Every {
     Pass,
-    /// How long a new job's service may take to appear.
-    Appear,
 }
 
 impl Every {
     fn seconds(&self) -> u64 {
         match self {
             Self::Pass => 5,
-            Self::Appear => 60,
         }
     }
 }
 
 /// The jobs of this box, over a Swarm and a store.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, edit, new)]
 pub struct Jobs<Any> {
-    pub engine: Any,
-    pub store: Store,
+    engine: Any,
+    store: Store,
 }
 
 impl Jobs<Daemon> {
@@ -74,7 +72,7 @@ impl<Any: JobEngine> Jobs<Any> {
         }
         let names = self.engine.names()?;
         for job in jobs {
-            let id = job.id.clone();
+            let id = job.id().clone();
             if let Err(why) = self.look_at(job, names.contains(&id), now) {
                 tracing::warn!("jobs: {id}: {why:#}");
             }
@@ -84,20 +82,20 @@ impl<Any: JobEngine> Jobs<Any> {
 
     /// One look at one job, whose service is `there` or not.
     fn look_at(&self, mut job: Record, there: bool, now: u64) -> anyhow::Result<()> {
-        if job.outcome.is_some() {
+        if job.outcome().is_some() {
             // Docker was away when it ended; its service goes now.
             return if there {
-                self.engine.remove(&job.id)
+                self.engine.remove(job.id())
             } else {
                 Ok(())
             };
         }
         let seen = if there {
-            self.engine.look(&job.id)?
-        } else if now < job.created_at + Every::Appear.seconds() {
-            return Ok(());
+            self.engine.look(job.id())?
+        } else if let Some(lost) = job.missing(now) {
+            lost
         } else {
-            Seen::lost()
+            return Ok(());
         };
         let late = job.past_limit(now);
         if let Next::End(_) = job.look(&seen, now) {
@@ -105,7 +103,7 @@ impl<Any: JobEngine> Jobs<Any> {
         }
         let kept = self.keep(&job);
         if kept.is_err() && late {
-            self.engine.remove(&job.id)?;
+            self.engine.remove(job.id())?;
         }
         kept
     }
@@ -113,20 +111,20 @@ impl<Any: JobEngine> Jobs<Any> {
     /// Keep an ended job's output and record, and remove its service. A full
     /// disk loses the first two for now, and never keeps a job running.
     pub(super) fn finish(&self, job: &Record) -> anyhow::Result<()> {
-        let logs = self.engine.logs(&job.id);
-        if let Err(why) = logs.and_then(|logs| self.store.keep_log(&job.id, &logs.text)) {
-            tracing::warn!("jobs: the output of {} is lost: {why:#}", job.id);
+        let logs = self.engine.logs(job.id());
+        if let Err(why) = logs.and_then(|logs| self.store.keep_log(job.id(), logs.text())) {
+            tracing::warn!("jobs: the output of {} is lost: {why:#}", job.id());
         }
         let kept = self.keep(job);
-        self.engine.remove(&job.id)?;
+        self.engine.remove(job.id())?;
         kept
     }
 
     /// Write a record, unless the job has ended in the meantime.
     fn keep(&self, job: &Record) -> anyhow::Result<()> {
         self.store.change(|jobs| {
-            if let Some(kept) = jobs.get_mut(&job.id) {
-                if kept.outcome.is_none() {
+            if let Some(kept) = jobs.get_mut(job.id()) {
+                if kept.outcome().is_none() {
                     *kept = job.clone();
                 }
             }

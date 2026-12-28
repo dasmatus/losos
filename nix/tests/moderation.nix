@@ -144,7 +144,7 @@ pkgs.testers.nixosTest {
         ]
         ++ lib.optionals screens [
           pkgs.bun
-          python
+          (python // { doc = null; }) # nixpkgs cannot build its documentation
         ];
         networking.hosts."192.168.1.1" = [ "mattbox.local" ];
         environment.variables = lib.mkIf screens { PLAYWRIGHT_BROWSERS_PATH = "${browsers}"; };

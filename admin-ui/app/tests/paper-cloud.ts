@@ -140,7 +140,7 @@ export function paperCloud(browser: Browser, origin: string) {
       const tm = /^\/office\/template\/(\d+)$/.exec(p);
       if (tm) {
         const text = templates[tm[1]!];
-        return text === undefined ? json(route, 404, { error: 'notFound' }) : route.fulfill({ status: 200, contentType: 'text/plain', body: text });
+        return text === undefined ? json(route, 404, { error: 'notFound' }) : json(route, 200, text);
       }
       if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
       return json(route, 200, {});

@@ -25,7 +25,9 @@
 //! little SOL for network fees and for the token accounts it opens for a
 //! seller or treasury that has none.
 
-use curve25519_dalek::edwards::CompressedEdwardsY;
+mod addresses;
+
+pub use addresses::Addresses;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::{json, Value};
 
@@ -110,51 +112,21 @@ pub fn key(raw: &str) -> Option<[u8; 32]> {
     base58_decode(raw)?.try_into().ok()
 }
 
-/// Whether 32 bytes are a point on the curve, which no program address is.
-/// The runtime's own test.
-#[must_use]
-pub fn on_curve(bytes: &[u8; 32]) -> bool {
-    CompressedEdwardsY(*bytes).decompress().is_some()
-}
-
-/// `Pubkey::find_program_address`.
-#[must_use]
-pub fn find_program_address(seeds: &[&[u8]], program: &[u8; 32]) -> ([u8; 32], u8) {
-    let candidate = |bump: u8| {
-        let mut h = ring::digest::Context::new(&ring::digest::SHA256);
-        for s in seeds {
-            h.update(s);
-        }
-        h.update(&[bump]);
-        h.update(program);
-        h.update(b"ProgramDerivedAddress");
-        let mut out = [0u8; 32];
-        out.copy_from_slice(h.finish().as_ref());
-        out
-    };
-    // Bump 0 stands for the last try: all 256 on the curve is about 2^-256.
-    (1..=255u8)
-        .rev()
-        .map(|bump| (candidate(bump), bump))
-        .find(|(out, _)| !on_curve(out))
-        .unwrap_or_else(|| (candidate(0), 0))
-}
-
 #[must_use]
 pub fn config_address(program: &[u8; 32], treasury: &[u8; 32], mint: &[u8; 32]) -> [u8; 32] {
-    find_program_address(&[b"config", treasury, mint], program).0
+    Addresses::find_program_address(&[b"config", treasury, mint], program).0
 }
 
 #[must_use]
 pub fn vault_address(program: &[u8; 32], deposit: &[u8; 32]) -> [u8; 32] {
-    find_program_address(&[b"vault", deposit], program).0
+    Addresses::find_program_address(&[b"vault", deposit], program).0
 }
 
 /// `["balance", config, buyer]`: a buyer's prepaid balance. Its vault is
 /// [`vault_address`] of it.
 #[must_use]
 pub fn balance_address(program: &[u8; 32], config: &[u8; 32], buyer: &[u8; 32]) -> [u8; 32] {
-    find_program_address(&[b"balance", config, buyer], program).0
+    Addresses::find_program_address(&[b"balance", config, buyer], program).0
 }
 
 /// `["tap", config, tap id]`.
@@ -165,7 +137,7 @@ pub fn tap_address(
     buyer: &[u8; 32],
     tap_id: &[u8; 32],
 ) -> [u8; 32] {
-    find_program_address(&[b"tap", config, buyer, tap_id], program).0
+    Addresses::find_program_address(&[b"tap", config, buyer, tap_id], program).0
 }
 
 /// The 32 bytes a tap is known by on Solana: the SHA-256 of the edge's tap
@@ -183,15 +155,15 @@ pub(crate) fn tap_id_bytes(id: &str) -> [u8; 32] {
 pub fn associated_token_address(owner: &[u8; 32], mint: &[u8; 32]) -> [u8; 32] {
     let token = key(TOKEN_PROGRAM).unwrap_or_default();
     let ata = key(ATA_PROGRAM).unwrap_or_default();
-    find_program_address(&[owner, &token, mint], &ata).0
+    Addresses::find_program_address(&[owner, &token, mint], &ata).0
 }
 
 /// The config account as the program wrote it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConfigData {
-    pub mint: [u8; 32],
-    pub treasury: [u8; 32],
-    pub releaser: [u8; 32],
+    mint: [u8; 32],
+    treasury: [u8; 32],
+    releaser: [u8; 32],
 }
 
 impl ConfigData {
@@ -206,20 +178,21 @@ impl ConfigData {
 }
 
 /// A held deposit as the program wrote it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(gross), copy(buyer_box, seller_box))]
 pub struct DepositData {
-    pub config: [u8; 32],
-    pub payer: [u8; 32],
-    pub seller: [u8; 32],
-    pub order: [u8; 32],
-    pub gross: u64,
-    pub fee: u64,
-    pub deadline: i64,
-    pub paid_at: i64,
+    config: [u8; 32],
+    payer: [u8; 32],
+    seller: [u8; 32],
+    order: [u8; 32],
+    gross: u64,
+    fee: u64,
+    deadline: i64,
+    paid_at: i64,
     /// The buyer's and the seller's box keys: two of these and the
     /// releaser move the deposit.
-    pub buyer_box: [u8; 32],
-    pub seller_box: [u8; 32],
+    buyer_box: [u8; 32],
+    seller_box: [u8; 32],
 }
 
 impl DepositData {
@@ -244,12 +217,12 @@ impl DepositData {
 /// The money itself is the vault's token amount.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BalanceData {
-    pub config: [u8; 32],
-    pub buyer: [u8; 32],
+    config: [u8; 32],
+    buyer: [u8; 32],
     /// What the buyer asked to withdraw, 0 without an ask.
-    pub asked: u64,
+    asked: u64,
     /// Unix seconds the ask can be withdrawn from, 0 without an ask.
-    pub not_before: i64,
+    not_before: i64,
 }
 
 impl BalanceData {
@@ -267,15 +240,15 @@ impl BalanceData {
 /// A tap as the program wrote it (`losos_escrow::state::Tap`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TapData {
-    pub config: [u8; 32],
-    pub buyer: [u8; 32],
-    pub seller: [u8; 32],
-    pub id: [u8; 32],
+    config: [u8; 32],
+    buyer: [u8; 32],
+    seller: [u8; 32],
+    id: [u8; 32],
     /// Base units an hour, at most.
-    pub rate: u64,
-    pub settled_at: i64,
-    pub closed_at: Option<i64>,
-    pub fee_bps: u16,
+    rate: u64,
+    settled_at: i64,
+    closed_at: Option<i64>,
+    fee_bps: u16,
 }
 
 impl TapData {
@@ -296,14 +269,14 @@ impl TapData {
     #[must_use]
     pub fn chain(&self) -> ChainTap {
         let secs = |t: i64| u64::try_from(t).unwrap_or(0);
-        ChainTap {
-            buyer: self.buyer,
-            seller: self.seller,
-            rate: self.rate,
-            fee_bps: u32::from(self.fee_bps),
-            settled_at: secs(self.settled_at),
-            closed_at: self.closed_at.map(secs),
-        }
+        ChainTap::build()
+            .buyer(self.buyer)
+            .seller(self.seller)
+            .rate(self.rate)
+            .fee_bps(u32::from(self.fee_bps))
+            .settled_at(secs(self.settled_at))
+            .closed_at(self.closed_at.map(secs))
+            .done()
     }
 }
 
@@ -313,18 +286,19 @@ fn token_amount(data: &[u8]) -> Option<u64> {
 }
 
 /// What one paid order's deposit must hold.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(program, deadline))]
 pub struct ExpectedDeposit {
     /// The escrow program.
-    pub program: String,
-    pub config: [u8; 32],
-    pub seller: [u8; 32],
-    pub order_id_hash: [u8; 32],
-    pub gross: u128,
-    pub fee: u128,
-    pub deadline: u64,
-    pub buyer_box: [u8; 32],
-    pub seller_box: [u8; 32],
+    program: String,
+    config: [u8; 32],
+    seller: [u8; 32],
+    order_id_hash: [u8; 32],
+    gross: u128,
+    fee: u128,
+    deadline: u64,
+    buyer_box: [u8; 32],
+    seller_box: [u8; 32],
 }
 
 impl ExpectedDeposit {
@@ -340,11 +314,11 @@ impl ExpectedDeposit {
         deadline: u64,
         boxes: (&str, &str),
     ) -> Option<Self> {
-        let program = chain.pay.as_deref()?;
+        let program = chain.pay().as_deref()?;
         let p = key(program)?;
         Some(Self {
             program: program.to_string(),
-            config: config_address(&p, &key(&chain.treasury)?, &key(chain.network.usdc)?),
+            config: config_address(&p, &key(chain.treasury())?, &key(chain.network().usdc())?),
             seller: key(seller)?,
             order_id_hash,
             gross,
@@ -517,11 +491,11 @@ pub(crate) async fn wallet_view(
         Some((owner, data)) if owner == TOKEN_PROGRAM => token_amount(&data).unwrap_or(0),
         _ => 0,
     };
-    Ok(WalletView {
-        balance: held,
-        asked: b.asked,
-        not_before: u64::try_from(b.not_before).unwrap_or(0),
-    })
+    Ok(WalletView::build()
+        .balance(held)
+        .asked(b.asked)
+        .not_before(u64::try_from(b.not_before).unwrap_or(0))
+        .done())
 }
 
 /// Check that the configured program has this edge's config: Circle's mint,
@@ -658,17 +632,18 @@ pub enum Move {
 
 /// Where a deposit's money may go: the program checks each of these against
 /// the deposit and the config, so they only have to be right, not trusted.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Parties {
-    pub program: [u8; 32],
-    pub mint: [u8; 32],
-    pub treasury: [u8; 32],
-    pub deposit: [u8; 32],
-    pub held: DepositData,
+    program: [u8; 32],
+    mint: [u8; 32],
+    treasury: [u8; 32],
+    deposit: [u8; 32],
+    held: DepositData,
     /// The box that agrees, and its signature over
     /// [`crate::escrow_boxes::solana_message`] for this move: the second of
     /// the two keys the program wants, the releaser being the first.
-    pub agreed: Option<([u8; 32], [u8; 64])>,
+    agreed: Option<([u8; 32], [u8; 64])>,
 }
 
 /// The program that checks ed25519 signatures, and the sysvar through which
@@ -853,13 +828,13 @@ pub enum TapStep {
 /// the tap and the config, so they only have to be right, not trusted.
 #[derive(Debug, Clone)]
 pub struct TapParties {
-    pub program: [u8; 32],
-    pub mint: [u8; 32],
-    pub treasury: [u8; 32],
-    pub tap_id: [u8; 32],
+    program: [u8; 32],
+    mint: [u8; 32],
+    treasury: [u8; 32],
+    tap_id: [u8; 32],
     /// The tap's buyer: whose balance pays, and who takes the tap's rent.
-    pub buyer: [u8; 32],
-    pub seller: [u8; 32],
+    buyer: [u8; 32],
+    seller: [u8; 32],
 }
 
 impl TapParties {
@@ -877,8 +852,8 @@ impl TapParties {
             mint,
             treasury,
             tap_id,
-            buyer: tap.buyer,
-            seller: tap.seller,
+            buyer: tap.buyer(),
+            seller: tap.seller(),
         }
     }
 }
@@ -1144,459 +1119,4 @@ pub(crate) fn base64_decode(raw: &str) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_program_nobody_can_upgrade_is_final() {
-        // What solana-test-validator 4.0.3 answers for `--bpf-program` (the
-        // zero authority) and `--upgradeable-program` (a real one), and what
-        // `set-upgrade-authority --final` leaves (none).
-        let mut program = vec![2, 0, 0, 0];
-        program.extend([7u8; 32]);
-        assert_eq!(programdata_of(&program), Some([7u8; 32]));
-        assert_eq!(programdata_of(&program[..35]), None);
-        assert_eq!(programdata_of(&[3, 0, 0, 0]), None);
-
-        let head = |authority: Option<[u8; 32]>| {
-            let mut d = vec![3, 0, 0, 0];
-            d.extend(5u64.to_le_bytes());
-            match authority {
-                None => d.extend([0u8; 33]),
-                Some(a) => {
-                    d.push(1);
-                    d.extend(a);
-                }
-            }
-            d
-        };
-        assert!(upgrade_is_final(&head(None)));
-        assert!(upgrade_is_final(&head(Some([0; 32]))));
-        assert!(!upgrade_is_final(&head(Some([9; 32]))));
-        assert!(!upgrade_is_final(&head(Some([9; 32]))[..13]));
-        let mut wrong = head(None);
-        wrong[0] = 2;
-        assert!(!upgrade_is_final(&wrong));
-        assert!(!upgrade_is_final(&[]));
-    }
-
-    #[test]
-    fn program_addresses_match_the_runtime() {
-        // `solana find-program-derived-address` gives the same two.
-        let owner = key("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM").unwrap();
-        let usdc = key("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v").unwrap();
-        assert_eq!(
-            base58_encode(&associated_token_address(&owner, &usdc)),
-            "FGETo8T8wMcN2wCjav8VK6eh3dLk63evNDPxzLSJra8B"
-        );
-        let program = key("LosEscrow1111111111111111111111111111111111").unwrap();
-        assert_eq!(
-            base58_encode(&vault_address(&program, &owner)),
-            "92UMAvkSCU1ATw3VWw8b1kXV16DHQS7G3hxjeCSzyjHL"
-        );
-        assert!(on_curve(&owner));
-    }
-
-    #[test]
-    fn base64_round_trips() {
-        for n in 0..10u8 {
-            let bytes: Vec<u8> = (0..n).map(|i| i.wrapping_mul(37)).collect();
-            assert_eq!(base64_decode(&base64_encode(&bytes)).unwrap(), bytes);
-        }
-        assert_eq!(base64_encode(b"Man"), "TWFu");
-        assert_eq!(base64_encode(b"Ma"), "TWE=");
-    }
-
-    #[test]
-    fn a_deposit_matches_only_its_order() {
-        let d = DepositData {
-            config: [1; 32],
-            payer: [2; 32],
-            seller: [3; 32],
-            order: [4; 32],
-            gross: 20_000_000,
-            fee: 4_000_000,
-            deadline: 1_900_000_000,
-            paid_at: 1_800_000_000,
-            buyer_box: [5; 32],
-            seller_box: [6; 32],
-        };
-        let want = ExpectedDeposit {
-            program: String::new(),
-            config: [1; 32],
-            seller: [3; 32],
-            order_id_hash: [4; 32],
-            gross: 20_000_000,
-            fee: 4_000_000,
-            deadline: 1_900_000_000,
-            buyer_box: [5; 32],
-            seller_box: [6; 32],
-        };
-        assert_eq!(deposit_matches(&d, &want), Ok(()));
-        for (bad, why) in [
-            (
-                DepositData {
-                    config: [9; 32],
-                    ..d
-                },
-                "the payment went to a different escrow",
-            ),
-            (
-                DepositData {
-                    order: [9; 32],
-                    ..d
-                },
-                "the transaction does not pay this order",
-            ),
-            (
-                DepositData {
-                    seller: [9; 32],
-                    ..d
-                },
-                "the payment went to a different seller",
-            ),
-            (
-                DepositData { gross: 1, ..d },
-                "the payment amount is not the order's",
-            ),
-            (
-                DepositData { fee: 0, ..d },
-                "the payment amount is not the order's",
-            ),
-            (
-                DepositData { deadline: 1, ..d },
-                "the payment's refund deadline is not the order's",
-            ),
-            // The buyer's own second key as the seller's box would hold two
-            // of the three keys.
-            (
-                DepositData {
-                    seller_box: [9; 32],
-                    ..d
-                },
-                "the payment names other boxes than the invoice",
-            ),
-            (
-                DepositData {
-                    buyer_box: [6; 32],
-                    seller_box: [5; 32],
-                    ..d
-                },
-                "the payment names other boxes than the invoice",
-            ),
-        ] {
-            assert_eq!(deposit_matches(&bad, &want), Err(why));
-        }
-    }
-
-    #[test]
-    fn the_pay_instruction_names_the_deposit() {
-        let program = "LosEscrow1111111111111111111111111111111111";
-        let tx = |data: &str, err: Value| {
-            json!({
-                "meta": { "err": err },
-                "transaction": { "message": { "instructions": [
-                    { "programId": program, "accounts": ["a", "b", "c", "DEP", "v"], "data": data }
-                ] } }
-            })
-        };
-        let pay = base58_encode(&[PAY, 0, 0]);
-        let release = base58_encode(&[RELEASE]);
-        assert_eq!(
-            deposit_of(&tx(&pay, Value::Null), program).as_deref(),
-            Ok("DEP")
-        );
-        assert_eq!(
-            deposit_of(&tx(&release, Value::Null), program),
-            Err("the transaction does not pay the escrow")
-        );
-        assert_eq!(
-            deposit_of(
-                &tx(&pay, json!({"InstructionError": [0, {"Custom": 1}]})),
-                program
-            ),
-            Err("the transaction failed")
-        );
-        assert_eq!(
-            deposit_of(
-                &tx(&pay, Value::Null),
-                "Other111111111111111111111111111111111111"
-            ),
-            Err("the transaction does not pay the escrow")
-        );
-    }
-
-    #[test]
-    fn a_status_is_done_only_when_confirmed_without_error() {
-        assert_eq!(landed(&Value::Null), Landed::Unknown);
-        assert_eq!(
-            landed(&json!({"err": null, "confirmationStatus": "processed"})),
-            Landed::Unknown
-        );
-        assert_eq!(
-            landed(&json!({"err": null, "confirmationStatus": "confirmed"})),
-            Landed::Done
-        );
-        assert_eq!(
-            landed(&json!({"err": null, "confirmationStatus": "finalized"})),
-            Landed::Done
-        );
-        assert_eq!(
-            landed(
-                &json!({"err": {"InstructionError": [2, {"Custom": 8}]}, "confirmationStatus": "confirmed"})
-            ),
-            Landed::Failed
-        );
-    }
-
-    /// The program's own bytes for these accounts: the fixtures its
-    /// `the_layouts_the_edge_reads_are_pinned` test writes with
-    /// `losos_escrow::state`. Change both together.
-    const BALANCE_FIXTURE: &str = "03fefd0001010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202c0cf6a000000000000754c6b00000000";
-    const TAP_CLOSED_FIXTURE: &str = "04ff0100010101010101010101010101010101010101010101010101010101010101010102020202020202020202020202020202020202020202020202020202020202020303030303030303030303030303030303030303030303030303030303030303040404040404040404040404040404040404040404040404040404040404040440420f000000000000d2496b0000000010e0496b000000009001";
-    const TAP_OPEN_FIXTURE: &str = "04ff0000010101010101010101010101010101010101010101010101010101010101010102020202020202020202020202020202020202020202020202020202020202020303030303030303030303030303030303030303030303030303030303030303040404040404040404040404040404040404040404040404040404040404040440420f000000000000d2496b0000000000000000000000009001";
-
-    fn hex(s: &str) -> Vec<u8> {
-        (0..s.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-            .collect()
-    }
-
-    #[test]
-    fn balances_and_taps_decode_as_the_program_writes_them() {
-        let b = BalanceData::read(&hex(BALANCE_FIXTURE)).unwrap();
-        assert_eq!(
-            b,
-            BalanceData {
-                config: [1; 32],
-                buyer: [2; 32],
-                asked: 7_000_000,
-                not_before: 1_800_172_800,
-            }
-        );
-        let closed = TapData::read(&hex(TAP_CLOSED_FIXTURE)).unwrap();
-        assert_eq!(
-            closed,
-            TapData {
-                config: [1; 32],
-                buyer: [2; 32],
-                seller: [3; 32],
-                id: [4; 32],
-                rate: 1_000_000,
-                settled_at: 1_800_000_000,
-                closed_at: Some(1_800_003_600),
-                fee_bps: 400,
-            }
-        );
-        assert_eq!(
-            closed.chain(),
-            ChainTap {
-                buyer: [2; 32],
-                seller: [3; 32],
-                rate: 1_000_000,
-                fee_bps: 400,
-                settled_at: 1_800_000_000,
-                closed_at: Some(1_800_003_600),
-            }
-        );
-        let open = TapData::read(&hex(TAP_OPEN_FIXTURE)).unwrap();
-        assert_eq!(open.closed_at, None);
-        assert_eq!(open.chain().closed_at, None);
-        // Not a balance or a tap: the wrong length, tag or closed flag.
-        assert_eq!(BalanceData::read(&hex(TAP_OPEN_FIXTURE)), None);
-        assert_eq!(TapData::read(&hex(BALANCE_FIXTURE)), None);
-        let mut data = hex(TAP_OPEN_FIXTURE);
-        data[2] = 2;
-        assert_eq!(TapData::read(&data), None);
-        assert_eq!(TapData::read(&data[..157]), None);
-        let mut token = vec![0u8; 165];
-        token[64..72].copy_from_slice(&42u64.to_le_bytes());
-        assert_eq!(token_amount(&token), Some(42));
-        assert_eq!(token_amount(&token[..164]), None);
-    }
-
-    #[test]
-    fn tap_addresses_match_the_runtime() {
-        // `solana find-program-derived-address LosEscrow1… string:tap
-        // pubkey:<config> pubkey:<buyer> hex:04…04` and `string:balance
-        // pubkey:<config> pubkey:<buyer>`.
-        let program = key("LosEscrow1111111111111111111111111111111111").unwrap();
-        let config = key("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM").unwrap();
-        let buyer = key("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v").unwrap();
-        assert_eq!(
-            base58_encode(&tap_address(&program, &config, &buyer, &[4; 32])),
-            "5Gbz1iYxjC5fegQqLZ7y5XxoR49y17gDhNQGjqzXWkWY"
-        );
-        assert_eq!(
-            base58_encode(&balance_address(&program, &config, &buyer)),
-            "4p1yaXiRqaKiAUnnaeZStCXtG4krcWCnTnddBvDdXTHx"
-        );
-        // SHA-256 of the edge's tap id.
-        let mut want = [0u8; 32];
-        want.copy_from_slice(&hex(
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-        ));
-        assert_eq!(tap_id_bytes("abc"), want);
-        assert_ne!(tap_id_bytes("tap-1"), tap_id_bytes("tap-2"));
-    }
-
-    /// A legacy transaction taken apart: its keys with their signer and
-    /// writable flags, and each instruction as (program, accounts, data).
-    struct Decoded {
-        keys: Vec<([u8; 32], bool, bool)>,
-        ixs: Vec<([u8; 32], Vec<usize>, Vec<u8>)>,
-    }
-
-    fn decode(wire: &str, signer: &[u8; 32]) -> Decoded {
-        let wire = base64_decode(wire).unwrap();
-        assert_eq!(wire[0], 1, "one signature");
-        let (signature, message) = (&wire[1..65], &wire[65..]);
-        ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, signer)
-            .verify(message, signature)
-            .expect("signed by the releaser");
-        let (signers, ro_signers, ro) = (
-            usize::from(message[0]),
-            usize::from(message[1]),
-            usize::from(message[2]),
-        );
-        let n = usize::from(message[3]);
-        let mut at = 4;
-        let mut keys = Vec::new();
-        for i in 0..n {
-            let k = word(message, at);
-            at += 32;
-            let is_signer = i < signers;
-            let writable = if is_signer {
-                i < signers - ro_signers
-            } else {
-                i < n - ro
-            };
-            keys.push((k, is_signer, writable));
-        }
-        at += 32; // blockhash
-        let count = usize::from(message[at]);
-        at += 1;
-        let mut ixs = Vec::new();
-        for _ in 0..count {
-            let program = keys[usize::from(message[at])].0;
-            let len = usize::from(message[at + 1]);
-            let accounts = message[at + 2..at + 2 + len]
-                .iter()
-                .map(|i| usize::from(*i))
-                .collect();
-            at += 2 + len;
-            let dlen = usize::from(message[at]);
-            let data = message[at + 1..at + 1 + dlen].to_vec();
-            at += 1 + dlen;
-            ixs.push((program, accounts, data));
-        }
-        assert_eq!(at, message.len());
-        Decoded { keys, ixs }
-    }
-
-    fn tap_parties() -> TapParties {
-        TapParties::new(
-            key("LosEscrow1111111111111111111111111111111111").unwrap(),
-            key("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v").unwrap(),
-            [8; 32],
-            tap_id_bytes("tap-1"),
-            &ChainTap {
-                buyer: [2; 32],
-                seller: [3; 32],
-                rate: 1_000_000,
-                fee_bps: 400,
-                settled_at: 1_800_000_000,
-                closed_at: None,
-            },
-        )
-    }
-
-    #[test]
-    fn a_tap_settle_names_the_programs_accounts_in_order() {
-        let releaser = SolanaReleaser::from_seed(&[5; 32]);
-        let p = tap_parties();
-        let (wire, _) = tap_transaction(&releaser, &p, TapStep::Settle(1_500_000), &[9; 32]);
-        let d = decode(&wire, &releaser.address());
-        let config = config_address(&p.program, &p.treasury, &p.mint);
-        let balance = balance_address(&p.program, &config, &p.buyer);
-        let token = key(TOKEN_PROGRAM).unwrap();
-        let ata = |o: &[u8; 32]| associated_token_address(o, &p.mint);
-        // The seller's and the treasury's USDC accounts, then the settle.
-        assert_eq!(d.ixs.len(), 3);
-        let ata_program = key(ATA_PROGRAM).unwrap();
-        assert_eq!(d.ixs[0].0, ata_program);
-        assert_eq!(d.keys[d.ixs[0].1[1]].0, ata(&p.seller));
-        assert_eq!(d.ixs[1].0, ata_program);
-        assert_eq!(d.keys[d.ixs[1].1[1]].0, ata(&p.treasury));
-        let (program, accounts, data) = &d.ixs[2];
-        assert_eq!(*program, p.program);
-        let mut want = vec![SETTLE_TAP];
-        want.extend_from_slice(&1_500_000u64.to_le_bytes());
-        assert_eq!(*data, want);
-        assert_eq!(data[0], 9);
-        // (key, signer, writable), in the program's order.
-        let named: Vec<_> = accounts.iter().map(|i| d.keys[*i]).collect();
-        assert_eq!(
-            named,
-            vec![
-                (releaser.address(), true, true),
-                (config, false, false),
-                (
-                    tap_address(&p.program, &config, &p.buyer, &p.tap_id),
-                    false,
-                    true
-                ),
-                (balance, false, false),
-                (vault_address(&p.program, &balance), false, true),
-                (ata(&p.seller), false, true),
-                (ata(&p.treasury), false, true),
-                (p.buyer, false, true),
-                (p.mint, false, false),
-                (token, false, false),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_tap_close_names_the_tap_and_its_buyer() {
-        let releaser = SolanaReleaser::from_seed(&[5; 32]);
-        let p = tap_parties();
-        let (wire, signature) = tap_transaction(&releaser, &p, TapStep::Close, &[9; 32]);
-        let d = decode(&wire, &releaser.address());
-        let config = config_address(&p.program, &p.treasury, &p.mint);
-        assert_eq!(d.ixs.len(), 1);
-        let (program, accounts, data) = &d.ixs[0];
-        assert_eq!(*program, p.program);
-        assert_eq!(*data, vec![CLOSE_TAP]);
-        assert_eq!(data[0], 8);
-        let named: Vec<_> = accounts.iter().map(|i| d.keys[*i]).collect();
-        assert_eq!(
-            named,
-            vec![
-                (releaser.address(), true, true),
-                (config, false, false),
-                (
-                    tap_address(&p.program, &config, &p.buyer, &p.tap_id),
-                    false,
-                    true
-                ),
-                (p.buyer, false, true),
-            ]
-        );
-        assert_eq!(
-            base58_decode(&signature).unwrap(),
-            base64_decode(&wire).unwrap()[1..65].to_vec()
-        );
-    }
-
-    #[test]
-    fn the_releaser_is_a_key_of_its_own_and_never_prints() {
-        let r = SolanaReleaser::from_seed(&[5; 32]);
-        assert_eq!(
-            format!("{r:?}"),
-            format!("SolanaReleaser {{ address: {:?} }}", r.address_base58())
-        );
-        assert!(on_curve(&r.address()));
-    }
-}
+mod tests;

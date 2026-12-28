@@ -22,6 +22,9 @@ tomto zariadení. Repliky predáva a služby vytvára `losos-registrar` na
 okrajovom serveri; vlastník robí všetko na stránke **Stroje** v administrácii
 (v bočnom paneli pod **Mesh**, na adrese `/machines`).
 
+Na tej istej stránke je aj stroj, ktorý zariadenie spúšťa pre svojho vlastníka
+a v ktorom bežia agenti [T3 Code](/in-depth/t3-code.md).
+
 ## Kto to môže používať {#who-can-use-it}
 
 Stroje, na prenájom aj na hosťovanie, sa ponúkajú len zariadeniu, ktoré
@@ -38,7 +41,7 @@ Stránka môže uviesť ešte dva dôvody:
 | Dôvod            | Význam                                                          |
 | ---------------- | --------------------------------------------------------------- |
 | `noOfficialEdge` | Žiadny dosiahnuteľný edge gateway neprevádzkuje LosOS, nič sa nepredá. |
-| `notOffered`     | Okrajový server nespúšťa stroje (`losos.edgeGateway.vms.enable`).      |
+| `notOffered`     | Okrajový server nepredáva stroje (`losos.edgeGateway.vms.enable`).     |
 
 ## Čo sa dá spustiť {#what-you-can-start}
 
@@ -46,7 +49,7 @@ Stránka môže uviesť ešte dva dôvody:
 | ----------------- | ----------------------------------------------------------------- |
 | LosOS             | Ukážkový disk LosOS, sťahovaný ako kontajnerový obraz a spúšťaný ako služba Swarmu |
 | Cloudové obrazy   | Systémy podporované Quickemu, ktoré vydávajú hotový cloudový disk |
-| Vlastný QCOW2     | Obraz, ktorý nahráte zo stránky Stroje alebo vyberiete zo svojich súborov v LosOS Cloude |
+| Vlastný QCOW2     | Obraz, ktorý nahráte zo stránky Stroje alebo vyberiete zo svojich súborov v LosOS Cloud |
 
 Katalóg je `edge/registrar/vm-images.json`, zabudovaný do registrátora;
 prevádzkovateľ ho môže nahradiť cez `--vm-catalogue`. Obsahuje Ubuntu Server
@@ -73,7 +76,8 @@ importér neprečíta).
 
 Cloudový obraz číta **cloud-init**, takže objednávkový formulár prijme
 nepovinný dokument `#cloud-config` alebo skript (najviac 16 KiB), ktorý stroj
-spustí pri prvom štarte, napríklad na nastavenie kľúča SSH. Registrátor ho
+spustí pri prvom štarte, napríklad na nastavenie kľúča SSH. Formulár navrhuje kľúče
+cloud-init [už pri písaní](../reference/code-editors.md). Registrátor ho
 nikdy nevracia späť, pretože môže obsahovať heslo.
 
 ### Vlastný QCOW2 {#your-own-qcow2}
@@ -85,7 +89,7 @@ zámku a edge gateway ho kontroluje už počas prenosu:
 - musí začínať hlavičkou QCOW2, inak odpovie 415;
 - musí sa zmestiť do limitu (`losos.edgeGateway.vms.uploadMaxGiB`, predvolene
   32 GiB), inak 413, a jeho virtuálny disk môže mať najviac 512 GiB;
-- musí sa hýbať, pretože minúta bez jediného bajtu prenos ukončí.
+- údaje musia stále prichádzať: po minúte bez jediného bajtu sa prenos zruší.
 
 Zariadenie si môže ponechať tri obrazy. Každý je uložený na okrajovom serveri
 v `/var/lib/losos-registrar/vm-images/` s právami 0600 a každá replika, ktorá
@@ -94,22 +98,24 @@ samotného kupujúceho. Replika obrazu dostane disk aspoň taký veľký, aká j
 virtuálna veľkosť obrazu. Pri obraze, ktorý potrebuje firmvér UEFI, zaškrtnite
 **Štartuje cez UEFI**; Secure Boot je v oboch prípadoch vypnutý.
 
-### Obraz z LosOS Cloudu {#an-image-from-losos-cloud}
+### Obraz z LosOS Cloud {#an-image-from-losos-cloud}
 
-**Z LosOS Cloudu** na stránke Stroje vyberie súbor QCOW2 spomedzi vašich
+**Z LosOS Cloud** na stránke Stroje vyberie súbor QCOW2 spomedzi vašich
 vlastných súborov. Stránka povie, kto bude môcť obraz čítať, a keď súhlasíte,
 zariadenie pošle na okrajový server kópiu, pre ktorú platia kontroly uvedené
 vyššie. Zariadenie kopíruje vždy jeden obraz a robí to samo, takže stránku
 môžete zavrieť. **Zastaviť** kopírovanie zruší a okrajový server zmaže časť,
 ktorú už prijal. Hotová kópia sa objaví medzi vašimi ostatnými obrazmi. Súbor v
-LosOS Cloude zostane, aký bol, a jeho neskoršie zmeny sa do kópie nedostanú.
+LosOS Cloud zostane, aký bol, a jeho neskoršie zmeny sa do kópie nedostanú.
+Reštart zariadenia alebo prestavba systému, napríklad nočná aktualizácia,
+kopírovanie ukončí: potom ho spustite znova.
 
 ## Repliky a cena {#replicas-and-the-price}
 
-Hosťujúce zariadenie ponúka stroje s cenou **za repliku na mesiac** a s
-počtom replík, ktoré je ochotné spustiť (najviac 16). Kupujúci vyberie systém,
-názov, ponuku hostiteľa a počet replík (najviac 10 a nie viac, než má
-hostiteľ voľných) a zaplatí faktúru v USDC z peňaženky na paneli Trh.
+Hosťujúce zariadenie ponúka stroje s cenou **za repliku na mesiac** a s počtom
+replík, ktoré ponúka (najviac 16). Kupujúci vyberie systém, názov, ponuku
+hostiteľa a počet replík (najviac 10 a nie viac, než má hostiteľ voľných) a
+zaplatí faktúru v USDC z peňaženky na paneli Trh.
 
 Všetky repliky na jednom okrajovom serveri majú rovnakú veľkosť:
 `losos.edgeGateway.vms.cpu` vCPU, `memoryMiB` pamäte a `diskGiB` disku (predvolene 1,
@@ -155,13 +161,13 @@ hosťujúceho zariadenia na okrajový server, takže zariadenie pre ne neotvára
 
 Stránka Stroje ukazuje každý stroj so stavom každej repliky (beží, pripravuje
 sa, zastavený alebo zlyhal) a jeho adresu a kým sa
-niektorá replika ešte rozbieha, pýta sa znova každých 15 sekúnd.
+niektorá replika ešte spúšťa, pýta sa znova každých 15 sekúnd.
 
-**Keď mesiac uplynie**, každá replika sa škáluje na nulu (hosťovi sa
-stlačí vypínač a čaká sa 80 sekúnd). Keď je hosť vypnutý, jej miesto sa vráti
-do ponuky hostiteľa. Disky zostávajú. Obsahujú dáta
-kupujúceho a ich odstránenie je rozhodnutím prevádzkovateľa, rovnako ako pri
-zväzku objednávky úložiska.
+**Keď mesiac uplynie**, každá replika sa škáluje na nulu (hosťovi sa pošle
+signál vypínača a čaká sa 80 sekúnd). Keď je hosť vypnutý, jej miesto sa vráti
+do ponuky hostiteľa. Disky zostávajú. Obsahujú dáta kupujúceho a ich
+odstránenie je rozhodnutím prevádzkovateľa, rovnako ako pri zväzku objednávky
+úložiska.
 
 ## Hosťovanie strojov {#hosting-machines}
 
@@ -177,10 +183,10 @@ Vypnutie ktoréhokoľvek z týchto nastavení zastaví iba nové prenájmy. Už
 prenajaté stroje bežia ďalej a zostanú dostupné, kým sa ich prenájom neskončí.
 
 :::warning[Stroje ignorujú výpočtové okno]
-Stroje bežia nepretržite. Ich služby nežiadajú štítok uzla pre výpočtové okno,
+Stroje bežia nepretržite. Ich služby nevyžadujú štítok uzla pre výpočtové okno,
 pretože stroj kúpený na mesiac sa nemôže každé ráno zastaviť. Ponúknite len
-toľko replík, koľko zariadenie unesie popri vlastnej práci: Swarm odmietne
-repliku, na ktorú zariadeniu nezostáva pamäť.
+toľko replík, koľko zariadenie dokáže spustiť popri vlastnej práci: Swarm
+odmietne repliku, na ktorú zariadeniu nezostáva pamäť.
 :::
 
 ### Vnorená virtualizácia {#nested-virtualisation}
@@ -210,8 +216,8 @@ losos.edge = {
 };
 ```
 
-Samotný okrajový server žiadny stroj nespúšťa. Registrátor hovorí s jeho
-démonom `docker-mesh`, správcom Swarmu, cez jeho Unixový socket.
+Samotný okrajový server žiadny stroj nespúšťa. Registrátor sa pripája k jeho
+démonovi `docker-mesh`, správcovi Swarmu, cez jeho Unixový socket.
 
 Pre `domain` nasmerujte na edge gateway záznam DNS so zástupným znakom
 (`*.vms.example.net`). Kým sú stroje zapnuté, časový limit čítania na verejnom
@@ -220,22 +226,24 @@ neprerušilo.
 
 ## API {#api}
 
-Na zariadení (s Bearer tokenom, za ochranou len pre LAN):
+Na zariadení sú to polia [jeho API](../reference/api.md):
 
-| Cesta                              | Robí                                           |
+| Pole                               | Robí                                           |
 | ---------------------------------- | ---------------------------------------------- |
-| `GET /api/vms`                     | Katalóg, ponuky, účet, stavy strojov           |
-| `POST /api/vms/orders`             | `{listing_id, quantity, image, name, user_data?}` |
-| `POST /api/vms/listings`           | `{unit_price, capacity}`, za repliku na mesiac |
-| `POST /api/vms/listings/close`     | `{listing_id}`                                 |
-| `PUT /api/vms/images?name=&efi=1`  | Nahrá QCOW2 (telo je súbor)                    |
-| `POST /api/vms/images/remove`      | `{upload_id}`                                  |
-| `POST /api/vms/images/cloud`       | `{path, name, efi?}`, skopíruje súbor volajúceho z LosOS Cloudu |
-| `GET /api/vms/images/cloud`        | Ako ďaleko je kópia volajúceho                 |
-| `DELETE /api/vms/images/cloud`     | Zastaví kopírovanie alebo skryje dokončené     |
+| `vms`                              | Katalóg, ponuky, účet, stavy strojov           |
+| `vmOrder(input: …)`                | `{listing_id, quantity, image, name, user_data?}` |
+| `vmListingCreate(input: …)`        | `{unit_price, capacity}`, za repliku na mesiac |
+| `vmListingClose(input: …)`         | `{listing_id}`                                 |
+| `vmImageRemove(input: …)`          | `{upload_id}`                                  |
+| `vmImageCopyStart(input: …)`       | `{path, name, efi?}`, skopíruje súbor volajúceho z LosOS Cloud |
+| `vmImageCopy`                      | Ako ďaleko je kopírovanie na zariadení         |
+| `vmImageCopyStop(id: …)`           | Zastaví toto kopírovanie alebo skryje skončené |
+
+QCOW2 sa nahráva cez `PUT /api/vms/images?name=&efi=1`, telom požiadavky je
+súbor. Prijíma ten istý token ako API.
 
 Na okrajovom serveri vedľa zvyšku `/market/*`: `GET /market/vm-images`
-(verejné, ako ponuka), `POST /market/vms/status`,
+(verejné, ako zoznam ponúk), `POST /market/vms/status`,
 `POST /market/vm-images/ticket`, `POST /market/vm-images/remove` a dve cesty
 na prenos `PUT /market/vm-images/upload/<ticket>` a
 `GET /market/vm-images/fetch/<token>`, ktoré namiesto tokenu nájomníka
@@ -256,12 +264,16 @@ prijímajú oprávnenia a naraz zvládnu najviac štyri prenosy.
   vytvorený.
 - Každý, kto smie na zariadení používať stránku Stroje, vidí názvy jeho obrazov
   a môže ich spustiť.
-- Obraz z LosOS Cloudu pochádza len zo súborov človeka, ktorý oň žiada.
-  Okrajový server, ktorý zariadenie spravuje, oň požiadať nemôže.
+- Obraz z LosOS Cloud pochádza len zo súborov človeka, ktorý oň žiada.
+  Okrajový server, ktorý zariadenie spravuje, oň požiadať nemôže. Počas
+  kopírovania vidí jeho názov každý, kto smie používať stránku Stroje, a môže
+  kopírovanie zastaviť.
+- Obraz ide len na okrajový server, ktorý sa zariadeniu preukázal: zariadenie
+  pri každom nahrávaní znova overí jeho kľúč TLS.
 - Lístok na nahranie sa do curl dostane v dočasnom súbore, nie v príkazovom
   riadku.
 - Nič, čo registrátor robí, nezmaže disk kupujúceho.
-- Hosť je ohradený dvakrát: cez KVM a cez kontajner s koreňom len na čítanie,
+- Hosť je izolovaný dvakrát: cez KVM a cez kontajner s koreňom len na čítanie,
   v ktorom QEMU nemá žiadnu capability, má vlastný filter systémových volaní a
   používateľa, ktorého nemá žiadny iný proces.
 - Hosť sa dostane na internet, ale nie na hosťujúce zariadenie, do jeho domácej
@@ -272,8 +284,8 @@ prijímajú oprávnenia a naraz zvládnu najviac štyri prenosy.
   Dostane sa k nemu len vlastný tunel zariadenia.
 - Cloud-init kupujúceho sa na hosťujúce zariadenie dostane ako tajomstvo
   Swarmu, držané v pamäti. Pred vlastníkom zariadenia ho to neskryje, pretože
-  ten má v rukách disk aj pamäť stroja: do prenajatého stroja nedávajte nič, čo
-  jeho hostiteľ nesmie vidieť.
+  ten má prístup k disku aj pamäti stroja: do prenajatého stroja nedávajte nič,
+  čo jeho hostiteľ nesmie vidieť.
 
 ## Čo nie je pokryté {#not-covered}
 

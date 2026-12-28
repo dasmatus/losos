@@ -53,7 +53,7 @@ let
   # `vm-tests` used to carry four hand-typed names against six exported checks,
   # under a description that said "all four" — and the two it had never been
   # taught about, losos-front-vhost and losos-impermanence, were exactly the
-  # two the k3s/fscrypt rework broke. A local gate that quietly skips whatever
+  # two the fscrypt rework broke. A local gate that quietly skips whatever
   # nobody remembered to add to it does not merely miss the regression: it
   # prints a row of green ticks over the top of it. Same for `build-pkgs` and
   # the OCI images. If you add a check or a package, this picks it up;
@@ -68,7 +68,7 @@ let
     "command nix eval --raw --apply 'as: builtins.concatStringsSep \" \" (builtins.attrNames as)' .#${output}.x86_64-linux";
 
   # Package-name prefixes whose outputs are gigabytes rather than megabytes:
-  # the OCI image an edge runs (nix/images.nix) and the bootable
+  # the OCI image that serves storage sold on the mesh (nix/images.nix) and the bootable
   # media — the demo QCOW2 and the closure-carrying ISO (nix/disk-images.nix).
   # `build-pkgs` skips both sets, and each gets its own opt-in script below.
   #
@@ -145,13 +145,13 @@ in
   inherit (fast) stdenv env;
 
   # ── Toolchain ────────────────────────────────────────────────────────────
-  # channel = "nixpkgs" on purpose. The repo ships no rust-toolchain.toml
-  # because the Nix builders use nixpkgs' rustc regardless; pinning a
-  # different channel here would mean linting with one compiler and shipping
-  # with another, which is how a clippy-clean tree still fails in CI.
+  # stable 1.101.0 matches nix/rust-toolchain.nix; wasm32-unknown-unknown builds
+  # plugins/wasm and wasm32v1-none is the no_std target for cargo losos-rules.
   languages.rust = {
     enable = true;
-    channel = "nixpkgs";
+    channel = "stable";
+    version = "1.101.0";
+    targets = [ "wasm32-unknown-unknown" "wasm32v1-none" ];
     components = [
       "rustc"
       "cargo"
@@ -232,11 +232,10 @@ in
     set -e
     for m in backend/plugins/*/Cargo.toml; do echo "── $m (wasm32)"
       cargo clippy --manifest-path "$m" --target wasm32-unknown-unknown --all-targets -- -D warnings; done
-    echo "── admin-ui/lab/core (wasm32)"
-    cargo clippy --manifest-path admin-ui/lab/core/Cargo.toml \
-      --target wasm32-unknown-unknown --lib -- -D warnings
+    for m in admin-ui/lab/core backend/password-rules-core backend/code-help-core backend/settings-help-core backend/formula-help-core; do echo "── $m (wasm32)"
+      cargo clippy --manifest-path "$m/Cargo.toml" --all-features --target wasm32-unknown-unknown --lib -- -D warnings; done
   '';
-  scripts.lint-wasm.description = "clippy -D warnings on lososd's plugins and the browser build of Diagrams' core, both wasm32 (losos-mdx and sheets-core are linted in losos-project/common).";
+  scripts.lint-wasm.description = "clippy -D warnings on lososd's plugins and the browser builds of Diagrams' core, the password rules and the editors' help, all wasm32 (losos-mdx and sheets-core are linted in losos-project/common).";
 
   # The registrar's Bitcoin and Monero orders run against real regtest
   # nodes (edge/registrar/tests/{bitcoin,monero}.rs), and its Tang keys
@@ -321,12 +320,12 @@ in
   scripts.check-crates.exec = ''bun "$DEVENV_ROOT/nix/check-crates.ts"'';
   scripts.check-crates.description = "Assert crates.json covers every Cargo.toml in the tree.";
 
-  # Files within 200 lines and the code rules, for a person to maintain them
-  # without help; baselined files may not get worse (hook and CI run them too).
+  # The code rules, so a person can maintain this without help (hooks and CI run them too).
+  scripts.check-code.exec = ''bun "$DEVENV_ROOT/nix/check-code.ts" "$@"'';
   scripts.check-lines.exec = ''bun "$DEVENV_ROOT/nix/check-lines.ts" "$@"'';
-  scripts.check-lines.description = "Assert no file is over 200 lines and no long file grew (--update after a split).";
+  scripts.check-code.description = "Run check-lines, check-rules, the tree's rules and the check that no baseline was raised.";
   scripts.check-rules.exec = ''bun "$DEVENV_ROOT/nix/check-rules.ts" "$@"'';
-  scripts.check-rules.description = "Assert short doc comments and no top-level constants in TypeScript (--update after a cleanup).";
+  scripts.check-rules.description = "Assert the code rules for TypeScript and for text (--update after a cleanup).";
 
   # The code rules clippy cannot check (tools/cargo-losos-rules); check-no-std builds the no_std crates.
   scripts.check-cargo-rules.exec = ''cd "$DEVENV_ROOT" && cargo run -q -p cargo-losos-rules -- losos-rules "$@"'';
@@ -361,7 +360,7 @@ in
   '';
   scripts.build-pkgs.description = "Build every flake package except the images and media.";
 
-  # restic's REST server, which an edge runs on a bought volume
+  # restic's REST server, which a box runs on a volume it sold
   # (nix/images.nix).
   #
   # Opt-in, and not part of `devenv test`: realising it is a build the
@@ -370,7 +369,7 @@ in
   # collide. CI's `images` job builds it; run this before pushing anything
   # that touches nix/images.nix.
   scripts.build-images.exec = buildMatching "losos-image-";
-  scripts.build-images.description = "Build the OCI image an edge runs (opt-in).";
+  scripts.build-images.description = "Build the OCI image that serves sold storage (opt-in).";
 
   # The two bootable media (nix/disk-images.nix), built off the same
   # `install` system the ISO installs:
@@ -449,8 +448,8 @@ in
     set -e
     check-pins
     check-crates
-    check-lines
-    check-cargo-rules; check-no-std; check-rules
+    check-code
+    check-cargo-rules; check-no-std
     test-bots
     lint
     lint-wasm

@@ -9,22 +9,23 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 /// Every field the endpoints read; each takes the ones it needs.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct Fields {
     #[serde(default)]
-    pub(super) client_id: Option<String>,
+    client_id: Option<String>,
     #[serde(default)]
-    pub(super) scope: Option<String>,
+    scope: Option<String>,
     #[serde(default)]
-    pub(super) grant_type: Option<String>,
+    grant_type: Option<String>,
     #[serde(default)]
-    pub(super) device_code: Option<String>,
+    device_code: Option<String>,
     #[serde(default)]
-    pub(super) refresh_token: Option<String>,
+    refresh_token: Option<String>,
     #[serde(default)]
-    pub(super) token: Option<String>,
+    token: Option<String>,
     #[serde(default)]
-    pub(super) subject_token: Option<String>,
+    subject_token: Option<String>,
 }
 
 /// The endpoints.
@@ -113,7 +114,7 @@ impl OauthRoute {
             .get("x-forwarded-host")
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned);
-        let host = forwarded.unwrap_or_else(|| Asked::of(req).host);
+        let host = forwarded.unwrap_or_else(|| Asked::of(req).into_host());
         let shaped = !host.is_empty()
             && host.len() <= 255
             && host

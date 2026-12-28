@@ -2,8 +2,10 @@
 //! the link to the edge's relay.
 
 use super::super::relay;
+use losos_calls_core::late::Late;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Instant;
 use tokio::net::UdpSocket;
 
 /// Where str0m's answers from one offered address go out.
@@ -14,10 +16,11 @@ pub(super) enum Out {
     Relay(relay::Link, u8),
 }
 
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(copy(offered), new)]
 pub(super) struct Socket {
-    pub(super) out: Out,
-    pub(super) offered: SocketAddr,
+    out: Out,
+    offered: SocketAddr,
 }
 
 impl Socket {
@@ -32,8 +35,19 @@ impl Socket {
     }
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get(data), copy(source, destination), build)]
 pub(super) struct Datagram {
-    pub(super) data: Vec<u8>,
-    pub(super) source: SocketAddr,
-    pub(super) destination: SocketAddr,
+    data: Vec<u8>,
+    source: SocketAddr,
+    destination: SocketAddr,
+    /// When it was read off the network.
+    arrived: Instant,
+}
+
+impl Datagram {
+    /// Whether it waited until nobody can use it.
+    pub(super) fn missed(&self) -> bool {
+        Late::missed(&self.data, self.arrived.elapsed())
+    }
 }

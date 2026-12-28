@@ -8,12 +8,13 @@ use core::time::Duration;
 use losos_states::State;
 
 /// The job's directories as the steps see them.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Inside {
-    pub workspace: String,
-    pub temp: String,
-    pub actions: String,
-    pub home: String,
+    workspace: String,
+    temp: String,
+    actions: String,
+    home: String,
 }
 
 impl Inside {
@@ -38,6 +39,22 @@ pub enum Exit {
 }
 
 impl Exit {
+    /// Why a step that still runs has to end now, if it does.
+    #[must_use]
+    pub fn early(stopped: bool, expired: bool) -> Option<Exit> {
+        if stopped {
+            Some(Exit::Stopped)
+        } else {
+            expired.then_some(Exit::TimedOut)
+        }
+    }
+
+    /// The code the agent wrote beside a step; -1 when it is no number.
+    #[must_use]
+    pub fn written(code: &str) -> Exit {
+        Exit::Code(code.trim().parse().unwrap_or(-1))
+    }
+
     /// The step's outcome.
     #[must_use]
     pub fn outcome(self) -> State {
@@ -61,18 +78,24 @@ impl Exit {
 }
 
 /// A program to run in the sandbox.
+#[derive(losos_fields::Fields)]
+#[fields(get(argv, env, cwd), copy(timeout), build)]
 pub struct Exec<'a> {
-    pub argv: &'a [String],
-    pub env: &'a BTreeMap<String, String>,
-    pub cwd: &'a str,
-    pub timeout: Duration,
+    argv: &'a [String],
+    env: &'a BTreeMap<String, String>,
+    cwd: &'a str,
+    timeout: Duration,
 }
 
 /// What a job may use of the box that runs it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Limits {
     /// `--memory`, e.g. `2g`.
-    pub memory: String,
+    memory: String,
     /// `--cpus`, e.g. `1.5`.
-    pub cpus: String,
+    cpus: String,
 }
+
+#[cfg(test)]
+mod tests;

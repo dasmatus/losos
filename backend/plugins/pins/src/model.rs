@@ -30,7 +30,7 @@ pub const MAX_APP_ID_CHARS: usize = 24;
 /// The document on disk, `pins.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pins {
-    pub pins: Vec<Pin>,
+    pins: Vec<Pin>,
 }
 
 /// Where the list lives: the file, or memory in the tests.
@@ -48,7 +48,7 @@ pub trait Store {
 /// A request the owner can fix by sending a different one; the plugin
 /// answers it as a 400 carrying the sentence.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Invalid(pub String);
+pub struct Invalid(String);
 
 impl core::fmt::Display for Invalid {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -66,7 +66,8 @@ fn render(pins: &Pins) -> Value {
     json!({ "pins": pins.pins, "limit": MAX_PINS })
 }
 
-/// Read a `PUT /api/pins` body: `{"pins": [...]}`.
+/// Read a `PUT /api/pins` body: `{"pins": [...]}`. A key that is null
+/// counts as left out: a pin GraphQL read back has those of every kind.
 ///
 /// # Errors
 /// What is wrong with it, or why it could not be stored.
@@ -76,7 +77,11 @@ pub fn parse_pins(doc: &Value) -> anyhow::Result<Vec<Pin>> {
     };
     list.iter()
         .map(|item| {
-            serde_json::from_value::<Pin>(item.clone()).map_err(|_| {
+            let mut item = item.clone();
+            if let Some(keys) = item.as_object_mut() {
+                keys.retain(|_, value| !value.is_null());
+            }
+            serde_json::from_value::<Pin>(item).map_err(|_| {
                 anyhow::Error::new(Invalid("That is not a pin this box knows.".into()))
             })
         })

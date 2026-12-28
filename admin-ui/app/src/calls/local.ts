@@ -34,9 +34,12 @@ export type Background = "black" | "real";
 export class LocalMedia {
   /* Microphone and picture, as the call sends them and the own tile shows
    * them. */
-  readonly stream = new MediaStream();
-  background: Background = preferredBackground();
-  backgroundFailed = false;
+  readonly #stream = new MediaStream();
+  get stream() { return this.#stream; }
+  #background: Background = preferredBackground();
+  get background() { return this.#background; }
+  #backgroundFailed = false;
+  get backgroundFailed() { return this.#backgroundFailed; }
   private camera: MediaStreamTrack | null = null;
   private black: BlackBackground | null = null;
   private screenTrack: MediaStreamTrack | null = null;
@@ -44,13 +47,14 @@ export class LocalMedia {
   private voice: VoiceChain | null = null;
   private voiceSource: MediaStreamTrack | null = null;
   /* What was asked for and could not be opened. */
-  readonly missing: { mic: boolean; camera: boolean };
+  readonly #missing: { mic: boolean; camera: boolean };
+  get missing() { return this.#missing; }
 
   private constructor(opened: MediaStream, video: boolean) {
-    for (const t of opened.getAudioTracks()) this.stream.addTrack(t);
+    for (const t of opened.getAudioTracks()) this.#stream.addTrack(t);
     this.camera = opened.getVideoTracks()[0] ?? null;
     if (this.camera !== null) this.camera.contentHint = "motion";
-    this.missing = { mic: opened.getAudioTracks().length === 0, camera: video && this.camera === null };
+    this.#missing = { mic: opened.getAudioTracks().length === 0, camera: video && this.camera === null };
   }
 
   /* Ask for the microphone, and for the camera with `video`. */
@@ -61,7 +65,7 @@ export class LocalMedia {
   }
 
   get micOn(): boolean {
-    return this.stream.getAudioTracks().length > 0;
+    return this.#stream.getAudioTracks().length > 0;
   }
 
   /* Open the microphone of a call that started without one. */
@@ -69,7 +73,7 @@ export class LocalMedia {
     const opened = await navigator.mediaDevices.getUserMedia({ audio: MIC });
     const track = opened.getAudioTracks()[0];
     if (track === undefined) throw new Error("no microphone");
-    this.stream.addTrack(track);
+    this.#stream.addTrack(track);
     return track;
   }
 
@@ -78,7 +82,7 @@ export class LocalMedia {
   }
 
   get picture(): MediaStreamTrack | null {
-    return this.stream.getVideoTracks()[0] ?? null;
+    return this.#stream.getVideoTracks()[0] ?? null;
   }
 
   get screen(): MediaStreamTrack | null {
@@ -88,20 +92,20 @@ export class LocalMedia {
   /* Put the camera's picture, through the chosen background, into the
    * sent stream. */
   private async dress(): Promise<void> {
-    for (const t of this.stream.getVideoTracks()) this.stream.removeTrack(t);
+    for (const t of this.#stream.getVideoTracks()) this.#stream.removeTrack(t);
     this.black?.stop();
     this.black = null;
-    this.backgroundFailed = false;
+    this.#backgroundFailed = false;
     if (this.camera === null) return;
-    if (this.background === "real") {
-      this.stream.addTrack(this.camera);
+    if (this.#background === "real") {
+      this.#stream.addTrack(this.camera);
       return;
     }
     try {
       this.black = await BlackBackground.start(this.camera);
-      this.stream.addTrack(this.black.track);
+      this.#stream.addTrack(this.black.track);
     } catch {
-      this.backgroundFailed = true;
+      this.#backgroundFailed = true;
     }
   }
 
@@ -121,7 +125,7 @@ export class LocalMedia {
   }
 
   async setBackground(background: Background): Promise<void> {
-    this.background = background;
+    this.#background = background;
     rememberBackground(background);
     await this.dress();
   }
@@ -151,7 +155,7 @@ export class LocalMedia {
    * the microphone through the voice changer. Muting acts on the microphone,
    * which the changer is fed from, so a muted changer is silent too. */
   async applyVoice(preset: VoicePreset): Promise<MediaStreamTrack | null> {
-    const mic = this.stream.getAudioTracks()[0];
+    const mic = this.#stream.getAudioTracks()[0];
     if (mic === undefined) return null;
     if (this.voice !== null && this.voiceSource !== mic) {
       this.voice.close();
@@ -171,7 +175,7 @@ export class LocalMedia {
   }
 
   setMuted(muted: boolean): void {
-    for (const t of this.stream.getAudioTracks()) t.enabled = !muted;
+    for (const t of this.#stream.getAudioTracks()) t.enabled = !muted;
   }
 
   stop(): void {
@@ -179,6 +183,6 @@ export class LocalMedia {
     this.black?.stop();
     this.camera?.stop();
     this.stopSharing();
-    for (const t of this.stream.getTracks()) t.stop();
+    for (const t of this.#stream.getTracks()) t.stop();
   }
 }

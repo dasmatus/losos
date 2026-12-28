@@ -3,14 +3,12 @@
  * loads once however many rooms are opened. */
 
 import type { MatrixEvent, Room } from "matrix-js-sdk";
+import { aiFeatures } from "@/graph/box/assistant";
 import { combinedDetector, type Detector } from "../sensitive/detector";
 
 export async function modelAllowed(): Promise<boolean> {
   try {
-    const response = await fetch("/api/ai", { cache: "no-store", credentials: "same-origin" });
-    if (response.status === 404) return true;
-    if (!response.ok) return true;
-    const answer = (await response.json()) as { disable?: unknown; sensitive?: unknown };
+    const answer = await aiFeatures<{ disable?: unknown; sensitive?: unknown }>({ anonymous: true });
     return answer.disable !== true && answer.sensitive !== false;
   } catch {
     return true;

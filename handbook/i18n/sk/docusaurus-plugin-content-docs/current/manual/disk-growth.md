@@ -32,12 +32,12 @@ našiel. Ak chcete neskôr pridať disk, pripojte ho k zariadeniu a stlačte **P
 disk…** v **Nastavenia → Úložisko**, vo webovom rozhraní alebo v termináli
 klientom `losos`. Môže to len správca.
 
-Zariadenie vypíše každý disk, ktorý vidí, a ponúkne iba prázdne: celé, pevné
-disky s aspoň 1 GiB, bez oddielov, súborového systému či inej signatúry,
-nič pripojené, na rovnakom type pripojenia ako disk, z ktorého zariadenie
-štartuje. Ostatné disky sa zobrazia s dôvodom, prečo sa neponúkajú. Na
-potvrdenie napíšte názov disku a zariadenie ho pred zápisom znova overí.
-Potom disk pridá do skupiny zväzkov a zväčší sa doň.
+Zariadenie vypíše každý disk, ktorý nájde, a ponúkne iba prázdne: celé, pevné
+disky s aspoň 1 GiB, bez oddielov, súborového systému či inej signatúry, nič
+pripojené, na rovnakom type pripojenia ako disk, z ktorého zariadenie štartuje.
+Ostatné disky sa zobrazia s dôvodom, prečo sa neponúkajú. Na potvrdenie napíšte
+názov disku a zariadenie ho pred zápisom znova overí. Potom disk pridá do
+skupiny zväzkov a zväčší zväzok o jeho miesto.
 
 :::danger[Disk sa vymaže a zariadenie ho potom potrebuje]
 Všetko na vybranom disku sa stratí. Po pridaní je disk súčasťou úložiska

@@ -1,5 +1,5 @@
-use super::{header, web, Api, Articles, Blogs, Board, Comments, Forms, Forum, HttpRequest};
-use super::{HttpResponse, Inbox, PersonActivity, Saving, Views, Writing};
+use super::{header, web, Articles, Blogs, Board, Forms, Graph, HttpResponse, Inbox, Saving};
+use super::{Views, Writing};
 
 // ── The routes ────────────────────────────────────────────────────────────
 
@@ -74,24 +74,8 @@ impl Routes {
             web::post().to(Saving::comment),
         )
         .route("/.well-known/webfinger", web::get().to(Inbox::webfinger))
-        .route(
-            "/api/forum/status",
-            web::get().to(|f: web::Data<Forum>, req: HttpRequest| async move {
-                Api::api_status(&f, &req)
-            }),
-        )
-        .route("/api/forum/categories", web::get().to(Api::api_categories))
-        .route("/api/forum/c/{slug}", web::get().to(Api::api_category))
-        .route("/api/forum/t/{id}", web::get().to(Api::api_topic))
-        .route("/api/forum/topics", web::post().to(Api::api_start_topic))
-        .route("/api/forum/articles", web::post().to(Api::api_publish))
-        .route("/api/forum/t/{id}/replies", web::post().to(Api::api_reply))
-        .route(
-            "/api/forum/people/{name}",
-            web::get().to(PersonActivity::written),
-        )
-        .route("/api/forum/comments", web::get().to(Comments::api_comments))
-        .route("/api/forum/comments", web::post().to(Comments::api_comment))
+        .route("/api/forum/graphql", web::get().to(Graph::read))
+        .route("/api/forum/graphql", web::post().to(Graph::ask))
         .route("/health", web::get().to(|| async { "ok" }))
         .default_service(web::to(Views::missing));
     }

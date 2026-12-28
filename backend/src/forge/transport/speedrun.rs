@@ -4,45 +4,19 @@
 //! the answer ends, so git clients and the pages see it at once.
 
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_forge_core::wire::{Service, Verb};
 use std::path::Path;
 use std::process::Stdio;
 use tokio::process::Command;
 
 use super::super::server::{self, State};
 use super::super::store::Stores;
-use super::{authorize, internal, Service};
+use super::{authorize, internal};
 
 /// The three calls below a repository's address.
 pub(super) struct SpeedrunCalls;
 
 pub(super) type RepoPath = web::Path<(String, String)>;
-
-/// What `speedrun serve` is asked to do: one of three, never request data.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Verb {
-    Refs,
-    Upload,
-    Receive,
-}
-
-impl Verb {
-    /// The word on speedrun's command line.
-    pub(super) fn word(self) -> &'static str {
-        match self {
-            Verb::Refs => "refs",
-            Verb::Upload => "upload",
-            Verb::Receive => "receive",
-        }
-    }
-
-    /// The call that answers a git service.
-    pub(super) fn of(service: Service) -> Verb {
-        match service {
-            Service::UploadPack => Verb::Upload,
-            Service::ReceivePack => Verb::Receive,
-        }
-    }
-}
 
 impl SpeedrunCalls {
     pub(super) fn routes(cfg: &mut web::ServiceConfig) {
@@ -71,13 +45,13 @@ impl SpeedrunCalls {
             .arg("--git-dir")
             .arg(dir)
             .env("RUST_LOG", "error")
-            .env("PATH", Stores(&state.config).tool_path());
+            .env("PATH", Stores::new(state.config()).tool_path());
         cmd
     }
 
     async fn refs(req: HttpRequest, path: RepoPath, state: web::Data<State>) -> HttpResponse {
         let (owner, repo) = path.into_inner();
-        let Some(bin) = state.config.speedrun.clone() else {
+        let Some(bin) = state.config().speedrun.clone() else {
             return Self::git_only();
         };
         let dir = match authorize(&req, &state, &owner, &repo, Service::UploadPack, false) {
@@ -118,34 +92,4 @@ impl SpeedrunCalls {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::super::test_box::state_at;
-    use super::*;
-    use std::ffi::OsStr;
-
-    #[test]
-    fn speedrun_is_asked_one_of_three_words_and_nothing_from_the_request() {
-        let words: Vec<_> = [Verb::Refs, Verb::Upload, Verb::Receive]
-            .map(Verb::word)
-            .to_vec();
-        assert_eq!(words, ["refs", "upload", "receive"]);
-        assert_eq!(Verb::of(Service::UploadPack), Verb::Upload);
-        assert_eq!(Verb::of(Service::ReceivePack), Verb::Receive);
-
-        let tmp = tempfile::tempdir().unwrap();
-        let state = state_at(tmp.path());
-        let dir = state.config.repo_path("matus", "notes");
-        let cmd = SpeedrunCalls::serve(&state, Path::new("speedrun"), Verb::Receive, &dir);
-        let args: Vec<&OsStr> = cmd.as_std().get_args().collect();
-        let store = Stores::beside(&dir);
-        let want: [&OsStr; 6] = [
-            "serve".as_ref(),
-            "receive".as_ref(),
-            "--store".as_ref(),
-            store.as_os_str(),
-            "--git-dir".as_ref(),
-            dir.as_os_str(),
-        ];
-        assert_eq!(args, want);
-    }
-}
+mod tests;

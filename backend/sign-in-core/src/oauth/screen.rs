@@ -66,11 +66,11 @@ impl Screen {
     }
 
     fn ask(html: &mut String, waiting: &Waiting) -> core::fmt::Result {
-        let client = Page::escape(&waiting.client_name);
-        let code = Page::escape(&waiting.user_code);
-        let shown = Page::escape(&UserCode::Letters.display(&waiting.user_code));
+        let client = Page::escape(waiting.client_name());
+        let code = Page::escape(waiting.user_code());
+        let shown = Page::escape(&UserCode::Letters.display(waiting.user_code()));
         let offline = waiting
-            .scope
+            .scope()
             .split(' ')
             .any(|scope| scope == "offline_access");
         let lasting = if offline {
@@ -133,20 +133,4 @@ impl Screen {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Screen, Waiting};
-
-    #[test]
-    fn the_question_names_the_client_and_escapes_it() {
-        let page = Screen::Ask(Waiting {
-            client_name: "<b>LosOS terminal</b>".into(),
-            user_code: "BCDFGHJK".into(),
-            scope: "openid offline_access".into(),
-        })
-        .render("box.local");
-        assert!(page.contains("&lt;b&gt;LosOS terminal"));
-        assert!(page.contains("BCDF-GHJK"));
-        assert!(page.contains("value=\"approve\"") && page.contains("value=\"deny\""));
-        assert!(!page.contains("<script") && !page.contains("style="));
-    }
-}
+mod tests;

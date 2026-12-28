@@ -9,15 +9,16 @@ on:
 # ── What this is ────────────────────────────────────────────────────────────
 #
 # nix/version.nix is the release a tree is: the boot menus, the boot screen,
-# os-release, the console banners and `losos --version` show it, and boxes
-# build from main. This keeps it on the newest `v*` tag without anyone bumping
+# os-release, the console banners and `losos --version` show it, every crate
+# carries it in Cargo.toml and Cargo.lock, and boxes build from main. This
+# keeps all of them on the newest `v*` tag without anyone bumping
 # it by hand. A tag push opens the pull request that moves the file; a push
 # to main checks the file again, so a tag pushed while this workflow was
 # missing, failing or disabled is caught up by the next merge. A file already
 # ahead of every tag is left alone, and so is one that matches.
 #
-# The tag's own media do not wait for this: the release and terminal client
-# jobs in ci.yml write the tag over the file before they build.
+# The tag's own media do not wait for this: the jobs that build a release
+# write the tag over the files first (.github/actions/stamp-release).
 #
 # A pull request from `bot/version-<tag>`, not a commit to main: main's
 # ruleset asks every commit for the `result` status check and a CodeQL
@@ -35,7 +36,7 @@ concurrency:
 
 jobs:
   sync:
-    name: "bot: nix/version.nix follows the newest tag"
+    name: "bot: nix/version.nix and the crates follow the newest tag"
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,7 +49,7 @@ jobs:
         with:
           ref: main
       - uses: oven-sh/setup-bun@v2
-      - name: open the pull request that moves the file to the newest tag
+      - name: open the pull request that moves the files to the newest tag
         env:
           GH_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN || github.token }}
           HAS_PUSH_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN != '' }}

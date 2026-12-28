@@ -7,14 +7,15 @@ use alloc::string::String;
 use core::fmt::Write;
 
 /// What the second step shows.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct SecondPage {
-    pub host: String,
-    pub target: Option<String>,
-    pub name: String,
-    pub app: bool,
-    pub passkeys: bool,
-    pub notice: Option<SecondNotice>,
+    host: String,
+    target: Option<String>,
+    name: String,
+    app: bool,
+    passkeys: bool,
+    notice: Option<SecondNotice>,
 }
 
 /// Why the page is shown again.
@@ -107,27 +108,4 @@ impl SecondPage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{SecondNotice, SecondPage};
-
-    #[test]
-    fn shows_what_the_person_has() {
-        let both = SecondPage {
-            host: "box.local".into(),
-            target: Some("/cloud/\"x".into()),
-            name: "<eva>".into(),
-            app: true,
-            passkeys: true,
-            notice: Some(SecondNotice::Refused),
-        }
-        .render();
-        assert!(both.contains("action=\"/auth/second\""));
-        assert!(both.contains("data-passkey=\"second\""));
-        assert!(both.contains("&lt;eva&gt;") && !both.contains("<eva>"));
-        assert!(both.contains("value=\"/cloud/&quot;x\""));
-        assert!(!both.contains("<script>"));
-        let none = SecondPage::default().render();
-        assert!(!none.contains("/auth/second") && !none.contains("data-passkey="));
-        assert!(none.contains("Ask an administrator"));
-    }
-}
+mod tests;

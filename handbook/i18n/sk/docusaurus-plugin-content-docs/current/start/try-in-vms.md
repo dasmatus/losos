@@ -8,7 +8,7 @@ sidebar_position: 6
 ![Prehľad zariadenia, ktoré beží vo virtuálnom stroji.](@site/docs/img/overview-sk.png)
 
 Jeden riadok na počítači s Linuxom pripraví dve zariadenia LosOS a medzi
-nimi edge, ako virtuálne stroje na súkromnej sieti, a prejde s vami tým, čo
+nimi edge, ako virtuálne stroje na súkromnej sieti, a krok po kroku ukáže, čo
 robia spolu:
 
 ```sh
@@ -24,18 +24,18 @@ strojom sa dostane len tento počítač.
 
 ## Čo skript robí \{#what-the-script-does}
 
-Najprv si pozrie počítač: Linux na x86_64, KVM, procesory, pamäť, voľné
+Najprv skontroluje počítač: Linux na x86_64, KVM, procesory, pamäť, voľné
 miesto na disku a Nix. Potom zapíše druhý skript, `stage2.sh` v priečinku
 ukážky, s tým, čo zistil, na jeho začiatku, a spustí ho. Druhý skript
 všetko zostaví alebo stiahne a spustí virtuálne stroje. Neskôr ho môžete
 spustiť znova aj samostatne.
 
-Ukážka má dve veľkosti a skript vyberie väčšiu, ktorú počítač unesie:
+Ukážka má dve veľkosti a skript vyberie väčšiu, ktorú počítač dokáže spustiť:
 
 | | Plná | Ľahká |
 | --- | --- | --- |
 | Potrebuje | KVM, 14 GiB pamäte, 60 GB voľného miesta | 6 GiB pamäte, 15 GB voľného miesta |
-| Zariadenia | nainštalované z inštalačného ISO, s LosOS Cloud | admin stránky a časti, ktoré sa rozprávajú s edge |
+| Zariadenia | nainštalované z inštalačného ISO, s LosOS Cloud | admin stránky a časti, ktoré sa pripájajú k edge |
 | Edge | virtuálny stroj s edge, ktorý je aj routerom siete | [edge gateway](../in-depth/edge-federation.md) |
 | Trvá | asi pol hodiny s KVM | asi 15 minút, s KVM aj bez, po prvom zostavení |
 
@@ -52,12 +52,12 @@ Ukážka má dve veľkosti a skript vyberie väčšiu, ktorú počítač unesie:
 3. Edge zverejní obe zariadenia pod ich verejnými názvami, každé jedným
    tunelom.
 4. Zariadenie A otvorí zariadenie B cez edge pod jeho verejným názvom a
-   zariadenie B otvorí zariadenie A. Admin stránky sú na tejto ceste
-   odmietnuté. Zostávajú na lokálnej sieti.
+   zariadenie B otvorí zariadenie A. Admin stránky sú cez edge odmietnuté.
+   Zostávajú na lokálnej sieti.
 5. Obaja vlastníci dovolia edge spravovať svoje zariadenie a vlastná stránka
    edge ukáže obe.
 6. S edge v dosahu obe zariadenia prijmú zdieľanie disku.
-7. Edge sa vypne. Obe zariadenia si to všimnú, zavrú tunely, znova odmietnu
+7. Edge sa vypne. Obe zariadenia to zistia, zavrú tunely, znova odmietnu
    zdieľanie a každé ďalej slúži svojej sieti.
 
 Ak to chcete niekomu ukázať krok po kroku, pridajte `--pause`. Ľahká ukážka
@@ -66,7 +66,7 @@ Mesh každého zariadenia a stránku edge.
 
 ## Oficiálny edge \{#the-official-edge}
 
-Zariadenia poznajú okrem edge z ukážky ešte jeden:
+Zariadenia majú okrem edge z ukážky adresu ešte jedného:
 `https://losos-edge.onrender.com`, verejný edge, ktorý beží iba pre ukážky.
 Zariadeniu slúži na odpoveď, či existuje edge, cez ktorý by mohlo zdieľať,
 takže keď je počítač online, odmietnutia z krokov 1 a 7 neuvidíte. Ak ich
@@ -78,11 +78,11 @@ curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-ed
 
 Za `--edge` môže byť aj adresa iného edge. Verejný edge žiadne zariadenie
 nezverejňuje: nemá tunel, mesh ani trh a edge vo vlastnej sieti zariadení má
-vždy prednosť. Keď ho nikto nepoužíva, spí, takže zariadenia ho môžu nájsť až
-po minúte. Obrazy túto adresu poznajú od prvého vydania po 0.8.0. Staršie ju
-ignorujú.
+vždy prednosť. Keď verejný edge nikto nepoužíva, zastaví sa a pri ďalšej
+požiadavke sa znova spustí, takže zariadenia ho môžu nájsť až po minúte. Obrazy
+túto adresu obsahujú od prvého vydania po 0.8.0. Staršie ju ignorujú.
 
-Ak chcete nainštalovať skutočné zariadenie, ktoré tento edge pozná, zostavte
+Ak chcete nainštalovať skutočné zariadenie, ktoré má adresu tohto edge, zostavte
 inštalačné médium pre ukážky:
 
 ```sh
@@ -103,8 +103,8 @@ curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-ed
 
 Vytvorí jedno sieťové zariadenie, `vde-tap77`, ktoré pripojí tento počítač
 na sieť virtuálnych strojov. Len tento krok potrebuje root, cez `sudo`,
-`doas` alebo `run0`, podľa toho, čo počítač má. Responder tu potom
-počuje virtuálne stroje a prehliadač otvorí `http://boxa.local/` ako
+`doas` alebo `run0`, podľa toho, čo počítač má. Responder tu potom prijíma
+ohlásenia virtuálnych strojov a prehliadač otvorí `http://boxa.local/` ako
 zariadenie na skutočnej sieti. `bash ~/.local/share/losos-demo/stage2.sh
 host-mdns-off` zariadenie odstráni. Ak sa názov nenájde, firewall možno
 zahadzuje UDP port 5353 na tomto zariadení.

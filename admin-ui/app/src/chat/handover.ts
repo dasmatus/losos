@@ -22,9 +22,13 @@ type Said = { kind: "ask"; id: string } | { kind: "seen" | "free" | "busy"; id: 
 
 export class Handover {
   /** This document is the answering frame: the call is its own. */
-  static own = false;
+  static #own = false;
+  static get own() { return Handover.#own; }
+  static set own(value: boolean) { Handover.#own = value; }
   /** Whether this chat tab is in a call it cannot let go of. */
-  static busy: () => boolean = () => false;
+  static #busy: () => boolean = () => false;
+  static get busy() { return Handover.#busy; }
+  static set busy(value: () => boolean) { Handover.#busy = value; }
 
   private static channel(): BroadcastChannel {
     return new BroadcastChannel(Name.Channel);
@@ -32,7 +36,7 @@ export class Handover {
 
   /** Resolves when no page is in a call it answered: chat may sign in. */
   static async free(): Promise<void> {
-    if (Handover.own || !("locks" in navigator)) return;
+    if (Handover.#own || !("locks" in navigator)) return;
     await navigator.locks.request(Name.Lock, { mode: "shared" }, () => undefined);
   }
 
@@ -76,12 +80,12 @@ export class Handover {
 
   /** In a chat tab: let go when another page asks. */
   static listen(letGo: () => Promise<void>): () => void {
-    if (Handover.own || typeof BroadcastChannel === "undefined") return () => undefined;
+    if (Handover.#own || typeof BroadcastChannel === "undefined") return () => undefined;
     const channel = Handover.channel();
     channel.onmessage = ({ data }: MessageEvent<Said>) => {
       if (data.kind !== "ask") return;
       const say = (kind: "seen" | "free" | "busy"): void => channel.postMessage({ kind, id: data.id } satisfies Said);
-      if (Handover.busy()) return say("busy");
+      if (Handover.#busy()) return say("busy");
       say("seen");
       void letGo().finally(() => say("free"));
     };

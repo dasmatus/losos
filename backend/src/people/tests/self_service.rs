@@ -8,7 +8,7 @@ fn a_person_sets_their_own_name_within_limits() {
     p.set_display_name("eva", " Eva Novak ").unwrap();
     let eva = p.list().unwrap().remove(0);
     assert_eq!(
-        (eva.display_name.as_str(), eva.email.as_str()),
+        (eva.display_name().as_str(), eva.email().as_str()),
         ("Eva Novak", "eva@box.local")
     );
     for name in ["", "Eva\nNovak"] {
@@ -36,7 +36,7 @@ fn access_replaces_the_access_groups_and_keeps_the_rest() {
     )
     .unwrap();
     assert_eq!(
-        p.get("eva").unwrap().unwrap().groups,
+        *p.get("eva").unwrap().unwrap().groups(),
         ["family", "losos-storage", VIEWERS]
     );
     assert_eq!(

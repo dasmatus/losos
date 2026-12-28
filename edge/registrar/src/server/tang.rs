@@ -10,9 +10,11 @@
 //!
 //! All answer 404 on an edge started without `--tang-dir`.
 
+mod recover;
+
+use recover::Recover;
 use std::sync::{Arc, LazyLock};
 
-use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -32,7 +34,7 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/tang/found", post(found))
         .route("/tang/{id}/adv", get(adv))
         .route("/tang/{id}/adv/{kid}", get(adv_kid))
-        .route("/tang/{id}/rec/{kid}", post(rec))
+        .route("/tang/{id}/rec/{kid}", post(Recover::rec))
         .route("/tang/{id}/owner", post(owner))
 }
 
@@ -75,9 +77,10 @@ async fn create(
 }
 
 fn answer(a: crate::tang::Answer) -> Response {
-    let status = StatusCode::from_u16(a.status).unwrap_or(StatusCode::BAD_GATEWAY);
-    let mut resp = (status, a.body).into_response();
-    if let Some(t) = a.content_type.and_then(|t| HeaderValue::from_str(&t).ok()) {
+    let (status, content_type, body) = a.into_parts();
+    let status = StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_GATEWAY);
+    let mut resp = (status, body).into_response();
+    if let Some(t) = content_type.and_then(|t| HeaderValue::from_str(&t).ok()) {
         resp.headers_mut().insert(header::CONTENT_TYPE, t);
     }
     resp.headers_mut()
@@ -95,18 +98,6 @@ async fn adv_kid(
 ) -> Result<Response, TangError> {
     Ok(answer(
         tang(&st)?.serve(&id, Request::Adv(Some(kid))).await?,
-    ))
-}
-
-async fn rec(
-    State(st): State<AppState>,
-    Path((id, kid)): Path<(String, String)>,
-    body: Bytes,
-) -> Result<Response, TangError> {
-    Ok(answer(
-        tang(&st)?
-            .serve(&id, Request::Rec(kid, body.to_vec()))
-            .await?,
     ))
 }
 
@@ -334,38 +325,4 @@ footer {{ margin-top: 24px; font-size: 0.8rem; color: var(--muted); }}
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_policy_names_the_script_and_nothing_else_runs() {
-        let script = PAGE_CSP
-            .split("; ")
-            .find(|d| d.starts_with("script-src "))
-            .unwrap();
-        assert!(script.starts_with("script-src 'sha256-"), "{script}");
-        assert!(!script.contains("unsafe"), "{script}");
-        assert!(PAGE_CSP.contains("connect-src 'self'"));
-    }
-
-    #[test]
-    fn no_words_break_out_of_their_attribute() {
-        for lang in [Lang::En, Lang::Sk, Lang::De] {
-            let w = words(lang);
-            for s in [
-                w.said_lost,
-                w.said_found,
-                w.said_unknown,
-                w.said_failed,
-                w.title,
-                w.lead,
-                w.why,
-            ] {
-                assert!(
-                    !s.contains('"') && !s.contains('<') && !s.contains('&'),
-                    "{s}"
-                );
-            }
-        }
-    }
-}
+mod tests;

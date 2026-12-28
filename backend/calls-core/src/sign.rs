@@ -12,11 +12,12 @@ use serde_json::Value;
 use crate::ids::UserId;
 
 /// A call's caller and room, as the homeserver names them to the caller.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Sign {
-    pub caller_name: String,
+    caller_name: String,
     /// The room's name, in a room of more than two.
-    pub room_name: Option<String>,
+    room_name: Option<String>,
 }
 
 impl Sign {

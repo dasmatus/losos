@@ -1,0 +1,5 @@
+{
+  "nix/code-rules/tests/scan.test.ts": {
+    "lint-silencer": 1
+  }
+}

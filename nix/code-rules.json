@@ -50,9 +50,6 @@
     "admin-ui/app/src/apps/app-frame.tsx": {
       "constant": 1
     },
-    "admin-ui/app/src/apps/names.ts": {
-      "constant": 4
-    },
     "admin-ui/app/src/apps/screens.tsx": {
       "constant": 3
     },
@@ -319,13 +316,13 @@
       "constant": 5
     },
     "admin-ui/app/src/games/bricks.ts": {
-      "constant": 16
+      "constant": 13
     },
     "admin-ui/app/src/games/cabinet.ts": {
       "constant": 4
     },
     "admin-ui/app/src/games/eel.ts": {
-      "constant": 10
+      "constant": 8
     },
     "admin-ui/app/src/games/merge.ts": {
       "constant": 5
@@ -349,7 +346,7 @@
       "constant": 2
     },
     "admin-ui/app/src/lib/api.ts": {
-      "constant": 19
+      "constant": 17
     },
     "admin-ui/app/src/lib/apps.ts": {
       "constant": 9
@@ -517,9 +514,6 @@
     "admin-ui/app/src/palette/command-palette.tsx": {
       "constant": 4
     },
-    "admin-ui/app/src/palette/host.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/palette/items.ts": {
       "constant": 1
     },
@@ -530,7 +524,7 @@
       "constant": 1
     },
     "admin-ui/app/src/repos/api.ts": {
-      "constant": 2
+      "constant": 1
     },
     "admin-ui/app/src/repos/diff.tsx": {
       "constant": 2
@@ -567,7 +561,7 @@
       "constant": 1
     },
     "admin-ui/app/src/screens/Office.tsx": {
-      "constant": 2
+      "constant": 1
     },
     "admin-ui/app/src/screens/Sheets.tsx": {
       "constant": 11
@@ -686,7 +680,7 @@
       "constant": 4
     },
     "admin-ui/app/src/screens/settings/use-storage.ts": {
-      "constant": 2
+      "constant": 1
     },
     "admin-ui/app/src/screens/settings/window.ts": {
       "constant": 1
@@ -806,9 +800,6 @@
       "constant": 7
     },
     "admin-ui/app/src/widgets/catalogue.ts": {
-      "constant": 3
-    },
-    "admin-ui/app/src/widgets/completions.ts": {
       "constant": 3
     },
     "admin-ui/app/src/widgets/custom-editor.tsx": {

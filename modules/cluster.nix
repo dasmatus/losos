@@ -29,7 +29,7 @@ let
   registrar = config.losos.edgeGateway.registrar.package;
   applianceId = config.losos.edgeGateway.applianceId;
 
-  # Same rule the SPA's regex and lososd's valid_hhmm enforce, applied a third
+  # Same rule the SPA's regex and lososd's TimeOfDay enforce, applied a third
   # time at eval: overrides.nix is a file, and a file can be edited by hand or
   # restored from an older generation without ever passing through
   # POST /api/apply. builtins.match anchors the whole string.
@@ -66,7 +66,7 @@ let
     "--out-token-file"
     (lib.escapeShellArg (toString cfg.tokenFile))
     "--share-compute"
-    (if cfg.shareCompute then "true" else "false")
+    (lib.boolToString cfg.shareCompute)
     # The zone the two bounds below are wall-clock times IN. It has to travel
     # with them: the edge labels this box's Swarm node (only a manager can
     # change a node; modules/edge-mesh.nix) and therefore compares the
@@ -89,16 +89,16 @@ let
     # The edge answers with the supervisor endpoint it believes in. Handing it
     # ours lets the client warn when the two disagree, which is what an
     # operator who moved losos.edgeGateway.cluster.advertiseAddr without updating
-    # losos.cluster.serverAddr gets instead of a box that silently joins
-    # nothing.
+    # losos.cluster.serverAddr gets instead of a box that joins nothing.
     "--expect-server-addr"
     (lib.escapeShellArg cfg.serverAddr)
-    # Whether the edge may sell virtual machines on this box
-    # (losos.vms.host, which takes effect only while the box shares its
-    # storage). Turning sharing on or off changes these arguments, so the
-    # join runs again and the edge hears of it.
+    # Whether the edge may sell machines and storage on this box, both only
+    # while it shares its storage. Turning sharing on or off changes these
+    # arguments, so the join runs again and the edge hears of it.
     "--host-vms"
-    (if config.lososInternal.vmHost then "true" else "false")
+    (lib.boolToString config.lososInternal.vmHost)
+    "--host-storage"
+    (lib.boolToString config.lososInternal.storageHost)
   ];
 
   # The rendered arguments as a file, so the unit can compare what it is about
@@ -182,7 +182,7 @@ in
           # the unit file, so a changed window restarts it. The decision lives
           # in the script, where both outcomes end in active (exited).
           script = import ./docker/mesh-join.nix {
-            inherit lib registrar;
+            inherit lib pkgs registrar;
             args = joinArgs;
             argsFile = joinArgsFile;
             token = toString cfg.tokenFile;

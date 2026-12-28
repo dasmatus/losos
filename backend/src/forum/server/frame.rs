@@ -2,6 +2,7 @@ use super::{
     header, nav, shell, web, Answer, Ctx, Forum, Frame, Header, Html, HttpRequest, HttpResponse,
     Locale, Me, Prefs, Requests, ShellPerson, StatusCode,
 };
+use losos_forum_core::{outcome::Outcome, request::Origins};
 
 // ── Page plumbing ─────────────────────────────────────────────────────────
 
@@ -11,41 +12,27 @@ pub(super) struct Frames;
 impl Frames {
     pub(super) fn ctx(f: &Forum, req: &HttpRequest) -> Ctx {
         let prefs = Prefs::parse(Requests::header(req, "x-losos-basic-prefs"));
-        let locale = prefs.lang.unwrap_or_else(|| {
+        let locale = prefs.lang().unwrap_or_else(|| {
             Locale::from_accept_language(Requests::header(req, "accept-language"))
         });
         let m = f.messages(locale);
-        let q = req.query_string();
-        let mut flash = None;
-        for (k, v) in url::form_urlencoded::parse(q.as_bytes()) {
-            match &*k {
-                "done" if matches!(&*v, "saved" | "removed") => {
-                    flash = Some(("ok", m.t(&format!("forum.done.{v}"))));
-                }
-                "failed" => {
-                    let detail: String = v.chars().filter(|c| !c.is_control()).take(300).collect();
-                    flash = Some(("crit", m.tv("forum.failed", &[("detail", detail.into())])));
-                }
-                _ => {}
-            }
-        }
-        Ctx {
-            m,
-            prefs,
-            assets: f.assets(),
-            here: req.path().to_string(),
-            who: f.person(req),
-            gate: f.gate(),
-            flash,
-        }
+        let flash = Outcome::read(req.query_string()).map(|outcome| match outcome {
+            Outcome::Done(what) => ("ok", m.t(&format!("forum.done.{what}"))),
+            Outcome::Failed(detail) => ("crit", m.tv("forum.failed", &[("detail", detail.into())])),
+        });
+        Ctx::build()
+            .m(m)
+            .prefs(prefs)
+            .assets(f.assets())
+            .here(req.path().to_string())
+            .who(f.person(req))
+            .gate(f.gate())
+            .flash(flash)
+            .done()
     }
 
     pub(super) fn closed_text(c: &Ctx) -> Option<String> {
-        c.gate
-            .reason
-            .as_ref()
-            .filter(|_| !c.gate.open)
-            .map(|r| c.m.t(&format!("forum.gate.{r}")))
+        c.gate().closed_message().map(|key| c.m().t(&key))
     }
 
     pub(super) fn no_store(
@@ -67,10 +54,10 @@ impl Frames {
         status: StatusCode,
         main: Html,
     ) -> HttpResponse {
-        let (me, pins) = match (&c.who, f.lososd.clone()) {
+        let (me, pins) = match (c.who(), f.lososd.clone()) {
             (Some(p), Some(lososd)) => {
                 let headers = [
-                    ("Remote-User", p.name.clone()),
+                    ("Remote-User", p.name().clone()),
                     (
                         "Remote-Groups",
                         Requests::header(req, Header::Groups.name()).to_string(),
@@ -89,29 +76,29 @@ impl Frames {
                     Ok((Answer::Json(v), pins)) => (
                         Some(Me::from_json(&v)),
                         pins.and_then(|p| match p {
-                            Answer::Json(p) => Some(nav::pins(&p, &c.m)),
+                            Answer::Json(p) => Some(nav::pins(&p, c.m())),
                             _ => None,
                         }),
                     ),
                     other => {
                         tracing::info!(answer = ?other.map(|(me, _)| me), "lososd did not say who this is; drawing a plain sidebar");
                         (
-                            Some(Me {
-                                name: Some(p.name.clone()),
-                                admin: p.admin,
-                                ..Me::default()
-                            }),
+                            Some(
+                                Me::default()
+                                    .with_name(Some(p.name().clone()))
+                                    .with_admin(p.admin()),
+                            ),
                             None,
                         )
                     }
                 }
             }
             (Some(p), None) => (
-                Some(Me {
-                    name: Some(p.name.clone()),
-                    admin: p.admin,
-                    ..Me::default()
-                }),
+                Some(
+                    Me::default()
+                        .with_name(Some(p.name().clone()))
+                        .with_admin(p.admin()),
+                ),
                 None,
             ),
             (None, _) => (None, None),
@@ -119,36 +106,29 @@ impl Frames {
         let nav_entries = me.as_ref().map_or_default(|me| {
             Frames::spa_links(nav::nav(
                 me,
-                &c.m,
-                c.here.trim_end_matches('/'),
-                f.office && !me.locked,
+                c.m(),
+                c.here().trim_end_matches('/'),
+                f.office && !me.locked(),
             ))
         });
-        let person: Option<ShellPerson> = me.as_ref().map(|me| me.person(&c.m));
+        let person: Option<ShellPerson> = me.as_ref().map(|me| me.person(c.m()));
         let pins = pins.map(Frames::spa_links);
         let full_title = format!("{title} · LosOS");
-        // The box's name as the admin UI prints it: the `.local` name the
-        // browser came by, never an address.
-        let box_name = Requests::header(req, "host")
-            .split(':')
-            .next()
-            .and_then(|h| h.strip_suffix(".local"))
-            .filter(|h| !h.is_empty());
-        let frame = Frame {
-            m: &c.m,
-            assets: &c.assets,
-            prefs: &c.prefs,
-            here: &c.here,
-            title: &full_title,
-            person: person.as_ref(),
-            nav: &nav_entries,
-            tabs: nav::TABS,
-            rail_moved: false,
-            refresh: None,
-            pins: pins.as_deref(),
-            page: Some(page_name),
-            box_name,
-        };
+        let frame = Frame::build()
+            .m(c.m())
+            .assets(c.assets())
+            .prefs(c.prefs())
+            .here(c.here())
+            .title(&full_title)
+            .person(person.as_ref())
+            .nav(&nav_entries)
+            .tabs(nav::TABS)
+            .rail_moved(false)
+            .refresh(None)
+            .pins(pins.as_deref())
+            .page(Some(page_name))
+            .box_name(Origins::box_name(Requests::header(req, "host")))
+            .done();
         Frames::no_store(HttpResponse::build(status))
             .content_type("text/html; charset=utf-8")
             .body(shell::page(&frame, main).into_string())
@@ -170,9 +150,9 @@ impl Frames {
                         });
                     }
                 };
-                strip(&mut e.href);
-                strip(&mut e.rail_href);
-                e.children = Frames::spa_links(e.children);
+                strip(e.href_mut());
+                strip(e.rail_href_mut());
+                e.set_children(Frames::spa_links(e.children().clone()));
                 e
             })
             .collect()

@@ -2,6 +2,7 @@ use super::super::super::{Field, FieldKind};
 use super::super::reads::Reads;
 use super::Formulas;
 use losos_sheets_core::Formula;
+use losos_workbook_core::grid::work::GridWork;
 use serde_json::{json, Value};
 
 /// Rows 1 to `count` with a number, a text and one formula each.
@@ -15,6 +16,13 @@ impl Grid {
         (1..=self.count)
             .map(|row| json!({ "_row": row, "A": row, "B": "text", "C": self.source }))
             .collect()
+    }
+
+    /// The table's formulas with these bounds.
+    fn within(&self, reads_left: u64, text_left: usize) -> Formulas {
+        let rows = self.table();
+        let work = GridWork::within(&rows, reads_left, text_left);
+        Formulas { rows, work }
     }
 
     /// The formula cell of each row, computed by `formulas`.
@@ -76,7 +84,7 @@ fn a_full_grid_of_row_formulas_is_computed() {
         source: "=A*2",
     };
     // A read of its own row each is all these may take.
-    let cells = grid.cells(Formulas::within(grid.table(), 20_000, 0));
+    let cells = grid.cells(grid.within(20_000, 0));
     assert_eq!(cells[9_999]["value"], json!(20_000.0));
     assert!(cells.iter().all(|cell| cell.get("error").is_none()));
 }
@@ -87,7 +95,7 @@ fn formulas_past_the_limit_say_so_and_keep_their_source() {
         count: 9,
         source: "=SUM(A1:A9)",
     };
-    let cells = grid.cells(Formulas::within(grid.table(), 25, 0));
+    let cells = grid.cells(grid.within(25, 0));
     assert_eq!(cells[1]["value"], json!(45.0));
     assert_eq!(cells[2]["value"], "=SUM(A1:A9)");
     assert!(cells[2]["error"].as_str().unwrap().contains("too many"));
@@ -96,7 +104,7 @@ fn formulas_past_the_limit_say_so_and_keep_their_source() {
         count: 9,
         source: "=B & B",
     };
-    let cells = text.cells(Formulas::within(text.table(), 1000, 16));
+    let cells = text.cells(text.within(1000, 16));
     assert_eq!(cells[1]["value"], "texttext");
     assert!(cells[2]["error"].as_str().unwrap().contains("too much"));
 }

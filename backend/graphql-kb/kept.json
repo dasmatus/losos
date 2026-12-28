@@ -1,0 +1,7 @@
+{
+  "about": "The routes of a knowledge base's site that are not a field of its GraphQL API, each with the reason (src/cloud/graph.rs).",
+  "kept": {
+    "GET /kb/api/{slug}/note": "file bytes",
+    "GET /kb/api/{slug}/file": "file bytes"
+  }
+}

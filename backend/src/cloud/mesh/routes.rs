@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use actix_web::{web, FromRequest, HttpRequest, HttpResponse, Scope};
 use actix_ws::AggregatedMessage;
+use losos_cloud_core::mesh::Caller;
 use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -30,16 +31,8 @@ pub const LOGIN_HEADER: &str = "x-losos-cloud-login";
 /// A page on another site asking with the person's session: any request,
 /// a WebSocket's opening GET included, whose `Origin` is not this host.
 fn foreign_origin(req: &HttpRequest) -> bool {
-    let Some(origin) = req.headers().get("origin").and_then(|v| v.to_str().ok()) else {
-        return false;
-    };
-    let host = req
-        .headers()
-        .get("host")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    let origin_host = origin.split_once("://").map_or(origin, |(_, h)| h);
-    origin == "null" || !origin_host.trim_end_matches('/').eq_ignore_ascii_case(host)
+    let header = |name| req.headers().get(name).and_then(|v| v.to_str().ok());
+    Caller::is_foreign(header("origin"), header("host").unwrap_or_default())
 }
 
 impl FromRequest for Person {
@@ -57,7 +50,7 @@ impl FromRequest for Person {
             )));
         }
         // Only nginx names the LosOS Login name, as it names the person.
-        let public = match who.via {
+        let public = match who.via() {
             Via::Header => req
                 .headers()
                 .get(LOGIN_HEADER)
@@ -66,14 +59,10 @@ impl FromRequest for Person {
                 .map(str::to_string),
             Via::AppPassword(_) => None,
         }
-        .unwrap_or_else(|| who.login.clone());
-        let name = if who.name.trim().is_empty() {
-            public.clone()
-        } else {
-            who.name.trim().chars().take(120).collect()
-        };
+        .unwrap_or_else(|| who.login().clone());
+        let name = Caller::display_name(who.name(), &public);
         std::future::ready(Ok(Person {
-            login: who.login,
+            login: who.login().clone(),
             public,
             name,
         }))
@@ -133,7 +122,7 @@ async fn list_out(
     let all = mesh.outgoing(&who.login);
     let shown: Vec<_> = all
         .into_iter()
-        .filter(|s| q.file_id.is_none_or(|f| s.file_id == f))
+        .filter(|s| q.file_id.is_none_or(|f| *s.file_id() == f))
         .collect();
     HttpResponse::Ok().json(shown)
 }
@@ -195,16 +184,7 @@ async fn download(
     let (id, file) = path.into_inner();
     match mesh.read(&who.public, &id, file).await {
         Ok((name, bytes)) => {
-            let safe: String = name
-                .chars()
-                .map(|c| {
-                    if c.is_ascii_alphanumeric() || " ._-()".contains(c) {
-                        c
-                    } else {
-                        '_'
-                    }
-                })
-                .collect();
+            let safe = Caller::download_name(&name);
             HttpResponse::Ok()
                 .content_type("application/octet-stream")
                 .insert_header((

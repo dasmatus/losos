@@ -17,7 +17,10 @@ let
   lanOnly = import ./lan-only.nix;
 in
 {
+  imports = [ ./https-only.nix ];
+
   config = lib.mkIf config.lososInternal.chat {
+    lososInternal.httpsOnly = [ "/_matrix/client/(r0|v3)/login/sso/redirect(/cas)?" ];
     services.nginx.virtualHosts."losos-front".locations = {
       # Single sign-on for other Matrix apps: lososd, with the person
       # LosOS Login knows or nobody, sends them on to LosOS Login or
@@ -28,9 +31,6 @@ in
         recommendedProxySettings = false;
         extraConfig = ''
           ${lanOnly}
-          if ($losos_proto = http) {
-            return 301 https://$host$request_uri;
-          }
           auth_request /internal/losos-chat-sso-authz;
           auth_request_set $losos_user $upstream_http_remote_user;
           auth_request_set $losos_groups $upstream_http_remote_groups;

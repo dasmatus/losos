@@ -10,25 +10,31 @@ use serde::{Deserialize, Serialize};
 
 use super::tree::{Agreed, There, Tree};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(url, user, folder, cloud, etag, agreed, others, left),
+    edit(cloud, etag, agreed),
+    with(url, user, folder, others, left),
+    take(folder)
+)]
 pub(super) struct Base {
-    pub(super) url: String,
-    pub(super) user: String,
-    pub(super) folder: PathBuf,
+    url: String,
+    user: String,
+    folder: PathBuf,
     /// Which cloud it was: a box that was reset is another one.
-    pub(super) cloud: String,
+    cloud: String,
     /// The top folder's `ETag`, while everything below it was agreed on.
-    pub(super) etag: String,
-    pub(super) agreed: Tree<Agreed>,
+    etag: String,
+    agreed: Tree<Agreed>,
     /// Where the files of the box's other accounts are, by login.
     #[serde(default)]
-    pub(super) others: BTreeMap<String, PathBuf>,
+    others: BTreeMap<String, PathBuf>,
     /// The folders that were synced before those, and whose files they have.
     #[serde(default)]
-    pub(super) left: BTreeMap<PathBuf, String>,
+    left: BTreeMap<PathBuf, String>,
     /// The folders this pass did not finish.
     #[serde(skip)]
-    pub(super) doubted: BTreeSet<String>,
+    doubted: BTreeSet<String>,
 }
 
 impl Base {
@@ -62,7 +68,7 @@ impl Base {
     /// listed again by the next.
     pub(super) fn agree(&mut self, path: &str, mut agreed: Agreed) {
         if self.doubted.contains(path) {
-            agreed.etag.clear();
+            agreed.etag_mut().clear();
         }
         self.agreed.insert(path.to_string(), agreed);
     }
@@ -79,12 +85,10 @@ impl Base {
             .iter()
             .filter(|(path, _)| folder.is_empty() || super::tree::Path::below(path, folder));
         for (path, agreed) in below {
-            let there = There {
-                folder: agreed.folder,
-                etag: agreed.etag.clone(),
-                size: agreed.stamp.size,
-                ..There::default()
-            };
+            let there = There::default()
+                .with_folder(agreed.folder())
+                .with_etag(agreed.etag().clone())
+                .with_size(agreed.stamp().size());
             tree.insert(path.clone(), there);
         }
     }
@@ -96,7 +100,7 @@ impl Base {
         for parent in super::tree::Path::parents(path) {
             self.doubted.insert(parent.to_string());
             if let Some(agreed) = self.agreed.get_mut(parent) {
-                agreed.etag.clear();
+                agreed.etag_mut().clear();
             }
         }
     }

@@ -43,6 +43,7 @@ let
     imports = [
       (boxes.box name)
       ../../../modules/containers.nix
+      ../../tests/patient.nix
     ];
     losos = {
       sharingMyStorage = true;
@@ -68,6 +69,7 @@ let
   laptop =
     { nodes, ... }:
     {
+      imports = [ ../../tests/patient.nix ];
       environment.systemPackages = [ pkgs.curl ];
       environment.etc."picture.png".source = ../../../admin-ui/themes/brand/plate.png;
       networking.extraHosts = lib.concatMapStrings (name: ''
@@ -114,6 +116,7 @@ pkgs.testers.runNixOSTest {
     ''
       image = "${image}"
     ''
+    (builtins.readFile ../../tests/patient-boot.py)
     (builtins.readFile ./tell.py)
     (builtins.readFile ./storage.py)
     (builtins.readFile ./alone.py)

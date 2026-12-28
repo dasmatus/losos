@@ -16,7 +16,7 @@ impl Ci {
     /// # Errors
     /// When reading or writing the files fails.
     pub fn run_artifacts(&self, run: i64) -> anyhow::Result<Vec<Artifact>> {
-        let jobs: Vec<i64> = self.store.jobs(run)?.iter().map(|j| j.id).collect();
+        let jobs: Vec<i64> = self.store.jobs(run)?.iter().map(Job::id).collect();
         Ok(self.artifacts().list(&jobs))
     }
 
@@ -39,7 +39,7 @@ impl Ci {
                     .store
                     .job(job_id)?
                     .ok_or_else(|| anyhow::anyhow!("there is no job {id}"))?;
-                let taken = self.run_artifacts(job.run_id)?;
+                let taken = self.run_artifacts(job.run_id())?;
                 self.artifacts().put(job_id, name, data, &taken)?;
                 self.append_log(
                     job_id,
@@ -54,14 +54,14 @@ impl Ci {
 
     /// Bring a finished mesh job's artifacts home from the edge.
     pub(super) fn collect_artifacts(&self, job: &Job) {
-        let Some(edge_id) = job.edge_id.as_deref() else {
+        let Some(edge_id) = job.edge_id().as_deref() else {
             return;
         };
         let names = match self.mesh.artifact_names(edge_id) {
             Ok(names) => names,
             Err(e) => {
                 self.append_log(
-                    job.id,
+                    job.id(),
                     &format!("The edge did not list the artifacts: {e:#}\n"),
                 );
                 return;
@@ -69,22 +69,22 @@ impl Ci {
         };
         for name in names {
             let kept = self.mesh.take_artifact(edge_id, &name).and_then(|data| {
-                let taken = self.run_artifacts(job.run_id)?;
-                self.artifacts().put(job.id, &name, &data, &taken)?;
+                let taken = self.run_artifacts(job.run_id())?;
+                self.artifacts().put(job.id(), &name, &data, &taken)?;
                 Ok(data.len())
             });
             let line = match kept {
                 Ok(size) => format!("Kept the artifact {name} ({size} bytes).\n"),
                 Err(e) => format!("The artifact {name} was not kept: {e:#}\n"),
             };
-            self.append_log(job.id, &line);
+            self.append_log(job.id(), &line);
         }
     }
 
     /// The commit's archive for one job of `run`, with the run's artifacts
     /// so far appended for `actions/download-artifact`.
     pub(super) fn job_archive(&self, run: &Run, job: i64, archive: Vec<u8>) -> Vec<u8> {
-        let kept = self.run_artifacts(run.id).unwrap_or_default();
+        let kept = self.run_artifacts(run.id()).unwrap_or_default();
         if kept.is_empty() {
             return archive;
         }

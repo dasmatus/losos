@@ -29,10 +29,10 @@ impl Document {
     /// their home box gave them.
     pub fn give_addresses(&mut self, domain: &MailDomain) -> bool {
         let mut changed = false;
-        for (name, record) in &mut self.users {
+        for (name, record) in self.users_mut() {
             let address = domain.address(name);
-            if record.vouched_sequence == 0 && record.email != address {
-                record.email = address;
+            if record.vouched_sequence() == 0 && *record.email() != address {
+                record.set_email(address);
                 changed = true;
             }
         }

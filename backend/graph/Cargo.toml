@@ -4,7 +4,7 @@
 # GraphQL the same way. The caller carries each field to its route.
 [package]
 name = "losos-graph"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
@@ -15,6 +15,7 @@ license = "AGPL-3.0-or-later"
 # The parser, the validation, the introspection and the executor, without
 # the parts for uploads, playgrounds and derived schemas.
 async-graphql = { version = "7.2.1", default-features = false, features = ["dynamic-schema"] }
+losos-fields = { path = "../fields" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"

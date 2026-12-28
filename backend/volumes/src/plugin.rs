@@ -1,7 +1,7 @@
 //! Docker's volume plugin protocol: JSON over HTTP on a Unix socket, one
 //! socket per account. Docker finds it as the volume driver `losos`.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use anyhow::{ensure, Context as _};
@@ -9,7 +9,8 @@ use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::routing::post;
 use axum::{Json, Router};
-use serde::Deserialize;
+use losos_volumes_core::call::Call;
+use losos_volumes_core::shown::Mounted;
 use serde_json::{json, Value};
 
 use crate::device::Account;
@@ -18,19 +19,11 @@ use crate::options::Options;
 use crate::record::Record;
 
 /// The plugin as one account's Docker sees it.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Plugin {
-    pub account: Account,
-    pub mounts: Arc<Mounts>,
-}
-
-/// What Docker sends; every call fills in what it needs.
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "PascalCase", default)]
-struct Call {
-    name: String,
-    opts: Option<HashMap<String, String>>,
-    #[serde(rename = "ID")]
-    id: String,
+    account: Account,
+    mounts: Arc<Mounts>,
 }
 
 impl Plugin {
@@ -46,9 +39,7 @@ impl Plugin {
         Path(call): Path<String>,
         body: Bytes,
     ) -> Json<Value> {
-        // Docker sends some calls with no body, or with `null`.
-        let given = serde_json::from_slice::<Option<Call>>(&body);
-        let given = given.ok().flatten().unwrap_or_default();
+        let given = Call::read(&body);
         // A task of its own: Docker hanging up must not stop a mount half way.
         let done = tokio::spawn(async move { plugin.act(&call, given).await }).await;
         Json(match done {
@@ -59,17 +50,18 @@ impl Plugin {
     }
 
     async fn act(&self, call: &str, given: Call) -> anyhow::Result<Value> {
-        let account = &self.account.name;
+        let account = self.account.name();
         ensure!(self.mounts.admitted(account), "{account} is switched off");
-        let name = given.name.as_str();
+        let name = given.name().as_str();
         match call {
             "Plugin.Activate" => {
-                self.mounts.forget(&self.account.name).await;
+                self.mounts.forget(self.account.name()).await;
                 Ok(json!({ "Implements": ["VolumeDriver"] }))
             }
             "VolumeDriver.Capabilities" => Ok(json!({ "Capabilities": { "Scope": "global" } })),
             "VolumeDriver.Create" => {
-                self.create(name, &given.opts.unwrap_or_default()).await?;
+                self.create(name, &given.opts().clone().unwrap_or_default())
+                    .await?;
                 Ok(json!({ "Err": "" }))
             }
             "VolumeDriver.Remove" => {
@@ -78,12 +70,12 @@ impl Plugin {
             }
             "VolumeDriver.Mount" => {
                 let full = self.account.volume(name)?;
-                let at = self.mounts.mount(&self.account, &full, &given.id).await?;
+                let at = self.mounts.mount(&self.account, &full, given.id()).await?;
                 Ok(json!({ "Mountpoint": at, "Err": "" }))
             }
             "VolumeDriver.Unmount" => {
                 let full = self.account.volume(name)?;
-                self.mounts.unmount(&full, &given.id).await?;
+                self.mounts.unmount(&full, given.id()).await?;
                 Ok(json!({ "Err": "" }))
             }
             "VolumeDriver.Path" => {
@@ -98,7 +90,7 @@ impl Plugin {
             }
             "VolumeDriver.List" => {
                 let all = self.mounts.places().await?.list().await;
-                let own = all.iter().filter_map(|one| self.account.own(&one.name));
+                let own = all.iter().filter_map(|one| self.account.own(one.name()));
                 let volumes: Vec<Value> = own.map(|name| json!({ "Name": name })).collect();
                 Ok(json!({ "Volumes": volumes, "Err": "" }))
             }
@@ -108,7 +100,7 @@ impl Plugin {
 
     /// Make the volume. Docker asks on every box a task lands on, so one
     /// that is there already is fine, unless it was asked for differently.
-    async fn create(&self, name: &str, opts: &HashMap<String, String>) -> anyhow::Result<()> {
+    async fn create(&self, name: &str, opts: &BTreeMap<String, String>) -> anyhow::Result<()> {
         let options = Options::parse(opts)?;
         let full = self.account.volume(name)?;
         let slot = self.mounts.slot(&full).await;
@@ -135,26 +127,13 @@ impl Plugin {
     /// A volume as `docker volume inspect` shows it. Only the box that has
     /// it mounted knows which copies have every write.
     async fn shown(&self, name: &str, record: &Record) -> Value {
-        let slot = self.mounts.slot(&record.name).await;
+        let slot = self.mounts.slot(record.name()).await;
         let slot = slot.lock().await;
-        let mut status = json!({
-            "size": record.bytes(),
-            "copies": record.boxes.len(),
-            "boxes": record.boxes,
-            "state": "ready",
+        let current = slot.as_ref().map(|active| active.writer().in_step());
+        let here = current.as_ref().map(|current| {
+            let at = self.mounts.path(record.name()).display().to_string();
+            Mounted::new(at, current)
         });
-        let mut at = String::new();
-        if let Some(active) = slot.as_ref() {
-            let current = active.writer.in_step();
-            let state = match current.len() {
-                all if all == record.boxes.len() => "ready",
-                some if some >= record.majority() => "degraded",
-                _ => "stalled",
-            };
-            status["state"] = json!(state);
-            status["current"] = json!(current);
-            at = self.mounts.path(&record.name).display().to_string();
-        }
-        json!({ "Name": name, "Mountpoint": at, "Status": status })
+        record.shown(name, here.as_ref())
     }
 }

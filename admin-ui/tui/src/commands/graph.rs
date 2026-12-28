@@ -21,36 +21,56 @@ impl Io {
         }
         self.keychain.probe()?;
         let record = pick_host(&self.vault(), host, Some(HostKind::Box))?;
-        if record.kind != HostKind::Box {
-            return Err(edge(&record.url));
+        if record.kind() != HostKind::Box {
+            return Err(edge(record.url()));
         }
-        let variables = Self::variables(asked.variables.as_deref())?;
-        let document = match asked.document.as_str() {
-            "-" => read_piped(&mut self.stdin)?,
-            typed => typed.to_string(),
-        };
+        let variables = Self::variables(asked.variables().as_deref())?;
+        let document = self.document(asked.document())?;
         // A box is always asked with the person's own sign-in, which may POST.
         let question = Question::new(document, variables).posted();
         let (data, errors) = Self::told(transport_for(self, &record)?.call(&question)?)?;
+        self.data_and_errors(&data, &errors)
+    }
+
+    /// The document as typed, or from stdin for `-`.
+    fn document(&mut self, typed: &str) -> Result<String> {
+        match typed {
+            "-" => read_piped(&mut self.stdin),
+            typed => Ok(typed.to_string()),
+        }
+    }
+
+    /// `losos agents call`: one question as the companion asks it, to see
+    /// what it can reach. The status goes first; a document of one field
+    /// prints that field alone, or its refusal.
+    pub(super) fn companion_graph(&mut self, host: Option<&str>, asked: &GraphArgs) -> Result<u8> {
+        let url = kept_companion(self.keychain.as_ref(), host)?.into_url();
+        let variables = Self::variables(asked.variables().as_deref())?;
+        let question = Question::new(self.document(asked.document())?, variables);
+        let whole = link(self, &url)?.call(&question.posted())?;
+        let first = Question::answered(whole.clone())?;
+        let _ = writeln!(self.err, "{}", first.status());
+        let fields = whole.body()["data"].as_object();
+        let one = fields.is_none_or(|fields| fields.len() == 1);
+        let bare = fields.is_none_or(|fields| fields.values().all(Value::is_null));
+        let faults = whole.body()["errors"].as_array().map_or(0, Vec::len);
+        if (faults == 0 && one) || (faults == 1 && bare) {
+            self.line(show(first.body()));
+            return Ok(u8::from(!first.ok()));
+        }
+        let (data, errors) = Self::told(whole)?;
+        self.data_and_errors(&data, &errors)
+    }
+
+    /// Prints the data there is, then fails with every error beside it.
+    fn data_and_errors(&mut self, data: &Value, errors: &[String]) -> Result<u8> {
         if !data.is_null() {
-            self.line(show(&data));
+            self.line(show(data));
         }
         if errors.is_empty() {
             return Ok(0);
         }
         Err(Problem::new("losos::refused", errors.join("\n")))
-    }
-
-    /// `losos agents call`: one question as the companion asks it, to see
-    /// what it can reach.
-    pub(super) fn companion_graph(&mut self, host: Option<&str>, asked: &GraphArgs) -> Result<u8> {
-        let url = kept_companion(self.keychain.as_ref(), host)?.url;
-        let variables = Self::variables(asked.variables.as_deref())?;
-        let question = Question::new(asked.document.as_str(), variables);
-        let answer = link(self, &url)?.ask(&question)?;
-        let _ = writeln!(self.err, "{}", answer.status);
-        self.line(show(&answer.body));
-        Ok(u8::from(!answer.ok()))
     }
 
     fn variables(typed: Option<&str>) -> Result<Value> {
@@ -66,11 +86,11 @@ impl Io {
     /// The data of an answer and a line for each of its errors. An answer
     /// that is no GraphQL is read as any other question's.
     fn told(mut answer: Answer) -> Result<(Value, Vec<String>)> {
-        let errors = match answer.body.get("errors").and_then(Value::as_array) {
+        let errors = match answer.body().get("errors").and_then(Value::as_array) {
             Some(errors) => errors.iter().map(Self::error_line).collect(),
             None => Vec::new(),
         };
-        match answer.body.get_mut("data").map(Value::take) {
+        match answer.body_mut().get_mut("data").map(Value::take) {
             Some(data) => Ok((data, errors)),
             None if !errors.is_empty() => Ok((Value::Null, errors)),
             None => Ok((Question::answered(answer)?.into_result()?, errors)),

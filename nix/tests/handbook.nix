@@ -10,6 +10,8 @@
 #   * the handbook's policy (handbookCsp) refuses nothing the pages load;
 #   * the sidebar is the web UI's (data-slot=sidebar) on every page, and a
 #     phone gets the bottom bar and its drawer;
+#   * the sidebar's search button opens the web UI's search popup, which
+#     finds a page by its name;
 #   * anchors other pages link to stay where they were.
 #
 # With `handbook` (losos-handbook built from the branch this one is based
@@ -32,6 +34,7 @@ let
   before = handbook != null;
 
   inherit (import ./handbook-plans.nix { inherit pkgs before; }) plan phonePlan plainPlan;
+  inherit (import ./handbook-search-plans.nix { inherit pkgs before; }) searchPlan searchPhonePlan;
 in
 
 pkgs.testers.nixosTest {
@@ -107,6 +110,9 @@ pkgs.testers.nixosTest {
     if not BEFORE:
         with subtest("the phone's navigation"):
             reports += capture("${phonePlan}", "drawer")
+    with subtest("the search"):
+        reports += capture("${searchPlan}", "search")
+        reports += capture("${searchPhonePlan}", "search-phone")
     with subtest("a phone without JavaScript"):
         reports += capture("${plainPlan}", "plain")
 
@@ -120,5 +126,7 @@ pkgs.testers.nixosTest {
             for path in ["/handbook/", "/handbook/reference/addresses-and-ports/"]:
                 html = laptop.succeed(f"curl -sf {BASE}{path}")
                 assert 'data-slot="sidebar"' in html, f"{path}: no web UI sidebar"
+                # Without JavaScript the search button is this link.
+                assert 'href="/handbook/search' in html, f"{path}: no link to the search page"
   '';
 }

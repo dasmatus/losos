@@ -12,6 +12,7 @@
 //! UI's types describe them (admin-ui/app/src/lib/api.ts); a field that is
 //! missing reads as absent rather than failing the pane.
 
+pub use hours::Hours;
 use num_traits::ToPrimitive;
 use serde_json::Value;
 
@@ -31,6 +32,7 @@ mod about;
 mod advanced;
 mod backup;
 mod history;
+mod hours;
 mod mesh;
 mod overview;
 pub use advanced::OptionText;
@@ -267,25 +269,28 @@ impl PaneId {
 }
 
 /// What a pane is built from.
+#[derive(losos_fields::Fields)]
+#[fields(get(host, res, now), edit(host, res), build)]
 pub struct Ctx<'a> {
-    pub host: &'a HostRecord,
-    pub res: &'a Resources,
-    pub form: &'a Form,
+    host: &'a HostRecord,
+    res: &'a Resources,
+    form: &'a Form,
     /// Unix seconds, for "ago".
-    pub now: f64,
+    now: f64,
     /// The computer this client runs on, for its own pane.
-    pub local: &'a Local,
+    local: &'a Local,
 }
 
 /// What the This computer pane shows: whether each of the two is set up
 /// here. `available` is false when the screen was opened without the
 /// computer's keychain.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(device), build)]
 pub struct Local {
-    pub available: bool,
-    pub device: String,
-    pub cloud: Option<crate::computer::Credential>,
-    pub git: Option<crate::computer::Credential>,
+    available: bool,
+    device: String,
+    cloud: Option<crate::computer::Credential>,
+    git: Option<crate::computer::Credential>,
 }
 
 #[must_use]
@@ -328,7 +333,7 @@ fn loading_section(key: &str, resource: &Resource) -> Option<Section> {
 }
 
 fn form_loading(form: &Form) -> Option<Vec<Section>> {
-    if let Some(error) = &form.load_error {
+    if let Some(error) = form.load_error() {
         return Some(vec![Section::new("form-error").notice(
             Tone::Crit,
             Some(t("tui.couldNotRead")),
@@ -404,60 +409,6 @@ fn spans_of(start: u32, end: u32) -> Vec<(u32, u32)> {
         Ordering::Less => vec![(start, end)],
         Ordering::Greater => vec![(start, 1440), (0, end)],
     }
-}
-
-#[must_use]
-pub fn describe_window(start_hhmm: &str, end_hhmm: &str) -> String {
-    let (Some(start), Some(end)) = (minutes_of(start_hhmm), minutes_of(end_hhmm)) else {
-        return t("settings.window.notSet");
-    };
-    if start == end {
-        return t("settings.window.nothing");
-    }
-    let total: u32 = spans_of(start, end).iter().map(|(f, to)| to - f).sum();
-    let length = if total.is_multiple_of(60) && total >= 60 {
-        tr!("settings.format.hours", count = total / 60)
-    } else {
-        tr!("settings.format.minutes", count = total)
-    };
-    let key = if start > end {
-        "settings.window.sharedWraps"
-    } else {
-        "settings.window.shared"
-    };
-    tr!(key, start = start_hhmm, end = end_hhmm, length = length)
-}
-
-/// The 24-hour strip, one cell per hour, lent hours in the accent.
-fn hour_strip(start_hhmm: &str, end_hhmm: &str, muted: bool) -> Vec<Vec<Span>> {
-    let spans = match (minutes_of(start_hhmm), minutes_of(end_hhmm)) {
-        (Some(s), Some(e)) => spans_of(s, e),
-        _ => vec![],
-    };
-    let mut cells = Vec::new();
-    let mut labels = Vec::new();
-    for hour in 0..24u32 {
-        let (h0, h1) = (hour * 60, hour * 60 + 60);
-        let covered: u32 = spans
-            .iter()
-            .map(|(f, to)| (*to).min(h1).saturating_sub((*f).max(h0)))
-            .sum();
-        let colour = if muted { C::Faint } else { C::Accent };
-        cells.push(match covered {
-            0 => Span::new("░░ ", C::Line),
-            1..=59 => Span::new("▒▒ ", colour),
-            _ => Span::new("██ ", colour),
-        });
-        labels.push(Span::new(
-            if hour % 3 == 0 {
-                format!("{hour:02} ")
-            } else {
-                "   ".into()
-            },
-            C::Faint,
-        ));
-    }
-    vec![cells, labels]
 }
 
 // ── Storage ──────────────────────────────────────────────────────────────
@@ -540,12 +491,14 @@ fn storage(ctx: &Ctx<'_>, cols: usize) -> PaneModel {
                         "panes.storage.useReserve"
                     }),
                     disabled: !has_reserve,
-                    confirm: Some(Confirm::Ready(ConfirmSpec {
-                        title: t("panes.storage.dialogTitle"),
-                        body: vec![format!("{dialog} {}", t("panes.storage.dialogTail"))],
-                        confirm: t("panes.storage.useIt"),
-                        cancel: t("panes.storage.cancel"),
-                    })),
+                    confirm: Some(Confirm::Ready(
+                        ConfirmSpec::build()
+                            .title(t("panes.storage.dialogTitle"))
+                            .body(vec![format!("{dialog} {}", t("panes.storage.dialogTail"))])
+                            .confirm(t("panes.storage.useIt"))
+                            .cancel(t("panes.storage.cancel"))
+                            .done(),
+                    )),
                     job: Some(Job::Grow),
                 }),
         ])
@@ -686,12 +639,14 @@ fn gateway_row(found: &Value, in_use: bool, preferred: bool) -> Row {
         .control(Control::Run {
             label: t("panes.mesh.edge.info"),
             disabled: false,
-            confirm: Some(Confirm::Ready(ConfirmSpec {
-                title: name.to_string(),
-                body: body.into_iter().collect(),
-                confirm: action,
-                cancel: t("tui.cancel"),
-            })),
+            confirm: Some(Confirm::Ready(
+                ConfirmSpec::build()
+                    .title(name.to_string())
+                    .body(body.into_iter().collect())
+                    .confirm(action)
+                    .cancel(t("tui.cancel"))
+                    .done(),
+            )),
             job: Some(Job::SetEdgePath {
                 url: if preferred { None } else { Some(url_for_job) },
             }),
@@ -828,7 +783,7 @@ fn apps(ctx: &Ctx<'_>) -> PaneModel {
                         Value::Number(n) => n.to_string(),
                         other => other.as_str().unwrap_or("-").to_string(),
                     };
-                    detail.push(format!("{}:{port}", host_name(&ctx.host.url)));
+                    detail.push(format!("{}:{port}", host_name(ctx.host.url())));
                 }
                 let mut row = Row::new(
                     format!("app-{release}"),
@@ -838,15 +793,17 @@ fn apps(ctx: &Ctx<'_>) -> PaneModel {
                 .control(Control::Run {
                     label: t("install.remove"),
                     disabled: phase == "installing" || phase == "removing",
-                    confirm: Some(Confirm::Ready(ConfirmSpec {
-                        title: tr!("install.removeTitle", name = release),
-                        body: vec![tr!(
-                            "install.removeBody",
-                            path = format!("/home/{run_as}/data/apps/{release}")
-                        )],
-                        confirm: t("install.removeConfirm"),
-                        cancel: t("install.cancel"),
-                    })),
+                    confirm: Some(Confirm::Ready(
+                        ConfirmSpec::build()
+                            .title(tr!("install.removeTitle", name = release))
+                            .body(vec![tr!(
+                                "install.removeBody",
+                                path = format!("/home/{run_as}/data/apps/{release}")
+                            )])
+                            .confirm(t("install.removeConfirm"))
+                            .cancel(t("install.cancel"))
+                            .done(),
+                    )),
                     job: Some(Job::RemoveApp(release.to_string())),
                 });
                 if phase == "failed" {
@@ -873,16 +830,16 @@ fn network(ctx: &Ctx<'_>) -> PaneModel {
     if let Some(waiting) = form_loading(ctx.form) {
         return base.with(waiting);
     }
-    let draft = ctx.form.draft.as_ref().expect("form is ready");
+    let draft = ctx.form.draft().as_ref().expect("form is ready");
     let problems = ctx.form.problems();
     let mut called = Row::new("called", t("panes.network.called")).control(Control::Edit {
-        value: draft.host_name.clone(),
+        value: draft.host_name().clone(),
         prompt: t("panes.network.called"),
         masked: false,
         disabled: false,
         target: EditTarget::Setting(SettingKey::HostName),
     });
-    if let Some(p) = problems.host_name {
+    if let Some(p) = problems.host_name() {
         called = called.detail(p).tone(Tone::Crit);
     }
     base.with(vec![
@@ -891,10 +848,10 @@ fn network(ctx: &Ctx<'_>) -> PaneModel {
             .rows(vec![
                 called,
                 Row::new("reached", t("panes.network.reachedAt")).value(
-                    if draft.host_name.is_empty() {
+                    if draft.host_name().is_empty() {
                         "-".to_string()
                     } else {
-                        format!("{}.local", draft.host_name)
+                        format!("{}.local", draft.host_name())
                     },
                 ),
             ])
@@ -906,11 +863,11 @@ fn network(ctx: &Ctx<'_>) -> PaneModel {
                 let edgeless = edge.is_some_and(|e| e["edgeless"] == Value::Bool(true));
                 let mut row =
                     Row::new("outside", t("panes.network.outside")).control(Control::Toggle {
-                        on: draft.proxy_enable.on(),
-                        disabled: edgeless && !draft.proxy_enable.on(),
+                        on: draft.proxy_enable().on(),
+                        disabled: edgeless && !draft.proxy_enable().on(),
                         key: SettingKey::ProxyEnable,
                     });
-                if edgeless && !draft.proxy_enable.on() {
+                if edgeless && !draft.proxy_enable().on() {
                     row = row.detail(t("panes.network.edgeless"));
                 }
                 row
@@ -926,7 +883,7 @@ fn security(ctx: &Ctx<'_>) -> PaneModel {
     if let Some(waiting) = form_loading(ctx.form) {
         return base.with(waiting);
     }
-    let draft = ctx.form.draft.as_ref().expect("form is ready");
+    let draft = ctx.form.draft().as_ref().expect("form is ready");
     let switch = |key: SettingKey, name: &str| {
         Row::new(name, t(&format!("panes.security.{name}.title")))
             .detail(t(&format!("panes.security.{name}.detail")))
@@ -1051,7 +1008,7 @@ fn computer(ctx: &Ctx<'_>) -> PaneModel {
     let mut model = PaneModel::new(t("tui.computer.pane"), t("tui.computer.summary"));
     let local = ctx.local;
     if !local.available {
-        model.sections.push(Section::new("computer").notice(
+        model.sections_mut().push(Section::new("computer").notice(
             Tone::Warn,
             None,
             t("tui.computer.noKeychain"),
@@ -1065,7 +1022,7 @@ fn computer(ctx: &Ctx<'_>) -> PaneModel {
         };
         let (detail, label) = match done {
             Some(c) => (
-                tr!("tui.computer.setUpAt", location = &c.location),
+                tr!("tui.computer.setUpAt", location = c.location()),
                 t("tui.computer.setUpAgain"),
             ),
             None => (
@@ -1082,7 +1039,7 @@ fn computer(ctx: &Ctx<'_>) -> PaneModel {
                 job: Some(Job::SetUp(service)),
             })
     };
-    model.sections.push(
+    model.sections_mut().push(
         Section::new("computer")
             .rows(vec![
                 row("cloud", Service::Cloud, &local.cloud),

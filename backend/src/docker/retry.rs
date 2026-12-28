@@ -1,7 +1,8 @@
-//! How long a box waits before it gives a stopped Swarm its key again. Both
-//! the lock's thread and the hivemind's unlock docker-mesh, so the tries are
-//! counted in a file on `/run`; its age is the time since the last one.
+//! The restarts [`Tries`] counts, kept in a file on `/run`: both the lock's
+//! thread and the hivemind's unlock docker-mesh, so both must see them. The
+//! file's age is the time since the last one.
 
+use losos_docker_core::Tries;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -23,21 +24,10 @@ impl Retry {
         Self::at(PathBuf::from("/run/losos/swarm-retries"))
     }
 
-    /// The wait after `tries` restarts: none after the first, then half a
-    /// minute, doubling up to ten minutes.
-    #[must_use]
-    pub fn wait(tries: u32) -> Duration {
-        let doubled = match tries.checked_sub(2) {
-            None => 0,
-            Some(more) => 30 << more.min(5),
-        };
-        Duration::from_secs(doubled.min(600))
-    }
-
     /// Whether the wait after the last restart is over.
     #[must_use]
     pub fn is_due(&self) -> bool {
-        self.age().is_none_or(|age| age >= Self::wait(self.tries()))
+        self.age().is_none_or(|age| self.tries().is_due(age))
     }
 
     /// Count one more restart. A box that needed `/run/losos` for nothing
@@ -49,7 +39,7 @@ impl Retry {
         if let Some(dir) = self.file.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        std::fs::write(&self.file, (self.tries().saturating_add(1)).to_string())
+        std::fs::write(&self.file, self.tries().counted())
     }
 
     /// The Swarm runs: the next trouble starts from nothing.
@@ -58,9 +48,8 @@ impl Retry {
         let _ = std::fs::remove_file(&self.file);
     }
 
-    fn tries(&self) -> u32 {
-        let text = std::fs::read_to_string(&self.file).unwrap_or_default();
-        text.trim().parse().unwrap_or_default()
+    fn tries(&self) -> Tries {
+        Tries::read(&std::fs::read_to_string(&self.file).unwrap_or_default())
     }
 
     /// None without a file, or with one from the future (the clock was set).

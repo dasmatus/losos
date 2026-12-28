@@ -64,17 +64,18 @@ curl -H "Authorization: Bearer <spare key>" -H "Content-Type: application/json" 
 ```
 
 The answer names the LosOS Cloud account it reset. Sign in on LosOS Login
-with your sign-in name and the new password; LosOS Cloud and LosOS Repos follow.
+with your sign-in name and the new password; LosOS Cloud and LosOS Repos then
+accept the new password too.
 
 ## You have neither
 
 The box keeps only a hash of your password. There is no reset link, because
 the box sends no mail, and no shell to run a reset on. Before you reinstall,
 check whether another person on the box is an administrator. They can set a
-new password for anyone but the owner. For the owner, the only way back is a
-**reinstall**, which wipes the disk, and then a restore of your files from
-the other copy you keep, such as the desktop client's folder or the phone's
-uploads.
+new password for anyone but the owner. For the owner, the only way to get
+access again is a **reinstall**, which wipes the disk, and then a restore of
+your files from the other copy you keep, such as the desktop client's folder
+or the phone's uploads.
 
 ## Preventing the next time
 

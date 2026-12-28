@@ -51,7 +51,7 @@ impl Store for Fake {
             touched.push(file.clone());
         }
         self.commits
-            .push((author.login.clone(), message.into(), touched));
+            .push((author.login().clone(), message.into(), touched));
         Ok(())
     }
     fn history(&mut self, file: &str, max: usize) -> anyhow::Result<Vec<Commit>> {
@@ -62,11 +62,13 @@ impl Store for Fake {
             .filter(|(_, _, t)| t.iter().any(|f| f == file))
             .take(max)
             .enumerate()
-            .map(|(n, (by, message, _))| Commit {
-                commit: format!("c{n}"),
-                at: String::new(),
-                by: by.clone(),
-                message: message.clone(),
+            .map(|(n, (by, message, _))| {
+                Commit::build()
+                    .id(format!("c{n}"))
+                    .at(String::new())
+                    .by(by.clone())
+                    .message(message.clone())
+                    .done()
             })
             .collect())
     }
@@ -76,10 +78,7 @@ impl Store for Fake {
 }
 
 fn admin() -> Author {
-    Author {
-        login: "matus".into(),
-        name: "Matus".into(),
-    }
+    Author::new("matus".into(), "Matus".into())
 }
 
 mod editing;

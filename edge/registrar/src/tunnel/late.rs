@@ -11,11 +11,9 @@ impl Service {
 }
 
 /// One live link and what its box said it serves.
-pub(super) struct Held<'a>(
-    pub(super) &'a Services,
-    pub(super) &'a Link,
-    pub(super) &'a Hello,
-);
+#[derive(losos_fields::Fields)]
+#[fields(new)]
+pub(super) struct Held<'a>(&'a Services, &'a Link, &'a Hello);
 
 impl Held<'_> {
     /// Until the link closes, hand it every service of its hello that the

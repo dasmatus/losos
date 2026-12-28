@@ -35,7 +35,7 @@ async function bootOnce(): Promise<void> {
   const s = new DiagramStore(await Core.load());
   setStore(s);
   setOps(new Ops(s));
-  s.onToast = (text, action) => void toast.done(text, undefined, { duration: action !== undefined ? 12000 : text.length > 90 ? 6000 : 3600, action });
+  s.onToast = (text, action) => void toast.done(text, undefined, { duration: action !== undefined ? 12000 : text.length > 90 ? 6000 : 3600, button: action });
   const [cloud, ordering] = await Promise.all([probeCloud(), readOrdering()]);
   s.cloud = cloud;
   s.ordering = ordering;
@@ -54,20 +54,23 @@ async function bootOnce(): Promise<void> {
 
 /* Boot's progress, shared by every mount of the screen. */
 class Boot {
-  static state: { ready: boolean; error?: string } = { ready: false };
-  static started: Promise<void> | null = null;
-  static readonly watchers = new Set<() => void>();
+  static #state: { ready: boolean; error?: string } = { ready: false };
+  static get state() { return Boot.#state; }
+  static #started: Promise<void> | null = null;
+  static get started() { return Boot.#started; }
+  static readonly #watchers = new Set<() => void>();
+  static get watchers() { return Boot.#watchers; }
 
   static start(): void {
-    Boot.started ??= bootOnce().then(
+    Boot.#started ??= bootOnce().then(
       () => Boot.set({ ready: true }),
       (e: unknown) => Boot.set({ ready: false, error: t("dg.failed", { detail: e instanceof Error ? e.message : String(e) }) }),
     );
   }
 
   static set(next: { ready: boolean; error?: string }): void {
-    Boot.state = next;
-    for (const fn of Boot.watchers) fn();
+    Boot.#state = next;
+    for (const fn of Boot.#watchers) fn();
   }
 }
 

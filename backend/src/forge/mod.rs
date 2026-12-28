@@ -9,7 +9,7 @@
 //! The layout on disk is stable, so `losos-search`'s `git grep` and the
 //! backup read it the same way: one bare repository per project at
 //! `<state>/repositories/<owner>/<name>.git`, both names lower case. What
-//! git does not keep (accounts, tokens, who may see what) is one SQLite file,
+//! git does not keep (accounts, tokens, who may see what) is one file,
 //! `<state>/git.db`.
 //!
 //! Git itself moves the data. `git upload-pack` and `git receive-pack` with
@@ -26,8 +26,9 @@
 //!     repository and anything else on the box with a token. Tokens only.
 //!   * `internal.sock`, for the cloud's board service (issues on boards).
 //!
-//! Who may do what is in [`auth`], the names in [`names`], the records in
-//! [`db`], and every call to `git` in [`gitcmd`].
+//! Who may do what is in [`auth`], the database in [`db`], and every call to
+//! `git` in [`gitcmd`]. The rules they follow are the crate
+//! `losos-forge-core`, which does no I/O.
 
 pub mod api;
 pub mod auth;
@@ -37,9 +38,9 @@ pub mod db;
 pub mod events;
 pub mod fail;
 pub mod gitcmd;
+mod graph;
 pub mod internal;
 pub mod matrix;
-pub mod names;
 #[cfg(test)]
 mod path_tests;
 pub mod pulls;
@@ -58,29 +59,30 @@ pub mod worktrees;
 use std::path::{Path, PathBuf};
 
 /// How one `losos-repos` process is set up, from its command line.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Config {
     /// `/var/lib/losos-repos`: the database, the repositories, the admin token.
-    pub state_dir: PathBuf,
+    state_dir: PathBuf,
     /// The `git` binary.
-    pub git: PathBuf,
+    git: PathBuf,
     /// The `speedrun` binary. With it every repository's history lives in
     /// a speedrun store and the `.git` is its export ([`store`]).
-    pub speedrun: Option<PathBuf>,
+    speedrun: Option<PathBuf>,
     /// The folder every git the server runs takes its hooks from: the one
     /// that keeps the speedrun stores in step (`modules/repos/speedrun-hook.nix`).
-    pub hooks: Option<PathBuf>,
+    hooks: Option<PathBuf>,
     /// Nobody sees anything without signing in, public repositories included.
-    pub require_sign_in: bool,
+    require_sign_in: bool,
     /// What a new repository is when its maker does not say.
-    pub default_private: bool,
+    default_private: bool,
     /// A push to a repository that does not exist yet, in the pusher's own
     /// namespace, makes it.
-    pub push_create: bool,
+    push_create: bool,
     /// Where the pages are, below the box's address: `/repos/`.
-    pub base_path: String,
+    base_path: String,
     /// How people from other boxes are vouched for.
-    pub matrix: matrix::MatrixConfig,
+    matrix: matrix::MatrixConfig,
 }
 
 impl Config {
@@ -98,8 +100,8 @@ impl Config {
         self.state_dir.join("admin-token")
     }
 
-    /// Where one repository is on disk. Both names must have passed
-    /// [`names`]' checks: that is what keeps the path inside the tree.
+    /// Where one repository is on disk. Both names must have passed the
+    /// checks of [`losos_forge_core::Names`]: that keeps the path in the tree.
     pub(crate) fn repo_path(&self, owner: &str, name: &str) -> PathBuf {
         repo_path(&self.repositories(), owner, name)
     }

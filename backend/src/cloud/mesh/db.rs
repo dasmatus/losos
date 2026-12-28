@@ -1,14 +1,16 @@
 //! What the mesh remembers: the boxes it has met, the shares it sent and
-//! the shares it was sent. One SQLite file, `<dir>/mesh.db`.
+//! the shares it was sent. One file, `<dir>/mesh.db`.
 //!
 //! Outgoing shares live here until the cloud's `shares` table carries mesh
 //! rows (kind "mesh"); incoming ones stay here (`incoming_mesh`).
 
 use crate::cloud::convert::{Signed, Unsigned};
+use crate::cloud::tables::Tables;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
-use rusqlite::{params, Connection, OptionalExtension};
+use losos_db::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
 use crate::cloud::collab::store::{FileId, Perm};
@@ -95,48 +97,82 @@ impl OutState {
 }
 
 /// A share sent from this box.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        owner,
+        owner_address,
+        owner_name,
+        file_id,
+        name,
+        folder,
+        recipient,
+        remote
+    ),
+    copy(perm, state),
+    set(state),
+    edit(state),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Outgoing {
-    pub id: String,
+    id: String,
     /// The cloud login whose file it is.
-    pub owner: String,
+    owner: String,
     /// `matus@mattbox.example`, as the other box shows it.
-    pub owner_address: String,
-    pub owner_name: String,
-    pub file_id: FileId,
-    pub name: String,
-    pub folder: bool,
+    owner_address: String,
+    owner_name: String,
+    file_id: FileId,
+    name: String,
+    folder: bool,
     /// `bob@boxb.example`.
-    pub recipient: String,
-    pub remote: String,
-    pub perm: Perm,
-    pub state: OutState,
-    pub created: i64,
+    recipient: String,
+    remote: String,
+    perm: Perm,
+    state: OutState,
+    created: i64,
 }
 
 /// A share another box sent to someone here.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        remote,
+        owner_remote,
+        owner_name,
+        recipient,
+        name,
+        folder,
+        state,
+        unsynced
+    ),
+    copy(perm),
+    edit(state),
+    take(remote),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Incoming {
-    pub id: String,
-    pub remote: String,
+    id: String,
+    remote: String,
     /// `alice@boxa.example`.
-    pub owner_remote: String,
-    pub owner_name: String,
-    pub recipient: String,
-    pub name: String,
+    owner_remote: String,
+    owner_name: String,
+    recipient: String,
+    name: String,
     /// The file or folder's id on the owner's box, which every request
     /// about it names.
-    pub file_id: FileId,
-    pub folder: bool,
-    pub size: u64,
-    pub perm: Perm,
-    /// "pending", "accepted" or "declined".
-    pub state: String,
-    pub created: i64,
+    file_id: FileId,
+    folder: bool,
+    size: u64,
+    perm: Perm,
+    /// `pending`, `accepted` or `declined`.
+    state: losos_states::State,
+    created: i64,
     /// Edited here while the other box was out of reach.
-    pub unsynced: bool,
+    unsynced: bool,
 }
 
 fn perm_str(p: Perm) -> &'static str {
@@ -166,20 +202,11 @@ pub(crate) fn now() -> i64 {
 }
 
 impl Db {
-    pub(crate) fn open(path: &Path) -> rusqlite::Result<Self> {
-        if let Some(dir) = path.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        Self::with(Connection::open(path)?)
+    pub(crate) fn open(path: &Path) -> losos_db::Result<Self> {
+        Self::with(Tables::change(path, Duration::from_secs(5))?)
     }
 
-    #[cfg(test)]
-    pub(crate) fn memory() -> rusqlite::Result<Self> {
-        Self::with(Connection::open_in_memory()?)
-    }
-
-    fn with(conn: Connection) -> rusqlite::Result<Self> {
-        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;")?;
+    fn with(conn: Connection) -> losos_db::Result<Self> {
         conn.execute_batch(SCHEMA)?;
         Ok(Db {
             conn: Mutex::new(conn),
@@ -191,7 +218,7 @@ impl Db {
     }
 
     /// Remember `name`'s key, or say how it compares to the one we had.
-    pub(crate) fn pin(&self, name: &str, key: &str) -> rusqlite::Result<Pin> {
+    pub(crate) fn pin(&self, name: &str, key: &str) -> losos_db::Result<Pin> {
         let c = self.c();
         let had: Option<String> = c
             .query_row("SELECT key FROM pins WHERE name = ?1", [name], |r| r.get(0))
@@ -217,15 +244,7 @@ impl Db {
             .flatten()
     }
 
-    /// Forget a box's key: the owner checked the new one some other way.
-    #[cfg(test)]
-    pub(crate) fn unpin(&self, name: &str) -> rusqlite::Result<()> {
-        self.c()
-            .execute("DELETE FROM pins WHERE name = ?1", [name])?;
-        Ok(())
-    }
-
-    pub(crate) fn add_outgoing(&self, s: &Outgoing) -> rusqlite::Result<()> {
+    pub(crate) fn add_outgoing(&self, s: &Outgoing) -> losos_db::Result<()> {
         self.c().execute(
             "INSERT INTO outgoing (id, owner, file_id, name, folder, recipient, remote, perm, state, created, owner_address, owner_name)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
@@ -247,7 +266,7 @@ impl Db {
         Ok(())
     }
 
-    fn out_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Outgoing> {
+    fn out_row(r: &losos_db::Row<'_>) -> losos_db::Result<Outgoing> {
         Ok(Outgoing {
             id: r.get(0)?,
             owner: r.get(1)?,
@@ -323,54 +342,28 @@ impl Db {
             .map_or_default(|rows| rows.filter_map(Result::ok).collect())
     }
 
-    pub(crate) fn set_out_state(&self, id: &str, state: OutState) -> rusqlite::Result<bool> {
+    pub(crate) fn set_out_state(&self, id: &str, state: OutState) -> losos_db::Result<bool> {
         Ok(self.c().execute(
             "UPDATE outgoing SET state = ?2 WHERE id = ?1",
             params![id, state.as_str()],
         )? > 0)
     }
 
-    pub(crate) fn set_out_perm(&self, id: &str, perm: Perm) -> rusqlite::Result<bool> {
+    pub(crate) fn set_out_perm(&self, id: &str, perm: Perm) -> losos_db::Result<bool> {
         Ok(self.c().execute(
             "UPDATE outgoing SET perm = ?2 WHERE id = ?1",
             params![id, perm_str(perm)],
         )? > 0)
     }
 
-    pub(crate) fn remove_outgoing(&self, id: &str) -> rusqlite::Result<bool> {
+    pub(crate) fn remove_outgoing(&self, id: &str) -> losos_db::Result<bool> {
         Ok(self
             .c()
             .execute("DELETE FROM outgoing WHERE id = ?1", [id])?
             > 0)
     }
 
-    /// Take a share offered by `remote`. An offer it already sent is
-    /// updated (name, size, permission), keeping the person's answer.
-    pub(crate) fn offer(&self, s: &Incoming) -> rusqlite::Result<()> {
-        self.c().execute(
-            "INSERT INTO incoming_mesh (id, remote, owner_remote, owner_name, recipient, name, folder, size, perm, state, created, file_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'pending', ?10, ?11)
-             ON CONFLICT (remote, id) DO UPDATE SET
-               owner_name = excluded.owner_name, name = excluded.name, folder = excluded.folder,
-               size = excluded.size, perm = excluded.perm",
-            params![
-                s.id,
-                s.remote,
-                s.owner_remote,
-                s.owner_name,
-                s.recipient,
-                s.name,
-                s.folder,
-                s.size.signed(),
-                perm_str(s.perm),
-                s.created,
-                s.file_id
-            ],
-        )?;
-        Ok(())
-    }
-
-    fn in_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Incoming> {
+    fn in_row(r: &losos_db::Row<'_>) -> losos_db::Result<Incoming> {
         Ok(Incoming {
             id: r.get(0)?,
             remote: r.get(1)?,
@@ -381,7 +374,7 @@ impl Db {
             folder: r.get(6)?,
             size: r.get::<_, i64>(7)?.unsigned(),
             perm: perm_parse(&r.get::<_, String>(8)?),
-            state: r.get(9)?,
+            state: losos_states::State::read(&r.get::<_, String>(9)?),
             created: r.get(10)?,
             unsynced: r.get(11)?,
             file_id: r.get(12)?,
@@ -441,40 +434,16 @@ impl Db {
             .map_or_default(|rows| rows.filter_map(Result::ok).collect())
     }
 
-    pub(crate) fn set_in_state(
-        &self,
-        remote: &str,
-        id: &str,
-        state: &str,
-    ) -> rusqlite::Result<bool> {
-        Ok(self.c().execute(
-            "UPDATE incoming_mesh SET state = ?3 WHERE remote = ?1 AND id = ?2",
-            params![remote, id, state],
-        )? > 0)
-    }
-
-    pub(crate) fn set_in_perm(&self, remote: &str, id: &str, perm: Perm) -> rusqlite::Result<bool> {
+    pub(crate) fn set_in_perm(&self, remote: &str, id: &str, perm: Perm) -> losos_db::Result<bool> {
         Ok(self.c().execute(
             "UPDATE incoming_mesh SET perm = ?3 WHERE remote = ?1 AND id = ?2",
             params![remote, id, perm_str(perm)],
         )? > 0)
     }
-
-    pub(crate) fn set_unsynced(&self, id: &str, unsynced: bool) -> rusqlite::Result<()> {
-        self.c().execute(
-            "UPDATE incoming_mesh SET unsynced = ?2 WHERE id = ?1",
-            params![id, unsynced],
-        )?;
-        Ok(())
-    }
-
-    pub(crate) fn remove_incoming(&self, remote: &str, id: &str) -> rusqlite::Result<bool> {
-        Ok(self.c().execute(
-            "DELETE FROM incoming_mesh WHERE remote = ?1 AND id = ?2",
-            params![remote, id],
-        )? > 0)
-    }
 }
 
+mod incoming_state;
+mod offers;
+mod taken_back;
 #[cfg(test)]
 mod tests;

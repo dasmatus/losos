@@ -54,8 +54,9 @@ impl Error for Refused {}
 
 /// A name a person cannot give their account, in words the Account pane
 /// shows as they are (a 400).
-#[derive(Debug, Clone, PartialEq)]
-pub struct BadDetails(pub String);
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct BadDetails(String);
 
 impl fmt::Display for BadDetails {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -1,15 +1,18 @@
 //! The HTTP side on the Unix socket only nginx's group may open: the pages
 //! under `/forum/` and `/blog/` (a changing form answers 303), `ActivityPub`
-//! and `WebFinger` for the blogs, and `/api/forum/…` as JSON, the comment
-//! contract among it. Who asks comes from nginx's `X-Losos-Forum-*`
+//! and `WebFinger` for the blogs, and GraphQL at `/api/forum/graphql`, the
+//! comment contract among it. Who asks comes from nginx's `X-Losos-Forum-*`
 //! headers; a form another site sent is refused.
 
-use super::activitypub::{self as ap, Actor, Net};
+use super::activitypub::Net;
 use super::store::{self, Article, Error, Person, Post, Store, Topic};
 use super::Gate;
 use crate::logs::lososd::{Answer, Lososd};
 use actix_web::http::{header, StatusCode};
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_forum_core::activitypub::{self as ap, Actor};
+use losos_forum_core::forms::{ArticleForm, BodyForm, CategoryForm, ModerateForm, TopicForm};
+use losos_forum_core::request::{Header, Query, SignInName};
 use losos_page::forum::{
     self as page, ArticleView, CategoryView, Context, PostView, TopicView, Viewer,
 };
@@ -25,36 +28,44 @@ use std::sync::Arc;
 pub type GateFn = Box<dyn Fn() -> Gate + Send + Sync>;
 
 /// Everything the service knows at start.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Forum {
-    pub store: Store,
+    store: Store,
     /// The built admin UI: its stylesheet and its catalogue.
-    pub ui_dir: Option<PathBuf>,
-    pub gate: GateFn,
+    ui_dir: Option<PathBuf>,
+    gate: GateFn,
     /// The name an edge routes to this box (`losos.edgeGateway.hostname`).
-    pub tunnel_name: Option<String>,
+    tunnel_name: Option<String>,
     /// The owner's own domains, a JSON list lososd keeps.
-    pub public_names: Option<PathBuf>,
-    pub net: Box<dyn Net>,
-    pub lososd: Option<Lososd>,
+    public_names: Option<PathBuf>,
+    net: Box<dyn Net>,
+    lososd: Option<Lososd>,
     /// The sidebar has Office.
-    pub office: bool,
+    office: bool,
+    /// [`Graph::schema`].
+    graph: losos_graph::Schema,
 }
 
 impl Forum {
     /// The person nginx named, remembered with the name they go by.
     fn person(&self, req: &HttpRequest) -> Option<Person> {
         let name = Requests::header(req, Header::User.name());
-        if !Requests::name_ok(name) {
+        if !SignInName::is_ok(name) {
             return None;
         }
         let display = Requests::header(req, Header::Name.name());
         let _ = self.store.saw(name, display);
-        Some(Person {
-            name: name.to_string(),
-            admin: Requests::header(req, Header::Groups.name())
-                .split(',')
-                .any(|g| g.trim() == crate::people::ADMINS),
-        })
+        Some(
+            Person::build()
+                .name(name.to_string())
+                .admin(
+                    Requests::header(req, Header::Groups.name())
+                        .split(',')
+                        .any(|g| g.trim() == crate::people::ADMINS),
+                )
+                .done(),
+        )
     }
 
     fn gate(&self) -> Gate {
@@ -81,7 +92,7 @@ impl Forum {
     /// Whether posts go out to the fediverse now.
     fn federating(&self) -> Option<String> {
         self.gate()
-            .open
+            .open()
             .then(|| self.public_host())
             .flatten()
             .map(|h| format!("https://{h}"))
@@ -115,25 +126,32 @@ mod ctx;
 mod deliver;
 mod forms;
 mod frame;
+mod given;
+mod graph;
 mod inbox;
 mod person;
 mod publish;
+mod refusal;
 mod request;
 mod routes;
 mod save;
 mod views;
 mod write;
-use api::Api;
+use api::{Api, Route};
 use articles::Articles;
 use blogs::Blogs;
 use board::Board;
 use comments::Comments;
 use ctx::Ctx;
 pub use deliver::*;
-use forms::{ArticleForm, BodyForm, CategoryForm, Forms, ModerateForm, TopicForm};
+use forms::Forms;
 use frame::Frames;
+use given::Given;
+pub use graph::Graph;
 use inbox::Inbox;
 use person::PersonActivity;
+use publish::Publishing;
+use refusal::{Caller, Refusal, Reply};
 pub use request::*;
 pub use routes::*;
 use save::Saving;

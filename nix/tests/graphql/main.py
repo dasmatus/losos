@@ -5,12 +5,21 @@ is kept and printed at the end, since each one is its own bug to fix."""
 import json
 import sys
 import time
+import traceback
 from collections import Counter
 
+import changes_apps
+import changes_box
+import changes_own
+import changes_people
 import seeds
+from asked import Box, sweep_asked, unlisted
 from caller import Caller
 from compare import held
-from shape import INTROSPECTION, Shape, routes
+from partial import in_part
+from routes import routes
+from shape import INTROSPECTION, Shape
+from writes import Writer
 
 PASSWORD = "Correct-Horse-Battery-9"
 PEOPLE = {"eva": "Eva-Long-Password-3", "tom": "Tom-Long-Password-4"}
@@ -47,14 +56,11 @@ def claimed(base):
     return visitor, owner, *(visitor.signed_in(name, word) for name, word in PEOPLE.items())
 
 
-def sweep(shape, caller, who, folder):
+def sweep(shape, caller, who, known):
     """Every Query field without a required argument, against its route."""
-    known, seen, compared = routes(folder), Counter(), 0
-    for name, kind in sorted(shape.queries().items()):
-        if name not in known:
-            faults.append(f"{name}: no route found for it in the .graphql files")
-            continue
-        status, values, notes = held(shape, caller, name, kind, known[name])
+    seen, compared = Counter(), 0
+    for name in sorted(shape.queries()):
+        status, values, notes = held(shape, caller, name, known[name])
         seen[status] += 1
         compared += values
         print(f"{'ok  ' if not notes else 'BAD '} {who} {status} {name}: {values} values", flush=True)
@@ -85,19 +91,6 @@ def strangers(visitor, owner, eva):
     expect("and leaves the rest", said["data"]["whoami"] == {"name": "matus"}, said)
 
 
-def in_part(eva):
-    """One request that a person may have half of."""
-    query = """{ whoami { name } boxState { mode }
-      people: peopleList { __typename } backup: backupStatus { __typename } }"""
-    status, said = eva.graph(query)
-    data = said.get("data") or {}
-    got = (data.get("whoami"), type((data.get("boxState") or {}).get("mode")))
-    expect("Eva gets what she may read", (status, got) == (200, ({"name": "eva"}, str)), said)
-    told = said.get("errors", [])
-    refused = {error.get("path", ["?"])[0]: error["extensions"]["status"] for error in told}
-    expect("and a 403 for the rest", refused == {"people": 403, "backup": 403}, said)
-
-
 def changes(owner):
     """A mutation changes the box, and only POST as JSON runs one."""
     save = "mutation($input: PinsSetInput!) { pinsSet(input: $input) { pins { kind app } } }"
@@ -125,26 +118,63 @@ def heavy(owner):
     expect("12 MiB is read", said[1] == {"data": {"whoami": {"name": "matus"}}}, said)
     said = owner.graph(query, {"pad": "x" * (30 * MIB)})
     expect("30 MiB is refused by lososd", said[0] == 413 and "nginx" not in str(said[1]), said)
+    # The same size at the mail's own route. It names nobody to send to, so
+    # lososd's refusal is the proof; nginx's own would be a 413 page.
+    said = owner.rest("POST", "/api/mail/send", {"to": [], "text": "x" * (12 * MIB)})
+    expect("a 12 MiB mail reaches lososd", said[0] in (400, 404) and "error" in said[1], said)
+
+
+def part(name, run):
+    """Runs one part of the test. One that breaks is a fault too, so it does
+    not hide what the others found."""
+    print(f"\n{name}", flush=True)
+    started = time.monotonic()
+    try:
+        faults.extend(run() or [])
+    except Exception as broken:
+        traceback.print_exc()
+        faults.append(f"{name} broke off: {broken!r:.600}")
+    print(f"{name}: {time.monotonic() - started:.0f} s", flush=True)
+
+
+def written(owner, eva):
+    """Every step of the four lists, and which mutations no step runs."""
+    yield from eva.run(changes_own.STEPS)
+    yield from owner.run(changes_people.STEPS + changes_apps.STEPS)
+    yield from owner.run(changes_box.STEPS)
+    left = sorted(owner.known.keys() - owner.ran - eva.ran)
+    print(f"{len(owner.ran | eva.ran)} mutations ran; not run here: {', '.join(left)}")
 
 
 def main(base, folder, domain):
-    visitor, owner, eva, _ = claimed(base)
+    visitor, owner, eva, tom = claimed(base)
     status, told = owner.graph(INTROSPECTION)
     assert status == 200 and not told.get("errors"), (status, str(told)[:2000])
-    shape = Shape(told["data"])
-    strangers(visitor, owner, eva)
-    faults.extend(f"seed {one}" for one in seeds.seed(shape, owner, seeds.seeds(domain)))
-    rows = [("reportCreate", "ReportCreateInput", seeds.REPORT)]
-    faults.extend(f"seed {one}" for one in seeds.seed(shape, eva, rows))
-    sweep(shape, owner, "matus", folder)
-    sweep(shape, eva, "eva", folder)
-    in_part(eva)
-    changes(owner)
-    heavy(owner)
+    shape, reads, writes = Shape(told["data"]), routes(folder), routes(folder, "Mutation")
+    for root, known in (("Query", reads), ("Mutation", writes)):
+        lost = sorted(shape.root(root).keys() - known.keys())
+        assert not lost, f"no route found in the .graphql files for {lost}"
+    faults.extend(unlisted(shape))
+    makes = Writer(shape, owner, "matus", writes)
+    reports = Writer(shape, eva, "eva", writes)
+    part("strangers", lambda: strangers(visitor, owner, eva))
+    part("seeds", lambda: makes.run(seeds.seeds(domain)))
+    part("a report", lambda: reports.run([seeds.given("reportCreate", **seeds.REPORT)]))
+    part("a chat room", lambda: seeds.friends(makes, reports))
+    part("every read, as matus", lambda: sweep(shape, owner, "matus", reads))
+    part("every read, as eva", lambda: sweep(shape, eva, "eva", reads))
+    box = Box(owner, makes.made)
+    both = [("matus", owner), ("eva", eva)]
+    part("reads with arguments", lambda: sweep_asked(shape, box, both, reads))
+    part("half a request", lambda: in_part(owner, eva, tom, expect))
+    part("changes", lambda: changes(owner))
+    part("heavy", lambda: heavy(owner))
+    part("mutations", lambda: written(makes, reports))
     print(f"\n{len(faults)} faults")
     for fault in faults:
         print(f"  - {fault}")
     sys.exit(1 if faults else 0)
 
 
-main(*sys.argv[1:])
+if __name__ == "__main__":
+    main(*sys.argv[1:])

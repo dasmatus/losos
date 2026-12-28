@@ -7,7 +7,10 @@
 //! simply vanishes from the registry and its route disappears at the next reconcile.
 
 pub mod common;
+#[path = "registry_store/import.rs"]
+mod import;
 
+use losos_registrar::TenantView;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -54,15 +57,15 @@ async fn concurrent_registrations_all_survive_a_load_round_trip() {
     let views = reloaded.views().await;
 
     assert_eq!(views.len(), 32, "a registration was lost: {views:?}");
-    let ports: HashSet<u16> = views.iter().map(|v| v.tunnel_port).collect();
+    let ports: HashSet<u16> = views.iter().map(TenantView::tunnel_port).collect();
     assert_eq!(ports.len(), 32, "two tenants share a tunnel port");
     assert!(
         ports.iter().all(|p| (RANGE.0..=RANGE.1).contains(p)),
         "a port landed outside {RANGE:?}"
     );
     for (i, view) in views.iter().enumerate() {
-        assert_eq!(view.id, format!("box{i:02}"));
-        assert_eq!(view.hostname, format!("box{i:02}.losos.cfd"));
+        assert_eq!(*view.id(), format!("box{i:02}"));
+        assert_eq!(*view.hostname(), format!("box{i:02}.losos.cfd"));
     }
 }
 
@@ -171,7 +174,12 @@ async fn load_drops_entries_it_cannot_trust() {
 
     let registry = Registry::new(path, RANGE);
     registry.load().await.expect("load tolerates bad entries");
-    let ids: Vec<String> = registry.views().await.into_iter().map(|v| v.id).collect();
+    let ids: Vec<String> = registry
+        .views()
+        .await
+        .into_iter()
+        .map(TenantView::into_id)
+        .collect();
 
     // "duplicate" claims a port "good" already holds; iterating in id order
     // makes "duplicate" the one that survives and "good" the one dropped, and
@@ -250,14 +258,14 @@ async fn a_snapshot_round_trip_keeps_ports_and_ages_and_prunes_by_ttl() {
     first.record_idle("box-a", true).await;
 
     let mut snapshot = first.export().await;
-    assert_eq!(snapshot.tenants.len(), 2);
-    assert_eq!(snapshot.tenants["box-a"].tunnel_port, 50000);
-    assert!(snapshot.tenants["box-a"].seen_ago_secs <= 1);
+    assert_eq!(snapshot.tenants().len(), 2);
+    assert_eq!(snapshot.tenants()["box-a"].tunnel_port(), 50000);
+    assert!(snapshot.tenants()["box-a"].seen_ago_secs() <= 1);
     assert_eq!(
-        snapshot.tenants["box-a"].idle.map(|(idle, _)| idle),
+        snapshot.tenants()["box-a"].idle().map(|(idle, _)| idle),
         Some(true)
     );
-    assert_eq!(snapshot.tenants["box-b"].idle, None);
+    assert_eq!(snapshot.tenants()["box-b"].idle(), None);
     // No token travels in a snapshot: the whitelist's files stay the only
     // place a secret lives.
     let json = serde_json::to_string(&snapshot).expect("serialise");
@@ -268,18 +276,19 @@ async fn a_snapshot_round_trip_keeps_ports_and_ages_and_prunes_by_ttl() {
 
     // Age box-b past the TTL before the trip, as a long silence would.
     snapshot
-        .tenants
+        .tenants_mut()
         .get_mut("box-b")
         .expect("box-b")
-        .seen_ago_secs = 121;
+        .set_seen_ago_secs(121);
 
     let second = Registry::new(dir.join("b.json"), RANGE);
     second.import(snapshot, ttl).await;
     let views = second.views().await;
     assert_eq!(views.len(), 1, "box-b should have been pruned on import");
-    assert_eq!(views[0].id, "box-a");
+    assert_eq!(*views[0].id(), "box-a");
     assert_eq!(
-        views[0].tunnel_port, 50000,
+        views[0].tunnel_port(),
+        50000,
         "the port must survive the trip"
     );
     assert!(
@@ -294,55 +303,6 @@ async fn a_snapshot_round_trip_keeps_ports_and_ages_and_prunes_by_ttl() {
             .expect("register c"),
         50001
     );
-}
-
-/// Import validates what it loads the way `load` does: a port outside the
-/// range and a malformed window are dropped, not trusted.
-#[tokio::test]
-async fn import_drops_what_load_would_drop() {
-    use losos_registrar::{ComputeWindow, Snapshot, SnapshotTenant};
-    let ttl = std::time::Duration::from_mins(2);
-    let dir = TempDir::new("snapshot-validate");
-    let registry = Registry::new(dir.join("r.json"), RANGE);
-    let mut snapshot = Snapshot::default();
-    snapshot.tenants.insert(
-        "out-of-range".to_string(),
-        SnapshotTenant {
-            hostname: "x.losos.cfd".to_string(),
-            tunnel_port: 1,
-            seen_ago_secs: 0,
-            idle: None,
-            via: None,
-        },
-    );
-    snapshot.tenants.insert(
-        "fine".to_string(),
-        SnapshotTenant {
-            hostname: "fine.losos.cfd".to_string(),
-            tunnel_port: 50007,
-            seen_ago_secs: 0,
-            idle: Some((true, 0)),
-            via: None,
-        },
-    );
-    snapshot.compute_windows.insert(
-        "fine".to_string(),
-        ComputeWindow {
-            share_compute: true,
-            window_start: "25:00".to_string(),
-            window_end: "07:00".to_string(),
-            tz: "UTC".to_string(),
-            ..ComputeWindow::default()
-        },
-    );
-    registry.import(snapshot, ttl).await;
-    let views = registry.views().await;
-    assert_eq!(views.len(), 1);
-    assert_eq!(
-        (views[0].id.as_str(), views[0].tunnel_port),
-        ("fine", 50007)
-    );
-    assert!(registry.compute_windows().await.is_empty());
 }
 
 /// A hostname belongs to one tenant: another id asking for it, in any case,

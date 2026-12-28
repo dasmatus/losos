@@ -12,82 +12,29 @@
 //! its stdout streamed back as the answer, as `git http-backend` does.
 //! Protocol version 2 passes through in `Git-Protocol`.
 //!
-//! What this file adds is who may: reading needs read access, pushing write
+//! What this file adds is who may, by the rules of
+//! [`losos_forge_core::access`]: reading needs read access, pushing write
 //! access, and nobody (no token, no LosOS Login) is asked for credentials
 //! with a 401, which is what makes git call its credential helper.
 
-use super::db::{Permission, Repo, User};
+use super::db::{Repo, User};
 use super::server::{self, Fail, State};
 use actix_web::{web, HttpRequest, HttpResponse};
 use futures_util::StreamExt;
+use losos_forge_core::access::{Address, Refusal};
+use losos_forge_core::wire::{Kept, Protocol, Service};
+use losos_forge_core::{paths::RefName, wiki::Site};
 use std::path::PathBuf;
 use std::sync::PoisonError;
 use tokio::io::AsyncReadExt;
 
+mod answer;
+use answer::Answer;
 mod speedrun;
 mod speedrun_pipe;
 use speedrun::SpeedrunCalls;
 mod rpc;
 use rpc::Rpc;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Service {
-    UploadPack,
-    ReceivePack,
-}
-
-impl Service {
-    pub(crate) fn parse(s: &str) -> Option<Service> {
-        match s {
-            "git-upload-pack" => Some(Service::UploadPack),
-            "git-receive-pack" => Some(Service::ReceivePack),
-            _ => None,
-        }
-    }
-
-    /// The git subcommand.
-    pub(crate) fn command(self) -> &'static str {
-        match self {
-            Service::UploadPack => "upload-pack",
-            Service::ReceivePack => "receive-pack",
-        }
-    }
-
-    fn needs(self) -> Permission {
-        match self {
-            Service::UploadPack => Permission::Read,
-            Service::ReceivePack => Permission::Write,
-        }
-    }
-}
-
-/// One pkt-line: four hex digits of length, then the payload.
-pub(crate) fn pkt_line(payload: &str) -> Vec<u8> {
-    format!("{:04x}{payload}", payload.len() + 4).into_bytes()
-}
-
-/// How much of a push's body is kept to read its commands and push
-/// options: enough for hundreds of refs, never the pack.
-const PREAMBLE_LIMIT: usize = 64 * 1024;
-
-/// The flush packet.
-pub const FLUSH: &[u8] = b"0000";
-
-/// Whether the client asked for protocol version 2.
-pub(crate) fn wants_v2(protocol: Option<&str>) -> bool {
-    protocol.is_some_and(|p| p.split(':').any(|kv| kv.trim() == "version=2"))
-}
-
-/// A `Git-Protocol` value safe to hand git in its environment: what clients
-/// send is `key=value` pairs joined by colons.
-pub(crate) fn clean_protocol(value: &str) -> Option<String> {
-    let ok = !value.is_empty()
-        && value.len() < 256
-        && value
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '=' | ':' | '.' | '-' | '_'));
-    ok.then(|| value.to_string())
-}
 
 pub fn routes(cfg: &mut web::ServiceConfig) {
     cfg.route("/{owner}/{repo}/info/refs", web::get().to(info_refs))
@@ -107,10 +54,6 @@ struct InfoRefsQuery {
     service: Option<String>,
 }
 
-/// The repository `owner`/`repo` names and what the caller may do there,
-/// or the answer for a request that may not go on. A push to a repository
-/// that does not exist makes it when the box allows push-to-create and it
-/// is in the pusher's own namespace.
 /// What [`authorize`] found: the repository, where it is, who is pushing,
 /// and the branches they are kept to (`own_branches`), if any.
 struct Allowed {
@@ -122,6 +65,10 @@ struct Allowed {
     wiki: bool,
 }
 
+/// The repository `owner`/`repo` names and what the caller may do there,
+/// or the answer for a request that may not go on. A push to a repository
+/// that does not exist makes it when the box allows push-to-create and it
+/// is in the pusher's own namespace.
 fn authorize(
     req: &HttpRequest,
     state: &State,
@@ -131,83 +78,57 @@ fn authorize(
     may_create: bool,
 ) -> Result<Allowed, Fail> {
     let caller = server::caller(req, state)?;
-    let name = super::names::strip_git(repo);
-    // `<name>.wiki.git` is the wiki of `<name>`, read and written by whoever
-    // may read and write the repository (`super::wiki`).
-    let (name, wiki) = match super::names::wiki_of(name) {
-        Some(base) => (base, true),
-        None => (name, false),
-    };
+    let (owner, name, wiki) = Address::parse(owner, repo)
+        .ok_or_else(|| Fail::not_found("repository"))?
+        .into_parts();
     let may_create = may_create && !wiki;
-    let (Ok(owner), Ok(name)) = (super::names::owner(owner), super::names::repo(name)) else {
-        return Err(Fail::not_found("repository"));
-    };
-    if caller.user().is_none() && !caller.is_site_admin() && state.config.require_sign_in {
+    if caller.is_nobody() && state.config().require_sign_in {
         return Err(Fail::unauthorized("Sign in to use LosOS Repos."));
     }
-    let found = state.store.repo(owner, name)?;
+    let found = state.store().repo(owner, name)?;
     let repo = if let Some(r) = found {
         r
     } else {
-        let own_namespace = caller
-            .user()
-            .is_some_and(|u| u.login.eq_ignore_ascii_case(owner));
-        if may_create
-            && state.config.push_create
-            && own_namespace
-            && caller.allows("repository", true)
-        {
-            let user = caller
-                .user()
-                .cloned()
-                .ok_or_else(|| Fail::unauthorized("Sign in to push."))?;
+        let maker = (may_create && state.config().push_create)
+            .then(|| caller.may_make_under(owner))
+            .flatten();
+        if let Some(user) = maker {
             super::api::create_repo(
                 state,
-                &user,
+                user,
                 name,
                 "",
-                super::db::Visibility::from_private(state.config.default_private),
+                super::db::Visibility::from_private(state.config().default_private),
                 "main",
                 false,
             )
             .map_err(|e| Fail::bad(e.to_string()))?
-        } else if caller.user().is_none() && !caller.is_site_admin() {
-            // Nobody: maybe a private repository; ask who they are
-            // rather than say whether it exists.
-            return Err(Fail::unauthorized("Sign in to see this repository."));
         } else {
-            return Err(Fail::not_found("repository"));
+            return Err(caller.finds_nothing().into());
         }
     };
-    let access = caller.repo_access(&state.store, &repo)?;
+    let permission = state.store().permission_of(&caller, &repo)?;
+    let access = caller.repo_access(permission);
     // A person from another box pushes to their own branches only, which
     // `rpc` checks before git sees the push.
     let own_branches = match service {
         Service::ReceivePack if access < service.needs() && !wiki => {
-            caller.own_branches(&state.store, &repo)?
+            caller.own_branches(permission)
         }
         _ => None,
     };
     if access < service.needs() && own_branches.is_none() {
-        if caller.user().is_none() && !caller.is_site_admin() {
-            return Err(Fail::unauthorized("Sign in to use this repository."));
-        }
-        if access == Permission::None {
-            return Err(Fail::not_found("repository"));
-        }
-        return Err(Fail::forbidden(
-            "You may read this repository but not push to it.",
-        ));
+        return Err(caller.falls_short(access).into());
     }
     if wiki {
-        let path = state.config.wiki_path(&repo.owner, &repo.name);
+        let path = state.config().wiki_path(repo.owner(), repo.name());
         if !path.join("HEAD").exists() {
             // The first push makes the wiki, as the first page saved in
             // the browser does.
             if service != Service::ReceivePack {
                 return Err(Fail::not_found("wiki"));
             }
-            state.git.init_bare(&path, super::wiki::BRANCH)?;
+            state.git().init_bare(&path, Site::first_branch())?;
         }
         return Ok(Allowed {
             repo,
@@ -217,7 +138,7 @@ fn authorize(
             wiki,
         });
     }
-    let path = state.config.repo_path(&repo.owner, &repo.name);
+    let path = state.config().repo_path(repo.owner(), repo.name());
     if !path.join("HEAD").exists() {
         tracing::error!(path = %path.display(), "a repository on record is missing on disk");
         return Err(Fail::not_found("repository"));
@@ -231,111 +152,16 @@ fn authorize(
     })
 }
 
-/// The most a push kept to its author's own branches may carry: it is read
-/// whole before git sees it.
-const OWN_BRANCHES_LIMIT: usize = 64 * 1024 * 1024;
-
-/// The refs a push's command list names, or `None` when the request does
-/// not start with one.
-pub(crate) fn pushed_refs(body: &[u8]) -> Option<Vec<String>> {
-    let mut refs = Vec::new();
-    let mut at = 0;
-    loop {
-        let len = std::str::from_utf8(body.get(at..at + 4)?)
-            .ok()
-            .and_then(|h| usize::from_str_radix(h, 16).ok())?;
-        if len == 0 {
-            return Some(refs);
-        }
-        if len < 4 {
-            return None;
-        }
-        let line = body.get(at + 4..at + len)?;
-        let line = line.split(|b| *b == 0).next()?;
-        let line = std::str::from_utf8(line).ok()?.trim_end_matches('\n');
-        // `<old> <new> <ref>`; a push certificate or shallow line is not
-        // a command, and is refused rather than read around.
-        let mut parts = line.splitn(3, ' ');
-        let (Some(old), Some(new), Some(name)) = (parts.next(), parts.next(), parts.next()) else {
-            return None;
-        };
-        if old.len() < 40 || new.len() < 40 {
-            return None;
-        }
-        refs.push(name.to_string());
-        at += len;
-    }
-}
-
-/// The capabilities a push asks for, after the NUL of its first command.
-pub fn push_capabilities(body: &[u8]) -> Vec<String> {
-    let Some(len) = body
-        .get(..4)
-        .and_then(|h| std::str::from_utf8(h).ok())
-        .and_then(|h| usize::from_str_radix(h, 16).ok())
-        .filter(|len| *len > 4)
-    else {
-        return Vec::new();
-    };
-    let Some(line) = body.get(4..len) else {
-        return Vec::new();
-    };
-    let Some(nul) = line.iter().position(|b| *b == 0) else {
-        return Vec::new();
-    };
-    String::from_utf8_lossy(&line[nul + 1..])
-        .split_whitespace()
-        .map(str::to_string)
-        .collect()
-}
-
-/// The answer to a push refused before git saw it, as git reads one: every
-/// ref `ng` with the reason, so `git push` prints the reason beside each
-/// ref instead of a bare HTTP status. Inside the side band when the client
-/// asked for it, with the reason once more as a `remote:` line.
-pub(crate) fn refused_push(refs: &[String], caps: &[String], reason: &str) -> Vec<u8> {
-    let reason = reason.replace(['\n', '\r'], " ");
-    let mut report = pkt_line("unpack ok\n");
-    for r in refs {
-        report.extend(pkt_line(&format!("ng {r} {reason}\n")));
-    }
-    report.extend_from_slice(FLUSH);
-    let band = if caps.iter().any(|c| c == "side-band-64k") {
-        65515
-    } else if caps.iter().any(|c| c == "side-band") {
-        995
-    } else {
-        return report;
-    };
-    let mut out = Vec::new();
-    let mut packet = |channel: u8, data: &[u8]| {
-        out.extend(format!("{:04x}", data.len() + 5).into_bytes());
-        out.push(channel);
-        out.extend_from_slice(data);
-    };
-    packet(2, format!("{reason}\n").as_bytes());
-    for chunk in report.chunks(band) {
-        packet(1, chunk);
-    }
-    out.extend_from_slice(FLUSH);
-    out
-}
-
 fn internal<E: std::fmt::Debug>(e: E) -> HttpResponse {
-    use actix_web::ResponseError;
     tracing::error!(error = ?e, "LosOS Repos could not answer");
-    Fail::new(
-        actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,
-        "LosOS Repos could not answer.",
-    )
-    .error_response()
+    actix_web::ResponseError::error_response(&Fail::from(Refusal::broken()))
 }
 
 fn protocol(req: &HttpRequest) -> Option<String> {
     req.headers()
         .get("git-protocol")
         .and_then(|v| v.to_str().ok())
-        .and_then(clean_protocol)
+        .and_then(Protocol::clean)
 }
 
 async fn info_refs(
@@ -356,7 +182,7 @@ async fn info_refs(
         Err(fail) => return actix_web::ResponseError::error_response(&fail),
     };
     let protocol = protocol(&req);
-    let mut cmd = state.git.async_command();
+    let mut cmd = state.git().async_command();
     cmd.arg(service.command())
         .args(["--stateless-rpc", "--advertise-refs"])
         .arg(&dir)
@@ -371,17 +197,10 @@ async fn info_refs(
         Ok(o) => return internal(format!("git {} exited {}", service.command(), o.status)),
         Err(e) => return internal(e),
     };
-    let mut body = Vec::new();
-    if !wants_v2(protocol.as_deref()) {
-        body.extend(pkt_line(&format!("# service=git-{}\n", service.command())));
-        body.extend(FLUSH);
-    }
+    let mut body = service.announced(protocol.as_deref());
     body.extend(out);
     HttpResponse::Ok()
-        .content_type(format!(
-            "application/x-git-{}-advertisement",
-            service.command()
-        ))
+        .content_type(service.advertisement_type())
         .insert_header(("Cache-Control", "no-cache, max-age=0, must-revalidate"))
         .body(body)
 }
@@ -422,21 +241,14 @@ async fn rpc(
         Ok(v) => v,
         Err(fail) => return actix_web::ResponseError::error_response(&fail),
     };
-    let expected = format!("application/x-git-{}-request", service.command());
-    let content_type = req
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-    if content_type != expected {
-        return HttpResponse::UnsupportedMediaType()
-            .json(server::message(&format!("Expected {expected}.")));
+    if let Some(answer) = Rpc::refuses(&req, service) {
+        return answer;
     }
     let gzip = req
         .headers()
         .get("content-encoding")
         .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.eq_ignore_ascii_case("gzip") || v.eq_ignore_ascii_case("x-gzip"));
+        .is_some_and(Protocol::is_gzip);
 
     let mut whole: Option<Vec<u8>> = None;
     if let Some(prefix) = &own_branches {
@@ -449,7 +261,7 @@ async fn rpc(
     // A wiki's push has none of a repository's bookkeeping: no events, no
     // checks, no worktrees.
     let before = if service == Service::ReceivePack && !wiki {
-        match state.git.refs(&dir) {
+        match state.git().refs(&dir) {
             Ok(r) => Some(r),
             Err(e) => return internal(e),
         }
@@ -457,7 +269,7 @@ async fn rpc(
         None
     };
 
-    let mut cmd = state.git.async_command();
+    let mut cmd = state.git().async_command();
     cmd.arg(service.command())
         .arg("--stateless-rpc")
         .arg(&dir)
@@ -478,7 +290,7 @@ async fn rpc(
 
     // The start of a push's body, kept for its push options (the worktree
     // it came from, `worktrees.rs`).
-    let preamble = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let preamble = std::sync::Arc::new(std::sync::Mutex::new(Kept::default()));
     let keep = (service == Service::ReceivePack).then(|| preamble.clone());
 
     actix_web::rt::spawn(Rpc::feed(stdin, payload, whole, gzip, keep));
@@ -502,69 +314,34 @@ async fn rpc(
         let dir = dir.clone();
         move || {
             // Into the speedrun store (wikis too), beside the answer.
-            super::store::Stores(&state.config).import_later(&dir);
+            super::store::Stores::new(state.config()).import_later(&dir);
             if let Some(before) = before {
                 let preamble = preamble.lock().unwrap_or_else(PoisonError::into_inner);
-                pushed(&state, &repo, &dir, &before, pusher.as_ref(), &preamble);
+                pushed(
+                    &state,
+                    &repo,
+                    &dir,
+                    &before,
+                    pusher.as_ref(),
+                    preamble.bytes(),
+                );
             }
         }
     });
-    let rest = Answer {
+    let rest = Answer::new(
         stdout,
-        child: Some(child),
-        after: after_push.map(|f| Box::new(f) as Box<dyn FnOnce() + Send>),
-    }
+        Some(child),
+        after_push.map(|f| Box::new(f) as Box<dyn FnOnce() + Send>),
+    )
     .into_stream();
     let head = futures_util::stream::iter(
         (!first.is_empty()).then(|| Ok::<_, std::io::Error>(web::Bytes::from(first))),
     );
     let body = head.chain(rest);
     HttpResponse::Ok()
-        .content_type(format!("application/x-git-{}-result", service.command()))
+        .content_type(service.result_type())
         .insert_header(("Cache-Control", "no-cache, max-age=0, must-revalidate"))
         .streaming(body)
-}
-
-/// git's stdout as a response body, and what to do once git is done.
-struct Answer {
-    stdout: tokio::process::ChildStdout,
-    child: Option<tokio::process::Child>,
-    after: Option<Box<dyn FnOnce() + Send>>,
-}
-
-impl Answer {
-    fn into_stream(self) -> impl futures_util::Stream<Item = Result<web::Bytes, std::io::Error>> {
-        futures_util::stream::unfold(Some(self), |answer| async move {
-            let mut answer = answer?;
-            let mut buf = vec![0u8; 64 * 1024];
-            match answer.stdout.read(&mut buf).await {
-                Ok(0) => {
-                    if let Some(mut child) = answer.child.take() {
-                        match child.wait().await {
-                            Ok(status) if !status.success() => {
-                                tracing::warn!(%status, "git ended with an error");
-                            }
-                            Err(e) => tracing::warn!(error = ?e, "could not wait for git"),
-                            _ => {}
-                        }
-                    }
-                    if let Some(after) = answer.after.take() {
-                        // Before the answer ends, so the pusher's next call
-                        // sees it; off the worker, as it reads git and SQLite.
-                        if let Err(e) = web::block(after).await {
-                            tracing::warn!(error = ?e, "the bookkeeping of a push failed");
-                        }
-                    }
-                    None
-                }
-                Ok(n) => {
-                    buf.truncate(n);
-                    Some((Ok(web::Bytes::from(buf)), Some(answer)))
-                }
-                Err(e) => Some((Err(e), None)),
-            }
-        })
-    }
 }
 
 /// After a push: the repository was touched, and a first push into an
@@ -579,32 +356,29 @@ pub fn pushed(
     pusher: Option<&User>,
     preamble: &[u8],
 ) {
-    let after = match state.git.refs(dir) {
+    let after = match state.git().refs(dir) {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!(error = ?e, "could not read the refs after a push");
             return;
         }
     };
-    let changes = super::gitcmd::ref_changes(before, &after);
+    let changes = super::gitcmd::Ref::changes(before, &after);
     if changes.is_empty() {
         return;
     }
-    if let Err(e) = state.store.touch_repo(repo.id) {
+    if let Err(e) = state.store().touch_repo(repo.id()) {
         tracing::warn!(error = ?e, "could not record the push");
     }
-    let default = format!("refs/heads/{}", repo.default_branch);
-    if !after.iter().any(|r| r.name == default) {
-        if let Some(first) = after.iter().find(|r| r.name.starts_with("refs/heads/")) {
-            let branch = first.name.trim_start_matches("refs/heads/").to_string();
-            let set = state.git.set_head(dir, &branch).and_then(|()| {
-                state
-                    .store
-                    .update_repo(repo.id, None, None, None, Some(&branch))
-            });
-            if let Err(e) = set {
-                tracing::warn!(error = ?e, "could not make the pushed branch the default");
-            }
+    let names: Vec<&str> = after.iter().map(|r| r.name().as_str()).collect();
+    if let Some(branch) = RefName::new_default(&names, repo.default_branch()) {
+        let set = state.git().set_head(dir, &branch).and_then(|()| {
+            state
+                .store()
+                .update_repo(repo.id(), None, None, None, Some(&branch))
+        });
+        if let Err(e) = set {
+            tracing::warn!(error = ?e, "could not make the pushed branch the default");
         }
     }
     if let Some(pusher) = pusher {
@@ -612,79 +386,11 @@ pub fn pushed(
     }
     super::pulls::after_push(state, repo, &changes);
     tracing::info!(
-        repo = format!("{}/{}", repo.owner, repo.name),
+        repo = format!("{}/{}", repo.owner(), repo.name()),
         refs = changes.len(),
         "push"
     );
     // Mesh CI and anything else listening (`super::events`).
-    let login = pusher.map_or_default(|u| u.login.as_str());
+    let login = pusher.map_or_default(|u| u.login().as_str());
     super::events::pushed(repo, login, &changes);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_refused_push_names_every_ref_with_the_reason_in_the_band_git_asked_for() {
-        let zero = "0".repeat(40);
-        let a = "a".repeat(40);
-        let mut body = pkt_line(&format!(
-            "{zero} {a} refs/heads/main\0report-status side-band-64k quiet\n"
-        ));
-        body.extend(pkt_line(&format!("{zero} {a} refs/heads/hours\n")));
-        body.extend_from_slice(FLUSH);
-        let caps = push_capabilities(&body);
-        assert_eq!(caps, ["report-status", "side-band-64k", "quiet"]);
-        let refs = pushed_refs(&body).unwrap();
-
-        let plain = refused_push(&refs, &[], "Not\nhere.");
-        let mut want = pkt_line("unpack ok\n");
-        want.extend(pkt_line("ng refs/heads/main Not here.\n"));
-        want.extend(pkt_line("ng refs/heads/hours Not here.\n"));
-        want.extend_from_slice(FLUSH);
-        assert_eq!(plain, want);
-
-        // In the side band: the reason on 2, the report on 1, then a flush.
-        let banded = refused_push(&refs, &caps, "Not\nhere.");
-        let mut expect = b"000f\x02Not here.\n".to_vec();
-        expect.extend(format!("{:04x}", want.len() + 5).into_bytes());
-        expect.push(1);
-        expect.extend_from_slice(&want);
-        expect.extend_from_slice(FLUSH);
-        assert_eq!(banded, expect);
-        assert_eq!(push_capabilities(b"0000"), [] as [std::string::String; 0]);
-    }
-
-    #[test]
-    fn pkt_lines_carry_their_own_length() {
-        assert_eq!(
-            pkt_line("# service=git-upload-pack\n"),
-            b"001e# service=git-upload-pack\n".to_vec()
-        );
-        assert_eq!(pkt_line(""), b"0004".to_vec());
-    }
-
-    #[test]
-    fn protocol_v2_is_seen_and_odd_values_dropped() {
-        assert!(wants_v2(Some("version=2")));
-        assert!(wants_v2(Some("object-format=sha1:version=2")));
-        assert!(!wants_v2(Some("version=1")));
-        assert!(!wants_v2(None));
-        assert_eq!(clean_protocol("version=2").as_deref(), Some("version=2"));
-        assert_eq!(clean_protocol("version=2\nX=1"), None);
-        assert_eq!(clean_protocol("$(reboot)"), None);
-        assert_eq!(clean_protocol(""), None);
-    }
-
-    #[test]
-    fn services_are_the_two_smart_ones() {
-        assert_eq!(Service::parse("git-upload-pack"), Some(Service::UploadPack));
-        assert_eq!(
-            Service::parse("git-receive-pack"),
-            Some(Service::ReceivePack)
-        );
-        assert_eq!(Service::parse("git-upload-archive"), None);
-        assert_eq!(Service::parse("upload-pack"), None);
-    }
 }

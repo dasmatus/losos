@@ -9,11 +9,10 @@ slug: /manual/pictures
 ![Settings, Look: the backgrounds and your own picture.](../img/settings-look.png)
 
 Pictures that other people send you in [Chat](chat) and [Mail](mail) are
-hidden until you press them. You decide which senders get past that, and
-you can turn on a nudity warning that runs on your own device. Card and
-ID numbers in messages are blacked out. This page
-also covers what to do when someone sends you something that has to be
-reported.
+hidden until you press them. You decide whose pictures show at once, and you
+can turn on a nudity warning that runs on your own device. Card and ID numbers
+in messages are blacked out. This page also covers what to do when someone
+sends you something that has to be reported.
 
 ## Hidden pictures
 
@@ -59,16 +58,17 @@ and nothing else on the box.
 
 ## The nudity warning
 
-**Warn me about nudity** turns on a small picture classifier that runs in
-your browser. It checks each Chat picture before it is shown. If the
-classifier thinks a picture may show nudity, the picture stays heavily
-blurred and **Show anyway** reveals it. The same check runs on a picture
-you are about to send, and asks **Send anyway?** first.
+**Warn me about nudity** turns on a small picture classifier that runs in your
+browser. It checks each Chat picture before it is shown. If the classifier
+rates a picture as possible nudity, the picture stays heavily blurred and
+**Show anyway** reveals it. The same check runs on a picture you are about to
+send, and asks **Send anyway?** first.
 
-The check runs on your device. The picture and the result never go to the
-box or to anyone else, whatever you choose. The classifier can be wrong in
-both directions, so treat it as a warning and not a filter. Pictures inside
-Mail messages are not checked. They stay hidden until you show them.
+The check runs on your device. The picture and the result never go to the box
+or to anyone else, whatever you choose. The classifier can warn about a
+picture without nudity and miss one with it, so treat it as a warning and not
+a filter. Pictures inside Mail messages are not checked. They stay hidden
+until you show them.
 
 ## Card and ID numbers
 
@@ -80,11 +80,11 @@ text, LosOS asks **Send anyway?** and names each one by its last four
 characters. **Don't send** keeps what you wrote.
 
 Each number is recognised by its own check digits, so a phone number or an
-order number rarely sets it off. The check runs in your browser, like the
-nudity warning, and nothing about it goes to the box. It reads the words
-of a message, not pictures or attachments, and formatted (HTML) mail is
-not blacked out. **Black out private details**, in the same section of
-your account, turns both off. A child's account keeps them on.
+order number is rarely blacked out. The check runs in your browser, like the
+nudity warning, and nothing about it goes to the box. It reads the words of a
+message, not pictures or attachments, and formatted (HTML) mail is not blacked
+out. **Black out private details**, in the same section of your account, turns
+both off. A child's account keeps them on.
 
 ## Reporting a message
 
@@ -97,8 +97,8 @@ never its text or pictures, and can hide it or stop the sender.
 
 ![The Report this message dialog: a grey box on how to reach the police or a hotline for a sexual picture of a child, below it Tell this box's moderators with a reason list and an optional note, and Close and Send to moderators at the bottom.](../img/chat-report-message.png)
 
-LosOS never reports anything by itself. Nothing on the box looks inside
-your messages or your pictures.
+LosOS never reports anything by itself. Nothing on the box reads your messages
+or checks your pictures.
 
 ## If you are sent a sexual picture of a child
 

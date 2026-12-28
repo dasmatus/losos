@@ -29,10 +29,9 @@
 # seals into the credential store when the owner saves the bucket
 # (modules/credentials.nix); each job gets it as LoadCredentialEncrypted= and
 # reads it from its own credential directory. The repository password is
-# RESTIC_PASSWORD_FILE
-# pointing at the recovery code (or, for a restore, at the code the owner
-# typed, on /run). None of them is ever an argument, so none is in `ps` or the
-# journal.
+# RESTIC_PASSWORD_FILE pointing at the recovery code (or, for a restore, at the
+# code the owner typed, on /run). None of them is ever an argument, so none is
+# in `ps` or the journal.
 #
 # WHY THE WIPE IS AT BOOT. On a running box LosOS Cloud, LosOS Repos, the
 # apps and lososd itself hold files open in exactly the
@@ -69,13 +68,13 @@ let
   # it happened.
   eraseDir = "/var/lib/losos-erase";
 
-  # LosOS Cloud's database (modules/cloud.nix). SQLite in WAL mode: the live
-  # file is copied with SQLite's own backup into the staging folder, and the
-  # three files restic would read mid-write are left out of the copy.
-  cloudDb = "/var/lib/losos-cloud/cloud.db";
+  # LosOS Cloud's tables (modules/cloud.nix), copied into the staging folder
+  # as Cloud's own user; restic would read the live files mid-write.
+  cloudTables = map (name: "/var/lib/losos-cloud/${name}") [ "cloud.db" ".mesh/mesh.db" ];
   # LosOS Repos's records (modules/repos.nix), copied whole the same way.
   gitDb = "/var/lib/losos-repos/git.db";
-  # LosOS Forum's boards, blogs and their keys (modules/forum.nix).
+  # LosOS Forum's boards, blogs and their keys (modules/forum.nix), copied
+  # as the Forum's own user.
   forumDb = "/var/lib/losos-forum/forum.sqlite";
   proxyToken = toString config.losos.edgeGateway.tokenFile;
   # LosOS Mail's store (modules/mail.nix), when mail runs here. It sits
@@ -164,7 +163,7 @@ let
   # Storage bought on the mesh (backup.rs, `BoughtStorage`) is a restic REST
   # repository behind the edge's backup door, and its credential holds no
   # secret, only the order (LOSOS_DOOR_ORDER). The door's password is made
-  # here from the code file the job is given, as backup.rs's `door_secret`
+  # here from the code file the job is given, as state-core's `Door::secret`
   # does: the box's own code for a backup, the code the owner typed for a
   # restore, so a new box opens the old one's door with the old code.
   doorFn = ''
@@ -183,7 +182,7 @@ let
       lib
       domains
       mail
-      cloudDb
+      cloudTables
       gitDb
       forumDb
       mailStore
@@ -194,35 +193,29 @@ let
   };
 
   # The databases and settings, into the staging folder the copy takes.
-  prepare = ''
+  prepare = import ./backup-tables.nix + ''
     mkdir -p "$stage/databases" "$stage/settings" "$stage/look" "$stage/identity" "$stage/git"
 
-    if [ -f ${cloudDb} ]; then
-      echo "backup: copying LosOS Cloud's database"
-      sqlite3 ${cloudDb} ".backup '$stage/databases/cloud.db'"
-    fi
+    for db in ${toString cloudTables}; do
+      [ -f "$db" ] || continue
+      copy_tables "$db" "$stage/databases/''${db##*/}" "LosOS Cloud (''${db##*/})"
+    done
 
     if [ -f ${gitDb} ]; then
-      echo "backup: copying LosOS Repos's records"
-      sqlite3 ${gitDb} ".backup '$stage/git/git.db'"
+      copy_tables ${gitDb} "$stage/git/git.db" "LosOS Repos"
     fi
 
-    # LosOS Sheets' workbooks (modules/sheets.nix) are SQLite in WAL mode
-    # too, one file per workbook, so each gets SQLite's own consistent copy.
     if [ -d /var/lib/losos-sheets ]; then
-      echo "backup: copying LosOS Sheets' workbooks"
       mkdir -p "$stage/sheets"
       for db in /var/lib/losos-sheets/*.db; do
         [ -f "$db" ] || continue
-        sqlite3 "$db" ".backup '$stage/sheets/$(basename "$db")'"
+        copy_tables "$db" "$stage/sheets/$(basename "$db")" "LosOS Sheets' workbook $(basename "$db" .db)"
       done
     fi
 
-    # LosOS Forum (modules/forum.nix), one SQLite file in WAL mode.
     if [ -f ${forumDb} ]; then
-      echo "backup: copying LosOS Forum and the blogs"
       mkdir -p "$stage/forum"
-      sqlite3 ${forumDb} ".backup '$stage/forum/forum.sqlite'"
+      copy_tables ${forumDb} "$stage/forum/forum.sqlite" "LosOS Forum"
     fi
 
     if [ -f /etc/nixos/modules/overrides.nix ]; then
@@ -233,8 +226,7 @@ let
         cp "/var/lib/losos/$f" "$stage/look/$f"
       fi
     done
-    # The people who sign in (modules/identity.nix): names, groups and
-    # password hashes.
+    # The people who sign in (modules/identity.nix), with password hashes.
     if [ -f /var/lib/losos-identity/users.yml ]; then
       cp /var/lib/losos-identity/users.yml "$stage/identity/users.yml"
     fi
@@ -263,9 +255,9 @@ let
   '';
 in
 {
-  # The credential store every secret here lives in, the wipe, and the
-  # scripts.
+  # The credential store, the copy of tables, the wipe, and the scripts.
   imports = [
+    ./copy-db.nix
     ./credentials.nix
     ./factory-wipe.nix
     "${import ../nix/common.nix}/modules/backup"
@@ -283,25 +275,22 @@ in
         "/var/lib/losos-sheets"
         "/var/lib/losos-forum"
       ];
-      exclude = [
-        cloudDb
-        "${cloudDb}-wal"
-        "${cloudDb}-shm"
+      exclude = lib.concatMap (db: map (end: db + end) restore.sides) cloudTables ++ [
+        "${gitDb}-*"
+        "${gitDb}.turso"
         "/var/lib/losos-cloud/.previews"
         "/var/lib/losos-cloud/*/uploads"
         "/var/lib/losos-sheets/*.db"
-        "/var/lib/losos-sheets/*.db-wal"
-        "/var/lib/losos-sheets/*.db-shm"
-        forumDb
-        "${forumDb}-wal"
-        "${forumDb}-shm"
-      ];
+        "/var/lib/losos-sheets/*.db-*"
+        "/var/lib/losos-sheets/*.db.turso"
+      ]
+      ++ map (end: forumDb + end) restore.sides;
       extraPackages = [
+        config.lososInternal.copyDb
         pkgs.sqlite
         pg
       ]
-      ++ lib.optional fscryptOn fs.package
-;
+      ++ lib.optional fscryptOn fs.package;
       hooks = {
         preamble = domainFns;
         credential = doorFn;

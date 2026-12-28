@@ -1,4 +1,7 @@
-import { git, type Issue, type Repo } from "@/repos/api";
+import { me as myself } from "@/graph/repos/accounts";
+import { pulls as pullsOf } from "@/graph/repos/pulls";
+import { myRepos } from "@/graph/repos/repos";
+import type { Issue, Repo } from "@/repos/api";
 import { gp } from "@/repos/paths";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
@@ -55,12 +58,12 @@ export function MyRepos({ count }: { count: number }) {
 
 /** The owned repositories with open pull requests, asked of all at once. */
 async function waiting(signal: AbortSignal, count: number): Promise<Waiting[]> {
-  const [me, repos] = await Promise.all([git.me(signal), git.repos(signal)]);
+  const [me, repos] = await Promise.all([myself({ signal }), myRepos<Repo[]>({ signal })]);
   const mine = repos.filter((repo) => repo.owner.login === me.login && !repo.empty).slice(0, 40);
   const asked = await Promise.all(
     mine.map(async (repo) => ({
       repo,
-      pulls: await git.pulls(repo.owner.login, repo.name, "open", signal).catch(() => [] as Issue[]),
+      pulls: await pullsOf<Issue[]>({ owner: repo.owner.login, repo: repo.name, state: "open" }, { signal }).catch(() => [] as Issue[]),
     })),
   );
   return asked

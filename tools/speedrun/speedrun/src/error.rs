@@ -7,11 +7,12 @@ use std::fmt;
 
 use miette::Diagnostic;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(code))]
 pub(crate) struct Fail {
-    pub message: String,
-    pub code: &'static str,
-    pub help: Option<String>,
+    message: String,
+    code: &'static str,
+    help: Option<String>,
 }
 
 impl Fail {

@@ -26,13 +26,16 @@ impl Oauth {
             .token(&Opaque::digest(token))
             .map_err(|e| Problem::logged(&e))?
             .filter(|row| {
-                row.kind == Opaque::Access
-                    && now < row.expires
-                    && row.host.eq_ignore_ascii_case(host)
+                row.kind() == Opaque::Access
+                    && now < row.expires()
+                    && row.host().eq_ignore_ascii_case(host)
                     && self.still_held(row)
             })
             .ok_or(Problem::InvalidGrant)?;
-        let client = self.clients.get(&row.client).ok_or(Problem::InvalidGrant)?;
+        let client = self
+            .clients
+            .get(row.client())
+            .ok_or(Problem::InvalidGrant)?;
         Ok((row, client))
     }
 
@@ -50,17 +53,17 @@ impl Oauth {
     ) -> Result<Issued, Problem> {
         let client = self.public_client(client_id, GrantType::Exchange)?;
         let (row, from) = self.live_access(subject, host, now)?;
-        if !from.vouches_for.contains(&client.id) {
+        if !from.vouches_for().contains(client.id()) {
             return Err(Problem::InvalidGrant);
         }
         let holding = Holding {
-            name: &row.name,
-            level: row.level,
-            scope: &client.scopes.join(" "),
-            host: &row.host,
+            name: row.name(),
+            level: row.level(),
+            scope: &client.scopes().join(" "),
+            host: row.host(),
         };
         let issued = self.mint(client, &holding, now, None)?;
-        tracing::info!(target: "audit", event = "client-vouched", name = %row.name, client = %client.id, by = %from.id);
+        tracing::info!(target: "audit", event = "client-vouched", name = %row.name(), client = %client.id(), by = %from.id());
         Ok(issued)
     }
 }

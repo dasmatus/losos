@@ -15,6 +15,13 @@ pub enum Answer {
 }
 
 impl Answer {
+    /// The most of an answer read, in bytes. JSON cut short there does not
+    /// parse and reads as a status.
+    #[must_use]
+    pub const fn max_len() -> u64 {
+        1 << 20
+    }
+
     /// An HTTP/1.x answer.
     #[must_use]
     pub fn read(raw: &[u8]) -> Self {
@@ -39,19 +46,4 @@ impl Answer {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn answers_are_read() {
-        assert_eq!(
-            Answer::read(b"HTTP/1.0 200 OK\r\ncontent-type: application/json\r\n\r\n{\"a\":1}"),
-            Answer::Json(serde_json::json!({"a": 1}))
-        );
-        assert_eq!(
-            Answer::read(b"HTTP/1.1 401 Unauthorized\r\n\r\n"),
-            Answer::Status(401)
-        );
-        assert_eq!(Answer::read(b"garbage"), Answer::Down);
-    }
-}
+mod tests;

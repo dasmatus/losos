@@ -4,12 +4,12 @@ use super::*;
 
 fn statement(url: &str, edge_key: &str) -> Statement {
     let address = "0x52908400098527886E0F7030069857D2E4169EE7";
-    Statement {
-        url: url.into(),
-        edge_key: edge_key.into(),
-        owner_payouts: BTreeMap::from([("base".to_string(), address.to_string())]),
-        not_after: 2_000_000_000,
-    }
+    Statement::build()
+        .url(url.into())
+        .edge_key(edge_key.into())
+        .owner_payouts(BTreeMap::from([("base".to_string(), address.to_string())]))
+        .not_after(2_000_000_000)
+        .done()
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn a_statement_holds_until_its_last_second() {
 
 #[test]
 fn addresses_are_shaped_per_network() {
-    let ok = |network, address| Payout { network, address }.address_ok();
+    let ok = |network, address| Payout::new(network, address).address_ok();
     assert!(ok("base", "0x52908400098527886E0F7030069857D2E4169EE7"));
     assert!(!ok("base", "52908400098527886E0F7030069857D2E4169EE7"));
     assert!(ok("solana", "7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV"));

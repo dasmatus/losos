@@ -9,11 +9,11 @@ slug: /manual/pictures
 ![Einstellungen, Aussehen: die Hintergründe und dein eigenes Bild.](@site/docs/img/settings-look-de.png)
 
 Bilder, die dir andere in [Chat](chat) und [Mail](mail) schicken, bleiben
-verborgen, bis du darauf drückst. Du entscheidest, welche Absender daran
-vorbeikommen, und du kannst eine Nacktheitswarnung einschalten, die auf
-deinem eigenen Gerät läuft. Karten- und Ausweisnummern in Nachrichten
-sind geschwärzt. Diese Seite sagt auch, was zu tun ist, wenn dir
-jemand etwas schickt, das gemeldet werden muss.
+verborgen, bis du darauf drückst. Du entscheidest, von welchen Absendern
+Bilder sofort erscheinen, und du kannst eine Nacktheitswarnung einschalten,
+die auf deinem eigenen Gerät läuft. Karten- und Ausweisnummern in Nachrichten
+sind geschwärzt. Diese Seite sagt auch, was zu tun ist, wenn dir jemand etwas
+schickt, das gemeldet werden muss.
 
 ## Verborgene Bilder \{#hidden-pictures}
 
@@ -61,18 +61,17 @@ Bilder in Chat und Mail, sonst nichts auf der Box.
 
 ## Die Nacktheitswarnung \{#the-nudity-warning}
 
-**Vor Nacktheit warnen** schaltet einen kleinen Bildklassifikator ein, der
-in deinem Browser läuft. Er prüft jedes Chat-Bild, bevor es erscheint.
-Meint er, ein Bild zeige vielleicht Nacktheit, bleibt es stark
-verschwommen, und **Trotzdem anzeigen** zeigt es. Dieselbe Prüfung läuft
-bei einem Bild, das du gerade senden willst, und fragt vorher, ob du es
-trotzdem senden willst.
+**Vor Nacktheit warnen** schaltet einen kleinen Bildklassifikator ein, der in
+deinem Browser läuft. Er prüft jedes Chat-Bild, bevor es erscheint. Stuft er
+ein Bild als mögliche Nacktheit ein, bleibt es stark verschwommen, und
+**Trotzdem anzeigen** zeigt es. Dieselbe Prüfung läuft bei einem Bild, das du
+gerade senden willst, und fragt vorher, ob du es trotzdem senden willst.
 
-Die Prüfung läuft auf deinem Gerät. Das Bild und das Ergebnis gehen nie an
-die Box oder an jemand anderen, egal wie du dich entscheidest. Der
-Klassifikator kann sich in beide Richtungen irren, nimm ihn als Warnung,
-nicht als Filter. Bilder in Mail-Nachrichten werden nicht geprüft. Sie
-bleiben verborgen, bis du sie anzeigst.
+Die Prüfung läuft auf deinem Gerät. Das Bild und das Ergebnis gehen nie an die
+Box oder an jemand anderen, egal wie du dich entscheidest. Der Klassifikator
+kann bei einem Bild ohne Nacktheit warnen und eines mit Nacktheit übersehen,
+nimm ihn als Warnung, nicht als Filter. Bilder in Mail-Nachrichten werden
+nicht geprüft. Sie bleiben verborgen, bis du sie anzeigst.
 
 ## Karten- und Ausweisnummern \{#card-and-id-numbers}
 
@@ -105,8 +104,8 @@ verbergen oder den Absender stoppen.
 
 ![Der Dialog Diese Nachricht melden: ein graues Feld dazu, wie man Polizei oder Meldestelle bei einem sexuellen Bild eines Kindes erreicht, darunter der Abschnitt Den Moderatoren dieser Box Bescheid geben mit Gründenliste und optionaler Notiz, unten Schließen und An Moderatoren senden.](@site/docs/img/chat-report-message-de.png)
 
-LosOS meldet nie etwas von selbst. Nichts auf der Box schaut in deine
-Nachrichten oder Bilder.
+LosOS meldet nie etwas von selbst. Nichts auf der Box liest deine Nachrichten
+oder prüft deine Bilder.
 
 ## Wenn dir jemand ein sexuelles Bild eines Kindes schickt \{#if-you-are-sent-a-sexual-picture-of-a-child}
 

@@ -2,7 +2,7 @@
 //! stdout, which the Repos server pipes HTTP through.
 
 use std::collections::BTreeSet;
-use std::io::{BufRead, BufReader, BufWriter, Write};
+use std::io::{BufRead, BufWriter, Write};
 use std::path::Path;
 
 use crate::prelude::*;
@@ -18,9 +18,11 @@ use super::heads::Heads;
 use super::pack::Pack;
 
 /// A bare store, and the git repository it mirrors if there is one.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Server<'a> {
-    pub(super) common: &'a Path,
-    pub(super) git_dir: Option<&'a Path>,
+    common: &'a Path,
+    git_dir: Option<&'a Path>,
 }
 
 impl<'a> Server<'a> {
@@ -54,7 +56,7 @@ impl<'a> Server<'a> {
         let mut store = FsStore::new(self.common);
         let mut wants = Vec::new();
         let mut haves = Vec::new();
-        for line in BufReader::new(std::io::stdin().lock()).lines() {
+        for line in std::io::stdin().lock().lines() {
             let line = line?;
             if let Some(hex) = line.strip_prefix("want ") {
                 let id = ObjectId::from_hex(hex)?;

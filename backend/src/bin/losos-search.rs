@@ -69,10 +69,10 @@ fn main() -> anyhow::Result<()> {
             let pdf = pdftotext.as_deref();
             let stats = index.sync(&root, &|path, size| extract::extract(path, size, pdf))?;
             tracing::info!(
-                seen = stats.seen,
-                read = stats.read,
-                with_text = stats.with_text,
-                removed = stats.removed,
+                seen = stats.seen(),
+                read = stats.read(),
+                with_text = stats.with_text(),
+                removed = stats.removed(),
                 seconds = started.elapsed().as_secs_f32(),
                 "index up to date"
             );
@@ -83,20 +83,17 @@ fn main() -> anyhow::Result<()> {
                 match Index::open_existing(&db)? {
                     Some(index) => index.search(terms, limit),
                     // The first pass has not made the file yet.
-                    None => Ok(Answer::<CloudHit> {
-                        hits: Vec::new(),
-                        partial: true,
-                    }),
+                    None => Ok(Answer::<CloudHit>::new(Vec::new(), true)),
                 }
             })
         }
         Cmd::Git { repos, git: bin } => {
             textsearch::serve_one(std::io::stdin(), std::io::stdout(), |terms, limit| {
                 let deadline = Instant::now() + GIT_BUDGET;
-                Ok(Answer {
-                    hits: git::search(&repos, &bin, terms, limit, deadline),
-                    partial: false,
-                })
+                Ok(Answer::new(
+                    git::search(&repos, &bin, terms, limit, deadline),
+                    false,
+                ))
             })
         }
     }

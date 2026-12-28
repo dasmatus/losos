@@ -26,6 +26,11 @@ export function logoFor(now: Date = new Date()): Logo {
     : { url: salmonUrl, tip: "shell.logoTip" };
 }
 
+/** For components: today's logo, looked up again at every render. */
+export function useLogo(): Logo {
+  return logoFor();
+}
+
 /** Point the tab's icon at today's logo. index.html names the salmon, which
  * is right on every other day, so this only changes anything on Halloween. */
 export function applyFavicon(now: Date = new Date()): void {

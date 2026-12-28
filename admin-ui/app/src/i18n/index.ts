@@ -6,7 +6,8 @@ import access from "./access";
 import account from "./account";
 import ownFactors from "./own-factors";
 import passwordRules from "./password-rules";
-import passwordRuleSentences from "./password-rule-sentences";
+import passwordRuleExamples from "./password-rule-examples";
+import codeAll from "./code-all";
 import advanced from "./advanced";
 import apps from "./apps";
 import basic from "./basic";
@@ -24,6 +25,7 @@ import secureChatLawElsewhere from "./secure-chat-law-elsewhere";
 import ci from "./ci";
 import cloud from "./cloud-all";
 import credentials from "./credentials";
+import credentialsRqlite from "./credentials-rqlite";
 import swarm from "./swarm-all";
 import logs from "./logs";
 import details from "./details";
@@ -49,8 +51,7 @@ import diagramsProps from "./diagrams-props";
 import look from "./look";
 import mail from "./mail";
 import mention from "./mention";
-import machineImages from "./machine-images";
-import machines from "./machines";
+import machines from "./machines-all";
 import manage from "./manage";
 import menu from "./menu";
 import moderation from "./moderation";
@@ -131,18 +132,18 @@ export const MESSAGES = {
   ...agents,
   ...details,
   ...report,
-  ...machineImages,
   ...machines,
   ...advanced,
   ...access,
   ...credentials,
+  ...credentialsRqlite,
   ...swarm,
   ...logs,
   ...problems,
   ...users,
   ...moderation,
   ...account, ...ownFactors,
-  ...passwordRules, ...passwordRuleSentences,
+  ...passwordRules, ...passwordRuleExamples, ...codeAll,
   ...profile, ...profilePage,
   ...diagrams,
   ...diagramsCards,
@@ -196,5 +197,4 @@ export const MESSAGES = {
   ...native,
   ...basic,
 };
-
 export type MessageKey = keyof typeof MESSAGES;

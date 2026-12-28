@@ -24,8 +24,8 @@ ich už nečíta.
 ## Kedy je chat k dispozícii
 
 Chat je predvolene zapnutý na každom zariadení. Nepotrebuje sieť zariadení
-(mesh), okrajový server ani zdieľané úložisko: má ho aj zariadenie, ktoré
-stojí samo na stole. **Chat** je na bočnom paneli stránok správy hneď po
+(mesh), okrajový server ani zdieľané úložisko: má ho aj zariadenie, ktoré sa
+používa samostatne. **Chat** je na bočnom paneli stránok správy hneď po
 prevzatí zariadenia.
 
 Chat patrí k účtu majiteľa na zariadení a všetko si ukladá do jeho
@@ -61,7 +61,7 @@ Adresa každého v chate je `@<prihlasovacie meno>:<name>.local`, napríklad
 
 ## Kľúče správ
 
-Vaše šifrované správy potrebujú kľúče a chat sa o ne postará za vás.
+Vaše šifrované správy potrebujú kľúče a chat ich za vás vytvorí a uloží.
 
 Keď chat otvoríte prvýkrát, prehliadač vás požiada o vytvorenie
 prístupového kľúča (passkey) pre chat na tomto boxe. Potvrďte ho tak, ako
@@ -91,10 +91,10 @@ kľúčom aj pre túto adresu, takže ho napíšete iba raz.
 Tlačidlo s kľúčom pod zoznamom konverzácií kedykoľvek otvorí **Kľúče
 správ**. Uvádza vaše zariadenia, každé z nich môžete overiť a na
 zariadení, ktoré má správy odomknuté, ukáže váš kľúč na obnovenie.
-Uložte si ho na bezpečné miesto mimo tohto počítača: je to cesta späť,
-ak prístupový kľúč stratíte. Bez prístupového kľúča, kľúča na obnovenie
-a bez iného zariadenia nové zariadenie neprečíta správy poslané pred jeho
-prihlásením. Nikto vám ich neobnoví, ani správca boxu.
+Uložte si ho na bezpečné miesto mimo tohto počítača: potrebujete ho na
+prečítanie správ, ak prístupový kľúč stratíte. Bez prístupového kľúča, kľúča na
+obnovenie a bez iného zariadenia nové zariadenie neprečíta správy poslané pred
+jeho prihlásením. Nikto vám ich neobnoví, ani správca boxu.
 
 ## Super duper bezpečný režim správ
 
@@ -128,10 +128,10 @@ bezpečný režim správ](super-duper-secure-messaging).
 
 Keď podržíte ukazovateľ nad správou, môžete na ňu odpovedať, odpovedať vo
 vlákne, upraviť ju alebo zmazať. Rýchle reakcie sa ukážu v lište pod ňou:
-stlačením jednu pridáte a ďalším stlačením ju vezmete späť. To isté, a navyše kopírovanie
-textu, ponúka kliknutie pravým tlačidlom na správu. Vlákna miestnosti sú uvedené
-pod ňou na bočnom paneli, najnovšie prvé; kliknutím vlákno otvoríte a
-šípkou hore sa vrátite.
+stlačením jednu pridáte a ďalším stlačením ju odstránite. To isté, a navyše
+kopírovanie textu, ponúka kliknutie pravým tlačidlom na správu. Vlákna
+miestnosti sú uvedené pod ňou na bočnom paneli, najnovšie prvé; kliknutím vlákno
+otvoríte a šípkou hore sa vrátite.
 
 Keď niekto píše, nad správami a pod názvom konverzácie v zozname sa
 ukáže **Eva píše…**; zmizne, keď správu pošle alebo prestane písať.
@@ -150,7 +150,7 @@ do ktorej konverzácie má ísť.
 
 ## Formátovanie správy
 
-Pole na písanie rozumie Markdownu, rovnakému písaniu ako Notes. Vidíte to
+Pole na písanie podporuje Markdown, rovnakú syntax ako Notes. Vidíte to
 hneď počas písania: `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`,
 `` `code` ``, ohraničené bloky kódu, zoznamy, zoznamy úloh `- [ ]`, citáty
 `>`, nadpisy, odkazy, tabuľky, matematika `$x^2$` a callouty `> [!tip]`.
@@ -172,7 +172,7 @@ obrázky z webu (zobrazia sa ako odkaz).
 Odoslaný je samotný Markdown, takže iné aplikácie pre Matrix ho zobrazia
 ako obyčajný text.
 
-Malý rad tvárí pod správou ukazuje, kto už čítal až potiaľto.
+Malý rad profilových obrázkov pod správou ukazuje, kto už čítal až potiaľto.
 
 ![Jurajova konverzácia s Evou Lipkovou v LosOS Chat: jej vlákno je riadok pod Eviným menom na bočnom paneli a vedľa je jeho upravená správa o časoch spúšťania, jej otázka s dvoma reakciami a odpoveďou vo vlákne, jeho odpoveď s obrázkom, a kancelárska spinka, tlačidlo cloudu a mikrofón.](@site/docs/img/chat-sk.png)
 
@@ -187,7 +187,7 @@ Nastavenia › Rozšírené nastavte naň `chat.gifs.giphy.key`, zapnite
 `chat.gifs.giphy.enable` a v `chat.gifs.giphy.rating` vyberte najsilnejšie
 hodnotenie, ktoré môže vyhľadávanie ukázať (predvolene `g`). Tlačidlo GIF
 vedľa tlačidla emoji v poli na písanie potom hľadá na GIPHY alebo ukáže, čo
-je práve populárne, a kliknutím GIF pošlete. Podmienky GIPHY chcú, aby
+je práve populárne, a kliknutím GIF pošlete. Podmienky GIPHY vyžadujú, aby
 vyhľadávanie aj každý obrázok išli z prehliadača priamo do GIPHY, nikdy cez
 box, takže GIPHY vidí, čo ľudia hľadajú a ktoré GIFy si pozerajú. Box si
 nenechá žiadnu kópiu: správa obsahuje id GIFu a odkaz naň na GIPHY a iné

@@ -20,18 +20,19 @@ pub enum Stage {
     Failed,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(done, detail, skipped), copy(stage), with)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Status {
-    pub stage: Stage,
-    pub folder: String,
+    stage: Stage,
+    folder: String,
     /// Changes done of those the pass found.
-    pub done: usize,
-    pub total: usize,
+    done: usize,
+    total: usize,
     /// What stopped it.
-    pub detail: Option<String>,
+    detail: Option<String>,
     /// Files left as they are, and why.
-    pub skipped: Vec<String>,
+    skipped: Vec<String>,
 }
 
 impl Status {

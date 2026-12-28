@@ -2,59 +2,62 @@
 //! client API for lososd's calls.
 
 use super::super::*;
-use super::{AS, SERVER};
-use std::sync::Arc;
+use super::{Known, Shared};
+use serde_json::json;
+use std::collections::BTreeSet;
 
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get, edit)]
 pub(in crate::chat) struct Fake {
-    pub(in crate::chat) state: Mutex<FakeState>,
+    state: Mutex<FakeState>,
 }
 
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(
+    get(accounts, tokens, events, hidden, calls, next),
+    set(down),
+    edit(accounts, tokens, events, next)
+)]
 pub(in crate::chat) struct FakeState {
-    pub(in crate::chat) accounts: HashMap<String, String>,
+    accounts: HashMap<String, String>,
     /// token -> (user, device)
-    pub(in crate::chat) tokens: HashMap<String, (String, String)>,
-    pub(in crate::chat) events: HashMap<String, Value>,
-    pub(in crate::chat) hidden: Vec<String>,
-    pub(in crate::chat) calls: Vec<String>,
-    pub(in crate::chat) next: u32,
-    pub(in crate::chat) down: bool,
+    tokens: HashMap<String, (String, String)>,
+    events: HashMap<String, Value>,
+    hidden: Vec<String>,
+    calls: Vec<String>,
+    next: u32,
+    down: bool,
 }
 
 impl FakeState {
     pub(in crate::chat) fn ok(body: Value) -> Reply {
-        Reply {
-            status: 200,
-            headers: vec![],
-            body,
-        }
+        Reply::build().status(200).headers(vec![]).body(body).done()
     }
 
     pub(in crate::chat) fn no(status: u16, code: &str) -> Reply {
-        Reply {
-            status,
-            headers: vec![],
-            body: json!({ "errcode": code }),
-        }
+        Reply::build()
+            .status(status)
+            .headers(vec![])
+            .body(json!({ "errcode": code }))
+            .done()
     }
 
     /// Accounts, devices and tokens.
-    fn accounts(&mut self, method: &str, path: &str, token: &str, body: &Value) -> Reply {
+    fn answer(&mut self, method: &str, path: &str, token: &str, body: &Value) -> Reply {
         let route = path.split('?').next().unwrap();
         match (method, route) {
             ("GET", "/_matrix/client/versions") => Self::ok(json!({"versions": ["v1.2"]})),
             ("POST", "/_matrix/client/v3/register") => {
-                assert_eq!(token, AS);
+                assert_eq!(token, Known::ServiceToken.text());
                 let name = body["username"].as_str().unwrap().to_string();
                 if self.accounts.contains_key(&name) {
                     return Self::no(400, "M_USER_IN_USE");
                 }
                 self.accounts.insert(name.clone(), String::new());
-                Self::ok(json!({ "user_id": format!("@{name}:{SERVER}") }))
+                Self::ok(json!({ "user_id": format!("@{name}:mattbox.local") }))
             }
             ("POST", "/_matrix/client/v3/login") => {
-                assert_eq!(token, AS);
+                assert_eq!(token, Known::ServiceToken.text());
                 let name = body["identifier"]["user"].as_str().unwrap().to_string();
                 if !self.accounts.contains_key(&name) {
                     return Self::no(403, "M_FORBIDDEN");
@@ -64,7 +67,7 @@ impl FakeState {
                     .as_str()
                     .map_or_else(|| format!("DEV{}", self.next), str::to_string);
                 let t = format!("tok{}", self.next);
-                let user = format!("@{name}:{SERVER}");
+                let user = format!("@{name}:mattbox.local");
                 self.tokens
                     .insert(t.clone(), (user.clone(), device.clone()));
                 Self::ok(json!({ "user_id": user, "access_token": t, "device_id": device }))
@@ -77,7 +80,7 @@ impl FakeState {
                 Self::ok(json!({}))
             }
             ("GET", "/_matrix/client/v3/devices") => {
-                assert_eq!(token, AS);
+                assert_eq!(token, Known::ServiceToken.text());
                 let user = path
                     .split("user_id=")
                     .nth(1)
@@ -95,7 +98,7 @@ impl FakeState {
                 Self::ok(json!({ "devices": listed }))
             }
             ("GET", "/_matrix/client/v3/joined_rooms") => {
-                assert_eq!(token, AS);
+                assert_eq!(token, Known::ServiceToken.text());
                 if path.ends_with("user_id=%40matus%3Amattbox.local") {
                     Self::ok(
                         json!({ "joined_rooms": ["!owners:mattbox.local", "!lobby:mattbox.local"] }),
@@ -113,7 +116,7 @@ impl FakeState {
     }
 }
 
-impl Homeserver for Arc<Fake> {
+impl Homeserver for Shared<Fake> {
     fn call(
         &self,
         method: &str,
@@ -121,12 +124,12 @@ impl Homeserver for Arc<Fake> {
         token: &str,
         body: Option<&Value>,
     ) -> Result<Reply, ChatError> {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.0.state.lock().unwrap();
         if state.down {
             return Err(ChatError::NotUp);
         }
         state.calls.push(format!("{method} {path}"));
         let body = body.cloned().unwrap_or(Value::Null);
-        Ok(state.accounts(method, path, token, &body))
+        Ok(state.answer(method, path, token, &body))
     }
 }

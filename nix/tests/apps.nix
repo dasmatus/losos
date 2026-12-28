@@ -1,5 +1,5 @@
 # nixos-test-vms config for apps, each a Swarm stack on the rootless Docker
-# of `notshared` (modules/apps/, modules/stacks.nix, backend/src/compose.rs).
+# of `notshared` (modules/apps/, modules/stacks.nix, backend/apps-core).
 #
 # The box runs lososd, the app job and nginx, and no Kubernetes. The laptop
 # is the computer on the LAN that opens the apps. Nothing comes from a

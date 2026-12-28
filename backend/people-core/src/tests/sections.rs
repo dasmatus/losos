@@ -12,19 +12,19 @@ fn table() -> SectionTable {
 }
 
 fn person(groups: &[&str]) -> Person {
-    Person {
-        name: "eva".into(),
-        display_name: "Eva".into(),
-        groups: groups.iter().map(ToString::to_string).collect(),
-    }
+    Person::build()
+        .name("eva".into())
+        .display_name("Eva".into())
+        .groups(groups.iter().map(ToString::to_string).collect())
+        .done()
 }
 
 #[test]
 fn every_section_named_by_a_route_is_declared() {
-    for (route, s) in &table().routes {
+    for (route, s) in table().routes() {
         assert!(
             ["public", "internal", "signed-in", "admin"].contains(&s.as_str())
-                || table().sections.contains(s),
+                || table().sections().contains(s),
             "{route} is in an undeclared section {s}"
         );
     }
@@ -55,7 +55,7 @@ fn viewers_read_every_section_and_change_nothing() {
     assert!(!table().allows(&p, "GET", table().section("GET", "/api/recovery")));
     assert_eq!(
         table().usable(&p).len(),
-        table().sections.len() - table().private.len()
+        table().sections().len() - table().private().len()
     );
 }
 
@@ -69,9 +69,9 @@ fn a_managing_edge_reaches_the_apps_and_nothing_admin() {
     assert!(!table().edge_allows("GET", table().section("GET", "/api/recovery")));
     assert!(!table().edge_allows("POST", table().section("POST", "/api/people")));
     assert!(!table().edge_allows("POST", table().section("POST", "/api/backup/run")));
-    for s in &table().edge {
+    for s in table().edge() {
         assert!(
-            table().sections.contains(s),
+            table().sections().contains(s),
             "edge section {s} is not declared"
         );
     }
@@ -103,20 +103,20 @@ fn guests_read_and_change_only_what_the_table_lets_them() {
 
 #[test]
 fn every_route_the_lists_name_is_served_and_signed_in_or_account() {
-    for r in table().guests.iter().chain(&table().speech) {
+    for r in table().guests().iter().chain(table().speech()) {
         let (m, p) = r.split_once(' ').unwrap();
         assert!(
             matches!(table().section(m, p), "signed-in" | "account"),
             "{r} is in {}",
             table().section(m, p)
         );
-        assert!(table().routes.contains_key(r), "{r} is not in routes");
+        assert!(table().routes().contains_key(r), "{r} is not in routes");
     }
     assert!(table().is_speech("POST", "/api/mail/send"));
     assert!(!table().is_speech("POST", "/api/reports"));
-    for s in &table().private {
+    for s in table().private() {
         assert!(
-            table().sections.contains(s),
+            table().sections().contains(s),
             "private section {s} is not declared"
         );
     }

@@ -7,6 +7,7 @@
  */
 
 import assert from './assert.ts';
+import { bridgeFetch } from './graph-bridge.ts';
 import type { UsdcChain } from '../src/lib/api.ts';
 import type { FeeEstimate } from '../src/wallet/fees.ts';
 
@@ -17,8 +18,7 @@ const hex = (n: bigint) => `0x${n.toString(16)}`;
 
 // The relay's answers, per network and method.
 let chain: Record<string, Record<string, unknown>> = {};
-globalThis.window = { sessionStorage: { getItem: () => null } } as unknown as Window & typeof globalThis;
-globalThis.fetch = (async (path: string, init: RequestInit) => {
+await bridgeFetch((async (path: string, init: RequestInit) => {
   assert.equal(path, '/api/market/rpc');
   const { network, method, params } = JSON.parse(init.body as string);
   const answer = chain[network]?.[method];
@@ -27,7 +27,7 @@ globalThis.fetch = (async (path: string, init: RequestInit) => {
   }
   const result = typeof answer === 'function' ? (answer as (params: unknown[]) => unknown)(params) : answer;
   return new Response(JSON.stringify({ result }));
-}) as unknown as typeof fetch;
+}) as unknown as typeof fetch);
 
 // Ten blocks: one empty block that tipped nothing, nine whose cheapest tenth
 // tipped 1 to 9 gwei, and a base fee of 4 gwei for the next block.

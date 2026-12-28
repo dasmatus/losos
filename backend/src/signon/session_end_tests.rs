@@ -73,7 +73,7 @@ fn an_unused_session_does_not_outlive_a_disabled_account() {
     people.set_disabled("eva", true, None).expect("disable");
     people.set_disabled("eva", false, None).expect("enable");
     let later = Fixture::now() + 2;
-    let decision = |token: &Token| f.service.check(Some(token), "/", later).decision;
+    let decision = |token: &Token| f.service.check(Some(token), "/", later).decision();
     assert_eq!(decision(&token), Decision::SignIn);
     let again = f.sign_in("192.0.2.1".into(), later).expect("signed in");
     assert_eq!(decision(&again), Decision::Allow);
@@ -91,8 +91,8 @@ fn a_name_given_to_someone_else_brings_no_session_along() {
         .add("eva", "Another Eva", "", &secret, &[])
         .expect("add");
     let verdict = f.service.check(Some(&token), "/", now + 2);
-    assert_eq!(verdict.decision, Decision::SignIn);
-    assert!(verdict.person.is_none());
+    assert_eq!(verdict.decision(), Decision::SignIn);
+    assert!(verdict.person().is_none());
 }
 
 #[test]
@@ -100,21 +100,21 @@ fn an_unused_token_does_not_outlive_a_disabled_account() {
     let f = Fixture::new();
     let now = Fixture::now();
     let grants = Grants::memory().expect("grants");
-    let pair = Pair {
-        grant_id: "grant".into(),
-        client: "losos-tui".into(),
-        name: "eva".into(),
-        scope: "openid".into(),
-        host: "box.local".into(),
-        level: Level::OneFactor,
-        issued: now,
-        access: ("digest".into(), now + 3_600),
-        refresh: None,
-    };
+    let pair = Pair::build()
+        .grant_id("grant".into())
+        .client("losos-tui".into())
+        .name("eva".into())
+        .scope("openid".into())
+        .host("box.local".into())
+        .level(Level::OneFactor)
+        .issued(now)
+        .access(("digest".into(), now + 3_600))
+        .refresh(None)
+        .done();
     grants.issue(&pair, None).expect("issued");
     let clients = Clients::default();
     let oauth = Oauth::new(clients, grants, Fixture::people(&f.dir));
-    let row = oauth.grants.token("digest").expect("read").expect("kept");
+    let row = oauth.grants().token("digest").expect("read").expect("kept");
     assert!(oauth.still_held(&row));
     let people = Fixture::people(&f.dir);
     people.set_disabled("eva", true, None).expect("disable");
@@ -128,12 +128,12 @@ fn not_knowing_the_second_step_keeps_the_box_closed() {
     let token = f.sign_in("192.0.2.1".into(), 10).expect("signed in");
     assert!(f.service.signed(Some(&token), 11).is_ok());
     f.service
-        .store
+        .store()
         .db()
         .execute_batch(&["DROP TABLE passkeys", "DROP TABLE totp"])
         .expect("broken");
     let verdict = f.service.check(Some(&token), "/", 12);
-    assert_eq!(verdict.decision, Decision::SignIn);
+    assert_eq!(verdict.decision(), Decision::SignIn);
     let refused = f.service.signed(Some(&token), 12).err();
     assert_eq!(refused, Some(Gate::Unavailable));
 }
@@ -164,10 +164,7 @@ fn a_known_browser_is_let_in_past_every_ban_but_its_own() {
         let _ = wrong("127.0.0.1".into(), 1);
     }
     assert_eq!(f.sign_in("192.0.2.7".into(), 2), Err(Refusal::Banned));
-    let known = Origin {
-        address: "127.0.0.1",
-        browser: Some(&browser),
-    };
+    let known = Origin::new("127.0.0.1", Some(&browser));
     assert!(f.sign_in(known, 2).is_ok());
     let kept = f.service.greet_browser(Some(browser.clone()), "eva", 2);
     assert_eq!(kept, Some(browser.clone()));

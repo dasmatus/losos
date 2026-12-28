@@ -24,15 +24,17 @@ pub type HashFiles<'a> = &'a dyn Fn(&[String]) -> String;
 
 /// Where an expression is evaluated: the contexts (`github`, `env`,
 /// `matrix`, `steps`, ...) and the run so far, for the status functions.
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(get(contexts), with)]
 pub struct Scope<'a> {
-    pub contexts: &'a Map<String, Value>,
+    contexts: &'a Map<String, Value>,
     /// Something before this failed (a step, or a job this one needs).
-    pub failed: bool,
+    failed: bool,
     /// The run was cancelled.
-    pub cancelled: bool,
+    cancelled: bool,
     /// `hashFiles(...)`: the runner hashes files in the workspace; where
     /// there is no workspace it is the empty string.
-    pub hash_files: Option<HashFiles<'a>>,
+    hash_files: Option<HashFiles<'a>>,
 }
 
 impl<'a> Scope<'a> {

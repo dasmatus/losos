@@ -5,7 +5,7 @@ sidebar_position: 2
 
 # Was einen Neustart übersteht
 
-Die Box baut ihre Systemfestplatte bei jedem Start aus dem Nichts neu auf.
+Die Box baut ihre Systemfestplatte bei jedem Start vollständig neu auf.
 Sie behält nur diese Verzeichnisse, auf dem verschlüsselten Volume, und
 hängt sie per Bind-Mount wieder an ihren Platz:
 
@@ -38,8 +38,8 @@ beiden gehört zur Beschreibung der Box, und du kannst beides ohne Neubau
 
 ## Wie viel Platz die Protokolle brauchen \{#how-much-room-the-logs-take}
 
-Die Protokolle unter `/var` sind gedeckelt und können die Platte nicht
-füllen:
+Die Protokolle unter `/var` sind in der Größe begrenzt und können die Platte
+nicht füllen:
 
 - Das Systemjournal belegt höchstens 512 MB und nichts, was älter als einen
   Monat ist. Die Größe stellt `losos.logs.journalMaxUse` im Bereich

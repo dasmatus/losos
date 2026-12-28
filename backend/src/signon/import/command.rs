@@ -4,6 +4,7 @@
 use super::files::ImportFiles;
 use super::old_files::OldFiles;
 use crate::signon::http::Asked;
+use crate::signon::sql::RqliteAt;
 use clap::Subcommand;
 use std::path::PathBuf;
 
@@ -19,12 +20,8 @@ pub enum Command {
         /// The file holding Authelia's storage encryption key.
         #[arg(long)]
         authelia_key: PathBuf,
-        /// LosOS Login's session file, where second factors are kept.
-        #[arg(long, required_unless_present = "rqlite")]
-        sessions: Option<PathBuf>,
-        /// An rqlite URL to import into instead of `--sessions`.
-        #[arg(long)]
-        rqlite: Option<String>,
+        #[command(flatten)]
+        rqlite: RqliteAt,
         /// LosOS Login's key for authenticator app secrets (made if missing).
         #[arg(long)]
         factor_key: PathBuf,
@@ -41,9 +38,8 @@ pub enum Command {
         /// The session file the older build kept.
         #[arg(long)]
         sessions: PathBuf,
-        /// The rqlite URL second factors are kept at now.
-        #[arg(long)]
-        rqlite: String,
+        #[command(flatten)]
+        rqlite: RqliteAt,
         /// The key authenticator app secrets are sealed with.
         #[arg(long)]
         factor_key: PathBuf,
@@ -60,38 +56,40 @@ impl Command {
             Command::ImportAuthelia {
                 authelia_db,
                 authelia_key,
-                sessions,
                 rqlite,
                 factor_key,
                 report,
-            } => Self::import_authelia(&ImportFiles {
-                authelia_db,
-                authelia_key,
-                sessions,
-                rqlite,
-                factor_key,
-                report,
-            }),
+            } => Self::import_authelia(
+                &ImportFiles::build()
+                    .authelia_db(authelia_db)
+                    .authelia_key(authelia_key)
+                    .rqlite(rqlite)
+                    .factor_key(factor_key)
+                    .report(report)
+                    .done(),
+            ),
             Command::ImportSessions {
                 people,
                 sessions,
                 rqlite,
                 factor_key,
-            } => Self::import_sessions(&OldFiles {
-                people,
-                sessions,
-                rqlite,
-                factor_key,
-            }),
+            } => Self::import_sessions(
+                &OldFiles::build()
+                    .people(people)
+                    .sessions(sessions)
+                    .rqlite(rqlite)
+                    .factor_key(factor_key)
+                    .done(),
+            ),
         }
     }
 
     fn import_authelia(files: &ImportFiles) -> anyhow::Result<()> {
         let done = files.run(Asked::now())?;
         tracing::info!(
-            apps = done.apps.carried,
-            passkeys = done.passkeys.carried,
-            skipped = done.skipped.len(),
+            apps = done.apps().carried(),
+            passkeys = done.passkeys().carried(),
+            skipped = done.skipped().len(),
             "second factors carried over from Authelia"
         );
         Ok(())
@@ -99,16 +97,16 @@ impl Command {
 
     fn import_sessions(files: &OldFiles) -> anyhow::Result<()> {
         let done = files.run()?;
-        if done.unreadable > 0 {
+        if done.unreadable() > 0 {
             tracing::warn!(
-                apps = done.unreadable,
+                apps = done.unreadable(),
                 "left behind: this box's key does not open these authenticator apps"
             );
         }
         tracing::info!(
-            apps = done.apps.carried,
-            passkeys = done.passkeys.carried,
-            kept = done.apps.present + done.passkeys.present,
+            apps = done.apps().carried(),
+            passkeys = done.passkeys().carried(),
+            kept = done.apps().present() + done.passkeys().present(),
             "second factors carried over from the old session file"
         );
         Ok(())

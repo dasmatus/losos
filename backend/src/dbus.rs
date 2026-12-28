@@ -16,7 +16,7 @@ use crate::losos::{
     cmd_options, cmd_recovery, cmd_set_password, cmd_settings, cmd_state, cmd_status,
 };
 use crate::model::Mode;
-use crate::overrides::validate_apply;
+use crate::overrides::Overrides;
 use zbus::{connection::Connection, fdo, interface};
 
 /// The exported object.
@@ -79,10 +79,9 @@ impl Control {
 
     /// Replace `overrides.nix` and rebuild.
     fn apply(&self, nix_code: &str) -> fdo::Result<String> {
-        let code = validate_apply(nix_code)
-            .map_err(|e| fdo::Error::Failed(e.to_string()))?
-            .to_string();
-        reply(&self.backend, |b| cmd_apply(b, &code))
+        let code = Overrides::new(nix_code).check_apply();
+        let code = code.map_err(|e| fdo::Error::Failed(e.to_string()))?;
+        reply(&self.backend, |b| cmd_apply(b, code))
     }
 
     /// Soft factory reset.
@@ -114,7 +113,7 @@ impl Control {
             use crate::losos::Losos;
             let mut out = cmd_set_password(b, user, password)?;
             let owner = if user == crate::setup::DEFAULT_ADMIN_USER {
-                b.load_state()?.owner
+                b.load_state()?.into_owner()
             } else {
                 None
             };

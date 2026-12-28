@@ -4,16 +4,16 @@
 
 use losos_ctl::apps::RunAs;
 use losos_ctl::fake::FakeLosos;
-use losos_ctl::overrides::inject_bool;
-use losos_ctl::store::{self, Accounts, Closed, InstallRequest, Invalid, Unavailable};
+use losos_ctl::overrides::Patch;
+use losos_ctl::store::{self, Closed, InstallRequest, Invalid, OnBox, Unavailable};
 use serde_json::{json, Value};
 
 /// A fake box with the three switches the two sides read.
 fn box_sharing(storage: bool, cluster: bool, locally: bool) -> FakeLosos {
     let mut fake = FakeLosos::new();
-    let lines = inject_bool("sharingMyStorage", storage, &fake.config);
-    let lines = inject_bool("cluster.enable", cluster, &lines);
-    fake.config = inject_bool("sharingLocally", locally, &lines);
+    let lines = Patch::new("sharingMyStorage", storage).into_lines(fake.config());
+    let lines = Patch::new("cluster.enable", cluster).into_lines(&lines);
+    fake.set_config(Patch::new("sharingLocally", locally).into_lines(&lines));
     fake
 }
 
@@ -34,8 +34,8 @@ fn install(fake: &mut FakeLosos, doc: &Value) -> anyhow::Result<store::StoreInst
 fn a_service_runs_as_the_owner_unless_told_otherwise() {
     let mut fake = box_sharing(false, false, false);
     let record = install(&mut fake, &service(None)).unwrap();
-    assert_eq!(record.run_as, Some(RunAs::Notshared));
-    let written = serde_json::to_value(&fake.store.installed[0]).unwrap();
+    assert_eq!(record.run_as(), Some(RunAs::Notshared));
+    let written = serde_json::to_value(&fake.store().installed()[0]).unwrap();
     assert_eq!(written["runAs"], "notshared");
 }
 
@@ -52,7 +52,7 @@ fn a_closed_side_is_a_conflict_with_its_reason_and_writes_nothing() {
         assert_eq!(closed.reason(), Some(reason.as_str()));
     }
     assert_eq!(
-        fake.store.installed,
+        *fake.store().installed(),
         [] as [losos_ctl::store::StoreInstalled; 0]
     );
 }
@@ -62,9 +62,9 @@ fn an_open_side_takes_its_service() {
     let mut fake = box_sharing(true, true, true);
     let shared = install(&mut fake, &service(Some("shared"))).unwrap();
     let local = install(&mut fake, &service(Some("kindashared"))).unwrap();
-    assert_eq!(shared.run_as, Some(RunAs::Shared));
-    assert_eq!(local.run_as, Some(RunAs::Kindashared));
-    assert_eq!(fake.store.installed.len(), 2);
+    assert_eq!(shared.run_as(), Some(RunAs::Shared));
+    assert_eq!(local.run_as(), Some(RunAs::Kindashared));
+    assert_eq!(fake.store().installed().len(), 2);
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn an_add_on_stays_with_the_owner() {
     let mut fake = box_sharing(true, true, true);
     let mut doc = json!({ "itemId": "skill:curated:architect", "target": "box" });
     let kept = install(&mut fake, &doc).unwrap();
-    assert_eq!(kept.run_as, None);
+    assert_eq!(kept.run_as(), None);
     doc["runAs"] = json!("shared");
     let refused = install(&mut fake, &doc).unwrap_err();
     assert!(refused.downcast_ref::<Invalid>().is_some());
@@ -94,28 +94,22 @@ fn an_add_on_stays_with_the_owner() {
 
 #[test]
 fn the_open_accounts_follow_the_two_sides() {
-    let settings = |storage, cluster, locally| {
-        let fake = box_sharing(storage, cluster, locally);
-        losos_ctl::overrides::parse_settings(&fake.config.join("\n"))
+    let open = |storage, cluster, locally| {
+        let mut fake = box_sharing(storage, cluster, locally);
+        OnBox::accounts(&mut fake).expect("settings").open()
     };
+    assert_eq!(open(false, false, false), [RunAs::Notshared]);
     assert_eq!(
-        Accounts::of(&settings(false, false, false)).open(),
-        [RunAs::Notshared]
-    );
-    assert_eq!(
-        Accounts::of(&settings(true, false, true)).open(),
+        open(true, false, true),
         [RunAs::Notshared, RunAs::Kindashared]
     );
-    assert_eq!(
-        Accounts::of(&settings(true, true, false)).open(),
-        [RunAs::Notshared, RunAs::Shared]
-    );
+    assert_eq!(open(true, true, false), [RunAs::Notshared, RunAs::Shared]);
 }
 
 #[test]
 fn the_service_list_names_the_open_accounts() {
     let mut fake = box_sharing(true, true, false);
-    let list = store::ServiceList::of(&mut fake, store::Look::Now).unwrap();
+    let list = store::Catalogue::services_with_accounts(&mut fake, store::Look::Now).unwrap();
     let doc = serde_json::to_value(&list).unwrap();
     assert_eq!(doc["runAs"], json!(["notshared", "shared"]));
     assert_eq!(doc["kind"], "service");

@@ -64,14 +64,14 @@ done
     /// The script the agent runs for one step.
     #[must_use]
     pub fn step(exec: &Exec<'_>) -> String {
-        let mut script = format!("cd -- {} || exit 1\n", Self::quote(exec.cwd));
-        for (name, value) in exec.env {
+        let mut script = format!("cd -- {} || exit 1\n", Self::quote(exec.cwd()));
+        for (name, value) in exec.env() {
             if Self::is_variable(name) {
                 let _ = writeln!(script, "export {name}={}", Self::quote(value));
             }
         }
         script.push_str("exec");
-        for word in exec.argv {
+        for word in exec.argv() {
             script.push(' ');
             script.push_str(&Self::quote(word));
         }
@@ -81,25 +81,4 @@ done
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Agent, Exec};
-    use core::time::Duration;
-
-    #[test]
-    fn a_step_is_a_script_with_its_env_quoted() {
-        let env = [("A".into(), "it's".into()), ("bad name".into(), "x".into())]
-            .into_iter()
-            .collect();
-        let argv = ["bash".into(), "-e".into(), "/x/step 1.sh".into()];
-        let script = Agent::step(&Exec {
-            argv: &argv,
-            env: &env,
-            cwd: "/github/workspace",
-            timeout: Duration::from_secs(1),
-        });
-        assert_eq!(
-            script,
-            "cd -- '/github/workspace' || exit 1\nexport A='it'\\''s'\nexec 'bash' '-e' '/x/step 1.sh'\n"
-        );
-    }
-}
+mod tests;

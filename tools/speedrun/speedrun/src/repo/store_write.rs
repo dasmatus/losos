@@ -14,7 +14,7 @@ pub(crate) trait HexBuf {
 impl HexBuf for ObjectId {
     fn hex_buf(&self) -> [u8; 64] {
         let mut buf = [0u8; 64];
-        for (i, b) in self.0.iter().enumerate() {
+        for (i, b) in self.bytes().iter().enumerate() {
             buf[2 * i] = (b >> 4).hex_digit() as u8;
             buf[2 * i + 1] = (b & 0xf).hex_digit() as u8;
         }
@@ -64,7 +64,7 @@ impl WriteParts for std::fs::File {
 // Writing objects: fanout dirs, temp files, the rename that publishes.
 impl FsStore {
     pub(crate) fn path_for(&self, id: &ObjectId) -> PathBuf {
-        self.objects_dir.object_path(id)
+        self.objects_dir().object_path(id)
     }
 
     /// The fanout dir for `id`, created once per process and joined from the
@@ -72,20 +72,22 @@ impl FsStore {
     pub(crate) fn fanout_dir(&mut self, id: &ObjectId, hex: &[u8; 64]) -> PathBuf {
         use std::os::unix::ffi::OsStrExt;
         let parent = self
-            .objects_dir
+            .objects_dir()
             .join(std::ffi::OsStr::from_bytes(&hex[..2]));
-        if !self.dirs_seen[id.0[0] as usize] {
+        if !self.dirs_seen()[id.bytes()[0] as usize] {
             let _ = fs::create_dir_all(&parent);
-            self.dirs_seen[id.0[0] as usize] = true;
+            self.dirs_seen()[id.bytes()[0] as usize] = true;
         }
         parent
     }
 
     fn tmp_path(&mut self, parent: &Path) -> PathBuf {
-        self.tmp_seq += 1;
+        *self.tmp_seq_mut() += 1;
         parent.join(format!(
             ".tmp-{:x}-{}-{}",
-            self.tmp_token, self.tmp_seq, self.pid
+            self.tmp_token(),
+            self.tmp_seq(),
+            self.pid()
         ))
     }
 
@@ -178,7 +180,7 @@ impl FsStore {
     }
 
     /// A per-process token that keeps temp file names apart.
-    pub(crate) fn tmp_token() -> u64 {
+    pub(crate) fn fresh_token() -> u64 {
         // std's per-process random keys, with no /dev/urandom file to open.
         use std::hash::BuildHasher as _;
         std::hash::RandomState::new().hash_one(std::process::id())

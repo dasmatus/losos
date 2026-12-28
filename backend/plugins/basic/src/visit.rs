@@ -50,7 +50,7 @@ impl<'r> Visit<'r> {
         let me = host
             .get("/api/me")
             .map(|me_json| Me::from_json(&me_json))
-            .filter(|me| me.name.is_some() || me.spare_key)
+            .filter(|me| me.name().is_some() || me.spare_key())
             .ok_or_else(|| web::see_other(&format!("/basic/sign-in?next={here}")))?;
         let (ctx, changed, look) = Self::context(host, req, cookies, me, here, path);
         let mut visit = Visit {
@@ -67,7 +67,7 @@ impl<'r> Visit<'r> {
             rebuild: None,
         };
         visit.flash_toasts();
-        visit.settings = if visit.ctx.me.pane_open("network") || visit.ctx.me.admin {
+        visit.settings = if visit.ctx.me().pane_open("network") || visit.ctx.me().admin() {
             host.get("/api/settings")
         } else {
             None
@@ -79,10 +79,10 @@ impl<'r> Visit<'r> {
 
     /// The words a change left for this page, as toasts.
     fn flash_toasts(&mut self) {
-        let Some(flash) = self.cookies.flash.as_deref() else {
+        let Some(flash) = self.cookies.flash().as_deref() else {
             return;
         };
-        let m = &self.ctx.m;
+        let m = self.ctx.m();
         let words = [
             pages::grow_toast(m, flash),
             pages::domain_toast(m, flash),
@@ -101,37 +101,37 @@ impl<'r> Visit<'r> {
 
     /// On a mesh again: the mesh notice may come back the next time.
     fn mesh_again(&mut self) {
-        if self.ctx.prefs.is_off("mesh")
+        if self.ctx.prefs().is_off("mesh")
             && self
                 .settings
                 .as_ref()
                 .is_some_and(|s| s["clusterEnable"] == true && s["sharingMyStorage"] == true)
         {
-            self.ctx.prefs.off.retain(|o| o != "mesh");
+            self.ctx.prefs_mut().off_mut().retain(|o| o != "mesh");
             self.extra_cookies
-                .push(web::prefs_cookie(&self.ctx.prefs.encode()));
+                .push(web::prefs_cookie(&self.ctx.prefs().encode()));
         }
     }
 
     /// Settings panes and the overview watch this browser's rebuild.
     fn watch_rebuild(&mut self, host: &mut dyn Host) {
-        let pane = view::pane_at(&self.ctx.path);
-        let watches = self.ctx.path == "/"
+        let pane = view::Panes::pane_at(self.ctx.path());
+        let watches = *self.ctx.path() == "/"
             || matches!(pane, Some("network" | "hardware" | "security" | "storage"));
         if !watches {
             return;
         }
-        let rebuild = pages::rebuild(host, self.cookies.job.as_ref(), self.now);
-        if let Some(t) = rebuild.toast(&self.ctx.m) {
+        let rebuild = pages::rebuild(host, self.cookies.job().as_ref(), self.now);
+        if let Some(t) = rebuild.toast(self.ctx.m()) {
             self.toasts.push(t);
         }
-        if matches!(rebuild.watch, Watch::Ended { .. })
-            || (self.cookies.job.is_some() && rebuild.watch == Watch::Idle)
+        if matches!(*rebuild.watch(), Watch::Ended { .. })
+            || (self.cookies.job().is_some() && *rebuild.watch() == Watch::Idle)
         {
             self.extra_cookies.push(Mine::gone());
         }
         if rebuild.busy() {
-            self.ctx.refresh = Some(4);
+            self.ctx.set_refresh(Some(4));
         }
         self.rebuild = Some(rebuild);
     }

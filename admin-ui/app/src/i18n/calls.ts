@@ -4,17 +4,16 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "calls.voice": { en: "Voice call", sk: "Hlasový hovor", de: "Sprachanruf" },
   "calls.video": { en: "Video call", sk: "Videohovor", de: "Videoanruf" },
-  "calls.incomingVoice": {
-    en: "{name} is calling you",
-    sk: "{name} vám volá",
-    de: "{name} ruft dich an",
-  },
+  "calls.incomingVoice": { en: "{name} is calling you", sk: "{name} vám volá", de: "{name} ruft dich an" },
   "calls.incomingVideo": {
     en: "{name} is video calling you",
     sk: "{name} vám volá s videom",
     de: "{name} ruft dich per Video an",
   },
   "calls.inRoom": { en: "in {room}", sk: "v miestnosti {room}", de: "in {room}" },
+  "calls.incomingVoiceStatus": { en: "Incoming call…", sk: "Prichádzajúci hovor…", de: "Eingehender Anruf…" },
+  "calls.incomingVideoStatus": { en: "Incoming video call…", sk: "Prichádzajúci videohovor…", de: "Eingehender Videoanruf…" },
+  "calls.calling": { en: "Calling…", sk: "Volá sa…", de: "Rufe an…" },
   "calls.accept": { en: "Answer", sk: "Prijať", de: "Annehmen" },
   "calls.acceptVoice": { en: "Answer without video", sk: "Prijať bez videa", de: "Ohne Video annehmen" },
   "calls.decline": { en: "Decline", sk: "Odmietnuť", de: "Ablehnen" },

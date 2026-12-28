@@ -3,7 +3,11 @@
 export type Told = { kind: string; t: number; src?: string } & Record<string, unknown>;
 
 export class Recording {
-  constructor(readonly dir: string) {}
+  readonly #dir: string;
+  get dir() { return this.#dir; }
+  constructor(dir: string) {
+    this.#dir = dir;
+  }
 
   static async make(home: string): Promise<Recording> {
     const stamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
@@ -20,11 +24,11 @@ export class Recording {
   }
 
   get report(): string {
-    return `${this.dir}/losos-demo.html`;
+    return `${this.#dir}/losos-demo.html`;
   }
 
   async told(): Promise<Told[]> {
-    const file = Bun.file(`${this.dir}/proof.jsonl`);
+    const file = Bun.file(`${this.#dir}/proof.jsonl`);
     if (!(await file.exists())) return [];
     const text = await file.text();
     // The last line may still be on its way.
@@ -33,7 +37,7 @@ export class Recording {
 
   /** A picture by the name the walk gave it, and nothing else in the folder. */
   picture(name: string): Bun.BunFile | undefined {
-    return /^[a-z0-9-]+\.png$/.test(name) ? Bun.file(`${this.dir}/${name}`) : undefined;
+    return /^[a-z0-9-]+\.png$/.test(name) ? Bun.file(`${this.#dir}/${name}`) : undefined;
   }
 
   /** The page with the whole run inside, for a machine with none of this. */

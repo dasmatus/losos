@@ -55,21 +55,21 @@ the run** goes through the steps again.
 | Three disks become one storage | Every box counts the same three disks, with about three times what alpha had alone. These are the figures of **Combined storage** on the Storage page. |
 | One volume lies on all three disks | Every box has a copy. A volume with four copies is refused, since there are three boxes. |
 | Files saved through one box are on every box | The laptop gets them back through each box's address with the same SHA-256, and each disk grew by their size. |
-| The box that serves the files loses power | Another box takes over. The files come back whole through both boxes that are left, and a new one can be saved. The storage says that a copy is missing. |
+| The box that serves the files loses power | Another box takes over. Both boxes that are left return the files with the same SHA-256, and a new one can be saved. The storage says that a copy is missing. |
 | The box comes back | Its copy gets the file saved while it was off. |
 
 The strip in the middle is the laptop's own view. It asks every box for the
 files once a second, and an answer that never came is red. After the power cut
 the strip is red on every box until another box has taken over: the old box
-could still be writing, so the new one waits until it has been silent for 30
-seconds.
+could still be writing, so the new one waits until the old box has sent nothing
+for 30 seconds.
 
 ## The boxes' own pages
 
-While a run is going, each box on the page has a link, **Open its Storage page**.
-It opens that box's real admin pages through a door on this computer only
-(`127.0.0.1:4401` to `4403`), which shows the box its spare key for you. The
-key is made fresh for every run and is gone with the boxes.
+While a run is going, each box on the page has a link, **Open its Storage
+page**. It opens that box's real admin pages through a proxy on this computer
+only (`127.0.0.1:4401` to `4403`), which sends the box its spare key for you. A
+new key is made for every run and is deleted with the boxes.
 
 ## What is set up beforehand
 

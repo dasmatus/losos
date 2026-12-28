@@ -40,7 +40,7 @@ listens on the local network; an address is only an opt-in extra.
 
 An edge gateway counts as found once its `/health` answers. Several can be in reach
 at once, for example a company's edge gateway on the LAN and the LosOS edge gateway over the
-internet. The Mesh pane lists them like Wi-Fi: the connected edge gateway
+internet. The Mesh pane lists them: the connected edge gateway
 at the top with a checkmark, then **Available on this network**, marked
 **On this network** or **Over the internet**, with a sign saying whether
 the edge is official. The next section explains that sign. If nothing
@@ -54,44 +54,43 @@ While nothing answers, the box refuses to turn network-dependent sharing
 on. Switching storage to mesh mode, **Join the mesh** and **Share this
 box's disk with the mesh** are greyed with "Needs an edge gateway in reach.",
 and the box refuses any apply that turns one of them on anyway, with the same
-reason. A box whose edge went away can still change everything else and can
-always turn sharing *off*. After ten minutes with no edge it pauses sharing
-by itself, and turns it back on a minute after an edge answers. Your own files and apps never depend on the edge.
-The tunnel switch is not gated either. It reconnects when the edge answers
-again.
+reason. A box whose edge stopped answering can still change everything else
+and can always turn sharing *off*. After ten minutes with no edge it pauses
+sharing by itself, and turns it back on a minute after an edge answers. Your
+own files and apps never depend on the edge. The tunnel switch is not blocked
+either. It reconnects when the edge answers again.
 
 ## Official or not
 
-Any edge that answers opens sharing. Only an edge that passes the gateway
-checks may run the market, so a box has to tell it apart from any other
-edge. Finding an edge and trusting it with money are separate questions.
-Anyone may run such an edge. It proves itself on every scan: its owner's
-signed passport names it, its TPM shows that a published LosOS edge gateway image
-booted untouched, and its settings pay LosOS's share to the addresses every
-box ships. The box checks all of it, and the edge counts as official only if
-everything passes.
+Sharing can be turned on with any edge that answers. Only an edge that passes
+the gateway checks may run the market, so a box has to tell it apart from any
+other edge. Finding an edge and trusting it with money are separate questions.
+Anyone may run such an edge. The box checks it on every scan: its owner's
+signed passport names it, its TPM shows that a published LosOS edge gateway
+image booted unmodified, and its settings pay LosOS's share to the addresses
+every box ships. The edge counts as official only if everything passes.
 
 The Mesh pane shows the result as a sign beside each edge's name. A checked
 gateway gets a check, with its owner and image in the tooltip. Any other edge
 gets a warning, with a tooltip listing what that edge cannot do for this box:
 buy on the market, or sell this box's spare storage and compute. An edge the
-box caught tampered with gets a stop sign, and the box no longer uses it for
-anything. An edge that shows no passport is treated as a
-[company edge](company-edge). Discovery, remote access and sharing work,
-trading does not, and the Market pane says "The edge gateway this box found did
-not pass the edge gateway checks."
+box found to be tampered with gets a stop sign, and the box no longer uses it
+for anything. An edge that shows no passport is treated as a [company
+edge](company-edge). Discovery, remote access and sharing work, trading does
+not, and the Market pane says "The edge gateway this box found did not pass
+the edge gateway checks."
 
 ![The warning sign beside an edge that is not official, with its tooltip listing what that edge cannot do for this box.](../img/mesh-warning-tooltip.png)
 
 :::note[Until the image and the addresses are published]
 Every box ships with an empty list of gateway images and an empty list of
 LosOS's payout addresses until the project publishes them. Until then no edge
-passes, every edge wears the warning sign and the market is off on every box.
-That is the safe direction to fail in.
+passes, every edge shows the warning sign and the market is off on every box.
+So no box trades through an edge it could not check.
 :::
 
 No LosOS key makes an edge official. What a box trusts is the image
-the edge runs, which its TPM vouches for, and the passport its owner signed.
+the edge runs, which its TPM attests, and the passport its owner signed.
 
 Enrolment at the edge, which decides which box may tunnel through it, is a
 separate matter. The edge keeps an allow-list of boxes, each with a token,
@@ -121,7 +120,7 @@ made from the box's identity but does not reveal it. To add a domain:
    the edge. The other is a **TXT** record at
    `_losos-challenge.<your domain>` with the value shown. That value proves
    the domain is yours. It is made from the domain and the box's identity,
-   and gives away neither.
+   and reveals neither.
 3. Wait. The edge looks the records up itself every half minute and marks
    each one **✓ seen** as it finds it. When both are right the domain turns
    **Live**, the edge fetches a certificate for it, and LosOS Cloud answers at
@@ -129,18 +128,17 @@ made from the box's identity but does not reveal it. To add a domain:
 
 :::note[Domains with nothing in front of them]
 A domain with nothing in front of it, such as `novak-family.eu` itself,
-cannot carry a CNAME. Use the A and AAAA addresses the pane lists instead.
+cannot have a CNAME. Use the A and AAAA addresses the pane lists instead.
 :::
 
 A box can have up to five domains, and a domain belongs to one box at a time.
 Removing it in the pane stops the edge serving it at the next pass. The edge
 rechecks a live domain every hour. If the records disappear, it stops serving
-the domain after three failed checks in a row, so one DNS hiccup does not
-take a site down. If the box no longer has a payout address, it stops at
-once.
-Either way the pane says why.
+the domain after three failed checks in a row, so one failed DNS lookup does
+not make a site unreachable. If the box no longer has a payout address, it
+stops at once. Either way the pane says why.
 
-If your box sits behind your own edge at home, your domains still work, as
+If your box is behind your own edge at home, your domains still work, as
 long as the box has joined the mesh. The LosOS edge sends the traffic to
 your edge and your edge passes it to the box. Your box tells the LosOS edge
 which home edge it is behind, so nobody else's edge can claim your domain.
@@ -151,7 +149,7 @@ There is nothing to set up for this.
 A box that has a name on the LosOS edge can take payments at that name.
 Someone with MetaMask, Rainbow or any wallet that sends to ENS names types
 `mattbox.boxes.losos.dasmat.us` where an address would go, and the money
-lands in the box's wallet. The name gives one address, the box's wallet,
+arrives in the box's wallet. The name gives one address, the box's wallet,
 which is the same on Ethereum, Base, Arbitrum and OP.
 
 The section **Paid by name** on the Network pane lists the box's names on
@@ -168,22 +166,22 @@ edge signs its zone with DNSSEC, which is what lets ENS trust the record.
 
 Beside each name the pane says whether wallets find it yet. A wallet asks
 ENS, and ENS asks public DNS, which trusts the edge's zone only once the
-domain above it points to the edge and vouches for its signatures. Until
-then the name reads **Wallets do not find this name yet** or **Wallets do
-not trust this name yet**. That is the edge operator's to set up, not
-something the box can change. Once it reads **Wallets find this name**,
+domain above it points to the edge and publishes the DS record for its
+signatures. Until then the name reads **Wallets do not find this name yet** or
+**Wallets do not trust this name yet**. That is the edge operator's to set up,
+not something the box can change. Once it reads **Wallets find this name**,
 payments arrive.
 
 The wallet on the Market pane pays names the same way: under **Send USDC**,
 type a box's name, or any name a wallet would take, as the **Address or ENS
 name**.
 
-A domain of your own can carry the same record. Under each domain the pane
+A domain of your own can have the same record. Under each domain the pane
 shows a **TXT** record that starts with `ENS1`; add it at the domain itself.
 Two conditions apply. Your DNS provider has to sign the domain with DNSSEC,
-and the name cannot be a CNAME, because a CNAME carries no other record. A
-domain with A and AAAA records, such as `novak-family.eu` itself, works.
-The pane says which of these the edge found.
+and the name cannot be a CNAME, because a name with a CNAME can have no other
+record. A domain with A and AAAA records, such as `novak-family.eu` itself,
+works. The pane says which of these the edge found.
 
 ## Settings that matter
 

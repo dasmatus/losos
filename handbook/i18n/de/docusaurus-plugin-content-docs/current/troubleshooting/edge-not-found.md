@@ -20,23 +20,22 @@ Anwenden wurde mit „no edge gateway is reachable from this box“ abgelehnt; d
 
 ![Was die Box alle 20 Sekunden versucht: das LAN per mDNS; eine URL, die du setzt, ist extra; keine Antwort bedeutet Suche nach Edge-Gateways.](@site/docs/img/edge-discovery-de.svg)
 
-Alle 20 Sekunden sucht die Box selbst nach einer Edge. Standardmäßig horcht
-sie im lokalen Netzwerk auf eine Ankündigung (`_losos-edge._tcp`), so
-findet sie eine [Firmen-Edge](../types/company-edge) im selben LAN, ohne
-eine Adresse einzutippen. Wenn du `losos.edgeGateway.registrarUrl` setzt, fragt
-sie auch diese Adresse, so erreicht sie die
-[LosOS-Edge](../types/official-edge) oder eine Firmen-Edge an einem anderen
-Ort. Einen Standard-Host gibt es nicht. Eine Edge zählt, sobald ihr
-`/health` antwortet. Der Bereich Mesh listet jedes Edge-Gateway, das die
-Box gefunden hat, wie eine WLAN-Liste: das verbundene oben, darunter
-**Verfügbar in diesem Netzwerk**. Hat sie keines gefunden, sagt der Satz
-unter **Suche nach Edge-Gateways…**, was die Box versucht hat:
+Alle 20 Sekunden sucht die Box selbst nach einer Edge. Standardmäßig horcht sie
+im lokalen Netzwerk auf eine Ankündigung (`_losos-edge._tcp`), so findet sie
+eine [Firmen-Edge](../types/company-edge) im selben LAN, ohne eine Adresse
+einzutippen. Wenn du `losos.edgeGateway.registrarUrl` setzt, fragt sie auch
+diese Adresse, so erreicht sie die [LosOS-Edge](../types/official-edge) oder
+eine Firmen-Edge an einem anderen Ort. Einen Standard-Host gibt es nicht. Eine
+Edge zählt, sobald ihr `/health` antwortet. Der Bereich Mesh listet jedes
+Edge-Gateway, das die Box gefunden hat: das verbundene oben, darunter **Verfügbar
+in diesem Netzwerk**. Hat sie keines gefunden, sagt der Satz unter **Suche nach
+Edge-Gateways…**, was die Box versucht hat:
 
 | Der Bereich sagt                                                           | Bedeutung                                                                     |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | „Diese Box hat ihr Netzwerk durchsucht und `<address>` gefragt; nichts hat geantwortet.“ | Die Box hat beides versucht. Die Adresse ist die konfigurierte.               |
 | „Diese Box hat ihr Netzwerk durchsucht, und nichts hat geantwortet.“       | Es ist keine Adresse konfiguriert, also hat die Box nur das lokale Netzwerk durchsucht. |
-| „Diese Box konnte ihr Netzwerk nicht durchsuchen, und anderswo hat nichts geantwortet.“ | Der mDNS-Dienst der Box lief nicht, also konnte sie keine Edge im LAN finden, selbst wenn eine da war. Ein Neustart bringt den Dienst zurück. |
+| „Diese Box konnte ihr Netzwerk nicht durchsuchen, und anderswo hat nichts geantwortet.“ | Der mDNS-Dienst der Box lief nicht, also konnte sie keine Edge im LAN finden, selbst wenn eine da war. Ein Neustart startet den Dienst wieder. |
 
 ## Aus dem LAN \{#from-the-lan}
 
@@ -72,11 +71,11 @@ unter **Suche nach Edge-Gateways…**, was die Box versucht hat:
 
 ## Die Box verbindet sich von selbst wieder \{#the-box-reconnects-on-its-own}
 
-Sobald die Edge wieder antwortet, findet die nächste Suche sie innerhalb
-von 20 Sekunden, und der Bereich Mesh zeigt sie ein paar Sekunden später.
-Der Tunnel kommt ohne Neustart zurück. Solange die Box keine Edge findet,
-lehnt sie das *Einschalten* ab, und darum geht es unter
-[Teilen wird abgelehnt](sharing-refused).
+Sobald die Edge wieder antwortet, findet die nächste Suche sie innerhalb von 20
+Sekunden, und der Bereich Mesh zeigt sie ein paar Sekunden später. Der Tunnel
+verbindet sich ohne Neustart wieder. Solange die Box keine Edge findet, lehnt
+sie das *Einschalten* ab, und darum geht es unter [Teilen wird
+abgelehnt](sharing-refused).
 
 Nach zehn Minuten ohne Edge schaltet eine Box, die ihren Speicher teilt,
 das Teilen selbst aus, und der Bereich Mesh zeigt **Teilen pausiert**. Eine

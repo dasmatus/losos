@@ -6,6 +6,7 @@
 
 pub(crate) mod cloud_copy;
 pub(crate) mod cloud_file;
+mod copy_end;
 pub(crate) mod edge_pipe;
 
 use crate::market::Refused;
@@ -16,19 +17,17 @@ use futures_core::Stream;
 use std::pin::Pin;
 
 /// What the edge answered.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(body), new)]
 pub(crate) struct Answer {
-    pub(crate) status: u16,
-    pub(crate) body: String,
+    status: u16,
+    body: String,
 }
 
 impl Answer {
     /// The stored image's own words from the edge, or its refusal.
     pub(crate) fn stored(&self) -> Result<serde_json::Value, Refused> {
-        let not_taken = || Refused {
-            status: 502,
-            message: "the edge did not take the image".to_string(),
-        };
+        let not_taken = || Refused::new(502, "the edge did not take the image".to_string());
         let status = match self.status {
             200..=299 => return serde_json::from_str(&self.body).map_err(|_| not_taken()),
             408 | 409 | 413 | 415 => self.status,
@@ -38,20 +37,18 @@ impl Answer {
                 return Err(not_taken());
             }
         };
-        Err(Refused {
+        Err(Refused::new(
             status,
-            message: crate::market::public_message(&self.body),
-        })
+            crate::market::Refused::public_message(&self.body),
+        ))
     }
 
-    /// Send the browser's upload to `<registrar_url><upload_path>`. An
-    /// answer from the edge, refusals included, is an `Ok`.
+    /// Send the browser's upload into `pipe`. An answer from the edge,
+    /// refusals included, is an `Ok`.
     pub(crate) async fn of_upload(
-        registrar_url: &str,
-        upload_path: &str,
+        mut pipe: EdgePipe,
         mut payload: web::Payload,
     ) -> anyhow::Result<Self> {
-        let mut pipe = EdgePipe::open(registrar_url, upload_path)?;
         while let Some(chunk) =
             std::future::poll_fn(|cx| Pin::new(&mut payload).poll_next(cx)).await
         {

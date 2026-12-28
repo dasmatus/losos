@@ -12,17 +12,17 @@ Táto kapitola počíta s najhorším prípadom, s ktorým sa ešte dá pracova�
 internet, žiadny edge, žiadny shell. Každá stránka je usporiadaná podľa
 toho, čo vidíte, a každá začína krokmi, ktoré fungujú len zo samotnej LAN.
 
-:::note[Keď chýba iba svet zvonku]
-Ak sa vlastné stránky zariadenia otvárajú a chýba iba svet zvonku, chyba nie
-je v zariadení. Stránka [Funguje iba lokálna sieť](/troubleshooting/only-the-lan-works.md)
-vymenúva príčiny, napríklad linku poskytovateľa, pripojenie routera do
-internetu alebo edge. Uvádza aj to, čo stále funguje, čo počká a prečo
-potom nemusíte nič znova nastavovať.
+:::note[Keď chýba iba spojenie von]
+Ak sa vlastné stránky zariadenia otvárajú a chýba iba spojenie von, chyba nie
+je v zariadení. Stránka [Funguje iba lokálna
+sieť](/troubleshooting/only-the-lan-works.md) vymenúva príčiny, napríklad linku
+poskytovateľa, pripojenie routera do internetu alebo edge. Uvádza aj to, čo
+stále funguje, čo počká a prečo potom nemusíte nič znova nastavovať.
 :::
 
 ## Prvých päť minút \{#the-first-five-minutes}
 
-Postupujte v tomto poradí. Väčšina problémov sa skončí pri jednom z krokov.
+Postupujte v tomto poradí. Väčšinu problémov vyrieši jeden z krokov.
 
 1. **Pozrite sa na obrazovku zariadenia.** Banner s `LosOS <version> is ready`
    a adresou `http://` znamená, že zariadenie naštartovalo a má sieť. Pod
@@ -39,14 +39,14 @@ Postupujte v tomto poradí. Väčšina problémov sa skončí pri jednom z kroko
    [Meno sa nedá preložiť](/troubleshooting/name-does-not-resolve.md).
 3. **Skúste obyčajné `http://`.** Adresa `https://` s varovaním o certifikáte
    nie je výpadok. Pozrite [Varovanie o certifikáte](/troubleshooting/certificate-warning.md).
-4. **Opýtajte sa zariadenia, či žije.** Otvorte `http://<address>/api/health`.
+4. **Overte, či zariadenie odpovedá.** Otvorte `http://<address>/api/health`.
    Odpoveď `{"ok":true}` znamená, že riadiaci démon beží. Na
-   `http://<address>/setup/state.json` nájdete meno a adresu zariadenia tak,
-   ako ich vidí ono samo.
+   `http://<address>/setup/state.json` nájdete meno a adresu, ktoré zariadenie
+   hlási.
 5. **Počkajte na najbližší reštart alebo ho vyvolajte.** Zariadenie sa samo
    reštartuje o 00:07 a pri tom si systémový disk zostaví nanovo. Vytiahnutie
-   napájania a jeho opätovné zapojenie urobí to isté hneď. Reštart sa
-   nedotkne vašich súborov, tie sú na šifrovanom zväzku.
+   napájania a jeho opätovné zapojenie urobí to isté hneď. Reštart nezmení vaše
+   súbory, tie sú na šifrovanom zväzku.
 
 ## Čo vám zariadenie povie z LAN \{#what-the-box-can-tell-you-from-the-lan}
 

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { AppGrid } from "@/components/AppGrid";
+import { repos } from "@/graph/repos";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { StatusDot } from "@/components/ui/badge";
@@ -22,7 +23,6 @@ import {
 import {
   deriveApps,
   formatBytes,
-  CODE_BASE,
   probeApps,
   recallAvailability,
   rememberAvailability,
@@ -31,7 +31,6 @@ import {
   type AppId,
   type Availabilities,
 } from "@/lib/apps";
-import { t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn, setCssVar } from "@/lib/utils";
 import { Page, type BlockMap } from "@/pages/page";
@@ -109,8 +108,9 @@ export function Home({
   const availability = useAvailability();
   const disk = storage ?? measured;
 
+  const t = useT();
   const assigned = useAssignedIssues(signedIn && availability.seen.code === "present");
-  const facts = buildFacts({ availability, status, storage: disk, assigned });
+  const facts = buildFacts({ t, availability, status, storage: disk, assigned });
   const model = deriveApps(facts);
 
   const sharing = boxState?.sharing ?? settings?.sharingMyStorage ?? false;
@@ -414,22 +414,22 @@ function clampPercent(value: number): number {
   return Math.round(Math.min(100, Math.max(0, value)) * 10) / 10;
 }
 
-// ── The widget slot ───────────────────────────────────────────────────────
-
 // ── Facts ─────────────────────────────────────────────────────────────────
 
 /* Everything the grid is told, assembled in one place. Its notes are
- * translated, so it runs during Home's render, which used `useT()`.
+ * in the language of the `t` it is given.
  *
  * The two rules this function exists to keep: a second line is a measurement
  * or it is the catalogue's static sentence, never a guess; and an attention
  * dot is a state the box actually reported, never a hunch. */
 function buildFacts({
+  t,
   availability,
   status,
   storage,
   assigned,
 }: {
+  t: ReturnType<typeof useT>;
   availability: { seen: Availabilities; measured: boolean };
   status: StatusResponse | null;
   storage: HomeStorage | null;
@@ -438,7 +438,7 @@ function buildFacts({
 }): AppFacts {
   const details: Partial<Record<AppId, string>> = {};
   const attention: Partial<Record<AppId, AppAttention>> = {};
-  if (assigned !== undefined && assigned !== null && assigned > 0) details.issues = translate("apps.issues.assigned", { count: assigned });
+  if (assigned !== undefined && assigned !== null && assigned > 0) details.issues = t("apps.issues.assigned", { count: assigned });
 
   /* The reading is the whole disk, the system included, so it marks the
    * Files tile only when the disk is filling up and puts no size under it:
@@ -447,16 +447,16 @@ function buildFacts({
     const total = storage.totalBytes;
     if (Number.isFinite(total) && total > 0) {
       const ratio = storage.usedBytes / total;
-      if (ratio >= 0.95) attention.files = { level: "crit", note: translate("home.attention.outOfRoom") };
-      else if (ratio >= 0.9) attention.files = { level: "warn", note: translate("home.attention.almostFull") };
+      if (ratio >= 0.95) attention.files = { level: "crit", note: t("home.attention.outOfRoom") };
+      else if (ratio >= 0.9) attention.files = { level: "warn", note: t("home.attention.almostFull") };
     }
   }
 
   if (status !== null) {
     if (status.state === "building") {
-      attention.settings = { level: "pending", note: translate("home.applying.short") };
+      attention.settings = { level: "pending", note: t("home.applying.short") };
     } else if (status.state === "failed") {
-      attention.settings = { level: "crit", note: translate("home.attention.changeFailed") };
+      attention.settings = { level: "crit", note: t("home.attention.changeFailed") };
     }
   }
 
@@ -478,11 +478,10 @@ function useAssignedIssues(ask: boolean): number | null {
   React.useEffect(() => {
     if (!ask) return;
     const controller = new AbortController();
-    void fetch(`${CODE_BASE}/api/v1/tracker`, { credentials: "same-origin", headers: { Accept: "application/json" }, signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const body = (await res.json()) as { assigned?: unknown };
-        if (typeof body.assigned === "number") setCount(body.assigned);
+    void repos
+      .run<{ trackerHome: { assigned?: unknown } }>("{ trackerHome { assigned } }", {}, { signal: controller.signal, sessionOnly: true })
+      .then(({ trackerHome: { assigned } }) => {
+        if (typeof assigned === "number") setCount(assigned);
       })
       .catch(() => {});
     return () => controller.abort();

@@ -92,7 +92,7 @@ impl PgStore {
     /// # Errors
     /// When the connection string does not parse.
     pub fn new(settings: &StoreSettings) -> Result<Self, StoreError> {
-        let mut config: tokio_postgres::Config = settings.url.parse()?;
+        let mut config: tokio_postgres::Config = settings.url().parse()?;
         if config.get_ssl_mode() == SslMode::Prefer {
             config.ssl_mode(SslMode::Require);
         }
@@ -112,7 +112,7 @@ impl PgStore {
         Ok(Self {
             config,
             tls: MakeRustlsConnect::new(tls),
-            key: settings.key.clone(),
+            key: settings.key().clone(),
             client: Mutex::new(None),
         })
     }

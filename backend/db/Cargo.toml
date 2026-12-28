@@ -2,7 +2,7 @@
 # a file on Turso's engine (SQLite's format, in Rust, never Turso Cloud).
 [package]
 name = "losos-db"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
@@ -20,14 +20,13 @@ path = "src/main.rs"
 name = "losos_db"
 path = "src/lib.rs"
 
-[features]
-# Turso's full-text index (Tantivy), for the one service that searches text.
-search = ["turso/fts"]
-
 [dependencies]
+losos-fields = { path = "../fields" }
 # The same pin as losos-hivemind-server, so the workspace holds one engine.
 turso = { version = "=0.9.0-pre.10", default-features = false, features = ["simd"] }
 rustix = { version = "1", features = ["fs"] }
+# Locks that belong to an open file, not to the process, which rustix lacks.
+nix = { version = "0.32", default-features = false, features = ["fs"] }
 thiserror = "2"
 anyhow = { workspace = true, features = ["std"] }
 

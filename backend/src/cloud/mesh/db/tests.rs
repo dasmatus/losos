@@ -1,4 +1,18 @@
 use super::*;
+use losos_states::State;
+
+impl Db {
+    pub(crate) fn memory() -> losos_db::Result<Self> {
+        Self::with(Connection::open_in_memory()?)
+    }
+
+    /// Forget a box's key: the owner checked the new one some other way.
+    pub(crate) fn unpin(&self, name: &str) -> losos_db::Result<()> {
+        self.c()
+            .execute("DELETE FROM pins WHERE name = ?1", [name])?;
+        Ok(())
+    }
+}
 
 #[test]
 fn a_pinned_key_does_not_change_quietly() {
@@ -25,20 +39,20 @@ fn an_offer_sent_twice_keeps_the_answer() {
         folder: false,
         size: 10,
         perm: Perm::Edit,
-        state: "pending".into(),
+        state: State::Pending,
         created: 1,
         unsynced: false,
     };
     db.offer(&s).unwrap();
-    db.set_in_state("boxa", "s1", "accepted").unwrap();
+    db.set_in_state("boxa", "s1", State::Accepted).unwrap();
     s.perm = Perm::Read;
     db.offer(&s).unwrap();
     let got = db.incoming_for("bob");
     assert_eq!(got.len(), 1);
-    assert_eq!(got[0].state, "accepted");
+    assert_eq!(got[0].state, State::Accepted);
     assert_eq!(got[0].perm, Perm::Read);
     // Another box cannot answer for boxa's share.
-    assert!(!db.set_in_state("boxc", "s1", "declined").unwrap());
+    assert!(!db.set_in_state("boxc", "s1", State::Declined).unwrap());
 }
 
 #[test]

@@ -10,15 +10,17 @@ pub(crate) enum RecordLimit {
     Paths = 200_000,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get(cookies, cookie_count), edit(cookies, cookie_count))]
 pub(crate) struct Changes {
-    pub(crate) epoch: u64,
-    pub(crate) seq: u64,
+    epoch: u64,
+    seq: u64,
     /// A token older than this lost events: its holder walks everything.
-    pub(crate) full_since: u64,
-    pub(crate) paths: BTreeMap<String, u64>,
-    pub(crate) cookies: HashSet<String>,
+    full_since: u64,
+    paths: BTreeMap<String, u64>,
+    cookies: HashSet<String>,
     /// Cookies written so far, which names the next one.
-    pub(crate) cookie_count: u64,
+    cookie_count: u64,
 }
 
 impl Changes {
@@ -55,16 +57,15 @@ impl Changes {
 
     /// What changed since `since`, as of now.
     pub(crate) fn answer(&self, since: Option<Token>) -> WatchAnswer {
-        let now = Token {
-            epoch: self.epoch,
-            seq: self.seq,
-        };
+        let now = Token::new(self.epoch, self.seq);
         match since {
-            Some(t) if t.epoch == self.epoch && t.seq >= self.full_since && t.seq <= self.seq => {
+            Some(t)
+                if t.epoch() == self.epoch && t.seq() >= self.full_since && t.seq() <= self.seq =>
+            {
                 let paths = self
                     .paths
                     .iter()
-                    .filter(|(_, &seq)| seq > t.seq)
+                    .filter(|(_, &seq)| seq > t.seq())
                     .map(|(p, _)| p.clone())
                     .collect();
                 WatchAnswer::Changes(now, paths)

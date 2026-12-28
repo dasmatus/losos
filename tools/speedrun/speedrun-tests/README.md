@@ -6,16 +6,16 @@ a rule for every generated input, shrinks a failure to a minimal case
 and prints a token that replays it. The pinned `tear-pbt` revision is
 in `Cargo.toml`.
 
-- `tests/core/` drives `speedrun-core`'s API, one file per subject:
-  chunking, trees, merges and conflict markers, sync planning, check
-  detection, globs, the git fast-export parser and `InlineVec`, with
-  shared generators in `fixtures.rs`.
-- `tests/cli/` drives the `speedrun` binary in throwaway directories:
-  workspaces and merges, snapshots, sync and pulls, checks and the
-  artifact cache, git import, export and push-git, with the runner and
-  file helpers in `common.rs`. It builds `../speedrun` once, or runs the
-  binary `SPEEDRUN_BIN` names, so the same properties can be pointed at
-  an older build to show what changed. These need `git` on `PATH`.
+- `tests/core/` calls `speedrun-core`'s API, one file per subject: chunking,
+  trees, merges and conflict markers, sync planning, check detection, globs,
+  the git fast-export parser and `InlineVec`, with shared generators in
+  `fixtures.rs`.
+- `tests/cli/` runs the `speedrun` binary in temporary directories: workspaces
+  and merges, snapshots, sync and pulls, checks and the artifact cache, git
+  import, export and push-git, with the runner and file helpers in `common.rs`.
+  It builds `../speedrun` once, or runs the binary `SPEEDRUN_BIN` names, so the
+  same properties can be run on an older build to show what changed. These need
+  `git` on `PATH`.
 
 ## Run
 
@@ -40,4 +40,4 @@ PBT_REPLAY=<token> cargo test --manifest-path tools/speedrun/speedrun-tests/Carg
 Change `rev` for `tear-pbt` in `Cargo.toml` to a full commit SHA of
 `https://github.com/anomalyco/tear`, run the suite (it refreshes the
 workspace's `Cargo.lock`), commit both, and run
-`.github/scripts/fix-hashes.py`: Nix vendors the workspace's one lock.
+`.github/scripts/fix-hashes.py`: it writes the new commit's hash for Nix.

@@ -13,7 +13,9 @@
 
 use crate::config_repo::RepoConfig;
 use crate::model::{Mode, Rebuild, RebuildState, State};
-use crate::overrides::{parse_settings, DEFAULT_OVERRIDES_NIX};
+use crate::overrides::{Commit, Overrides, Patch};
+use losos_state_core::options::Rejected;
+use losos_states::State as Word;
 use serde_json::{json, Value};
 
 pub mod device_backups;
@@ -85,7 +87,7 @@ pub trait Losos {
     fn system_disks(&mut self) -> anyhow::Result<crate::add_disk::System> {
         anyhow::bail!("this box cannot tell which disks it runs from")
     }
-    /// Run one command of [`crate::add_disk::plan`].
+    /// Run one command of [`crate::add_disk::System::plan`].
     /// # Errors
     /// When the command fails, or on a box that cannot add a disk.
     fn run_add_disk(&mut self, _argv: &[String]) -> anyhow::Result<()> {
@@ -111,7 +113,7 @@ pub trait Losos {
     ///
     /// One method rather than the look/plan/do split above because there is no
     /// destructive ordering to assert: the whole of the decision is
-    /// [`crate::recovery::plan_ensure`], which is pure and tested on its own.
+    /// [`crate::recovery::Ensure::plan`], which is pure and tested on its own.
     /// What this method carries is the *idempotence* — every call after the
     /// first must return the same code and write nothing.
     /// # Errors
@@ -164,7 +166,7 @@ pub trait Losos {
     /// The edge this box trades through and its id there, or `None` with no
     /// edge gateway configured.
     fn market_config(&mut self) -> Option<crate::market::Config> {
-        crate::market::Config::from_env()
+        crate::market::ConfigEnv::read()
     }
 
     // ── Finding an edge gateway ───────────────────────────────────────────
@@ -184,7 +186,7 @@ pub trait Losos {
     /// Whether this box was built edgeless (`losos.edgeless`,
     /// modules/edgeless.nix): then nothing an edge serves may be turned on.
     fn edgeless(&self) -> bool {
-        crate::edge::edgeless()
+        crate::edge::ThisBox::edgeless()
     }
     /// Make `cluster` the secondary cluster this box belongs to, or (`None`)
     /// let it settle anew, and choose its path again. Returns the status
@@ -298,7 +300,7 @@ pub trait Losos {
     // `crate::pins`: what the picker offers. The pins themselves are the
     // pins plugin's.
     /// One request to LosOS Cloud over its socket
-    /// ([`crate::pins::request_bytes`]): its status and body. `Err` when it
+    /// ([`crate::pins::CloudRequest::bytes`]): its status and body. `Err` when it
     /// could not be asked at all.
     /// # Errors
     /// When LosOS Cloud's socket cannot be reached.
@@ -394,18 +396,18 @@ pub trait Losos {
     /// When the mark exists but cannot be read.
     fn upstream_mark(&mut self) -> anyhow::Result<Option<crate::config_repo::FollowMark>>;
     /// When the main a fetched or marked published commit was cut from was
-    /// made ([`crate::config_repo::base_of`]), `None` when the repository
+    /// made ([`crate::config_repo::ChannelBase::of`]), `None` when the repository
     /// does not hold that commit.
     /// # Errors
     /// When git cannot read the commit.
     fn upstream_base(&mut self, sha: &str) -> anyhow::Result<Option<i64>>;
     /// Whether the head's tree differs from `base`'s outside
-    /// [`crate::config_repo::BOX_FILES`]. `None` compares with the first
+    /// [`crate::config_repo::BoxFile`]. `None` compares with the first
     /// commit, the tree the installer laid down.
     /// # Errors
     /// When git cannot compare the trees.
     fn config_edited_outside(&mut self, base: Option<&str>) -> anyhow::Result<bool>;
-    /// Commit `upstream`'s tree with the box's own [`crate::config_repo::BOX_FILES`]
+    /// Commit `upstream`'s tree with the box's own [`crate::config_repo::BoxFile`]
     /// on the head, fast-forward to it and record the mark (always). `None`
     /// when the tree came out the same.
     /// # Errors
@@ -574,12 +576,12 @@ const MSG_RESET_STARTED: &str = "factory reset: rebuild started";
 
 /// A freshly queued rebuild record.
 fn building(job: &str, message: &str) -> Rebuild {
-    Rebuild {
-        job: job.to_string(),
-        state: RebuildState::Building,
-        progress: 0,
-        message: message.to_string(),
-    }
+    Rebuild::build()
+        .job(job.to_string())
+        .state(RebuildState::Building)
+        .progress(0)
+        .message(message.to_string())
+        .done()
 }
 
 /// Current mode and sharing flag.
@@ -588,13 +590,13 @@ fn building(job: &str, message: &str) -> Rebuild {
 /// `status` is the endpoint for that.
 pub(crate) fn cmd_state<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let s = l.load_state()?;
-    Ok(json!({ "mode": s.mode.as_str(), "sharing": s.sharing }))
+    Ok(json!({ "mode": s.mode().as_str(), "sharing": s.sharing() }))
 }
 
 /// The user-tunable `losos.*` options, parsed out of `overrides.nix`.
 pub(crate) fn cmd_settings<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let content = l.read_overrides()?;
-    Ok(parse_settings(&content).to_json())
+    Ok(Overrides::new(&content).settings().to_json())
 }
 
 /// Switch sharing posture and rebuild.
@@ -619,22 +621,16 @@ pub(crate) fn cmd_change<L: Losos>(l: &mut L, mode: Mode) -> anyhow::Result<Valu
     // transition rule: `change --mode mesh` *is* the request to share, not a
     // document that happens to carry the setting. Going local is never gated.
     if sharing && l.edgeless() {
-        return Err(crate::edge::EdgelessRefusal {
-            setting: "losos.sharingMyStorage",
-        }
-        .into());
+        return Err(crate::edge::EdgelessRefusal::new("losos.sharingMyStorage").into());
     }
-    if sharing && !l.edge_status()?.reachable {
-        return Err(crate::edge::EdgeRequired {
-            setting: "losos.sharingMyStorage",
-        }
-        .into());
+    if sharing && !l.edge_status()?.reachable() {
+        return Err(crate::edge::EdgeRequired::new("losos.sharingMyStorage").into());
     }
     // The owner chose: a pause the box made is theirs to keep or undo now,
     // and turning sharing on just passed the gate, so an edge answered.
     let (job, commit) = set_sharing(l, sharing, "Change", |s| {
-        s.sharing_paused_at = None;
-        s.edge_seen.sharing = sharing;
+        s.set_sharing_paused_at(None);
+        s.edge_seen_mut().set_sharing(sharing);
     })?;
     Ok(json!({ "job": job, "commit": commit }))
 }
@@ -650,15 +646,17 @@ fn set_sharing<L: Losos>(
 ) -> anyhow::Result<(String, Value)> {
     let before = l.read_overrides()?;
     let lines: Vec<String> = before.lines().map(str::to_string).collect();
-    let mut body = crate::overrides::inject_line(sharing, &lines).join("\n");
+    let mut body = Patch::sharing_my_storage(sharing)
+        .into_lines(&lines)
+        .join("\n");
     body.push('\n');
     l.write_overrides(&body)?;
     let commit = commit_settings(l, title, &before, &body);
     let job = l.next_job_id()?;
     let mut s = l.load_state()?;
-    s.mode = if sharing { Mode::Mesh } else { Mode::Local };
-    s.sharing = sharing;
-    s.rebuild = Some(building(&job, MSG_STARTED));
+    s.set_mode(if sharing { Mode::Mesh } else { Mode::Local });
+    s.set_sharing(sharing);
+    s.set_rebuild(Some(building(&job, MSG_STARTED)));
     mark(&mut s);
     l.save_state(&s)?;
     l.spawn_rebuild(&job)?;
@@ -667,7 +665,7 @@ fn set_sharing<L: Losos>(
 
 /// After each edge scan: pause sharing when no edge has answered for
 /// `pause_after` seconds, and share again once one is back
-/// (`crate::edge::sharing_step` is the rule). Returns what it did, for the
+/// (`crate::edge::OutageClock::step` is the rule). Returns what it did, for the
 /// journal. `clock` must already hold this scan.
 ///
 /// # Errors
@@ -684,45 +682,47 @@ pub fn sharing_tick<L: Losos>(
     // claimed yet has no state file, which is what keeps the claim route
     // open (`State::claimed`): writing one here, when its default sharing
     // first sees an edge, locked the owner out of their own new box.
-    if s.erase.is_some() || !s.claimed {
+    if s.erase().is_some() || !s.claimed() {
         return Ok(SharingStep::Nothing);
     }
-    let sharing = crate::edge::SharingNow {
-        on: parse_settings(&l.read_overrides()?).sharing_my_storage.on(),
-        paused: s.sharing_paused_at.is_some(),
-        edge_seen: s.edge_seen.sharing,
-        rebuild: if s
-            .rebuild
-            .as_ref()
-            .is_some_and(|rb| rb.state == RebuildState::Building)
-        {
-            crate::edge::RebuildNow::Running
-        } else {
-            crate::edge::RebuildNow::Idle
-        },
-    };
-    let step = crate::edge::sharing_step(sharing, clock, now, pause_after);
+    let settings = Overrides::new(&l.read_overrides()?).settings();
+    let sharing = crate::edge::SharingNow::build()
+        .on(settings.sharing_my_storage().on())
+        .paused(s.sharing_paused_at().is_some())
+        .edge_seen(s.edge_seen().sharing())
+        .rebuild(
+            if s.rebuild()
+                .as_ref()
+                .is_some_and(|rb| rb.state() == RebuildState::Building)
+            {
+                crate::edge::RebuildNow::Running
+            } else {
+                crate::edge::RebuildNow::Idle
+            },
+        )
+        .done();
+    let step = clock.step(sharing, now, pause_after);
     match step {
         SharingStep::Nothing => {}
         SharingStep::SeenEdge => {
             let mut s = s;
-            s.edge_seen.sharing = true;
+            s.edge_seen_mut().set_sharing(true);
             l.save_state(&s)?;
         }
         SharingStep::Forget => {
             let mut s = s;
-            s.sharing_paused_at = None;
+            s.set_sharing_paused_at(None);
             l.save_state(&s)?;
         }
         SharingStep::Pause => {
             set_sharing(l, false, "Pause sharing: no edge answers", |s| {
-                s.sharing_paused_at = Some(now);
+                s.set_sharing_paused_at(Some(now));
             })?;
         }
         SharingStep::Resume => {
             set_sharing(l, true, "Resume sharing: an edge answers again", |s| {
-                s.sharing_paused_at = None;
-                s.edge_seen.sharing = true;
+                s.set_sharing_paused_at(None);
+                s.edge_seen_mut().set_sharing(true);
             })?;
         }
     }
@@ -745,34 +745,36 @@ pub fn local_sharing_tick<L: Losos>(
 ) -> anyhow::Result<crate::edge::SharingStep> {
     use crate::edge::SharingStep;
     let s = l.load_state()?;
-    if s.erase.is_some() || !s.claimed {
+    if s.erase().is_some() || !s.claimed() {
         return Ok(SharingStep::Nothing);
     }
-    let sharing = crate::edge::SharingNow {
-        on: parse_settings(&l.read_overrides()?).sharing_locally.on(),
-        paused: s.local_sharing_paused_at.is_some(),
-        edge_seen: s.edge_seen.local,
-        rebuild: if s
-            .rebuild
-            .as_ref()
-            .is_some_and(|rb| rb.state == RebuildState::Building)
-        {
-            crate::edge::RebuildNow::Running
-        } else {
-            crate::edge::RebuildNow::Idle
-        },
-    };
-    let step = crate::edge::sharing_step(sharing, clock, now, pause_after);
+    let settings = Overrides::new(&l.read_overrides()?).settings();
+    let sharing = crate::edge::SharingNow::build()
+        .on(settings.sharing_locally().on())
+        .paused(s.local_sharing_paused_at().is_some())
+        .edge_seen(s.edge_seen().local())
+        .rebuild(
+            if s.rebuild()
+                .as_ref()
+                .is_some_and(|rb| rb.state() == RebuildState::Building)
+            {
+                crate::edge::RebuildNow::Running
+            } else {
+                crate::edge::RebuildNow::Idle
+            },
+        )
+        .done();
+    let step = clock.step(sharing, now, pause_after);
     match step {
         SharingStep::Nothing => {}
         SharingStep::SeenEdge => {
             let mut s = s;
-            s.edge_seen.local = true;
+            s.edge_seen_mut().set_local(true);
             l.save_state(&s)?;
         }
         SharingStep::Forget => {
             let mut s = s;
-            s.local_sharing_paused_at = None;
+            s.set_local_sharing_paused_at(None);
             l.save_state(&s)?;
         }
         SharingStep::Pause => {
@@ -781,7 +783,7 @@ pub fn local_sharing_tick<L: Losos>(
                 false,
                 "Pause local sharing: no local edge gateway answers",
                 |s| {
-                    s.local_sharing_paused_at = Some(now);
+                    s.set_local_sharing_paused_at(Some(now));
                 },
             )?;
         }
@@ -791,8 +793,8 @@ pub fn local_sharing_tick<L: Losos>(
                 true,
                 "Resume local sharing: a local edge gateway answers again",
                 |s| {
-                    s.local_sharing_paused_at = None;
-                    s.edge_seen.local = true;
+                    s.set_local_sharing_paused_at(None);
+                    s.edge_seen_mut().set_local(true);
                 },
             )?;
         }
@@ -811,13 +813,15 @@ fn set_local_sharing<L: Losos>(
 ) -> anyhow::Result<(String, Value)> {
     let before = l.read_overrides()?;
     let lines: Vec<String> = before.lines().map(str::to_string).collect();
-    let mut body = crate::overrides::inject_bool("sharingLocally", on, &lines).join("\n");
+    let mut body = Patch::new("sharingLocally", on)
+        .into_lines(&lines)
+        .join("\n");
     body.push('\n');
     l.write_overrides(&body)?;
     let commit = commit_settings(l, title, &before, &body);
     let job = l.next_job_id()?;
     let mut s = l.load_state()?;
-    s.rebuild = Some(building(&job, MSG_STARTED));
+    s.set_rebuild(Some(building(&job, MSG_STARTED)));
     mark(&mut s);
     l.save_state(&s)?;
     l.spawn_rebuild(&job)?;
@@ -839,12 +843,9 @@ pub(crate) fn commit_settings<L: Losos>(
     before: &str,
     after: &str,
 ) -> Value {
-    let changes = crate::overrides::describe_changes(before, after);
-    let (subject, body) = crate::overrides::commit_message(title, &changes);
-    let commit = heal::Commit {
-        subject: &subject,
-        body: &body,
-    };
+    let changes = Overrides::new(before).changes_to(after);
+    let (subject, body) = Commit::of(title, &changes).into_parts();
+    let commit = heal::Commit::new(&subject, &body);
     match commit.make_for_a_build(l) {
         Ok(Some(sha)) => Value::String(sha),
         Ok(None) => Value::Null,
@@ -862,7 +863,7 @@ pub(crate) fn commit_settings<L: Losos>(
 pub(crate) fn queue_rebuild<L: Losos>(l: &mut L, message: &str) -> anyhow::Result<String> {
     let job = l.next_job_id()?;
     let mut s = l.load_state()?;
-    s.rebuild = Some(building(&job, message));
+    s.set_rebuild(Some(building(&job, message)));
     l.save_state(&s)?;
     l.spawn_rebuild(&job)?;
     Ok(job)
@@ -875,15 +876,15 @@ pub(crate) fn queue_rebuild<L: Losos>(l: &mut L, message: &str) -> anyhow::Resul
 /// this does not queue behind: the owner then turns it on in Network.
 pub(crate) fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<String>> {
     let s = l.load_state()?;
-    if s.erase.is_some()
-        || s.rebuild
+    if s.erase().is_some()
+        || s.rebuild()
             .as_ref()
-            .is_some_and(|rb| rb.state == RebuildState::Building)
+            .is_some_and(|rb| rb.state() == RebuildState::Building)
     {
         return Ok(None);
     }
     let before = l.read_overrides()?;
-    let Some(body) = crate::schizo::with_tor(&before) else {
+    let Some(body) = crate::schizo::TorSetting::added_to(&before) else {
         return Ok(None);
     };
     l.write_overrides(&body)?;
@@ -896,7 +897,7 @@ pub(crate) fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<Strin
 /// Mode and sharing are left exactly as they were: applying settings is not a
 /// posture change.
 ///
-/// "Already validated" means [`crate::overrides::validate_apply`], which every
+/// "Already validated" means [`Overrides::check_apply`], which every
 /// transport runs first. The second gate is here, so it travels with the
 /// command: when the box carries its option document
 /// (`crate::options`), every `losos.<key>` line is checked against the
@@ -908,37 +909,36 @@ pub(crate) fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<Strin
 /// The body it replaces is read first, so the commit can say what changed.
 pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
     if let Some(doc) = l.read_options_doc()? {
-        crate::options::check_body(&doc, nix_code)?;
+        doc.check_body(nix_code)?;
     }
     let before = l.read_overrides()?;
-    // The gate (`crate::edge`): an apply that turns storage sharing or the
-    // mesh join on needs an edge in reach. Settings already on, and anything
-    // that is not sharing, pass whatever the network looks like.
-    let now = parse_settings(&before);
-    let want = parse_settings(nix_code);
-    crate::edge::check_edgeless(&now, &want, l.edgeless())?;
+    let now = Overrides::new(&before).settings();
+    let want = Overrides::new(nix_code).settings();
+    crate::edge::Gate::edgeless(&now, &want, l.edgeless())?;
     let edge = l.edge_status()?;
-    crate::edge::check_gate(&now, &want, &edge)?;
+    crate::edge::Gate::sharing(&now, &want, &edge)?;
+    crate::edge::EdgeOnly::check(&before, nix_code, &edge)?;
     // Sharing as `kindashared` needs more than any edge: a local edge gateway.
-    crate::edge::check_local_gate(&now, &want, &edge)?;
-    crate::edge::check_mesh(nix_code)?;
-    let body = crate::overrides::drop_retired(nix_code);
+    crate::edge::Gate::local(&now, &want, &edge)?;
+    crate::edge::MeshName::check(nix_code)?;
+    let body = Overrides::new(nix_code).without_retired();
     l.write_overrides(&body)?;
     let commit = commit_settings(l, "Change", &before, &body);
-    if now.sharing_my_storage != want.sharing_my_storage {
+    if now.sharing_my_storage() != want.sharing_my_storage() {
         // The owner flipped sharing: as in `cmd_change`, a pause the box
         // made is forgotten.
         let mut s = l.load_state()?;
-        s.sharing_paused_at = None;
-        s.edge_seen.sharing = want.sharing_my_storage.on();
+        s.set_sharing_paused_at(None);
+        s.edge_seen_mut()
+            .set_sharing(want.sharing_my_storage().on());
         l.save_state(&s)?;
     }
-    if now.sharing_locally != want.sharing_locally {
+    if now.sharing_locally() != want.sharing_locally() {
         // The same for sharing with the local edge gateways: the gate above just
         // saw one answer if it was turned on.
         let mut s = l.load_state()?;
-        s.local_sharing_paused_at = None;
-        s.edge_seen.local = want.sharing_locally.on();
+        s.set_local_sharing_paused_at(None);
+        s.edge_seen_mut().set_local(want.sharing_locally().on());
         l.save_state(&s)?;
     }
     note_chosen_name(l, &before, &body)?;
@@ -949,9 +949,11 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
 /// An admin who changes `losos.hostName` names the box: that name is never
 /// drawn again (`crate::host_name::clash`).
 fn note_chosen_name<L: Losos>(l: &mut L, before: &str, after: &str) -> anyhow::Result<()> {
-    if parse_settings(before).host_name != parse_settings(after).host_name {
+    if *Overrides::new(before).settings().host_name()
+        != *Overrides::new(after).settings().host_name()
+    {
         let mut s = l.load_state()?;
-        s.host_name_chosen = true;
+        s.set_host_name_chosen(true);
         l.save_state(&s)?;
     }
     Ok(())
@@ -970,13 +972,13 @@ pub(crate) fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     // a second reset racing it would queue a rebuild the erase is not
     // watching.
     let current = l.load_state()?;
-    if current.erase.is_some() {
-        return Err(crate::backup::Busy("the box is being erased").into());
+    if current.erase().is_some() {
+        return Err(crate::backup::Busy::new("the box is being erased").into());
     }
     let before = l.read_overrides()?;
     // The name is the box's address on the LAN and its edge, not a setting:
     // a reset keeps it, and keeps whether an admin chose it.
-    let defaults = crate::host_name::HostName::keep_in(DEFAULT_OVERRIDES_NIX, &before);
+    let defaults = crate::host_name::HostName::keep_in(Overrides::shipped(), &before);
     l.write_overrides(&defaults)?;
     let commit = commit_settings(l, "Reset", &before, &defaults);
     let job = l.next_job_id()?;
@@ -991,15 +993,13 @@ pub(crate) fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     //
     // The backup job record is carried over too: it is not a setting, and a
     // backup that is running when the settings are reset keeps running.
-    let claimed = current.claimed;
-    let s = State {
-        rebuild: Some(building(&job, MSG_RESET_STARTED)),
-        claimed,
-        backup_job: current.backup_job,
-        owner: current.owner,
-        host_name_chosen: current.host_name_chosen,
-        ..State::default()
-    };
+    let claimed = current.claimed();
+    let s = State::default()
+        .with_rebuild(Some(building(&job, MSG_RESET_STARTED)))
+        .with_claimed(claimed)
+        .with_backup_job(current.backup_job().clone())
+        .with_owner(current.owner().clone())
+        .with_host_name_chosen(current.host_name_chosen());
     l.save_state(&s)?;
     l.spawn_rebuild(&job)?;
     Ok(json!({ "job": job, "reset": true, "commit": commit }))
@@ -1034,7 +1034,11 @@ pub(crate) fn cmd_grow<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 pub(crate) fn cmd_disks<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let system = l.system_disks()?;
     let mut rows = Vec::new();
-    for disk in l.block_devices()?.into_iter().filter(|d| d.kind == "disk") {
+    for disk in l
+        .block_devices()?
+        .into_iter()
+        .filter(|d| *d.kind() == "disk")
+    {
         rows.push(crate::add_disk::Candidate::of(
             &disk,
             assess_now(l, &disk, &system)?,
@@ -1043,19 +1047,18 @@ pub(crate) fn cmd_disks<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     Ok(json!({ "disks": rows }))
 }
 
-/// [`crate::add_disk::assess`], asking wipefs only about a disk that passed
-/// everything lsblk can tell (wipefs on a disk with partitions says nothing
-/// new).
+/// [`crate::add_disk::System::refusal`], asking wipefs only about a disk that
+/// passed everything lsblk can tell.
 fn assess_now<L: Losos>(
     l: &mut L,
     disk: &crate::add_disk::Probe,
     system: &crate::add_disk::System,
 ) -> anyhow::Result<Option<crate::add_disk::Refusal>> {
-    if let Some(refusal) = crate::add_disk::assess(disk, &[], system) {
+    if let Some(refusal) = system.refusal(disk, &[]) {
         return Ok(Some(refusal));
     }
-    let signatures = l.disk_signatures(&disk.path)?;
-    Ok(crate::add_disk::assess(disk, &signatures, system))
+    let signatures = l.disk_signatures(disk.path())?;
+    Ok(system.refusal(disk, &signatures))
 }
 
 /// Add one blank disk to `persist-vg` and grow `/persist` into it
@@ -1067,27 +1070,27 @@ pub(crate) fn cmd_add_disk<L: Losos>(
     path: &str,
     confirm: &str,
 ) -> anyhow::Result<Value> {
-    use crate::add_disk::{confirmed, valid_path, Invalid};
-    if !valid_path(path) {
-        return Err(Invalid("that is not a disk's device path".into()).into());
+    use crate::add_disk::{DiskPath, Invalid};
+    if !DiskPath::is_valid(path) {
+        return Err(Invalid::new("that is not a disk's device path".into()).into());
     }
-    if !confirmed(path, confirm) {
-        return Err(Invalid("type the disk's name exactly as shown to add it".into()).into());
+    if !DiskPath::is_confirmed(path, confirm) {
+        return Err(Invalid::new("type the disk's name exactly as shown to add it".into()).into());
     }
     let s = l.load_state()?;
-    if s.erase.is_some() {
-        return Err(crate::backup::Busy("the box is being erased").into());
+    if s.erase().is_some() {
+        return Err(crate::backup::Busy::new("the box is being erased").into());
     }
     let system = l.system_disks()?;
     let disk = l
         .block_devices()?
         .into_iter()
-        .find(|d| d.path == path)
-        .ok_or_else(|| Invalid("that disk is not connected any more".into()))?;
+        .find(|d| *d.path() == path)
+        .ok_or_else(|| Invalid::new("that disk is not connected any more".into()))?;
     if let Some(refusal) = assess_now(l, &disk, &system)? {
-        return Err(Invalid(refusal.sentence()).into());
+        return Err(Invalid::new(refusal.sentence()).into());
     }
-    for argv in system.plan(path) {
+    for argv in system.plan(crate::grow::VG, path) {
         l.run_add_disk(&argv)?;
     }
     let grown = cmd_grow(l)?;
@@ -1154,7 +1157,7 @@ pub fn cmd_set_password<L: Losos>(_l: &mut L, user: &str, password: &str) -> any
 /// # Errors
 /// When the state cannot be read.
 pub fn cmd_claim_state<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
-    let claimed = l.load_state().is_ok_and(|s| s.claimed);
+    let claimed = l.load_state().is_ok_and(|s| s.claimed());
     if claimed {
         return Ok(json!({ "claimed": true, "ready": true, "waitingFor": Value::Null }));
     }
@@ -1209,7 +1212,7 @@ pub fn cmd_claim<L: Losos>(
     let mut state = l
         .load_state()
         .map_err(|e| e.context("reading the state before a claim"))?;
-    if state.claimed {
+    if state.claimed() {
         if let Some(user) = receipts.replay(password) {
             tracing::info!("claim answered again: same password, inside the grace window");
             return Ok(json!({
@@ -1224,7 +1227,7 @@ pub fn cmd_claim<L: Losos>(
     // Reuses the set-password path whole, so the two cannot drift.
     let out = cmd_set_password(l, user, password)?;
 
-    state.claimed = true;
+    state.set_claimed(true);
     l.save_state(&state)?;
     let user = out.get("user").cloned().unwrap_or(Value::Null);
     receipts.remember(user.as_str().unwrap_or(""), password);
@@ -1310,7 +1313,7 @@ pub fn cmd_device_git<L: Losos>(
     }
     let not_up = |e: anyhow::Error| -> anyhow::Error {
         if e.downcast_ref::<crate::config_repo::NotUp>().is_some() {
-            crate::setup::NotReady(e.to_string()).into()
+            crate::setup::NotReady::new(e.to_string()).into()
         } else {
             e
         }
@@ -1318,14 +1321,14 @@ pub fn cmd_device_git<L: Losos>(
     ensure_owner(l, &repo).map_err(not_up)?;
     let (status, body) = l
         .git_request(&crate::config_repo::GitOp::CreateToken {
-            login: repo.owner.clone(),
+            login: repo.owner().clone(),
             name: credential_name(&device),
         })
         .map_err(not_up)?;
     match interpret_token(status, &body) {
         Minted::Credential(token) => {
             tracing::info!(device = device.as_str(), "LosOS Repos token made");
-            Ok(json!({ "user": repo.owner, "token": token, "path": REPOS_PATH }))
+            Ok(json!({ "user": repo.owner(), "token": token, "path": REPOS_PATH }))
         }
         other => Err(mint_refusal(other)),
     }
@@ -1372,7 +1375,7 @@ fn mint_refusal(m: crate::devices::Minted) -> anyhow::Error {
     match m {
         Minted::Rejected => crate::signin::WrongPassword.into(),
         Minted::Throttled => crate::signin::Throttled.into(),
-        Minted::Unavailable(why) => crate::setup::NotReady(why).into(),
+        Minted::Unavailable(why) => crate::setup::NotReady::new(why).into(),
         Minted::Credential(_) => anyhow::anyhow!("a credential is not a refusal"),
     }
 }
@@ -1397,7 +1400,7 @@ fn mint_refusal(m: crate::devices::Minted) -> anyhow::Error {
 /// When the code cannot be read or minted.
 pub fn cmd_recovery<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let r = l.recovery_code()?;
-    Ok(json!({ "code": r.code, "minted": r.minted }))
+    Ok(json!({ "code": r.code(), "minted": r.minted() }))
 }
 
 /// Everything the Market pane shows, in one round trip.
@@ -1410,7 +1413,7 @@ pub(crate) fn cmd_market<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     // The official-edge gate (`crate::edge`): trading goes through edges LosOS
     // runs and no other. With none in reach the market is simply not
     // available here, with the reason, and the registrar is not even asked.
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(json!({ "available": false, "reason": "noOfficialEdge" }));
     }
     let Outcome::Reply(listings) = l.market_request(&Op::Browse)? else {
@@ -1434,16 +1437,12 @@ pub(crate) fn cmd_llm_models<L: Losos>(
     network: Option<String>,
 ) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome, Refused};
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(json!({ "available": false, "reason": "noOfficialEdge" }));
     }
     let op = Op::LlmModels { network };
-    op.validate().map_err(|e| {
-        anyhow::Error::from(Refused {
-            status: 400,
-            message: e.to_string(),
-        })
-    })?;
+    op.validate()
+        .map_err(|e| anyhow::Error::from(Refused::new(400, e.to_string())))?;
     let Outcome::Reply(mut reply) = l.market_request(&op)? else {
         return Ok(json!({ "available": false }));
     };
@@ -1469,33 +1468,25 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
     // room or time on the market to offer. Buying stays the owner's own
     // business and is not touched.
     if matches!(op, Op::List { .. }) {
-        let settings = parse_settings(&l.read_overrides()?);
-        if settings.sharing_locally.on() && !settings.sharing_my_storage.on() {
-            return Err(Refused {
-                status: 409,
-                message: LOCAL_ONLY_NOT_SOLD.to_string(),
-            }
-            .into());
+        let settings = Overrides::new(&l.read_overrides()?).settings();
+        if settings.sharing_locally().on() && !settings.sharing_my_storage().on() {
+            return Err(Refused::new(409, LOCAL_ONLY_NOT_SOLD.to_string()).into());
         }
     }
     // Same gate as `cmd_market`, as a refusal: an action, unlike a view, has
     // to say why it did not happen.
-    crate::edge::check_market_gate(&l.edge_status()?)?;
+    crate::edge::MarketGate::check(&l.edge_status()?)?;
     // A payout address or coin key names this box to the edge by a UUID
     // derived one-way from the recovery code (the edge vouches for domains
     // by it); the code itself is a credential and never leaves.
-    let tagged = op.with_box_uuid(|| Ok(crate::boxid::box_uuid(&l.recovery_code()?.code)))?;
+    let tagged = op.with_box_uuid(|| Ok(crate::box_id::BoxId::uuid(l.recovery_code()?.code())))?;
     let op = tagged.as_ref().unwrap_or(op);
-    op.validate().map_err(|e| {
-        anyhow::Error::from(Refused {
-            status: 400,
-            message: e.to_string(),
-        })
-    })?;
+    op.validate()
+        .map_err(|e| anyhow::Error::from(Refused::new(400, e.to_string())))?;
     // An escrowed payment names this box's escrow key, which the edge has
     // from the box itself: tell it once more right before the order, so a
     // box that just came up does not have to wait for its signing pass.
-    let keys = if matches!(op, Op::Order { .. }) {
+    let keys = if matches!(op, Op::Order { .. } | Op::VmOrder { .. }) {
         let keys = l.escrow_keys()?;
         if let Some(k) = &keys {
             let register = Op::EscrowDecisions {
@@ -1511,10 +1502,10 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
         None
     };
     let Outcome::Reply(mut reply) = l.market_request(op)? else {
-        return Err(Refused {
-            status: 409,
-            message: "the market is not offered to this appliance".to_string(),
-        }
+        return Err(Refused::new(
+            409,
+            "the market is not offered to this appliance".to_string(),
+        )
         .into());
     };
     if let Some(k) = &keys {
@@ -1531,7 +1522,7 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
         if reply
             .get("link")
             .and_then(Value::as_str)
-            .is_some_and(|link| !crate::market::binance_hosted_url(link))
+            .is_some_and(|link| !crate::market::Payment::is_binance_page(link))
         {
             anyhow::bail!("the registrar returned a link that is not a binance.com page");
         }
@@ -1560,7 +1551,7 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
 /// escrow key signs nothing and is not an error.
 pub fn cmd_escrow_pass<L: Losos>(l: &mut L) -> anyhow::Result<usize> {
     use crate::market::{Op, Outcome};
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(0);
     }
     let Some(keys) = l.escrow_keys()? else {
@@ -1610,15 +1601,15 @@ pub const VMS_NEED_SHARING: &str =
 /// Machines are a sharing feature: a box that keeps its storage to itself is
 /// told so (`reason: "notSharing"`) and no edge is asked. Past that the same
 /// official-edge gate as the market applies, then the edge's own answer: an
-/// edge that runs no machines is `notOffered`. The replicas' status comes
+/// edge that sells no machines is `notOffered`. The replicas' status comes
 /// from the mesh; a mesh that does not answer leaves the list empty rather
 /// than taking the page down.
 pub(crate) fn cmd_vms<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome};
-    if !l.load_state()?.sharing {
+    if !l.load_state()?.sharing() {
         return Ok(json!({ "available": false, "reason": "notSharing" }));
     }
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(json!({ "available": false, "reason": "noOfficialEdge" }));
     }
     let Outcome::Reply(catalogue) = l.market_request(&Op::VmImages)? else {
@@ -1658,12 +1649,8 @@ pub(crate) fn cmd_vms<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// market action is.
 pub(crate) fn cmd_vm_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Result<Value> {
     use crate::market::Refused;
-    if !l.load_state()?.sharing {
-        return Err(Refused {
-            status: 409,
-            message: VMS_NEED_SHARING.to_string(),
-        }
-        .into());
+    if !l.load_state()?.sharing() {
+        return Err(Refused::new(409, VMS_NEED_SHARING.to_string()).into());
     }
     cmd_market_op(l, op)
 }
@@ -1676,7 +1663,7 @@ pub(crate) fn cmd_lab_order<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Resul
     if !enabled {
         return Ok(json!({ "enabled": false }));
     }
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(json!({ "enabled": true, "available": false, "reason": "noOfficialEdge" }));
     }
     match l.market_request(&Op::Hardware)? {
@@ -1697,10 +1684,10 @@ pub(crate) fn cmd_lab_order_op<L: Losos>(
     op: &crate::market::Op,
 ) -> anyhow::Result<Value> {
     if !enabled {
-        return Err(crate::market::Refused {
-            status: 409,
-            message: "ordering is not switched on for this box".to_string(),
-        }
+        return Err(crate::market::Refused::new(
+            409,
+            "ordering is not switched on for this box".to_string(),
+        )
         .into());
     }
     if !matches!(
@@ -1720,7 +1707,7 @@ pub(crate) fn cmd_lab_order_op<L: Losos>(
 /// common case and a 200.
 pub(crate) fn cmd_domains<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome};
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(json!({ "available": false, "reason": "noOfficialEdge" }));
     }
     match l.market_request(&Op::Domains)? {
@@ -1745,18 +1732,14 @@ pub(crate) fn cmd_domain_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
     ) {
         anyhow::bail!("not a domain operation");
     }
-    crate::edge::check_market_gate(&l.edge_status()?)?;
-    op.validate().map_err(|e| {
-        anyhow::Error::from(Refused {
-            status: 400,
-            message: e.to_string(),
-        })
-    })?;
+    crate::edge::MarketGate::check(&l.edge_status()?)?;
+    op.validate()
+        .map_err(|e| anyhow::Error::from(Refused::new(400, e.to_string())))?;
     let Outcome::Reply(mut view) = l.market_request(op)? else {
-        return Err(Refused {
-            status: 409,
-            message: "the edge does not offer custom domains to this box".to_string(),
-        }
+        return Err(Refused::new(
+            409,
+            "the edge does not offer custom domains to this box".to_string(),
+        )
         .into());
     };
     record_view(l, &mut view);
@@ -1779,7 +1762,7 @@ pub fn live_public_names(view: &Value) -> Vec<String> {
         .filter(|d| d["status"] == "live")
         .filter_map(|d| d["domain"].as_str())
         .map(str::to_ascii_lowercase)
-        .filter(|d| crate::market::valid_domain(d))
+        .filter(|d| crate::market::Name::is_domain(d))
         .collect();
     names.sort();
     names.dedup();
@@ -1827,12 +1810,12 @@ pub(crate) fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let status = l.edge_status()?;
     let state = l.load_state()?;
     let mut out = status.to_json();
-    out["manage"] = manage_json(state.managed_by.as_deref(), &status);
+    out["manage"] = manage_json(state.managed_by().as_deref(), &status);
     // Sharing the box turned off itself while no edge answered, and turns
     // back on once one does (`sharing_tick`).
-    out["sharingPausedAt"] = json!(state.sharing_paused_at);
+    out["sharingPausedAt"] = json!(state.sharing_paused_at());
     // The same for sharing with the local edge gateways (`local_sharing_tick`).
-    out["localSharingPausedAt"] = json!(state.local_sharing_paused_at);
+    out["localSharingPausedAt"] = json!(state.local_sharing_paused_at());
     // Whether the edge can read what passes through it.
     out["publicTls"] = serde_json::to_value(l.public_tls()?)?;
     // Built with no edge at all (modules/edgeless.nix): the Mesh pane says
@@ -1840,7 +1823,7 @@ pub(crate) fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     out["edgeless"] = json!(l.edgeless());
     // Searching / found / none, plus when the last browse finished. The
     // UI draws the animated look from this, never from a baked-in host.
-    out["discovery"] = crate::edge::discovery_json(&status, l.edge_scanning(), l.edgeless());
+    out["discovery"] = crate::edge::Discovery::json(&status, l.edge_scanning(), l.edgeless());
     // The gateway the owner connected to, if they did. Forget only names
     // this one; an auto-chosen path has none.
     out["preferredUrl"] = json!(l.edge_preferred());
@@ -1860,14 +1843,14 @@ pub(crate) fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// elsewhere.
 pub fn cmd_edge_path<L: Losos>(l: &mut L, url: Option<&str>) -> anyhow::Result<Value> {
     if let Some(u) = url {
-        crate::edge::check_path_connect(&l.edge_status()?, u)?;
-    } else if let Some(held) = l.edge_status()?.held {
-        return Err(crate::edge::HeldByDomain(held).into());
+        crate::edge::Reach::connect(&l.edge_status()?, u)?;
+    } else if let Some(held) = l.edge_status()?.held() {
+        return Err(crate::edge::HeldByDomain::new(held.clone()).into());
     }
     let status = l.set_edge_path(url)?;
     Ok(json!({
-        "cluster": status.cluster,
-        "path": status.path,
+        "cluster": status.cluster(),
+        "path": status.path(),
         "preferredUrl": l.edge_preferred(),
     }))
 }
@@ -1883,23 +1866,26 @@ pub fn cmd_edge_path<L: Losos>(l: &mut L, url: Option<&str>) -> anyhow::Result<V
 pub fn cmd_edge_cluster<L: Losos>(l: &mut L, cluster: Option<&str>) -> anyhow::Result<Value> {
     let status = l.edge_status()?;
     match cluster {
-        Some(c) => crate::edge::check_cluster_move(&status, c)?,
+        Some(c) => crate::edge::Reach::join(&status, c)?,
         None => {
-            if let Some(url) = &status.held {
-                return Err(crate::edge::HeldByDomain(url.clone()).into());
+            if let Some(url) = status.held() {
+                return Err(crate::edge::HeldByDomain::new(url.clone()).into());
             }
         }
     }
     let status = l.set_edge_cluster(cluster)?;
-    Ok(json!({ "cluster": status.cluster, "path": status.path }))
+    Ok(json!({ "cluster": status.cluster(), "path": status.path() }))
 }
 
 /// The management switch as `GET /api/edge` shows it: which edge could
 /// manage the box now (or why none can), which one the owner switched it on
 /// for, and whether that one is the edge in use.
 fn manage_json(managed_by: Option<&str>, status: &crate::edge::EdgeStatus) -> Value {
-    let (candidate, refused) = match crate::edge::manageable(status) {
-        Ok(path) => (json!({ "name": path.name, "url": path.url }), Value::Null),
+    let (candidate, refused) = match crate::edge::Manager::candidate(status) {
+        Ok(path) => (
+            json!({ "name": path.name(), "url": path.url() }),
+            Value::Null,
+        ),
         Err(e) => (
             Value::Null,
             json!(match e {
@@ -1912,7 +1898,7 @@ fn manage_json(managed_by: Option<&str>, status: &crate::edge::EdgeStatus) -> Va
         "candidate": candidate,
         "refused": refused,
         "managedBy": managed_by,
-        "active": crate::edge::manager_active(managed_by, status),
+        "active": crate::edge::Manager::active(managed_by, status),
     })
 }
 
@@ -1926,13 +1912,13 @@ fn manage_json(managed_by: Option<&str>, status: &crate::edge::EdgeStatus) -> Va
 pub fn cmd_edge_manage<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Result<Value> {
     let status = l.edge_status()?;
     let mut s = l.load_state()?;
-    s.managed_by = if enabled {
-        Some(crate::edge::manageable(&status)?.url.clone())
+    s.set_managed_by(if enabled {
+        Some(crate::edge::Manager::candidate(&status)?.url().clone())
     } else {
         None
-    };
+    });
     l.save_state(&s)?;
-    Ok(json!({ "manage": manage_json(s.managed_by.as_deref(), &status) }))
+    Ok(json!({ "manage": manage_json(s.managed_by().as_deref(), &status) }))
 }
 
 /// Every `losos.*` option the box declares, with what `overrides.nix` sets
@@ -1952,7 +1938,7 @@ pub(crate) fn cmd_options<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         })),
         Some(doc) => {
             let content = l.read_overrides()?;
-            Ok(crate::options::join(&doc, &content))
+            Ok(doc.join(&content))
         }
     }
 }
@@ -1973,14 +1959,14 @@ pub(crate) fn cmd_site_set<L: Losos>(
     changes: &[(String, Option<String>)],
 ) -> anyhow::Result<Value> {
     let Some(doc) = l.read_options_doc()? else {
-        return Err(crate::options::Rejected(
+        return Err(crate::options::Rejected::new(
             "this box has no option document, so its settings can only be changed by an administrator"
                 .to_string(),
         )
         .into());
     };
     if changes.is_empty() {
-        return Err(crate::options::Rejected("nothing to change".to_string()).into());
+        return Err(crate::options::Rejected::new("nothing to change".to_string()).into());
     }
     for (name, raw) in changes {
         crate::site::check(&doc, name, raw.as_deref())?;
@@ -1997,66 +1983,53 @@ pub(crate) fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let head = l.config_head()?;
     let log = l.config_log(40)?;
     let sync = match (&repo, l.load_sync_report()?) {
-        (None, _) => crate::config_repo::SyncReport {
-            state: "off".to_string(),
-            detail: "LosOS Repos is off on this box; changes are still committed here.".to_string(),
-            synced_at: None,
-            remote_head: None,
-        },
+        (None, _) => crate::config_repo::SyncReport::default()
+            .with_state(Word::Off)
+            .with_detail(
+                "LosOS Repos is off on this box; changes are still committed here.".to_string(),
+            ),
         (Some(_), Some(r)) => r,
-        (Some(_), None) => crate::config_repo::SyncReport {
-            state: "pending".to_string(),
-            detail: "Not synced with LosOS Repos yet.".to_string(),
-            synced_at: None,
-            remote_head: None,
-        },
+        (Some(_), None) => crate::config_repo::SyncReport::default()
+            .with_state(Word::Pending)
+            .with_detail("Not synced with LosOS Repos yet.".to_string()),
     };
     let upstream = match (l.upstream(), l.load_upstream_report()?) {
         (None, _) => json!({
-            "url": null,
-            "branch": null,
-            "report": crate::config_repo::SyncReport {
-                state: "off".to_string(),
-                detail: "This box does not follow a published branch; it rebuilds only from its own configuration.".to_string(),
-                synced_at: None,
-                remote_head: None,
-            },
-        }),
+                    "url": null,
+                    "branch": null,
+                    "report": crate::config_repo::SyncReport::default()
+        .with_state(Word::Off)
+        .with_detail("This box does not follow a published branch; it rebuilds only from its own configuration.".to_string()),
+                }),
         (Some(up), report) => json!({
-            "url": up.url,
-            "branch": up.branch,
-            "report": report.unwrap_or_else(|| crate::config_repo::SyncReport {
-                state: "pending".to_string(),
-                detail: "Not checked yet; the box looks before the nightly update.".to_string(),
-                synced_at: None,
-                remote_head: None,
-            }),
-        }),
+                    "url": up.url(),
+                    "branch": up.branch(),
+                    "report": report.unwrap_or_else(|| crate::config_repo::SyncReport::default()
+        .with_state(Word::Pending)
+        .with_detail("Not checked yet; the box looks before the nightly update.".to_string())),
+                }),
     };
     let mesh = match l.mesh_mirror() {
         None => json!(null),
         Some(mesh) => json!({
-            "hivemind": mesh.control,
-            "box": mesh.box_name,
-            // The key the owner enrols on the other boxes, and the ones this
-            // box takes the mesh's word from (crate::mesh_sign).
-            "key": l.mesh_key()?.map(|k| k.public()),
-            "trusted": mesh.trusted,
-            "report": l
-                .load_mesh_report()?
-                .unwrap_or_else(|| crate::config_repo::SyncReport {
-                    state: "pending".to_string(),
-                    detail: "Not checked against the mesh's folder yet.".to_string(),
-                    synced_at: None,
-                    remote_head: None,
+                    "hivemind": mesh.control(),
+                    "box": mesh.box_name(),
+                    // The key the owner enrols on the other boxes, and the ones this
+                    // box takes the mesh's word from (crate::mesh_sign).
+                    "key": l.mesh_key()?.map(|k| k.public()),
+                    "trusted": mesh.trusted(),
+                    "report": l
+                        .load_mesh_report()?
+                        .unwrap_or_else(|| crate::config_repo::SyncReport::default()
+        .with_state(Word::Pending)
+        .with_detail("Not checked against the mesh's folder yet.".to_string())),
                 }),
-        }),
     };
     Ok(json!({
         "enabled": repo.is_some(),
         "repository": repo.map(|r| json!({
-            "owner": r.owner,
-            "name": r.name,
+            "owner": r.owner(),
+            "name": r.name(),
             "url": r.page_url(),
             "clone": r.remote(),
             "viaServer": r.via_server(),
@@ -2074,18 +2047,22 @@ pub(crate) fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// commit that turns sharing on with no edge in reach is refused the same
 /// way the Apply button is.
 fn gate_overrides<L: Losos>(l: &mut L, body: &str) -> Result<(), String> {
-    crate::overrides::validate_apply(body).map_err(str::to_string)?;
+    Overrides::new(body).check_apply().map_err(str::to_string)?;
     match l.read_options_doc() {
-        Ok(Some(doc)) => crate::options::check_body(&doc, body).map_err(|e| e.0)?,
+        Ok(Some(doc)) => doc.check_body(body).map_err(Rejected::into_value)?,
         Ok(None) => {}
         Err(e) => return Err(format!("the option document could not be read ({e})")),
     }
-    let now = parse_settings(&l.read_overrides().map_err(|e| e.to_string())?);
-    crate::edge::check_edgeless(&now, &parse_settings(body), l.edgeless())
-        .map_err(|e| e.to_string())?;
+    let before = l.read_overrides().map_err(|e| e.to_string())?;
+    let (now, want) = (
+        Overrides::new(&before).settings(),
+        Overrides::new(body).settings(),
+    );
+    crate::edge::Gate::edgeless(&now, &want, l.edgeless()).map_err(|e| e.to_string())?;
     let edge = l.edge_status().map_err(|e| e.to_string())?;
-    crate::edge::check_gate(&now, &parse_settings(body), &edge).map_err(|e| e.to_string())?;
-    crate::edge::check_mesh(body).map_err(|e| e.to_string())
+    crate::edge::Gate::sharing(&now, &want, &edge).map_err(|e| e.to_string())?;
+    crate::edge::EdgeOnly::check(&before, body, &edge).map_err(|e| e.to_string())?;
+    crate::edge::MeshName::check(body).map_err(|e| e.to_string())
 }
 
 /// Move `/etc/nixos` to the published branch's newest tree, keeping this
@@ -2114,16 +2091,17 @@ pub(crate) fn cmd_config_update<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// `null` when none was queued.
 pub(crate) fn cmd_config_update_now<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let s = l.load_state()?;
-    if s.erase.is_some() {
-        return Err(crate::backup::Busy("the box is being erased").into());
+    if s.erase().is_some() {
+        return Err(crate::backup::Busy::new("the box is being erased").into());
     }
     let (mut report, took) = follow_once(l);
     let job = if took {
         let job = queue_rebuild(l, MSG_STARTED)?;
-        report.detail = report.detail.replace(
+        let detail = report.detail().replace(
             "the box builds it at the next update",
             "the box is building it now",
         );
+        report.set_detail(detail);
         Some(job)
     } else {
         None
@@ -2138,11 +2116,11 @@ pub(crate) fn cmd_config_update_now<L: Losos>(l: &mut L) -> anyhow::Result<Value
 
 /// One follow and its report, with whether it took a newer tree.
 fn follow_once<L: Losos>(l: &mut L) -> (crate::config_repo::SyncReport, bool) {
-    use crate::config_repo::{NotUp, SyncReport};
+    use crate::config_repo::{NotUp, Stamped};
     let Some(up) = l.upstream() else {
         return (
-            SyncReport::new(
-                "off",
+            Stamped::report(
+                Word::Off,
                 "This box does not follow a published branch; it rebuilds only from its own configuration.",
             ),
             false,
@@ -2152,32 +2130,33 @@ fn follow_once<L: Losos>(l: &mut L) -> (crate::config_repo::SyncReport, bool) {
         Ok(followed) => followed,
         Err(e) if e.downcast_ref::<NotUp>().is_some() => {
             tracing::info!(reason = %e, "update check: the published branch is not reachable");
-            (SyncReport::new("unavailable", e.to_string()), false)
+            (Stamped::report(Word::Unavailable, e.to_string()), false)
         }
         Err(e) => {
             tracing::warn!(error = ?e, "update check failed");
-            (SyncReport::new("error", format!("{e:#}")), false)
+            (Stamped::report(Word::Error, format!("{e:#}")), false)
         }
     }
 }
 
 /// One follow, in order: wait out a running rebuild (it is reading the
 /// tree), commit anything uncommitted so the comparison below sees it, fetch,
-/// decide ([`crate::config_repo::plan_follow`]), and take the tree.
+/// decide ([`crate::config_repo::FollowPlan::decide`]), and take the tree.
 fn try_follow<L: Losos>(
     l: &mut L,
     up: &crate::config_repo::Upstream,
 ) -> anyhow::Result<(crate::config_repo::SyncReport, bool)> {
-    use crate::config_repo::{plan_follow, FollowPlan, SyncReport};
+    use crate::config_repo::{FollowPlan, Stamped};
 
     let building = l
         .load_state()?
-        .rebuild
-        .is_some_and(|rb| rb.state == RebuildState::Building);
+        .rebuild()
+        .as_ref()
+        .is_some_and(|rb| rb.state() == RebuildState::Building);
     if building {
         return Ok((
-            SyncReport::new(
-                "waiting",
+            Stamped::report(
+                Word::Waiting,
                 "A rebuild is running; the published branch is checked again at the next update.",
             ),
             false,
@@ -2186,8 +2165,8 @@ fn try_follow<L: Losos>(
     heal::Commit::of_loose_changes(l)?.make_for_a_build(l)?;
     if l.config_head()?.is_none() {
         return Ok((
-            SyncReport::new(
-                "error",
+            Stamped::report(
+                Word::Error,
                 "the configuration directory is not a git repository",
             ),
             false,
@@ -2196,29 +2175,31 @@ fn try_follow<L: Losos>(
 
     let fetched = l.upstream_fetch(up)?;
     let mark = l.upstream_mark()?;
-    let edited = l.config_edited_outside(mark.as_ref().map(|m| m.followed.as_str()))?;
+    let edited = l.config_edited_outside(mark.as_ref().map(|m| m.followed().as_str()))?;
     // Only a different commit can be older; an unknown time is never older,
     // so a box whose mark predates the channels follows as it always did.
     let bases = match &mark {
-        Some(m) if m.upstream != fetched => l
+        Some(m) if *m.upstream() != fetched => l
             .upstream_base(&fetched)?
-            .zip(l.upstream_base(&m.upstream)?),
+            .zip(l.upstream_base(m.upstream())?),
         _ => None,
     };
     let older = bases.is_some_and(|(new, taken)| new < taken);
     let short: String = fetched.chars().take(10).collect();
     let label = up.label();
     let mut took = false;
-    let mut report = match plan_follow(&fetched, mark.as_ref(), edited, older) {
-        FollowPlan::UpToDate => SyncReport::new("ok", format!("This box has {label} at {short}.")),
+    let mut report = match FollowPlan::decide(&fetched, mark.as_ref(), edited, older) {
+        FollowPlan::UpToDate => {
+            Stamped::report(Word::Ok, format!("This box has {label} at {short}."))
+        }
         FollowPlan::Holding => {
             let made = |secs: i64| {
                 chrono::DateTime::from_timestamp(secs, 0)
                     .map_or_default(|t| t.format("%Y-%m-%d").to_string())
             };
             let (new, taken) = bases.unwrap_or_default();
-            SyncReport::new(
-                "holding",
+            Stamped::report(
+                Word::Holding,
                 format!(
                     "{label} is at a version from {}, older than the one from {} this box runs, \
                      so the box keeps its version until the channel passes it.",
@@ -2227,8 +2208,8 @@ fn try_follow<L: Losos>(
                 ),
             )
         }
-        FollowPlan::Kept => SyncReport::new(
-            "kept",
+        FollowPlan::Kept => Stamped::report(
+            Word::Kept,
             format!(
                 "Files other than overrides.nix and install-target.nix were changed in this box's \
                  configuration, so it keeps them and does not take {label} at {short}. \
@@ -2237,20 +2218,20 @@ fn try_follow<L: Losos>(
         ),
         FollowPlan::Follow => {
             let subject = format!("Update to {label} {short}");
-            let body = format!("Upstream: {} {fetched}", up.url);
+            let body = format!("Upstream: {} {fetched}", up.url());
             match l.config_follow(&fetched, &subject, &body)? {
                 Some(_) => {
                     took = true;
-                    SyncReport::new(
-                        "ok",
+                    Stamped::report(
+                        Word::Ok,
                         format!("Took {label} at {short}; the box builds it at the next update."),
                     )
                 }
-                None => SyncReport::new("ok", format!("This box has {label} at {short}.")),
+                None => Stamped::report(Word::Ok, format!("This box has {label} at {short}.")),
             }
         }
     };
-    report.remote_head = Some(fetched);
+    report.set_remote_head(Some(fetched));
     Ok((report, took))
 }
 
@@ -2259,14 +2240,14 @@ fn ask<L: Losos>(
     op: &crate::config_repo::GitOp,
 ) -> anyhow::Result<crate::config_repo::Answer> {
     let (status, body) = l.git_request(op)?;
-    Ok(crate::config_repo::classify(status, &body))
+    Ok(crate::config_repo::Answer::read(status, &body))
 }
 
 /// The owner's account on LosOS Repos, made if missing, and an administrator.
 /// The apps' repositories (`crate::user_apps::cmd_sync`) need it too.
 pub(crate) fn ensure_owner<L: Losos>(l: &mut L, repo: &RepoConfig) -> anyhow::Result<()> {
     use crate::config_repo::{Answer, GitOp};
-    let login = repo.owner.clone();
+    let login = repo.owner().clone();
     match ask(
         l,
         &GitOp::EnsureUser {
@@ -2287,7 +2268,7 @@ pub(crate) fn ensure_owner<L: Losos>(l: &mut L, repo: &RepoConfig) -> anyhow::Re
 /// The private configuration repository under the owner, made if missing.
 fn ensure_repo<L: Losos>(l: &mut L, repo: &RepoConfig, branch: &str) -> anyhow::Result<()> {
     use crate::config_repo::{Answer, GitOp};
-    let (owner, name) = (repo.owner.clone(), repo.name.clone());
+    let (owner, name) = (repo.owner().clone(), repo.name().clone());
     match ask(
         l,
         &GitOp::EnsureRepo {
@@ -2322,2256 +2303,30 @@ fn ensure_repo<L: Losos>(l: &mut L, repo: &RepoConfig, branch: &str) -> anyhow::
 /// When the state or the rebuild's output cannot be read.
 pub fn cmd_status<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let s = l.load_state()?;
-    let Some(rb) = s.rebuild else {
+    let Some(rb) = s.rebuild() else {
         return Ok(json!({ "state": "idle", "progress": 0, "message": "" }));
     };
-    if rb.state == RebuildState::Building {
-        let tail = l.rebuild_log_tail(&rb.job)?;
-        let message = if tail.is_empty() { rb.message } else { tail };
+    if rb.state() == RebuildState::Building {
+        let tail = l.rebuild_log_tail(rb.job())?;
+        let message = if tail.is_empty() {
+            rb.message().clone()
+        } else {
+            tail
+        };
         return Ok(json!({
             "state": RebuildState::Building.as_str(),
-            "progress": rb.progress,
+            "progress": rb.progress(),
             "message": message,
-            "job": rb.job,
+            "job": rb.job(),
         }));
     }
     Ok(json!({
-        "state": rb.state.as_str(),
-        "progress": rb.progress,
-        "message": rb.message,
-        "job": rb.job,
+        "state": rb.state().as_str(),
+        "progress": rb.progress(),
+        "message": rb.message(),
+        "job": rb.job(),
     }))
 }
 
-/// Map a finished unit's exit code to the state the UI should show.
-///
-/// On failure the reason from the log is appended, because "exit 1" alone tells the
-/// user nothing about which Nix expression blew up.
-pub(crate) fn unit_outcome(code: i32, log_tail: &str) -> (RebuildState, i64, String) {
-    if code == 0 {
-        return (RebuildState::Done, 100, "rebuild complete".to_string());
-    }
-    let mut msg = format!("rebuild failed (exit {code})");
-    if !log_tail.is_empty() {
-        msg.push_str(": ");
-        msg.push_str(log_tail);
-    }
-    (RebuildState::Failed, 0, msg)
-}
-
 #[cfg(test)]
-mod tests {
-    use super::sync::tests::cmd_config_sync;
-    use super::*;
-    use crate::fake::FakeLosos;
-    #[cfg(test)]
-    mod grow_inert;
-    #[cfg(test)]
-    mod update_channel;
-    #[cfg(test)]
-    mod update_sync;
-
-    /// Every assertion below mirrors a case from the Haskell `test/Spec.hs`,
-    /// so the port is checked against the behaviour that shipped.
-
-    #[test]
-    fn change_mesh_flips_sharing_marks_building_and_spawns() {
-        let mut f = FakeLosos::new();
-        let out = cmd_change(&mut f, Mode::Mesh).unwrap();
-        assert_eq!(out["job"], "job-0");
-        let s = f.state.clone();
-        assert_eq!(s.mode, Mode::Mesh);
-        assert!(s.sharing);
-        let rb = s.rebuild.unwrap();
-        assert_eq!(rb.state, RebuildState::Building);
-        assert_eq!(rb.progress, 0);
-        assert!(f.spawned);
-    }
-
-    #[test]
-    fn change_local_rewrites_the_config_line_to_false() {
-        let mut f = FakeLosos::new();
-        cmd_change(&mut f, Mode::Local).unwrap();
-        assert!(f
-            .config
-            .iter()
-            .any(|l| l.contains("losos.sharingMyStorage = false;")));
-    }
-
-    /// `change` and `apply` must agree on the file, or the Storage toggle in
-    /// the admin UI (apply) and the CLI/D-Bus road (change) each think they
-    /// own the box. The fake holds one `overrides.nix`; a change must be
-    /// visible to `settings`, which reads that file, and must leave every
-    /// other assignment where `apply` put it.
-    #[test]
-    fn change_patches_the_overrides_file_that_settings_reads() {
-        let mut f = FakeLosos::new();
-        cmd_apply(
-            &mut f,
-            "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"kept\";\n}\n",
-        )
-        .unwrap();
-        cmd_change(&mut f, Mode::Mesh).unwrap();
-        let settings = cmd_settings(&mut f).unwrap();
-        assert_eq!(settings["sharingMyStorage"], true);
-        assert_eq!(settings["hostName"], "kept");
-        assert_eq!(
-            f.config.len(),
-            5,
-            "change rewrote more than one line: {:?}",
-            f.config
-        );
-    }
-
-    #[test]
-    fn status_reports_idle_then_building() {
-        let mut f = FakeLosos::new();
-        assert_eq!(cmd_status(&mut f).unwrap()["state"], "idle");
-        cmd_change(&mut f, Mode::Mesh).unwrap();
-        assert_eq!(cmd_status(&mut f).unwrap()["state"], "building");
-    }
-
-    #[test]
-    fn status_while_building_shows_the_live_log_tail() {
-        let mut f = FakeLosos::new();
-        f.log = vec!["copying path '/nix/store/abc-bash'".to_string()];
-        cmd_change(&mut f, Mode::Mesh).unwrap();
-        let out = cmd_status(&mut f).unwrap();
-        assert_eq!(out["message"], "copying path '/nix/store/abc-bash'");
-        // the log tail must not fabricate progress
-        assert_eq!(out["progress"], 0);
-    }
-
-    #[test]
-    fn status_carries_the_job_id_so_a_client_can_tell_rebuilds_apart() {
-        let mut f = FakeLosos::new();
-        // Idle: no job to report.
-        assert!(cmd_status(&mut f).unwrap().get("job").is_none());
-
-        let ack = cmd_change(&mut f, Mode::Mesh).unwrap();
-        let job = ack["job"].as_str().expect("change acks with a job id");
-        let building = cmd_status(&mut f).unwrap();
-        assert_eq!(building["job"], job, "status must name the running job");
-
-        // And after it settles, so a client polling late still learns which
-        // rebuild the terminal state belongs to.
-        let (state, progress, message) = unit_outcome(0, "");
-        let mut s = f.load_state().unwrap();
-        s.rebuild = Some(Rebuild {
-            job: job.to_string(),
-            state,
-            progress,
-            message,
-        });
-        f.save_state(&s).unwrap();
-        assert_eq!(cmd_status(&mut f).unwrap()["job"], job);
-    }
-
-    #[test]
-    fn status_falls_back_to_the_stored_message_with_an_empty_log() {
-        let mut f = FakeLosos::new();
-        cmd_change(&mut f, Mode::Mesh).unwrap();
-        assert_eq!(cmd_status(&mut f).unwrap()["message"], MSG_STARTED);
-    }
-
-    #[test]
-    fn unit_outcome_maps_success_and_failure() {
-        assert_eq!(
-            unit_outcome(0, ""),
-            (RebuildState::Done, 100, "rebuild complete".to_string())
-        );
-        let (st, pct, msg) = unit_outcome(1, "error: evaluation failed");
-        assert_eq!(st, RebuildState::Failed);
-        assert_eq!(pct, 0);
-        assert!(msg.contains("evaluation failed"));
-        // no log tail => no trailing colon
-        assert_eq!(unit_outcome(2, "").2, "rebuild failed (exit 2)");
-    }
-
-    #[test]
-    fn settings_reports_the_committed_defaults() {
-        let mut f = FakeLosos::new();
-        let out = cmd_settings(&mut f).unwrap();
-        assert_eq!(out["sharingMyStorage"], false);
-        assert_eq!(out["hostName"], "losos");
-        assert_eq!(out["proxyEnable"], false);
-    }
-
-    #[test]
-    fn apply_rewrites_overrides_spawns_and_returns_a_job() {
-        let mut f = FakeLosos::new();
-        let code =
-            "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"box2\";\n}\n";
-        let out = cmd_apply(&mut f, code).unwrap();
-        assert_eq!(out["job"], "job-0");
-        assert!(f
-            .config
-            .iter()
-            .any(|l| l.contains("losos.hostName = \"box2\";")));
-        assert!(!f
-            .config
-            .iter()
-            .any(|l| l.contains("losos.sharingMyStorage = true;")));
-        assert!(f.spawned);
-    }
-
-    #[test]
-    fn settings_reflects_an_applied_body() {
-        let mut f = FakeLosos::new();
-        let code = "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"box2\";\n  losos.edgeGateway.tunnel.enable = true;\n}\n";
-        cmd_apply(&mut f, code).unwrap();
-        let out = cmd_settings(&mut f).unwrap();
-        assert_eq!(out["hostName"], "box2");
-        assert_eq!(out["proxyEnable"], true);
-    }
-
-    #[test]
-    fn apply_honours_the_proxy_alias_and_drops_retired_lines() {
-        let mut f = FakeLosos::new();
-        cmd_apply(
-            &mut f,
-            "{ ... }:\n{\n  losos.cfd.enable = true;\n  losos.aio.apachePort = 1;\n  losos.keyring.enable = true;\n}\n",
-        )
-        .unwrap();
-        assert_eq!(cmd_settings(&mut f).unwrap()["proxyEnable"], true);
-        let file = f.read_overrides().unwrap();
-        assert!(file.contains("losos.cfd.enable = true;"), "{file}");
-        assert!(!file.contains("aio"), "{file}");
-        assert!(!file.contains("keyring"), "{file}");
-    }
-
-    #[test]
-    fn factory_reset_restores_defaults_resets_state_and_acks() {
-        let mut f = FakeLosos::new();
-        cmd_apply(
-            &mut f,
-            "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"box2\";\n}\n",
-        )
-        .unwrap();
-        let out = cmd_factory_reset(&mut f).unwrap();
-
-        assert_eq!(out["reset"], true);
-        // the job counter keeps running across commands in one session
-        assert_eq!(out["job"], "job-1");
-        // Every setting is back to its default but the name, which is the
-        // box's address and stays, as chosen.
-        let file = f.config.join("\n");
-        assert_eq!(crate::host_name::HostName::read_from(&file).0, "box2");
-        assert_eq!(
-            crate::host_name::HostName::shared_view(&file).trim(),
-            DEFAULT_OVERRIDES_NIX.trim()
-        );
-        assert!(f.state.host_name_chosen);
-        assert_eq!(f.state.mode, Mode::Local);
-        assert!(!f.state.sharing);
-        assert!(f.spawned);
-        assert_eq!(f.state.rebuild.as_ref().unwrap().message, MSG_RESET_STARTED);
-    }
-
-    #[test]
-    fn grow_runs_the_three_steps_in_order_and_reports_measured_sizes() {
-        use crate::grow::GrowAction;
-        let mut f = FakeLosos::new();
-        let before = f.persist_bytes;
-
-        let out = cmd_grow(&mut f).unwrap();
-
-        assert_eq!(
-            f.grow_ran,
-            vec![
-                GrowAction::ExtendLv { extents: 512 },
-                GrowAction::ResizeLuks { key_file: None },
-                GrowAction::ResizeFs,
-            ]
-        );
-        // Reported from two measurements, not from "the commands exited 0".
-        assert_eq!(out["grew"], true);
-        assert_eq!(out["beforeBytes"], before);
-        assert_eq!(out["afterBytes"], f.persist_bytes);
-        assert_eq!(out["claimedBytes"], 512u64 * 4 * 1024 * 1024);
-    }
-
-    #[test]
-    fn storage_reports_the_reserve_and_reads_zero_after_a_grow() {
-        // The Storage pane disables "Use reserve" from this reading, so it
-        // must say 0 once a grow has spent the reserve, in any tab.
-        let mut f = FakeLosos::new();
-        let out = cmd_storage(&mut f).unwrap();
-        assert_eq!(out["reserveBytes"], 512u64 * 4 * 1024 * 1024);
-        assert_eq!(out["totalBytes"], f.persist_bytes);
-        assert_eq!(out["usedBytes"], f.persist_used_bytes);
-        cmd_grow(&mut f).unwrap();
-        let out = cmd_storage(&mut f).unwrap();
-        assert_eq!(out["reserveBytes"], 0);
-        assert_eq!(out["totalBytes"], f.persist_bytes);
-    }
-
-    fn with_disks() -> FakeLosos {
-        let mut f = FakeLosos::new();
-        let disk = |path: &str| crate::add_disk::Probe {
-            path: path.into(),
-            kind: "disk".into(),
-            size: 500 << 30,
-            tran: Some("sata".into()),
-            ..Default::default()
-        };
-        let mut sda = disk("/dev/sda");
-        sda.pttype = Some("gpt".into());
-        let mut sdc = disk("/dev/sdc");
-        sdc.fstype = Some("ext4".into());
-        f.disks = vec![sda, disk("/dev/sdb"), sdc, disk("/dev/sdd")];
-        f.disk_sigs
-            .insert("/dev/sdd".into(), vec!["zfs_member".into()]);
-        f.system.disks = vec!["/dev/sda".into()];
-        f.system.transports = vec![Some("sata".into())];
-        f
-    }
-
-    #[test]
-    fn disks_lists_every_disk_and_offers_only_the_blank_one() {
-        let mut f = with_disks();
-        let out = cmd_disks(&mut f).unwrap();
-        let rows = out["disks"].as_array().unwrap();
-        let blank: Vec<_> = rows
-            .iter()
-            .filter(|r| r["blank"] == true)
-            .map(|r| r["path"].clone())
-            .collect();
-        assert_eq!(blank, vec![json!("/dev/sdb")]);
-        assert_eq!(rows[0]["refusal"]["code"], "systemDisk");
-        assert_eq!(rows[2]["refusal"]["code"], "signature");
-        assert_eq!(
-            rows[3]["refusal"]["code"], "signature",
-            "wipefs's finding counts"
-        );
-        assert!(rows[3]["reason"].as_str().unwrap().contains("zfs_member"));
-        assert!(f.add_disk_ran.is_empty(), "listing writes nothing");
-    }
-
-    #[test]
-    fn add_disk_runs_pvcreate_then_vgextend_then_grows() {
-        let mut f = with_disks();
-        let out = cmd_add_disk(&mut f, "/dev/sdb", "sdb").unwrap();
-        assert_eq!(out["added"], "/dev/sdb");
-        assert_eq!(
-            f.add_disk_ran,
-            vec![
-                vec!["pvcreate".to_string(), "/dev/sdb".to_string()],
-                vec![
-                    "vgextend".to_string(),
-                    "persist-vg".to_string(),
-                    "/dev/sdb".to_string()
-                ],
-            ]
-        );
-        assert_eq!(f.grow_ran.len(), 3, "the ordinary grow follows");
-    }
-
-    #[test]
-    fn add_disk_refuses_without_writing_anything() {
-        let cases: &[(&str, &str, &str)] = &[
-            ("/dev/sda", "sda", "already runs from"),
-            ("/dev/sdc", "sdc", "ext4"),
-            ("/dev/sdd", "sdd", "zfs_member"),
-            ("/dev/sdb", "sda", "type the disk's name"),
-            ("/dev/sdb", "", "type the disk's name"),
-            ("/dev/sdb", "/dev/sdb", "type the disk's name"),
-            ("/dev/sde", "sde", "not connected"),
-            ("/dev/../sdb", "sdb", "not a disk's device path"),
-            ("/dev/mapper/persist", "persist", "not a disk's device path"),
-        ];
-        for (path, typed, says) in cases {
-            let mut f = with_disks();
-            let err = cmd_add_disk(&mut f, path, typed).unwrap_err();
-            assert!(
-                err.downcast_ref::<crate::add_disk::Invalid>().is_some(),
-                "{path}: a 400, not a 500: {err:#}"
-            );
-            assert!(err.to_string().contains(says), "{path} {typed}: {err}");
-            assert!(f.add_disk_ran.is_empty(), "{path}: nothing ran");
-            assert!(f.grow_ran.is_empty(), "{path}: no grow");
-        }
-    }
-
-    #[test]
-    fn add_disk_rechecks_a_disk_that_changed_since_the_list() {
-        let mut f = with_disks();
-        assert_eq!(cmd_disks(&mut f).unwrap()["disks"][1]["blank"], true);
-        // Someone formatted it in the meantime.
-        f.disk_sigs.insert("/dev/sdb".into(), vec!["ntfs".into()]);
-        assert!(cmd_add_disk(&mut f, "/dev/sdb", "sdb").is_err());
-        assert_eq!(f.add_disk_ran.len(), 0);
-    }
-
-    #[test]
-    fn add_disk_refuses_during_an_erase() {
-        let mut f = with_disks();
-        f.state.erase = Some(crate::erase::Erase {
-            phase: crate::erase::Phase::Waiting,
-            backup: false,
-            started_at: 0,
-            deadline: None,
-            job: None,
-            message: String::new(),
-            outside: crate::erase::Outside::default(),
-        });
-        assert!(cmd_add_disk(&mut f, "/dev/sdb", "sdb").is_err());
-        assert_eq!(f.add_disk_ran.len(), 0);
-    }
-
-    #[test]
-    fn grow_refuses_when_there_is_nothing_to_grow_into() {
-        let mut f = FakeLosos::new();
-        f.vg_free_extents = 0;
-        let err = cmd_grow(&mut f).unwrap_err().to_string();
-        assert!(err.contains("no free extents"), "unhelpful: {err}");
-        // And nothing was run — a failed grow must not leave the LV extended
-        // with the filesystem unaware of it.
-        assert_eq!(f.grow_ran, [] as [losos_grow::GrowAction; 0]);
-    }
-
-    // ── The edge gate (crate::edge) ─────────────────────────────────────
-
-    #[test]
-    fn mesh_mode_is_refused_with_no_edge_in_reach_and_nothing_is_written() {
-        let mut fake = FakeLosos::new().without_edge();
-        let before = fake.config.clone();
-        let err = cmd_change(&mut fake, Mode::Mesh).unwrap_err();
-        let why = err
-            .downcast_ref::<crate::edge::EdgeRequired>()
-            .expect("the refusal is typed, so the HTTP layer can map it to a 409");
-        assert_eq!(why.setting, "losos.sharingMyStorage");
-        assert_eq!(fake.config, before, "overrides.nix must be untouched");
-        assert_eq!(fake.state.mode, Mode::Local);
-        assert!(!fake.spawned, "no rebuild may start for a refused change");
-        assert_eq!(fake.edge_asked, 1);
-    }
-
-    // ── Pausing sharing while no edge answers (crate::edge::sharing_step) ──
-
-    /// A box sharing through an edge it has seen, with the rebuild that
-    /// turned sharing on finished.
-    fn sharing_fake() -> FakeLosos {
-        let mut fake = FakeLosos::new();
-        fake.state.claimed = true;
-        cmd_change(&mut fake, Mode::Mesh).unwrap();
-        fake.state.rebuild.as_mut().unwrap().state = RebuildState::Done;
-        fake.spawned = false;
-        fake
-    }
-
-    fn sharing_line(fake: &FakeLosos) -> bool {
-        let s = parse_settings(&fake.config.join("\n"));
-        s.sharing_my_storage.on()
-    }
-
-    #[test]
-    fn an_outage_pauses_sharing_once_and_an_edge_brings_it_back() {
-        use crate::edge::{OutageClock, SharingStep};
-        let mut fake = sharing_fake();
-        assert!(
-            fake.state.edge_seen.sharing,
-            "the gate passed, so an edge answered"
-        );
-        let mut clock = OutageClock::default();
-
-        clock.observe(false, 1000);
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 1000, 600).unwrap(),
-            SharingStep::Nothing
-        );
-        clock.observe(false, 1599);
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 1599, 600).unwrap(),
-            SharingStep::Nothing
-        );
-        assert!(sharing_line(&fake) && !fake.spawned);
-
-        clock.observe(false, 1600);
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 1600, 600).unwrap(),
-            SharingStep::Pause
-        );
-        assert!(!sharing_line(&fake), "overrides.nix says sharing is off");
-        assert_eq!(fake.state.mode, Mode::Local);
-        assert_eq!(fake.state.sharing_paused_at, Some(1600));
-        assert!(
-            fake.spawned,
-            "the pause is a rebuild like the owner's switch"
-        );
-
-        // Nothing more while the rebuild runs, or while the edge stays away.
-        fake.spawned = false;
-        clock.observe(false, 2000);
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 2000, 600).unwrap(),
-            SharingStep::Nothing
-        );
-        fake.state.rebuild.as_mut().unwrap().state = RebuildState::Done;
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 2000, 600).unwrap(),
-            SharingStep::Nothing
-        );
-        assert!(!fake.spawned);
-
-        // The edge answers; a minute later sharing is back.
-        clock.observe(true, 2020);
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 2020, 600).unwrap(),
-            SharingStep::Nothing
-        );
-        clock.observe(true, 2080);
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 2080, 600).unwrap(),
-            SharingStep::Resume
-        );
-        assert!(sharing_line(&fake));
-        assert_eq!(fake.state.mode, Mode::Mesh);
-        assert_eq!(fake.state.sharing_paused_at, None);
-        assert!(fake.state.edge_seen.sharing);
-        assert!(fake.spawned);
-    }
-
-    #[test]
-    fn the_owner_going_local_during_a_pause_is_not_undone() {
-        use crate::edge::{OutageClock, SharingStep};
-        let mut fake = sharing_fake();
-        let mut clock = OutageClock::default();
-        clock.observe(false, 0);
-        clock.observe(false, 600);
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 600, 600).unwrap(),
-            SharingStep::Pause
-        );
-        fake.state.rebuild.as_mut().unwrap().state = RebuildState::Done;
-
-        cmd_change(&mut fake, Mode::Local).unwrap();
-        fake.state.rebuild.as_mut().unwrap().state = RebuildState::Done;
-        assert_eq!(fake.state.sharing_paused_at, None);
-        clock.observe(true, 700);
-        clock.observe(true, 800);
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 800, 600).unwrap(),
-            SharingStep::Nothing
-        );
-        assert!(!sharing_line(&fake));
-    }
-
-    #[test]
-    fn a_box_that_never_reached_an_edge_is_never_paused() {
-        use crate::edge::{OutageClock, SharingStep};
-        // Sharing set in the configuration with no edge anywhere, the way
-        // the shared side's VM tests boot.
-        let mut fake = FakeLosos::new().without_edge();
-        fake.state.claimed = true;
-        fake.config = crate::overrides::inject_line(true, &fake.config);
-        let mut clock = OutageClock::default();
-        clock.observe(false, 0);
-        clock.observe(false, 10_000);
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 10_000, 600).unwrap(),
-            SharingStep::Nothing
-        );
-        assert!(sharing_line(&fake) && !fake.spawned);
-    }
-
-    #[test]
-    fn an_unclaimed_box_that_sees_an_edge_writes_no_state() {
-        use crate::edge::{OutageClock, SharingStep};
-        // A fresh box whose overrides turn sharing on (the factory default
-        // is off), no state file yet. A state file is what marks a box
-        // claimed, so writing one here would shut the claim route on its
-        // owner.
-        let mut fake = FakeLosos::new();
-        fake.config = crate::overrides::inject_bool("sharingMyStorage", true, &fake.config);
-        assert!(!fake.state.claimed && sharing_line(&fake));
-        let mut clock = OutageClock::default();
-        clock.observe(true, 100);
-        assert_eq!(
-            sharing_tick(&mut fake, &clock, 100, 600).unwrap(),
-            SharingStep::Nothing
-        );
-        assert_eq!(fake.state, State::default(), "nothing was saved");
-    }
-
-    // ── Sharing with the local edge gateways (kindashared) ───────────────────
-
-    fn locally_body(fake: &FakeLosos, on: bool) -> String {
-        crate::overrides::inject_bool("sharingLocally", on, &fake.config).join("\n")
-    }
-
-    fn local_line(fake: &FakeLosos) -> bool {
-        parse_settings(&fake.config.join("\n")).sharing_locally.on()
-    }
-
-    #[test]
-    fn sharing_locally_is_refused_through_an_official_edge_alone() {
-        // The default fake's edge is official and tertiary: any edge, but
-        // not a local edge gateway.
-        let mut fake = FakeLosos::new();
-        let before = fake.config.clone();
-        let body = locally_body(&fake, true);
-        let err = cmd_apply(&mut fake, &body).unwrap_err();
-        assert!(
-            err.downcast_ref::<crate::edge::LocalGatewayRequired>()
-                .is_some(),
-            "{err:?}"
-        );
-        assert_eq!(fake.config, before, "overrides.nix must be untouched");
-        assert!(!fake.spawned);
-
-        let mut fake = FakeLosos::new().with_local_gateway();
-        let body = locally_body(&fake, true);
-        cmd_apply(&mut fake, &body).unwrap();
-        assert!(local_line(&fake));
-        assert!(fake.state.edge_seen.local);
-        // Sharing through the official edges is a separate switch, untouched.
-        assert_eq!(fake.state.mode, Mode::Local);
-    }
-
-    #[test]
-    fn no_local_gateway_pauses_local_sharing_and_one_brings_it_back() {
-        use crate::edge::{OutageClock, SharingStep};
-        let mut fake = FakeLosos::new().with_local_gateway();
-        fake.state.claimed = true;
-        let body = locally_body(&fake, true);
-        cmd_apply(&mut fake, &body).unwrap();
-        fake.state.rebuild.as_mut().unwrap().state = RebuildState::Done;
-        fake.spawned = false;
-        let mesh_before = sharing_line(&fake);
-
-        let mut clock = OutageClock::default();
-        clock.observe(false, 1000);
-        clock.observe(false, 1599);
-        assert_eq!(
-            local_sharing_tick(&mut fake, &clock, 1599, 600).unwrap(),
-            SharingStep::Nothing
-        );
-        clock.observe(false, 1600);
-        assert_eq!(
-            local_sharing_tick(&mut fake, &clock, 1600, 600).unwrap(),
-            SharingStep::Pause
-        );
-        assert!(!local_line(&fake));
-        assert_eq!(fake.state.local_sharing_paused_at, Some(1600));
-        assert_eq!(
-            sharing_line(&fake),
-            mesh_before,
-            "the pause leaves sharing through the mesh alone"
-        );
-        assert!(fake.spawned);
-        assert_eq!(
-            cmd_edge(&mut fake).unwrap()["localSharingPausedAt"],
-            json!(1600)
-        );
-
-        fake.state.rebuild.as_mut().unwrap().state = RebuildState::Done;
-        clock.observe(true, 2000);
-        clock.observe(true, 2060);
-        assert_eq!(
-            local_sharing_tick(&mut fake, &clock, 2060, 600).unwrap(),
-            SharingStep::Resume
-        );
-        assert!(local_line(&fake));
-        assert_eq!(fake.state.local_sharing_paused_at, None);
-    }
-
-    #[test]
-    fn edge_status_says_when_sharing_was_paused() {
-        let mut fake = FakeLosos::new();
-        assert_eq!(cmd_edge(&mut fake).unwrap()["sharingPausedAt"], Value::Null);
-        fake.state.sharing_paused_at = Some(42);
-        assert_eq!(cmd_edge(&mut fake).unwrap()["sharingPausedAt"], json!(42));
-    }
-
-    #[test]
-    fn edge_status_says_whether_the_edge_can_read_the_traffic() {
-        let mut fake = FakeLosos::new();
-        assert_eq!(
-            cmd_edge(&mut fake).unwrap()["publicTls"],
-            json!({ "own": null, "checkedAt": null, "seen": {} })
-        );
-        fake.public_tls = crate::edge::public_tls_from(
-            Some("box.losos.cfd\n"),
-            Some(r#"{"checkedAt":"2026-10-28T21:00:00Z","names":{"box.losos.cfd":"ok"}}"#),
-        );
-        assert_eq!(
-            cmd_edge(&mut fake).unwrap()["publicTls"],
-            json!({
-                "own": ["box.losos.cfd"],
-                "checkedAt": "2026-10-28T21:00:00Z",
-                "seen": { "box.losos.cfd": "ok" },
-            })
-        );
-    }
-
-    #[test]
-    fn going_local_never_asks_about_the_edge() {
-        let mut fake = FakeLosos::new().without_edge();
-        fake.state.mode = Mode::Mesh;
-        fake.state.sharing = true;
-        cmd_change(&mut fake, Mode::Local).unwrap();
-        assert_eq!(fake.state.mode, Mode::Local);
-        assert!(fake.spawned);
-        assert_eq!(fake.edge_asked, 0);
-    }
-
-    #[test]
-    fn an_apply_that_joins_the_mesh_needs_no_edge() {
-        let mut fake = FakeLosos::new().without_edge();
-        let body = DEFAULT_OVERRIDES_NIX
-            .replace(
-                "losos.cluster.enable = false;",
-                "losos.cluster.enable = true;",
-            )
-            .replace(
-                "losos.hostName = \"losos\";",
-                "losos.hostName = \"kitchen\";",
-            );
-        fake.config = body
-            .replace(
-                "losos.cluster.enable = true;",
-                "losos.cluster.enable = false;",
-            )
-            .lines()
-            .map(str::to_string)
-            .collect();
-        let out = cmd_apply(&mut fake, &body).unwrap();
-        assert!(out["job"].is_string());
-        assert!(fake.spawned);
-    }
-
-    #[test]
-    fn joining_the_mesh_needs_a_name_of_its_own_before_the_rebuild() {
-        let mut fake = FakeLosos::new();
-        let join = DEFAULT_OVERRIDES_NIX.replace(
-            "losos.cluster.enable = false;",
-            "losos.cluster.enable = true;",
-        );
-        let err = cmd_apply(&mut fake, &join).unwrap_err();
-        assert_eq!(
-            err.downcast_ref::<crate::edge::MeshNotReady>(),
-            Some(&crate::edge::MeshNotReady::StockName)
-        );
-        assert!(!fake.spawned);
-        let named = join.replace(
-            "losos.hostName = \"losos\";",
-            "losos.hostName = \"kitchen\";",
-        );
-        assert!(cmd_apply(&mut fake, &named).unwrap()["job"].is_string());
-        assert!(fake.spawned);
-    }
-
-    #[test]
-    fn an_apply_that_leaves_sharing_on_passes_while_the_edge_is_away() {
-        // The default body has sharingMyStorage = false already: a hostname
-        // change during an edge outage is not a sharing decision.
-        let mut fake = FakeLosos::new().without_edge();
-        let body = DEFAULT_OVERRIDES_NIX.replace(
-            "losos.hostName = \"losos\";",
-            "losos.hostName = \"salmon\";",
-        );
-        let out = cmd_apply(&mut fake, &body).unwrap();
-        assert!(out["job"].is_string());
-        assert!(fake.spawned);
-        assert_eq!(cmd_settings(&mut fake).unwrap()["hostName"], "salmon");
-    }
-
-    #[test]
-    fn with_an_edge_in_reach_mesh_mode_goes_through_as_before() {
-        let mut fake = FakeLosos::new();
-        cmd_change(&mut fake, Mode::Mesh).unwrap();
-        assert_eq!(fake.state.mode, Mode::Mesh);
-        assert!(fake.spawned);
-    }
-
-    #[test]
-    fn the_edge_document_names_what_was_found_and_what_was_tried() {
-        let mut fake = FakeLosos::new();
-        let doc = cmd_edge(&mut fake).unwrap();
-        assert_eq!(doc["reachable"], true);
-        assert_eq!(doc["edges"][0]["name"], "edge");
-        assert_eq!(doc["edges"][0]["url"], "http://edge.local:8443");
-        assert_eq!(doc["edges"][0]["source"], "lan");
-        assert_eq!(doc["lanSearched"], true);
-
-        let mut fake = FakeLosos::new().without_edge();
-        let doc = cmd_edge(&mut fake).unwrap();
-        assert_eq!(doc["reachable"], false);
-        assert_eq!(doc["edges"], serde_json::json!([]));
-        assert_eq!(doc["discovery"]["state"], "none");
-        assert_eq!(doc["discovery"]["lastLookedAt"], 1);
-        let body = doc.to_string();
-        assert!(
-            !body.contains("dasmat") && !body.contains("register."),
-            "GET /api/edge must not invent a host, got {body}"
-        );
-    }
-
-    #[test]
-    fn the_edge_document_says_when_the_box_is_searching_for_a_gateway() {
-        let mut fake = FakeLosos::new();
-        let doc = cmd_edge(&mut fake).unwrap();
-        assert_eq!(doc["discovery"]["state"], "found");
-        assert_eq!(doc["discovery"]["lastLookedAt"], 1);
-        assert_eq!(doc["edges"][0]["url"], "http://edge.local:8443");
-
-        let mut fake = FakeLosos::new().searching_for_edge();
-        let doc = cmd_edge(&mut fake).unwrap();
-        assert_eq!(doc["discovery"]["state"], "searching");
-        assert_eq!(doc["discovery"]["lastLookedAt"], Value::Null);
-        assert_eq!(doc["reachable"], false);
-        let body = doc.to_string();
-        assert!(
-            !body.contains("dasmat") && !body.contains("register."),
-            "a searching document must not name a host, got {body}"
-        );
-
-        let mut fake = FakeLosos::new().without_edge();
-        fake.set_quirk(crate::fake::Quirk::Edgeless, true);
-        let doc = cmd_edge(&mut fake).unwrap();
-        assert_eq!(doc["edgeless"], true);
-        assert_eq!(doc["discovery"]["state"], "none");
-    }
-
-    #[test]
-    fn the_edge_document_lists_every_discovered_gateway() {
-        use crate::edge::{Edge, EdgeStatus, Source, Tier};
-        let mut fake = FakeLosos::new();
-        fake.edge = EdgeStatus::found(
-            vec![
-                Edge {
-                    name: "office".into(),
-                    url: "http://office.local:8443".into(),
-                    source: Source::Lan,
-                    official: false,
-                    gateway: None,
-                    tunnel: Some("office.local:2333".into()),
-                    on_network: true,
-                    tier: Tier::Secondary,
-                    cluster: Some("office".into()),
-                    member: Some("office".into()),
-                    official_cluster: None,
-                    latency_ms: Some(12),
-                    version: Some("0.6.0".into()),
-                },
-                Edge {
-                    name: "garage".into(),
-                    url: "http://garage.local:8443".into(),
-                    source: Source::Lan,
-                    official: false,
-                    gateway: None,
-                    tunnel: Some("garage.local:2333".into()),
-                    on_network: true,
-                    tier: Tier::Secondary,
-                    cluster: Some("lab".into()),
-                    member: Some("garage".into()),
-                    official_cluster: None,
-                    latency_ms: Some(40),
-                    version: None,
-                },
-            ],
-            true,
-            None,
-        );
-        fake.edge.checked_at = Some(1);
-        let doc = cmd_edge(&mut fake).unwrap();
-        assert_eq!(doc["edges"].as_array().map(Vec::len), Some(2));
-        assert_eq!(doc["edges"][0]["url"], "http://office.local:8443");
-        assert_eq!(doc["edges"][1]["name"], "garage");
-        assert_eq!(doc["edges"][0]["latencyMs"], 12);
-        let body = doc.to_string();
-        assert!(
-            !body.contains("dasmat") && !body.contains("register."),
-            "the list must not invent a host, got {body}"
-        );
-
-        cmd_edge_path(&mut fake, Some("http://garage.local:8443")).unwrap();
-        assert_eq!(
-            fake.preferred_url.as_deref(),
-            Some("http://garage.local:8443")
-        );
-        assert_eq!(
-            cmd_edge(&mut fake).unwrap()["path"]["url"],
-            "http://garage.local:8443"
-        );
-        cmd_edge_path(&mut fake, None).unwrap();
-        assert_eq!(fake.preferred_url, None);
-        assert!(cmd_edge_path(&mut fake, Some("http://gone.local:8443"))
-            .unwrap_err()
-            .downcast_ref::<crate::edge::PathNotInReach>()
-            .is_some());
-    }
-
-    #[test]
-    fn only_a_lan_edge_in_use_can_be_let_manage_the_box() {
-        // The fake's edge passed the edge gateway checks, and a checked edge gateway
-        // manages the boxes its owner lets it like any other LAN edge.
-        let mut fake = FakeLosos::new();
-        cmd_edge_manage(&mut fake, true).unwrap();
-        assert_eq!(
-            fake.state.managed_by.as_deref(),
-            Some("http://edge.local:8443")
-        );
-        cmd_edge_manage(&mut fake, false).unwrap();
-        assert_eq!(fake.state.managed_by, None);
-
-        let mut fake = fake.with_company_edge();
-        let doc = cmd_edge_manage(&mut fake, true).unwrap();
-        assert_eq!(
-            fake.state.managed_by.as_deref(),
-            Some("http://edge.local:8443")
-        );
-        assert_eq!(doc["manage"]["active"], true);
-        let doc = cmd_edge(&mut fake).unwrap();
-        assert_eq!(doc["manage"]["managedBy"], "http://edge.local:8443");
-        assert_eq!(doc["manage"]["candidate"]["url"], "http://edge.local:8443");
-
-        // Switching off works with or without an edge.
-        let mut gone = fake.without_edge();
-        assert_eq!(cmd_edge(&mut gone).unwrap()["manage"]["active"], false);
-        cmd_edge_manage(&mut gone, false).unwrap();
-        assert_eq!(gone.state.managed_by, None);
-        assert_eq!(
-            cmd_edge_manage(&mut gone, true)
-                .unwrap_err()
-                .downcast_ref::<crate::edge::NotManageable>(),
-            Some(&crate::edge::NotManageable::NoLocalEdge)
-        );
-    }
-
-    #[test]
-    fn the_owner_moves_the_box_between_secondary_clusters() {
-        use crate::edge::{Edge, EdgeStatus, Source, Tier};
-        let gw = |cluster: &str, member: &str| Edge {
-            name: member.into(),
-            url: format!("http://{member}.local:8443"),
-            source: Source::Lan,
-            official: false,
-            gateway: None,
-            tunnel: Some(format!("{member}.local:2333")),
-            on_network: true,
-            tier: Tier::Secondary,
-            cluster: Some(cluster.into()),
-            member: Some(member.into()),
-            official_cluster: None,
-            latency_ms: None,
-            version: None,
-        };
-        let mut fake = FakeLosos::new();
-        fake.edge = EdgeStatus::found(
-            vec![
-                gw("office", "gw-a"),
-                gw("office", "gw-b"),
-                gw("lab", "gw-z"),
-            ],
-            true,
-            None,
-        );
-        let doc = cmd_edge(&mut fake).unwrap();
-        assert_eq!(doc["cluster"], "office");
-        assert_eq!(doc["path"]["tier"], "secondary");
-        assert_eq!(doc["path"]["member"], "gw-a");
-        assert_eq!(doc["clusters"][1]["gateways"][1], "gw-b");
-
-        let doc = cmd_edge_cluster(&mut fake, Some("lab")).unwrap();
-        assert_eq!(doc["cluster"], "lab");
-        assert_eq!(doc["path"]["member"], "gw-z");
-        let e = cmd_edge_cluster(&mut fake, Some("garage")).unwrap_err();
-        assert_eq!(
-            e.downcast_ref::<crate::edge::ClusterNotInReach>(),
-            Some(&crate::edge::ClusterNotInReach("garage".into()))
-        );
-        assert_eq!(fake.edge.cluster.as_deref(), Some("lab"));
-
-        // A custom domain holds the box where it is: no move, no settling anew.
-        fake.edge.held = Some("http://gw-z.local:8443".into());
-        for target in [Some("office"), None] {
-            let e = cmd_edge_cluster(&mut fake, target).unwrap_err();
-            assert!(
-                e.downcast_ref::<crate::edge::HeldByDomain>().is_some(),
-                "{e}"
-            );
-        }
-        assert_eq!(
-            cmd_edge(&mut fake).unwrap()["held"],
-            "http://gw-z.local:8443"
-        );
-    }
-
-    #[test]
-    fn state_response_never_carries_the_rebuild_record() {
-        let mut f = FakeLosos::new();
-        cmd_change(&mut f, Mode::Mesh).unwrap();
-        let out = cmd_state(&mut f).unwrap();
-        assert!(out.get("rebuild").is_none());
-        assert_eq!(out["mode"], "mesh");
-        assert_eq!(out["sharing"], true);
-    }
-
-    // ── The market ──────────────────────────────────────────────────────
-
-    fn market_fake() -> FakeLosos {
-        let mut f = FakeLosos::new();
-        f.market_routes.insert(
-            "GET /market/listings".to_string(),
-            (200, r#"[{"id":"lst_1","kind":"storage"}]"#.to_string()),
-        );
-        f.market_routes.insert(
-            "POST /market/account".to_string(),
-            (200, r#"{"seller_ready":false}"#.to_string()),
-        );
-        f
-    }
-
-    #[test]
-    fn the_escrow_pass_signs_only_what_pays_this_boxs_owner() {
-        use crate::market::Op;
-        let mut f = market_fake();
-        let keys = f.escrow_keys().unwrap().unwrap();
-        let decision = |refund: &str, order: &str| {
-            serde_json::json!({
-                "network": "base", "family": "evm", "chainId": 8453,
-                "escrow": "0x5615deb798bb3e4dfa0139dfa1b3d433cc23b72f", "deposit": 4,
-                "side": "seller", "step": "release", "refund": refund, "gross": "100",
-                "orderId": order,
-            })
-        };
-        f.market_routes.insert(
-            "POST /market/escrow/decisions".to_string(),
-            (
-                200,
-                serde_json::json!([
-                    decision("0", "ord_sold"),
-                    // The edge asks this box, the buyer, to release: refused.
-                    decision("0", "ord_bought"),
-                    decision("100", "ord_bought"),
-                ])
-                .to_string(),
-            ),
-        );
-        f.market_routes.insert(
-            "POST /market/account".to_string(),
-            (
-                200,
-                r#"{"purchases":[{"id":"ord_bought"}],"sales":[{"id":"ord_sold"}]}"#.to_string(),
-            ),
-        );
-        f.market_routes
-            .insert("POST /market/escrow/sign".to_string(), (204, String::new()));
-        assert_eq!(cmd_escrow_pass(&mut f).unwrap(), 2);
-        assert_eq!(
-            f.market_ops[0],
-            Op::EscrowDecisions {
-                evm: keys.evm_address(),
-                solana: keys.solana_address(),
-            }
-        );
-        let signed: Vec<_> = f
-            .market_ops
-            .iter()
-            .filter_map(|op| match op {
-                Op::EscrowSign(body) => Some(body["refund"].as_u64().unwrap()),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(signed, vec![0, 100]);
-
-        // No escrow key, or no official edge: nothing is asked at all.
-        let mut f = market_fake();
-        f.escrow_seed = None;
-        assert_eq!(cmd_escrow_pass(&mut f).unwrap(), 0);
-        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
-        let mut f = FakeLosos::new().with_company_edge();
-        assert_eq!(cmd_escrow_pass(&mut f).unwrap(), 0);
-        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
-    }
-
-    #[test]
-    fn an_order_registers_the_escrow_keys_and_refuses_an_invoice_naming_others() {
-        use crate::market::Op;
-        let mut f = market_fake();
-        let keys = f.escrow_keys().unwrap().unwrap();
-        let order = Op::Order {
-            listing_id: "lst_1".to_string(),
-            quantity: 2,
-        };
-        f.market_routes.insert(
-            "POST /market/escrow/decisions".to_string(),
-            (200, "[]".to_string()),
-        );
-        f.market_routes.insert(
-            "POST /market/orders".to_string(),
-            (
-                201,
-                serde_json::json!({ "order_id": "ord_1", "stablecoin": { "chains": [
-                    { "network": "base", "buyer_box": keys.evm_address() },
-                    { "network": "solana", "buyer_box": keys.solana_address() },
-                ]}})
-                .to_string(),
-            ),
-        );
-        assert_eq!(cmd_market_op(&mut f, &order).unwrap()["order_id"], "ord_1");
-        assert!(matches!(f.market_ops[0], Op::EscrowDecisions { .. }));
-        f.market_routes.insert(
-            "POST /market/orders".to_string(),
-            (
-                201,
-                serde_json::json!({ "order_id": "ord_2", "stablecoin": { "chains": [
-                    { "network": "base", "buyer_box": "0x00000000000000000000000000000000000000b1" },
-                ]}})
-                .to_string(),
-            ),
-        );
-        let err = cmd_market_op(&mut f, &order).unwrap_err().to_string();
-        assert!(err.contains("another key"), "{err}");
-    }
-
-    #[test]
-    fn the_market_pane_gets_the_shelf_and_the_account_together() {
-        let mut f = market_fake();
-        let out = cmd_market(&mut f).unwrap();
-        assert_eq!(out["available"], true);
-        assert_eq!(out["listings"][0]["id"], "lst_1");
-        assert_eq!(out["account"]["seller_ready"], false);
-    }
-
-    #[test]
-    fn the_ai_models_are_a_quiet_view_when_the_edge_runs_none() {
-        // No registrar configured, or an edge that runs no models.
-        let mut f = FakeLosos::new();
-        assert_eq!(
-            cmd_llm_models(&mut f, None).unwrap(),
-            serde_json::json!({ "available": false })
-        );
-        f.market_routes.insert(
-            "POST /market/llm/models".to_string(),
-            (503, "market not configured on this edge".to_string()),
-        );
-        assert_eq!(
-            cmd_llm_models(&mut f, None).unwrap(),
-            serde_json::json!({ "available": false })
-        );
-        // Through an edge the root never vouched for, the registrar is not
-        // even asked.
-        let mut f = FakeLosos::new().with_company_edge();
-        assert_eq!(
-            cmd_llm_models(&mut f, None).unwrap(),
-            serde_json::json!({ "available": false, "reason": "noOfficialEdge" })
-        );
-        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
-    }
-
-    #[test]
-    fn the_ai_models_carry_the_edges_answer_and_a_loading_model_is_a_refusal() {
-        use crate::market::{ChatAsk, Op, Refused};
-        let mut f = FakeLosos::new();
-        f.market_routes.insert(
-            "POST /market/llm/models".to_string(),
-            (
-                200,
-                r#"{"network":"base","models":[{"id":"llama-70b","needMib":45000}]}"#.to_string(),
-            ),
-        );
-        let out = cmd_llm_models(&mut f, Some("base".to_string())).unwrap();
-        assert_eq!(out["available"], true);
-        assert_eq!(out["models"][0]["needMib"], 45000);
-        assert_eq!(
-            f.market_ops,
-            vec![Op::LlmModels {
-                network: Some("base".to_string())
-            }]
-        );
-        assert!(cmd_llm_models(&mut f, Some("../x".to_string()))
-            .unwrap_err()
-            .downcast_ref::<Refused>()
-            .is_some());
-
-        f.market_routes.insert(
-            "POST /market/llm/chat".to_string(),
-            (503, "the model is still loading on its boxes".to_string()),
-        );
-        let chat = Op::LlmChat(ChatAsk {
-            meter: "mtr_00ff".to_string(),
-            messages: vec![("user".to_string(), "hi".to_string())],
-            max_tokens: None,
-            temperature: None,
-            top_p: None,
-            stop: Vec::new(),
-        });
-        let err = cmd_market_op(&mut f, &chat).unwrap_err();
-        let r = err.downcast_ref::<Refused>().expect("a refusal");
-        assert_eq!(r.status, 503);
-        f.market_routes.insert(
-            "POST /market/llm/chat".to_string(),
-            (
-                200,
-                r#"{"content":"Hello.","tokensIn":3,"tokensOut":2,"costE6":"91000"}"#.to_string(),
-            ),
-        );
-        let out = cmd_market_op(&mut f, &chat).unwrap();
-        assert_eq!(out["content"], "Hello.");
-        assert_eq!(out["available"], true);
-    }
-
-    #[test]
-    fn a_box_without_a_market_is_unavailable_not_failed() {
-        // No registrar configured.
-        let mut f = FakeLosos::new();
-        assert_eq!(
-            cmd_market(&mut f).unwrap(),
-            serde_json::json!({ "available": false })
-        );
-        // The edge runs a market but this box was not cleared for it.
-        let mut f = market_fake();
-        f.market_routes
-            .insert("POST /market/account".to_string(), (403, String::new()));
-        assert_eq!(
-            cmd_market(&mut f).unwrap(),
-            serde_json::json!({ "available": false })
-        );
-    }
-
-    #[test]
-    fn a_company_edge_gets_sharing_but_never_the_market() {
-        use crate::market::Op;
-        // The same market fixture, reached through an edge the root never
-        // vouched for: the view says why, the action is refused.
-        let mut f = market_fake().with_company_edge();
-        assert_eq!(
-            cmd_market(&mut f).unwrap(),
-            serde_json::json!({ "available": false, "reason": "noOfficialEdge" })
-        );
-        let err = cmd_market_op(
-            &mut f,
-            &Op::Order {
-                listing_id: "lst_1".to_string(),
-                quantity: 1,
-            },
-        )
-        .unwrap_err();
-        assert!(err
-            .downcast_ref::<crate::edge::OfficialEdgeRequired>()
-            .is_some());
-        assert!(
-            f.market_ops.is_empty(),
-            "nothing went to the edge: {:?}",
-            f.market_ops
-        );
-        // Sharing through that edge is still allowed.
-        assert!(crate::edge::check_gate(
-            &crate::model::Settings::default(),
-            &crate::model::Settings {
-                sharing_my_storage: true.into(),
-                ..Default::default()
-            },
-            &f.edge
-        )
-        .is_ok());
-    }
-
-    #[test]
-    fn a_purchase_never_sends_the_browser_to_a_page() {
-        use crate::market::Op;
-        let order = Op::Order {
-            listing_id: "lst_1".to_string(),
-            quantity: 2,
-        };
-        let mut f = market_fake();
-        f.market_routes.insert(
-            "POST /market/orders".to_string(),
-            (201, r#"{"order_id":"ord_1"}"#.to_string()),
-        );
-        let out = cmd_market_op(&mut f, &order).unwrap();
-        assert_eq!(out["order_id"], "ord_1");
-        assert_eq!(out["available"], true);
-
-        for page in ["https://pay.example/c/1", "javascript:alert(1)"] {
-            f.market_routes.insert(
-                "POST /market/orders".to_string(),
-                (
-                    201,
-                    format!(r#"{{"order_id":"ord_1","checkout_url":"{page}"}}"#),
-                ),
-            );
-            assert!(cmd_market_op(&mut f, &order).is_err(), "{page}");
-        }
-    }
-
-    #[test]
-    fn a_binance_order_hands_on_binances_checkout_and_nothing_else() {
-        use crate::market::Op;
-        let buy = Op::Onramp {
-            address: "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266".to_string(),
-            euros: "50".to_string(),
-        };
-        let mut f = market_fake();
-        f.market_routes.insert(
-            "POST /market/onramp".to_string(),
-            (
-                201,
-                r#"{"order_id":"0123456789abcdef0123456789abcdef","link":"https://app.binance.com/uni-qr/qccnt?x=1","stage":"open"}"#
-                    .to_string(),
-            ),
-        );
-        let out = cmd_market_op(&mut f, &buy).unwrap();
-        assert_eq!(out["link"], "https://app.binance.com/uni-qr/qccnt?x=1");
-        assert_eq!(out["stage"], "open");
-
-        // An edge cannot send the owner's browser anywhere but binance.com.
-        for link in ["https://binance.com.evil.example/", "javascript:alert(1)"] {
-            f.market_routes.insert(
-                "POST /market/onramp".to_string(),
-                (201, format!(r#"{{"order_id":"x","link":"{link}"}}"#)),
-            );
-            assert!(cmd_market_op(&mut f, &buy).is_err(), "{link}");
-        }
-
-        // The edge's daily cap is the owner's to wait out, not a fault.
-        f.market_routes.insert(
-            "POST /market/onramp".to_string(),
-            (
-                429,
-                "this box started too many purchases today; try again tomorrow".to_string(),
-            ),
-        );
-        let refused = cmd_market_op(&mut f, &buy).unwrap_err();
-        assert!(
-            refused.downcast_ref::<crate::market::Refused>().is_some(),
-            "{refused}"
-        );
-    }
-
-    #[test]
-    fn a_payout_address_goes_out_with_the_derived_box_uuid_and_never_the_recovery_code() {
-        use crate::market::Op;
-        let mut f = market_fake();
-        f.market_routes
-            .insert("POST /market/payout".to_string(), (200, "{}".to_string()));
-        let code = f.recovery_code().unwrap().code;
-        // A caller cannot name another box: what it sends is replaced.
-        let payout = Op::Payout {
-            address: format!("0x{}", "ab".repeat(20)),
-            signature: format!("0x{}", "cd".repeat(65)),
-            family: None,
-            box_uuid: Some("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d".to_string()),
-        };
-        cmd_market_op(&mut f, &payout).unwrap();
-        let Some(Op::Payout {
-            box_uuid: Some(sent),
-            ..
-        }) = f.market_ops.last().cloned()
-        else {
-            panic!("the payout went out without a box uuid: {:?}", f.market_ops);
-        };
-        assert_eq!(sent, crate::boxid::box_uuid(&code));
-        assert_ne!(sent, code);
-    }
-
-    #[test]
-    fn a_coin_key_goes_out_with_the_derived_box_uuid() {
-        use crate::market::Op;
-        let mut f = market_fake();
-        f.market_routes.insert(
-            "POST /market/coins/key".to_string(),
-            (200, "{}".to_string()),
-        );
-        let code = f.recovery_code().unwrap().code;
-        let key = Op::CoinKey {
-            coin: "zec".to_string(),
-            key: "uview1qqqqqqqqqqqqqqqqqqqqqqqq".to_string(),
-            view_key: None,
-            box_uuid: None,
-        };
-        cmd_market_op(&mut f, &key).unwrap();
-        let Some(Op::CoinKey {
-            box_uuid: Some(sent),
-            ..
-        }) = f.market_ops.last().cloned()
-        else {
-            panic!(
-                "the coin key went out without a box uuid: {:?}",
-                f.market_ops
-            );
-        };
-        assert_eq!(sent, crate::boxid::box_uuid(&code));
-    }
-
-    #[test]
-    fn the_lab_order_button_asks_nothing_while_it_is_off() {
-        let mut f = market_fake();
-        f.market_routes.insert(
-            "GET /market/hardware".to_string(),
-            (200, r#"{"currency":"eur","items":[]}"#.to_string()),
-        );
-        assert_eq!(
-            cmd_lab_order(&mut f, false).unwrap(),
-            serde_json::json!({ "enabled": false })
-        );
-        let e = cmd_lab_order_op(&mut f, false, &hardware_order()).unwrap_err();
-        assert_eq!(
-            e.downcast_ref::<crate::market::Refused>().unwrap().status,
-            409
-        );
-        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
-
-        let out = cmd_lab_order(&mut f, true).unwrap();
-        assert_eq!(out["available"], true);
-        assert_eq!(out["catalogue"]["currency"], "eur");
-        let mut f = market_fake();
-        assert_eq!(cmd_lab_order(&mut f, true).unwrap()["reason"], "notSold");
-        let mut f = market_fake().with_company_edge();
-        assert_eq!(
-            cmd_lab_order(&mut f, true).unwrap()["reason"],
-            "noOfficialEdge"
-        );
-    }
-
-    fn hardware_order() -> crate::market::Op {
-        crate::market::Op::HardwareOrder(
-            serde_json::from_value(serde_json::json!({
-                "items": [{ "sku": "box", "quantity": 2 }],
-                "ship": { "name": "J", "street": "S 1", "city": "C", "postal": "1", "country": "SK" },
-                "from": format!("0x{}", "ab".repeat(20)),
-            }))
-            .unwrap(),
-        )
-    }
-
-    #[test]
-    fn a_lab_order_comes_back_as_a_usdc_invoice_and_never_as_a_page() {
-        let mut f = market_fake();
-        f.market_routes.insert(
-            "POST /market/hardware/orders".to_string(),
-            (
-                201,
-                r#"{"order_id":"hw_1","amount":89800,"currency":"usd","chains":[]}"#.to_string(),
-            ),
-        );
-        let invoice = cmd_lab_order_op(&mut f, true, &hardware_order()).unwrap();
-        assert_eq!(invoice["amount"], 89800);
-        f.market_routes.insert(
-            "POST /market/hardware/orders".to_string(),
-            (
-                201,
-                r#"{"checkout_url":"https://evil.example/pay"}"#.to_string(),
-            ),
-        );
-        assert!(cmd_lab_order_op(&mut f, true, &hardware_order()).is_err());
-        assert!(cmd_lab_order_op(&mut f, true, &crate::market::Op::Browse).is_err());
-    }
-
-    // ── Virtual machines ────────────────────────────────────────────────
-
-    fn vm_fake() -> FakeLosos {
-        let mut f = market_fake();
-        f.state.sharing = true;
-        f.market_routes.insert(
-            "GET /market/listings".to_string(),
-            (
-                200,
-                r#"[{"id":"lst_1","kind":"storage"},{"id":"lst_2","kind":"vm"}]"#.to_string(),
-            ),
-        );
-        f.market_routes.insert(
-            "GET /market/vm-images".to_string(),
-            (
-                200,
-                r#"{"images":[{"id":"losos"}],"fee_bps":5000}"#.to_string(),
-            ),
-        );
-        f.market_routes.insert(
-            "POST /market/vms/status".to_string(),
-            (200, r#"[{"order_id":"ord_1","replicas":[]}]"#.to_string()),
-        );
-        f
-    }
-
-    #[test]
-    fn machines_are_offered_only_while_the_box_shares_its_storage() {
-        use crate::market::{Op, Refused};
-        let mut f = vm_fake();
-        f.state.sharing = false;
-        assert_eq!(
-            cmd_vms(&mut f).unwrap(),
-            serde_json::json!({ "available": false, "reason": "notSharing" })
-        );
-        let e = cmd_vm_op(&mut f, &Op::VmStatus).unwrap_err();
-        let r = e.downcast_ref::<Refused>().unwrap();
-        assert_eq!(r.status, 409);
-        assert_eq!(r.message, VMS_NEED_SHARING);
-        assert!(f.market_ops.is_empty(), "no edge was asked");
-        assert_eq!(f.edge_asked, 0);
-    }
-
-    #[test]
-    fn the_machines_page_gets_the_catalogue_its_listings_and_the_replicas() {
-        let mut f = vm_fake();
-        let out = cmd_vms(&mut f).unwrap();
-        assert_eq!(out["available"], true);
-        assert_eq!(out["catalogue"]["fee_bps"], 5000);
-        assert_eq!(
-            out["listings"],
-            serde_json::json!([{ "id": "lst_2", "kind": "vm" }])
-        );
-        assert_eq!(out["machines"][0]["order_id"], "ord_1");
-        // An edge with no machines says so.
-        let mut f = vm_fake();
-        f.market_routes.remove("GET /market/vm-images");
-        assert_eq!(cmd_vms(&mut f).unwrap()["reason"], "notOffered");
-        // A mesh that does not answer costs the replicas, not the page.
-        let mut f = vm_fake();
-        f.market_routes
-            .insert("POST /market/vms/status".to_string(), (500, String::new()));
-        assert_eq!(cmd_vms(&mut f).unwrap()["machines"], serde_json::json!([]));
-        // A company edge gets no machines either.
-        let mut f = vm_fake().with_company_edge();
-        assert_eq!(cmd_vms(&mut f).unwrap()["reason"], "noOfficialEdge");
-    }
-
-    #[test]
-    fn a_machine_order_carries_its_image_name_and_cloud_init() {
-        use crate::market::Op;
-        let mut f = vm_fake();
-        f.market_routes.insert(
-            "POST /market/orders".to_string(),
-            (201, r#"{"order_id":"ord_1"}"#.to_string()),
-        );
-        let order = |quantity: u64, image: &str, name: &str, user_data: Option<&str>| Op::VmOrder {
-            listing_id: "lst_2".to_string(),
-            quantity,
-            image: image.to_string(),
-            name: name.to_string(),
-            user_data: user_data.map(str::to_string),
-        };
-        let op = order(
-            2,
-            "ubuntu-24.04",
-            "web",
-            Some("#cloud-config\npackages: [nginx]\n"),
-        );
-        let out = cmd_vm_op(&mut f, &op).unwrap();
-        assert_eq!(out["available"], true);
-        let body: Value = serde_json::from_str(&op.body("box", "tok").unwrap()).unwrap();
-        assert_eq!(body["image"], "ubuntu-24.04");
-        assert_eq!(body["quantity"], 2);
-        assert!(body["user_data"]
-            .as_str()
-            .unwrap()
-            .starts_with("#cloud-config"));
-        for bad in [
-            order(11, "ubuntu-24.04", "web", None),
-            order(1, "../etc", "web", None),
-            order(1, "ubuntu-24.04", "", None),
-            order(1, "ubuntu-24.04", "web", Some("rm -rf /")),
-        ] {
-            assert!(bad.validate().is_err(), "{bad:?}");
-        }
-        assert!(order(1, "upl_0123abcd", "own", None).validate().is_ok());
-        assert!(Op::VmRemove {
-            upload_id: "upl_zz".to_string()
-        }
-        .validate()
-        .is_err());
-        assert!(Op::List {
-            kind: "vm".to_string(),
-            unit_price: 900,
-            capacity: 4
-        }
-        .validate()
-        .is_ok());
-    }
-
-    #[test]
-    fn a_bad_market_request_never_leaves_the_box() {
-        use crate::market::{Op, Refused};
-        let mut f = market_fake();
-        let e = cmd_market_op(
-            &mut f,
-            &Op::Order {
-                listing_id: "../x".to_string(),
-                quantity: 1,
-            },
-        )
-        .unwrap_err();
-        assert_eq!(e.downcast_ref::<Refused>().unwrap().status, 400);
-        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
-    }
-
-    #[test]
-    fn a_refusal_from_the_registrar_reaches_the_owner_in_its_own_words() {
-        use crate::market::{Op, Refused};
-        let mut f = market_fake();
-        f.market_routes.insert(
-            "POST /market/listings".to_string(),
-            (
-                409,
-                "only an appliance sharing its compute on the mesh can sell it".to_string(),
-            ),
-        );
-        let e = cmd_market_op(
-            &mut f,
-            &Op::List {
-                kind: "compute".to_string(),
-                unit_price: 100,
-                capacity: 4,
-            },
-        )
-        .unwrap_err();
-        let r = e.downcast_ref::<Refused>().unwrap();
-        assert_eq!(r.status, 409);
-        assert!(r.message.contains("sharing its compute"));
-    }
-
-    #[test]
-    fn nothing_shared_only_with_local_gateways_is_sold() {
-        use crate::market::{Op, Refused};
-        let list = || Op::List {
-            kind: "storage".to_string(),
-            unit_price: 100,
-            capacity: 4,
-        };
-        let mut f = market_fake();
-        f.config = crate::overrides::inject_bool("sharingMyStorage", false, &f.config);
-        f.config = crate::overrides::inject_bool("sharingLocally", true, &f.config);
-        let e = cmd_market_op(&mut f, &list()).unwrap_err();
-        let r = e.downcast_ref::<Refused>().unwrap();
-        assert_eq!(r.status, 409);
-        assert_eq!(r.message, LOCAL_ONLY_NOT_SOLD);
-        assert!(f.market_ops.is_empty(), "the refused listing left the box");
-        // Buying is the owner's own and still goes out.
-        f.market_routes.insert(
-            "POST /market/orders".to_string(),
-            (200, r#"{"id":"ord_1"}"#.to_string()),
-        );
-        cmd_market_op(
-            &mut f,
-            &Op::Order {
-                listing_id: "lst_1".to_string(),
-                quantity: 1,
-            },
-        )
-        .unwrap();
-        // With the mesh shared too, the mesh's room is for sale again.
-        f.config = crate::overrides::inject_bool("sharingMyStorage", true, &f.config);
-        f.market_routes.insert(
-            "POST /market/listings".to_string(),
-            (200, r#"{"id":"lst_2"}"#.to_string()),
-        );
-        cmd_market_op(&mut f, &list()).unwrap();
-    }
-
-    // ── Custom domains ──────────────────────────────────────────────────
-
-    #[test]
-    fn the_domains_view_comes_from_the_edge_and_says_available() {
-        let mut f = FakeLosos::new();
-        f.market_routes.insert(
-            "POST /domains/list".to_string(),
-            (
-                200,
-                r#"{"eligible":true,"target":"3f9a1c0e7b2d4a55.boxes.losos.cfd","domains":[]}"#
-                    .to_string(),
-            ),
-        );
-        let out = cmd_domains(&mut f).unwrap();
-        assert_eq!(out["available"], true);
-        assert_eq!(out["target"], "3f9a1c0e7b2d4a55.boxes.losos.cfd");
-        assert_eq!(f.public_names, Some(Vec::new()));
-        // An edge with no zone, or one that is not official yet, is a 503
-        // there and "not available" here.
-        f.market_routes
-            .insert("POST /domains/list".to_string(), (503, String::new()));
-        assert_eq!(
-            cmd_domains(&mut f).unwrap(),
-            serde_json::json!({ "available": false })
-        );
-        // An edge that did not answer leaves the last answer in place: the
-        // names stop reaching the box when the edge stops routing them.
-        assert_eq!(f.public_names, Some(Vec::new()));
-    }
-
-    #[test]
-    fn only_live_domains_reach_the_files_app_and_never_a_non_name() {
-        let mut f = FakeLosos::new();
-        f.market_routes.insert(
-            "POST /domains/list".to_string(),
-            (
-                200,
-                r#"{"eligible":true,"domains":[
-                    {"domain":"Cloud.Example.org","status":"live"},
-                    {"domain":"cloud.example.org","status":"live"},
-                    {"domain":"git.example.org","status":"waiting"},
-                    {"domain":"a.example.org","status":"live"},
-                    {"domain":"evil'];phpinfo();//","status":"live"},
-                    {"status":"live"}
-                ]}"#
-                .to_string(),
-            ),
-        );
-        cmd_domains(&mut f).unwrap();
-        assert_eq!(
-            f.public_names,
-            Some(vec![
-                "a.example.org".to_string(),
-                "cloud.example.org".to_string()
-            ])
-        );
-        // An add answers with the whole view, which is recorded the same way.
-        f.market_routes.insert(
-            "POST /domains/add".to_string(),
-            (201, r#"{"eligible":true,"domains":[]}"#.to_string()),
-        );
-        cmd_domain_op(
-            &mut f,
-            &crate::market::Op::DomainAdd {
-                domain: "new.example.org".to_string(),
-            },
-        )
-        .unwrap();
-        assert_eq!(f.public_names, Some(Vec::new()));
-    }
-
-    #[test]
-    fn the_relay_pass_goes_to_its_file_and_never_to_the_page() {
-        let pass = format!("v1.494712.{}", "ab".repeat(32));
-        let mut f = FakeLosos::new();
-        f.market_routes.insert(
-            "POST /domains/list".to_string(),
-            (
-                200,
-                format!(r#"{{"eligible":true,"domains":[],"relay_pass":"{pass}"}}"#),
-            ),
-        );
-        let view = cmd_domains(&mut f).unwrap();
-        assert!(view.get("relay_pass").is_none(), "{view}");
-        assert_eq!(f.relay_pass, Some(Some(pass)));
-        // An edge without a route table sends none, and the file goes.
-        f.market_routes.insert(
-            "POST /domains/list".to_string(),
-            (200, r#"{"eligible":true,"domains":[]}"#.to_string()),
-        );
-        cmd_domains(&mut f).unwrap();
-        assert_eq!(f.relay_pass, Some(None));
-        // Nothing that is not a pass is written.
-        f.market_routes.insert(
-            "POST /domains/list".to_string(),
-            (
-                200,
-                r#"{"eligible":true,"domains":[],"relay_pass":"v1.1.x\nrm -rf"}"#.to_string(),
-            ),
-        );
-        cmd_domains(&mut f).unwrap();
-        assert_eq!(f.relay_pass, Some(None));
-    }
-
-    #[test]
-    fn only_an_official_edge_is_asked_about_domains() {
-        use crate::market::Op;
-        let mut f = FakeLosos::new().with_company_edge();
-        assert_eq!(
-            cmd_domains(&mut f).unwrap(),
-            serde_json::json!({ "available": false, "reason": "noOfficialEdge" })
-        );
-        let err = cmd_domain_op(
-            &mut f,
-            &Op::DomainAdd {
-                domain: "cloud.example.org".to_string(),
-            },
-        )
-        .unwrap_err();
-        assert!(err
-            .downcast_ref::<crate::edge::OfficialEdgeRequired>()
-            .is_some());
-        assert!(f.market_ops.is_empty(), "{:?}", f.market_ops);
-    }
-
-    #[test]
-    fn adding_a_domain_passes_the_edges_refusal_through_in_its_words() {
-        use crate::market::{Op, Refused};
-        let mut f = FakeLosos::new();
-        f.market_routes.insert(
-            "POST /domains/add".to_string(),
-            (
-                409,
-                "a custom domain needs a payout address on the Market pane first".to_string(),
-            ),
-        );
-        let add = Op::DomainAdd {
-            domain: "cloud.example.org".to_string(),
-        };
-        let e = cmd_domain_op(&mut f, &add).unwrap_err();
-        let r = e.downcast_ref::<Refused>().unwrap();
-        assert_eq!(r.status, 409);
-        assert!(r.message.contains("payout address"));
-        // A bad name never leaves the box, and a non-domain op is refused.
-        let mut f = FakeLosos::new();
-        let e = cmd_domain_op(
-            &mut f,
-            &Op::DomainAdd {
-                domain: "not a name".to_string(),
-            },
-        )
-        .unwrap_err();
-        assert_eq!(e.downcast_ref::<Refused>().unwrap().status, 400);
-        assert!(cmd_domain_op(&mut f, &Op::Account).is_err());
-        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
-    }
-
-    // ── The option document and the configuration repository ───────────
-
-    fn with_doc(f: FakeLosos) -> FakeLosos {
-        FakeLosos {
-            options_doc: Some(crate::options::tests::sample()),
-            ..f
-        }
-    }
-
-    /// A document declaring every line of the committed overrides, plus two
-    /// settings of the apps, so an apply of the default file passes the gate.
-    fn site_doc() -> crate::options::OptionsDoc {
-        let mut options: Vec<Value> = crate::overrides::assignments(DEFAULT_OVERRIDES_NIX)
-            .into_iter()
-            .map(|(k, v)| {
-                let editor = match v.as_str() {
-                    "true" | "false" => json!({ "kind": "bool" }),
-                    _ if v.parse::<i64>().is_ok() => json!({ "kind": "int" }),
-                    _ => json!({ "kind": "str" }),
-                };
-                json!({ "name": k, "group": "general", "editor": editor, "nixType": "x" })
-            })
-            .collect();
-        options.push(json!({ "name": "cloud.trashDays", "group": "cloud",
-            "editor": { "kind": "int", "min": 1 }, "nixType": "int" }));
-        options.push(
-            json!({ "name": "repos.site.defaultPrivate", "group": "repos",
-            "editor": { "kind": "enum", "values": ["last", "public"] }, "nixType": "enum" }),
-        );
-        serde_json::from_value(json!({ "version": 1, "options": options })).unwrap()
-    }
-
-    #[test]
-    fn the_apps_settings_change_alone_and_rebuild() {
-        let mut f = FakeLosos {
-            options_doc: Some(site_doc()),
-            ..FakeLosos::new()
-        };
-        let view = cmd_site(&mut f).unwrap();
-        let names: Vec<&str> = view["options"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|o| o["name"].as_str().unwrap())
-            .collect();
-        assert_eq!(names, ["cloud.trashDays", "repos.site.defaultPrivate"]);
-
-        let out = cmd_site_set(
-            &mut f,
-            &[
-                ("cloud.trashDays".into(), Some("30".into())),
-                (
-                    "repos.site.defaultPrivate".into(),
-                    Some("\"public\"".into()),
-                ),
-            ],
-        )
-        .unwrap();
-        assert!(out["job"].is_string());
-        let body = f.read_overrides().unwrap();
-        assert_eq!(
-            crate::overrides::lookup_nix("cloud.trashDays", &body).as_deref(),
-            Some("30")
-        );
-        assert_eq!(
-            crate::overrides::lookup_nix("hostName", &body).as_deref(),
-            Some("\"losos\"")
-        );
-        assert!(f.commits.last().unwrap().subject.contains("trashDays"));
-
-        // Anything else is refused by name, and nothing is written.
-        for (name, raw) in [
-            ("hostName", Some("\"evil\"")),
-            ("sharingMyStorage", Some("false")),
-            ("cloud.trashDays", Some("0")),
-            ("cloud.trashDays", Some("30;\n  losos.hostName = \"x\"")),
-        ] {
-            let e = cmd_site_set(&mut f, &[(name.into(), raw.map(str::to_string))]).unwrap_err();
-            assert!(
-                e.downcast_ref::<crate::options::Rejected>().is_some(),
-                "{name}: {e}"
-            );
-            assert_eq!(f.read_overrides().unwrap(), body);
-        }
-
-        cmd_site_set(&mut f, &[("cloud.trashDays".into(), None)]).unwrap();
-        assert_eq!(
-            crate::overrides::lookup_nix("cloud.trashDays", &f.read_overrides().unwrap()),
-            None
-        );
-    }
-
-    #[test]
-    fn apply_commits_with_a_message_naming_the_setting() {
-        let mut f = FakeLosos::new();
-        let out = cmd_apply(
-            &mut f,
-            "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"box2\";\n}\n",
-        )
-        .unwrap();
-        assert_eq!(f.commits.len(), 2, "{:?}", f.commits);
-        let c = f.commits.last().unwrap();
-        assert_eq!(out["commit"], c.sha);
-        assert!(
-            c.subject.starts_with("Change hostName"),
-            "the subject names the setting: {}",
-            c.subject
-        );
-        assert!(
-            c.body.contains("losos.hostName: \"losos\" -> \"box2\""),
-            "{}",
-            c.body
-        );
-        assert!(!f.quirk(crate::fake::Quirk::Dirty));
-    }
-
-    #[test]
-    fn change_and_reset_commit_too() {
-        let mut f = FakeLosos::new();
-        cmd_change(&mut f, Mode::Mesh).unwrap();
-        assert_eq!(f.commits.last().unwrap().subject, "Change sharingMyStorage");
-        let out = cmd_factory_reset(&mut f).unwrap();
-        assert_eq!(f.commits.last().unwrap().subject, "Reset sharingMyStorage");
-        assert_eq!(out["commit"], f.commits.last().unwrap().sha);
-        // A reset of a box already at the defaults has nothing to commit and
-        // says so, rather than failing.
-        let out = cmd_factory_reset(&mut f).unwrap();
-        assert_eq!(out["commit"], Value::Null);
-    }
-
-    #[test]
-    fn a_failed_commit_does_not_refuse_the_apply() {
-        // The fake cannot fail a commit; the real one can (git missing from the
-        // unit path). `commit_settings` logs and answers null — assert the
-        // contract on the one path the fake does model: nothing to commit.
-        let mut f = FakeLosos::new();
-        f.set_quirk(crate::fake::Quirk::Dirty, false);
-        let body = f.read_overrides().unwrap();
-        let out = cmd_apply(&mut f, &body).unwrap();
-        assert_eq!(out["commit"], Value::Null);
-        assert!(f.spawned, "the rebuild still runs");
-    }
-
-    #[test]
-    fn apply_is_gated_by_the_option_document() {
-        let mut f = with_doc(FakeLosos::new());
-        let err = cmd_apply(&mut f, "{ losos.repos.enable = \"yes\"; }").unwrap_err();
-        let rejected = err
-            .downcast_ref::<crate::options::Rejected>()
-            .expect("typed, so the HTTP layer answers 400");
-        assert_eq!(rejected.0, "losos.repos.enable must be true or false");
-        assert!(!f.spawned, "a refused apply rebuilds nothing");
-        assert_eq!(f.commits.len(), 1, "and commits nothing");
-
-        let err = cmd_apply(&mut f, "{ losos.tpm.enable = false; }").unwrap_err();
-        assert!(err.downcast_ref::<crate::options::Rejected>().is_some());
-
-        cmd_apply(&mut f, "{ losos.repos.enable = false; }").unwrap();
-        assert!(f.spawned);
-    }
-
-    #[test]
-    fn a_box_without_the_document_keeps_the_first_gate_only() {
-        let mut f = FakeLosos::new();
-        cmd_apply(&mut f, "{ losos.anything = \"goes\"; }").unwrap();
-        assert!(f.spawned);
-        let out = cmd_options(&mut f).unwrap();
-        assert_eq!(out["available"], false);
-        assert_eq!(out["options"], json!([]));
-    }
-
-    #[test]
-    fn options_joins_what_overrides_sets() {
-        let mut f = with_doc(FakeLosos::new());
-        cmd_apply(&mut f, "{ losos.repos.enable = false; }").unwrap();
-        let out = cmd_options(&mut f).unwrap();
-        assert_eq!(out["available"], true);
-        let opts = out["options"].as_array().unwrap();
-        let fe = opts.iter().find(|o| o["name"] == "repos.enable").unwrap();
-        assert_eq!(fe["set"], "false");
-        assert_eq!(fe["editor"]["kind"], "bool");
-        let hn = opts.iter().find(|o| o["name"] == "hostName").unwrap();
-        assert_eq!(hn["set"], Value::Null);
-    }
-
-    #[test]
-    fn config_reports_off_with_no_repository_configured() {
-        let mut f = FakeLosos::new();
-        let out = cmd_config(&mut f).unwrap();
-        assert_eq!(out["enabled"], false);
-        assert_eq!(out["sync"]["state"], "off");
-        assert_eq!(out["head"]["sha"], FakeLosos::sha(0));
-        assert_eq!(out["log"][0]["subject"], "losos install");
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "off");
-        assert_eq!(f.pushed, [] as [std::string::String; 0]);
-        // No mirror, either: autoprovision is off on this box.
-        assert_eq!(out["mesh"], serde_json::Value::Null);
-        let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(out["folder"], serde_json::Value::Null);
-        assert_eq!(f.mesh_report.as_ref().unwrap().state, "off");
-    }
-
-    /// A peer's signed copy in the mesh's folder; a box that has never seen
-    /// it takes it through the Apply gates and rebuilds.
-    #[test]
-    fn mesh_takes_the_mirror_through_the_gates_and_rebuilds() {
-        let mut f = with_doc(FakeLosos::new().with_mesh());
-        let at = i64::try_from(f.clock).unwrap() - 7;
-        // A box whose file sets only what the sample document declares, so
-        // the take's held settings (none here) match.
-        f.config = vec!["{ ... }:".into(), "{".into(), "}".into()];
-        let text =
-            "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.repos.enable = false;\n}\n";
-        let head = f.mesh_signed(text, at);
-        let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
-        assert_eq!(
-            f.commits.last().unwrap().subject,
-            "autoprovision: took the mesh's configuration"
-        );
-        assert!(f.spawned, "a take rebuilds");
-        assert_eq!(f.mesh_mark.as_ref().unwrap().sha, head);
-        assert_eq!(f.mesh_mark.as_ref().unwrap().at, Some(at));
-        // Nothing on the box was wrong, so nothing was pushed.
-        assert_eq!(f.mesh_published, [] as [crate::mesh_folder::MeshCopy; 0]);
-    }
-
-    /// Each box keeps its own name through a take, and pushes the mesh its
-    /// settings under the stock name, so a mesh of named boxes never trades
-    /// names back and forth.
-    #[test]
-    fn mesh_sync_keeps_every_box_its_own_name() {
-        use crate::host_name::HostName;
-        let settings = |sharing: bool, name: &str| {
-            format!("{{ ... }}:\n{{\n  losos.sharingMyStorage = {sharing};\n  losos.hostName = \"{name}\";\n}}\n")
-        };
-        let mut f = with_doc(FakeLosos::new().with_mesh());
-        f.config = settings(false, "calm-losos")
-            .lines()
-            .map(str::to_string)
-            .collect();
-        let at = i64::try_from(f.clock).unwrap() - 7;
-        f.mesh_signed(&settings(true, "quiet-losos"), at);
-        let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
-        let file = f.config.join("\n");
-        assert_eq!(HostName::read_from(&file).0, "calm-losos");
-        assert!(file.contains("sharingMyStorage = true"), "{file}");
-        // The next cycle has nothing to do: the name is not a difference.
-        let before = f.commits.len();
-        let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
-        assert_eq!(f.commits.len(), before);
-        assert_eq!(f.mesh_published, [] as [crate::mesh_folder::MeshCopy; 0]);
-    }
-
-    /// A mesh whose configuration fails the Apply gates stays refused, with
-    /// the box keeping its own; the next cycle tries the folder again.
-    #[test]
-    fn mesh_refuses_a_configuration_the_gates_reject() {
-        let mut f = with_doc(FakeLosos::new().with_mesh());
-        cmd_mesh_sync(&mut f).unwrap();
-        let at = i64::try_from(f.clock).unwrap();
-        f.mesh_signed("this is not nix at all", at);
-        let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "refused", "{}", out["sync"]["detail"]);
-        assert_eq!(f.commits.len(), 1, "nothing was taken");
-        assert!(!f.spawned);
-    }
-
-    /// An empty folder is seeded with the box's own copy; from there every
-    /// later change is written there, and a newer peer copy is taken.
-    #[test]
-    fn mesh_pushes_its_word_and_marks_the_push() {
-        let mut f = FakeLosos::new().with_mesh();
-        let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
-        assert_eq!(f.mesh_published.len(), 1, "the first run seeds the folder");
-        assert_eq!(
-            f.mesh_mark.as_ref().unwrap().pushed_at,
-            Some(i64::try_from(f.clock).unwrap())
-        );
-        // In step: nothing more happens.
-        cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(f.mesh_published.len(), 1);
-        // An apply moves the box ahead: pushed on the next run, with the
-        // box's own commit recorded beside it.
-        cmd_apply(&mut f, "{ losos.hostName = \"box2\"; }").unwrap();
-        let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(f.mesh_published.len(), 2);
-        assert!(out["sync"]["detail"]
-            .as_str()
-            .unwrap()
-            .starts_with("Pushed "));
-        // The rebuild the apply queued has finished by the time the mirror
-        // moved (a peer's push): the box takes it.
-        let at = i64::try_from(f.clock).unwrap() + 5;
-        f.mesh_signed("{ ... }:\n{\n  losos.hostName = \"box3\";\n}\n", at);
-        f.state.rebuild = None;
-        let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
-        assert_eq!(
-            f.commits.last().unwrap().subject,
-            "autoprovision: took the mesh's configuration"
-        );
-        assert!(out["sync"]["detail"]
-            .as_str()
-            .unwrap()
-            .starts_with("Took the mesh"));
-    }
-
-    #[test]
-    fn sync_pushes_when_the_box_is_ahead() {
-        let mut f = FakeLosos::new().with_config_repo();
-        // The remote has nothing yet: first push.
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
-        assert_eq!(
-            f.pushed,
-            vec!["http://127.0.0.1:3000/notshared/losos-config.git"]
-        );
-        assert_eq!(f.remote_commits, vec![FakeLosos::sha(0)]);
-        assert_eq!(out["repository"]["url"], "/repos/notshared/losos-config");
-        assert_eq!(out["sync"]["remoteHead"], FakeLosos::sha(0));
-        // In step: nothing to do.
-        cmd_config_sync(&mut f).unwrap();
-        assert_eq!(f.pushed.len(), 1);
-        // An Apply moves the box ahead: pushed on the next run.
-        cmd_apply(&mut f, "{ losos.hostName = \"box2\"; }").unwrap();
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(f.pushed.len(), 2);
-        assert_eq!(f.remote_commits.len(), 2);
-        assert!(out["sync"]["detail"]
-            .as_str()
-            .unwrap()
-            .starts_with("Pushed "));
-    }
-
-    #[test]
-    fn sync_commits_what_was_left_uncommitted_before_pushing() {
-        let mut f = FakeLosos::new().with_config_repo();
-        f.set_quirk(crate::fake::Quirk::Dirty, true);
-        cmd_config_sync(&mut f).unwrap();
-        assert_eq!(f.commits.len(), 2);
-        assert_eq!(f.commits.last().unwrap().subject, "Uncommitted changes");
-        assert_eq!(f.remote_commits.len(), 2);
-    }
-
-    /// A clone pushed a commit on top of the box's: it is fetched, gated,
-    /// taken, and the box rebuilds from it.
-    #[test]
-    fn sync_takes_a_pushed_commit_through_the_gates_and_rebuilds() {
-        let mut f = with_doc(FakeLosos::new().with_config_repo());
-        cmd_config_sync(&mut f).unwrap();
-        let pushed = "f".repeat(40);
-        f.remote_commits.push(pushed.clone());
-        f.remote_overrides = Some(
-            "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.repos.enable = false;\n}\n"
-                .to_string(),
-        );
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
-        assert!(out["sync"]["detail"]
-            .as_str()
-            .unwrap()
-            .starts_with("Took ffffffffff"));
-        assert_eq!(f.fast_forwarded, vec![pushed.clone()]);
-        assert_eq!(f.commits.last().unwrap().sha, pushed);
-        assert!(f.spawned, "the pushed configuration is rebuilt");
-        assert_eq!(
-            f.state.rebuild.as_ref().unwrap().state,
-            RebuildState::Building
-        );
-        // The working tree now carries the pushed overrides, which is what
-        // `settings` reads.
-        assert_eq!(cmd_settings(&mut f).unwrap()["sharingMyStorage"], true);
-        assert!(f
-            .read_overrides()
-            .unwrap()
-            .contains("losos.repos.enable = false;"));
-        // Nothing was pushed back: the remote already has it.
-        assert_eq!(f.pushed.len(), 1);
-    }
-
-    #[test]
-    fn sync_refuses_a_pushed_overrides_that_fails_the_gates() {
-        let mut f = with_doc(FakeLosos::new().with_config_repo());
-        cmd_config_sync(&mut f).unwrap();
-        let before = f.commits.last().unwrap().sha.clone();
-        f.remote_commits.push("e".repeat(40));
-        // A hostname that would brick the box: the first gate.
-        f.remote_overrides = Some("{ losos.hostName = \"my box\"; }".to_string());
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "refused");
-        assert!(out["sync"]["detail"].as_str().unwrap().contains("hostName"));
-        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
-        assert!(!f.spawned);
-        assert_eq!(f.commits.last().unwrap().sha, before);
-        // A value of the wrong type: the second gate.
-        f.remote_overrides = Some("{ losos.repos.enable = \"yes\"; }".to_string());
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "refused");
-        assert!(out["sync"]["detail"]
-            .as_str()
-            .unwrap()
-            .contains("losos.repos.enable must be true or false"));
-        // No overrides.nix at all in the pushed commit.
-        f.remote_overrides = None;
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "refused");
-        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
-    }
-
-    /// Only `overrides.nix` is gated, so a pushed commit that changes any
-    /// other file of `/etc/nixos` (the flake, a module) is not taken at all.
-    #[test]
-    fn sync_refuses_a_pushed_commit_that_changes_another_file() {
-        let mut f = with_doc(FakeLosos::new().with_config_repo());
-        cmd_config_sync(&mut f).unwrap();
-        f.remote_commits.push("c".repeat(40));
-        f.remote_overrides = Some("{ losos.repos.enable = false; }".to_string());
-        f.remote_changes = vec![crate::config_repo::ChangedPath {
-            path: "flake.nix".to_string(),
-            mode: "100644".to_string(),
-        }];
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "refused");
-        assert!(out["sync"]["detail"]
-            .as_str()
-            .unwrap()
-            .contains("flake.nix"));
-        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
-        assert!(!f.spawned);
-    }
-
-    #[test]
-    fn sync_waits_for_a_running_rebuild_before_taking_a_push() {
-        let mut f = with_doc(FakeLosos::new().with_config_repo());
-        cmd_config_sync(&mut f).unwrap();
-        f.remote_commits.push("d".repeat(40));
-        f.remote_overrides = Some("{ losos.repos.enable = false; }".to_string());
-        f.state.rebuild = Some(building("job-9", MSG_STARTED));
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "waiting");
-        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
-    }
-
-    fn following() -> FakeLosos {
-        let mut f = FakeLosos::new();
-        f.upstream = Some(crate::config_repo::Upstream {
-            url: "https://github.com/dasmatus/losos.git".into(),
-            branch: "main".into(),
-        });
-        f
-    }
-}
+mod tests;

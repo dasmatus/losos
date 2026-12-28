@@ -7,9 +7,9 @@ slug: /types
 
 # Typy nasadenia
 
-Otázka „Aký LosOS mám?“ má naraz päť odpovedí, pretože zariadenia sa líšia
-v piatich na sebe nezávislých smeroch. Táto stránka každý z nich zhrnie
-a odkáže na jeho vlastnú stránku.
+Otázka „Aký LosOS mám?“ má naraz päť odpovedí, pretože zariadenia sa líšia v
+piatich na sebe nezávislých veciach. Táto stránka každú z nich zhrnie a odkáže
+na jej vlastnú stránku.
 
 ![Tri typy nasadenia vedľa seba: samostatné zariadenie v domácej sieti; zariadenie, ktoré otvára tunel k oficiálnemu edge LosOS; niekoľko zariadení vo firemnej sieti, ktoré zdieľajú jeden spoločný priestor cez vlastný edge firmy.](@site/docs/img/setup-types-sk.svg)
 
@@ -56,6 +56,6 @@ v sandboxe.
 
 ## A tri názvy \{#and-the-three-names}
 
-Nech je typ akýkoľvek, stretnete sa s tromi názvami. LosOS Cloud uchováva
-súbory, fotky a kalendáre. LosOS Repos uchováva repozitáre. Admin stránky
-spravujú samotné zariadenie. Ostatné nájdete v [slovníku pojmov](/reference/glossary.md).
+Nech je typ akýkoľvek, uvidíte tri názvy. LosOS Cloud uchováva súbory, fotky a
+kalendáre. LosOS Repos uchováva repozitáre. Admin stránky spravujú samotné
+zariadenie. Ostatné nájdete v [slovníku pojmov](/reference/glossary.md).

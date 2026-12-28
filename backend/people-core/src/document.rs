@@ -16,14 +16,15 @@ use crate::record::Record;
 use crate::refused::Refused;
 
 /// Everyone who may sign in, by sign-in name.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(users), edit)]
 pub struct Document {
     #[serde(default)]
-    pub users: BTreeMap<String, Record>,
+    users: BTreeMap<String, Record>,
     /// When a removed name was given up, so an account made under it later
     /// does not take over its sign-ins.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub(crate) removed: BTreeMap<String, u64>,
+    removed: BTreeMap<String, u64>,
 }
 
 impl Document {
@@ -32,7 +33,7 @@ impl Document {
     pub fn has_admin(&self) -> bool {
         self.users
             .values()
-            .any(|record| !record.disabled && record.is_in(Group::Admins))
+            .any(|record| !record.disabled() && record.is_in(Group::Admins))
     }
 
     /// Everyone, by name.
@@ -47,7 +48,7 @@ impl Document {
     /// The record of `name`, unless they are unknown or disabled.
     #[must_use]
     pub fn enabled(&self, name: &str) -> Option<&Record> {
-        self.users.get(name).filter(|record| !record.disabled)
+        self.users.get(name).filter(|record| !record.disabled())
     }
 
     /// The person signed in as `name`, unless they are unknown or disabled.
@@ -61,7 +62,7 @@ impl Document {
     #[must_use]
     pub fn holding(&self, name: &str, made: u64) -> Option<Person> {
         self.enabled(name)
-            .filter(|record| record.sign_ins_from.is_none_or(|from| made >= from))
+            .filter(|record| record.sign_ins_from().is_none_or(|from| made >= from))
             .map(|record| record.person(name))
     }
 
@@ -69,7 +70,7 @@ impl Document {
     #[must_use]
     pub fn password_is(&self, name: &str, secret: &Secret) -> bool {
         self.enabled(name)
-            .is_some_and(|record| PasswordHash::matches(&record.password, secret))
+            .is_some_and(|record| PasswordHash::matches(record.password(), secret))
     }
 
     /// The record of `name`, to change it.

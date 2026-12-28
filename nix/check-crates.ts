@@ -9,7 +9,7 @@
 // and tested nowhere. devenv's `check-crates`, the pre-commit hook (when
 // crates.json or a Cargo.toml is staged) and CI's `pins` job run this.
 //
-//   every crates.json path (a /* path: each child with a Cargo.toml) is a
+//   every crates.json path (a path with a *: each match with a Cargo.toml) is a
 //   workspace member with a Cargo.toml
 //   every workspace member is covered by crates.json
 //   every tracked Cargo.toml but the root's is a workspace member
@@ -17,6 +17,11 @@
 //   (`[lints] workspace = true`), or, until it passes clippy's pedantic set,
 //   says `unsafe_code = "forbid"` under its own `[lints.rust]`
 //   the root carries the one Cargo.lock, and no crate carries its own
+//   every member takes the workspace's version, which is the release in
+//   nix/version.nix, in Cargo.toml, Cargo.lock and the app's tauri.conf.json
+
+import { CrateVersion } from "../.github/scripts/crate-version.ts";
+import { readVersion } from "../.github/scripts/sync-version.ts";
 
 type Crate = { path: string; fmt: boolean; test: boolean; why?: string };
 
@@ -34,11 +39,11 @@ function tracked(pattern: string): string[] {
 const manifests = tracked("*Cargo.toml").filter((f) => f !== "Cargo.toml");
 const manifestDirs = manifests.map((f) => f.slice(0, -"/Cargo.toml".length));
 
-/** The crate directories one crates.json path names. */
+/** The crate directories one path names, in crates.json or the workspace's `members`. */
 function expand(path: string): string[] {
-  if (!path.endsWith("/*")) return [path];
-  const parent = path.slice(0, -1);
-  return manifestDirs.filter((d) => d.startsWith(parent) && !d.slice(parent.length).includes("/"));
+  if (!path.includes("*")) return [path];
+  const glob = new Bun.Glob(path);
+  return manifestDirs.filter((d) => glob.match(d));
 }
 
 /** `[lints] workspace = true`, or `unsafe_code = "forbid"` in its own `[lints.rust]`. */
@@ -55,7 +60,11 @@ if (!Array.isArray(crates) || crates.length === 0) throw new Error("crates.json 
 const rootToml = await Bun.file(`${root}Cargo.toml`).text();
 const block = rootToml.match(/^members\s*=\s*\[([^\]]*)\]/m);
 if (!block) throw new Error("Cargo.toml has no workspace `members` list");
-const members = new Set([...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+// A path with a * is every directory it matches that has a Cargo.toml.
+const listed = [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+const members = new Set(listed.flatMap((entry) => entry.includes("*")
+  ? [...new Bun.Glob(`${entry}/Cargo.toml`).scanSync(root)].map((file) => file.replace(/\/Cargo\.toml$/, ""))
+  : [entry]));
 
 const covered = new Set<string>();
 for (const c of crates) {
@@ -87,6 +96,19 @@ for (const dir of manifestDirs) {
 if (!(await exists("Cargo.lock"))) errors.push("the workspace's Cargo.lock is missing");
 for (const lock of tracked("*Cargo.lock")) {
   if (lock !== "Cargo.lock") errors.push(`${lock}: the workspace has one lock, at the root`);
+}
+
+const release = CrateVersion.fromTag(readVersion(await Bun.file(`${root}nix/version.nix`).text()));
+const shared = CrateVersion.ofWorkspace(rootToml);
+if (shared !== release) errors.push(`Cargo.toml's workspace version is ${shared}, and nix/version.nix says ${release}`);
+const app = CrateVersion.ofApp(await Bun.file(`${root}admin-ui/app/src-tauri/tauri.conf.json`).text());
+if (app !== release) errors.push(`tauri.conf.json says ${app}, and nix/version.nix says ${release}`);
+const locked = CrateVersion.ofLock(await Bun.file(`${root}Cargo.lock`).text());
+for (const dir of manifestDirs) {
+  const toml = await Bun.file(`${root}${dir}/Cargo.toml`).text();
+  if (!CrateVersion.inherits(toml)) errors.push(`${dir}/Cargo.toml needs \`version.workspace = true\``);
+  const name = CrateVersion.packageName(toml);
+  if (locked.get(name) !== release) errors.push(`Cargo.lock has ${name} at ${locked.get(name)}, not ${release}; run \`cargo update --workspace\``);
 }
 
 if (errors.length > 0) {

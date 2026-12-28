@@ -7,9 +7,11 @@
 use super::Losos;
 
 /// One commit of everything in `/etc/nixos`.
+#[derive(losos_fields::Fields)]
+#[fields(get, parts, new)]
 pub(super) struct Commit<'a> {
-    pub(super) subject: &'a str,
-    pub(super) body: &'a str,
+    subject: &'a str,
+    body: &'a str,
 }
 
 impl Commit<'_> {

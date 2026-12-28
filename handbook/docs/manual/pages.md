@@ -39,7 +39,8 @@ A page is made of three kinds of thing, in the order you write them:
 - **The page's blocks**: the parts LosOS draws, such as the apps or the
   disk, each on a line of its own, like `<Apps />`. A block you leave out
   is not shown. The editor lists the blocks of the page you are editing,
-  and what each one draws.
+  and what each one draws, and suggests them as you type
+  ([Help while you write code](../reference/code-editors.md)).
 - **Components**: the ones a LosOS document can use (Callout, Columns,
   Steps, Badge and the others), and `Button`.
 
@@ -82,11 +83,11 @@ Files and code live here. Ask before you install an app.
 <Apps hideStorage />
 ```
 
-The editor lists what is wrong with a page, by line and column, and
-**Save** waits until nothing is. The box checks every save the same way,
-so a page that does not read is never stored. There is no script on a
-page: MDX's `import`, `export` and `{expressions}` are refused, and only
-the tags above are drawn.
+The editor lists what is wrong with a page, by line and column, and **Save**
+stays disabled until nothing is. The box checks every save the same way, so a
+page that cannot be parsed is never stored. There is no script on a page: MDX's
+`import`, `export` and `{expressions}` are refused, and only the tags above are
+drawn.
 
 ## Buttons
 
@@ -100,11 +101,12 @@ on its own.
 ## The stylesheet
 
 The **Stylesheet** row opens a CSS editor. Every page uses the stylesheet
-once you save it, and it comes after LosOS's own, so a rule of yours wins
-over an equal one. Each page names itself on the root element, so
-`html[data-page="overview"]` is the Overview and `html[data-page="settings.storage"]`
-is Storage. Text you wrote is inside `.mdx-page-text`. While the editor is
-open every page you visit shows the stylesheet you are typing.
+once you save it, and it comes after LosOS's own, so where two rules are
+equally specific, yours applies. Each page's name is on the root element, so
+`html[data-page="overview"]` is the Overview and
+`html[data-page="settings.storage"]` is Storage. Text you wrote is inside
+`.mdx-page-text`. While the editor is open every page you visit shows the
+stylesheet you are typing.
 
 ## History and going back
 

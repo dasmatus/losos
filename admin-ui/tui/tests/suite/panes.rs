@@ -33,22 +33,22 @@ fn theme() -> Theme {
 }
 
 fn host(kind: HostKind) -> HostRecord {
-    HostRecord {
-        url: match kind {
+    HostRecord::build()
+        .url(match kind {
             HostKind::Box => "https://mattbox.local".into(),
             HostKind::Edge => "https://register.losos.dasmat.us".into(),
-        },
-        kind,
-        fingerprint: "3F2A9C1E0B7D44A1C2D3E4F5061728394A5B6C7D".into(),
-        public_key: String::new(),
-        token: String::new(),
-        key_fingerprint: "B".repeat(40),
-        tls_pin: None,
-        edge_url: None,
-        access_token: None,
-        refresh_token: None,
-        expires_at: None,
-    }
+        })
+        .kind(kind)
+        .fingerprint("3F2A9C1E0B7D44A1C2D3E4F5061728394A5B6C7D".into())
+        .public_key(String::new())
+        .token(String::new())
+        .key_fingerprint("B".repeat(40))
+        .tls_pin(None)
+        .edge_url(None)
+        .access_token(None)
+        .refresh_token(None)
+        .expires_at(None)
+        .done()
 }
 
 fn text_of(buf: &Buffer) -> String {
@@ -88,7 +88,7 @@ fn open(kind: HostKind, pane: Option<PaneId>) -> Open {
     let fixture = Arc::new(Fixture::new(route));
     let mut app = App::new(host(kind), fixture.clone()).with_computer(computer());
     app.boot();
-    app.now = Some(1_791_960_021.0);
+    app.set_now(Some(1_791_960_021.0));
     if let Some(pane) = pane {
         app.open_at(pane);
     }
@@ -104,10 +104,7 @@ fn computer() -> Computer {
     let mut env = std::collections::HashMap::new();
     env.insert("XDG_CONFIG_HOME".to_string(), dir.display().to_string());
     env.insert("LOSOS_DEVICE".to_string(), "testpc".to_string());
-    Computer {
-        keychain: Arc::new(MemoryKeychain::new()),
-        env,
-    }
+    Computer::new(Arc::new(MemoryKeychain::new()), env)
 }
 
 /// Press keys, letting the background work finish after each.
@@ -163,7 +160,7 @@ fn open_route(route: fn(&str, &str, &Value) -> (u16, Value), pane: PaneId) -> Op
     let fixture = Arc::new(Fixture::new(route));
     let mut app = App::new(host(HostKind::Box), fixture.clone()).with_computer(computer());
     app.boot();
-    app.now = Some(1_791_960_021.0);
+    app.set_now(Some(1_791_960_021.0));
     app.open_at(pane);
     app.settle();
     frame(&mut app);
@@ -448,7 +445,7 @@ fn turns_a_switch_on_applies_it_and_confirms_before_the_rebuild() {
         "{dirty}"
     );
     let applied = |f: &Fixture| {
-        f.calls()
+        f.recorded()
             .into_iter()
             .filter(|c| c.1 == "/api/apply")
             .collect::<Vec<_>>()
@@ -540,7 +537,7 @@ fn sets_an_edge_secret_without_showing_it() {
     assert!(frame(&mut o.app).contains(&said), "{}", frame(&mut o.app));
     let post = o
         .fixture
-        .calls()
+        .recorded()
         .into_iter()
         .find(|c| c.0 == "POST")
         .unwrap();
@@ -559,23 +556,23 @@ fn asks_before_reconciling_the_edge() {
     let at = model
         .rows()
         .iter()
-        .position(|r| r.key == "reconcile")
+        .position(|r| *r.key() == "reconcile")
         .unwrap();
     for _ in 0..at {
         press(&mut o.app, &[Key::Char('j')]);
     }
     let reconciled = |f: &Fixture| {
-        f.calls()
+        f.recorded()
             .iter()
             .any(|c| c.0 == "POST" && c.1 == "/reconcile")
     };
     press(&mut o.app, &[Key::Enter]);
     assert!(!reconciled(&o.fixture), "the confirmation comes first");
     let asking = frame(&mut o.app);
-    assert!(o.app.modal.is_some(), "{asking}");
+    assert!(o.app.modal().is_some(), "{asking}");
     assert!(asking.contains(&t("tui.edge.reconcile")), "{asking}");
     press(&mut o.app, &[Key::Char('y')]);
-    assert!(reconciled(&o.fixture), "{:?}", o.fixture.calls());
+    assert!(reconciled(&o.fixture), "{:?}", o.fixture.recorded());
 }
 
 fn login_text(login: &Login) -> String {
@@ -592,14 +589,8 @@ fn login_shows_the_fingerprint_in_groups_and_takes_a_token_and_a_key() {
         HostKind::Box,
         "3F2A9C1E0B7D44A1C2D3E4F5061728394A5B6C7D".into(),
         vec![
-            KeyChoice {
-                fingerprint: "A".repeat(40),
-                user_ids: vec!["Matus <matus@example.org>".into()],
-            },
-            KeyChoice {
-                fingerprint: "C".repeat(40),
-                user_ids: vec!["LosOS CI <dasmatus/losos>".into()],
-            },
+            KeyChoice::new("A".repeat(40), vec!["Matus <matus@example.org>".into()]),
+            KeyChoice::new("C".repeat(40), vec!["LosOS CI <dasmatus/losos>".into()]),
         ],
         false,
         None,
@@ -617,11 +608,8 @@ fn login_shows_the_fingerprint_in_groups_and_takes_a_token_and_a_key() {
     login.key(Key::Char('j'));
     login.key(Key::Enter);
     assert_eq!(
-        login.outcome,
-        Some(Some(LoginAnswer {
-            token,
-            key_fingerprint: "C".repeat(40),
-        }))
+        *login.outcome(),
+        Some(Some(LoginAnswer::new(token, "C".repeat(40))))
     );
 }
 
@@ -669,7 +657,7 @@ fn login_answers_none_when_the_fingerprint_is_refused() {
     );
     assert!(login_text(&login).contains("3F2A"));
     login.key(Key::Char('n'));
-    assert_eq!(login.outcome, Some(None));
+    assert_eq!(*login.outcome(), Some(None));
 }
 
 #[test]
@@ -696,17 +684,21 @@ fn update_now_on_the_history_pane_posts_the_update() {
     let mut o = open(HostKind::Box, Some(PaneId::History));
     assert!(frame(&mut o.app).contains("Update now"));
     let model = o.app.model(80);
-    let at = model.rows().iter().position(|r| r.key == "report").unwrap();
+    let at = model
+        .rows()
+        .iter()
+        .position(|r| *r.key() == "report")
+        .unwrap();
     for _ in 0..at {
         press(&mut o.app, &[Key::Char('j')]);
     }
     press(&mut o.app, &[Key::Enter]);
     let updated = o
         .fixture
-        .calls()
+        .recorded()
         .iter()
         .any(|c| c.0 == "POST" && c.1 == "/api/config/update");
-    assert!(updated, "{:?}", o.fixture.calls());
+    assert!(updated, "{:?}", o.fixture.recorded());
     let text = frame(&mut o.app);
     assert!(text.contains("Installing the update"), "{text}");
 }
@@ -720,10 +712,10 @@ fn add_disk_offers_only_blank_disks_and_posts_the_typed_name() {
     assert!(text.contains("filesystem on it"), "{text}");
     let model = o.app.model(80);
     let rows = model.rows();
-    let blank = rows.iter().position(|r| r.key == "disk-vdb").unwrap();
-    let other = rows.iter().find(|r| r.key == "disk-vdc").unwrap();
+    let blank = rows.iter().position(|r| *r.key() == "disk-vdb").unwrap();
+    let other = rows.iter().find(|r| *r.key() == "disk-vdc").unwrap();
     assert!(
-        other.control.is_none(),
+        other.does().is_none(),
         "a disk that is not blank has no control"
     );
     for _ in 0..blank {
@@ -734,7 +726,7 @@ fn add_disk_offers_only_blank_disks_and_posts_the_typed_name() {
     press(&mut o.app, &[Key::Enter]);
     let post = o
         .fixture
-        .calls()
+        .recorded()
         .into_iter()
         .find(|c| c.0 == "POST" && c.1 == "/api/storage/disks")
         .expect("the add was posted");

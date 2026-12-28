@@ -1,22 +1,24 @@
-//! Sessions in SQLite or rqlite, keyed by the SHA-256 of their token.
+//! Sessions in rqlite, keyed by the SHA-256 of their token.
 //!
 //! One row per session: who, how far they got at sign-in, whether they
 //! asked to stay signed in, and when it began and was last used. A session
 //! past either limit ([`super::lifetime::Lifetime`]) is deleted when read.
 
+mod begin;
+
 use super::lifetime::Lifetime;
 use super::rules::Level;
-use super::sql::{SqlDb, SqlValue};
+use super::sql::{RqliteAt, SqlDb, SqlValue};
 use super::token::Token;
-use std::path::Path;
 
 /// A live session.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name, created), copy(level))]
 pub struct Session {
-    pub name: String,
-    pub level: Level,
-    pub remember: bool,
-    pub created: u64,
+    name: String,
+    level: Level,
+    remember: bool,
+    created: u64,
 }
 
 /// The session store.
@@ -25,34 +27,23 @@ pub struct Store {
 }
 
 impl Store {
-    /// Open (or create) the session file at `path`.
-    ///
-    /// # Errors
-    /// When SQLite cannot open or set up the file.
-    pub fn open(path: &Path) -> anyhow::Result<Store> {
-        Self::setup(SqlDb::open_sqlite(path)?)
-    }
-
     /// A store in memory, for tests.
     ///
     /// # Errors
-    /// When SQLite cannot set up the table.
+    /// When the tables cannot be made.
     pub fn memory() -> anyhow::Result<Store> {
-        Self::setup(SqlDb::memory_sqlite()?)
+        Self::setup(SqlDb::memory()?)
     }
 
-    /// A store backed by an rqlite node at `url`.
+    /// A store backed by the rqlite node at `access`.
     ///
     /// # Errors
-    /// When `url` is not a usable `http://` rqlite URL or setup fails.
-    pub fn rqlite(url: &str) -> anyhow::Result<Store> {
-        Self::setup(SqlDb::open_rqlite(url)?)
+    /// When the URL is not an `https://` one or setup fails.
+    pub fn rqlite(access: &RqliteAt) -> anyhow::Result<Store> {
+        Self::setup(SqlDb::open_rqlite(access)?)
     }
 
     fn setup(db: SqlDb) -> anyhow::Result<Store> {
-        if !db.is_rqlite() {
-            db.execute_batch(&["PRAGMA journal_mode = WAL;"])?;
-        }
         db.execute_batch(&[
             "CREATE TABLE IF NOT EXISTS sessions (
                digest TEXT PRIMARY KEY, name TEXT NOT NULL, level INTEGER NOT NULL,
@@ -69,45 +60,14 @@ impl Store {
         &self.db
     }
 
-    #[must_use]
-    pub(crate) fn is_rqlite(&self) -> bool {
-        self.db.is_rqlite()
-    }
-
-    /// Seconds as SQLite keeps them.
+    /// Seconds as the store keeps them.
     fn stamp(seconds: u64) -> i64 {
         i64::try_from(seconds).unwrap_or(i64::MAX)
     }
 
-    /// Seconds read back from SQLite; a negative value reads as 0.
+    /// Seconds read back; a negative value reads as 0.
     fn seconds(stamp: i64) -> u64 {
         u64::try_from(stamp).unwrap_or(0)
-    }
-
-    /// Begin a session for `name` and hand back its token.
-    ///
-    /// # Errors
-    /// When there are no random bytes or the row cannot be written.
-    pub fn begin(
-        &self,
-        name: &str,
-        level: Level,
-        remember: bool,
-        now: u64,
-    ) -> anyhow::Result<Token> {
-        let token = Token::fresh(&crate::ring_crypto::RingCrypto)?;
-        self.db.execute(
-            "INSERT INTO sessions (digest, name, level, remember, created, seen)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
-            &[
-                SqlValue::text(token.digest()),
-                SqlValue::text(name),
-                SqlValue::Int(i64::from(level.number())),
-                SqlValue::from(remember),
-                SqlValue::Int(Self::stamp(now)),
-            ],
-        )?;
-        Ok(token)
     }
 
     /// The session behind `token` at `now`, marked as used; nothing if it

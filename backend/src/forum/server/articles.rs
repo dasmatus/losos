@@ -1,7 +1,9 @@
 use super::{
-    ap, json, page, store, web, Actor, ArticleForm, Blogs, Forms, Forum, Frames, HttpRequest,
-    HttpResponse, Inbox, PostView, Requests, Saving, StatusCode, Value, Views,
+    ap, page, store, web, Actor, ArticleForm, Blogs, Forms, Forum, Frames, HttpRequest,
+    HttpResponse, PostView, Requests, Saving, StatusCode, Value, Views,
 };
+use losos_forum_core::records::Follower;
+use losos_forum_core::reference::Reference;
 
 /// The blog article pages and the writer's form.
 pub(super) struct Articles;
@@ -13,7 +15,7 @@ impl Articles {
         path: web::Path<(String, String)>,
     ) -> HttpResponse {
         let (name, slug) = path.into_inner();
-        if ap::Federation::wants_activity(Requests::header(&req, "accept")) {
+        if ap::Vocabulary::wanted(Requests::header(&req, "accept")) {
             let Some(origin) = f.federating() else {
                 return HttpResponse::NotFound().finish();
             };
@@ -22,13 +24,8 @@ impl Articles {
                 .await
             {
                 Ok(a) => {
-                    let mut doc = Actor {
-                        origin: &origin,
-                        name: &name,
-                    }
-                    .article(&a);
-                    doc["@context"] = json!("https://www.w3.org/ns/activitystreams");
-                    Blogs::activity_json(&doc)
+                    let actor = Actor::new(&origin, &name);
+                    Blogs::activity_json(&actor.article_document(&a))
                 }
                 Err(_) => HttpResponse::NotFound().finish(),
             };
@@ -39,12 +36,12 @@ impl Articles {
             let a = f.store.article(&blog_name, &article_slug)?;
             let topic = f
                 .store
-                .topic_by_ref(&Inbox::comment_ref(&blog_name, &article_slug))?;
+                .topic_by_ref(&Reference::article(&blog_name, &article_slug))?;
             let comments = match &topic {
-                Some(t) => f.store.posts(t.id, 0)?,
+                Some(t) => f.store.posts(t.id(), 0)?,
                 None => Vec::new(),
             };
-            Ok((a, topic.map(|t| t.id), comments))
+            Ok((a, topic.map(|t| t.id()), comments))
         })
         .await;
         let Ok((a, topic_id, comments)) = found else {
@@ -52,10 +49,10 @@ impl Articles {
         };
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
+        cx.set_closed(closed.as_deref());
         let views: Vec<PostView> = comments.iter().map(|p| Views::post_view(&f, p)).collect();
-        let main = page::Views::article(&c.m, &cx, &Views::article_view(&f, &a), &views, topic_id);
-        Frames::render(&f, &req, &c, &a.title, "blog", StatusCode::OK, main).await
+        let main = page::Views::article(c.m(), &cx, &Views::article_view(&f, &a), &views, topic_id);
+        Frames::render(&f, &req, &c, a.title(), "blog", StatusCode::OK, main).await
     }
 
     pub(super) async fn write_page(
@@ -65,18 +62,18 @@ impl Articles {
     ) -> HttpResponse {
         let name = path.into_inner();
         let c = Frames::ctx(&f, &req);
-        if c.who.as_ref().map(|p| p.name.as_str()) != Some(name.as_str()) {
+        if c.who().as_ref().is_none_or(|who| !who.owns_blog(&name)) {
             return Forms::see_other(&format!("/auth/?rd={}", req.path()));
         }
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
-        let main = page::Views::editor(&c.m, &cx, &name, None);
+        cx.set_closed(closed.as_deref());
+        let main = page::Views::editor(c.m(), &cx, &name, None);
         Frames::render(
             &f,
             &req,
             &c,
-            &c.m.t("blog.write"),
+            &c.m().t("blog.write"),
             "blog",
             StatusCode::OK,
             main,
@@ -91,7 +88,7 @@ impl Articles {
     ) -> HttpResponse {
         let (name, slug) = path.into_inner();
         let c = Frames::ctx(&f, &req);
-        if c.who.as_ref().map(|p| p.name.as_str()) != Some(name.as_str()) {
+        if c.who().as_ref().is_none_or(|who| !who.owns_blog(&name)) {
             return Forms::see_other(&format!("/auth/?rd={}", req.path()));
         }
         let (blog_name, article_slug) = (name.clone(), slug.clone());
@@ -101,13 +98,13 @@ impl Articles {
         };
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
-        let main = page::Views::editor(&c.m, &cx, &name, Some(&Views::article_view(&f, &a)));
+        cx.set_closed(closed.as_deref());
+        let main = page::Views::editor(c.m(), &cx, &name, Some(&Views::article_view(&f, &a)));
         Frames::render(
             &f,
             &req,
             &c,
-            &c.m.t("blog.editTitle"),
+            &c.m().t("blog.editTitle"),
             "blog",
             StatusCode::OK,
             main,
@@ -128,16 +125,12 @@ impl Articles {
             .store
             .followers(name)?
             .into_iter()
-            .map(|x| x.inbox)
+            .map(Follower::into_inbox)
             .collect();
         if inboxes.is_empty() {
             return Ok(());
         }
-        let body = activity(&Actor {
-            origin: &origin,
-            name,
-        })
-        .to_string();
+        let body = activity(&Actor::new(&origin, name)).to_string();
         f.store.queue(name, &inboxes, &body)
     }
 

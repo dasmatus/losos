@@ -21,13 +21,14 @@ pub enum TokenRefusal {
 
 /// What is asked for: a token called `name` for the seeded key
 /// `fingerprint`, acting as `owner` when it is set.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(get(fingerprint), build)]
 pub struct NewToken<'a> {
-    pub name: &'a str,
-    pub fingerprint: &'a str,
-    pub scope: Scope,
-    pub expires_in_days: Option<u32>,
-    pub owner: Option<&'a str>,
+    name: &'a str,
+    fingerprint: &'a str,
+    scope: Scope,
+    expires_in_days: Option<u32>,
+    owner: Option<&'a str>,
 }
 
 /// A [`NewToken`] that may be made: its name trimmed, its fingerprint the
@@ -76,19 +77,20 @@ impl CheckedToken<'_> {
     /// The record of the token `id`, made at `now`, whose text hashes to
     /// `sha256`.
     pub(super) fn record(&self, id: String, sha256: String, now: i64) -> TokenRecord {
-        TokenRecord {
-            id,
-            name: self.0.name.to_string(),
-            fingerprint: self.0.fingerprint.to_string(),
-            scope: self.0.scope,
-            created: now,
-            expires: self
-                .0
-                .expires_in_days
-                .map(|days| now + i64::from(days) * 86_400),
-            last_used: None,
-            sha256,
-            owner: self.0.owner.map(str::to_string),
-        }
+        TokenRecord::build()
+            .id(id)
+            .name(self.0.name.to_string())
+            .fingerprint(self.0.fingerprint.to_string())
+            .scope(self.0.scope)
+            .created(now)
+            .expires(
+                self.0
+                    .expires_in_days
+                    .map(|days| now + i64::from(days) * 86_400),
+            )
+            .last_used(None)
+            .sha256(sha256)
+            .owner(self.0.owner.map(str::to_string))
+            .done()
     }
 }

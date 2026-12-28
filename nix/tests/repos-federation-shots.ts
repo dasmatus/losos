@@ -274,11 +274,6 @@ const watch = (p) => {
     if (m.type() === "error") console.error(`console: ${m.text()}`);
   });
   p.on("response", (r) => {
-    const path = new URL(r.url()).pathname;
-    // LosOS Repos without LosOS Reviewer answers the AI review's address 404;
-    // a visitor's first /user is the 401 that makes them one.
-    if (r.status() === 404 && path.endsWith("/ai-review")) return;
-    if (r.status() === 401 && path === "/repos/api/v1/user") return;
     if (r.status() >= 500) problems.push(`${r.status()} ${r.request().method()} ${r.url()}`);
   });
 };

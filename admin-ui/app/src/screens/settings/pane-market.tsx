@@ -27,14 +27,13 @@ import { t as translate, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
 import {
-  formatDay,
-  formatMoney,
+  formatDay, formatMoney,
   minorDigits,
   toMinorUnits,
   useMarket,
-  type MarketData,
-  ORDER_STATUS,
+  type MarketData, ORDER_STATUS,
 } from "./market";
+import { mostPerOrder } from "./order-most";
 import { useEdge } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
 import { explorerTx, listNames } from "@/wallet/chains";
@@ -421,8 +420,9 @@ function ShelfRow({
 
   const buy = async () => {
     const n = Number(quantity);
-    if (!Number.isInteger(n) || n < 1 || n > listing.available) {
-      setQuantityProblem(t("panes.market.quantityRange", { max: listing.available }));
+    const max = mostPerOrder(listing);
+    if (!Number.isInteger(n) || n < 1 || n > max) {
+      setQuantityProblem(t("panes.market.quantityRange", { max }));
       return;
     }
     setQuantityProblem(null);

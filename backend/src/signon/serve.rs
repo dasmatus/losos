@@ -10,6 +10,7 @@ use super::oauth::store::Grants;
 use super::oauth::Oauth;
 use super::page::{Assets, SignInPage};
 use super::service::Service;
+use super::sql::RqliteAt;
 use super::store::Store;
 use crate::people::People;
 use actix_web::{web, App, HttpServer};
@@ -25,17 +26,17 @@ pub enum Listen {
 }
 
 /// Everything the service is started with.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Serve {
-    pub listen: Listen,
-    pub people: PathBuf,
-    pub sessions: Option<PathBuf>,
-    pub rqlite: Option<String>,
-    pub factor_key: Option<PathBuf>,
-    pub assets: Assets,
-    /// The OAuth clients file and, without rqlite, the grants file.
-    pub oauth_clients: Option<PathBuf>,
-    pub grants: Option<PathBuf>,
+    listen: Listen,
+    people: PathBuf,
+    /// Where sessions, second factors and grants are kept.
+    rqlite: RqliteAt,
+    factor_key: Option<PathBuf>,
+    assets: Assets,
+    /// The OAuth clients file; without it the device flow does not answer.
+    oauth_clients: Option<PathBuf>,
 }
 
 /// How often expired sessions and grants are swept, in seconds.
@@ -64,15 +65,7 @@ impl Sweep {
 
 impl Serve {
     fn service(&self) -> anyhow::Result<web::Data<Service>> {
-        let store = if let Some(url) = &self.rqlite {
-            Store::rqlite(url)?
-        } else {
-            let sessions = self
-                .sessions
-                .as_deref()
-                .ok_or_else(|| anyhow::anyhow!("--sessions is needed without --rqlite"))?;
-            Store::open(sessions)?
-        };
+        let store = Store::rqlite(&self.rqlite)?;
         let mut service = Service::new(People::new(self.people.clone(), None), store);
         if let Some(path) = &self.factor_key {
             service = service.with_seal(SealKey::load(path)?);
@@ -84,15 +77,7 @@ impl Serve {
         let Some(clients) = &self.oauth_clients else {
             return Ok(None);
         };
-        let grants = if let Some(url) = &self.rqlite {
-            Grants::rqlite(url)?
-        } else {
-            let grants = self
-                .grants
-                .as_deref()
-                .ok_or_else(|| anyhow::anyhow!("--grants is needed without --rqlite"))?;
-            Grants::open(grants)?
-        };
+        let grants = Grants::rqlite(&self.rqlite)?;
         Ok(Some(web::Data::new(Oauth::new(
             ClientsFile::load(clients)?,
             grants,

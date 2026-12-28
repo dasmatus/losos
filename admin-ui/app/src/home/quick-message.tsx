@@ -2,6 +2,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { chatPeople } from "@/graph/box/chat";
 import { useMe } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
@@ -76,8 +77,5 @@ export function QuickMessage() {
 
 /** Everyone Chat can reach on this box (GET /api/chat/people). */
 async function everyone(signal: AbortSignal): Promise<Person[]> {
-  const res = await fetch("/api/chat/people", { credentials: "same-origin", headers: { Accept: "application/json" }, signal });
-  if (!res.ok) throw new Error(String(res.status));
-  const body = (await res.json()) as { people?: Person[] };
-  return Array.isArray(body.people) ? body.people : [];
+  return (await chatPeople<{ people?: Person[] }>({ anonymous: true, signal })).people ?? [];
 }

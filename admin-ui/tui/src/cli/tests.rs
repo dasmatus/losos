@@ -9,7 +9,7 @@ fn args(list: &[&str]) -> Vec<String> {
 
 #[test]
 fn the_command_is_consistent() {
-    localized().debug_assert();
+    Words::localized().debug_assert();
 }
 
 #[test]
@@ -85,6 +85,13 @@ fn the_old_command_lines_still_parse() {
     assert!(parse(&args(&["key", "import"])).is_err());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn an_editor_starts_the_language_server() {
+    let cli = parse(&args(&["lsp"])).unwrap();
+    assert!(matches!(cli.command, Some(Command::Lsp)));
+}
+
 #[test]
 fn self_update_parses() {
     let cli = parse(&args(&["self-update"])).unwrap();
@@ -127,7 +134,7 @@ fn help_is_in_the_language_asked_for() {
         Some("de")
     );
     let help = crate::i18n::with_locale(crate::i18n::Locale::De, || {
-        localized().render_help().to_string()
+        Words::localized().render_help().to_string()
     });
     assert!(help.contains(&crate::i18n::template(
         "tui.help.cmd.hosts",

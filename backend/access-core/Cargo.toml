@@ -6,7 +6,7 @@
 # nothing else names this crate.
 [package]
 name = "losos-access-core"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
@@ -14,6 +14,7 @@ description = "losos personal access tokens, the sealed call's rules and a gatew
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

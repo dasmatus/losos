@@ -13,7 +13,7 @@ GitHub issue. Nothing leaves the box until you send it.
 
 ![Settings, Problems: a notice that reports go to dasmatus/losos on GitHub and that it Asks first; under What went wrong, a crash of eva-sync.service marked Crash with Read and send and Dismiss, and a failed filler.service marked In the handbook: Out of room; under Dismissed, ollama was stopped because the box ran out of memory.](../img/settings-problems.png)
 
-## What the box notices
+## What the box records \{#what-the-box-notices}
 
 Once a minute the box reads its log for three kinds of problem:
 
@@ -23,10 +23,10 @@ Once a minute the box reads its log for three kinds of problem:
   `SIGABRT`;
 - a program the kernel **stopped because the box ran out of memory**.
 
-If the whole box stood still for minutes, for example because the computer
-its virtual machine runs on went to sleep, that is one entry too, and not one
-for each service that was restarted afterwards. See
-[The box stood still](../troubleshooting/stood-still.md).
+If the whole box stopped running for minutes, for example because the computer
+its virtual machine runs on went into sleep mode, that is one entry too, and
+not one for each service that was restarted afterwards. See [The box stood
+still](../troubleshooting/stood-still.md).
 
 The same problem again is one entry with a count, not a new one.
 **Settings → Problems** lists them, newest first.

@@ -15,7 +15,7 @@ import type { Page } from 'playwright';
 import assert from './assert.ts';
 import { launch } from './harness.ts';
 import { losos } from '../bundler.ts';
-import { matrixToken, startFront } from './fixtures/calls/front.ts';
+import { matrixToken, mutate, startCall, startFront } from './fixtures/calls/front.ts';
 import type { CallSession, KeyMessage, Member } from '../src/calls/session.ts';
 import type { LocalMedia } from '../src/calls/local.ts';
 import type { Podcast } from '../src/calls/podcast.ts';
@@ -175,12 +175,8 @@ const until = async (what: string, fn: () => unknown, ms = 20000): Promise<unkno
 
 /* Start the room's call as `name`, with `token` as the page's Matrix token
  * (their own by default). */
-const create = async (name: string | null, room = '!room:calls.test', token = matrixToken(name ?? '')) =>
-  fetch(`${api(name)}/calls`, {
-    method: 'POST', keepalive: false, // ffmpeg blocks this process until a kept connection has expired
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room, token, video: true }),
-  });
+const create = (name: string | null, room = '!room:calls.test', token = matrixToken(name ?? '')) =>
+  startCall(api(name), { room, token, video: true });
 
 /* Chromium lists the machine's interfaces to WebRTC only for a page whose
  * camera or microphone permission reads granted; otherwise it gathers on
@@ -214,17 +210,8 @@ const guestTab = async (invite: string, name: string, secret: string) => {
   return p;
 };
 const secret = () => crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url', omitPadding: true });
-const makeInvite = async (name: string | null, p: Page): Promise<{ status: number; body: { url?: string } }> => {
-  const r = await fetch(`${api(name)}/invites`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      call,
-      pid: await p.evaluate(() => window.session.pid),
-    }),
-  });
-  return { status: r.status, body: await r.json().catch(() => ({})) };
-};
+const makeInvite = async (name: string | null, p: Page) =>
+  mutate(api(name), 'inviteGuest', 'InviteGuestInput', 'url', { call, pid: await p.evaluate(() => window.session.pid) });
 const stats = (p: Page): Promise<WorkerStats> => p.evaluate(() => window.callState.stats as WorkerStats);
 const members = (p: Page): Promise<Member[]> => p.evaluate(() => window.callState.members);
 const pidOf = async (p: Page, user: string): Promise<number | undefined> => (await members(p)).find((m) => m.user === user)?.pid;
@@ -245,17 +232,17 @@ await check('only a person of the room starts a call, and only its people join',
   // does not make her Eva.
   const outside = await create('mallory');
   assert.equal(outside.status, 403);
-  assert.deepEqual(await outside.json(), { error: 'notInRoom' });
+  assert.deepEqual(outside.body, { error: 'notInRoom' });
   const borrowed = await create('mallory', '!room:calls.test', matrixToken('eva'));
   assert.equal(borrowed.status, 401);
   const r = await create('matus');
   assert.equal(r.status, 200);
-  const made = await r.json();
-  call = made.call;
+  const made = r.body;
+  call = made.call ?? '';
   assert.match(call, /^[0-9a-f]{32}$/);
   assert.equal(made.created, true);
   // The room has one call at a time: Eva starting one too lands in it.
-  const again = await (await create('eva')).json();
+  const again = (await create('eva')).body;
   assert.deepEqual(again, { call, created: false });
 });
 
@@ -334,7 +321,7 @@ await check('a shared screen reaches the others as a track of its own, beside th
   await until('eva told the share stopped', async () => !(await sharing()), 15000);
 });
 
-const rtmpPort = 20000 + Math.floor(Math.random() * 20000);
+const rtmpPort = 20000 + Math.floor(Math.random() * 12000); // Below 32768, where Linux hands out ports by itself.
 await check('podcast mode streams the call to an RTMP address, and every member sees it is live', async () => {
   const evaPid = await pidOf(matus, '@eva:calls.test');
   const flv = `${tap}/podcast.flv`;
@@ -583,7 +570,7 @@ await check('the tapped frames are AES-GCM under keys only the members had', asy
 
 await check('a call starts without a camera, or listening only without a microphone', async () => {
   const r = await create('matus', '!quiet:calls.test');
-  call = (await r.json()).call;
+  call = r.body.call ?? '';
   // Each tab's browser has no camera, or no device at all.
   const without = async (name: string, user: string, device: string, refuse: 'camera' | 'all') => {
     const p = await ctx.newPage();

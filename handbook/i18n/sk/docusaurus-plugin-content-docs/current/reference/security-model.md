@@ -12,16 +12,16 @@ mohli polemizovať.
 
 ## Hranice dôvery \{#trust-boundaries}
 
-1. **Internet → edge.** Do internetu je obrátený iba edge. Zariadenie
-   otvára tunel smerom von a zvonku nepočúva na ničom.
+1. **Internet → edge.** Z internetu je dostupný iba edge. Zariadenie otvára
+   tunel smerom von a zvonku nepočúva na ničom.
 2. **Edge → zariadenie.** TLS 1.3 šifruje tunel od konca po koniec, cez QUIC
    alebo, kde je UDP zablokované, cez TCP. Zariadenie si pri prvom spojení
-   zapamätá certifikát edge a zmenený certifikát odmietne.
-   V tuneli zostávajú spojenia návštevníkov šifrované až po vlastný
-   certifikát zariadenia: edge ich smeruje podľa názvu a čítať ich nemôže.
-   Vidí však, na aký názov sa návštevník pýtal, kedy, koľko dát prešlo a
-   domácu adresu zariadenia. Pozri
-   [Edge gateway nevidí do prevádzky](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
+   zapamätá certifikát edge a zmenený certifikát odmietne. V tuneli zostávajú
+   spojenia návštevníkov šifrované až po vlastný certifikát zariadenia: edge
+   ich smeruje podľa názvu a čítať ich nemôže. Môže však prečítať, na aký
+   názov sa návštevník pýtal, kedy, koľko dát prešlo a domácu adresu
+   zariadenia. Pozri [Edge gateway nevidí do
+   prevádzky](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
 3. **LAN → zariadenie.** Zariadenie poskytuje HTTPS s vlastným certifikátom,
    ktorému na každom počítači raz dôverujete. Kým to neurobíte, niekto na tej
    istej Wi-Fi, kto dokáže zachytávať prevádzku, môže zachytiť prvé použitie.
@@ -32,34 +32,34 @@ mohli polemizovať.
    sieti vlastné dáta, zálohujte ich na úložisko, ktoré ste si tam kúpili:
    vaše zariadenie ich pred odoslaním zašifruje vaším kódom obnovy
    a požičiavatelia aj edge majú len šifrovaný text.
-5. **Oficiálny edge ↔ akýkoľvek edge.** Zariadenie si každý edge overí
-   samo, skôr ako cez neho obchoduje: pas OpenPGP jeho vlastníka, TPM, ktorý
-   ukazuje, že nezmenený naštartoval zverejnený obraz brány LosOS, a
-   nastavenia, ktoré posielajú podiel LosOS na adresy, ktoré zariadenie má.
-   Obchodovanie potrebuje edge, ktorý prejde, všetko ostatné funguje s
-   akýmkoľvek edge. Žiadny kľúč LosOS z edge oficiálny neurobí, takže niet
-   súkromného kľúča, ktorý by sa dal ukradnúť. Edge pristihnutý pri
-   manipulácii zariadenie, ktoré ho pristihlo, už nikdy nepoužije.
+5. **Oficiálny edge ↔ akýkoľvek edge.** Zariadenie si každý edge overí samo,
+   skôr ako cez neho obchoduje: pas OpenPGP jeho vlastníka, TPM, ktorý ukazuje,
+   že nezmenený naštartoval zverejnený obraz brány LosOS, a nastavenia, ktoré
+   posielajú podiel LosOS na adresy, ktoré zariadenie má. Obchodovanie
+   potrebuje edge, ktorý prejde, všetko ostatné funguje s akýmkoľvek edge.
+   Žiadny kľúč LosOS z edge oficiálny neurobí, takže niet súkromného kľúča,
+   ktorý by sa dal ukradnúť. Zariadenie, ktoré zistí, že s edge niekto
+   manipuloval, ho už nikdy nepoužije.
 
-![Hranice zariadenia: jedny vstupné dvere, riadiace API iba na loopbacku, tunel otvorený smerom von k edge a jeden šifrovaný zväzok.](@site/docs/img/box-architecture-sk.svg)
+![Hranice zariadenia: jeden vstupný bod, riadiace API iba na loopbacku, tunel otvorený smerom von k edge a jeden šifrovaný zväzok.](@site/docs/img/box-architecture-sk.svg)
 
 ## Čo je admin kľúč \{#what-the-admin-key-is}
 
-Náhradný kľúč so 64 znakmi má silu roota: môže zapísať akékoľvek nastavenie
-a zostaviť zariadenie nanovo. Zariadenie ho vytvorí a raz ukáže na stránke
+Náhradný kľúč so 64 znakmi môže všetko, čo root: zapísať akékoľvek nastavenie a
+zostaviť zariadenie nanovo. Zariadenie ho vytvorí a raz ukáže na stránke
 sprievodcu. Potom ho vydá iba prehliadaču, ktorý preukáže heslo vlastníka.
-Riadiace API počúva iba na loopbacku zariadenia, za ochranou iba pre LAN.
-Desať neúspešných pokusov adresu pribrzdí. Zariadenie vedie auditný log zmien
-nastavení, obnovení hesla a resetov.
+Riadiace API počúva iba na loopbacku zariadenia, za ochranou iba pre LAN. Po
+desiatich neúspešných pokusoch zariadenie obmedzí ďalšie pokusy z tej adresy.
+Zariadenie vedie auditný log zmien nastavení, obnovení hesla a resetov.
 
 ## Hardening \{#hardening}
 
 Predvolene zapnuté: parametre a sysctl na spevnenie jadra, zoznam zakázaných
-modulov jadra, `/tmp` v tmpfs a systemd sandbox pre webový server, mDNS
-a riadiaci démon a AppArmor okolo každého kontajnera v Dockeri. Tri ochrany, ktoré môžu
-niečo pokaziť, sa zapínajú na paneli Zabezpečenie: spevnený alokátor pamäte,
-vypnuté SMT, USBGuard. [Hardening](/in-depth/hardening.md) opisuje každý prepínač a čo
-stojí.
+modulov jadra, `/tmp` v tmpfs a systemd sandbox pre webový server, mDNS a
+riadiaci démon a AppArmor okolo každého kontajnera v Dockeri. Tri ochrany,
+ktoré môžu niečo pokaziť, sa zapínajú na paneli Zabezpečenie: spevnený alokátor
+pamäte, vypnuté SMT, USBGuard. [Hardening](/in-depth/hardening.md) opisuje
+každý prepínač a jeho nevýhody.
 
 ![Nastavenia, Zabezpečenie: tri ďalšie ochrany, všetky predvolene vypnuté.](@site/docs/img/settings-security-sk.png)
 
@@ -74,8 +74,8 @@ stojí.
   Podrobnosti sú v [Secure Boot a podpísané médiá](../start/secure-boot).
 
 - **Jeden origin.** Admin stránky, LosOS Cloud a LosOS Repos zdieľajú jednu
-  adresu. Diera typu cross-site scripting v ktorejkoľvek aplikácii by mohla
-  prečítať admin kľúč z karty, ktorá ho má. Obranou je prísna politika
+  adresu. Zraniteľnosť typu cross-site scripting v ktorejkoľvek aplikácii by
+  mohla prečítať admin kľúč z karty, ktorá ho má. Obranou je prísna politika
   content-security na admin stránkach, ochrana iba pre LAN a aktualizované
   aplikácie. Projekt zvažoval samostatný názov pre admin stránky a ponechal
   jednu adresu.

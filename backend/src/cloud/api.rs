@@ -1,8 +1,8 @@
-//! The JSON API under `/cloud/api/`, for the web app at `/cloud/`.
-//!
-//! Plain JSON in and out, one call per thing the app does; uploads and
-//! downloads stream. Every call is the signed-in person's own: paths are
-//! relative to their home, and nothing here can name another person's file.
+//! The routes under `/cloud/api/`, which the GraphQL fields call. From
+//! outside only those in `graphql-cloud/kept.json` answer. JSON in and out;
+//! uploads and downloads stream. Every call is the signed-in person's own:
+//! paths are relative to their home, and nothing here can name another
+//! person's file.
 
 use crate::cloud::auth::Who;
 use crate::cloud::dav::read_body;
@@ -10,6 +10,7 @@ use crate::cloud::store::{clean_path, Entry, StoreError};
 use crate::cloud::Cloud;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_cloud_core::api::{Path, Query};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -54,17 +55,8 @@ pub fn store_error(e: &StoreError) -> HttpResponse {
     error(status, code, &e.to_string())
 }
 
-fn query(req: &HttpRequest) -> Vec<(String, String)> {
-    url::form_urlencoded::parse(req.query_string().as_bytes())
-        .into_owned()
-        .collect()
-}
-
 fn param(req: &HttpRequest, name: &str) -> Option<String> {
-    query(req)
-        .into_iter()
-        .find(|(k, _)| k == name)
-        .map(|(_, v)| v)
+    Query::new(req.query_string()).value(name)
 }
 
 fn path_param(req: &HttpRequest) -> Result<String, Box<HttpResponse>> {
@@ -89,7 +81,8 @@ mod files;
 mod packing;
 
 /// One call to `/cloud/api/…`, as each group of routes sees it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(get(method), build)]
 struct Call<'a> {
     req: &'a HttpRequest,
     cloud: &'a Cloud,
@@ -105,19 +98,11 @@ pub async fn handle(
     who: &Who,
     body: web::Payload,
 ) -> HttpResponse {
-    let login = who.login.as_str();
+    let login = who.login().as_str();
     if let Err(e) = cloud.store.ensure_home(login) {
         return store_error(&e);
     }
-    let rest = req
-        .path()
-        .trim_start_matches("/cloud/api")
-        .trim_matches('/');
-    let segs: Vec<&str> = if rest.is_empty() {
-        Vec::new()
-    } else {
-        rest.split('/').collect()
-    };
+    let segs = Path::segments(req.path());
     let method = req.method().as_str();
     let call = Call {
         req,

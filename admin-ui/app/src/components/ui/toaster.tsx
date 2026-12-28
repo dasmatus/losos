@@ -3,6 +3,7 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { useT } from "@/lib/i18n-react";
 import { NotificationActions } from "@/components/notification-actions";
+import { Button } from "./button";
 import { reportConfirmationsHeight } from "./corner";
 import {
   Toast,
@@ -12,7 +13,7 @@ import {
   ToastTitle,
   ToastViewport,
 } from "./toast-primitives";
-import { type ConfirmationTone, dismissConfirmation, useConfirmations } from "./use-toast";
+import { type ConfirmationTone, dismissConfirmation, type ToastButton, useConfirmations } from "./use-toast";
 import { Alert, CircleCheck, Info } from "@keyline-icons/react";
 
 /* shadcn's Toaster: renders the confirmation store (use-toast.ts) through
@@ -25,6 +26,18 @@ const ICONS: Record<ConfirmationTone, typeof CircleCheck> = {
   success: CircleCheck,
   error: Alert,
 };
+
+function ConfirmationButton({ id, button }: { id: string; button: ToastButton }) {
+  const press = () => {
+    button.onClick();
+    dismissConfirmation(id);
+  };
+  return (
+    <Button size="sm" variant="secondary" className="mt-2" onClick={press}>
+      {button.label}
+    </Button>
+  );
+}
 
 /** `className` moves the corner, as Diagrams does to clear its toolbar. */
 export function Confirmations({ className }: { className?: string } = {}) {
@@ -67,6 +80,7 @@ export function Confirmations({ className }: { className?: string } = {}) {
             {item.description !== undefined && item.description.length > 0 ? (
               <ToastDescription>{item.description}</ToastDescription>
             ) : null}
+            {item.button !== undefined ? <ConfirmationButton id={item.id} button={item.button} /> : null}
             <NotificationActions
               actions={item.actions ?? []}
               className="mt-2"

@@ -19,7 +19,7 @@ nekopíruje nikam inam. Disk má dve časti:
 ![Panel Úložisko: disk zariadenia a miesto odložené na neskôr, s tlačidlom Použiť rezervu.](@site/docs/img/storage-sk.png)
 
 - **použité miesto**, ktoré zaberá LosOS Cloud, LosOS Repos a systém;
-- **rezerva**, časť, ktorú inštalátor odložil bokom. Panel Úložisko ju môže
+- **rezerva**, časť, ktorú inštalátor nechal nevyužitú. Panel Úložisko ju môže
   kedykoľvek zabrať, pozrite si [zväčšenie disku](../manual/disk-growth).
 
 ## Zdieľané so sieťou mesh \{#shared-with-the-mesh}
@@ -83,6 +83,6 @@ prácu iných ľudí iba vtedy, keď platí oboje:
 2. zariadenie je nečinné.
 
 Vyťaženosť môže okno zavrieť skôr, mimo nastavených hodín ho však nič
-neotvorí. Čokoľvek neznáme sa počíta ako vyťaženosť. Edge posudzuje okno
+neotvorí. Čokoľvek neznáme sa počíta ako vyťaženosť. Edge kontroluje okno
 v časovom pásme vášho zariadenia, takže okno od 23:00 do 07:00 zostane od
 23:00 do 07:00 aj pri prechode na letný a zimný čas.

@@ -11,8 +11,8 @@ Hivemind ist der Weg, auf dem eine Box die Personen einer anderen,
 ausgelasteten Box bedient, und auf dem gemeinsamer Speicher zwischen Boxen
 repliziert wird. Sein Kern, das Format und die Regeln der Synchronisation,
 liegt in `backend/hivemind`; der Dienst, der die Hives auf einer Box hält
-und mit gekoppelten Boxen spricht, `losos-hivemind`, liegt in
-`backend/hivemind-server`. Das Umschalten am Edge baut darauf auf (unten);
+und sich mit gekoppelten Boxen verbindet, `losos-hivemind`, liegt in
+`backend/hivemind-server`. Das Umschalten am Edge verwendet ihn (unten);
 ebenso die
 [Docker-Volumes mit Kopien auf mehreren Boxen](docker-volumes.md).
 
@@ -25,19 +25,20 @@ Die Dateien einer Person liegen als Objekte dreier Arten vor:
   ein oder zwei Chunks ändert und nicht den Rest;
 - eine **Datei**: ihre Größe und die Liste ihrer Chunks;
 - ein **Ordner**: seine Einträge, jeder mit Namen, Versionsvektor und der
-  Box, die ihn schrieb. Ein gelöschter Eintrag bleibt als Grabstein.
+  Box, die ihn schrieb. Ein gelöschter Eintrag bleibt, als gelöscht markiert
+  (Tombstone).
 
 Die ID eines Objekts ist BLAKE3 mit einem Schlüssel der Person über den
 Klartext des Objekts. Eine Box, die die Objekte hält, aber nicht den
-Schlüssel, sieht IDs, die ihr nichts verraten, und kann nicht prüfen, ob
-eine bekannte Datei darunter ist.
+Schlüssel, sieht nur IDs. Sie kann daraus den Inhalt nicht ableiten und nicht
+prüfen, ob eine bekannte Datei darunter ist.
 
 ## Versiegeln
 
 Jedes Objekt wird mit AES-256-GCM versiegelt, unter einem Schlüssel aus
 dem Schlüssel der Person und der ID des Objekts. Jeder Inhalt hat seinen
-eigenen Schlüssel, daher ergibt dasselbe Objekt immer dieselben Bytes, und
-es zweimal zu senden schadet nicht. Eine Box, die ein Objekt empfängt,
+eigenen Schlüssel, daher ergibt dasselbe Objekt immer dieselben Bytes, und es
+zweimal zu senden ändert nichts. Eine Box, die ein Objekt empfängt,
 öffnet es und prüft, dass es den erbetenen Hash ergibt; ein verändertes
 oder vertauschtes Objekt wird abgelehnt.
 
@@ -51,8 +52,9 @@ Austausch.
   Ordnern auf dem Pfad, den der Besucher öffnet, und bei einer Datei nach
   ihren Chunks. Sonst wird nichts übertragen.
 - **Senden.** Die Box, die alles hat, listet, was der anderen fehlt. Eine
-  Box mit ganzen Teilbäumen wird zu jedem Ordner einmal gefragt und nie
-  hineingegangen; eine träge Box wird zu jeder ID gefragt.
+  Box mit ganzen Teilbäumen wird zu jedem Ordner einmal gefragt. Hat sie den
+  Ordner, wird sie zu dessen Inhalt nicht mehr gefragt. Eine träge Box wird zu
+  jeder ID gefragt.
 
 Eine Änderung von zehn Bytes mitten in einer 200-KB-Datei überträgt vier
 Objekte, etwa 10 KB: die neue Wurzel, den Ordner, die Chunk-Liste der
@@ -73,7 +75,7 @@ zusammengeführt:
   zusammengeführt.
 
 Das Ergebnis ist gleich, welche Box auch zusammenführt und in welcher
-Reihenfolge die Versionen aufeinandertreffen.
+Reihenfolge die Versionen zusammengeführt werden.
 
 ## Koppeln
 
@@ -90,21 +92,21 @@ angezeigt wird.
 
 ## Die Verbindung
 
-Gekoppelte Boxen sprechen über einen WebSocket am LAN-Port 2334. Die
-Verbindung beginnt mit einem Handshake, in dem beide Boxen alles bisher
-Gesagte mit ihren Schlüsseln signieren, ECDSA P-521 und ML-DSA-87
-zusammen, und die anrufende Box einen nur für diese Verbindung gemachten
-Schlüssel schickt, P-521 und ML-KEM-1024 zusammen. Jeder Rahmen nach dem
-Handshake wird mit AES-256-GCM unter Schlüsseln aus diesem Austausch
-versiegelt, einem je Richtung, und nummeriert, sodass eine Box dazwischen
-keinen Rahmen lesen, wiederholen, umordnen oder zurückspiegeln kann. Eine
-nicht gekoppelte Box wird beim Handshake abgewiesen.
+Gekoppelte Boxen verbinden sich über einen WebSocket am LAN-Port 2334. Die
+Verbindung beginnt mit einem Handshake, in dem beide Boxen alle bisher
+gesendeten Nachrichten mit ihren Schlüsseln signieren, ECDSA P-521 und
+ML-DSA-87 zusammen, und die Box, die die Verbindung aufbaut, einen nur für
+diese Verbindung gemachten Schlüssel schickt, P-521 und ML-KEM-1024 zusammen.
+Jeder Rahmen nach dem Handshake wird mit AES-256-GCM unter Schlüsseln aus
+diesem Austausch versiegelt, einem je Richtung, und nummeriert, sodass eine Box
+dazwischen keinen Rahmen lesen, wiederholen, umordnen oder zurückspiegeln kann.
+Eine nicht gekoppelte Box wird beim Handshake abgewiesen.
 
 ## Kandidaten
 
-Der Hive einer Person lebt auf ihrer Heimatbox, der ersten Box, zu der der
-Edge sie geschickt hat. Solange die Heimatbox ausgelastet ist, gibt sie den
-Head der Person an die gekoppelten Boxen weiter, die der Edge vorschlägt,
+Der Hive einer Person liegt auf ihrer Heimatbox, der ersten Box, zu der der
+Edge sie geschickt hat. Solange die Heimatbox ausgelastet ist, sendet sie den
+Kopf der Person an die gekoppelten Boxen, die der Edge vorschlägt,
 und die Box, auf der sich die Person anmeldet, holt nur, was sie öffnet.
 Die anderen Kandidaten löschen ihre Kopie sofort; der benutzte löscht sie
 am Ende der Sitzung. Nur eine Box, die ihren Speicher teilt, nimmt Daten
@@ -118,13 +120,13 @@ hivemind ihren Schlüssel, ob sie ihren Speicher teilt und mit welchen Boxen
 sie gekoppelt ist. Ist eine Box eine Minute lang stärker als 1,5 pro Kern
 ausgelastet oder kommt ihr Heartbeat eine Minute zu spät, schickt der Edge
 ihre Namen an eine gekoppelte Box, die ihren Speicher teilt und mit der sie
-gegenseitig gekoppelt ist, und kehrt zurück, sobald die Heimbox fünf
-Minuten ruhig war. Der Edge reicht TLS weiterhin nur durch: Die Heimbox hat
-vorher ihre eigenen Zertifikate über die gekoppelte Verbindung geschickt,
-und die Ersatzbox antwortet damit unter den Namen der Heimbox. Solange sie
-ausgelastet ist, nennt die Antwort auf den Heartbeat die Kandidaten, und
-die Heimbox übergibt ihnen ihre Leute wie oben. Der Edge hält keinen
-Schlüssel und liest nichts.
+gegenseitig gekoppelt ist, und kehrt zurück, sobald die Heimbox fünf Minuten
+lang nicht ausgelastet war. Der Edge reicht TLS weiterhin nur durch: Die
+Heimbox hat vorher ihre eigenen Zertifikate über die gekoppelte Verbindung
+geschickt, und die Ersatzbox antwortet damit unter den Namen der Heimbox.
+Solange sie ausgelastet ist, nennt die Antwort auf den Heartbeat die
+Kandidaten, und die Heimbox sendet ihnen die Köpfe ihrer Leute wie oben. Der
+Edge hält keinen Schlüssel und liest nichts.
 
 ## Geteilte Ordner
 

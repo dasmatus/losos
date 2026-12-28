@@ -1,10 +1,11 @@
 //! The room a new machine takes on its box before it fetches anything.
 
 /// How many bytes a machine writes, and how many the box keeps beside them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(whole), new)]
 pub struct Room {
-    pub whole: u64,
-    pub spare: u64,
+    whole: u64,
+    spare: u64,
 }
 
 impl Room {
@@ -22,18 +23,4 @@ impl Room {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Room;
-
-    #[test]
-    fn a_box_keeps_its_spare_room() {
-        let room = Room {
-            whole: 100,
-            spare: 10,
-        };
-        assert_eq!((room.ahead(30), room.ahead(101)), (70, 0));
-        assert!(room.fits(70, 80) && !room.fits(70, 79));
-        assert!(room.fits(0, 10) && !room.fits(0, 9));
-        assert!(!room.fits(u64::MAX, u64::MAX - 1));
-    }
-}
+mod tests;

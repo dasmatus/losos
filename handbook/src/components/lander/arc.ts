@@ -6,12 +6,20 @@ export type Spot = Point & {turn: number};
 /** A throw through the air: a little up first, then down to `to`. `turn` is
  * the way it heads, in radians. */
 export class Arc {
-  readonly rise = 0.3;
+  readonly #rise = 0.3;
+  get rise() { return this.#rise; }
 
+  readonly #from: Point;
+  get from() { return this.#from; }
+  readonly #to: Point;
+  get to() { return this.#to; }
   constructor(
-    readonly from: Point,
-    readonly to: Point,
-  ) {}
+    from: Point,
+    to: Point,
+  ) {
+    this.#from = from;
+    this.#to = to;
+  }
 
   at(part: number): Spot {
     const {from, to, rise} = this;

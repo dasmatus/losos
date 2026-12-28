@@ -1,5 +1,5 @@
 /* The install progress API's JSON shapes and the enums the browser reads
- * them through (backend/src/install_watch/state.rs). */
+ * them through (backend/installer-core/src/watch/snapshot.rs). */
 
 export enum InstallStatus {
   Running = "running",

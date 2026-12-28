@@ -1,9 +1,6 @@
 import React, {useState, type ReactNode} from 'react';
 import Link from '@docusaurus/Link';
-import useBaseUrl from '@docusaurus/useBaseUrl';
-import {translate} from '@docusaurus/Translate';
 import {useThemeConfig} from '@docusaurus/theme-common';
-import SearchBar from '@theme/SearchBar';
 import {
   Sidebar,
   SidebarContent,
@@ -22,18 +19,18 @@ import {
 } from '@/components/ui/sidebar';
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/ui/collapsible';
 import {KeylineIcon, type IconComponent} from '@/lib/icon';
-import {ArrowRight, Search} from '@keyline-icons/react';
+import {ArrowRight} from '@keyline-icons/react';
 import {useT} from '@/lib/i18n-react';
 import Brand from './brand';
 import Appearance from './appearance';
+import SearchButton from './search-button';
 import {PlainFold, PlainRail, PlainSheetHead} from './plain';
 import {useChapters, useIsCurrent, type Chapter} from './chapters';
 
 /* The handbook's sidebar, built from the web UI's own Sidebar
  * (admin-ui/app/src/components/ui/sidebar.tsx) the way the box's
  * components/app-sidebar.tsx builds the admin pages' one: the salmon and
- * the name at its head with the collapse button, the search under them,
- * one entry with a glyph tile per place, a chapter folding its pages away
+ * the name at its head with the search and collapse buttons, one entry with a glyph tile per place, a chapter folding its pages away
  * under a chevron, and the appearance and language at its foot. Collapsed
  * it is the rail of glyphs; on a phone it is the sheet the bottom bar's
  * More raises. */
@@ -115,22 +112,6 @@ function Entry({chapter}: {chapter: Chapter}) {
   );
 }
 
-function SearchButton({onPress}: {onPress?: () => void}): ReactNode {
-  const label = translate({id: 'theme.SearchBar.label', message: 'Search'});
-  const to = useBaseUrl('/search');
-  return (
-    <Link
-      to={to}
-      onClick={onPress}
-      aria-label={label}
-      title={label}
-      className="flex size-8 shrink-0 items-center justify-center rounded-control text-muted transition-colors duration-150 hover:bg-surface hover:text-ink"
-    >
-      <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-    </Link>
-  );
-}
-
 export default function HandbookSidebar(): ReactNode {
   const t = useT();
   const {isMobile, state, setOpenMobile} = useSidebar();
@@ -142,7 +123,7 @@ export default function HandbookSidebar(): ReactNode {
       id="hb-nav"
       aria-label={t('shell.nav.label')}
       mobileTitle={title}
-      mobileActions={<SearchButton onPress={() => setOpenMobile(false)} />}
+      mobileActions={<SearchButton onOpen={() => setOpenMobile(false)} />}
       closeLabel={t('ui.dismiss')}
     >
       <PlainSheetHead title={title} search={<SearchButton />} />
@@ -150,13 +131,10 @@ export default function HandbookSidebar(): ReactNode {
         <SidebarHeader>
           <div className="flex items-center gap-2 group-data-[collapsible=icon]/sidebar:flex-col">
             <Brand title={title} />
-            <SidebarTrigger
-              label={t(rail ? 'shell.nav.expand' : 'shell.nav.collapse')}
-              className="hb-js ml-auto group-data-[collapsible=icon]/sidebar:ml-0"
-            />
-            <PlainRail search={<SearchButton />} />
+            <SearchButton />
+            <SidebarTrigger label={t(rail ? 'shell.nav.expand' : 'shell.nav.collapse')} className="hb-js" />
+            <PlainRail />
           </div>
-          {rail ? <SearchButton /> : <div className="hb-sidebar-search"><SearchBar /></div>}
         </SidebarHeader>
       )}
       <SidebarContent>

@@ -13,7 +13,7 @@ issue na GitHube. Nič neopustí zariadenie, kým to neodošlete.
 
 ![Nastavenia, Problémy: oznámenie, že Hlásenia idú na dasmatus/losos na GitHub a že Spýta sa najprv; pod Čo sa pokazilo pád eva-sync.service označený Pád s Prečítať a odoslať a Skryť a filler.service, ktoré skončilo chybou, označené V príručke: Nedostatok miesta; pod Skryté ollama bol zastavený, lebo zariadeniu došla pamäť.](@site/docs/img/settings-problems-sk.png)
 
-## Čo si zariadenie všíma \{#what-the-box-notices}
+## Čo zariadenie zaznamenáva \{#what-the-box-notices}
 
 Raz za minútu zariadenie prečíta svoj záznam a hľadá tri druhy problémov:
 
@@ -23,9 +23,9 @@ Raz za minútu zariadenie prečíta svoj záznam a hľadá tri druhy problémov:
   `SIGABRT`;
 - program, ktorý jadro **zastavilo, lebo zariadeniu došla pamäť**.
 
-Ak celé zariadenie na niekoľko minút zastalo, napríklad preto, že zaspal
-počítač, na ktorom beží jeho virtuálny stroj, je to tiež jedna položka, a nie
-jedna za každú službu, ktorá sa potom reštartovala. Pozrite
+Ak celé zariadenie niekoľko minút nebežalo, napríklad preto, že počítač, na
+ktorom beží jeho virtuálny stroj, prešiel do režimu spánku, je to tiež jedna
+položka, a nie jedna za každú službu, ktorá sa potom reštartovala. Pozrite
 [Zariadenie zastalo](../troubleshooting/stood-still.md).
 
 Ten istý problém znova je jedna položka s počtom, nie nová.

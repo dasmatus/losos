@@ -8,19 +8,19 @@ slug: /manual/calls
 
 ![A call in LosOS Chat.](../img/call-two.png)
 
-People on the box can call each other from LosOS chat, by voice or with
-video, in a direct message or in a room of up to eight people. The call
-goes through the box, and the box cannot see or hear it. Every frame of
-picture and sound is encrypted in the browser that sends it and decrypted
-in the browsers that receive it.
+People on the box can call each other from LosOS chat, by voice or with video,
+in a direct message or in a room of up to eight people. The call goes through
+the box, and the box cannot decrypt it. Every frame of picture and sound is
+encrypted in the browser that sends it and decrypted in the browsers that
+receive it.
 
-Calls follow MatrixRTC, Matrix's standard for calls in rooms, as LosOS's
-own call type, `org.losos.call`, with one call per room. Everyone in a call
+Calls follow MatrixRTC, Matrix's standard for calls in rooms, as LosOS's own
+call type, `org.losos.call`, with one call per room. Everyone in a call
 publishes a membership naming the box's call server, `losos-calls`, so a
-Matrix app that does not know this call type leaves it alone instead of
-offering a **Join** that cannot work. Ringing, declining and the exchange of
-encryption keys use MatrixRTC's own events. Picture and sound go through
-`losos-calls`, not LiveKit.
+Matrix app that does not support this call type ignores it instead of offering
+a **Join** that cannot work. Ringing, declining and the exchange of encryption
+keys use MatrixRTC's own events. Picture and sound go through `losos-calls`,
+not LiveKit.
 
 ## When calls are there
 
@@ -83,9 +83,9 @@ a guest, change your voice, add LosOS, open podcast mode, and leave the call. Tu
 camera off stops it, so its light goes out, and sends nothing until you
 turn it on again.
 
-Your voice goes out at 128 kb/s over the full range of hearing, with the
+Your voice is sent at 128 kb/s over the full range of hearing, with the
 browser's echo cancellation and noise suppression on. Your camera sends a
-steady 30 frames a second. When the connection is short, it lowers the
+steady 30 frames a second. When the connection is too slow, it lowers the
 sharpness first and keeps the movement smooth; a shared screen does the
 opposite and keeps its text sharp.
 
@@ -154,49 +154,50 @@ A guest link:
 - gives no account, no chat and no access to anything else on the box;
 - stops working for the guest once everyone from the room has left.
 
-Guest links come from an official LosOS edge, on the box's public name, so
-a box without one cannot make them. The edge makes the link but cannot
-listen in. The part after `#` is a secret your browser makes, and a
-browser never sends that part to a server. Your browser gives it to the
-others in the call in chat's encrypted messages. The guest's browser and
-each person's browser use it to check each other, then agree on a key for
-the two of them with keys made for this call only, and only then hand
-over the call's keys. Someone with the link but without the part after
-`#` gets into the call and sees and hears nothing.
+Guest links come from an official LosOS edge, on the box's public name, so a
+box without one cannot make them. The edge makes the link but cannot listen
+in. The part after `#` is a secret your browser makes, and a browser never
+sends that part to a server. Your browser gives it to the others in the call
+in chat's encrypted messages. The guest's browser and each person's browser
+use it to check each other, then agree on a key for the two of them with keys
+made for this call only, and only then send the call's keys. Someone with the
+link but without the part after `#` gets into the call and sees and hears
+nothing.
 
 ## LosOS in the call \{#losos-in-the-call}
 
-**Add LosOS** brings the box's assistant into the call. It listens, and
-when someone says its name it answers out loud, to everyone, in a voice of
-its own. Say "LosOS, what is on the list for Friday?" and it answers. For
-about twenty seconds after it has answered, the same person can go on
-without saying the name. "Stop" silences it, whoever says it, and so does
-**Stop talking** in its panel. **Remove LosOS** takes it out of the call.
+**Add LosOS** adds the box's assistant to the call. It listens, and when
+someone says its name it answers out loud, to everyone, in a voice of its own.
+Say "LosOS, what is on the list for Friday?" and it answers. For about twenty
+seconds after it has answered, the same person can go on without saying the
+name. "Stop" silences it, whoever says it, and so does **Stop talking** in its
+panel. **Remove LosOS** takes it out of the call.
 
 Its tile has a robot in place of a picture, and every person's call shows
 it, so nobody is listened to without knowing.
 
-Calls are end-to-end encrypted, so the box cannot hear them, and neither
-can an assistant that runs on the box. LosOS therefore joins from the
-browser of the person who added it, as a second member of the call, with
-the keys that person already has. That browser does the listening and the
-speaking:
+Calls are end-to-end encrypted, so the box cannot decrypt them, and neither
+can an assistant that runs on the box. LosOS therefore joins from the browser
+of the person who added it, as a second member of the call, with the keys that
+person already has. That browser does the listening and the speaking:
 
 - Whisper, a speech recognizer, turns each person's voice into text. Each
-  person arrives on a stream of their own, so it knows who said what.
+  person's sound comes in a stream of its own, so the text shows who said
+  what.
 - Kokoro, a speech synthesizer, speaks the answer.
-- Both run as WebAssembly on that person's computer. A recent computer
-  keeps up; on a slow one the answers come later.
+- Both run as WebAssembly on that person's computer. A recent computer does
+  this without a delay; on a slow one the answers come later.
 
 The first time, the browser downloads the two models, about 150 MB, from
 the box and keeps them. Nothing is fetched from anywhere else. After that
 a call starts without a download.
 
 What leaves the browser is the question, as text, to the box's assistant,
-LosOS Tag, with the last few minutes of the conversation so that "what's your
-view?" has something to be about. The recorded sound stays in the
-browser and is gone as soon as it has been read. When the person who added
-LosOS leaves the call or closes the page, LosOS leaves with them.
+LosOS Tag, with the last few minutes of the conversation so that a question
+such as "what's your view?" can be answered. The recorded sound stays in the
+browser and is deleted as soon as it has been turned into text. When the
+person who added LosOS leaves the call or closes the page, LosOS leaves with
+them.
 
 The answer is read aloud to everyone in the call, so by default the
 assistant does not use the files, mail and rooms of the person who added
@@ -209,39 +210,39 @@ box serves no speech models and the button is gone.
 
 ## Calling your assistants \{#calling-your-assistants}
 
-Each assistant you make in LosOS Tag is a person in LosOS Chat, and a
-chat with one is a chat like any other, with the phone and the camera
-button in its header. Press one and the call starts with the assistant
-already in it: no name to say, no **Add LosOS** to press. Press the camera
-and it answers with a face, which blinks, looks up while it thinks and
-opens its mouth as far as its voice is loud. Press the phone and it is a
+Each assistant you make in LosOS Tag is listed as a person in LosOS Chat, and
+a chat with one is an ordinary chat, with the phone and the camera button in
+its header. Press one and the call starts with the assistant already in it: no
+name to say, no **Add LosOS** to press. Press the camera and its tile shows an
+animated face, which blinks, looks up while the answer is being prepared and
+opens its mouth wider when the voice is louder. Press the phone and it is a
 voice call.
 
-Every assistant has a voice that stays the same from call to call, picked
-from the name. You just talk. It answers with what you may read yourself,
-since only you hear the answer, so **May use my files, mail and rooms** is
-on from the start and you can turn it off in its panel. What it knows and
-may do is what you set in **Settings → LosOS Tag** for that assistant.
+Every assistant has a voice that stays the same from call to call, picked from
+the name. You just talk. It answers with what you may read yourself, since
+only you hear the answer, so **May use my files, mail and rooms** is on from
+the start and you can turn it off in its panel. What it can read and may do is
+what you set in **Settings → LosOS Tag** for that assistant.
 
-It works the way LosOS in a group call does. It joins from your browser,
-so the call stays encrypted, and it needs the same two speech models. It
-sees your voice and not your picture: your camera goes to the people in the
-call and never to the assistant. Hang up and it is gone.
+It works the way LosOS in a group call does. It joins from your browser, so
+the call stays encrypted, and it needs the same two speech models. It receives
+your voice and not your picture: your camera goes to the people in the call
+and never to the assistant. When you hang up, it leaves the call.
 
-## What the box sees
+## What the box can read \{#what-the-box-sees}
 
-The box forwards each frame to the others in the call without opening it.
-It knows who is in which call and when, how large the frames are and how
-often they come. It never has the picture or the sound, apart from a
-podcast stream that someone sends it to pass on.
+The box forwards each frame to the others in the call without opening it. It
+can read who is in which call and when, how large the frames are and how often
+they come. It never has the picture or the sound, apart from a podcast stream
+that someone sends it to pass on.
 
-Adding LosOS changes none of this for the box: it joins from a browser
-and holds the same kind of keys, so the box still sees only encrypted
-frames. What it hears is what the person who added it chooses to bring.
+Adding LosOS changes none of this for the box: it joins from a browser and
+holds the same kind of keys, so the box still gets only encrypted frames.
+LosOS hears a call only when someone in that call adds it.
 
-Each person's browser makes its own key for the call. Browsers hand their
-keys to each other in chat's encrypted messages between devices, which
-the box carries but cannot read. The keys change while the call runs:
+Each person's browser makes its own key for the call. Browsers send their keys
+to each other in chat's encrypted messages between devices, which the box
+passes on but cannot read. The keys change while the call runs:
 
 - When someone joins, everyone moves to the next key, which the new person
   gets. They cannot open anything sent before they came.
@@ -250,7 +251,7 @@ the box carries but cannot read. The keys change while the call runs:
   after.
 - Every five minutes, everyone moves to the next key anyway.
 
-Keys live in the browser's memory only and are gone when the call ends.
+Keys are kept in the browser's memory only and are deleted when the call ends.
 Nothing is saved, so a key found later opens nothing from the call.
 
 One limit is worth knowing. A browser sends its key to the devices in

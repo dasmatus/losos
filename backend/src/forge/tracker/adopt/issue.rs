@@ -2,7 +2,8 @@
 //! assignees and comments.
 
 use super::super::store::{insert_ticket, next_number, Actor, NewTicket};
-use rusqlite::{params, OptionalExtension, Transaction};
+use losos_db::{params, OptionalExtension, Transaction};
+use losos_forge_core::tracker::LabelColor;
 
 /// A repository issue that is not a tracker issue yet.
 pub(super) struct WaitingIssue {
@@ -58,11 +59,7 @@ impl WaitingIssue {
         };
         let mut label_ids = Vec::new();
         for (name, color, description) in labels {
-            let color = if color.is_empty() || color.starts_with('#') {
-                color
-            } else {
-                format!("#{color}")
-            };
+            let color = LabelColor::hashed(&color);
             tx.execute(
                 "INSERT INTO project_labels (project_id, name, color, description) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT (project_id, name) DO NOTHING",
@@ -111,21 +108,16 @@ impl WaitingIssue {
         } else {
             self.number
         };
-        let actor = Actor {
-            id: self.poster_id,
-            name: self.poster.clone(),
-        };
+        let actor = Actor::new(self.poster_id, self.poster.clone());
         let id = insert_ticket(
             tx,
             project_id,
-            &NewTicket {
-                title: self.title.clone(),
-                body: self.body.clone(),
-                state_id: Some(if self.closed { done } else { todo }),
-                assignee_id: assignees.first().copied(),
-                labels: label_ids,
-                ..NewTicket::default()
-            },
+            &NewTicket::default()
+                .with_title(self.title.clone())
+                .with_body(self.body.clone())
+                .with_state_id(Some(if self.closed { done } else { todo }))
+                .with_assignee_id(assignees.first().copied())
+                .with_labels(label_ids),
             &actor,
             Some((number, self.id, &self.created)),
         )?;

@@ -1,5 +1,5 @@
 /* LosOS TUI wasm (admin-ui/tui, wasm32 build): the API/drive surface a page
- * can use to drive the box's JSON API without a local terminal binary.
+ * can use to drive the box's GraphQL API without a local terminal binary.
  *
  * The wasm-bindgen "web" package is expected at /tui/losos.js (+ losos_bg.wasm)
  * in the built web bundle (copied into public/tui/ from the losos-tui-wasm

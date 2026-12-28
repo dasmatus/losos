@@ -14,8 +14,8 @@ nastavenia.
 ## Vaše prihlasovacie meno a heslo \{#your-sign-in-name-and-password}
 
 Krok sprievodcu s heslom si pýta prihlasovacie meno a heslo. Kto ho dokončí,
-stane sa prvým správcom zariadenia. To isté heslo sa stane aj heslom
-vlastníka do LosOS Cloud, takže jedno heslo otvára oboje.
+stane sa prvým správcom zariadenia. To isté heslo sa stane aj heslom vlastníka
+do LosOS Cloud, takže jedno heslo platí pre oboje.
 
 Prihlasovacie meno sa píše malými písmenami. Začína písmenom, potom
 nasledujú písmená, číslice, `.`, `_` alebo `-`, najviac 32 znakov. Nové
@@ -59,17 +59,16 @@ v prehliadači, v ktorom ste sa už prihlásili.
 ## LosOS Cloud a LosOS Repos \{#losos-cloud-and-losos-repos}
 
 LosOS Cloud aj LosOS Repos vás prihlásia cez LosOS Login, na vlastnej sieti
-zariadenia aj cez internet. Keď otvoríte niektorú z nich neprihlásení,
-ocitnete sa v LosOS Login; prihláste sa tam raz a pustia vás obe aplikácie,
+zariadenia aj cez internet. Keď otvoríte niektorú z nich neprihlásení, otvorí
+sa LosOS Login; prihláste sa tam raz a budete prihlásení v oboch aplikáciách,
 bez druhého hesla. Ani jedna aplikácia neukazuje vlastnú prihlasovaciu
 stránku.
 
-Človek, ktorý zariadenie nastavil, príde do oboch aplikácií ako účet
-vlastníka, ten, ktorý drží súbory a repozitáre spred tejto zmeny. Ktokoľvek
+Človek, ktorý zariadenie nastavil, je v oboch aplikáciách prihlásený účtom
+vlastníka, tým, ktorý drží súbory a repozitáre spred tejto zmeny. Ktokoľvek
 iný dostane v každej aplikácii vlastný účet, keď ju prvýkrát otvorí,
-pomenovaný podľa svojho prihlasovacieho mena. Obe aplikácie ukazujú celé
-meno z LosOS Login a zmenia ho, keď ho zmeníte vo
-[Vašom účte](#your-account).
+pomenovaný podľa svojho prihlasovacieho mena. Obe aplikácie ukazujú celé meno
+z LosOS Login a zmenia ho, keď ho zmeníte vo [Vašom účte](#your-account).
 
 E-mailovú adresu nikto nepíše, ani ten, kto zariadenie nastavil. Každá je
 prihlasovacie meno v [poštovej doméne](mail#your-address) zariadenia,
@@ -147,7 +146,7 @@ Každý človek v zozname má tieto tlačidlá:
 - **Obnoviť dvojstupňové** mu odstráni overovaciu aplikáciu a prístupové
   kľúče, keď stratil telefón alebo kľúč. Prihlasuje sa potom iba heslom,
   kým si nepridá nové. Zobrazí sa iba pri tom, kto nejaké má.
-- **Odstrániť fotku** a **Odstrániť banner** stiahnu obrázok, ktorý by
+- **Odstrániť fotku** a **Odstrániť banner** odstránia obrázok, ktorý by
   ostatní nemali vidieť. Zobrazia sa iba pri tom, kto nejaký má.
 - **Odstrániť** mu hneď zastaví prihlasovanie do správcovských stránok aj do
   oboch aplikácií a zmaže jeho profil. Jeho účty a súbory v LosOS Cloud a
@@ -182,7 +181,7 @@ nemá.
   ukazujú to isté. Prihlasovacie meno môže zmeniť iba správca.
 - **Heslo**: kedy ste ho naposledy zmenili a kedy vyprší, ak má zariadenie
   také pravidlo. Zoznam pod novým heslom počas písania odškrtáva každé
-  pravidlo. Nové heslo otvára aj LosOS Cloud a LosOS Repos.
+  pravidlo. Nové heslo platí aj pre LosOS Cloud a LosOS Repos.
 - **Dvojstupňové prihlásenie**: vaša overovacia aplikácia a prístupové
   kľúče. Pridáte ich alebo odstránite priamo tu. Pred zmenou si zariadenie
   vypýta vaše heslo, ak ste ho nezadali za posledných päť minút. S
@@ -199,12 +198,13 @@ Pravidlá prihlásenia**:
 - **Heslá vypršia**: heslo platí zadaný počet dní, od 1 do 1200, rátané od
   chvíle, keď si ho človek naposledy nastavil.
 
-Koho pravidlo zachytí, je zadržaný. Stále sa prihlási, ale správcovské
-stránky mu ukážu iba **Váš účet** s poznámkou, čo treba urobiť, a LosOS
-Login ho nepustí do LosOS Cloud ani LosOS Repos. Keď si zvolí nové heslo alebo
-pridá druhý faktor, zvyšok sa znova otvorí. Po novom druhom faktore si ho
-LosOS Login raz vypýta pred ďalšou stránkou. Zadržaný človek, ktorý otvorí
-LosOS Cloud alebo LosOS Repos, uvidí stránku, ktorá ho pošle do jeho účtu; ten sa otvára na vlastnej sieti zariadenia.
+Kto pravidlo nespĺňa, je zadržaný. Stále sa prihlási, ale správcovské stránky
+mu ukážu iba **Váš účet** s poznámkou, čo treba urobiť, a LosOS Login ho
+nepustí do LosOS Cloud ani LosOS Repos. Keď si zvolí nové heslo alebo pridá
+druhý faktor, zvyšok sa znova otvorí. Po novom druhom faktore si ho LosOS
+Login raz vypýta pred ďalšou stránkou. Zadržaný človek, ktorý otvorí LosOS
+Cloud alebo LosOS Repos, uvidí stránku, ktorá ho pošle do jeho účtu; ten sa
+otvára na vlastnej sieti zariadenia.
 
 Kým začnete vyžadovať dvojstupňové prihlásenie, pridajte si overovaciu
 aplikáciu alebo prístupový kľúč do vlastného účtu. Zariadenie pravidlo
@@ -214,49 +214,41 @@ nie je zadržaný nikdy.
 ## Pravidlá hesla \{#password-rules}
 
 Každé heslo na zariadení má aspoň 12 znakov, veľké a malé písmeno, číslicu a
-symbol. Správca môže v **Nastavenia > Používatelia > Pravidlá hesla** pridať
-vlastné pravidlá:
+symbol. Správca môže napísať vlastné pravidlá v časti **Nastavenia >
+Používatelia > Pravidlá hesla**. Pravidlo je veta, ktorú ľudia čítajú, a
+kontrola:
 
-- **Vybrať hotové pravidlá** má pre každé prepínač. Tri sťažujú uhádnutie
-  hesla: 16 znakov, bez prihlasovacieho mena, bez bežných slov. Ostatné
-  pochádzajú z hry [The Password Game](https://neal.fun/password-game/) od
-  Neala Agarwala.
-- **Napísať pravidlo** ho zostaví z dĺžky, druhu znaku, slov, ktoré má heslo
-  obsahovať alebo vynechať, zo súčtu alebo z regulárneho výrazu. Môžete mu dať
-  vlastné znenie.
+```rust
+rule "Aspoň 16 znakov" {
+    password.len() >= 16
+}
+```
 
-![Sekcia Pravidlá hesla: niekoľko pravidiel z hry a vzorové heslo, ktoré ich všetky spĺňa.](@site/docs/img/password-rules-sk.png)
+[Jazyk pravidiel hesla](../reference/password-rules.md) uvádza, čo môže
+kontrola použiť. **Príklady** ukážu hotové pravidlá a tlačidlo **Pridať**
+skopíruje jedno do editora, kde ho môžete zmeniť. Prvé štyri sťažujú uhádnutie
+hesla. Ostatné sú pravidlá z hry
+[The Password Game](https://neal.fun/password-game/) od Neala Agarwala,
+napísané v tom istom jazyku.
 
-Na uloženie zadajte vzorové heslo, ktoré spĺňa každé pravidlo. Dokazuje, že si
-ľudia ešte dokážu nejaké zvoliť. Zariadenie ho overí a neuloží, preto si ho
-vymyslite a nezadávajte vlastné.
+![Časť Pravidlá hesla: dve pravidlá v editore a vzorové heslo, ktoré spĺňa obe.](@site/docs/img/password-rules-sk.png)
+
+Kým píšete, stránka pomenuje chybu aj s jej riadkom. Pri ukladaní zadajte
+vzorové heslo, ktoré spĺňa každé pravidlo. Dokazuje, že si ľudia ešte dokážu
+nejaké zvoliť. Zariadenie vzor overí a neuloží, preto si ho vymyslite a
+nepíšte svoje heslo.
 
 Pravidlá platia pre každé heslo nastavené odvtedy, aj pre heslo vlastníka, a
-každý formulár na nové heslo ich vypisuje. Už nastavené heslá fungujú ďalej.
-Ak majú všetci zvoliť nové, zapnite **Heslá vypršia**.
+každý formulár na nové heslo ich vypíše. Už nastavené heslá fungujú ďalej. Ak
+chcete, aby si ľudia zvolili nové, zapnite **Heslá vypršia**.
 
-Pravidlá z hry a ako ich zariadenie číta:
+Pravidlá vytvorené skôr, než zariadenie malo tento jazyk, fungujú ďalej.
+Editor ich ukáže napísané v ňom.
 
-| Pravidlo | Čo sa počíta |
-| --- | --- |
-| Súčet číslic je 25 | Každá číslica od 0 do 9 samostatne |
-| Názov mesiaca | Po anglicky, slovensky alebo nemecky |
-| Rímska číslica | Veľké písmená I, V, X, L, C, D a M |
-| Súčin rímskych číslic je 35 | Každý neprerušený sled týchto písmen je jedno číslo, takže `V-VII` je 35 |
-| Sponzor | Pepsi, Starbucks alebo Shell |
-| Dvojpísmenový prvok | Zapísaný ako v periodickej tabuľke, napríklad `He` |
-| Súčet protónových čísel je 200 | Každý prvok zľava doprava; dve písmená majú prednosť pred jedným, takže `Co` je kobalt |
-| Dnešný mesiac | Emoji dnešnej fázy mesiaca, plus-mínus deň |
-| Priestupný rok | Štyri číslice za sebou, od 1000 |
-| 🥚, 🏋️ a tri 🐛 | Samotné emoji |
-| Afirmácia | I am loved, I am worthy alebo I am enough |
-| Vlastná dĺžka | Počet znakov zapísaný číslicami |
-| Dĺžka je prvočíslo | Počet znakov je prvočíslo |
-
-:::warning[Ťažšie neznamená vždy bezpečnejšie]
-Heslo, ktoré si ľudia nezapamätajú, skončí na papieriku pri obrazovke, a emoji
-sa na niektorých zariadeniach píše ťažko. Vysoká minimálna dĺžka prospeje
-bezpečnosti viac než pravidlá z hry.
+:::warning[Ťažšie nie je vždy bezpečnejšie]
+Heslo, ktoré si ľudia nezapamätajú, skončí na lístku vedľa obrazovky a emoji
+sa na niektorých zariadeniach píše ťažko. Dlhé minimum urobí pre bezpečnosť
+viac než pravidlá z hry.
 :::
 
 ## Náhradný správcovský kľúč \{#the-spare-admin-key}
@@ -305,7 +297,7 @@ druhý náhradný kľúč: otvára iba váš vlastný účet.
 ## Okno na prevzatie \{#the-claim-window}
 
 Nové zariadenie nemá vlastníka. Prvý prehliadač v LAN, ktorý dokončí
-sprievodcu, sa stane vlastníkom a prvým správcom a okno sa zavrie.
-Sprievodcu preto spustite čoskoro po inštalácii, v sieti, ktorej dôverujete.
-Nič mimo LAN zariadenie prevziať nedokáže a znova ho prevziať umožní iba
-preinštalovanie.
+sprievodcu, sa stane vlastníkom a prvým správcom a potom už zariadenie nemôže
+prevziať nikto iný. Sprievodcu preto spustite čoskoro po inštalácii, v sieti,
+ktorej dôverujete. Nič mimo LAN zariadenie prevziať nedokáže a znova ho
+prevziať umožní iba preinštalovanie.

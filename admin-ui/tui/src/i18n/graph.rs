@@ -52,7 +52,7 @@ impl Graph {
                 "tui.graph.notBox",
                 Entry {
                     en: Text::One("{url} is an edge. `losos graph` asks a box; `losos call` calls an edge."),
-                    sk: Text::One("{url} je edge. `losos graph` sa pýta zariadenia; edge volá `losos call`."),
+                    sk: Text::One("{url} je edge. `losos graph` sa pýta zariadenia, na edge slúži `losos call`."),
                     de: Text::One("{url} ist eine Edge. `losos graph` fragt eine Box; eine Edge ruft `losos call` auf."),
                 },
             ),

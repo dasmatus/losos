@@ -18,47 +18,47 @@ fn arrives(pair: &Pair, path: &str) -> bool {
 }
 
 fn keep(syncing: &Syncing, pair: &Pair, secret: &str) {
-    let mut credential = pair.cloud.credential();
-    credential.secret = secret.into();
-    let kept = json!(Kept {
-        credential,
-        pin: None,
-        device: "iPhone".into(),
-    });
+    let mut credential = pair.cloud().credential();
+    credential.set_secret(secret.into());
+    let kept = json!(Kept::build()
+        .credential(credential)
+        .pin(None)
+        .device("iPhone".into())
+        .done());
     let named = [
         ("service", "losos"),
         ("kind", "app-sync"),
-        ("url", &*syncing.url),
+        ("url", &**syncing.url()),
     ];
-    let keychain = &syncing.keychain;
+    let keychain = syncing.keychain();
     keychain.store(&named, "LosOS", &kept.to_string()).unwrap();
 }
 
 #[test]
 fn a_restart_goes_on_with_the_new_password() {
     let pair = Pair::new();
-    let syncing = Syncing {
-        url: pair.cloud.url.clone(),
-        folder: pair.folder(),
-        keychain: Arc::new(PrivateFiles::new(pair.dir.path())),
-    };
+    let syncing = Syncing::build()
+        .url(pair.cloud().url().clone())
+        .folder(pair.folder())
+        .keychain(Arc::new(PrivateFiles::new(pair.dir().path())))
+        .done();
     keep(&syncing, &pair, "secret");
-    syncing.folder.want(true).unwrap();
+    syncing.folder().want(true).unwrap();
     pair.set("one.txt", "one");
     let running = syncing.clone();
     let worker = std::thread::spawn(move || running.watch(|| true, |_| {}));
     assert!(arrives(&pair, "one.txt"));
     // The box revokes the old password as it makes the new one.
-    syncing.folder.want(false).unwrap();
-    pair.cloud.shelf().password = "newer".into();
+    syncing.folder().want(false).unwrap();
+    pair.cloud().shelf().set_password("newer".into());
     pair.set("two.txt", "two");
     keep(&syncing, &pair, "newer");
-    syncing.folder.want(true).unwrap();
+    syncing.folder().want(true).unwrap();
     // The second one started either takes over or leaves it to the first.
     let second = syncing.clone();
     let second = std::thread::spawn(move || second.watch(|| true, |_| {}));
     assert!(arrives(&pair, "two.txt"));
-    syncing.folder.want(false).unwrap();
+    syncing.folder().want(false).unwrap();
     let ended = [worker, second].map(|thread| thread.join().unwrap());
     assert!(ended.iter().any(Result::is_ok), "{ended:?}");
 }

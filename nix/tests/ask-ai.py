@@ -91,13 +91,14 @@ with subtest("claim the box, sign in, and put a document in LosOS Cloud"):
     assert cookie
     ok("/api/account", cookie, method="POST", data={"displayName": "Matus", "email": "matus@mattbox.local"})
     laptop.succeed(f"cat > /tmp/{DOC} <<'EOF'\n{TEXT}EOF")
-    laptop.wait_until_succeeds(
-        f"curl -sk -X PUT --data-binary @/tmp/{DOC} -H 'Cookie: {cookie}' "
-        f"'https://{HOST}/cloud/api/files/content?path={DOC}' -o /dev/null -w '%{{http_code}}' | grep -q '^2'",
+    # The upload answers with the file, on the older tree too.
+    kept = json.loads(laptop.wait_until_succeeds(
+        f"curl -skf -X PUT --data-binary @/tmp/{DOC} -H 'Cookie: {cookie}' "
+        f"'https://{HOST}/cloud/api/files/content?path={DOC}'",
         timeout=1800,
-    )
-    files = ok("/cloud/api/files?path=", cookie)
-    fid = next(e["id"] for e in files["entries"] if e["name"] == DOC)
+    ))
+    assert kept["name"] == DOC, kept
+    fid = kept["id"]
     assert ok("/api/assistant", cookie)["ready"] is True
 
 if not OLD:

@@ -2,6 +2,8 @@ import * as React from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { chatOpenid } from "@/graph/box/chat";
+import { isUnauthorized } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { PaneHeader } from "@/screens/settings/rows";
 import { goSignIn } from "./session";
@@ -42,9 +44,9 @@ export function readAsked(search: string): Asked | null {
 
 interface Token {
   access_token: string;
-  matrix_server_name: string;
-  user_id: string;
-  display_name: string;
+  matrix_server_name: string | null;
+  user_id: string | null;
+  display_name: string | null;
 }
 
 export default function ChatVouch() {
@@ -64,15 +66,10 @@ export default function ChatVouch() {
   const tell = (): void => {
     setBusy(true);
     setError(null);
-    fetch("/api/chat/openid", { method: "POST", credentials: "same-origin", cache: "no-store" })
-      .then(async (res) => {
-        if (res.status === 401) {
-          goSignIn();
-          return;
-        }
-        const body = (await res.json().catch(() => ({}))) as Partial<Token> & { error?: string };
-        if (!res.ok || typeof body.access_token !== "string" || typeof body.matrix_server_name !== "string") {
-          throw new Error(body.error ?? t("chat.vouch.failed"));
+    chatOpenid<Partial<Token>>({ anonymous: true })
+      .then((body) => {
+        if (typeof body.access_token !== "string" || typeof body.matrix_server_name !== "string") {
+          throw new Error(t("chat.vouch.failed"));
         }
         const hash = new URLSearchParams({
           "chat-token": body.access_token,
@@ -82,6 +79,7 @@ export default function ChatVouch() {
         window.location.assign(`${asked.back}#${hash.toString()}`);
       })
       .catch((e: unknown) => {
+        if (isUnauthorized(e)) return goSignIn();
         setBusy(false);
         setError(e instanceof Error ? e.message : String(e));
       });

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useHref, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { EditorView, ViewPlugin } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -31,7 +31,7 @@ import { explain } from "../dialogs";
 import { getReach, subscribeReach } from "@/offline/reachability";
 import { cloudSource, notes, readText, writeText } from "./api";
 import { createNote, pathForLink } from "./create";
-import { onText, wikilinkCompletion } from "./editing";
+import { noteWords, onText, onView } from "./editing";
 import { NotesHeader } from "./header";
 import { NoteTable } from "./note-table";
 import { VaultGraph } from "./vault-graph";
@@ -548,14 +548,11 @@ function NoteEditor({
   const [view, setView] = React.useState<EditorView | null>(null);
   const extensions = React.useMemo(
     () => [
-      wikilinkCompletion(() => vault.current),
+      noteWords(() => vault.current, path),
       onText((text) => liveRef.current(text)),
-      ViewPlugin.define((v) => {
-        setView(v);
-        return { destroy: () => setView(null) };
-      }),
+      onView(setView),
     ],
-    [vault],
+    [vault, path],
   );
 
   React.useEffect(() => {

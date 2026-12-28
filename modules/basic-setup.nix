@@ -15,6 +15,7 @@
 
 let
   admin = config.losos.admin;
+  entry = if config.losos.identity.enable then "$losos_basic_entry" else "/basic/sign-in";
   enabled = admin.enable && admin.ui != null;
 in
 {
@@ -25,6 +26,10 @@ in
       map "$losos_proto|$cookie_losos_spare" $losos_basic_keyless {
           default 0;
           "~*^http\|(?![0-9a-f]+$)" 1;
+      }
+      map $losos_basic_keyless $losos_basic_entry {
+          default /basic/sign-in;
+          1 /basic/setup;
       }
     '';
     services.nginx.virtualHosts."losos-front".locations = {
@@ -50,13 +55,9 @@ in
       # headers only /basic/ sets, so nobody may ask it past /basic/: with a
       # header of its own, a page on somebody else's name could take the box.
       "/api/basic/".return = "404";
-      "/basic/".extraConfig = lib.mkIf config.losos.identity.enable (
-        lib.mkBefore ''
-          if ($losos_basic_keyless) {
-            return 303 /basic/setup?next=$losos_basic_back;
-          }
-        ''
-      );
+      # Whom /basic/ turned away: to setup without a key on plain http (the
+      # question modules/identity.nix asks answers 401 there), else to sign in.
+      "@losos-basic-sign-in".extraConfig = "return 303 ${entry}?next=$losos_basic_back;";
     };
   };
 }

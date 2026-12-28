@@ -1,0 +1,70 @@
+/* The native <dialog>. The admin UI (index.css) and the handbook
+ * (handbook/src/css/web-ui.css) both import this file. */
+@layer base {
+  /* Native <dialog>, which is what components/ui/dialog.tsx is built on:
+   * it brings the focus trap, the Escape handling and the top layer without
+   * a library, and a library is what would have injected a <style> element
+   * the CSP then refuses. */
+  dialog {
+    /* `margin: auto` is what centres a modal dialog in the top layer, and
+     * Tailwind's preflight zeroes the margin on every element — including
+     * this one, which left the dialog pinned to the top-left corner with a
+     * correctly dimmed backdrop behind it. Restoring it here, at element
+     * specificity, beats the preflight's universal selector. */
+    margin: auto;
+    max-width: min(32rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 4rem);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
+  }
+
+  /* In and out as transitions, not keyframes: a dialog closed halfway in
+   * turns round from where it is. `display` and `overlay` are discrete, so
+   * the closed dialog stays in the top layer for the fade out, and
+   * @starting-style is where an opening one comes from. */
+  dialog {
+    opacity: 0;
+    scale: 0.97;
+    transition:
+      opacity 120ms var(--ease-exit),
+      scale 120ms var(--ease-exit),
+      overlay 120ms allow-discrete,
+      display 120ms allow-discrete;
+  }
+
+  dialog[open] {
+    opacity: 1;
+    scale: 1;
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-snap);
+  }
+
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+
+  dialog::backdrop {
+    background-color: rgb(10 14 18 / 0);
+    backdrop-filter: blur(2px);
+    transition:
+      background-color 140ms ease-out,
+      overlay 140ms allow-discrete,
+      display 140ms allow-discrete;
+  }
+
+  dialog[open]::backdrop {
+    background-color: rgb(10 14 18 / 0.45);
+  }
+
+  @starting-style {
+    dialog[open]::backdrop {
+      background-color: rgb(10 14 18 / 0);
+    }
+  }
+}

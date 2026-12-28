@@ -65,7 +65,7 @@ pub trait Store {
 
 #[derive(Debug, Default)]
 pub struct MemoryStore {
-    pub map: BTreeMap<ObjectId, Object>,
+    map: BTreeMap<ObjectId, Object>,
 }
 
 impl MemoryStore {
@@ -117,7 +117,7 @@ pub trait Objects: Store {
     /// # Errors
     /// Fails when the blob is missing or not a blob.
     fn blob_chunks(&mut self, blob: &ObjectId) -> Result<Vec<ObjectId>> {
-        self.read::<BlobChunks>(blob).map(|b| b.0)
+        self.read::<BlobChunks>(blob).map(BlobChunks::into_chunks)
     }
 
     /// The entries of a tree.
@@ -164,7 +164,7 @@ pub trait Objects: Store {
     fn blob_bytes(&mut self, blob: &ObjectId) -> Result<Vec<u8>> {
         let mut out = Vec::new();
         for c in &self.blob_chunks(blob)? {
-            out.extend_from_slice(&self.read::<ChunkBytes>(c)?.0);
+            out.extend_from_slice(self.read::<ChunkBytes>(c)?.bytes());
         }
         Ok(out)
     }

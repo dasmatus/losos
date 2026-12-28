@@ -1,5 +1,6 @@
 use super::federation::{remote, signed};
 use super::*;
+use losos_forum_core::reference::Reference;
 
 /// A Delete for zoe's reply, signed by whoever holds `private` under `key_id`.
 async fn forged_delete(r: &Rig, private: &str, key_id: &str, zoe: &str) -> StatusCode {
@@ -21,25 +22,19 @@ fn with_reply(r: &Rig, zoe: &str) -> String {
         .forum
         .store
         .publish(
-            &Person {
-                name: "ana".into(),
-                admin: false,
-            },
+            &Person::build().name("ana".into()).admin(false).done(),
             None,
             "Out",
             "",
             "Hi",
         )
         .unwrap();
-    let reference = Inbox::comment_ref("ana", &article.slug);
-    let who = Person {
-        name: "@zoe@social.example".into(),
-        admin: false,
-    };
-    let note = store::Federated {
-        note: "https://social.example/n/7",
-        actor: zoe,
-    };
+    let reference = Reference::article("ana", article.slug());
+    let who = Person::build()
+        .name("@zoe@social.example".into())
+        .admin(false)
+        .done();
+    let note = store::Federated::new("https://social.example/n/7", zoe);
     r.forum
         .store
         .comment(&who, &reference, "Out", "", "Nice", Some(note))
@@ -52,7 +47,7 @@ pub(super) async fn a_key_document_elsewhere_cannot_speak_for_an_actor() {
     let r = rig();
     let (zoe, _) = remote(&r.net);
     let reference = with_reply(&r, &zoe);
-    let (public, private) = ap::Federation::make_keys().unwrap();
+    let (public, private) = ap::Keys::make(&mut rand::rng()).unwrap();
     // evil.example serves zoe's actor document with its own key inside.
     let key_id = "https://evil.example/k";
     r.net.docs.lock().unwrap().insert(
@@ -82,7 +77,7 @@ pub(super) async fn another_account_on_the_same_server_cannot_delete_a_reply() {
     let (zoe, _) = remote(&r.net);
     let reference = with_reply(&r, &zoe);
     // mallory is a real account on social.example, signing for herself.
-    let (public, private) = ap::Federation::make_keys().unwrap();
+    let (public, private) = ap::Keys::make(&mut rand::rng()).unwrap();
     let mallory = "https://social.example/users/mallory".to_string();
     r.net.docs.lock().unwrap().insert(
         mallory.clone(),

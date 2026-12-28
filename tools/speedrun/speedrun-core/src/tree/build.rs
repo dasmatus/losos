@@ -98,11 +98,13 @@ impl BuildRange for [TreeItem<'_>] {
             let rest = &self[i].path[offset..];
             let head = rest.split('/').next().unwrap_or("");
             if !rest.contains('/') {
-                entries.push(TreeEntry {
-                    name: head.to_string(),
-                    mode: self[i].mode,
-                    id: self[i].id,
-                });
+                entries.push(
+                    TreeEntry::build()
+                        .name(head.to_string())
+                        .mode(self[i].mode)
+                        .id(self[i].id)
+                        .done(),
+                );
                 i += 1;
                 continue;
             }
@@ -112,14 +114,16 @@ impl BuildRange for [TreeItem<'_>] {
                 j += 1;
             }
             let sub_id = self[i..j].build_range(offset + head.len() + 1, objects);
-            entries.push(TreeEntry {
-                name: head.to_string(),
-                mode: Mode::Dir,
-                id: sub_id,
-            });
+            entries.push(
+                TreeEntry::build()
+                    .name(head.to_string())
+                    .mode(Mode::Dir)
+                    .id(sub_id)
+                    .done(),
+            );
             i = j;
         }
-        entries.sort_by(|a, b| a.name.cmp(&b.name));
+        entries.sort_by(|a, b| a.name().cmp(b.name()));
         let tree = Object::Tree(entries);
         let id = tree.id();
         objects.push((id, tree));

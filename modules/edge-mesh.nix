@@ -37,7 +37,7 @@ let
     DOCKER_HOST = "unix:///run/losos-docker/mesh/docker.sock";
   };
   needs = [ "losos-docker-mesh.service" ];
-  atRest = import ./docker/edge-lock.nix;
+  atRest = import ./docker/edge-lock.nix { inherit pkgs; };
   window = pkgs.writeShellScript "losos-mesh-window" ''
     set -euo pipefail
     # The daemon may have restarted since the last minute.
@@ -94,6 +94,9 @@ in
   config = lib.mkIf on {
     losos.docker.enable = true;
     losos.docker.mesh = true;
+    # An edge has no LAN of its owner's: its tenants and its provider's other
+    # customers have private addresses too.
+    losos.docker.openPorts = lib.mkDefault false;
 
     systemd.services.losos-mesh-swarm = {
       description = "losos mesh swarm — initialise Docker Swarm and write the worker join token";
@@ -110,7 +113,7 @@ in
       script = ''
         set -eu
         set -o pipefail
-        ${import ./docker/wait.nix}
+        ${import ./docker/wait.nix pkgs}
         ${atRest.unlock}
         state=$(docker info --format '{{.Swarm.LocalNodeState}}')
         if [ "$state" != "active" ]; then

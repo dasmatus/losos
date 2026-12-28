@@ -12,6 +12,7 @@ mod store;
 mod tests;
 
 pub use asks::JobError;
-pub use engine::{JobBox, JobEngine};
+pub use engine::JobEngine;
+pub use losos_jobs::JobBox;
 pub use pass::Jobs;
 pub use store::Store;

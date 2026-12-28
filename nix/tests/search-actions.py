@@ -15,5 +15,5 @@ with subtest("the search offers what the box can do, and starts it where it happ
 with subtest("a folder made from Storage, and an issue made urgent, on the box itself"):
     capture("@act@", "act")
     box.succeed("test -d /var/lib/losos-cloud/notshared/files/Harvest")
-    first = call("/tracker/issues/GAR-1", token=owner, local=True)
+    first = seed("trackerIssue", {"key": "GAR-1"}, token=owner)
     assert first["priority"] == 1, first

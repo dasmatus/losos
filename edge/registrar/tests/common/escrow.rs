@@ -106,15 +106,18 @@ pub async fn box_pass(client: &reqwest::Client, base: &str) -> usize {
     let mut signed = 0;
     for (id, token, seed) in BOXES {
         let (key, address) = wallet(seed);
-        let Ok(r) = client
-            .post(format!("{base}/market/escrow/decisions"))
-            .json(&with(auth(id, token), json!({ "evm": address })))
-            .send()
-            .await
-        else {
+        let path = "/market/escrow/decisions";
+        let asked = with(auth(id, token), json!({ "evm": address }));
+        let post = client.post(format!("{base}{path}")).json(&asked);
+        let Ok(r) = post.send().await else {
             continue;
         };
-        let Ok(decisions) = r.json::<Vec<Value>>().await else {
+        let status = r.status().as_u16();
+        let Ok(text) = r.text().await else {
+            continue;
+        };
+        super::echo::Echo::hold("POST", path, &asked, (status, &text)).await;
+        let Ok(decisions) = serde_json::from_str::<Vec<Value>>(&text) else {
             continue;
         };
         for d in decisions {
@@ -155,8 +158,8 @@ pub async fn box_pass(client: &reqwest::Client, base: &str) -> usize {
 pub async fn pay(edge: &Edge, chain: &Chain, invoice: &Value, seller: &str, deposit: u8) {
     let tx = format!("0x{}", hex(&[deposit; 32]));
     chain.set(|c| {
-        let block = c.head - 1;
-        c.receipts
+        let block = c.head() - 1;
+        c.receipts_mut()
             .insert(tx.clone(), receipt(invoice, seller, block, deposit));
     });
     let body = json!({ "order_id": invoice["order_id"], "tx": tx });

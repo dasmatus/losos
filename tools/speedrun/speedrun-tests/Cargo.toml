@@ -4,7 +4,7 @@
 # SPEEDRUN_BIN names a binary.
 [package]
 name = "speedrun-tests"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 license = "AGPL-3.0-or-later"
@@ -12,6 +12,9 @@ license = "AGPL-3.0-or-later"
 [dev-dependencies]
 speedrun-core = { path = "../speedrun-core" }
 tear-pbt = { git = "https://github.com/anomalyco/tear", rev = "75c3f47dec1b02584140ee106148832420140ce3" }
+
+[dependencies]
+losos-fields = { path = "../../../backend/fields" }
 
 [lints]
 workspace = true

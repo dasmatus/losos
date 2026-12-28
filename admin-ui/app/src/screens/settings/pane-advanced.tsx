@@ -37,6 +37,9 @@ import {
 } from "@/lib/option-value";
 import { paneHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { AdvancedText } from "./advanced-text";
+import { AdvancedToolbar, type AdvancedView } from "./advanced-toolbar";
+import { firstOff } from "./needs";
 import { paneById } from "./panes";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
@@ -82,7 +85,7 @@ import { HintMark } from "@/components/hint";
 export function AdvancedPane({ form }: { form: SettingsForm }) {
   const t = useT();
   const [search, setSearch] = React.useState("");
-  const searchId = React.useId();
+  const [view, setView] = React.useState<AdvancedView>("list");
   const options = form.options;
   const disabled = form.locked || !form.ready;
 
@@ -107,13 +110,20 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
     [confirmed],
   );
 
+  /* The same question for every dangerous option a text changes at once. */
+  const guardAll = (names: readonly string[], commit: () => void) => {
+    const asked = options?.options.filter((one) => one.danger && names.includes(one.name) && !confirmed.has(one.name)) ?? [];
+    if (asked.length === 0) commit();
+    else setPending({ name: asked.map((one) => one.name).join(", "), commit });
+  };
+
   const decline = () => {
     setPending(null);
     setRevision((n) => n + 1);
   };
   const accept = () => {
     if (pending === null) return;
-    setConfirmed((current) => new Set(current).add(pending.name));
+    setConfirmed((current) => new Set([...current, ...pending.name.split(", ")]));
     pending.commit();
     setPending(null);
   };
@@ -144,31 +154,19 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
 
   const query = fold(search.trim());
   const shown = options.options.filter((option) => !option.hidden && matches(option, query));
-  const groups = groupBy(shown);
+  const listed = view === "list";
+  const groups = listed ? groupBy(shown) : [];
   const strays = options.stray.filter((stray) => stray.key in form.extra);
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <label htmlFor={searchId} className="sr-only">
-          {t("advanced.search.label")}
-        </label>
-        <Input
-          id={searchId}
-          type="search"
-          value={search}
-          placeholder={t("advanced.search.placeholder")}
-          autoComplete="off"
-          spellCheck={false}
-          className="max-w-xs"
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <span className="text-[12.5px] text-muted tabular-nums" data-testid="advanced-count">
-          {t("advanced.search.count", { count: shown.length })}
-        </span>
-      </div>
+      <AdvancedToolbar search={search} onSearch={setSearch} count={shown.length} view={view} onView={setView} />
 
-      {shown.length === 0 && (
+      {!listed && form.draft !== null && (
+        <AdvancedText form={form} options={options} draft={form.draft} disabled={disabled} ask={guardAll} onDone={() => setView("list")} />
+      )}
+
+      {listed && shown.length === 0 && (
         <p className="px-1.5 py-6 text-center text-[13px] text-muted" role="status">
           {t("advanced.search.noMatch", { query: search.trim() })}
         </p>
@@ -191,7 +189,7 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
         </PaneSection>
       ))}
 
-      {strays.length > 0 && query.length === 0 && (
+      {listed && strays.length > 0 && query.length === 0 && (
         <PaneSection title={t("advanced.stray.title")}>
           <Group className="border-crit/35">
             {strays.map((stray, index) => (
@@ -219,13 +217,13 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
         </PaneSection>
       )}
 
-      {query.length === 0 && (
+      {listed && query.length === 0 && (
         <PaneSection>
           <GroupCaption className="pt-0">{t("advanced.caption")}</GroupCaption>
           <GroupCaption>
             {t("advanced.commits")}{" "}
             <PaneLink pane="history" className="text-accent underline-offset-4 hover:underline">
-              {paneById("history").label}
+              {t(paneById("history").labelKey)}
             </PaneLink>
           </GroupCaption>
           {Object.entries(options.excluded).map(([prefix, reason]) => (
@@ -314,7 +312,8 @@ function OptionRow({
   const onPane = ON_PANE[option.name];
   const elsewhere = onPane !== undefined || featurePaneOwns(option);
   const editable = !option.readOnly && owned === undefined && !elsewhere;
-  const gated = option.needs !== undefined && !draftOn(form, option.needs);
+  const off = firstOff(form, option);
+  const gated = off !== null;
 
   const badges = (
     <span className="mt-1 flex flex-wrap gap-1.5">
@@ -342,11 +341,9 @@ function OptionRow({
         {" · "}
         {t("advanced.row.running", { text: describe(option.editor, option.current, t) })}
       </span>
-      {gated && option.needs !== undefined && (
+      {off !== null && (
         <span className="mt-1 block text-[12.5px] text-warn" data-testid="option-needs">
-          {option.needs === "sharingMyStorage"
-            ? t("advanced.needs.sharingMyStorage")
-            : t("advanced.needs", { name: option.needs })}
+          {t("advanced.needs", { name: off })}
         </span>
       )}
       {badges}
@@ -376,7 +373,7 @@ function OptionRow({
           <>
             <RowValue className="text-ink">{describe(option.editor, draftValue(form, owned.key), t)}</RowValue>
             <PaneLink pane={owned.pane} className="text-[12.5px] text-accent underline-offset-4 hover:underline">
-              {t("advanced.owned.changeIn", { pane: paneById(owned.pane).label })}
+              {t("advanced.owned.changeIn", { pane: t(paneById(owned.pane).labelKey) })}
             </PaneLink>
           </>
         ) : elsewhere ? (
@@ -387,7 +384,7 @@ function OptionRow({
               hash={onPane === "apps" ? appFold(option.name) : undefined}
               className="text-[12.5px] text-accent underline-offset-4 hover:underline"
             >
-              {t("advanced.owned.changeIn", { pane: paneById(onPane ?? "features").label })}
+              {t("advanced.owned.changeIn", { pane: t(paneById(onPane ?? "features").labelKey) })}
             </PaneLink>
           </>
         ) : (
@@ -420,19 +417,6 @@ function OptionRow({
       </div>
     </Row>
   );
-}
-
-/* Whether bool option `name` is on in the draft: the form's field when a
- * pane owns it, else the line overrides.nix will carry, else what the box
- * runs with. An option the document does not have counts as on, so a stale
- * `needs` never locks a row. */
-export function draftOn(form: Pick<SettingsForm, "draft" | "extra" | "options">, name: string): boolean {
-  const owned = OWNED[name];
-  if (owned !== undefined && form.draft !== null) return form.draft[owned.key] === true;
-  const raw = form.extra[name];
-  if (raw === "true" || raw === "false") return raw === "true";
-  const option = form.options?.options.find((candidate) => candidate.name === name);
-  return option === undefined || option.current !== false;
 }
 
 function draftValue(form: SettingsForm, key: keyof SettingsResponse): OptionValue {

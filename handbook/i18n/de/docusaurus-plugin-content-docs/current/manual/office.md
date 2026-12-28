@@ -55,14 +55,14 @@ also als Lesezeichen speichern oder jemandem schicken, der die Datei auch
 öffnen darf.
 
 Über dem Dokument liegen zwei Leisten, gezeichnet wie der Rest von LosOS.
-Die erste hat den Weg zurück, den Namen des Dokuments und ob deine
+Die erste hat eine Zurück-Schaltfläche, den Namen des Dokuments und ob deine
 Änderungen schon auf der Box gespeichert sind, die Leute, die mit dir im
 Dokument sind, den Zoom, **Als PDF herunterladen** und **Speichern**. Die
-zweite hat das, wonach du am häufigsten greifst: Rückgängig und
-Wiederholen, Absatzvorlage und Schriftgröße, fett, kursiv, unterstrichen,
-Listen, Ausrichtung, Links, Tabellen und Kommentare. Eine Präsentation
-bekommt neue Folien und **Präsentieren**. Alles andere steht im
-Rechtsklick-Menü des Dokuments.
+zweite hat die am häufigsten benutzten Werkzeuge: Rückgängig und Wiederholen,
+Absatzvorlage und Schriftgröße, fett, kursiv, unterstrichen, Listen,
+Ausrichtung, Links, Tabellen und Kommentare. Eine Präsentation bekommt neue
+Folien und **Präsentieren**. Alles andere steht im Rechtsklick-Menü des
+Dokuments.
 
 Die Leisten folgen dem hellen oder dunklen Design der Box. Die Seiten eines
 Dokuments bleiben in beiden weiß, so wie sie gedruckt werden. Ein Dokument,
@@ -74,9 +74,9 @@ zuerst selbst dorthin.
 Der Editor speichert während der Arbeit und wenn du gehst, und
 **Speichern** schreibt deine Änderungen sofort. In LosOS Cloud behält jedes
 Speichern den vorigen Inhalt als Version der Datei, und die Sync-Apps auf
-deinen Computern holen sich den neuen.
+deinen Computern laden den neuen herunter.
 
-![Ein Textdokument, geöffnet in LosOS Office: darüber die Leisten der Box mit dem Weg zurück, dem Namen, dem Zoom, Als PDF herunterladen und Speichern, darunter die Formatierungsleiste.](@site/docs/img/office-document-de.png)
+![Ein Textdokument, geöffnet in LosOS Office: darüber die Leisten der Box mit der Zurück-Schaltfläche, dem Namen, dem Zoom, Als PDF herunterladen und Speichern, darunter die Formatierungsleiste.](@site/docs/img/office-document-de.png)
 
 ### Eigene Dokumente und Präsentationen
 
@@ -86,7 +86,7 @@ Um eine Stelle zu kommentieren, markiere sie, drücke in der Leiste darüber **K
 
 **Veröffentlichen** neben dem Namen des Dokuments stellt ein Dokument in deinen Blog oder eröffnet damit ein Thema im Forum. Die erste Überschrift wird zum Titel, den du vorher noch ändern kannst.
 
-**Strg F** findet Wörter auf der Seite. Die Leiste zählt die Treffer, springt zum vorherigen oder nächsten und ersetzt einen oder alle. Treffer werden auf der Seite markiert, aber nicht in die Datei geschrieben. Eine Leiste unten zählt Wörter, Zeichen und Seiten oder Folien und zeigt den aktuellen Zoom. Der Zoom läuft von 50 % bis 200 %, die Seite behält ihre Proportionen.
+**Strg F** findet Wörter auf der Seite. Die Leiste zählt die Treffer, wechselt zum vorherigen oder nächsten und ersetzt einen oder alle. Treffer werden auf der Seite markiert, aber nicht in die Datei geschrieben. Eine Leiste unten zählt Wörter, Zeichen und Seiten oder Folien und zeigt den aktuellen Zoom. Der Zoom läuft von 50 % bis 200 %, die Seite behält ihre Proportionen.
 
 Markierter Text bekommt eine kleine Leiste wie in Notizen: Formatierung, Links, Erwähnungen, Kopieren und **KI fragen** auf der Box, deren Antwort die Auswahl ersetzen kann. KI fragen in LosOS Office ist die KI-Funktion, die funktioniert; sie erscheint, sobald der Hauptschalter unter [Einstellungen → KI](./ai.md) aus ist. Rechtsklick auf die Seite bietet dieselben Aktionen sowie Suchen, Seiteneinrichtung und Drucken. **Strg /** öffnet die Tastenkürzel. **Strg Alt 1** bis **Strg Alt 4** erzeugen Überschriften, **Strg 0** Fließtext, **Strg Shift 7** und **Strg Shift 8** Listen, **Strg H** Suchen und Ersetzen, **Strg M** eine neue Folie, **Strg Shift D** ihre Kopie und **F** im Folienbereich startet die Präsentation.
 
@@ -96,7 +96,7 @@ In einer Präsentation klickst du mit der rechten Maustaste auf eine Folie im Be
 
 **Einfügen → Diagramm** setzt ein Balkendiagramm mit Beispielwerten auf die Seite. Wähle es aus, und die Leiste unter dem Menüband bearbeitet es: **Werte** sind ein Eintrag pro Beschriftung, `Jan: 4; Feb: 7; Mär: 5`, mit mehreren Zahlen pro Beschriftung für mehrere Reihen (`Jan: 4 6`) und ihren Namen in **Namen der Reihen** (`Laden; Web`). **Diagramm** wählt Balken, Linie, Fläche, Kreis oder Ring. Ein Dezimalkomma gilt wie ein Punkt.
 
-Ein Diagramm zeichnet sich ein, wenn es auf dem Bildschirm erscheint, und in einer Präsentation jedes Mal, wenn seine Folie gezeigt wird. Änderst du seine Werte, bewegt es sich zu den neuen. Wenn dein System weniger Bewegung wünscht, erscheint das Diagramm fertig und nichts bewegt sich. Das HTML des Dokuments von der Box trägt das fertige Diagramm, also erscheint es auch ohne Skripte und im Export.
+Ein Diagramm erscheint mit einer Animation, wenn es auf dem Bildschirm erscheint, und in einer Präsentation jedes Mal, wenn seine Folie gezeigt wird. Änderst du seine Werte, zeigt eine Animation den Übergang zu den neuen. Wenn in deinem System weniger Bewegung eingestellt ist, erscheint das Diagramm fertig und nichts bewegt sich. Das HTML des Dokuments von der Box enthält das fertige Diagramm, also erscheint es auch ohne Skripte und im Export.
 
 In der Datei ist es eine Zeile:
 
@@ -130,7 +130,7 @@ GitHubs Markdown funktioniert so, wie es geschrieben ist: Tabellen, Aufgabenlist
 
 ### Fußnoten und PDF
 
-**Einfügen → Fußnote** zitiert eine Quelle. Das Zitat ist eine kleine hochgestellte Zahl, und der Text der Fußnote steht unten auf der Seite unter einem kurzen Strich, so wie slowakische Arbeiten sie setzen („pod čiarou“). Die Fußnoten sind durch das ganze Dokument in der Reihenfolge der Zitate nummeriert. Eine Quelle, die zweimal zitiert wird, bekommt zwei Nummern, und ihre Fußnote steht unter der zweiten noch einmal, sodass jede Seite die Fußnoten ihrer eigenen Zitate trägt. Auf dem Bildschirm stehen die Fußnoten am Ende des Dokuments unter demselben Strich und mit denselben Nummern; jede nennt die Nummern, die sie zitieren.
+**Einfügen → Fußnote** zitiert eine Quelle. Das Zitat ist eine kleine hochgestellte Zahl, und der Text der Fußnote steht unten auf der Seite unter einem kurzen Strich, so wie slowakische Arbeiten sie setzen („pod čiarou“). Die Fußnoten sind durch das ganze Dokument in der Reihenfolge der Zitate nummeriert. Eine Quelle, die zweimal zitiert wird, bekommt zwei Nummern, und ihre Fußnote steht unter der zweiten noch einmal, sodass jede Seite die Fußnoten ihrer eigenen Zitate enthält. Auf dem Bildschirm stehen die Fußnoten am Ende des Dokuments unter demselben Strich und mit denselben Nummern; jede nennt die Nummern, die sie zitieren.
 
 In der Datei ist ein Zitat eine Fußnote wie bei GitHub:
 
@@ -140,7 +140,7 @@ LosOS hält das Wurzelverzeichnis im Speicher.[^handbuch]
 [^handbuch]: LosOS-Handbuch. Impermanence. https://losos.dasmat.us/
 ```
 
-**Als PDF exportieren** neben **Drucken** setzt das Dokument auf der Box mit echten Seiten: Seitengröße und Ränder aus **Seite einrichten**, jede Fußnote unten auf der Seite, die sie zitiert, und das Inhaltsverzeichnis mit der Seitenzahl jeder Überschrift. Bilder neben dem Dokument oder in einem gepackten Dokument kommen hinein; Bilder von anderen Seiten bleiben draußen. Das PDF macht WeasyPrint auf der Box, ohne Netzwerk, und es lädt unter dem Namen des Dokuments mit `.pdf` herunter. **Drucken** bleibt der Druck des Browsers, mit den Fußnoten am Ende.
+**Als PDF exportieren** neben **Drucken** setzt das Dokument auf der Box mit echten Seiten: Seitengröße und Ränder aus **Seite einrichten**, jede Fußnote unten auf der Seite, die sie zitiert, und das Inhaltsverzeichnis mit der Seitenzahl jeder Überschrift. Bilder neben dem Dokument oder in einem gepackten Dokument kommen hinein; Bilder von anderen Seiten werden weggelassen. Das PDF macht WeasyPrint auf der Box, ohne Netzwerk, und es lädt unter dem Namen des Dokuments mit `.pdf` herunter. **Drucken** bleibt der Druck des Browsers, mit den Fußnoten am Ende.
 
 ### Vorlagen und das Aussehen der Seite
 
@@ -154,7 +154,7 @@ headings:
 ---
 ```
 
-`template` nennt ein in LosOS Office eingebautes Aussehen (`stn-01-6910`, die slowakischen Regeln für Schriftstücke) oder eine Vorlagendatei in LosOS Cloud, über einen Pfad ab dem Ordner des Dokuments oder, mit führendem `/`, ab ganz oben. Die Eigenschaften der Vorlage gelten zuerst, die des Dokuments haben Vorrang, so behält ein Dokument die Ränder der Vorlage und ändert nur die Schrift. Ein Rechtsklick auf eine Vorlage und **Neues Dokument aus Vorlage** legt daneben ein Dokument an, das sie nennt. Derselbe Punkt steht in der Leiste, die bei einer ausgewählten Vorlage erscheint, eine offene Vorlage hat **Neues Dokument aus dieser Vorlage** in ihrer Werkzeugleiste und in der Befehlspalette, und das Menü **Neu** in LosOS Cloud listet die Vorlagen im offenen Ordner und im obersten Ordner `Templates`. Das neue Dokument ist gepackt (`.paperx`), beginnt mit dem Text der Vorlage und übernimmt ihre übrigen Eigenschaften, etwa die Sprache, während sein Aussehen weiter der Vorlage folgt. Aus einer Vorlage werden nur diese Eigenschaften gelesen; eine Vorlage kann kein Stylesheet und kein Skript mitbringen.
+`template` nennt ein in LosOS Office eingebautes Aussehen (`stn-01-6910`, die slowakischen Regeln für Schriftstücke) oder eine Vorlagendatei in LosOS Cloud, über einen Pfad ab dem Ordner des Dokuments oder, mit führendem `/`, ab ganz oben. Die Eigenschaften der Vorlage gelten zuerst, die des Dokuments haben Vorrang, so behält ein Dokument die Ränder der Vorlage und ändert nur die Schrift. Ein Rechtsklick auf eine Vorlage und **Neues Dokument aus Vorlage** legt daneben ein Dokument an, das sie nennt. Derselbe Punkt steht in der Leiste, die bei einer ausgewählten Vorlage erscheint, eine offene Vorlage hat **Neues Dokument aus dieser Vorlage** in ihrer Werkzeugleiste und in der Befehlspalette, und das Menü **Neu** in LosOS Cloud listet die Vorlagen im offenen Ordner und im obersten Ordner `Templates`. Das neue Dokument ist gepackt (`.paperx`), beginnt mit dem Text der Vorlage und übernimmt ihre übrigen Eigenschaften, etwa die Sprache, während sein Aussehen weiter der Vorlage folgt. Aus einer Vorlage werden nur diese Eigenschaften gelesen; eine Vorlage kann kein Stylesheet und kein Skript hinzufügen.
 
 | Eigenschaft | Werte |
 | --- | --- |
@@ -182,7 +182,7 @@ Wir warten auf <Issue id="LOS-12" />.
 <Board project="LOS" state="open" assignee="me" label="bug" layout="board" title="Meine Bugs" />
 ```
 
-`state` nimmt `open`, `closed`, `backlog`, `unstarted`, `started`, `done` und `canceled`; `assignee` nimmt Anmeldenamen, `me` und `none`; `project`, `state`, `assignee` und `label` nehmen mehrere Werte, durch Kommas getrennt. `q` behält Suchwörter, und `limit` begrenzt das Board (50, wenn nichts anderes angegeben ist).
+`state` nimmt `open`, `closed`, `backlog`, `unstarted`, `started`, `done` und `canceled`; `assignee` nimmt Anmeldenamen, `me` und `none`; `project`, `state`, `assignee` und `label` nehmen mehrere Werte, durch Kommas getrennt. `q` behält Suchwörter, und `limit` legt fest, wie viele Issues das Board höchstens zeigt (standardmäßig 50).
 
 ## Gemeinsam arbeiten \{#working-together}
 
@@ -230,10 +230,10 @@ Eine Präsentation ist eine Markdown-Datei mit `slides: true` in den
 Eigenschaften. Jede Zeile `---` beginnt eine neue Folie. Jede Folie ist
 gleich aufgebaut: der Text in der Mitte, zentriert, und die Bilder rechts.
 Links stehen die Folien untereinander, rechts siehst du die Folie, in der
-der Cursor steht, so wie sie aussehen wird. **Präsentieren** spielt sie im
-Vollbild ab; die Pfeiltasten, die Leertaste und Bild ab gehen weiter, Escape
-beendet sie. Der PDF-Knopf druckt ein Dokument als Seiten und eine
-Präsentation mit einer Folie pro Seite.
+der Cursor steht, so wie sie aussehen wird. **Präsentieren** zeigt sie im
+Vollbild; die Pfeiltasten, die Leertaste und Bild ab gehen weiter, Escape
+beendet sie. Der PDF-Knopf druckt ein Dokument als Seiten und eine Präsentation
+mit einer Folie pro Seite.
 
 ![Eine Präsentation in Office: links die Folien, in der Mitte das Markdown, rechts die aktuelle Folie und der Knopf Präsentieren](@site/docs/img/office-slides-de.png)
 
@@ -242,22 +242,22 @@ Präsentation mit einer Folie pro Seite.
 Ein Dokument, eine Präsentation oder eine Vorlage lässt sich auch als **eine
 gepackte Datei** halten: `.paperx`, `.slidesx` oder `.tmpltx`. Es ist dasselbe
 Dokument wie das einfache `.paper`, `.slides` oder `.tmplt`, mit `xz` in einem
-`tar`-Archiv komprimiert, und es trägt alles mit sich: den Text
+`tar`-Archiv komprimiert, und es enthält alles: den Text
 (`document.mdx`), `manifest.json` und `mimetype`, die sagen, was es ist, und
-jedes Bild unter `media/`. Wer die Datei verschiebt, teilt oder sichert,
-nimmt die Bilder mit.
+jedes Bild unter `media/`. Wer die Datei verschiebt, teilt oder sichert, hat
+die Bilder darin.
 
 - **Neu**: Neues Dokument, Neue Präsentation und Neue Vorlage in LosOS Cloud
   legen eine gepackte Datei an, `Unbenanntes Dokument.paperx` und so weiter. Die
   Box packt den Anfangstext, und jedes später eingefügte Bild kommt in die Datei.
 - **Importieren** einer PowerPoint-, Word- oder OpenDocument-Datei aus LosOS
   Cloud erzeugt eine gepackte Datei. Daneben wird nichts geschrieben, zwei
-  Importe mit je einem `image1.png` kommen sich also nicht in die Quere.
+  Importe mit je einem `image1.png` überschreiben einander also keine Bilder.
 - **Öffnen** geht wie bei einer einfachen Datei: derselbe Editor, dieselbe
   Präsentation und derselbe PDF-Knopf, und wer zusammen bearbeitet, schreibt
   gemeinsam.
 - **Umwandeln**: Im Seitenmenü eines einfachen Dokuments legt **Gepackte
-  Kopie speichern** daneben eine gepackte Datei an und holt die Bilder aus
+  Kopie speichern** daneben eine gepackte Datei an und kopiert die Bilder aus
   demselben Ordner hinein. Das Original bleibt unverändert. Auf der Box tut
   `losos-office --pack Trip.paper` dasselbe, und `losos-office --unpack
   Trip.paperx` macht aus einer gepackten Datei wieder eine einfache mit ihren

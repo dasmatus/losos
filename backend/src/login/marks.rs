@@ -1,8 +1,8 @@
 //! What second factors mean for each person: the marks lososd keeps in the
 //! people file, which LosOS Login reads at every request.
 
-use super::{reasons, Factors, Login};
-use crate::people::{Listed, LOCKED, TWO_FACTOR};
+use super::{Factors, Login};
+use crate::people::Listed;
 use std::collections::BTreeMap;
 
 impl Login {
@@ -24,16 +24,9 @@ impl Login {
         let rules = self.rules();
         let mut marks = BTreeMap::new();
         for person in people {
-            let factors = self.store.factors(&person.name)?;
-            let set_at = self.password_set(&person.name, now);
-            let mut want = Vec::new();
-            if factors.any() {
-                want.push(TWO_FACTOR);
-            }
-            if !reasons(rules, &factors, set_at, now).is_empty() {
-                want.push(LOCKED);
-            }
-            marks.insert(person.name.clone(), want);
+            let factors = self.store.factors(person.name())?;
+            let set_at = self.password_set(person.name(), now);
+            marks.insert(person.name().clone(), rules.marks(&factors, set_at, now));
         }
         Ok(marks)
     }

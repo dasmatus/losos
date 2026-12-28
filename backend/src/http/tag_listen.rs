@@ -1,6 +1,7 @@
 //! LosOS Tag's start in lososd: the queue's runner thread and, while LosOS
 //! Chat runs, one listener per assistant ([`super::tag_hear`]).
 
+use crate::http::tag::post::TagPost;
 use std::collections::HashMap;
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -8,7 +9,7 @@ use std::time::Duration;
 use actix_web::web;
 
 use super::tag_hear::Listener;
-use super::{Api, TagPost};
+use super::Api;
 
 /// LosOS Tag's threads in lososd.
 pub(super) struct TagThreads;
@@ -27,8 +28,8 @@ impl TagThreads {
         // instance.
         let runner = api.tag.clone();
         let post: std::sync::Arc<dyn crate::tag::queue::Post> =
-            std::sync::Arc::new(TagPost { api: api.clone() });
-        let config = crate::tag::queue::Runner::from_env();
+            std::sync::Arc::new(TagPost::new(api.clone()));
+        let config = crate::tag::queue::Runner::of(|name| std::env::var(name).ok());
         let awake = api.tag.signals();
         let _ = std::thread::spawn(move || {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -49,10 +50,10 @@ impl TagThreads {
         let mut running: HashMap<String, JoinHandle<()>> = HashMap::new();
         loop {
             running.retain(|_, listener| !listener.is_finished());
-            for assistant in api.tag.state().assistants {
-                if assistant.enabled && !running.contains_key(&assistant.slug) {
-                    let slug = assistant.slug.clone();
-                    let listener = Listener::new(api.clone(), assistant);
+            for assistant in api.tag.state().assistants() {
+                if assistant.enabled() && !running.contains_key(assistant.slug()) {
+                    let slug = assistant.slug().clone();
+                    let listener = Listener::new(api.clone(), assistant.clone());
                     running.insert(slug, std::thread::spawn(move || listener.run()));
                 }
             }

@@ -22,7 +22,7 @@
 # it and its firmware-mode menu before any destructive work. Where the medium's
 # boot screen draws (modules/splash.nix), the installer runs under it and
 # shows its menu, its steps and how it ended on the screen's panel
-# (backend/src/install_screen.rs). Elsewhere it prints them on tty1 as text.
+# (backend/installer-core/src/screen.rs). Elsewhere it prints them on tty1 as text.
 # tty2 is reserved for live command logs; tty3 to tty6 log root in to a shell.
 #
 # With `losos.installer.tangEdge` too (the edge-prefilled medium,
@@ -257,7 +257,7 @@ in
     # The flavor is the autorun's default and nowhere else's: without the
     # autorun there is no unattended install for --tang-edge to prefetch.
     # A named URL that is empty or relative would die mid-unattended-install
-    # on the edge's own check (backend/src/installer.rs, EdgeAddress) after
+    # on the edge's own check (losos-installer-core, EdgeKey::address) after
     # the 30 s firmware menu, warranty wiped onto whatever disk was in the
     # slot. Unset is mDNS. Eval-time here, where CI's check job reaches it,
     # beats run-time there.

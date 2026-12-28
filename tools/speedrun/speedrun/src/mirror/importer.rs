@@ -1,5 +1,6 @@
 //! Taking git objects into the store, each once.
 
+use super::tree::GitEntry;
 use crate::prelude::*;
 use speedrun_core::hash::ObjectId;
 use speedrun_core::object::{Commit, Mode, Object, Tag, TreeEntry};
@@ -20,11 +21,13 @@ enum Pending {
     Tag(RawTag),
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get(objects), build)]
 pub(super) struct Importer {
-    pub(super) store: FsStore,
-    pub(super) maps: Maps,
-    pub(super) cat: CatFile,
-    pub(super) objects: usize,
+    store: FsStore,
+    maps: Maps,
+    cat: CatFile,
+    objects: usize,
 }
 
 impl Pending {
@@ -32,11 +35,14 @@ impl Pending {
     fn children(&self) -> Vec<GitSha> {
         match self {
             Pending::Tree(tree, _) => {
-                let links = tree.0.iter().filter(|e| e.mode != Mode::Gitlink.bits());
-                links.map(|e| e.sha).collect()
+                let links = tree
+                    .value()
+                    .iter()
+                    .filter(|e| e.mode() != Mode::Gitlink.bits());
+                links.map(GitEntry::sha).collect()
             }
-            Pending::Commit(c) => c.parents.iter().copied().chain([c.tree]).collect(),
-            Pending::Tag(t) => vec![t.target],
+            Pending::Commit(c) => c.parents().iter().copied().chain([c.tree()]).collect(),
+            Pending::Tag(t) => vec![t.target()],
         }
     }
 }
@@ -58,7 +64,7 @@ impl Importer {
                 }
                 continue;
             };
-            let id = self.build(sha, pending)?;
+            let id = self.make(sha, pending)?;
             self.keep(sha, &id)?;
         }
         self.mapped(root)
@@ -93,25 +99,26 @@ impl Importer {
         id.ok_or_else(|| Area::Mirror.fail(format!("{sha} was not imported first")))
     }
 
-    fn build(&mut self, sha: GitSha, pending: Pending) -> Result<ObjectId> {
+    fn make(&mut self, sha: GitSha, pending: Pending) -> Result<ObjectId> {
         let object = match pending {
             Pending::Tree(tree, raw) => self.tree(sha, tree, &raw)?,
             Pending::Commit(c) => {
                 let said = c.describe();
-                let parents = c.parents.iter().map(|p| self.mapped(*p));
-                Object::Commit(Commit {
-                    tree: self.mapped(c.tree)?,
-                    parents: parents.collect::<Result<_>>()?,
-                    message: said.message,
-                    author: said.author,
-                    time: said.time,
-                    git: Some(c.rest),
-                })
+                let parents = c.parents().iter().map(|p| self.mapped(*p));
+                let (tree, parents) = (self.mapped(c.tree())?, parents.collect::<Result<_>>()?);
+                let (author, time, message) = said.into_parts();
+                Object::Commit(
+                    Commit::build()
+                        .tree(tree)
+                        .parents(parents)
+                        .message(message)
+                        .author(author)
+                        .time(time)
+                        .git(Some(c.into_rest()))
+                        .done(),
+                )
             }
-            Pending::Tag(t) => Object::Tag(Tag {
-                target: self.mapped(t.target)?,
-                raw: t.rest,
-            }),
+            Pending::Tag(t) => Object::Tag(Tag::new(self.mapped(t.target())?, t.into_rest())),
         };
         Ok(self.store.put(&object)?)
     }
@@ -124,23 +131,24 @@ impl Importer {
                 .fail(format!("git tree {sha} is not in canonical form"))
                 .help("git fsck names the problem (zero-padded mode or unsorted entries)"));
         }
-        let mut out = Vec::with_capacity(tree.0.len());
-        for e in tree.0 {
-            let name = String::from_utf8(e.name).map_err(|_| {
+        let mut out = Vec::with_capacity(tree.value().len());
+        for e in tree.into_value() {
+            let (bits, name, sha) = e.into_parts();
+            let name = String::from_utf8(name).map_err(|_| {
                 Area::Mirror.fail(format!("tree {sha} has a file name that is not UTF-8"))
             })?;
-            let mode = Mode::from_bits(e.mode)
+            let mode = Mode::from_bits(bits)
                 .ok()
-                .filter(|m| m.bits() == e.mode)
-                .ok_or_else(|| Area::Mirror.fail(format!("tree {sha} has mode {:o}", e.mode)))?;
+                .filter(|m| m.bits() == bits)
+                .ok_or_else(|| Area::Mirror.fail(format!("tree {sha} has mode {bits:o}")))?;
             let id = if mode == Mode::Gitlink {
-                ObjectId::gitlink_id(&e.sha.0)
+                ObjectId::gitlink_id(&sha.value())
             } else {
-                self.mapped(e.sha)?
+                self.mapped(sha)?
             };
-            out.push(TreeEntry { name, mode, id });
+            out.push(TreeEntry::build().name(name).mode(mode).id(id).done());
         }
-        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out.sort_by(|a, b| a.name().cmp(b.name()));
         Ok(Object::Tree(out))
     }
 }

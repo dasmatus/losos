@@ -4,6 +4,9 @@
 use super::super::admit::{CallId, ParticipantId, Refusal};
 use super::super::wire::ServerMsg;
 use super::{Client, Sfu, Who};
+use losos_calls_core::lost::Lost;
+use losos_calls_core::seat::Seat;
+use losos_calls_core::tracks::{Heard, Sent};
 use std::time::Instant;
 use str0m::{Candidate, Rtc};
 use tokio::sync::mpsc;
@@ -30,7 +33,7 @@ impl Sfu {
             }
             Who::Guest { invite, name } => self.calls.admit_guest(call, pid, &invite, &name, now),
         };
-        let video = admitted?.video;
+        let video = admitted?.video();
         self.next_pid += 1;
         let mut rtc = Rtc::builder()
             .set_ice_lite(true)
@@ -46,24 +49,22 @@ impl Sfu {
                 Err(err) => tracing::warn!("no candidate for {addr}: {err}"),
             }
         }
-        let client = Client {
-            pid,
-            call: call.clone(),
-            out,
-            rtc,
-            ready: false,
-            pending: None,
-            tracks_in: Vec::new(),
-            tracks_out: Vec::new(),
-            screen: false,
-            lost: None,
-            audio_only: agent_join,
-        };
+        let client = Client::build()
+            .seat(Seat::new(pid, call.clone()))
+            .out(out)
+            .rtc(rtc)
+            .ready(false)
+            .pending(None)
+            .sent(Sent::default())
+            .heard(Heard::new(agent_join))
+            .screen(false)
+            .lost(Lost::default())
+            .done();
         if agent_join {
             self.calls.mark_agent(call, pid);
         }
         let members = self.members(call);
-        let _ = client.out.send(ServerMsg::Joined {
+        let _ = client.out().send(ServerMsg::Joined {
             you: pid,
             video,
             members,

@@ -16,11 +16,12 @@ pub struct TokenBook {
 }
 
 /// A token that may make its call.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, take(view))]
 pub struct Admitted {
-    pub view: TokenView,
+    view: TokenView,
     /// Whether its `last_used` moved, so the book is worth writing back.
-    pub touched: bool,
+    touched: bool,
 }
 
 impl From<Vec<TokenRecord>> for TokenBook {
@@ -63,7 +64,7 @@ impl TokenBook {
         }
         let id = loop {
             let id = Part::Id.draw(random);
-            if !self.records.iter().any(|record| record.id == id) {
+            if !self.records.iter().any(|record| *record.id() == id) {
                 break id;
             }
         };
@@ -80,7 +81,7 @@ impl TokenBook {
     /// [`TokenRefusal::NotFound`].
     pub fn revoke(&mut self, id: &str) -> Result<(), TokenRefusal> {
         let before = self.records.len();
-        self.records.retain(|record| record.id != id);
+        self.records.retain(|record| *record.id() != id);
         if self.records.len() == before {
             return Err(TokenRefusal::NotFound);
         }
@@ -103,26 +104,26 @@ impl TokenBook {
         let record = self
             .records
             .iter_mut()
-            .find(|record| record.id == token.id())
+            .find(|record| *record.id() == token.id())
             .ok_or(Refusal::Token)?;
-        if !bool::from(record.sha256.as_bytes().ct_eq(hash.as_bytes())) {
+        if !bool::from(record.sha256().as_bytes().ct_eq(hash.as_bytes())) {
             return Err(Refusal::Token);
         }
-        if record.expires.is_some_and(|at| now >= at) {
+        if record.expires().is_some_and(|at| now >= at) {
             return Err(Refusal::Token);
         }
-        if !record.fingerprint.eq_ignore_ascii_case(signer) {
+        if !record.fingerprint().eq_ignore_ascii_case(signer) {
             return Err(Refusal::Token);
         }
-        if !record.scope.allows(method) {
+        if !record.scope().allows(method) {
             return Err(Refusal::Scope);
         }
         let view = TokenView::from(&*record);
         let touched = record
-            .last_used
+            .last_used()
             .is_none_or(|at| now - at >= Self::touch_secs());
         if touched {
-            record.last_used = Some(now);
+            record.set_last_used(Some(now));
         }
         Ok(Admitted { view, touched })
     }

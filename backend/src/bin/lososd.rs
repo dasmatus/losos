@@ -73,7 +73,7 @@ fn run() -> anyhow::Result<()> {
         .name("lososd-http".into())
         .spawn(move || {
             // A closed receiver means the daemon is already on its way down.
-            let _ = http_outcome.send(http::serve(http_backend, http_plugins));
+            let _ = http_outcome.send(http::AdminApi::serve(http_backend, http_plugins));
         })?;
 
     let rt = tokio::runtime::Builder::new_multi_thread()

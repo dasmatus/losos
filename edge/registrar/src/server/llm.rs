@@ -39,11 +39,11 @@ fn inference_of(st: &AppState) -> Result<&Arc<Inference>, ApiError> {
 
 /// The boxes lending memory now whose operator lets them sell.
 pub(super) async fn lenders_of(st: &AppState) -> Vec<(String, u16, u64)> {
-    let Ok(tenants) = st.tenants.load(&st.opts.tenants_file).await else {
+    let Ok(tenants) = st.tenants.load(st.opts.tenants_file()).await else {
         return Vec::new();
     };
     st.reg
-        .lenders(st.opts.heartbeat_ttl)
+        .lenders(st.opts.heartbeat_ttl())
         .await
         .into_iter()
         .filter(|(id, _, _)| tenants.get(id).is_some_and(|t| t.market))

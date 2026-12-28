@@ -41,9 +41,20 @@ export default defineMessages({
   },
   "meshStorage.noRoom": { en: "None right now", sk: "Teraz žiadne", de: "Gerade keiner" },
   "meshStorage.noRoomHint": {
-    en: "New data needs {count} boxes that answer, share their storage and have space free.",
-    sk: "Nové dáta potrebujú toľkoto zariadení, ktoré odpovedajú, zdieľajú úložisko a majú voľné miesto: {count}.",
-    de: "Neue Daten brauchen so viele Boxen, die antworten, ihren Speicher teilen und Platz frei haben: {count}.",
+    en: {
+      one: "New data needs free space on this box.",
+      other: "New data needs {count} boxes that answer, share their storage, are paired with each other and have space free.",
+    },
+    sk: {
+      one: "Nové dáta potrebujú voľné miesto na tomto zariadení.",
+      few: "Nové dáta potrebujú {count} zariadenia, ktoré odpovedajú, zdieľajú úložisko, sú navzájom spárované a majú voľné miesto.",
+      many: "Nové dáta potrebujú {count} zariadenia, ktoré odpovedajú, zdieľajú úložisko, sú navzájom spárované a majú voľné miesto.",
+      other: "Nové dáta potrebujú {count} zariadení, ktoré odpovedajú, zdieľajú úložisko, sú navzájom spárované a majú voľné miesto.",
+    },
+    de: {
+      one: "Neue Daten brauchen freien Platz auf dieser Box.",
+      other: "Neue Daten brauchen {count} Boxen, die antworten, ihren Speicher teilen, miteinander gekoppelt sind und Platz frei haben.",
+    },
   },
   "meshStorage.thisBox": { en: "This box", sk: "Toto zariadenie", de: "Diese Box" },
   "meshStorage.box.sizes": { en: "{used} used · {free} free", sk: "{used} obsadené · {free} voľné", de: "{used} belegt · {free} frei" },

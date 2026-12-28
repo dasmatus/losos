@@ -5,6 +5,7 @@
  * LOSOS_CHROMIUM names a chromium binary when Playwright's own is missing. */
 
 import { chromium, type Browser, type CDPSession } from 'playwright';
+import { bridgeGraphs } from './graph-bridge.ts';
 import { films } from './video.ts';
 
 export async function launch({ args = [] as string[] }: { args?: string[] } = {}): Promise<Browser> {
@@ -24,6 +25,7 @@ export async function launch({ args = [] as string[] }: { args?: string[] } = {}
         // about:blank has no storage.
       }
     });
+    await bridgeGraphs(context);
     films.watch(context);
     const sessions: CDPSession[] = [];
     let offline = options?.offline === true;

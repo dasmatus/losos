@@ -6,14 +6,14 @@ slug: /manual/office-templates
 
 # Šablóny dokumentov
 
-**Obchod › Šablóny** ponúka šablóny LosOS Office pre
-listy, odborné práce a firemné písomnosti, každú upravenú podľa národnej
-normy alebo podľa príručky, ktorú v danej krajine od pisateľov vyžadujú, a
-pre firmy s údajmi, ktoré vyžaduje zákon danej krajiny. **Inštalovať** uloží
-kópiu (`.tmplt`) do priečinka **Templates/&lt;krajina&gt;** vo vašom LosOS
-Cloud, kde ju otvorí LosOS Office. Opätovná inštalácia ponechá vašu kópiu,
-takže vaše úpravy šablóny sa nikdy neprepíšu. Šablóny sú súčasťou boxu;
-zoznam ani inštalácia nesiahajú nikam mimo neho.
+**Obchod › Šablóny** ponúka šablóny LosOS Office pre listy, odborné práce a
+firemné písomnosti, každú upravenú podľa národnej normy alebo podľa príručky,
+ktorú v danej krajine od pisateľov vyžadujú, a pre firmy s údajmi, ktoré
+vyžaduje zákon danej krajiny. **Inštalovať** uloží kópiu (`.tmplt`) do
+priečinka **Templates/&lt;krajina&gt;** vo vašom LosOS Cloud, kde ju otvorí
+LosOS Office. Opätovná inštalácia ponechá vašu kópiu, takže vaše úpravy šablóny
+sa nikdy neprepíšu. Šablóny sú súčasťou boxu; zoznam ani inštalácia sa
+nepripájajú k ničomu mimo neho.
 
 ![Obchod Šablóny so sekciou listov a žiadostí obsahujúcou DIN 5008 Form B, Úradný list STN 01 6910 a ÖNORM A 1080 s tlačidlami na inštaláciu, spolu so sekciami pre akademické práce a firmy.](@site/docs/img/store-templates-sk.png)
 
@@ -73,9 +73,9 @@ overte aktuálne znenie alebo sa opýtajte účtovníka.
 
 Šablóna listu umiestňuje adresové okienko, informačný blok a riadok
 odosielateľa blokmi `<LetterPart part="…">`. Kde je ktorý, určuje kľúč
-`letter:` šablóny, meraný od okraja papiera, takže adresa pri tlači v
-mierke 100 % padne do okienka obálky DL alebo C6/5. Značky na skladanie a
-dierovanie sú na strane nakreslené a tlačia sa pri ľavom okraji.
+`letter:` šablóny, meraný od okraja papiera, takže adresa je pri tlači v mierke
+100 % v okienku obálky DL alebo C6/5. Značky na skladanie a dierovanie sú na
+strane nakreslené a tlačia sa pri ľavom okraji.
 
 ## Zdroje
 

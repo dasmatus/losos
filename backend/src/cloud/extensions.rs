@@ -25,9 +25,7 @@ pub fn scopes(cfg: &mut web::ServiceConfig, cloud: &std::sync::Arc<Cloud>) {
     // Native LosOS Office: capability/open routes for the web app.
     let office_sessions = cloud.office.get().cloned().unwrap_or_else(|| {
         std::sync::Arc::new(crate::office::actix::Sessions::new(std::sync::Arc::new(
-            crate::cloud::office::CloudFiles {
-                cloud: cloud.clone(),
-            },
+            crate::cloud::office::CloudFiles::new(cloud.clone()),
         )))
     });
     // The PDFs first: the office scope below would take their path.
@@ -41,7 +39,7 @@ pub fn scopes(cfg: &mut web::ServiceConfig, cloud: &std::sync::Arc<Cloud>) {
     if let Some(mesh) = cloud.mesh.get() {
         cfg.app_data(web::Data::new(mesh.clone()))
             .service(crate::cloud::collab::routes::scope());
-        if mesh.networked {
+        if mesh.networked() {
             cfg.service(crate::cloud::mesh::routes::scope())
                 .service(crate::cloud::mesh::routes::link_scope());
         }
@@ -64,12 +62,12 @@ pub async fn api(
         (_, ["contacts", rest @ ..]) => {
             crate::cloud::contacts::api(req, cloud, who, rest, body).await
         }
-        ("GET", ["boards"]) => match crate::cloud::boards::list(store, &who.login) {
+        ("GET", ["boards"]) => match crate::cloud::boards::Listed::list(store, who.login()) {
             Ok(list) => HttpResponse::Ok().json(serde_json::json!({ "boards": list })),
             Err(e) => crate::cloud::api::store_error(&e),
         },
         ("GET", ["boards", id]) => match id.parse::<i64>() {
-            Ok(id) => match crate::cloud::boards::get(store, &who.login, id) {
+            Ok(id) => match crate::cloud::boards::get(store, who.login(), id) {
                 Ok(b) => HttpResponse::Ok().json(b),
                 Err(e) => crate::cloud::api::store_error(&e),
             },
@@ -79,22 +77,22 @@ pub async fn api(
         // web app's overview; the entries themselves go over CalDAV.
         ("GET", ["collections"]) => {
             use crate::cloud::pim::{self, Kind};
-            if let Err(e) = pim::ensure_defaults(store, &who.login) {
+            if let Err(e) = pim::ensure_defaults(store, who.login()) {
                 return crate::cloud::api::store_error(&e);
             }
             let mut out = Vec::new();
             for kind in [Kind::Calendar, Kind::AddressBook] {
-                let list = match pim::collections(store, &who.login, kind) {
+                let list = match pim::collections(store, who.login(), kind) {
                     Ok(l) => l,
                     Err(e) => return crate::cloud::api::store_error(&e),
                 };
                 for c in list {
                     out.push(serde_json::json!({
                         "kind": kind.as_str(),
-                        "uri": c.uri,
-                        "name": c.name,
-                        "color": c.color,
-                        "components": c.components,
+                        "uri": c.uri(),
+                        "name": c.name(),
+                        "color": c.color(),
+                        "components": c.components(),
                         "count": pim::count(store, &c).unwrap_or(0),
                     }));
                 }

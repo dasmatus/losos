@@ -1,0 +1,6 @@
+{
+  "about": "The routes of the Office folder host that are not a field of its GraphQL API, each with the reason (src/office/actix.rs).",
+  "kept": {
+    "POST /office/api/import/create": "a document with its pictures' bytes"
+  }
+}

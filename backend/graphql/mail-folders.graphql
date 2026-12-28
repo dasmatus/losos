@@ -20,6 +20,7 @@ type MailFolderCreate {
 
 input MailFolderCreateInput {
   name: String!
+  "The folder it goes into; the top when left out."
   parentId: String
 }
 
@@ -28,7 +29,9 @@ type MailFolderUpdate {
 }
 
 input MailFolderUpdateInput {
+  "The old name stays when left out."
   name: String
+  "The folder it goes into. Null moves it to the top; left out, it stays where it is."
   parentId: String
 }
 
@@ -79,6 +82,8 @@ input MailFilterInput {
 }
 
 input MailFilterConditionInput {
+  "from, to (To and Cc) or subject."
   field: String!
+  "Text the field contains, letter case aside."
   value: String!
 }

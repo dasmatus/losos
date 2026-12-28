@@ -236,11 +236,6 @@ let
     proxy_set_header Remote-Groups $losos_groups;
     proxy_set_header X-Losos-As "";
   '';
-  basicHttps = ''
-    if ($losos_proto = http) {
-      return 301 https://$host$request_uri;
-    }
-  '';
   askSignIn = ''
     auth_request /internal/losos-authz;
     auth_request_set $losos_user $upstream_http_remote_user;
@@ -265,9 +260,9 @@ let
   '';
 in
 {
-  # The credential store every secret here lives in.
   imports = [
     ./credentials.nix
+    ./https-only.nix
     ./identity-credentials.nix
     ./login.nix
     ./login-import.nix
@@ -298,7 +293,6 @@ in
         # sealed secret is missing or newer than the digest (the store made
         # or adopted it at boot), both are made again here and the secret is
         # sealed in place; lososd, ordered after this unit, reads the new one.
-        # A digest an older build made (PBKDF2) is still read as it is.
         blob=/etc/credstore.encrypted/oidc-lososd
         if [ ! -s ${lososdDigest} ] || [ ! -s "$blob" ] || [ "$blob" -nt ${lososdDigest} ]; then
           secret=$(head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n')
@@ -308,15 +302,16 @@ in
           printf '%s' "$secret" | sha256sum | cut -d' ' -f1 | tr -d '\n' > ${lososdDigest}.tmp
           unset secret
           [ -s "$blob.new" ] && [ -s ${lososdDigest}.tmp ]
-          chmod 0600 "$blob.new"
-          mv -f "$blob.new" "$blob"
+          ${import ./credentials-keep.nix { inherit pkgs; }} "$blob.new" "$blob"
           mv -f ${lososdDigest}.tmp ${lososdDigest}
           if systemctl -q is-active lososd.service; then
             systemctl --no-block try-restart lososd.service losos-login.service
           fi
         fi
-        # lososd writes the people file here; LosOS Login reads it.
+        # lososd writes the people file here; LosOS Login reads it. On a box
+        # that ran Authelia the file is still that service's group.
         install -d -m 0750 -o root -g ${fileGroup} ${dir}
+        [ ! -f ${peopleFile} ] || chgrp ${fileGroup} ${peopleFile}
       '';
     };
 
@@ -327,17 +322,12 @@ in
       # lososd believes `Remote-User` only when this is set, so a box
       # without this module ignores the header whoever sends it.
       LOSOS_IDENTITY = "losos-login";
-      # LosOS Login's sessions and second factors, which lososd reads for
-      # the account pages (backend/src/login.rs).
-      LOSOS_LOGIN_STORE = "/var/lib/losos-login/sessions.sqlite3";
       # How lososd asks LosOS Login about a companion token.
       LOSOS_LOGIN_ADDR = "127.0.0.1:${toString port}";
       # Where the pages without JavaScript (backend/plugins/basic/) sign
       # people in: LosOS Login's own API, as its sign-in page would.
       LOSOS_LOGIN_URL = "http://127.0.0.1:${toString port}";
       LOSOS_OIDC_SECRET_FILE = "%d/oidc-lososd";
-    } // lib.optionalAttrs cfg.rqlite.enable {
-      LOSOS_LOGIN_RQLITE_URL = "http://127.0.0.1:${toString cfg.rqlite.httpPort}";
     };
 
     # The scheme the person's browser used. The edge ends TLS and sends the
@@ -356,6 +346,9 @@ in
       }
       ${lib.optionalString anyAppSignIn appMaps}
     '';
+
+    # Signing in without JavaScript.
+    lososInternal.httpsOnly = [ "/basic/sign-in(/code|/key)?" ];
 
     services.nginx.virtualHosts."losos-front".locations =
       lib.optionalAttrs anyAppSignIn {
@@ -504,6 +497,9 @@ in
           proxyPass = "http://127.0.0.1:${toString port}/auth/api/authz/auth-request";
           extraConfig = ''
             internal;
+            if ($losos_basic_keyless) {
+              return 401;
+            }
             if ($cookie_losos_spare ~* "^[0-9a-f]{64}$") {
               return 200;
             }
@@ -522,18 +518,6 @@ in
         "/api/".extraConfig = askSignIn;
         "= /api/market/llm/chat".extraConfig = askSignIn;
       }
-      # LosOS Login's cookie is Secure, so signing in without JavaScript is
-      # https too.
-      //
-        lib.genAttrs
-          (map (p: "= /basic/${p}") [
-            "sign-in"
-            "sign-in/code"
-            "sign-in/key"
-          ])
-          (_: {
-            extraConfig = basicHttps;
-          })
       # The public routes, past LosOS Login. Exact matches beat the /api/ prefix.
       // lib.genAttrs (map (p: "= ${p}") lanPublicPaths) (_: {
         proxyPass = "http://127.0.0.1:${toString apiPort}";

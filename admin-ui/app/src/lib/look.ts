@@ -26,6 +26,8 @@
  * shipped one from /backgrounds/, and all of them are this origin.
  */
 
+import { whoami } from "@/graph/box/account";
+import { lookRead } from "@/graph/box/look";
 import { applyPersonAccent } from "./person-accent";
 import { Wallpaper } from "./wallpaper";
 import {
@@ -309,9 +311,7 @@ export function followAuth(): void {
  * LAN-only) stays plain. */
 export async function paintOwnLook(): Promise<void> {
   try {
-    const response = await fetch("/api/look", { cache: "no-store", credentials: "same-origin" });
-    if (!response.ok) return;
-    applyBackground(revive(await response.json()));
+    applyBackground(revive(await lookRead<unknown>({ anonymous: true })));
   } catch {
     /* no background is not worth a word */
   }
@@ -323,9 +323,7 @@ export async function paintOwnLook(): Promise<void> {
  *  load showed stays. */
 export async function paintOwnAccent(): Promise<void> {
   try {
-    const response = await fetch("/api/me", { cache: "no-store", credentials: "same-origin" });
-    if (!response.ok) return;
-    const me = (await response.json()) as { name?: unknown; accent?: unknown; accentChosen?: unknown };
+    const me = await whoami<{ name?: unknown; accent?: unknown; accentChosen?: unknown }>({ anonymous: true });
     if (typeof me.name !== "string") return;
     applyPersonAccent(me.accentChosen === true && typeof me.accent === "string" ? me.accent : null);
   } catch {

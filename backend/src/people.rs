@@ -83,11 +83,13 @@ pub(crate) fn verify_password(hash: &str, secret: &Secret) -> bool {
 }
 
 /// The people file. One lock around every read-modify-write.
+#[derive(losos_fields::Fields)]
+#[fields(get(headers), set(headers))]
 pub struct People {
     path: PathBuf,
     /// Whether nginx asks LosOS Login and passes `Remote-User` on
     /// (`$LOSOS_IDENTITY`, `modules/identity.nix`); else it is ignored.
-    pub headers: bool,
+    headers: bool,
     /// The group LosOS Login runs as, given read access on each write.
     group: Option<String>,
     /// The Windows shares, while they are on: told of every write and of
@@ -161,7 +163,7 @@ impl People {
         Ok(self
             .look()?
             .enabled(name)
-            .map(|record| (record.person(name), record.password.clone())))
+            .map(|record| (record.person(name), record.password().clone())))
     }
 
     /// What this box already holds for vouched people, for the sequence and
@@ -169,15 +171,15 @@ impl People {
     pub(crate) fn vouched(&self) -> anyhow::Result<BTreeMap<String, crate::vouched::Existing>> {
         Ok(self
             .read()?
-            .users
-            .into_iter()
+            .users()
+            .iter()
             .map(|(name, record)| {
-                let existing = crate::vouched::Existing {
-                    groups: record.groups,
-                    sequence: record.vouched_sequence,
-                    disabled: record.disabled,
-                };
-                (name, existing)
+                let existing = crate::vouched::Existing::build()
+                    .groups(record.groups().clone())
+                    .sequence(record.vouched_sequence())
+                    .disabled(record.disabled())
+                    .done();
+                (name.clone(), existing)
             })
             .collect())
     }

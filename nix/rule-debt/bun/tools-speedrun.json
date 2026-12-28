@@ -1,0 +1,29 @@
+{
+  "tools/speedrun/README.md": {
+    "em-dash": 13
+  },
+  "tools/speedrun/speedrun-core/src/check/other.rs": {
+    "em-dash": 1
+  },
+  "tools/speedrun/speedrun-core/src/merge/walk.rs": {
+    "em-dash": 1
+  },
+  "tools/speedrun/speedrun-core/src/object/mod.rs": {
+    "em-dash": 1
+  },
+  "tools/speedrun/speedrun-core/src/store.rs": {
+    "em-dash": 1
+  },
+  "tools/speedrun/speedrun/src/repo/checkout.rs": {
+    "em-dash": 1
+  },
+  "tools/speedrun/speedrun/src/repo/checkout_write.rs": {
+    "em-dash": 1
+  },
+  "tools/speedrun/speedrun/src/repo/snapshot.rs": {
+    "em-dash": 1
+  },
+  "tools/speedrun/speedrun/src/sync/clone.rs": {
+    "em-dash": 1
+  }
+}

@@ -30,6 +30,8 @@ in
   # SPA the front vhost serves, so the admin endpoint works out of the box.
   losos.backend.package = lib.mkDefault pkgs'.losos-ctl;
   losos.backend.plugins = lib.mkDefault pkgs'.losos-plugins;
+  # The backup's copies of running services' tables (modules/copy-db.nix).
+  lososInternal.copyDb = lib.mkDefault pkgs'.losos-copy-db;
   # hivemind, box-to-box sync of people's files (modules/hivemind.nix).
   losos.hivemind.package = lib.mkDefault pkgs'.losos-hivemind;
   # Docker volumes with copies on paired boxes (modules/volumes.nix).
@@ -40,6 +42,10 @@ in
   losos.docker.enable = lib.mkDefault true;
   # What rented virtual machines run in (modules/docker/machines.nix).
   lososInternal.machineImage = lib.mkDefault pkgs'.losos-image-machine;
+  # Runs the agents of the edge's T3 Code (modules/t3code/tools.nix).
+  lososInternal.t3code.worker = lib.mkDefault pkgs'.losos-t3-worker;
+  # The server beside storage this box sold (modules/docker/storage.nix).
+  lososInternal.storageImage = lib.mkDefault pkgs'.losos-image-rest-server;
   # LosOS Forum and the blogs ship inside the backend package too
   # (modules/forum.nix).
   losos.forum.enable = lib.mkDefault true;

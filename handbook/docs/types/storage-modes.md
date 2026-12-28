@@ -19,12 +19,12 @@ anywhere else. The disk has two parts:
 ![The Storage pane: the box's disk and the room held back for later, with Use reserve.](../img/storage.png)
 
 - the **room in use** by LosOS Cloud, LosOS Repos and the system;
-- the **reserve**, the slice the installer held back. The Storage pane can
+- the **reserve**, the part the installer left unused. The Storage pane can
   claim it at any time; see [disk growth](../manual/disk-growth).
 
 ## Shared with the mesh
 
-The box lends room it is not using to the mesh. That room joins a
+The box lends room it is not using to the mesh. That room is added to a
 replicated pool, which Hivemind runs across the boxes of the Docker Swarm
 mesh over the encrypted `losos-mesh` overlay. In return
 the box can claim room in the pool itself. Three things hold:
@@ -33,7 +33,7 @@ the box can claim room in the pool itself. Three things hold:
 
 ![The Storage pane on a box that shares: the room lent to the mesh drawn hatched beside the box's own.](../img/storage-shared.png)
 
-- Shared data lives in a separate account on the box, `shared`, in a
+- Shared data is kept in a separate account on the box, `shared`, in a
   directory encrypted with a key sealed to the TPM. When sharing is off, the
   box does not load the key, and the directory is unreadable even to the box
   itself. Your own files, under `notshared`, and the shared data cannot read
@@ -41,7 +41,7 @@ the box can claim room in the pool itself. Three things hold:
 - Sharing with the edge-routed pool needs a reachable edge. Without one, the
   box refuses the switch; a Docker Swarm mesh on the LAN can still start or
   join without an edge.
-- The switch sits on the **Market** pane, because lending disk and being paid
+- The switch is on the **Market** pane, because lending disk and being paid
   for it are one decision. It works whether or not the edge offers the
   market to this box.
 
@@ -51,7 +51,7 @@ Between keeping to itself and sharing with the mesh there is a third
 choice, for a box on a company's network or a home with its own gateway:
 share with the local edge gateways of that network and with nothing further.
 
-- The data lives in a third account, `kindashared`, in a directory of its
+- The data is kept in a third account, `kindashared`, in a directory of its
   own, encrypted with its own key. It opens only while this kind of sharing
   is on. `notshared`, `shared` and `kindashared` cannot read each other.
 - It needs a **local edge gateway** in reach: an edge the box reaches on its own
@@ -74,7 +74,7 @@ share with the local edge gateways of that network and with nothing further.
 
 ## Lending spare time (compute)
 
-This is separate from disk and lives on the Mesh pane. A box runs other
+This is separate from disk and is on the Mesh pane. A box runs other
 people's work only when both of these hold:
 
 ![The Mesh pane with the box joined: Lend this box while I sleep switched on and the hours set from 23:00 to 07:00.](../img/mesh-two-edges.png)
@@ -83,6 +83,6 @@ people's work only when both of these hold:
 2. the box is idle.
 
 Being busy can close the window early; nothing can open it outside the
-hours. Anything unknown counts as busy. The edge judges the window in
+hours. Anything unknown counts as busy. The edge checks the window in
 your box's own time zone, so a 23:00 to 07:00 window stays 23:00 to 07:00
 across daylight-saving changes.

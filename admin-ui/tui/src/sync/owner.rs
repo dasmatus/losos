@@ -13,9 +13,9 @@ impl Base {
     /// Every folder this record knows files of the box in, and whose. Also
     /// one that is not there now: its drive may only be unplugged.
     pub(super) fn folders(&self) -> impl Iterator<Item = (&String, &PathBuf)> {
-        let left = self.left.iter();
-        std::iter::once((&self.user, &self.folder))
-            .chain(&self.others)
+        let left = self.left().iter();
+        std::iter::once((self.user(), self.folder()))
+            .chain(self.others())
             .chain(left.map(|(folder, who)| (who, folder)))
             .filter(|(_, folder)| !folder.as_os_str().is_empty())
     }
@@ -29,24 +29,24 @@ impl Base {
     /// A record in which nothing is agreed on yet, for `user` at `at`. It
     /// still knows where everybody else's files are.
     pub(super) fn turned(&self, url: &str, user: &str, at: &Path) -> Base {
-        let current = std::iter::once((&self.user, &self.folder)).chain(&self.others);
+        let current = std::iter::once((self.user(), self.folder())).chain(self.others());
         let known: Vec<_> = current.filter(|(who, _)| !who.is_empty()).collect();
-        let mut left = self.left.clone();
+        let mut left = self.left().clone();
         let before = known.iter().filter(|(who, _)| *who == user);
         left.extend(before.map(|(who, folder)| ((*folder).clone(), (*who).clone())));
         left.remove(at);
-        Base {
-            url: url.to_string(),
-            user: user.to_string(),
-            folder: at.to_path_buf(),
-            others: known
-                .into_iter()
-                .filter(|(who, _)| *who != user)
-                .map(|(who, folder)| (who.clone(), folder.clone()))
-                .collect(),
-            left,
-            ..Base::default()
-        }
+        Base::default()
+            .with_url(url.to_string())
+            .with_user(user.to_string())
+            .with_folder(at.to_path_buf())
+            .with_others(
+                known
+                    .into_iter()
+                    .filter(|(who, _)| *who != user)
+                    .map(|(who, folder)| (who.clone(), folder.clone()))
+                    .collect(),
+            )
+            .with_left(left)
     }
 }
 
@@ -57,32 +57,29 @@ impl Folder {
     /// # Errors
     /// When another box has the folder, or the other account syncs now.
     pub fn of_person(&self, user: &str) -> Result<Folder> {
-        let base = Base::load(&self.state);
-        if !base.anothers(&self.at, user) {
+        let base = Base::load(self.state());
+        if !base.anothers(self.at(), user) {
             return Ok(self.clone());
         }
-        if base.user == user {
-            return self.moved(base.folder).not_taken();
+        if *base.user() == user {
+            return self.moved(base.into_folder()).not_taken();
         }
         // Whoever syncs now still needs the record as it is.
         let _held = self.lock()?;
-        let base = Base::load(&self.state);
+        let base = Base::load(self.state());
         let own = base.folders().find(|(who, _)| *who == user);
         let own = match own {
             Some((_, at)) => self.moved(at.clone()).not_taken()?,
             None => self.beside(&base, user)?,
         };
-        base.turned(&base.url, user, &own.at)
-            .save(&self.state)
+        base.turned(base.url(), user, own.at())
+            .save(self.state())
             .map_err(|error| Problem::new("losos::sync::folder", error.to_string()))?;
         Ok(own)
     }
 
     fn moved(&self, at: PathBuf) -> Folder {
-        Folder {
-            at,
-            state: self.state.clone(),
-        }
+        Folder::new(at, self.state().clone())
     }
 
     /// This folder, unless the record of another box claims it, also when it
@@ -91,20 +88,20 @@ impl Folder {
         let taken = self.other_boxes().into_iter().find_map(|other| {
             let folder = other
                 .folders()
-                .find(|(_, at)| Folder::share(at, &self.at))?;
-            Some(Folder::refused(folder.1, &other.url))
+                .find(|(_, at)| Folder::share(at, self.at()))?;
+            Some(Folder::refused(folder.1, other.url()))
         });
         taken.map_or(Ok(self), Err)
     }
 
     fn other_boxes(&self) -> Vec<Base> {
-        let records = self.state.parent().map(fs::read_dir);
+        let records = self.state().parent().map(fs::read_dir);
         records
             .into_iter()
             .flatten()
             .flatten()
             .filter_map(|entry| Some(entry.ok()?.path()))
-            .filter(|other| *other != self.state)
+            .filter(|other| *other != *self.state())
             .map(|other| Base::load(&other))
             .collect()
     }
@@ -125,8 +122,8 @@ impl Folder {
             known.any(|(_, folder)| Folder::holds(folder, place))
         };
         let free = |at: &&Path| at.parent().is_some_and(|place| !somebodys(place));
-        let near = self.at.ancestors().find(free);
-        let near = near.ok_or_else(|| Folder::refused(&self.at, &base.url))?;
+        let near = self.at().ancestors().find(free);
+        let near = near.ok_or_else(|| Folder::refused(self.at(), base.url()))?;
         let plain = |letter: char| match letter {
             '-' | '_' => letter,
             _ if letter.is_alphanumeric() => letter,
@@ -140,7 +137,7 @@ impl Folder {
                 1 => format!("{name} ({login})"),
                 _ => format!("{name} ({login} {number})"),
             }));
-            let known = folder.at.exists() || base.anothers(&folder.at, user);
+            let known = folder.at().exists() || base.anothers(folder.at(), user);
             if !known && folder.clone().not_taken().is_ok() {
                 return Ok(folder);
             }

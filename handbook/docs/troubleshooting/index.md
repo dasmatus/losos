@@ -12,17 +12,17 @@ the same local network as the box, and that is all you have.** No internet,
 no edge, no shell. Each page is organised by what you see, and each starts
 with the steps that work from the LAN alone.
 
-:::note[When only the outside is missing]
-If the box's own pages open and only the outside is missing, the box is not
-at fault. [Only the local network works](./only-the-lan-works.md) lists the
-causes, such as the provider's line, the router's uplink or the edge. It
-also says what still works, what waits, and why you have nothing to
-reconfigure afterwards.
+:::note[When only the outside connection is missing]
+If the box's own pages open and only the outside connection is missing, the
+fault is not in the box. [Only the local network
+works](./only-the-lan-works.md) lists the causes, such as the provider's line,
+the router's uplink or the edge. It also says what still works, what waits, and
+why you have nothing to reconfigure afterwards.
 :::
 
 ## The first five minutes
 
-Do these in order. Most problems end at one of them.
+Do these in order. One of them solves most problems.
 
 1. **Look at the box's screen.** A banner with `LosOS <version> is ready` and an
    `http://` address means the box has booted and has a network. Under the
@@ -39,14 +39,14 @@ Do these in order. Most problems end at one of them.
    [The name does not resolve](./name-does-not-resolve.md).
 3. **Try plain `http://`.** An `https://` address with a certificate
    warning is not an outage. See [Certificate warning](./certificate-warning.md).
-4. **Ask the box whether it is alive.** Open `http://<address>/api/health`.
+4. **Check whether the box answers.** Open `http://<address>/api/health`.
    The answer `{"ok":true}` means the control daemon is up. Open
-   `http://<address>/setup/state.json` for the box's name and address as it
-   sees them.
+   `http://<address>/setup/state.json` for the name and address the box
+   reports.
 5. **Wait for the next restart, or cause one.** The box restarts itself at
-   00:07 and rebuilds its system disk from scratch when it does. Pulling the
+   00:07 and builds its whole system disk again when it does. Pulling the
    power and plugging it back in does the same thing now. A restart does not
-   touch your files, which are on the encrypted volume.
+   change your files, which are on the encrypted volume.
 
 ## What the box can tell you from the LAN
 

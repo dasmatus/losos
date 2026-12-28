@@ -4,19 +4,20 @@ use losos::problem::Problem;
 use serde::Serialize;
 
 /// A refusal, as the webview sees it (src/native/glue.ts `Problem`).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, losos_fields::Fields)]
+#[fields(get, take(help), build)]
 pub(crate) struct Failure {
-    pub(crate) code: String,
-    pub(crate) message: String,
-    pub(crate) help: Option<String>,
+    code: String,
+    message: String,
+    help: Option<String>,
 }
 
 impl From<Problem> for Failure {
     fn from(problem: Problem) -> Failure {
         Failure {
-            code: problem.code.to_string(),
-            message: problem.message,
-            help: problem.help,
+            code: problem.code().to_string(),
+            message: problem.message().clone(),
+            help: problem.hint().map(str::to_string),
         }
     }
 }
@@ -32,15 +33,4 @@ impl Failure {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_problem_reaches_the_webview_whole() {
-        let f = Failure::from(Problem::new("losos::path", "no").help("try /api"));
-        let v = serde_json::to_value(f).unwrap();
-        assert_eq!(v["code"], "losos::path");
-        assert_eq!(v["message"], "no");
-        assert_eq!(v["help"], "try /api");
-    }
-}
+mod tests;

@@ -9,7 +9,6 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { FieldError, Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import type { MarketAccount, MarketOrder, MarketShelfListing, VmCatalogue, VmMachine } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
@@ -20,7 +19,9 @@ import { useMachines, type MachinesData } from "./machines";
 import { formatDay, formatMoney, minorDigits, toMinorUnits, ORDER_STATUS } from "./market";
 import { rememberInvoice } from "./usdc-wallet";
 import { CloudCopyRow, CloudImageButton, type CloudImages } from "./machine-cloud-image";
+import { useCopiedImage } from "./use-copied-image";
 import { ImagesSection } from "./machine-images";
+import { UserDataRow } from "./machine-user-data";
 import { HoldNote, lockedSuffix, StopSelling } from "./holds";
 import { CloudCog, Minus, Plus } from "@keyline-icons/react";
 
@@ -196,25 +197,18 @@ function StartSection({
   const nameId = React.useId();
   const hostId = React.useId();
   const replicasId = React.useId();
-  const userDataId = React.useId();
   const problemId = React.useId();
   const { offered, own } = choices(catalogue, account);
   const all = [...offered, ...own];
   // LosOS Diagrams links a planned machine card here as ?image=&name=.
   const asked = new URLSearchParams(useLocation().search);
   const askedImage = asked.get("image");
-  const [image, setImage] = React.useState(all.some((c) => c.id === askedImage) ? askedImage! : (offered[0]?.id ?? ""));
+  const [image, setImage] = useCopiedImage(cloud.copies, own, all.some((c) => c.id === askedImage) ? askedImage! : (offered[0]?.id ?? ""));
   const [name, setName] = React.useState(asked.get("name")?.slice(0, 63) ?? "");
   const [listingId, setListingId] = React.useState(listings[0]?.id ?? "");
   const [replicas, setReplicas] = React.useState(1);
   const [userData, setUserData] = React.useState("");
   const [problem, setProblem] = React.useState<string | null>(null);
-
-  // An image copied from here is the one the machine is meant to start.
-  const { landed } = cloud.copies;
-  React.useEffect(() => {
-    if (landed?.place === "start") setImage(landed.id);
-  }, [landed]);
 
   const chosen = all.find((c) => c.id === image) ?? all[0];
   const listing = listings.find((l) => l.id === listingId) ?? listings[0];
@@ -254,7 +248,7 @@ function StartSection({
 
   return (
     <PaneSection title={t("machines.start.title")}>
-      <Group data-testid="machines-start">
+      <Group data-testid="machines-start" className="relative overflow-visible focus-within:z-10">
         <Row>
           <RowText
             title={t("machines.start.image")}
@@ -374,23 +368,7 @@ function StartSection({
           </ButtonGroup>
         </Row>
         {chosen?.cloudInit === true && (
-          <StackRow>
-            <RowText
-              title={t("machines.start.userData")}
-              htmlFor={userDataId}
-              hint={t("machines.start.userDataDetail")}
-            />
-            <Textarea
-              id={userDataId}
-              className="mt-2 font-mono text-[12.5px]"
-              rows={4}
-              spellCheck={false}
-              placeholder={"#cloud-config\n"}
-              value={userData}
-              disabled={disabled}
-              onChange={(event) => setUserData(event.target.value)}
-            />
-          </StackRow>
+          <UserDataRow value={userData} disabled={disabled} onChange={setUserData} />
         )}
         <Row last>
           <RowText

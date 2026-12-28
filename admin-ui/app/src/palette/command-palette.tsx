@@ -2,23 +2,22 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { openInNewTab, usePinItems } from "@/components/pin-menu";
 import { contextMenu } from "@/lib/context-menu";
-import { Dialog } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { getPinsState, getServerPinsState, subscribePins, viewPin } from "@/lib/pins";
 import { fileTypeIcon } from "@/lib/file-icons";
 import { getTheme, subscribeTheme } from "@/lib/theme";
-import { cn } from "@/lib/utils";
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Kbd } from "@/components/ui/kbd";
 import { appActions } from "./app-actions";
 import { callItems } from "./calls";
 import { go } from "./go";
 import { rank } from "./match";
-import { raiseActions, rowForEnter } from "./order";
+import { raiseActions } from "./order";
 import { hereItems } from "./page-controls";
 import { taskItems } from "./tasks";
-import { remoteItems, remoteNote, textNote, type Note } from "./remote-rows";
+import { PaletteList } from "./list";
+import { remoteItems, remoteNote, textNote } from "./remote-rows";
+import type { Note } from "./row";
 import { useNotes } from "./notes";
 import { textItems } from "./text-items";
 import { actionItems, appItems, pageItems, pinItems, type GroupId, type Item } from "./items";
@@ -35,17 +34,17 @@ import {
   useRemote,
 } from "./sources";
 import { useSiteBase } from "@/lib/site";
-import { closePalette, paletteState, subscribePalette } from "./store";
+import { closePalette } from "./store";
+import { PaletteWindow } from "./window";
 import { onChatPage, useChatItems } from "./chats";
-import { KeylineIcon } from "@/lib/icon";
-import { CircleCheck, Code, FileSpreadsheet, Search } from "@keyline-icons/react";
+import { CircleCheck, Code, FileSpreadsheet } from "@keyline-icons/react";
 
 /* The command palette: one box that finds a page, a setting, an app, a file
  * or a note in LosOS Cloud, a conversation in LosOS Chat, a repository in
  * LosOS Repos or one of the pins, and opens it, and that finds what the apps
  * can do and does it.
  * Ctrl/Cmd+Shift+P or Ctrl/Cmd+K opens it from anywhere on the page (Ctrl+K
- * yields to an editor binding it for links; host.tsx), a colon typed outside
+ * yields to an editor binding it for links; keys.ts), a colon typed outside
  * a text field does too, and so does the search button in the sidebar.
  *
  * The actions: what the open app lists (app-actions.ts) and the buttons of
@@ -56,11 +55,8 @@ import { CircleCheck, Code, FileSpreadsheet, Search } from "@keyline-icons/react
  * Text inside files is its own group: LosOS Cloud's files through the box's
  * index, LosOS Repos's default branches through `git grep`, cloud first.
  *
- * Built on the native <dialog> (components/ui/dialog.tsx) and the ARIA
- * combobox pattern by hand: the input keeps focus, the arrow keys move a
- * highlighted option (aria-activedescendant), Enter opens it. cmdk and
- * Radix were not used because the admin page's `style-src 'self'` refuses
- * the <style> element their scroll lock injects.
+ * The popup is window.tsx and what it draws is list.tsx, which the handbook
+ * fills with its own pages (handbook/src/search/).
  *
  * Results open where they live: a page here by the router, LosOS Cloud and
  * LosOS Repos by a real navigation (Ctrl/Cmd+Enter or a Ctrl/Cmd-click opens
@@ -100,46 +96,7 @@ interface Group {
 }
 
 export default function CommandPalette() {
-  const t = useT();
-  const { open, query, serial } = React.useSyncExternalStore(subscribePalette, paletteState, paletteState);
-  const titleId = React.useId();
-  // The body stays until the dialog's way out (index.css) has finished:
-  // unmounted at once, an empty box would fade. With reduced motion there
-  // is nothing to wait for and it goes at once.
-  const [kept, setKept] = React.useState(open);
-  React.useEffect(() => {
-    if (open) {
-      setKept(true);
-      return;
-    }
-    let live = true;
-    const leaving = document.getElementById(titleId)?.closest("dialog")?.getAnimations() ?? [];
-    void Promise.allSettled(leaving.map((animation) => animation.finished)).then(() => {
-      if (live) setKept(false);
-    });
-    return () => {
-      live = false;
-    };
-  }, [open, titleId]);
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) closePalette();
-      }}
-      labelledBy={titleId}
-      dialogClassName="mt-[10vh] mb-auto w-[min(40rem,calc(100vw-2rem))] max-w-[min(40rem,calc(100vw-2rem))]"
-      className="flex max-h-[min(34rem,calc(100dvh-14vh))] flex-col overflow-hidden"
-    >
-      <h2 id={titleId} className="sr-only">
-        {t("palette.title")}
-      </h2>
-      {/* A fresh body per opening: the query starts from what was handed
-          over and nothing lingers from the last search. */}
-      {(open || kept) && <PaletteBody key={serial} initial={query} />}
-    </Dialog>
-  );
+  return <PaletteWindow>{(initial) => <PaletteBody initial={initial} />}</PaletteWindow>;
 }
 
 function PaletteBody({ initial }: { initial: string }) {
@@ -151,9 +108,7 @@ function PaletteBody({ initial }: { initial: string }) {
   const [text, setQuery] = React.useState(initial);
   const onlyActions = text.trimStart().startsWith(">");
   const query = onlyActions ? text.trimStart().slice(1) : text;
-  const [activeId, setActiveId] = React.useState<string | null>(null);
-  const listId = React.useId();
-  const listRef = React.useRef<HTMLDivElement>(null);
+  const pinMenu = usePinItems();
   const typed = query.trim().length > 0;
 
   const notes = useNotes(query, !onlyActions);
@@ -268,15 +223,6 @@ function PaletteBody({ initial }: { initial: string }) {
   push("actions", typed ? rank(doable, query) : doable);
 
   const ordered = raiseActions(groups, query.trim());
-  const options = ordered.flatMap((group) => group.items);
-  const active = rowForEnter(options, activeId);
-  const optionId = (item: Item): string => `${listId}-${item.id}`;
-  const stillLooking = ordered.some((group) => group.note?.busy === true);
-
-  React.useEffect(() => {
-    if (active === null) return;
-    document.getElementById(`${listId}-${active.id}`)?.scrollIntoView({ block: "nearest" });
-  }, [active, listId]);
 
   const choose = (item: Item, newTab = false): void => {
     closePalette();
@@ -285,211 +231,39 @@ function PaletteBody({ initial }: { initial: string }) {
     window.setTimeout(() => go(item.target, newTab, navigate, base), 0);
   };
 
-  const move = (by: number): void => {
-    if (options.length === 0) return;
-    const at = active === null ? -1 : options.indexOf(active);
-    const next = options[(at + by + options.length) % options.length];
-    if (next !== undefined) setActiveId(next.id);
-  };
-
-  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
-    switch (event.key) {
-      case "ArrowDown":
-        event.preventDefault();
-        move(1);
-        break;
-      case "ArrowUp":
-        event.preventDefault();
-        move(-1);
-        break;
-      case "Home":
-      case "End":
-        if (!event.ctrlKey) return;
-        event.preventDefault();
-        setActiveId((event.key === "Home" ? options[0] : options[options.length - 1])?.id ?? null);
-        break;
-      case "Enter":
-        event.preventDefault();
-        if (active !== null) choose(active, event.ctrlKey || event.metaKey);
-        break;
-      case "Escape":
-        // Also the dialog's cancel, which a reopened dialog can miss; an open menu takes its own.
-        if (event.defaultPrevented || document.querySelector('[role="menu"]') !== null) return;
-        event.preventDefault();
-        closePalette();
-        break;
-    }
-  };
+  // The row's right-click menu: open it here or in a tab, pin it.
+  const menu = (item: Item) =>
+    contextMenu(() => {
+      const target = item.target;
+      const newTab = target.kind === "href" ? () => choose(item, true) : target.kind === "route" ? () => openInNewTab(target.to) : undefined;
+      return {
+        label: item.title,
+        sections: [
+          [
+            { id: "open", label: t("menu.open"), keys: ["Enter"], onSelect: () => choose(item) },
+            { ...pinMenu.newTab(() => newTab?.()), keys: ["Mod", "Enter"], hidden: newTab === undefined },
+          ],
+          [pinMenu.pin(item.pin ?? null, item.group === "issues" ? item.title : undefined)],
+        ],
+      };
+    });
 
   return (
-    <>
-      <div className="flex items-center gap-2.5 border-b border-hair px-4">
-        <KeylineIcon
-          icon={Search}
-          size={17}
-          strokeWidth={1.5}
-          color="currentColor"
-          className="shrink-0 text-faint"
-          aria-hidden="true"
-        />
-        <input
-          type="text"
-          role="combobox"
-          aria-label={t("palette.label")}
-          aria-expanded="true"
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={active === null ? undefined : optionId(active)}
-          autoFocus
-          autoComplete="off"
-          spellCheck={false}
-          value={text}
-          placeholder={t("palette.placeholder")}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setActiveId(null);
-          }}
-          onKeyDown={onKeyDown}
-          className="h-12 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-faint"
-        />
-        {stillLooking && <Spinner size={15} label={t("palette.looking")} className="text-faint" />}
-      </div>
-
-      <div ref={listRef} id={listId} role="listbox" aria-label={t("palette.results")} className="min-h-0 flex-1 overflow-y-auto p-1.5">
-        {ordered.length === 0 && (
-          <p className="animate-fade-in px-3 py-6 text-center text-[13px] text-muted">
-            {t("palette.noMatch", { query: query.trim() })}
-          </p>
-        )}
-        {ordered.map((group) => (
-          <div key={group.id} role="group" aria-labelledby={`${listId}-g-${group.id}`} className="pb-1">
-            <div
-              id={`${listId}-g-${group.id}`}
-              role="presentation"
-              className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium tracking-wide text-faint"
-            >
-              {(group.id === "here" ? inApp?.name : undefined) ?? t(GROUP_TITLE[group.id])}
-            </div>
-            {group.items.map((item) => (
-              <Option
-                key={item.id}
-                id={optionId(item)}
-                item={item}
-                selected={item === active}
-                onHover={() => setActiveId(item.id)}
-                onChoose={(newTab) => choose(item, newTab)}
-              />
-            ))}
-            {group.note !== null && (
-              <p role="presentation" className="px-2.5 py-1.5 text-[12.5px] leading-snug text-muted">
-                {group.note.text}
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div
-        aria-hidden="true"
-        className="hidden items-center gap-4 border-t border-hair px-4 py-2 text-[11.5px] text-faint sm:flex"
-      >
-        <span>
-          <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t("palette.hint.move")}
-        </span>
-        <span>
-          <Kbd>Enter</Kbd> {t("palette.hint.open")}
-        </span>
-        <span>
-          <Kbd>Esc</Kbd> {t("palette.hint.close")}
-        </span>
+    <PaletteList
+      text={text}
+      query={query}
+      onText={setQuery}
+      label={t("palette.label")}
+      placeholder={t("palette.placeholder")}
+      groups={ordered.map((group) => ({ ...group, title: (group.id === "here" ? inApp?.name : undefined) ?? t(GROUP_TITLE[group.id]) }))}
+      onChoose={choose}
+      menu={menu}
+      hint={
         <span>
           <Kbd>&gt;</Kbd> {t("palette.hint.actions")}
         </span>
-      </div>
-    </>
-  );
-}
-
-function Option({
-  id,
-  item,
-  selected,
-  onHover,
-  onChoose,
-}: {
-  id: string;
-  item: Item;
-  selected: boolean;
-  onHover: () => void;
-  onChoose: (newTab: boolean) => void;
-}) {
-  const target = item.target;
-  const newTab =
-    target.kind === "href" ? () => onChoose(true) : target.kind === "route" ? () => openInNewTab(target.to) : undefined;
-  const t = useT();
-  const items = usePinItems();
-  return (
-      <div
-        ref={contextMenu(() => ({
-          label: item.title,
-          sections: [
-            [
-              { id: "open", label: t("menu.open"), keys: ["Enter"], onSelect: () => onChoose(false) },
-              { ...items.newTab(() => newTab?.()), keys: ["Mod", "Enter"], hidden: newTab === undefined },
-            ],
-            [items.pin(item.pin ?? null, item.group === "issues" ? item.title : undefined)],
-          ],
-        }))}
-        id={id}
-        role="option"
-        aria-selected={selected}
-        data-group={item.group}
-        // The input keeps focus; a press here must not take it away first.
-        onMouseDown={(event) => event.preventDefault()}
-        onMouseMove={selected ? undefined : onHover}
-        onClick={(event) => onChoose(event.ctrlKey || event.metaKey)}
-        className={cn(
-          "flex cursor-default items-center gap-3 rounded-control px-2.5 py-2",
-          selected ? "bg-accent-wash text-ink" : "text-ink",
-        )}
-      >
-        <span
-          className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-control border border-line bg-sunk",
-            selected ? "text-accent" : "text-muted",
-          )}
-        >
-          <KeylineIcon icon={item.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate text-[13.5px] leading-tight font-medium">{item.title}</span>
-            {item.location !== undefined && (
-              <span className="min-w-0 shrink truncate text-[12px] leading-tight text-faint">{item.location}</span>
-            )}
-          </span>
-          {item.snippet !== undefined ? (
-            <span className="block truncate text-[12px] leading-tight text-muted">
-              {item.snippet.map((run, index) =>
-                index % 2 === 1 ? (
-                  <mark key={index} className="bg-transparent font-semibold text-ink">
-                    {run}
-                  </mark>
-                ) : (
-                  <React.Fragment key={index}>{run}</React.Fragment>
-                ),
-              )}
-            </span>
-          ) : (
-            item.detail !== undefined &&
-            item.detail !== null &&
-            item.detail.length > 0 && (
-              <span className="block truncate text-[12px] leading-tight text-muted">{item.detail}</span>
-            )
-          )}
-        </span>
-        {item.keys !== undefined && <KbdGroup keys={item.keys} className="shrink-0" />}
-      </div>
+      }
+    />
   );
 }
 

@@ -110,7 +110,7 @@ with subtest("a box that lost its state joins again under its name"):
         "systemctl stop losos-mesh-join losos-docker-mesh",
         "rm -rf /var/lib/losos-docker/mesh/data",
         "find / -xdev -name losos-mesh-join.args -delete",
-        "systemctl start losos-docker-mesh losos-mesh-join",
+        "systemctl start --no-block losos-docker-mesh losos-mesh-join",
     )
 
     def back(_last):

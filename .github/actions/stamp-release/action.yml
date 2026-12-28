@@ -1,0 +1,31 @@
+# Writes the release tag over nix/version.nix, Cargo.toml, Cargo.lock and the
+# app's tauri.conf.json (.github/scripts/stamp-version.ts), so what a tag's run builds names the
+# tag even when the tagged commit still names the release before it. Off a
+# tag it does nothing.
+#
+# Every job of ci.yml that builds what the release ships runs this, not only
+# the release job: the version is part of each crate's build, and the release
+# job imports its siblings' store paths, which match only for the same tree.
+name: "Stamp the release tag"
+description: "Write the release tag into the checkout's version files and stage them."
+
+inputs:
+  tag:
+    description: "The tag to write. Empty takes the tag the run is on, if any."
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      if: inputs.tag != '' || github.ref_type == 'tag'
+    - if: inputs.tag != '' || github.ref_type == 'tag'
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag || github.ref_name }}
+      # In a container job the checkout belongs to another user, and git
+      # refuses to read it until it is named safe.
+      run: |
+        git config --global --add safe.directory "$PWD"
+        bun "$GITHUB_ACTION_PATH/../../scripts/stamp-version.ts" "$TAG"

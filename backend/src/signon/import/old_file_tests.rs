@@ -2,11 +2,12 @@
 //! one added since stays, a second run changes nothing, and the file is
 //! left as it was.
 
+mod leftovers;
+
 use super::old_file::{OldFile, OldReport};
 use crate::signon::factor::rows::{PasskeyRow, Rows};
 use crate::signon::factor::seal::SealKey;
 use crate::signon::sql::SqlDb;
-use crate::signon::store::Store;
 use std::path::PathBuf;
 
 /// An old session file and a new, empty store.
@@ -18,7 +19,7 @@ struct Move {
 
 impl Move {
     fn new() -> Move {
-        let new = SqlDb::memory_sqlite().expect("store");
+        let new = SqlDb::memory().expect("store");
         Rows::new(&new).create().expect("tables");
         Move {
             dir: tempfile::tempdir().expect("dir"),
@@ -31,10 +32,20 @@ impl Move {
         self.dir.path().join("sessions.sqlite3")
     }
 
-    /// Write to the old file as the older build did.
+    /// The old file with `write`'s rows in it, as SQLite leaves it.
     fn old(&self, write: impl FnOnce(&Rows<'_>)) {
-        let store = Store::open(&self.path()).expect("old file");
-        write(&Rows::new(store.db()));
+        let db = SqlDb::local(losos_db::Connection::open(self.path()).expect("file"));
+        let rows = Rows::new(&db);
+        rows.create().expect("tables");
+        write(&rows);
+        drop(db);
+        self.sqlite()
+            .execute_batch("PRAGMA journal_mode = WAL; VACUUM")
+            .expect("SQLite's file");
+    }
+
+    fn sqlite(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.path()).expect("SQLite")
     }
 
     fn sealed(&self, name: &str) -> Vec<u8> {
@@ -42,15 +53,15 @@ impl Move {
     }
 
     fn passkey(id: &[u8], name: &str) -> PasskeyRow {
-        PasskeyRow {
-            id: id.to_vec(),
-            name: name.into(),
-            label: "Laptop".into(),
-            cose: vec![7, 8],
-            sign_count: 41,
-            created: 5,
-            used: Some(9),
-        }
+        PasskeyRow::build()
+            .id(id.to_vec())
+            .name(name.into())
+            .label("Laptop".into())
+            .cose(vec![7, 8])
+            .sign_count(41)
+            .created(5)
+            .used(Some(9))
+            .done()
     }
 
     fn carry(&self, names: &[&str]) -> OldReport {
@@ -79,12 +90,12 @@ fn factors_come_over_whole_and_a_second_run_changes_nothing() {
     });
     let before = std::fs::read(moved.path()).expect("read");
     let first = moved.carry(&["eva", "oma"]);
-    assert_eq!((first.apps.carried, first.passkeys.carried), (1, 2));
+    assert_eq!((first.apps().carried(), first.passkeys().carried()), (1, 2));
     let rows = Rows::new(&moved.new);
     let app = rows.app("eva").expect("read").expect("kept");
     assert_eq!(
-        (app.sealed, app.created, app.used_step),
-        (sealed, 5, Some(40))
+        (app.sealed(), app.created(), app.used_step()),
+        (&sealed, 5, Some(40))
     );
     assert_eq!(
         rows.passkey(b"made here").expect("read"),
@@ -97,10 +108,16 @@ fn factors_come_over_whole_and_a_second_run_changes_nothing() {
     assert!(serves(b"made here") && !serves(b"carried"));
     assert!(rows.use_step("eva", 41).expect("a code is used"));
     let second = moved.carry(&["eva", "oma"]);
-    assert_eq!((second.apps.carried, second.passkeys.carried), (0, 0));
-    assert_eq!((second.apps.present, second.passkeys.present), (1, 2));
+    assert_eq!(
+        (second.apps().carried(), second.passkeys().carried()),
+        (0, 0)
+    );
+    assert_eq!(
+        (second.apps().present(), second.passkeys().present()),
+        (1, 2)
+    );
     let app = rows.app("eva").expect("read").expect("kept");
-    assert_eq!(app.used_step, Some(41));
+    assert_eq!(app.used_step(), Some(41));
     assert_eq!(std::fs::read(moved.path()).expect("read"), before);
 }
 
@@ -120,12 +137,27 @@ fn what_was_added_since_stays_and_the_old_passkey_keeps_its_handle() {
     rows.add_passkey(&Move::passkey(b"new key", "eva"))
         .expect("passkey");
     let report = moved.carry(&["eva"]);
-    assert_eq!((report.apps.present, report.passkeys.carried), (1, 1));
+    assert_eq!(
+        (report.apps().present(), report.passkeys().carried()),
+        (1, 1)
+    );
     let app = rows.app("eva").expect("read").expect("kept");
-    assert_eq!(app.sealed, b"her new app");
+    assert_eq!(*app.sealed(), b"her new app");
     let handle = |id: &[u8]| rows.handle_of(id, "eva").expect("read");
     assert_eq!(handle(b"old key").as_deref(), Some(&b"old handle"[..]));
     assert_eq!(handle(b"new key").as_deref(), Some(&b"new handle"[..]));
+}
+
+#[test]
+fn an_app_added_while_the_box_was_back_on_the_file_wins() {
+    let moved = Move::new();
+    let sealed = moved.sealed("eva");
+    moved.old(|rows| rows.put_app("eva", &sealed, 40, 90).expect("app"));
+    let rows = Rows::new(&moved.new);
+    rows.put_app("eva", b"the app before", 20, 80).expect("app");
+    assert_eq!(moved.carry(&["eva"]).apps().carried(), 1);
+    let app = rows.app("eva").expect("read").expect("kept");
+    assert_eq!((app.sealed(), app.created()), (&sealed, 90));
 }
 
 #[test]
@@ -138,7 +170,7 @@ fn an_app_no_key_opens_and_a_person_who_left_are_not_carried() {
         rows.put_app("oma", &sealed, 40, 5).expect("app");
     });
     let report = moved.carry(&["eva"]);
-    assert_eq!((report.unreadable, report.apps.carried), (1, 0));
+    assert_eq!((report.unreadable(), report.apps().carried()), (1, 0));
     let rows = Rows::new(&moved.new);
     assert!(!rows.any("eva").expect("read") && !rows.any("oma").expect("read"));
 }
@@ -151,5 +183,6 @@ fn a_file_from_before_second_factors_has_none_and_a_missing_one_is_not_made() {
     let conn = rusqlite::Connection::open(moved.path()).expect("file");
     conn.execute_batch("CREATE TABLE sessions (digest TEXT PRIMARY KEY)")
         .expect("table");
+    drop(conn);
     assert_eq!(moved.carry(&["eva"]), OldReport::default());
 }

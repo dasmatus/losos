@@ -20,17 +20,17 @@ nastaveniami.
 ## Čo znamená zlyhané použitie zmien \{#what-a-failed-apply-means}
 
 Nič sa nezmenilo. Prestavba sa buď dokončí a zariadenie sa na ňu prepne,
-alebo zlyhá a ďalej beží predchádzajúci systém. Prestavba sa nikdy nedotkne
-vašich súborov.
+alebo zlyhá a ďalej beží predchádzajúci systém. Prestavba nikdy nezmení vaše
+súbory.
 
 ## Príčiny, od najpravdepodobnejšej \{#causes-most-likely-first}
 
 1. **Zariadenie spred 7. októbra 2026.** Každé **Použiť** na nainštalovanom
    zariadení odpovedalo „Nepodarilo sa to spustiť“, pretože príkaz na
    prestavbu nebol v ceste (PATH) démona. Opravil to pull request #71 a
-   oprava príde s aktualizáciou o 03:00. Nočná aktualizácia používa inú
-   cestu a touto chybou nikdy netrpela. Kým oprava nepríde, nastavenia na
-   paneloch meniť nemôžete.
+   opravu nainštaluje aktualizácia o 03:00. Nočná aktualizácia používa inú
+   cestu a túto chybu nikdy nemala. Kým oprava nie je nainštalovaná, nastavenia
+   na paneloch meniť nemôžete.
 2. **Zariadenie sa už prestavuje.** Oznámenie to povie. Počkajte, kým sa
    bežiaca úloha dokončí (ukáže to widget Zmeny), a použite zmeny znova.
 3. **Disk je plný.** Prestavba potrebuje miesto. Pozrite [Nie je miesto](out-of-room).

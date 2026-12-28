@@ -1,0 +1,103 @@
+# LosOS Wiki: each repository's pages, and the directory of all of them.
+
+extend type Query {
+  "Every wiki the caller may read, and the pages `q` is in."
+  wikis(q: String): Wikis! @route(is: "GET /api/v1/wikis")
+  "A repository's wiki."
+  wiki(owner: String!, repo: String!): Wiki! @route(is: "GET /api/v1/repos/{owner}/{repo}/wiki")
+  "The lines of a wiki `q` is in."
+  wikiSearch(owner: String!, repo: String!, q: String): WikiHits! @route(is: "GET /api/v1/repos/{owner}/{repo}/wiki/search")
+  "One page."
+  wikiPage(owner: String!, repo: String!, page: String!): WikiPage! @route(is: "GET /api/v1/repos/{owner}/{repo}/wiki/pages/{page:.*}")
+}
+
+extend type Mutation {
+  "Saves a page, unless someone else saved it since it was read."
+  wikiPageSave(owner: String!, repo: String!, page: String!, input: WikiPageInput!): WikiPage! @route(is: "PUT /api/v1/repos/{owner}/{repo}/wiki/pages/{page:.*}")
+  "Deletes a page, unless it is no longer the one `sha` names."
+  wikiPageDelete(owner: String!, repo: String!, page: String!, sha: String): Boolean! @route(is: "DELETE /api/v1/repos/{owner}/{repo}/wiki/pages/{page:.*}")
+}
+
+type Wikis {
+  wikis: [WikiSpace!]!
+  hits: [WikiHit!]!
+}
+
+type WikiSpace {
+  owner: String!
+  repo: String!
+  full_name: String!
+  description: String!
+  visibility: String!
+  writable: Boolean!
+  pages: Int!
+  home: String
+  updated: WikiChange
+  html_url: String!
+}
+
+type WikiHits {
+  hits: [WikiHit!]!
+}
+
+"A page whose title has the words, or one line that does."
+type WikiHit {
+  owner: String!
+  repo: String!
+  page: String!
+  title: String!
+  line: Int
+  text: String
+  html_url: String!
+}
+
+type Wiki {
+  "Whether anyone wrote a page yet."
+  exists: Boolean!
+  writable: Boolean!
+  clone_url: String!
+  branch: String!
+  "The page the wiki opens on."
+  home: String
+  updated: WikiChange
+  pages: [WikiEntry!]!
+}
+
+type WikiEntry {
+  name: String!
+  title: String!
+  path: String!
+  size: Float!
+}
+
+type WikiChange {
+  sha: String!
+  date: String!
+  author: String!
+  subject: String!
+}
+
+type WikiPage {
+  name: String!
+  title: String!
+  path: String!
+  "The version read, which a save hands back."
+  sha: String!
+  commit: String!
+  text: String!
+  updated: WikiChange
+  "Its changes, newest first."
+  history: [WikiChange!]!
+  "The sidebar and the footer around it, and the pages they are."
+  sidebar: String
+  sidebar_page: String
+  footer: String
+  footer_page: String
+}
+
+input WikiPageInput {
+  text: String!
+  "The version the change starts from; none for a new page."
+  sha: String
+  message: String
+}

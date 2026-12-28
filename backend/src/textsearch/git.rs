@@ -7,25 +7,11 @@
 //! comes first. Wikis (`<name>.wiki.git`) are left out.
 
 use super::{mark, run_capped, GitHit};
+use losos_search_core::grep::{Grep, GrepLimit};
+use losos_search_core::repository::RepositoryName;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
-
-/// Matching lines kept per file, so one file full of the word does not fill
-/// the whole list.
-const PER_FILE: u32 = 2;
-/// Output read from one `git grep`.
-const MAX_OUTPUT: usize = 256 << 10;
-/// Characters of a matching line shown.
-const LINE_WIDTH: usize = 120;
-
-/// The names LosOS Repos allows (`crate::forge::names`), and they go into a URL.
-fn plain_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
-}
 
 /// Every repository under `root`, as (owner, name, path), sorted.
 pub fn repositories(root: &Path) -> Vec<(String, String, PathBuf)> {
@@ -37,7 +23,7 @@ pub fn repositories(root: &Path) -> Vec<(String, String, PathBuf)> {
         let Some(owner_name) = owner.file_name().to_str().map(str::to_string) else {
             continue;
         };
-        if !plain_name(&owner_name) || !owner.path().is_dir() {
+        if !RepositoryName::plain(&owner_name) || !owner.path().is_dir() {
             continue;
         }
         let Ok(repos) = std::fs::read_dir(owner.path()) else {
@@ -47,13 +33,10 @@ pub fn repositories(root: &Path) -> Vec<(String, String, PathBuf)> {
             let Some(dir) = repo.file_name().to_str().map(str::to_string) else {
                 continue;
             };
-            let Some(name) = dir.strip_suffix(".git") else {
+            let Some(name) = RepositoryName::of_folder(&dir) else {
                 continue;
             };
-            if name.rsplit_once('.').is_some_and(|(_, ext)| ext == "wiki")
-                || !plain_name(name)
-                || !repo.path().is_dir()
-            {
+            if !repo.path().is_dir() {
                 continue;
             }
             found.push((owner_name.clone(), name.to_string(), repo.path()));
@@ -104,24 +87,17 @@ pub fn search(
             continue;
         }
         let mut cmd = git(git_bin, &path);
-        cmd.args(["grep", "-I", "-n", "-i", "-F", "--no-color", "-z"])
-            .arg(format!("--max-count={PER_FILE}"));
-        for (i, term) in terms.iter().enumerate() {
-            if i > 0 {
-                cmd.arg("--and");
-            }
-            cmd.arg("-e").arg(term);
-        }
-        cmd.args(["HEAD", "--"]);
+        cmd.args(Grep::args(terms));
         // Exit 1 is "nothing matched"; an empty repository has no HEAD and
         // fails, which is the same answer here.
-        let Ok(Some((status, out))) = run_capped(&mut cmd, MAX_OUTPUT, deadline) else {
+        let Ok(Some((status, out))) = run_capped(&mut cmd, GrepLimit::Output as usize, deadline)
+        else {
             continue;
         };
         if !status.success() && out.is_empty() {
             continue;
         }
-        for (file, line, text) in parse(&out) {
+        for (file, line, text) in Grep::rows(&out) {
             if hits.len() >= limit {
                 break;
             }
@@ -131,43 +107,11 @@ pub fn search(
                 branch: branch.clone(),
                 path: file,
                 line,
-                snippet: mark(&text, terms, LINE_WIDTH),
+                snippet: mark(&text, terms, GrepLimit::LineWidth as usize),
             });
         }
     }
     hits
-}
-
-/// `git grep -z` on a tree prints `HEAD:<path>\0<line>\0<text>\n` per match.
-fn parse(out: &[u8]) -> Vec<(String, u64, String)> {
-    let mut rows = Vec::new();
-    let mut rest = out;
-    while let Some(a) = rest.iter().position(|&b| b == 0) {
-        let Some(b) = rest[a + 1..]
-            .iter()
-            .position(|&b| b == 0)
-            .map(|p| a + 1 + p)
-        else {
-            break;
-        };
-        let end = rest[b + 1..]
-            .iter()
-            .position(|&c| c == b'\n')
-            .map_or(rest.len(), |p| b + 1 + p);
-        let name = String::from_utf8_lossy(&rest[..a]);
-        let line = std::str::from_utf8(&rest[a + 1..b])
-            .ok()
-            .and_then(|l| l.parse().ok());
-        if let (Some((_, path)), Some(line)) = (name.split_once(':'), line) {
-            rows.push((
-                path.to_string(),
-                line,
-                String::from_utf8_lossy(&rest[b + 1..end]).into_owned(),
-            ));
-        }
-        rest = rest.get(end + 1..).unwrap_or(&[]);
-    }
-    rows
 }
 
 #[cfg(test)]

@@ -13,15 +13,15 @@ ako sa taký **lokálny edge** pripojí k **oficiálnym edge**, aby bolo zariade
 dosiahnuteľné odkiaľkoľvek, ako si zariadenie vyberá, ktorý edge použije, a ako sa
 lokálny edge dodáva bez druhého inštalačného ISO.
 
-## Tvar {#the-shape}
+## Štruktúra {#the-shape}
 
 Hub a spoke. Oficiálny edge je **hub**. Edge, ktorý prevádzkuje používateľ, je
 **spoke**: ponechá si všetko, čo má dnes (registrar, koncový bod tunela,
 ohlasovanie v LAN, voliteľne riadiacu rovinu mesh), a pridá jeden **uplink**
 k hubu. Dve lokality, každá za vlastným spoke, sa navzájom dosiahnu cez hub;
-zariadenie sa nikdy nerozpráva priamo so spoke inej lokality.
+zariadenie sa nikdy nepripája priamo k spoke inej lokality.
 
-![Lokalita A: zariadenie sa cez QUIC pripája k spoke A a ohlasuje sa mu; spoke A sa cez QUIC uplink pripája k hubu na internete a odovzdáva mu zariadenie cez POST /relay; lokalita B je zrkadlová. Každý spoke prevádzkuje Traefik v LAN; hub prevádzkuje Traefik s verejným TLS, ktorý smeruje podľa Host(<box>.<zone>).](/img/diagrams/edge-federation-sk.svg)
+![Lokalita A: zariadenie sa cez QUIC pripája k spoke A a ohlasuje sa mu; spoke A sa cez QUIC uplink pripája k hubu na internete a odovzdáva mu zariadenie cez POST /relay; lokalita B je nastavená rovnako. Každý spoke prevádzkuje Traefik v LAN; hub prevádzkuje Traefik s verejným TLS, ktorý smeruje podľa Host(<box>.<zone>).](/img/diagrams/edge-federation-sk.svg)
 
 Tri roviny, z ktorých sa federujú iba dve:
 
@@ -52,9 +52,9 @@ správu brány vypíše tie z vlastnej lokality v časti **Hlavný klaster**).
 
 Jedna brána v sieti môže vypadnúť. **Sekundárny klaster** tvorí jedna alebo
 viac brán v tej istej sieti, ktoré obsluhujú tie isté zariadenia, takže
-zariadenie zostane dostupné, aj keď jedna z nich zmizne. Je to stav za
-behu, vytvorený na stránkach na správu brán: **Založiť klaster** na prvej
-bráne, ktorá potom ukáže názov klastra, jeho tajomstvo a svoju adresu;
+zariadenie zostane dostupné, aj keď jedna z nich prestane odpovedať. Je to
+stav za behu, vytvorený na stránkach na správu brán: **Založiť klaster** na
+prvej bráne, ktorá potom ukáže názov klastra, jeho tajomstvo a svoju adresu;
 **Pridať sa ku klastru** na každej ďalšej bráne, s týmito tromi údajmi.
 Stránka volá `PUT /manage/api/gateway/cluster` (samotný názov klaster založí;
 názov, tajomstvo a adresa iného člena sa k nemu pridajú) a **Opustiť** volá
@@ -66,11 +66,12 @@ brány v klastri, spoločné tajomstvo a brány, cez ktoré sa pripojila.
 Registrar ho číta pri každom prechode, takže založenie, pridanie ani
 opustenie nepotrebujú reštart. Členovia sa synchronizujú
 každý `losos.edgeGateway.secondary.interval` cez `POST /cluster/secondary/sync`,
-každá správa je podpísaná HMAC tajomstva: každý člen sa dozvie zariadenia,
-ktoré zapísali ostatní, takže token zariadenia platí na všetkých, a kedy
-ktorý člen naposledy počul ktoré zariadenie. Zariadenie preposiela hubu len
-člen, ktorý ho počul naposledy, takže trasa na hube ide za zariadením bez
-preskakovania. `GET /manage/api/gateway` vypíše členov, ktorí odpovedajú.
+každá správa je podpísaná HMAC tajomstva: každý člen dostane zoznam zariadení,
+ktoré zapísali ostatní, takže token zariadenia platí na všetkých, a čas
+posledného heartbeatu každého zariadenia u každého člena. Zariadenie
+preposiela hubu len člen s jeho najnovším heartbeatom, takže trasu zariadenia
+na hube nastavuje vždy len jeden člen. `GET /manage/api/gateway` vypíše
+členov, ktorí odpovedajú.
 
 `GET /cluster/secondary` je to, čo zariadenie číta z každého edge, ktorý
 nájde: rolu edge, úroveň spojení, ktoré obsluhuje, jeho klaster a meno
@@ -97,7 +98,7 @@ Zariadenie pridá vypísaných partnerov, ktorí odpovedajú, k edge, ktoré
 našlo. Na terciárnom spojení zostane na oficiálnom edge, ktorý používa,
 kým odpovedá. Inak si vezme ten, ktorému rendezvous hash jeho id
 zariadenia dá najväčšiu váhu. Zariadenia sa tak rovnomerne rozložia po
-klastri a presunú sa len zariadenia edge, ktorý odišiel.
+klastri a presunú sa len zariadenia edge, ktorý prestal odpovedať.
 
 ### Zákazy {#bans}
 
@@ -118,13 +119,13 @@ oficiálneho partnera mimo zákazu a zahodí pripnutý kľúč starého hubu.
 ### Vlastné domény držia zariadenie {#custom-domains-hold-a-box}
 
 Zariadenie so živou vlastnou doménou zostane na edge, ktorý doménu
-obsluhuje. Volá ho ďalej, aj keď je preč, a neprejde na inú bránu ani
-úroveň, pretože presun by doménu pokazil. `GET /api/edge` ukazuje edge ako
-`held` a presun zariadenia do iného klastra (`POST /api/edge/cluster`)
-odpovie 409 s `heldByDomain`. Jedinou výnimkou je zákaz: zákaz drženého
-edge alebo jeho oficiálneho klastra presunie zariadenie ako každé iné a
-držanie ide s ním na nový edge. Edge, ktorý zariadenie vyplo pre zásah doň,
-sa počíta ako zakázaný.
+obsluhuje. Skúša sa k nemu pripájať ďalej, aj keď neodpovedá, a neprejde na
+inú bránu ani úroveň, pretože presun by doménu pokazil. `GET /api/edge`
+ukazuje edge ako `held` a presun zariadenia do iného klastra
+(`POST /api/edge/cluster`) odpovie 409 s `heldByDomain`. Jedinou výnimkou je zákaz:
+zákaz drženého edge alebo jeho oficiálneho klastra presunie zariadenie ako
+každé iné a zariadenie potom drží nový edge. Edge, ktorý zariadenie vyplo pre
+zásah doň, sa počíta ako zakázaný.
 
 ## Strana hubu: tenant, ktorý smie preposielať {#hub-side-a-tenant-that-may-relay}
 
@@ -146,21 +147,19 @@ token, tenants: [{id, hostname}, …]}`, overený presne ako `/register`
 tela). Hub prijme preposielané zariadenie iba vtedy, ak je jeho id DNS label a jeho
 hostname je **presne jeden label pod zónou** (`mattbox.acme.losos.cfd`), a
 množinu preposielaných zariadení drží zhodnú s posledným zoznamom, ktorý dostal:
-zariadenie, ktoré spoke prestane uvádzať, pri ďalšom reconcile zmizne, a spoke, ktorý
-stíchne, si po uplynutí heartbeat TTL odnesie všetky svoje zariadenia so sebou ako
-ktorýkoľvek tenant. Preposielané záznamy žijú v registri hubu ako
-`<spoke>.<box>` s `via: <spoke>`, dostanú port z toho istého rozsahu tunela,
-router Traefiku `Host(<hostname>)` a službu tunela, ktorej token je token
-**spoke**: overenou stranou je spoke, hub nikdy nedrží token zariadenia. Autorita
-nad hostname zostáva tam, kde bola: zónu zvolil prevádzkovateľ hubu; labely v
-nej volí spoke; čokoľvek iné sa odmietne pre každé zariadenie zvlášť a spoke to
-zaloguje.
+zariadenie, ktoré spoke prestane uvádzať, sa pri ďalšom reconcile odstráni, a
+spoke, ktorý prestane posielať, po uplynutí heartbeat TTL príde o všetky svoje
+zariadenia ako ktorýkoľvek tenant. Preposielané záznamy sú v registri hubu
+uložené ako `<spoke>.<box>` s `via: <spoke>`, dostanú port z toho istého
+rozsahu tunela, router Traefiku `Host(<hostname>)` a službu tunela, ktorej
+token je token **spoke**: overenou stranou je spoke, hub nikdy nedrží token
+zariadenia. Zónu určuje prevádzkovateľ hubu, labely v nej volí spoke; čokoľvek
+iné sa odmietne pre každé zariadenie zvlášť a spoke to zaloguje.
 
 :::note[Prečo sa zariadenia neregistrujú na hube]
-Prečo nenechať zariadenia spoke registrovať sa na hube priamo? Pretože potom by
-prevádzkovateľ hubu evidoval každé zariadenie na svete, a práve tomu sa má lokálna
-brána vyhnúť. Jeden riadok tenanta na lokalitu je celá cena lokality na
-oficiálnom edge.
+Prečo nenechať zariadenia spoke registrovať sa na hube priamo? Pretože potom
+by prevádzkovateľ hubu musel evidovať každé zariadenie každej lokality. S
+lokálnou bránou stačí na oficiálnom edge jeden riadok tenanta na lokalitu.
 :::
 
 ## Strana spoke: uplink {#spoke-side-the-uplink}
@@ -211,8 +210,9 @@ v LAN, sa odmietne (VPS ho nesmie nastaviť nikdy) a ohlasovanie to uvádza
 (`enrol=open`). `losos-registrar enrol list|forget --dir
 /var/lib/losos-registrar/enrolled` (na bráne časť **Zaregistrované pri
 prvom kontakte** na jej stránke na správu) zobrazí a odstráni zapísané zariadenia; zariadenie, ktoré stále
-posiela heartbeat, sa znova zapíše s tokenom, ktorý drží, takže zabudnutie je
-pre zariadenie, ktoré odišlo. Hub ponecháva zatvorený zápis.
+posiela heartbeat, sa znova zapíše s tokenom, ktorý drží, takže `forget`
+použite pre zariadenie, ktoré túto bránu už nepoužíva. Hub ponecháva zatvorený
+zápis.
 
 Hostname patrí jednému zariadeniu. Zariadenie sa nemôže zapísať pod meno,
 ktoré uvádza whitelist alebo ktoré drží iné zariadenie, ani sa naň
@@ -231,18 +231,19 @@ cestu vyberie podľa tohto pravidla:
    ([Vlastné domény držia zariadenie](#custom-domains-hold-a-box));
 3. **brána vlastného sekundárneho klastra** (sekundárne): tá, ktorá sa
    používa, kým odpovedá, inak prvá podľa mena člena. Zariadenie, ktoré
-   ešte nie je v žiadnom klastri, sa usadí v klastri v dosahu s najviac
-   bránami (pri zhode podľa názvu) a ponechá si ho, takže medzi klastrami
-   sa presunie, len keď to vlastník povie na stránke Mesh
-   (`POST /api/edge/cluster`). Brána, ktorá nemenuje žiadny klaster, sa
-   použije, ale nikdy sa nezapíše;
+   ešte nie je v žiadnom klastri, sa pridá ku klastru v dosahu s najviac
+   bránami (pri zhode podľa názvu) a ponechá si ho, takže medzi klastrami sa
+   presunie, len keď to vlastník zvolí na stránke Mesh
+   (`POST /api/edge/cluster`). Brána, ktorá nemenuje žiadny klaster, sa použije, ale
+   nikdy sa neuloží;
 4. **oficiálny edge** (terciárne), podľa
    [rozkladania záťaže](#official-clusters-and-load-balancing), alebo
    nakonfigurovaný edge (`losos.edgeGateway.registrarUrl` a
    `losos.edgeGateway.tunnelEndpoint`), keď žiadny nie je preukázane
    oficiálny;
-5. **žiadny**: každá funkcia závislá od edge je vypnutá: jednotky tunela a
-   announce sú zastavené, brána zdieľania odmieta, relay marketu odmieta.
+5. **žiadny**: každá funkcia závislá od edge je vypnutá: lososd zastaví
+   jednotky tunela a announce a odmietne zapnúť zdieľanie a relay marketu
+   odmieta požiadavky.
 
 `GET /api/edge` nesie voľbu ako `path` (`{name, url, tunnel, source,
 tier}`, s `cluster` a `member` na sekundárnom spojení a `officialCluster` na
@@ -254,31 +255,29 @@ klastrov v dosahu a vlastného `cluster` zariadenia. So zapnutým
 zmena cesty reštartuje `losos-tunnel-client` a `losos-registrar-announce`,
 presun do iného klastra reštartuje aj `losos-mesh-join` a členstvo v Docker Swarm mesi, žiadna cesta zapíše `/run/losos/edge-none` a
 zastaví ich (obe jednotky majú `ConditionPathExists=!/run/losos/edge-none`,
-takže ich nič nereštartuje, kým sa edge nevráti). Oba súbory sú na `/run`:
-až do prvého skenovania po štarte jednotky volajú nakonfigurovaný edge, ako
-vždy. Vlastný `ExecStartPre` klienta
-pripne certifikát tunela každého edge do samostatného súboru: certifikát
-nakonfigurovaného edge v `losos.edgeGateway.tunnelPinFile`, certifikát každého
-iného edge (brány v LAN alebo oficiálneho partnera) pod
-`/var/secrets/losos-edge-pins/<host>_<port>.pin`. Druhý edge preto nikdy
-nezdedí certifikát prvého. Token zariadenia je rovnaký na každej ceste. Hub ho
-má na whiteliste, brána sa ho dozvie pri prvom kontakte a `lososd` ho
-vytvorí pri prvom štarte, keď súbor chýba. Rovnaké je aj jeho
-verejné meno:
-`losos.edgeGateway.hostname` vlastníka musí byť jeden label pod zónou lokality
-(`mattbox.acme.losos.cfd`), aby ho relay prijal, a je to zároveň meno,
-na ktoré odpovedajú aplikácie zariadenia. Zariadenie, ktoré sa vráti k oficiálnemu edge, si cez
-svoj priamy riadok tenanta ponechá rovnaké meno. Relay marketu nepotrebuje
-žiadny ďalší prepínač: je podmienený odpoveďou *oficiálneho* edge a keď
-žiadny nie je v dosahu, už hlási `available: false`.
+takže ich nič nereštartuje, kým edge znova neodpovie). Oba súbory sú na `/run`:
+až do prvého skenovania po štarte sa jednotky pripájajú k nakonfigurovanému
+edge. Vlastný `ExecStartPre` klienta pripne certifikát tunela každého edge do
+samostatného súboru: certifikát nakonfigurovaného edge v
+`losos.edgeGateway.tunnelPinFile`, certifikát každého iného edge (brány v LAN
+alebo oficiálneho partnera) pod
+`/var/secrets/losos-edge-pins/<host>_<port>.pin`. Druhý edge sa preto nikdy
+neoveruje podľa certifikátu prvého. Token zariadenia je rovnaký na každej
+ceste. Hub ho má na whiteliste, brána si ho uloží pri prvom kontakte a
+`lososd` ho vytvorí pri prvom štarte, keď súbor chýba. Rovnaké je aj jeho
+verejné meno: `losos.edgeGateway.hostname` vlastníka musí byť jeden label pod
+zónou lokality (`mattbox.acme.losos.cfd`), aby ho relay prijal, a je to
+zároveň meno, na ktoré odpovedajú aplikácie zariadenia. Zariadenie, ktoré sa
+vráti k oficiálnemu edge, si cez svoj priamy riadok tenanta ponechá rovnaké
+meno. Relay marketu nepotrebuje žiadny ďalší prepínač: je podmienený odpoveďou
+*oficiálneho* edge a keď žiadny nie je v dosahu, už hlási `available: false`.
 
-`nix/tests/edge-federation.nix` spúšťa tri stroje (hub, brána, zariadenie) a prechádza
-presne tým: cesta cez LAN, zápis, uplink, návrat k oficiálnemu edge,
-vypnuté, späť. `nix/tests/edge-clusters.nix` spúšťa dva oficiálne edge
-jedného oficiálneho klastra, dve brány jedného sekundárneho klastra a
-zariadenie: synchronizáciu klastra, primárne spojenia, prechod medzi
-bránami, terciárnu zálohu, zákaz edge pre zariadenie aj pre bránu a
-držanie vlastnej domény.
+`nix/tests/edge-federation.nix` spúšťa tri stroje (hub, brána, zariadenie) a
+testuje presne toto: cesta cez LAN, zápis, uplink, návrat k oficiálnemu edge,
+vypnuté, späť. `nix/tests/edge-clusters.nix` spúšťa dva oficiálne edge jedného
+oficiálneho klastra, dve brány jedného sekundárneho klastra a zariadenie:
+synchronizáciu klastra, primárne spojenia, prechod medzi bránami, terciárnu
+zálohu, zákaz edge pre zariadenie aj pre bránu a držanie vlastnej domény.
 
 ## Čo zostáva lokálne {#what-stays-local}
 
@@ -291,31 +290,32 @@ držanie vlastnej domény.
 - **Market.** Obchodovanie zariadenie odmietne, pokiaľ nie je v dosahu *oficiálny*
   edge ([Oficiálne edge](/in-depth/master-proxy.md#official-edges)); spoke je
   oficiálny iba vtedy, ak sám prejde overením edge brány, a preposielané zariadenie nie je tenantom hubu, takže v jeho mene
-  nemožno uskutočniť žiadne volanie `/market/*`. Relay prenáša dosiahnuteľnosť
-  cez HTTP, nič iné.
+  nemožno uskutočniť žiadne volanie `/market/*`. Relay sprístupňuje zariadenie
+  cez HTTP a nič iné nerobí.
 - **Pas.** Spoke nepreposiela `/passport` hubu; zariadenie si každý edge, ktorý
-  dosiahne, overí samo, a to, ktoré chce market cez hub, dosiahne hub samo,
+  dosiahne, overí samo, a to, ktoré používa market cez hub, dosiahne hub samo,
   cez vlastné internetové pripojenie.
 
 ## Vlastné domény za lokálnym edge {#custom-domains-behind-a-local-edge}
 
 [Vlastné domény](/in-depth/master-proxy.md#custom-domains) fungujú aj pre zariadenie za
 lokálnym edge, s jedným pravidlom. Doménu smeruje iba oficiálny edge. Lokálny
-edge nikdy neobsluhuje zónu, nikdy nekontroluje záznam a nikdy o nič nežiada
-Let's Encrypt. Prenáša prevádzku oficiálneho edge k zariadeniu tou istou
-preposielanou službou, ktorá už prenáša vlastný hostname zariadenia.
+edge nikdy neobsluhuje zónu, nikdy nekontroluje záznam a nikdy nežiada Let's
+Encrypt o certifikát. Prenáša prevádzku oficiálneho edge k zariadeniu tou
+istou preposielanou službou, ktorá už prenáša vlastný hostname zariadenia.
 
 Ťažká časť je dôvera. Lokálny edge je niečí stroj a jeho zoznam `/relay`
-hovorí „moje zariadenie `mattbox`“. Keby tomu oficiálny edge uveril a smeroval tam
-domény `mattbox`, ktokoľvek s bránou by mohol pomenovať svoje zariadenie po cudzom,
-prevziať jeho doménu a získať pre ňu platný certifikát. Zariadenie preto musí samo
-povedať, za ktorým lokálnym edge je, a lokálny edge to za zariadenie povedať nemôže.
+hovorí „moje zariadenie `mattbox`“. Keby to oficiálny edge prijal a smeroval
+tam domény `mattbox`, ktokoľvek s bránou by mohol pomenovať svoje zariadenie
+po cudzom, prevziať jeho doménu a získať pre ňu platný certifikát. Zariadenie
+preto musí samo povedať, za ktorým lokálnym edge je, a lokálny edge to za
+zariadenie povedať nemôže.
 
 Zariadenie to robí pomocou **relay pass**:
 
 1. Zariadenie sa pýta oficiálneho edge na prehľad svojich domén, ako to už robí
    každé dve minúty, cez vlastné internetové pripojenie a s vlastným tokenom.
-   Odpoveď teraz nesie `relay_pass`, `v1.<hour>.<64 hex>`. Hex časť je
+   Odpoveď teraz obsahuje `relay_pass`, `v1.<hour>.<64 hex>`. Hex časť je
    HMAC-SHA256 nad id zariadenia a hodinou, pod kľúčom
    `/var/lib/losos-registrar/relay-pass.key`. Ten kľúč nikdy neopustí
    oficiálny edge a registrar ho vytvorí pri prvom štarte.
@@ -323,7 +323,7 @@ Zariadenie to robí pomocou **relay pass**:
    z toho, čo dostane administrátorská stránka.
 3. `losos-registrar announce` súbor načíta pri každom register a heartbeat a
    pošle pass tomu edge, ktorý zariadenie práve používa. Lokálny edge si ho drží v
-   pamäti, a to iba vtedy, ak má správny tvar.
+   pamäti, a to iba vtedy, ak má správny formát.
 4. Uplink lokálneho edge posiela pass každého zariadenia spolu so zariadením v
    `POST /relay`. Oficiálny edge ho overí. Platný pass naviaže zariadenie na tento
    lokálny edge.
@@ -337,8 +337,8 @@ preposielať svoje zariadenia aj bez neho. Tie len nedostanú žiadne domény.
 Okrem väzby musí byť zariadenie **v mesh**. Musí sa pripojiť ku clustru tohto
 oficiálneho edge cez `/cluster/join`, čím sa pod jeho vlastným id zaznamená
 jeho výpočtové okno. Zariadenie, ktoré má iba tunel, dostane svoj hostname a nič
-viac. A ak je zariadenie zaregistrované aj priamo na oficiálnom edge, vyhráva
-priama cesta a lokálny edge sa nepoužije.
+viac. A ak je zariadenie zaregistrované aj priamo na oficiálnom edge, použije
+sa priama cesta a lokálny edge nie.
 
 ### Tabuľka trás {#the-route-table}
 
@@ -359,20 +359,20 @@ registrar prepíše `/var/lib/losos-registrar/relay-routes.json` vedľa
 }
 ```
 
-`bindings` zaznamenáva, za ktorý lokálny edge sa každé zariadenie zaručilo a passom
-z ktorej hodiny. Práve túto časť načíta reštart, takže trasy sa vrátia pri
-prvom priechode registrara a nečaká sa, kým každý lokálny edge znova zavolá
-`/relay`. Väzba, ktorej pass vypršal, sa ignoruje. `routes` je tabuľka, ktorú
-tieto väzby vytvorili, zapísaná na čítanie pre vás. Registrar ju znova
-naplánuje z väzieb a nikdy ju nenačítava. Meno zariadenia v zóne edge,
-`<label>.<zone>`, ide rovnakou cestou ako jeho domény, takže k nemu sa
-dostane aj cieľ CNAME.
+`bindings` zaznamenáva, cez ktorý lokálny edge každé zariadenie poslalo svoj
+pass a z ktorej hodiny ten pass je. Túto časť registrar načíta pri reštarte,
+takže trasy znova existujú pri jeho prvom priechode a nečaká sa, kým každý
+lokálny edge znova zavolá `/relay`. Väzba, ktorej pass vypršal, sa ignoruje.
+`routes` je tabuľka, ktorú tieto väzby vytvorili, zapísaná na čítanie pre vás.
+Registrar ju znova naplánuje z väzieb a nikdy ju nenačítava. Meno zariadenia v
+zóne edge, `<label>.<zone>`, ide rovnakou cestou ako jeho domény, takže k nemu
+sa dostane aj cieľ CNAME.
 
 :::note[Kópia na bráne je len na čítanie]
 Lokálny edge dostane svoje riadky späť v odpovedi na `/relay`. Brána ich
 zapíše do `/var/lib/losos-registrar/hub-routes.json` a zaloguje každú zmenu.
-Ten súbor vám iba hovorí, čo oficiálny edge smeruje k vám. Nič na lokálnom
-edge sa podľa neho nesmeruje.
+Ten súbor vám iba hovorí, čo oficiálny edge smeruje na vašu bránu. Nič na
+lokálnom edge sa podľa neho nesmeruje.
 :::
 
 ### Zapnutie {#turning-it-on}
@@ -387,15 +387,15 @@ losos.edgeGateway.dns = {
 ```
 
 Nič ďalšie pre to nebeží. Súbor tabuľky aj kľúč pre pass sú v stavovom
-adresári registrara. Na lokálnom edge ani na zariadení sa nič nemení. Oba si pass
-prevezmú od zostavenia s touto zmenou.
+adresári registrara. Na lokálnom edge ani na zariadení sa nič nemení. Oba
+používajú pass, keď na nich beží zostavenie s touto zmenou.
 
 `edge/registrar/tests/domains.rs` prechádza celú cestu proti skutočným
 registrarom. Zariadenie za bránou dostane svoju doménu, zariadenie mimo mesh nedostane nič
 a tri podvrhnuté passy nedostanú nič. `nix/tests/edge-dns.nix` naštartuje
-zapojenie v NixOS. Kontroluje súbor s kľúčom, `/relay` s passom, väzbu, ktorá
-skončí v `relay-routes.json`, a to, že väzba po reštarte registrara stále
-existuje.
+stroje s konfiguráciou NixOS. Kontroluje súbor s kľúčom, `/relay` s passom,
+zápis väzby do `relay-routes.json` a to, že väzba po reštarte
+registrara stále existuje.
 
 ## Dodanie: brána bez ISO {#delivery-the-gateway-without-an-iso}
 
@@ -419,8 +419,8 @@ Dve podoby, jedna konfigurácia:
    koncový bod tunela (`edge.losos.cfd:2333`) a token. **Zastaviť prenos**
    ho zruší. Stránka volá `PUT` a `DELETE /manage/api/gateway/uplink`.
 2. **Existujúci stroj s NixOS**: importujte `nixosModules.edge` a buď
-   nastavte `losos.edgeGateway.appliance.enable = true` (tvar obrazu), alebo zapíšte
-   voľby uvedené vyššie ručne, ako to robí demo s dvoma VM a
+   nastavte `losos.edgeGateway.appliance.enable = true` (konfigurácia obrazu),
+   alebo zapíšte voľby uvedené vyššie ručne, ako to robí demo s dvoma VM a
    `nix/tests/edge-lan.nix`.
 
 Strana hubu pre oficiálne edge je jeden riadok tenanta na lokalitu. Hostiteľ

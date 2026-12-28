@@ -64,7 +64,7 @@ curl -H "Authorization: Bearer <spare key>" -H "Content-Type: application/json" 
 
 Odpoveď uvedie účet LosOS Cloud, ktorého heslo sa zmenilo. V LosOS Login sa
 prihláste svojím prihlasovacím menom a novým heslom; LosOS Cloud a LosOS Repos
-sa pridajú.
+potom prijmú nové heslo tiež.
 
 ## Nemáte ani jedno \{#you-have-neither}
 
@@ -72,9 +72,10 @@ Zariadenie si vaše heslo drží iba ako hash. Odkaz na obnovenie neexistuje,
 pretože zariadenie neposiela poštu, a nie je ani shell, v ktorom by sa heslo
 dalo obnoviť. Skôr ako preinštalujete, zistite, či je na zariadení správcom
 aj niekto iný: ten nastaví nové heslo komukoľvek okrem vlastníka. Pre
-vlastníka je jedinou cestou späť **preinštalovanie**, ktoré vymaže disk, a potom obnovenie súborov z inej
-kópie, ktorú si uchovávate, napríklad z priečinka desktopového klienta alebo
-z nahrávok z telefónu.
+vlastníka je jediným spôsobom, ako znova získať prístup, **preinštalovanie**,
+ktoré vymaže disk, a potom obnovenie súborov z inej kópie, ktorú si
+uchovávate, napríklad z priečinka desktopového klienta alebo z nahrávok z
+telefónu.
 
 ## Ako tomu nabudúce predísť \{#preventing-the-next-time}
 

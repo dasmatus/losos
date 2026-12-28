@@ -1,7 +1,7 @@
 //! Where a synced folder and its record are.
 
 use std::collections::HashMap;
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
@@ -12,12 +12,26 @@ use crate::problem::{Problem, Result};
 use crate::tr;
 
 /// The folder synced with one box.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, with(at), new)]
 pub struct Folder {
     /// What the person sees: `~/LosOS`.
-    pub at: PathBuf,
+    at: PathBuf,
     /// The record of it.
-    pub state: PathBuf,
+    state: PathBuf,
+}
+
+/// A folder held for this process alone, until this is dropped.
+#[derive(Debug, losos_fields::Fields)]
+#[fields(names(value), get)]
+pub struct Held(File);
+
+impl Drop for Held {
+    /// Closing is not enough: a program another thread is starting has a copy
+    /// of the file until it runs, and the lock would last as long as that.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
 }
 
 impl Folder {
@@ -51,7 +65,7 @@ impl Folder {
         usual: &Path,
     ) -> Result<Folder> {
         let state = records.join(&hex::encode(Sha256::digest(url))[..16]);
-        let last = Base::load(&state).folder;
+        let last = Base::load(&state).into_folder();
         let at = match wanted {
             Some(wanted) => std::path::absolute(wanted)
                 .map_err(|error| Problem::new("losos::sync::folder", error.to_string()))?,
@@ -88,7 +102,7 @@ impl Folder {
     /// When the record cannot be written.
     pub fn forget(&self) -> Result<()> {
         let base = Base::load(&self.state);
-        base.turned(&base.url, &base.user, &base.folder)
+        base.turned(base.url(), base.user(), base.folder())
             .save(&self.state)
             .map_err(|error| Problem::new("losos::sync::folder", error.to_string()))
     }
@@ -129,24 +143,26 @@ impl Folder {
         if self.wanted() {
             Status::load(&self.state)
         } else {
-            Status {
-                folder: self.at.display().to_string(),
-                ..Status::default()
-            }
+            Status::default().with_folder(self.at.display().to_string())
         }
     }
 
     /// Hold the folder for this process alone, until the answer is dropped.
     ///
     /// # Errors
-    /// When another `losos sync` has it.
-    pub fn lock(&self) -> Result<File> {
+    /// When another `losos sync` has it, or the lock cannot be made.
+    pub fn lock(&self) -> Result<Held> {
         let refused =
             |error: std::io::Error| Problem::new("losos::sync::folder", error.to_string());
         fs::create_dir_all(&self.state).map_err(refused)?;
         let file = File::create(self.state.join("lock")).map_err(refused)?;
-        file.try_lock()
-            .map_err(|_| Problem::new("losos::sync::running", tr!("tui.sync.running")))?;
-        Ok(file)
+        match file.try_lock() {
+            Ok(()) => Ok(Held(file)),
+            Err(TryLockError::WouldBlock) => Err(Problem::new(
+                "losos::sync::running",
+                tr!("tui.sync.running"),
+            )),
+            Err(TryLockError::Error(error)) => Err(refused(error)),
+        }
     }
 }

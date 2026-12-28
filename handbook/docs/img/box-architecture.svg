@@ -21,7 +21,7 @@
   <text x="762" y="120" text-anchor="end" fill="#0e6e7d" font-size="12">tunnel, opened outwards</text>
 
   <rect x="40" y="146" width="920" height="72" rx="8" fill="#e2eff1" stroke="#0e6e7d"/>
-  <text x="500" y="172" text-anchor="middle" font-weight="650">nginx, the one front door</text>
+  <text x="500" y="172" text-anchor="middle" font-weight="650">nginx, the only entry point</text>
   <text x="500" y="196" text-anchor="middle" font-size="13" fill="#37444f">/ admin pages (LAN only)   ·   /api → lososd   ·   /cloud/ LosOS Cloud   ·   /git/ LosOS Repos   ·   /handbook/ (LAN only)</text>
 
   <g stroke="#5c6a77" stroke-width="1.5">
@@ -59,5 +59,5 @@
   <text x="56" y="479" font-size="13" fill="#5c6a77">rebuilt at every boot from the box's Nix description; anything written here is gone at the next restart</text>
   <rect x="40" y="500" width="920" height="54" rx="8" fill="#0e6e7d"/>
   <text x="56" y="524" font-weight="650" fill="#ffffff">/persist   encrypted (LUKS), unlocked by the TPM</text>
-  <text x="56" y="543" font-size="13" fill="#e2eff1">the only thing that survives a boot: files, Git, the system store, settings, keys, mesh membership</text>
+  <text x="56" y="543" font-size="13" fill="#e2eff1">the only thing kept after a restart: files, Git, the system store, settings, keys, mesh membership</text>
 </svg>

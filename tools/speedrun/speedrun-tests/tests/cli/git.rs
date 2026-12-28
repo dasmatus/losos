@@ -18,7 +18,7 @@ fn git_history_survives_import_and_export() {
         |_cx, (branch, first, edit)| {
             assume!(first != edit);
             let dir = TempDir::new("git");
-            let src = dir.0.join("src");
+            let src = dir.value().join("src");
             git_repo(&src);
             write(&src.join("dir/f.txt"), format!("{first}\n"));
             git(&["add", "-A"], &src);
@@ -29,7 +29,7 @@ fn git_history_survives_import_and_export() {
             git(&["commit", "-qm", "feature work"], &src);
             git(&["checkout", "-q", "main"], &src);
 
-            let work = dir.0.join("work");
+            let work = dir.value().join("work");
             fs::create_dir_all(&work).unwrap();
             ok(&work, &["init"]);
             ok(&work, &["import-git", s(&src)]);
@@ -39,7 +39,7 @@ fn git_history_survives_import_and_export() {
 
             write(&work.join("dir/f.txt"), format!("{edit}\n"));
             ok(&work, &["status"]);
-            let bare = dir.0.join("exported.git");
+            let bare = dir.value().join("exported.git");
             ok(&work, &["export-git", s(&bare)]);
             let branches = git(&["branch", "--format=%(refname:short)"], &bare);
             prop_assert!(branches.lines().any(|b| b == branch), "{branches}");
@@ -50,8 +50,8 @@ fn git_history_survives_import_and_export() {
             );
 
             // A fresh export's HEAD names main, so a plain clone checks out.
-            let clone = dir.0.join("cloned");
-            git(&["clone", "-q", s(&bare), s(&clone)], &dir.0);
+            let clone = dir.value().join("cloned");
+            git(&["clone", "-q", s(&bare), s(&clone)], dir.value());
             prop_assert_eq!(read(&clone.join("dir/f.txt")), format!("{edit}\n"));
         },
     )
@@ -63,14 +63,14 @@ fn git_history_survives_import_and_export() {
 fn gitlinks_keep_their_submodule_sha() {
     property(gens::alphanumeric().min_len(1).max_len(12), |_cx, code| {
         let dir = TempDir::new("gitlink");
-        let sub_src = dir.0.join("sub-src");
+        let sub_src = dir.value().join("sub-src");
         git_repo(&sub_src);
         write(&sub_src.join("code.txt"), format!("{code}\n"));
         git(&["add", "-A"], &sub_src);
         git(&["commit", "-qm", "sub initial"], &sub_src);
         let sub_head = git(&["rev-parse", "HEAD"], &sub_src).trim().to_string();
 
-        let src = dir.0.join("src");
+        let src = dir.value().join("src");
         git_repo(&src);
         write(&src.join("top.txt"), "top\n");
         git(&["add", "-A"], &src);
@@ -89,7 +89,7 @@ fn gitlinks_keep_their_submodule_sha() {
         );
         git(&["commit", "-qm", "add submodule"], &src);
 
-        let work = dir.0.join("work");
+        let work = dir.value().join("work");
         fs::create_dir_all(&work).unwrap();
         ok(&work, &["init"]);
         ok(&work, &["import-git", s(&src)]);
@@ -99,7 +99,7 @@ fn gitlinks_keep_their_submodule_sha() {
             "a gitlink checks out as a directory"
         );
 
-        let bare = dir.0.join("exported.git");
+        let bare = dir.value().join("exported.git");
         ok(&work, &["export-git", s(&bare)]);
         let listing = git(&["ls-tree", "main"], &bare);
         prop_assert!(
@@ -118,7 +118,7 @@ fn tracked_but_ignored_files_survive_import_and_edits() {
         assume!(file != folder);
         let tracked = format!("{file}.txt");
         let dir = TempDir::new("tracked-ignored");
-        let src = dir.0.join("src");
+        let src = dir.value().join("src");
         git_repo(&src);
         write(&src.join(".gitignore"), format!("{tracked}\n{folder}/\n"));
         write(&src.join(&tracked), "force-added\n");
@@ -130,7 +130,7 @@ fn tracked_but_ignored_files_survive_import_and_edits() {
         git(&["add", "-f", "."], &src);
         git(&["commit", "-qm", "initial"], &src);
 
-        let work = dir.0.join("work");
+        let work = dir.value().join("work");
         fs::create_dir_all(&work).unwrap();
         ok(&work, &["init"]);
         ok(&work, &["import-git", s(&src)]);

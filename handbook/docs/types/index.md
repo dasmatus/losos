@@ -7,9 +7,8 @@ slug: /types
 
 # Types of setup
 
-"Which LosOS do I have?" has five answers at once, because a box varies
-along five independent lines. This page sums up each line and links to its
-own page.
+"Which LosOS do I have?" has five answers at once, because boxes differ in
+five independent ways. This page sums up each one and links to its own page.
 
 ![The three deployment types side by side: a box on its own on a home network; a box that opens a tunnel to the official LosOS edge; several boxes on an office network sharing one pool through the company's own edge.](../img/setup-types.svg)
 
@@ -55,6 +54,6 @@ sandbox.
 
 ## And the three names
 
-Whatever the type, you meet three names. LosOS Cloud holds files, photos
-and calendars. LosOS Repos holds repositories. The admin pages run the box
+Whatever the type, you see three names. LosOS Cloud holds files, photos and
+calendars. LosOS Repos holds repositories. The admin pages manage the box
 itself. The [glossary](../reference/glossary.md) has the rest.

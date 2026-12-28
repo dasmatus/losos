@@ -14,7 +14,7 @@ bevor du es abschickst.
 
 ![Einstellungen, Probleme: der Hinweis, dass Berichte an dasmatus/losos auf GitHub gehen und die Box zuerst fragt; unter Was schiefging ein Absturz von eva-sync.service, markiert Absturz, mit Lesen und senden und Ausblenden, und ein filler.service, das mit einem Fehler endete, markiert Im Handbuch: Kein Platz mehr; unter Ausgeblendet wurde ollama beendet, weil der Box der Speicher ausging.](@site/docs/img/settings-problems-de.png)
 
-## Was die Box bemerkt \{#what-the-box-notices}
+## Was die Box aufzeichnet \{#what-the-box-notices}
 
 Einmal pro Minute liest die Box ihr Protokoll und sucht drei Arten von
 Problemen:
@@ -26,10 +26,10 @@ Problemen:
 - ein Programm, das der Kernel **beendet hat, weil der Box der Speicher
   ausging**.
 
-Stand die ganze Box minutenlang still, etwa weil der Computer schlafen ging,
-auf dem ihre virtuelle Maschine läuft, ist auch das ein Eintrag und nicht
-einer für jeden Dienst, der danach neu gestartet wurde. Siehe
-[Die Box stand still](../troubleshooting/stood-still.md).
+Lief die ganze Box minutenlang nicht, etwa weil der Computer, auf dem ihre
+virtuelle Maschine läuft, in den Ruhezustand ging, ist auch das ein Eintrag und
+nicht einer für jeden Dienst, der danach neu gestartet wurde. Siehe [Die Box
+stand still](../troubleshooting/stood-still.md).
 
 Dasselbe Problem noch einmal ist ein Eintrag mit einer Anzahl, kein neuer.
 **Einstellungen → Probleme** listet sie, das neueste zuerst.

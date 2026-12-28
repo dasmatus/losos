@@ -2,9 +2,10 @@
 #   1. the box copies a person's own file to the edge whole, by itself;
 #   2. somebody else on the box can neither name that file nor reach it by a
 #      path out of their own folder, and nothing goes to the edge;
-#   3. a file that is no QCOW2 is refused before the edge is asked;
+#   3. a file that is no QCOW2 is refused, and the edge keeps nothing of it;
 #   4. a copy called off leaves nothing on the edge;
-#   5. the Machines page does all of it, with a picture of each step.
+#   5. the Machines page picks a file, copies it and shows it arrived, with a
+#      picture of each step.
 import json
 
 BASE = "https://mattbox.local"
@@ -130,11 +131,14 @@ else:
 
     with subtest("a copy called off leaves nothing on the edge"):
         throttle(True)
-        ok(COPY, matus, "POST", {"path": "router.qcow2", "name": "Never mind"})
+        started = ok(COPY, matus, "POST", {"path": "router.qcow2", "name": "Never mind"})["copy"]
         edge.wait_until_succeeds(f"ls {IMAGES} | grep -q part")
         code, body = call(COPY, eva, "POST", {"path": "mine.qcow2", "name": "Second"})
         assert code == 409, (code, body)
-        assert ok(COPY, matus, "DELETE") == {"copy": None}
+        assert ok(f"{COPY}?id=older", matus, "DELETE")["copy"]["state"] == "copying"
+        stopping = ok(f"{COPY}?id={started['id']}", matus, "DELETE")["copy"]
+        assert stopping is None or stopping["state"] == "stopping", stopping
+        laptop.wait_until_succeeds(f"curl -sk {BASE}{COPY} -H 'Cookie: {matus}' | jq -e '.copy == null'", timeout=300)
         edge.wait_until_succeeds(f"test $(ls {IMAGES} | wc -l) = {len(stored)}", timeout=300)
         uploads = ok("/api/vms", matus)["account"]["uploads"]
         assert [upload["name"] for upload in uploads] == ["By hand"], uploads

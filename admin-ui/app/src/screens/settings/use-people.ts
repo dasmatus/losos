@@ -62,7 +62,7 @@ function viewOf(reply: Partial<PeopleResponse>): PeopleResponse {
     standalone: reply.standalone === true,
     you: typeof reply.you === "string" ? reply.you : null,
     sections: Array.isArray(reply.sections) ? reply.sections : [],
-    ...(reply.rules !== undefined ? { rules: reply.rules } : {}),
+    ...(reply.rules != null ? { rules: reply.rules } : {}),
     ...(Array.isArray(reply.roles) ? { roles: reply.roles } : {}),
     people: Array.isArray(reply.people) ? reply.people : [],
   };

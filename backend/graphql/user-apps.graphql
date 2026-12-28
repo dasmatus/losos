@@ -27,7 +27,9 @@ type UserAppSummary {
   id: String!
   name: String!
   summary: String
+  "Unix seconds."
   createdAt: Float!
+  "Unix seconds."
   updatedAt: Float!
 }
 
@@ -53,7 +55,9 @@ type UserApp {
   id: String!
   name: String!
   summary: String
+  "Unix seconds."
   createdAt: Float!
+  "Unix seconds."
   updatedAt: Float!
 }
 
@@ -66,17 +70,24 @@ type UserAppRepo {
 }
 
 type AppData {
+  "Lists by name. An entry's own createdAt is in milliseconds, unlike the app's."
   collections: JSON!
+  "Single values by name."
   stored: JSON!
 }
 
 input AppDataOpInput {
   "add, update, remove, replace or set."
   op: String!
+  "For all but set."
   collection: String
+  "The entry to add, the keys to change on update, or the value to set."
   value: JSON
+  "The entry, for update and remove."
   id: String
+  "The whole new list, for replace."
   items: [JSON!]
+  "The name to set."
   key: String
 }
 
@@ -86,6 +97,7 @@ type UserAppSave {
 }
 
 input UserAppSaveInput {
+  "The app to replace; a new one when left out."
   id: String
   name: String!
   summary: String

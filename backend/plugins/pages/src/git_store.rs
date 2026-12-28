@@ -128,8 +128,8 @@ impl Store for GitStore {
         }
         let who = format!(
             "{} <{}@losos.invalid>",
-            one_line(&author.name),
-            one_line(&author.login)
+            one_line(author.name()),
+            one_line(author.login())
         );
         self.git_ok(&["commit", "-q", "--author", &who, "-m", message])?;
         Ok(())
@@ -149,12 +149,14 @@ impl Store for GitStore {
             .lines()
             .filter_map(|line| {
                 let mut f = line.split('\u{1f}');
-                Some(Commit {
-                    commit: f.next()?.to_string(),
-                    at: f.next()?.to_string(),
-                    by: f.next()?.to_string(),
-                    message: f.next()?.to_string(),
-                })
+                Some(
+                    Commit::build()
+                        .id(f.next()?.to_string())
+                        .at(f.next()?.to_string())
+                        .by(f.next()?.to_string())
+                        .message(f.next()?.to_string())
+                        .done(),
+                )
             })
             .collect())
     }

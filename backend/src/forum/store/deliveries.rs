@@ -1,5 +1,6 @@
 use super::{params, Delivery, Follower, Result, Store, Text};
 use crate::cloud::convert::Signed;
+use losos_forum_core::retry::Retry;
 
 impl Store {
     pub(crate) fn follow(&self, author: &str, actor: &str, inbox: &str) -> Result<()> {
@@ -24,20 +25,15 @@ impl Store {
         let mut stmt =
             db.prepare("SELECT actor, inbox FROM followers WHERE author = ?1 ORDER BY created")?;
         let rows = stmt
-            .query_map([author], |r| {
-                Ok(Follower {
-                    actor: r.get(0)?,
-                    inbox: r.get(1)?,
-                })
-            })?
-            .collect::<rusqlite::Result<_>>()?;
+            .query_map([author], |r| Ok(Follower::new(r.get(0)?, r.get(1)?)))?
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
     /// Queues `body` for each inbox, once per inbox.
     pub(crate) fn queue(&self, author: &str, inboxes: &[String], body: &str) -> Result<()> {
         let mut db = self.db();
-        let tx = db.transaction()?;
+        let tx = Store::begin(&mut db)?;
         let mut seen = std::collections::BTreeSet::new();
         for inbox in inboxes {
             if seen.insert(inbox) {
@@ -59,15 +55,15 @@ impl Store {
         )?;
         let rows = stmt
             .query_map(params![Text::now(), limit.signed()], |r| {
-                Ok(Delivery {
-                    id: r.get(0)?,
-                    author: r.get(1)?,
-                    inbox: r.get(2)?,
-                    body: r.get(3)?,
-                    attempts: r.get(4)?,
-                })
+                Ok(Delivery::build()
+                    .id(r.get(0)?)
+                    .author(r.get(1)?)
+                    .inbox(r.get(2)?)
+                    .body(r.get(3)?)
+                    .attempts(r.get(4)?)
+                    .done())
             })?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
@@ -81,13 +77,12 @@ impl Store {
     /// A delivery that did not arrive: tried again later, a little later
     /// each time, and dropped after about two days of tries.
     pub(crate) fn retry(&self, id: i64, attempts: i64) -> Result<()> {
-        if attempts >= 12 {
+        let Some(wait) = Retry::wait(attempts) else {
             return self.delivered(id);
-        }
-        let wait = 60_i64 << attempts.clamp(0, 11);
+        };
         self.db().execute(
             "UPDATE deliveries SET attempts = ?2, due = ?3 WHERE id = ?1",
-            params![id, attempts + 1, Text::now() + wait.min(12 * 3600)],
+            params![id, attempts + 1, Text::now() + wait],
         )?;
         Ok(())
     }

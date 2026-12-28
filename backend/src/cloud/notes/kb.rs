@@ -13,17 +13,22 @@
 //! Off, the owner's list says so and every site answers 404; the list is
 //! kept, so the sites come back with the mesh.
 
+mod slugs;
+
+use super::super::store::Entry;
 use super::{inside, vault, Vault};
 use crate::cloud::api::{error, store_error};
 use crate::cloud::auth::Who;
 use crate::cloud::dav::{read_body, serve_file, Served};
 use crate::cloud::store::{join, Store, StoreError};
-use crate::cloud::Cloud;
+use crate::cloud::{tables::Tables, Cloud};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
-use rusqlite::{params, OptionalExtension};
+use losos_cloud_core::notes::Note;
+use losos_db::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+pub use slugs::Slugs;
 
 const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS knowledge_bases (
@@ -72,19 +77,19 @@ impl Audience {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Site {
-    pub id: i64,
+    id: i64,
     #[serde(skip)]
-    pub owner: String,
-    pub folder_id: i64,
+    owner: String,
+    folder_id: i64,
     /// The folder now, relative to the owner's home; None once it is gone.
-    pub folder: Option<String>,
-    pub slug: String,
-    pub title: String,
-    pub audience: Audience,
-    pub created: i64,
+    folder: Option<String>,
+    slug: String,
+    title: String,
+    audience: Audience,
+    created: i64,
 }
 
-fn row_site(row: &rusqlite::Row<'_>) -> rusqlite::Result<Site> {
+fn row_site(row: &losos_db::Row<'_>) -> losos_db::Result<Site> {
     Ok(Site {
         id: row.get(0)?,
         owner: row.get(1)?,
@@ -99,58 +104,13 @@ fn row_site(row: &rusqlite::Row<'_>) -> rusqlite::Result<Site> {
 
 const COLUMNS: &str = "id, owner, folder_id, slug, title, audience, created";
 
-/// A site's address name from its title: lower case ASCII letters, digits
-/// and dashes, at most 48 of them.
-pub fn slug_for(title: &str) -> String {
-    let mut out = String::new();
-    for c in title.chars().flat_map(fold) {
-        if c.is_ascii_alphanumeric() {
-            out.push(c.to_ascii_lowercase());
-        } else if !out.ends_with('-') && !out.is_empty() {
-            out.push('-');
-        }
-    }
-    let out: String = out.trim_matches('-').chars().take(48).collect();
-    let out = out.trim_end_matches('-').to_owned();
-    if out.is_empty() {
-        "notes".into()
-    } else {
-        out
-    }
-}
-
-/// Accented letters to their plain ones, for the address.
-fn fold(c: char) -> Vec<char> {
-    const FROM: &str = "áàâäãåāăąçćčďđéèêëēėęěíìîïīįľĺłñńňóòôöõøōőŕřśšşťţúùûüūůűųýÿžźż";
-    const TO: &str = "aaaaaaaaacccddeeeeeeeeiiiiiilllnnnoooooooorrsssttuuuuuuuuyyzzz";
-    if c == 'ß' {
-        return vec!['s', 's'];
-    }
-    match FROM
-        .chars()
-        .position(|f| f == c.to_lowercase().next().unwrap_or(c))
-    {
-        Some(i) => TO.chars().nth(i).into_iter().collect(),
-        None => vec![c],
-    }
-}
-
-/// A slug is ours to serve: what [`slug_for`] makes, nothing else.
-fn valid_slug(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 52
-        && s.chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
-        && !s.starts_with('-')
-}
-
 impl Site {
     fn with_folder(mut self, store: &Store) -> Site {
         self.folder = store
             .by_id(&self.owner, self.folder_id)
             .ok()
-            .filter(|e| e.dir)
-            .map(|e| e.path);
+            .filter(Entry::dir)
+            .map(|e| e.path().clone());
         self
     }
 }
@@ -161,7 +121,7 @@ pub(crate) fn list(store: &Store, owner: &str) -> Result<Vec<Site>, StoreError> 
             "SELECT {COLUMNS} FROM knowledge_bases WHERE owner = ?1 ORDER BY title COLLATE NOCASE"
         ))?;
         let rows = stmt.query_map(params![owner], row_site)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
     })?;
     Ok(sites.into_iter().map(|s| s.with_folder(store)).collect())
 }
@@ -173,7 +133,7 @@ pub(crate) fn all(store: &Store) -> Result<Vec<Site>, StoreError> {
             "SELECT {COLUMNS} FROM knowledge_bases ORDER BY title COLLATE NOCASE"
         ))?;
         let rows = stmt.query_map([], row_site)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
     })?;
     Ok(sites.into_iter().map(|s| s.with_folder(store)).collect())
 }
@@ -194,15 +154,15 @@ pub fn index(cloud: &Cloud, who: Option<&Who>, q: &str) -> serde_json::Value {
         let Ok(v) = published(cloud, &site) else {
             continue;
         };
-        let updated = v.notes.iter().map(|n| n.mtime).max();
+        let updated = v.notes().iter().map(Note::mtime).max();
         if q.trim().chars().count() >= 2 && hits.len() < 50 {
             for h in search(cloud, &site, &v, q).into_iter().take(10) {
                 hits.push(json!({
                     "slug": site.slug,
                     "site": site.title,
-                    "path": h.path,
-                    "line": h.line,
-                    "text": h.text,
+                    "path": h.path(),
+                    "line": h.line(),
+                    "text": h.text(),
                 }));
             }
         }
@@ -210,9 +170,9 @@ pub fn index(cloud: &Cloud, who: Option<&Who>, q: &str) -> serde_json::Value {
             "slug": site.slug,
             "title": site.title,
             "audience": site.audience,
-            "notes": v.notes.len(),
+            "notes": v.notes().len(),
             "updated": updated,
-            "mine": who.is_some_and(|w| w.login == site.owner),
+            "mine": who.is_some_and(|w| *w.login() == site.owner),
         }));
     }
     hits.truncate(50);
@@ -256,26 +216,26 @@ pub(crate) fn create(
     audience: Audience,
 ) -> Result<Site, StoreError> {
     let dir = store.stat(owner, folder)?;
-    if !dir.dir {
+    if !dir.dir() {
         return Err(StoreError::Conflict);
     }
     let title = title.trim();
     let title = if title.is_empty() {
-        if dir.name.is_empty() {
+        if dir.name().is_empty() {
             "Notes".to_owned()
         } else {
-            dir.name.clone()
+            dir.name().clone()
         }
     } else {
         title.chars().take(120).collect()
     };
-    let base = slug_for(&title);
+    let base = Slugs::slug_for(&title);
     let id = store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         let taken: bool = tx
             .query_row(
                 "SELECT 1 FROM knowledge_bases WHERE folder_id = ?1",
-                params![dir.id],
+                params![dir.id()],
                 |_| Ok(()),
             )
             .optional()?
@@ -299,7 +259,7 @@ pub(crate) fn create(
         }
         tx.execute(
             "INSERT INTO knowledge_bases (owner, folder_id, slug, title, audience, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![owner, dir.id, slug, title, audience.as_str(), crate::cloud::util::now()],
+            params![owner, dir.id(), slug, title, audience.as_str(), crate::cloud::util::now()],
         )?;
         let id = tx.last_insert_rowid();
         tx.commit()?;
@@ -351,9 +311,9 @@ pub(crate) fn remove(store: &Store, owner: &str, id: i64) -> Result<(), StoreErr
 pub(crate) fn published(cloud: &Cloud, site: &Site) -> Result<Vault, StoreError> {
     let folder = site.folder.as_deref().ok_or(StoreError::NotFound)?;
     let mut v = vault(cloud, &cloud.notes, &site.owner, folder)?;
-    v.notes.retain(|n| !n.scanned.private);
-    v.root = String::new();
-    v.name.clone_from(&site.title);
+    v.notes_mut().retain(|n| !n.scanned().private());
+    v.set_root(String::new());
+    v.name_mut().clone_from(&site.title);
     Ok(v)
 }
 
@@ -361,8 +321,8 @@ pub(crate) fn published(cloud: &Cloud, site: &Site) -> Result<Vault, StoreError>
 /// cleared, so the search reads the files below the folder itself.
 fn search(cloud: &Cloud, site: &Site, v: &Vault, q: &str) -> Vec<super::Hit> {
     let mut v = v.clone();
-    v.root = site.folder.clone().unwrap_or_default();
-    super::search(cloud, &v, &site.owner, q)
+    v.set_root(site.folder.clone().unwrap_or_default());
+    super::Found::search(cloud, &v, &site.owner, q)
 }
 
 fn param(req: &HttpRequest, name: &str) -> Option<String> {
@@ -379,7 +339,8 @@ struct NewSite {
     audience: Audience,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, losos_fields::Fields)]
+#[fields(get(title), set(title))]
 struct Change {
     title: Option<String>,
     audience: Option<Audience>,
@@ -402,7 +363,7 @@ pub async fn api(
     body: web::Payload,
 ) -> HttpResponse {
     let store = &cloud.store;
-    let login = who.login.as_str();
+    let login = who.login().as_str();
     let available = cloud.config.knowledge_bases;
     match (req.method().as_str(), segs) {
         ("GET", []) => match list(store, login) {
@@ -455,7 +416,7 @@ pub async fn api(
         // Stopping always works, mesh or not.
         ("DELETE", [id]) => match id.parse::<i64>() {
             Ok(id) => match remove(store, login, id) {
-                Ok(()) => HttpResponse::Ok().json(json!({})),
+                Ok(()) => HttpResponse::NoContent().finish(),
                 Err(e) => store_error(&e),
             },
             Err(_) => store_error(&StoreError::NotFound),
@@ -486,7 +447,7 @@ pub fn public(req: &HttpRequest, cloud: &Cloud, who: Option<&Who>, path: &str) -
         return r;
     }
     let (slug, call) = rest.split_once('/').unwrap_or((rest, ""));
-    if !valid_slug(slug) {
+    if !Slugs::valid_slug(slug) {
         return not_found();
     }
     let site = match by_slug(&cloud.store, slug) {
@@ -517,33 +478,34 @@ pub fn public(req: &HttpRequest, cloud: &Cloud, who: Option<&Who>, path: &str) -
                 return not_found();
             };
             let listed = if call == "note" {
-                v.notes.iter().chain(&v.canvases).any(|n| n.path == rel)
+                v.notes()
+                    .iter()
+                    .chain(v.canvases())
+                    .any(|n| *n.path() == rel)
             } else {
-                v.files.iter().any(|f| f.path == rel)
+                v.files().iter().any(|f| *f.path() == rel)
             };
             if !listed {
                 return not_found();
             }
             let full = join(&folder, &rel);
             let e = match cloud.store.stat(&site.owner, &full) {
-                Ok(e) if !e.dir => e,
+                Ok(e) if !e.dir() => e,
                 _ => return not_found(),
             };
             let mime = if call == "note" {
                 "text/markdown; charset=utf-8"
             } else {
-                e.mime.as_str()
+                e.mime().as_str()
             };
             serve_file(
                 req,
                 &cloud.store.disk_path(&site.owner, &full),
-                Served {
-                    name: &e.name,
-                    content_type: mime,
-                    etag: Some(&e.etag),
-                    mtime: e.mtime,
-                    ..Served::default()
-                },
+                Served::default()
+                    .with_name(e.name())
+                    .with_content_type(mime)
+                    .with_etag(Some(e.etag()))
+                    .with_mtime(e.mtime()),
             )
         }
         "search" => {
@@ -575,280 +537,4 @@ pub fn public(req: &HttpRequest, cloud: &Cloud, who: Option<&Who>, path: &str) -
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::cloud::Config;
-
-    fn cloud(on: bool) -> (tempfile::TempDir, Cloud) {
-        let dir = tempfile::tempdir().unwrap();
-        let cloud = Cloud::open(
-            dir.path(),
-            Config {
-                knowledge_bases: on,
-                ..Config::default()
-            },
-        )
-        .unwrap();
-        for who in ["ann", "bob"] {
-            cloud.store.ensure_home(who).unwrap();
-        }
-        (dir, cloud)
-    }
-
-    fn write(cloud: &Cloud, owner: &str, path: &str, text: &str) {
-        if let Some(parent) = crate::cloud::store::parent_of(path) {
-            if !parent.is_empty() {
-                cloud.store.mkdir_all(owner, parent).unwrap();
-            }
-        }
-        cloud
-            .store
-            .write_bytes(owner, path, text.as_bytes())
-            .unwrap();
-    }
-
-    #[test]
-    fn slugs_are_plain_and_short() {
-        assert_eq!(slug_for("Garden Notes"), "garden-notes");
-        assert_eq!(slug_for("  Poznámky o záhrade! "), "poznamky-o-zahrade");
-        assert_eq!(slug_for("Über Straße"), "uber-strasse");
-        assert_eq!(slug_for("***"), "notes");
-        assert!(slug_for(&"x".repeat(80)).len() <= 48);
-        assert!(valid_slug("garden-notes-2"));
-        assert!(!valid_slug("../etc"));
-        assert!(!valid_slug("A"));
-    }
-
-    #[test]
-    fn one_site_per_folder_and_unique_addresses() {
-        let (_d, cloud) = cloud(true);
-        write(&cloud, "ann", "Garden/a.md", "x");
-        write(&cloud, "bob", "Garden/b.md", "x");
-        let a = create(&cloud.store, "ann", "Garden", "Garden", Audience::Anyone).unwrap();
-        assert_eq!(a.slug, "garden");
-        assert_eq!(a.folder.as_deref(), Some("Garden"));
-        assert!(matches!(
-            create(&cloud.store, "ann", "Garden", "Other", Audience::Box),
-            Err(StoreError::Exists)
-        ));
-        let b = create(&cloud.store, "bob", "Garden", "", Audience::Box).unwrap();
-        assert_eq!(b.slug, "garden-2");
-        assert_eq!(b.title, "Garden");
-        // Nobody changes or stops another person's site.
-        assert!(update(&cloud.store, "bob", a.id, Some("Mine"), None).is_err());
-        assert!(remove(&cloud.store, "bob", a.id).is_err());
-        let a = update(
-            &cloud.store,
-            "ann",
-            a.id,
-            Some("Our garden"),
-            Some(Audience::Box),
-        )
-        .unwrap();
-        assert_eq!(
-            (a.title.as_str(), a.audience, a.slug.as_str()),
-            ("Our garden", Audience::Box, "garden")
-        );
-        assert_eq!(list(&cloud.store, "ann").unwrap().len(), 1);
-        remove(&cloud.store, "ann", a.id).unwrap();
-        assert_eq!(list(&cloud.store, "ann").unwrap().len(), 0);
-    }
-
-    #[test]
-    fn the_index_lists_what_the_reader_may_read() {
-        let (_d, cloud) = cloud(true);
-        write(&cloud, "ann", "Garden/Beans.md", "Sow beans in May.");
-        write(
-            &cloud,
-            "ann",
-            "Garden/Diary.md",
-            "---\nprivate: true\n---\nbeans for me",
-        );
-        write(&cloud, "bob", "Recipes/Soup.md", "Bean soup.");
-        create(&cloud.store, "ann", "Garden", "Garden", Audience::Anyone).unwrap();
-        create(&cloud.store, "bob", "Recipes", "Recipes", Audience::Box).unwrap();
-        let who = Who {
-            login: "bob".into(),
-            name: "Bob".into(),
-            email: String::new(),
-            via: crate::cloud::auth::Via::Header,
-        };
-        let titles = |v: &serde_json::Value| -> Vec<String> {
-            v["sites"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|s| s["title"].as_str().unwrap().to_owned())
-                .collect()
-        };
-        // Nobody signed in reads the open site only.
-        let open = index(&cloud, None, "");
-        assert_eq!(titles(&open), ["Garden"]);
-        assert_eq!(open["sites"][0]["notes"], 1);
-        assert!(open["sites"][0].get("folder").is_none());
-        let signed = index(&cloud, Some(&who), "bean");
-        assert_eq!(titles(&signed), ["Garden", "Recipes"]);
-        assert_eq!(signed["sites"][1]["mine"], true);
-        let hits: Vec<&str> = signed["hits"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|h| h["path"].as_str().unwrap())
-            .collect();
-        // The private diary is no hit, though it says beans.
-        assert_eq!(hits, ["Beans.md", "Soup.md"]);
-    }
-
-    #[test]
-    fn a_site_follows_its_folder_and_ends_with_it() {
-        let (_d, cloud) = cloud(true);
-        write(&cloud, "ann", "Garden/a.md", "x");
-        let s = create(&cloud.store, "ann", "Garden", "Garden", Audience::Anyone).unwrap();
-        cloud.store.rename("ann", "Garden", "Yard", false).unwrap();
-        assert_eq!(
-            by_slug(&cloud.store, &s.slug)
-                .unwrap()
-                .unwrap()
-                .folder
-                .as_deref(),
-            Some("Yard")
-        );
-        cloud.store.delete("ann", "Yard", None).unwrap();
-        assert_eq!(
-            by_slug(&cloud.store, &s.slug).unwrap().unwrap().folder,
-            None
-        );
-    }
-
-    #[test]
-    fn private_notes_and_dot_folders_stay_off_the_site() {
-        let (_d, cloud) = cloud(true);
-        write(&cloud, "ann", "Garden/Open.md", "# Open\n[[Secret]]");
-        write(
-            &cloud,
-            "ann",
-            "Garden/Secret.md",
-            "---\npublish: false\n---\nhidden",
-        );
-        write(
-            &cloud,
-            "ann",
-            "Garden/Diary.md",
-            "---\nprivate: true\n---\nhidden",
-        );
-        write(&cloud, "ann", "Garden/.obsidian/workspace.json", "{}");
-        write(&cloud, "ann", "Garden/pic.png", "png");
-        let s = create(&cloud.store, "ann", "Garden", "Garden", Audience::Anyone).unwrap();
-        let v = published(&cloud, &s).unwrap();
-        let notes: Vec<&str> = v.notes.iter().map(|n| n.path.as_str()).collect();
-        assert_eq!(notes, ["Open.md"]);
-        assert_eq!(v.root, "");
-        assert_eq!(v.files.len(), 1);
-    }
-
-    mod http {
-        use super::*;
-        use actix_web::test::TestRequest;
-
-        async fn get(cloud: &Cloud, who: Option<&Who>, uri: &str) -> (u16, String) {
-            let req = TestRequest::get().uri(uri).to_http_request();
-            let path = req.path().to_owned();
-            let r = public(&req, cloud, who, &path);
-            let status = r.status().as_u16();
-            let body = actix_web::body::to_bytes(r.into_body())
-                .await
-                .unwrap_or_default();
-            (status, String::from_utf8_lossy(&body).into_owned())
-        }
-
-        fn eva() -> Who {
-            Who {
-                login: "eva".into(),
-                name: "Eva".into(),
-                email: String::new(),
-                via: crate::cloud::auth::Via::Header,
-            }
-        }
-
-        #[actix_web::test]
-        async fn anyone_reads_a_public_site_but_never_a_private_note() {
-            let (_d, cloud) = cloud(true);
-            write(&cloud, "ann", "Garden/Open.md", "# Open");
-            write(
-                &cloud,
-                "ann",
-                "Garden/Secret.md",
-                "---\nprivate: true\n---\nsecret words",
-            );
-            write(&cloud, "ann", "Garden/.obsidian/app.json", "{}");
-            write(&cloud, "ann", "Elsewhere.md", "not published");
-            create(&cloud.store, "ann", "Garden", "Garden", Audience::Anyone).unwrap();
-            let (status, body) = get(&cloud, None, "/kb/api/garden/site").await;
-            assert_eq!(status, 200, "{body}");
-            assert!(
-                body.contains("Open.md") && !body.contains("Secret.md"),
-                "{body}"
-            );
-            assert!(
-                !body.contains("\"root\":\"Garden\""),
-                "the folder's place stays private: {body}"
-            );
-            assert_eq!(
-                get(&cloud, None, "/kb/api/garden/note?path=Open.md").await,
-                (200, "# Open".into())
-            );
-            for path in [
-                "Secret.md",
-                "../Elsewhere.md",
-                ".obsidian/app.json",
-                "%2E%2E/Elsewhere.md",
-                "Missing.md",
-            ] {
-                let (status, body) =
-                    get(&cloud, None, &format!("/kb/api/garden/note?path={path}")).await;
-                assert_eq!(status, 404, "{path}: {body}");
-                assert!(!body.contains("secret") && !body.contains("not published"));
-            }
-            let (_, body) = get(&cloud, None, "/kb/api/garden/search?q=secret").await;
-            assert!(body.contains("\"hits\":[]"), "{body}");
-            assert_eq!(get(&cloud, None, "/kb/api/nothing/site").await.0, 404);
-        }
-
-        #[actix_web::test]
-        async fn a_box_site_wants_someone_signed_in() {
-            let (_d, cloud) = cloud(true);
-            write(&cloud, "ann", "Team/Plan.md", "plan");
-            create(&cloud.store, "ann", "Team", "Team", Audience::Box).unwrap();
-            assert_eq!(get(&cloud, None, "/kb/api/team/site").await.0, 401);
-            assert_eq!(
-                get(&cloud, None, "/kb/api/team/note?path=Plan.md").await.0,
-                401
-            );
-            assert_eq!(
-                get(&cloud, Some(&eva()), "/kb/api/team/note?path=Plan.md")
-                    .await
-                    .0,
-                200
-            );
-        }
-
-        #[actix_web::test]
-        async fn without_the_mesh_no_site_answers() {
-            let (_d, cloud) = cloud(true);
-            write(&cloud, "ann", "Garden/Open.md", "x");
-            create(&cloud.store, "ann", "Garden", "Garden", Audience::Anyone).unwrap();
-            let cloud = Cloud {
-                config: Config {
-                    knowledge_bases: false,
-                    ..Config::default()
-                },
-                ..cloud
-            };
-            assert_eq!(get(&cloud, None, "/kb/api/garden/site").await.0, 404);
-            assert_eq!(
-                get(&cloud, Some(&eva()), "/kb/api/garden/site").await.0,
-                404
-            );
-        }
-    }
-}
+mod tests;

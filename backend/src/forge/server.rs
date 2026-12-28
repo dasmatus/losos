@@ -1,6 +1,6 @@
 //! The listeners, the shared state, and what happens once at start.
 
-use super::auth::{self, Caller, Refused};
+use super::auth::{self, Caller};
 use super::db::Store;
 use super::fail::Challenge;
 pub use super::fail::Fail;
@@ -8,6 +8,8 @@ use super::gitcmd::Git;
 use super::Config;
 use actix_web::middleware::from_fn;
 use actix_web::{web, App, HttpRequest, HttpServer};
+use losos_forge_core::access::{AdminToken, Refusal, Sender};
+use losos_forge_core::Names;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -19,33 +21,37 @@ pub const HEADER_EMAIL: &str = "x-losos-cloud-email";
 pub const HEADER_AS: &str = "x-losos-as";
 
 /// What every handler shares.
+#[derive(losos_fields::Fields)]
+#[fields(get(config, store, git, reviewer), edit(config, store), build)]
 pub struct State {
-    pub config: Config,
-    pub store: Store,
-    pub git: Git,
+    config: Config,
+    store: Store,
+    git: Git,
     /// SHA-256 of the admin token.
-    pub admin_hash: String,
+    admin_hash: String,
     /// LosOS Reviewer's model and its worker's bell.
-    pub reviewer: super::reviewer::worker::Handle,
+    reviewer: super::reviewer::worker::Handle,
 }
 
 /// Which listener a request came in on.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Listener {
     /// The socket only nginx opens: the person header is believed.
-    pub trusted: bool,
+    trusted: bool,
 }
 
 /// Where the process listens.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Listen {
     /// `/run/losos-repos/http.sock`, for nginx.
-    pub socket: Option<PathBuf>,
+    socket: Option<PathBuf>,
     /// `127.0.0.1:3000`, tokens only.
-    pub tcp: Option<String>,
+    tcp: Option<String>,
     /// `/run/losos-repos-peers/internal.sock`, for services on the box
     /// (`super::internal`). Its directory is the gate.
-    pub internal: Option<PathBuf>,
+    internal: Option<PathBuf>,
 }
 
 fn header<'a>(req: &'a HttpRequest, name: &str) -> Option<std::borrow::Cow<'a, str>> {
@@ -75,9 +81,7 @@ pub(crate) fn caller(req: &HttpRequest, state: &State) -> Result<Caller, Fail> {
     // The pages act for the person nginx names; a page of another site
     // must not, whatever cookie the browser sends along.
     if trusted && person.is_some() && authorization.is_none() && cross_site(req) {
-        return Err(Fail::forbidden(
-            "A page of another site cannot act for you here.",
-        ));
+        return Err(Sender::refusal().into());
     }
     match auth::resolve(
         &state.store,
@@ -88,34 +92,20 @@ pub(crate) fn caller(req: &HttpRequest, state: &State) -> Result<Caller, Fail> {
         act_as.as_deref(),
     ) {
         Ok(Ok(c)) => Ok(c),
-        Ok(Err(Refused::BadCredentials)) => {
-            Err(Fail::unauthorized("The token is not one this box made."))
-        }
-        Ok(Err(Refused::BadName(why))) => Err(Fail::forbidden(why)),
+        Ok(Err(refused)) => Err(Refusal::from(refused).into()),
         Err(e) => Err(e.into()),
     }
 }
 
-/// A browser request from another site: an unsafe method that the browser
-/// says came from elsewhere (`Sec-Fetch-Site`), or, from a browser too old
-/// to say, whose `Origin` is not this host. git and scripts send neither.
+/// Whether a page of another site sent `req` ([`Sender::is_another_site`]).
 pub(crate) fn cross_site(req: &HttpRequest) -> bool {
-    if matches!(req.method().as_str(), "GET" | "HEAD" | "OPTIONS") {
-        return false;
-    }
-    if let Some(site) = header(req, "sec-fetch-site") {
-        return !matches!(site.as_ref(), "same-origin" | "none");
-    }
-    let Some(origin) = header(req, "origin") else {
-        return false;
-    };
-    let host = header(req, "host").unwrap_or_default();
-    let origin: &str = &origin;
-    let origin_host = origin
-        .split_once("://")
-        .map_or(origin, |(_, h)| h)
-        .trim_end_matches('/');
-    origin == "null" || !origin_host.eq_ignore_ascii_case(&host)
+    Sender::new(
+        req.method().as_str(),
+        &header(req, "host").unwrap_or_default(),
+    )
+    .with_fetch_site(header(req, "sec-fetch-site").as_deref())
+    .with_origin(header(req, "origin").as_deref())
+    .is_another_site()
 }
 
 pub(crate) fn message(text: &str) -> serde_json::Value {
@@ -123,20 +113,12 @@ pub(crate) fn message(text: &str) -> serde_json::Value {
 }
 
 /// The admin token: read it, or make it on the first start. 0600, in the
-/// state directory, which only this service and root can enter.
-///
-/// A file is only taken as a token the box made or an operator wrote
-/// deliberately: at least 32 characters of letters, digits and `_-.`,
-/// nothing else. Anything looser (a config dump, a note, a copied file)
-/// is not trusted as the administrator's secret; a fresh one is made.
+/// state directory, which only this service and root can enter. A file
+/// [`AdminToken::read`] does not take is replaced by a fresh one.
 pub(crate) fn ensure_admin_token(path: &Path) -> anyhow::Result<String> {
     if let Ok(existing) = std::fs::read_to_string(path) {
-        let t = existing.trim();
-        let shaped = t.len() >= 32
-            && t.bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
-        if shaped {
-            return Ok(t.to_string());
+        if let Some(token) = AdminToken::read(&existing) {
+            return Ok(token.to_string());
         }
         tracing::warn!(
             file = %path.display(),
@@ -172,7 +154,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
     let mut adopted = 0;
     for owner_dir in owners.flatten() {
         let owner = owner_dir.file_name().to_string_lossy().into_owned();
-        if super::names::owner(&owner).is_err() || !owner_dir.path().is_dir() {
+        if Names::owner(&owner).is_err() || !owner_dir.path().is_dir() {
             continue;
         }
         let Ok(repos) = std::fs::read_dir(owner_dir.path()) else {
@@ -183,10 +165,9 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
             let Some(name) = file.strip_suffix(".git") else {
                 continue;
             };
-            // A wiki (one per repository that has one) is its
-            // repository's, not a record of its own; it only needs
-            // old hooks out before anyone pushes to it.
-            if super::names::wiki_of(name).is_some() {
+            // A wiki is its repository's, not a record of its own; it only
+            // needs old hooks out before anyone pushes to it.
+            if Names::wiki_of(name).is_some() {
                 if repo_dir.path().join("HEAD").exists() {
                     if let Err(e) = clear_hooks(&repo_dir.path()) {
                         tracing::warn!(wiki = %repo_dir.path().display(), error = ?e, "could not clear hooks");
@@ -194,7 +175,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
                 }
                 continue;
             }
-            if super::names::repo(name).is_err() || !repo_dir.path().join("HEAD").exists() {
+            if Names::repo(name).is_err() || !repo_dir.path().join("HEAD").exists() {
                 continue;
             }
             if state.store.repo(&owner, name)?.is_some() {
@@ -206,7 +187,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
                 .run(&repo_dir.path(), &["symbolic-ref", "--short", "HEAD"])
                 .map_or_else(|_| "main".to_string(), |s| s.trim().to_string());
             state.store.create_repo(
-                user.id,
+                user.id(),
                 name,
                 "",
                 super::db::Visibility::Private,
@@ -252,7 +233,7 @@ pub(crate) fn clear_hooks(repo: &std::path::Path) -> std::io::Result<()> {
 
 /// Every route, for one listener.
 pub fn routes(cfg: &mut web::ServiceConfig) {
-    super::api::routes(cfg);
+    super::graph::Graph::routes(cfg);
     super::transport::routes(cfg);
 }
 
@@ -278,10 +259,10 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
         // meanwhile (the store's lock orders the two).
         let reconciling = state.clone();
         std::thread::spawn(move || {
-            let done = super::store::Stores(&reconciling.config).reconcile();
+            let done = super::store::Stores::new(&reconciling.config).reconcile();
             tracing::info!(
-                ok = done.ok,
-                failed = done.failed,
+                ok = done.ok(),
+                failed = done.failed(),
                 "speedrun stores reconciled"
             );
         });
@@ -360,52 +341,4 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use actix_web::test::TestRequest;
-
-    #[test]
-    fn the_admin_token_file_must_hold_a_token_shaped_secret() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("admin-token");
-        // A token the box made goes on working.
-        let made = super::super::db::new_token().unwrap();
-        std::fs::write(&p, format!("{made}\n")).unwrap();
-        assert_eq!(ensure_admin_token(&p).unwrap(), made);
-        // A file that is not a token (a config dump, a note) is replaced.
-        for junk in ["", "a short one", "line one\nline two\nanother line"] {
-            std::fs::write(&p, junk).unwrap();
-            let t = ensure_admin_token(&p).unwrap();
-            assert_eq!(t.len(), 40);
-            assert!(t.bytes().all(|b| b.is_ascii_alphanumeric()));
-            assert_eq!(ensure_admin_token(&p).unwrap(), t, "kept after the remake");
-        }
-    }
-
-    #[test]
-    fn writes_from_another_site_are_told_apart() {
-        let post = || TestRequest::post().insert_header(("host", "box.local"));
-        let r = post()
-            .insert_header(("sec-fetch-site", "cross-site"))
-            .to_http_request();
-        assert!(cross_site(&r));
-        let r = post()
-            .insert_header(("sec-fetch-site", "same-origin"))
-            .insert_header(("origin", "https://box.local"))
-            .to_http_request();
-        assert!(!cross_site(&r));
-        let r = post()
-            .insert_header(("origin", "https://evil.example"))
-            .to_http_request();
-        assert!(cross_site(&r), "an old browser's Origin");
-        let r = post()
-            .insert_header(("origin", "https://box.local"))
-            .to_http_request();
-        assert!(!cross_site(&r));
-        assert!(!cross_site(&post().to_http_request()), "git sends neither");
-        let r = TestRequest::get()
-            .insert_header(("sec-fetch-site", "cross-site"))
-            .to_http_request();
-        assert!(!cross_site(&r), "a GET changes nothing");
-    }
-}
+mod tests;

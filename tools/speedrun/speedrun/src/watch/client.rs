@@ -26,7 +26,7 @@ impl Repo {
         if std::env::var_os("SPEEDRUN_WATCH").is_some_and(|v| v == "off") {
             return None;
         }
-        let meta = self.meta_dir(&self.workspace);
+        let meta = self.meta_dir(self.workspace());
         let socket = WatchFile::Socket.under(&meta);
         if !socket.exists() {
             return None;
@@ -54,7 +54,7 @@ impl Repo {
     /// Keep `token` for the next command: written only once the stat
     /// cache it vouches for is saved.
     pub(crate) fn remember_watch_token(&self, token: Token) {
-        let path = WatchFile::Token.under(&self.meta_dir(&self.workspace));
+        let path = WatchFile::Token.under(&self.meta_dir(self.workspace()));
         let tmp = path.with_extension("tmp");
         if fs::write(&tmp, token.to_text()).is_ok() {
             let _ = fs::rename(&tmp, &path);

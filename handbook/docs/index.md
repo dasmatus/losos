@@ -9,20 +9,20 @@ sidebar_label: Welcome
 # LosOS handbook
 
 LosOS is a small box for your home or your company. It keeps your files,
-photos, calendar and code, and it looks after itself. It has no screen to log
+photos, calendar and code, and it updates itself. It has no screen to log
 in to, no shell and no SSH. You reach it from a web browser on the same
 network, and once a night it rebuilds and restarts itself.
 
 ![The Overview for Juraj: the team's recent files, among them the price offer for Klások, and the board of widgets.](./img/overview.png)
 
 This handbook is the owner's manual, for the person who has the box on their
-desk. The people who build LosOS, run an edge or cut a release read the
+desk. The people who build LosOS, run an edge or make a release read the
 [In depth](/in-depth/index.md) chapter.
 
 ## Where this handbook is
 
 - **On the box itself**, at `http://<address>/handbook/`, where `<address>`
-  is what the box's own screen shows. The box carries the whole handbook with
+  is what the box's own screen shows. The box contains the whole handbook with
   its search, so you can read it when the internet is down or when only your
   local network reaches the box. The **About** pane of the admin pages links
   to it.
@@ -31,10 +31,10 @@ desk. The people who build LosOS, run an edge or cut a release read the
 
 ## Start here
 
-- New box in hand: [What LosOS is](./start/what-is-losos.md), then
+- You have a new box: [What LosOS is](./start/what-is-losos.md), then
   [Install](./start/install.md) and [The first run](./start/first-run.md).
-- Deciding how to deploy it: [Types of setup](./types/index.md) lists every shape a
-  LosOS installation can take, from one box on a home network to a company
+- Deciding how to deploy it: [Types of setup](./types/index.md) lists every way
+  to set up LosOS, from one box on a home network to a company
   with its own edge.
 - Something is wrong and all you have is the local network:
   [When something goes wrong](./troubleshooting/index.md) is organised by what you see,
@@ -52,5 +52,5 @@ Throughout this handbook `<address>` means the IP address on the box's
 screen, such as `192.168.1.23`, and `<name>` means the name you gave the box
 when you set it up. The box answers to both `http://<address>` and
 `http://<name>.local`. Only computers that resolve mDNS names find the second
-one, so the address is always the safe choice. See
+one, so use the address if you are not sure. See
 [Reaching the box](./start/reaching-the-box.md).

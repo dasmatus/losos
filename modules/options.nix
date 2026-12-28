@@ -209,8 +209,6 @@ in
       (rename [ "edge" "market" "directPay" ] [ "edgeGateway" "market" "directPay" ])
       (rename [ "edge" "market" "coinFeeLimit" ] [ "edgeGateway" "market" "coinFeeLimit" ])
       (rename [ "edge" "market" "currency" ] [ "edgeGateway" "market" "currency" ])
-      (rename [ "edge" "market" "backups" "enable" ] [ "edgeGateway" "market" "backups" "enable" ])
-      (rename [ "edge" "market" "storageClass" ] [ "edgeGateway" "market" "storageClass" ])
       (rename [ "edge" "market" "hardware" "enable" ] [ "edgeGateway" "market" "hardware" "enable" ])
       (rename
         [ "edge" "market" "hardware" "countries" ]
@@ -995,7 +993,7 @@ in
       description = ''
         Seconds without any edge answering before a box that shares storage
         through one turns sharing off by itself, as the owner's switch
-        would (backend/src/edge.rs, `sharing_step`). Once an edge has
+        would (backend/edge-core/src/pause.rs). Once an edge has
         answered for a minute, the box turns sharing back on. Only a pause
         the box made itself is undone; the owner switching sharing in the
         meantime keeps their choice. `0` never pauses.
@@ -1010,7 +1008,7 @@ in
         description = ''
           The TPM makers' certificates (PEM; self-signed ones are roots, the
           rest intermediates) a box checks an edge's TPM against before it
-          trusts the edge with trading (backend/src/edge.rs, "gateways").
+          trusts the edge with trading (backend/src/edge/vetter.rs).
           The default is Microsoft's TrustedTpm bundle.
         '';
       };
@@ -1951,7 +1949,7 @@ in
       default = true;
       description = ''
         Run LosOS Sheets, the database/spreadsheet hybrid, on a Unix socket
-        behind the front vhost at /sheets. Workbooks are SQLite (libSQL)
+        behind the front vhost at /sheets. Workbooks are SQLite-format
         files under /var/lib/losos-sheets and travel as .sheets archives.
       '';
     };
@@ -2278,7 +2276,7 @@ in
         This is the one option the Local/Mesh toggle in the
         admin UI drives: lososd patches the assignment on disk and starts a
         rebuild, so this option and the API's `mode = mesh` always mean the
-        same thing (backend/schema.json, backend/src/model.rs).
+        same thing (backend/schema.json, backend/state-core/src/model.rs).
 
         It does double duty, and the second job is the load-bearing one: it
         gates the fscrypt unlock of the shared data domain
@@ -2519,7 +2517,7 @@ in
     # passed, and puts every merged pull request labelled `hotfix` on top of
     # each one the same day. The box only picks the branch; lososd never
     # takes a channel that is older than what the box already runs
-    # (crate::config_repo::plan_follow).
+    # (crate::config_repo::FollowPlan::decide).
     updates.channel = lib.mkOption {
       type = lib.types.enum [
         "daily"
@@ -2588,8 +2586,8 @@ in
     # modules/overrides.nix, and that file stays on the box when it follows
     # main. These take whatever such a file says and ignore it, so the 03:00
     # rebuild does not stop on "option does not exist"; lososd leaves the
-    # lines out the next time it writes the file (RETIRED in
-    # backend/src/overrides.rs).
+    # lines out the next time it writes the file (Retired in
+    # backend/state-core/src/overrides/retired.rs).
     keyring = lib.mkOption {
       type = lib.types.attrsOf lib.types.anything;
       default = { };
@@ -2948,7 +2946,7 @@ in
       '';
     };
 
-    # Path of the built owner's handbook (handbook/, built by nix/packages.nix
+    # Path of the built owner's handbook (handbook/, built by handbook/package.nix
     # as losos-handbook with its base set to /handbook/; wired in via
     # modules/defaults.nix). Internal, like admin.ui.
     admin.handbook = lib.mkOption {
@@ -4098,34 +4096,6 @@ in
       '';
     };
 
-    edgeGateway.market.backups.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Let a box keep its restic backups on the storage it bought. The edge
-        runs restic's REST server on the bought volume, on its own node, and
-        lets in only the box that bought it. restic on the box encrypts
-        everything before it leaves, so the volume's replicas on other boxes,
-        and the edge, hold only ciphertext.
-      '';
-    };
-
-    edgeGateway.market.storageClass = lib.mkOption {
-      # A DNS-1123 subdomain, as Kubernetes requires of the name: at most
-      # 253 characters, each dot-separated label at most 63. The registrar
-      # applies the same check to --market-storage-class.
-      type =
-        lib.types.addCheck
-          (lib.types.strMatching "[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*")
-          (s: lib.stringLength s <= 253 && lib.all (l: lib.stringLength l <= 63) (lib.splitString "." s));
-      default = "losos-mesh";
-      description = ''
-        The storage class a purchased volume is claimed from: the mesh's
-        pooled storage, which is what appliances sharing their storage
-        contribute to.
-      '';
-    };
-
     edgeGateway.market.hardware.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -4926,9 +4896,7 @@ in
       type = lib.types.nullOr lib.types.attrs;
       default = null;
       description = ''
-        Compatibility option retained from the Kubernetes mesh. The mesh now
-        runs on Docker Swarm, where storage is pooled through Hivemind and the
-        encrypted `losos-mesh` overlay; no Longhorn chart is deployed.
+        Retired with Kubernetes. Accepted and ignored.
       '';
     };
   };

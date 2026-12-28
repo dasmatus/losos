@@ -20,10 +20,14 @@
 @import '../../../admin-ui/app/src/styles/theme.css';
 /* The salmon cursor while a hint is open, as on the box. */
 @import '../../../admin-ui/app/src/styles/hint-cursor.css';
+/* The search popup is a native <dialog>. */
+@import '../../../admin-ui/app/src/styles/dialog.css';
 
 @source '../../../admin-ui/app/src/components/ui';
 @source '../../../admin-ui/app/src/components/hint.tsx';
 @source '../../../admin-ui/app/src/components/hint-tip.tsx';
+@source '../../../admin-ui/app/src/palette/{window,list,option,button}.tsx';
+@source '../search';
 @source '../theme';
 @source '../shell';
 @source '../components';
@@ -34,8 +38,8 @@
  * lists and buttons without the browser's own spacing. Scoped to the web
  * UI's parts by their data-slot, at zero specificity. */
 @layer base {
-  :where([data-slot='sidebar'], [data-slot^='drawer'], [data-slot='bottom-nav'], [data-slot^='toggle'], [data-slot^='tooltip']),
-  :where([data-slot='sidebar'], [data-slot^='drawer'], [data-slot='bottom-nav'], [data-slot^='toggle'], [data-slot^='tooltip']) :where(*, ::before, ::after) {
+  :where([data-slot='sidebar'], [data-slot^='drawer'], [data-slot='bottom-nav'], [data-slot^='toggle'], [data-slot^='tooltip'], [data-slot='palette']),
+  :where([data-slot='sidebar'], [data-slot^='drawer'], [data-slot='bottom-nav'], [data-slot^='toggle'], [data-slot^='tooltip'], [data-slot='palette']) :where(*, ::before, ::after) {
     box-sizing: border-box;
     border: 0 solid;
   }
@@ -44,11 +48,13 @@
     padding: 0;
     list-style: none;
   }
-  :where([data-slot='sidebar'], [data-slot^='drawer'], [data-slot='bottom-nav'], [data-slot^='toggle']) :where(button, select) {
+  :where([data-slot='sidebar'], [data-slot^='drawer'], [data-slot='bottom-nav'], [data-slot^='toggle'], [data-slot='palette']) :where(button, input, select) {
     font: inherit;
     color: inherit;
     background: transparent;
     padding: 0;
+  }
+  :where([data-slot='sidebar'], [data-slot^='drawer'], [data-slot='bottom-nav'], [data-slot^='toggle']) :where(button, select) {
     cursor: pointer;
   }
   :where([data-slot='sidebar'], [data-slot^='drawer'], [data-slot='bottom-nav']) :where(a) {

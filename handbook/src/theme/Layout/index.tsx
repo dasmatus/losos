@@ -11,6 +11,7 @@ import type {Props} from '@theme/Layout';
 import {SidebarProvider} from '@/components/ui/sidebar';
 import HandbookSidebar from '@site/src/shell/sidebar';
 import HandbookBottomNav from '@site/src/shell/bottom-nav';
+import HandbookSearch from '@site/src/search/host';
 
 /* Every page of the handbook in the frame every screen of the box sits in
  * (admin-ui/app/src/components/app-shell.tsx): the sidebar running the
@@ -48,6 +49,7 @@ export default function Layout({children, noFooter, wrapperClassName, title, des
         </div>
         <HandbookBottomNav />
       </SidebarProvider>
+      <HandbookSearch />
     </LayoutProvider>
   );
 }

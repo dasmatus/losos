@@ -13,11 +13,11 @@ Funguje aj v prehliadači
 
 ## Krok 1: Dôverujte tomuto zariadeniu \{#step-1-trust-this-box}
 
-Zariadenie poskytuje HTTPS s certifikátom, ktorý si vytvorilo samo. Váš
-prehliadač tento certifikát nikdy nevidel, takže mu zatiaľ nedôveruje.
-Všetko po tomto kroku by malo ísť cez šifrované spojenie, aj heslo, ktoré
-idete nastaviť. Preto sprievodca chce, aby ste certifikát nainštalovali
-ako prvý.
+Zariadenie poskytuje HTTPS s certifikátom, ktorý si vytvorilo samo. Tento
+certifikát nie je v zozname dôveryhodných certifikátov vášho prehliadača, takže
+mu prehliadač zatiaľ nedôveruje. Všetko po tomto kroku by malo ísť cez šifrované
+spojenie, aj heslo, ktoré idete nastaviť. Preto sprievodca chce, aby ste
+certifikát nainštalovali ako prvý.
 
 <img src={require("@site/docs/img/wizard-step1-trust-sk.png").default} alt="Krok 1 sprievodcu: výber prístroja, stiahnutie certifikátu a postup, ako súbor porovnať s obrazovkou zariadenia." width="520" />
 
@@ -35,8 +35,8 @@ ako prvý.
 :::note[Prečo obrazovka, a nie stránka]
 Stránka aj súbor k vám prichádzajú spojením, ktoré ešte nie je šifrované.
 Čokoľvek vo vašej sieti, čo by vedelo vymeniť súbor, by vedelo vymeniť aj
-odtlačok na stránke. Na obrazovku zariadenia nedosiahne. Ak zariadenie beží
-bez monitora, raz ho naň pripojte.
+odtlačok na stránke. To, čo ukazuje obrazovka zariadenia, zmeniť nemôže. Ak
+zariadenie beží bez monitora, raz ho naň pripojte.
 :::
 
 Potom reštartujte prehliadač a znova otvorte stránku na `https://<name>.local`
@@ -52,8 +52,8 @@ píše malými písmenami: začína písmenom, potom nasledujú písmená, čís
 písmeno, veľké písmeno, číslicu a symbol, napríklad `-` alebo `!`.
 Sprievodca počas písania odškrtáva každé pravidlo. Stanete sa prvým správcom
 zariadenia a do admin stránok sa prihlasujete týmto menom a heslom v LosOS
-Login, prihlasovacej stránke zariadenia na `https://<zariadenie>/auth/`. To
-isté heslo otvára LosOS Cloud aj LosOS Repos.
+Login, prihlasovacej stránke zariadenia na `https://<zariadenie>/auth/`. Tým
+istým heslom sa prihlasujete do LosOS Cloud aj LosOS Repos.
 
 <img src={require("@site/docs/img/wizard-step2-password-sk.png").default} alt="Krok 2 so zadaným prihlasovacím menom a heslom: každé zo štyroch pravidiel pre heslo je odškrtnuté, keď je splnené." width="520" />
 
@@ -68,8 +68,8 @@ a dôvod. Pokračuje sama.
 :::warning[Náhradný kľúč sa ukáže iba raz]
 Stránka raz ukáže **náhradný správcovský kľúč**:
 64 znakov s tlačidlami **Kopírovať kľúč** a **Tlačiť**. Vytlačte si ho alebo
-si ho zapíšte a uchovávajte ho mimo zariadenia. Otvorí admin stránky, keď
-LosOS Login neodpovedá. Stránka ho už znova ukázať nevie. Pozrite si
+si ho zapíšte a uchovávajte ho mimo zariadenia. Prihlási vás do admin stránok,
+keď LosOS Login neodpovedá. Stránka ho už znova ukázať nevie. Pozrite si
 [Prihlásenie a náhradný kľúč](../manual/sign-in-and-spare-key).
 :::
 
@@ -110,14 +110,14 @@ Pri prvom otvorení sa nad prehľadom spustí krátka prehliadka. Každý krok
 ukazuje malý pohyblivý obrázok stránky s položkou bočného panela, kde daná
 funkcia je. Každé zariadenie má šesť krokov: aplikácie LosOS Cloud,
 pridávanie ďalších, úložisko, požičiavanie zariadenia v noci, nočnú
-aktualizáciu a to, kde prehliadku znova nájdete. Prehliadka sa zariadenia
-spýta, čo ešte má, a za každú takú vec pridá krok: Office, LosOS Repos,
+aktualizáciu a to, kde prehliadku znova nájdete. Prehliadka zistí, čo ešte
+zariadenie má, a za každú takú vec pridá krok: Office, LosOS Repos,
 požičiavanie pamäte modelom AI, názov, na ktorý mu možno platiť, chat
 a hovory, Vytvoriť s AI, profilové fotky a pridávanie ľudí.
 Zariadenie bez nich ukáže šesť krokov.
 **Preskočiť prehliadku** ju zavrie a v tom prehliadači sa už
 sama neotvorí. **Spustiť prehliadku** v časti Nastavenia, O zariadení alebo
-v ponuke pod vaším menom ju vráti.
+v ponuke pod vaším menom ju znova otvorí.
 
 Ľudia, ktorých pridáte, dostanú pri prvom prihlásení vlastnú prehliadku,
 v ktorej nie je nič o správe zariadenia: privítanie, potom krok za každú

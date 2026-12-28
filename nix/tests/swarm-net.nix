@@ -49,6 +49,7 @@ let
         ../../modules/credentials.nix
         ../../modules/daemon.nix
         ../../modules/config-repo.nix
+        ./patient.nix
       ];
       losos = {
         tpm.enable = false;
@@ -60,8 +61,8 @@ let
       # The kernel the box runs (modules/boot.nix).
       boot.kernelPackages = pkgs.linuxPackages_latest;
       networking = {
-        # The published port. The box's firewall is otherwise as shipped.
-        firewall.allowedTCPPorts = [ 8080 ];
+        # The firewall is as shipped: the published port opens by itself
+        # (modules/docker/ports.nix).
         # pasta copies the default route's interface into the daemon's
         # namespace: make that the LAN, as on a real box.
         useDHCP = false;
@@ -96,5 +97,5 @@ pkgs.testers.runNixOSTest {
         losos.cluster.enable = lib.mkForce false;
       };
   };
-  testScript = builtins.readFile ./swarm-net.py + builtins.readFile ./swarm-net-forged.py;
+  testScript = builtins.readFile ./patient-boot.py + builtins.readFile ./swarm-net.py + builtins.readFile ./swarm-net-forged.py;
 }

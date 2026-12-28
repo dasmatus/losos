@@ -26,7 +26,7 @@ fn packed(entries: &[(&str, &[u8], tar::EntryType)]) -> Vec<u8> {
         builder.append(&header, *bytes).unwrap();
     }
     let tar = builder.into_inner().unwrap();
-    crate::sheets::archive::xz_compress(&tar, usize::MAX, u64::MAX).unwrap()
+    crate::sheets::archive::Xz::xz_compress(&tar, usize::MAX, u64::MAX).unwrap()
 }
 
 /// A minimal valid packed document for `kind`, plus `extra` members.
@@ -72,12 +72,12 @@ fn round_trip_per_kind() {
             media.push(("image2.png".to_string(), vec![9, 8, 7]));
             media.sort_by(|a, b| a.0.cmp(&b.0));
         }
-        let pkg = Package {
-            kind,
-            name: "Report".to_string(),
-            document: "# Title\n\nSome *MDX* text.\n".to_string(),
-            media,
-        };
+        let pkg = Package::build()
+            .kind(kind)
+            .name("Report".to_string())
+            .document("# Title\n\nSome *MDX* text.\n".to_string())
+            .media(media)
+            .done();
         let bytes = pack(&pkg).unwrap();
         assert_eq!(unpack(&bytes).unwrap(), pkg);
     }
@@ -92,17 +92,17 @@ fn replace_document_keeps_media_and_name() {
     {
         return;
     }
-    let pkg = Package {
-        kind: Kind::Paper,
-        name: "Keep".to_string(),
-        document: "old".to_string(),
-        media: vec![("image1.png".to_string(), vec![5, 6, 7])],
-    };
+    let pkg = Package::build()
+        .kind(Kind::Paper)
+        .name("Keep".to_string())
+        .document("old".to_string())
+        .media(vec![("image1.png".to_string(), vec![5, 6, 7])])
+        .done();
     let bytes = pack(&pkg).unwrap();
     let out = replace_document(&bytes, "new document").unwrap();
     let back = unpack(&out).unwrap();
-    assert_eq!(back.document, "new document");
-    assert_eq!(back.name, pkg.name);
-    assert_eq!(back.media, pkg.media);
-    assert_eq!(back.kind, pkg.kind);
+    assert_eq!(*back.document(), "new document");
+    assert_eq!(*back.name(), *pkg.name());
+    assert_eq!(*back.media(), *pkg.media());
+    assert_eq!(back.kind(), pkg.kind());
 }

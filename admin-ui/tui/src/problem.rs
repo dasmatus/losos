@@ -6,15 +6,28 @@ use std::fmt;
 
 use miette::Diagnostic;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(message, code), take(message))]
 pub struct Problem {
-    pub message: String,
-    pub code: &'static str,
-    pub help: Option<String>,
-    pub exit: u8,
+    message: String,
+    code: &'static str,
+    help: Option<String>,
+    exit: u8,
 }
 
 impl Problem {
+    /// What could help, when there is something.
+    #[must_use]
+    pub fn hint(&self) -> Option<&str> {
+        self.help.as_deref()
+    }
+
+    /// The status the command ends with.
+    #[must_use]
+    pub const fn status(&self) -> u8 {
+        self.exit
+    }
+
     /// A failure with exit status 1.
     pub fn new(code: &'static str, message: impl Into<String>) -> Problem {
         Problem {

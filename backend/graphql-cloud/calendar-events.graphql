@@ -1,0 +1,122 @@
+type Events {
+  events: [Event!]!
+}
+
+type Event {
+  id: String!
+  calendar: String!
+  uid: String!
+  summary: String!
+  location: String
+  description: String
+  "`2026-10-22` or `2026-10-22T08:00:00`, in `zone`."
+  start: String!
+  end: String!
+  "`UTC`, a zone's name, or null for the reader's own and for whole days."
+  zone: String
+  allDay: Boolean!
+  "How it repeats, if the page can edit that."
+  repeat: EventRepeat
+  repeats: Boolean!
+  "The start of this occurrence, for an event that repeats."
+  occurrence: String
+  status: String
+  organizer: EventPerson
+  attendees: [EventPerson!]!
+  "Reminders, in minutes before the start."
+  alarms: [Int!]!
+  "`video` or `voice`, for an event with a call."
+  call: String
+  url: String
+  readOnly: Boolean!
+  etag: String!
+}
+
+type EventRepeat {
+  freq: String!
+  interval: Int!
+  "The last day."
+  until: String
+  count: Int
+  "`MO`, `TU` and so on, for a weekly repeat."
+  days: [String!]
+}
+
+type EventPerson {
+  email: String!
+  name: String
+  "`NEEDS-ACTION`, `ACCEPTED`, `DECLINED`, `TENTATIVE` or `DELEGATED`."
+  status: String
+  matrix: String
+}
+
+"What a message's .ics says, and where it stands in the person's calendars."
+type Invitation {
+  "`REQUEST`, `REPLY`, `CANCEL` or `PUBLISH`."
+  method: String!
+  summary: String!
+  start: String!
+  end: String!
+  zone: String
+  allDay: Boolean!
+  repeats: Boolean!
+  location: String
+  organizer: EventPerson
+  attendees: [EventPerson!]!
+  "The event, if it is already in one of the calendars."
+  stored: Event
+  status: String
+}
+
+type InvitationAnswered {
+  "The reply as an .ics text, to mail to the organizer."
+  reply: String!
+  to: String!
+  subject: String!
+  event: Event
+}
+
+input EventInput {
+  "Where it goes; empty for the first calendar of the person's own."
+  calendar: String
+  summary: String
+  location: String
+  description: String
+  start: String
+  end: String
+  zone: String
+  repeat: EventRepeatInput
+  organizer: EventPersonInput
+  attendees: [EventPersonInput!]
+  alarms: [Int!]
+  call: String
+  "Without `repeat`: keep the repeat the event has."
+  keepRepeat: Boolean
+}
+
+input EventRepeatInput {
+  freq: String!
+  interval: Int
+  until: String
+  count: Int
+  days: [String!]
+  "The zone's offset from UTC on the last day, in minutes."
+  offset: Int
+}
+
+input EventPersonInput {
+  email: String!
+  name: String
+  status: String
+  matrix: String
+}
+
+input InvitationAnswerInput {
+  "The invitation as it came."
+  ics: String!
+  "The person's own address, as the invitation names them."
+  email: String!
+  "`ACCEPTED`, `TENTATIVE` or `DECLINED`."
+  status: String!
+  calendar: String
+}

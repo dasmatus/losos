@@ -8,44 +8,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use losos_hivemind::Error;
+use losos_hivemind_server_core::certs::Pem;
 
 use crate::frames::Frame;
 use crate::serve::Boxes;
 use crate::service::Service;
 
-/// The most a certificate file may hold, in bytes.
-#[derive(Debug, Clone, Copy)]
-#[repr(usize)]
-enum Most {
-    Chain = 64 * 1024,
-    Key = 16 * 1024,
-}
-
-/// A DNS name as a folder may carry it: lowercase labels of letters,
-/// digits and inner hyphens, at least two of them.
-pub struct HostName;
-
-impl HostName {
-    /// # Errors
-    /// [`Error::Malformed`] for anything but such a name.
-    pub fn check(raw: &[u8]) -> Result<String, Error> {
-        let text = std::str::from_utf8(raw).map_err(|_| Error::Malformed)?;
-        let label = |l: &str| {
-            (1..=63).contains(&l.len())
-                && !l.starts_with('-')
-                && !l.ends_with('-')
-                && l.bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        };
-        if text.len() > 253 || !text.contains('.') || !text.split('.').all(label) {
-            return Err(Error::Malformed);
-        }
-        Ok(text.to_string())
-    }
-}
-
-/// One certificate on disk: its name, chain and key.
-type Pem = (String, Vec<u8>, Vec<u8>);
+pub use losos_hivemind_server_core::host_name::HostName;
 
 impl Boxes<'_> {
     /// Keep `peer`'s certificate for `name`, only while sharing storage.
@@ -54,13 +23,11 @@ impl Boxes<'_> {
     /// [`Error::Malformed`] for an oversized file, [`Error::Storage`]
     /// when the files cannot be written.
     pub fn hold_cert(&self, peer: &str, name: &str, chain: &[u8], key: &[u8]) -> Result<(), Error> {
-        if !self.standby {
+        if !self.standby() {
             return Ok(());
         }
-        if chain.len() > Most::Chain as usize || key.len() > Most::Key as usize {
-            return Err(Error::Malformed);
-        }
-        let dir = self.root.with_file_name("tls-held").join(name);
+        Pem::check_size(chain, key)?;
+        let dir = self.root().with_file_name("tls-held").join(name);
         let write = |file: &str, bytes: &[u8]| -> std::io::Result<()> {
             let staged = dir.join(format!(".{file}.new"));
             std::fs::write(&staged, bytes)?;
@@ -77,7 +44,7 @@ impl Boxes<'_> {
 impl Service {
     /// This box's own certificates, as root left them in `tls-own`.
     fn own_certs(&self) -> Vec<Pem> {
-        let root: PathBuf = self.objects.with_file_name("tls-own");
+        let root: PathBuf = self.objects().with_file_name("tls-own");
         let Ok(entries) = std::fs::read_dir(&root) else {
             return Vec::new();
         };
@@ -86,7 +53,13 @@ impl Service {
             .filter_map(|e| {
                 let name = HostName::check(e.file_name().as_encoded_bytes()).ok()?;
                 let read = |f: &str| std::fs::read(Path::new(&e.path()).join(f)).ok();
-                Some((name, read("fullchain.pem")?, read("key.pem")?))
+                Some(
+                    Pem::build()
+                        .name(name)
+                        .chain(read("fullchain.pem")?)
+                        .key(read("key.pem")?)
+                        .done(),
+                )
             })
             .collect();
         out.sort();
@@ -97,30 +70,24 @@ impl Service {
     /// this set of them yet; `sent` remembers which set each one has.
     pub async fn share_certs(&self, sent: &mut HashMap<String, [u8; 32]>) {
         let certs = self.own_certs();
-        let mut hash = blake3::Hasher::new();
-        for (name, chain, key) in &certs {
-            for part in [name.as_bytes(), chain, key] {
-                hash.update(&(part.len() as u64).to_le_bytes()).update(part);
-            }
-        }
-        let digest = *hash.finalize().as_bytes();
-        for peer in self.index.peers().await.unwrap_or_default() {
-            if certs.is_empty() || sent.get(&peer.name) == Some(&digest) {
+        let digest = Pem::digest(&certs);
+        for peer in self.index().peers().await.unwrap_or_default() {
+            if certs.is_empty() || sent.get(peer.name()) == Some(&digest) {
                 continue;
             }
-            if self.send_certs(&peer.name, &certs).await.is_ok() {
-                sent.insert(peer.name, digest);
+            if self.send_certs(peer.name(), &certs).await.is_ok() {
+                sent.insert(peer.into_name(), digest);
             }
         }
     }
 
     async fn send_certs(&self, to: &str, certs: &[Pem]) -> Result<(), Error> {
         let mut link = self.dial(to).await?;
-        for (name, chain, key) in certs {
+        for cert in certs {
             link.send(&Frame::Cert {
-                name: name.clone(),
-                chain: chain.clone(),
-                key: key.clone(),
+                name: cert.name().clone(),
+                chain: cert.chain().clone(),
+                key: cert.key().clone(),
             })
             .await?;
         }

@@ -5,7 +5,7 @@ use crate::action::Action;
 use crate::vms::{self, VmOrder};
 
 impl Market {
-    /// The machine settings, when this edge runs machines.
+    /// The machine settings, when this edge sells machines.
     #[must_use]
     pub fn vm_opts(&self) -> Option<&vms::VmOpts> {
         self.opts.vms.as_ref()
@@ -14,17 +14,17 @@ impl Market {
     /// The domain machines are published under, when it is set.
     #[must_use]
     pub fn vm_domain(&self) -> Option<&str> {
-        self.opts.vms.as_ref().and_then(|v| v.domain.as_deref())
+        self.opts.vms.as_ref().and_then(|v| v.domain().as_deref())
     }
 
     /// The image catalogue, read per call like the hardware catalogue.
     ///
     /// # Errors
-    /// [`MarketError::Unconfigured`] when the edge runs no machines or its
+    /// [`MarketError::Unconfigured`] when the edge sells no machines or its
     /// catalogue file does not load.
     pub fn vm_catalogue(&self) -> Result<vms::Catalogue, MarketError> {
         let opts = self.opts.vms.as_ref().ok_or(MarketError::Unconfigured)?;
-        vms::Catalogue::load(opts.catalogue.as_deref()).map_err(|e| {
+        vms::Catalogue::load(opts.catalogue().as_deref()).map_err(|e| {
             tracing::error!(target: Action::Market.target(), "virtual machine catalogue: {e}");
             MarketError::Unconfigured
         })
@@ -47,7 +47,7 @@ impl Market {
             }
             return Ok(None);
         }
-        // An edge that stopped running machines has nothing to sell.
+        // An edge that stopped selling machines has nothing to sell.
         if self.opts.vms.is_none() {
             return Err(MarketError::NotFound);
         }
@@ -74,18 +74,18 @@ impl Market {
             state
                 .uploads
                 .get(image)
-                .is_some_and(|u| u.owner == buyer && u.stored())
+                .is_some_and(|u| *u.owner() == buyer && u.stored())
         } else {
             self.vm_catalogue()?.image(image).is_some()
         };
         if !known {
             return Err(MarketError::Invalid("no such image"));
         }
-        Ok(Some(VmOrder {
-            image: image.to_string(),
-            name: name.to_string(),
-            user_data: new.user_data.clone(),
-            ..VmOrder::default()
-        }))
+        Ok(Some(
+            VmOrder::default()
+                .with_image(image.to_string())
+                .with_name(name.to_string())
+                .with_user_data(new.user_data.clone()),
+        ))
     }
 }

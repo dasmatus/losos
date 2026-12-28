@@ -71,6 +71,14 @@ let
   };
 in
 {
+  options.lososInternal.volumes = lib.mkOption {
+    type = lib.types.bool;
+    internal = true;
+    readOnly = true;
+    default = live;
+    description = "Whether this box's Docker has the volume driver.";
+  };
+
   config = lib.mkIf live {
     boot.kernelModules = [ "nbd" ];
     # Read again while losos-volumes runs, which a rebuild does not restart:

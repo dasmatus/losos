@@ -41,13 +41,13 @@ gekennzeichnet:
 - eine Tabelle der geänderten Dateien, jede mit einem Satz dazu, was sich
   geändert hat;
 - Kommentare zu einzelnen Zeilen, wo er ein Problem gefunden hat. Behebt
-  eine geänderte Zeile es, trägt der Kommentar diese Zeile als Vorschlag.
+  eine geänderte Zeile es, enthält der Kommentar diese Zeile als Vorschlag.
 
 Er kommentiert nur. Er genehmigt nie, fordert keine Änderungen an, pusht
 nicht und führt nicht zusammen.
 
 Du antwortest auf seine Kommentare und löst sie wie die von allen anderen.
-Soll er noch einmal schauen, wähle **LosOS Reviewer** unter **Reviewer**
+Soll er noch einmal prüfen, wähle **LosOS Reviewer** unter **Reviewer**
 im Pull-Request, auch wenn er schon einmal geprüft hat. Das darf jeder,
 der in dem Pull-Request um Reviews bitten darf.
 
@@ -62,13 +62,13 @@ files done“, und am Ende die Zahl der Kommentare.
 Jede geänderte Datei wird in Stücken von bis zu 80 Zeilen gelesen. Für
 jedes Stück passieren zwei Dinge:
 
-- Die Box prüft die neuen Zeilen auf eine kurze Liste von Fehlern, bei
-  denen sie sicher sein kann: SQL, das aus Werten zusammengesetzt wird,
-  Shell-Variablen ohne Anführungszeichen in Befehlen, die Dateien ändern,
-  Schlüssel und Tokens im Code, eine geteilte Standardliste in Python, ein
-  Bereich einen Schritt hinter dem Ende in Rust, `==` in JavaScript und
-  TypeScript, ein React-Effekt ohne Abhängigkeitsliste und ein Dateiname,
-  von dem die Verzeichnisse nicht mehr abgeschnitten werden.
+- Die Box prüft die neuen Zeilen auf eine kurze Liste von Fehlern, die sie ohne
+  das Modell erkennt: SQL, das aus Werten zusammengesetzt wird, Shell-Variablen
+  ohne Anführungszeichen in Befehlen, die Dateien ändern, Schlüssel und Tokens
+  im Code, eine geteilte Standardliste in Python, ein Bereich einen Schritt
+  hinter dem Ende in Rust, `==` in JavaScript und TypeScript, ein React-Effekt
+  ohne Abhängigkeitsliste und ein Dateiname, von dem die Verzeichnisse nicht
+  mehr abgeschnitten werden.
 - Das Modell wird gefragt, ob die neuen Zeilen einen Fehler haben. Ein
   Kommentar des Modells bleibt nur, wenn er eine Zeile nennt, die der
   Pull-Request hinzufügt, und den Code dieser Zeile zitiert. Alles andere,

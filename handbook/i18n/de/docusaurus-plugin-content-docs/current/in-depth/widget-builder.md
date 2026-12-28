@@ -15,10 +15,10 @@ bauen**:
   **Schreiben**;
 - **Deine Apps** auf der Seite Store, unter **App erstellen**.
 
-Was das Modell schreibt, landet im Editor und in der Vorschau, wo du es lesen,
-benutzen und ändern kannst. Nichts wird gespeichert, bevor du auf Speichern
-drückst. Ein Widget des Modells läuft im selben abgeschotteten Rahmen wie ein
-selbst geschriebenes (siehe
+Was das Modell schreibt, erscheint im Editor und in der Vorschau, wo du es
+lesen, benutzen und ändern kannst. Nichts wird gespeichert, bevor du auf
+Speichern drückst. Ein Widget des Modells läuft im selben abgeschotteten Rahmen
+wie ein selbst geschriebenes (siehe
 [Administration](administration.md#widgets-written-by-hand)), und eine App
 läuft in einem eigenen abgeschotteten Rahmen in deinem Browser, nie auf der
 Box.
@@ -35,18 +35,18 @@ Schritt zeigt:
    ein Element sucht, das es im Widget nicht gibt, Code, der sich nicht
    übersetzen lässt, oder ein Beispiel aus seinen Anweisungen, das statt des
    Gewünschten zurückkommt.
-3. **Ausprobieren** (nur Apps). Die Vorschau in deinem Browser bedient die
-   App wie ein Mensch: Sie füllt jedes Feld aus, drückt die erste
-   Schaltfläche und sieht nach, was die App behalten hat. Hat sie nichts
-   behalten und gibt es eine Auswahlliste, wählt sie einen anderen Eintrag
-   und drückt noch einmal. Sie notiert auch alles, was die App beim Start
-   oder beim Drücken wirft.
+3. **Ausprobieren** (nur Apps). Die Vorschau in deinem Browser startet die App
+   und bedient sie: Sie füllt jedes Feld aus, drückt die erste Schaltfläche und
+   prüft, was die App gespeichert hat. Hat sie nichts gespeichert und gibt es
+   eine Auswahlliste, wählt sie einen anderen Eintrag und drückt noch einmal.
+   Sie notiert auch alles, was die App beim Start oder beim Drücken wirft.
 4. **Korrigieren.** Hat das Prüfen oder das Ausprobieren etwas gefunden,
-   sagt die Box dem Modell in Worten, was, und das Modell schreibt alles
-   noch einmal. Eine App bekommt bis zu drei Korrekturen, ein Widget eine.
+   schickt die Box dem Modell eine Beschreibung in Worten, und das Modell
+   schreibt alles noch einmal. Eine App bekommt bis zu drei Korrekturen, ein
+   Widget eine.
 
-Jeder Schritt zeigt, was er gefunden hat. Du kannst einen Bau bei jedem
-Schritt anhalten. Am Ende landet die beste Fassung im Editor: eine, die sich
+Jeder Schritt zeigt, was er gefunden hat. Du kannst einen Bau bei jedem Schritt
+anhalten. Am Ende erscheint die beste Fassung im Editor: eine, die sich
 übersetzen lässt und die wenigsten Probleme übrig hat. Bleiben welche, listet
 der Tab sie auf, damit du weißt, worauf du in der Vorschau achten musst.
 
@@ -55,13 +55,13 @@ Bau weiter, und die Schritte sagen, dass die App nicht ausprobiert wurde.
 
 ## Es läuft auf der Box {#it-runs-on-the-box}
 
-Das Modell ist das eine Modell der Box (`ai.model`): Qwen 3.5 0.8B unter
-8 GiB Speicher und Qwen 3.5 2B ab 8 GiB, sofern der Besitzer kein anderes
-nennt, vom Qwen-Team bei Alibaba Cloud, bereitgestellt von
-[Ollama](https://ollama.com) auf der Box selbst. Es schreibt sofort, ohne
-vorher nachzudenken: Den zweiten Blick übernehmen die Prüfungen der Box.
-Was du eintippst, und das Widget oder die
-App, die du ändern lässt, verlassen die Box nie, und ein Bau kostet nichts.
+Das Modell ist das eine Modell der Box (`ai.model`): Qwen 3.5 0.8B unter 8 GiB
+Speicher und Qwen 3.5 2B ab 8 GiB, sofern der Besitzer kein anderes nennt, vom
+Qwen-Team bei Alibaba Cloud, bereitgestellt von [Ollama](https://ollama.com)
+auf der Box selbst. Es schreibt sofort, mit ausgeschaltetem Denkmodus: Nach
+Fehlern suchen stattdessen die Prüfungen der Box. Was du eintippst, und das
+Widget oder die App, die du ändern lässt, verlassen die Box nie, und ein Bau
+kostet nichts.
 
 Die Box lädt das Modell, etwa 1,3 GB, einmal herunter, wenn sie nach der
 Installation zum ersten Mal online ist. Bis dahin sagt der Tab, dass das
@@ -76,8 +76,8 @@ cloud und LosOS Repos. Ein größeres Modell passte dort nicht hinein oder
 bräuchte fast eine Stunde pro App.
 
 Ein kleines Modell macht mehr Fehler, und dafür ist die Schleife da. Das
-meiste, was es falsch macht, fängt das Prüfen oder das Ausprobieren ab, und
-die nächste Runde korrigiert es.
+meiste, was es falsch macht, findet das Prüfen oder das Ausprobieren, und die
+nächste Runde korrigiert es.
 
 Auf einer Box mit 8 GiB Speicher oder mehr übrig schreibt ein größeres
 Modell schon beim ersten Mal bessere Apps. Setze in **Einstellungen,

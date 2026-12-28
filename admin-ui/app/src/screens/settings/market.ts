@@ -35,7 +35,7 @@ export const ORDER_STATUS = "market-order";
 
 export type MarketState =
   | { kind: "loading" }
-  | { kind: "unavailable"; reason?: "noOfficialEdge" }
+  | { kind: "unavailable"; reason?: "noOfficialEdge" | null }
   | { kind: "failed"; message: string }
   | { kind: "ready"; listings: MarketShelfListing[]; account: MarketAccount };
 

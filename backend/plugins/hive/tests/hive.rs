@@ -15,7 +15,7 @@ impl Keys {
 fn an_address_becomes_the_link_url() {
     let code = "abcd efgh-ijkm npqr stuv";
     let typed = |address: &str| Typed::from_body(&json!({ "address": address, "code": code }));
-    let url = |address: &str| typed(address).map(|t| t.url);
+    let url = |address: &str| typed(address).map(|t| t.url().clone());
     assert_eq!(url("other.local").as_deref(), Some("ws://other.local:2334"));
     assert_eq!(
         url(" 192.168.1.7:9000/ ").as_deref(),
@@ -36,7 +36,7 @@ fn an_address_becomes_the_link_url() {
         assert_eq!(url(bad), None, "{bad:?}");
     }
     assert_eq!(
-        typed("other.local").map(|t| t.code).as_deref(),
+        typed("other.local").map(|t| t.code().clone()).as_deref(),
         Some("abcdefghijkmnpqrstuv")
     );
 }
@@ -120,12 +120,15 @@ fn a_pairing_code_goes_to_the_program_on_stdin_alone() {
 #[test]
 fn only_a_whole_survey_is_passed_on() {
     let survey = json!({ "on": true, "total": 9, "boxes": [] });
-    assert_eq!(Storage::told(0, &format!("{survey}\n")), survey);
+    assert_eq!(
+        Storage::told(0, &format!("{survey}\n")).as_ref(),
+        Some(&survey)
+    );
     for (status, line) in [
         (1, survey.to_string()),
         (0, "{\"on\":".into()),
         (0, "[]".into()),
     ] {
-        assert_eq!(Storage::told(status, &line), json!({ "on": false }));
+        assert_eq!(Storage::told(status, &line), None);
     }
 }

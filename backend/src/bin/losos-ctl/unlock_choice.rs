@@ -8,18 +8,20 @@
 mod menu;
 
 use super::{log_only, InstallArgs};
-use losos_ctl::install_unlock::{self, Mode};
-use losos_ctl::installer::Tang;
+use losos_ctl::install_unlock::{Mode, Preset};
+use losos_ctl::installer::{parse_tang, EdgeKey, Tang};
 use losos_ctl::installer_io::tpm_present;
 pub(crate) use menu::Screen;
 
 /// The unlock flags, as typed or as the installer picked them.
+#[derive(losos_fields::Fields)]
+#[fields(get(tang, tang_edge))]
 pub(crate) struct UnlockChoice {
     tpm: bool,
     no_tpm: bool,
-    pub(crate) tang: Vec<Tang>,
+    tang: Vec<Tang>,
     /// `Some("")`: the edge the medium names.
-    pub(crate) tang_edge: Option<String>,
+    tang_edge: Option<String>,
 }
 
 impl UnlockChoice {
@@ -38,34 +40,35 @@ impl UnlockChoice {
             return Ok(choice);
         }
         let env = |key: &str| std::env::var(key).ok();
-        let mut preset = install_unlock::preset(
+        let mut preset = Preset::read(
             env("LOSOS_UNLOCK").as_deref(),
             env("LOSOS_UNLOCK_TANG").as_deref(),
+            parse_tang,
         )?;
         let registrar = env("LOSOS_REGISTRAR_URL").unwrap_or_default();
-        let edge_named = losos_ctl::installer::edge_base(&registrar).is_ok();
+        let edge_named = EdgeKey::address(&registrar).is_ok();
         let chip = tpm_present();
-        let (mode, why) = match preset.fixed {
+        let (mode, why) = match preset.fixed() {
             Some(Mode::TangEdge) if args.edgeless => {
                 return Err("--edgeless and LOSOS_UNLOCK=tang-edge contradict each other: an edgeless box cannot seal its disk to an edge".to_string());
             }
             Some(mode) => (Some(mode), "preset on this medium"),
             None => match screen.ask(chip, edge_named && !args.edgeless) {
                 Some((mode, tang)) => {
-                    preset.tang = tang.or(preset.tang);
+                    preset.set_tang(tang.or_else(|| preset.tang().clone()));
                     (Some(mode), "chosen on the installer's screen")
                 }
                 None => Self::automatic(args.edgeless, &registrar, edge_named, chip),
             },
         };
         if let Some(mode) = mode {
-            let plan = install_unlock::plan(mode, &preset, edge_named)?;
-            choice.tpm = plan.explicit_tpm == Some(true);
-            choice.no_tpm = plan.explicit_tpm == Some(false);
-            choice.tang = plan.tang;
-            choice.tang_edge = plan.tang_edge.then(String::new);
+            let plan = preset.plan(mode, edge_named)?;
+            choice.tpm = plan.explicit_tpm() == Some(true);
+            choice.no_tpm = plan.explicit_tpm() == Some(false);
+            choice.tang.clone_from(plan.tang());
+            choice.tang_edge = plan.tang_edge().then(String::new);
         }
-        log_only(&install_unlock::log_line(mode, why));
+        log_only(&Mode::log_line(mode, why));
         Ok(choice)
     }
 
@@ -78,7 +81,7 @@ impl UnlockChoice {
     ) -> (Option<Mode>, &'static str) {
         if edgeless {
             return (
-                install_unlock::automatic(true, false, chip),
+                Mode::automatic(true, false, chip),
                 "edgeless install, so never the edge",
             );
         }
@@ -90,14 +93,14 @@ impl UnlockChoice {
         } else {
             "no edge answered"
         };
-        (install_unlock::automatic(false, answers, chip), why)
+        (Mode::automatic(false, answers, chip), why)
     }
 
     /// Whether the edge at `url` answers `GET /health` with 2xx inside 5 s,
     /// the probe lososd uses to decide that an edge is reachable
     /// (`io_backend::edge_answers`).
     fn edge_answers(url: &str) -> bool {
-        let Ok(base) = losos_ctl::installer::edge_base(url) else {
+        let Ok(base) = EdgeKey::address(url) else {
             return false;
         };
         std::process::Command::new("curl")

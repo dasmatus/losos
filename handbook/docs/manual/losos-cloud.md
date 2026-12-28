@@ -19,8 +19,8 @@ gets their own files. The person who set up the box gets the owner's.
 
 ## In the browser
 
-LosOS Cloud sits in the same frame as the box's other pages: the same bar
-across the top and the same sidebar, with its places under **Cloud**.
+LosOS Cloud has the same layout as the box's other pages: the same bar across
+the top and the same sidebar, with its places under **Cloud**.
 
 - **Files** lists your folders. Drop files or whole folders on the page to
   upload them, or use **Upload**. A file added any other way, over the
@@ -30,9 +30,9 @@ across the top and the same sidebar, with its places under **Cloud**.
 - **Recent** shows what changed lately, **Favorites** what you starred.
 - **Photos** shows every picture by when it was taken, and the people in
   them. See [Photos](#photos).
-- **Trash** keeps deleted files for 30 days, or as long as the **Store**
-  pane says. Restore one, or delete it for good. Files deleted through
-  the [network share](files-on-your-computer#the-network-share) skip it.
+- **Trash** keeps deleted files for 30 days, or as long as the **Store** pane
+  says. Restore one, or delete it for good. Files deleted through the [network
+  share](files-on-your-computer#the-network-share) are not put in it.
 - **Devices** lists the computers and phones that sync, and signs one out.
 - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>, a colon typed outside a
   text field, or the magnifier at the top of the sidebar opens the search,
@@ -46,10 +46,10 @@ across the top and the same sidebar, with its places under **Cloud**.
   [Notes and knowledge bases](notes-and-knowledge-bases).
 - Right-click a file, a folder or the space around them for what you can
   do there; see [the right-click menu](admin-pages#the-right-click-menu).
-- A file's right-click menu also hands it to the other apps: **Send by
-  mail** and **Send in chat** while the box has Mail and Chat, and **Ask AI
-  about this** for a text file on a box that runs a language model. The AI
-  runs on the box and reads only the file you picked.
+- A file's right-click menu also sends it to the other apps: **Send by mail**
+  and **Send in chat** while the box has Mail and Chat, and **Ask AI about
+  this** for a text file on a box that runs a language model. The AI runs on
+  the box and reads only the file you picked.
 
 ## Photos
 
@@ -82,10 +82,10 @@ a path:
 https://<name>.local
 ```
 
-The app opens LosOS Login in a browser. Sign in, press **Allow** on the
-page that follows, and the app gets a password of its own. It then shows up
-under **Devices**, where you can sign it out without touching your LosOS
-Login password.
+The app opens LosOS Login in a browser. Sign in, press **Allow** on the page
+that follows, and the app gets a password of its own. It then shows up under
+**Devices**, where you can sign it out without changing your LosOS Login
+password.
 
 ![The page a desktop app opens to sign in: Connect an app, with Allow and Not now.](../img/cloud-connect.png)
 

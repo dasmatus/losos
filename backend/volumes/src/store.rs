@@ -1,27 +1,32 @@
-//! One copy of a volume: a SQLite file in WAL mode with full syncs. A
+//! One copy of a volume: a file of tables on Turso's engine, synced. A
 //! commit is one transaction, so after a power cut the copy stands at a
 //! commit the writer made, never between two.
 
 use std::path::Path;
 
-use rusqlite::{params, Connection, OptionalExtension as _, Transaction};
+use losos_db::{params, Connection, Open, OptionalExtension as _, Transaction};
 
 use crate::block::{Block, Version};
 use crate::record::Record;
 
 /// A copy's file, open.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit)]
 pub struct Store {
-    pub(crate) db: Connection,
+    db: Connection,
+    /// Whether nothing put aside waits to be taken (`staging`).
+    whole: bool,
 }
 
 /// What a copy knows beside its blocks.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(record, epoch, writer), copy(version), parts)]
 pub struct Meta {
-    pub record: Record,
-    pub version: Version,
+    record: Record,
+    version: Version,
     /// The newest epoch promised, and the box it was promised to.
-    pub epoch: u32,
-    pub writer: String,
+    epoch: u32,
+    writer: String,
 }
 
 /// How many stamps one answer lists at most.
@@ -31,13 +36,13 @@ enum Page {
     Stamps = 100_000,
 }
 
-pub(crate) type Sql<Out> = rusqlite::Result<Out>;
+pub(crate) type Sql<Out> = losos_db::Result<Out>;
 
 impl Store {
     /// Make an empty copy of `record` at `path`, which must not exist.
     ///
     /// # Errors
-    /// SQLite's.
+    /// The engine's.
     pub fn create(path: &Path, record: &Record) -> anyhow::Result<Self> {
         let store = Self::connect(path)?;
         store.db.execute_batch(
@@ -52,34 +57,42 @@ impl Store {
             "INSERT INTO meta VALUES (?1, 0, 0, '')",
             [serde_json::to_string(record)?],
         )?;
+        store.make_aside()?;
         Ok(store)
     }
 
-    /// Open the copy at `path`.
+    /// Open the copy at `path`. [`Store::be_whole`] comes before the rest.
     ///
     /// # Errors
-    /// SQLite's, or the file is no copy.
+    /// The engine's, or the file is no copy.
     pub fn open(path: &Path) -> anyhow::Result<Self> {
         let store = Self::connect(path)?;
-        store.meta()?;
+        store.make_aside()?;
+        store.owner()?;
         Ok(store)
     }
 
     fn connect(path: &Path) -> Sql<Self> {
-        let db = Connection::open(path)?;
-        db.execute_batch(
-            "PRAGMA page_size = 4096;
-             PRAGMA auto_vacuum = INCREMENTAL;
-             PRAGMA journal_mode = WAL;
-             PRAGMA synchronous = FULL;
-             PRAGMA cache_size = -2048;
-             PRAGMA journal_size_limit = 67108864;",
-        )?;
-        Ok(Self { db })
+        let db = Open::new().at(path)?;
+        db.pragma_update("synchronous", "FULL")?;
+        db.pragma_update("cache_size", -2048)?;
+        Ok(Self::over(db, false))
+    }
+
+    pub(crate) fn over(db: Connection, whole: bool) -> Self {
+        Self { db, whole }
+    }
+
+    pub(crate) fn is_whole(&self) -> bool {
+        self.whole
+    }
+
+    pub(crate) fn set_whole(&mut self, whole: bool) {
+        self.whole = whole;
     }
 
     /// # Errors
-    /// SQLite's, or the record does not read back.
+    /// The engine's, or the record does not read back.
     pub fn meta(&self) -> anyhow::Result<Meta> {
         let (record, version, epoch, writer): (String, i64, u32, String) = self.db.query_row(
             "SELECT record, version, epoch, writer FROM meta",
@@ -88,7 +101,7 @@ impl Store {
         )?;
         Ok(Meta {
             record: serde_json::from_str(&record)?,
-            version: Version(version),
+            version: Version::new(version),
             epoch,
             writer,
         })
@@ -97,7 +110,7 @@ impl Store {
     /// Remember that `epoch` was promised to `writer`.
     ///
     /// # Errors
-    /// SQLite's.
+    /// The engine's.
     pub fn promise(&self, epoch: u32, writer: &str) -> Sql<()> {
         let sql = "UPDATE meta SET epoch = ?1, writer = ?2";
         self.db.execute(sql, params![epoch, writer]).map(drop)
@@ -106,7 +119,7 @@ impl Store {
     /// Move the copy to `to` with `blocks`, all of it or nothing.
     ///
     /// # Errors
-    /// SQLite's.
+    /// The engine's.
     pub fn commit(&mut self, to: Version, blocks: &[Block]) -> Sql<()> {
         let change = self.db.transaction()?;
         Self::put(&change, "blocks", blocks)?;
@@ -118,21 +131,25 @@ impl Store {
         let sql = format!("INSERT OR REPLACE INTO {table} VALUES (?1, ?2, ?3)");
         let mut insert = change.prepare_cached(&sql)?;
         for block in blocks {
-            insert.execute(params![Self::place(block.index), block.stamp.0, block.data])?;
+            insert.execute(params![
+                Self::place(block.index()),
+                block.stamp().number(),
+                block.data()
+            ])?;
         }
         Ok(())
     }
 
     pub(crate) fn stand_at(change: &Transaction<'_>, to: Version) -> Sql<()> {
         change
-            .execute("UPDATE meta SET version = ?1", [to.0])
+            .execute("UPDATE meta SET version = ?1", [to.number()])
             .map(drop)
     }
 
     /// The blocks at these places; one never written comes back empty.
     ///
     /// # Errors
-    /// SQLite's.
+    /// The engine's.
     pub fn read(&self, places: &[u64]) -> Sql<Vec<Block>> {
         let mut find = self
             .db
@@ -144,11 +161,11 @@ impl Store {
                     .query_row([Self::place(*index)], |row| Ok((row.get(0)?, row.get(1)?)))
                     .optional()?;
                 let (stamp, data) = found.unwrap_or_default();
-                Ok(Block {
-                    index: *index,
-                    stamp: Version(stamp),
-                    data,
-                })
+                Ok(Block::build()
+                    .index(*index)
+                    .stamp(Version::new(stamp))
+                    .data(data)
+                    .done())
             })
             .collect()
     }
@@ -156,40 +173,24 @@ impl Store {
     /// The next stamps past `after`, oldest first, with no data.
     ///
     /// # Errors
-    /// SQLite's.
+    /// The engine's.
     pub fn stamps(&self, after: (Version, u64)) -> Sql<Vec<Block>> {
         let mut list = self.db.prepare_cached(
             "SELECT place, stamp FROM blocks WHERE (stamp, place) > (?1, ?2)
              ORDER BY stamp, place LIMIT ?3",
         )?;
-        let from = params![after.0 .0, Self::place(after.1), Page::Stamps as u32];
+        let from = params![after.0.number(), Self::place(after.1), Page::Stamps as u32];
         let rows = list.query_map(from, |row| {
-            Ok(Block {
-                index: u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default(),
-                stamp: Version(row.get(1)?),
-                data: Vec::new(),
-            })
+            Ok(Block::build()
+                .index(u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default())
+                .stamp(Version::new(row.get(1)?))
+                .data(Vec::new())
+                .done())
         })?;
         rows.collect()
     }
 
-    /// Which of these places were never written.
-    ///
-    /// # Errors
-    /// SQLite's.
-    pub fn lacks(&self, places: &[u64]) -> Sql<Vec<Block>> {
-        let sql = "SELECT 1 FROM blocks WHERE place = ?1";
-        let mut find = self.db.prepare_cached(sql)?;
-        let mut lacking = Vec::new();
-        for index in places {
-            if !find.exists([Self::place(*index)])? {
-                lacking.push(Block::new(*index, Version::default(), Vec::new()));
-            }
-        }
-        Ok(lacking)
-    }
-
-    /// A place as SQLite counts; a volume is far smaller than 2^63 blocks.
+    /// A place as the tables count; a volume is far smaller than 2^63 blocks.
     pub(crate) fn place(index: u64) -> i64 {
         i64::try_from(index).unwrap_or(i64::MAX)
     }

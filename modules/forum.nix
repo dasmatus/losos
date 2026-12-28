@@ -1,9 +1,10 @@
 # LosOS Forum and everyone's blog (backend/src/forum/, `losos-forum`).
 #
 # One service of its own user on a Unix socket only nginx's group may open,
-# SQLite under /var/lib/losos-forum. The pages are drawn by the server, so
-# they read the same with or without JavaScript, to visitors and to search
-# engines; a channel's newer messages come through one small script.
+# its tables on Turso's engine under /var/lib/losos-forum. The pages are
+# drawn by the server, so they read the same with or without JavaScript, to
+# visitors and to search engines; a channel's newer messages come through
+# one small script.
 #
 # Anyone may read. nginx asks LosOS Login who is calling on every request
 # (`/internal/losos-app-authz`, never a refusal) and passes the person in
@@ -78,7 +79,7 @@ in
       description = "LosOS Forum and the blogs";
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
-      # Deliveries to other servers go through curl (backend/src/forum/activitypub/net.rs).
+      # Deliveries to other servers go through curl (backend/src/forum/activitypub.rs).
       path = [ pkgs.curl ];
       serviceConfig = {
         User = "losos-forum";
@@ -147,7 +148,7 @@ in
       "d ${stateDir} 0700 losos-forum losos-forum -"
     ];
 
-    # The sidebar's Forum and Blogs entries (backend/src/http.rs, /api/me).
+    # The sidebar's Forum and Blogs entries (backend/src/http/me.rs, /api/me).
     systemd.services.lososd.environment.LOSOS_FORUM_SOCKET = socket;
 
     # Public, like LosOS Cloud and LosOS Repos: through an edge this is how

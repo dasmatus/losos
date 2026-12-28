@@ -84,8 +84,6 @@ export interface CanvasViewProps {
 
 export function CanvasView({ text, resolver, onOpen, className, labels }: CanvasViewProps) {
   const nodes = React.useMemo(() => parse(text), [text]);
-  // The cards render again once the renderer has loaded.
-  useNotesReady();
   if (nodes === null) return <p className="text-[13px] text-muted">{labels.unreadable}</p>;
   const cards = order(nodes);
   const groups = new Map(nodes.filter((n) => n.type === "group").map((g) => [g.id, g.label ?? ""]));
@@ -110,6 +108,7 @@ export function CanvasView({ text, resolver, onOpen, className, labels }: Canvas
 }
 
 function CanvasCard({ node, resolver, onOpen }: { node: CanvasNode; resolver: Resolver; onOpen: (path: string, sub: string) => void }) {
+  useNotesReady(); // drawn again once the renderer has loaded
   const box = "rounded-card border border-hair bg-surface p-4";
   if (node.type === "text") {
     // A card's text is Markdown, as Obsidian writes it.

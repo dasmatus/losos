@@ -61,25 +61,24 @@ Der Installer verschlüsselt das Volume trotzdem auf dieselbe Weise. Was sich
 ändert, ist der Ort, an dem der Schlüssel beim Start liegt. Ohne Chip legt
 der Installer den Schlüssel als `/crypto_keyfile.bin` in die initrd. Die
 initrd liegt auf der Boot-Partition (der ESP), und die Boot-Partition ist
-nicht verschlüsselt. Der Schlüssel liegt direkt neben dem Schloss.
+nicht verschlüsselt. Der Schlüssel und das Volume, das er öffnet, liegen auf
+derselben Festplatte.
 
 Das hat zwei Folgen.
 
-1. Wer die Festplatte in die Hände bekommt, kann alles darauf lesen. Das
-   gilt für eine aus der Box ausgebaute Festplatte, eine gestohlene Box, ein
-   Festplatten-Image, eine zur Reparatur eingeschickte Box und eine alte
-   Festplatte, die ohne Löschen verkauft oder weggeworfen wurde. In jedem
-   Fall hängt der Leser die ESP ein, kopiert den Schlüssel aus der initrd und
-   öffnet das Volume. Dafür braucht es
-   gewöhnliche Linux-Werkzeuge und ein paar Minuten. Offengelegt werden die
-   Dateien des Besitzers in LosOS Cloud, die Repositories in LosOS Repos, der
-   Admin-Schlüssel und der Rest von `/persist`.
-2. Der Speicherschlüssel des Mesh verliert seinen Chip und fällt auf eine
-   einfache Datei unter `/var/secrets/losos-shared-key` zurück, auf demselben
-   Volume wie die Daten, die er schützt. Eine Kopie von `/persist`, die die
-   Box verlässt, nimmt den Schlüssel mit, und
-   ein Fehler, der einen Dienst beliebige Dateien als root lesen lässt, liest
-   beide Hälften.
+1. Wer die Festplatte bekommt, kann alles darauf lesen. Das gilt für eine aus
+   der Box ausgebaute Festplatte, eine gestohlene Box, ein Festplatten-Image,
+   eine zur Reparatur eingeschickte Box und eine alte Festplatte, die ohne
+   Löschen verkauft oder weggeworfen wurde. In jedem Fall hängt der Leser die
+   ESP ein, kopiert den Schlüssel aus der initrd und öffnet das Volume. Dafür
+   braucht es gewöhnliche Linux-Werkzeuge und ein paar Minuten. Offengelegt
+   werden die Dateien des Besitzers in LosOS Cloud, die Repositories in LosOS
+   Repos, der Admin-Schlüssel und der Rest von `/persist`.
+2. Der Speicherschlüssel des Mesh ist nicht in einem Chip versiegelt. Er ist
+   eine einfache Datei unter `/var/secrets/losos-shared-key`, auf demselben
+   Volume wie die Daten, die er schützt. Eine Kopie von `/persist`, die die Box
+   verlässt, enthält den Schlüssel, und ein Fehler, der einen Dienst beliebige
+   Dateien als root lesen lässt, legt den Schlüssel und die Daten offen.
 
 Die Netzwerkseite ändert sich nicht. Der LAN-Guard, die Anmeldung, der
 Tunnel, die Härtung und die Trennung der beiden Konten funktionieren mit und
@@ -89,9 +88,9 @@ ohne Chip gleich.
 
 LosOS versiegelt den Schlüssel, ohne ihn an Firmware-Messwerte (PCRs) zu
 binden. Die Box aktualisiert ihren Bootloader und Kernel jede Nacht, ohne
-dass jemand zusieht. Ein an diese Messwerte gebundener Schlüssel würde die
-Box nach einem Update von ihrer eigenen Festplatte aussperren, und die Box
-hat keine Shell, um sich davon zu erholen.
+dass jemand zusieht. Ein an diese Messwerte gebundener Schlüssel würde nach
+einem Update die eigene Festplatte der Box nicht mehr öffnen, und die Box hat
+keine Shell, um das zu beheben.
 
 :::warning[Ein Dieb mit der ganzen Box]
 Der Chip gibt den Schlüssel an alles heraus, was auf diesem Rechner
@@ -188,14 +187,14 @@ hat. Die sieht sie ohnehin, sobald der Tunnel steht.
 
 Was die Edge gegenüber einem Server zu Hause dazugibt:
 
-- **Ein Schalter für eine gestohlene Box.** Öffne `/tang/lost` auf der Edge,
-  zum Beispiel `https://edge.example.org/tang/lost`, gib den
-  Wiederherstellungscode der Box ein und wähle „Meine Box wurde gestohlen“.
-  Der Code bleibt im Browser: Die Seite schickt der Edge nur einen Wert, der
-  daraus berechnet wird. Ab dann verweigert die Edge den Schlüssel dieser
-  Box, also öffnet sie sich nirgends, auch nicht zu Hause, bis du auf
-  derselben Seite „Ich habe sie zurück“ wählst. Am eigenen Bildschirm der
-  Box öffnet der Wiederherstellungscode sie weiterhin.
+- **Eine Seite, die eine gestohlene Box sperrt.** Öffne `/tang/lost` auf der
+  Edge, zum Beispiel `https://edge.example.org/tang/lost`, gib den
+  Wiederherstellungscode der Box ein und wähle „Meine Box wurde gestohlen“. Der
+  Code bleibt im Browser: Die Seite schickt der Edge nur einen Wert, der daraus
+  berechnet wird. Ab dann verweigert die Edge den Schlüssel dieser Box, also
+  öffnet sie sich nirgends, auch nicht zu Hause, bis du auf derselben Seite
+  „Ich habe sie zurück“ wählst. Am eigenen Bildschirm der Box öffnet der
+  Wiederherstellungscode sie weiterhin.
 - Die Box teilt der Edge diesen Wert mit, sobald Einstellungen, Sicherung
   einen Wiederherstellungscode hat, und erneut, wenn er sich ändert. Das kann
   nur die Box, die den Schlüssel angelegt hat, mit einem Geheimnis, das der
@@ -220,8 +219,8 @@ eingibt.
 
 Der Installer schreibt den Entsperrmodus in `modules/install-target.nix`.
 Die Admin-Seiten können ihn nicht ändern, weil eine Zeile dafür in
-`overrides.nix` mit der des Installers kollidieren würde. Der Weg zum TPM
-ist eine Neuinstallation.
+`overrides.nix` der des Installers widersprechen würde. Die Umstellung auf ein
+TPM erfordert eine Neuinstallation.
 
 1. Kopiere deine Dateien von der Box. Die Neuinstallation formatiert die
    Festplatte.

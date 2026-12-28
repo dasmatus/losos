@@ -19,11 +19,12 @@ impl Frame {
 }
 
 /// A job's output, both streams in the order they were written.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(text), new)]
 pub struct Logs {
-    pub text: String,
+    text: String,
     /// The start was cut to keep the text within its cap.
-    pub cut: bool,
+    cut: bool,
 }
 
 impl Logs {

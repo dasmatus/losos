@@ -33,6 +33,10 @@ enum Cmd {
         #[arg(long, default_value = "curl")]
         curl: String,
     },
+    /// Say who may see one document: a JSON question on stdin, the answer
+    /// on stdout. The box runs it once per connection for lososd, which is
+    /// root and opens none of these files itself.
+    Viewers,
     /// Bring the table in line with the files on disk, for one person or all.
     Scan {
         #[arg(long)]
@@ -68,15 +72,20 @@ fn main() -> anyhow::Result<()> {
             cloud::webcal::serve_one(&curl, std::io::stdin().lock(), std::io::stdout().lock())?;
             Ok(())
         }
+        Cmd::Viewers => losos_ctl::office_rooms::Viewers::answer(
+            &cli.root,
+            std::io::stdin().lock(),
+            std::io::stdout().lock(),
+        ),
         Cmd::Scan { owner } => {
             let cloud = Cloud::open(&cli.root, Config::default())?;
             let owners = match owner {
                 Some(o) => vec![o],
-                None => cloud.store.owners()?,
+                None => cloud.store().owners()?,
             };
             for o in owners {
-                cloud.store.ensure_home(&o)?;
-                let n = cloud.store.scan(&o)?;
+                cloud.store().ensure_home(&o)?;
+                let n = cloud.store().scan(&o)?;
                 println!("{o}: {n} changes");
             }
             Ok(())
@@ -97,14 +106,19 @@ fn main() -> anyhow::Result<()> {
             let r = cloud::photos::index::run(&store, faces, &owners)?;
             println!(
                 "{} photos read, {} faces, {} would not open, {} people",
-                r.photos, r.faces, r.broken, r.people
+                r.photos(),
+                r.faces(),
+                r.broken(),
+                r.people()
             );
             Ok(())
         }
         Cmd::AppPassword { login, name } => {
             let cloud = Cloud::open(&cli.root, Config::default())?;
-            cloud.store.ensure_home(&login)?;
-            let (_, pw) = cloud.auth.new_app_password(&cloud.store, &login, &name)?;
+            cloud.store().ensure_home(&login)?;
+            let (_, pw) = cloud
+                .auth()
+                .new_app_password(cloud.store(), &login, &name)?;
             println!("{pw}");
             Ok(())
         }

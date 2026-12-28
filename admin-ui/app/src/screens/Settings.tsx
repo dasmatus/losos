@@ -24,7 +24,7 @@ import { HardwarePane } from "./settings/pane-hardware";
 import { HistoryPane } from "./settings/pane-history";
 import { LogsPane } from "./settings/pane-logs";
 import { LookPane } from "./settings/pane-look";
-import { MachinesPane } from "./settings/pane-machines";
+import { MachinesPage } from "./settings/machines-page";
 import { MarketPane } from "./settings/pane-market";
 import { MeshPane } from "./settings/pane-mesh";
 import { NetworkPane } from "./settings/pane-network";
@@ -111,8 +111,7 @@ function Pane({
     case "market":
       return <MarketPane form={form} />;
     case "machines":
-      // No draft, no Apply bar: every action is its own market request.
-      return <MachinesPane locked={form.locked} />;
+      return <MachinesPage form={form} />;
     case "apps":
       return <StorePage form={form} />;
     case "statistics":

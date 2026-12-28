@@ -35,7 +35,7 @@ fn changed_paths_is_the_difference_of_the_two_maps() {
         let changes = store.changed_paths(Some(ot), Some(nt)).unwrap();
         let got: Vec<(String, ChangeKind)> = changes
             .iter()
-            .map(|c| (c.path.clone(), c.kind.clone()))
+            .map(|c| (c.path().clone(), c.kind().clone()))
             .collect();
         let paths: BTreeSet<&String> = om.keys().chain(nm.keys()).collect();
         let mut want = Vec::new();
@@ -68,9 +68,9 @@ fn a_mode_only_change_is_a_modification_with_the_new_mode() {
         let t2 = store.build_tree(&exec).unwrap();
         let changes = store.changed_paths(Some(t1), Some(t2)).unwrap();
         prop_assert_eq!(changes.len(), 1);
-        prop_assert_eq!(changes[0].kind.clone(), ChangeKind::Modified);
-        prop_assert_eq!(changes[0].new_mode, Some(Mode::Exec));
-        prop_assert_eq!(changes[0].new, Some(blob));
+        prop_assert_eq!(changes[0].kind().clone(), ChangeKind::Modified);
+        prop_assert_eq!(changes[0].new_mode(), Some(Mode::Exec));
+        prop_assert_eq!(changes[0].new(), Some(blob));
     })
     .check();
 }

@@ -3,7 +3,7 @@
 # the losos crate's `losos::app` API, the terminal client's own sign-in.
 [package]
 name = "losos-app"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
@@ -22,6 +22,7 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+losos-fields = { path = "../../../backend/fields" }
 # macos-proxy: the pinning gate on macOS, which needs macOS 14.
 tauri = { version = "2", features = ["macos-private-api", "macos-proxy"] }
 serde = { version = "1", features = ["derive"] }

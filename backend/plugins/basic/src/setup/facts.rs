@@ -6,16 +6,20 @@ use alloc::string::{String, ToString};
 use serde_json::Value;
 
 /// The box's own certificate.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Certificate {
-    pub(crate) url: String,
+    url: String,
     /// The day it runs out, as RFC 3339.
-    pub(crate) expires: String,
+    expires: String,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Facts {
-    pub(crate) name: String,
-    pub(crate) fqdn: String,
-    pub(crate) certificate: Option<Certificate>,
+    name: String,
+    fqdn: String,
+    certificate: Option<Certificate>,
 }
 
 impl Facts {

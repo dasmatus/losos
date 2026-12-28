@@ -51,7 +51,7 @@ async fn paired_boxes_gather_each_others_writes() {
         assert_eq!(node.ask(&Folder::line("list", "/")).await, "ok\talpha,beta");
         let read = node.ask(&Folder::line("read", "beta/a.nix")).await;
         assert_eq!(read, format!("ok\t{}", Folder::hex("beta")));
-        assert!(node.objects.join("f00d").is_dir());
+        assert!(node.objects().join("f00d").is_dir());
     }
     // The unpaired box keeps only its own, and nobody gets its write.
     assert_eq!(

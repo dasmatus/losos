@@ -14,11 +14,12 @@ pub enum Only {
 }
 
 /// What the computer asked for.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get(device))]
 pub struct Ask {
-    pub device: String,
+    device: String,
     #[serde(default)]
-    pub only: Option<Only>,
+    only: Option<Only>,
 }
 
 /// The most bytes the body may carry: a name and one word.

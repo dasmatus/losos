@@ -19,7 +19,7 @@ impl Bridge {
             .on_navigation(|webview, url| {
                 let app = webview.app_handle();
                 let place = app.state::<Desk>().place();
-                let asked = place.is_some_and(|(place, _)| Bridge::asks(url, &place.url));
+                let asked = place.is_some_and(|(place, _)| Bridge::asks(url, place.url()));
                 if asked {
                     let app = app.clone();
                     tauri::async_runtime::spawn(async move { Start::open(&app) });
@@ -39,15 +39,4 @@ impl Bridge {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_the_open_boxs_setup_link_is_taken() {
-        let asks = |url: &str| Bridge::asks(&url.parse().unwrap(), "https://a.local");
-        assert!(asks("https://a.local/losos-app/setup"));
-        assert!(!asks("https://a.local/losos-app/other"));
-        assert!(!asks("https://b.local/losos-app/setup"));
-        assert!(!asks("http://a.local/losos-app/setup"));
-    }
-}
+mod tests;

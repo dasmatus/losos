@@ -101,13 +101,13 @@ impl Service {
     pub fn greet_browser(&self, sent: Option<Token>, name: &str, now: u64) -> Option<Token> {
         let greeted = sent
             .filter(|browser| {
-                self.store
+                self.store()
                     .knows_browser(browser, name, now)
                     .unwrap_or(false)
             })
             .map_or_else(|| Token::fresh(&crate::ring_crypto::RingCrypto), Ok)
             .and_then(|browser| {
-                self.store.know_browser(&browser, name, now)?;
+                self.store().know_browser(&browser, name, now)?;
                 Ok(browser)
             });
         greeted

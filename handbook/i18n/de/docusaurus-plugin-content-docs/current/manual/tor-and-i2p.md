@@ -66,7 +66,7 @@ das er selbst erstellt. Dein Browser warnt deshalb beim ersten Öffnen.
 
 Der Unterschied liegt darin, wer den Verkehr trägt. Die eigenen Adressen
 der Box führen von Tor oder I2P direkt zur Box. Die Adressen eines Edge
-laufen über den Edge, der die Anfragen so sieht wie die für den
+laufen über den Edge, der die Anfragen so lesen kann wie die für den
 öffentlichen Namen der Box.
 
 ## Was auf der Box läuft

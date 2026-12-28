@@ -46,17 +46,14 @@ impl Api {
             keep_me_logged_in,
             target_url,
         } = body.into_inner();
-        let old = asked.token.clone();
-        let (address, browser) = (asked.address.clone(), asked.browser.clone());
+        let old = asked.token().clone();
+        let (address, browser) = (asked.address().clone(), asked.browser().clone());
         let outcome = web::block(move || {
             let now = Asked::now();
             if let Some(old) = old {
                 service.sign_out(&old, &address, now);
             }
-            let origin = Origin {
-                address: &address,
-                browser: browser.as_ref(),
-            };
+            let origin = Origin::new(&address, browser.as_ref());
             let token = service.sign_in(&username, &password, origin, keep_me_logged_in, now)?;
             let browser = service.greet_browser(browser, &username, now);
             Ok::<_, super::super::service::Refusal>((token, browser))
@@ -73,7 +70,7 @@ impl Api {
         }
         let target = target_url
             .as_deref()
-            .and_then(|t| Target::check(t, &asked.host));
+            .and_then(|t| Target::check(t, asked.host()));
         let data = target.map(|t| json!({ "redirect": t.as_str() }));
         Envelope::Ok.answer(reply, data)
     }
@@ -81,29 +78,52 @@ impl Api {
     /// Who is signed in, and how far: 0 nobody, 1 password, 2 second step.
     pub(super) async fn state(req: HttpRequest, service: web::Data<Service>) -> HttpResponse {
         let asked = Asked::of(&req);
-        let verdict = web::block(move || service.check(asked.token.as_ref(), "/", Asked::now()))
+        let verdict = web::block(move || service.check(asked.token().as_ref(), "/", Asked::now()))
             .await
             .ok();
         let (name, level) = verdict
-            .and_then(|v| Some((v.person?.name, v.session?.level.number())))
+            .and_then(|v| {
+                Some((
+                    v.person().as_ref()?.name().clone(),
+                    v.session().as_ref()?.level().number(),
+                ))
+            })
             .unwrap_or_default();
         let data = json!({ "username": name, "authentication_level": level, "default_redirection_url": "" });
         Envelope::Ok.answer(HttpResponse::Ok(), Some(data))
     }
 
-    /// The signed-in person's second steps (none until they can add one).
+    /// The signed-in person's second steps, also while the session waits at
+    /// one: the sign-in without JavaScript picks its next form by them.
     pub(super) async fn user_info(req: HttpRequest, service: web::Data<Service>) -> HttpResponse {
         let asked = Asked::of(&req);
-        let verdict = web::block(move || service.check(asked.token.as_ref(), "/", Asked::now()))
-            .await
-            .ok();
-        let Some(person) = verdict.and_then(|v| v.person) else {
+        let found = web::block(move || {
+            let verdict = service.check(asked.token().as_ref(), "/", Asked::now());
+            let person = verdict.person().clone()?;
+            let holds = service.store().rows(|rows| rows.summary(person.name()));
+            Some((person, holds))
+        })
+        .await
+        .ok()
+        .flatten();
+        let Some((person, holds)) = found else {
             return Envelope::Ko.answer(HttpResponse::Forbidden(), None);
         };
+        let holds = match holds {
+            Ok(holds) => holds,
+            Err(e) => {
+                tracing::error!(error = %e, "reading second factors");
+                return Envelope::Ko.answer(HttpResponse::InternalServerError(), None);
+            }
+        };
         let data = json!({
-            "display_name": person.display_name, "method": "totp",
-            "has_webauthn": false, "has_totp": false, "has_duo": false,
+            "display_name": person.display_name(), "method": "totp",
+            "has_webauthn": !holds.passkeys().is_empty(), "has_totp": holds.app(),
+            "has_duo": false,
         });
         Envelope::Ok.answer(HttpResponse::Ok(), Some(data))
     }
 }
+
+#[cfg(test)]
+mod tests;

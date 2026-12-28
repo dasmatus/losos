@@ -21,9 +21,14 @@ let
     export PLAYWRIGHT_CORE=${driver}/index.mjs
     exec ${pkgs.bun}/bin/bun ${./capture.ts} "$@"
   '';
+  facesScript = ''
+    FACES = "${../fixtures/team-story/faces}"
+  ''
+  + builtins.readFile ./faces.py;
 in
 {
-  inherit capture;
+  # `team_faces(box)` alone, for a test that takes its own pictures.
+  inherit capture facesScript;
 
   # The handbook's pictures (handbook/docs/img/) for a test script: put
   # `capture` on the laptop and this text in the script, then call
@@ -43,13 +48,18 @@ in
   # With `proxy="socks5://127.0.0.1:1080"` the browser is the driver's own,
   # as in the tests whose pages are driven from the host through a SOCKS
   # proxy on the laptop, and `machine` only names the output directory.
-  handbookScript = ''
-    def handbook_pictures(machine, base, user, password, shots, proxy=None):
+  # `team=box` puts the story's faces on that box first (faces.py), and
+  # `extra` names the people it still needs accounts for.
+  handbookScript = facesScript + ''
+
+    def handbook_pictures(machine, base, user, password, shots, proxy=None, team=None, extra=()):
         import json
         import os
         import subprocess
         if os.environ.get("LOSOS_HANDBOOK_SHOTS") != "1":
             return
+        if team is not None:
+            team_faces(team, extra)
         # LOSOS_HANDBOOK_LANGS="sk de" takes only those.
         langs = os.environ.get("LOSOS_HANDBOOK_LANGS", "en sk de").split()
         if proxy is None:

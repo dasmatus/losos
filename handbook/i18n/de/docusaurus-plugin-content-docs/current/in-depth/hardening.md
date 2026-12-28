@@ -17,10 +17,10 @@ mdx:
 - eine Blacklist für Kernelmodule, die auch ein explizites `modprobe`
   blockiert
 - ein tmpfs-`/tmp` und `noexec` auf `/dev/shm`
-- `noexec` auf `/var` und `/persist` nur für root zugänglich, damit ein Dienst
-  keine Datei ausführen kann, die ihm dort jemand untergeschoben hat. Einzige
-  Ausnahme ist der Auftragsordner von Mesh CI, denn ein Build führt aus, was
-  er erzeugt hat
+- `noexec` auf `/var` und `/persist` nur für root zugänglich, damit ein
+  Dienst, der dort zum Schreiben einer Datei gebracht wird, sie nicht
+  ausführen kann. Einzige Ausnahme ist der Auftragsordner von Mesh CI, denn
+  ein Build führt aus, was er erzeugt hat
 - dbus-broker
 - systemd-Sandboxing für `nginx` und `lososd`
 - die Uhr über NTS (siehe unten)
@@ -42,17 +42,17 @@ es nicht mehr, deshalb setzt `modules/hardening.nix` diese Werte direkt.
 
 ## Die Uhr {#the-clock}
 
-chrony stellt die Uhr über NTS (Network Time Security). So weiß die Box,
-welcher Server geantwortet hat und dass niemand die Antwort verändert hat. Sie
-fragt fünf Server verschiedener Organisationen, und zwei davon müssen
+chrony stellt die Uhr über NTS (Network Time Security). So kann die Box
+prüfen, welcher Server geantwortet hat und dass niemand die Antwort verändert
+hat. Sie fragt fünf Server verschiedener Organisationen, und zwei davon müssen
 übereinstimmen. Auf einfaches NTP weicht sie nie aus. In einem Netzwerk, das
 den TCP-Port 4460 blockiert, läuft die Box mit ihrer eigenen Hardware-Uhr
 weiter, die nur langsam abweicht.
 
-Eine Box mit leerer Uhrenbatterie startet in der Vergangenheit, in der noch
-kein Zertifikat gültig ist. Bis zur ersten Aktualisierung übergeht chrony
-deshalb die Datumsangaben der Zertifikate, prüft aber weiterhin ihre Namen
-und Signaturen.
+Eine Box mit leerer Uhrenbatterie startet mit einem Datum in der
+Vergangenheit, zu dem noch kein Zertifikat gültig ist. Bis zur ersten
+Aktualisierung übergeht chrony deshalb die Datumsangaben der Zertifikate,
+prüft aber weiterhin ihre Namen und Signaturen.
 
 ## mDNS {#mdns}
 
@@ -62,10 +62,11 @@ Benutzer in der Sandbox seiner Upstream-Unit und gibt nichts anderem auf
 der Box einen Weg, Dienste anzukündigen. Sein zweites Namensprotokoll,
 LLMNR, ist nur an, solange die Windows-Freigabe an ist
 (`losos.cloud.windows.enable`): Windows findet die Box über einen bloßen
-Namen und fragt per LLMNR nach ihrer Adresse. Avahi lief als root mit einer leichteren Sandbox, weil es
-Netlink brauchte, um den Netzwerkschnittstellen zu folgen. Es ist weg und
-läuft nicht neben resolved weiter, denn zwei Responder an einem Port
-beantworten jede Frage doppelt.
+Namen und fragt per LLMNR nach ihrer Adresse. Avahi lief als root mit einer
+weniger strengen Sandbox, weil es Netlink brauchte, um Änderungen an den
+Netzwerkschnittstellen zu erkennen. Es ist entfernt und läuft nicht neben
+resolved weiter, denn zwei Responder an einem Port beantworten jede Frage
+doppelt.
 
 mDNS ist auf jeder physischen Netzwerkschnittstelle an, ohne Liste von
 Namen, weil der Name der einzige Weg zu einer Box ohne Bildschirm und ohne
@@ -78,8 +79,8 @@ AppArmor ist immer an und hat keinen Schalter. Jeder Container
 auf den Dockern der Box läuft unter einem eigenen Profil; was es verweigert,
 steht unter [Docker pro Konto](docker.md#apparmor). Von den eigenen Programmen
 der Box sind nur die wenigen eingeschränkt, für die nixpkgs ein Profil hat.
-Eine früher installierte Box zieht mit dem nächsten Update und Neustart nach,
-auch wenn AppArmor dort ausgeschaltet war.
+Eine früher installierte Box bekommt AppArmor mit dem nächsten Update und
+Neustart, auch wenn AppArmor dort ausgeschaltet war.
 
 ## Optional {#opt-in}
 
@@ -107,7 +108,7 @@ Containers.
 
 | Einstellung           | Warum nicht                                                     |
 | --------------------- | --------------------------------------------------------------- |
-| strikter `rp_filter`  | Verwirft mDNS-Antworten (der einzige Weg, die Box zu finden) und legt Overlay-Netzwerke lahm. Er steht auf `2` (lose). |
+| strikter `rp_filter`  | Verwirft mDNS-Antworten (der einzige Weg, die Box zu finden) und verhindert, dass Overlay-Netzwerke funktionieren. Er steht auf `2` (lose). |
 | keine User-Namespaces | Stoppt Rootless Docker und containerd.                          |
 | `noexec` auf `/tmp`   | Dort laufen Nix-Builds, und der nächtliche Rebuild muss funktionieren. |
 

@@ -8,11 +8,11 @@
 //! repository's row stays as it was: it holds the number. Runs on every
 //! start and after an import, and changes nothing the second time.
 
-use super::patch::Patch;
 use super::store::ProjectEdit;
-use super::{key_for, Category};
+use super::{Category, Patch};
 use crate::forge::db::{Repo, Store};
 use issue::WaitingIssue;
+use losos_forge_core::tracker::Keys;
 
 /// The project a repository's issues go to, made when it has none: named
 /// and keyed after the repository, run by its owner, open to whoever may
@@ -21,21 +21,18 @@ pub(crate) fn project_for_repo(
     store: &Store,
     repo: &Repo,
 ) -> anyhow::Result<super::store::Project> {
-    if let Some(p) = store.project_of_repo(repo.id)? {
+    if let Some(p) = store.project_of_repo(repo.id())? {
         return Ok(p);
     }
-    let key = store.free_project_key(&key_for(&repo.name))?;
-    let p = store.create_project(&key, &repo.name, &repo.description, "", "private", None)?;
+    let key = store.free_project_key(&Keys::for_name(repo.name()))?;
+    let p = store.create_project(&key, repo.name(), repo.description(), "", "private", None)?;
     store.update_project(
-        p.id,
-        &ProjectEdit {
-            lead: Patch::Set(repo.owner_id),
-            ..ProjectEdit::default()
-        },
+        p.id(),
+        ProjectEdit::default().with_lead(Patch::Set(repo.owner_id())),
     )?;
-    store.link_repo(p.id, repo.id, true)?;
-    tracing::info!(project = key.as_str(), repo = %format!("{}/{}", repo.owner, repo.name), "made a project for a repository's issues");
-    Ok(store.project_by_id(p.id)?.unwrap_or(p))
+    store.link_repo(p.id(), repo.id(), true)?;
+    tracing::info!(project = key.as_str(), repo = %format!("{}/{}", repo.owner(), repo.name()), "made a project for a repository's issues");
+    Ok(store.project_by_id(p.id())?.unwrap_or(p))
 }
 
 /// Take in every repository issue that is not a tracker issue yet.
@@ -58,16 +55,16 @@ pub fn adopt_repo_issues(store: &Store) -> anyhow::Result<usize> {
         };
         let project = project_for_repo(store, &repo)?;
         let todo = store
-            .first_state(project.id, Category::Unstarted)?
-            .or(store.first_state(project.id, Category::Backlog)?)
-            .ok_or_else(|| anyhow::anyhow!("project {} has no open state", project.key))?;
+            .first_state(project.id(), Category::Unstarted)?
+            .or(store.first_state(project.id(), Category::Backlog)?)
+            .ok_or_else(|| anyhow::anyhow!("project {} has no open state", project.key()))?;
         let done = store
-            .first_state(project.id, Category::Done)?
-            .ok_or_else(|| anyhow::anyhow!("project {} has no done state", project.key))?;
+            .first_state(project.id(), Category::Done)?
+            .ok_or_else(|| anyhow::anyhow!("project {} has no done state", project.key()))?;
         let mut conn = store.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         for issue in WaitingIssue::of_repo(&tx, repo_id)? {
-            issue.adopt(&tx, project.id, todo.id, done.id)?;
+            issue.adopt(&tx, project.id(), todo.id(), done.id())?;
             adopted += 1;
         }
         tx.commit()?;

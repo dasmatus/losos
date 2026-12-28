@@ -44,7 +44,7 @@ impl FileKey for [std::path::PathBuf] {
         let mut hasher = ObjectId::hasher();
         if self.is_empty() {
             let stdin = std::io::stdin();
-            let mut reader = std::io::BufReader::new(stdin.lock());
+            let mut reader = stdin.lock();
             loop {
                 let buf = reader.fill_buf()?;
                 if buf.is_empty() {
@@ -77,12 +77,12 @@ impl FileKey for [std::path::PathBuf] {
 
 impl Repo {
     pub(crate) fn cache_ref_dir(&self, name: &str) -> PathBuf {
-        self.common.join("refs/artifacts").join(name)
+        self.common().join("refs/artifacts").join(name)
     }
 
     pub(crate) fn artifact_trees(&self) -> Vec<(String, String, speedrun_core::ObjectId)> {
         let mut out = Vec::new();
-        let root = self.common.join("refs/artifacts");
+        let root = self.common().join("refs/artifacts");
         let Ok(names) = fs::read_dir(&root) else {
             return out;
         };

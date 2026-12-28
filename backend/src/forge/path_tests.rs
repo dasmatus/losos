@@ -9,8 +9,7 @@ use std::path::Path;
 
 use super::api::create_repo;
 use super::db::{User, Visibility};
-use super::names;
-use super::server::{self, State};
+use super::server::State;
 use super::test_box::{admin_token, state_at};
 
 /// Names a path must never be built from.
@@ -57,7 +56,7 @@ fn make(state: &State, owner: &User, name: &str) -> anyhow::Result<super::db::Re
 }
 
 fn matus(state: &State) -> User {
-    state.store.ensure_user("matus", "", "").unwrap()
+    state.store().ensure_user("matus", "", "").unwrap()
 }
 
 #[test]
@@ -68,7 +67,7 @@ fn create_repo_refuses_every_name_that_leaves_the_folder() {
     let before = tree(tmp.path());
     for name in hostile() {
         assert!(make(&state, &owner, name).is_err(), "{name:?} was taken");
-        assert!(state.store.repo("matus", name).unwrap().is_none());
+        assert!(state.store().repo("matus", name).unwrap().is_none());
     }
     assert_eq!(tree(tmp.path()), before, "a folder was made");
 }
@@ -80,10 +79,10 @@ fn an_account_from_another_box_owns_no_folder() {
     // A homeserver vouches for whatever local part it likes, `/` and `..`
     // included; the login is that address without the `@`.
     let eva = state
-        .store
+        .store()
         .ensure_remote_user("@../../victim:evil.example", "Eva")
         .unwrap();
-    assert!(eva.login.contains(".."));
+    assert!(eva.login().contains(".."));
     let before = tree(tmp.path());
     assert!(make(&state, &eva, "notes").is_err());
     assert!(!tmp.path().join("box/victim@evil.example").exists());
@@ -105,7 +104,7 @@ fn calls(owner: &str, name: &str) -> Vec<(Method, String)> {
         (Method::GET, format!("/api/v1/repos/{at}/wiki")),
         (Method::PUT, format!("/api/v1/repos/{at}/wiki/pages/Home")),
     ];
-    if names::wiki_of(names::strip_git(name)).is_none() {
+    if losos_forge_core::Names::wiki_of(losos_forge_core::Names::strip_git(name)).is_none() {
         out.extend([
             (
                 Method::GET,
@@ -130,7 +129,8 @@ async fn routes_refuse_hostile_names_before_the_disk() {
     let app = call::init_service(
         App::new()
             .app_data(web::Data::new(state))
-            .configure(server::routes),
+            .configure(super::api::routes)
+            .configure(super::transport::routes),
     )
     .await;
     let auth = format!("token {}", admin_token());

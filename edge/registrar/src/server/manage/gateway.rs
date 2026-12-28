@@ -98,10 +98,10 @@ async fn draft_settings(
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct UplinkForm {
-    pub id: String,
-    pub token: String,
-    pub registrar_url: String,
-    pub tunnel_endpoint: String,
+    id: String,
+    token: String,
+    registrar_url: String,
+    tunnel_endpoint: String,
 }
 
 impl UplinkForm {
@@ -171,8 +171,8 @@ async fn show(State(st): State<AppState>, headers: HeaderMap) -> Response {
             "edgeKey": gw.public_key(),
             "claimed": gw.measured().is_some(),
             "owner": gw.owner().map(|o| serde_json::json!({
-                "fingerprint": o.fingerprint,
-                "userId": o.user_id,
+                "fingerprint": o.fingerprint(),
+                "userId": o.user_id(),
             })),
         })
     });
@@ -191,7 +191,7 @@ async fn show(State(st): State<AppState>, headers: HeaderMap) -> Response {
     // The main cluster as the hub last answered: the gateways on primary
     // links, this one among them once the uplink is set.
     let main =
-        tokio::fs::read(Path::new(&st.opts.registry_path).with_file_name("main-cluster.json"))
+        tokio::fs::read(Path::new(st.opts.registry_path()).with_file_name("main-cluster.json"))
             .await
             .ok()
             .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
@@ -220,11 +220,11 @@ async fn show(State(st): State<AppState>, headers: HeaderMap) -> Response {
 /// of a gateway already in it join that cluster.
 #[derive(Debug, Deserialize)]
 pub(crate) struct ClusterForm {
-    pub name: String,
+    name: String,
     #[serde(default)]
-    pub secret: Option<String>,
+    secret: Option<String>,
     #[serde(default)]
-    pub peer: Option<String>,
+    peer: Option<String>,
 }
 
 impl ClusterForm {
@@ -251,22 +251,22 @@ impl ClusterForm {
             .map(str::trim)
             .filter(|s| !s.is_empty());
         let file = match (secret, peer) {
-            (None, None) => ClusterFile {
-                name: name.to_string(),
-                member: member.to_string(),
-                secret: fresh_secret(),
-                peers: Vec::new(),
-            },
+            (None, None) => ClusterFile::build()
+                .name(name.to_string())
+                .member(member.to_string())
+                .secret(fresh_secret())
+                .peers(Vec::new())
+                .done(),
             (Some(secret), Some(peer)) => {
                 if !plain_url(peer) {
                     return Err("the other gateway's address must be an http(s) URL");
                 }
-                ClusterFile {
-                    name: name.to_string(),
-                    member: member.to_string(),
-                    secret: secret.to_string(),
-                    peers: vec![peer.trim_end_matches('/').to_string()],
-                }
+                ClusterFile::build()
+                    .name(name.to_string())
+                    .member(member.to_string())
+                    .secret(secret.to_string())
+                    .peers(vec![peer.trim_end_matches('/').to_string()])
+                    .done()
             }
             _ => return Err("joining needs both the secret and the other gateway's address"),
         };
@@ -315,12 +315,12 @@ async fn set_cluster(
     };
     let creating = form.secret.as_deref().is_none_or(|s| s.trim().is_empty());
     if creating {
-        if let Some(current) = crate::server::read_cluster_file(&sec.opts.file).await {
+        if let Some(current) = crate::server::read_cluster_file(sec.opts.file()).await {
             return plain(
                 StatusCode::CONFLICT,
                 &format!(
                     "this edge gateway is in the cluster {} already: leave it first",
-                    current.name
+                    current.name()
                 ),
             );
         }
@@ -336,25 +336,25 @@ async fn set_cluster(
         Ok(b) => b,
         Err(e) => return plain(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
     };
-    if let Some(dir) = Path::new(&sec.opts.file).parent() {
+    if let Some(dir) = Path::new(sec.opts.file()).parent() {
         if let Err(e) = tokio::fs::create_dir_all(dir).await {
             tracing::error!(target: Action::Serve.target(), "the cluster directory: {e}");
         }
     }
-    match fsutil::atomic_write(Path::new(&sec.opts.file), &bytes, 0o600).await {
+    match fsutil::atomic_write(Path::new(sec.opts.file()), &bytes, 0o600).await {
         Ok(()) => {
             tracing::info!(
                 target: Action::Serve.target(),
                 "{} cluster {} as {} from the manage page",
                 if creating { "started" } else { "joined" },
-                file.name,
-                file.member,
+                file.name(),
+                file.member(),
             );
             Json(serde_json::json!({
-                "name": file.name,
-                "member": file.member,
-                "secret": file.secret,
-                "url": sec.opts.self_url,
+                "name": file.name(),
+                "member": file.member(),
+                "secret": file.secret(),
+                "url": sec.opts.self_url(),
             }))
             .into_response()
         }
@@ -378,7 +378,7 @@ async fn leave_cluster(State(st): State<AppState>, headers: HeaderMap) -> Respon
             "this edge gateway runs no secondary cluster",
         );
     };
-    match remove(Path::new(&sec.opts.file)).await {
+    match remove(Path::new(sec.opts.file())).await {
         Ok(()) => {
             sec.peers.clear();
             tracing::info!(target: Action::Serve.target(), "left the cluster from the manage page");
@@ -402,13 +402,13 @@ async fn set_uplink(
     if let Some(r) = refused(&st, &headers) {
         return r;
     }
-    let Some(u) = &st.opts.uplink else {
+    let Some(u) = st.opts.uplink() else {
         return plain(StatusCode::NOT_FOUND, "this edge relays to no hub");
     };
     if let Some(problem) = form.problem() {
         return plain(StatusCode::BAD_REQUEST, problem);
     }
-    match write_uplink(&u.file, &form).await {
+    match write_uplink(u.file(), &form).await {
         Ok(()) => {
             tracing::info!(
                 target: Action::Serve.target(),
@@ -437,13 +437,13 @@ pub(crate) async fn write_uplink(file: &str, form: &UplinkForm) -> std::io::Resu
     fsutil::atomic_write(&token, form.token.trim().as_bytes(), 0o600).await?;
     // A new hub is pinned afresh on the next uplink pass.
     remove(&dir.join(PIN_FILE)).await?;
-    let uplink = UplinkFile {
-        registrar_url: form.registrar_url.trim().trim_end_matches('/').to_string(),
-        tunnel_endpoint: form.tunnel_endpoint.trim().to_string(),
-        id: form.id.clone(),
-        token_file: token.to_string_lossy().into_owned(),
-        pin_file: dir.join(PIN_FILE).to_string_lossy().into_owned(),
-    };
+    let uplink = UplinkFile::build()
+        .registrar_url(form.registrar_url.trim().trim_end_matches('/').to_string())
+        .tunnel_endpoint(form.tunnel_endpoint.trim().to_string())
+        .id(form.id.clone())
+        .token_file(token.to_string_lossy().into_owned())
+        .pin_file(dir.join(PIN_FILE).to_string_lossy().into_owned())
+        .done();
     let bytes = serde_json::to_vec_pretty(&uplink).map_err(std::io::Error::other)?;
     fsutil::atomic_write(Path::new(file), &bytes, 0o600).await
 }
@@ -459,18 +459,18 @@ async fn clear_uplink(State(st): State<AppState>, headers: HeaderMap) -> Respons
     if let Some(r) = refused(&st, &headers) {
         return r;
     }
-    let Some(u) = &st.opts.uplink else {
+    let Some(u) = st.opts.uplink() else {
         return plain(StatusCode::NOT_FOUND, "this edge relays to no hub");
     };
-    let dir = uplink_dir(&u.file);
+    let dir = uplink_dir(u.file());
     // The rendered tunnel config goes with it, so the tunnel stops instead
     // of dialling the old hub.
     let result = async {
-        remove(Path::new(&u.file)).await?;
+        remove(Path::new(u.file())).await?;
         for name in [TOKEN_FILE, PIN_FILE] {
             remove(&dir.join(name)).await?;
         }
-        remove(Path::new(&u.tunnel_config)).await
+        remove(Path::new(u.tunnel_config())).await
     }
     .await;
     match result {
@@ -519,124 +519,4 @@ async fn forget(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_cluster_is_started_with_a_fresh_secret_or_joined_with_the_founders() {
-        let start = ClusterForm {
-            name: "office".into(),
-            secret: None,
-            peer: None,
-        };
-        let f = start.file("gw-a", || "ab".repeat(32)).unwrap();
-        assert_eq!((f.name.as_str(), f.member.as_str()), ("office", "gw-a"));
-        assert_eq!(f.secret.len(), 64);
-        assert_eq!(f.peers, [] as [std::string::String; 0]);
-
-        let join = ClusterForm {
-            name: "office".into(),
-            secret: Some("ab".repeat(32)),
-            peer: Some("http://gw-a.local:8443/".into()),
-        };
-        let f = join.file("gw-b", || unreachable!()).unwrap();
-        assert_eq!(f.peers, ["http://gw-a.local:8443"]);
-
-        for (form, why) in [
-            (
-                ClusterForm {
-                    name: "Office!".into(),
-                    secret: None,
-                    peer: None,
-                },
-                "DNS label",
-            ),
-            (
-                ClusterForm {
-                    name: "office".into(),
-                    secret: Some("ab".repeat(32)),
-                    peer: None,
-                },
-                "both",
-            ),
-            (
-                ClusterForm {
-                    name: "office".into(),
-                    secret: Some("short".into()),
-                    peer: Some("http://gw-a.local:8443".into()),
-                },
-                "hex line",
-            ),
-            (
-                ClusterForm {
-                    name: "office".into(),
-                    secret: Some("ab".repeat(32)),
-                    peer: Some("javascript:alert(1)".into()),
-                },
-                "http(s)",
-            ),
-        ] {
-            let err = form.file("gw-b", || "ab".repeat(32)).unwrap_err();
-            assert!(err.contains(why), "{err}");
-        }
-        assert_eq!(member_name("GW-A\n"), "gw-a");
-        assert_eq!(member_name("bad_name"), "gateway");
-    }
-
-    fn form() -> UplinkForm {
-        UplinkForm {
-            id: "acme".into(),
-            token: "t0ken".into(),
-            registrar_url: "https://register.example.test/".into(),
-            tunnel_endpoint: "relay.example.test:2333".into(),
-        }
-    }
-
-    #[test]
-    fn the_form_is_checked_before_anything_is_written() {
-        assert_eq!(form().problem(), None);
-        let bad = |f: fn(&mut UplinkForm)| {
-            let mut x = form();
-            f(&mut x);
-            x.problem().is_some()
-        };
-        assert!(bad(|f| f.id = "Not A Label".into()));
-        assert!(bad(|f| f.registrar_url = "ftp://x".into()));
-        assert!(bad(|f| f.registrar_url = "https://x y".into()));
-        assert!(bad(|f| f.registrar_url = "https://me:key@hub.test".into()));
-        assert!(bad(|f| f.registrar_url = "https://hub.test/?key=1".into()));
-        assert!(bad(|f| f.tunnel_endpoint = "relay".into()));
-        assert!(bad(|f| f.tunnel_endpoint = "relay:0".into()));
-        assert!(bad(|f| f.tunnel_endpoint = "re lay:1".into()));
-        assert!(bad(|f| f.token = "two words".into()));
-        assert!(bad(|f| f.token = String::new()));
-        assert!(!bad(|f| f.tunnel_endpoint = "[2001:db8::1]:2333".into()));
-    }
-
-    #[tokio::test]
-    async fn an_uplink_is_written_with_its_tokens_beside_it_and_a_new_hub_drops_the_old_pin() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("losos-uplink-form-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let file = dir.join("uplink.json");
-        let file_str = file.to_string_lossy().into_owned();
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join(PIN_FILE), "old hub pin").unwrap();
-        write_uplink(&file_str, &form()).await.unwrap();
-        let u: UplinkFile = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        assert_eq!(u.registrar_url, "https://register.example.test");
-        assert_eq!(u.id, "acme");
-        assert_eq!(std::fs::read_to_string(&u.token_file).unwrap(), "t0ken");
-        assert_eq!(u.tunnel_endpoint, "relay.example.test:2333");
-        assert_eq!(Path::new(&u.pin_file), dir.join(PIN_FILE));
-        assert!(!dir.join(PIN_FILE).exists(), "the old hub's pin was kept");
-        for name in ["uplink.json", TOKEN_FILE] {
-            let mode = std::fs::metadata(dir.join(name))
-                .unwrap()
-                .permissions()
-                .mode();
-            assert_eq!(mode & 0o777, 0o600, "{name}");
-        }
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
+mod tests;

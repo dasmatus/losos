@@ -89,15 +89,15 @@ Auch diese stehen unter **Einstellungen → Erweitert**:
 | Option                          | Standard | Was                                                   |
 | ------------------------------- | -------- | ----------------------------------------------------- |
 | `losos.cache.local.enable`      | an       | Die Kopie behalten                                    |
-| `losos.cache.local.maxSize`     | `8g`     | Höchstens so viel Platz; zuerst geht, was am längsten ungenutzt ist |
+| `losos.cache.local.maxSize`     | `8g`     | Höchstens so viel Platz; zuerst wird gelöscht, was am längsten ungenutzt ist |
 | `losos.cache.local.minFree`     | `4g`     | Freier Platz, den sie immer für deine Dateien lässt   |
 | `losos.cache.local.shareOnLan`  | aus      | Andere Boxen in deinem Netz dürfen sie nutzen         |
 | `losos.cache.local.peers`       | keine    | Kopien anderer Boxen, die zuerst gefragt werden       |
 
-Mit mehreren Boxen zu Hause schaltest du `shareOnLan` auf einer ein und
-trägst sie auf den anderen unter `peers` ein, als `http://<name>.local:8790`.
-Dann laden sie jedes Update gemeinsam nur einmal aus dem Internet. Nur
-Adressen aus deinem eigenen Netz kommen herein.
+Mit mehreren Boxen zu Hause schaltest du `shareOnLan` auf einer ein und trägst
+sie auf den anderen unter `peers` ein, als `http://<name>.local:8790`. Dann
+laden sie jedes Update gemeinsam nur einmal aus dem Internet. Nur Adressen aus
+deinem eigenen Netz können sich verbinden.
 
 ## Wenn die Box aus ist \{#when-the-box-is-off}
 

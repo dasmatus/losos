@@ -53,7 +53,7 @@ impl Cutoff<'_> {
     }
 
     fn drop_output(&self, key: &str) {
-        let log = self.repo.common.join("cache/check-outputs");
+        let log = self.repo.common().join("cache/check-outputs");
         let _ = fs::remove_file(log.join(format!("{key}.log")));
     }
 
@@ -61,7 +61,7 @@ impl Cutoff<'_> {
     /// their output.
     fn checks(&self, remaining: &mut HashSet<String>) -> usize {
         let mut removed = 0;
-        let Ok(rd) = fs::read_dir(self.repo.common.join("cache/checks")) else {
+        let Ok(rd) = fs::read_dir(self.repo.common().join("cache/checks")) else {
             return 0;
         };
         for e in rd.flatten() {
@@ -83,7 +83,7 @@ impl Cutoff<'_> {
 
     /// The legacy shared index, rewritten without expired lines.
     fn legacy(&self, remaining: &mut HashSet<String>) -> Result<usize> {
-        let path = self.repo.common.join("cache/check-cache");
+        let path = self.repo.common().join("cache/check-cache");
         let Ok(text) = fs::read_to_string(&path) else {
             return Ok(0);
         };
@@ -112,7 +112,7 @@ impl Cutoff<'_> {
     /// gc grace period; prune only drops the pin).
     fn artifact_refs(&self) -> usize {
         let mut removed = 0;
-        let Ok(names) = fs::read_dir(self.repo.common.join("refs/artifacts")) else {
+        let Ok(names) = fs::read_dir(self.repo.common().join("refs/artifacts")) else {
             return 0;
         };
         for name in names.flatten() {
@@ -133,7 +133,7 @@ impl Cutoff<'_> {
     /// would otherwise accumulate forever.
     fn orphans(&self, remaining: &HashSet<String>) -> usize {
         let mut removed = 0;
-        let Ok(rd) = fs::read_dir(self.repo.common.join("cache/check-outputs")) else {
+        let Ok(rd) = fs::read_dir(self.repo.common().join("cache/check-outputs")) else {
             return 0;
         };
         for e in rd.flatten() {
@@ -151,7 +151,7 @@ impl Cutoff<'_> {
 
     fn cargo(&self) -> usize {
         let mut removed = 0;
-        let Ok(rd) = fs::read_dir(self.repo.common.join("cache/cargo")) else {
+        let Ok(rd) = fs::read_dir(self.repo.common().join("cache/cargo")) else {
             return 0;
         };
         for e in rd.flatten() {

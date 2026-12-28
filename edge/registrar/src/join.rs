@@ -27,12 +27,14 @@
 
 use std::time::{Duration, Instant};
 
+use losos_edge_graph::Who;
 use miette::{miette, Context, IntoDiagnostic, Result};
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
 use crate::action::Action;
 use crate::announce::jitter;
+use crate::edge_client::EdgeClient;
 use crate::opts::JoinOpts;
 
 /// First retry delay, and the value backoff resets to.
@@ -62,13 +64,12 @@ struct ClusterJoinReq<'a> {
     share_compute: bool,
     window_start: &'a str,
     window_end: &'a str,
-    /// The appliance's own time.timeZone. The edge manages node availability
-    /// and therefore compares on its own clock, so the zone has to travel with
-    /// the hours or a window entered in Berlin is enforced in UTC.
+    /// The appliance's own time.timeZone: the edge compares on its own clock.
     window_tz: &'a str,
     /// The box hosts virtual machines: its shared storage is on and its owner
     /// left `losos.vms.host.enable` on.
     host_vms: bool,
+    host_storage: bool,
     node_id: Option<&'a str>,
 }
 
@@ -83,7 +84,7 @@ struct ClusterJoinResp {
 /// # Errors
 /// When the registrar cannot be reached or refuses the node.
 pub async fn run(opts: JoinOpts) -> Result<()> {
-    let base = opts.registrar_url.trim_end_matches('/');
+    let base = opts.registrar_url().trim_end_matches('/');
     // Same reasoning as `announce`: refuse a redirect that would downgrade the
     // token to cleartext, but only when the configured URL is already https,
     // so the VM tests can dial a loopback registrar over plain HTTP.
@@ -102,11 +103,12 @@ pub async fn run(opts: JoinOpts) -> Result<()> {
         .build()
         .into_diagnostic()
         .context("build HTTP client")?;
+    let client = EdgeClient::new(client);
 
-    let token = tokio::fs::read_to_string(&opts.token_file)
+    let token = tokio::fs::read_to_string(opts.token_file())
         .await
         .into_diagnostic()
-        .with_context(|| format!("read token file {}", opts.token_file))?;
+        .with_context(|| format!("read token file {}", opts.token_file()))?;
     let token = token.trim().to_string();
     if token.is_empty() {
         // Fatal rather than a warning, unlike `announce`: there is no useful
@@ -114,27 +116,27 @@ pub async fn run(opts: JoinOpts) -> Result<()> {
         // never enrolled with the edge gateway".
         return Err(miette!(
             "token file {} is empty; this appliance has no master-proxy token to enrol with",
-            opts.token_file,
+            opts.token_file(),
         ));
     }
 
-    let url = format!("{base}/cluster/join");
     let deadline = Instant::now() + GIVE_UP_AFTER;
     let mut backoff = BACKOFF_MIN;
 
     loop {
         let request = ClusterJoinReq {
-            appliance_id: &opts.appliance_id,
+            appliance_id: opts.appliance_id(),
             token: &token,
-            node_name: &opts.node_name,
-            share_compute: opts.share_compute,
-            window_start: &opts.window_start,
-            window_end: &opts.window_end,
-            window_tz: &opts.window_tz,
-            host_vms: opts.host_vms,
-            node_id: opts.node_id.as_deref(),
+            node_name: opts.node_name(),
+            share_compute: opts.share_compute(),
+            window_start: opts.window_start(),
+            window_end: opts.window_end(),
+            window_tz: opts.window_tz(),
+            host_vms: opts.host_vms(),
+            host_storage: opts.host_storage(),
+            node_id: opts.node_id().as_deref(),
         };
-        match attempt(&client, &url, &request).await {
+        match attempt(&client, base, &request).await {
             Ok(response) => return finish(&opts, response).await,
             Err(Fault::Permanent(e)) => return Err(e),
             Err(Fault::Retryable(reason)) => {
@@ -142,7 +144,7 @@ pub async fn run(opts: JoinOpts) -> Result<()> {
                 if Instant::now() + sleep >= deadline {
                     return Err(miette!(
                         "gave up enrolling {} in the mesh after {}s: {reason}",
-                        opts.appliance_id,
+                        opts.appliance_id(),
                         GIVE_UP_AFTER.as_secs(),
                     ));
                 }
@@ -164,30 +166,25 @@ enum Fault {
 /// not up yet, or its mesh credentials are not in place yet) and any transport
 /// failure are retryable; everything else is not.
 async fn attempt(
-    client: &reqwest::Client,
-    url: &str,
+    client: &EdgeClient,
+    base: &str,
     request: &ClusterJoinReq<'_>,
 ) -> Result<ClusterJoinResp, Fault> {
-    let response = match client.post(url).json(request).send().await {
-        Ok(r) => r,
-        Err(e) => return Err(Fault::Retryable(format!("{e}"))),
-    };
-    let status = response.status();
+    let who = Who::new(request.appliance_id, request.token);
+    let answer = client.post(base, "/cluster/join", request, who).await;
+    let answered = answer.map_err(|e| Fault::Retryable(e.to_string()))?;
+    let (status, body) = (answered.status(), answered.body());
     if status.is_server_error() {
         // The edge's body is a fixed string per status, so it is safe to log
         // and is the only diagnostic an operator gets from the appliance side.
-        let body = response.text().await.unwrap_or_default();
         return Err(Fault::Retryable(format!("edge returned {status}: {body}")));
     }
     if !status.is_success() {
-        let body = response.text().await.unwrap_or_default();
         return Err(Fault::Permanent(miette!(
             "the edge refused this appliance's mesh enrolment with {status}: {body}"
         )));
     }
-    response
-        .json::<ClusterJoinResp>()
-        .await
+    serde_json::from_str(body)
         .map_err(|e| Fault::Permanent(miette!("the edge's join response did not parse: {e}")))
 }
 
@@ -196,17 +193,17 @@ async fn finish(opts: &JoinOpts, response: ClusterJoinResp) -> Result<()> {
     if response.token.trim().is_empty() {
         return Err(miette!(
             "the edge returned an empty Swarm worker join token; refusing to write {}",
-            opts.out_token_file,
+            opts.out_token_file(),
         ));
     }
     if response.server_addr.trim().is_empty() {
         return Err(miette!("the edge returned an empty server address"));
     }
-    if response.node_name != opts.node_name {
+    if response.node_name != *opts.node_name() {
         return Err(miette!(
             "the edge enrolled this box as {:?}, not the requested {:?}",
             response.node_name,
-            opts.node_name,
+            opts.node_name(),
         ));
     }
     // A mismatch is the operator having changed `losos.edgeGateway.cluster.advertiseAddr`
@@ -214,7 +211,7 @@ async fn finish(opts: &JoinOpts, response: ClusterJoinResp) -> Result<()> {
     // edge is the authority on its own address, and `losos.cluster.serverAddr`
     // is what the Swarm join actually dials — but silence here is a box that
     // joins nothing and an operator with no way to see why.
-    if let Some(expected) = &opts.expect_server_addr {
+    if let Some(expected) = opts.expect_server_addr() {
         if expected != &response.server_addr {
             warn!(
                 target: Action::Join.target(),
@@ -226,18 +223,18 @@ async fn finish(opts: &JoinOpts, response: ClusterJoinResp) -> Result<()> {
 
     // Atomic: a torn token file is a Swarm join that fails with no clear cause.
     crate::fsutil::atomic_write(
-        std::path::Path::new(&opts.out_token_file),
+        std::path::Path::new(opts.out_token_file()),
         response.token.trim().as_bytes(),
         TOKEN_FILE_MODE,
     )
     .await
     .into_diagnostic()
-    .with_context(|| format!("write mesh token to {}", opts.out_token_file))?;
+    .with_context(|| format!("write mesh token to {}", opts.out_token_file()))?;
 
     info!(
         target: Action::Join.target(),
         "enrolled {} as Swarm worker {} against {}",
-        opts.appliance_id,
+        opts.appliance_id(),
         response.node_name,
         response.server_addr,
     );

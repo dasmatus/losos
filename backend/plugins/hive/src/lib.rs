@@ -28,7 +28,7 @@ impl HivePlugin {
         let Some(typed) = Typed::from_body(&req.json_value()) else {
             return Response::error(400, "an address and a 20-character code are needed");
         };
-        match Service::ask(&["pair-type", &typed.url, &typed.code]) {
+        match Service::ask(&["pair-type", typed.url(), typed.code()]) {
             Ok(words) => Response::ok(&serde_json::json!({ "name": words.first() })),
             Err(why) => Response::error(why.status(), why.message()),
         }
@@ -46,7 +46,7 @@ impl Plugin for HivePlugin {
     fn handle(req: Request) -> Response {
         match (req.method.as_str(), req.route.as_str()) {
             ("GET", "/api/hive") => Response::ok(&View::read().json()),
-            ("GET", "/api/hive/storage") => Response::ok(&Storage::read()),
+            ("GET", "/api/hive/storage") => Storage::read(),
             ("POST", "/api/hive/code") => Self::code(),
             ("POST", "/api/hive/pair") => Self::pair(&req),
             _ => Response::error(404, "not found"),

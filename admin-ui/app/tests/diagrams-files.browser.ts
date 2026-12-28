@@ -53,6 +53,16 @@ await check('the picture comes out as SVG and as PNG', async () => {
   await clean();
 });
 
+await check('a new diagram over an open one offers the old one back', async () => {
+  const { page, clean } = await open();
+  await openWeek(page);
+  await fresh(page);
+  await page.getByRole('button', { name: 'Bring the old one back' }).click();
+  await card(page, 'Inbox').waitFor();
+  assert.strictEqual(await nodes(page).count(), 3);
+  await clean();
+});
+
 /* LosOS Cloud in memory: a folder with a diagram and a note, ETags that
  * change on every write, ifMatch and ifNew as the real API checks them. */
 function fakeCloud() {

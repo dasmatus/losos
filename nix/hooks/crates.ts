@@ -49,15 +49,45 @@ export function hookCratesFor(files: string): string[] {
       want.add("edge/vercel");
       want.add("admin-ui/tui");
     }
+    if (f.startsWith("backend/installer-core/") || f.startsWith("backend/state-core/")) want.add("backend");
+    if (/^backend\/(agents|edge|market|mcp|mesh|owner)-core\//.test(f)) want.add("backend");
+    if (/^backend\/agents(-core\/|\.json$)/.test(f)) want.add("backend/mcp-core"); // it takes the tool catalogue from there
+    if (f.startsWith("backend/state-core/")) for (const c of ["edge", "market", "mesh"]) want.add(`backend/${c}-core`);
+    if (/^backend\/(agents|schema|sections)\.json$/.test(f)) want.add("backend/agents-core"); // its tests read them
+    if (f.startsWith("backend/states/")) {
+      want.add("backend/ci-core");
+      for (const p of ["assistant", "basic", "problems"]) want.add(`backend/plugins/${p}`);
+    }
     if (f.startsWith("backend/jobs/") || f.startsWith("backend/states/")) {
       for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
     }
+    if (/^backend\/(states|visibility|plugins\/widget)\//.test(f)) want.add("backend/ai-core");
+    if (/^backend\/(states|visibility)\//.test(f)) want.add("backend/forge-core");
+    if (f.startsWith("backend/states/")) for (const c of ["apps", "docker", "state"]) want.add(`backend/${c}-core`);
+    // The edge's schema, which the registrar serves and lososd asks, and the
+    // crate it is served with.
+    if (f.startsWith("backend/graph/")) want.add("edge/graph");
+    if (f.startsWith("backend/graph/") || f.startsWith("edge/graph/")) {
+      for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
+    }
+    // losos asks the box questions its tests check against the box's schema.
+    if (f.startsWith("backend/graphql/") || f.startsWith("backend/graph/")) want.add("admin-ui/tui");
     if (f.startsWith("backend/machine-core/")) want.add("backend/machine");
-    if (f.startsWith("backend/people-core/")) for (const c of ["backend/sign-in-core", "backend"]) want.add(c);
+    if (f.startsWith("backend/t3-core/")) for (const c of ["backend/t3-agent", "edge/registrar", "edge/vercel"]) want.add(c);
+    if (f.startsWith("backend/people-core/") || f === "backend/sections.json") for (const c of ["backend/people-core", "backend/sign-in-core", "backend"]) want.add(c);
     if (f.startsWith("backend/sign-in-core/")) want.add("backend");
-    if (f.startsWith("backend/plugins/")) want.add("backend");
-    if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's
+    if (f.startsWith("backend/convert/")) want.add("backend/cloud-core");
+    if (f.startsWith("backend/volumes-core/")) want.add("backend/volumes");
+    if (["hivemind", "hivemind-server-core", "volumes", "volumes-core"].some((c) => f.startsWith(`backend/${c}/`))) {
+      want.add("backend/hivemind-server");
+    }
+    if (f.startsWith("backend/plugins/") || f.startsWith("backend/db/")) want.add("backend");
+    if (f.startsWith("backend/plugins/names/")) want.add("backend/apps-core");
+    if (f.startsWith("backend/plugins/names/") || f.startsWith("backend/apps-core/")) want.add("backend/store-core");
+    if (f === "Cargo.toml" || f === "Cargo.lock" || f.startsWith("backend/fields/")) for (const c of hookCrates()) want.add(c); // every crate reads them
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");
+    // Its end-to-end test runs the registrar's own door.
+    if (f.startsWith("edge/registrar/src/t3code/")) want.add("backend/t3-agent");
     // speedrun's two crates keep no tests of their own: speedrun-tests has them.
     if (
       f.startsWith("tools/speedrun/speedrun/") ||
@@ -65,7 +95,8 @@ export function hookCratesFor(files: string): string[] {
     ) {
       want.add("tools/speedrun/speedrun-tests");
     }
-    if (f === "modules/overrides.nix") want.add("backend");
+    if (f === "modules/overrides.nix") for (const c of ["backend", "backend/state-core"]) want.add(c);
+    if (f.startsWith("nix/tests/cloud-old-tables/")) want.add("backend");
     if (
       f.startsWith("admin-ui/app/src/i18n/") ||
       f === "admin-ui/app/src/styles/tokens.css" ||

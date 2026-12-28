@@ -12,18 +12,21 @@ use serde_json::{json, Value};
 /// The headers of a request.
 pub(crate) type Headers<'a> = &'a [(&'a str, &'a str)];
 
+#[derive(losos_fields::Fields)]
+#[fields(get(dir))]
 pub(crate) struct Daemon {
     child: Child,
     port: u16,
-    pub(crate) dir: TempDir,
+    dir: TempDir,
 }
 
 /// What it answered: the status, the head as it came, and the JSON body.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get, edit(body), take(body))]
 pub(crate) struct Reply {
-    pub(crate) status: u16,
-    pub(crate) head: String,
-    pub(crate) body: Value,
+    status: u16,
+    head: String,
+    body: Value,
 }
 
 impl Reply {
@@ -80,9 +83,11 @@ impl Daemon {
             .env("LOSOS_PEOPLE_DIR", dir.path())
             .env("LOSOS_OIDC_SECRET_FILE", path("oidc-secret"))
             .env("LOSOS_MODERATION_FILE", path("moderation.json"))
+            .env("LOSOS_MODERATION_LOG", path("moderation.log"))
             .env("LOSOS_PICTURES_FILE", path("pictures.json"))
             .env("LOSOS_PROFILES_DIR", path("profiles"))
             .env("LOSOS_ROLES_FILE", path("roles.json"))
+            .env("LOSOS_TAG_FILE", path("tag.json"))
             .env("LOSOS_ACCESS_DIR", path("access"))
             .env("LOSOS_ACCESS_KEYS_FILE", path("access-keys.asc"))
             .env("RUST_LOG", "warn")

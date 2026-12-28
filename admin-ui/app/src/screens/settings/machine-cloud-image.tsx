@@ -109,12 +109,19 @@ function SendDialog({
     const trimmed = name.trim();
     if (trimmed.length === 0) return setProblem(t("machines.start.nameInvalid"));
     setAsking(true);
-    await copies.start({ path: entry.path, name: trimmed, efi }, place);
-    onClose();
+    if (await copies.start({ path: entry.path, name: trimmed, efi }, place)) return onClose();
+    setAsking(false);
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} labelledBy={`${id}-title`} describedBy={`${id}-readers`}>
+    // Once sent, the box has the request: closing then would look like a no.
+    <Dialog
+      open
+      dismissible={!asking}
+      onOpenChange={(open) => !open && onClose()}
+      labelledBy={`${id}-title`}
+      describedBy={`${id}-readers`}
+    >
       <form onSubmit={(event) => void send(event)}>
         <DialogHeader>
           <DialogTitle id={`${id}-title`}>{t("machines.cloud.title")}</DialogTitle>
@@ -141,7 +148,7 @@ function SendDialog({
           <EfiField checked={efi} disabled={asking} onChange={setEfi} />
         </DialogBody>
         <DialogFooter>
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button type="button" variant="secondary" disabled={asking} onClick={onClose}>
             {t("machines.cloud.cancel")}
           </Button>
           <Button type="submit" disabled={asking}>
@@ -157,13 +164,25 @@ function SendDialog({
 export function CloudCopyRow({ copies, place, last }: { copies: ImageCopies; place: CopyPlace; last?: boolean }) {
   const t = useT();
   const { copy } = copies;
-  if (copy === null || copies.place !== place) return null;
+  const shown = copy !== null && copies.place === place;
+  const words = React.useRef<HTMLParagraphElement>(null);
+  // The button that asked for the copy is disabled now, so the focus it had
+  // would be lost.
+  React.useEffect(() => {
+    if (shown && document.activeElement === document.body) words.current?.focus({ preventScroll: true });
+  }, [shown]);
+  if (!shown) return null;
+  const stopping = copy.state === "stopping";
   const percent = copy.size > 0 ? Math.floor((copy.sent / copy.size) * 100) : 0;
   return (
     <StackRow last={last} data-testid="machines-cloud-copy">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] text-ink">{t("machines.cloud.copying", { name: copy.name, percent })}</p>
-        <Button size="sm" variant="secondary" onClick={() => void copies.stop()}>
+        <p ref={words} tabIndex={-1} className="text-[13px] text-ink outline-none">
+          {stopping
+            ? t("machines.cloud.stopping", { name: copy.name })
+            : t("machines.cloud.copying", { name: copy.name, percent })}
+        </p>
+        <Button size="sm" variant="secondary" disabled={stopping} onClick={() => void copies.stop()}>
           {t("machines.cloud.stop")}
         </Button>
       </div>

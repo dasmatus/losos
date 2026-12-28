@@ -1,21 +1,13 @@
-//! The box's API as MCP tools for AI agents, one per lososd route: each
-//! route of `sections.json` is in `agents.json`, as a tool or as `never`
-//! with the reason. A tool is called as the GraphQL field with its name in
-//! camelCase. `GET /api/agents/tools` lists the ones a caller may call, so
-//! a client keeps no copy of its own.
+//! The box's API as MCP tools for AI agents (`losos-agents-core`), and the
+//! file each person's grants to their AI tools are kept in.
+//! `GET /api/agents/tools` lists the tools a caller may call, so a client
+//! keeps no copy of its own.
 
-pub mod catalogue;
-pub mod grants;
-pub mod input;
-pub mod tool;
-
-pub use catalogue::Catalogue;
-pub use grants::{GrantFile, Grants, Refusal};
-pub use tool::{Kind, Tool};
-
+mod grant_file;
 #[cfg(test)]
-mod grant_tests;
+mod grant_file_tests;
 #[cfg(test)]
 mod graph_tests;
-#[cfg(test)]
-mod tests;
+
+pub use grant_file::GrantFile;
+pub use losos_agents_core::*;

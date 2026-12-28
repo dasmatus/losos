@@ -91,18 +91,18 @@ impl Guard {
     /// certificate is its own.
     pub(crate) fn hold(&self, window: &WebviewWindow, probe: &Probe) -> Result<(), Failure> {
         let url: tauri::Url = probe
-            .url
+            .url()
             .parse()
             .map_err(|_| Failure::new("losos::bad_url", "The box's address is not a URL"))?;
         let host = url
             .host_str()
             .ok_or_else(|| Failure::new("losos::bad_url", "The box's address has no host"))?;
         let trust = probe
-            .certificate
+            .certificate()
             .as_ref()
             .map_or(Trust::Public, |pin| Trust::Pinned(pin.clone()));
-        Frame::admit(window.app_handle(), &probe.url)?;
-        self.hold_host(window, host, trust, &probe.url)
+        Frame::admit(window.app_handle(), probe.url())?;
+        self.hold_host(window, host, trust, probe.url())
     }
 
     #[cfg(desktop)]

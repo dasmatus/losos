@@ -52,14 +52,13 @@ tieto, rovnaké ako dokumenty v LosOS Office:
 `<kbd>`, `<sub>`, `<sup>`, `<mark>`, `<u>`, `<s>`, `<small>`, `<abbr>` a
 `<br />` fungujú ako v HTML.
 
-Poznámka nikdy nespúšťa kód. MDX by súboru dovolilo niesť JavaScript, a
+Poznámka nikdy nespúšťa kód. MDX by súboru dovolilo obsahovať JavaScript, a
 preto ho Poznámky odmietajú celý: výrazy `{…}`, riadky `import` a
 `export`, `<script>`, obsluhy udalostí ako `onClick`, odkazy `javascript:`
-a každú značku či komponent, ktorý nie je v tabuľke. Čo si poznámka
-pýtala a nedostala, sa vypíše nad ňou aj s riadkom a zvyšok poznámky sa
+a každú značku či komponent, ktorý nie je v tabuľke. Čo Poznámky v poznámke
+odmietli, sa vypíše nad ňou aj s riadkom a zvyšok poznámky sa
 vykreslí. Súbor `.note`, ktorý nie je platné MDX, napríklad s
-neuzavretým komponentom, sa vykreslí ako Markdown s riadkom, na ktorom sa
-pokazil.
+neuzavretým komponentom, sa vykreslí ako Markdown a ukáže sa riadok s chybou.
 
 Poznámky `.md` zostávajú Markdownom a fungujú ako doteraz. Tlačidlo
 **Previesť na .note** nad poznámkou `.md` z nej urobí `.note`, ktorá sa
@@ -74,7 +73,7 @@ Obsidiane, nechajte ako `.md`.
 
 ![Poznámky v LosOS Cloud s otvorenou poznámkou Home: v bočnom paneli pod položkou Cloud rozbalené Poznámky s grafom, štítkami, priečinkami a poznámkami; uprostred Vlastnosti poznámky, callout, zoznam úloh This week a tabuľka Beds; vpravo Lokálny graf, Odkazujú sem, Odkazuje na, Ešte nenapísané a Osnova.](@site/docs/img/notes-open-sk.png)
 
-Poznámky rozumejú obom druhom Markdownu, ktoré ľudia píšu, v súboroch
+Poznámky podporujú oba druhy Markdownu, ktoré ľudia píšu, v súboroch
 `.note` aj `.md`:
 
 - GitHubu: tabuľky, zoznamy úloh, ~~prečiarknutie~~, poznámky pod čiarou,
@@ -143,8 +142,8 @@ stránky sú vypnuté.
 3. Stlačte **Zverejniť**. Okno ukáže adresu stránky, napríklad
    `https://<name>.local/kb/kitchen-garden/`.
 
-Stránka nasleduje priečinok: poznámka, ktorú zmeníte alebo pridáte, sa tam
-ukáže hneď. Každá poznámka má vlastnú adresu, napríklad
+Stránka sa aktualizuje, keď sa priečinok zmení: poznámka, ktorú zmeníte alebo
+pridáte, sa tam ukáže hneď. Každá poznámka má vlastnú adresu, napríklad
 `/kb/kitchen-garden/Tomatoes`. Čitatelia dostanú tie isté odkazy, vloženia,
 vyhľadávanie, graf aj myšlienkovú mapu a nič, čím by poznámky zmenili.
 

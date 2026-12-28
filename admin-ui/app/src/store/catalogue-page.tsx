@@ -41,7 +41,7 @@ export function ServicesPage({ view }: { view: StoreViewMeta }) {
   const t = useT();
   const shop = useShop();
   const catalogue = useCatalogue(shop.active && shop.admin ? listStoreServices : null);
-  const installer = useInstaller(catalogue.answer?.runAs);
+  const installer = useInstaller(catalogue.answer?.runAs ?? undefined);
   const category = view.serviceCategory;
   const items = React.useMemo(
     () => catalogue.items?.filter((item) => category === undefined || item.category === category) ?? null,

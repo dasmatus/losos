@@ -11,7 +11,7 @@
  * edit link, a private space for a visitor, German, and the phone layout.
  * nix/tests/wiki.nix runs the same pages against a real box. */
 
-import type { Page, Route } from 'playwright';
+import type { Locator, Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve, SHELL_ME, shellRoutes, stash, type ShellMe } from './harness.ts';
 
@@ -28,6 +28,7 @@ const { check, finish } = runner();
 // WIKI_SHOTS=<dir> keeps a picture of each screen, for a look at the layout.
 const shot = (page: Page, name: string) => (Bun.env.WIKI_SHOTS ? page.screenshot({ path: `${Bun.env.WIKI_SHOTS}/${name}.png` }) : null);
 
+const words = (editor: Locator) => editor.locator('.cm-content');
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -266,8 +267,7 @@ await check('the directory lists spaces, knowledge bases and the handbook', asyn
   // Filtering by name before searching.
   await page.locator('[data-wiki-search]').fill('rec');
   await page.waitForFunction(() => document.querySelectorAll('[data-wiki-entry^="space:"]').length === 1);
-  await clean(w);
-  await page.close();
+  await clean(w); await page.close();
 });
 
 await check('a page reads with its tree, sidebar, picture and links', async () => {
@@ -305,7 +305,7 @@ await check('an edit saves with the page it started from', async () => {
   const before = pageOf(m.spaces['notshared/garden']!, 'Planting')!.sha;
   await page.locator('[data-wiki-edit]').click();
   const editor = page.locator('[data-wiki-editor]');
-  await editor.locator('textarea').fill('Tomatoes go in after the last frost, beans a week later.');
+  await words(editor).fill('Tomatoes go in after the last frost, beans a week later.');
   await editor.getByRole('tab', { name: 'Preview' }).click();
   await editor.getByText('beans a week later').waitFor();
   await shot(page, 'editor');
@@ -324,7 +324,7 @@ await check('a new page below another, and a save someone else beat', async () =
   const editor = page.locator('[data-wiki-editor]');
   await editor.getByLabel('Title').fill('Pruning in spring');
   await editor.getByText('Saved as Guides/Pruning-in-spring.md').waitFor();
-  await editor.locator('textarea').fill('Cut back the roses in March.');
+  await words(editor).fill('Cut back the roses in March.');
   await editor.getByLabel('What changed').fill('Write down pruning');
   await editor.getByRole('button', { name: 'Save' }).click();
   await page.locator('[data-wiki-page="Guides/Pruning-in-spring"]').waitFor();
@@ -333,10 +333,10 @@ await check('a new page below another, and a save someone else beat', async () =
   // Someone saved in between: the text stays and the page says so.
   m.conflict = true;
   await page.locator('[data-wiki-edit]').click();
-  await editor.locator('textarea').fill('Mine');
+  await words(editor).fill('Mine');
   await editor.getByRole('button', { name: 'Save' }).click();
   await editor.getByText('Someone saved this page while you wrote').waitFor();
-  assert.equal(await editor.locator('textarea').inputValue(), 'Mine');
+  assert.equal(await words(editor).textContent(), 'Mine');
   await clean(w);
   await page.close();
 });

@@ -7,9 +7,10 @@ use alloc::string::String;
 /// Something the request needs is not up yet: LosOS Cloud or LosOS Repos
 /// still starting, or sign-in not set up. A 503 with a `Retry-After`: it
 /// resolves itself, and nothing was changed.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(names(why), get, new)]
 #[error("not ready yet: {0}")]
-pub struct NotReady(pub String);
+pub struct NotReady(String);
 
 /// A claim on a box that already has an owner. A 409, and the wizard shows
 /// the sentence.

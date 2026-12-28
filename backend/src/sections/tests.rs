@@ -71,7 +71,7 @@ fn every_route_lososd_serves_is_in_the_table_and_nothing_else_is() {
         }
     }
     assert!(served.len() > 50, "found only {served:?}");
-    let listed: std::collections::BTreeSet<String> = table().routes.keys().cloned().collect();
+    let listed: std::collections::BTreeSet<String> = table().routes().keys().cloned().collect();
     let missing: Vec<_> = served.difference(&listed).collect();
     let stale: Vec<_> = listed.difference(&served).collect();
     assert!(missing.is_empty(), "routes with no section: {missing:?}");

@@ -20,6 +20,14 @@ use std::time::{Duration, Instant};
 
 #[path = "plugins/bad_directory.rs"]
 mod bad_directory;
+#[path = "plugins/held_port.rs"]
+mod held_port;
+#[path = "plugins/hidden.rs"]
+mod hidden;
+#[path = "plugins/t3code.rs"]
+mod t3code;
+
+use held_port::HeldPort;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -34,7 +42,7 @@ fn components() -> &'static Vec<Built> {
         // A target directory of their own: the outer cargo holds the
         // workspace's, and its flags are for the host, not wasm32.
         let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/plugins-wasm");
-        let names = ["look", "pins", "hidden", "pages", "probe"];
+        let names = ["look", "pins", "hidden", "pages", "probe", "t3code"];
         let mut cargo = Command::new(env!("CARGO"));
         cargo.args(["build", "--release", "--target", "wasm32-unknown-unknown"]);
         for name in names {
@@ -93,17 +101,10 @@ fn store(root: &Path, plugins: &[&str]) -> PathBuf {
     pkg
 }
 
-fn free_port() -> u16 {
-    TcpListener::bind(("127.0.0.1", 0))
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
 struct Daemon {
     child: Child,
     port: u16,
+    _held: HeldPort,
     dir: TempDir,
     store_root: PathBuf,
 }
@@ -171,7 +172,8 @@ impl Daemon {
             .to_string(),
         )
         .unwrap();
-        let port = free_port();
+        let held = HeldPort::new();
+        let port = held.number();
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_lososd"));
         cmd.env("LOSOS_NO_DBUS", "1")
             .env("LOSOS_STATE_DIR", dir.path().join("state"))
@@ -195,6 +197,7 @@ impl Daemon {
         let mut d = Daemon {
             child,
             port,
+            _held: held,
             dir,
             store_root,
         };
@@ -603,40 +606,6 @@ fn the_pages_answer_on_a_box_where_nothing_was_saved_yet() {
     assert_eq!(a.json()["source"], json!(source));
     assert_eq!(a.json()["custom"], json!(true));
     assert_eq!(a.json()["history"].as_array().map(Vec::len), Some(1));
-}
-
-#[test]
-fn the_hidden_addresses_are_served_by_their_plugin() {
-    const ONION: &str = "abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwx.onion";
-    const B32: &str = "abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrst.b32.i2p";
-    let hidden = TempDir::new().unwrap();
-    let d = Daemon::start_with(&[("LOSOS_HIDDEN_DIR", hidden.path().to_str().unwrap())]);
-    // Neither network on: no files, no names.
-    let none = json!({"box": {"tor": null, "i2p": null}, "edge": {"tor": null, "i2p": null}});
-    let a = d.admin("GET", "/api/hidden", &Value::Null);
-    assert_eq!(a.status, 200);
-    assert_eq!(a.json(), none);
-
-    // What losos-hidden-sync and the heartbeat wrote, with a name that is
-    // not one dropped on the way.
-    std::fs::write(
-        hidden.path().join("addresses.json"),
-        json!({"front": {"tor": ONION, "i2p": null}}).to_string(),
-    )
-    .unwrap();
-    std::fs::write(
-        hidden.path().join("edge.json"),
-        json!({"tor": "javascript:alert(1)", "i2p": B32}).to_string(),
-    )
-    .unwrap();
-    assert_eq!(
-        d.admin("GET", "/api/hidden", &Value::Null).json(),
-        json!({"box": {"tor": ONION, "i2p": null}, "edge": {"tor": null, "i2p": B32}})
-    );
-
-    // The Network page's: sections.json says network.
-    assert_eq!(d.person("ada", "GET", "/api/hidden").status, 403);
-    assert_eq!(d.person("root", "GET", "/api/hidden").status, 200);
 }
 
 #[test]

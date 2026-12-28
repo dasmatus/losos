@@ -16,24 +16,24 @@
 //! (`admin-ui/app/src/calls/guests.ts`), and only then trade media keys.
 //! The edge knows enough to knock on the call, never enough to hear it.
 
+use crate::edge_call::EdgeCall;
 use anyhow::Context;
 use losos_calls_core::guest_link::GuestLink;
+use losos_edge_graph::Who;
 use std::path::PathBuf;
-use std::process::Stdio;
 use std::time::Duration;
-use tokio::io::AsyncWriteExt;
 
 /// The edge this box tunnels through, as the SFU talks to it.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Edge {
     /// The registrar's URL, `https://register.<edge>`.
-    pub registrar: String,
+    registrar: String,
     /// The appliance id the box registers under.
-    pub id: String,
-    pub token_file: PathBuf,
-    pub curl: PathBuf,
+    id: String,
+    token_file: PathBuf,
+    curl: PathBuf,
 }
-
-const ASK_WITHIN: Duration = Duration::from_secs(20);
 
 impl Edge {
     /// The link a guest opens for `invite` into `call`, as the edge made it.
@@ -41,87 +41,27 @@ impl Edge {
         let token = tokio::fs::read_to_string(&self.token_file)
             .await
             .with_context(|| format!("reading {}", self.token_file.display()))?;
-        let body = serde_json::json!({
-            "appliance_id": self.id,
-            "token": token.trim(),
-            "call": call,
-            "invite": invite,
-        });
-        // The token goes on stdin, never on a command line.
-        let mut child = tokio::process::Command::new(&self.curl)
-            .args(["-sS", "--max-time", "15", "-w", "\n%{http_code}"])
-            .args([
-                "-H",
-                "Content-Type: application/json",
-                "--data-binary",
-                "@-",
-            ])
-            .arg(format!(
-                "{}/calls/guest-link",
-                self.registrar.trim_end_matches('/')
-            ))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .context("starting curl")?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(body.to_string().as_bytes()).await?;
-        }
-        let out = tokio::time::timeout(ASK_WITHIN, child.wait_with_output())
+        let edge = EdgeCall::new(
+            &self.curl,
+            &self.registrar,
+            Who::new(&self.id, token.trim()),
+        );
+        let body = serde_json::json!({ "call": call, "invite": invite });
+        let asked = edge.run_async("POST", "/calls/guest-link", Some(body));
+        let (status, answer) = tokio::time::timeout(Self::within(), asked)
             .await
             .context("the edge did not answer")??;
-        let text = String::from_utf8_lossy(&out.stdout);
-        let errors = String::from_utf8_lossy(&out.stderr);
-        GuestLink { call, invite }
-            .read(&text, &errors)
+        let said = format!("{}\n{status}", String::from_utf8_lossy(&answer));
+        GuestLink::new(call, invite)
+            .read(&said, "")
             .map_err(anyhow::Error::msg)
+    }
+
+    /// Past this, curl is killed.
+    fn within() -> Duration {
+        Duration::from_secs(20)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const C: &str = "0123456789abcdef0123456789abcdef";
-    const I: &str = "fedcba9876543210fedcba9876543210";
-
-    #[tokio::test]
-    async fn the_link_comes_from_the_registrar_with_the_token_on_stdin() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = assert_fs::TempDir::new().unwrap();
-        let token = dir.path().join("token");
-        std::fs::write(&token, "secret-token\n").unwrap();
-        // A curl that writes what it got and answers as the edge would.
-        let curl = dir.path().join("curl");
-        let seen = dir.path().join("seen");
-        std::fs::write(
-            &curl,
-            format!(
-                "#!/bin/sh\necho \"$@\" > {seen}.args\ncat > {seen}\nprintf '{{\"url\":\"https://mattbox.example/calls/guest/?call={C}&invite={I}\"}}\\n200'\n",
-                seen = seen.display()
-            ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&curl, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let edge = Edge {
-            registrar: "https://register.example/".into(),
-            id: "mattbox".into(),
-            token_file: token,
-            curl,
-        };
-        let url = edge.link(C, I).await.unwrap();
-        assert!(url.starts_with("https://mattbox.example/calls/guest/"));
-        let body: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&seen).unwrap()).unwrap();
-        assert_eq!(body["token"], "secret-token");
-        assert_eq!(body["appliance_id"], "mattbox");
-        let args = std::fs::read_to_string(dir.path().join("seen.args")).unwrap();
-        assert!(!args.contains("secret-token"), "{args}");
-        assert!(
-            args.contains("https://register.example/calls/guest-link"),
-            "{args}"
-        );
-    }
-}
+mod tests;

@@ -46,13 +46,13 @@ impl Statement<'_> {
     /// The engine's.
     pub fn query(&mut self, values: impl Params) -> Result<Rows<'_>> {
         let inner = Wait::on(self.inner.query(Self::bind(values)))?;
-        Ok(Rows {
-            inner,
-            names: Rc::clone(&self.names),
-            changes: self.changes,
-            statement: &mut self.inner,
-            ended: false,
-        })
+        Ok(Rows::build()
+            .inner(inner)
+            .names(Rc::clone(&self.names))
+            .changes(self.changes)
+            .statement(&mut self.inner)
+            .ended(false)
+            .done())
     }
 
     /// Run it and put every row through `read`.
@@ -67,10 +67,7 @@ impl Statement<'_> {
     where
         Read: FnMut(&Row<'_>) -> Result<Out>,
     {
-        Ok(MappedRows {
-            rows: self.query(values)?,
-            read,
-        })
+        Ok(MappedRows::new(self.query(values)?, read))
     }
 
     /// The first row through `read`.

@@ -20,10 +20,10 @@ pub mod index;
 use crate::cloud::auth::Who;
 use crate::cloud::convert::Whole;
 use crate::cloud::store::{Store, StoreError};
-use crate::cloud::Cloud;
+use crate::cloud::{tables::Tables, Cloud};
 use actix_web::http::{header, StatusCode};
 use actix_web::{web, HttpRequest, HttpResponse};
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -84,7 +84,7 @@ pub async fn api(
     body: web::Payload,
 ) -> HttpResponse {
     let store = &cloud.store;
-    let login = who.login.as_str();
+    let login = who.login().as_str();
     let answer = |r: Result<Value, StoreError>| match r {
         Ok(v) => HttpResponse::Ok().json(v),
         Err(e) => crate::cloud::api::store_error(&e),
@@ -206,7 +206,7 @@ pub(crate) fn overview(store: &Store, owner: &str) -> Result<Value, StoreError> 
 
 /// The people, most photographed first, each with the face that shows them
 /// best.
-fn people(db: &rusqlite::Connection, owner: &str) -> Result<Vec<Value>, StoreError> {
+fn people(db: &losos_db::Connection, owner: &str) -> Result<Vec<Value>, StoreError> {
     let mut stmt = db.prepare(
         "SELECT p.id, p.name, COUNT(DISTINCT f.file_id), \
                 (SELECT b.id FROM photo_faces b WHERE b.person = p.id ORDER BY b.score * b.w * b.h DESC LIMIT 1) \
@@ -235,7 +235,7 @@ pub(crate) fn details(store: &Store, owner: &str, file_id: i64) -> Result<Value,
                 |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
             )
             .optional()?
-            .filter(|(etag, _, _)| *etag == entry.etag);
+            .filter(|(etag, _, _)| *etag == *entry.etag());
         let Some((_, summary, fields)) = meta else {
             return Ok(json!({ "id": file_id, "indexed": false, "faces": [] }));
         };
@@ -277,7 +277,7 @@ pub(crate) fn name_person(
         return Err(StoreError::BadName);
     }
     store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         let mine = tx
             .query_row(
                 "SELECT 1 FROM photo_people WHERE id = ?1 AND owner = ?2",
@@ -347,7 +347,7 @@ fn face_picture(req: &HttpRequest, cloud: &Cloud, owner: &str, id: i64) -> HttpR
         Ok(e) => e,
         Err(e) => return crate::cloud::api::store_error(&e),
     };
-    let tag = format!("\"f{id}-{}\"", entry.etag);
+    let tag = format!("\"f{id}-{}\"", entry.etag());
     if req
         .headers()
         .get(header::IF_NONE_MATCH)
@@ -359,10 +359,10 @@ fn face_picture(req: &HttpRequest, cloud: &Cloud, owner: &str, id: i64) -> HttpR
     // `<size>-<etag>.jpg` is how the thumbnails name theirs, so a new
     // content clears this one with them (`preview::forget_older`).
     let dir = store.root().join(".previews").join(file_id.to_string());
-    let cached = dir.join(format!("f{id}-{}.jpg", entry.etag));
+    let cached = dir.join(format!("f{id}-{}.jpg", entry.etag()));
     let bytes = match std::fs::read(&cached) {
         Ok(b) => b,
-        Err(_) => match cut_face(&store.disk_path(owner, &entry.path), rect) {
+        Err(_) => match cut_face(&store.disk_path(owner, entry.path()), rect) {
             Ok(b) => {
                 if std::fs::create_dir_all(&dir).is_ok() {
                     let _ = std::fs::write(&cached, &b);

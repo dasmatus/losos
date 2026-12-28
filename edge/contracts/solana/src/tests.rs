@@ -24,38 +24,35 @@ fn hex(s: &str) -> Vec<u8> {
 
 #[test]
 fn the_layouts_the_edge_reads_are_pinned() {
-    let balance = Balance {
-        bump: 254,
-        vault_bump: 253,
-        config: Address::new_from_array([1; 32]),
-        buyer: Address::new_from_array([2; 32]),
-        asked: 7_000_000,
-        not_before: 1_800_172_800,
-    };
+    let balance = Balance::build()
+        .bump(254)
+        .vault_bump(253)
+        .config(Address::new_from_array([1; 32]))
+        .buyer(Address::new_from_array([2; 32]))
+        .asked(7_000_000)
+        .not_before(1_800_172_800)
+        .done();
     let mut data = [0u8; Balance::LEN];
     balance.write(&mut data);
     assert_eq!(data.to_vec(), hex(balance_fixture()));
     assert_eq!(Balance::read(&data), Some(balance));
 
-    let closed = Tap {
-        bump: 255,
-        config: Address::new_from_array([1; 32]),
-        buyer: Address::new_from_array([2; 32]),
-        seller: Address::new_from_array([3; 32]),
-        id: [4; 32],
-        rate: 1_000_000,
-        settled_at: 1_800_000_000,
-        closed_at: Some(1_800_003_600),
-        fee_bps: 400,
-    };
-    let mut data = [0u8; Tap::LEN];
+    let closed = Tap::build()
+        .bump(255)
+        .config(Address::new_from_array([1; 32]))
+        .buyer(Address::new_from_array([2; 32]))
+        .seller(Address::new_from_array([3; 32]))
+        .id([4; 32])
+        .rate(1_000_000)
+        .settled_at(1_800_000_000)
+        .closed_at(Some(1_800_003_600))
+        .fee_bps(400)
+        .done();
+    let mut data = [0u8; Tap::len()];
     closed.write(&mut data);
     assert_eq!(data.to_vec(), hex(tap_closed_fixture()));
     assert_eq!(Tap::read(&data), Some(closed));
-    let open = Tap {
-        closed_at: None,
-        ..closed
-    };
+    let open = closed.with_closed_at(None);
     open.write(&mut data);
     assert_eq!(data.to_vec(), hex(tap_open_fixture()));
     assert_eq!(Tap::read(&data), Some(open));

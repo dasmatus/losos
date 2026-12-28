@@ -7,12 +7,13 @@ use quick_xml::NsReader;
 use super::tree::There;
 
 /// One response: the address it is about, and what it says of it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(id, there))]
 pub(super) struct Listed {
-    pub(super) href: String,
+    href: String,
     /// `oc:id`: the entry's number and the cloud it is in.
-    pub(super) id: String,
-    pub(super) there: There,
+    id: String,
+    there: There,
 }
 
 /// The reader.
@@ -38,13 +39,13 @@ impl Multistatus {
                     said.clear();
                     match Multistatus::known(&space, tag.local_name().as_ref()) {
                         "response" => listed = Listed::default(),
-                        "collection" => listed.there.folder = true,
+                        "collection" => listed.there.set_folder(true),
                         _ => {}
                     }
                 }
                 (space, Event::Empty(tag)) => {
                     if Multistatus::known(&space, tag.local_name().as_ref()) == "collection" {
-                        listed.there.folder = true;
+                        listed.there.set_folder(true);
                     }
                 }
                 (_, Event::Text(piece)) => said.push_str(&piece),
@@ -86,19 +87,22 @@ impl Multistatus {
         match name {
             "href" => listed.href = said.to_string(),
             "id" => listed.id = said.to_string(),
-            "getetag" => listed.there.etag = said.trim_matches('"').to_string(),
-            "getcontentlength" => listed.there.size = said.parse().unwrap_or_default(),
+            "getetag" => listed.there.set_etag(said.trim_matches('"').to_string()),
+            "getcontentlength" => listed.there.set_size(said.parse().unwrap_or_default()),
             "getlastmodified" => {
-                listed.there.modified = chrono::DateTime::parse_from_rfc2822(said)
-                    .ok()
-                    .and_then(|time| u64::try_from(time.timestamp()).ok())
-                    .unwrap_or_default();
+                listed.there.set_modified(
+                    chrono::DateTime::parse_from_rfc2822(said)
+                        .ok()
+                        .and_then(|time| u64::try_from(time.timestamp()).ok())
+                        .unwrap_or_default(),
+                );
             }
             "checksum" => {
-                listed.there.sha1 = said
-                    .split_whitespace()
-                    .find_map(|sum| sum.strip_prefix("SHA1:"))
-                    .map(str::to_ascii_lowercase);
+                listed.there.set_sha1(
+                    said.split_whitespace()
+                        .find_map(|sum| sum.strip_prefix("SHA1:"))
+                        .map(str::to_ascii_lowercase),
+                );
             }
             _ => {}
         }
@@ -106,31 +110,4 @@ impl Multistatus {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_listing_is_read_whatever_its_prefixes() {
-        let answer = "<x:multistatus xmlns:x=\"DAV:\" xmlns:o=\"http://owncloud.org/ns\">\
-            <x:response><x:href>/remote.php/dav/files/eva/A%20&amp;%20B/</x:href><x:propstat><x:prop>\
-            <x:resourcetype><x:collection/></x:resourcetype><x:getetag>\"6f1\"</x:getetag>\
-            <o:id>00000007abc</o:id></x:prop></x:propstat></x:response>\
-            <x:response><x:href>/remote.php/dav/files/eva/n.md</x:href><x:propstat><x:prop>\
-            <x:resourcetype/><x:getetag>\"6f2\"</x:getetag><x:getcontentlength>12</x:getcontentlength>\
-            <x:getlastmodified>Tue, 22 Dec 2026 16:00:00 GMT</x:getlastmodified>\
-            <o:checksums><o:checksum>SHA1:0ABC</o:checksum></o:checksums>\
-            </x:prop></x:propstat></x:response></x:multistatus>";
-        let all = Multistatus::read(answer).unwrap();
-        assert_eq!(all.len(), 2);
-        assert_eq!(all[0].href, "/remote.php/dav/files/eva/A%20&%20B/");
-        assert!(all[0].there.folder);
-        assert_eq!(
-            (all[0].id.as_str(), all[0].there.etag.as_str()),
-            ("00000007abc", "6f1")
-        );
-        let there = &all[1].there;
-        assert!(!there.folder);
-        assert_eq!((there.size, there.modified), (12, 1_797_955_200));
-        assert_eq!(there.sha1.as_deref(), Some("0abc"));
-    }
-}
+mod tests;

@@ -524,6 +524,7 @@ pkgs.testers.nixosTest {
         body, code = out.rsplit("\n", 1)
         return int(code), body
 
+    ${builtins.readFile ./calls/graph.py}
     def sign_in(name):
         body = json.dumps({"username": name, "password": PASSWORDS[name]})
         head = curl(
@@ -565,7 +566,7 @@ pkgs.testers.nixosTest {
     with subtest("the SFU runs as notshared, and only LosOS Login reaches it"):
         assert box.succeed("ps -o user= -C losos-calls").split() == ["notshared"]
         assert box.succeed("stat -c '%a %U %G' /run/losos-calls/http.sock").strip() == "660 notshared losos-calls"
-        box.fail("runuser -u nobody -- curl -sf --unix-socket /run/losos-calls/http.sock http://x/calls/api/health")
+        box.fail("runuser -u nobody -- curl -sf --unix-socket /run/losos-calls/http.sock 'http://x/calls/api/graphql?query=%7Bcalls%7Bready%7D%7D'")
         if EDGE is not None:
             # The box opens no port for calls; the edge took one for it,
             # and holds it for the box's QUIC connection.
@@ -577,10 +578,9 @@ pkgs.testers.nixosTest {
         else:
             box.succeed("ss -uln | grep -q ':${toString mediaPort} '")
         # Signed out, and with the spare key: no.
-        assert call("/calls/api/health")[0] == 401
-        assert call("/calls/api/health", extra=f"-H 'Authorization: Bearer {spare}'")[0] == 401
-        code, body = call("/calls/api/health", matus)
-        assert code == 200 and body == "ok", (code, body)
+        assert ask_calls("{ calls { ready } }")[0] == 401
+        assert ask_calls("{ calls { ready } }", token=spare)[0] == 401
+        assert calls_ready(matus)
         # The SFU takes the person LosOS Login signed in from nginx, and
         # nobody else: a Remote-User the client sends is no sign-in, and
         # beside a real one it is replaced.
@@ -599,19 +599,18 @@ pkgs.testers.nixosTest {
                           data={"name": "SFU check", "preset": "private_chat"})
         assert code == 200, (code, body)
         room = {"room": json.loads(body)["room_id"], "token": own["matus"], "video": True}
-        code, body = call("/calls/api/calls", method="POST", data=room,
-                          extra="-H 'Remote-User: matus'")
+        code, body = start_call(None, room, "-H 'Remote-User: matus'")
         assert code == 401, (code, body)
         # Eva is signed in to the box but not in the room: the homeserver
         # says so to the SFU, and Matus's token does not make her Matus.
-        code, body = call("/calls/api/calls", evas, method="POST", data={**room, "token": own["eva"]})
-        assert (code, json.loads(body)) == (403, {"error": "notInRoom"}), (code, body)
-        code, body = call("/calls/api/calls", evas, method="POST", data=room)
-        assert code == 401, (code, body)
-        code, body = call("/calls/api/calls", matus, method="POST", data=room,
-                          extra="-H 'Remote-User: eva'")
+        code, body = start_call(evas, {**room, "token": own["eva"]})
+        assert (code, refusal_of(body)) == (200, ("notInRoom", 403)), (code, body)
+        code, body = start_call(evas, room)
+        assert code == 200 and refusal_of(body)[1] == 401, (code, body)
+        check_endpoint(matus, room)
+        code, body = start_call(matus, room, "-H 'Remote-User: eva'")
         assert code == 200, (code, body)
-        made = json.loads(body)["call"]
+        made = body["data"]["startCall"]["call"]
         box.wait_until_succeeds(
             f"journalctl -u losos-calls --no-pager | grep -F '@matus:{HOST} started call {made}'",
             timeout=30,
@@ -939,7 +938,7 @@ pkgs.testers.nixosTest {
         box.wait_until_fails("systemctl is-active losos-calls.service")
         box.fail("systemctl cat losos-calls.service")
         # Nothing answers but the admin page's index.html.
-        assert call("/calls/api/health", matus)[1] != "ok"
+        assert not calls_ready(matus)
         box.fail("ss -uln | grep -q ':${toString mediaPort} '")
         owner = person("matus")
         her = person("eva")
@@ -1461,7 +1460,7 @@ pkgs.testers.nixosTest {
         switch("mesh")
         box.wait_for_unit("losos-calls.service")
         assert box.succeed("ps -o user= -C losos-calls").split() == ["notshared"]
-        assert call("/calls/api/health", matus)[1].strip() == "ok"
+        assert calls_ready(matus)
 
     with subtest("the pages broke no rule of their policy"):
         assert problems == [], problems

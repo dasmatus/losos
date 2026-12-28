@@ -21,31 +21,40 @@ impl Resource {
 }
 
 /// One process at the spike's peak.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Process {
-    pub name: String,
+    name: String,
     /// Resident memory, in MiB.
-    pub rss_mib: u64,
+    rss_mib: u64,
     /// Share of one core over the last second, in percent.
-    pub cpu_percent: u64,
+    cpu_percent: u64,
 }
 
 /// A stretch of time when use stayed at or over the threshold.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(peak, threshold, seconds, step, top, samples),
+    copy(resource),
+    set(peak, seconds, top),
+    edit(seconds, step, samples),
+    with(resource, peak, seconds, step),
+    build
+)]
 pub struct Spike {
-    pub resource: Resource,
+    resource: Resource,
     /// The highest use seen, in percent of the machine's.
-    pub peak: u64,
+    peak: u64,
     /// The threshold it crossed, in percent.
-    pub threshold: u64,
+    threshold: u64,
     /// How long it stayed over, in seconds.
-    pub seconds: u64,
+    seconds: u64,
     /// The install's step at the peak.
-    pub step: String,
+    step: String,
     /// The biggest processes at the peak, the biggest first.
-    pub top: Vec<Process>,
+    top: Vec<Process>,
     /// Use once a second while it lasted, in percent, at most a few hundred.
-    pub samples: Vec<u64>,
+    samples: Vec<u64>,
 }
 
 impl Spike {

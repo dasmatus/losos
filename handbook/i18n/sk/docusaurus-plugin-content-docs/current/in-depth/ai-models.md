@@ -10,7 +10,7 @@ mdx:
 Zariadenia v sieti mesh môžu požičať pamäť jazykovým modelom, ktoré sú na
 každé z nich samo príliš veľké. Edge spája požičiavajúce zariadenia do
 skupiny, kým sa do nej model nezmestí, spustí model naprieč skupinou a
-predáva jeho odpovede po tokenoch. Kupujúci platí priebežne v USDC zo
+predáva jeho odpovede po tokenoch. Kupujúci platí za každú odpoveď v USDC zo
 zostatku, ktorý drží [escrow](/in-depth/market.md#paying-with-usdc); každý
 účet sa delí medzi zariadenia, ktoré prácu urobili, a treasury LosOS.
 
@@ -30,7 +30,7 @@ zariadenia. Na paneli Trh je to prepínač **Požičiavať pamäť modelom AI** 
 časti **Voľná pamäť**, s množstvom v GiB.
 
 - RPC server beží ako používateľ `shared`, ten istý ako úložisko mesh, a
-  súbory vlastníka nikdy nevidí.
+  súbory vlastníka nikdy nečíta.
 - Počúva len na loopbacku. Pravidlo firewallu pustí k jeho portu len roota,
   ktorý prevádzkuje tunel; každého iného používateľa na zariadení odmietne.
 - Nevezme si viac pamäte, než vlastník nastavil. Jednotka má pevný limit
@@ -61,12 +61,12 @@ používajú tú istú skupinu.
 | ----------- | --------------------------------------------------------------------------------- |
 | Načítava sa | Server edge štartuje a posiela model zariadeniam.                                 |
 | Pripravená  | Model odpovedá.                                                                   |
-| Nedostupná  | Niektoré zariadenie vypadlo. Skupina sa reštartuje, keď sú všetky zariadenia späť. |
+| Nedostupná  | Niektoré zariadenie je nedostupné. Skupina sa reštartuje, keď sú všetky zariadenia späť. |
 
 Skupinu, ktorá sa reštartuje viac ako päťkrát alebo sa načítava dlhšie ako
-30 minút, edge vzdá a jej zariadenia hodinu nezaradí do nových skupín.
+30 minút, edge ukončí a jej zariadenia hodinu nezaradí do nových skupín.
 Zariadenie, ktoré chýba viac ako 15 minút, skupinu ukončí. Skupinu, ktorú
-nikto hodinu nepoužil, edge rozoberie.
+nikto hodinu nepoužil, edge ukončí tiež.
 
 Prvé načítanie pošle vrstvy modelu každému zariadeniu. RPC server si ich
 nechá v medzipamäti, takže ďalšie načítanie toho istého modelu je rýchlejšie.
@@ -97,10 +97,10 @@ neúčtuje. Jeden merač odpovedá naraz len na jednu požiadavku.
 
 Pred každou odpoveďou edge overí, že zostatok pokryje najvyššiu sumu, ktorú
 tá odpoveď môže stáť, a že každý tap má pod svojou hodinovou sadzbou ešte
-rezervu. Nový tap začína s rezervou na hodinu, takže kupujúci dostane
-odpoveď hneď. Kým odpoveď beží, najvyššia suma, ktorú môže stáť, zostáva
-zo zostatku odložená, takže dva merače platené z jednej peňaženky nemôžu
-minúť tie isté peniaze dvakrát.
+nevyužitú sumu. Nový tap začína so sumou na jednu hodinu, takže kupujúci
+dostane odpoveď hneď. Kým odpoveď beží, najvyššia suma, ktorú môže stáť,
+zostáva zo zostatku odložená, takže dva merače platené z jednej peňaženky
+nemôžu minúť tie isté peniaze dvakrát.
 
 ### Vyrovnanie {#settling}
 
@@ -117,7 +117,7 @@ pošle poplatok 4 % do treasury a zvyšok na výplatnú adresu zariadenia.
 
 ### Čo escrow vynucuje {#what-the-escrow-enforces}
 
-Escrow nezverí edge viac, než kupujúci dovolil:
+Escrow nedovolí edge vziať viac, než kupujúci dovolil:
 
 - Vyrovnanie môže zaplatiť len predajcovi, ktorého tap uvádza.
 - Môže účtovať najviac sadzbu tapu za čas od posledného vyrovnania, k tomu
@@ -134,16 +134,17 @@ Kupujúci môže merač zastaviť na paneli Trh alebo uzavrieť ktorýkoľvek ta
 svojej peňaženky; tapy merača, ktorý skončí, uzavrie edge. Keď chce kupujúci
 peniaze vybrať, požiada o výber, počká 48 hodín a potom vyberie. Počas
 týchto 48 hodín môže edge ešte vyrovnať, čo sa minulo. Výber edge nikdy
-nepotrebuje, takže zostatok zostane dostupný, aj keby edge zmizol.
+nepotrebuje, takže zostatok zostane dostupný, aj keby bol edge natrvalo
+vypnutý.
 
 Panel Trh upozorní, keď zostatok pri aktuálnom hodinovom limite pokryje
 menej ako 24 hodín.
 
 ## Čo to nedokáže {#what-it-cannot-do}
 
-- **Zariadenia v skupine prácu vidia.** Každé zariadenie počíta s promptom,
-  keď prechádza vrstvami modelu. Neposielajte nič, čo nesmie vidieť
-  zariadenie cudzieho človeka.
+- **Zariadenia v skupine môžu prompt čítať.** Každé zariadenie počíta s
+  promptom, keď prechádza vrstvami modelu. Neposielajte nič, čo nesmie čítať
+  cudzí človek.
 - **Cez domáce pripojenia je to pomalé.** Každý token prechádza každým
   zariadením v skupine, takže model rozdelený medzi zariadenia na domácich
   pripojeniach odpovedá oveľa pomalšie než ten istý model na jednom stroji.

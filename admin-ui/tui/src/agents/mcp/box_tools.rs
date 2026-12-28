@@ -6,10 +6,11 @@ use serde_json::{Map, Value};
 use crate::graph::Question;
 
 /// A tool: the listing an agent reads, and the document behind it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(listing, name))]
 pub struct BoxTool {
-    pub listing: Value,
-    pub name: String,
+    listing: Value,
+    name: String,
     document: String,
     destructive: bool,
 }
@@ -32,6 +33,13 @@ impl BoxTool {
         })
     }
 
+    /// Every tool a list of them describes.
+    #[must_use]
+    pub fn all(list: &Value) -> Vec<BoxTool> {
+        let listed = list["tools"].as_array().into_iter().flatten();
+        listed.filter_map(BoxTool::from_listing).collect()
+    }
+
     /// The question `arguments` make, or what is wrong with them.
     /// # Errors
     /// What is wrong with `arguments`, as a sentence for the agent.
@@ -43,10 +51,8 @@ impl BoxTool {
         };
         self.known(&given)?;
         let confirm = self.confirm(given.remove("confirm").as_ref())?;
-        Ok(Question {
-            confirm,
-            ..Question::new(self.document.clone(), Value::Object(given))
-        })
+        self.tidy(&mut given);
+        Ok(Question::new(self.document.clone(), Value::Object(given)).with_confirm(confirm))
     }
 
     /// Refuses an argument the tool does not take, or one it needs left out.
@@ -67,6 +73,21 @@ impl BoxTool {
             Some(missing) => Err(format!("{} needs {missing}", self.name)),
             None => Ok(()),
         }
+    }
+
+    /// Trims the words an agent gave and leaves out the blank ones the tool
+    /// can do without: a model fills an optional argument with "". What a
+    /// person wrote, in `input` and `text`, stays as it is.
+    fn tidy(&self, given: &mut Map<String, Value>) {
+        let needed = self.listing["inputSchema"]["required"].as_array();
+        let needed = |key: &str| needed.is_some_and(|keys| keys.iter().any(|name| name == key));
+        given.retain(|key, value| {
+            if let (false, Value::String(word)) = (matches!(&**key, "input" | "text"), value) {
+                *word = word.trim().to_string();
+                return !word.is_empty() || needed(key);
+            }
+            true
+        });
     }
 
     fn confirm(&self, given: Option<&Value>) -> Result<Option<String>, String> {

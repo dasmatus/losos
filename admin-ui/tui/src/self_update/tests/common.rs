@@ -27,36 +27,33 @@ impl Out {
 
 pub(super) fn io() -> (Io, Out) {
     let out = Out::default();
-    let io = Io {
-        out: Box::new(out.clone()),
-        err: Box::new(std::io::sink()),
-        stdin: Box::new(std::io::empty()),
-        env: std::collections::HashMap::new(),
-        keychain: Arc::new(MemoryKeychain::new()),
-        stdin_tty: false,
-        stdout_tty: false,
-        stderr_tty: false,
-    };
+    let io = Io::build()
+        .out(Box::new(out.clone()))
+        .err(Box::new(std::io::sink()))
+        .stdin(Box::new(std::io::empty()))
+        .env(std::collections::HashMap::new())
+        .keychain(Arc::new(MemoryKeychain::new()))
+        .stdin_tty(false)
+        .stdout_tty(false)
+        .stderr_tty(false)
+        .done();
     (io, out)
 }
 
 pub(super) fn sample_release(tag: &str, names: &[&str]) -> Release {
-    Release {
-        tag_name: tag.to_string(),
-        assets: names
+    Release::new(
+        tag.to_string(),
+        names
             .iter()
-            .map(|name| Asset {
-                name: (*name).to_string(),
-                browser_download_url: format!("https://example.test/{name}"),
-            })
+            .map(|name| Asset::new((*name).to_string(), format!("https://example.test/{name}")))
             .collect(),
-    }
+    )
 }
 
 pub(super) fn machine(key: Option<ReleaseKey>) -> Machine {
-    Machine {
-        os: "linux".into(),
-        arch: "x86_64".into(),
-        key,
-    }
+    Machine::build()
+        .os("linux".into())
+        .arch("x86_64".into())
+        .key(key)
+        .done()
 }

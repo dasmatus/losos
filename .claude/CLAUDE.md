@@ -40,21 +40,41 @@ Every Rust crate is a member of one Cargo workspace (`Cargo.toml` at the
 root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
-losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
-registrar), `backend/states` (every state and status word as one enum,
-`no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
+losos-ctl), `backend/state-core` and `backend/installer-core` (both `no_std`:
+the rules behind the state, settings, options, disks, backups, recovery code,
+mesh and configuration repository, and the installer's screens, unlock rules
+and target file; `backend/src` re-exports them and does the I/O),
+`backend/{apps,store,docker,windows,secure-chat}-core` (the rules of the apps,
+the Store, the Swarm, the Windows shares and the encrypted chat bridge, `no_std`; lososd does
+their I/O),
+`backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
+registrar), `backend/states` (the state and status words as one enum,
+`no_std`, shared by lososd, `state-core`, Mesh CI, three of lososd's plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
-`backend/graph` (`losos-graph`, GraphQL over a service's routes),
-`backend/edge-path` (lososd's edge
-path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
-and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
-(the people, group, section and LosOS Login rules, `no_std`; `backend/src`
-adds the files, the clock and ring), `backend/volumes`, `backend/db` (the
-tables of the box's services on Turso's embedded engine,
+`backend/graph` (`losos-graph`, GraphQL over a service's routes), `backend/fields`
+(`losos-fields`, the derive that writes the getters, setters and builder of a
+struct, whose fields are private; its README lists them), `backend/edge-path` (lososd's edge
+path rule, also read by LosOS Desktop's network machine), `backend/documents-core`
+(the rules of calendars, contacts, apps, pins, picture settings
+and profiles, `no_std`), `backend/password-rules-core` (the language of an
+administrator's password rules on Rhai, `no_std`, also built for wasm32) with
+`backend/editor-core` (what a code editor asks of a language), `backend/script-check-core` (the mistakes in a mini-app, with oxc), `backend/code-help-core`
+(help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, never in ordinary text; also built for wasm32), `backend/yaml-help-core` (the same for Mesh CI workflows, Compose files and cloud-init), `backend/settings-help-core` (the same for settings in Nix, JSON and `sh`, also built for wasm32), `backend/formula-help-core` (the same for the formulas of Sheets and papers) and `backend/lsp-core` (the language server over them, run by `losos lsp`), `backend/{agents,edge,
+market,mcp,mesh,owner}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
+`mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/{cloud,office,
+workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
+search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
+`backend/convert` (number conversions they share), `backend/hivemind`
+and `backend/hivemind-server`, `backend/{chat,mail,ai}-core` (the no_std rules of
+Chat, Mail, and the AI switches, Build with AI and LosOS Tag; `backend/src/` keeps
+their sockets, files and clocks), `backend/visibility` (private, internal or public),
+`backend/people-core` and `backend/sign-in-core`
+(the people, group, section and LosOS Login rules, `no_std`), `backend/volumes`,
+`backend/db` (the tables of the box's services on Turso's embedded engine,
 `docs/decisions/0006-turso-and-rqlite.md`), `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
-wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
+wasm32), `backend/tear`, `edge/graph` (the edge's GraphQL schema), `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
 `admin-ui/lab/core` (built for wasm32), the Solana escrow program
 `edge/contracts/solana` (`cargo build-sbf`, outside the flake), and the
@@ -110,7 +130,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   and `docs/` (developer notes, `docs/provisioning/` runbooks, the quickemu
   file in `docs/vm/`). Put new things inside one of them. `modules/` stays
   at the root: every box keeps its own `modules/install-target.nix` and
-  `modules/overrides.nix` there (`config_repo::BOX_FILES`).
+  `modules/overrides.nix` there (`config_repo::BoxFile`).
 - `modules/autoprovision.nix` (`backend/src/autoprovision.rs`): the mesh's
   configuration — `losos.autoprovision.enable` keeps every local-mesh
   box's `modules/overrides.nix` in step through lososd's reconciler over a
@@ -143,7 +163,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   gateways only), each with its own group, `700` home and fscrypt domain
   (`fscrypt.nix` `mkDomain`), no passwords, `openssh` off. `losos.sharingLocally`
   opens `kindashared`; lososd refuses it without a Secondary-tier edge
-  (`edge::check_local_gate`, 409 `localGatewayRequired`) and pauses it like
+  (`edge::Gate::local`, 409 `localGatewayRequired`) and pauses it like
   sharing. `lososInternal.sideUser` (`shared` while in the mesh, else
   `kindashared`) is the account mail, Mesh CI and the knowledge bases run as;
   `sideLive` gates them. Chat and calls are not among them: they run on
@@ -162,6 +182,16 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   rest: lososd (`docker/lock.rs`) turns autolock on, seals Docker's key as
   `swarm-unlock-key` and unlocks a restarted daemon; an edge does it in
   `modules/docker/edge-lock.nix`. `nix/tests/swarm-lock.nix` boots it.
+- Published ports (`docker/ports.nix`, `backend/docker-ports`,
+  `losos.docker.openPorts`): a managed Docker plugin in each account's Docker
+  (`losos/ports`, its own AppArmor profile, runc even where krun is the
+  default) reports the ports containers and Swarm services publish, and the
+  root service `losos-docker-ports` fills the chain of that name in
+  `nixos-fw`, LAN sources only. It opens a port only while that account's
+  `docker-<account>` alone listens on it, so never believe the plugin
+  without that check. The mesh's Docker is left out on a box that asks an
+  edge for its Swarm, and stays out in that Swarm once the tunnel is off
+  (`/var/lib/losos-edge-node`); an edge itself has the option off. `nix/tests/docker-ports.nix` boots it.
 - `daemon.nix` + `backend/`: `lososd` is a root daemon owning
   `/var/lib/losos/state.json`, exporting one D-Bus method per subcommand
   (`org.losos1`, `/org/losos1`, `org.losos.Control1`) and a Bearer-authed
@@ -195,7 +225,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   are decided on the route alone: never check in a field. A new route needs a
   field, or a reason in `kept.json`, beside its `sections.json` and
   `agents.json` lines; `backend/src/graph/tests.rs` fails otherwise. Limits
-  (32 calls, 4 at once, 4,000 fields, depth 16) are in `schema.rs`.
+  (32 calls, 4 at once, 4,000 fields, depth 16, 1,000,000 values in the
+  answer) are in `schema.rs` and `allowance.rs`.
 - `admin-ui/app`: React 19 + Tailwind SPA on real paths, bundled by Bun. Its `dist/`
   is the front nginx vhost's root (`try_files … /index.html`), `/api/*` is
   proxied to lososd. Palette in `src/styles/tokens.css`.
@@ -207,8 +238,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   claim wait and a real rebuild unit, and films it.
 - `identity.nix` + `login.nix` (`losos.identity.enable`): sign-in is LosOS
   Login, the box's own `losos-login` (`backend/src/signon/`, unit
-  `losos-login.service`, sessions, second factors and OAuth tokens in SQLite
-  under `/var/lib/losos-login`) on `127.0.0.1:9091`, its page at
+  `losos-login.service`, sessions, second factors and OAuth tokens in its own
+  rqlite, `modules/login-rqlite.nix`: password and TLS always, HTTP on loopback) on `127.0.0.1:9091`, its page at
   `https://<host>/auth/` (https only), over the people file `/var/lib/losos-identity/users.yml` that
   lososd alone writes (`backend/src/people.rs`, argon2id). nginx asks it
   before every `/api/` request and passes `Remote-User`; a Bearer request
@@ -217,10 +248,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (`losos-<section>` groups, `losos-admins`, `losos-viewers`); a missing
   route is admin only. The claim makes the first person an administrator
   and puts them in `losos-owner`. `nix/tests/identity.nix` boots it.
-  An administrator's own password rules (`backend/src/password_rules.rs`,
-  `src/lib/password-rules/`, one case file for both,
-  `backend/password-rules.json`) hold new passwords only and are saved with
-  an example that keeps them. `nix/tests/password-rules.nix` boots it.
+  An administrator's own password rules are a script in a language on Rhai
+  (`backend/password-rules-core`, run by lososd and, built to WebAssembly, by
+  the page; `handbook/docs/reference/password-rules.md`). They hold new
+  passwords only and are saved with an example that keeps them. The rules of
+  The Password Game are examples in it. `nix/tests/password-rules.nix` boots it.
   LosOS Cloud and LosOS Repos take the person from nginx in
   `X-Losos-Cloud-*` headers (`modules/app-sign-in.nix`: LosOS Cloud reads
   them in `backend/src/cloud/auth.rs`, LosOS Repos in
@@ -235,8 +267,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   tracing without time, ratatui) with the web UI's panes, catalogue and
   palette, read from `admin-ui/app` by its `build.rs`. It pins a box's
   self-signed certificate by SHA-256 at login. `.#losos-static` (musl) is
-  on every tag's GitHub release (`cli-release.yml`), signed once
-  `admin-ui/tui/release-key.pem` holds a key
+  on every tag's GitHub release (`cli-release.yml`), signed with the
+  key whose public half is `admin-ui/tui/release-key.pem`
   (`docs/provisioning/release-key/`); `admin-ui/tui/install.ts` installs it. Each call is one OpenPGP
   message signed by a key seeded at install (`losos.access.gpgKeys`,
   installer-fixed, never added at runtime) and encrypted to the host's own
@@ -269,8 +301,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `src/calls/incoming.tsx` draws the card and answers in a frame of
   `/chat/answer.html`, and `chat/handover.ts` keeps one Matrix client per
   browser. The SFU
-  owns the call id: `POST /calls/api/calls` hands back the room's live call
-  (`created:false`), so two starts never split. Ringing is MSC4075
+  owns the call id: `startCall` (`/calls/api/graphql`, `src/calls/calls.graphql`)
+  hands back the room's live call (`created:false`), so two starts never split. Ringing is MSC4075
   (`org.matrix.msc4075.rtc.notification`, the SDK's receiving rules),
   decline MSC4310. New private rooms and DMs carry the open slot; in an
   older room an admin's first call opens it. A start also sends an `m.notice` with a
@@ -344,7 +376,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   owner's files, photos, calendars, contacts and boards, in the browser at
   `/cloud/` (`admin-ui/app/cloud/`) and to desktop and phone apps over the
   addresses they know (`/status.php`, `/remote.php/`, `/ocs/`,
-  `/index.php/`). SQLite plus files under `/var/lib/losos-cloud/<login>/files`,
+  `/index.php/`). `cloud.db` (`losos-db`, the Turso engine; every process
+  opens it through `cloud/tables.rs`, never as root) plus files under
+  `/var/lib/losos-cloud/<login>/files`,
   a Unix socket only nginx opens.
   LosOS Cloud draws the admin SPA's own top bar, sidebar and palette
   (`components/app-shell.tsx`, `src/lib/site.tsx` for links across the two
@@ -352,15 +386,24 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   and copies 4.5 GiB in over WebDAV. Every auth_request location keeps
   `client_max_body_size 0`: nginx holds the request's length to the
   asking location's limit, and the server's 10m turned every upload over
-  10 MB into a 500.
+  10 MB into a 500. `/cloud/api/graphql` (`backend/src/cloud/graph/`, schema in
+  `backend/graphql-cloud/`): each field calls the service's own route in the
+  process; from outside only `kept.json`'s routes answer. A new route needs a
+  field or a line in `kept.json`; with neither it is a 404 from outside and
+  no test says so. `/kb/api/graphql` (`backend/graphql-kb/`,
+  open to signed-out readers) and `/office/api/graphql`
+  (`backend/graphql-office/`) work the same way. VM tests ask through
+  `nix/tests/graph/`.
 - `containers.nix`, `cluster.nix`: there is no Kubernetes on a box. Apps run
   in rootless containers, and the mesh is Docker Swarm on the rootless
   daemons of `docker.nix` (`losos.cluster.enable`). nginx holds 80 and 443: `/cloud/`,
   `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
-- `volumes.nix` + `backend/volumes` (`losos-volumes`): the Docker volume
+- `volumes.nix` + `backend/volumes` (`losos-volumes`, its rules in
+  `backend/volumes-core`): the Docker volume
   driver `losos` while the box is in the mesh: a volume in 1 to 5 copies on
-  mutually paired boxes, written by one box at a time. `losos-hivemind` holds
-  the copies (SQLite files) and answers for them on `/volume` of its LAN port;
+  mutually paired boxes, written by one box at a time. `losos-hivemind`
+  (`backend/hivemind-server`, its rules in `backend/hivemind-server-core`) holds
+  the copies (files on Turso) and answers for them on `/volume` of its LAN port;
   `losos-volumes` (root) is Docker's plugin and serves a mounted volume to the
   kernel over NBD. A flush returns only once a majority of the copies took it;
   a takeover needs promises from a majority and waits out a 30 s lease. The
@@ -371,7 +414,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   backend crate): LosOS Repos, the box's Git server.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
   v2), repositories in `/var/lib/losos-repos/repositories/<owner>/<name>.git`,
-  accounts and SHA-256-hashed scoped tokens in SQLite. Beside each `.git`
+  accounts and SHA-256-hashed scoped tokens in `git.db` (Turso's engine
+  through `losos-db`; `sqlite3` finds it locked while the server runs). Beside each `.git`
   is a speedrun store, `<name>.speedrun` (`forge/store.rs`,
   `losos.repos.speedrun`, `tools/speedrun/README.md`): it is the truth and
   the `.git` an export of it with the same SHA-1s; git pushes are taken in
@@ -380,7 +424,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   unix socket nginx reaches (headers trusted) and `127.0.0.1:3000`
   (tokens only; lososd uses the admin token in
   `/var/lib/losos-repos/admin-token` with `X-Losos-As`). Issues, PRs,
-  comments, labels and attachments are in the same SQLite. Pull requests
+  comments, labels and attachments are in the same file. Pull requests
   are writable: compare, open, line comments in threads, reviews with a
   verdict, requested reviewers, merge (merge, squash, fast-forward) in a
   temporary worktree (`forge/pulls.rs`). Worktrees are marked by push
@@ -389,23 +433,26 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   at `/repos/`: nginx serves them, strips `/git` from `/repos/api/` and the
   smart-HTTP paths to the socket. A write with sign-in headers and no
   token is refused when `Sec-Fetch-Site`/`Origin` say another site sent
-  it (`server::cross_site`). `nix/tests/repos.nix` boots it with a laptop.
+  it (`server::cross_site`). Its API is GraphQL at `/repos/api/graphql`, with
+  a schema of its own in `backend/src/forge/graph/schema/`: a new route needs
+  a field there or a reason in `forge/graph/kept.json`
+  (`forge/graph/kept_tests.rs`). `nix/tests/repos.nix` boots it with a laptop.
 - LosOS Wiki (`backend/src/forge/wiki.rs`, `admin-ui/app/src/{wikis,wiki}/`):
   a repository's wiki is `<name>.wiki.git` beside it (`names::repo` refuses
   `.wiki` names, adoption skips them). The repository's people read and write it;
   a save is a commit made with plumbing, refused with 409 over a page that
   changed meanwhile. `/wikis` in the admin SPA is the box's directory of
-  wikis (spaces, LosOS Cloud's knowledge bases from `GET /kb/api/`, the
+  wikis (spaces, LosOS Cloud's knowledge bases from `/kb/api/graphql`, the
   handbook) and the editor; `/wiki/<owner>/<name>/` is each space as a
   site, its own page of the admin UI under nginx's `/wiki/` location beside `/repos/`,
   not LAN-guarded. Pictures come from `…/wiki/raw/`, raster only.
   `nix/tests/wiki.nix` boots it.
-- `modules/apps/` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
+- `modules/apps/` + `backend/apps-core` + `backend/src/{apps,compose}.rs`: the run-as
   user picks the account. Apps (a Compose file in the LosOS app format from
   `POST /api/apps/compose`, the box's own `losos.apps.builtin`) run on
   `notshared`'s rootless Docker as Swarm stacks, `app-<name>`, no other box
   needed; Helm and the chart search are gone, and a chart an older
-  box installed is only removable. `losos-app-shape` (`compose.rs`) puts
+  box installed is only removable. `losos-app-shape` (`apps-core`) puts
   every service on the host network without root, turns volumes into
   folders in that user's data domain and refuses privileges. Each one's
   Compose file is committed, as `notshared`, to that user's own Git repo
@@ -462,9 +509,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   box (`local_only`). `nix/tests/mail.nix` boots it; `losos-mail-screens`
   is the same run with the real UI and Chromium, for screenshots.
 - `search.nix` + `backend/src/textsearch/` (`losos-search`): text inside
-  files for the palette. A timer pass keeps an SQLite FTS5 index of the
-  owner's cloud files in `/var/lib/losos-search` as `losos-cloud` (only what
-  changed is re-read); Git is `git grep` per query as `losos-repos`. Both answer
+  files for the palette. A timer pass keeps an index of the words in the
+  owner's cloud files (`losos-db`, not Turso's own full-text index; blocks
+  written once and merged, as FTS5 does) in `/var/lib/losos-search` as
+  `losos-cloud` (only what changed is re-read);
+  Git is `git grep` per query as `losos-repos`. Both answer
   on Accept=yes sockets under `/run/losos-search` that only root (lososd's
   `/api/{cloud,git}/text`) can open. `nix/tests/search.nix` boots it.
 - `tag.nix` + `backend/src/tag.rs` + `backend/src/tag/queue.rs`
@@ -488,12 +537,13 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   answers the same prompt. User-defined confidentiality levels grade areas
   (cloud paths, repos, rooms, mailboxes, units); a tag reads an area only
   at or above its clearance, and `GET /api/search` is the unified search
-  (cloud FTS + git grep + the person's JMAP + the ring), every hit
+  (cloud words + git grep + the person's JMAP + the ring), every hit
   graded. No-gos are a guard, not a prompt alone: no sudo/shell, no
   market or storage trades, nothing on disk in `notshared`'s
-  directories. `losos-mcp` (`backend/src/bin/losos-mcp.rs`) exposes the
-  box's features as one stateless MCP server (JSON-RPC over stdio, one
-  HTTP call per tool, `LOSOS_MCP_TOKEN`); web search and browser
+  directories. `losos-mcp` (`backend/src/bin/losos-mcp.rs`, its rules in
+  `backend/mcp-core`) exposes the
+  box's features as one stateless MCP server (JSON-RPC over stdio, each
+  tool a field of `/api/graphql`, `LOSOS_MCP_TOKEN`); web search and browser
   actions go through native tool calling on the self-hosted Unsloth
   endpoint; queries stay local, nothing confidential leaves the box.
 - `ci.nix` + `backend/src/ci/` (`losos-ci`, page at `/ci`): Mesh CI, the
@@ -595,15 +645,17 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   pictures (losos-project/common's `branding` module, drawn from the
   salmon), os-release, the console palette and banners. The installed box keeps `ID=nixos`. Nobody bumps the
   file: `version.yml` opens a `bot/version-<tag>` pull request that moves it
-  to the newest tag, and the release and `tui` jobs stamp the tag over it
-  before they build.
+  to the newest tag, and the jobs that build a release stamp the tag over it
+  first (`.github/actions/stamp-release`). Every crate has the same version
+  (`version.workspace = true`; `nix/check-crates.ts` holds it), so a new crate
+  names none of its own.
 - `splash.nix` (both systems, `losos.splash.enable`): Plymouth with the
   LosOS theme in `modules/splash/losos.script`. `console.nix` sends it the
   tty1 rows (`plymouth update --status=losos:…`) and keeps drawing the text
   banner underneath; plymouth-quit is out of multi-user.target, so the
   splash is the box's screen after boot. `nix/tests/console.nix` asserts it.
   On the ISO the installer is a tty1 service (`installer.nix`), not a
-  login shell, and runs under the splash. `install_screen.rs` builds the
+  login shell, and runs under the splash. `installer-core` builds the
   panel's rows, keys come from `plymouth watch-keystroke` (Plymouth holds
   the keyboard), and a getty's hangup on tty1 would pull the terminal from
   under it. `nix/tests/installer-screen.nix` asserts both modes.
@@ -613,8 +665,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   either tree), played on
   every ALSA output once `losos-console` is up. A reboot leaves a marker so
   the nightly reboots stay quiet.
-- `builder.nix` + `backend/src/builder.rs` (install only,
-  `losos.builder.enable`): Build with AI, for widgets and for the owner's
+- `builder.nix` + `backend/src/builder.rs` + `backend/ai-core/src/builder/`
+  (the rules, `no_std`) (install only, `losos.builder.enable`): Build with AI, for widgets and for the owner's
   own apps. Ollama on `127.0.0.1:11434` serves `losos.builder.model`
   (qwen2.5-coder:1.5b, sized for a 4 GiB two-core box, pulled once by
   `ollama-model-loader` into `/var/lib`); lososd streams one build at a
@@ -627,8 +679,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   kept to `/api/builder/builds/{id}/tried`; with no page within
   `LOSOS_BUILDER_TRY_SECS` the step is skipped. The box drives the loop on
   purpose: the 1.5B model cannot call tools. The prompts are chat turns with
-  examples: `backend/src/builder-{widget,app}-prompt.md`. No edge, no key,
-  no charge.
+  examples: `backend/ai-core/src/builder/{widget,app}-prompt.md`. No edge,
+  no key, no charge.
 - Your apps (`backend/src/{user_apps,jsx}.rs`, `admin-ui/app/src/apps/`,
   `src/app-frame/`): an app is one React component in JSX that lososd
   parses, checks for names that do not exist and compiles with oxc, then
@@ -664,7 +716,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `hotfix/<channel>/<n>`, CI is dispatched there, and the channel
   fast-forwards when it passes. All through the API, never a force push.
   Each channel commit carries `Channel-Base: <sha> <unix>`, and
-  `config_repo::plan_follow` holds a box that moved to a slower channel
+  `FollowPlan::decide` holds a box that moved to a slower channel
   until the channel passes it. The installer clones the channel.
 - `logs.nix` (install and edge) caps every log: the journal at
   `losos.logs.journalMaxUse` and a month, container logs by the
@@ -676,8 +728,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   the backend crate, `losos.logReader.enable`): Settings › Logs, the
   journal in the admin pages. Its own user in `systemd-journal`, on
   `/run/losos-logs/http.sock` (root and nginx's group), apart from lososd so
-  the page works while lososd is down: nginx sends it `/api/logs*` and
-  `/basic/settings/logs*`, and the no-JS page draws its own spare-key
+  the page works while lososd is down: nginx sends it `/api/logs/graphql`,
+  `/api/logs/download` and `/basic/settings/logs*`, and the no-JS page draws its own spare-key
   sign-in (`backend/plugins/page/src/logs.rs`, shared with the basic
   plugin). Every line is redacted (common's `losos-redact`) before it is shown,
   searched (never `--grep`, so a search cannot probe for a secret),
@@ -716,6 +768,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `losos_offline` errors middleware (502/504 → the edge's page).
   `websecure` also answers HTTP/3 on UDP 443. `nix/tests/edge-vm.nix` and
   `edge-federation.nix` curl real HTTPS and HTTP/3 through Traefik with -k.
+- `edge/graph/` (`losos-edge-graph`, its README): the edge's GraphQL schema,
+  served at `POST /graphql` beside the registrar's older routes and read by
+  the box from the same files; `graphql-manage/` is the manage page's, at
+  `POST /manage/api/graphql`. A route that stays REST is in `kept.json`.
 - `edge/registrar/src/routes.rs`: custom domains of mesh boxes behind a
   local edge. The official edge keeps the routes in the registrar's own
   state (`relay-routes.json` beside the registry, no etcd) and binds a box
@@ -730,14 +786,22 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   USDC is held in `LososEscrow` on EVM networks and in the `losos-escrow`
   program on Solana (`edge/contracts/solana`, `solana_escrow.rs`, signed by
   a key derived from the EVM releaser's); a live edge counts no payment into
-  a program that still has an upgrade authority. A storage order's claim is
-  reached only as a backup target: `/market/storage/<order>/`
-  (`server/storage.rs`, outside the guard like the VM uploads) forwards
-  restic's REST protocol to one `rest-server` per order on the edge node,
-  from an airgap image (`losos.edge.market.backups.enable`), and opens to
-  the SHA-256 of a key the buyer's box derives from its recovery code and
-  the order (`backup.rs` `door_secret`, `modules/backup.nix` makes it again
-  each run). The buyer's box encrypts first, so lenders hold ciphertext.
+  a program that still has an upgrade authority. A storage order is
+  one Swarm service `rest-ord-<hex>` on the seller's box (`src/storage/`,
+  held there by the node label `losos.appliance`): `rest-server` as nobody
+  on a one-copy volume of the `losos` driver, image
+  `losos.local/rest-server:1` loaded by `modules/docker/storage.nix`. A box
+  has 16 places: slot `n` is `127.0.0.1:22300+n`, the tunnel service
+  `<box>:store-<n>` and an edge loopback port from
+  `--market-storage-port-range`. It counts as delivered only once it has
+  answered the edge through the tunnel, and a lapse scales it to 0 and
+  keeps the volume. The buyer reaches it only as a backup target:
+  `/market/storage/<order>/` (`src/server/storage/`, outside the guard like
+  the VM uploads) forwards restic's REST protocol and opens to the SHA-256
+  of a key the buyer's box derives from its recovery code and the order
+  (state-core's `Door::secret`, `modules/backup.nix` makes it again each
+  run). `nix/tests/mesh-backup.nix` boots an edge, a seller and a buyer.
+  The buyer's box encrypts first, so lenders hold ciphertext.
 - `backend/jobs` (`losos-jobs`, pure: the request, the Swarm service, the
   state, the logs, the record) + `backend/src/jobs/` (`/api/jobs`) +
   `edge/registrar/src/server/jobs.rs` (`losos.edgeGateway.jobs.*`,
@@ -771,6 +835,33 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   at a time, and the edge keeps it unencrypted.
   `nix/tests/cloud-image.nix` boots an edge and a box for it.
   `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
+- T3 Code (`losos.t3code.*` on a box, `losos.edgeGateway.t3code` on its edge,
+  both off by default): one T3 Code for a person's boxes, on the edge, signed
+  in once; its agents run in one virtual machine per box. The operator names
+  the boxes, which must all be one person's. On the edge `modules/edge-t3code/`
+  runs T3, fetched from npm at its first start (its package holds Anthropic's
+  SDK, which is not free: never a flake output). T3 starts `losos-t3-shim`
+  (`backend/t3-agent`) for `codex`, `claude` or `opencode`; the registrar's
+  door (`edge/registrar/src/t3code/`, a unix socket) picks the least busy box
+  and joins the shim to `losos-t3-worker` in that box's machine, which runs the
+  agent. Both keep the project's files in step, and the edge's copy counts
+  (`backend/t3-core`, `no_std`). A box needs `vmHost`, the mesh and, to turn it
+  on, an edge in reach (`backend/edge-core/src/edge_only.rs`, 409
+  `edgeRequired`). Its machine is the unit `losos-t3code-machine`, a `docker
+  run` on docker-mesh and not a Swarm service, since a worker cannot make one:
+  port 22350 on loopback, for the tunnel only. The guest is Ubuntu 26.04's
+  cloud image made into a t3os (github.com/pingdotgg/t3os) at its first boot
+  (`t3os.nix` pins it and says what is left out, `setup.nix` skips its steps
+  by stamping them done); t3os, Codex, OpenCode and the worker come on a
+  read-only disk (`modules/t3code/tools.nix`), Claude Code, which LosOS may not carry, from
+  npm at each boot. The worker is root and holds a secret made from the box's
+  token (`secret.nix`); the agents are `coder` with sudo, as t3os has it, so the
+  machine is the boundary and the edge must never trust a worker. `backend/plugins/t3code` (`/api/t3code`) says how
+  the machine stands and deletes its disk once T3 Code is off; nothing else
+  ever does. lososd itself asks the edge for its state and sign-in code
+  (`backend/src/t3code_edge.rs`, `/api/t3code/edge`): no plugin gets the box's
+  token. `nix/tests/t3code.nix` boots a box with a stand-in guest,
+  `nix/tests/t3code-edge.nix` an edge and two boxes.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
 - CI is `.github/workflows/ci.yml`, kept in step with `devenv.nix` by hand.
@@ -799,10 +890,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (`merge-conflicts-keep.ts`) and pushes with `LOCKFILE_UPDATE_TOKEN`.
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
-  a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes the
-  new Rust vendor `hash` (`nix/rust-workspace.nix`) or node_modules `hash` back to the branch, and on a push to main
+  a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes a
+  Git crate's new hash (`nix/cargo-git-hashes.json`) or the node_modules `hash` back to the branch, and on a push to main
   that still carries a stale one opens a `bot/dependency-hashes-*` pull
-  request; run the script yourself after touching a lock file.
+  request; run it yourself after moving a Git crate or touching `bun.lock`.
   `discovery` boots the netboot box `nix/tests/discovery/box.nix` on Linux,
   macOS and Windows runners, and `nix/tests/discovery/check.py` has each
   find it and read and write files over SMB and WebDAV.
@@ -861,7 +952,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     included: a module declares it under `losos.credentials.entries` with
     the units that read it, not as a new plaintext file under `/var/secrets`. Seal with
     `--tpm2-pcrs=` (no PCRs), and list an old plaintext path under `legacy`
-    so the boot unit adopts and deletes it.
+    so the boot unit adopts and deletes it. A script that seals a file moves
+    it into place with `modules/credentials-keep.nix`, never a bare `mv`: a
+    power cut could leave an empty file. `nix/tests/power-cut-secrets.nix`
+    cuts the power to prove it.
 17. The compute window's time zone travels with its bounds and the edge
     evaluates `now` per node in `modules/edge-mesh.nix`. Hoisting it enforced a
     Berlin window in UTC and slid an hour at each DST change.
@@ -895,6 +989,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     Screenshots are committed under `.github/screenshots/<topic>/` and
     embedded by a short-SHA raw URL; an attribution block, when one is
     required, goes above the template as the first two lines.
+    `.github/scripts/pr-rules.ts` checks all of this, the title's
+    Conventional Commits form, and that the body holds no em dash, session
+    link or tool credit: `pr-rules.yml` on every edit, and CI's required
+    `result` at the end. Try a draft with `bun .github/scripts/pr-rules.ts
+    --file BODY.md "TITLE"`.
 26. No file over 200 lines, no function over 100. `nix/check-lines.ts`
     (pre-commit, `check-lines`, CI's `pins` job) fails on a new long file
     and on any file in `nix/line-limit.json` that grows; clippy's `all`,
@@ -909,15 +1008,34 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     baseline at all no `allow`/`expect`, no `unsafe`, and `[lints]
     workspace = true` in every member. The old findings of the first four
     are counted in `nix/cargo-rules.json`, which only falls
-    (`cargo losos-rules --update`). Never add to it. A crate is also
+    (`cargo losos-rules --update`). Never add to it. Two more are counted
+    per crate in `nix/rule-debt/cargo/`: tests live in their own files (a
+    source file only declares `#[cfg(test)] mod tests;`), and a struct's
+    fields carry no `pub` of any kind, so other code goes through methods.
+    That debt may follow code to a new file (`--update`), but the
+    workspace's total may not rise for a rule listed in
+    `nix/rule-debt/rules.json`. A crate is also
     `#![no_std]` with `alloc`, or its `[package.metadata.losos]` says why not
     (`std`, `std-dependency`; `docs/decisions/0004-no-std-by-default.md`);
-    `--bare` (`check-no-std`) builds the `no_std` ones for `wasm32v1-none`.
+    `--bare` (`check-no-std`) builds the `no_std` ones that name no
+    `std-dependency` for `wasm32v1-none`.
 28. Two of them hold for TypeScript too: doc comments of five lines at
     most, and enums instead of SCREAMING_CASE top-level constants.
     `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails
     on a new break and on any count in `nix/code-rules.json` that rises;
-    `bun nix/check-rules.ts --update` after a cleanup. Never add to it.
+    `bun nix/check-rules.ts --update` after a cleanup. Never add to it. It
+    also counts, per area in `nix/rule-debt/bun/`: open fields of a class,
+    tests outside a test file, Node APIs in the JS packages, comments that
+    silence a linter, and in every text file em dashes and session links.
+29. `nix/check-tree.ts`: no film, sound, office document, archive or disk
+    image in the repository; one `Cargo.lock` and one `bun.lock`; every
+    `package.json` in the Bun workspace; no linter but Bun's and Cargo's;
+    and a new dependency only with its reason under `why` in
+    `nix/tree-rules.json`.
+30. A list of old violations is never raised by hand.
+    `nix/check-baselines.ts` compares each with main's; a renamed file keeps
+    its entry. `nix/check-code.ts` (`check-code`) runs 26, 28, 29 and this
+    in one go, and CI's `pins` job blocks a merge on it.
 
 ## Rationalizations to reject
 
@@ -1088,7 +1206,7 @@ contract: `backend/schema.json`. Set `losos.backend.package = null` to run
 without it.
 
 **Every option on one pane, and the configuration in LosOS Repos**
-(`nix/options-doc.nix` + `modules/config-repo.nix` + `backend/src/options.rs`
+(`nix/options-doc.nix` + `modules/config-repo.nix` + `backend/state-core/src/options.rs`
 + `backend/src/config_repo.rs` + `admin-ui/app/src/screens/settings/pane-advanced.tsx`
 + `pane-history.tsx`): the `losos.*` declarations are walked at build time
 into `/etc/losos/options.json` (name, editor kind, default, description, the
@@ -1116,7 +1234,7 @@ from the Advanced pane, not edited twice; `OWNED` in
 `admin-ui/app/src/lib/option-value.ts` and `OWNED_NAMES` in `lib/api.ts`
 are that list, and `buildOverridesNix` filters extras against it so the
 file never carries a key twice. Two parser facts matter here:
-`overrides.rs`'s `parse_line` cuts a value at the first `#` *outside*
+`Line::assignment` in state-core's `overrides/line.rs` cuts a value at the first `#` *outside*
 quotes (it used to cut inside them, which mangled the default
 `upgradeFlakeUri`), and a list is one `[ "a" "b" ]` line, strings only.
 
@@ -1251,7 +1369,7 @@ rebuilds from `losos.upgradeFlakeUri` at 03:00. The default,
 `git+file:///etc/nixos#install`, only advances the system consistently and
 does not pull new nixpkgs; set a `github:` URI to actually upgrade. **Both
 rebuild paths are `--impure` on purpose** (`system.autoUpgrade.flags` and
-lososd's `rebuild_command`): the published tree carries neither this box's
+lososd's `RebuildUnit::command`): the published tree carries neither this box's
 `modules/install-target.nix` nor its `modules/overrides.nix`, so `flake.nix`
 imports the live copies from `/etc/nixos` when it can read them, and only an
 impure evaluation can. Drop the flag and a `github:` upgrade flips a keyfile
@@ -1397,16 +1515,16 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   handed strangers' pods the first hours of the owner's working day, the exact
   thing the feature exists to prevent. Don't hoist `now` back out of the
   per-node loop in `modules/edge-mesh.nix`: it is per-node because the zone
-  is. lososd's node tending (`docker/tend.rs`) keeps every label it does not
+  is. lososd's node tending (`backend/docker-core/src/tend.rs`) keeps every label it does not
   set, `losos.window` included, and only undoes its own drain.
 - **The market is the registrar's third opt-in.** `/market/*` (USDC and coins,
   `edge/registrar/src/market.rs`, `handbook/docs/in-depth/market.md`) answers 503 unless
   `losos.edge.market.enable`, and 403 unless `losos.edge.tenants.<id>.market`.
   `modules/edge.nix`'s `tenantsJson` hardcodes its attributes, so the `market`
   key must stay listed there or every trade silently 403s. A paid order is an
-  entitlement: storage orders get a namespace and PVC on the mesh (idempotent,
-  409 counts as done, nothing is ever deleted), compute is a ledger credit
-  only. Listing and ordering are gated on what the seller's node already shares
+  entitlement: storage orders get a Swarm service and a volume on the
+  seller's box (the volume is never deleted from the edge), compute is a
+  ledger credit only. Listing and ordering are gated on what the seller's node already shares
   (`Sharing`, from the registry's compute windows) — the market monetises the
   mesh, it is not a second product. The admin UI reaches it through lososd's
   `/api/market*` relay (`backend/src/market.rs`), which answers 200
@@ -1415,7 +1533,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   with two of three keys (buyer's box, seller's box, the edge's releaser), so
   the registrar alone can move nothing; its RPC URLs and releaser key arrive
   by `LoadCredentialEncrypted=`, and a missing blob reads `unsealed` (503 for
-  that network). The box sends its UUID (`backend/src/boxid.rs`, a SHA-256
+  that network). The box sends its UUID (`backend/state-core/src/box_id.rs`, a SHA-256
   derivative of the recovery code — never the code itself) with its payout
   address and coin keys.
 - **Any edge opens sharing; only an *official* edge opens the market.**
@@ -1425,7 +1543,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   `edgeRequired`; enable-only, so a box can always leave). A sharing box
   that then finds no edge for `losos.proxy.pauseSharingAfter` (600 s) turns
   `sharingMyStorage` off itself and back on a minute after one answers
-  (`edge::sharing_step`, `State::sharing_paused_at`, `/api/edge`'s
+  (`edge::OutageClock::step`, `State::sharing_paused_at`, `/api/edge`'s
   `sharingPausedAt`); only its own pause is undone, and a box that never
   reached an edge while sharing (the shared side's VM tests) is never
   paused. On top of that,

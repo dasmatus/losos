@@ -54,8 +54,9 @@ export function MeshStorage({ locked }: { locked: boolean }) {
   const t = useT();
   const me = useMe();
   // The figures are for administrators; the Storage page has other readers.
-  const { view, old } = useMeshStorage(locked || (me !== null && !me.admin));
-  if (view === null || view.boxes.length < 2) return null;
+  const closed = locked || (me !== null && !me.admin);
+  const { view, old } = useMeshStorage(closed);
+  if (closed || view === null || view.boxes.length < 2) return null;
   const full = view.room === 0;
   const sameName = (name: string) => view.volumes.filter((volume) => volume.name === name).length > 1;
   return (

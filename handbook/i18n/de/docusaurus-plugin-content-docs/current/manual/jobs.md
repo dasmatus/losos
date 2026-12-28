@@ -65,6 +65,6 @@ Marktplatz und Mesh. `losos.edgeGateway.jobs.images` listet die Images, die ein
 Job ausführen darf, und `losos.edgeGateway.jobs.memoryPerVcpu` begrenzt den
 Speicher je vCPU, ohne Änderung auf 2048 MiB.
 
-Eine Box nennt dem Swarm ihren Namen selbst. Eine unehrliche könnte sich als
-eine andere ausgeben und deren Jobs anziehen, also ihre Befehle und Ausgaben
-lesen. Miete für Arbeit, die du dem Verkäufer zeigen würdest.
+Eine Box nennt dem Swarm ihren Namen selbst. Eine veränderte Box könnte den
+Namen einer anderen verwenden und deren Jobs bekommen, also ihre Befehle und
+Ausgaben lesen. Miete für Arbeit, die du dem Verkäufer zeigen würdest.

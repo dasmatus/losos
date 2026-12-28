@@ -1,13 +1,14 @@
 //! The owner's jobs on the boxes of the Swarm: list, start, read, stop.
 
-use super::{err, error_response, guarded, guarded_as, Api};
+use super::{Api, Guard};
+use crate::http::reply::Reply;
 use crate::jobs::{JobEngine, JobError, Jobs};
+use crate::sent::Sent;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use losos_jobs::{Ask, Record};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::future::ready;
 
 /// `POST /api/jobs`: a job and the box it goes to.
 #[derive(Deserialize)]
@@ -29,17 +30,17 @@ impl super::Routes {
     /// A job in the shape the edge gives its rented ones, with the box and
     /// the person who started it.
     fn job_view(job: &Record) -> Value {
-        let mut view = json!(job.ask);
-        view["id"] = json!(job.id);
+        let mut view = json!(job.ask());
+        view["id"] = json!(job.id());
         view["state"] = json!(job.state());
-        view["outcome"] = json!(job.outcome);
-        view["createdAt"] = json!(job.created_at);
-        view["startedAt"] = json!(job.started_at);
-        view["endedAt"] = json!(job.ended_at);
-        view["exitCode"] = json!(job.exit_code);
-        view["why"] = json!(job.why);
-        view["node"] = json!(job.node);
-        view["owner"] = json!(job.owner);
+        view["outcome"] = json!(job.outcome());
+        view["createdAt"] = json!(job.created_at());
+        view["startedAt"] = json!(job.started_at());
+        view["endedAt"] = json!(job.ended_at());
+        view["exitCode"] = json!(job.exit_code());
+        view["why"] = json!(job.why());
+        view["node"] = json!(job.node());
+        view["owner"] = json!(job.owner());
         view
     }
 
@@ -48,34 +49,34 @@ impl super::Routes {
             JobError::Refused(_) => StatusCode::BAD_REQUEST,
             JobError::NoSwarm => StatusCode::CONFLICT,
             JobError::NoSuchBox | JobError::NoSuchJob => StatusCode::NOT_FOUND,
-            JobError::Failed(why) => return error_response(why),
+            JobError::Failed(why) => return Reply::error_response(why),
         };
-        err(status, &why.to_string())
+        Reply::err(status, &why.to_string())
     }
 
     async fn get_jobs(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        ready(()).await;
-        guarded(&api, &req, "/api/jobs", false, || {
+        Guard::guarded(&api, &req, "/api/jobs", false, || {
             let jobs = Jobs::of_box();
-            let boxes = jobs.engine.boxes().unwrap_or_else(|why| {
+            let boxes = jobs.engine().boxes().unwrap_or_else(|why| {
                 tracing::debug!("jobs: Docker does not answer: {why:#}");
                 None
             });
-            match jobs.store.all() {
+            match jobs.store().all() {
                 Ok(all) => {
                     let all: Vec<Value> = all.iter().map(Self::job_view).collect();
                     HttpResponse::Ok().json(json!({ "boxes": boxes, "jobs": all }))
                 }
-                Err(why) => error_response(&why),
+                Err(why) => Reply::error_response(&why),
             }
         })
+        .await
     }
 
     async fn post_job(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-        ready(()).await;
-        guarded_as(&api, &req, "/api/jobs", true, |who| {
-            let Ok(start) = serde_json::from_slice::<Start>(&body) else {
-                return err(
+        Guard::guarded_as(&api, &req, "/api/jobs", true, |who| {
+            let sent = serde_json::from_slice::<Sent<Start>>(&body);
+            let Ok(start) = sent.map(Sent::into_value) else {
+                return Reply::err(
                     StatusCode::BAD_REQUEST,
                     "body must be JSON: {node, image, vcpu, memoryMib, maxSeconds, command?}",
                 );
@@ -87,6 +88,7 @@ impl super::Routes {
                 Err(why) => Self::job_error(&why),
             }
         })
+        .await
     }
 
     async fn get_job_logs(
@@ -94,8 +96,7 @@ impl super::Routes {
         req: HttpRequest,
         id: web::Path<String>,
     ) -> HttpResponse {
-        ready(()).await;
-        guarded(
+        Guard::guarded(
             &api,
             &req,
             "/api/jobs/{id}/logs",
@@ -109,6 +110,7 @@ impl super::Routes {
                 Err(why) => Self::job_error(&why),
             },
         )
+        .await
     }
 
     async fn post_job_stop(
@@ -116,8 +118,7 @@ impl super::Routes {
         req: HttpRequest,
         id: web::Path<String>,
     ) -> HttpResponse {
-        ready(()).await;
-        guarded(
+        Guard::guarded(
             &api,
             &req,
             "/api/jobs/{id}/stop",
@@ -127,5 +128,6 @@ impl super::Routes {
                 Err(why) => Self::job_error(&why),
             },
         )
+        .await
     }
 }

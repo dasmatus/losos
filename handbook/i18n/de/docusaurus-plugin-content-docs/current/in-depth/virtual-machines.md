@@ -24,6 +24,10 @@ Edge verkauft die Replikate und legt die Dienste an; in der Admin-Oberfläche
 erledigst du alles auf der Seite **Maschinen** (in der Seitenleiste unter
 **Mesh**, unter `/machines`).
 
+Auf derselben Seite steht die Maschine, die eine Box für ihre eigene
+Besitzerin oder ihren eigenen Besitzer betreibt, für die Agenten von
+[T3 Code](/in-depth/t3-code.md).
+
 ## Wer es nutzen kann {#who-can-use-it}
 
 Maschinen, zum Mieten wie zum Betreiben, werden nur einer Box angeboten, die
@@ -41,7 +45,7 @@ Zwei weitere Gründe, die die Seite nennen kann:
 | Grund            | Bedeutung                                                        |
 | ---------------- | ---------------------------------------------------------------- |
 | `noOfficialEdge` | Kein erreichbarer Edge wird von LosOS betrieben, also wird nichts verkauft. |
-| `notOffered`     | Der Edge betreibt keine Maschinen (`losos.edgeGateway.vms.enable`).     |
+| `notOffered`     | Der Edge verkauft keine Maschinen (`losos.edgeGateway.vms.enable`).     |
 
 ## Was du starten kannst {#what-you-can-start}
 
@@ -78,6 +82,8 @@ Adresse haben oder in einem Archiv kommen, das der Importer nicht lesen kann).
 Ein Cloud-Image liest **cloud-init**, deshalb nimmt das Bestellformular ein
 optionales `#cloud-config`-Dokument oder Skript (bis 16 KiB) an, das die
 Maschine beim ersten Start ausführt, etwa um einen SSH-Schlüssel einzurichten.
+Das Formular schlägt die Schlüssel von cloud-init
+[beim Schreiben](../reference/code-editors.md) vor.
 Der Registrar gibt es nie zurück, weil es ein Passwort enthalten kann.
 
 ### Eigenes QCOW2 {#your-own-qcow2}
@@ -90,7 +96,8 @@ seine Sperre zu halten, und der Edge prüft sie schon beim Empfang:
 - Sie muss in das Limit passen (`losos.edgeGateway.vms.uploadMaxGiB`, standardmäßig
   32 GiB), sonst 413, und ihre virtuelle Festplatte darf höchstens 512 GiB
   groß sein.
-- Sie muss in Bewegung bleiben, denn eine Minute ohne ein Byte bricht ab.
+- Es müssen ständig Daten ankommen: Nach einer Minute ohne ein Byte wird der
+  Upload abgebrochen.
 
 Eine Box kann drei Images behalten. Jedes liegt auf dem Edge unter
 `/var/lib/losos-registrar/vm-images/` mit Modus 0600, und jedes Replikat, das
@@ -109,12 +116,14 @@ gelten. Die Box kopiert immer nur ein Image und macht das selbst, du kannst die
 Seite also schließen. **Stoppen** bricht die Kopie ab, und der Edge löscht den
 Teil, den er schon hatte. Ist die Kopie fertig, steht das Image bei deinen
 anderen Images. Die Datei in LosOS Cloud bleibt, wie sie war, und spätere
-Änderungen an ihr erreichen die Kopie nicht.
+Änderungen an ihr erreichen die Kopie nicht. Ein Neustart der Box oder ein
+Umbau des Systems wie das nächtliche Update beendet eine Kopie: starte sie
+danach neu.
 
 ## Replikate und Preis {#replicas-and-the-price}
 
 Eine betreibende Box bietet Maschinen mit einem Preis **pro Replikat-Monat**
-an und mit der Zahl der Replikate, die sie betreiben will (höchstens 16). Wer
+an und mit der Zahl der Replikate, die sie anbietet (höchstens 16). Wer
 kauft, wählt ein System, einen Namen, ein Angebot und eine Zahl von Replikaten
 (höchstens 10 und nicht mehr, als frei sind) und bezahlt die USDC-Rechnung mit
 der Wallet im Bereich Markt.
@@ -166,13 +175,13 @@ keinen Port. Ohne Domain haben die Maschinen keine Adresse.
 
 Die Seite Maschinen zeigt jede Maschine mit dem Zustand jedes Replikats
 (läuft, wird vorbereitet, angehalten oder fehlgeschlagen) und ihrer Adresse und
-fragt alle 15 Sekunden neu, solange ein Replikat noch hochfährt.
+fragt alle 15 Sekunden neu, solange ein Replikat noch startet.
 
 **Wenn der Monat um ist**, wird jedes Replikat auf null skaliert
-(der Einschaltknopf des Gasts wird gedrückt und 80 Sekunden gewartet).
-Sobald der Gast aus ist, geht sein Platz an das Angebot zurück. Die
-Festplatten bleiben. Sie enthalten die Daten der Käuferin oder des Käufers,
-und sie zu löschen entscheidet der Betreiber, wie beim Volume einer
+(der Gast bekommt das Signal des Einschaltknopfs, dann wird 80 Sekunden
+gewartet). Sobald der Gast aus ist, geht sein Platz an das Angebot zurück. Die
+Festplatten bleiben. Sie enthalten die Daten der Käuferin oder des Käufers, und
+sie zu löschen entscheidet der Betreiber, wie beim Volume einer
 Speicherbestellung.
 
 ## Maschinen betreiben {#hosting-machines}
@@ -190,10 +199,10 @@ Maschinen. Bereits gemietete Maschinen laufen weiter und bleiben erreichbar,
 bis ihre Miete endet.
 
 :::warning[Maschinen ignorieren das Rechenfenster]
-Maschinen laufen rund um die Uhr. Ihre Dienste verlangen das Node-Label des
+Maschinen laufen 24 Stunden am Tag. Ihre Dienste verlangen das Node-Label des
 Rechenfensters nicht, weil eine für einen Monat gekaufte Maschine nicht jeden
 Morgen anhalten kann. Biete nur so viele Replikate an, wie die Box neben ihrer
-eigenen Arbeit tragen kann: Swarm lehnt eins ab, für das der Box der
+eigenen Arbeit betreiben kann: Swarm lehnt eins ab, für das der Box der
 Arbeitsspeicher fehlt.
 :::
 
@@ -225,8 +234,8 @@ losos.edge = {
 };
 ```
 
-Der Edge selbst betreibt keine Maschine. Der Registrar spricht mit dem Daemon
-`docker-mesh` des Edge, dem Manager des Swarm, über dessen Unix-Socket.
+Der Edge selbst betreibt keine Maschine. Der Registrar verbindet sich mit dem
+Daemon `docker-mesh` des Edge, dem Manager des Swarm, über dessen Unix-Socket.
 
 Für `domain` richte einen Wildcard-DNS-Eintrag (`*.vms.example.net`) auf den
 Edge. Solange Maschinen an sind, ist das Lese-Timeout am öffentlichen
@@ -235,22 +244,24 @@ nicht abbricht.
 
 ## API {#api}
 
-Auf der Box (mit Bearer-Token, hinter der Sperre nur für das LAN):
+Auf der Box sind das Felder [ihrer API](../reference/api.md):
 
-| Route                              | Macht                                          |
+| Feld                               | Macht                                          |
 | ---------------------------------- | ---------------------------------------------- |
-| `GET /api/vms`                     | Katalog, Angebote, Konto, Zustand der Maschinen |
-| `POST /api/vms/orders`             | `{listing_id, quantity, image, name, user_data?}` |
-| `POST /api/vms/listings`           | `{unit_price, capacity}`, pro Replikat-Monat   |
-| `POST /api/vms/listings/close`     | `{listing_id}`                                 |
-| `PUT /api/vms/images?name=&efi=1`  | Lädt ein QCOW2 hoch (der Body ist die Datei)   |
-| `POST /api/vms/images/remove`      | `{upload_id}`                                  |
-| `POST /api/vms/images/cloud`       | `{path, name, efi?}`, kopiert eine eigene Datei aus LosOS Cloud |
-| `GET /api/vms/images/cloud`        | Wie weit die eigene Kopie ist                  |
-| `DELETE /api/vms/images/cloud`     | Stoppt die Kopie oder blendet eine fertige aus |
+| `vms`                              | Katalog, Angebote, Konto, Zustand der Maschinen |
+| `vmOrder(input: …)`                | `{listing_id, quantity, image, name, user_data?}` |
+| `vmListingCreate(input: …)`        | `{unit_price, capacity}`, pro Replikat-Monat   |
+| `vmListingClose(input: …)`         | `{listing_id}`                                 |
+| `vmImageRemove(input: …)`          | `{upload_id}`                                  |
+| `vmImageCopyStart(input: …)`       | `{path, name, efi?}`, kopiert eine eigene Datei aus LosOS Cloud |
+| `vmImageCopy`                      | Wie weit die Kopie der Box ist                 |
+| `vmImageCopyStop(id: …)`           | Stoppt diese Kopie oder blendet sie danach aus |
+
+Ein QCOW2 lädst du mit `PUT /api/vms/images?name=&efi=1` hoch, der Body ist die
+Datei. Es gilt dasselbe Token wie für die API.
 
 Auf dem Edge, neben dem übrigen `/market/*`: `GET /market/vm-images`
-(öffentlich, wie das Regal), `POST /market/vms/status`,
+(öffentlich, wie die Liste der Angebote), `POST /market/vms/status`,
 `POST /market/vm-images/ticket`, `POST /market/vm-images/remove` und die
 beiden Übertragungsrouten `PUT /market/vm-images/upload/<ticket>` und
 `GET /market/vm-images/fetch/<token>`, die statt eines Mandanten-Tokens
@@ -269,16 +280,20 @@ zulassen.
   erreichbar, die nur in die eigenen Festplatten der Käuferin oder des Käufers
   geschrieben wird; das Upload-Ticket gilt einmal und eine Stunde lang.
 - Der Edge speichert ein Image unverschlüsselt. Sein Betreiber kann es lesen,
-  ebenso der Besitzer jeder Box, auf der eine daraus gemachte Maschine läuft.
+  ebenso der Besitzer jeder Box, auf der eine daraus erstellte Maschine läuft.
 - Alle, die auf einer Box die Seite Maschinen nutzen dürfen, sehen die Namen
-  ihrer Images und können sie starten.
+  ihrer Images und können Maschinen daraus starten.
 - Ein Image aus LosOS Cloud kommt nur aus den Dateien der Person, die darum
-  bittet. Ein Edge, der die Box verwaltet, kann keines anfordern.
+  bittet. Ein Edge, der die Box verwaltet, kann keines anfordern. Während der
+  Kopie sehen alle, die die Seite Maschinen nutzen dürfen, seinen Namen und
+  können die Kopie stoppen.
+- Ein Image geht nur an den Edge, der sich der Box ausgewiesen hat: Die Box
+  prüft seinen TLS-Schlüssel bei jedem Hochladen erneut.
 - Das Upload-Ticket erreicht curl über eine temporäre Datei, nicht über die
   Befehlszeile.
 - Nichts, was der Registrar tut, löscht eine Festplatte der Käuferin oder des
   Käufers.
-- Der Gast ist doppelt eingezäunt: durch KVM und durch einen Container mit
+- Der Gast ist doppelt isoliert: durch KVM und durch einen Container mit
   schreibgeschütztem Root, in dem QEMU keine Capability hat, dafür einen eigenen
   Filter für Systemaufrufe und einen Benutzer, den kein anderer Prozess hat.
 - Ein Gast erreicht das Internet, aber weder die betreibende Box noch ihr
@@ -290,7 +305,7 @@ zulassen.
   aus dem lokalen Netz. Nur der eigene Tunnel der Box erreicht ihn.
 - Das cloud-init erreicht die betreibende Box als Swarm-Secret, im
   Arbeitsspeicher gehalten. Vor der Person, der die Box gehört, verbirgt das
-  nichts, denn sie hat Festplatte und Arbeitsspeicher der Maschine in der Hand:
+  nichts, denn sie hat Zugriff auf Festplatte und Arbeitsspeicher der Maschine:
   Lege nichts in eine gemietete Maschine, das ihr Host nicht sehen darf.
 
 ## Nicht abgedeckt {#not-covered}

@@ -4,14 +4,15 @@ use alloc::string::{String, ToString};
 use serde_json::Value;
 
 /// What one line carried.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get, with(text, thinking, done))]
 pub struct Chunk {
     /// A piece of the answer.
-    pub text: String,
+    text: String,
     /// A piece of the reasoning before it.
-    pub thinking: String,
-    pub done: bool,
-    pub error: Option<String>,
+    thinking: String,
+    done: bool,
+    error: Option<String>,
 }
 
 impl Chunk {
@@ -41,18 +42,4 @@ impl Chunk {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Chunk;
-
-    #[test]
-    fn reads_the_answer_the_reasoning_and_the_end() {
-        let chunk = Chunk::parse(
-            r#"{"message":{"role":"assistant","content":"","thinking":"Hm"},"done":false}"#,
-        );
-        assert_eq!(chunk.as_ref().map(|c| c.thinking.as_str()), Some("Hm"));
-        let last = Chunk::parse(r#"{"message":{"content":"ok"},"done":true}"#).expect("a chunk");
-        assert_eq!((last.text.as_str(), last.done), ("ok", true));
-        assert_eq!(Chunk::parse("  "), None);
-        assert!(Chunk::parse("nope").is_some_and(|c| c.error.is_some()));
-    }
-}
+mod tests;

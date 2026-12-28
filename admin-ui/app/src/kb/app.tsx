@@ -1,6 +1,7 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
 
+import { CloudError } from "@/cloud/error";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,8 @@ import { DisplayMenu } from "@/components/preferences-menu";
 import { ReaderFrame } from "@/components/reader-frame";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { site as readSite, siteSearch } from "@/graph/sites/site";
+import type { Site } from "@/graph/sites/site-types";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { cn } from "@/lib/utils";
@@ -19,7 +22,7 @@ import { MindMap, outline } from "@/notes/mindmap";
 import { NoteView, useNotesReady } from "@/notes/note-view";
 import { NoteSide } from "@/notes/side";
 import { VaultTree } from "@/notes/tree";
-import { DEFAULT_GRAPH, displayName, Vault, type Hit, type Source, type VaultIndex } from "@/notes/vault";
+import { DEFAULT_GRAPH, displayName, Vault, type Hit, type Source } from "@/notes/vault";
 import { PanelLeft, Search } from "@keyline-icons/react";
 
 /* A knowledge base at /kb/<name>/<note>: the published folder's notes to
@@ -29,29 +32,18 @@ import { PanelLeft, Search } from "@keyline-icons/react";
  * people on the box answers 401 until its reader signs in; the page sends
  * them to LosOS Login and back. */
 
-interface Site {
-  slug: string;
-  title: string;
-  audience: "anyone" | "box";
-  vault: VaultIndex;
-}
-
 type Failure = "notFound" | "offline";
 
 const slug = window.location.pathname.split("/")[2] ?? "";
 const API = `/kb/api/${encodeURIComponent(slug)}`;
 const BASE = `/kb/${encodeURIComponent(slug)}/`;
 
-async function get(url: string, signal?: AbortSignal): Promise<Response> {
-  const init: RequestInit = { credentials: "same-origin", cache: "no-store" };
-  if (signal !== undefined) init.signal = signal;
-  const res = await fetch(url, init);
-  if (res.status === 401) {
-    window.location.assign(`/auth/?rd=${encodeURIComponent(window.location.href)}`);
-    throw new Error("signIn");
-  }
-  if (!res.ok) throw new Error(res.status === 404 ? "notFound" : "offline");
-  return res;
+/** A note's text, which travels as the file it is. */
+async function noteText(path: string, signal?: AbortSignal): Promise<string> {
+  const res = await fetch(`${API}/note?path=${encodeURIComponent(path)}`, { credentials: "same-origin", cache: "no-store", signal: signal ?? null });
+  if (res.status === 401) window.location.assign(`/auth/?rd=${encodeURIComponent(window.location.href)}`);
+  if (!res.ok) throw new CloudError(res.status, "internal", res.statusText);
+  return res.text();
 }
 
 /** A note's page address. */
@@ -81,10 +73,10 @@ function noteAt(vault: Vault, pathname: string): string | null {
 }
 
 const source: Source = {
-  text: async (path, signal) => (await get(`${API}/note?path=${encodeURIComponent(path)}`, signal)).text(),
+  text: noteText,
   fileUrl: (path) => `${API}/file?path=${encodeURIComponent(path)}`,
   href: (path, sub) => pageOf(path, sub),
-  search: async (q, signal) => ((await (await get(`${API}/search?q=${encodeURIComponent(q)}`, signal)).json()) as { hits: Hit[] }).hits,
+  search: async (q, signal) => (await siteSearch({ slug, q }, { signal })).hits,
 };
 
 function useAddress(): [string, string, (url: string) => void] {
@@ -111,13 +103,11 @@ export function KbRoot() {
 
   React.useEffect(() => {
     const controller = new AbortController();
-    get(`${API}/site`, controller.signal)
-      .then((r) => r.json() as Promise<Site>)
-      .then(setSite, (err: unknown) => {
-        if (controller.signal.aborted) return;
-        const msg = err instanceof Error ? err.message : "";
-        if (msg !== "signIn") setFailure(msg === "notFound" ? "notFound" : "offline");
-      });
+    readSite({ slug }, { signal: controller.signal }).then(setSite, (err: unknown) => {
+      if (controller.signal.aborted) return;
+      const status = err instanceof CloudError ? err.status : 0;
+      if (status !== 401) setFailure(status === 404 ? "notFound" : "offline");
+    });
     return () => controller.abort();
   }, []);
 

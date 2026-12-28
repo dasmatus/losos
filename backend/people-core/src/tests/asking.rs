@@ -7,10 +7,10 @@ use crate::password::Secret;
 #[test]
 fn the_login_url_splits_into_address_and_path() {
     let endpoint = LoginEndpoint::parse("http://127.0.0.1:3000/repos/api/v1").unwrap();
-    assert_eq!(endpoint.addr, "127.0.0.1:3000");
-    assert_eq!(endpoint.path, "/repos/api/v1");
+    assert_eq!(*endpoint.addr(), "127.0.0.1:3000");
+    assert_eq!(*endpoint.path(), "/repos/api/v1");
     assert_eq!(
-        LoginEndpoint::parse("http://127.0.0.1:80").unwrap().path,
+        *LoginEndpoint::parse("http://127.0.0.1:80").unwrap().path(),
         "/"
     );
     assert!(LoginEndpoint::parse("https://127.0.0.1:443/x").is_err());

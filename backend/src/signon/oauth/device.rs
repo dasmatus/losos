@@ -32,19 +32,20 @@ impl Pace {
 }
 
 /// The device authorization answer, before the addresses are added.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(device_code))]
 pub struct Started {
-    pub device_code: String,
-    pub user_code: String,
-    pub expires_in: u64,
-    pub interval: u64,
+    device_code: String,
+    user_code: String,
+    expires_in: u64,
+    interval: u64,
 }
 
 impl Oauth {
     /// The public client `id` that may use `grant`.
     pub(crate) fn public_client(&self, id: &str, grant: GrantType) -> Result<&Client, Problem> {
         let client = self.clients.get(id).ok_or(Problem::InvalidClient)?;
-        if client.introspect || !client.allows(grant) {
+        if client.introspect() || !client.allows(grant) {
             return Err(Problem::UnauthorizedClient);
         }
         Ok(client)
@@ -55,7 +56,7 @@ impl Oauth {
     fn scope(client: &Client, asked: Option<&str>) -> Result<String, Problem> {
         let mut granted: Vec<&str> = Vec::new();
         for scope in asked.unwrap_or_default().split_whitespace() {
-            if !client.scopes.iter().any(|known| known == scope) {
+            if !client.scopes().iter().any(|known| known == scope) {
                 return Err(Problem::InvalidScope);
             }
             if !granted.contains(&scope) {
@@ -63,7 +64,7 @@ impl Oauth {
             }
         }
         if granted.is_empty() {
-            return Ok(client.scopes.join(" "));
+            return Ok(client.scopes().join(" "));
         }
         Ok(granted.join(" "))
     }
@@ -89,19 +90,19 @@ impl Oauth {
             let user_code = UserCode::Letters
                 .fresh(&RingCrypto)
                 .map_err(|e| Problem::logged(&e))?;
-            let pending = Pending {
-                digest: Opaque::digest(&device_code),
-                user_code: user_code.clone(),
-                client: client.id.clone(),
-                scope: scope.clone(),
-                host: host.to_ascii_lowercase(),
-                expires: now + Pace::Expiry.seconds(),
-                interval: Pace::Interval.seconds(),
-                polled: None,
-                answer: Answer::Waiting,
-                name: None,
-                level: Level::OneFactor,
-            };
+            let pending = Pending::build()
+                .digest(Opaque::digest(&device_code))
+                .user_code(user_code.clone())
+                .client(client.id().clone())
+                .scope(scope.clone())
+                .host(host.to_ascii_lowercase())
+                .expires(now + Pace::Expiry.seconds())
+                .interval(Pace::Interval.seconds())
+                .polled(None)
+                .answer(Answer::Waiting)
+                .name(None)
+                .level(Level::OneFactor)
+                .done();
             match self.grants.put_device(&pending) {
                 Ok(()) => {
                     return Ok(Started {
@@ -130,17 +131,17 @@ impl Oauth {
             .grants
             .device(&digest)
             .map_err(|e| Problem::logged(&e))?;
-        let Some(pending) = pending.filter(|p| p.client == client.id) else {
+        let Some(pending) = pending.filter(|p| *p.client() == *client.id()) else {
             return Err(Problem::InvalidGrant);
         };
-        if now >= pending.expires {
+        if now >= pending.expires() {
             self.grants
                 .drop_device(&digest)
                 .map_err(|e| Problem::logged(&e))?;
             return Err(Problem::ExpiredToken);
         }
-        let name = pending.name.clone().unwrap_or_default();
-        match pending.answer {
+        let name = pending.name().clone().unwrap_or_default();
+        match pending.answer() {
             Answer::Waiting => Err(self.wait(&pending, now)),
             Answer::Denied => {
                 self.grants
@@ -157,9 +158,9 @@ impl Oauth {
                 }
                 let holding = Holding {
                     name: &name,
-                    level: pending.level,
-                    scope: &pending.scope,
-                    host: &pending.host,
+                    level: pending.level(),
+                    scope: pending.scope(),
+                    host: pending.host(),
                 };
                 self.mint(client, &holding, now, None)
             }
@@ -169,10 +170,10 @@ impl Oauth {
     /// Answer a poll on a waiting code: too soon after the last, slow down.
     fn wait(&self, pending: &Pending, now: u64) -> Problem {
         let early = pending
-            .polled
-            .is_some_and(|last| now.saturating_sub(last) < pending.interval);
-        let interval = pending.interval + if early { Pace::Step.seconds() } else { 0 };
-        if let Err(e) = self.grants.polled(&pending.digest, now, interval) {
+            .polled()
+            .is_some_and(|last| now.saturating_sub(last) < pending.interval());
+        let interval = pending.interval() + if early { Pace::Step.seconds() } else { 0 };
+        if let Err(e) = self.grants.polled(pending.digest(), now, interval) {
             return Problem::logged(&e);
         }
         if early {

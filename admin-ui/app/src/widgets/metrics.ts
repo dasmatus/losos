@@ -327,7 +327,7 @@ interface RebuildJournal {
  * onStatus. */
 export function recordStatus(status: StatusResponse): void {
   const job = status.job;
-  if (job === undefined || job.length === 0) return;
+  if (job == null || job.length === 0) return;
 
   const journal = readJson<Partial<RebuildJournal>>(REBUILDS_KEY, { v: 1, entries: [] });
   const entries = Array.isArray(journal.entries) ? [...journal.entries] : [];

@@ -47,8 +47,7 @@ in
 rec {
   losos-machine = buildRustPackage {
     pname = "losos-machine";
-    version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps version;
     buildAndTestSubdir = "backend/machine";
     doCheck = false;
     meta.mainProgram = "losos-machine";

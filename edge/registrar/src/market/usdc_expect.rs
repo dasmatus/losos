@@ -21,7 +21,7 @@ impl Expected {
             .and_then(crate::stablecoin::address_bytes)
             .ok_or(no_payout)?;
         let pay = chain
-            .pay
+            .pay()
             .as_deref()
             .and_then(crate::stablecoin::address_bytes)
             .ok_or(MarketError::Unconfigured)?;
@@ -30,18 +30,22 @@ impl Expected {
             .as_ref()
             .ok_or(MarketError::Conflict(NO_ESCROW_KEYS))?;
         let evm = |k: &crate::escrow_boxes::BoxKeys| {
-            crate::stablecoin::address_bytes(&k.evm).ok_or(MarketError::Conflict(NO_ESCROW_KEYS))
+            crate::stablecoin::address_bytes(k.evm()).ok_or(MarketError::Conflict(NO_ESCROW_KEYS))
         };
-        Ok(Self::Evm(crate::stablecoin::ExpectedPayment {
-            pay,
-            seller,
-            order_id_hash: crate::stablecoin::order_id_hash(order_id),
-            gross: crate::stablecoin::cents_to_usdc(order.amount),
-            fee: crate::stablecoin::cents_to_usdc(order.fee + order.fee_offset),
-            deadline: usdc_deadline(order),
-            buyer_box: evm(&boxes.buyer)?,
-            seller_box: evm(&boxes.seller)?,
-        }))
+        Ok(Self::Evm(
+            crate::stablecoin::ExpectedPayment::build()
+                .pay(pay)
+                .seller(seller)
+                .order_id_hash(crate::stablecoin::order_id_hash(order_id))
+                .gross(crate::stablecoin::cents_to_usdc(order.amount))
+                .fee(crate::stablecoin::cents_to_usdc(
+                    order.fee + order.fee_offset,
+                ))
+                .deadline(usdc_deadline(order))
+                .buyer_box(evm(boxes.buyer())?)
+                .seller_box(evm(boxes.seller())?)
+                .done(),
+        ))
     }
 
     /// A deposit into `losos-escrow`, or a transfer straight to the seller.
@@ -56,14 +60,14 @@ impl Expected {
         let seller = order.pay_to_solana.clone().ok_or(no_payout)?;
         let gross = crate::stablecoin::cents_to_usdc(order.amount);
         let fee = crate::stablecoin::cents_to_usdc(order.fee + order.fee_offset);
-        if chain.pay.is_some() {
+        if chain.pay().is_some() {
             let boxes = order
                 .boxes
                 .as_ref()
                 .ok_or(MarketError::Conflict(NO_ESCROW_KEYS))?;
             let (Some(buyer_box), Some(seller_box)) = (
-                boxes.buyer.solana.as_deref(),
-                boxes.seller.solana.as_deref(),
+                boxes.buyer().solana().as_deref(),
+                boxes.seller().solana().as_deref(),
             ) else {
                 return Err(MarketError::Conflict(NO_ESCROW_KEYS));
             };
@@ -79,13 +83,15 @@ impl Expected {
             .ok_or(MarketError::Unconfigured)?;
             return Ok(Self::SolanaEscrow(expected));
         }
-        Ok(Self::Solana(crate::solana::ExpectedTransfer {
-            mint: chain.network.usdc.to_string(),
-            seller,
-            treasury: chain.treasury.clone(),
-            seller_amount: gross - fee,
-            fee,
-            memo: crate::stablecoin::order_id_hash_hex(order_id),
-        }))
+        Ok(Self::Solana(
+            crate::solana::ExpectedTransfer::build()
+                .mint(chain.network().usdc().to_string())
+                .seller(seller)
+                .treasury(chain.treasury().clone())
+                .seller_amount(gross - fee)
+                .fee(fee)
+                .memo(crate::stablecoin::order_id_hash_hex(order_id))
+                .done(),
+        ))
     }
 }

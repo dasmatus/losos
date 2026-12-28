@@ -3,6 +3,8 @@
 //! know stays on its card, arrow or document, so a file Obsidian or one of
 //! its plugins wrote survives a round trip.
 
+mod node;
+
 use alloc::rc::Rc;
 use alloc::{string::String, vec::Vec};
 use serde_json::{Map, Value};
@@ -46,95 +48,102 @@ impl Kind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        x,
+        y,
+        width,
+        height,
+        color,
+        text,
+        file,
+        subpath,
+        url,
+        label,
+        background,
+        background_style,
+        style,
+        losos,
+        extra
+    ),
+    copy(kind),
+    set(
+        id,
+        x,
+        y,
+        width,
+        height,
+        color,
+        text,
+        file,
+        subpath,
+        url,
+        label,
+        background,
+        background_style,
+        style,
+        losos,
+        extra
+    ),
+    edit(x, y, color, text, file, subpath, url, label, background, style, losos)
+)]
 pub(crate) struct Node {
-    pub id: String,
-    pub kind: Kind,
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-    pub color: Option<String>,
-    pub text: Option<String>,
-    pub file: Option<String>,
-    pub subpath: Option<String>,
-    pub url: Option<String>,
-    pub label: Option<String>,
-    pub background: Option<String>,
-    pub background_style: Option<String>,
+    id: String,
+    kind: Kind,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    color: Option<String>,
+    text: Option<String>,
+    file: Option<String>,
+    subpath: Option<String>,
+    url: Option<String>,
+    label: Option<String>,
+    background: Option<String>,
+    background_style: Option<String>,
     /// Advanced Canvas's `styleAttributes`.
-    pub style: Map<String, Value>,
+    style: Map<String, Value>,
     /// The `losos` key's own entries (`device`, `machine`).
-    pub losos: Map<String, Value>,
+    losos: Map<String, Value>,
     /// Keys this crate does not know, kept for the way out.
-    pub extra: Map<String, Value>,
+    extra: Map<String, Value>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, losos_fields::Fields)]
+#[fields(
+    get,
+    set,
+    edit(
+        from_node, from_side, from_end, to_node, to_side, to_end, color, style, losos
+    )
+)]
 pub(crate) struct Edge {
-    pub id: String,
-    pub from_node: String,
-    pub from_side: Option<String>,
-    pub from_end: Option<String>,
-    pub to_node: String,
-    pub to_side: Option<String>,
-    pub to_end: Option<String>,
-    pub color: Option<String>,
-    pub label: Option<String>,
-    pub style: Map<String, Value>,
-    pub losos: Map<String, Value>,
-    pub extra: Map<String, Value>,
+    id: String,
+    from_node: String,
+    from_side: Option<String>,
+    from_end: Option<String>,
+    to_node: String,
+    to_side: Option<String>,
+    to_end: Option<String>,
+    color: Option<String>,
+    label: Option<String>,
+    style: Map<String, Value>,
+    losos: Map<String, Value>,
+    extra: Map<String, Value>,
 }
 
 /// A clone shares every card, every arrow and `extra` until one of them is
 /// changed, so the undo history does not copy what an edit left alone.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, losos_fields::Fields)]
+#[fields(get, set(nodes, extra), edit(nodes, edges), with(extra))]
 pub(crate) struct Canvas {
-    pub nodes: Vec<Rc<Node>>,
-    pub edges: Vec<Rc<Edge>>,
+    nodes: Vec<Rc<Node>>,
+    edges: Vec<Rc<Edge>>,
     /// Top-level keys besides `nodes` and `edges`.
-    pub extra: Rc<Map<String, Value>>,
-}
-
-impl Node {
-    pub(crate) fn blank(id: String, kind: Kind, at: (f64, f64), size: (f64, f64)) -> Node {
-        Node {
-            id,
-            kind,
-            x: at.0,
-            y: at.1,
-            width: size.0,
-            height: size.1,
-            color: None,
-            text: (kind == Kind::Text).then(String::new),
-            file: None,
-            subpath: None,
-            url: None,
-            label: None,
-            background: None,
-            background_style: None,
-            style: Map::new(),
-            losos: Map::new(),
-            extra: Map::new(),
-        }
-    }
-    pub(crate) fn right(&self) -> f64 {
-        self.x + self.width
-    }
-    pub(crate) fn bottom(&self) -> f64 {
-        self.y + self.height
-    }
-    pub(crate) fn center(&self) -> (f64, f64) {
-        (self.x + self.width / 2.0, self.y + self.height / 2.0)
-    }
-    /// Lies wholly inside `g`, the way Obsidian decides what a group carries.
-    pub(crate) fn inside(&self, g: &Node) -> bool {
-        self.id != g.id
-            && self.x >= g.x
-            && self.y >= g.y
-            && self.right() <= g.right()
-            && self.bottom() <= g.bottom()
-    }
+    extra: Rc<Map<String, Value>>,
 }
 
 impl Edge {

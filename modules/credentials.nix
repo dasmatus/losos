@@ -77,6 +77,7 @@ let
   key = if config.losos.tpm.enable then "tpm2" else "host";
 
   creds = "${config.systemd.package}/bin/systemd-creds --no-ask-password";
+  keepSecret = import ./credentials-keep.nix { inherit pkgs; };
 
   entries = lib.mapAttrsToList (name: e: e // { inherit name; }) cfg.entries;
 
@@ -157,8 +158,7 @@ let
         fi
         if [ -e "$work" ]; then
           ${creds} --with-key="$LOSOS_CREDENTIAL_KEY" --tpm2-pcrs= encrypt --name="$name" "$work" "$blob.new"
-          chmod 0600 "$blob.new"
-          mv -f "$blob.new" "$blob"
+          ${keepSecret} "$blob.new" "$blob"
           rm -f "$work"
         fi
       fi
@@ -252,18 +252,17 @@ in
               wantedBy = [ "multi-user.target" ];
               after = [ "local-fs.target" ];
               before = readers;
-              unitConfig.RequiresMountsFor = [
-                store
-                "/var/lib/systemd"
-              ];
+              # Restarted in one step. Stopped first, an old reader that starts
+              # meanwhile keeps it up, and an update makes no new secret.
+              stopIfChanged = false;
+              unitConfig.RequiresMountsFor = "${store} /var/lib/systemd";
               serviceConfig = {
                 Type = "oneshot";
                 RemainAfterExit = true;
                 UMask = "0077";
                 RuntimeDirectory = runtimeName;
                 RuntimeDirectoryMode = "0700";
-                # A restart (every `nixos-rebuild switch` that changes the
-                # script) must not delete the links a running pod reads.
+                # A restart must not delete the links a running pod reads.
                 RuntimeDirectoryPreserve = "yes";
                 ProtectHome = true;
                 NoNewPrivileges = true;

@@ -29,7 +29,7 @@ impl Mirror<'_> {
         let lock = self.lock()?;
         // What git took since the last import comes in first, so an
         // export never moves a git ref back.
-        if GitDir(git_dir).exists() {
+        if GitDir::new(git_dir).exists() {
             self.import_locked(&lock, git_dir)?;
         }
         self.export_locked(&lock, git_dir)
@@ -38,17 +38,17 @@ impl Mirror<'_> {
     /// [`Mirror::export`] for a caller that holds the lock.
     pub(crate) fn export_locked(&self, _held: &Lock, git_dir: &Path) -> Result<Report> {
         Workspaces::new(self.common).fold()?;
-        let git = GitDir(git_dir);
+        let git = GitDir::new(git_dir);
         if !git.exists() {
             git.init_bare()?;
         }
-        let mut exporter = Exporter {
-            store: FsStore::new(self.common),
-            maps: Maps::new(self.common),
-            check: CatFile::start(&git, Batch::KindOnly)?,
-            pack: PackWriter::new(&git)?,
-            written: HashMap::new(),
-        };
+        let mut exporter = Exporter::build()
+            .store(FsStore::new(self.common))
+            .maps(Maps::new(self.common))
+            .check(CatFile::start(&git, Batch::KindOnly)?)
+            .pack(PackWriter::new(&git)?)
+            .written(HashMap::new())
+            .done();
         let mut shas = BTreeMap::new();
         for (name, id) in StoreRefs::new(self.common).all()? {
             shas.insert(name, exporter.export(id)?);
@@ -58,9 +58,7 @@ impl Mirror<'_> {
             Some(Head::Detached(id)) => Some(exporter.export(*id)?),
             _ => None,
         };
-        let Exporter { pack, check, .. } = exporter;
-        drop(check);
-        let objects = pack.finish(&git)?;
+        let objects = exporter.into_pack().finish(&git)?;
         let changed = Self::move_git_refs(&git, &shas)?;
         if let Some(head) = &head {
             git.point_head(head, detached)?;

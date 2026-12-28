@@ -1,0 +1,11 @@
+{
+  ".github/workflows/ci.yml": {
+    "em-dash": 26
+  },
+  ".github/workflows/history-scrub.yml": {
+    "em-dash": 2
+  },
+  ".github/workflows/webui-latency.yml": {
+    "em-dash": 1
+  }
+}

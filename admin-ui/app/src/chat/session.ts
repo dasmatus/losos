@@ -22,19 +22,24 @@ import {
   type MatrixClient,
   SyncState,
 } from "matrix-js-sdk";
+import { whoami } from "@/graph/box/account";
+import { chatPeople, chatSession, chatStatus } from "@/graph/box/chat";
 import { getTag, signInUrl } from "@/lib/api";
 import { Handover } from "./handover";
 import { boxNames, rememberBots } from "./model";
 import { botsAllowed } from "./bot-filter";
 import { SecretKeys } from "./secret-keys";
+import { ChatRefused, orRefused } from "./refused";
+export { ChatRefused, orRefused } from "./refused";
+export type { Refusal } from "./refused";
 
 export { recoveryKeyBytes, SecretKeys } from "./secret-keys";
 
 export interface ChatView {
   available: boolean;
   reason: "up" | "starting" | "off";
-  serverName?: string;
-  federation?: boolean;
+  serverName?: string | null;
+  federation?: boolean | null;
 }
 
 interface SessionReply {
@@ -49,38 +54,6 @@ interface MeReply {
   displayName: string | null;
 }
 
-/** Why the page cannot open chat. */
-export type Refusal = "signIn" | "off" | "starting" | "notForYou" | "broken";
-
-export class ChatRefused extends Error {
-  readonly why: Refusal;
-  constructor(why: Refusal, message: string = why) {
-    super(message);
-    this.why = why;
-  }
-}
-
-async function getJson<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, { cache: "no-store", credentials: "same-origin", ...init });
-  if (response.status === 401) throw new ChatRefused("signIn");
-  if (response.status === 404) throw new ChatRefused("off");
-  if (response.status === 403) throw new ChatRefused("notForYou", await errorOf(response));
-  if (response.status === 503) throw new ChatRefused("starting");
-  if (!response.ok) throw new ChatRefused("broken", await errorOf(response));
-  return (await response.json()) as T;
-}
-
-export { getJson };
-
-async function errorOf(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { error?: unknown };
-    if (typeof body.error === "string") return body.error;
-  } catch {
-    /* not JSON */
-  }
-  return `HTTP ${response.status}`;
-}
 
 const deviceKey = (name: string): string => `losos-chat-device:${name}`;
 
@@ -179,11 +152,8 @@ function deviceName(): string {
 }
 
 async function askSession(device: string | null): Promise<SessionReply> {
-  return getJson<SessionReply>("/api/chat/session", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...(device !== null ? { device } : {}), deviceName: deviceName() }),
-  });
+  const input = { ...(device !== null ? { device } : {}), deviceName: deviceName() };
+  return orRefused(chatSession<SessionReply>({ input }, { anonymous: true }));
 }
 
 export interface Signed {
@@ -199,9 +169,9 @@ export interface Signed {
 /** Sign this page in: who LosOS Login says this is, a device for them, and
  *  a running client with end-to-end encryption. */
 export async function signIn(): Promise<Signed> {
-  const me = await getJson<MeReply>("/api/me");
+  const me = await orRefused(whoami<MeReply>({ anonymous: true }));
   if (me.name === null) throw new ChatRefused("notForYou", "spare key");
-  const view = await getJson<ChatView>("/api/chat");
+  const view = await orRefused(chatStatus<ChatView>({ anonymous: true }));
   if (!view.available) throw new ChatRefused(view.reason === "off" ? "off" : "starting");
 
   const had = storedDevice(me.name);
@@ -281,7 +251,7 @@ export interface BoxPerson {
 /** Everyone on this box chat can reach (GET /api/chat/people). The
  *  homeserver's own directory lists only people who already share a room. */
 export async function boxPeople(): Promise<BoxPerson[]> {
-  const answer = await getJson<{ people: BoxPerson[] }>("/api/chat/people");
+  const answer = await orRefused(chatPeople<{ people: BoxPerson[] }>({ anonymous: true }));
   return answer.people ?? [];
 }
 

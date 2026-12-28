@@ -1,5 +1,7 @@
 use super::{ap, store, web, Actor, Blogs, Error, Forms, Forum, HttpRequest};
-use super::{HttpResponse, Person, Requests, Value};
+use super::{HttpResponse, Query, Requests, Value};
+use losos_forum_core::activitypub::{Incoming, Reply};
+use losos_forum_core::reference::Reference;
 
 /// `ActivityPub`'s outbox, followers, inbox and `WebFinger`.
 pub(super) struct Inbox;
@@ -13,10 +15,7 @@ impl Inbox {
         let n = name.clone();
         match Forms::blocking(&f, move |f| f.store.articles(&n, 0)).await {
             Ok(list) => {
-                let actor = Actor {
-                    origin: &origin,
-                    name: &name,
-                };
+                let actor = Actor::new(&origin, &name);
                 Blogs::activity_json(&actor.outbox_document(&list))
             }
             Err(_) => HttpResponse::NotFound().finish(),
@@ -31,10 +30,7 @@ impl Inbox {
         let n = name.clone();
         match Forms::blocking(&f, move |f| f.store.followers(&n)).await {
             Ok(list) => {
-                let actor = Actor {
-                    origin: &origin,
-                    name: &name,
-                };
+                let actor = Actor::new(&origin, &name);
                 Blogs::activity_json(&actor.followers_document(list.len()))
             }
             Err(_) => HttpResponse::NotFound().finish(),
@@ -45,9 +41,7 @@ impl Inbox {
         let (Some(origin), Some(host)) = (f.federating(), f.public_host()) else {
             return HttpResponse::NotFound().finish();
         };
-        let resource = url::form_urlencoded::parse(req.query_string().as_bytes())
-            .find(|(k, _)| k == "resource")
-            .map_or_default(|(_, v)| v.into_owned());
+        let resource = Query::value(req.query_string(), "resource").unwrap_or_default();
         let Some(name) = ap::WebFinger::name(&resource, &host).map(str::to_string) else {
             return HttpResponse::NotFound().finish();
         };
@@ -91,25 +85,19 @@ impl Inbox {
             .into_iter()
             .map(|(k, v)| (k.to_string(), v))
             .collect();
-        let path_q = match req.query_string() {
-            "" => req.path().to_string(),
-            q => format!("{}?{q}", req.path()),
-        };
+        let target = Query::target(req.path(), req.query_string());
         let result = Forms::blocking(&f, move |f| {
             if !f.store.known(&name)? {
                 return Err(Error::NotFound);
             }
-            let activity: Value =
-                serde_json::from_slice(&body).map_err(|_| Error::Invalid("not JSON".into()))?;
-            let (pem, actor) = ap::Remote::key_of(f.net.as_ref(), &sig.key_id)?;
+            let activity = Incoming::parse(&body)?;
+            let (pem, actor) = ap::Remote::key_of(|url| f.net.fetch(url), sig.key_id())?;
             let hs: Vec<(&str, String)> = headers
                 .iter()
                 .map(|(k, v)| (k.as_str(), v.clone()))
                 .collect();
-            ap::Signatures::verify(&sig, &pem, &path_q, &hs, &body, store::Text::now())?;
-            if activity["actor"].as_str() != actor["id"].as_str() {
-                return Err(Error::Invalid("the activity is not from the signer".into()));
-            }
+            ap::Signatures::verify(&sig, &pem, &target, &hs, &body, store::Text::now())?;
+            Incoming::from_signer(&activity, &actor)?;
             Inbox::receive(f, &origin, &name, &activity, &actor)
         })
         .await;
@@ -131,69 +119,31 @@ impl Inbox {
         activity: &Value,
         actor: &Value,
     ) -> store::Result<()> {
-        let me = Actor { origin, name };
-        let actor_id = actor["id"].as_str().unwrap_or_default();
-        match activity["type"].as_str() {
-            Some("Follow") if activity["object"].as_str() == Some(me.id().as_str()) => {
-                let inbox = ap::Remote::inbox_of(actor)
-                    .ok_or_else(|| Error::Invalid("the follower has no inbox".into()))?;
+        let me = Actor::new(origin, name);
+        let actor_id = ap::Remote::id_of(actor);
+        match Incoming::read(&me, activity, actor)? {
+            Incoming::Follow { inbox } => {
                 f.store.follow(name, actor_id, &inbox)?;
-                let accept = me.accept(activity);
+                let accept = me.accept(activity, store::Text::now());
                 f.store.queue(name, &[inbox], &accept.to_string())
             }
-            Some("Undo") if activity["object"]["type"].as_str() == Some("Follow") => {
-                f.store.unfollow(name, actor_id)
-            }
-            Some("Create") => {
-                let note = &activity["object"];
-                let Some(reply_to) = note["inReplyTo"].as_str() else {
-                    return Ok(());
-                };
-                // A reply to one of this person's posts: the post's address is
-                // `<actor>/<slug>`.
-                let Some(slug) = reply_to.strip_prefix(&format!("{}/", me.id())) else {
-                    return Ok(());
-                };
-                let article = f.store.article(name, slug)?;
-                let note_id = note["id"]
-                    .as_str()
-                    .ok_or_else(|| Error::Invalid("the note has no id".into()))?;
-                if note["attributedTo"].as_str() != Some(actor_id) {
-                    return Err(Error::Invalid("the note is someone else's".into()));
-                }
-                let text = ap::Remote::text_of(note["content"].as_str().unwrap_or_default());
-                let who = Person {
-                    name: ap::Remote::handle_of(actor),
-                    admin: false,
-                };
+            Incoming::Unfollow => f.store.unfollow(name, actor_id),
+            Incoming::Reply { slug } => {
+                let article = f.store.article(name, &slug)?;
+                let reply = Reply::read(activity, actor)?;
                 f.store
                     .comment(
-                        &who,
-                        &Inbox::comment_ref(name, slug),
-                        &article.title,
-                        &me.post(slug),
-                        &text,
-                        Some(store::Federated {
-                            note: note_id,
-                            actor: actor_id,
-                        }),
+                        reply.who(),
+                        &Reference::article(name, &slug),
+                        article.title(),
+                        &me.post(&slug),
+                        reply.text(),
+                        Some(reply.note()),
                     )
                     .map(|_| ())
             }
-            Some("Delete") => {
-                let id = activity["object"]["id"]
-                    .as_str()
-                    .or_else(|| activity["object"].as_str())
-                    .unwrap_or_default();
-                f.store.delete_remote(id, actor_id)
-            }
-            _ => Ok(()),
+            Incoming::Delete { note } => f.store.delete_remote(&note, actor_id),
+            Incoming::Nothing => Ok(()),
         }
-    }
-
-    /// The Forum reference of a blog post's comments.
-    #[must_use]
-    pub(super) fn comment_ref(name: &str, slug: &str) -> String {
-        format!("blog:{name}/{slug}")
     }
 }

@@ -9,13 +9,19 @@ use losos_page::logs::{Filter, Line};
 impl Reader {
     /// `req` as the common reader reads it.
     pub(super) fn request_of(req: &HttpRequest) -> Request {
-        req.headers().iter().fold(
-            Request::new(req.query_string()),
-            |r, (name, value)| match value.to_str() {
-                Ok(v) => r.with_header(name.as_str(), v),
-                Err(_) => r,
-            },
-        )
+        Self::headers_of(req)
+            .iter()
+            .fold(Request::new(req.query_string()), |r, (name, value)| {
+                r.with_header(name, value)
+            })
+    }
+
+    /// The headers of `req` that are text.
+    pub(in crate::logs) fn headers_of(req: &HttpRequest) -> Vec<(String, String)> {
+        req.headers()
+            .iter()
+            .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_string())))
+            .collect()
     }
 
     /// `reply` as actix sends it.
@@ -41,26 +47,26 @@ impl Reader {
 
     /// The common reader's filter as the pane draws it.
     pub(super) fn shown(filter: &losos_logs::Filter) -> Filter {
-        Filter {
-            unit: filter.unit.clone(),
-            priority: filter.priority,
-            span: filter.span.clone(),
-            text: filter.text.clone(),
-            follow: filter.follow,
-        }
+        Filter::build()
+            .unit(filter.unit.clone())
+            .priority(filter.priority)
+            .span(filter.span.clone())
+            .text(filter.text.clone())
+            .follow(filter.follow)
+            .done()
     }
 
     /// An entry as the pane draws it, in the box's own time zone.
     pub(super) fn line(entry: &Entry) -> Line {
         let at = entry.stamp();
-        Line {
-            date: at.date,
-            time: at.time,
-            stamp: at.rfc3339,
-            unit: entry.unit.clone(),
-            pid: entry.pid,
-            priority: entry.priority,
-            message: entry.message.clone(),
-        }
+        Line::build()
+            .date(at.date)
+            .time(at.time)
+            .stamp(at.rfc3339)
+            .unit(entry.unit.clone())
+            .pid(entry.pid)
+            .priority(entry.priority)
+            .message(entry.message.clone())
+            .done()
     }
 }

@@ -26,13 +26,14 @@ impl FeeShare {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(losos_bps, owner_bps), edit(losos), build)]
 #[serde(deny_unknown_fields)]
 pub struct Fees {
-    pub losos_bps: u32,
-    pub owner_bps: u32,
+    losos_bps: u32,
+    owner_bps: u32,
     /// Network to LosOS's payout address there, as the box ships them.
-    pub losos: BTreeMap<String, String>,
+    losos: BTreeMap<String, String>,
 }
 
 impl Fees {
@@ -65,7 +66,7 @@ impl Fees {
                     "LosOS's address on {network} is missing"
                 )));
             };
-            let compared = |address| Payout { network, address }.normalized();
+            let compared = |address| Payout::new(network, address).normalized();
             if compared(named) != compared(address) {
                 return Err(Refusal::Payout(format!(
                     "LosOS's address on {network} is {named}, not {address}"

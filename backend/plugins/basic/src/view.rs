@@ -8,9 +8,11 @@ use alloc::string::{String, ToString};
 use alloc::{format, vec, vec::Vec};
 use losos_page::i18n::{Locale, Messages};
 use losos_page::{icons, store_view::StoreView};
+pub use panes::Panes;
 
 mod backdrop;
 mod me;
+mod panes;
 mod settings_entry;
 pub use backdrop::Backdrop;
 use losos_page::shell::{self, Assets, Frame, NavEntry, Person, Prefs};
@@ -46,29 +48,6 @@ pub const PANES: &[(&str, &str, &str)] = &[
 /// Panes that sit at the top level of the address (lib/routes.ts).
 const TOP_LEVEL: &[&str] = &["storage", "mesh", "machines", "apps"];
 
-/// The script page's address of a pane.
-#[must_use]
-pub fn pane_path(pane: &str) -> String {
-    if TOP_LEVEL.contains(&pane) {
-        format!("/{pane}")
-    } else {
-        format!("/settings/{pane}")
-    }
-}
-
-/// The pane a script page's address shows, if it is one.
-#[must_use]
-pub fn pane_at(path: &str) -> Option<&'static str> {
-    let path = path.trim_end_matches('/');
-    if path == "/settings" {
-        return Some("network");
-    }
-    PANES
-        .iter()
-        .map(|(id, _, _)| *id)
-        .find(|id| pane_path(id) == path)
-}
-
 #[must_use]
 pub fn pane_glyph(pane: &str) -> &'static str {
     PANES
@@ -81,39 +60,39 @@ pub fn pane_glyph(pane: &str) -> &'static str {
 /// the page on screen.
 #[must_use]
 pub fn nav(me: &Me, m: &Messages, path: &str, office: bool) -> Vec<NavEntry> {
-    let pane = pane_at(path);
-    let leaf = |id: &str| NavEntry {
-        key: id.to_string(),
-        href: Some(shell::href(&pane_path(id))),
-        label: m.t(&format!("settings.panes.{id}.label")),
-        glyph: pane_glyph(id),
-        current: pane == Some(id),
-        ..NavEntry::default()
+    let pane = Panes::pane_at(path);
+    let leaf = |id: &str| {
+        NavEntry::default()
+            .with_key(id.to_string())
+            .with_href(Some(shell::href(&Panes::pane_path(id))))
+            .with_label(m.t(&format!("settings.panes.{id}.label")))
+            .with_glyph(pane_glyph(id))
+            .with_current(pane == Some(id))
     };
-    if me.locked {
+    if me.locked() {
         return vec![leaf("account")];
     }
-    let link = |key: &str, to: &str, label: &str, glyph: &'static str| NavEntry {
-        key: key.to_string(),
-        href: Some(shell::href(to)),
-        label: m.t(label),
-        glyph,
-        current: path.trim_end_matches('/') == to.trim_end_matches('/'),
-        ..NavEntry::default()
+    let link = |key: &str, to: &str, label: &str, glyph: &'static str| {
+        NavEntry::default()
+            .with_key(key.to_string())
+            .with_href(Some(shell::href(to)))
+            .with_label(m.t(label))
+            .with_glyph(glyph)
+            .with_current(path.trim_end_matches('/') == to.trim_end_matches('/'))
     };
     let mut out = vec![link("overview", "/", "shell.nav.overview", icons::HOME_01)];
     let push_pane =
         |out: &mut Vec<NavEntry>, mut entry: NavEntry, pane_id: &str, children: Vec<NavEntry>| {
             if me.pane_open(pane_id) {
-                entry.current = pane == Some(pane_id);
-                entry.children = children;
+                entry.set_current(pane == Some(pane_id));
+                entry.set_children(children);
                 out.push(entry);
             } else {
                 out.extend(children);
             }
         };
     let apps = link("apps", "/apps", "shell.nav.apps", icons::LAYOUT_GRID);
-    let store = StoreView::entries(m, me.admin, me.pane_open("apps"));
+    let store = StoreView::entries(m, me.admin(), me.pane_open("apps"));
     push_pane(&mut out, apps, "apps", store);
     if office {
         out.push(link(
@@ -261,13 +240,13 @@ pub fn pins(v: &Value, m: &Messages) -> Vec<NavEntry> {
                 }
                 _ => return None,
             };
-            Some(NavEntry {
-                key,
-                href: Some(href),
-                label,
-                glyph,
-                ..NavEntry::default()
-            })
+            Some(
+                NavEntry::default()
+                    .with_key(key)
+                    .with_href(Some(href))
+                    .with_label(label)
+                    .with_glyph(glyph),
+            )
         })
         .collect()
 }
@@ -290,7 +269,7 @@ pub fn messages(host: &mut dyn Host, locale: Locale) -> Messages {
 #[must_use]
 pub fn locale(prefs: &Prefs, accept_language: &str) -> Locale {
     prefs
-        .lang
+        .lang()
         .unwrap_or_else(|| Locale::from_accept_language(accept_language))
 }
 
@@ -300,44 +279,51 @@ pub fn assets(host: &mut dyn Host) -> Assets {
 }
 
 /// Everything a signed-in page draws around itself.
+#[derive(losos_fields::Fields)]
+#[fields(
+    get(m, prefs, assets, me, nav, path, here, refresh),
+    set(here, refresh, page),
+    edit(prefs, assets, nav),
+    build
+)]
 pub struct Ctx {
-    pub m: Messages,
-    pub prefs: Prefs,
-    pub assets: Assets,
-    pub me: Me,
-    pub person: Person,
-    pub nav: Vec<NavEntry>,
+    m: Messages,
+    prefs: Prefs,
+    assets: Assets,
+    me: Me,
+    person: Person,
+    nav: Vec<NavEntry>,
     /// The script page's address of this page (`/storage`).
-    pub path: String,
+    path: String,
     /// This page's own address (`/basic/storage`).
-    pub here: String,
-    pub rail_moved: bool,
-    pub refresh: Option<u32>,
-    pub pins: Option<Vec<NavEntry>>,
+    here: String,
+    rail_moved: bool,
+    refresh: Option<u32>,
+    pins: Option<Vec<NavEntry>>,
     /// The page's name for an administrator's stylesheet (`data-page`).
-    pub page: Option<&'static str>,
+    page: Option<&'static str>,
     /// The box's name for the sidebar's head (`/api/settings` hostName).
-    pub box_name: Option<String>,
+    box_name: Option<String>,
 }
 
 impl Ctx {
     #[must_use]
     pub fn frame<'a>(&'a self, title: &'a str) -> Frame<'a> {
-        Frame {
-            m: &self.m,
-            assets: &self.assets,
-            prefs: &self.prefs,
-            here: &self.here,
-            title,
-            person: Some(&self.person),
-            nav: &self.nav,
-            tabs: TABS,
-            rail_moved: self.rail_moved,
-            refresh: self.refresh,
-            pins: self.pins.as_deref(),
-            page: self.page,
-            box_name: self.box_name.as_deref(),
-        }
+        Frame::build()
+            .m(&self.m)
+            .assets(&self.assets)
+            .prefs(&self.prefs)
+            .here(&self.here)
+            .title(title)
+            .person(Some(&self.person))
+            .nav(&self.nav)
+            .tabs(TABS)
+            .rail_moved(self.rail_moved)
+            .refresh(self.refresh)
+            .pins(self.pins.as_deref())
+            .page(self.page)
+            .box_name(self.box_name.as_deref())
+            .done()
     }
 }
 

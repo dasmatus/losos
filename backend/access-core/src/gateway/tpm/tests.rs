@@ -10,7 +10,7 @@ use crate::gateway::tpm_keys::TpmKeys;
 fn the_keys_parse_and_their_names_are_what_the_tpm_said() {
     let ek = Public::from_tpm2b(&TpmKeys::EkPub.bytes()).unwrap();
     assert!(matches!(
-        ek.key,
+        *ek.key(),
         Key::Rsa {
             bits: 2048,
             exponent: 65_537,
@@ -33,9 +33,9 @@ fn the_quote_verifies_and_carries_the_nonce_and_the_pcr_digest() {
     let sig = QuoteSignature::parse(&TpmAnswers::Sig.bytes()).unwrap();
     sig.verify(&ak, &attest_bytes).unwrap();
     let attest = Attest::parse(&attest_bytes).unwrap();
-    assert_eq!(attest.extra_data, TpmAnswers::Qualifying.bytes());
+    assert_eq!(*attest.extra_data(), TpmAnswers::Qualifying.bytes());
     assert_eq!(
-        attest.selection,
+        *attest.selection(),
         vec![(Algorithm::Sha256.id(), vec![4, 11, 15])]
     );
     let values = TpmAnswers::PcrValues.bytes();
@@ -43,10 +43,10 @@ fn the_quote_verifies_and_carries_the_nonce_and_the_pcr_digest() {
         .chunks(32)
         .map(|c| <[u8; 32]>::try_from(c).unwrap())
         .collect();
-    assert_eq!(attest.pcr_digest, Pcr::quoted(&values));
+    assert_eq!(*attest.pcr_digest(), Pcr::quoted(&values));
     // PCR 15 was extended once, with sha256("hello"), from zero.
     assert_eq!(
-        Pcr(values[2]),
+        Pcr::new(values[2]),
         Pcr::default().extend(&Sha256::digest(b"hello")),
         "the PCR 15 replay"
     );
@@ -70,9 +70,12 @@ fn a_credential_file_round_trips_and_ours_has_the_tools_shape() {
     let ours = Credential::make(&ek, &name, &[7; 32], &mut rand::rng()).unwrap();
     // The same sizes as the tool's: the HMAC, the encrypted 32-byte
     // secret with its size, and a 2048-bit RSA block.
-    assert_eq!(ours.id_object.len(), theirs.id_object.len());
-    assert_eq!(ours.encrypted_secret.len(), theirs.encrypted_secret.len());
-    assert_eq!(&ours.id_object[..4], &theirs.id_object[..4]);
+    assert_eq!(ours.id_object().len(), theirs.id_object().len());
+    assert_eq!(
+        ours.encrypted_secret().len(),
+        theirs.encrypted_secret().len()
+    );
+    assert_eq!(&ours.id_object()[..4], &theirs.id_object()[..4]);
 }
 
 /// Writes a credential for a live TPM's keys, for the vector script

@@ -61,8 +61,8 @@ Edge na týchto adresách odpovedá cez https s certifikátom, ktorý si vytvor�
 sám, takže prehliadač pri prvom otvorení ukáže varovanie.
 
 Rozdiel je v tom, kto prenáša prevádzku. Vlastné adresy zariadenia vedú z
-Toru alebo I2P priamo do zariadenia. Adresy od edge idú cez edge, ktorý
-požiadavky vidí tak ako pri verejnom mene zariadenia.
+Toru alebo I2P priamo do zariadenia. Adresy od edge idú cez edge, ktorý môže
+požiadavky čítať tak ako pri verejnom mene zariadenia.
 
 ## Čo na zariadení beží
 

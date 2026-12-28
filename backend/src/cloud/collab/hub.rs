@@ -24,64 +24,39 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+pub use losos_cloud_core::collab::DocKey;
+use losos_cloud_core::collab::Unopenable;
+use losos_cloud_core::mesh::MeshError;
 use tokio::sync::mpsc;
 
-use super::room::{Room, MAX_TEXT};
-use super::store::{CollabStore, FileId, WriteError};
-
-/// Which document.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum DocKey {
-    /// A file on this box.
-    File(FileId),
-    /// This box's copy of a file shared from another box: the share's id
-    /// and the file's id there.
-    Copy(String, FileId),
-}
-
-impl DocKey {
-    fn stem(&self) -> String {
-        match self {
-            DocKey::File(id) => format!("f{id}"),
-            // Share ids are random letters and digits (mesh::share_id), so
-            // they are safe in a file name; anything else is refused.
-            DocKey::Copy(share, file) => format!("c{share}-{file}"),
-        }
-    }
-
-    fn valid(&self) -> bool {
-        match self {
-            DocKey::File(_) => true,
-            DocKey::Copy(share, _) => {
-                !share.is_empty()
-                    && share.len() <= 64
-                    && share.bytes().all(|b| b.is_ascii_alphanumeric())
-            }
-        }
-    }
-}
+use super::room::Room;
+use super::store::{CollabStore, FileId, FileInfo, WriteError};
+use crate::office::archive::{is_packed, MAX_PACKED};
 
 /// Why a document did not open.
 #[derive(Debug, thiserror::Error)]
 pub enum OpenError {
-    #[error("no such file")]
-    NotFound,
-    #[error("this is a folder")]
-    Folder,
-    #[error("the file is not text")]
-    NotText,
-    #[error("the file is too large to edit together")]
-    TooLarge,
-    #[error("not a valid document")]
-    BadKey,
+    #[error(transparent)]
+    No(#[from] Unopenable),
     #[error(transparent)]
     Io(#[from] io::Error),
 }
 
+impl From<OpenError> for MeshError {
+    fn from(error: OpenError) -> Self {
+        MeshError::Open(match error {
+            OpenError::No(why) => why,
+            OpenError::Io(_) => Unopenable::Unreadable,
+        })
+    }
+}
+
 /// An open document.
+#[derive(losos_fields::Fields)]
+#[fields(get(room))]
 pub struct Doc {
-    pub key: DocKey,
-    pub room: Room,
+    key: DocKey,
+    room: Room,
     /// Notices for the document's task: the file changed elsewhere.
     notices: mpsc::UnboundedSender<String>,
 }
@@ -99,9 +74,9 @@ pub struct Hub {
     dir: PathBuf,
     docs: Mutex<HashMap<DocKey, Arc<Doc>>>,
     /// Quiet time after an edit before the text is written back.
-    pub pause: Duration,
+    pause: Duration,
     /// How long a document with nobody in it stays open.
-    pub idle: Duration,
+    idle: Duration,
 }
 
 impl Hub {
@@ -143,7 +118,7 @@ impl Hub {
     /// a tokio runtime: an open document has a task.
     pub(crate) async fn open(self: &Arc<Self>, key: DocKey) -> Result<Arc<Doc>, OpenError> {
         if !key.valid() {
-            return Err(OpenError::BadKey);
+            return Err(Unopenable::BadKey.into());
         }
         if let Some(doc) = self.get(&key) {
             return Ok(doc);
@@ -181,7 +156,7 @@ impl Hub {
     }
 
     fn path(&self, key: &DocKey, ext: &str) -> PathBuf {
-        self.dir.join(format!("{}.{ext}", key.stem()))
+        self.dir.join(key.file_name(ext))
     }
 
     fn load(&self, key: &DocKey) -> Result<(Room, Option<FileSync>), OpenError> {
@@ -190,27 +165,15 @@ impl Hub {
             let room = saved.and_then(|s| Room::from_state(&s)).unwrap_or_default();
             return Ok((room, None));
         };
-        let info = self.store.stat(*id)?.ok_or(OpenError::NotFound)?;
-        if info.folder {
-            return Err(OpenError::Folder);
-        }
-        if !info.may_open() {
-            return Err(OpenError::TooLarge);
-        }
-        let bytes = self.store.read(*id)?;
-        if bytes.len() > MAX_TEXT {
-            return Err(OpenError::TooLarge);
-        }
-        let text = String::from_utf8(bytes).map_err(|_| OpenError::NotText)?;
-        if text.contains('\0') {
-            return Err(OpenError::NotText);
-        }
+        let info = self.store.stat(*id)?.ok_or(Unopenable::NotFound)?;
+        info.openable(is_packed(info.name()).then_some(MAX_PACKED))?;
+        let text = FileInfo::text(self.store.read(*id)?)?;
         let base = std::fs::read(self.path(key, "base")).ok();
         let etag = std::fs::read_to_string(self.path(key, "etag")).ok();
         if let (Some(room), Some(base), Some(etag)) =
             (saved.as_deref().and_then(Room::from_state), base, etag)
         {
-            if etag == info.etag {
+            if etag == *info.etag() {
                 return Ok((room, Some(FileSync { etag, text, base })));
             }
             // The file was written while nobody had it open. The merge marks
@@ -219,7 +182,7 @@ impl Hub {
                 return Ok((
                     room,
                     Some(FileSync {
-                        etag: info.etag,
+                        etag: info.etag().clone(),
                         text,
                         base: next,
                     }),
@@ -230,11 +193,11 @@ impl Hub {
         // other boxes may know its text by these Yjs ids.
         let room = Room::from_text(&text);
         let base = room.encode_state();
-        self.write_state(key, &base, Some((&base, &info.etag)))?;
+        self.write_state(key, &base, Some((&base, info.etag())))?;
         Ok((
             room,
             Some(FileSync {
-                etag: info.etag,
+                etag: info.etag().clone(),
                 text,
                 base,
             }),
@@ -279,13 +242,8 @@ impl Hub {
                     self.merge_outside(&doc, &mut sync, &etag).await;
                 }
                 () = idle => {
-                    if doc.room.peers() == 0 {
-                        let mut docs = self.docs();
-                        // Nobody joined between the check and the lock.
-                        if doc.room.peers() == 0 {
-                            docs.remove(&doc.key);
-                            break;
-                        }
+                    if self.close_if_empty(&doc) {
+                        break;
                     }
                 }
             }
@@ -298,7 +256,8 @@ impl Hub {
         let hub = self.clone();
         let key = doc.key.clone();
         let Some(s) = sync.as_mut() else {
-            let _ = tokio::task::spawn_blocking(move || hub.write_state(&key, &state, None)).await;
+            let copy = doc.clone();
+            let _ = tokio::task::spawn_blocking(move || hub.save_copy(&copy, &state)).await;
             return;
         };
         if text == s.text {
@@ -369,60 +328,10 @@ impl Hub {
         };
         if let Some(next) = doc.room.merge_external(&s.base, &text) {
             *s = FileSync {
-                etag: info.etag,
+                etag: info.etag().clone(),
                 text,
                 base: next,
             };
-        }
-    }
-
-    fn write_state(
-        &self,
-        key: &DocKey,
-        state: &[u8],
-        file: Option<(&[u8], &str)>,
-    ) -> io::Result<()> {
-        std::fs::create_dir_all(&self.dir)?;
-        atomic_write(&self.path(key, "ydoc"), state)?;
-        if let Some((base, etag)) = file {
-            atomic_write(&self.path(key, "base"), base)?;
-            atomic_write(&self.path(key, "etag"), etag.as_bytes())?;
-        }
-        Ok(())
-    }
-
-    /// The owner's file ids of every copy this box keeps for a share.
-    pub fn copies_of(&self, share: &str) -> Vec<FileId> {
-        let prefix = format!("c{share}-");
-        let Ok(entries) = std::fs::read_dir(&self.dir) else {
-            return Vec::new();
-        };
-        entries
-            .filter_map(Result::ok)
-            .filter_map(|e| {
-                let name = e.file_name().into_string().ok()?;
-                name.strip_prefix(&prefix)?
-                    .strip_suffix(".ydoc")?
-                    .parse()
-                    .ok()
-            })
-            .collect()
-    }
-
-    /// Forget every copy of a share: it was taken back. What was in them is
-    /// gone from this box.
-    pub fn drop_copies(&self, share: &str) {
-        let mut files = self.copies_of(share);
-        files.extend(self.docs().keys().filter_map(|k| match k {
-            DocKey::Copy(s, f) if s == share => Some(*f),
-            _ => None,
-        }));
-        for f in files {
-            let key = DocKey::Copy(share.to_string(), f);
-            if let Some(doc) = self.docs().remove(&key) {
-                doc.room.close_all();
-            }
-            let _ = std::fs::remove_file(self.path(&key, "ydoc"));
         }
     }
 }
@@ -432,6 +341,10 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     std::fs::write(&tmp, bytes)?;
     std::fs::rename(tmp, path)
 }
+
+mod closing;
+mod copies;
+mod state_file;
 
 #[cfg(test)]
 mod tests;

@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 /// What a person keeps: at most [`Limit::Seals`] seals, one per passkey.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Book {
-    pub seals: Vec<Seal>,
+    seals: Vec<Seal>,
 }
 
 /// Where books live: a file per person on the box.
@@ -35,11 +35,11 @@ pub trait Store {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Put {
-    pub seal: Seal,
+    seal: Seal,
     /// A new recovery key: every older seal opens a key that no longer
     /// works, so they go.
     #[serde(default)]
-    pub fresh: bool,
+    fresh: Option<bool>,
 }
 
 /// How many seals a person may keep.
@@ -70,11 +70,11 @@ impl Book {
     /// A misshapen seal, or one host too many.
     pub fn put(&mut self, put: Put) -> Result<(), Invalid> {
         let seal = put.seal.check()?;
-        if put.fresh {
+        if put.fresh == Some(true) {
             self.seals.clear();
         }
         self.seals
-            .retain(|kept| kept.credential_id != seal.credential_id);
+            .retain(|kept| *kept.credential_id() != *seal.credential_id());
         if self.seals.len() >= Limit::Seals.count() {
             return Err(Invalid::TooMany);
         }

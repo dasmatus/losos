@@ -1,0 +1,22 @@
+extend type Query {
+  "The file types LosOS Office opens, and how."
+  officeTypes: OfficeTypes! @route(is: "GET /cloud/api/office/extensions")
+  "The text of a template."
+  officeTemplate(id: Int!): String! @route(is: "GET /cloud/api/office/template/{id}")
+}
+
+extend type Mutation {
+  "Opens a document: how LosOS Office shows it, and whether the person may write."
+  officeOpen(input: OfficeFileInput!): OfficeDocument! @route(is: "POST /cloud/api/office/open")
+  "Reads a Word, Excel, PowerPoint or OpenDocument file as HTML, for the page to convert."
+  officeImportPrepare(input: OfficeFileInput!): OfficeImport! @route(is: "POST /cloud/api/office/import/prepare")
+  "Copies a plain document into one file that can hold its pictures."
+  officeConvert(input: OfficeFileInput!): OfficeConverted! @route(is: "POST /cloud/api/office/convert")
+}
+
+type OfficeConverted {
+  "The new file's id."
+  id: String!
+  name: String!
+  kind: String!
+}

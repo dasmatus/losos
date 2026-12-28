@@ -21,7 +21,7 @@ Importujte výstup flaku `nixosModules.edge` do konfigurácie VPS a nastavte
 - `losos.edgeGateway.landing.hosts` (predvolene `edge.<publicDomain>`) sú názvy, ktoré
   ľudia píšu do prehliadača a ktoré nie sú ani zariadením, ani registrarom.
   Každý dostane vlastný certifikát a presmeruje na `losos.edgeGateway.landing.url`,
-  teda na príručku, namiesto holého 404 so self-signed certifikátom. Každý
+  teda na príručku, namiesto odpovede 404 so self-signed certifikátom. Každý
   potrebuje záznam DNS, ktorý vedie na edge.
 - `losos.edgeGateway.tenants` je zoznam povolených zariadení, každé s názvom hostiteľa
   a súborom s tokenom. Registrar vytvára trasy a certifikáty iba pre
@@ -35,18 +35,19 @@ Importujte výstup flaku `nixosModules.edge` do konfigurácie VPS a nastavte
   `/tang/lost`, kde majiteľ nahlási ukradnuté zariadenie. Stranu zariadenia
   opisuje [TPM a kľúč disku](/reference/tpm.md).
 
-`losos-registrar` udržiava súbor tunelového servera v súlade
-s registrovanými zariadeniami a Traefik ich nachádza cez registrar.
+`losos-registrar` zapisuje registrované zariadenia do súboru tunelového servera
+a Traefik ich nachádza cez registrar.
 
 ## Ako Traefik nachádza boxy {#how-traefik-finds-the-boxes}
 
 Traefik objavuje boxy cez svoj HTTP provider. Každé dve sekundy sa registrara
 na porte dostupnom iba z loopbacku (`losos.edgeGateway.traefikProviderPort`,
-predvolene 8090) spýta na aktuálne trasy: jednu pre každý názov živého boxu,
-vlastnú doménu a zverejnený virtuálny stroj, každú smerom k jeho koncu tunela.
-Box, ktorý sa zaregistruje, je dostupný do niekoľkých sekúnd, a box, ktorému
-prestanú chodiť heartbeaty, stratí trasu, keď ho registrar vyradí. Registrar
-do adresára Traefiku nič nezapisuje, sú v ňom iba trasy, ktoré spravuje NixOS.
+predvolene 8090) spýta na aktuálne trasy: jednu pre každý názov pripojeného
+boxu, vlastnú doménu a zverejnený virtuálny stroj, každú smerom k jeho koncu
+tunela. Box, ktorý sa zaregistruje, je dostupný do niekoľkých sekúnd, a box,
+ktorému prestanú chodiť heartbeaty, stratí trasu, keď ho registrar vyradí.
+Registrar do adresára Traefiku nič nezapisuje, sú v ňom iba trasy, ktoré
+spravuje NixOS.
 
 Ak sa registrar zastaví alebo reštartuje, Traefik si ponechá trasy, ktoré
 dostal naposledy, takže boxy zostanú dostupné. Pri aktualizácii edge, na ktorom
@@ -68,9 +69,10 @@ HTTP/2 a HTTP/1.1 na TCP. HTTP/3 zostáva na vlastných názvoch edge.
 ## Keď box nie je dostupný {#when-a-box-cant-be-reached}
 
 Keď sa Traefik k boxu nedostane (je vypnutý, reštartuje sa, je offline alebo
-mu nefunguje tunel), návštevník namiesto holého „Bad Gateway“ dostane stránku
-z edge, ktorá to vysvetlí, po anglicky, slovensky alebo nemecky podľa jazyka
-prehliadača. Stavový kód zostáva 502, alebo 504, keď box neodpovedal včas.
+mu nefunguje tunel), návštevník namiesto samotného textu „Bad Gateway“ dostane
+stránku z edge, ktorá to vysvetlí, po anglicky, slovensky alebo nemecky podľa
+jazyka prehliadača. Stavový kód zostáva 502, alebo 504, keď box neodpovedal
+včas.
 
 Stránka potrebuje, aby TLS pre názov ukončoval edge, preto sa ukáže iba pri
 názvoch, pre ktoré ho edge ešte ukončuje. Keď box ukončuje TLS sám,
@@ -83,19 +85,54 @@ Nastavte `losos.edgeGateway.tunnel.enable = true` a voľby `losos.edgeGateway.*`
 cez mDNS. `registrarUrl` a `tunnelEndpoint` nastavte iba ako voliteľnú
 náhradu, keď edge nie je v tej istej LAN.
 
+## API edge {#the-edges-api}
+
+Zariadenie hovorí s registrarom na edge cez HTTP: registruje sa, posiela
+heartbeaty, pripája sa do mesh a obchoduje na trhu. Registrar odpovedá na
+GraphQL na `POST /graphql`, na tej istej adrese ako jeho staršie trasy s JSON.
+Schéma je v
+[`edge/graph/graphql/`](https://github.com/dasmatus/losos/tree/main/edge/graph/graphql)
+a každé pole v nej uvádza trasu, ktorú zastupuje.
+
+Zariadenie sa preukazuje svojím id a tokenom v `extensions`, nikdy nie v
+samotnom dopyte. Tento príklad prečíta účet zariadenia `matt` na trhu. Token sa
+číta zo súboru a do curl ide cez štandardný vstup, takže nie je v žiadnom
+príkazovom riadku:
+
+```sh
+jq -n --rawfile token /run/secrets/tenant-matt '{
+  query: "{ marketAccount { mode sales { id } } }",
+  extensions: { appliance_id: "matt", token: ($token | rtrimstr("\n")) }
+}' | curl -sS -H 'Content-Type: application/json' --data-binary @- \
+  https://register.example.com/graphql
+```
+
+Výsledok je v odpovedi pod `data`. Odmietnutie je pod `errors`: v `message` je
+veta samotnej trasy a v `extensions.status` jej stavový kód HTTP.
+Pri nesprávnom id alebo tokene príde namiesto toho len HTTP 401.
+
+Niektoré trasy zostávajú, ako sú. Prenosy súborov nesú bajty, Tang a restic
+majú vlastné protokoly a na `/health`, `/tunnel-pin` a `/passport` sa
+zariadenie pýta ešte predtým, než začne tomuto edge dôverovať. Všetky aj s
+dôvodom uvádza `kept.json` vedľa schémy.
+
+Staršie trasy s JSON odpovedajú ako doteraz, takže zariadenie so staršou verziou
+LosOS funguje ďalej. Novšie zariadenie ich volá vtedy, keď edge ešte GraphQL
+nemá.
+
 ## Tunel {#the-tunnel}
 
 Zariadenie udržiava s edge jedno spojenie QUIC na porte UDP 2333
 (`losos.edgeGateway.tunnelBindPort`). Každé spojenie návštevníka ide v ňom ako
-samostatný prúd, takže pomalé sťahovanie nezdrží ostatné požiadavky, nová
+samostatný prúd, takže pomalé sťahovanie nespomalí ostatné požiadavky, nová
 požiadavka nepotrebuje nový handshake a spojenie prežije zmenu adresy
 zariadenia. Zariadenie sa iba pripája von, takže funguje za NAT aj za
 operátorským NAT (CG-NAT) bez presmerovania portu. Udržiavací paket každých
 10 sekúnd drží záznam v NAT otvorený.
 
-Ak sieť zahadzuje UDP, zariadenie dá QUIC päť sekúnd a potom sa pripojí na
+Ak sieť zahadzuje UDP, zariadenie skúša QUIC päť sekúnd a potom sa pripojí na
 ten istý port cez TCP: TLS 1.3 s tým istým certifikátom, v ňom prúdy HTTP/2.
-Každých päť minút skúsi QUIC znova a vráti sa k nemu, keď prejde. Firewall
+Každých päť minút skúsi QUIC znova a vráti sa k nemu, keď sa spojí. Firewall
 edge otvára port pre oba.
 
 ## Šifrovanie tunela {#tunnel-encryption}
@@ -131,9 +168,9 @@ prihlásenia, súbory ani stránky. Predvolene je to zapnuté
    vlastný certifikát boxu, obyčajné HTTP (výzvy, starší edge) na port 80
    ako doteraz. Administrátorské UI zostáva v oboch prípadoch len v LAN.
 
-Keď box raz požiada o passthrough, certifikát, ktorý vyprší, TLS edgu
-nevráti. Návštevníci potom vidia varovanie o certifikáte, kým ho box
-neobnoví.
+Keď box raz požiada o passthrough, edge nezačne znova ukončovať TLS ani vtedy,
+keď certifikát vyprší. Návštevníci potom vidia varovanie o certifikáte, kým ho
+box neobnoví.
 
 Box tiež každú hodinu otvorí každý svoj názov zvonka, cez verejné DNS a
 edge, a porovná certifikát, ktorý dostane, so svojím. Výsledok ukazuje
@@ -145,9 +182,9 @@ certifikát. Taký certifikát sa objaví aj vo verejných logoch Certificate
 Transparency.
 
 Čo edge vidí aj naďalej: na aký názov sa návštevník pýta, kedy a koľko dát
-prejde. Z tunela pozná aj domácu adresu boxu. Passthrough stojí na názvoch
-boxu tri veci: stránku pre nedostupný box, HTTP/3 a Encrypted Client Hello,
-lebo každá z nich potrebuje, aby kľúče držal edge. Vlastné názvy edge si
+prejde. Z tunela pozná aj domácu adresu boxu. S passthrough na názvoch boxu
+nefungujú tri veci: stránka pre nedostupný box, HTTP/3 a Encrypted Client
+Hello, lebo každá z nich potrebuje, aby kľúče držal edge. Vlastné názvy edge si
 všetky tri ponechávajú.
 
 Rovnako sú pokryté vlastné domény, ktoré edge smeruje na box: odpoveď na
@@ -200,7 +237,8 @@ sieti", len čo edge odpovie, a zdieľanie sa dá zapnúť.
 Takto si úložisko spája aj LAN bez internetu cez edge. Zariadenie si zväčší
 vlastný disk aj bez akéhokoľvek edge (**Použiť rezervu** na paneli Úložisko,
 režim Local) a Docker Swarm mesh sa teraz môže spustiť alebo pripojiť v LAN
-celkom bez edge (**Nastavenia → Mesh → Docker Swarm** alebo `/api/swarm/*`).
+celkom bez edge (**Nastavenia → Mesh → Docker Swarm** alebo
+[API zariadenia](../reference/api.md)).
 Spájanie naprieč zariadeniami cez edge je však mesh a ten edge prevádzkuje
 správcu Swarmu, Hivemind a registrar. Edge na PC v LAN je teda to, vďaka čomu
 funguje spájanie cez edge a tunel v offline lokalite. WAN môžete odpojiť,
@@ -212,12 +250,13 @@ broadcastovú doménu (jednu VLAN). Edge, ktorý v tej LAN nie je, sa dosiahne
 iba ak sami nastavíte `losos.edgeGateway.registrarUrl`; predvolený hostiteľ nie je.
 :::
 
-`nix/demo/edge-lan/run.ts` postaví celé toto usporiadanie na jednom stroji ako
-VM na virtuálnom prepínači: edge, ktorý je zároveň routerom LAN, a dve zariadenia
-nainštalované z ISO. Prejde overovací kontrolný zoznam
-(`nix/demo/edge-lan/CHECKLIST.md`). Bez edge obe zariadenia odmietnu zdieľanie smerované cez edge, hoci stále
-môžu vytvoriť Swarm v LAN. Edge sa objaví, obe ho nájdu a povolia zdieľanie.
-Edge zmizne, znova odmietnu, a potom sa vráti. Jeho README hovorí, ktoré časti čo zastupujú v skutočnej lokalite a
+`nix/demo/edge-lan/run.ts` spustí toto všetko na jednom stroji ako VM na
+virtuálnom prepínači: edge, ktorý je zároveň routerom LAN, a dve zariadenia
+nainštalované z ISO. Vykoná overovací kontrolný zoznam
+(`nix/demo/edge-lan/CHECKLIST.md`). Bez edge obe zariadenia odmietnu zdieľanie
+smerované cez edge, hoci stále môžu vytvoriť Swarm v LAN. Edge sa spustí, obe
+ho nájdu a povolia zdieľanie. Edge sa zastaví, znova odmietnu, a potom sa znova
+spustí. README ukážky uvádza, ktorá časť zodpovedá čomu v skutočnej lokalite a
 čo ešte potrebujú kroky so spoločným úložiskom.
 
 ## Viac edge: federácia {#several-edges-federation}
@@ -241,8 +280,8 @@ samo, pri každom skenovaní, a edge, ktorý neprejde, dostane všetko okrem trh
 Čo zariadenie od edge žiada:
 
 - **Pas.** Vlastník edge podpíše svojím kľúčom OpenPGP krátke vyhlásenie:
-  URL edge, vlastný kľúč Ed25519 edge (vytvorený na edge, súkromná polovica
-  ho nikdy neopustí), kam ide jeho podiel z poplatku v každej sieti, a
+  URL edge, vlastný kľúč Ed25519 edge (vytvorený na edge, súkromný kľúč ho
+  nikdy neopustí), kam ide jeho podiel z poplatku v každej sieti, a
   dátum platnosti. Zariadenie overí podpis aj kľúč (vlastné podpisy, nie je
   odvolaný, nevypršal) a ako vlastníka edge zobrazí user id kľúča.
 - **Poplatky.** Nastavenia vedľa pasu delia každý predaj 2 % pre LosOS a
@@ -261,22 +300,23 @@ samo, pri každom skenovaní, a edge, ktorý neprejde, dostane všetko okrem trh
   začal.
 
 Edge navyše kľúčom, ku ktorému je viazaná quote, podpíše aj TLS kľúč, ktorý
-jeho vstupná brána podáva pre jeho URL. Zariadenie posiela atestáciu aj
-každú požiadavku na market s týmto kľúčom pripnutým, takže stroj medzi nimi,
-ktorý ukončí TLS s iným kľúčom a kontroly pošle ďalej skutočnej bráne,
-nedostane odpoveď, a market ide len na edge na nastavenej URL zariadenia.
-Obnovený certifikát s novým kľúčom pozdrží market do ďalšieho skenovania,
-ktoré edge overí znova.
+používa pre svoju URL. Zariadenie posiela atestáciu aj každú požiadavku na
+market s týmto kľúčom pripnutým, takže stroj medzi nimi, ktorý ukončí TLS s
+iným kľúčom a kontroly pošle ďalej skutočnej bráne, nedostane odpoveď, a market
+ide len na edge na nastavenej URL zariadenia. Po obnovení certifikátu s novým
+kľúčom zariadenie neposiela požiadavky na market, kým ďalšie skenovanie edge
+neoverí znova.
 
-Prenesú to dve výmeny: `GET /passport?nonce=<hex>` a `POST /passport/attest`.
-Polovica zariadenia je `backend/access/src/gateway/check.rs`, polovica edge
+Kontrola potrebuje dve požiadavky: `GET /passport?nonce=<hex>` a
+`POST /passport/attest`. Kód zariadenia je v
+`backend/access/src/gateway/check.rs`, kód edge v
 `edge/registrar/src/gateway.rs`.
 
 Výsledok je `official` pre každý edge v `GET /api/edge`, so stavom brány
 vedľa, a značka pri názve každého edge v paneli Mesh: fajka pri overenej
 bráne, s vlastníkom a obrazom v tooltipe; varovanie pri každom inom edge, s
 tooltipom, ktorý vymenúva, čo pre zariadenie daný edge nedokáže; stopka pri
-edge, ktorý zariadenie pristihlo pri manipulácii. Zariadenie môže mať v
+edge, pri ktorom zariadenie zistilo manipuláciu. Zariadenie môže mať v
 dosahu viac edge. Zdieľanie funguje cez ktorýkoľvek z nich, obchodovanie iba
 cez overený. Kým žiadny nie je v dosahu, relay trhu odpovedá
 `{available: false, reason: "noOfficialEdge"}` a každú akciu odmietne s 409
@@ -289,8 +329,8 @@ skenovaní sa overí znova. Dôkaz manipulácie, napríklad sfalšovaná
 atestácia, nastavenia zmenené po štarte edge alebo firmvér, ktorý spustil
 program mimo zverejneného obrazu, edge na danom zariadení natrvalo vypne,
 podľa jeho URL, TPM a kľúča vlastníka, v `/var/lib/losos/gateways.json`.
-Zariadenie potom daný edge nepoužíva na nič, ani na zdieľanie. Overenej
-bráne zariadenie verí desať minút, potom sa pýta znova.
+Zariadenie potom daný edge nepoužíva na nič, ani na zdieľanie. Výsledok
+úspešného overenia platí desať minút, potom zariadenie overuje znova.
 
 Vlastník edge si ho prevezme cez `POST /passport/settings`, podpísané jeho
 kľúčom OpenPGP (`losos-registrar passport statement` vypíše text na
@@ -330,13 +370,12 @@ losos.edgeGateway.dns = {
 Registrar vykreslí zónový súbor pri každom zosúladení a Knot ho poskytuje na
 porte 53, ktorý modul otvorí. Path unit znovu načíta Knot, keď sa súbor
 zmení. Zóna obsahuje SOA, NS a glue, každý názov hostiteľa tenanta, ktorý
-spadá do zóny, a jeden názov pre každé zariadenie, za ktoré sa trh zaručí (má
-adresu na výplatu alebo kľúč mince):
-16 hexadecimálnych znakov z SHA-256 UUID zariadenia. Každý názov sa prekladá na
-edge, pretože tam sú Traefik a tunel. Vlastná adresa zariadenia sa nikdy neobjaví
-vo verejnom DNS a rovnako ani UUID. Sériové číslo je
-unixový čas zmeny, alebo o jedno viac ako predchádzajúce sériové číslo, ak
-je väčšie.
+spadá do zóny, a jeden názov pre každé zariadenie, ktorému môže trh zaplatiť
+(má adresu na výplatu alebo kľúč mince): 16 hexadecimálnych znakov z SHA-256
+UUID zariadenia. Každý názov sa prekladá na edge, pretože tam sú Traefik a
+tunel. Vlastná adresa zariadenia sa nikdy neobjaví vo verejnom DNS a rovnako
+ani UUID. Sériové číslo je unixový čas zmeny, alebo o jedno viac ako
+predchádzajúce sériové číslo, ak je väčšie.
 
 Operátor deleguje zónu raz, u registrátora nadradenej domény:
 
@@ -349,13 +388,13 @@ ns1.boxes.losos.dasmat.us.  AAAA 2001:db8::7
 Zóna je podpísaná DNSSEC ([nižšie](#wallets-at-box-names)). Jej záznam DS
 zverejnite u toho istého registrátora, aby resolvery podpisom dôverovali:
 vypíše ho `keymgr <zone> ds` na edge. Kým tam DS nie je, resolvery berú
-zónu ako nepodpísanú a prehliadač nemá dôvod veriť ani kľúču ECH nižšie.
+zónu ako nepodpísanú a ani kľúč ECH nižšie sa nedá overiť.
 
 :::note[Iba na prevzatej bráne]
-Zóna potrebuje `losos.edgeGateway.passport.enable` a nič sa neprideľuje, kým edge
-neprevezme jeho vlastník nastaveniami podpísanými jeho kľúčom a zmeranými
-pri tomto štarte. Dovtedy zónu tvoria iba SOA, NS a glue a `/domains/*`
-odpovedá 503.
+Zóna potrebuje `losos.edgeGateway.passport.enable` a žiadne názvy sa
+neprideľujú, kým edge neprevezme jeho vlastník nastaveniami podpísanými jeho
+kľúčom a zmeranými pri tomto štarte. Dovtedy zónu tvoria iba SOA, NS a glue a
+`/domains/*` odpovedá 503.
 :::
 
 ### Encrypted Client Hello {#encrypted-client-hello}
@@ -370,10 +409,10 @@ mattbox IN HTTPS 1 . alpn="h3,h2" ech="AEz+DQBI…"
 Prehliadač, ktorý záznam nájde, zašifruje tú časť svojho TLS hello, ktorá
 menuje zariadenie, a sieti ukáže iba verejný názov edge,
 `register.<publicDomain>`, ak `losos.edgeGateway.dns.ech.publicName` neurčuje iný.
-Kto sleduje linku, vidí, že prehliadač išiel na edge, nie na ktoré
-zariadenie. ECH je zapnuté so zónou (`losos.edgeGateway.dns.ech.enable`) a modul
-odmietne zónu bez DNSSEC alebo bez ECH: nepodpísaný záznam by sa dal cestou
-k prehliadaču zmeniť.
+Kto zaznamenáva sieťovú prevádzku, vidí, že sa prehliadač pripojil na edge, nie
+ktoré zariadenie žiadal. ECH je zapnuté so zónou
+(`losos.edgeGateway.dns.ech.enable`) a modul odmietne zónu bez DNSSEC alebo bez
+ECH: nepodpísaný záznam by sa dal cestou k prehliadaču zmeniť.
 
 Edge si kľúč vytvorí pri prvom štarte (`losos-ech-key`,
 `/var/lib/losos-ech/ech.pem`, čitateľný pre root a Traefik) a ponechá si ho,
@@ -443,7 +482,7 @@ cookie svojej relácie dal doménu pre každý z týchto názvov
 názov, cez ktorý požiadavka prišla, takže zoznam nepotrebujú.
 
 Zariadenie za lokálnym edge dostane svoje domény smerované tiež, cez ten lokálny
-edge, len čo sa za lokálny edge zaručilo relay passom a pripojilo sa k meshu
+edge, len čo lokálnemu edge poslalo relay pass a pripojilo sa k meshu
 tohto edge. Registrar si tieto trasy uchováva sám, v `relay-routes.json`
 vedľa svojho registra. [Federácia
 edge](/in-depth/edge-federation.md#custom-domains-behind-a-local-edge) obsahuje
@@ -475,7 +514,7 @@ Ethereum mainnet, brána DNSSEC od ENS stiahne záznam TXT, kontrakt overí
 podpisy až po koreň DNS a `dnsname.ens.eth`, prvý DNS resolver od ENS, vráti
 adresu. `addr` vracia zakódované podľa ABI, tak, ako ho dekóduje každá
 peňaženka. Jeho nástupca, `2.dnsname.ens.eth`, číta kľúče pre jednotlivé
-siete (`a[e8453]=…`), ale vracia holých 20 bajtov, ktoré predvolené
+siete (`a[e8453]=…`), ale vracia 20 nezakódovaných bajtov, ktoré predvolené
 vyhľadávanie vo viem ani ethers nedekódujú, takže peňaženka kupujúceho by
 nenašla nič. Peňaženka zariadenia má na každej sieti EVM jednu adresu, preto
 stačí odpoveď pre Ethereum. `{}` prepojenie zruší.
@@ -507,8 +546,8 @@ reťazca (`/api/market/rpc` s `network: "ens"`). Vyhľadanie názvu DNS má krok
 mimo reťazca (EIP-3668): resolver sa vráti s URL brány, stránka pošle
 `ens_ccipRead` s odosielateľom a calldata a edge ich odošle na
 `https://dnssec-oracle.ens.domains/`, jedinú bránu, ktorej sa pýta, a vráti
-odpoveď, ktorú overí kontrakt. CSP stránky správcu jej stále dovolí hovoriť
-len s vlastným zariadením.
+odpoveď, ktorú overí kontrakt. CSP stránky správcu jej stále dovolí pripojiť sa
+len k vlastnému zariadeniu.
 
 Vlastná doména majiteľa dostane ten istý záznam, ukázaný na paneli, na
 pridanie priamo k doméne. Kým je peňaženka prepojená, každá kontrola vyhľadá
@@ -522,11 +561,11 @@ Knotu cez UDP aj TCP, prepojí peňaženku a jej podpísaný záznam overí cez
 `delv` od záznamu DS zóny. `nix/tests/box-wallet-name.nix`
 (`losos-box-wallet-name`) pridá zariadenie s LosOS Login a notebook: majiteľ
 prepojí peňaženku v Chromiu na paneli Sieť cez lososd a záznam prejde
-overením. Náhrada verejného DNS na edge potom neodpovie nič, nepodpísaný
-záznam a overený záznam, ako test zónu deleguje a zverejní jej DS, a panel
-nasleduje každý krok. `edge/registrar/tests/domains.rs` prevedie tok
-nárokov aj peňaženiek proti skutočnému registraru a falošnému serveru
-DNS-over-HTTPS. `admin-ui/app/tests/ens.unit.ts` cez relay prehrá
+overením. Testovací server, ktorý na edge nahrádza verejné DNS, potom neodpovie
+nič, nepodpísaný záznam a overený záznam, ako test zónu deleguje a zverejní jej
+DS, a panel po každom kroku ukáže nový stav. `edge/registrar/tests/domains.rs`
+spustí postup nárokov aj peňaženiek proti skutočnému registraru a falošnému
+serveru DNS-over-HTTPS. `admin-ui/app/tests/ens.unit.ts` cez relay prehrá
 vyhľadanie názvu DNS zaznamenané z Ethereum mainnet a brány ENS.
 :::
 

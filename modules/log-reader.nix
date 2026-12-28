@@ -3,10 +3,10 @@
 #
 # The reader (`losos-logs`, backend/src/logs/) runs apart from lososd, as
 # its own user in the systemd-journal group, on a Unix socket only root and
-# nginx (its group) may open. nginx sends it /api/logs (the script page,
-# after LosOS Login like the rest of /api/) and /basic/settings/logs (the
-# page without JavaScript), so the page keeps answering while lososd is
-# down or restarting, which is when the owner needs it. That page draws
+# nginx (its group) may open. nginx sends it /api/logs/graphql and
+# /api/logs/download (the script page, after LosOS Login) and
+# /basic/settings/logs (the page without JavaScript), so the page keeps
+# answering while lososd is down, which is when the owner needs it. It draws
 # its own spare-key sign-in for the same reason: lososd draws the others.
 #
 # Who may read is the reader's call: the spare key (the credential lososd
@@ -210,6 +210,8 @@ let
   '';
 in
 {
+  imports = [ ./https-only.nix ];
+
   config = lib.mkIf enabled {
     users.users.losos-logs = {
       isSystemUser = true;
@@ -294,27 +296,25 @@ in
       };
     };
 
+    lososInternal.httpsOnly = [ "/basic/settings/logs(/(?s:.*))?" ];
+
     services.nginx.virtualHosts."losos-front".locations =
-      # The script page's lines and download. After LosOS Login, like the
-      # rest of /api/ (modules/identity.nix, `askSignIn`), which still
-      # answers while lososd does not.
-      lib.genAttrs [ "= /api/logs" "= /api/logs/download" ] (_: {
+      # The script page's GraphQL API and its download, after LosOS Login
+      # (`askSignIn`), which still answers while lososd does not.
+      lib.genAttrs [ "= /api/logs/graphql" "= /api/logs/download" ] (_: {
         proxyPass = upstream;
         extraConfig = ''
           ${toReader}
           ${if identity then askSignIn else noPerson}
+          client_max_body_size 64k;
         '';
       })
       // {
         # The page without JavaScript, its download and its spare-key
-        # sign-in. https, as every page under /basic/ (LosOS Login's cookie
-        # and the spare key's are Secure).
+        # sign-in, on https (`httpsOnly` above).
         "= /basic/settings/logs" = {
           proxyPass = upstream;
           extraConfig = ''
-            if ($losos_proto = http) {
-              return 301 https://$host$request_uri;
-            }
             ${toReader}
             ${if identity then askLogin else noPerson}
             proxy_set_header Authorization $losos_basic_bearer;
@@ -324,9 +324,6 @@ in
         "^~ /basic/settings/logs/" = {
           proxyPass = upstream;
           extraConfig = ''
-            if ($losos_proto = http) {
-              return 301 https://$host$request_uri;
-            }
             ${toReader}
             ${if identity then askLogin else noPerson}
             proxy_set_header Authorization $losos_basic_bearer;

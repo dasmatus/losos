@@ -1,3 +1,4 @@
+import { useMe } from "@/lib/api";
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { useAiRoute } from "@/ai/use-ai-route";
@@ -147,6 +148,7 @@ function Open({
   onDeleted: () => void;
 }) {
   const t = useT();
+  useMe(); // what the person may use decides what is drawn
   const { home } = useTracker();
   const nameOf = useNameOf();
   const keys = useIssueKeys();
@@ -154,7 +156,6 @@ function Open({
   const write = issue.permission === "write" || issue.permission === "admin";
   const today = home?.today ?? "";
   const ai = useAiRoute("issue-breakdown").route !== "off";
-
   const save = async (fields: Fields, done?: MessageKey) => {
     try {
       onSaved(await tracker.edit(issue.key, fields));
@@ -163,7 +164,6 @@ function Open({
       failed(t("tracker.error.change"), e);
     }
   };
-
   // 1 to 9 pick a state while its menu is open.
   React.useEffect(() => {
     if (menu !== "state") return;
@@ -286,8 +286,8 @@ function Open({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-5 px-5 py-4">
-          {issue.parent !== undefined && (
-            <button type="button" onClick={() => issue.parent !== undefined && onOpen(issue.parent.key)} className="flex items-center gap-1.5 self-start text-[12.5px] text-muted hover:text-ink">
+          {issue.parent != null && (
+            <button type="button" onClick={() => issue.parent != null && onOpen(issue.parent.key)} className="flex items-center gap-1.5 self-start text-[12.5px] text-muted hover:text-ink">
               <StateIcon category={issue.parent.state.category} />
               <span className="font-mono">{issue.parent.key}</span>
               <span className="truncate">{issue.parent.title}</span>

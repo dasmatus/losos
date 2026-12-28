@@ -9,11 +9,13 @@ use losos_plugin::{Caller, Principal, Request, Response};
 use serde_json::{json, Value};
 
 /// A browser that keeps the setup's cookies, and nginx in front of the box.
+#[derive(losos_fields::Fields)]
+#[fields(get(cookies), set(named, cookies), edit(cookies))]
 pub(super) struct Browser {
     proto: &'static str,
     /// What the page names itself, whatever address it was asked at.
-    pub(super) named: &'static str,
-    pub(super) cookies: Vec<(String, String)>,
+    named: &'static str,
+    cookies: Vec<(String, String)>,
 }
 
 impl Browser {
@@ -120,39 +122,39 @@ impl Bench {
     }
 
     pub(super) fn ok(json: Value) -> Answer {
-        Answer { status: 200, json }
+        Answer::new(200, json)
     }
 
     pub(super) fn put(fake: &mut Fake, route: &str, json: Value) {
-        fake.direct.insert(route.to_string(), Self::ok(json));
+        fake.direct_mut().insert(route.to_string(), Self::ok(json));
     }
 
     /// A box out of the carton, LosOS Login up once it is claimed.
     pub(super) fn fresh() -> Fake {
         let mut fake = Fake::owner();
-        fake.state = Some(json!({
+        fake.set_state(Some(json!({
             "hostName": "losos", "fqdn": "losos.local", "tls": true,
             "certificate": {
                 "url": "/setup/losos.crt", "fingerprint": "AA:BB",
                 "expires": "2027-03-01T00:00:00Z"
             }
-        }));
+        })));
         let unclaimed = json!({"claimed": false, "ready": true});
         Self::put(&mut fake, "GET /api/setup/claim", unclaimed);
         let claim = json!({"user": "notshared", "name": "matus", "token": Self::key()});
         Self::put(&mut fake, "POST /api/setup/claim", claim);
         Self::put(&mut fake, "GET /api/me", json!({"standalone": true}));
         for path in ["health", "authz/auth-request", "firstfactor"] {
-            let answer = LoginAnswer {
-                status: 200,
-                json: Value::Null,
-                cookies: if path == "firstfactor" {
+            let answer = LoginAnswer::build()
+                .status(200)
+                .json(Value::Null)
+                .cookies(if path == "firstfactor" {
                     vec!["losos_session=s1; Path=/; Secure; HttpOnly".to_string()]
                 } else {
                     Vec::new()
-                },
-            };
-            fake.login.insert(path.to_string(), answer);
+                })
+                .done();
+            fake.login_mut().insert(path.to_string(), answer);
         }
         fake
     }

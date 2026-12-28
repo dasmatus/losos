@@ -10,39 +10,34 @@
 //! terminal-sensitive output and prompts working on tty1 while tty2 remains a
 //! readable command log. Outside the installer ISO, stdio is inherited normally.
 
+mod shown;
+
 use crate::install_console::Console;
-use crate::install_screen::{self, Progress, Row};
+use crate::install_screen::{PlanSteps, Progress, Row};
 use crate::installer::{plan_install, BlockDev, Options, Tang};
 use crate::io_backend::{atomic_write, env_or};
 use anyhow::{bail, Context};
 use losos_install_core::{Keyfile, Lsblk, Machine, Note, Step};
+use losos_installer_core::clone::{BranchProbe, CloneJob, FlakeUrl, NetworkWait};
+use losos_installer_core::command_line::CommandLine;
+use losos_installer_core::drive_list::DriveList;
+use losos_installer_core::edge_request::EdgeRequest;
+use losos_installer_core::gpg_file::GpgFile;
+use losos_installer_core::keystroke::{KeyWait, WaitStep};
+use losos_installer_core::medium::{MediumDefault, Setting};
+use losos_installer_core::mesh::{MeshNote, Mirror, Refusal};
+use losos_installer_core::secure_boot::SecureBoot;
 use std::io::{Read, Write};
 use std::net::ToSocketAddrs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Default upstream to install from. Overridable with `LOSOS_FLAKE_URL`.
-pub const DEFAULT_FLAKE_URL: &str = "https://github.com/dasmatus/losos.git";
-/// Where the flake is cloned to. Overridable with `LOSOS_FLAKE_WORK`.
-pub const DEFAULT_FLAKE_WORK: &str = "/tmp/losos-flake";
-/// The LUKS keyfile for the unattended path. Overridable with `LOSOS_KEYFILE`.
-pub const DEFAULT_KEYFILE: &str = "/etc/keys/persist-keyfile";
-/// Where the target file goes inside the clone.
-pub const DEFAULT_TARGET_REL: &str = "modules/install-target.nix";
-/// Where `--disko-script` writes the rendered target.
-pub const DEFAULT_EMIT_FILE: &str = "/tmp/losos-install-target.nix";
-/// How long to wait for the flake's host to resolve before giving up, in
-/// seconds. Overridable with `LOSOS_NETWORK_TIMEOUT`.
-const DEFAULT_NETWORK_TIMEOUT_SECS: u64 = 600;
-/// Attempts at the clone itself once the host resolves.
-const CLONE_ATTEMPTS: u32 = 3;
-
 /// The installer medium's boot screen, when it is the one on tty1.
 ///
 /// modules/installer.nix sets `LOSOS_SPLASH` when Plymouth is drawing in
 /// graphics on tty1. The panel under the logo is then the installer's
-/// screen (`install_screen.rs` says what it shows). Plymouth reads the
+/// screen (losos-installer-core's `screen` says what it shows). Plymouth reads the
 /// keyboard while it draws, so keys come from `plymouth watch-keystroke`,
 /// never from stdin. tty1's text still gets everything the install prints,
 /// underneath the picture, and is what shows once the splash is gone.
@@ -58,7 +53,7 @@ impl Splash {
     /// Put `rows` on the panel. A screen that fails to draw never stops the
     /// install: the same news is in tty1's text.
     pub fn show(self, rows: &[Row]) {
-        for msg in install_screen::messages(rows) {
+        for msg in Row::messages(rows) {
             let _ = Command::new("plymouth")
                 .arg("update")
                 .arg(format!("--status={msg}"))
@@ -77,7 +72,7 @@ impl Splash {
         timeout: Option<Duration>,
         mut tick: impl FnMut(Duration),
     ) -> Option<String> {
-        let keys_arg = keys.map(|k| format!("--keys={k}"));
+        let keys_arg = KeyWait::keys_arg(keys);
         let mut watch = Command::new("plymouth");
         watch.arg("watch-keystroke").args(&keys_arg);
         let mut child = watch
@@ -86,8 +81,7 @@ impl Splash {
             .spawn()
             .ok()?;
         let start = Instant::now();
-        let mut ticked = None;
-        let mut given_up = None;
+        let mut wait = KeyWait::new(timeout);
         loop {
             if let Ok(Some(status)) = child.try_wait() {
                 let mut key = String::new();
@@ -96,32 +90,21 @@ impl Splash {
                 }
                 return status.success().then_some(key);
             }
-            let waited = start.elapsed();
-            match (timeout, given_up) {
-                (Some(t), None) if waited >= t => {
-                    // Take the watch back rather than only killing the
-                    // client: plymouthd would keep the trigger, and it
-                    // would swallow a later key press. The client then
-                    // exits by itself, or with the key if one beat this.
+            match wait.next(start.elapsed()) {
+                WaitStep::Look => {}
+                WaitStep::Tick(left) => tick(left),
+                WaitStep::TakeBack => {
                     let _ = Command::new("plymouth")
                         .arg("ignore-keystroke")
                         .args(&keys_arg)
                         .status();
-                    given_up = Some(Instant::now());
+                    wait.taken_back(start.elapsed());
                 }
-                (Some(t), None) => {
-                    let secs = waited.as_secs();
-                    if ticked != Some(secs) {
-                        ticked = Some(secs);
-                        tick(t.saturating_sub(waited));
-                    }
-                }
-                (_, Some(at)) if at.elapsed() > Duration::from_secs(2) => {
+                WaitStep::End => {
                     let _ = child.kill();
                     let _ = child.wait();
                     return None;
                 }
-                _ => {}
             }
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -143,11 +126,6 @@ pub fn log_line(message: &str) {
     }
 }
 
-/// Quote one argument for the shell used by util-linux `script`.
-fn shell_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "'\\''"))
-}
-
 /// Run a command in a pseudo-terminal and mirror its live output to tty2.
 ///
 /// Keeping a PTY matters: disko and nixos-install must still see a terminal,
@@ -155,18 +133,23 @@ fn shell_quote(value: &str) -> String {
 /// forwards the PTY to tty1 while recording the same stream on tty2. Outside
 /// the installer ISO (where tty2 may not exist), use ordinary inherited stdio.
 pub(crate) fn run_live(exe: &str, args: &[&str]) -> anyhow::Result<()> {
+    let line = CommandLine::new(exe, args);
     let status =
         if std::env::var_os("LOSOS_INSTALLER_ISO").is_some() && Path::new("/dev/tty2").exists() {
-            let command = std::iter::once(exe)
-                .chain(args.iter().copied())
-                .map(shell_quote)
-                .collect::<Vec<_>>()
-                .join(" ");
             // Two copies of the output: the live one on tty2, and one kept
             // in /run for a problem report (src/install_report.rs).
             let kept = crate::install_report::log_path();
             Command::new("script")
-                .args(["-q", "-f", "-e", "-c", &command, "-O", "/dev/tty2", "-O"])
+                .args([
+                    "-q",
+                    "-f",
+                    "-e",
+                    "-c",
+                    &line.quoted(),
+                    "-O",
+                    "/dev/tty2",
+                    "-O",
+                ])
                 .arg(&kept)
                 .status()
                 .with_context(|| format!("could not start {exe} through script"))?
@@ -177,14 +160,8 @@ pub(crate) fn run_live(exe: &str, args: &[&str]) -> anyhow::Result<()> {
                 .with_context(|| format!("could not start {exe}"))?
         };
     if !status.success() {
-        let command = std::iter::once(exe)
-            .chain(args.iter().copied())
-            .collect::<Vec<_>>()
-            .join(" ");
-        bail!(
-            "{command} failed ({status}); {}",
-            crate::install_report::TTY2_HINT
-        );
+        let hint = losos_installer_core::report::Stop::tty2_hint();
+        return Err(anyhow::Error::msg(line.failed_live(status, hint)));
     }
     Ok(())
 }
@@ -196,12 +173,9 @@ pub(crate) fn run_quiet(exe: &str, args: &[&str]) -> anyhow::Result<()> {
         .output()
         .with_context(|| format!("could not start {exe}"))?;
     if !out.status.success() {
-        bail!(
-            "{exe} {} failed ({}):\n{}",
-            args.join(" "),
-            out.status,
-            String::from_utf8_lossy(&out.stderr)
-        );
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let line = CommandLine::new(exe, args);
+        return Err(anyhow::Error::msg(line.failed_quiet(out.status, &stderr)));
     }
     Ok(())
 }
@@ -209,21 +183,19 @@ pub(crate) fn run_quiet(exe: &str, args: &[&str]) -> anyhow::Result<()> {
 impl Console {
     /// Write the box's name into the clone's overrides.
     pub(crate) fn name_box(work: &Path, name: &str) -> anyhow::Result<()> {
-        let file = work.join(crate::autoprovision::OVERRIDES_PATH);
+        let file = work.join(crate::autoprovision::MirrorPath::Overrides.as_str());
         let text = std::fs::read_to_string(&file)
             .with_context(|| format!("reading {}", file.display()))?;
-        let named = crate::host_name::HostName(name.to_string()).write_into(&text);
+        let named = crate::host_name::HostName::new(name.to_string()).write_into(&text);
         atomic_write(&file, named.as_bytes())
     }
 
     /// The mesh's staged configuration becomes this box's own.
     pub(crate) fn lay_provision(stage: &Path, work: &Path) -> anyhow::Result<()> {
-        let src = stage.join(crate::autoprovision::STAGE_OVERRIDES_FILE);
-        let dst = work.join(crate::autoprovision::OVERRIDES_PATH);
-        log_line(&format!(
-            "autoprovision: {} becomes this box's own",
-            crate::autoprovision::OVERRIDES_PATH
-        ));
+        let src = stage.join(crate::autoprovision::StagePath::Overrides.as_str());
+        let dst = work.join(crate::autoprovision::MirrorPath::Overrides.as_str());
+        let laid = MeshNote::Laid(crate::autoprovision::MirrorPath::Overrides.as_str());
+        log_line(&laid.to_string());
         std::fs::copy(&src, &dst).with_context(|| {
             format!(
                 "copying the staged configuration {} to {}",
@@ -243,14 +215,11 @@ impl Console {
     /// every mesh sync push. The install it describes is already on the disk.
     pub(crate) fn register_provision(stage: &Path, work: &Path, mirror: &str, name: &str) {
         match register_box(stage, work, mirror, name) {
-            Ok(()) => log_line(&format!(
-                "autoprovision: {} is on the mirror under {}/",
-                name,
-                crate::autoprovision::BOXES_DIR
-            )),
-            Err(e) => log_line(&format!(
-                "autoprovision: warning: the box did not register on the mirror ({e:#}); the running box's mesh sync shows it later"
-            )),
+            Ok(()) => {
+                let folder = crate::autoprovision::MirrorPath::Boxes.as_str();
+                log_line(&MeshNote::Recorded { name, folder }.to_string());
+            }
+            Err(e) => log_line(&MeshNote::NotRecorded(&format!("{e:#}")).to_string()),
         }
     }
 
@@ -264,26 +233,18 @@ impl Console {
     /// couple of times for a flaky first connection; nothing destructive has
     /// run yet. A channel the remote lacks falls back to its default branch.
     pub(crate) fn clone_flake(&mut self, argv: &[String]) -> anyhow::Result<()> {
-        let [.., url, work] = argv else {
-            bail!("the clone has no URL and directory: {}", argv.join(" "));
-        };
-        let work = Path::new(work);
-        let branch = argv
-            .iter()
-            .position(|a| a == "--branch")
-            .and_then(|i| argv.get(i + 1));
+        let mut job = CloneJob::parse(argv).map_err(anyhow::Error::msg)?;
+        let work = Path::new(job.work());
         self.set_activity(Some("Checking network connection"));
-        if let Some(host) = flake_host(url) {
+        if let Some(host) = FlakeUrl::new(job.url()).host() {
             self.wait_for_network(&host)?;
         }
         self.set_activity(Some("Downloading repository"));
-        let branch = branch.filter(|b| !channel_missing(url, b));
-        let mut clone = vec!["clone", "--progress", "--depth", "1"];
-        if let Some(b) = branch {
-            clone.extend(["--branch", b.as_str()]);
-        }
-        let work_arg = work.to_string_lossy().into_owned();
-        clone.extend([url.as_str(), work_arg.as_str()]);
+        job.set_branch(
+            job.branch()
+                .filter(|name| !channel_missing(job.url(), name)),
+        );
+        let clone = job.args();
         let mut attempt = 1;
         loop {
             if work.exists() {
@@ -292,12 +253,14 @@ impl Console {
             }
             match run_live("git", &clone) {
                 Ok(()) => break,
-                Err(e) if attempt < CLONE_ATTEMPTS => {
-                    log_line(&format!("losos-install: clone attempt {attempt} of {CLONE_ATTEMPTS} failed, retrying: {e:#}"));
-                    std::thread::sleep(Duration::from_secs(5 * u64::from(attempt)));
+                Err(e) => {
+                    let Some((line, pause)) = CloneJob::retry(attempt, &format!("{e:#}")) else {
+                        return Err(e);
+                    };
+                    log_line(&line);
+                    std::thread::sleep(pause);
                     attempt += 1;
                 }
-                Err(e) => return Err(e),
             }
         }
         self.set_activity(None);
@@ -306,81 +269,45 @@ impl Console {
 
     /// Wait for `host` to resolve, showing the wait on the splash.
     fn wait_for_network(&mut self, host: &str) -> anyhow::Result<()> {
-        let secs = std::env::var("LOSOS_NETWORK_TIMEOUT")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(DEFAULT_NETWORK_TIMEOUT_SECS);
-        let waited = wait_for_host(host, Duration::from_secs(secs), |s| {
+        let limit = std::env::var("LOSOS_NETWORK_TIMEOUT").ok();
+        let waited = wait_for_host(host, NetworkWait::limit(limit.as_deref()), |s| {
             self.set_network_wait(Some(s));
         });
         self.set_network_wait(None);
         waited
-    }
-
-    /// Move the splash's mark to plan step `step`, noting it for a problem
-    /// report the first time.
-    fn show_step(&mut self, step: usize, noted: &mut Option<usize>) {
-        self.set_current(step);
-        let Some((splash, p)) = self.screen.as_mut() else {
-            return;
-        };
-        if *noted != Some(step) {
-            *noted = Some(step);
-            if let Some(s) = p.steps.get(step) {
-                crate::install_report::note_step(s.doing, step + 1, p.steps.len());
-            }
-        }
-        if p.current != step {
-            p.current = step;
-            splash.show(&install_screen::progress(p));
-        }
     }
 }
 
 /// Build and push the registration commit (see
 /// `Console::register_provision` above).
 fn register_box(stage: &Path, work: &Path, mirror: &str, name: &str) -> anyhow::Result<()> {
-    use crate::autoprovision::{BRANCH, STAGE_OVERRIDES_FILE, TARGET_PATH};
+    use crate::autoprovision::{MirrorPath, Record, StagePath};
+    use crate::config_repo::Identity;
 
-    let (subject, body) = crate::autoprovision::provision_register_message(name);
+    let mirror = Mirror::new(mirror, MirrorPath::Branch.as_str());
+    let record = Record::new(name);
+    let (subject, body) = record.message();
     // A throwaway work tree: the clone of the flake dropped its .git on
     // purpose, and nothing of the installer repository may depend on this push.
     let scratch = stage.join("registration");
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).context("creating the registration scratch")?;
 
-    let target_text = std::fs::read_to_string(work.join(TARGET_PATH))?;
-    let overrides_text = std::fs::read_to_string(stage.join(STAGE_OVERRIDES_FILE))?;
-    let [target_path, overrides_path] = crate::autoprovision::box_paths(name);
+    let target_text = std::fs::read_to_string(work.join(MirrorPath::Target.as_str()))?;
+    let overrides_text = std::fs::read_to_string(stage.join(StagePath::Overrides.as_str()))?;
+    let [target_path, overrides_path] = record.paths();
     atomic_write(&scratch.join(&target_path), target_text.as_bytes())?;
     atomic_write(&scratch.join(&overrides_path), overrides_text.as_bytes())?;
 
     let index = scratch.join("index");
     let git = |args: &[&str], index_env: bool| git_in(&scratch, args, index_env.then_some(&index));
     git(&["init", "-q", "."], false)?;
-    git(
-        &["config", "user.name", crate::config_repo::COMMITTER_NAME],
-        false,
-    )?;
-    git(
-        &["config", "user.email", crate::config_repo::COMMITTER_EMAIL],
-        false,
-    )?;
+    let (who, mail) = (Identity::CommitterName, Identity::CommitterEmail);
+    git(&["config", "user.name", who.as_str()], false)?;
+    git(&["config", "user.email", mail.as_str()], false)?;
 
     // The parent, when the mirror still has a branch: a fast-forward only.
-    if git(
-        &[
-            "fetch",
-            "-q",
-            "--depth",
-            "1",
-            mirror,
-            &format!("refs/heads/{BRANCH}"),
-        ],
-        false,
-    )
-    .is_ok()
-    {
+    if git(&mirror.fetch_parent(), false).is_ok() {
         git(&["read-tree", "FETCH_HEAD"], true)?;
         git(
             &["update-index", "--add", &target_path, &overrides_path],
@@ -389,32 +316,9 @@ fn register_box(stage: &Path, work: &Path, mirror: &str, name: &str) -> anyhow::
     }
 
     let tree = git(&["write-tree"], true)?;
-    let commit = if git(&["cat-file", "-e", "FETCH_HEAD^{commit}"], true).is_ok() {
-        git(
-            &[
-                "commit-tree",
-                &tree,
-                "-p",
-                "FETCH_HEAD",
-                "-m",
-                &subject,
-                "-m",
-                &body,
-            ],
-            true,
-        )?
-    } else {
-        git(&["commit-tree", &tree, "-m", &subject, "-m", &body], true)?
-    };
-    git(
-        &[
-            "push",
-            "-q",
-            mirror,
-            &format!("{commit}:refs/heads/{BRANCH}"),
-        ],
-        false,
-    )?;
+    let on_parent = git(&["cat-file", "-e", "FETCH_HEAD^{commit}"], true).is_ok();
+    let commit = git(&Mirror::commit(&tree, on_parent, [&subject, &body]), true)?;
+    git(&mirror.push(&commit).each_ref().map(String::as_str), false)?;
     Ok(())
 }
 
@@ -439,52 +343,19 @@ fn git_in(dir: &Path, args: &[&str], index: Option<&Path>) -> anyhow::Result<Str
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-/// Whether `url` answers and has no branch `branch`: a fork or a local copy
-/// without the release channels, or the first hours before the first cut.
-/// The installer then clones the default branch and the box's first nightly
-/// update moves it to the channel. Anything else, an unreachable host
-/// included, is left to the clone and its retries.
+/// Whether `url` answers and has no branch `branch` ([`BranchProbe`]).
 fn channel_missing(url: &str, branch: &str) -> bool {
-    let missing = std::process::Command::new("git")
-        .args(["ls-remote", "--exit-code", "--heads", url])
-        .arg(format!("refs/heads/{branch}"))
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
+    let probe = BranchProbe::new(url, branch);
+    let missing = Command::new("git")
+        .args(probe.args())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .status()
-        .is_ok_and(|s| s.code() == Some(2));
+        .is_ok_and(|status| BranchProbe::missing(status.code()));
     if missing {
-        log_line(&format!(
-            "losos-install: {url} has no branch {branch}; cloning its default branch"
-        ));
+        log_line(&probe.note());
     }
     missing
-}
-
-/// The host a flake URL is fetched from, or `None` for a local path.
-///
-/// Covers the spellings `LOSOS_FLAKE_URL` realistically takes: `https://…`,
-/// `git+https://…`, `ssh://user@host/…` and scp-style `user@host:path`.
-fn flake_host(url: &str) -> Option<String> {
-    let url = url.strip_prefix("git+").unwrap_or(url);
-    let rest = match url.split_once("://") {
-        Some(("file", _)) => return None,
-        Some((_, rest)) => rest,
-        // scp-style `git@host:owner/repo`; a bare path has no `:` before `/`.
-        None => {
-            let (head, _) = url.split_once(':')?;
-            if head.contains('/') {
-                return None;
-            }
-            head
-        }
-    };
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or(rest);
-    let host = authority.rsplit('@').next().unwrap_or(authority);
-    let host = match host.rsplit_once(':') {
-        Some((h, port)) if port.chars().all(|c| c.is_ascii_digit()) => h,
-        _ => host,
-    };
-    (!host.is_empty()).then(|| host.to_string())
 }
 
 /// Block until `host` resolves, printing progress, or fail after `timeout`.
@@ -501,32 +372,20 @@ fn wait_for_host(
     mut on_wait: impl FnMut(u64),
 ) -> anyhow::Result<()> {
     let start = Instant::now();
-    let mut announced = false;
+    let mut wait = NetworkWait::new(host, timeout);
     loop {
         if (host, 443)
             .to_socket_addrs()
             .is_ok_and(|mut a| a.next().is_some())
         {
-            if announced {
-                log_line(&format!("losos-install: network is up, {host} resolves"));
+            if let Some(line) = wait.resolved() {
+                log_line(&line);
             }
             return Ok(());
         }
         let waited = start.elapsed();
-        if waited >= timeout {
-            bail!(
-                "no network: {host} did not resolve within {}s. Plug in a network \
-                 cable, or run nmtui to join Wi-Fi, then run losos-install again",
-                timeout.as_secs()
-            );
-        }
-        if !announced || waited.as_secs() % 30 < 2 {
-            log_line(&format!(
-                "losos-install: waiting for network ({host} does not resolve yet, {}s so far). \
-                 Plug in a cable; for Wi-Fi press Ctrl-C, run nmtui, then run losos-install",
-                waited.as_secs()
-            ));
-            announced = true;
+        if let Some(line) = wait.unresolved(waited).map_err(anyhow::Error::msg)? {
+            log_line(&line);
         }
         on_wait(waited.as_secs());
         std::thread::sleep(Duration::from_secs(2));
@@ -536,31 +395,15 @@ fn wait_for_host(
 /// Enumerate block devices with `lsblk --json --bytes`.
 fn read_block_devices() -> anyhow::Result<Vec<BlockDev>> {
     let out = Command::new("lsblk")
-        .args([
-            "--json",
-            "--bytes",
-            "-o",
-            "NAME,SIZE,RM,TYPE,MOUNTPOINTS,PKNAME",
-        ])
+        .args(DriveList::args())
         .output()
         .context("could not run lsblk")?;
     if !out.status.success() {
-        bail!(
-            "lsblk failed ({}): {}",
-            out.status,
-            String::from_utf8_lossy(&out.stderr)
-        );
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(anyhow::Error::msg(DriveList::failed(out.status, &stderr)));
     }
     let text = String::from_utf8_lossy(&out.stdout);
-    let parsed = Lsblk::parse(&text).with_context(|| {
-        format!(
-            "could not parse lsblk output: {}",
-            String::from_utf8_lossy(&out.stdout)
-                .chars()
-                .take(200)
-                .collect::<String>()
-        )
-    })?;
+    let parsed = Lsblk::parse(&text).with_context(|| DriveList::unreadable(&text))?;
     Ok(parsed.blockdevices)
 }
 
@@ -575,58 +418,10 @@ pub fn booted_in_bios() -> bool {
     !Path::new("/sys/firmware/efi").exists()
 }
 
-/// The EFI variable that says whether the firmware enforced Secure Boot
-/// when it started this medium's loader: four attribute bytes, then one
-/// byte, 1 for enabled.
-const SECURE_BOOT_VAR: &str =
-    "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c";
-
-/// What the firmware did about Secure Boot before this medium ran.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SecureBoot {
-    /// UEFI, `SecureBoot` = 1: the firmware verified the medium's loader
-    /// against its `db` before starting it, so the kernel, initrd and
-    /// command line now running are the ones that were signed.
-    Enabled,
-    /// UEFI, `SecureBoot` = 0 (or no variable): nothing was verified.
-    Disabled,
-    /// Legacy BIOS: the feature does not exist there.
-    Bios,
-}
-
-impl SecureBoot {
-    /// Decode the variable's contents as the kernel exposes them in efivarfs.
-    #[must_use]
-    pub fn from_efivar(bios: bool, var: Option<&[u8]>) -> Self {
-        if bios {
-            return SecureBoot::Bios;
-        }
-        match var {
-            Some(bytes) if bytes.len() >= 5 && bytes[4] == 1 => SecureBoot::Enabled,
-            _ => SecureBoot::Disabled,
-        }
-    }
-
-    /// The line the installer prints above its firmware menu, so the person
-    /// at the screen sees whether the medium they booted was verified.
-    #[must_use]
-    pub fn banner(self) -> &'static str {
-        match self {
-            SecureBoot::Enabled => {
-                "Secure Boot: enabled. The firmware verified this medium's signature."
-            }
-            SecureBoot::Disabled => {
-                "Secure Boot: disabled. The firmware did not check this medium's signature."
-            }
-            SecureBoot::Bios => "Secure Boot: not available (legacy BIOS boot).",
-        }
-    }
-}
-
 /// Read the firmware's Secure Boot state for this boot.
 #[must_use]
 pub fn secure_boot_state() -> SecureBoot {
-    let var = std::fs::read(SECURE_BOOT_VAR).ok();
+    let var = std::fs::read(SecureBoot::variable()).ok();
     SecureBoot::from_efivar(booted_in_bios(), var.as_deref())
 }
 
@@ -644,23 +439,24 @@ pub fn tpm_present() -> bool {
 
 /// The installer's parsed CLI flags, before [`Flags::into_options`] fills in
 /// the environment-overridable defaults around them.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(build)]
 pub struct Flags {
-    pub tpm: bool,
-    pub tang: Vec<Tang>,
-    pub bios: Option<bool>,
-    pub drives: Option<Vec<String>>,
-    pub no_install: bool,
-    pub disko_script: Option<PathBuf>,
-    pub emit_target: Option<PathBuf>,
-    pub gpg_keys: Vec<String>,
+    tpm: bool,
+    tang: Vec<Tang>,
+    bios: Option<bool>,
+    drives: Option<Vec<String>>,
+    no_install: bool,
+    disko_script: Option<PathBuf>,
+    emit_target: Option<PathBuf>,
+    gpg_keys: Vec<String>,
 }
 
 impl Flags {
     /// Fill in the environment-overridable defaults around the parsed CLI flags.
     #[must_use]
     pub fn into_options(self) -> Options {
-        use crate::autoprovision::{MIRROR_BOX_ENV, MIRROR_URL_ENV, STAGE_ENV};
+        use crate::autoprovision::MeshVar;
         let Flags {
             tpm,
             tang,
@@ -671,50 +467,44 @@ impl Flags {
             emit_target,
             gpg_keys,
         } = self;
-        Options {
-            tpm,
-            tang,
-            firmware: if bios.unwrap_or_else(booted_in_bios) {
+        Options::build()
+            .tpm(tpm)
+            .tang(tang)
+            .firmware(if bios.unwrap_or_else(booted_in_bios) {
                 crate::installer::Firmware::Bios
             } else {
                 crate::installer::Firmware::Uefi
-            },
-            drives,
-            no_install,
-            disko_script,
-            emit_target,
-            flake_url: env_or("LOSOS_FLAKE_URL", DEFAULT_FLAKE_URL),
+            })
+            .drives(drives)
+            .no_install(no_install)
+            .disko_script(disko_script)
+            .emit_target(emit_target)
+            .flake_url(env_or("LOSOS_FLAKE_URL", MediumDefault::FlakeUrl.as_str()))
             // modules/installer.nix sets it to the channel the box will follow.
-            flake_branch: std::env::var("LOSOS_FLAKE_BRANCH")
-                .ok()
-                .filter(|b| !b.trim().is_empty()),
-            flake_work: PathBuf::from(env_or("LOSOS_FLAKE_WORK", DEFAULT_FLAKE_WORK)),
-            keyfile: PathBuf::from(env_or("LOSOS_KEYFILE", DEFAULT_KEYFILE)),
-            target_rel: PathBuf::from(DEFAULT_TARGET_REL),
-            emit_file: PathBuf::from(DEFAULT_EMIT_FILE),
-            gpg_keys,
-            report_client_id: crate::install_report::client_id(),
+            .flake_branch(Setting::verbatim(std::env::var("LOSOS_FLAKE_BRANCH").ok()))
+            .flake_work(env_or("LOSOS_FLAKE_WORK", MediumDefault::FlakeWork.as_str()).into())
+            .keyfile(env_or("LOSOS_KEYFILE", MediumDefault::Keyfile.as_str()).into())
+            .target_rel(PathBuf::from(MediumDefault::TargetRel.as_str()))
+            .emit_file(PathBuf::from(MediumDefault::EmitFile.as_str()))
+            .gpg_keys(gpg_keys)
+            .report_client_id(crate::install_report::client_id())
             // The provision driver writes these three before the install half
             // takes over; a plain install sees them unset (the medium's mirror
             // variable alone changes nothing: a plan without a stage is an
             // ordinary install).
-            provision_stage: std::env::var(STAGE_ENV)
-                .ok()
-                .map(PathBuf::from)
-                .filter(|p| !p.as_os_str().is_empty()),
-            mirror: std::env::var(MIRROR_URL_ENV)
-                .ok()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty()),
-            box_name: std::env::var(MIRROR_BOX_ENV)
-                .ok()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty()),
-            official_edge: crate::install_edge::EdgeChoice::from_medium(),
+            .provision_stage(
+                MeshVar::Stage
+                    .value()
+                    .map(PathBuf::from)
+                    .filter(|p| !p.as_os_str().is_empty()),
+            )
+            .mirror(Setting::trimmed(MeshVar::MirrorUrl.value()))
+            .box_name(Setting::trimmed(MeshVar::BoxName.value()))
+            .official_edge(crate::install_edge::MediumEdge::url())
             // Set by the CLI from --edgeless and --host-name (or drawn there).
-            edgeless: false,
-            host_name: String::new(),
-        }
+            .edgeless(false)
+            .host_name(String::new())
+            .done()
     }
 }
 
@@ -729,44 +519,33 @@ impl Flags {
 /// The edge did not answer, or the claim could not be written.
 pub fn request_edge_tang(base: &str, claim: &Path) -> anyhow::Result<Tang> {
     use std::os::unix::fs::OpenOptionsExt;
-    let base = crate::installer::edge_base(base).map_err(anyhow::Error::msg)?;
+    let base = crate::installer::EdgeKey::address(base).map_err(anyhow::Error::msg)?;
+    let request = EdgeRequest::new(&base);
     let mut bytes = [0u8; 32];
     rand::fill(&mut bytes[..]);
     let secret: String = crate::io_backend::hex(&bytes);
     let digest = ring::digest::digest(&ring::digest::SHA256, secret.as_bytes());
     let hash: String = crate::io_backend::hex(digest.as_ref());
     let mut child = Command::new("curl")
-        .args([
-            "-sS",
-            "--fail-with-body",
-            "--connect-timeout",
-            "10",
-            "--max-time",
-            "30",
-            "--retry",
-            "3",
-            "-H",
-            "Content-Type: application/json",
-            "--data-binary",
-            "@-",
-        ])
-        .arg(format!("{base}/tang/keys"))
+        .args(EdgeRequest::curl_args())
+        .arg(request.url())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .context("running curl")?;
     if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(format!(r#"{{"claim":"{hash}"}}"#).as_bytes())?;
+        stdin.write_all(EdgeRequest::body(&hash).as_bytes())?;
     }
     let out = child.wait_with_output().context("running curl")?;
     if !out.status.success() {
-        bail!(
-            "the edge at {base} gave no Tang key ({}): {}{}",
-            out.status,
-            String::from_utf8_lossy(&out.stdout).trim(),
-            String::from_utf8_lossy(&out.stderr).trim()
+        let (stdout, stderr) = (
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr),
         );
+        return Err(anyhow::Error::msg(
+            request.refused(out.status, &stdout, &stderr),
+        ));
     }
     let tang = crate::installer::edge_tang(&base, &String::from_utf8_lossy(&out.stdout))
         .map_err(anyhow::Error::msg)?;
@@ -780,15 +559,8 @@ pub fn request_edge_tang(base: &str, claim: &Path) -> anyhow::Result<Tang> {
         .mode(0o600)
         .open(claim)
         .with_context(|| format!("creating {}", claim.display()))?;
-    f.write_all(
-        serde_json::json!({ "url": tang.url, "claim": secret })
-            .to_string()
-            .as_bytes(),
-    )?;
-    log_line(&format!(
-        "losos-install: the edge {base} made a Tang key for this box ({})",
-        tang.thumbprint
-    ));
+    f.write_all(EdgeRequest::claim(&tang.url, &secret).as_bytes())?;
+    log_line(&request.made(&tang.thumbprint));
     Ok(tang)
 }
 
@@ -811,27 +583,18 @@ pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
     }
     let mut keys = Vec::new();
     for file in all {
-        let text = std::fs::read_to_string(&file)
-            .map_err(|e| format!("reading the GPG key {}: {e}", file.display()))?;
-        if text.trim().is_empty() {
+        let text = std::fs::read_to_string(&file);
+        let file = GpgFile::new(file.display());
+        let text = text.map_err(|e| file.unreadable(e))?;
+        let Some(armored) = file.key(&text)? else {
             continue;
-        }
-        if let Some(why) = crate::installer::gpg_key_fault(&text) {
-            return Err(format!(
-                "the GPG key {} cannot be seeded: {why}",
-                file.display()
-            ));
-        }
-        let ring = losos_access::Keyring::parse(&text)
-            .map_err(|e| format!("the GPG key {} cannot be seeded: {e}", file.display()))?;
+        };
+        let ring = losos_access::Keyring::parse(&text).map_err(|e| file.refused(e))?;
         for key in ring.keys() {
-            println!(
-                "losos-install: seeding GPG key {} ({}) for terminal access",
-                key.fingerprint,
-                key.user_ids.first().map_or("no user id", String::as_str)
-            );
+            let user_id = key.user_ids().first().map(String::as_str);
+            println!("{}", GpgFile::<&str>::seeding(key.fingerprint(), user_id));
         }
-        keys.push(text.trim().to_string());
+        keys.push(armored.to_string());
     }
     Ok(keys)
 }
@@ -841,7 +604,7 @@ pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
 /// yields nothing stops a provision before the installer plans any work.
 ///
 /// The staged `overrides.nix` must pass the same shape gate an Apply does
-/// (`crate::overrides::validate_apply`); the option-document and edge gates
+/// (`crate::overrides::Overrides::check_apply`); the option-document and edge gates
 /// run on the running box, before a take from the mirror ever lands.
 ///
 /// The text must carry a signature ([`crate::mesh_sign::Seal`]) by one of
@@ -860,101 +623,69 @@ pub fn stage_provision(
     stage: &Path,
     trusted: &[String],
 ) -> anyhow::Result<PathBuf> {
-    use crate::autoprovision::{remote_heads, BRANCH, OVERRIDES_PATH};
+    use crate::autoprovision::{MirrorPath, RemoteHeads};
+    let refused = |refusal: &Refusal| anyhow::Error::msg(refusal.to_string());
+
+    let (branch, overrides) = (MirrorPath::Branch.as_str(), MirrorPath::Overrides.as_str());
+    let source = Mirror::new(mirror, branch);
     let _ = std::fs::remove_dir_all(stage);
     std::fs::create_dir_all(stage).with_context(|| format!("creating {}", stage.display()))?;
 
-    log_line(&format!(
-        "autoprovision: reading the mesh's configuration from {mirror}"
-    ));
+    log_line(&MeshNote::Reading(mirror).to_string());
     let out = Command::new("git")
-        .args(["ls-remote", "-q", "--heads", mirror])
+        .args(source.heads())
         .stdin(Stdio::null())
         .output()
         .context("running git ls-remote (is git on the installer's PATH?)")?;
     if !out.status.success() {
-        bail!(
-            "the mesh mirror {mirror} could not be reached ({}): losos-install cannot learn what the mesh runs",
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let why = stderr.trim();
+        return Err(refused(&Refusal::Unreachable { mirror, why }));
     }
-    let heads = remote_heads(&String::from_utf8_lossy(&out.stdout));
-    if !heads.contains_key(BRANCH) {
-        bail!(
-            "the mirror {mirror} has no branch {BRANCH}: nothing to provision from. It is made by the first mesh box's sync (losos.autoprovision.enable), or `losos-ctl install` installs a stock box"
-        );
+    let heads = RemoteHeads::parse(&String::from_utf8_lossy(&out.stdout));
+    if !heads.contains_key(branch) {
+        return Err(refused(&Refusal::NoBranch { mirror, branch }));
     }
     let scratch = stage.join("mirror.git");
     std::fs::create_dir_all(&scratch).context("creating the mirror scratch")?;
     git_in(&scratch, &["init", "-q", "."], None)?;
-    git_in(
-        &scratch,
-        &[
-            "fetch",
-            "-q",
-            "--depth",
-            "1",
-            "--no-tags",
-            mirror,
-            &format!("refs/heads/{BRANCH}"),
-        ],
-        None,
-    )?;
-    let Ok(text) = git_in(
-        &scratch,
-        &["show", &format!("FETCH_HEAD:{OVERRIDES_PATH}")],
-        None,
-    ) else {
-        bail!(
-            "the mirror's {BRANCH} has no {OVERRIDES_PATH}: the mesh's shared configuration is missing - let a box's mesh sync seed it"
-        );
+    git_in(&scratch, &source.fetch_only(), None)?;
+    let Ok(text) = git_in(&scratch, &["show", &Mirror::fetched(overrides)], None) else {
+        let file = overrides;
+        return Err(refused(&Refusal::NoSettings { branch, file }));
     };
     if trusted.is_empty() {
-        bail!(
-            "no mesh key to check the mirror's signature with: pass --mesh-key ed25519:<key> (the `key` of a mesh box's GET /api/config mesh), or build the medium with LOSOS_MESH_KEYS"
-        );
+        return Err(refused(&Refusal::NoTrustedKey));
     }
-    let seal = git_in(
-        &scratch,
-        &[
-            "show",
-            &format!("FETCH_HEAD:{}", crate::mesh_sign::Seal::path()),
-        ],
-        None,
-    )
-    .ok();
-    let signed =
-        crate::mesh_sign::Seal::verify(seal.as_deref(), &text, trusted).map_err(|fault| {
-            anyhow::anyhow!("the mesh's shared configuration was not provisioned: {fault}")
-        })?;
-    let listed = crate::overrides::assignments(&text)
-        .into_iter()
-        .any(|(k, v)| {
-            k == "autoprovision.trustedKeys" && v.contains(&format!("\"{}\"", signed.key))
-        });
-    if !listed {
-        bail!(
-            "the mesh's configuration is signed by {} with {}, which its own losos.autoprovision.trustedKeys does not list: the box would refuse every later change from it. Add the key on that box and provision again",
-            signed.box_name,
-            signed.key
-        );
+    let seal_file = Mirror::fetched(crate::mesh_sign::Seal::path());
+    let seal = git_in(&scratch, &["show", &seal_file], None).ok();
+    let signed = crate::mesh_sign::Seal::verify(seal.as_deref(), &text, trusted)
+        .map_err(|fault| refused(&Refusal::BadSeal(&fault.to_string())))?;
+    let (author, key) = (signed.box_name().as_str(), signed.key().as_str());
+    let set = crate::overrides::Overrides::new(&text).assignments();
+    if !Refusal::lists_signer(&set, key) {
+        return Err(refused(&Refusal::SignerNotListed {
+            signer: author,
+            key,
+        }));
     }
-    log_line(&format!(
-        "autoprovision: the mesh's configuration is signed by {} ({})",
-        signed.box_name, signed.key
-    ));
-    if let Err(why) = crate::overrides::validate_apply(&text) {
-        bail!(
-            "the mesh's shared configuration does not pass the Apply gate ({why}); fix it in a mesh box clone, push, and provision again"
-        );
+    log_line(
+        &MeshNote::Signed {
+            signer: author,
+            key,
+        }
+        .to_string(),
+    );
+    if let Err(why) = crate::overrides::Overrides::new(&text).check_apply() {
+        return Err(refused(&Refusal::FailsApply(why)));
     }
     atomic_write(
-        &stage.join(crate::autoprovision::STAGE_OVERRIDES_FILE),
+        &stage.join(crate::autoprovision::StagePath::Overrides.as_str()),
         text.as_bytes(),
     )?;
     let info = serde_json::json!({ "name": name, "mirror": mirror });
     atomic_write(
-        &stage.join(crate::autoprovision::STAGE_INFO_FILE),
+        &stage.join(crate::autoprovision::StagePath::Info.as_str()),
         info.to_string().as_bytes(),
     )?;
     Ok(stage.to_path_buf())
@@ -969,12 +700,12 @@ pub fn stage_provision(
 /// # Errors
 /// Planning or any step of the plan failed.
 pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()> {
-    let devs = match opts.drives {
+    let devs = match opts.drives() {
         Some(_) => Vec::new(),
         None => read_block_devices()?,
     };
     let plan = plan_install(opts, &devs).map_err(anyhow::Error::msg)?;
-    let (steps, owner) = install_screen::steps(&plan.0);
+    let (steps, owner) = PlanSteps::of(&plan.0);
     let drives = plan
         .0
         .iter()
@@ -983,28 +714,30 @@ pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()>
             _ => None,
         })
         .unwrap_or_default();
-    crate::install_watch::Watch::set_plan(&steps, drives.clone(), opts.tpm);
+    crate::install_watch::Watch::set_plan(&steps, drives.clone(), opts.tpm());
     crate::install_watch::Watch::update_progress(0, Some("Preparing installer".into()), None);
-    let screen = splash.filter(|_| opts.emit_target.is_none()).map(|splash| {
-        let progress = Progress {
-            steps,
-            current: 0,
-            drives,
-            tpm: opts.tpm,
-            network_wait: None,
-            activity: Some("Preparing installer".into()),
-        };
-        splash.show(&install_screen::progress(&progress));
-        (splash, progress)
-    });
+    let screen = splash
+        .filter(|_| opts.emit_target().is_none())
+        .map(|splash| {
+            let progress = Progress::build()
+                .steps(steps)
+                .current(0)
+                .drives(drives)
+                .tpm(opts.tpm())
+                .network_wait(None)
+                .activity(Some("Preparing installer".into()))
+                .done();
+            splash.show_progress(&progress);
+            (splash, progress)
+        });
     let mut machine = Machine {
-        runner: Console {
-            opts: opts.clone(),
-            screen,
-            current: 0,
-            activity: Some("Preparing installer".into()),
-            network_wait: None,
-        },
+        runner: Console::build()
+            .opts(opts.clone())
+            .screen(screen)
+            .current(0)
+            .activity(Some("Preparing installer".into()))
+            .network_wait(None)
+            .done(),
         entropy: PathBuf::from("/dev/urandom"),
         committer: Options::committer(),
     };

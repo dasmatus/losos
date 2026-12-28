@@ -33,14 +33,14 @@ phones and most Linux desktops resolve it, so `http://<name>.local` opens the
 same pages. Two kinds of computer do not:
 
 - The host of a virtual machine on a NAT network, such as libvirt or
-  VirtualBox. The host never sees the guest's announcements.
+  VirtualBox. The host never receives the guest's announcements.
 - A computer on a different network, or behind a router that filters
   multicast.
 
 The admin pages' **About** pane shows the address your browser is using right
 now, and the `.local` name on its own row, so you can see which one you have.
-Links the apps hand out, such as share links and clone URLs, use the name. The
-name stays the same when the router hands out a new address.
+Links the apps create, such as share links and clone URLs, use the name. The
+name stays the same when the router assigns a new address.
 
 ![The About pane: the address this browser used, the .local name, storage mode, mesh state and the link to this handbook.](../img/settings-about.png)
 
@@ -71,11 +71,11 @@ certificate a public authority signed. Use the browser on a phone otherwise.
 
 If you would rather not read a screen and type an address, open
 [losos-edge.dasmat.us/find](https://losos-edge.dasmat.us/find) in Chrome 142
-or newer and press **Find my box**. Chrome asks once whether the page may
-look for devices on your local network. Say yes, and the page finds the box
-by its name and links you to it. The lookup runs inside your browser, and
-nothing about your network leaves your computer. Firefox and Safari have no
-such permission, so there the page shows how to type the address instead.
+or newer and press **Find my box**. Chrome asks once whether the page may look
+for devices on your local network. Allow it, and the page finds the box by its
+name and links you to it. The lookup runs inside your browser, and nothing
+about your network leaves your computer. Firefox and Safari have no such
+permission, so there the page shows how to type the address instead.
 
 <img src={require("../img/find-my-box.png").default} alt="The Find my box page after Chrome was allowed to look on the local network: the box found by its name, with a link to open it." width="440" />
 

@@ -8,18 +8,29 @@ use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 
 /// One member crate.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get(name, manifest_path, targets), set(dependencies))]
 pub(crate) struct Member {
-    pub(crate) name: String,
-    pub(crate) manifest_path: PathBuf,
-    pub(crate) targets: Vec<Target>,
-    pub(crate) metadata: Option<Metadata>,
+    name: String,
+    manifest_path: PathBuf,
+    targets: Vec<Target>,
+    metadata: Option<Metadata>,
+    #[serde(default)]
+    dependencies: Vec<Dependency>,
+}
+
+/// One line of a member's dependency tables.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Dependency {
+    name: String,
+    /// `dev` or `build`; none for a normal dependency.
+    kind: Option<String>,
 }
 
 /// `[package.metadata]`, the table read here.
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct Metadata {
-    pub(crate) losos: Option<StdNeeds>,
+    losos: Option<StdNeeds>,
 }
 
 /// `[package.metadata.losos]`: why a crate has std.
@@ -27,23 +38,25 @@ pub(crate) struct Metadata {
 #[serde(rename_all = "kebab-case")]
 pub(crate) struct StdNeeds {
     /// Why the crate itself needs std.
-    pub(crate) std: Option<String>,
+    std: Option<String>,
     /// The dependency that links std under a crate that is `no_std`.
-    pub(crate) std_dependency: Option<String>,
+    std_dependency: Option<String>,
 }
 
 /// One target of a member: a library, a binary, a test, a build script.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get(src_path))]
 pub(crate) struct Target {
-    pub(crate) kind: Vec<String>,
-    pub(crate) src_path: PathBuf,
+    kind: Vec<String>,
+    src_path: PathBuf,
 }
 
 /// `cargo metadata --no-deps`, the parts read here.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub(crate) struct Workspace {
-    pub(crate) workspace_root: PathBuf,
-    pub(crate) packages: Vec<Member>,
+    workspace_root: PathBuf,
+    packages: Vec<Member>,
 }
 
 impl Target {
@@ -71,7 +84,14 @@ impl Member {
     }
 
     pub(crate) fn std_link(&self) -> Option<&str> {
-        self.needs()?.std_dependency.as_deref()
+        self.needs()?.std_dependency.as_deref().map(str::trim)
+    }
+
+    /// Whether `name` is a dependency the crate ships with.
+    pub(crate) fn depends_on(&self, name: &str) -> bool {
+        self.dependencies
+            .iter()
+            .any(|dependency| dependency.kind.is_none() && dependency.name == name)
     }
 
     /// Every library and program. A procedural macro runs in the compiler,

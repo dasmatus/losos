@@ -10,27 +10,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::Config;
+use losos_forge_core::store::{Direction, Mirror};
 
 /// The speedrun stores of a server's repositories.
-pub(crate) struct Stores<'a>(pub &'a Config);
-
-/// Which way `speedrun mirror` copies.
-#[derive(Clone, Copy)]
-enum Direction {
-    /// From the `.git` into the store.
-    Import,
-    /// From the store into the `.git`, creating it when missing.
-    Export,
-}
-
-impl Direction {
-    fn verb(self) -> &'static str {
-        match self {
-            Direction::Import => "import",
-            Direction::Export => "export",
-        }
-    }
-}
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct Stores<'a>(&'a Config);
 
 impl Stores<'_> {
     /// `<name>.git` → `<name>.speedrun`.
@@ -39,8 +24,7 @@ impl Stores<'_> {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned());
         let name = name.unwrap_or_default();
-        let base = name.strip_suffix(".git").unwrap_or(&name);
-        git_dir.with_file_name(format!("{base}.speedrun"))
+        git_dir.with_file_name(Mirror::beside(&name))
     }
 
     /// The store goes where its repository goes.
@@ -65,20 +49,17 @@ impl Stores<'_> {
 
     /// `PATH` for speedrun: the directory of the server's git first.
     pub(crate) fn tool_path(&self) -> String {
-        let rest = std::env::var("PATH").unwrap_or_default();
-        match self.0.git.parent().filter(|p| !p.as_os_str().is_empty()) {
-            Some(bin) => format!("{}:{rest}", bin.display()),
-            None => rest,
-        }
+        let own = std::env::var("PATH").unwrap_or_default();
+        let folder = self.0.git.parent().map(|bin| bin.display().to_string());
+        Mirror::tool_path(folder.as_deref(), &own)
     }
 
     fn mirror(&self, direction: Direction, git_dir: &Path) -> anyhow::Result<String> {
         let Some(speedrun) = self.0.speedrun.as_ref() else {
             return Ok(String::new());
         };
-        let verb = direction.verb();
         let out = Command::new(speedrun)
-            .args(["mirror", verb, "--store"])
+            .args(direction.args())
             .arg(Self::beside(git_dir))
             .arg(git_dir)
             .env("RUST_LOG", "error")
@@ -87,11 +68,8 @@ impl Stores<'_> {
             .output()?;
         if !out.status.success() {
             let why = String::from_utf8_lossy(&out.stderr);
-            anyhow::bail!(
-                "speedrun mirror {verb} {} failed: {}",
-                git_dir.display(),
-                why.trim()
-            );
+            let git_dir = git_dir.display().to_string();
+            anyhow::bail!(Mirror::failure(direction, &git_dir, &why));
         }
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
@@ -111,7 +89,7 @@ impl Stores<'_> {
         let config = self.0.clone();
         let git_dir = git_dir.to_path_buf();
         std::thread::spawn(move || {
-            if let Err(e) = Stores(&config).import(&git_dir) {
+            if let Err(e) = Stores::new(&config).import(&git_dir) {
                 tracing::error!(repo = %git_dir.display(), error = %e, "a push did not reach the speedrun store; the next start retries");
             }
         });
@@ -124,18 +102,4 @@ impl Stores<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_store_sits_beside_its_repository() {
-        assert_eq!(
-            Stores::beside(Path::new("/r/matus/notes.git")),
-            Path::new("/r/matus/notes.speedrun")
-        );
-        assert_eq!(
-            Stores::beside(Path::new("/r/matus/notes.wiki.git")),
-            Path::new("/r/matus/notes.wiki.speedrun")
-        );
-    }
-}
+mod tests;

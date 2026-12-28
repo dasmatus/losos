@@ -11,6 +11,9 @@
 //! opens one runs under [`WALLET`]. It signs in with HTTP digest, from a
 //! `user:password` file the unit writes on its first start.
 
+mod address;
+
+pub(crate) use address::MoneroAddress;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -19,16 +22,17 @@ use crate::coins::Received;
 use crate::market::MarketError;
 
 /// Where the edge's wallet service and node listen.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct XmrOpts {
     /// `monero-wallet-rpc`, `http://127.0.0.1:18083`. Same rule as a USDC
     /// endpoint.
-    pub wallet_rpc: String,
+    wallet_rpc: String,
     /// The wallet service's `user:password`.
-    pub login_file: String,
+    login_file: String,
     /// `monerod`'s restricted RPC, `http://127.0.0.1:18081`, asked which
     /// network it follows and how tall the chain is.
-    pub daemon_rpc: String,
+    daemon_rpc: String,
 }
 
 /// The networks a test edge may watch, and the one a live edge must, as
@@ -71,70 +75,17 @@ const SUBADDRESS: [u8; 3] = [42, 63, 36];
 const INTEGRATED: [u8; 3] = [19, 54, 25];
 
 /// A primary address, decoded and checksummed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(net))]
 pub struct Address {
-    pub net: Net,
-    pub spend: [u8; 32],
-    pub view: [u8; 32],
+    net: Net,
+    spend: [u8; 32],
+    view: [u8; 32],
 }
 
 /// Characters a full block of 8 bytes takes in Monero's base58, and what a
 /// shorter tail block of each length takes.
 const BLOCK_CHARS: [usize; 9] = [0, 2, 3, 5, 6, 7, 9, 10, 11];
-
-/// Monero's base58: the bitcoin alphabet over 8-byte blocks, each written in
-/// 11 characters (the tail in fewer), so leading zero bytes keep their place.
-fn base58_decode(text: &str) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(text.len() * 8 / 11 + 8);
-    for chunk in text.as_bytes().chunks(11) {
-        let size = BLOCK_CHARS.iter().position(|n| *n == chunk.len())?;
-        let digits = std::str::from_utf8(chunk).ok()?;
-        let mut value: u128 = 0;
-        for c in digits.bytes() {
-            let d = crate::solana::ALPHABET.iter().position(|a| *a == c)? as u128;
-            value = value.checked_mul(58)?.checked_add(d)?;
-        }
-        if size < 8 && value >> (8 * size) != 0 {
-            return None;
-        }
-        let value = u64::try_from(value).ok()?;
-        out.extend_from_slice(&value.to_be_bytes()[8 - size..]);
-    }
-    Some(out)
-}
-
-/// The primary address in `text`, or why it is not one.
-pub(crate) fn parse_address(text: &str) -> Result<Address, &'static str> {
-    let text = text.trim();
-    let raw = (text.len() == 95)
-        .then(|| base58_decode(text))
-        .flatten()
-        .filter(|raw| raw.len() == 69)
-        .ok_or("that is not a Monero address")?;
-    if crate::stablecoin::keccak256(&raw[..65])[..4] != raw[65..] {
-        return Err("that Monero address has a typo in it");
-    }
-    let prefix = raw[0];
-    if SUBADDRESS.contains(&prefix) {
-        return Err("send the wallet's primary address, the one starting with 4, not a subaddress");
-    }
-    if INTEGRATED.contains(&prefix) {
-        return Err("send the wallet's primary address, not an integrated one");
-    }
-    let (_, net) = PRIMARY
-        .iter()
-        .find(|(p, _)| *p == prefix)
-        .ok_or("that is not a Monero address")?;
-    let mut spend = [0u8; 32];
-    let mut view = [0u8; 32];
-    spend.copy_from_slice(&raw[1..33]);
-    view.copy_from_slice(&raw[33..65]);
-    Ok(Address {
-        net: *net,
-        spend,
-        view,
-    })
-}
 
 fn hex32(text: &str) -> Option<[u8; 32]> {
     let text = text.trim();
@@ -180,12 +131,13 @@ pub(crate) fn wallet_name(address: &str) -> String {
 static WALLET: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// A seller's view-only wallet, as the market keeps it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(address), build)]
 pub struct WatchKey<'a> {
-    pub address: &'a str,
-    pub view_key: &'a str,
+    address: &'a str,
+    view_key: &'a str,
     /// The chain height the wallet scans from when it has to be made again.
-    pub from_height: u64,
+    from_height: u64,
 }
 
 /// A JSON-RPC error from the wallet service.
@@ -543,17 +495,19 @@ fn transfers_to(reply: &Value, index: u32, since: u64) -> Vec<Received> {
                 t.get("confirmations").and_then(Value::as_u64).unwrap_or(0)
             };
             let first_seen = t.get("timestamp").and_then(Value::as_u64).unwrap_or(0);
-            match out.iter_mut().find(|r| r.tx == tx) {
+            match out.iter_mut().find(|r| *r.tx() == tx) {
                 // A transaction already counted from the chain is not
                 // counted again from the pool.
                 Some(_) if pooled => {}
-                Some(r) => r.amount += amount,
-                None => out.push(Received {
-                    tx: tx.to_string(),
-                    amount,
-                    confirmations,
-                    first_seen,
-                }),
+                Some(r) => *r.amount_mut() += amount,
+                None => out.push(
+                    Received::build()
+                        .tx(tx.to_string())
+                        .amount(amount)
+                        .confirmations(confirmations)
+                        .first_seen(first_seen)
+                        .done(),
+                ),
             }
         }
     }
@@ -561,150 +515,4 @@ fn transfers_to(reply: &Value, index: u32, since: u64) -> Vec<Received> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // A regtest wallet made for these tests; its funds never existed
-    // anywhere else. The keys are public test data.
-    const ADDRESS: &str = "43zQiVx36vm3hJRF36yL5REQD8xbw1k4SXAPvHRnFwkYYpneprfrQTwekqufJnmjB8bpRWayeRPAE1jiLX3BNBkLFoGA5wD";
-    const SUBADDRESS: &str = "85y2xadA6utEvsULSVVKBNRXuEeGnTwvZXspACFSmHm7UvW9XvqHKW2GWX7pEadnt1R7LeGCeiZqxTSHzzCSEYXC9yXbWL8";
-
-    #[test]
-    fn a_primary_address_decodes_with_its_network() {
-        let a = parse_address(ADDRESS).expect("decodes");
-        assert_eq!(a.net, Net::Main);
-        assert!(a.net.fits("mainnet"));
-        assert!(a.net.fits("fakechain"));
-        assert!(!a.net.fits("stagenet"));
-    }
-
-    #[test]
-    fn subaddresses_typos_and_noise_are_refused() {
-        assert_eq!(
-            parse_address(SUBADDRESS),
-            Err("send the wallet's primary address, the one starting with 4, not a subaddress")
-        );
-        let mut typo = ADDRESS.to_string();
-        typo.replace_range(40..41, if &ADDRESS[40..41] == "a" { "b" } else { "a" });
-        assert!(parse_address(&typo).is_err());
-        assert!(parse_address("").is_err());
-        assert!(parse_address(&ADDRESS[..94]).is_err());
-        assert!(parse_address("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu").is_err());
-    }
-
-    #[test]
-    fn base58_blocks_keep_leading_zeros() {
-        // "11" is a two-character block of one zero byte.
-        assert_eq!(base58_decode("11"), Some(vec![0]));
-        assert_eq!(base58_decode("1111111111111"), Some(vec![0; 9]));
-        // A tail block too big for its length is refused.
-        assert_eq!(base58_decode("zz"), None);
-        assert_eq!(base58_decode("0"), None);
-    }
-
-    #[test]
-    fn view_keys_are_checked_against_the_address() {
-        use curve25519_dalek::{EdwardsPoint, Scalar};
-        // Build an address from two known scalars, so the test carries no
-        // key anyone uses.
-        let view = Scalar::from_bytes_mod_order([7u8; 32]);
-        let spend = Scalar::from_bytes_mod_order([9u8; 32]);
-        let a = Address {
-            net: Net::Main,
-            spend: EdwardsPoint::mul_base(&spend).compress().to_bytes(),
-            view: EdwardsPoint::mul_base(&view).compress().to_bytes(),
-        };
-        let hex = |s: &Scalar| crate::identity::to_hex(&s.to_bytes());
-        assert_eq!(check_view_key(&a, &hex(&view)), Ok(()));
-        assert_eq!(
-            check_view_key(&a, &hex(&spend)),
-            Err("that is the spend key; never send it to anyone. Send the view key")
-        );
-        let other = Scalar::from_bytes_mod_order([3u8; 32]);
-        assert_eq!(
-            check_view_key(&a, &hex(&other)),
-            Err("that view key does not belong to this address")
-        );
-        assert!(check_view_key(&a, "ff".repeat(32).as_str()).is_err());
-        assert!(check_view_key(&a, "xyz").is_err());
-    }
-
-    #[test]
-    fn test_edges_watch_test_networks_and_live_edges_mainnet() {
-        for n in ["testnet", "stagenet", "fakechain"] {
-            assert!(nettype_fits(n, true));
-            assert!(!nettype_fits(n, false));
-        }
-        assert!(nettype_fits("mainnet", false));
-        assert!(!nettype_fits("mainnet", true));
-    }
-
-    #[test]
-    fn digest_matches_rfc_2617s_example() {
-        // RFC 2617 section 3.5, with POST in place of GET.
-        let header = digest_header(
-            "Mufasa",
-            "Circle Of Life",
-            "testrealm@host.com",
-            "dcd98b7102dd2f0e8b11d0f600bfb0c093",
-            "/dir/index.html",
-            "0a4f113b",
-        );
-        let ha1 = md5_hex("Mufasa:testrealm@host.com:Circle Of Life");
-        assert_eq!(ha1, "939e7578ed9e3c518a452acee763bce9");
-        let ha2 = md5_hex("POST:/dir/index.html");
-        let want = md5_hex(&format!(
-            "{ha1}:dcd98b7102dd2f0e8b11d0f600bfb0c093:00000001:0a4f113b:auth:{ha2}"
-        ));
-        assert!(header.contains(&format!("response=\"{want}\"")));
-    }
-
-    #[test]
-    fn the_md5_challenge_is_picked() {
-        let mut h = reqwest::header::HeaderMap::new();
-        h.append(
-            reqwest::header::WWW_AUTHENTICATE,
-            "Digest qop=\"auth\",algorithm=MD5-sess,realm=\"monero-rpc\",nonce=\"a\",stale=false"
-                .parse()
-                .unwrap(),
-        );
-        h.append(
-            reqwest::header::WWW_AUTHENTICATE,
-            "Digest qop=\"auth\",algorithm=MD5,realm=\"monero-rpc\",nonce=\"b\",stale=false"
-                .parse()
-                .unwrap(),
-        );
-        assert_eq!(
-            challenge(&h),
-            Some(("monero-rpc".to_string(), "b".to_string()))
-        );
-    }
-
-    #[test]
-    fn transfers_count_once_and_skip_locked_or_old_ones() {
-        let t = |tx: &str, minor: u64, height: u64, unlock: u64| {
-            json!({"txid": tx, "amount": 1_500_000_000_000u64, "confirmations": 3,
-                   "height": height, "timestamp": 1_791_999_090u64, "unlock_time": unlock,
-                   "double_spend_seen": false, "subaddr_index": {"major": 0, "minor": minor}})
-        };
-        let reply = json!({
-            "in": [t("a", 1, 81, 0), t("old", 1, 10, 0), t("locked", 1, 81, 500), t("other", 2, 81, 0)],
-            "pool": [t("a", 1, 0, 0), t("b", 1, 0, 0)],
-        });
-        let got = transfers_to(&reply, 1, 50);
-        assert_eq!(got.len(), 2);
-        assert_eq!(got[0].tx, "a");
-        assert_eq!(got[0].confirmations, 3);
-        assert_eq!(got[0].amount, 1_500_000_000_000);
-        assert_eq!(got[1].tx, "b");
-        assert_eq!(got[1].confirmations, 0);
-    }
-
-    #[test]
-    fn wallet_names_are_stable_and_safe() {
-        let n = wallet_name(ADDRESS);
-        assert_eq!(n, wallet_name(ADDRESS));
-        assert_eq!(n.len(), "losos-".len() + 24);
-        assert!(n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
-    }
-}
+mod tests;

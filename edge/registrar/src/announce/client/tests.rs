@@ -2,7 +2,8 @@ use super::{Announcer, Beat};
 use crate::opts::{AnnounceOpts, Mode};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-/// A box whose registrar answers every heartbeat with `body`.
+/// A box whose registrar has the old routes alone and answers every
+/// heartbeat with `body`.
 struct Bench {
     dir: std::path::PathBuf,
     url: String,
@@ -21,6 +22,11 @@ impl Bench {
             while let Ok((mut socket, _)) = listener.accept().await {
                 let mut request = [0u8; 4096];
                 let _ = socket.read(&mut request).await;
+                if request.starts_with(b"POST /graphql ") {
+                    let none = b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n";
+                    let _ = socket.write_all(none).await;
+                    continue;
+                }
                 let head = format!("HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n", body.len());
                 let _ = socket.write_all(head.as_bytes()).await;
                 let _ = socket.write_all(body.as_bytes()).await;

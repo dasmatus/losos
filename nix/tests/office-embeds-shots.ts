@@ -18,8 +18,11 @@ enum File {
 const { chromium } = await import(Bun.env.PLAYWRIGHT_CORE ?? "playwright-core");
 
 class Shots {
-  n = 0;
-  constructor(readonly out: string) {
+  #n = 0;
+  readonly #out: string;
+  get out() { return this.#out; }
+  constructor(out: string) {
+    this.#out = out;
     Bun.spawnSync(["mkdir", "-p", out]);
   }
 
@@ -30,8 +33,8 @@ class Shots {
       document.documentElement.style.caretColor = "transparent";
     });
     await p.waitForTimeout(600);
-    this.n += 1;
-    const file = `${this.out}/${String(this.n).padStart(2, "0")}-${slug}.png`;
+    this.#n += 1;
+    const file = `${this.#out}/${String(this.#n).padStart(2, "0")}-${slug}.png`;
     await p.screenshot({ path: file, timeout: 300_000 });
     console.log(file);
   }
@@ -108,15 +111,18 @@ async function after(s: Shots, p, base: string) {
 
   // LosOS Repos moves an issue on; the page follows when it is back in front.
   const moved = await p.evaluate(async () => {
-    const r = await fetch("/repos/api/v1/tracker/issues/LOS-2", {
-      method: "PATCH",
+    const r = await fetch("/repos/api/graphql", {
+      method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ category: "started", title: "Plant the tomatoes by the wall" }),
+      body: JSON.stringify({
+        query: `mutation($input: IssueInput!) { issueEdit(key: "LOS-2", input: $input) { key } }`,
+        variables: { input: { category: "started", title: "Plant the tomatoes by the wall" } },
+      }),
     });
     window.dispatchEvent(new Event("focus"));
-    return r.status;
+    return (await r.json()).data?.issueEdit?.key;
   });
-  if (moved !== 200) throw new Error(`changing LOS-2: ${moved}`);
+  if (moved !== "LOS-2") throw new Error("LOS-2 did not change");
   await p.locator("[data-testid=paper-editor] [data-column=started] [data-issue-key=LOS-2]").waitFor();
   await s.take(p, "live");
 

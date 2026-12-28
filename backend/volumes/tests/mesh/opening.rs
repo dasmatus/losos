@@ -18,14 +18,15 @@ async fn an_opening_that_loses_its_majority_ends_and_lets_go() {
     assert!(error.to_string().contains("out of reach"), "{error:#}");
 
     // The boxes still there wait for nobody, long before the lease ends.
-    let name = mesh.record.name.clone();
-    for host in [&mesh.hosts[0], &mesh.hosts[4]] {
+    let name = mesh.record().name().clone();
+    for host in [&mesh.hosts()[0], &mesh.hosts()[4]] {
         let find = Request::Find { name: name.clone() };
-        let Reply::Found { state: Some(state) } = host.shelf.answer("box4", find.into()).head
+        let Reply::Found { state: Some(state) } =
+            host.shelf().answer("box4", find.into()).into_head()
         else {
-            panic!("no copy on {}", host.name);
+            panic!("no copy on {}", host.name());
         };
-        assert_eq!(state.writer, None, "{}", host.name);
+        assert_eq!(*state.writer(), None, "{}", *host.name());
     }
 }
 

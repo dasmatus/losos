@@ -1,6 +1,6 @@
 [package]
 name = "losos-registrar"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
@@ -8,6 +8,7 @@ description = "losos edge registration + Traefik and tunnel config reconciler (s
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../../backend/fields" }
 # "signal": the serve loop installs a SIGTERM/SIGINT handler for graceful
 # shutdown. "process": the operator's sealing scripts and Tang's tools run
 # as children.
@@ -65,6 +66,15 @@ losos-access = { path = "../../backend/access" }
 losos-jobs = { path = "../../backend/jobs" }
 # Every state and status word, as one enum.
 losos-states = { path = "../../backend/states" }
+# T3 Code's door (src/t3code/): its messages, the proof and the choice of a
+# box, shared with the shim and the worker.
+losos-t3-core = { path = "../../backend/t3-core" }
+# The edge's GraphQL (`server/graph.rs`): its schema, which the boxes read
+# from the same files, and the crate every LosOS service serves GraphQL with.
+losos-edge-graph = { path = "../graph" }
+losos-graph = { path = "../../backend/graph" }
+# Calls the edge's own router in-process, one route per GraphQL field.
+tower = { version = "0.5", default-features = false, features = ["util"] }
 # The credential a box's check makes for a gateway's TPM (`passport check`);
 # the version losos-access uses, so no second copy.
 rand = "0.10"

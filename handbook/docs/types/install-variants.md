@@ -12,19 +12,19 @@ from the same medium repeats them, and a nightly update never undoes them.
 ## How the disk is unlocked
 
 Every box has an encrypted disk. The installer formats it unattended, from
-a random key it generates. The variants differ in where that key lives at
+a random key it generates. The variants differ in where that key is stored at
 boot.
 
 | Variant                    | When                                                     | What it means                                                                                                                         |
 | -------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | **TPM** (the default)      | The installer found a TPM 2.0 chip                        | The key is sealed into the chip. The boot partition carries no secret. The disk on its own, pulled or cloned, is unreadable. The box still boots unattended. |
-| **Keyfile**                | No chip, or chosen on the installer's screen              | The key sits on the unencrypted boot partition, so the box can boot unattended. Whoever takes the disk has the data. Fine for a VM or a test box. |
+| **Keyfile**                | No chip, or chosen on the installer's screen              | The key is on the unencrypted boot partition, so the box can boot unattended. Whoever takes the disk has the data. Fine for a VM or a test box. |
 
 On a machine with a chip, the installer's screen asks which way to use and
 takes Automatic after 30 seconds. On the keyfile way it warns that no TPM
 chip holds the disk key. The TPM key is **not** bound to firmware measurements,
 on purpose. The box updates its firmware, bootloader and kernel on its own
-and has no shell to recover from a lockout. The cost is that a thief who
+and has no shell to recover from a lockout. The disadvantage is that a thief who
 takes the whole box, chip included, can still boot it. The
 [security model](../reference/security-model) says so plainly.
 [TPM and the disk key](../reference/tpm) explains what a box without a chip
@@ -45,7 +45,7 @@ first disk.
 **Autodetect** picks the mode the stick was booted in, and the menu takes it
 after 30 seconds, so an unattended boot still installs. UEFI needs the stick
 itself booted in UEFI mode. On a BIOS-booted stick the installer refuses UEFI
-before it touches any disk. BIOS is mainly for virtual machines. Under UEFI
+before it changes any disk. BIOS is mainly for virtual machines. Under UEFI
 the stick is signed, and a firmware with the LosOS certificate enrolled
 verifies it. The installed box's own loader is not signed, so the box needs
 Secure Boot off. See
@@ -71,7 +71,7 @@ the firmware menu times out, the install starts by itself, seals the disk key
 to the TPM and to that edge, and reboots. Nobody types anything.
 
 On a box with no TPM chip it stops and says why. It does not fall back to the
-weaker keyfile unlock. A flag typed onto `losos-install` outranks the prefill,
+weaker keyfile unlock. A flag typed onto `losos-install` overrides the prefill,
 so an operator on the phone can still choose differently for one run.
 
 It is not attached to releases. The builder names the edge, so a release copy

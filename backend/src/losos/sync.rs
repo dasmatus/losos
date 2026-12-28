@@ -4,7 +4,8 @@
 //! already decided on. `IoLosos::sync_config` runs the three.
 
 use super::{cmd_config, ensure_owner, ensure_repo, heal, pull, Losos};
-use crate::config_repo::{plan_sync, NotUp, RepoConfig, SyncPlan, SyncReport};
+use crate::config_repo::{NotUp, RepoConfig, Stamped, SyncPlan, SyncReport};
+use losos_states::State;
 use serde_json::Value;
 
 /// What a sync has to do, or how it went.
@@ -36,8 +37,8 @@ impl Push {
     fn send<L: Losos>(&self, appliance: &mut L) -> anyhow::Result<SyncReport> {
         appliance.config_push(&self.url, &self.branch, &self.sha)?;
         let short: String = self.sha.chars().take(10).collect();
-        let mut report = SyncReport::new("ok", format!("Pushed {short} to LosOS Repos."));
-        report.remote_head = Some(self.sha.clone());
+        let mut report = Stamped::report(State::Ok, format!("Pushed {short} to LosOS Repos."));
+        report.set_remote_head(Some(self.sha.clone()));
         Ok(report)
     }
 }
@@ -48,19 +49,19 @@ impl Sync {
         appliance: &mut L,
         repo: Option<&RepoConfig>,
     ) -> anyhow::Result<Self> {
-        let last = appliance.load_sync_report()?.map(|report| report.detail);
+        let last = appliance.load_sync_report()?.map(SyncReport::into_detail);
         let step = match repo {
             Some(repo) => {
                 Self::step(appliance, repo).unwrap_or_else(|why| Step::Settled(Self::failure(&why)))
             }
-            None => Step::Settled(SyncReport::new(
-                "off",
+            None => Step::Settled(Stamped::report(
+                State::Off,
                 "LosOS Repos is off on this box; changes are still committed here.",
             )),
         };
         if matches!(step, Step::Push(_)) {
-            appliance.save_sync_report(&SyncReport::new(
-                "waiting",
+            appliance.save_sync_report(&Stamped::report(
+                State::Waiting,
                 "The configuration is being copied to LosOS Repos. A new box's first copy takes a few minutes.",
             ))?;
         }
@@ -89,8 +90,8 @@ impl Sync {
     pub(crate) fn finish<L: Losos>(self, appliance: &mut L) -> anyhow::Result<Value> {
         if let Step::Settled(report) = &self.step {
             // Tried again every half minute, and said once.
-            if report.state == "error" && self.last.as_ref() != Some(&report.detail) {
-                tracing::warn!(error = %report.detail, "configuration sync failed");
+            if *report.state() == State::Error && self.last.as_ref() != Some(report.detail()) {
+                tracing::warn!(error = %report.detail(), "configuration sync failed");
             }
             appliance.save_sync_report(report)?;
         }
@@ -100,9 +101,9 @@ impl Sync {
     fn failure(why: &anyhow::Error) -> SyncReport {
         if why.downcast_ref::<NotUp>().is_some() {
             tracing::info!(reason = %why, "configuration sync: LosOS Repos is not up");
-            return SyncReport::new("unavailable", why.to_string());
+            return Stamped::report(State::Unavailable, why.to_string());
         }
-        SyncReport::new("error", format!("{why:#}"))
+        Stamped::report(State::Error, format!("{why:#}"))
     }
 
     /// Commit what is loose, make the owner's account and repository, fetch,
@@ -115,27 +116,27 @@ impl Sync {
         // with the old one reports diverged, which the History pane explains.
         heal::Commit::of_loose_changes(appliance)?.make(appliance)?;
         let Some(head) = appliance.config_head()? else {
-            return Ok(Step::Settled(SyncReport::new(
-                "error",
+            return Ok(Step::Settled(Stamped::report(
+                State::Error,
                 "the configuration directory is not a git repository",
             )));
         };
         if repo.via_server() {
             ensure_owner(appliance, repo)?;
-            ensure_repo(appliance, repo, &head.branch)?;
+            ensure_repo(appliance, repo, head.branch())?;
         }
 
         let url = repo.remote();
-        let remote = appliance.config_fetch(&url, &head.branch)?;
+        let remote = appliance.config_fetch(&url, head.branch())?;
         let (local_in_remote, remote_in_local) = match remote.as_deref() {
-            Some(theirs) if theirs != head.sha => (
-                appliance.config_is_ancestor(&head.sha, theirs)?,
-                appliance.config_is_ancestor(theirs, &head.sha)?,
+            Some(theirs) if theirs != *head.sha() => (
+                appliance.config_is_ancestor(head.sha(), theirs)?,
+                appliance.config_is_ancestor(theirs, head.sha())?,
             ),
             _ => (false, false),
         };
-        let plan = plan_sync(
-            Some(&head.sha),
+        let plan = SyncPlan::decide(
+            Some(head.sha()),
             remote.as_deref(),
             local_in_remote,
             remote_in_local,
@@ -144,26 +145,26 @@ impl Sync {
             (SyncPlan::Push, _) => {
                 return Ok(Step::Push(Push {
                     url,
-                    branch: head.branch,
-                    sha: head.sha,
+                    branch: head.branch().clone(),
+                    sha: head.sha().clone(),
                 }))
             }
-            (SyncPlan::FastForward, Some(theirs)) => pull::Pull {
-                appliance,
-                head: &head.sha,
-                remote: theirs,
-            }
+            (SyncPlan::FastForward, Some(theirs)) => pull::Pull::build()
+.appliance(appliance)
+.head(head.sha())
+.remote(theirs)
+.done()
             .take()?,
-            (SyncPlan::Diverged, _) => SyncReport::new(
-                "diverged",
+            (SyncPlan::Diverged, _) => Stamped::report(
+                State::Diverged,
                 "LosOS Repos and this box have each moved on, so the box keeps its own configuration. \
                  Reset the branch on LosOS Repos to the box's commit, or push again from a fresh clone.",
             ),
             (SyncPlan::Nothing | SyncPlan::FastForward, _) => {
-                SyncReport::new("ok", "LosOS Repos has this box's configuration.")
+                Stamped::report(State::Ok, "LosOS Repos has this box's configuration.")
             }
         };
-        report.remote_head = remote;
+        report.set_remote_head(remote);
         Ok(Step::Settled(report))
     }
 }

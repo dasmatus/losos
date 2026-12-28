@@ -12,7 +12,7 @@ PASSWORD = "Correct-Horse-Battery-9"
 EVA_PASSWORD = "Eva-Long-Password-3"
 PICTURES = "/etc/losos-test/pictures"
 
-box.start()
+boot(box)
 box.wait_for_unit("lososd.service")
 box.wait_for_open_port(8082)
 for unit in ("nginx", "losos-chat", "losos-mail", "losos-cloud", "losos-forum"):
@@ -21,7 +21,7 @@ box.succeed(
     f"mkdir -p {GATE} && printf 'LOSOS_EDGE_PATH_URL=https://edge.test\\nLOSOS_EDGE_PATH_TIER=tertiary\\n'"
     f" > {GATE}/edge-path.env"
 )
-laptop.start()
+boot(laptop)
 laptop.wait_for_unit("socks.service")
 
 def ask(path, cookie=None, method="GET", data=None, token=None, upload=None):
@@ -42,6 +42,11 @@ def call(path, cookie=None, **kw):
     code, body = ask(path, cookie, **kw)
     assert code < 300, (path, code, body)
     return json.loads(body) if body.strip().startswith(("{", "[")) else None
+
+def graph(query, cookie=None):
+    """The Forum's answer: its data, and the first error or None."""
+    answer = call("/api/forum/graphql", cookie, method="POST", data={"query": query})
+    return answer.get("data"), next(iter(answer.get("errors", [])), None)
 
 def sign_in(name, password):
     laptop.succeed(f"printf %s {shlex.quote(json.dumps({'username': name, 'password': password}))} > /tmp/login")

@@ -3,8 +3,9 @@
 use sha2::{Digest, Sha256};
 
 /// What one PCR holds.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Pcr(pub [u8; 32]);
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), copy, new)]
+pub struct Pcr([u8; 32]);
 
 impl Pcr {
     /// One extend with `digest`.

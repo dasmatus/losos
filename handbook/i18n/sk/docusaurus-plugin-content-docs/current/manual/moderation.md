@@ -29,8 +29,8 @@ vlastníka, štít pre správcu a vlajka pre moderátora. Členovia značku nema
 
 Rolu vyberá správca v **Nastavenia > Používatelia**, pri pridávaní človeka
 alebo tlačidlom **Prístup** v jeho riadku. Tabuľka **Čo môže každá rola** na
-tom istom paneli ukazuje, kam ktorá z piatich rolí v jednotlivých
-aplikáciách siaha.
+tom istom paneli ukazuje, čo môže každá z piatich rolí používať v jednotlivých
+aplikáciách.
 
 ![Tabuľka na paneli Používatelia: čo môže každá rola.](@site/docs/img/settings-roles-sk.png)
 
@@ -80,8 +80,8 @@ každom okrem vlastníka. Nikto nemôže zasiahnuť sám pri sebe.
 - **Stíšiť** mu zastaví posielanie pošty, písanie v LosOS Chat a zmeny
   profilu. Naďalej číta
   všetko, čo čítal predtým.
-- **Pozastaviť** zastaví LosOS Login, aby ho pustil dnu, od jeho ďalšieho
-  kliknutia. Jeho súbory, pošta a účty na zariadení zostanú.
+- **Pozastaviť** spôsobí, že ho LosOS Login od jeho ďalšieho kliknutia
+  odmietne. Jeho súbory, pošta a účty na zariadení zostanú.
 
 Oboje sa pýta, na ako dlho: hodinu, deň, týždeň, 30 dní alebo kým sa
 nezruší. Časové obmedzenie skončí samo. Dôvod, ktorý napíšete, ide do

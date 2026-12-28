@@ -14,11 +14,11 @@ Pass the edge to probe; the script has no default host.
 
 It asks the control plane for `/health`, the tunnel pin, the gateway key and
 the manage page, makes one `POST /register` with a made-up id (the edge
-answers 401 and keeps nothing), then knocks on the tunnel: TCP 2333, and a
-QUIC packet on UDP 2333 that a listening tunnel answers with a Version
+answers 401 and keeps nothing), then tests the tunnel: a connection to TCP
+2333, and a QUIC packet to UDP 2333 that a listening tunnel answers with a Version
 Negotiation. Any `FAIL` names what is closed.
 
-## 2. Let a test box in
+## 2. Register a test box
 
 The edge registers only boxes in `losos.edgeGateway.tenants`. Add one to the edge's
 configuration (an id, a hostname under the zone, a token file) and deploy it.

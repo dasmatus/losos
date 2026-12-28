@@ -91,7 +91,7 @@ fn no_script(page: &str) {
 #[test]
 fn nobody_signed_in_goes_to_sign_in() {
     let mut f = Fake::owner();
-    f.answers.remove("/api/me");
+    f.answers_mut().remove("/api/me");
     let r = get(&mut f, "/api/basic/{page}", "/api/basic/storage");
     assert_eq!(r.status, 303);
     assert_eq!(location(&r), "/basic/sign-in?next=/basic/storage");
@@ -452,20 +452,17 @@ fn the_counts_are_the_catalogues_plurals() {
 #[test]
 fn a_password_signs_in_through_losos_login() {
     let mut f = Fake::owner();
-    f.login.insert(
+    f.login_mut().insert(
         "firstfactor".into(),
-        LoginAnswer {
-            status: 200,
-            json: json!({"status": "OK"}),
-            cookies: vec!["losos_session=s1; Path=/; Secure; HttpOnly".into()],
-        },
+        LoginAnswer::build()
+            .status(200)
+            .json(json!({"status": "OK"}))
+            .cookies(vec!["losos_session=s1; Path=/; Secure; HttpOnly".into()])
+            .done(),
     );
-    f.login.insert(
+    f.login_mut().insert(
         "authz/auth-request".into(),
-        LoginAnswer {
-            status: 200,
-            ..LoginAnswer::default()
-        },
+        LoginAnswer::default().with_status(200),
     );
     let req = request(
         "POST",
@@ -479,36 +476,31 @@ fn a_password_signs_in_through_losos_login() {
     assert_eq!(r.status, 303);
     assert_eq!(location(&r), "/basic/storage");
     assert!(cookies(&r).contains(&"losos_session=s1; Path=/; Secure; HttpOnly"));
-    let (_, _, body) = &f.logins[0];
+    let (_, _, body) = &f.logins()[0];
     assert_eq!(body.as_ref().unwrap()["username"], "matus");
-    assert_eq!(f.logins[1].1.as_deref(), Some("s1"));
+    assert_eq!(f.logins()[1].1.as_deref(), Some("s1"));
 }
 
 #[test]
 fn a_second_step_asks_for_the_code() {
     let mut f = Fake::owner();
-    f.login.insert(
+    f.login_mut().insert(
         "firstfactor".into(),
-        LoginAnswer {
-            status: 200,
-            cookies: vec!["losos_session=s1; Path=/".into()],
-            ..LoginAnswer::default()
-        },
+        LoginAnswer::default()
+            .with_status(200)
+            .with_cookies(vec!["losos_session=s1; Path=/".into()]),
     );
-    f.login.insert(
+    f.login_mut().insert(
         "authz/auth-request".into(),
-        LoginAnswer {
-            status: 401,
-            ..LoginAnswer::default()
-        },
+        LoginAnswer::default().with_status(401),
     );
-    f.login.insert(
+    f.login_mut().insert(
         "user/info".into(),
-        LoginAnswer {
-            status: 200,
-            json: json!({"data": {"has_totp": true}}),
-            cookies: vec![],
-        },
+        LoginAnswer::build()
+            .status(200)
+            .json(json!({"data": {"has_totp": true}}))
+            .cookies(vec![])
+            .done(),
     );
     let req = request(
         "POST",
@@ -527,12 +519,9 @@ fn a_second_step_asks_for_the_code() {
 #[test]
 fn a_wrong_password_is_said_on_the_dialog() {
     let mut f = Fake::owner();
-    f.login.insert(
+    f.login_mut().insert(
         "firstfactor".into(),
-        LoginAnswer {
-            status: 401,
-            ..LoginAnswer::default()
-        },
+        LoginAnswer::default().with_status(401),
     );
     let req = request(
         "POST",
@@ -554,7 +543,7 @@ fn a_wrong_password_is_said_on_the_dialog() {
 fn the_spare_key_is_kept_for_the_session() {
     let mut f = Fake::owner();
     let key = "ab".repeat(32);
-    f.key = Some(key.clone());
+    f.set_key(Some(key.clone()));
     let req = request(
         "POST",
         "/api/basic/sign-in/key",
@@ -582,13 +571,11 @@ fn the_spare_key_is_kept_for_the_session() {
 #[test]
 fn signing_out_forgets_both() {
     let mut f = Fake::owner();
-    f.login.insert(
+    f.login_mut().insert(
         "logout".into(),
-        LoginAnswer {
-            status: 200,
-            cookies: vec!["losos_session=; Max-Age=0".into()],
-            ..LoginAnswer::default()
-        },
+        LoginAnswer::default()
+            .with_status(200)
+            .with_cookies(vec!["losos_session=; Max-Age=0".into()]),
     );
     let req = request(
         "POST",

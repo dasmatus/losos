@@ -15,6 +15,9 @@
 //! webhooks the same way in the `X-BN-Connect-*` ones, as Binance documents
 //! (`developers.binance.com/en/docs/products/connect-2.0`).
 
+mod rsa;
+
+use rsa::Rsa;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -80,23 +83,24 @@ pub enum OnrampError {
 }
 
 /// `serve --onramp-binance-*`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(api_url, client_id, key_file, webhook_key), build)]
 pub struct OnrampOpts {
     /// Binance's API origin for this partner, `https://…` (plain `http` only
     /// to loopback, for a stand-in). Binance hands it out with the account.
-    pub api_url: String,
+    api_url: String,
     /// `X-Tesla-ClientId`.
-    pub client_id: String,
+    client_id: String,
     /// The partner's RSA private key, PKCS#8, base64 or PEM: a credential
     /// file.
-    pub key_file: String,
+    key_file: String,
     /// `X-Tesla-SignAccessToken`: a credential file.
-    pub token_file: String,
+    token_file: String,
     /// Binance's webhook public key, DER (`SubjectPublicKeyInfo` or PKCS#1),
     /// already decoded.
-    pub webhook_key: Vec<u8>,
+    webhook_key: Vec<u8>,
     /// `onramp.json`.
-    pub state_file: String,
+    state_file: String,
 }
 
 /// Whether `url` may be Binance's API origin: `https://host[:port]`, or
@@ -122,23 +126,8 @@ pub fn api_url_ok(url: &str) -> bool {
 #[must_use]
 pub fn parse_public_key(text: &str) -> Option<Vec<u8>> {
     let der = crate::solana_escrow::base64_decode(&strip_pem(text))?;
-    let key = spki_rsa_key(&der).unwrap_or(&der);
-    rsa_public_key(key).then(|| key.to_vec())
-}
-
-/// A PKCS#1 `RSAPublicKey`: a SEQUENCE of the modulus, 1024 bits or more, and
-/// the exponent, with nothing after it.
-fn rsa_public_key(key: &[u8]) -> bool {
-    let Some((0x30, body, [])) = der(key) else {
-        return false;
-    };
-    let Some((0x02, modulus, rest)) = der(body) else {
-        return false;
-    };
-    let Some((0x02, exponent, [])) = der(rest) else {
-        return false;
-    };
-    modulus.len() >= 128 && !exponent.is_empty()
+    let key = Rsa::spki_rsa_key(&der).unwrap_or(&der);
+    Rsa::rsa_public_key(key).then(|| key.to_vec())
 }
 
 /// The base64 inside a PEM block, or the text itself, without whitespace.
@@ -166,23 +155,6 @@ fn der(input: &[u8]) -> Option<(u8, &[u8], &[u8])> {
         (len, &rest[n..])
     };
     (rest.len() >= len).then(|| (tag, &rest[..len], &rest[len..]))
-}
-
-/// The `RSAPublicKey` inside a `SubjectPublicKeyInfo`, if `der_bytes` is one.
-fn spki_rsa_key(der_bytes: &[u8]) -> Option<&[u8]> {
-    let (0x30, spki, _) = der(der_bytes)? else {
-        return None;
-    };
-    let (0x30, _algorithm, rest) = der(spki)? else {
-        return None;
-    };
-    let (0x03, bits, _) = der(rest)? else {
-        return None;
-    };
-    let (0, key) = bits.split_first()? else {
-        return None;
-    };
-    Some(key)
 }
 
 /// What an order is doing, in the words the box shows. Binance's numbers
@@ -227,37 +199,37 @@ impl Stage {
 /// One order, as kept in `onramp.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Order {
-    pub appliance_id: String,
-    pub address: String,
-    pub euros: String,
-    pub created: u64,
-    pub link: String,
+    appliance_id: String,
+    address: String,
+    euros: String,
+    created: u64,
+    link: String,
     /// Unix milliseconds Binance gave for the link.
-    pub link_expires: u64,
+    link_expires: u64,
     /// Binance's status number; 0 until it says otherwise.
-    pub status: i64,
+    status: i64,
     #[serde(default)]
-    pub usdc: Option<String>,
+    usdc: Option<String>,
     #[serde(default)]
-    pub tx: Option<String>,
+    tx: Option<String>,
     /// When the status was last read or pushed.
     #[serde(default)]
-    pub checked: u64,
+    checked: u64,
 }
 
 /// What a box gets for one order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OrderView {
-    pub order_id: String,
-    pub link: String,
-    pub link_expires: u64,
-    pub euros: String,
-    pub address: String,
-    pub network: &'static str,
-    pub stage: Stage,
-    pub status: i64,
-    pub usdc: Option<String>,
-    pub tx: Option<String>,
+    order_id: String,
+    link: String,
+    link_expires: u64,
+    euros: String,
+    address: String,
+    network: &'static str,
+    stage: Stage,
+    status: i64,
+    usdc: Option<String>,
+    tx: Option<String>,
 }
 
 impl Order {
@@ -683,129 +655,4 @@ fn decimal(s: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn the_purchase_is_offered_only_once_key_and_token_are_sealed() {
-        let dir = std::env::temp_dir().join(format!("losos-onramp-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
-        let onramp = Onramp::open(OnrampOpts {
-            api_url: "https://api.example".into(),
-            client_id: "client".into(),
-            key_file: path("key"),
-            token_file: path("token"),
-            webhook_key: vec![],
-            state_file: path("onramp.json"),
-        })
-        .await
-        .unwrap();
-        // Missing files, then systemd's fallback word, then real values.
-        assert!(!onramp.configured().await);
-        std::fs::write(path("key"), "unsealed").unwrap();
-        std::fs::write(path("token"), "unsealed").unwrap();
-        assert!(!onramp.configured().await);
-        std::fs::write(path("key"), "-----BEGIN PRIVATE KEY-----\nAAAA\n").unwrap();
-        assert!(!onramp.configured().await, "the token is still unsealed");
-        std::fs::write(path("token"), "token\n").unwrap();
-        assert!(onramp.configured().await);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn amounts_are_euros_with_two_decimals_in_range() {
-        assert_eq!(normalize_euros("50").as_deref(), Some("50"));
-        assert_eq!(normalize_euros(" 050.00 ").as_deref(), Some("50"));
-        assert_eq!(normalize_euros("25.5").as_deref(), Some("25.5"));
-        assert_eq!(normalize_euros("25.05").as_deref(), Some("25.05"));
-        assert_eq!(normalize_euros("100000").as_deref(), Some("100000"));
-        for bad in [
-            "",
-            "0.99",
-            "100000.01",
-            "1,5",
-            "1.",
-            ".5",
-            "1.234",
-            "-5",
-            "1e3",
-            "abc",
-        ] {
-            assert_eq!(normalize_euros(bad), None, "{bad}");
-        }
-    }
-
-    #[test]
-    fn addresses_are_evm_addresses() {
-        assert_eq!(
-            normalize_address("0xF39Fd6e51aad88F6F4ce6aB8827279cffFb92266").as_deref(),
-            Some("0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266")
-        );
-        assert_eq!(
-            normalize_address("f39fd6e51aad88f6f4ce6ab8827279cfffb92266"),
-            None
-        );
-        assert_eq!(normalize_address("0x1234"), None);
-    }
-
-    #[test]
-    fn only_binance_checkout_links_are_handed_on() {
-        assert!(binance_link(
-            "https://app.binance.com/uni-qr/qccnt?merchantCode=x"
-        ));
-        assert!(binance_link("https://www.binance.com/en/connect"));
-        for bad in [
-            "http://app.binance.com/x",
-            "https://binance.com.evil.example/x",
-            "https://evilbinance.com/x",
-            "https://user@app.binance.com/x",
-            "https://app.binance.com:8443/x",
-            "javascript:alert(1)",
-        ] {
-            assert!(!binance_link(bad), "{bad}");
-        }
-    }
-
-    #[test]
-    fn the_api_origin_is_https_or_a_loopback_stand_in() {
-        assert!(api_url_ok("https://api.example.binance.com"));
-        assert!(api_url_ok("http://127.0.0.1:12112"));
-        assert!(!api_url_ok("http://api.example.com"));
-        assert!(!api_url_ok("https://key@api.example.com"));
-        assert!(!api_url_ok("https://api.example.com/papi"));
-    }
-
-    #[test]
-    fn binance_statuses_map_to_what_the_box_says() {
-        assert_eq!(Stage::from_status(0), Stage::Open);
-        assert_eq!(Stage::from_status(1), Stage::Paying);
-        assert_eq!(Stage::from_status(2), Stage::Sending);
-        assert_eq!(Stage::from_status(11), Stage::Sending);
-        assert_eq!(Stage::from_status(20), Stage::Done);
-        assert_eq!(Stage::from_status(96), Stage::Kept);
-        assert_eq!(Stage::from_status(97), Stage::Failed);
-        assert!(Stage::Done.is_final() && Stage::Kept.is_final() && Stage::Failed.is_final());
-        assert!(!Stage::Sending.is_final());
-    }
-
-    #[test]
-    fn a_der_walk_finds_the_rsa_key_in_an_spki() {
-        // SEQUENCE { SEQUENCE { OID, NULL }, BIT STRING { 0, SEQUENCE {} } }
-        let spki = [
-            0x30, 0x0e, 0x30, 0x07, 0x06, 0x03, 0x2a, 0x86, 0x48, 0x05, 0x00, 0x03, 0x03, 0x00,
-            0x30, 0x00,
-        ];
-        assert_eq!(spki_rsa_key(&spki), Some(&[0x30, 0x00][..]));
-        assert_eq!(spki_rsa_key(&[0x30, 0x05, 0x00]), None);
-        // An empty SEQUENCE is no key; a 1024-bit modulus and an exponent are.
-        assert!(!rsa_public_key(&[0x30, 0x00]));
-        let mut key = vec![0x30, 0x81, 0x87, 0x02, 0x81, 0x81, 0x00];
-        key.extend([0xc5; 128]);
-        key.extend([0x02, 0x01, 0x03]);
-        assert!(rsa_public_key(&key));
-        key.push(0x00);
-        assert!(!rsa_public_key(&key), "trailing bytes");
-        assert!(parse_public_key("not a key").is_none());
-    }
-}
+mod tests;

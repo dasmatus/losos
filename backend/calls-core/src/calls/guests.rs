@@ -25,11 +25,12 @@ impl<Now: Moment> Calls<Now> {
     ) -> Result<(), Refusal> {
         let call = self.held.get_mut(id).ok_or(Refusal::NoSuchCall)?;
         call.only_person(pid, user)?;
-        call.invites.retain(|_, until| *until > now);
-        if call.invites.len() >= Limits::invites() {
+        call.invites_mut().retain(|_, until| *until > now);
+        if call.invites().len() >= Limits::invites() {
             return Err(Refusal::TooManyInvites);
         }
-        call.invites.insert(invite, now + Limits::invite_lasts());
+        call.invites_mut()
+            .insert(invite, now + Limits::invite_lasts());
         Ok(())
     }
 
@@ -53,31 +54,31 @@ impl<Now: Moment> Calls<Now> {
             return Err(Refusal::BadName);
         }
         let call = self.held.get_mut(id).ok_or(Refusal::NoSuchCall)?;
-        if call.invites.get(invite).is_none_or(|until| *until <= now) {
+        if call.invites().get(invite).is_none_or(|until| *until <= now) {
             return Err(Refusal::NotInvited);
         }
         // A link needs someone of the room in the call to let its guest in.
         if !call.has_people() {
             return Err(Refusal::NoSuchCall);
         }
-        let mut guests = call.members.values().filter_map(|one| one.guest.as_ref());
-        if guests.any(|guest| guest.invite == invite) {
+        let mut guests = call
+            .members()
+            .values()
+            .filter_map(|one| one.guest().as_ref());
+        if guests.any(|guest| *guest.invite() == invite) {
             return Err(Refusal::InviteInUse);
         }
-        if call.members.len() >= Limits::members() {
+        if call.members().len() >= Limits::members() {
             return Err(Refusal::Full);
         }
-        call.members.insert(
+        call.members_mut().insert(
             pid,
-            Member {
-                user: UserId::guest(pid),
-                device: "guest".into(),
-                guest: Some(Guest {
-                    name: name.to_owned(),
-                    invite: invite.to_owned(),
-                }),
-                agent: false,
-            },
+            Member::build()
+                .user(UserId::guest(pid))
+                .device("guest".into())
+                .guest(Some(Guest::new(name.to_owned(), invite.to_owned())))
+                .agent(false)
+                .done(),
         );
         Ok(call)
     }
@@ -87,7 +88,7 @@ impl<Now: Moment> Calls<Now> {
     #[must_use]
     pub fn stranded_guests(&self, id: &CallId) -> Vec<ParticipantId> {
         match self.held.get(id) {
-            Some(call) if !call.has_people() => call.members.keys().copied().collect(),
+            Some(call) if !call.has_people() => call.members().keys().copied().collect(),
             _ => Vec::new(),
         }
     }

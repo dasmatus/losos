@@ -840,5 +840,33 @@
   },
   "losos.home.screens.alt": {
     "message": "Obrazovky aplikácií boxu, ktoré sa postupne menia jedna na druhú"
+  },
+  "losos.search.label": {
+    "message": "Prehľadať príručku",
+    "description": "Search popup: its field"
+  },
+  "losos.search.pages": {
+    "message": "Stránky",
+    "description": "Search popup: the pages found"
+  },
+  "losos.search.sections": {
+    "message": "Časti stránok",
+    "description": "Search popup: the headings found"
+  },
+  "losos.search.text": {
+    "message": "Text na stránkach",
+    "description": "Search popup: the paragraphs found"
+  },
+  "losos.search.more": {
+    "message": "Viac",
+    "description": "Search popup: above the link to the search page"
+  },
+  "losos.search.looking": {
+    "message": "Hľadám v príručke",
+    "description": "Search popup: before the first answers"
+  },
+  "losos.search.failed": {
+    "message": "Hľadanie sa nenačítalo. Obnovte stránku a skúste to znova.",
+    "description": "Search popup: the index could not be fetched"
   }
 }

@@ -37,6 +37,7 @@ export function ImagesSection({
   const [problem, setProblem] = React.useState<string | null>(null);
   const uploads = account.uploads ?? [];
   const limit = formatBytes(cloud.limit);
+  const copying = cloud.copies.copy !== null && cloud.copies.place === "images";
 
   const pick = (picked: File | null) => {
     setFile(picked);
@@ -63,7 +64,7 @@ export function ImagesSection({
   return (
     <PaneSection title={t("machines.images.title")}>
       <Group data-testid="machines-images">
-        <StackRow last={uploads.length === 0 && machines.uploading === null && cloud.copies.copy === null}>
+        <StackRow last={uploads.length === 0 && machines.uploading === null && !copying}>
           <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
             <div>
               <label htmlFor={fileId} className="sr-only">
@@ -105,7 +106,7 @@ export function ImagesSection({
           <FieldError id={problemId}>{problem}</FieldError>
         </StackRow>
         {machines.uploading !== null && (
-          <StackRow last={uploads.length === 0}>
+          <StackRow last={uploads.length === 0 && !copying}>
             <p className="text-[13px] text-ink">
               {t("machines.images.sending", {
                 name: machines.uploading.name,

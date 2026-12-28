@@ -3,7 +3,7 @@ import type {Plugin} from '@docusaurus/types';
 
 /* The handbook draws its frame with the LosOS web UI's own components
  * (admin-ui/app/src/components/ui/: the sidebar, its phone sheet, the
- * bottom bar, the toggle group), imported where they live rather than
+ * bottom bar, the toggle group) and its search popup (src/palette/), imported where they live rather than
  * copied, so the two cannot drift apart.
  *
  * Those files import each other as `@/…`, the SPA's alias for its src/.

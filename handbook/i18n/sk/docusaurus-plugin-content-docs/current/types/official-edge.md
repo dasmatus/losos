@@ -40,12 +40,12 @@ v lokálnej sieti; adresa je len voliteľný doplnok.
 
 Edge sa považuje za nájdený, keď odpovie jeho `/health`. Dostupných ich môže
 byť viac naraz, napríklad firemný edge v LAN a edge LosOS cez internet. Panel
-Mesh ich ukazuje ako zoznam Wi-Fi: pripojená okrajová brána navrchu so
-začiarknutím, potom **Dostupné v tejto sieti**, označené **V tejto sieti**
-alebo **Cez internet**, so znakom, ktorý hovorí, či je edge oficiálny. Tento
-znak vysvetľuje nasledujúca časť. Ak nič neodpovedá, panel ukáže **Hľadajú
-sa okrajové brány…** a čo zariadenie skúsilo: „Zariadenie prehľadalo
-svoju sieť a oslovilo `<address>`; nič neodpovedalo.“
+Mesh ukazuje ich zoznam: pripojená okrajová brána navrchu so začiarknutím,
+potom **Dostupné v tejto sieti**, označené **V tejto sieti** alebo **Cez
+internet**, so znakom, ktorý hovorí, či je edge oficiálny. Tento znak
+vysvetľuje nasledujúca časť. Ak nič neodpovedá, panel ukáže **Hľadajú sa
+okrajové brány…** a čo zariadenie skúsilo: „Zariadenie prehľadalo svoju sieť a
+oslovilo `<address>`; nič neodpovedalo.“
 
 ![Panel Mesh s oficiálnym edge LosOS nájdeným cez internet, označeným fajkou.](@site/docs/img/mesh-official-sk.png)
 
@@ -54,32 +54,32 @@ siete. Prepnutie úložiska do režimu mesh, **Pripojiť sa k sieti mesh**
 a **Zdieľať disk tohto zariadenia so sieťou mesh** sú sivé s textom
 „Vyžaduje dostupný edge gateway.“ a zariadenie s rovnakým dôvodom
 odmietne aj každé použitie nastavení, ktoré by niektoré z nich napriek tomu
-zaplo. Zariadenie, ktorému edge zmizol, môže naďalej meniť všetko ostatné a
-zdieľanie môže vždy *vypnúť*. Po desiatich minútach bez edge zdieľanie samo
-pozastaví a minútu po tom, ako edge odpovie, ho znova zapne. Vaše vlastné súbory a aplikácie od
-edge nikdy nezávisia. Ani prepínač tunela nie je blokovaný. Tunel sa znova
-pripojí, keď edge opäť odpovie.
+zaplo. Zariadenie, ktorého edge prestal odpovedať, môže naďalej meniť všetko
+ostatné a zdieľanie môže vždy *vypnúť*. Po desiatich minútach bez edge
+zdieľanie samo pozastaví a minútu po tom, ako edge odpovie, ho znova zapne.
+Vaše vlastné súbory a aplikácie od edge nikdy nezávisia. Ani prepínač tunela
+nie je blokovaný. Tunel sa znova pripojí, keď edge opäť odpovie.
 
 ## Oficiálny alebo nie \{#official-or-not}
 
-Zdieľanie otvorí akýkoľvek edge, ktorý odpovie. Trh smie prevádzkovať iba
-edge, ktorý prejde overením edge brány, takže ho zariadenie musí vedieť rozlíšiť
-od akéhokoľvek iného edge. Nájsť edge a zveriť mu peniaze sú dve rôzne
-otázky. Takýto edge môže prevádzkovať ktokoľvek. Preukazuje sa pri každom
-prehľadávaní: menuje ho pas podpísaný jeho vlastníkom, jeho TPM ukazuje, že
-nezmenený naštartoval zverejnený obraz brány LosOS, a jeho nastavenia
-posielajú podiel LosOS na adresy, ktoré má každé zariadenie. Zariadenie to
-overí celé a edge je oficiálny iba vtedy, ak prejde všetkým.
+Zdieľanie sa dá zapnúť s akýmkoľvek edge, ktorý odpovie. Trh smie prevádzkovať
+iba edge, ktorý prejde overením edge brány, takže ho zariadenie musí vedieť
+rozlíšiť od akéhokoľvek iného edge. Nájsť edge a zveriť mu peniaze sú dve
+rôzne otázky. Takýto edge môže prevádzkovať ktokoľvek. Zariadenie ho
+kontroluje pri každom prehľadávaní: menuje ho pas podpísaný jeho vlastníkom,
+jeho TPM ukazuje, že nezmenený naštartoval zverejnený obraz brány LosOS, a
+jeho nastavenia posielajú podiel LosOS na adresy, ktoré má každé zariadenie.
+Edge je oficiálny iba vtedy, ak prejde všetkým.
 
 Panel Mesh ukazuje výsledok ako znak vedľa názvu každého edge. Overená brána
 dostane fajku, s vlastníkom a obrazom v popise. Každý iný edge dostane
 výstrahu s popisom, ktorý vymenúva, čo tento edge pre zariadenie urobiť
 nedokáže: nakupovať na trhu ani predávať voľné úložisko a výpočtový výkon
-tohto zariadenia. Edge, ktorý zariadenie pristihlo pri manipulácii, dostane
-stopku a zariadenie ho už na nič nepoužíva. Edge, ktorý neukazuje pas, berie
-zariadenie ako [firemný edge](company-edge). Vyhľadávanie, vzdialený prístup
-a zdieľanie fungujú, obchodovanie nie, a panel Trh hlási „Okrajový proxy
-server, ktorý toto zariadenie našlo, neprešiel overením edge brány.“
+tohto zariadenia. Edge, pri ktorom zariadenie zistilo neoprávnený zásah,
+dostane stopku a zariadenie ho už na nič nepoužíva. Edge, ktorý neukazuje pas,
+berie zariadenie ako [firemný edge](company-edge). Vyhľadávanie, vzdialený
+prístup a zdieľanie fungujú, obchodovanie nie, a panel Trh hlási „Okrajový
+proxy server, ktorý toto zariadenie našlo, neprešiel overením edge brány.“
 
 ![Výstražný znak vedľa edge, ktorý nie je oficiálny, s popisom, ktorý vymenúva, čo tento edge pre zariadenie urobiť nedokáže.](@site/docs/img/mesh-warning-tooltip-sk.png)
 
@@ -87,11 +87,11 @@ server, ktorý toto zariadenie našlo, neprešiel overením edge brány.“
 Každé zariadenie sa dodáva s prázdnym zoznamom obrazov brány a prázdnym
 zoznamom výplatných adries LosOS, kým ich projekt nezverejní. Dovtedy žiadny
 edge neprejde, každý edge má výstražný znak a trh je na každom zariadení
-vypnutý. Toto je bezpečný smer, ktorým zlyhať.
+vypnutý. Žiadne zariadenie tak neobchoduje cez edge, ktorý nemohlo overiť.
 :::
 
 Žiadny kľúč LosOS z edge oficiálny neurobí. Zariadenie dôveruje obrazu,
-na ktorom edge beží a za ktorý ručí jeho TPM, a pasu, ktorý podpísal jeho
+na ktorom edge beží a ktorý potvrdzuje jeho TPM, a pasu, ktorý podpísal jeho
 vlastník.
 
 Registrácia na edge, ktorá rozhoduje, ktoré zariadenie cez neho smie
@@ -130,15 +130,16 @@ Názov vzniká z identity zariadenia, ale neprezrádza ju. Doménu pridáte takt
 
 :::note[Doména, pred ktorou nič nie je]
 Doména, pred ktorou nič nie je, napríklad samotná `novak-family.eu`,
-nemôže niesť CNAME. Použite namiesto neho adresy A a AAAA, ktoré panel uvádza.
+nemôže mať CNAME. Použite namiesto neho adresy A a AAAA, ktoré panel uvádza.
 :::
 
 Zariadenie môže mať najviac päť domén a doména patrí naraz iba jednému
 zariadeniu. Keď ju na paneli odstránite, edge ju pri ďalšom prechode prestane
 obsluhovať. Funkčnú doménu edge znova kontroluje každú hodinu. Ak záznamy
 zmiznú, prestane doménu obsluhovať po troch neúspešných kontrolách za sebou,
-takže jeden výpadok DNS stránku neodstaví. Ak zariadenie už nemá adresu
-na výplatu, prestane okamžite. V oboch prípadoch panel uvedie prečo.
+takže jedna neúspešná otázka na DNS nespôsobí výpadok stránky. Ak zariadenie už
+nemá adresu na výplatu, prestane okamžite. V oboch prípadoch panel uvedie
+prečo.
 
 Ak je vaše zariadenie doma za vaším vlastným edge, vaše domény fungujú aj
 tak, pokiaľ sa zariadenie pripojilo k mesh. Edge LosOS pošle prevádzku na váš
@@ -156,33 +157,33 @@ je rovnaká na sieťach Ethereum, Base, Arbitrum a OP.
 
 Sekcia **Platby na názov** na paneli Sieť uvádza názvy zariadenia na edge.
 **Prepojiť peňaženku** požiada peňaženku o podpis jednej krátkej správy:
-peňaženka vytvorená na tomto zariadení si vypýta heslo, inak sa ozve
+peňaženka vytvorená na tomto zariadení si vypýta heslo, inak si podpis vypýta
 peňaženka v rozšírení prehliadača. Edge podpis overí a potom zverejní adresu
 peňaženky pod každým názvom. Zverejní len adresu, ktorej peňaženka podpísala
-správu pre toto zariadenie, a požiadať oň môže len toto zariadenie, za správcu,
-ktorý je v ňom prihlásený. Zónu drží edge, takže názov je taký dôveryhodný ako
-edge sám. **Zrušiť prepojenie** adresu zase odoberie.
+správu pre toto zariadenie, a požiadať oň môže len toto zariadenie, za
+správcu, ktorý je v ňom prihlásený. Zónu drží edge, takže názov je taký
+dôveryhodný ako edge sám. **Zrušiť prepojenie** adresu zase odoberie.
 
 Po prepojení je adresa verejná ako každá adresa, ktorú niekomu dáte. Zóna
 edge je podpísaná cez DNSSEC, a vďaka tomu ENS záznamu dôveruje.
 
 Pri každom názve panel ukazuje, či ho peňaženky už nájdu. Peňaženka sa pýta
 ENS a ENS sa pýta verejného DNS, ktoré zóne edge verí, až keď doména nad ňou
-ukazuje na edge a ručí za jej podpisy. Dovtedy pri názve stojí **Peňaženky
-tento názov zatiaľ nenájdu** alebo **Peňaženky tomuto názvu zatiaľ neveria**.
-To nastavuje prevádzkovateľ edge, zariadenie to zmeniť nevie. Keď stojí
-**Peňaženky tento názov nájdu**, platby prichádzajú.
+ukazuje na edge a zverejňuje záznam DS k jej podpisom. Dovtedy pri názve stojí
+**Peňaženky tento názov zatiaľ nenájdu** alebo **Peňaženky tomuto názvu zatiaľ
+neveria**. To nastavuje prevádzkovateľ edge, zariadenie to zmeniť nevie. Keď
+stojí **Peňaženky tento názov nájdu**, platby prichádzajú.
 
 Peňaženka na paneli Trh platí na názvy rovnako: v časti **Poslať USDC**
 napíšte do poľa **Adresa alebo meno ENS** názov zariadenia alebo akýkoľvek
 názov, ktorý by prijala peňaženka.
 
-Rovnaký záznam môže niesť aj vaša vlastná doména. Pod každou doménou panel
+Rovnaký záznam môže mať aj vaša vlastná doména. Pod každou doménou panel
 ukazuje záznam **TXT**, ktorý začína `ENS1`; pridajte ho priamo k doméne.
 Platia dve podmienky. Váš poskytovateľ DNS musí doménu podpisovať cez
-DNSSEC a názov nesmie byť CNAME, pretože CNAME nenesie žiadny iný záznam.
-Doména so záznamami A a AAAA, napríklad samotná `novak-family.eu`, funguje.
-Panel ukazuje, čo z toho edge našiel.
+DNSSEC a názov nesmie byť CNAME, pretože názov s CNAME nemôže mať žiadny iný
+záznam. Doména so záznamami A a AAAA, napríklad samotná `novak-family.eu`,
+funguje. Panel ukazuje, čo z toho edge našiel.
 
 ## Dôležité nastavenia \{#settings-that-matter}
 

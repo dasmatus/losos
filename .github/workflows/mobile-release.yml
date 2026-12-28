@@ -76,7 +76,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: .ci
-          sparse-checkout: .github/scripts
+          sparse-checkout: ".github/actions\n.github/scripts"
+      - uses: ./.ci/.github/actions/stamp-release
+        with:
+          tag: ${{ inputs.tag }}
       - name: skip cleanly when the signing secrets are not here
         if: matrix.platform == 'android'
         id: secrets
@@ -172,10 +175,7 @@ jobs:
           LOSOS_VERSION: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          LOSOS_VERSION="${LOSOS_VERSION#v}"
-          version_config=$(
-            bun -e 'const { lososSemver } = require("./losos-version.cjs"); process.stdout.write(JSON.stringify({ version: lososSemver() }));'
-          )
+          version_config=$(bun -e 'const { lososSemver } = require("./losos-version.cjs"); process.stdout.write(JSON.stringify({ version: lososSemver() }));')
           bunx @tauri-apps/cli@2.13.0 ios build --no-sign -c "$version_config"
       - name: stage the APK with its checksum
         if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'

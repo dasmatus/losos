@@ -22,7 +22,7 @@ pub(super) async fn holder_besides(
     id: &str,
     hostname: &str,
 ) -> Result<Option<String>, ApiError> {
-    let listed = st.tenants.load(&st.opts.tenants_file).await?;
+    let listed = st.tenants.load(st.opts.tenants_file()).await?;
     if let Some(holder) = holder_of(&listed, hostname, id) {
         return Ok(Some(holder));
     }

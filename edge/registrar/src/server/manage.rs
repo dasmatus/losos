@@ -4,7 +4,7 @@
 //! enrolled with it, and for each box whose owner switched it on, shows and
 //! changes that box's `LosOS` Cloud, `LosOS` Repos and app settings. The box
 //! decides, not the edge: the owner's switch lives on the box
-//! (`backend/src/edge.rs`, "management"), the box says on its heartbeats
+//! (`backend/edge-core/src/manage.rs`), the box says on its heartbeats
 //! that it is on (`crate::announce`, `managed`), and every call this page
 //! makes is relayed into the box through the box's own tunnel, where lososd
 //! checks the switch, the box's proxy token and the sections the edge may
@@ -15,17 +15,16 @@
 //! install or a store search on the box takes longer:
 //!
 //! ```text
-//! GET  /manage/                         the page (--manage-ui), no sign-in,
-//!                                       with the admin UI's /assets/ and /theme-boot.js
+//! GET  /manage/                         the page (--manage-ui), no sign-in
 //! GET  /manage/api/boxes                Bearer <key>: every box, and whether it is managed
 //! GET|POST /manage/api/boxes/{id}/api/… Bearer <key>: relayed to the box's lososd
 //! GET  /manage/api/statistics           Bearer <key>: what Traefik counted (`crate::stats`)
 //! …      /manage/api/gateway…           Bearer <key>: the gateway's own settings
 //!                                       (`gateway`)
+//! POST /manage/api/graphql              Bearer <key>: all but the relay, as GraphQL (`graph`)
 //! ```
 //!
-//! The statistics need `--manage-traefik-metrics URL`, Traefik's Prometheus
-//! entrypoint on loopback; without it the route says so in `reason`.
+//! The statistics need `--manage-traefik-metrics URL`; without it, `reason` says so.
 //!
 //! The key is 64 hex characters in `--manage-key-file`, made on the first
 //! start if missing; the gateway's screen shows it, since the gateway has no
@@ -48,6 +47,7 @@ use tokio::sync::Semaphore;
 use super::{ct_eq, lookup_tenant, AppState};
 
 mod gateway;
+mod graph;
 use crate::action::Action;
 use crate::opts::ManageOpts;
 use crate::stats::{self, Reading, Ring};
@@ -72,6 +72,7 @@ const MAX_RELAYS: usize = 16;
 /// The key, the page's files and which boxes said they are managed.
 pub(crate) struct Manage {
     key: String,
+    graph: losos_graph::Schema,
     ui: Option<PathBuf>,
     /// Box id to when it last said on a heartbeat that its owner lets this
     /// edge manage it. Live state only, like the relay passes: every box
@@ -92,7 +93,7 @@ impl Manage {
     /// The key file cannot be read or written, or holds something that is
     /// not a key.
     pub(crate) fn load(opts: &ManageOpts) -> Result<Self> {
-        let key = load_or_make_key(Path::new(&opts.key_file))?;
+        let key = load_or_make_key(Path::new(opts.key_file()))?;
         let http = reqwest::Client::builder()
             .timeout(RELAY_TIMEOUT)
             // The box is on this host's loopback, through its tunnel; a proxy
@@ -104,11 +105,12 @@ impl Manage {
             .wrap_err("build the relay client")?;
         Ok(Manage {
             key,
-            ui: opts.ui_dir.as_ref().map(PathBuf::from),
+            graph: graph::ManageApi::schema().into_diagnostic()?,
+            ui: opts.ui_dir().as_ref().map(PathBuf::from),
             managed: std::sync::Mutex::new(HashMap::new()),
             relays: Semaphore::new(MAX_RELAYS),
             http,
-            metrics: opts.traefik_metrics.clone(),
+            metrics: opts.traefik_metrics().clone(),
             stats: std::sync::Mutex::new(Ring::default()),
         })
     }
@@ -215,8 +217,6 @@ fn unauthorized() -> Response {
 pub(super) fn router(state: AppState) -> Router {
     Router::new()
         .route("/manage", get(|| async { Redirect::permanent("/manage/") }))
-        .route("/manage/api/boxes", get(boxes))
-        .route("/manage/api/statistics", get(statistics))
         .route(
             "/manage/api/boxes/{id}/api/{*rest}",
             get(relay).post(relay).put(relay).delete(relay),
@@ -227,7 +227,7 @@ pub(super) fn router(state: AppState) -> Router {
         // ones, at the root as the box serves them.
         .route("/assets/{*file}", get(asset))
         .route("/theme-boot.js", get(theme_boot))
-        .merge(gateway::routes())
+        .merge(graph::ManageApi::routes(&state))
         .layer(DefaultBodyLimit::max(MAX_RELAY_BODY))
         .with_state(state)
 }
@@ -241,17 +241,17 @@ async fn boxes(State(st): State<AppState>, headers: HeaderMap) -> Response {
     if !manage.signed_in(&headers) {
         return unauthorized();
     }
-    let ttl = st.opts.heartbeat_ttl;
+    let ttl = st.opts.heartbeat_ttl();
     let snapshot = st.reg.export().await;
     let mut rows: Vec<_> = snapshot
-        .tenants
+        .tenants()
         .iter()
-        .filter(|(_, t)| t.via.is_none())
+        .filter(|(_, t)| t.via().is_none())
         .map(|(id, t)| {
             serde_json::json!({
                 "id": id,
-                "hostname": t.hostname,
-                "seenAgoSecs": t.seen_ago_secs,
+                "hostname": t.hostname(),
+                "seenAgoSecs": t.seen_ago_secs(),
                 "managed": manage.is_managed(id, ttl),
             })
         })
@@ -396,7 +396,7 @@ async fn relay(
     if !plain_route(&rest) || !query.as_deref().is_none_or(plain_query) {
         return plain(StatusCode::BAD_REQUEST, "not a route on the box");
     }
-    if !manage.is_managed(&id, st.opts.heartbeat_ttl) {
+    if !manage.is_managed(&id, st.opts.heartbeat_ttl()) {
         return plain(
             StatusCode::FORBIDDEN,
             "this box's owner has not let this edge manage it",
@@ -407,8 +407,8 @@ async fn relay(
         .views()
         .await
         .into_iter()
-        .find(|v| v.id == id)
-        .map(|v| v.tunnel_port)
+        .find(|v| *v.id() == id)
+        .map(|v| v.tunnel_port())
     else {
         return plain(StatusCode::NOT_FOUND, "no box by that name");
     };
@@ -477,7 +477,7 @@ async fn relay(
 
 /// The box's own token, which it enrolled with and its lososd checks.
 async fn box_token(st: &AppState, id: &str) -> Option<String> {
-    let tenants = st.tenants.load(&st.opts.tenants_file).await.ok()?;
+    let tenants = st.tenants.load(st.opts.tenants_file()).await.ok()?;
     let entry = lookup_tenant(st, &tenants, id).await.ok()??;
     let token = tokio::fs::read_to_string(&entry.token_file).await.ok()?;
     let token = token.trim();
@@ -576,50 +576,4 @@ fn content_type(path: &Path) -> &'static str {
 pub(super) type Shared = Option<Arc<Manage>>;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_plain_routes_are_relayed() {
-        assert!(plain_route("apps"));
-        assert!(plain_route("apps/install"));
-        assert!(plain_route("cloud/apps.json"));
-        assert!(!plain_route(""));
-        assert!(!plain_route("../setup/claim"));
-        assert!(!plain_route("apps/../people"));
-        assert!(!plain_route("apps//install"));
-        assert!(!plain_route("apps/%2e%2e"));
-        assert!(!plain_route("apps?x=1"));
-    }
-
-    #[test]
-    fn only_plain_queries_are_relayed() {
-        assert!(plain_query("q=losos%20news&page=2"));
-        assert!(plain_query(""));
-        // What encodeURIComponent leaves as it is.
-        assert!(plain_query("q=it%27s(a)*!"));
-        assert!(plain_query("q=it's(a)*!"));
-        assert!(!plain_query("q=a#frag"));
-        assert!(!plain_query("q=a b"));
-        assert!(!plain_query("q=@evil.example/"));
-        assert!(!plain_query(&"a".repeat(513)));
-    }
-
-    #[test]
-    fn a_key_is_made_once_and_kept() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("losos-manage-key-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let file = dir.join("manage-key");
-        let first = load_or_make_key(&file).unwrap();
-        assert_eq!(first.len(), 64);
-        assert_eq!(load_or_make_key(&file).unwrap(), first);
-        assert_eq!(
-            std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
-        std::fs::write(&file, "not a key").unwrap();
-        assert!(load_or_make_key(&file).is_err());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
+mod tests;

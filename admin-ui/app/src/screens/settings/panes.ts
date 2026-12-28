@@ -1,5 +1,5 @@
 import { canUse, getMe, heldBy, runsOwnSignIn } from "@/lib/api";
-import { t, type MessageKey } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/i18n";
 import type { IconComponent } from "@/lib/icon";
 import { Alert, ChartLine, CircleUser, CloudCog, CloudUpload, Cpu, Flag, GitCommitHorizontal, Globe, Grid2x2, HardDrive, Info, Key, Lock, Palette, RefreshCcw, Share, Shield, ShoppingCart, SlidersHorizontal, Sparkles, SquareTerminal, Star, Users, WandSparkles } from "@keyline-icons/react";
 
@@ -59,20 +59,14 @@ export interface SettingsPane {
   summaryKey: MessageKey;
   /** Message key of extra search words in the current language. */
   keywordsKey: MessageKey;
-  /** The pane's name in the current language. Read during render. */
-  readonly label: string;
   icon: IconComponent;
-  /** One line under the pane's title, in the current language. Says what the
-   *  pane is for. Read during render. */
-  readonly summary: string;
   /** English search words. Always searched, whatever the language. */
   keywords: readonly string[];
 }
 
 /* The text lives in the catalogue under keys, never as a string here: this
  * list is built at import time, and a string would freeze in whichever
- * language was on screen then. `label` and `summary` are getters so a caller
- * reading `pane.label` while it renders gets the current language. */
+ * language was on screen then. A caller translates the key as it renders. */
 function pane(
   id: SettingsPaneId,
   icon: IconComponent,
@@ -87,12 +81,6 @@ function pane(
     keywordsKey: `settings.panes.${id}.keywords`,
     icon,
     keywords,
-    get label() {
-      return t(labelKey);
-    },
-    get summary() {
-      return t(summaryKey);
-    },
   };
 }
 

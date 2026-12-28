@@ -17,7 +17,9 @@ pub enum UserKeyError {
 }
 
 /// The text of a key, armoured as gpg exports it.
-pub struct ArmouredKey<'a>(pub &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct ArmouredKey<'a>(&'a str);
 
 impl<'a> ArmouredKey<'a> {
     /// The text from its first line on, when that line opens a secret key.
@@ -48,20 +50,4 @@ pub enum AnswerError {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_an_armoured_secret_key_is_read() {
-        let secret = "-----BEGIN PGP PRIVATE KEY BLOCK-----\nx";
-        assert_eq!(ArmouredKey("\n -").secret(), Err(UserKeyError::NotArmoured));
-        assert_eq!(
-            ArmouredKey(&alloc::format!("\n{secret}")).secret(),
-            Ok(secret)
-        );
-        assert_eq!(
-            ArmouredKey("-----BEGIN PGP PUBLIC KEY BLOCK-----").secret(),
-            Err(UserKeyError::NotSecret)
-        );
-    }
-}
+mod tests;

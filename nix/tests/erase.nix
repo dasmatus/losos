@@ -59,24 +59,21 @@ pkgs.testers.nixosTest {
       };
 
       losos.backend.package = lososPkgs.losos-ctl;
-      # Sharing on, so the fscrypt unit opens the domain at boot and the
-      # test can write into it; the test locks it again by hand before the
-      # backup, which is the case the backup has to handle.
+      # Sharing on, so the domain is open at boot and the test can write into
+      # it, then lock it by hand: the backup has to handle a locked one.
       losos.sharingMyStorage = true;
       # And sharing with the local gateways, so kindashared's domain is a
       # second real policy with a key of its own.
       losos.sharingLocally = true;
       # No TPM in this VM: the keyfile path, a supported configuration.
       losos.tpm.enable = false;
-      # There is no LosOS Cloud service in this VM, so the
-      # restore's stop and start of the apps find nothing to do.
+      # No LosOS Cloud in this VM: `shared` stands in for its user.
       losos.reset.graceMinutes = 1;
       losos.gpu.enable = false;
 
       networking.networkmanager.enable = lib.mkForce false;
       losos.mdns.enable = lib.mkForce false;
 
-      # A fixture on loopback, standing in for whatever bucket the owner uses.
       services.rustfs = {
         enable = true;
         settings.RUSTFS_VOLUMES = "/persist/bucket";
@@ -160,7 +157,7 @@ pkgs.testers.nixosTest {
       };
     };
 
-  testScript = ''
+  testScript = builtins.readFile ./erase/tables.py + ''
     import json
     import shlex
 
@@ -169,6 +166,7 @@ pkgs.testers.nixosTest {
     KINDA_NOTE = "lent to this network only, kept in its own fscrypt"
     ROW = "a row the database must keep"
     EVENT = "a calendar entry LosOS Cloud must keep"
+    CLOUD = ("/var/lib/losos-cloud/cloud.db", "/var/lib/losos-cloud/.mesh/mesh.db")
     TRACE = "a trace of the old owner, 7f3c"
 
     def token():
@@ -224,12 +222,13 @@ pkgs.testers.nixosTest {
         machine.succeed(
             "rc alias set local http://127.0.0.1:9000 boxbackup boxbackup-secret-123",
             "rc bucket create local/box-backups",
-            "install -d /var/lib/losos-cloud/notshared/files",
+            "install -d -o shared /var/lib/losos-cloud /var/lib/losos-cloud/.mesh /var/lib/losos-cloud/notshared/files",
             f"echo '{NOTE}' > /var/lib/losos-cloud/notshared/files/note.txt",
-            f"sqlite3 /var/lib/losos-cloud/cloud.db \"create table events (body text); insert into events values ('{EVENT}');\"",
+            *(f"runuser -u shared -- sqlite3 {db} \"create table events (body text); insert into events values ('{EVENT}');\"" for db in CLOUD),
             "install -d /var/lib/losos-repos",
-            f"sqlite3 /var/lib/losos-repos/git.db \"create table notes (body text); insert into notes values ('{ROW}');\"",
+            f"sqlite3 /var/lib/losos-repos/git.db \"create table notes (body text); insert into notes values ('{ROW}');\" && chown 1003:1003 /var/lib/losos-repos/git.db",
         )
+        leave_forum()
         machine.wait_for_unit("losos-fscrypt-shared.service")
         p = policy()
         machine.succeed(f"fscrypt status {p} | grep -c '^Unlocked: *Yes'")
@@ -238,8 +237,7 @@ pkgs.testers.nixosTest {
         machine.succeed(f"fscrypt lock {p} --quiet")
         machine.succeed(f"fscrypt status {p} | grep -c '^Unlocked: *No'")
         machine.fail(f"cat {p}/lent.txt")
-        # kindashared's domain, opened at boot by its own unit and locked by
-        # hand the same way. Its key is not the shared one.
+        # kindashared's domain, with its own unit and key, locked the same way.
         machine.wait_for_unit("losos-fscrypt-kindashared.service")
         k = kinda_policy()
         machine.succeed(f"fscrypt status {k} | grep -c '^Unlocked: *Yes'")
@@ -359,14 +357,13 @@ pkgs.testers.nixosTest {
         assert token() != old_token, "the admin token survived the erase"
         claim = machine.succeed("curl -fsS 127.0.0.1:8082/api/setup/claim")
         assert '"claimed":false' in claim.replace(" ", ""), claim
-        machine.fail("test -e /var/lib/losos-repos/git.db")
-        machine.fail("test -e /var/lib/losos-cloud/cloud.db")
+        machine.fail(f"test -e /var/lib/losos-repos/git.db -o -e {FORUM}")
+        machine.fail("test -e " + " -o -e ".join(CLOUD))
         machine.wait_for_unit("losos-fscrypt-shared.service")
         machine.fail(f"test -e {policy()}/lent.txt")
         machine.wait_for_unit("losos-fscrypt-kindashared.service")
         machine.fail(f"test -e {kinda_policy()}/local.txt")
-        # Nothing of the old owner is left anywhere on /persist but the
-        # bucket, which holds ciphertext.
+        # Only the bucket keeps anything of the old owner, as ciphertext.
         left = machine.succeed(f"grep -rlaF '{TRACE}' /persist --exclude-dir=bucket 2>/dev/null || true")
         assert left.strip() == "", f"the erase left the old owner's data in: {left}"
         machine.succeed(
@@ -409,6 +406,7 @@ pkgs.testers.nixosTest {
         assert job["message"] == "the recovery code does not open this backup", job
 
     with subtest("the right code brings everything back"):
+        use_the_forum_before_the_restore()
         api("POST", "/api/backup/restore", {"code": old_code.upper()})
         wait_job("done")
         machine.succeed(
@@ -416,8 +414,9 @@ pkgs.testers.nixosTest {
         )
         row = machine.succeed("sqlite3 /var/lib/losos-repos/git.db 'select body from notes'")
         assert row.strip() == ROW, row
-        event = machine.succeed("sqlite3 /var/lib/losos-cloud/cloud.db 'select body from events'")
-        assert event.strip() == EVENT, event
+        forum_came_back()
+        for db in CLOUD:
+            assert machine.succeed(f"sqlite3 {db} 'select body from events'").strip() == EVENT, db
         p = policy()
         machine.succeed(f"fscrypt status {p} | grep -c '^Unlocked: *Yes'")
         machine.succeed(f"grep -qF '{SHARED_NOTE}' {p}/lent.txt")
@@ -425,7 +424,7 @@ pkgs.testers.nixosTest {
         machine.succeed(f"fscrypt status {k} | grep -c '^Unlocked: *Yes'")
         machine.succeed(f"grep -qF '{KINDA_NOTE}' {k}/local.txt")
         assert api("GET", "/api/recovery")["code"] == old_code
-        machine.fail("test -e /run/losos/restore-code")
-        machine.fail("test -e /var/lib/losos-backup/restore")
+        machine.fail("test -e /run/losos/restore-code", "test -e /var/lib/losos-backup/restore")
+        damaged_forum_is_told()
   '';
 }

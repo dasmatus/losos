@@ -17,16 +17,18 @@ use losos_page::i18n::{Messages, Var};
 use losos_page::icons;
 use losos_page::shell;
 use losos_page::ui::{self, Size, Toast, Variant};
+use rebuild::RebuildBar;
 use serde_json::Value;
 use setup::SetupPrompt;
 
 pub mod desk;
+mod rebuild;
 pub mod setup;
 
 /// The page around `main`: the mesh notice above it, the toasts over it.
 #[must_use]
 pub fn frame(ctx: &Ctx, title: &str, notice: Html, toasts: &[Toast], main: Html) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     let mut body = notice;
     body.push(main);
     body.push(ui::toasts(
@@ -44,7 +46,7 @@ pub fn mesh_notice(ctx: &Ctx, settings: Option<&Value>) -> Html {
     let Some(s) = settings else {
         return Html::new();
     };
-    if ctx.prefs.is_off("mesh") || ctx.me.locked {
+    if ctx.prefs().is_off("mesh") || ctx.me().locked() {
         return Html::new();
     }
     let not_joined = !s["clusterEnable"].as_bool().unwrap_or(false);
@@ -52,22 +54,24 @@ pub fn mesh_notice(ctx: &Ctx, settings: Option<&Value>) -> Html {
         return Html::new();
     }
     let pane = if not_joined { "mesh" } else { "market" };
-    let can = ctx.me.pane_open(pane);
-    let to = shell::href(&view::pane_path(pane));
-    let link = (can && ctx.here != to).then_some(to.as_str());
+    let can = ctx.me().pane_open(pane);
+    let to = shell::href(&view::Panes::pane_path(pane));
+    let link = (can && *ctx.here() != to).then_some(to.as_str());
     shell::mesh_notice(&ctx.frame(""), not_joined, link, can)
 }
 
 // ── The overview ────────────────────────────────────────────────────────
 
 /// What the overview reads off the box.
+#[derive(losos_fields::Fields)]
+#[fields(get(status))]
 pub struct Overview {
-    pub host_name: String,
-    pub settings: Option<Value>,
-    pub storage: Option<Value>,
-    pub status: Status,
-    pub files: bool,
-    pub code: bool,
+    host_name: String,
+    settings: Option<Value>,
+    storage: Option<Value>,
+    status: Status,
+    files: bool,
+    code: bool,
 }
 
 impl Overview {
@@ -137,7 +141,7 @@ use reserve::Reserve;
 /// name and the card of apps. Glance, the widgets, needs a script.
 #[must_use]
 pub fn overview(host: &mut dyn Host, ctx: &Ctx, o: &Overview, custom: Option<&str>) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     let desk = Desk::read(host, ctx);
     let header = o.header(m);
     let settings_href = shell::href("/settings");
@@ -211,7 +215,7 @@ fn applying(m: &Messages, status: &Status) -> Html {
             el("div")
                 .attr("data-slot", "alert-description")
                 .class("col-start-2 grid min-w-0 gap-1 text-[13px] text-muted [&_p]:leading-snug [&>*]:min-w-0")
-                .when(!status.message.is_empty(), |d| d.child(el("p").class("w-full truncate text-[12px] text-muted").text(&status.message)))
+                .when(!status.message().is_empty(), |d| d.child(el("p").class("w-full truncate text-[12px] text-muted").text(status.message())))
                 .child(ui::progress_sweep(&m.t("home.applying.short"), "mt-1.5")),
         )
         .into()
@@ -309,90 +313,13 @@ fn storage_strip(m: &Messages, lending: &str, storage: Option<&Value>) -> Html {
 // ── Settings panes ──────────────────────────────────────────────────────
 
 /// Where the pane's rebuild stands, for its bar and its toast.
+#[derive(losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Rebuild {
-    pub watch: Watch,
-}
-
-impl Rebuild {
-    #[must_use]
-    pub fn busy(&self) -> bool {
-        matches!(self.watch, Watch::Building { .. } | Watch::Starting)
-    }
-
-    /// The toast of a rebuild of ours that ended.
-    #[must_use]
-    pub fn toast(&self, m: &Messages) -> Option<Toast> {
-        match &self.watch {
-            Watch::Ended {
-                done: true,
-                message,
-            } => Some(Toast {
-                tone: "success",
-                title: m.t("settings.form.doneTitle"),
-                body: if message.is_empty() {
-                    m.t("settings.form.doneMessage")
-                } else {
-                    message.clone()
-                },
-            }),
-            Watch::Ended {
-                done: false,
-                message,
-            } => Some(Toast {
-                tone: "error",
-                title: m.t("settings.form.failedTitle"),
-                body: if message.is_empty() {
-                    m.t("settings.form.failedMessage")
-                } else {
-                    message.clone()
-                },
-            }),
-            _ => None,
-        }
-    }
+    watch: Watch,
 }
 
 const BAR: &str = "sticky bottom-[calc(1rem+var(--bottom-nav))] z-30 mt-5 flex rounded-card border border-line bg-surface/95 p-3.5 shadow-pop backdrop-blur-sm";
-
-/// apply-bar.tsx while a rebuild runs: the spinner, the sweeping band and
-/// lososd's last line. The page asks again every few seconds.
-fn rebuild_bar(m: &Messages, watch: &Watch) -> Html {
-    let (title, message) = match watch {
-        Watch::Building {
-            ours: true,
-            message,
-        } => (m.t("settings.form.applyingYours"), message.clone()),
-        Watch::Building {
-            ours: false,
-            message,
-        } => (m.t("settings.form.joinedTitle"), message.clone()),
-        _ => (
-            m.t("settings.form.applyingYours"),
-            m.t("settings.form.starting"),
-        ),
-    };
-    el("div")
-        .attr("data-basic-rebuild", "")
-        .class(BAR)
-        .class("animate-rise flex-col items-stretch gap-2.5")
-        .child(
-            el("div")
-                .class("flex items-center gap-2.5")
-                .child(ui::spinner(
-                    16,
-                    &m.t("settings.applyBar.spinner"),
-                    "text-accent",
-                ))
-                .child(
-                    el("p")
-                        .class("flex-1 text-[13.5px] font-medium")
-                        .text(&title),
-                ),
-        )
-        .child(ui::progress_sweep(&m.t("settings.form.applyingYours"), ""))
-        .child((!message.is_empty()).then(|| ui::log_view(&message)))
-        .into()
-}
 
 /// apply-bar.tsx with changes waiting. It is in the page from the start
 /// and shows once a field differs from what the box has; the count is a
@@ -433,7 +360,7 @@ fn apply_bar(m: &Messages) -> Html {
 
 /// Settings.tsx's column: the pane's header, its body, the Apply bar.
 fn pane_column(ctx: &Ctx, pane: &str, body: Html, bar: Html) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     el("div")
         .class("flex gap-4 max-md:flex-col md:gap-5")
         .child(
@@ -452,15 +379,15 @@ fn pane_column(ctx: &Ctx, pane: &str, body: Html, bar: Html) -> Html {
 /// A pane whose fields are settings: one form, posted to this page, with
 /// the Apply bar at its foot, and `after` it what has forms of its own.
 fn settings_form(ctx: &Ctx, pane: &str, rebuild: &Rebuild, fields: Html, after: Html) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     if rebuild.busy() {
         let mut body = fields;
         body.push(after);
-        return pane_column(ctx, pane, body, rebuild_bar(m, &rebuild.watch));
+        return pane_column(ctx, pane, body, RebuildBar::rebuild_bar(m, &rebuild.watch));
     }
     let form = el("form")
         .attr("method", "post")
-        .attr("action", &ctx.here)
+        .attr("action", ctx.here())
         .attr("data-basic-form", "")
         .attr("novalidate", "")
         .child(fields)
@@ -487,7 +414,7 @@ fn switch(id: &'static str, settings: &Value, title: &str, detail: &str, disable
 
 #[must_use]
 pub fn hardware(ctx: &Ctx, settings: &Value, rebuild: &Rebuild) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     let off = rebuild.busy();
     let fields = Fold::open(&m.t("panes.hardware.graphics"))
         .child(ui::group().child(switch(
@@ -510,7 +437,7 @@ pub const NETWORK_TEXTS: &[&str] = &["hostName"];
 
 #[must_use]
 pub fn security(ctx: &Ctx, settings: &Value, options: Option<&Value>, rebuild: &Rebuild) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     let off = rebuild.busy();
     let mut group = ui::group();
     for (key, word) in [
@@ -565,7 +492,7 @@ pub fn network(
     problem: Option<&str>,
     domains: Html,
 ) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     let off = rebuild.busy();
     let name = settings["hostName"].as_str().unwrap_or_default();
     let error_id = "f-hostName-problem";
@@ -659,9 +586,9 @@ pub fn storage(
     rebuild: &Rebuild,
     custom: Option<&str>,
 ) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     let facts = storage.cloned().unwrap_or(Value::Null);
-    let reserve = Reserve(bytes(&facts, "reserveBytes"));
+    let reserve = Reserve::new(bytes(&facts, "reserveBytes"));
     let action = reserve.action(m, rebuild.busy());
 
     let group = ui::group()
@@ -680,9 +607,9 @@ pub fn storage(
                 .child(
                     el("div")
                         .class("flex items-center gap-2.5")
-                        .child(ui::row_value(&match reserve.0 {
+                        .child(ui::row_value(&match reserve.bytes() {
                             None => m.t("panes.storage.notReported"),
-                            Some(_) => format::bytes_1024(m.locale, reserve.0),
+                            Some(_) => format::bytes_1024(m.locale(), reserve.bytes()),
                         }))
                         .child(action),
                 ),
@@ -699,10 +626,10 @@ pub fn storage(
     };
 
     if reserve.has() && !rebuild.busy() {
-        reserve.dialog(m, &ctx.here, &mut body);
+        reserve.dialog(m, ctx.here(), &mut body);
     }
     let bar = if rebuild.busy() {
-        rebuild_bar(m, &rebuild.watch)
+        RebuildBar::rebuild_bar(m, &rebuild.watch)
     } else {
         Html::new()
     };
@@ -713,7 +640,7 @@ pub fn storage(
 fn capacity_meter(m: &Messages, storage: Option<&Value>) -> Html {
     let facts = storage.cloned().unwrap_or(Value::Null);
     let total = bytes(&facts, "totalBytes").filter(|t| *t > 0);
-    let size = |b: Option<u64>| format::bytes_1024(m.locale, b);
+    let size = |b: Option<u64>| format::bytes_1024(m.locale(), b);
     let Some(total) = total else {
         let why = match storage {
             None => "settings.capacity.error",
@@ -816,42 +743,48 @@ pub fn grow_toast(m: &Messages, word: &str) -> Option<Toast> {
     let mut parts = word.split('.');
     let kind = parts.next()?;
     let mut num = || parts.next().and_then(|p| p.parse::<u64>().ok());
-    let size = |b: u64| format::bytes_1024(m.locale, Some(b));
+    let size = |b: u64| format::bytes_1024(m.locale(), Some(b));
     match kind {
         "grew" => {
             let (before, after) = (num()?, num()?);
-            Some(Toast {
-                tone: "success",
-                title: m.t("panes.storage.grew.title"),
-                body: m.tv(
-                    "panes.storage.grew.detail",
-                    &[
-                        ("before", Var::Text(size(before))),
-                        ("after", Var::Text(size(after))),
-                    ],
-                ),
-            })
+            Some(
+                Toast::build()
+                    .tone("success")
+                    .title(m.t("panes.storage.grew.title"))
+                    .body(m.tv(
+                        "panes.storage.grew.detail",
+                        &[
+                            ("before", Var::Text(size(before))),
+                            ("after", Var::Text(size(after))),
+                        ],
+                    ))
+                    .done(),
+            )
         }
         "nogrow" => {
             let claimed = num().unwrap_or(0);
-            Some(Toast {
-                tone: "done",
-                title: m.t("panes.storage.nothing.title"),
-                body: if claimed > 0 {
-                    m.tv(
-                        "panes.storage.nothing.claimed",
-                        &[("size", Var::Text(size(claimed)))],
-                    )
-                } else {
-                    m.t("panes.storage.nothing.none")
-                },
-            })
+            Some(
+                Toast::build()
+                    .tone("done")
+                    .title(m.t("panes.storage.nothing.title"))
+                    .body(if claimed > 0 {
+                        m.tv(
+                            "panes.storage.nothing.claimed",
+                            &[("size", Var::Text(size(claimed)))],
+                        )
+                    } else {
+                        m.t("panes.storage.nothing.none")
+                    })
+                    .done(),
+            )
         }
-        "growfail" => Some(Toast {
-            tone: "error",
-            title: m.t("panes.storage.failed.title"),
-            body: m.t("settings.form.noAnswer"),
-        }),
+        "growfail" => Some(
+            Toast::build()
+                .tone("error")
+                .title(m.t("panes.storage.failed.title"))
+                .body(m.t("settings.form.noAnswer"))
+                .done(),
+        ),
         _ => None,
     }
 }
@@ -862,8 +795,8 @@ pub fn grow_word(answer: &crate::host::Answer) -> String {
     if !answer.ok() {
         return "growfail".to_string();
     }
-    let n = |k: &str| answer.json[k].as_u64().unwrap_or(0);
-    if answer.json["grew"].as_bool() == Some(true) {
+    let n = |k: &str| answer.json()[k].as_u64().unwrap_or(0);
+    if answer.json()["grew"].as_bool() == Some(true) {
         format!("grew.{}.{}", n("beforeBytes"), n("afterBytes"))
     } else {
         format!("nogrow.{}", n("claimedBytes"))
@@ -873,11 +806,11 @@ pub fn grow_word(answer: &crate::host::Answer) -> String {
 /// The toast an apply that did not start leaves.
 #[must_use]
 pub fn not_started(m: &Messages, why: Option<&str>) -> Toast {
-    Toast {
-        tone: "error",
-        title: m.t("settings.form.didNotStart"),
-        body: why.map_or_else(|| m.t("settings.form.noAnswer"), str::to_string),
-    }
+    Toast::build()
+        .tone("error")
+        .title(m.t("settings.form.didNotStart"))
+        .body(why.map_or_else(|| m.t("settings.form.noAnswer"), str::to_string))
+        .done()
 }
 
 /// The rebuild's state for this browser.
@@ -897,15 +830,15 @@ pub fn rebuild(host: &mut dyn Host, mine: Option<&Mine>, now: u64) -> Rebuild {
 pub fn search(ctx: &Ctx, q: &str) -> Html {
     fn walk(out: &mut Vec<(String, String, &'static str)>, entries: &[shell::NavEntry]) {
         for e in entries {
-            if let Some(h) = &e.href {
-                out.push((e.label.clone(), h.clone(), e.glyph));
+            if let Some(h) = e.href() {
+                out.push((e.label().clone(), h.clone(), e.glyph()));
             }
-            walk(out, &e.children);
+            walk(out, e.children());
         }
     }
-    let m = &ctx.m;
+    let m = ctx.m();
     let mut pages: Vec<(String, String, &'static str)> = Vec::new();
-    walk(&mut pages, &ctx.nav);
+    walk(&mut pages, ctx.nav());
     let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
     let hits: Vec<&(String, String, &'static str)> = pages
         .iter()
@@ -969,7 +902,7 @@ pub fn search(ctx: &Ctx, q: &str) -> Html {
 #[must_use]
 pub fn look(ctx: &Ctx, look: Option<&Value>) -> Html {
     let empty = Value::Null;
-    let pane = LookPane::of(&ctx.m, look.unwrap_or(&empty));
+    let pane = LookPane::of(ctx.m(), look.unwrap_or(&empty));
     let title = pane.title();
     let body = Fold::open(&title)
         .child(
@@ -977,20 +910,22 @@ pub fn look(ctx: &Ctx, look: Option<&Value>) -> Html {
                 .child(
                     el("form")
                         .attr("method", "post")
-                        .attr("action", &ctx.here)
+                        .attr("action", ctx.here())
                         .child(ui::stack_row().child(pane.grid(&title))),
                 )
-                .child(pane.veil_form(&ctx.here)),
+                .child(pane.veil_form(ctx.here())),
         )
         .child(ui::group_caption(Html::text(&pane.caption())))
-        .child(ui::group_caption(Html::text(&ctx.m.t("basic.look.upload"))));
+        .child(ui::group_caption(Html::text(
+            &ctx.m().t("basic.look.upload"),
+        )));
     pane_column(ctx, "look", body.into(), Html::new())
 }
 
 /// The word a change on the Look pane leaves for the next page.
 #[must_use]
 pub fn look_word(answer: &crate::host::Answer, veil: bool) -> String {
-    if !(200..300).contains(&answer.status) {
+    if !(200..300).contains(&answer.status()) {
         "look.failed".to_string()
     } else if veil {
         "look.veil".to_string()
@@ -1008,16 +943,18 @@ pub fn look_toast(m: &Messages, word: &str) -> Option<Toast> {
         "look.failed" => ("look.toast.notSaved", "error"),
         _ => return None,
     };
-    Some(Toast {
-        tone,
-        title: m.t(key),
-        body: String::new(),
-    })
+    Some(
+        Toast::build()
+            .tone(tone)
+            .title(m.t(key))
+            .body(String::new())
+            .done(),
+    )
 }
 
 #[must_use]
 pub fn later(ctx: &Ctx, title: &str, glyph: &'static str) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     el("div")
         .attr("data-basic-later", "")
         .child(ui::pane_header(title, &m.t("basic.later.summary")))
@@ -1031,7 +968,7 @@ pub fn later(ctx: &Ctx, title: &str, glyph: &'static str) -> Html {
 
 #[must_use]
 pub fn not_found(ctx: &Ctx) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     ui::empty(
         icons::COMPASS_01,
         &m.t("basic.notFound.title"),
@@ -1049,16 +986,16 @@ pub fn not_found(ctx: &Ctx) -> Html {
 pub fn label_of(ctx: &Ctx, path: &str) -> Option<(String, &'static str)> {
     fn find(entries: &[shell::NavEntry], to: &str) -> Option<(String, &'static str)> {
         for e in entries {
-            if e.href.as_deref() == Some(to) {
-                return Some((e.label.clone(), e.glyph));
+            if e.href().as_deref() == Some(to) {
+                return Some((e.label().clone(), e.glyph()));
             }
-            if let Some(hit) = find(&e.children, to) {
+            if let Some(hit) = find(e.children(), to) {
                 return Some(hit);
             }
         }
         None
     }
-    find(&ctx.nav, &shell::href(path))
+    find(ctx.nav(), &shell::href(path))
 }
 
 // ── Your own domain ─────────────────────────────────────────────────────
@@ -1068,7 +1005,7 @@ pub fn label_of(ctx: &Ctx, path: &str) -> Option<(String, &'static str)> {
 /// of their own that go to the edge at once, with no rebuild.
 #[must_use]
 pub fn domains(ctx: &Ctx, answer: Option<&Value>, off: bool) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     let one = |row: Html| Html::from(ui::group().child(ui::row().child(row)));
     let body = match answer {
         None => one(ui::row_text(
@@ -1110,7 +1047,7 @@ pub fn domains_waiting(answer: Option<&Value>) -> bool {
 }
 
 fn domain_list(ctx: &Ctx, v: &Value, off: bool) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     let target = v["target"].as_str().unwrap_or_default();
     let list: &[Value] = v["domains"].as_array().map_or(&[], Vec::as_slice);
     let max = v["max_domains"].as_u64().unwrap_or(0);
@@ -1142,7 +1079,7 @@ fn domain_list(ctx: &Ctx, v: &Value, off: bool) -> Html {
             .child(
                 el("form")
                     .attr("method", "post")
-                    .attr("action", &ctx.here)
+                    .attr("action", ctx.here())
                     .class("flex items-center gap-2")
                     .child(
                         ui::input(add_id, "domain-add", "")
@@ -1168,7 +1105,7 @@ fn domain_list(ctx: &Ctx, v: &Value, off: bool) -> Html {
 }
 
 fn domain_row(ctx: &Ctx, d: &Value, target: &str, addresses: &[&str], off: bool) -> Html {
-    let m = &ctx.m;
+    let m = ctx.m();
     let name = d["domain"].as_str().unwrap_or_default();
     let live = d["status"] == "live";
     let record = |mark: bool, name: &str, kind: &str, value: &str| {
@@ -1233,7 +1170,7 @@ fn domain_row(ctx: &Ctx, d: &Value, target: &str, addresses: &[&str], off: bool)
         .child(
             el("form")
                 .attr("method", "post")
-                .attr("action", &ctx.here)
+                .attr("action", ctx.here())
                 .class("flex items-center gap-3")
                 .child(
                     el("p")
@@ -1268,9 +1205,9 @@ fn domain_row(ctx: &Ctx, d: &Value, target: &str, addresses: &[&str], off: bool)
 #[must_use]
 pub fn domain_word(answer: &crate::host::Answer, removed: Option<&str>) -> String {
     if !answer.ok() {
-        let said = answer.json["error"]
+        let said = answer.json()["error"]
             .as_str()
-            .or_else(|| answer.json["message"].as_str())
+            .or_else(|| answer.json()["message"].as_str())
             .unwrap_or_default();
         return format!("domfail.{}", crate::encode(said));
     }
@@ -1286,28 +1223,34 @@ pub fn domain_toast(m: &Messages, word: &str) -> Option<Toast> {
     let (kind, rest) = word.split_once('.').unwrap_or((word, ""));
     let rest = crate::web::decode(rest);
     match kind {
-        "domadd" => Some(Toast {
-            tone: "success",
-            title: m.t("panes.network.domains.addedTitle"),
-            body: m.t("panes.network.domains.addedBody"),
-        }),
-        "domgone" => Some(Toast {
-            tone: "done",
-            title: m.tv(
-                "panes.network.domains.removedTitle",
-                &[("domain", Var::from(rest.as_str()))],
-            ),
-            body: String::new(),
-        }),
-        "domfail" => Some(Toast {
-            tone: "error",
-            title: m.t("panes.network.domains.failedTitle"),
-            body: if rest.is_empty() {
-                m.t("panes.network.domains.failed")
-            } else {
-                rest
-            },
-        }),
+        "domadd" => Some(
+            Toast::build()
+                .tone("success")
+                .title(m.t("panes.network.domains.addedTitle"))
+                .body(m.t("panes.network.domains.addedBody"))
+                .done(),
+        ),
+        "domgone" => Some(
+            Toast::build()
+                .tone("done")
+                .title(m.tv(
+                    "panes.network.domains.removedTitle",
+                    &[("domain", Var::from(rest.as_str()))],
+                ))
+                .body(String::new())
+                .done(),
+        ),
+        "domfail" => Some(
+            Toast::build()
+                .tone("error")
+                .title(m.t("panes.network.domains.failedTitle"))
+                .body(if rest.is_empty() {
+                    m.t("panes.network.domains.failed")
+                } else {
+                    rest
+                })
+                .done(),
+        ),
         _ => None,
     }
 }

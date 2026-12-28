@@ -4,6 +4,7 @@ use super::{dav_error, store_error, Ctx, Uploads, BATCH, UPLOAD_TTL};
 use crate::cloud::Cloud;
 use actix_web::http::StatusCode;
 use actix_web::HttpResponse;
+use losos_cloud_core::dav::Chunks as Pieces;
 use std::io::Write;
 
 pub struct Chunks;
@@ -13,7 +14,7 @@ impl Chunks {
         std::fs::read_dir(dir).map_or_default(|rd| {
             rd.flatten()
                 .filter_map(|e| e.file_name().to_str().map(str::to_owned))
-                .filter(|n| !n.starts_with('.'))
+                .filter(|n| Pieces::is_chunk(n))
                 .collect()
         })
     }
@@ -58,15 +59,13 @@ impl Chunks {
         .map_err(std::io::Error::other)
         .and_then(|r| r);
         let (temp, sha, n) = joined.map_err(|e| store_error(&e.into()))?;
-        if let Some(total) = total {
-            if total != n {
-                return Err(Box::new(dav_error(
-                    StatusCode::BAD_REQUEST,
-                    "Sabre\\DAV\\Exception\\BadRequest",
-                    &format!("the chunks hold {n} bytes, not {total}"),
-                )));
-            }
-        }
+        Pieces::check(total, n).map_err(|why| {
+            Box::new(dav_error(
+                StatusCode::BAD_REQUEST,
+                "Sabre\\DAV\\Exception\\BadRequest",
+                &why,
+            ))
+        })?;
         Ok((temp, crate::cloud::util::hex(sha.as_ref())))
     }
 

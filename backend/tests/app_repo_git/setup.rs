@@ -15,13 +15,15 @@ pub(crate) fn the_box(dir: &Path, port: u16, git_state: &Path) -> IoLosos {
     std::env::remove_var("LOSOS_CONFIG_REMOTE_URL");
     let state_dir = dir.join("state");
     std::fs::create_dir_all(&state_dir).unwrap();
-    IoLosos::new(Paths {
-        state_dir,
-        overrides_file: dir.join("overrides.nix"),
-        flake_ref: "/etc/nixos#install".to_string(),
-        config_dir: dir.join("etc-nixos"),
-        options_file: dir.join("no-such-options.json"),
-    })
+    IoLosos::new(
+        Paths::build()
+            .state_dir(state_dir)
+            .overrides_file(dir.join("overrides.nix"))
+            .flake_ref("/etc/nixos#install".to_string())
+            .config_dir(dir.join("etc-nixos"))
+            .options_file(dir.join("no-such-options.json"))
+            .done(),
+    )
 }
 
 /// Clone the app's repository from `url` into `dir`, and check what it holds.

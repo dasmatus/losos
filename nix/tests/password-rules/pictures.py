@@ -10,6 +10,7 @@ PASSWORD = "Correct-Horse-Battery-9"
 EVA_PASSWORD = "Eva-Long-Password-3"
 LOOKS = [
     {"suffix": "light", "width": 1280, "height": 900, "colorScheme": "light", "dpr": 2, "hideCaret": True},
+    {"suffix": "dark", "width": 1280, "height": 900, "colorScheme": "dark", "dpr": 2, "hideCaret": True},
     {"suffix": "dark-phone", "width": 390, "height": 844, "colorScheme": "dark", "dpr": 2, "hideCaret": True},
 ]
 SEEN = {"losos-tour": "seen", "losos-tour:matus": "seen", "losos-tour:eva": "seen"}
@@ -38,9 +39,3 @@ def capture(out, shots, who):
         for page in json.load(file):
             assert page["csp"] == [], f"the policy refused something: {page}"
             assert page["pageWidth"] <= page["width"], f"a page scrolls sideways: {page}"
-
-def serve_before():
-    """Serve the admin pages from before this change."""
-    box.succeed("/run/booted-system/specialisation/before/bin/switch-to-configuration test >&2")
-    box.wait_for_open_port(8082)
-    laptop.wait_until_succeeds(f"curl -sfk {BASE}/api/setup/claim", timeout=300)

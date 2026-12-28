@@ -1,4 +1,4 @@
-//! The file store: plain files on disk, and a SQLite table that gives each
+//! The file store: plain files on disk, and a table that gives each
 //! of them what a sync client needs and a filesystem does not keep.
 //!
 //! Every file and folder has a row in `files` with
@@ -21,7 +21,8 @@
 //! ([`Store::temp_file`]), outside the lock.
 
 use crate::cloud::convert::{Index, Signed, Unsigned};
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use crate::cloud::tables::Tables;
+use losos_db::{params, Connection, OptionalExtension, Transaction};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -30,55 +31,60 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 mod commit;
+mod favourites;
+mod opening;
 pub(crate) use commit::Commit;
 
 /// One file or folder.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get, take(etag), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
-    pub id: i64,
+    id: i64,
     #[serde(skip)]
-    pub owner: String,
+    owner: String,
     /// Relative to the owner's root, `/`-separated, no leading slash; the
     /// root itself is the empty string.
-    pub path: String,
-    pub name: String,
-    pub dir: bool,
-    pub size: u64,
+    path: String,
+    name: String,
+    dir: bool,
+    size: u64,
     /// Seconds since the epoch.
-    pub mtime: i64,
-    pub etag: String,
-    pub mime: String,
+    mtime: i64,
+    etag: String,
+    mime: String,
     /// `SHA1:<hex>` for files written through the store.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub checksum: Option<String>,
-    pub favorite: bool,
+    checksum: Option<String>,
+    favorite: bool,
 }
 
 /// A file or folder in the trash bin.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "camelCase")]
 pub struct Trashed {
-    pub id: i64,
+    id: i64,
     /// Where it was, relative to the owner's root.
-    pub original: String,
-    pub name: String,
-    pub dir: bool,
-    pub size: u64,
-    pub deleted: i64,
+    original: String,
+    name: String,
+    dir: bool,
+    size: u64,
+    deleted: i64,
     /// Its name inside `<owner>/trash/`.
     #[serde(skip)]
-    pub stored: String,
+    stored: String,
 }
 
 /// An earlier content of a file.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get(mtime, size))]
 #[serde(rename_all = "camelCase")]
 pub struct Version {
     /// The mtime the content had, which is also its name on disk.
-    pub mtime: i64,
-    pub size: u64,
-    pub file: i64,
+    mtime: i64,
+    size: u64,
+    file: i64,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -104,7 +110,7 @@ pub enum StoreError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
-    Db(#[from] rusqlite::Error),
+    Db(#[from] losos_db::Error),
 }
 
 pub type Result<T> = std::result::Result<T, StoreError>;
@@ -120,10 +126,11 @@ pub struct Store {
 }
 
 /// What a write did.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(entry), parts)]
 pub struct Written {
-    pub entry: Entry,
-    pub created: bool,
+    entry: Entry,
+    created: bool,
 }
 
 fn now() -> i64 {
@@ -324,7 +331,7 @@ const COLUMNS: &str =
     "f.id, f.owner, f.path, f.name, f.dir, f.size, f.mtime, f.etag, f.mime, f.checksum, \
      EXISTS(SELECT 1 FROM favorites v WHERE v.owner = f.owner AND v.file = f.id)";
 
-fn row_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<Entry> {
+fn row_entry(row: &losos_db::Row<'_>) -> losos_db::Result<Entry> {
     Ok(Entry {
         id: row.get(0)?,
         owner: row.get(1)?,
@@ -340,7 +347,7 @@ fn row_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<Entry> {
     })
 }
 
-fn row_trashed(row: &rusqlite::Row<'_>) -> rusqlite::Result<Trashed> {
+fn row_trashed(row: &losos_db::Row<'_>) -> losos_db::Result<Trashed> {
     Ok(Trashed {
         id: row.get(0)?,
         original: row.get(1)?,
@@ -372,53 +379,6 @@ fn map_io(e: std::io::Error) -> StoreError {
 }
 
 impl Store {
-    /// Open (or create) the store under `root`, with its database at
-    /// `<root>/cloud.db` unless `db` names another file.
-    pub(crate) fn open(root: &Path) -> Result<Store> {
-        Self::open_waiting(root, std::time::Duration::from_secs(10))
-    }
-
-    /// [`Store::open`] for a background job, which waits up to `wait` for
-    /// the server's writes (its start-up after a boot can hold the database
-    /// for a while on a slow box) rather than failing on a locked database.
-    /// # Errors
-    /// A path that is not there or not allowed, or a database or disk error.
-    pub fn open_waiting(root: &Path, wait: std::time::Duration) -> Result<Store> {
-        fs::create_dir_all(root)?;
-        let conn = Connection::open(root.join("cloud.db"))?;
-        // First, so the pragmas below wait too.
-        conn.busy_timeout(wait)?;
-        Self::with_connection(root, conn)
-    }
-
-    fn with_connection(root: &Path, conn: Connection) -> Result<Store> {
-        conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "synchronous", "NORMAL")?;
-        conn.pragma_update(None, "foreign_keys", "ON")?;
-        conn.execute_batch(SCHEMA)?;
-        let instance = if let Some(v) = conn
-            .query_row("SELECT value FROM meta WHERE key = 'instance'", [], |r| {
-                r.get::<_, String>(0)
-            })
-            .optional()?
-        {
-            v
-        } else {
-            let v = format!("oc{}", crate::cloud::util::random_token(10).to_lowercase());
-            conn.execute(
-                "INSERT INTO meta (key, value) VALUES ('instance', ?1)",
-                params![v],
-            )?;
-            v
-        };
-        Ok(Store {
-            root: root.to_path_buf(),
-            db: Mutex::new(conn),
-            instance,
-            etags: AtomicU64::new(now_micros()),
-        })
-    }
-
     /// The other tables of the cloud live in the same database file; the
     /// modules that own them run their schema through this.
     pub(crate) fn with_db<T>(&self, f: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
@@ -494,7 +454,11 @@ impl Store {
         if let Some(e) = get(&db, owner, "")? {
             return Ok(e);
         }
-        let tx = db.transaction()?;
+        let tx = Tables::begin(&mut db)?;
+        // Another process may have made it since the look above.
+        if let Some(e) = get(&tx, owner, "")? {
+            return Ok(e);
+        }
         let t = now();
         tx.execute(
             "INSERT INTO files (owner, path, parent, name, dir, size, mtime, etag, mime, checksum, created)
@@ -555,7 +519,7 @@ impl Store {
             "SELECT {COLUMNS} FROM files f WHERE f.parent = ?1 ORDER BY f.dir DESC, f.name COLLATE NOCASE"
         ))?;
         let rows = stmt.query_map(params![dir.id], row_entry)?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        Ok(rows.collect::<losos_db::Result<_>>()?)
     }
 
     /// Everything below a folder, depth first, the folder itself excluded.
@@ -565,7 +529,7 @@ impl Store {
             "SELECT {COLUMNS} FROM files f WHERE f.owner = ?1 AND (?2 = '' OR substr(f.path, 1, length(?2) + 1) = ?2 || '/') AND f.path != ?2 ORDER BY f.path"
         ))?;
         let rows = stmt.query_map(params![owner, path], row_entry)?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        Ok(rows.collect::<losos_db::Result<_>>()?)
     }
 
     /// Files whose name contains `q`, newest first.
@@ -581,7 +545,7 @@ impl Store {
             "SELECT {COLUMNS} FROM files f WHERE f.owner = ?1 AND f.path != '' AND f.name LIKE ?2 ESCAPE '\\' ORDER BY f.mtime DESC LIMIT ?3"
         ))?;
         let rows = stmt.query_map(params![owner, pattern, limit.signed()], row_entry)?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        Ok(rows.collect::<losos_db::Result<_>>()?)
     }
 
     /// Files changed most recently, folders left out.
@@ -591,7 +555,7 @@ impl Store {
             "SELECT {COLUMNS} FROM files f WHERE f.owner = ?1 AND f.dir = 0 ORDER BY f.mtime DESC LIMIT ?2"
         ))?;
         let rows = stmt.query_map(params![owner, limit.signed()], row_entry)?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        Ok(rows.collect::<losos_db::Result<_>>()?)
     }
 
     /// Files of one kind (`image/`, `video/`), newest first.
@@ -615,32 +579,6 @@ impl Store {
         out.sort_by_key(|e| std::cmp::Reverse(e.mtime));
         out.truncate(limit);
         Ok(out)
-    }
-
-    pub(crate) fn favorites(&self, owner: &str) -> Result<Vec<Entry>> {
-        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut stmt = db.prepare(&format!(
-            "SELECT {COLUMNS} FROM files f JOIN favorites v ON v.file = f.id AND v.owner = f.owner WHERE f.owner = ?1 ORDER BY f.dir DESC, f.name COLLATE NOCASE"
-        ))?;
-        let rows = stmt.query_map(params![owner], row_entry)?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    }
-
-    pub(crate) fn set_favorite(&self, owner: &str, path: &str, on: bool) -> Result<Entry> {
-        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let e = get(&db, owner, path)?.ok_or(StoreError::NotFound)?;
-        if on {
-            db.execute(
-                "INSERT OR IGNORE INTO favorites (owner, file) VALUES (?1, ?2)",
-                params![owner, e.id],
-            )?;
-        } else {
-            db.execute(
-                "DELETE FROM favorites WHERE owner = ?1 AND file = ?2",
-                params![owner, e.id],
-            )?;
-        }
-        get(&db, owner, path)?.ok_or(StoreError::NotFound)
     }
 
     /// New `ETag` on the entry at `path` and every folder above it, folder
@@ -688,7 +626,7 @@ impl Store {
             return Err(StoreError::Exists);
         }
         let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let tx = db.transaction()?;
+        let tx = Tables::begin(&mut db)?;
         if get(&tx, owner, path)?.is_some() {
             return Err(StoreError::Exists);
         }
@@ -734,12 +672,7 @@ impl Store {
         temp: tempfile::NamedTempFile,
         how: Commit<'_>,
     ) -> Result<Written> {
-        let Commit {
-            mtime,
-            if_match,
-            if_none_match_any,
-            checksum,
-        } = how;
+        let (mtime, if_match, if_none_match_any, checksum) = how.into_parts();
         if path.is_empty() {
             return Err(StoreError::Conflict);
         }
@@ -747,7 +680,7 @@ impl Store {
         let t = now();
         let mtime = mtime.unwrap_or(t);
         let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let tx = db.transaction()?;
+        let tx = Tables::begin(&mut db)?;
         let existing = get(&tx, owner, path)?;
         if let Some(tag) = if_match {
             match &existing {
@@ -797,7 +730,7 @@ impl Store {
     /// PROPPATCH. The `ETag` moves with it, so the change syncs.
     pub(crate) fn set_mtime(&self, owner: &str, path: &str, mtime: i64) -> Result<Entry> {
         let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let tx = db.transaction()?;
+        let tx = Tables::begin(&mut db)?;
         let e = get(&tx, owner, path)?.ok_or(StoreError::NotFound)?;
         if e.mtime == mtime {
             return Ok(e);
@@ -839,10 +772,7 @@ impl Store {
             owner,
             path,
             temp,
-            Commit {
-                checksum: Some(format!("SHA1:{sum}").as_str()),
-                ..Commit::default()
-            },
+            Commit::default().with_checksum(Some(format!("SHA1:{sum}").as_str())),
         )
     }
 
@@ -938,11 +868,9 @@ impl Store {
             owner,
             &e.path,
             temp,
-            Commit {
-                mtime: Some(mtime),
-                checksum: Some(format!("SHA1:{sum}").as_str()),
-                ..Commit::default()
-            },
+            Commit::default()
+                .with_mtime(Some(mtime))
+                .with_checksum(Some(format!("SHA1:{sum}").as_str())),
         )?;
         let _ = fs::remove_file(&from);
         Ok(w.entry)
@@ -961,7 +889,7 @@ impl Store {
             return Err(StoreError::Conflict);
         }
         let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let tx = db.transaction()?;
+        let tx = Tables::begin(&mut db)?;
         let e = get(&tx, owner, path)?.ok_or(StoreError::NotFound)?;
         if let Some(tag) = if_match {
             if tag != "*" && tag != e.etag {
@@ -1007,7 +935,7 @@ impl Store {
                 "SELECT id FROM files WHERE owner = ?1 AND (path = ?2 OR substr(path, 1, length(?2) + 1) = ?2 || '/')",
             )?;
             let rows = stmt.query_map(params![owner, path], |r| r.get(0))?;
-            rows.collect::<rusqlite::Result<_>>()?
+            rows.collect::<losos_db::Result<_>>()?
         };
         for id in &ids {
             tx.execute(
@@ -1031,7 +959,7 @@ impl Store {
             "SELECT id, original, name, dir, size, deleted, stored FROM trash WHERE owner = ?1 ORDER BY deleted DESC, id DESC",
         )?;
         let rows = stmt.query_map(params![owner], row_trashed)?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        Ok(rows.collect::<losos_db::Result<_>>()?)
     }
 
     pub(crate) fn trashed(&self, owner: &str, id: i64) -> Result<Trashed> {
@@ -1186,7 +1114,7 @@ impl Store {
             Err(e) => return Err(e),
         };
         let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let tx = db.transaction()?;
+        let tx = Tables::begin(&mut db)?;
         let e = get(&tx, owner, from)?.ok_or(StoreError::NotFound)?;
         let parent = Self::parent_row(&tx, owner, to)?;
         fs::rename(self.disk_path(owner, from), self.disk_path(owner, to)).map_err(map_io)?;
@@ -1276,11 +1204,9 @@ impl Store {
             owner,
             to,
             temp,
-            Commit {
-                mtime: Some(src.mtime),
-                checksum: src.checksum.as_deref(),
-                ..Commit::default()
-            },
+            Commit::default()
+                .with_mtime(Some(src.mtime))
+                .with_checksum(src.checksum.as_deref()),
         )
     }
 
@@ -1291,7 +1217,7 @@ impl Store {
         let disk = self.disk_path(owner, path);
         let mut changed = 0;
         let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let tx = db.transaction()?;
+        let tx = Tables::begin(&mut db)?;
         let t = now();
         changed += self.scan_rec(&tx, owner, path, &disk, t)?;
         if changed > 0 {
@@ -1420,7 +1346,7 @@ impl Store {
         let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let mut stmt = db.prepare("SELECT owner FROM files WHERE path = '' ORDER BY owner")?;
         let rows = stmt.query_map([], |r| r.get(0))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        Ok(rows.collect::<losos_db::Result<_>>()?)
     }
 
     /// Bytes used by the owner's files.

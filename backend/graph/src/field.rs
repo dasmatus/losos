@@ -4,12 +4,12 @@
 use std::sync::Arc;
 
 use async_graphql::dynamic::{FieldFuture, FieldValue, ResolverContext, TypeRef};
-use async_graphql::{Error, Value as GraphValue};
+use async_graphql::{Error, ErrorExtensions, Value as GraphValue};
 use serde_json::Value;
 
+use crate::fit::Fit;
 use crate::place::Place;
 use crate::schema::Trip;
-use crate::Route;
 
 /// Which kind of value a field's type holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,9 +23,9 @@ pub(crate) enum Holds {
 /// A field, ready to be resolved.
 #[derive(Debug, Clone)]
 pub(crate) struct Field {
-    pub(crate) name: Arc<str>,
-    pub(crate) holds: Holds,
-    pub(crate) required: bool,
+    name: Arc<str>,
+    holds: Holds,
+    required: bool,
 }
 
 impl Field {
@@ -54,12 +54,12 @@ impl Field {
     /// A root field: the answer of its route.
     pub(crate) fn answered_by<'ctx>(
         &self,
-        route: &Arc<Route>,
+        fit: &Arc<Fit>,
         context: ResolverContext<'ctx>,
     ) -> FieldFuture<'ctx> {
-        let (field, route) = (self.clone(), route.clone());
+        let (field, fit) = (self.clone(), fit.clone());
         FieldFuture::new(async move {
-            let found = field.fetched(&route, &context).await;
+            let found = field.fetched(&fit, &context).await;
             found.map_err(|error| Place::of(context.ctx).mark(error))
         })
     }
@@ -67,24 +67,24 @@ impl Field {
     /// Calls the route with the field's arguments and checks its answer.
     async fn fetched<'ctx>(
         &self,
-        route: &Route,
+        fit: &Fit,
         context: &ResolverContext<'ctx>,
     ) -> Result<Option<FieldValue<'ctx>>, Error> {
-        let mut arguments = Vec::new();
-        for (name, value) in context.args.iter() {
-            arguments.push((name.clone(), value.deserialize::<Value>()?));
-        }
-        let call = route
-            .call(&arguments)
-            .ok_or_else(|| Error::new("an argument does not fit in the route"))?;
+        let call = fit.call(context.ctx).map_err(Self::misasked)?;
         let trip = context.data::<Trip>()?;
         let answer = trip
-            .take(call)
+            .take(context.ctx.item.node.response_key().node.as_str(), call)
             .await
-            .ok_or_else(|| Error::new("too many fields in one request"))?;
+            .ok_or_else(|| Self::misasked(Error::new("too many fields in one request")))?;
         let body = answer.into_body()?;
         self.checked(&body)?;
+        trip.budget().pay(&body, context.ctx.field())?;
         Ok(self.owned(body))
+    }
+
+    /// `error` as the caller's own, since no route was there to say so.
+    fn misasked(error: Error) -> Error {
+        error.extend_with(|_, extensions| extensions.set("status", 400))
     }
 
     /// Refuses a missing value the schema promises, by the field's name.

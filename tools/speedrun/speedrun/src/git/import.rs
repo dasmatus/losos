@@ -20,23 +20,23 @@ impl Repo {
         jobs: usize,
         git_path: &Path,
     ) -> Result<()> {
-        if !self.is_main {
+        if !self.is_main() {
             return Err(Fail::new(
                 "speedrun::import-git",
                 "import-git runs at the repository root (the main workspace)",
             ));
         }
-        let prior_files = self.ensure_snapshot(store, jobs)?.files.clone();
+        let prior_files = self.ensure_snapshot(store, jobs)?.files().clone();
         let (branches, head_branch) = git_path.list_branches()?;
 
         let feed = Feed::start(git_path, &branches)?;
         let mut importer = Importer::new(self, store)?;
-        for received in &feed.items {
+        for received in feed.items() {
             let item = received.map_err(|e| Fail::new("speedrun::import-git", e))?;
             importer.apply(store, item)?;
         }
         feed.finish()?;
-        let heads = importer.branch_head;
+        let heads = importer.branch_head();
 
         // Read before the heads move: a workspace checked out already
         // changes only what differs from its old head.
@@ -48,8 +48,8 @@ impl Repo {
             .map(|w| (w.clone(), self.workspace_head(w).ok().flatten()))
             .collect();
 
-        let main = head_branch.main_or_first(&heads);
-        for (branch, id) in &heads {
+        let main = head_branch.main_or_first(heads);
+        for (branch, id) in heads {
             let ws = if Some(branch) == main.as_ref() {
                 map.insert(branch.clone(), "main".to_string());
                 "main".to_string()
@@ -63,17 +63,17 @@ impl Repo {
             self.set_workspace_head(&ws, *id)?;
         }
         self.save_branch_map(&map)?;
-        self.land_workspaces(store, jobs, &heads, &map, &prior_heads, &prior_files)?;
+        self.land_workspaces(store, jobs, heads, &map, &prior_heads, &prior_files)?;
 
         tracing::info!(
             branches = heads.len(),
-            commits = importer.commits,
+            commits = importer.commits(),
             "import-git"
         );
         out!(
             "imported {} branch(es), {} commit(s) from {}",
             heads.len(),
-            importer.commits,
+            importer.commits(),
             git_path.display()
         );
         Ok(())

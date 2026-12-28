@@ -1,0 +1,74 @@
+{
+  "modules/boot.nix": {
+    "em-dash": 4
+  },
+  "modules/cache.nix": {
+    "em-dash": 5
+  },
+  "modules/cluster.nix": {
+    "em-dash": 5
+  },
+  "modules/config-repo.nix": {
+    "em-dash": 3
+  },
+  "modules/configuration.nix": {
+    "em-dash": 13
+  },
+  "modules/console.nix": {
+    "em-dash": 2
+  },
+  "modules/containers.nix": {
+    "em-dash": 24
+  },
+  "modules/daemon.nix": {
+    "em-dash": 5
+  },
+  "modules/defaults.nix": {
+    "em-dash": 3
+  },
+  "modules/disko.nix": {
+    "em-dash": 1
+  },
+  "modules/edge-mesh.nix": {
+    "em-dash": 2
+  },
+  "modules/edge.nix": {
+    "em-dash": 11
+  },
+  "modules/fscrypt.nix": {
+    "em-dash": 9
+  },
+  "modules/installer.nix": {
+    "em-dash": 4
+  },
+  "modules/options.nix": {
+    "em-dash": 23
+  },
+  "modules/overrides.nix": {
+    "em-dash": 3
+  },
+  "modules/proxy.nix": {
+    "em-dash": 4
+  },
+  "modules/quadlets.nix": {
+    "em-dash": 5
+  },
+  "modules/recovery.nix": {
+    "em-dash": 9
+  },
+  "modules/secure-boot.nix": {
+    "em-dash": 4
+  },
+  "modules/services.nix": {
+    "em-dash": 1
+  },
+  "modules/setup.nix": {
+    "em-dash": 19
+  },
+  "modules/tls.nix": {
+    "em-dash": 12
+  },
+  "modules/updates.nix": {
+    "em-dash": 1
+  }
+}

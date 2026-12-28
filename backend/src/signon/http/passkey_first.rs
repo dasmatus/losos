@@ -16,7 +16,7 @@ impl Api {
         req: HttpRequest,
         service: web::Data<Service>,
     ) -> HttpResponse {
-        let host = Asked::of(&req).host;
+        let host = Asked::of(&req).into_host();
         let options = web::block(move || service.passkey_options(&host, Asked::now())).await;
         match options {
             Ok(Some(options)) => Envelope::Ok.answer(HttpResponse::Ok(), Some(options)),
@@ -31,18 +31,14 @@ impl Api {
         service: web::Data<Service>,
     ) -> HttpResponse {
         let asked = Asked::of(&req);
-        if !SignInPage::same_site(&req, &asked.host) {
+        if !SignInPage::same_site(&req, asked.host()) {
             return Self::refused(Refusal::Wrong);
         }
-        let Signed {
-            response,
-            target_url,
-            keep_me_logged_in,
-        } = body.into_inner();
+        let (response, target_url, keep_me_logged_in) = body.into_inner().into_parts();
         let (host, address, old) = (
-            asked.host.clone(),
-            asked.address.clone(),
-            asked.token.clone(),
+            asked.host().clone(),
+            asked.address().clone(),
+            asked.token().clone(),
         );
         let outcome = web::block(move || {
             let now = Asked::now();
