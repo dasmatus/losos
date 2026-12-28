@@ -2,10 +2,8 @@
 """Small on-demand Nix cache backed by the public GHCR OCI artifacts.
 
 The publisher stores one signed narinfo/NAR pair at nix-cache:<store-hash>.
-Nix talks to this process over HTTP; aria2c fetches an artifact only when Nix
-asks for a path, and the signed narinfo is otherwise left intact. The URL
-field is rewritten to this local server because it is not covered by the Nix
-cache signature.
+Nix talks HTTP; aria2c fetches an artifact when Nix asks, signed narinfo intact.
+The URL field is rewritten locally because it is not covered by the signature.
 """
 import http.server
 import os
@@ -220,17 +218,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.respond(404, b"not found\n")
 
 
-class SocketHTTPServer(http.server.ThreadingHTTPServer):
-    def server_bind(self):
-        pass
+# Backlog 128, not socketserver's 5: Nix bursts narinfo queries and a dropped
+# SYN past its 5s connect-timeout disables this substituter (#2226).
+class CacheHTTPServer(http.server.ThreadingHTTPServer): request_queue_size = 128
 
-    def server_activate(self):
-        pass
+
+class SocketHTTPServer(http.server.ThreadingHTTPServer):
+    def server_bind(self): pass
+
+    def server_activate(self): pass
 
     @classmethod
     def from_fd(cls, fd, handler):
-        # Inherit a listening socket from systemd socket activation.
-        # Detect family from the socket; systemd may pass IPv4 or IPv6.
+        # Inherit systemd's listening socket; detect family from the socket.
         for family in (socket.AF_INET6, socket.AF_INET):
             try:
                 sock = socket.fromfd(fd, family, socket.SOCK_STREAM)
@@ -251,13 +251,12 @@ class SocketHTTPServer(http.server.ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
-    listen = CONFIG["listen"]
-    repository = CONFIG["upstream"]["repository"]
+    listen, repository = CONFIG["listen"], CONFIG["upstream"]["repository"]
     if listen["listen_fds"] >= 1 and listen["listen_pid"] == os.getpid():
         # FD 3 is the first socket passed by systemd (SD_LISTEN_FDS_START).
         server = SocketHTTPServer.from_fd(3, Handler)
         print(f"losos-ghcr-cache: serving {repository} via systemd socket activation", flush=True)
     else:
         print(f"losos-ghcr-cache: serving {repository} on http://{listen['host']}:{listen['port']}/", flush=True)
-        server = http.server.ThreadingHTTPServer((listen["host"], listen["port"]), Handler)
+        server = CacheHTTPServer((listen["host"], listen["port"]), Handler)
     server.serve_forever()

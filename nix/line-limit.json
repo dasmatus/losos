@@ -646,6 +646,6 @@
     "nix/tests/windows.nix": 445,
     "tools/bfs.ps1": 204,
     "tools/iso-builder-gui.py": 645,
-    "tools/losos-ghcr-cache.py": 263
+    "tools/losos-ghcr-cache.py": 262
   }
 }
