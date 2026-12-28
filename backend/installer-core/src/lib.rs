@@ -15,6 +15,7 @@ pub mod gpg_file;
 pub mod keystroke;
 pub mod medium;
 pub mod mesh;
+pub mod models;
 pub mod output;
 pub mod report;
 pub mod screen;

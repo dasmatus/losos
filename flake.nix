@@ -73,20 +73,12 @@
   # check is an error, not a silent rebuild from source.
   nixConfig = {
     extra-substituters = "http://127.0.0.1:8787";
-    extra-trusted-public-keys = "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg=";
+    extra-trusted-public-keys = "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg= losos-2:Vg+zsRtKEueQbbcncDv1QcO7gOsGm7APjnkSfNz37lI=";
     connect-timeout = 5;
     always-allow-substitutes = true;
   };
 
-  outputs =
-    {
-      self,
-      nixpkgs,
-      common,
-      pm,
-      rust-overlay,
-      ...
-    }:
+  outputs = { self, nixpkgs, common, pm, rust-overlay, ... }:
     let
       system = "x86_64-linux";
       pkgs0 = nixpkgs.legacyPackages.${system};
@@ -722,16 +714,11 @@
       };
       nixosModules.edge = {
         imports = [
-          ./modules/options.nix
-          ./modules/cache.nix
-          ./modules/edge.nix
-          ./modules/edge-credentials.nix
-          ./modules/edge-vms.nix
-          ./modules/edge-inference.nix
-          ./modules/edge-gateway.nix
-          ./modules/edge-hidden.nix
-          ./modules/edge-exit.nix
-          ./modules/logs.nix
+          ./modules/options.nix ./modules/cache.nix
+          ./modules/edge.nix ./modules/edge-credentials.nix
+          ./modules/edge-vms.nix ./modules/edge-inference.nix
+          ./modules/edge-gateway.nix ./modules/edge-hidden.nix
+          ./modules/edge-exit.nix ./modules/logs.nix
         ];
         _module.args.self = self;
       };
