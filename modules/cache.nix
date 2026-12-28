@@ -170,7 +170,7 @@ in
       LOSOS_GHCR_CACHE_KEEP_SECONDS = "3600";
     };
     serviceConfig = {
-      ExecStart = "${pkgs.python3}/bin/python3 ${ghcrCache}/losos-ghcr-cache.py}";
+      ExecStart = "${pkgs.python3}/bin/python3 ${ghcrCache}/losos-ghcr-cache.py";
       Restart = "on-failure";
       RestartSec = 3;
     }
