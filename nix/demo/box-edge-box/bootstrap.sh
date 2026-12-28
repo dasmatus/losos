@@ -84,9 +84,9 @@ say "Official edge: ${EDGE:-none}"; say "Release: ${RELEASE_TAG}${RELEASE_URL:+ 
 printf '%s' "$RELEASE_JSON" | python3 -c '
 import json,sys
 for a in json.load(sys.stdin)["assets"]:
-    size = f" ({round(a["size"]/1048576)} MiB)" if a.get("size") else (" (about 5 GB, from the project'\''s container registry)" if "ghcr.io/v2/" in a["url"] else "")
+    size = " (" + str(round(a["size"]/1048576)) + " MiB)" if a.get("size") else (" (about 5 GB, from the project'\''s container registry)" if "ghcr.io/v2/" in a["url"] else "")
     sha = " + .sha256" if a.get("sha256Url") else ""
-    print(f"  asset      {a[\"name\"]}{size}{sha}")
+    print("  asset      " + a["name"] + size + sha)
 '
 say ""; [ "$HOST_MDNS" = "1" ] && say "--host-mdns tap bridging is not active with the built-in QEMU multicast socket LAN; use the http://127.0.0.1 forwards. VM-to-VM mDNS works automatically."
 BOX_MEM=4096; [ "$MEM_GIB" -ge 24 ] && BOX_MEM=8192
