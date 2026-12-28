@@ -7,13 +7,13 @@
 # which cache.nixos.org cannot serve, and with nothing serving them a fresh
 # install *builds* them on a repurposed mini-PC.
 #
-# WHAT FILLS THE LOSOS CACHE. `.github/workflows/ci.yml` publishes signed GHCR
-# artifacts through .github/actions/proxy-push after each build job. Those are
-# exactly the paths cache.nixos.org cannot serve, because this flake builds
-# them. `losos-ghcr-cache` (tools/losos-ghcr-cache.py, 127.0.0.1:8787 by
-# default) speaks Nix's binary-cache protocol and pulls one artifact with aria2c
-# when Nix asks for it. It can also run on a VPS/edge (`losos.cache.ghcr.*`)
-# as a shared GHCR-backed proxy.
+# WHAT FILLS THE LOSOS CACHE. Two publishers sign GHCR artifacts through
+# .github/actions/proxy-push: ci.yml's publish-cache, after each build job, and
+# publish-system.yml, which builds the whole #install toplevel and publishes its
+# full runtime closure (hardening-config kernel and modules, initrd, generated
+# derivations), not only the paths cache.nixos.org cannot serve. `losos-ghcr-cache`
+# (tools/losos-ghcr-cache.py, 127.0.0.1:8787) speaks the binary-cache protocol and
+# pulls one artifact with aria2c when Nix asks; it can also run on a VPS/edge.
 #
 # THE LOCAL COPY (losos.cache.local, on the box only). /nix is on /persist, so
 # a path the box has is never fetched again while it stays in the store. But

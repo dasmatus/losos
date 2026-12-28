@@ -71,10 +71,14 @@ jobs:
   update:
     name: "bot: keep pull request branches up to date"
     # A history-scrub run that failed may have moved only some refs; the
-    # next push to main, or the hourly pass, picks the rest up.
+    # next push to main, or the hourly pass, picks the rest up. A ci run
+    # that finished for a pull request is not a push to main and needs no
+    # branch-update pass; the pull request's own CI completion is the
+    # signal this workflow listens for instead.
     if: >-
       github.event_name != 'workflow_run' ||
-      github.event.workflow_run.conclusion != 'cancelled'
+      (github.event.workflow_run.conclusion != 'cancelled' &&
+       github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     permissions:
       contents: read

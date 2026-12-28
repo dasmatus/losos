@@ -375,6 +375,22 @@ store path, NAR hash and references. `cache.nixos.org` remains enabled for
 upstream paths. The separate `LOSOS_PROXY_URL` deployment is still used by
 non-cache features such as update downloads, but it is not part of the
 binary-cache path.
+
+`publish-system.yml` (the `rust-binaries` environment) builds the whole
+`#install` toplevel on every push to `main` and tag, and publishes its full
+runtime closure the same way. That is the cache an install substitutes from:
+the eight `publish-cache` packages are a subset of it, while the paths only
+the system has (the hardening-config kernel and its modules, the initrd,
+the generated unit and config derivations) are in no other cache, so
+without this workflow a fresh install compiles them on the target machine.
+A weekly scheduled run backfills the closure if a push run was cancelled
+before it published. What still builds on the box is only what depends on
+the box: the derivations carrying its `install-target.nix` and
+`overrides.nix`. The weekly `cache-cleanup` keeps 30,000 `nix-cache`
+versions for the same reason: one closure is ~3,500 paths, still-live paths
+keep their first-push version date because the publisher skips tags GHCR
+already has, and a smaller window deletes the current closure's
+dependencies (pushed first) while keeping its top-level paths.
 Every job reports what it got from the cache. `setup-nix` puts a `nix` shim
 on `PATH` that counts nix's own `copying path '…' from '<url>'` and
 `building '…'` lines per invocation. It writes a **Nix binary cache use**

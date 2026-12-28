@@ -1,0 +1,85 @@
+# Publishes the full runtime closure of the install system (#install) to
+# the GHCR Nix cache, so an install substitutes it instead of compiling it.
+#
+# ci.yml's publish-cache pushes the closures of eight packages
+# (losos-ctl, the admin UI, the images, Stalwart and friends): exactly
+# the paths cache.nixos.org cannot serve among those packages. The paths
+# only the system itself has were in no cache at all: the kernel and its
+# modules under the hardening config, the initrd, the bootloader setup,
+# every generated unit and config derivation, and whatever else
+# #install references that no single package does. A fresh install fell
+# back to building them on the target machine (the kernel and
+# losos-ctl first of all), while the paths the eight packages carried
+# downloaded normally.
+#
+# This workflow builds the system toplevel and hands it to proxy-push,
+# whose publisher pushes the closure `nix-store --query --requisites`
+# reports, one signed narinfo/NAR pair per path at
+# ghcr.io/<owner>/<repo>/nix-cache:<store-hash>, skipping tags GHCR
+# already has. The eight-package push in ci.yml stays: it is a subset
+# of this closure, and publishing from ci.yml keeps those paths warm
+# for the jobs that build the packages, without waiting for this run.
+#
+# The `rust-binaries` environment scopes the cache signing key to this
+# job, as in publish-binaries.yml; move NIX_CACHE_SIGNING_KEY into it
+# (Settings → Environments) and it applies here too. Until then the
+# repository-level secret applies, as it does in ci.yml.
+#
+# The weekly schedule is a backfill, not the publish path: a push run
+# that was cancelled before it reached the push leaves main with no
+# closure in GHCR, and the next scheduled run publishes it without
+# anyone noticing a slow install first. A scheduled run mostly
+# substitutes what is already pushed and exits in minutes.
+#
+# What an install still builds itself: the derivations that carry this
+# box's own install-target.nix and overrides.nix (the disko script, the
+# bootloader entries, units that name this box's drives). Those depend
+# on the target machine by construction, so no CI run can prebuild
+# them; they are text derivations and build in seconds.
+name: publish system closure
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  schedule:
+    # Mondays, after cache-cleanup has had its pass (05:17 UTC).
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: publish-system-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: "nixos: publish the install system closure to GHCR"
+    runs-on: ubuntu-latest
+    environment: rust-binaries
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-nix
+      # Off a tag this does nothing. On one it stamps the version into
+      # the tree the same way the jobs that build what a release ships
+      # do, so the closure pushed here is the one a tag's installer
+      # evaluates, not the unstamped main build under the tag's name.
+      - uses: ./.github/actions/stamp-release
+      # The build is the publish's input, not a gate on anything else:
+      # whatever this compiles, proxy-push signs and uploads below.
+      # setup-nix has already put the GHCR proxy and cache.nixos.org
+      # in /etc/nix/nix.conf, so this substitutes every path an
+      # earlier run pushed and builds only what changed since.
+      - name: build the install system
+        run: |
+          set -o pipefail
+          nix build .#nixosConfigurations.install.config.system.build.toplevel -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
+      - uses: ./.github/actions/proxy-push
+        with:
+          installables: ".#nixosConfigurations.install.config.system.build.toplevel"
+          signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}

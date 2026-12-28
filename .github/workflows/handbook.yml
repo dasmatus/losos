@@ -92,6 +92,10 @@ concurrency:
 jobs:
   build:
     name: "docusaurus: build"
+    # A workflow_run from a cancelled or failed CI run has no fresh cache
+    # copy to publish; the next successful run, or a push to the handbook
+    # paths, deploys it.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     # Handbook lane: advisory, never blocks.
     continue-on-error: true
