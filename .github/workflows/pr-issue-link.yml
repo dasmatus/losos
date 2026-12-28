@@ -77,6 +77,12 @@ concurrency:
 jobs:
   link:
     name: "link the pull request to an issue"
+    # workflow_run fires for every ci completion; only the runs ci started
+    # for a pull_request carry a pull request to link. Push/schedule/main
+    # ci runs would wake this job for no reason and pile up in the queue.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -18,6 +18,10 @@ on:
     # Weekly, after the main build cadence has had time to publish.
     - cron: "17 5 * * 1"
 
+concurrency:
+  group: cache-cleanup
+  cancel-in-progress: false
+
 permissions:
   packages: write
 
@@ -34,7 +38,21 @@ jobs:
           # only 5 versions would remove nearly all cached artifacts and break
           # binary cache hits. Keep a broad recent window; tighten only if you
           # understand the per-store-path layout.
-          min-versions-to-keep: 2000
+          #
+          # The window also has to exceed a full install-system closure
+          # (publish-system.yml pushes ~3,500 paths for #install alone)
+          # by a wide margin, for two compounding reasons. The publisher
+          # skips tags GHCR already has, so a path still in today's
+          # closure keeps the version date of the day it was first
+          # pushed; an unchanged dependency (the kernel modules, say)
+          # is among the oldest versions in the package while remaining
+          # load-bearing. And a count window deletes oldest first, which
+          # is the order the publisher pushes in: dependencies before the
+          # paths that reference them. A window smaller than a closure
+          # therefore deletes the current closure's dependencies while
+          # keeping its top-level paths, whose narinfos then point at
+          # references no substituter serves.
+          min-versions-to-keep: 30000
 
       - name: keep the last three untagged operator images
         uses: actions/delete-package-versions@v5
