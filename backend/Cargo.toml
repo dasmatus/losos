@@ -118,7 +118,7 @@ losos-db = { path = "db" }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 walkdir = "3" # the walk over the owner's files
 # Apps the builder writes are JSX (src/jsx.rs), parsed and compiled on the box.
-oxc = { version = "0.163", default-features = false, features = ["transformer", "codegen", "semantic"] }
+oxc = { version = "0.164", default-features = false, features = ["transformer", "codegen", "semantic"] }
 
 # Live editing in LosOS Cloud (src/cloud/collab/): yrs is the Rust port of
 # Yjs, the CRDT the editor runs in the browser, and speaks its binary
@@ -132,7 +132,7 @@ similar = { version = "3", default-features = false, features = ["std", "text"] 
 # X25519MLKEM768 hybrid first, and the system's roots come from rustls-native-certs.
 # tungstenite declares rustls without a provider feature, so this crate is the
 # one that picks the provider; no second (ring) provider is linked in.
-actix-ws = "0.4"
+actix-ws = "0.5"
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 rustls-native-certs = "0.8"
@@ -141,7 +141,7 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 # LosOS Cloud (src/cloud/, the losos-cloud binary): WebDAV bodies are XML,
 # read with namespaces resolved, and downloads go through actix-files for
 # ranges and conditional requests.
-quick-xml = "0.42"
+quick-xml = "0.43"
 actix-files = "0.7"
 # Uploads land in a temporary file beside the owner's files and are renamed
 # into place; all three are already in the lock file.

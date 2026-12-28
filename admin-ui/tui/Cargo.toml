@@ -39,7 +39,7 @@ rand = "0.10"
 sha2 = "0.11"
 # LosOS Cloud's checksums are SHA-1; `losos sync` compares files by them.
 sha1 = "0.11"
-quick-xml = "0.42"
+quick-xml = "0.43"
 percent-encoding = "2"
 # The app password as a Basic header.
 base64 = "0.23"

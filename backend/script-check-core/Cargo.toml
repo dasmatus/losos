@@ -14,7 +14,7 @@ license = "AGPL-3.0-or-later"
 [dependencies]
 losos-documents-core = { path = "../documents-core" }
 losos-fields = { path = "../fields" }
-oxc = { version = "0.163", default-features = false, features = ["semantic"] }
+oxc = { version = "0.164", default-features = false, features = ["semantic"] }
 
 [package.metadata.losos]
 std-dependency = "oxc, the JavaScript parser"
