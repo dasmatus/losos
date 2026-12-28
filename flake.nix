@@ -176,7 +176,7 @@
               ++ fast.packages
               ++ [
                 pkgs.bun
-                pkgs.oras
+                pkgs.aria2
               ];
             inherit (fast) env;
             # The git hooks (nix/hooks) run CI's gates before a commit

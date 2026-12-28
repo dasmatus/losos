@@ -20,8 +20,8 @@ losos_dev_cache() {
   elif [ ! -f "$script" ]; then
     echo "losos dev cache: $script missing, skipping" >&2
     return 0
-  elif ! command -v oras >/dev/null 2>&1; then
-    echo "losos dev cache: oras not on PATH, skipping local GHCR proxy" >&2
+  elif ! command -v aria2c >/dev/null 2>&1; then
+    echo "losos dev cache: aria2c not on PATH, skipping local GHCR proxy" >&2
     return 0
   else
     nohup env LOSOS_GHCR_CACHE_PORT="$port" \

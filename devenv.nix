@@ -182,7 +182,7 @@ in
       # Handy when poking at the appliance's own surfaces.
       jq
       curl
-      oras
+      aria2
 
       # OCR (read screenshots/images) and Rust advisory auditing.
       tesseract
