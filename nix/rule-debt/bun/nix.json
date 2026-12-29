@@ -2,9 +2,6 @@
   "nix/STORE-QUADLETS.md": {
     "em-dash": 1
   },
-  "nix/bend.nix": {
-    "em-dash": 4
-  },
   "nix/disk-images.nix": {
     "em-dash": 25
   },

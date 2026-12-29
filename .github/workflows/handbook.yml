@@ -9,12 +9,15 @@ name: handbook
 # once, under Settings → Pages. The custom domain (losos.dasmat.us) is kept
 # in the same settings; handbook/static/CNAME repeats it for a branch deploy.
 #
-# The same site carries a static copy of the LosOS binary cache at /proxy
-# (https://losos.dasmat.us/proxy), for when the proxy on Vercel does not
-# answer. ci.yml's publish-cache and publish-tool jobs leave it as the
-# artifacts losos-pages-cache and losos-pages-updates on every push to main;
-# this workflow runs again when ci finishes on main and deploys the newest of
-# each under /proxy. The handbook has no page there, so nothing collides.
+# The same site carries /proxy (https://losos.dasmat.us/proxy) as a redirect
+# stub to the hosted binary-cache proxy on Render
+# (https://proxy.losos.dasmat.us; render.yaml at the repo root).
+# Pages runs no code and cannot proxy Nix's per-path requests, so machines
+# substitute from the Render URL in flake.nix directly and the stub is for
+# humans and links. /proxy/updates/ beside it stays a static copy of the
+# update channel (ci.yml's publish-tool job, artifact losos-pages-updates);
+# this workflow runs again when ci finishes on main and deploys the newest
+# copy. The handbook has no page there, so nothing collides.
 #
 # It also carries the AltStore source for the iOS app at /altstore.json
 # (scripts/altstore-source.ts), built from the releases' .ipa assets.
@@ -122,7 +125,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: bun scripts/altstore-source.ts build/altstore.json
-      - name: add the cache copy at /proxy
+      - name: add the /proxy redirect stub
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -147,8 +150,25 @@ jobs:
             unzip -q -o "$RUNNER_TEMP/$1.zip" -d "$2"
             echo "$1: artifact $id"
           }
-          fetch losos-pages-cache build/proxy
           fetch losos-pages-updates build/proxy/updates/main/x86_64
+          # /proxy redirects to the hosted cache proxy on Render. Nix
+          # substitutes from that URL directly (flake.nix); this stub is
+          # what a browser or a link to /proxy lands on.
+          mkdir -p build/proxy
+          cat > build/proxy/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head>
+          <meta charset="utf-8">
+          <meta http-equiv="refresh" content="0; url=https://proxy.losos.dasmat.us/">
+          <link rel="canonical" href="https://proxy.losos.dasmat.us/">
+          <title>LosOS cache proxy</title>
+          </head>
+          <body>
+          <p>This cache proxy moved to <a href="https://proxy.losos.dasmat.us/">proxy.losos.dasmat.us</a>.</p>
+          </body>
+          </html>
+          EOF
           du -sh build build/proxy 2>/dev/null || true
       - uses: ./.github/actions/app-repos-site
         if: github.event_name != 'pull_request'
