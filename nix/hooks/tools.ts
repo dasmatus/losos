@@ -1,5 +1,5 @@
-// Finding the tools the hooks run: the flake's pinned cargo, programs from
-// the flake's nixpkgs when they are not on PATH, and bend.
+// Finding the tools the hooks run: the flake's pinned cargo and programs
+// from the flake's nixpkgs when they are not on PATH.
 
 import { constants as fsConstants, statSync } from "node:fs";
 import * as path from "node:path";
@@ -78,15 +78,6 @@ export async function hookTool(prog: string, attr: string, ...args: string[]): P
 
 export function hookBun(args: string[]): Promise<number> {
   return hookTool("bun", "bun", ...args);
-}
-
-/** bend, the law gate's compiler (`bend PROOF.bend`, nix/bend.nix). Not in
- *  nixpkgs, so only the devenv shell — which pins the flake's 2.0.40 — puts
- *  it on PATH. A caller finding null fails loudly, never passes silently; a
- *  hand-installed bend may be newer than the pin and disagree with the gate. */
-export function hookBendArgv(args: string[]): string[] | null {
-  const found = findOnPath("bend");
-  return found ? [found, ...args] : null;
 }
 
 // Make the flake's GitHub-hosted inputs resolvable where GitHub's tarball

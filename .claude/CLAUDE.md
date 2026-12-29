@@ -95,10 +95,7 @@ check under `.git/losos-hooks/logs/`. devenv, `nix develop` and a Claude
 Code session (`.claude/settings.json`) set `core.hooksPath`; elsewhere run
 `bun nix/hooks/install.ts`. Never commit or push with `--no-verify` or
 `LOSOS_HOOKS_SKIP` to get past a red check you caused; skip only a check
-that is red on `main` too, and say which in the PR. Bend for the law gate
-(`LAWS.bend`, `PROOF.bend`) is not installed by hand: the devenv/flake
-environment pins it at 2.0.40 (`nix/bend.nix`), and a locally installed
-newer bend can pass locally and fail the pinned gate.
+that is red on `main` too, and say which in the PR.
 Inside the shell `bcd` and `rcd` cd into the two in-flake crates.
 `admin-ui/design-system/react` has its own `bun run test`
 and is never served or built by nix.

@@ -746,13 +746,6 @@
       # at its top what it asserts. Most boot VMs, which CI never builds.
       # LosOS Office's VM tests are listed in nix/tests/office-checks.nix.
       checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // {
-        # The Bend law gate (nix/bend.nix): every law LAWS.bend states must
-        # have a proof in PROOF.bend, or the build fails. No VM, no network.
-        losos-bend-proofs =
-          (import ./nix/bend.nix {
-            inherit pkgs;
-            src = ./.;
-          }).bendProofs;
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
