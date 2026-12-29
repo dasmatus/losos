@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Small on-demand Nix cache backed by the public GHCR OCI artifacts.
 
-The publisher stores one signed narinfo/NAR pair at nix-cache:<store-hash>.
-Nix talks HTTP; aria2c fetches an artifact when Nix asks, signed narinfo intact.
-The URL field is rewritten locally because it is not covered by the signature.
+One signed narinfo/NAR pair per store hash at nix-cache:<store-hash>; Nix
+talks HTTP, aria2c pulls on demand, and only the unsigned URL field is rewritten.
 """
 import http.server
 import os
@@ -38,7 +37,7 @@ def _load_config():
                     "keep_seconds": num("LOSOS_GHCR_CACHE_KEEP_SECONDS", 0)},
         # After failure_limit failed pulls a path answers 404 for the cooldown, instead of stalling installs.
         "protection": {"failure_limit": num("LOSOS_GHCR_CACHE_FAILURE_LIMIT", 3),
-                       "cooldown_seconds": num("LOSOS_GHCR_CACHE_COOLDOWN", 600)},
+                       "cooldown_seconds": num("LOSOS_GHCR_CACHE_COOLDOWN", 600), "max_pulls": num("LOSOS_GHCR_CACHE_MAX_PULLS", 4)},
         "cache_info": {"store_dir": text("LOSOS_GHCR_CACHE_STORE_DIR", "/nix/store"),
                        "priority": text("LOSOS_GHCR_CACHE_PRIORITY", "25"), "want_mass_query": text("LOSOS_GHCR_CACHE_WANT_MASS_QUERY", "1")},
     }
@@ -51,13 +50,14 @@ KEEP_SECONDS = CONFIG["storage"]["keep_seconds"]
 PULL_TIMEOUT = CONFIG["upstream"]["pull_timeout"]
 FAILURE_LIMIT = CONFIG["protection"]["failure_limit"]
 COOLDOWN_SECONDS = CONFIG["protection"]["cooldown_seconds"]
+threading.stack_size(256 * 1024)  # burst threads on small hosts (0.1 CPU/512MB): default 8MB stacks add up
+PULL_SLOTS = threading.BoundedSemaphore(CONFIG["protection"]["max_pulls"])
 STORE_HASH = re.compile(r"^[0-9a-df-np-sv-z]{32}$")
 NAR_NAME = re.compile(r"^[0-9a-df-np-sv-z]{1,64}\.nar(?:\.(?:zst|xz|bz2))?$")
 locks = {}
 locks_guard = threading.Lock()
 failures = {}
 failures_guard = threading.Lock()
-
 
 def cached_nar(hash_value):
     directory = CACHE / "nar" / hash_value
@@ -112,57 +112,59 @@ def fetch_artifact(hash_value):
         with failures_guard:
             strikes, since = failures.get(hash_value, (0, 0))
             if strikes >= FAILURE_LIMIT and time.time() - since < COOLDOWN_SECONDS:
-                # Within the cooldown: refuse without network, so Nix fails
-                # fast and the installer can say why, not waiting on a wedged pull.
+                # Within the cooldown: refuse without network, so Nix fails fast instead of waiting on a wedged pull.
                 return False
             if strikes >= FAILURE_LIMIT:
                 # Cooldown expired: one fresh attempt; others wait on the lock.
                 failures[hash_value] = (strikes, time.time())
-        CACHE.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="losos-ghcr-", dir=CACHE) as temporary:
-            upstream = CONFIG["upstream"]
-            pulled = ghcr_pull.pull(upstream["repository"], hash_value, Path(temporary),
-                                    upstream["aria2c"], PULL_TIMEOUT, upstream["registry_url"])
-            if not pulled:
-                record_failure(hash_value)
-                return False
-            root = Path(temporary)
-            narinfos = list(root.glob("*.narinfo"))
-            if len(narinfos) != 1 or narinfos[0].name != info.name:
-                return False
-            lines = narinfos[0].read_text(encoding="utf-8").splitlines()
-            urls = [line[5:].strip() for line in lines if line.startswith("URL: ")]
-            if len(urls) != 1:
-                return False
-            nar_name = Path(urlsplit(urls[0]).path).name
-            if not NAR_NAME.fullmatch(nar_name):
-                return False
-            nar_source = root / nar_name
-            if not nar_source.is_file():
-                return False
-            nar_root = (CACHE / "nar").resolve()
-            destination = (nar_root / hash_value).resolve()
-            try:
-                destination.relative_to(nar_root)
-            except ValueError:
-                return False
-            destination.mkdir(parents=True, exist_ok=True)
-            nar_target = destination / nar_name
-            nar_target_resolved = nar_target.resolve()
-            try:
-                nar_target_resolved.relative_to(destination)
-            except ValueError:
-                return False
-            os.replace(nar_source, nar_target_resolved)
-            rewritten = []
-            for line in lines:
-                rewritten.append(f"URL: nar/{hash_value}/{nar_name}" if line.startswith("URL: ") else line)
-            temporary_info = CACHE / (hash_value + ".narinfo.tmp")
-            temporary_info.write_text("\n".join(rewritten) + "\n", encoding="utf-8")
-            os.replace(temporary_info, info)
-            clear_failures(hash_value)
-            return True
-
+        # Saturated (small host, burst): answer a miss now instead of piling up aria2c processes.
+        if not PULL_SLOTS.acquire(timeout=120): return False
+        try:
+            CACHE.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix="losos-ghcr-", dir=CACHE) as temporary:
+                upstream = CONFIG["upstream"]
+                pulled = ghcr_pull.pull(upstream["repository"], hash_value, Path(temporary),
+                                        upstream["aria2c"], PULL_TIMEOUT, upstream["registry_url"])
+                if not pulled:
+                    record_failure(hash_value)
+                    return False
+                root = Path(temporary)
+                narinfos = list(root.glob("*.narinfo"))
+                if len(narinfos) != 1 or narinfos[0].name != info.name:
+                    return False
+                lines = narinfos[0].read_text(encoding="utf-8").splitlines()
+                urls = [line[5:].strip() for line in lines if line.startswith("URL: ")]
+                if len(urls) != 1:
+                    return False
+                nar_name = Path(urlsplit(urls[0]).path).name
+                if not NAR_NAME.fullmatch(nar_name):
+                    return False
+                nar_source = root / nar_name
+                if not nar_source.is_file():
+                    return False
+                nar_root = (CACHE / "nar").resolve()
+                destination = (nar_root / hash_value).resolve()
+                try:
+                    destination.relative_to(nar_root)
+                except ValueError:
+                    return False
+                destination.mkdir(parents=True, exist_ok=True)
+                nar_target = destination / nar_name
+                nar_target_resolved = nar_target.resolve()
+                try:
+                    nar_target_resolved.relative_to(destination)
+                except ValueError:
+                    return False
+                os.replace(nar_source, nar_target_resolved)
+                rewritten = []
+                for line in lines:
+                    rewritten.append(f"URL: nar/{hash_value}/{nar_name}" if line.startswith("URL: ") else line)
+                temporary_info = CACHE / (hash_value + ".narinfo.tmp")
+                temporary_info.write_text("\n".join(rewritten) + "\n", encoding="utf-8")
+                os.replace(temporary_info, info)
+                clear_failures(hash_value)
+                return True
+        finally: PULL_SLOTS.release()
 
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version = CONFIG["listen"]["server_version"]
@@ -186,7 +188,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             with path.open("rb") as source:
-                shutil.copyfileobj(source, self.wfile, length=1024 * 1024)
+                shutil.copyfileobj(source, self.wfile, length=256 * 1024)
 
     def do_HEAD(self):
         self.do_GET()
@@ -221,7 +223,6 @@ class CacheHTTPServer(http.server.ThreadingHTTPServer):
     def handle_error(self, request, client_address):  # a client hanging up mid-response (probe/timeout) is routine, not a bug
         if not isinstance(sys.exc_info()[1], ConnectionError): super().handle_error(request, client_address)
 
-
 class SocketHTTPServer(http.server.ThreadingHTTPServer):
     def server_bind(self): pass
 
@@ -248,7 +249,6 @@ class SocketHTTPServer(http.server.ThreadingHTTPServer):
                     pass
         raise OSError("could not inherit systemd socket")
 SocketHTTPServer.handle_error = CacheHTTPServer.handle_error  # broken-pipe suppression, as above
-
 
 if __name__ == "__main__":
     listen, repository = CONFIG["listen"], CONFIG["upstream"]["repository"]
