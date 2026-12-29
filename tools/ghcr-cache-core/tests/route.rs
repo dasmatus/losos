@@ -11,6 +11,7 @@ fn routes_the_three_shapes() {
     assert_eq!(Route::parse("/nix-cache-info?x=1"), Route::CacheInfo);
     assert_eq!(Route::parse("/stats"), Route::Stats);
     assert_eq!(Route::parse("/stats?refresh=1"), Route::Stats);
+    assert_eq!(Route::parse("/stats.json"), Route::StatsJson);
     assert_eq!(
         Route::parse(&format!("/{HASH}.narinfo")),
         Route::NarInfo(HASH.to_string())

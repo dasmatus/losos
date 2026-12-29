@@ -77,6 +77,12 @@ impl HttpServer {
                     stream, head_only, 200, "text/html; charset=utf-8", body.as_bytes(), cache,
                 )
             }
+            Route::StatsJson => {
+                let body = cache.stats().render_json(cache);
+                reply::respond_bytes(
+                    stream, head_only, 200, "application/json; charset=utf-8", body.as_bytes(), cache,
+                )
+            }
             Route::NarInfo(hash) => {
                 let was_cached = cache.cached_artifact(&hash);
                 if !cache.fetch_artifact(&hash) {

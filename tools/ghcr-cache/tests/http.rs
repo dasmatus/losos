@@ -164,7 +164,15 @@ fn pulls_through_the_registry_and_serves_nix_requests() {
     let page = String::from_utf8_lossy(&body);
     assert!(page.contains("LosOS GHCR cache"), "{page}");
     assert!(page.contains("Cached artifacts"), "{page}");
-    assert!(!page.contains("<script"), "{page}");
+    assert!(page.contains("<script"), "{page}");
+    assert!(page.contains("/stats.json"), "{page}");
+
+    let (head, body) = request(proxy_port, "GET", "/stats.json");
+    assert!(head.contains("200"), "{head}");
+    assert!(head.contains("application/json"), "{head}");
+    let json = String::from_utf8_lossy(&body);
+    assert!(json.contains(""cached":"), "{json}");
+    assert!(json.contains(""narinfo_hit":"), "{json}");
 
     let (head, body) = request(proxy_port, "GET", &format!("/{HASH}.narinfo"));
     assert!(head.contains("200"), "{head}");

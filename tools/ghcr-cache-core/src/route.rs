@@ -11,6 +11,7 @@ pub enum Route {
     CacheInfo,
     Index,
     Stats,
+    StatsJson,
     NarInfo(String),
     Nar { hash: String, nar_name: String },
     NotFound,
@@ -33,6 +34,9 @@ impl Route {
         }
         if path == "stats" {
             return Route::Stats;
+        }
+        if path == "stats.json" {
+            return Route::StatsJson;
         }
         if let Some(hash) = path.strip_suffix(".narinfo") {
             if Self::is_store_hash(hash) && !path.contains('/') {
