@@ -1,9 +1,9 @@
 # Point this shell's Nix at the hosted GHCR-backed cache proxy on Render
 # (render.yaml at the repo root; tools/ghcr-cache/Dockerfile). Nothing runs
 # locally any more: the appliance and installer keep their own local copy
-# of the same script (modules/cache.nix), and this is the developer-machine
-# half. To run the proxy by hand instead, start tools/losos-ghcr-cache.py
-# yourself and set LOSOS_GHCR_CACHE_URL=http://127.0.0.1:8787.
+# (modules/cache.nix), and this is the developer-machine half. To run the
+# proxy by hand instead, start `losos-ghcr-cache` yourself and set
+# LOSOS_GHCR_CACHE_URL=http://127.0.0.1:8787.
 #
 # Source from devenv's enterShell or `nix develop` (see flake.nix). The
 # substituter URL and signing key are parsed out of flake.nix's nixConfig,

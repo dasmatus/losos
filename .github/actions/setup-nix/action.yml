@@ -77,19 +77,14 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        aria2=$(nix build nixpkgs#aria2 --no-link --print-out-paths)
-        echo "$aria2/bin" >> "$GITHUB_PATH"
-        # The script beside this action comes last: merge-conflicts checks
-        # the repository out under bot/, so the workspace root has neither.
-        for cache_script in tools/losos-ghcr-cache.py \
-          .ci/tools/losos-ghcr-cache.py \
-          "$GITHUB_ACTION_PATH/../../../tools/losos-ghcr-cache.py"; do
-          [ -f "$cache_script" ] && break
+        root=.
+        for candidate in . .ci "$GITHUB_ACTION_PATH/../../.."; do
+          [ -f "$candidate/flake.nix" ] && root="$candidate" && break
         done
-        test -f "$cache_script"
-        nohup env PATH="$aria2/bin:$PATH" \
+        cache_bin=$(nix build "$root#losos-ghcr-cache" --no-link --print-out-paths)/bin/losos-ghcr-cache
+        nohup env \
           LOSOS_GHCR_CACHE_DIR="$RUNNER_TEMP/losos-ghcr-cache" \
-          python3 "$cache_script" \
+          "$cache_bin" \
           > "$RUNNER_TEMP/losos-ghcr-cache.log" 2>&1 &
         echo "$!" > "$RUNNER_TEMP/losos-ghcr-cache.pid"
         for _ in $(seq 1 30); do

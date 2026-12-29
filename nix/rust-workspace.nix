@@ -17,6 +17,8 @@ let
     "edge/registrar"
     "edge/vercel"
     "tools/cargo-losos-rules"
+    "tools/ghcr-cache"
+    "tools/ghcr-cache-core"
     "tools/speedrun"
   ];
 in
