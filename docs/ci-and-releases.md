@@ -348,9 +348,14 @@ this way, with the Stripe gate fix from `main` that makes
 ## Binary cache
 
 CI publishes signed Nix store paths as OCI artifacts at
-`ghcr.io/dasmatus/losos/nix-cache`. A separate deployment of the
-[LosOS Desktop proxy](https://github.com/dasmatus/losos-desktop/tree/main/proxy)
-serves them, with `GHCR_REPOSITORY=dasmatus/losos`.
+`ghcr.io/dasmatus/losos/nix-cache`. The hosted cache proxy,
+`tools/losos-ghcr-cache.py` deployed on Render from `render.yaml` at the
+repo root (image: `tools/ghcr-cache/Dockerfile`), serves them at
+`https://proxy.losos.dasmat.us`. Developers and CI substitute from
+there, so no proxy has to run on a developer machine; the appliance and
+installer keep their own local copy of the same script
+(`modules/cache.nix`) for offline installs. `https://losos.dasmat.us/proxy`
+redirects to the Render instance (see "The /proxy redirect" below).
 
 The publisher stores one OCI artifact per Nix store path at
 `ghcr.io/dasmatus/losos/nix-cache:<store-hash>`. The appliance, installer ISO
@@ -366,10 +371,12 @@ Setup:
    `losos.cache.trustedPublicKeys`. It must match the signing secret or Nix
    will reject the signatures and fall back to building from source.
 
-The `setup-nix` action starts `tools/losos-ghcr-cache.py` on
-`127.0.0.1:8787` after installing Nix. The installer ISO and installed
-appliance run the same service from their system configuration. It pulls only
-the requested store-path artifact, caches the NAR on local disk, and rewrites
+The `setup-nix` action trusts the hosted Render proxy in
+`/etc/nix/nix.conf` and, separately, starts `tools/losos-ghcr-cache.py` on
+`127.0.0.1:8787` for `publish-cache` to materialise its cache copy from.
+The installer ISO and installed appliance run the same service from their
+system configuration, on loopback. Wherever it runs, it pulls only the
+requested store-path artifact, caches the NAR on local disk, and rewrites
 only the unsigned `URL` field in narinfo; Nix still verifies the signed
 store path, NAR hash and references. `cache.nixos.org` remains enabled for
 upstream paths. The separate `LOSOS_PROXY_URL` deployment is still used by
@@ -407,30 +414,21 @@ Check `<proxy-url>/nix-cache-info` and `nix copy --from <proxy-url>
 appliance waits 5 s and falls back to `cache.nixos.org` and building. Never
 put the secret key in the flake or on an appliance.
 
-### The copy on GitHub Pages
+### The /proxy redirect
 
-The GitHub Pages site that serves the handbook also keeps a copy of the cache
-at `https://losos.dasmat.us/proxy`. Pages runs no code, so the copy is a plain
-file cache, kept for browsing and for a machine that has no GHCR access; it is
-deliberately **not** a substituter. On each push to main, the `publish-cache`
-job writes the paths it publishes with `nix copy --to file://`, signs them with
-the same `losos-1` key and leaves out every path cache.nixos.org already
-serves. The `handbook` workflow runs again when `ci` finishes on main and
-deploys the newest copy under `/proxy`.
+The GitHub Pages site that serves the handbook carries
+`https://losos.dasmat.us/proxy` as a redirect stub to the hosted proxy on
+Render. Pages runs no code, so it cannot proxy Nix's per-path requests;
+machines therefore substitute from `https://proxy.losos.dasmat.us`
+directly (that is the URL in `flake.nix`'s `nixConfig` and in CI's
+`setup-nix`), and the stub is what a browser or a link to `/proxy` lands
+on. The `handbook` workflow writes the stub on every deploy; beside it,
+`/proxy/updates/` still serves the static copy of the update channel.
 
-It has three limits:
-
-- It holds the newest build of main only. A box on an older revision finds
-  its paths on the proxy alone.
-- A Pages site may be at most 1 GB, so the copy keeps under 800 MiB of NARs
-  and drops the largest paths first. The job's step summary names what it
-  left out.
-- Its `nix-cache-info` says `Priority: 45`, after the proxy (30) and
-  cache.nixos.org (40).
-
-Neither `losos.cache.substituters` nor `flake.nix`'s `nixConfig` names it:
-both carry the GHCR proxy alone. The repository's Pages source must be
-"GitHub Actions" (Settings, Pages), as for the handbook.
+The appliance's `losos.cache.substituters` still names only its local
+`http://127.0.0.1:8787` service, which pulls from GHCR itself: an install
+must work with no hosted dependency. The repository's Pages source must
+be "GitHub Actions" (Settings, Pages), as for the handbook.
 
 ### The flake configuration prompt
 

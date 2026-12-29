@@ -946,11 +946,11 @@ jobs:
         with:
           installables: ".#losos-ctl .#losos-registrar .#losos-admin-ui .#losos-handbook .#losos-basic-classes .#losos-image-rest-server .#losos-image-machine .#losos-stalwart"
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
-      # The same paths as a static file cache, for the copy the GitHub Pages
-      # site serves at /proxy when the LosOS proxy does not answer. The
-      # handbook workflow picks up the newest of these from main and deploys
-      # it with the handbook; see .github/scripts/pages-cache.ts for what it
-      # holds and leaves out.
+      # The same paths as a static file cache. The GitHub Pages site's
+      # /proxy now redirects to the hosted proxy on Render, so this copy
+      # is no longer deployed there; the artifact is kept while the Pages
+      # copy is retired (see handbook.yml). What it holds and leaves out
+      # is in .github/scripts/pages-cache.ts.
       #
       # This copy is not the cache a box substitutes, and it is not the job
       # channels.py treats as the cache upload. A failure here (the step

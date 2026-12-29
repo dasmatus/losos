@@ -12,6 +12,7 @@ import os
 import re
 import signal
 import subprocess
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -23,6 +24,7 @@ ACCEPT = ", ".join([
     "application/vnd.oci.image.index.v1+json",
 ])
 TITLE = "org.opencontainers.image.title"
+_TOKEN_CACHE = {}  # (registry, name) -> (token, monotonic expiry); a burst of pulls must not re-exchange tokens per hash
 
 
 def _get(url, token="", accept="", timeout=30):
@@ -41,21 +43,28 @@ def _get(url, token="", accept="", timeout=30):
 
 def _token(registry, name, tag, timeout):
     """Bearer token for pulling name:tag, or "" when the registry asks for none."""
+    cached = _TOKEN_CACHE.get((registry, name))
+    if cached and cached[1] > time.monotonic():
+        return cached[0]
     status, headers, _ = _get(f"{registry}/v2/{name}/manifests/{tag}", timeout=timeout)
     if status == 200:
-        return ""
-    challenge = dict(re.findall(r'(\w+)="([^"]*)"', headers.get("WWW-Authenticate", "")))
-    if "realm" not in challenge:
-        raise OSError(f"{registry} issued no token challenge for {name}:{tag} (HTTP {status})")
-    query = urllib.parse.urlencode({
-        "service": challenge.get("service", ""),
-        "scope": challenge.get("scope", f"repository:{name}:pull"),
-    })
-    status, _, body = _get(f"{challenge['realm']}?{query}", timeout=timeout)
-    if status != 200:
-        raise OSError(f"token request for {name} failed: HTTP {status}")
-    data = json.loads(body)
-    return data.get("token") or data.get("access_token") or ""
+        token, ttl = "", 240
+    else:
+        challenge = dict(re.findall(r'(\w+)="([^"]*)"', headers.get("WWW-Authenticate", "")))
+        if "realm" not in challenge:
+            raise OSError(f"{registry} issued no token challenge for {name}:{tag} (HTTP {status})")
+        query = urllib.parse.urlencode({
+            "service": challenge.get("service", ""),
+            "scope": challenge.get("scope", f"repository:{name}:pull"),
+        })
+        status, _, body = _get(f"{challenge['realm']}?{query}", timeout=timeout)
+        if status != 200:
+            raise OSError(f"token request for {name} failed: HTTP {status}")
+        data = json.loads(body)
+        token = data.get("token") or data.get("access_token") or ""
+        ttl = min(int(data.get("expires_in") or 120), 240)
+    _TOKEN_CACHE[(registry, name)] = (token, time.monotonic() + ttl)
+    return token
 
 
 def _manifest(registry, name, reference, token, timeout):
@@ -77,7 +86,7 @@ def _download(downloader, url, destination, token, timeout):
     for hours, holding an install hostage. Killing the group always fires.
     """
     args = [downloader, "--no-conf", "--console-log-level=error", "--summary-interval=0",
-            "--allow-overwrite=true", "--auto-file-renaming=false", "--max-tries=1",
+            "--allow-overwrite=true", "--auto-file-renaming=false", "--max-tries=1", "--disk-cache=0", "--max-connection-per-server=1",
             f"--timeout={timeout}", f"--connect-timeout={min(timeout, 30)}",
             f"--dir={destination.parent}", f"--out={destination.name}"]
     if token:
