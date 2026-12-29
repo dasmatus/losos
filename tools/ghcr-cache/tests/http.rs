@@ -158,6 +158,14 @@ fn pulls_through_the_registry_and_serves_nix_requests() {
     assert!(head.contains("200"), "{head}");
     assert!(String::from_utf8_lossy(&body).contains("StoreDir: /nix/store"));
 
+    let (head, body) = request(proxy_port, "GET", "/stats");
+    assert!(head.contains("200"), "{head}");
+    assert!(head.contains("text/html"), "{head}");
+    let page = String::from_utf8_lossy(&body);
+    assert!(page.contains("LosOS GHCR cache"), "{page}");
+    assert!(page.contains("Cached artifacts"), "{page}");
+    assert!(!page.contains("<script"), "{page}");
+
     let (head, body) = request(proxy_port, "GET", &format!("/{HASH}.narinfo"));
     assert!(head.contains("200"), "{head}");
     let text = String::from_utf8_lossy(&body).into_owned();

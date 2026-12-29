@@ -63,57 +63,48 @@ impl HttpServer {
     fn dispatch(stream: &mut TcpStream, cache: &Cache, target: &str, head_only: bool) -> u16 {
         match Route::parse(target) {
             Route::CacheInfo => {
+                cache.stats().mark_cache_info();
                 let body = cache.config().cache_info_body();
                 reply::respond_bytes(
-                    stream,
-                    head_only,
-                    200,
-                    "text/x-nix-cache-info",
-                    body.as_bytes(),
-                    cache,
+                    stream, head_only, 200, "text/x-nix-cache-info", body.as_bytes(), cache,
+                )
+            }
+            Route::Stats => {
+                cache.stats().mark_stats_page();
+                let body = cache.stats().render_html(cache);
+                reply::respond_bytes(
+                    stream, head_only, 200, "text/html; charset=utf-8", body.as_bytes(), cache,
                 )
             }
             Route::NarInfo(hash) => {
+                let was_cached = cache.cached_artifact(&hash);
                 if !cache.fetch_artifact(&hash) {
+                    cache.stats().mark_narinfo_miss();
                     return reply::respond_bytes(
-                        stream,
-                        head_only,
-                        404,
-                        "text/plain; charset=utf-8",
-                        b"cache miss\n",
-                        cache,
+                        stream, head_only, 404, "text/plain; charset=utf-8", b"cache miss\n", cache,
                     );
                 }
+                if was_cached { cache.stats().mark_narinfo_hit(); } else { cache.stats().mark_narinfo_miss(); }
                 match std::fs::read(cache.narinfo_file(&hash)) {
                     Ok(body) => reply::respond_bytes(
-                        stream,
-                        head_only,
-                        200,
-                        "text/x-nix-narinfo",
-                        &body,
-                        cache,
+                        stream, head_only, 200, "text/x-nix-narinfo", &body, cache,
                     ),
                     Err(_) => reply::respond_bytes(
-                        stream,
-                        head_only,
-                        404,
-                        "text/plain; charset=utf-8",
-                        b"not found\n",
-                        cache,
+                        stream, head_only, 404, "text/plain; charset=utf-8", b"not found\n", cache,
                     ),
                 }
             }
             Route::Nar { hash, nar_name } => {
-                reply::serve_nar(stream, cache, &hash, &nar_name, head_only)
+                let status = reply::serve_nar(stream, cache, &hash, &nar_name, head_only);
+                if status == 200 { cache.stats().mark_nar_hit(); } else { cache.stats().mark_nar_miss(); }
+                status
             }
-            Route::NotFound => reply::respond_bytes(
-                stream,
-                head_only,
-                404,
-                "text/plain; charset=utf-8",
-                b"not found\n",
-                cache,
-            ),
+            Route::NotFound => {
+                cache.stats().mark_not_found();
+                reply::respond_bytes(
+                    stream, head_only, 404, "text/plain; charset=utf-8", b"not found\n", cache,
+                )
+            }
         }
     }
 }

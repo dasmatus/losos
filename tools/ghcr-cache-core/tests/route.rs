@@ -7,6 +7,8 @@ const NAR_NAME: &str = "0mh9945v25wyc74xwa52x70z89svv6fnrdw93bgxrksc2i9rqpmy.nar
 fn routes_the_three_shapes() {
     assert_eq!(Route::parse("/nix-cache-info"), Route::CacheInfo);
     assert_eq!(Route::parse("/nix-cache-info?x=1"), Route::CacheInfo);
+    assert_eq!(Route::parse("/stats"), Route::Stats);
+    assert_eq!(Route::parse("/stats?refresh=1"), Route::Stats);
     assert_eq!(
         Route::parse(&format!("/{HASH}.narinfo")),
         Route::NarInfo(HASH.to_string())

@@ -9,6 +9,7 @@ use alloc::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Route {
     CacheInfo,
+    Stats,
     NarInfo(String),
     Nar { hash: String, nar_name: String },
     NotFound,
@@ -25,6 +26,9 @@ impl Route {
             .trim_start_matches('/');
         if path == "nix-cache-info" {
             return Route::CacheInfo;
+        }
+        if path == "stats" {
+            return Route::Stats;
         }
         if let Some(hash) = path.strip_suffix(".narinfo") {
             if Self::is_store_hash(hash) && !path.contains('/') {
