@@ -26,4 +26,6 @@ services:
       - key: LOSOS_GHCR_CACHE_DIR
         value: /tmp/losos-ghcr-cache
       - key: LOSOS_GHCR_CACHE_KEEP_SECONDS
-        value: "3600"
+        value: "900"
+      - key: LOSOS_GHCR_CACHE_MAX_PULLS
+        value: "4"
