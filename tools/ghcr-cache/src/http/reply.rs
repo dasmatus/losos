@@ -55,6 +55,21 @@ pub(super) fn serve_nar(
     200
 }
 
+/// Redirects to `location`. Returns 302.
+pub(super) fn respond_redirect(
+    stream: &mut TcpStream,
+    _head_only: bool,
+    location: &str,
+    cache: &Cache,
+) -> u16 {
+    let head = format!(
+        "HTTP/1.0 302 Found\r\nServer: {}\r\nLocation: {location}\r\nContent-Length: 0\r\n\r\n",
+        cache.config().server_version()
+    );
+    let _written = stream.write_all(head.as_bytes());
+    302
+}
+
 /// Writes a complete small response. Returns its status.
 pub(super) fn respond_bytes(
     stream: &mut TcpStream,
