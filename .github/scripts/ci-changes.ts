@@ -34,7 +34,7 @@ const fullPatterns = [
   ".github/workflows/ci.yml",
   ".github/actions/*",
   ".github/scripts/ci-changes.ts",
-  "tools/losos-ghcr-cache.py",
+  "tools/ghcr-cache/**", "tools/ghcr-cache-core/**",
   "flake.lock",
   "devenv.nix", "devenv.yaml", "devenv.lock",
   "nix/fast-build.nix",

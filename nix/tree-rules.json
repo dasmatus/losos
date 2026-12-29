@@ -7,7 +7,9 @@
     "cargo:signal-hook": "losos-docker-ports is process 1 in its plugin, where Linux ignores SIGTERM without a handler; std has none and unsafe is forbidden.",
     "cargo:nix": "losos-db needs locks that belong to an open file, not to the process; rustix has none.",
     "cargo:libm": "losos-forge-core is no_std, and core has no exp: the reviewer turns a model's log probabilities into probabilities.",
-    "cargo:quote": "losos-fields is a derive macro, and quote writes the methods it makes."
+    "cargo:quote": "losos-fields is a derive macro, and quote writes the methods it makes.",
+    "cargo:oci-client": "The GHCR cache proxy pulls Nix-store artifacts from the OCI registry; oci-client speaks the registry protocol so the server does not shell out to oras.",
+    "cargo:systemd": "The GHCR cache proxy takes its listening socket from systemd on a box; this crate reads LISTEN_FDS without unsafe."
   },
   "exclude": [],
   "baseline": {

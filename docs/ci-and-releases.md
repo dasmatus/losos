@@ -349,18 +349,18 @@ this way, with the Stripe gate fix from `main` that makes
 
 CI publishes signed Nix store paths as OCI artifacts at
 `ghcr.io/dasmatus/losos/nix-cache`. The hosted cache proxy,
-`tools/losos-ghcr-cache.py` deployed on Render from `render.yaml` at the
-repo root (image: `tools/ghcr-cache/Dockerfile`), serves them at
-`https://proxy.losos.dasmat.us`. Developers and CI substitute from
-there, so no proxy has to run on a developer machine; the appliance and
-installer keep their own local copy of the same script
-(`modules/cache.nix`) for offline installs. `https://losos.dasmat.us/proxy`
-redirects to the Render instance (see "The /proxy redirect" below).
+`tools/ghcr-cache` (Rust, `losos-ghcr-cache`) deployed on Render from
+`render.yaml` at the repo root (image: `tools/ghcr-cache/Dockerfile`),
+serves them at `https://proxy.losos.dasmat.us`. Developers and CI
+substitute from there, so no proxy has to run on a developer machine;
+the appliance and installer run the same binary (`modules/cache.nix`)
+for offline installs. `https://losos.dasmat.us/proxy` redirects to the
+Render instance (see "The /proxy redirect" below).
 
 The publisher stores one OCI artifact per Nix store path at
-`ghcr.io/dasmatus/losos/nix-cache:<store-hash>`. The appliance, installer ISO
-and CI runners pull these artifacts directly from GHCR with `oras`; no hosted
-cache proxy is needed for Nix substitutions.
+`ghcr.io/dasmatus/losos/nix-cache:<store-hash>`. The hosted proxy and
+the appliance's local copy pull these artifacts directly from GHCR; no
+oras or Python is needed for Nix substitutions.
 
 Setup:
 
@@ -372,7 +372,7 @@ Setup:
    will reject the signatures and fall back to building from source.
 
 The `setup-nix` action trusts the hosted Render proxy in
-`/etc/nix/nix.conf` and, separately, starts `tools/losos-ghcr-cache.py` on
+`/etc/nix/nix.conf` and, separately, starts `losos-ghcr-cache` on
 `127.0.0.1:8787` for `publish-cache` to materialise its cache copy from.
 The installer ISO and installed appliance run the same service from their
 system configuration, on loopback. Wherever it runs, it pulls only the

@@ -12,8 +12,8 @@
 # publish-system.yml, which builds the whole #install toplevel and publishes its
 # full runtime closure (hardening-config kernel and modules, initrd, generated
 # derivations), not only the paths cache.nixos.org cannot serve. `losos-ghcr-cache`
-# (tools/losos-ghcr-cache.py, 127.0.0.1:8787) speaks the binary-cache protocol and
-# pulls one artifact with aria2c when Nix asks; it can also run on a VPS/edge.
+# (tools/ghcr-cache, 127.0.0.1:8787) speaks the binary-cache protocol and
+# pulls one artifact from GHCR when Nix asks; it can also run on a VPS/edge.
 #
 # THE LOCAL COPY (losos.cache.local, on the box only). /nix is on /persist, so
 # a path the box has is never fetched again while it stays in the store. But
@@ -51,11 +51,12 @@ let
   cfg = config.losos.cache;
   inherit (cfg) local;
   enabled = cfg.substituters != [ ];
-  # The proxy ships as two files: the server and the ghcr_pull module beside it.
-  ghcrCache = pkgs.runCommand "losos-ghcr-cache" { } ''
-    install -Dm755 ${../tools/losos-ghcr-cache.py} $out/losos-ghcr-cache.py
-    install -Dm755 ${../tools/ghcr_pull.py} $out/ghcr_pull.py
-  '';
+  # The proxy binary, built from the workspace (self-contained for both systems).
+  rustWorkspace = import ../nix/rust-workspace.nix { inherit pkgs; };
+  ghcrCache = pkgs.rustPlatform.buildRustPackage {
+    pname = "losos-ghcr-cache"; buildAndTestSubdir = "tools/ghcr-cache"; doCheck = false;
+    inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
+    nativeBuildInputs = [ pkgs.pkg-config ]; buildInputs = [ pkgs.systemd ]; };
 in
 {
   imports = [ "${import ../nix/common.nix}/modules/nix-cache" ];
@@ -138,8 +139,8 @@ in
   ];
 
   # Nix speaks its ordinary binary-cache HTTP protocol. On a cache miss this
-  # service downloads the matching OCI artifact from GHCR with aria2c and
-  # rewrites only the URL field; Nix still verifies the narinfo signature.
+  # service pulls the matching OCI artifact from GHCR and rewrites only the
+  # URL field; Nix still verifies the narinfo signature.
   # VPS preset: zero-setup ephemeral, on-demand proxy.
   losos.cache.ghcr = lib.mkIf cfg.ghcr.vps {
     ephemeral = lib.mkDefault true;
@@ -152,7 +153,6 @@ in
     description = "Local GHCR-backed Nix binary cache";
     wantedBy = lib.optionals (!cfg.ghcr.socketActivation) [ "multi-user.target" ];
     after = [ "network.target" ];
-    path = [ pkgs.aria2 ];
     environment = {
       LOSOS_GHCR_CACHE = "ghcr.io/dasmatus/losos/nix-cache";
       LOSOS_GHCR_CACHE_HOST = cfg.ghcr.host;
@@ -170,7 +170,7 @@ in
       LOSOS_GHCR_CACHE_KEEP_SECONDS = "3600";
     };
     serviceConfig = {
-      ExecStart = "${pkgs.python3}/bin/python3 ${ghcrCache}/losos-ghcr-cache.py";
+      ExecStart = "${ghcrCache}/bin/losos-ghcr-cache";
       Restart = "on-failure";
       RestartSec = 3;
     }
