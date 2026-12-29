@@ -72,7 +72,7 @@
   # nobody "fixes" it into true): a substitute that downloads but fails to
   # check is an error, not a silent rebuild from source.
   nixConfig = {
-    extra-substituters = "http://127.0.0.1:8787";
+    extra-substituters = "https://losos.dasmat.us/proxy";
     extra-trusted-public-keys = "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg= losos-2:Vg+zsRtKEueQbbcncDv1QcO7gOsGm7APjnkSfNz37lI=";
     connect-timeout = 5;
     always-allow-substitutes = true;
