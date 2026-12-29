@@ -6,6 +6,7 @@ mod http;
 mod listener;
 mod pull;
 mod slots;
+mod stats;
 mod store;
 mod sweep;
 

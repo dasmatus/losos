@@ -14,7 +14,7 @@ use std::{
 use ghcr_cache_core::{Config, Failures, Route};
 use oci_client::blocking::Client;
 
-use crate::{pull::Pull, slots::PullSlots};
+use crate::{pull::Pull, slots::PullSlots, stats::Stats};
 
 /// Stored artifacts plus the locks and bounds around pulling them.
 pub struct Cache {
@@ -24,6 +24,7 @@ pub struct Cache {
     slots: PullSlots,
     staging_counter: AtomicUsize,
     client: Client,
+    stats: Stats,
 }
 
 impl Cache {
@@ -39,12 +40,15 @@ impl Cache {
             slots,
             staging_counter: AtomicUsize::new(0),
             client,
+            stats: Stats::new(),
         }
     }
 
     pub fn config(&self) -> &Config {
         &self.config
     }
+
+    pub(crate) fn stats(&self) -> &Stats { &self.stats }
 
     /// The cache directory for one hash's narinfo.
     pub fn narinfo_file(&self, hash: &str) -> PathBuf {
@@ -111,6 +115,7 @@ impl Cache {
             }
         }
         if !self.slots.acquire_timeout(Duration::from_secs(120)) {
+            self.stats.mark_pull_refused();
             return false;
         }
         let fetched = self.fetch_and_store(hash);
@@ -138,12 +143,14 @@ impl Cache {
             }
         };
         if !Pull::run(&self.client, &self.config, hash, &staging) {
+            self.stats.mark_pull_fail();
             self.record_failure(hash);
             let _removed = fs::remove_dir_all(&staging);
             return false;
         }
         let stored = self.store_staged(hash, &staging);
         let _removed = fs::remove_dir_all(&staging);
+        if stored { self.stats.mark_pull_ok(); } else { self.stats.mark_pull_fail(); }
         stored
     }
 
