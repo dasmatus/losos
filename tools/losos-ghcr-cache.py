@@ -112,13 +112,11 @@ def fetch_artifact(hash_value):
         with failures_guard:
             strikes, since = failures.get(hash_value, (0, 0))
             if strikes >= FAILURE_LIMIT and time.time() - since < COOLDOWN_SECONDS:
-                # Within the cooldown window: refuse without touching the
-                # network, so Nix fails fast and the installer can say why
-                # rather than waiting on a pull that wedges.
+                # Within the cooldown: refuse without network, so Nix fails
+                # fast and the installer can say why, not waiting on a wedged pull.
                 return False
             if strikes >= FAILURE_LIMIT:
-                # The cooldown expired: one fresh attempt, and only this
-                # thread tries; concurrent requests wait on the path lock.
+                # Cooldown expired: one fresh attempt; others wait on the lock.
                 failures[hash_value] = (strikes, time.time())
         CACHE.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="losos-ghcr-", dir=CACHE) as temporary:
@@ -217,10 +215,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.respond_file(nar)
         return self.respond(404, b"not found\n")
 
-
-# Backlog 128, not socketserver's 5: Nix bursts narinfo queries and a dropped
-# SYN past its 5s connect-timeout disables this substituter (#2226).
-class CacheHTTPServer(http.server.ThreadingHTTPServer): request_queue_size = 128
+# Backlog 128 (socketserver's 5 drops SYNs): past Nix's 5s connect-timeout that disables this substituter (#2226).
+class CacheHTTPServer(http.server.ThreadingHTTPServer):
+    request_queue_size = 128
+    def handle_error(self, request, client_address):  # a client hanging up mid-response (probe/timeout) is routine, not a bug
+        if not isinstance(sys.exc_info()[1], ConnectionError): super().handle_error(request, client_address)
 
 
 class SocketHTTPServer(http.server.ThreadingHTTPServer):
@@ -248,6 +247,7 @@ class SocketHTTPServer(http.server.ThreadingHTTPServer):
                 except Exception:
                     pass
         raise OSError("could not inherit systemd socket")
+SocketHTTPServer.handle_error = CacheHTTPServer.handle_error  # broken-pipe suppression, as above
 
 
 if __name__ == "__main__":
