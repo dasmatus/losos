@@ -56,12 +56,12 @@
   };
 
   # Defaults for any `nix` invocation that uses this flake. Matches CI's
-  # setup-nix extra-conf and modules/cache.nix on the appliance; the proxy
-  # itself is started by nix/dev-cache.sh from devenv or `nix develop`, and
-  # that script parses these values out of this block — nixConfig must be a
-  # set literal here (Nix's flake schema refuses a computed one), so this
-  # file is the client settings' single source of truth. Keep CI's
-  # extra-conf and modules/cache.nix in step by hand when one changes.
+  # setup-nix extra-conf. The substituter is the hosted proxy on Render
+  # (render.yaml), so nothing runs on a developer machine; nix/dev-cache.sh
+  # (devenv, `nix develop`) parses these values out of this block — it must
+  # stay a set literal (Nix's flake schema refuses a computed one). Keep CI's
+  # extra-conf in step by hand. The appliance keeps its local copy
+  # (modules/cache.nix) for offline installs.
   #
   # `accept-flake-config` is not listed here on purpose: Nix reads it from
   # nix.conf *before* it applies a flake's settings (libflake/config.cc), so a
@@ -72,7 +72,7 @@
   # nobody "fixes" it into true): a substitute that downloads but fails to
   # check is an error, not a silent rebuild from source.
   nixConfig = {
-    extra-substituters = "https://losos.dasmat.us/proxy";
+    extra-substituters = "https://losos-ghcr-cache.onrender.com";
     extra-trusted-public-keys = "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg= losos-2:Vg+zsRtKEueQbbcncDv1QcO7gOsGm7APjnkSfNz37lI=";
     connect-timeout = 5;
     always-allow-substitutes = true;

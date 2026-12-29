@@ -1,0 +1,29 @@
+# Render Blueprint for the hosted GHCR-backed Nix cache proxy
+# (tools/losos-ghcr-cache.py). Apply in the Render dashboard: New ->
+# Blueprint -> this repository. Developers and CI substitute from it
+# (flake.nix's nixConfig); the appliance and installer keep their own
+# local copy (modules/cache.nix). The filesystem is ephemeral, so the
+# cache directory is a staging area only: artifacts are re-pulled from
+# GHCR on demand and swept after an hour.
+services:
+  - type: web
+    name: losos-ghcr-cache
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./tools/ghcr-cache/Dockerfile
+    dockerContext: .
+    healthCheckPath: /nix-cache-info
+    buildFilter:
+      paths:
+        - tools/losos-ghcr-cache.py
+        - tools/ghcr_pull.py
+        - tools/ghcr-cache/Dockerfile
+        - render.yaml
+    envVars:
+      - key: LOSOS_GHCR_CACHE
+        value: ghcr.io/dasmatus/losos/nix-cache
+      - key: LOSOS_GHCR_CACHE_DIR
+        value: /tmp/losos-ghcr-cache
+      - key: LOSOS_GHCR_CACHE_KEEP_SECONDS
+        value: "3600"

@@ -22,7 +22,7 @@
 #
 # The caller MUST run actions/checkout before using this action.
 name: "Set up Nix"
-description: "Install Nix with a local GHCR-backed cache trusted in /etc/nix/nix.conf."
+description: "Install Nix with the hosted GHCR-backed cache trusted in /etc/nix/nix.conf."
 
 inputs:
   github-token:
@@ -42,7 +42,7 @@ runs:
         # `extra-substituters`, never plain `substituters` — replacing the list
         # would drop cache.nixos.org, which serves the overwhelming majority of
         # any closure here, and trade a small win for a very large loss. The
-        # local server and signing key match modules/cache.nix on the appliance.
+        # hosted proxy (render.yaml) and signing key match flake.nix.
         #
         # This is also the pull half of the cache, and it is worth as much as
         # the push half in .github/actions/proxy-push: without it every job
@@ -50,7 +50,7 @@ runs:
         # pushed an identical one, which for losos-ctl alone is ~9 minutes.
         extra-conf: |
           experimental-features = nix-command flakes
-          extra-substituters = http://127.0.0.1:8787
+          extra-substituters = https://losos-ghcr-cache.onrender.com
           extra-trusted-public-keys = losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg= losos-2:Vg+zsRtKEueQbbcncDv1QcO7gOsGm7APjnkSfNz37lI=
           connect-timeout = 5
           fallback = false
@@ -70,7 +70,10 @@ runs:
           # consumes: a derivation that spawns `nproc` threads eats all of them
           # unless this tells nix it may hand it only four.
           cores = 4
-    - name: Start the local GHCR cache
+    # Not a substituter any more (jobs substitute from the hosted proxy
+    # above): publish-cache materialises the Pages cache copy from this
+    # server's cache directory, on 127.0.0.1:8787.
+    - name: Start the local GHCR cache (publish materialisation)
       shell: bash
       run: |
         set -euo pipefail
@@ -112,7 +115,7 @@ runs:
     - name: install the nix cache-use shim
       shell: bash
       env:
-        CACHE_URL: http://127.0.0.1:8787
+        CACHE_URL: https://losos-ghcr-cache.onrender.com
       run: |
         real="$(command -v nix)"
         dir="$RUNNER_TEMP/losos-nix-shim"
