@@ -11,6 +11,8 @@ services:
     runtime: docker
     plan: free
     region: frankfurt
+    domains:
+      - proxy.losos.dasmat.us
     dockerfilePath: ./tools/ghcr-cache/Dockerfile
     dockerContext: .
     healthCheckPath: /nix-cache-info

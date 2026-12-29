@@ -351,7 +351,7 @@ CI publishes signed Nix store paths as OCI artifacts at
 `ghcr.io/dasmatus/losos/nix-cache`. The hosted cache proxy,
 `tools/losos-ghcr-cache.py` deployed on Render from `render.yaml` at the
 repo root (image: `tools/ghcr-cache/Dockerfile`), serves them at
-`https://losos-ghcr-cache.onrender.com`. Developers and CI substitute from
+`https://proxy.losos.dasmat.us`. Developers and CI substitute from
 there, so no proxy has to run on a developer machine; the appliance and
 installer keep their own local copy of the same script
 (`modules/cache.nix`) for offline installs. `https://losos.dasmat.us/proxy`
@@ -419,7 +419,7 @@ put the secret key in the flake or on an appliance.
 The GitHub Pages site that serves the handbook carries
 `https://losos.dasmat.us/proxy` as a redirect stub to the hosted proxy on
 Render. Pages runs no code, so it cannot proxy Nix's per-path requests;
-machines therefore substitute from `https://losos-ghcr-cache.onrender.com`
+machines therefore substitute from `https://proxy.losos.dasmat.us`
 directly (that is the URL in `flake.nix`'s `nixConfig` and in CI's
 `setup-nix`), and the stub is what a browser or a link to `/proxy` lands
 on. The `handbook` workflow writes the stub on every deploy; beside it,

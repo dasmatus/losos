@@ -11,7 +11,7 @@ name: handbook
 #
 # The same site carries /proxy (https://losos.dasmat.us/proxy) as a redirect
 # stub to the hosted binary-cache proxy on Render
-# (https://losos-ghcr-cache.onrender.com; render.yaml at the repo root).
+# (https://proxy.losos.dasmat.us; render.yaml at the repo root).
 # Pages runs no code and cannot proxy Nix's per-path requests, so machines
 # substitute from the Render URL in flake.nix directly and the stub is for
 # humans and links. /proxy/updates/ beside it stays a static copy of the
@@ -160,12 +160,12 @@ jobs:
           <html lang="en">
           <head>
           <meta charset="utf-8">
-          <meta http-equiv="refresh" content="0; url=https://losos-ghcr-cache.onrender.com/">
-          <link rel="canonical" href="https://losos-ghcr-cache.onrender.com/">
+          <meta http-equiv="refresh" content="0; url=https://proxy.losos.dasmat.us/">
+          <link rel="canonical" href="https://proxy.losos.dasmat.us/">
           <title>LosOS cache proxy</title>
           </head>
           <body>
-          <p>This cache proxy moved to <a href="https://losos-ghcr-cache.onrender.com/">losos-ghcr-cache.onrender.com</a>.</p>
+          <p>This cache proxy moved to <a href="https://proxy.losos.dasmat.us/">proxy.losos.dasmat.us</a>.</p>
           </body>
           </html>
           EOF
