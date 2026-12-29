@@ -394,6 +394,18 @@
       "why": "The Vercel host for the registrar (edge/vercel/README.md). Not built by nix — Vercel builds it — but linted and tested with the other crates."
     },
     {
+      "path": "tools/ghcr-cache-core",
+      "fmt": true,
+      "test": true,
+      "why": "The GHCR Nix cache proxy's no_std rules: config, route parsing, narinfo rewrite and pull-failure cooldown. losos-ghcr-cache reads it by path."
+    },
+    {
+      "path": "tools/ghcr-cache",
+      "fmt": true,
+      "test": true,
+      "why": "The GHCR-backed Nix binary cache proxy, served on Render and on a box: pulls store artifacts from the OCI registry and answers the binary-cache protocol. Depends on ghcr-cache-core by path."
+    },
+    {
       "path": "tools/speedrun/speedrun-core",
       "fmt": true,
       "test": false,

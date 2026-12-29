@@ -1,0 +1,36 @@
+# losos-ghcr-cache: the GHCR-backed Nix cache proxy server. It speaks the
+# binary-cache HTTP protocol and pulls signed narinfo/NAR pairs from GHCR
+# with the `oci-client` crate (the ORAS project's Rust OCI client, blocking
+# API), in-process: no subprocesses. All rules live in ghcr-cache-core;
+# sockets, files, threads and systemd activation live here.
+[package]
+name = "losos-ghcr-cache"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "losos-ghcr-cache: GHCR-backed Nix binary cache proxy (Rust server)"
+
+[lib]
+name = "losos_ghcr_cache"
+path = "src/lib.rs"
+
+[[bin]]
+name = "losos-ghcr-cache"
+path = "src/main.rs"
+
+[dependencies]
+ghcr-cache-core = { path = "../ghcr-cache-core" }
+# The ORAS project's Rust OCI client: anonymous manifest + blob pulls over
+# rustls. The blocking API runs each call on one background thread.
+oci-client = { version = "0.20", default-features = false, features = ["blocking", "rustls-tls"] }
+# Socket activation (`sd_listen_fds` via libsystemd), the safe wrapper the
+# workspace's no-unsafe rule needs to adopt systemd's listening socket.
+systemd = "0.10"
+
+[package.metadata.losos]
+std = "sockets, files, threads and the OCI client: it is the server"
+
+[lints]
+workspace = true
