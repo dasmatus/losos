@@ -62,6 +62,7 @@ impl HttpServer {
     /// Routes one target. Returns the status it answered.
     fn dispatch(stream: &mut TcpStream, cache: &Cache, target: &str, head_only: bool) -> u16 {
         match Route::parse(target) {
+            Route::Index => reply::respond_redirect(stream, head_only, "/stats", cache),
             Route::CacheInfo => {
                 cache.stats().mark_cache_info();
                 let body = cache.config().cache_info_body();

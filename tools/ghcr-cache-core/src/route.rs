@@ -9,6 +9,7 @@ use alloc::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Route {
     CacheInfo,
+    Index,
     Stats,
     NarInfo(String),
     Nar { hash: String, nar_name: String },
@@ -24,6 +25,9 @@ impl Route {
             .next()
             .unwrap_or_default()
             .trim_start_matches('/');
+        if path.is_empty() {
+            return Route::Index;
+        }
         if path == "nix-cache-info" {
             return Route::CacheInfo;
         }
