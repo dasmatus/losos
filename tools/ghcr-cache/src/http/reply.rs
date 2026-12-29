@@ -99,7 +99,8 @@ pub(super) fn read_head(stream: &mut TcpStream) -> Option<String> {
             Ok(0) => break,
             Ok(count) => {
                 buffer.extend_from_slice(&chunk[..count]);
-                if buffer.windows(4).any(|window| window == b"\r\n\r\n") || buffer.len() >= 16 * 1024
+                if buffer.windows(4).any(|window| window == b"\r\n\r\n")
+                    || buffer.len() >= 16 * 1024
                 {
                     break;
                 }
