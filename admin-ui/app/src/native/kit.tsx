@@ -3,14 +3,17 @@
  * Every platform draws the same ones. */
 
 import * as React from "react";
+import { ChevronDown } from "@keyline-icons/react";
 
 import { Hint, HintMark } from "@/components/hint";
 import { Button } from "@/components/ui/button";
+import { KeylineIcon } from "@/lib/icon";
 import { cn } from "@/lib/utils";
 import { Salmon } from "@/screens/wizard/Salmon";
 import "@/screens/wizard/wizard-page.css";
 import "@/screens/wizard/wizard-foot.css";
 import "./first.css";
+import "./first-salmon.css";
 
 /** The whole window. `bar` is the strip the window is dragged by. */
 export function Stage({ bar, children }: { bar: React.ReactNode; children: React.ReactNode }) {
@@ -48,6 +51,52 @@ export function Name({ hint, children }: { hint?: string; children: string }) {
     </span>
   );
   return hint === undefined ? chip : <Hint text={hint} silent>{chip}</Hint>;
+}
+
+export interface Choice {
+  value: string;
+  label: string;
+}
+
+/** The device's own list, opened by pressing `children`. With no `value`
+ *  it is a question, and `label` says what it asks. */
+export function Pick({
+  label,
+  value,
+  choices,
+  onPick,
+  className,
+  disabled = false,
+  children,
+}: {
+  label: string;
+  value?: string;
+  choices: Choice[];
+  onPick: (value: string) => void;
+  className: string;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className={cn("first-pick", className)}>
+      <span className="first-picked" aria-hidden="true">
+        {children}
+      </span>
+      <KeylineIcon icon={ChevronDown} size={24} strokeWidth={2.5} color="currentColor" className="first-arrow" aria-hidden="true" />
+      <select aria-label={label} value={value ?? ""} disabled={disabled} onChange={(event) => onPick(event.currentTarget.value)}>
+        {value === undefined && (
+          <option value="" disabled hidden>
+            {label}
+          </option>
+        )}
+        {choices.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
 }
 
 /** The gap in the sentence the person fills in. */

@@ -15,7 +15,7 @@
 
 import assert from './assert.ts';
 import { runner } from './harness.ts';
-import { Box, calls, open, shoot, shut, typeAddress, violations, waitForCommand } from './native-page.ts';
+import { boxList, pickBox, Box, calls, open, shoot, shut, typeAddress, violations, waitForCommand } from './native-page.ts';
 
 const { check, finish } = runner();
 
@@ -73,7 +73,7 @@ for (const platform of ['macos', 'windows']) {
 
   await check(`${platform}: a box found on the network still needs its certificate confirmed before the web UI`, async () => {
     const page = await open(platform, false);
-    await page.getByRole('button', { name: 'officebox' }).click();
+    await pickBox(page, 'officebox');
     await page.getByRole('region', { name: 'Check the certificate' }).waitFor();
     const made = await calls(page);
     const probeAt = made.findIndex((c) => c.command === 'probe' && c.args.url === 'https://officebox.local');
@@ -111,8 +111,7 @@ for (const platform of ['macos', 'windows']) {
     await check(`${platform}: the Connect screen lists saved and found boxes in ${locale}`, async () => {
       const page = await open(platform, false, locale);
       await page.getByRole('heading', { name: sentence }).waitFor();
-      await page.getByRole('button', { name: 'officebox' }).waitFor();
-      await page.getByRole('button', { name: 'mattbox' }).waitFor();
+      assert.deepEqual(await (await boxList(page)).locator('option').allTextContents(), ['homebox', 'mattbox', 'officebox']);
       await shoot(page, `${platform}-connect-${locale.slice(0, 2)}`);
       await page.context().close();
     });

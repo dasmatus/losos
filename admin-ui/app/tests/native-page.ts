@@ -121,3 +121,16 @@ export const typeAddress = async (page: Page, address: string) => {
   await page.getByRole('button', { name: 'It is another one' }).click();
   await page.getByRole('textbox', { name: 'Box address' }).fill(address);
 };
+
+/** The list of boxes, once the ones on the network have answered. */
+export const boxList = async (page: Page) => {
+  const list = page.getByRole('combobox', { name: /Boxes found here|Zariadenia nájdené tu|Hier gefundene Boxen/ });
+  await list.waitFor();
+  return list;
+};
+
+/** Another box than the one the app offers, chosen from the list. */
+export const pickBox = async (page: Page, name: string) => {
+  await (await boxList(page)).selectOption({ label: name });
+  await page.getByRole('button', { name: 'Go there' }).click();
+};

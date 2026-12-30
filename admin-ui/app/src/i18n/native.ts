@@ -35,6 +35,7 @@ export default defineMessages({
     sk: "V tejto sieti neodpovedalo žiadne zariadenie. Zadajte jeho adresu.",
     de: "In diesem Netzwerk hat keine Box geantwortet. Gib stattdessen ihre Adresse ein.",
   },
+  "native.connect.which": { en: "Boxes found here", sk: "Zariadenia nájdené tu", de: "Hier gefundene Boxen" },
   "native.connect.again": { en: "Look again", sk: "Hľadať znova", de: "Erneut suchen" },
   "native.connect.found": { en: "Found on this network · {version}", sk: "Nájdené v tejto sieti · {version}", de: "In diesem Netzwerk gefunden · {version}" },
   "native.connect.foundPlain": { en: "Found on this network", sk: "Nájdené v tejto sieti", de: "In diesem Netzwerk gefunden" },

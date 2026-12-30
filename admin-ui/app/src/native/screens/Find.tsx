@@ -1,10 +1,12 @@
+import * as React from "react";
+
 import { Rich, useT } from "@/lib/i18n-react";
 import { called, type Known } from "../boxes";
-import { Action, Actions, Name, Say } from "../kit";
+import { Action, Actions, Name, Pick, Say } from "../kit";
 import { Going } from "./Going";
 
-/** The boxes the app knows: the likeliest in the sentence, the rest beside
- *  the way on. */
+/** The boxes the app knows: the likeliest in the sentence, the rest in the
+ *  list its name opens. */
 export function Find({
   boxes,
   asking,
@@ -17,12 +19,25 @@ export function Find({
   onOther: () => void;
 }) {
   const t = useT();
-  const likeliest = boxes[0];
-  if (likeliest === undefined) return null;
-  // The box being asked takes the place in the sentence.
-  const box = boxes.find((known) => known.url === asking) ?? likeliest;
+  const [picked, setPicked] = React.useState<string | null>(null);
+  const box = boxes.find((known) => known.url === (asking ?? picked)) ?? boxes[0];
+  if (box === undefined) return null;
   const heard = box.version === null ? t("native.connect.foundPlain") : t("native.connect.found", { version: box.version });
-  const name = <Name hint={box.saved ? t("native.connect.saved") : heard}>{called(box.url)}</Name>;
+  const name =
+    boxes.length === 1 ? (
+      <Name hint={box.saved ? t("native.connect.saved") : heard}>{called(box.url)}</Name>
+    ) : (
+      <Pick
+        className="first-name"
+        label={t("native.connect.which")}
+        value={box.url}
+        choices={boxes.map(({ url }) => ({ value: url, label: called(url) }))}
+        disabled={asking !== null}
+        onPick={setPicked}
+      >
+        {called(box.url)}
+      </Pick>
+    );
   return (
     <section aria-label={t("native.connect.title")}>
       <Say>
@@ -32,13 +47,6 @@ export function Find({
         <Action primary disabled={asking !== null} onClick={() => onOpen(box.url)}>
           <Going on={asking !== null}>{t("native.connect.go")}</Going>
         </Action>
-        {boxes
-          .filter((other) => other.url !== box.url)
-          .map((other) => (
-            <Action key={other.url} disabled={asking !== null} onClick={() => onOpen(other.url)}>
-              <span className="truncate">{called(other.url)}</span>
-            </Action>
-          ))}
         <Action disabled={asking !== null} onClick={onOther}>
           {t("native.connect.other")}
         </Action>

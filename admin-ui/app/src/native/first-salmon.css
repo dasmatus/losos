@@ -1,0 +1,49 @@
+/* The salmon of the app's first screens, and what gives way to it on a small
+ * phone. After first.css. */
+
+/* The salmon whole, nose included, and as large as the window lets it. */
+.first-page .wizard-salmon {
+  position: absolute;
+  right: 0;
+  bottom: -4%;
+  width: min(54vw, 100vh, 700px);
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .first-page .wizard-salmon {
+    position: static;
+    width: min(94vw, 460px);
+    margin-top: -12px;
+  }
+}
+/* A phone on its side, or a short window: beside the buttons. */
+@media (max-height: 700px) and (min-width: 761px), (max-height: 520px) and (orientation: landscape) {
+  .first-page .wizard-salmon {
+    position: fixed;
+    width: 46vh;
+  }
+}
+/* A small phone, or one with its keyboard up: the type and the salmon both
+ * give way, so the salmon stays in sight. */
+@media (max-height: 700px) and (max-width: 760px) and (orientation: portrait) {
+  .first-say {
+    font-size: clamp(28px, 5.4vh, 36px);
+  }
+  .first-page .wizard-step {
+    padding-block: 12px;
+  }
+  .first-actions {
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .first-action,
+  .first-choose {
+    min-height: 46px;
+  }
+  .first-code {
+    margin-top: 12px;
+  }
+  .first-page .wizard-salmon {
+    width: min(94vw, 40vh);
+  }
+}

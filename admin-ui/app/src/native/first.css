@@ -32,9 +32,43 @@ input.first-name::placeholder {
   color: var(--surface);
   opacity: 0.62;
 }
-.first-page :is(input.first-name, .first-action):focus-visible {
+.first-page :is(input.first-name, .first-action):focus-visible,
+.first-pick:has(select:focus-visible) {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
+}
+
+/* The device's own list over what it stands for: pressing the name or the
+ * button opens it. */
+.first-pick {
+  position: relative;
+}
+.first-pick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 18px;
+  letter-spacing: normal;
+}
+.first-arrow {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-left: 0.18em;
+  vertical-align: -0.04em;
+}
+.first-choose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+}
+.first-choose .first-arrow {
+  width: 20px;
+  height: 20px;
 }
 
 .first-more {
@@ -53,12 +87,12 @@ input.first-name::placeholder {
   gap: 12px;
   margin-top: clamp(20px, 4vh, 34px);
 }
-.first-action {
+.first-action,
+.first-choose {
   min-height: 52px;
   max-width: 100%;
   padding-inline: 24px;
-  border-width: 2px;
-  border-color: var(--accent);
+  border: 2px solid var(--accent);
   border-radius: 8px;
   font-size: 18px;
   font-weight: 600;
@@ -110,7 +144,7 @@ input.first-name::placeholder {
   }
 }
 @media (max-width: 760px) and (orientation: portrait) {
-  .first-actions > .first-action {
+  .first-actions > * {
     flex: 1 1 100%;
   }
 }
@@ -126,50 +160,4 @@ input.first-name::placeholder {
 }
 .first-going .wizard-wait i:nth-child(n + 5) {
   display: none;
-}
-
-/* The salmon whole, nose included, and as large as the window lets it. */
-.first-page .wizard-salmon {
-  position: absolute;
-  right: 0;
-  bottom: -4%;
-  width: min(54vw, 100vh, 700px);
-  margin: 0;
-}
-@media (max-width: 760px) {
-  .first-page .wizard-salmon {
-    position: static;
-    width: min(94vw, 460px);
-    margin-top: -12px;
-  }
-}
-/* A phone on its side, or a short window: beside the buttons. */
-@media (max-height: 700px) and (min-width: 761px), (max-height: 520px) and (orientation: landscape) {
-  .first-page .wizard-salmon {
-    position: fixed;
-    width: 46vh;
-  }
-}
-/* A small phone, or one with its keyboard up: the type and the salmon both
- * give way, so the salmon stays in sight. */
-@media (max-height: 700px) and (max-width: 760px) and (orientation: portrait) {
-  .first-say {
-    font-size: clamp(28px, 5.4vh, 36px);
-  }
-  .first-page .wizard-step {
-    padding-block: 12px;
-  }
-  .first-actions {
-    gap: 8px;
-    margin-top: 14px;
-  }
-  .first-action {
-    min-height: 46px;
-  }
-  .first-code {
-    margin-top: 12px;
-  }
-  .first-page .wizard-salmon {
-    width: min(94vw, 40vh);
-  }
 }

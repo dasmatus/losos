@@ -2,11 +2,11 @@ import type * as React from "react";
 
 import { Rich, useT } from "@/lib/i18n-react";
 import { called, type Known } from "../boxes";
-import { Action, Actions, NameField, Say } from "../kit";
+import { Action, Actions, NameField, Pick, Say } from "../kit";
 import { Going } from "./Going";
 
 /** The box's name, typed into the sentence. Boxes that answer meanwhile
- *  are buttons beside it. */
+ *  are in a list beside it. */
 export function Type({
   address,
   onAddress,
@@ -47,11 +47,17 @@ export function Type({
         <Action primary type="submit" disabled={address.trim() === "" || asking !== null}>
           <Going on={asking !== null}>{t("native.connect.go")}</Going>
         </Action>
-        {boxes.map((box) => (
-          <Action key={box.url} type="button" disabled={asking !== null} onClick={() => onOpen(box.url)}>
-            <span className="truncate">{called(box.url)}</span>
-          </Action>
-        ))}
+        {boxes.length > 0 && (
+          <Pick
+            className="first-choose"
+            label={t("native.connect.which")}
+            choices={boxes.map(({ url }) => ({ value: url, label: called(url) }))}
+            disabled={asking !== null}
+            onPick={onOpen}
+          >
+            {t("native.connect.which")}
+          </Pick>
+        )}
         <Action type="button" disabled={looking || asking !== null} onClick={onLook}>
           <Going on={looking}>{t(looking ? "native.connect.looking" : "native.connect.again")}</Going>
         </Action>

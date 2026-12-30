@@ -5,7 +5,7 @@
 import type { Page } from 'playwright';
 import assert from './assert.ts';
 import { runner } from './harness.ts';
-import { open, shoot, shut, typeAddress, violations, waitForCommand } from './native-page.ts';
+import { boxList, open, pickBox, shoot, shut, typeAddress, violations, waitForCommand } from './native-page.ts';
 
 const { check, finish } = runner();
 
@@ -40,11 +40,12 @@ for (const [size, viewport] of Object.entries(sizes)) {
         assert.deepEqual(await faults(page), [], name);
         await shoot(page, `${size}-${scheme}-${name}`);
       };
-      await page.getByRole('button', { name: 'officebox' }).waitFor();
+      await boxList(page);
       await page.waitForFunction(() => {
         const fish = document.querySelector<HTMLCanvasElement>('.wizard-salmon');
         return fish?.getContext('2d')?.getImageData(300, 150, 1, 1).data[3] === 255;
       });
+      assert.equal(await page.getByRole('button').count(), 2, 'the other boxes are in the list, not buttons');
       await seen('find');
       await typeAddress(page, 'mattbox');
       await seen('type');
@@ -58,7 +59,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await check(`${size}, ${scheme}: a box that does not answer is named, and why is in a tooltip`, async () => {
       const page = await open('windows', false, 'en-GB', scheme, 'silent');
       await page.setViewportSize(viewport);
-      await page.getByRole('button', { name: 'officebox' }).click();
+      await pickBox(page, 'officebox');
       await page.getByRole('heading', { name: 'officebox does not answer' }).waitFor();
       await settled(page);
       assert.deepEqual(await faults(page), []);
@@ -66,7 +67,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
       await page.locator('[data-slot="hint-mark"]').hover();
       await page.locator('[data-slot="hint-popup"]').getByText('Dns Failed').waitFor();
       await page.getByRole('button', { name: 'Look for others' }).click();
-      await page.getByRole('button', { name: 'officebox' }).waitFor();
+      await boxList(page);
       await page.context().close();
     });
   }
@@ -87,7 +88,7 @@ for (const [phone, [width, height]] of Object.entries(phones)) {
       });
       assert.ok(shown > 0.7, `${name}: ${Math.round(shown * 100)}% of the salmon`);
     };
-    await page.getByRole('button', { name: 'officebox' }).waitFor();
+    await boxList(page);
     await swims('find');
     await typeAddress(page, 'mattbox');
     await swims('type');
