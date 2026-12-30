@@ -42,9 +42,10 @@ files.
    needs the internet.
 6. **The box lost power while saving.** Its record of changes can then be
    damaged, and an Apply failed at once with "corrupted loose reference" or
-   "reference broken". The box now finds this at the next Apply, repairs the
-   record and continues. Your settings stay. The history of changes may start
-   over from that day.
+   "reference broken". A file of its description can also be left empty, and
+   the error was "syntax error, unexpected end of file". The box now finds
+   both at the next Apply, repairs them and continues. Your settings stay. The
+   history of changes may start over from that day.
 
 ## What to do when it keeps failing
 

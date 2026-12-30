@@ -18,7 +18,11 @@ fn routes_the_three_shapes() {
     assert_eq!(Route::parse("/"), Route::Index);
     assert_eq!(Route::parse(""), Route::Index);
     assert_eq!(Route::parse("/nix-cache-info"), Route::CacheInfo);
-    assert_eq!(Route::parse("/stats"), Route::Stats);
+    assert_eq!(Route::parse("/stats"), Route::Page("index.html"));
+    assert_eq!(
+        Route::parse("/stats/assets/a.js"),
+        Route::Page("assets/a.js")
+    );
     assert_eq!(Route::parse("/stats.json"), Route::StatsJson);
     assert_eq!(
         Route::parse(&format!("/{hash}.narinfo")),

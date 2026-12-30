@@ -8,7 +8,7 @@ import { baseSnapshot, openInstall } from './install-watch-page.ts';
 import { InstallStatus } from '../src/install/types.ts';
 
 /** The page's words drawn in either of the palette's two greys. */
-function greyText(page: Page): Promise<string[]> {
+export function greyText(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const probe = document.body.appendChild(document.createElement('span'));
     const greys = ['--muted', '--faint'].map((name) => {
