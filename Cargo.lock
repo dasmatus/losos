@@ -4632,6 +4632,7 @@ dependencies = [
 name = "ghcr-cache-core"
 version = "0.9.0"
 dependencies = [
+ "serde",
  "serde_json",
 ]
 
@@ -10838,6 +10839,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-util",
+ "h2",
  "http 1.6.0",
  "http-body",
  "http-body-util",

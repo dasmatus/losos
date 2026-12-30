@@ -5,10 +5,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ghcr_cache_core::{Artifact, Config, Counter, Counters, Index, Known, StatsPage};
+use ghcr_cache_core::{Artifact, Config, Counter, Counters, Index, StatsPage};
 use tokio::sync::Semaphore;
 
-use crate::registry::{NarSource, Registry, Unavailable};
+use crate::{
+    registry::{NarSource, Registry, Unavailable},
+    turns::Turns,
+};
+
+/// What the registry holds for a hash: an artifact, or nothing.
+type Published = Option<Arc<Artifact>>;
 
 /// Nothing could be said about a path: Nix should ask again later.
 pub(crate) struct AskAgain;
@@ -17,7 +23,9 @@ pub(crate) struct AskAgain;
 pub struct Cache {
     config: Config,
     registry: Registry,
-    index: Mutex<Index>,
+    index: Mutex<Index<Published>>,
+    addresses: Mutex<Index<String>>,
+    turns: Turns,
     lookups: Semaphore,
     counters: Counters,
     started: Instant,
@@ -32,6 +40,8 @@ impl Cache {
         Ok(Cache {
             registry: Registry::new(&config)?,
             index: Mutex::new(Index::new(20_000)),
+            addresses: Mutex::new(Index::new(2_000)),
+            turns: Turns::new(1024),
             lookups: Semaphore::new(config.max_lookups()),
             counters: Counters::new(),
             started: Instant::now(),
@@ -49,7 +59,8 @@ impl Cache {
     }
 
     pub(crate) fn stats_json(&self) -> String {
-        self.counters.json(self.now(), self.index().published())
+        self.counters
+            .json(self.now(), self.index().count(Option::is_some))
     }
 
     pub(crate) fn stats_page(&self) -> String {
@@ -57,42 +68,54 @@ impl Cache {
     }
 
     /// The artifact for `hash`, or None when it is not published.
-    pub(crate) async fn artifact(&self, hash: &str) -> Result<Option<Arc<Artifact>>, AskAgain> {
+    pub(crate) async fn artifact(&self, hash: &str) -> Result<Published, AskAgain> {
         if let Some(known) = self.index().find(hash, self.now()) {
-            return Ok(Self::published(known));
+            return Ok(known);
         }
         let waiting = Duration::from_secs(self.config.registry_timeout_secs() * 2);
-        let Ok(Ok(_slot)) = tokio::time::timeout(waiting, self.lookups.acquire()).await else {
+        let turn = async { (self.turns.take(hash).await, self.lookups.acquire().await) };
+        let Ok((_turn, Ok(_slot))) = tokio::time::timeout(waiting, turn).await else {
             self.count(Counter::LookupRefused);
             return Err(AskAgain);
         };
-        // Another request may have asked while this one waited.
         if let Some(known) = self.index().find(hash, self.now()) {
-            return Ok(Self::published(known));
+            return Ok(known);
         }
         let answer = self.registry.artifact(hash).await;
-        let known = match self.checked(hash, answer)? {
-            Some(artifact) => Known::Published(Arc::new(artifact)),
-            None => Known::Absent,
-        };
-        let keep = match known {
-            Known::Published(_) => 6 * 60 * 60,
-            Known::Absent => self.config.absent_secs(),
+        let published = self.checked(hash, answer)?.map(Arc::new);
+        let keep = if published.is_some() {
+            6 * 60 * 60
+        } else {
+            self.config.absent_secs()
         };
         let now = self.now();
-        self.index().remember(hash, known.clone(), now, now + keep);
-        Ok(Self::published(known))
+        self.index()
+            .remember(hash, published.clone(), now, now + keep);
+        Ok(published)
     }
 
-    /// The bytes of a published NAR.
+    /// The bytes of a published NAR. An address in the registry's storage
+    /// is good for minutes, so the jobs of one CI run share it.
     pub(crate) async fn nar(&self, hash: &str, nar: &Artifact) -> Result<NarSource, AskAgain> {
-        let answer = self
-            .registry
-            .nar(nar.nar_digest(), self.config.redirect_nars())
-            .await;
+        let redirect = self.config.redirect_nars();
+        let _turn = if redirect {
+            Some(self.turns.take(hash).await)
+        } else {
+            None
+        };
+        if let Some(address) = self.addresses().find(hash, self.now()) {
+            return Ok(NarSource::Storage(address));
+        }
+        let answer = self.registry.nar(nar.nar_digest(), redirect).await;
         let source = self.checked(hash, answer)?;
-        if matches!(source, NarSource::Gone) {
-            self.index().forget(hash);
+        match &source {
+            NarSource::Storage(address) => {
+                let now = self.now();
+                self.addresses()
+                    .remember(hash, address.clone(), now, now + 120);
+            }
+            NarSource::Stream(_) => {}
+            NarSource::Gone => self.index().forget(hash),
         }
         Ok(source)
     }
@@ -115,19 +138,18 @@ impl Cache {
         }
     }
 
-    fn published(known: Known) -> Option<Arc<Artifact>> {
-        match known {
-            Known::Published(artifact) => Some(artifact),
-            Known::Absent => None,
-        }
-    }
-
     /// Seconds since the start: a clock nobody can set back.
     fn now(&self) -> u64 {
         self.started.elapsed().as_secs()
     }
 
-    fn index(&self) -> MutexGuard<'_, Index> {
+    fn addresses(&self) -> MutexGuard<'_, Index<String>> {
+        self.addresses
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn index(&self) -> MutexGuard<'_, Index<Published>> {
         self.index.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

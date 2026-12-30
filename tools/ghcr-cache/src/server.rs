@@ -1,6 +1,6 @@
 //! The binary-cache HTTP server.
 
-use std::{io, net::TcpListener};
+use std::{io, net::TcpListener, time::Duration};
 
 use actix_web::{
     dev,
@@ -46,7 +46,10 @@ impl Server {
                 .default_service(web::to(Server::answer))
         });
         Ok(server
-            .workers(2)
+            // One thread is plenty: nothing here waits on it, and the
+            // hosted proxy has a tenth of a CPU.
+            .workers(1)
+            .keep_alive(Duration::from_secs(75))
             .shutdown_timeout(10)
             .listen(listener)?
             .run())

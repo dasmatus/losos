@@ -19,7 +19,7 @@ pub mod route;
 pub use artifact::Artifact;
 pub use config::Config;
 pub use counters::{Counter, Counters};
-pub use index::{Index, Known};
+pub use index::Index;
 pub use manifest::Manifest;
 pub use narinfo::NarInfo;
 pub use page::StatsPage;

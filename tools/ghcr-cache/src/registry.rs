@@ -46,6 +46,7 @@ pub(crate) struct Registry {
     direct: Client,
     answer_timeout: Duration,
     token: Mutex<Option<String>>,
+    signing_in: tokio::sync::Mutex<()>,
 }
 
 impl Registry {
@@ -63,6 +64,7 @@ impl Registry {
             direct: builder().redirect(Policy::none()).build()?,
             answer_timeout,
             token: Mutex::new(None),
+            signing_in: tokio::sync::Mutex::new(()),
         })
     }
 
@@ -132,9 +134,25 @@ impl Registry {
 
     /// Asks with the token at hand, and once more when it is refused.
     async fn get(&self, client: &Client, url: &str) -> Result<Response, Unavailable> {
-        let answer = Self::ask(client, url, self.remembered_token().as_deref()).await?;
+        let token = self.remembered_token();
+        let answer = Self::ask(client, url, token.as_deref()).await?;
         if answer.status() != StatusCode::UNAUTHORIZED {
             return Ok(answer);
+        }
+        let fresh = self.sign_in(&answer, token).await?;
+        Self::ask(client, url, Some(&fresh)).await
+    }
+
+    /// Fetches a token once for all the requests that found `refused` old.
+    async fn sign_in(
+        &self,
+        answer: &Response,
+        refused: Option<String>,
+    ) -> Result<String, Unavailable> {
+        let _turn = self.signing_in.lock().await;
+        let current = self.remembered_token();
+        if let Some(token) = current.filter(|token| Some(token) != refused.as_ref()) {
+            return Ok(token);
         }
         let address = answer
             .headers()
@@ -146,7 +164,7 @@ impl Registry {
         let token = Challenge::token(&granted.error_for_status()?.bytes().await?)
             .ok_or_else(|| Unavailable::because("the sign-in answer holds no token"))?;
         self.remember_token(&token);
-        Self::ask(client, url, Some(&token)).await
+        Ok(token)
     }
 
     async fn ask(client: &Client, url: &str, token: Option<&str>) -> Result<Response, Unavailable> {
