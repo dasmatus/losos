@@ -14,6 +14,14 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.9.1",
+          "date": "2026-12-30T15:41:50Z",
+          "localizedDescription": "LosOS v0.9.1. Release notes: https://github.com/dasmatus/losos/releases/tag/v0.9.1",
+          "downloadURL": "https://github.com/dasmatus/losos/releases/download/v0.9.1/losos-ios-v0.9.1.ipa",
+          "size": 7444623,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.8.0",
           "date": "2026-12-16T12:42:15Z",
           "localizedDescription": "LosOS v0.8.0. Release notes: https://github.com/dasmatus/losos/releases/tag/v0.8.0",
