@@ -1,6 +1,7 @@
-/* Send stays locked in a room while its confidentiality notice is up: the
- * person has to switch the conversation to SDSMM first. The notice and the
- * lock read the same per-room flag, so they appear and go together. */
+/* Where a room stands with SDSMM. Send stays locked while its
+ * confidentiality notice is up: the person has to switch the conversation
+ * first. Once switched, the room takes no more messages and its message box
+ * is gone. The notices and these read the same flags, so they change together. */
 
 import * as React from "react";
 import type { MatrixClient, Room } from "matrix-js-sdk";
@@ -12,10 +13,15 @@ export class SendLock {
   static held(suggestions: boolean, scope: string): boolean {
     return suggestions && readFlagged(scope) !== null && readSwitched(scope) === null;
   }
+
+  /** Whether the conversation goes on in SDSMM instead of in this room. */
+  static switched(suggestions: boolean, scope: string): boolean {
+    return suggestions && readSwitched(scope) !== null;
+  }
 }
 
-/** True while the notice is up in this room, so the composer cannot send. */
-export function useSendLocked(client: MatrixClient, room: Room): boolean {
+/** One of `SendLock`'s answers for this room, read again when it changes. */
+function useRoomState(client: MatrixClient, room: Room, read: (suggestions: boolean, scope: string) => boolean): boolean {
   const suggestions = useSuperDuperSecure()?.suggestions === true;
   const scope = `${client.getSafeUserId()}|${room.roomId}`;
   const [, setVersion] = React.useState(0);
@@ -28,5 +34,15 @@ export function useSendLocked(client: MatrixClient, room: Room): boolean {
       window.removeEventListener("storage", bump);
     };
   }, []);
-  return SendLock.held(suggestions, scope);
+  return read(suggestions, scope);
+}
+
+/** True while the notice is up in this room, so the composer cannot send. */
+export function useSendLocked(client: MatrixClient, room: Room): boolean {
+  return useRoomState(client, room, SendLock.held);
+}
+
+/** True once this room was switched to SDSMM, so it has no composer. */
+export function useSwitchedToSdsmm(client: MatrixClient, room: Room): boolean {
+  return useRoomState(client, room, SendLock.switched);
 }

@@ -154,9 +154,7 @@ async function on() {
 
   await list.getByRole("button", { name: /Eva Lipková/ }).click();
   await page.getByRole("heading", { name: "Eva Lipková" }).waitFor();
-  for (const action of ["Mail", "Chat", "Call", "Video"]) {
-    await page.getByRole("button", { name: action, exact: true }).waitFor();
-  }
+  for (const action of ["Mail", "Chat", "Call", "Video"]) await page.getByRole("button", { name: action, exact: true }).waitFor();
   await shot(owner, "contacts-eva");
 
   // A tag is a word of the owner's own, saved on the card. This is the
@@ -239,7 +237,9 @@ async function on() {
   await importer.getByText("1 added, 0 updated").waitFor();
   await shot(owner, "contacts-import");
   await importer.getByRole("button", { name: "Done" }).click();
-  await list.getByRole("button", { name: /Ondrej Žihlavník/ }).waitFor();
+  await list.getByRole("button", { name: /Ondrej Žihlavník/ }).click();
+  await page.getByText("+421 903 777 888", { exact: true }).waitFor();
+  await shot(owner, "contacts-phone");
 
   await owner.getByRole("button", { name: "Export", exact: true }).click();
   await owner.getByRole("dialog").getByRole("button", { name: /vCard 3\.0/ }).waitFor();

@@ -132,7 +132,7 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
 
   if (replaced) {
     return (
-      <Alert className="mx-3 mt-2 mb-1.5 shrink-0 border-accent-wash bg-accent-wash/40 px-3.5 py-2" data-super-duper-secure-suggestion>
+      <Alert className="mx-3 w-auto mt-2 mb-1.5 shrink-0 border-accent-wash bg-accent-wash/40 px-3.5 py-2" data-super-duper-secure-suggestion>
         <KeylineIcon icon={ShieldLock} className="size-4 text-accent" aria-hidden="true" />
         <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="min-w-0 flex-1">{t(switched.kind === "invitation" ? "superDuperSecureMessaging.switchedWaiting" : "superDuperSecureMessaging.switched")}</span>
@@ -154,7 +154,7 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
   const category = flagged;
   const law = LawOf.here();
   return (
-    <Alert variant="warn" className="mx-3 mt-2 mb-1.5 shrink-0" data-super-duper-secure-suggestion>
+    <Alert variant="warn" className="mx-3 w-auto mt-2 mb-1.5 shrink-0" data-super-duper-secure-suggestion>
       <KeylineIcon icon={ShieldLock} className="size-4" aria-hidden="true" />
       <AlertDescription className="flex flex-col gap-2" data-law-notice={category}>
         <span className="font-medium text-ink">{t(LawOf.titleKey(law) as MessageKey)}</span>

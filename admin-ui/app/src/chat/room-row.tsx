@@ -1,8 +1,12 @@
-/* One conversation in LosOS Chat's list: whose face, its name, the last
- * message or who is typing, what is unread, and its threads. */
+/* One conversation in LosOS Chat's list, with what is unread and its
+ * threads: an entry like the sidebar's others, whose last message is its
+ * tooltip, and on a phone a bigger row with the face and that message. */
 
 import * as React from "react";
 import type { MatrixClient, Room } from "matrix-js-sdk";
+import { Hint } from "@/components/hint";
+import { ChatRowLabel, conversationIcon } from "@/components/sidebar-chat-row";
+import { SidebarMenuSubButton, SidebarMenuSubItem, useSidebar } from "@/components/ui/sidebar";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
@@ -52,6 +56,7 @@ export interface RoomRowProps {
 /** One conversation in the list, with its threads under it. */
 export function RoomRow({ client, room, current, thread, onOpen, invite }: RoomRowProps) {
   const t = useT();
+  const { isMobile } = useSidebar();
   const counts = unread(room);
   const here = room.roomId === current;
   // An open thread is marked on its own row, not on the room's.
@@ -66,17 +71,28 @@ export function RoomRow({ client, room, current, thread, onOpen, invite }: RoomR
   const line = invite === true ? t("chat.list.invitedBy", { name: memberName(room, room.getMember(client.getSafeUserId())?.events.member?.getSender() ?? "") }) : preview(room, t("chat.reply.attachment"));
   const shown = typers.length > 0 ? typingLabel(typers, t) : line;
   const face = faceOf(client, room);
+  const threads = invite !== true && <ThreadRows client={client} room={room} current={here ? thread : null} onOpen={(id) => onOpen(room.roomId, id)} />;
+  const open = { onClick: () => onOpen(room.roomId), "aria-current": active ? ("page" as const) : undefined };
+
+  if (!isMobile) {
+    const button = (
+      <SidebarMenuSubButton isActive={active} {...open}>
+        <ChatRowLabel icon={conversationIcon(directPartner(client, room, directRooms(client)))} name={roomName(room)} active={active}>
+          {typers.length > 0 && <span role="img" aria-label={shown} data-typing="">…</span>}
+          <Unread counts={counts} />
+        </ChatRowLabel>
+      </SidebarMenuSubButton>
+    );
+    return (
+      <SidebarMenuSubItem>
+        {shown === "" ? button : <Hint text={typers.length > 0 ? shown : <span className="line-clamp-4"><PreviewLine text={shown} /></span>} focusable={false} forward>{button}</Hint>}
+        {threads}
+      </SidebarMenuSubItem>
+    );
+  }
   return (
     <li>
-      <button
-        type="button"
-        onClick={() => onOpen(room.roomId)}
-        aria-current={active ? "page" : undefined}
-        className={cn(
-          "flex w-full items-center gap-2.5 rounded-control px-2 py-1.5 text-left",
-          active ? "bg-accent-wash text-accent" : "text-ink hover:bg-sunk",
-        )}
-      >
+      <button type="button" {...open} className="flex w-full items-center gap-2.5 rounded-control px-2 py-1.5 text-left text-ink hover:bg-sunk">
         <Avatar client={client} id={face ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl() ?? (face === null ? null : room.getMember(face)?.getMxcAvatarUrl())} size={32} />
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-[13.5px]", counts.total > 0 ? "font-semibold" : "font-medium")}>{roomName(room)}</span>
@@ -86,19 +102,23 @@ export function RoomRow({ client, room, current, thread, onOpen, invite }: RoomR
             </span>
           )}
         </span>
-        {counts.total > 0 && (
-          <span
-            className={cn(
-              "min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold tabular-nums",
-              counts.highlight > 0 ? "bg-crit text-surface" : "bg-accent text-surface",
-            )}
-            aria-label={t("chat.list.unread", { count: counts.total })}
-          >
-            {counts.total}
-          </span>
-        )}
+        <Unread counts={counts} />
       </button>
-      {invite !== true && <ThreadRows client={client} room={room} current={here ? thread : null} onOpen={(id) => onOpen(room.roomId, id)} />}
+      {threads}
     </li>
+  );
+}
+
+/** How many messages wait, in red where one of them names this person. */
+function Unread({ counts }: { counts: ReturnType<typeof unread> }) {
+  const t = useT();
+  if (counts.total === 0) return null;
+  return (
+    <span
+      className={cn("min-w-5 shrink-0 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold text-surface tabular-nums", counts.highlight > 0 ? "bg-crit" : "bg-accent")}
+      aria-label={t("chat.list.unread", { count: counts.total })}
+    >
+      {counts.total}
+    </span>
   );
 }
