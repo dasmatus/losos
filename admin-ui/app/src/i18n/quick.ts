@@ -27,6 +27,7 @@ export default defineMessages({
 
   "quick.dg.color": { en: "Colour", sk: "Farba", de: "Farbe" },
   "quick.dg.edit": { en: "Edit text", sk: "Upraviť text", de: "Text bearbeiten" },
+  "quick.dg.rename": { en: "Rename", sk: "Premenovať", de: "Umbenennen" },
   "quick.dg.align": { en: "Align", sk: "Zarovnať", de: "Ausrichten" },
   "quick.dg.group": { en: "Group", sk: "Zoskupiť", de: "Gruppieren" },
   "quick.dg.connect": { en: "Connect with an arrow", sk: "Spojiť šípkou", de: "Mit einem Pfeil verbinden" },

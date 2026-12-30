@@ -20,7 +20,8 @@ name: handbook
 # copy. The handbook has no page there, so nothing collides.
 #
 # It also carries the AltStore source for the iOS app at /altstore.json
-# (scripts/altstore-source.ts), built from the releases' .ipa assets.
+# (scripts/altstore-source.ts), built from the releases' .ipa assets, and its
+# front page links the newest release with an ISO (scripts/iso-release.ts).
 #
 # The box's own copy at /handbook/ is a separate build of the same source
 # (handbook/package.nix, losos-handbook), built by ci.yml's registrar-and-ui
@@ -42,10 +43,14 @@ on:
       # with (handbook/src/plugins/web-ui.ts, handbook/package.nix's list).
       - "admin-ui/app/src/lib/handbook.ts"
       - "admin-ui/app/src/components/ui/**"
+      - "admin-ui/app/src/assets/stores/**"
+      - "admin-ui/app/src/components/get-app.tsx"
+      - "admin-ui/app/src/components/store-badge.tsx"
       - "admin-ui/app/src/components/hint.tsx"
       - "admin-ui/app/src/components/hint-tip.tsx"
       - "admin-ui/app/assets/images/cursor-salmon*.png"
       - "admin-ui/app/src/i18n/**"
+      - "admin-ui/app/src/lib/app-stores.ts"
       - "admin-ui/app/src/lib/icon.tsx"
       - "admin-ui/app/src/lib/utils.ts"
       - "admin-ui/app/src/styles/tokens.css"
@@ -64,10 +69,14 @@ on:
       - "bunfig.toml"
       - "admin-ui/app/src/lib/handbook.ts"
       - "admin-ui/app/src/components/ui/**"
+      - "admin-ui/app/src/assets/stores/**"
+      - "admin-ui/app/src/components/get-app.tsx"
+      - "admin-ui/app/src/components/store-badge.tsx"
       - "admin-ui/app/src/components/hint.tsx"
       - "admin-ui/app/src/components/hint-tip.tsx"
       - "admin-ui/app/assets/images/cursor-salmon*.png"
       - "admin-ui/app/src/i18n/**"
+      - "admin-ui/app/src/lib/app-stores.ts"
       - "admin-ui/app/src/lib/icon.tsx"
       - "admin-ui/app/src/lib/utils.ts"
       - "admin-ui/app/src/styles/tokens.css"
@@ -76,11 +85,12 @@ on:
       - "admin-ui/app/src/styles/dialog.css"
       - "admin-ui/app/src/styles/hint-cursor.css"
       - "admin-ui/app/src-tauri/tauri.conf.json"
-  # Picks up the cache copy a ci run on main just published.
+  # Picks up the cache copy a ci run on main just published, and the installer
+  # ISO a tag's ci run just attached to its release.
   workflow_run:
     workflows: [ci]
     types: [completed]
-    branches: [main]
+    branches: [main, "v[0-9]*"]
   workflow_dispatch:
 
 permissions:
@@ -114,6 +124,13 @@ jobs:
       # The admin UI's "What to do" links must all land on a page.
       - run: bun run check
       - run: bun test scripts
+      # The front page's download buttons lead to the newest release that has
+      # its ISO; a box's own copy has no front page and is not told.
+      - name: find the newest release with an installer ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bun scripts/iso-release.ts >> "$GITHUB_ENV"
       - run: bun run build
       # The AltStore source for the iOS app, from the published releases'
       # .ipa assets (mobile-release.yml attaches them). It is rebuilt with
@@ -155,20 +172,7 @@ jobs:
           # substitutes from that URL directly (flake.nix); this stub is
           # what a browser or a link to /proxy lands on.
           mkdir -p build/proxy
-          cat > build/proxy/index.html <<'EOF'
-          <!doctype html>
-          <html lang="en">
-          <head>
-          <meta charset="utf-8">
-          <meta http-equiv="refresh" content="0; url=https://proxy.losos.dasmat.us/">
-          <link rel="canonical" href="https://proxy.losos.dasmat.us/">
-          <title>LosOS cache proxy</title>
-          </head>
-          <body>
-          <p>This cache proxy moved to <a href="https://proxy.losos.dasmat.us/">proxy.losos.dasmat.us</a>.</p>
-          </body>
-          </html>
-          EOF
+          cp scripts/proxy-stub.html build/proxy/index.html
           du -sh build build/proxy 2>/dev/null || true
       - uses: ./.github/actions/app-repos-site
         if: github.event_name != 'pull_request'

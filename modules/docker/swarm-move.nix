@@ -17,6 +17,10 @@
 # marks those in its own folder (backend/src/docker/wake.rs), which
 # docker-mesh cannot write.
 #
+# A Swarm this box was the last manager of has services and secrets that are
+# nowhere else. swarm-leave.sh marks that one, and it comes back out of
+# swarm.old when the box takes part in a Swarm again.
+#
 # The state is renamed twice around the change of owner, so a box that loses
 # power in between goes on where it was. On a running box (a rebuild) the
 # owner's daemon is stopped for it and started again with what needs it.
@@ -27,7 +31,7 @@
   ...
 }:
 let
-  on = config.losos.docker.mesh || config.losos.cluster.enable;
+  on = config.losos.docker.mesh || config.lososInternal.swarmSide.live;
   old = "losos-docker-notshared.service";
 in
 {
@@ -85,32 +89,7 @@ in
           mv -T "$to.moving" "$to"
           echo "the mesh's Swarm runs on docker-mesh from now on"
         fi
-        lan=/var/lib/losos/swarm-lan
-        if ${lib.boolToString on}; then
-          rm -f "$lan"
-        elif [ -s "$to/docker-state.json" ] && ! [ -e "$lan" ]; then
-          # docker-mesh owns $mesh/data: nothing of its may run while root
-          # moves the folder, its user manager and containers included, and
-          # no link may lead root out of it. A stop, not a kill, which would
-          # leave a failed unit and fail the switch.
-          manager="user@$(id -u docker-mesh).service"
-          systemctl stop losos-docker-mesh.path losos-docker-mesh.service "$manager" || true
-          pkill -KILL -u docker-mesh || true
-          # A link there is docker-mesh's doing: remove the link itself,
-          # which leaves nothing for the path unit to start the daemon on.
-          for part in "$mesh" "$mesh/data" "$to"; do
-            if [ -L "$part" ]; then
-              rm -f "$part"
-              echo "removed a link docker-mesh left at $part" >&2
-            fi
-          done
-          if [ -d "$to" ] && [ "$(realpath -e "$to")" = "$to" ]; then
-            rm -rf "$to.old"
-            mv -T "$to" "$to.old"
-            echo "docker-mesh has left the mesh's Swarm"
-          fi
-          systemctl start --no-block "$manager" losos-docker-mesh.path || true
-        fi
+        ${import ./swarm-aside.nix { inherit lib on; }}
       '';
       serviceConfig = {
         Type = "oneshot";

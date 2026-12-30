@@ -277,8 +277,10 @@ ban on an edge for the box and for a gateway, and the custom domain's hold.
 
 - **The mesh.** Hivemind replication and mesh compute run inside one Docker
   Swarm mesh on the encrypted `losos-mesh` overlay, and that mesh is the edge
-  the box joined. A spoke with `losos.edgeGateway.cluster.enable` pools its
-  own site's boxes; the hub does not bridge two sites' Swarm meshes, and
+  the box joined. A gateway manages the Swarm of its own site
+  (`losos.edgeGateway.cluster.enable`, on in the image), and the boxes there
+  [join it by themselves](docker.md#sharing-switch) once they share with their
+  network. The hub does not bridge two sites' Swarm meshes, and
   nothing here forwards Swarm's 2377/7946 ports over the uplink. Cross-site
   pooling is a follow-up with its own design.
 - **The market.** The box refuses trading unless an *official* edge is

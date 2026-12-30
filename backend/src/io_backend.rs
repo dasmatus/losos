@@ -1037,8 +1037,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
             ensure_proxy_token();
             let pause_after = sharing_pause_after();
             let mut clock = crate::edge::OutageClock::default();
-            // Sharing as kindashared counts only the local edge gateways.
-            let mut local_clock = crate::edge::OutageClock::default();
+            let mut gateway = crate::docker::GatewayNote::from_env();
             let mut look = crate::host_name::look::Look::from_env();
             loop {
                 let status = backend.scan_edge();
@@ -1046,7 +1045,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(0, |d| d.as_secs());
                 clock.observe(status.reachable(), now);
-                local_clock.observe(status.local_gateway(), now);
+                gateway.keep(&status);
                 match backend
                     .serialized(|l| crate::losos::sharing_tick(l, &clock, now, pause_after))
                 {
@@ -1060,19 +1059,11 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                     Ok(_) => {}
                     Err(e) => tracing::warn!(error = ?e, "could not pause or resume sharing"),
                 }
-                match backend.serialized(|l| {
-                    crate::losos::local_sharing_tick(l, &local_clock, now, pause_after)
-                }) {
-                    Ok(crate::edge::SharingStep::Pause) => tracing::warn!(
-                        pause_after,
-                        "no local edge gateway answered for {pause_after} s: sharing with this network is paused until one does"
-                    ),
-                    Ok(crate::edge::SharingStep::Resume) => {
-                        tracing::info!("a local edge gateway answers again: sharing with this network is back on");
-                    }
-                    Ok(_) => {}
+                match backend.serialized(crate::losos::LocalSharing::resume) {
+                    Ok(true) => tracing::info!("sharing with this network is back on"),
+                    Ok(false) => {}
                     Err(e) => {
-                        tracing::warn!(error = ?e, "could not pause or resume sharing with this network");
+                        tracing::warn!(error = ?e, "could not resume sharing with this network");
                     }
                 }
                 let seen = look.sight();
@@ -1085,7 +1076,9 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                         );
                         look.forget_refusal();
                     }
-                    Ok(None) if seen.refused().is_some() && !seen.clashes() => look.forget_refusal(),
+                    Ok(None) if seen.refused().is_some() && !seen.clashes() => {
+                        look.forget_refusal();
+                    }
                     Ok(None) => {}
                     Err(e) => tracing::warn!(error = ?e, "could not draw a new name for the box"),
                 }

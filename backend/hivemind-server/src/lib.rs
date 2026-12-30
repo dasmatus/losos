@@ -20,5 +20,6 @@ pub mod serve;
 pub mod service;
 pub mod shared;
 pub mod volumes;
+pub mod words;
 
 pub use losos_hivemind_server_core::{control, frames, handshake, hello, hex, pairing, public};

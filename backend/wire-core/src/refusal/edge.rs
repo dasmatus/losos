@@ -4,9 +4,8 @@
 use alloc::string::ToString;
 
 use losos_edge_core::{
-    ClusterNotInReach, EdgeOnlyRefused, EdgeRequired, EdgelessRefusal, HeldByDomain,
-    LocalGatewayRequired, MeshNotReady, NotManageable, OfficialEdgeRequired, PathNotInReach,
-    PathNotUsable,
+    ClusterNotInReach, EdgeOnlyRefused, EdgeRequired, EdgelessRefusal, HeldByDomain, MeshNotReady,
+    NotManageable, OfficialEdgeRequired, PathNotInReach, PathNotUsable,
 };
 
 use super::Refusal;
@@ -50,14 +49,6 @@ impl Refusal<'_> {
 
     /// The wrong kind of edge, or a box it cannot enrol.
     fn gateway(&self) -> Option<Answer> {
-        if let Some(why) = self.sentence::<LocalGatewayRequired>() {
-            tracing::warn!("refused: no local edge gateway reachable");
-            return Some(
-                Answer::said(409, why)
-                    .with("localGatewayRequired", true)
-                    .with("setting", "losos.sharingLocally"),
-            );
-        }
         if let Some(why) = self.sentence::<MeshNotReady>() {
             tracing::warn!(reason = %why, "refused: the mesh join cannot enrol");
             return Some(Answer::said(409, why).with("meshNotReady", true));

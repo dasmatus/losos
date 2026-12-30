@@ -49,7 +49,7 @@ pub use path_env::PathEnv;
 pub use pause::{OutageClock, RebuildNow, SharingNow, SharingStep};
 pub use public_tls::{PublicTls, TlsSeen};
 pub use reach::{ClusterNotInReach, HeldByDomain, PathNotInReach, PathNotUsable, Reach};
-pub use refusals::{EdgeRequired, EdgelessRefusal, LocalGatewayRequired};
+pub use refusals::{EdgeRequired, EdgelessRefusal};
 pub use units::Units;
 pub use varlink::{Varlink, VarlinkReply};
 

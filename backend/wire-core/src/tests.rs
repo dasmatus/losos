@@ -61,11 +61,11 @@ fn a_wait_says_how_long() {
 
 #[test]
 fn an_edge_refusal_carries_the_flag_its_pane_reads() {
-    let error = anyhow::Error::new(losos_edge_core::LocalGatewayRequired);
+    let error = anyhow::Error::new(losos_edge_core::EdgeRequired::new("losos.sharingMyStorage"));
     let answer = Refusal::new(&error).answer();
     assert_eq!(answer.status(), 409);
-    assert_eq!(answer.body()["localGatewayRequired"], true);
-    assert_eq!(answer.body()["setting"], "losos.sharingLocally");
+    assert_eq!(answer.body()["edgeRequired"], true);
+    assert_eq!(answer.body()["setting"], "losos.sharingMyStorage");
 }
 
 #[test]
