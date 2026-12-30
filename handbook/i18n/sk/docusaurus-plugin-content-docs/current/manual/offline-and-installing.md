@@ -6,6 +6,7 @@ slug: /manual/offline-and-installing
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import {AppStores} from '@/components/get-app';
 
 # Offline a inštalácia webovej aplikácie
 
@@ -201,9 +202,12 @@ stránke vydania v časti **Assets**.
 <Tabs groupId="phone">
 <TabItem value="fdroid" label="Android · F-Droid" default>
 
+<AppStores device="android" />
+
 1. Ak ešte nemáte F-Droid, nainštalujte si ho z
    [f-droid.org](https://f-droid.org).
-2. Vo F-Droid otvorte **Nastavenia**, potom **Repozitáre** a **+** a zadajte
+2. V telefóne stlačte vyššie **Pridať do F-Droid** a potvrďte. Alebo vo
+   F-Droid otvorte **Nastavenia**, potom **Repozitáre** a **+** a zadajte
    adresu `https://losos.dasmat.us/fdroid/repo` s odtlačkom
    `C130ED3DB3560E2EEC370655C3C809B309337AD3AA0C656259556D3DE461D9C8`
    (zverejnený na
@@ -218,9 +222,12 @@ aktualizácie potom budú ručné.
 </TabItem>
 <TabItem value="altstore" label="iPhone a iPad · AltStore">
 
-Aplikácia nie je v App Store. Nainštalujte si
-[AltStore](https://altstore.io) alebo SideStore, pridajte zdroj
-`https://losos.dasmat.us/altstore.json` a nainštalujte z neho **LosOS**.
+<AppStores device="apple" />
+
+Aplikácia nie je v App Store. Nainštalujte si AltStore Classic 2.2
+alebo novší, prípadne SideStore, a na iPhone alebo iPade stlačte jeho tlačidlo
+vyššie. Alebo zdroj `https://losos.dasmat.us/altstore.json` pridajte v obchode
+sami. Potom z neho nainštalujte **LosOS**.
 AltStore aplikáciu podpíše vo vašom telefóne vaším vlastným Apple ID a z toho
 istého zdroja ju aj aktualizuje. S bezplatným Apple ID musí AltStore
 aplikáciu obnoviť každých sedem dní; urobí to sám, kým je váš počítač

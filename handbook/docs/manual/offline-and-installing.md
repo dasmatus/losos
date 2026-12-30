@@ -6,6 +6,7 @@ slug: /manual/offline-and-installing
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import {AppStores} from '@/components/get-app';
 
 # Offline and installing the web app
 
@@ -197,9 +198,12 @@ Each release also carries the app for Android and for iPhone and iPad under
 <Tabs groupId="phone">
 <TabItem value="fdroid" label="Android · F-Droid" default>
 
+<AppStores device="android" />
+
 1. If you do not have F-Droid yet, install it from
    [fdroid.org](https://f-droid.org).
-2. In F-Droid, open **Settings**, then **Repositories**, then the **+**, and
+2. On your phone, press **Add to F-Droid** above and confirm. Or in F-Droid,
+   open **Settings**, then **Repositories**, then the **+**, and
    enter the address `https://losos.dasmat.us/fdroid/repo` with the
    fingerprint
    `C130ED3DB3560E2EEC370655C3C809B309337AD3AA0C656259556D3DE461D9C8`
@@ -214,8 +218,11 @@ updates then are manual.
 </TabItem>
 <TabItem value="altstore" label="iPhone and iPad · AltStore">
 
-The app is not in the App Store. Install [AltStore](https://altstore.io) or
-SideStore, then add the source `https://losos.dasmat.us/altstore.json` and
+<AppStores device="apple" />
+
+The app is not in the App Store. Install AltStore Classic 2.2 or newer, or
+SideStore, then press its button above on your iPhone or iPad. Or add the
+source `https://losos.dasmat.us/altstore.json` in the store yourself. Then
 install **LosOS** from it. AltStore signs the app on your phone with your own
 Apple ID, and keeps it up to date from the same source. With a free Apple ID,
 AltStore has to refresh the app every seven days; it does that by itself
