@@ -125,7 +125,7 @@ the tour again. It is kept per person, so one person skipping it does not
 skip it for the next. Without JavaScript, **Take the tour** in the menu
 under your name opens the same steps as a list of links.
 
-![The tour's first step over the overview: a picture of the page with its greeting, recent files, quick message, open pull requests and what is assigned to you, "1 of 6", and Skip the tour and Next.](../img/tour-1.png)
+![The tour's first step over the overview: a picture of the page with its greeting, recent files, quick message, open pull requests and what is assigned to you, "1 of 8", and Skip the tour and Next.](../img/tour-1.png)
 
 ![The tour's second step.](../img/tour-2.png)
 

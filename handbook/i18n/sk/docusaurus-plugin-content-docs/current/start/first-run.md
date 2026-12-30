@@ -129,4 +129,4 @@ prehliadku znova nájdu. Pamätá sa pre každého zvlášť, takže keď ju jed
 preskočí, ďalšiemu zostane. Bez JavaScriptu otvorí **Spustiť prehliadku**
 v ponuke pod vaším menom tie isté kroky ako zoznam odkazov.
 
-![Prvý krok prehliadky nad prehľadom: obrázok stránky s pozdravom, nedávnymi súbormi, rýchlou správou, otvorenými pull requestmi a pridelenými úlohami, „1 z 6“ a tlačidlá Preskočiť prehliadku a Ďalej.](@site/docs/img/tour-sk.png)
+![Prvý krok prehliadky nad prehľadom: obrázok stránky s pozdravom, nedávnymi súbormi, rýchlou správou, otvorenými pull requestmi a pridelenými úlohami, „1 z 8“ a tlačidlá Preskočiť prehliadku a Ďalej.](@site/docs/img/tour-sk.png)

@@ -142,4 +142,4 @@ Person einzeln, wer sie überspringt, überspringt sie also nicht für die
 nächste. Ohne JavaScript öffnet **Tour starten** im Menü unter deinem
 Namen dieselben Schritte als Liste von Links.
 
-![Der erste Schritt der Tour über der Übersicht: ein Bild der Seite mit der Begrüßung, den letzten Dateien, einer schnellen Nachricht, den offenen Pull-Requests und den zugewiesenen Aufgaben, „1 von 6“ sowie Tour überspringen und Weiter.](@site/docs/img/tour-de.png)
+![Der erste Schritt der Tour über der Übersicht: ein Bild der Seite mit der Begrüßung, den letzten Dateien, einer schnellen Nachricht, den offenen Pull-Requests und den zugewiesenen Aufgaben, „1 von 8“ sowie Tour überspringen und Weiter.](@site/docs/img/tour-de.png)
