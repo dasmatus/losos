@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ghcr_cache_core::{Artifact, Config, Counter, Counters, Index, StatsPage};
+use ghcr_cache_core::{Artifact, Config, Counter, Counters, Index, Minutes};
 use tokio::sync::Semaphore;
 
 use crate::{
@@ -28,6 +28,7 @@ pub struct Cache {
     turns: Turns,
     lookups: Semaphore,
     counters: Counters,
+    minutes: Mutex<Minutes>,
     started: Instant,
 }
 
@@ -44,6 +45,7 @@ impl Cache {
             turns: Turns::new(1024),
             lookups: Semaphore::new(config.max_lookups()),
             counters: Counters::new(),
+            minutes: Mutex::new(Minutes::new()),
             started: Instant::now(),
             config,
         })
@@ -56,15 +58,21 @@ impl Cache {
 
     pub(crate) fn count(&self, counter: Counter) {
         self.counters.add(counter);
+        if counter.is_about_a_path() {
+            self.minutes().add(self.now(), counter.is_failure());
+        }
     }
 
     pub(crate) fn stats_json(&self) -> String {
+        let now = self.now();
+        let published = self.index().count(Option::is_some);
+        let minutes = self.minutes().json(now);
         self.counters
-            .json(self.now(), self.index().count(Option::is_some))
+            .json(now, published, self.config.repository(), &minutes)
     }
 
-    pub(crate) fn stats_page(&self) -> String {
-        StatsPage::render(self.config.repository(), &self.stats_json())
+    fn minutes(&self) -> MutexGuard<'_, Minutes> {
+        self.minutes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The artifact for `hash`, or None when it is not published.

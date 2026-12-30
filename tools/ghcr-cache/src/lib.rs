@@ -2,9 +2,11 @@
 
 pub mod cache;
 mod nar;
+mod page;
 mod registry;
 mod server;
 mod turns;
 
 pub use cache::Cache;
+pub use page::Page;
 pub use server::Server;

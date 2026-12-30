@@ -155,7 +155,7 @@ in
       LOSOS_GHCR_CACHE = "ghcr.io/dasmatus/losos/nix-cache";
       LOSOS_GHCR_CACHE_HOST = cfg.ghcr.host;
       LOSOS_GHCR_CACHE_PORT = toString cfg.ghcr.port;
-    };
+    } // lib.optionalAttrs cfg.ghcr.vps { LOSOS_GHCR_CACHE_PAGE = "${import ../nix/cache-stats-page.nix { inherit pkgs; }}"; };
     serviceConfig = {
       ExecStart = "${ghcrCache}/bin/losos-ghcr-cache";
       Restart = "on-failure";

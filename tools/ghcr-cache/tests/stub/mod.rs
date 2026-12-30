@@ -1,5 +1,7 @@
 //! A registry with one artifact that behaves like GHCR, and a proxy on it.
 
+mod built_page;
+
 use std::{net::TcpListener, thread};
 
 use actix_web::{
@@ -11,6 +13,8 @@ use actix_web::{
 use ghcr_cache_core::Config;
 use losos_ghcr_cache::{Cache, Server};
 use reqwest::{redirect::Policy, Client, Response};
+
+use built_page::BuiltPage;
 
 pub(crate) struct Stub;
 
@@ -152,10 +156,14 @@ impl Proxy {
         );
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind the proxy");
         let address = listener.local_addr().expect("the proxy's address");
+        let page = Data::new(BuiltPage::read(address.port()));
         let cache = Data::new(Cache::new(config).expect("a cache"));
         thread::spawn(move || {
-            rt::System::new()
-                .block_on(async { Server::run(listener, cache).expect("run the proxy").await })
+            rt::System::new().block_on(async {
+                Server::run(listener, cache, page)
+                    .expect("run the proxy")
+                    .await
+            })
         });
         let client = Client::builder()
             .redirect(Policy::none())

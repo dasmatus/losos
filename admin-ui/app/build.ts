@@ -164,7 +164,7 @@ export function pages(): string[] {
 }
 
 /* The React Compiler keeps what a component drew until what it read changes. */
-const production = { splitting: true, minify: true, reactCompiler: true, naming, define: { "process.env.NODE_ENV": '"production"' } };
+export const production = { splitting: true, minify: true, reactCompiler: true, naming, define: { "process.env.NODE_ENV": '"production"' } };
 
 async function main() {
   // Tailwind scans the class list this writes (src/styles/index.css).

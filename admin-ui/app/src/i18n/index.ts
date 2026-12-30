@@ -79,7 +79,7 @@ import quick from "./quick";
 import report from "./report";
 import settings from "./settings";
 import sheets from "./sheets";
-import statistics from "./statistics";
+import statistics from "./statistics-all";
 import store from "./store";
 import storeMcps from "./store-mcps";
 import storeServices from "./store-services";

@@ -4,6 +4,7 @@ use alloc::{
     format,
     string::{String, ToString},
 };
+use core::fmt::Write;
 use core::sync::atomic::{AtomicU64, Ordering};
 
 /// One thing that is counted.
@@ -41,6 +42,19 @@ impl Counter {
         ]
     }
 
+    /// Whether the chart of the last hour shows it: what Nix asked about
+    /// paths, and not the health check's steady `nix-cache-info`.
+    #[must_use]
+    pub fn is_about_a_path(self) -> bool {
+        self.is_request() && !matches!(self, Counter::CacheInfo | Counter::NotFound)
+    }
+
+    /// Whether Nix was asked to come back because the registry was silent.
+    #[must_use]
+    pub fn is_failure(self) -> bool {
+        matches!(self, Counter::NarInfoError | Counter::NarError)
+    }
+
     /// Lookups go to the registry; the rest are requests from Nix.
     fn is_request(self) -> bool {
         !matches!(
@@ -71,9 +85,15 @@ impl Counters {
         self.slots[counter as usize].load(Ordering::Relaxed)
     }
 
-    /// The totals as `/stats.json` serves them.
+    /// `/stats.json`: the totals, the repository and the last hour.
     #[must_use]
-    pub fn json(&self, uptime_secs: u64, remembered: usize) -> String {
+    pub fn json(
+        &self,
+        uptime_secs: u64,
+        remembered: usize,
+        repository: &str,
+        minutes: &str,
+    ) -> String {
         let total: u64 = Counter::all()
             .into_iter()
             .filter(|(counter, _name)| counter.is_request())
@@ -84,7 +104,8 @@ impl Counters {
         for (counter, name) in Counter::all() {
             json.extend([",\"", name, "\":", &self.get(counter).to_string()]);
         }
-        json.push('}');
+        let repository = serde_json::Value::from(repository);
+        let _ = write!(json, ",\"repository\":{repository},\"minutes\":{minutes}}}");
         json
     }
 }
