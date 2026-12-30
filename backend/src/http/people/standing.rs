@@ -1,13 +1,13 @@
 //! Mutes and suspensions.
 
-use crate::http::asked::Asked;
 use crate::http::guard::Guard;
 use crate::http::people::moderation::ModerationView;
-use crate::http::principal::Principal;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::principal::Principal;
+use losos_wire_core::field::Field;
 
 /// Mutes and suspensions.
 pub(in crate::http) struct Standing;
@@ -19,7 +19,7 @@ impl Standing {
         who: &Principal,
         body: &[u8],
     ) -> Result<(String, serde_json::Value), Box<HttpResponse>> {
-        let Some((name, doc)) = Asked::named(body) else {
+        let Some((name, doc)) = Field::named(body) else {
             return Err(Box::new(Reply::err(
                 StatusCode::BAD_REQUEST,
                 r#"body must be JSON: {"name": "...", "minutes"?: n, "reason"?: "..."}"#,

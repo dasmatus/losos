@@ -28,13 +28,12 @@ export async function hookCargo(args: string[]): Promise<number> {
   const found = findOnPath("cargo");
   if (found?.startsWith("/nix/store/")) return spawnC(["cargo", ...args]);
   if (findOnPath("nix")) {
-    // `cargo clippy` resolves rustc (and, via rustup, cargo-clippy can pick
-    // rustup's clippy-driver) from the environment it inherits; on a machine
+    // Clippy resolves rustc from the environment it inherits; on a machine
     // with rustup installed it can silently use the rustup toolchain instead
     // of the flake's, which misses targets such as wasm32-unknown-unknown and
-    // differs in version. Pin RUSTC and invoke the flake's cargo-clippy
-    // directly for clippy runs.
-    const prog = args[0] === "clippy" ? "cargo-clippy" : "cargo";
+    // differs in version. So RUSTC is pinned, and `cargo losos-rules` runs
+    // the cargo-clippy on the PATH.
+    const prog = "cargo";
     return spawnC([
       "nix",
       "develop",

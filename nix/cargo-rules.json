@@ -907,7 +907,7 @@
     },
     "backend/src/directory.rs": {
       "constant": 3,
-      "free-function": 3,
+      "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/erase.rs": {
@@ -1087,10 +1087,8 @@
       "short-name": 1
     },
     "backend/src/guard.rs": {
-      "constant": 5,
-      "free-function": 4,
-      "long-doc-comment": 2,
-      "short-name": 1
+      "constant": 1,
+      "long-doc-comment": 1
     },
     "backend/src/host_name/clash.rs": {
       "short-name": 1
@@ -1111,7 +1109,7 @@
     },
     "backend/src/io_backend.rs": {
       "constant": 13,
-      "free-function": 53,
+      "free-function": 51,
       "long-doc-comment": 15,
       "short-name": 2
     },
@@ -1228,7 +1226,7 @@
     },
     "backend/src/sections.rs": {
       "constant": 1,
-      "free-function": 8,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "backend/src/setup.rs": {
