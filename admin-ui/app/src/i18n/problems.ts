@@ -6,11 +6,6 @@ import { defineMessages } from "./define";
  * settings.panes.problems.* with the other panes'. */
 
 export default defineMessages({
-  "problems.loading": {
-    en: "Looking through the box's log…",
-    sk: "Prezerám záznam zariadenia…",
-    de: "Sehe das Protokoll der Box durch…",
-  },
   "problems.unavailable": {
     en: "This box does not watch for problems yet. It will after its next update.",
     sk: "Toto zariadenie zatiaľ nesleduje problémy. Bude po najbližšej aktualizácii.",

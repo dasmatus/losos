@@ -2,12 +2,10 @@ import { PageHeader } from "@/components/page-header";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { buttonVariants } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
-import { listStoreTemplates } from "./api";
 import { CatalogueState } from "./catalogue-state";
 import { CatalogueTable } from "./catalogue-table";
-import { useShop } from "./shop";
 import type { StoreItem } from "./types";
-import { useCatalogue } from "./use-catalogue";
+import { templatesRead, useCatalogue } from "./use-catalogue";
 import { useInstaller } from "./use-installer";
 import { useStoreActions } from "./use-store-actions";
 
@@ -28,8 +26,7 @@ function folderHref(item: StoreItem): string {
 
 export function TemplatesPage() {
   const t = useT();
-  const shop = useShop();
-  const catalogue = useCatalogue(shop.active ? listStoreTemplates : null);
+  const catalogue = useCatalogue(templatesRead);
   const installer = useInstaller();
   useStoreActions(catalogue.items, installer);
   return (

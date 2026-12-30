@@ -8,7 +8,6 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { SkeletonLine } from "@/components/ui/skeleton";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { fmt } from "@/widgets/format";
@@ -21,19 +20,12 @@ import { ArrowRight } from "@keyline-icons/react";
 const WARN_RATE = 0.01;
 const CRIT_RATE = 0.05;
 
-export function StatisticsSummary({ state }: { state: StatisticsState }) {
+export function StatisticsSummary({ state }: { state: StatisticsState | null }) {
   const t = useT();
   useLocale();
 
-  if (state.kind === "loading") {
-    return (
-      <div className="flex flex-col gap-2.5" aria-busy="true">
-        <SkeletonLine className="h-8 w-28" />
-        <SkeletonLine className="h-12 w-full" />
-        <SkeletonLine className="w-40" />
-      </div>
-    );
-  }
+  // As tall as the figures, which are about to be here.
+  if (state === null) return <div className="h-30" />;
   if (state.kind === "failed") {
     return (
       <p className="text-[12.5px] leading-snug text-muted">
@@ -79,7 +71,7 @@ export function StatisticsWidget({
   to,
   className,
 }: {
-  state: StatisticsState;
+  state: StatisticsState | null;
   /** Where the card opens: the place's own Statistics page. */
   to: string;
   className?: string;

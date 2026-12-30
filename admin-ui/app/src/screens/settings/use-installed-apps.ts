@@ -1,5 +1,6 @@
 import * as React from "react";
 import {
+  apiPath,
   getApps,
   isAbort,
   isUnauthorized,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
+import { failed, pageRead, usePageRead, type BoxRead } from "./box-read";
 
 /* The apps the owner installed, and what they can do to one: remove it.
  *
@@ -18,7 +20,6 @@ import { t } from "@/lib/i18n";
  * all settle. */
 
 export type InstalledState =
-  | { kind: "loading" }
   | { kind: "unavailable" }
   | { kind: "failed"; message: string }
   | { kind: "ready"; apps: InstalledApp[] };
@@ -37,34 +38,18 @@ function fromResponse(reply: AppsResponse): InstalledState {
     : { kind: "unavailable" };
 }
 
-export function useInstalledApps(enabled: boolean): InstalledApps {
-  const [state, setState] = React.useState<InstalledState>({ kind: "loading" });
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
+/** The box's own apps, or on an edge's page those of the box it is routed to. */
+export const appsRead = (): BoxRead<InstalledState> => pageRead<InstalledState>(`apps ${apiPath("/api/apps")}`, {
+  ask: async () => fromResponse(await getApps()),
+  refused: failed,
+  next: (state) =>
+    state.kind === "ready" && state.apps.some((app) => app.phase === "installing" || app.phase === "removing")
+      ? SETTLING_POLL_MS
+      : null,
+});
 
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const reply = await getApps({ signal: controller.signal });
-        if (!controller.signal.aborted) setState(fromResponse(reply));
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState({ kind: "failed", message: error instanceof Error ? error.message : "" });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
-
-  const busy =
-    state.kind === "ready" &&
-    state.apps.some((app) => app.phase === "installing" || app.phase === "removing");
-  React.useEffect(() => {
-    if (!enabled || !busy) return;
-    const timer = window.setTimeout(refresh, SETTLING_POLL_MS);
-    return () => window.clearTimeout(timer);
-  }, [enabled, busy, refresh, state]);
+export function useInstalledApps(): InstalledApps {
+  const { state, refresh } = usePageRead(appsRead());
 
   const remove = React.useCallback(
     async (release: string) => {

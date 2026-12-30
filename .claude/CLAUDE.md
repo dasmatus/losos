@@ -388,8 +388,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `/var/lib/losos-cloud/<login>/files`,
   a Unix socket only nginx opens.
   LosOS Cloud draws the admin SPA's own top bar, sidebar and palette
-  (`components/app-shell.tsx`, `src/lib/site.tsx` for links across the two
-  routers); `nix/tests/cloud-shell.nix` measures that frame on every page
+  (`components/app-shell.tsx`). It is a screen of the shell
+  (`src/cloud/app.tsx`), so a link from another page loads nothing; a page
+  load of `/cloud/` still gets a document of its own
+  (`src/cloud/document.tsx`, `src/lib/site.tsx` for its links), since a
+  tunnel reaches it and not the admin pages; `nix/tests/cloud-shell.nix` measures that frame on every page
   and copies 4.5 GiB in over WebDAV. Every auth_request location keeps
   `client_max_body_size 0`: nginx holds the request's length to the
   asking location's limit, and the server's 10m turned every upload over

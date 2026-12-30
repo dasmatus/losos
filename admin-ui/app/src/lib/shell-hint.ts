@@ -3,9 +3,8 @@
  *
  * Some of the sidebar's entries wait on an answer: Cloud, Mail, Chat,
  * Contacts, Calendar and Mesh CI on GET /api/me's `shared`, Documents on
- * the Office folder. The admin page and LosOS Cloud are two documents, so
- * every move between them is a page load, and without this each one drew
- * the panel without those entries and then pushed them in a moment later.
+ * the Office folder. Without this every page load drew the panel without
+ * those entries and then pushed them in a moment later.
  * sessionStorage keeps it to the tab; it decides nothing but what is drawn
  * before the answer, which replaces it. */
 

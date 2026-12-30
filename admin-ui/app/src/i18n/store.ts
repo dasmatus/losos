@@ -68,6 +68,11 @@ export default defineMessages({
 
   /* Loading, and what did not. */
   "store.loading": { en: "Loading", sk: "Načítava sa", de: "Wird geladen" },
+  "store.reading": {
+    en: "The box is still reading the lists. They appear here by themselves.",
+    sk: "Zariadenie ešte číta zoznamy. Zobrazia sa tu samy.",
+    de: "Die Box liest die Listen noch. Sie erscheinen hier von selbst.",
+  },
   "store.failed": {
     en: "This page could not be loaded.",
     sk: "Túto stránku sa nepodarilo načítať.",

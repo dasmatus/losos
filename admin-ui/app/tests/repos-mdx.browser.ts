@@ -213,7 +213,7 @@ async function open(path: string): Promise<{ page: Page; m: ReturnType<typeof mo
     if (p === `${r}/worktrees`) return json(route, 200, []);
     return json(route, 404, { message: `no stand-in for ${method} ${p}` });
   });
-  await page.goto(`${origin}/git${path}`);
+  await page.goto(`${origin}/repos${path}`);
   await page.waitForLoadState('networkidle');
   const atLoad = await page.evaluate(() => window.__violations);
   assert.deepEqual(atLoad, [], `CSP violations at load: ${JSON.stringify(atLoad)}`);
@@ -236,8 +236,8 @@ await check('issue refs and @mentions get their link and chip shapes with tracke
     React.createElement(MemoryRouter, null, ...refs('Hello @eva, see LOS-12.', 't0', ctx)),
   );
   assert.match(html, /data-issue-ref="true"/);
-  assert.match(html, /href="\/git\/issues\/LOS-12"/);
-  assert.match(html, /data-mention="true">@eva</);
+  assert.match(html, /href="\/repos\/issues\/LOS-12"/);
+  assert.match(html, /data-mention="true".*>eva</);
 });
 
 await check('Git Markdown renders fences as CodeBlock, suggestions, safe tables, and unwraps unsafe links', async () => {

@@ -12,8 +12,8 @@ import { SearchInput } from "@/components/ui/search-input";
 import { RowButton } from "@/components/ui/row-button";
 import { useT } from "@/lib/i18n-react";
 import { boardFilter, boardProps, type BoardChoice, type BoardProps } from "@/mdx/tracker-embed";
-import { tracker } from "../api";
-import { useLoad } from "../../store";
+import { ask } from "../../questions";
+import { useReadAside } from "../../use-read";
 import { Filters } from "./filters";
 import { IssueLine } from "./row";
 
@@ -28,9 +28,9 @@ export function Picker({ kind, start, onPick, onClose }: { kind: "issue" | "boar
     const timer = window.setTimeout(() => setChoice((c) => (c.q === q ? c : { ...c, q })), 200);
     return () => window.clearTimeout(timer);
   }, [q]);
-  const home = useLoad((signal) => tracker.home(signal), []);
+  const home = useReadAside(ask.home());
   const filter = { ...boardFilter(boardProps(choice)), limit: kind === "issue" ? 20 : 200 };
-  const found = useLoad((signal) => (home.data === null ? Promise.resolve(null) : tracker.issues(filter, signal)), [JSON.stringify(filter), home.data !== null]);
+  const found = useReadAside(home.error === null ? ask.issues(filter) : null);
   const issues = found.data ?? [];
   const addBoard = () => onPick({ kind: "board", props: boardProps({ ...choice, q }) });
   return (

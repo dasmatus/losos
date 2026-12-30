@@ -15,8 +15,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useT } from "@/lib/i18n-react";
 import { git, type Repo, type Worktree } from "./api";
 import { when, whenFull } from "./format";
-import { ErrorAlert, failed, Loading, Person, RepoHeader, Sha, WithRepo } from "./parts";
-import { useLoad, useMe } from "./store";
+import { ErrorAlert, failed, Person, RepoHeader, Sha, WithRepo } from "./parts";
+import { ask } from "./questions";
+import { useMe } from "./store";
+import { useRead } from "./use-read";
 import { gp } from "./paths";
 import { Hint, HintMark } from "@/components/hint";
 
@@ -34,18 +36,16 @@ function Worktrees({ repo }: { repo: Repo }) {
   const t = useT();
   const me = useMe();
   const o = repo.owner.login;
-  const list = useLoad((signal) => git.worktrees(o, repo.name, signal), [o, repo.name]);
-  const pulls = useLoad((signal) => git.pulls(o, repo.name, "open", signal).catch(() => []), [o, repo.name]);
+  const list = useRead(ask.worktrees(o, repo.name));
+  const pulls = useRead(ask.pulls(o, repo.name, "open"));
   const pullOf = (branch: string | undefined) => (pulls.data ?? []).find((p) => p.pull_request?.head === branch);
 
   return (
     <div className="flex flex-col gap-4">
       <RepoHeader repo={repo} />
       <HintMark text={t("git.worktrees.summary")} />
-      {list.error !== null ? (
+      {list.data === null ? (
         <ErrorAlert error={list.error} />
-      ) : list.data === null ? (
-        <Loading />
       ) : list.data.length === 0 ? (
         <Empty className="min-h-48">
           <EmptyHeader>

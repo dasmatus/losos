@@ -1,9 +1,3 @@
-import * as React from "react";
-import { KeylineIcon, type IconComponent } from "@/lib/icon";
-
-import { Link } from "react-router-dom";
-import { HelpLink } from "@/components/ui/help-link";
-import { logsPath } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { ApplyBar } from "./settings/apply-bar";
@@ -33,11 +27,13 @@ import { SecurityPane } from "./settings/pane-security";
 import { StatisticsPane } from "./settings/pane-statistics";
 import { StoragePane } from "./settings/pane-storage";
 import { DEFAULT_PANE, paneById, type SettingsPaneId } from "./settings/panes";
+import { LoadErrorNotice, LockedNotice } from "./settings/notices";
 import { PaneHeader } from "./settings/rows";
 import { PaneFolds } from "./settings/folds";
 import { useSettingsForm, type SettingsForm } from "./settings/use-settings-form";
-import { useStorage, type Storage } from "./settings/use-storage";
-import { Alert, Lock } from "@keyline-icons/react";
+import { readPane } from "./settings/reads";
+import { useSignedIn } from "./settings/signed-in";
+import { useGrow, type Grow } from "./settings/use-storage";
 
 /* Settings: one pane of grouped rows. Which pane is the page's single
  * sidebar's business (components/app-sidebar.tsx), which lists every pane
@@ -65,32 +61,42 @@ export interface SettingsProps {
   pane?: SettingsPaneId;
 }
 
+export { readAhead } from "./settings/reads";
+
 export default function Settings({ pane = DEFAULT_PANE }: SettingsProps) {
   const t = useT();
-  const current = pane;
-
-  const form = useSettingsForm();
-  const storage = useStorage();
-  const meta = paneById(current);
+  const meta = paneById(pane);
+  const signedIn = useSignedIn();
+  const page = pane === "apps" ? "mx-auto w-full max-w-6xl" : undefined;
 
   return (
     <div className="flex gap-4 max-md:flex-col md:gap-5">
-      <div className={cn("min-w-0 flex-1", current === "apps" && "mx-auto w-full max-w-6xl")}>
-        {current !== "apps" && <PaneHeader title={t(meta.labelKey)} summary={t(meta.summaryKey)} />}
-
-        {form.locked && <LockedNotice />}
-        {form.loadError !== null && <LoadErrorNotice message={form.loadError} />}
-
-        {/* Keyed on the pane id so React remounts the subtree, the crossfade
-            replays and the folds start afresh. The stylesheet's
-            prefers-reduced-motion block turns `animate-fade-in` off. */}
-        <div key={current} className="animate-fade-in">
-          <PaneFolds><Pane id={current} form={form} storage={storage} /></PaneFolds>
-        </div>
-
-        <ApplyBar form={form} />
+      <div className={cn("min-w-0 flex-1", page)}>
+        {pane !== "apps" && <PaneHeader title={t(meta.labelKey)} summary={t(meta.summaryKey)} />}
+        {signedIn ? <OpenPane pane={pane} /> : <LockedNotice />}
       </div>
     </div>
+  );
+}
+
+/** The pane itself, for someone signed in. */
+function OpenPane({ pane }: { pane: SettingsPaneId }) {
+  readPane(pane, window.location.search);
+  const form = useSettingsForm();
+  const storage = useGrow();
+  return (
+    <>
+      {form.loadError !== null && <LoadErrorNotice message={form.loadError} />}
+
+      {/* Keyed on the pane id so React remounts the subtree, the crossfade
+          replays and the folds start afresh. The stylesheet's
+          prefers-reduced-motion block turns `animate-fade-in` off. */}
+      <div key={pane} className="animate-fade-in">
+        <PaneFolds><Pane id={pane} form={form} storage={storage} /></PaneFolds>
+      </div>
+
+      <ApplyBar form={form} />
+    </>
   );
 }
 
@@ -101,7 +107,7 @@ function Pane({
 }: {
   id: SettingsPaneId;
   form: SettingsForm;
-  storage: Storage;
+  storage: Grow;
 }) {
   switch (id) {
     case "storage":
@@ -175,65 +181,4 @@ function Pane({
       return exhaustive;
     }
   }
-}
-
-// ── Notices ───────────────────────────────────────────────────────────────
-
-/* The shell puts its own unlock dialog over the page when the token is gone,
- * so this is what is behind it — and what remains after a 401 mid-session if
- * the dialog is ever made dismissible. Every control in every pane is already
- * disabled on `form.locked`; this says why. */
-function LockedNotice() {
-  const t = useT();
-  return (
-    <Notice icon={Lock} tone="muted">
-      {t("settings.notice.locked")}
-    </Notice>
-  );
-}
-
-function LoadErrorNotice({ message }: { message: string }) {
-  const t = useT();
-  return (
-    <Notice icon={Alert} tone="crit">
-      {t("settings.notice.loadError", { message })}
-      {/* Settings › Logs reads the journal apart from lososd, so it says why
-          while the rest of the page cannot. */}
-      <Link to={logsPath("lososd")} className="ml-2 font-medium underline-offset-4 hover:underline">
-        {t("logs.seeLogs")}
-      </Link>
-      <HelpLink entry="cannot-reach-the-box" className="ml-2" />
-    </Notice>
-  );
-}
-
-function Notice({
-  icon,
-  tone,
-  children,
-}: {
-  icon: IconComponent;
-  tone: "muted" | "crit";
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      role={tone === "crit" ? "alert" : undefined}
-      className={cn(
-        "animate-fade-in mb-4 flex items-start gap-2.5 rounded-card border p-3",
-        "text-[13px] leading-snug",
-        tone === "crit" ? "border-crit/35 bg-crit/8 text-crit" : "border-line bg-sunk text-muted",
-      )}
-    >
-      <KeylineIcon
-        icon={icon}
-        size={17}
-        strokeWidth={1.5}
-        color="currentColor"
-        className="mt-px shrink-0"
-        aria-hidden="true"
-      />
-      <p className="min-w-0 flex-1">{children}</p>
-    </div>
-  );
 }

@@ -15,6 +15,7 @@ import {
   type VmUnavailableReason,
 } from "@/lib/api";
 import { postVmImageRemove, putVmImage } from "@/lib/vm-images";
+import { failed, partRead, usePartRead } from "./box-read";
 import { useImageCopies, type ImageCopies } from "./use-image-copies";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
@@ -28,7 +29,6 @@ import { t } from "@/lib/i18n";
  * edge sells no machines. None of them is an error. */
 
 export type MachinesState =
-  | { kind: "loading" }
   | { kind: "unavailable"; reason: VmUnavailableReason }
   | { kind: "failed"; message: string }
   | {
@@ -54,7 +54,8 @@ export interface Uploading {
 }
 
 export interface MachinesData {
-  state: MachinesState;
+  /** Null while the edge has not answered. */
+  state: MachinesState | null;
   /** True while an action is in flight. */
   busy: boolean;
   /** The image being sent to the edge, if one is. */
@@ -80,40 +81,22 @@ function settling(state: MachinesState): boolean {
   );
 }
 
-export function useMachines(enabled: boolean): MachinesData {
-  const [state, setState] = React.useState<MachinesState>({ kind: "loading" });
+export const machinesRead = partRead<MachinesState>("machines", {
+  ask: async () => {
+    const reply = await getVms();
+    if (!reply.available) return { kind: "unavailable", reason: knownReason(reply.reason) };
+    const { catalogue, listings, account, machines } = reply;
+    return { kind: "ready", catalogue, listings, account, machines };
+  },
+  refused: failed,
+  next: (state) => (settling(state) ? SETTLING_POLL_MS : null),
+});
+
+export function useMachines(): MachinesData {
+  const { state, refresh } = usePartRead(machinesRead);
   const [busy, setBusy] = React.useState(false);
   const [uploading, setUploading] = React.useState<Uploading | null>(null);
-  const [tick, setTick] = React.useState(0);
-
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const reply = await getVms({ signal: controller.signal });
-        if (controller.signal.aborted) return;
-        setState(
-          reply.available
-            ? {
-                kind: "ready",
-                catalogue: reply.catalogue,
-                listings: reply.listings,
-                account: reply.account,
-                machines: reply.machines,
-              }
-            : { kind: "unavailable", reason: knownReason(reply.reason) },
-        );
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState({ kind: "failed", message: error instanceof Error ? error.message : "" });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
-
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
-  const copies = useImageCopies(enabled && state.kind === "ready", refresh);
+  const copies = useImageCopies(state?.kind === "ready", refresh);
 
   /* An upload is a stream from this tab to the edge, with no record on the
    * box, so leaving or reloading the page ends it. The browser asks first. */
@@ -124,13 +107,6 @@ export function useMachines(enabled: boolean): MachinesData {
     window.addEventListener("beforeunload", hold);
     return () => window.removeEventListener("beforeunload", hold);
   }, [streaming]);
-
-  const moving = settling(state);
-  React.useEffect(() => {
-    if (!enabled || !moving) return;
-    const timer = window.setTimeout(refresh, SETTLING_POLL_MS);
-    return () => window.clearTimeout(timer);
-  }, [enabled, moving, refresh, state]);
 
   /* One action at a time, as on the market: each one moves money or
    * changes what is for sale, and a double click must not be two orders. */

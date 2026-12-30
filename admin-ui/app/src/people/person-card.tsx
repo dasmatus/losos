@@ -1,7 +1,5 @@
-import * as React from "react";
 import { ProfileCard } from "@/components/profile-card";
 import { buttonVariants } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLoaded } from "@/home/load";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
@@ -12,7 +10,7 @@ import type { SharedRoom } from "./activity";
 import { InCommon } from "./in-common";
 import { Medal } from "./page/medal";
 import { pagedProfile } from "./page/api";
-import { meet, type Met, type Who } from "./who";
+import { meet, metAs, type Met, type Who } from "./who";
 
 /* What a person's name or picture opens anywhere on the box: their profile
  * in miniature with the accolades they put first, adding them to contacts,
@@ -47,7 +45,7 @@ function Actions({ met }: { met: Met }) {
 function Proud({ name }: { name: string }) {
   const t = useT();
   const link = useSiteLink();
-  const page = useLoaded(true, (signal) => pagedProfile(name, { signal }));
+  const page = useLoaded(`person ${name} accolades`, true, () => pagedProfile(name));
   if (page.state === "absent") return null;
   const accolades = page.state === "ready" ? (page.value.page?.accolades ?? []) : [];
   return (
@@ -77,26 +75,10 @@ function Proud({ name }: { name: string }) {
 }
 
 export function PersonCard({ who, live }: { who: Who; live: readonly SharedRoom[] }) {
-  const [met, setMet] = React.useState<Met | null>(null);
-  const asked = React.useRef(who);
-  React.useEffect(() => {
-    let here = true;
-    void meet(asked.current).then((found) => {
-      if (here) setMet(found);
-    });
-    return () => {
-      here = false;
-    };
-  }, []);
-  if (met === null) {
-    return (
-      <div aria-busy="true" className="pb-4">
-        <Skeleton className="aspect-[3/1] w-full rounded-none" />
-        <Skeleton className="mx-4 mt-4 h-4 w-1/2" />
-        <Skeleton className="mx-4 mt-2 h-4 w-1/3" />
-      </div>
-    );
-  }
+  const found = useLoaded(metAs(who), true, () => meet(who));
+  // What the page knows of them, until the box has said the rest.
+  if (found.state !== "ready") return <ProfileCard profile={{ ...who, name: who.name ?? who.displayName }} handle={who.name === undefined ? (who.matrixId ?? who.address ?? "") : `@${who.name}`} look="mini" />;
+  const met = found.value;
   return (
     <>
       <ProfileCard profile={met.profile} look="mini" handle={met.handle} />

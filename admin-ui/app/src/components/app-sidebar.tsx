@@ -50,7 +50,7 @@ import { menuPlaces, railDestinations } from "@/components/sidebar-places";
 import { AppSyncSlot, AppWindowSpace } from "@/components/app-slots";
 import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, storeViews, type StoreView } from "@/store/views";
-import { GitAccount, useGitChrome } from "@/repos/session";
+import { GitAccount, useGitChrome } from "@/repos/account";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
 import type { IconComponent } from "@/lib/icon";
 import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
@@ -430,9 +430,8 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const folder = useOfficeFolderState();
   /* Until GET /api/me and the Office folder have answered, the entries
    * they decide are the ones the last page of this tab drew
-   * (lib/shell-hint.ts): going from the admin page to LosOS Cloud and back
-   * is a page load each way, and without it Cloud, Mail, Chat and
-   * Documents would blink out and back in at every one. */
+   * (lib/shell-hint.ts): without it Cloud, Mail, Chat and Documents would
+   * blink out and back in at every page load. */
   const [hint] = React.useState(shellHint);
   const sharedHint = me === null ? hint : null;
   const officeShown = folder === "unknown" ? (hint?.office ?? false) : folder === "yes";

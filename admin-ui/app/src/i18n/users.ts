@@ -6,11 +6,6 @@ import { defineMessages } from "./define";
  * with the other panes'. Section names reuse the panes' own labels. */
 
 export default defineMessages({
-  "users.loading": {
-    en: "Loading the people on this box…",
-    sk: "Načítavam ľudí na tomto zariadení…",
-    de: "Lade die Personen dieser Box…",
-  },
   "users.failed": {
     en: "Could not load the people on this box.",
     sk: "Ľudí na tomto zariadení sa nepodarilo načítať.",
