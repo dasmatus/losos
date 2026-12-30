@@ -134,7 +134,7 @@ Branch, der nach einem Issue heißt, etwa `bt-12-free-space`, nennt es auch.
 
 `replace`, `replaces` und `replaced` sind auch Schließwörter und schließen
 zusätzlich Pull-Requests. Wird ein Pull-Request mit `Replaces #12` gemergt oder
-kommt ein Commit mit diesem Text im Hauptzweig an, wird Pull-Request 12 ohne
+pusht jemand einen Commit mit diesem Text in den Hauptzweig, wird Pull-Request 12 ohne
 Mergen geschlossen und bekommt einen Kommentar mit einem Link auf das, was ihn
 ersetzt hat. Hatte LosOS Repos für Pull-Request 12 ein Issue angelegt,
 übernimmt es der neue Pull-Request.
@@ -142,7 +142,8 @@ ersetzt hat. Hatte LosOS Repos für Pull-Request 12 ein Issue angelegt,
 So schließen kann nur, wer das Issue ändern darf. Einen Pull-Request ersetzen
 kann nur, wer ihn geöffnet hat, oder ein [Code-Owner](./losos-repos.md#code-owners)
 aller Dateien, die er ändert. Das `Replaces` von jemand anderem lässt ihn
-offen. Es zählt, wer das Wort geschrieben hat, nicht wer mergt.
+offen. Es zählt, wer das Wort geschrieben hat, nicht wer mergt. Bei einem
+Commit, der in den Hauptzweig gepusht wird, zählt, wer ihn gepusht hat.
 
 ## Mit den anderen Apps \{#with-the-other-apps}
 
