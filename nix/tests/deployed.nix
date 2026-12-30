@@ -46,6 +46,7 @@ let
       config.Cmd = [ "/bin/httpd" "-f" "-p" (toString port) "-h" "/site" ];
     };
   films = image "jellyfin/jellyfin" 8096;
+  notes = image "losos-notes" 8091;
 in
 pkgs.testers.nixosTest {
   name = if after then "losos-deployed" else "losos-deployed-before";
@@ -62,7 +63,10 @@ pkgs.testers.nixosTest {
           "identity"
           "quadlets"
         ]
-        ++ [ (tree + "/modules/apps") ];
+        ++ [
+          (tree + "/modules/apps")
+          ./patient.nix
+        ];
       networking.hostName = "mattbox";
       networking.extraHosts = "${nodes.internet.networking.primaryIPAddress} ${toString internet.hosts}";
       security.pki.certificateFiles = [ internet.certificate ];
@@ -74,13 +78,6 @@ pkgs.testers.nixosTest {
         git.enable = false;
         docker.enable = true;
         store.enable = true;
-        apps.builtin.notes.compose = {
-          "x-losos" = {
-            port = 8091;
-            images = [ "${image "losos-notes" 8091}" ];
-          };
-          services.web.image = "losos-notes:latest";
-        };
       };
       # What modules/configuration.nix gives the real box.
       users.groups.notshared.gid = 1000;
@@ -92,6 +89,7 @@ pkgs.testers.nixosTest {
       };
       systemd.tmpfiles.rules = [ "d /home/notshared/data 0700 notshared notshared -" ];
       environment.etc."losos-test/films.tar.gz".source = films;
+      environment.etc."losos-test/notes.tar.gz".source = notes;
       virtualisation = {
         memorySize = 3072;
         cores = 2;
@@ -103,7 +101,10 @@ pkgs.testers.nixosTest {
     internet = internet.machine;
 
     laptop = _: {
-      imports = [ screens.browser ];
+      imports = [
+        screens.browser
+        ./patient.nix
+      ];
       environment.systemPackages = [ pkgs.curl ];
       environment.etc = lib.mapAttrs' (
         name: file: lib.nameValuePair "losos-test/plan-${name}.json" { source = file; }
@@ -114,6 +115,7 @@ pkgs.testers.nixosTest {
 
   testScript =
     "AFTER = ${if after then "True" else "False"}\n"
+    + builtins.readFile ./patient-boot.py
     + builtins.readFile ./deployed/box.py
     + builtins.readFile ./deployed/script.py;
 }

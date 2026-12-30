@@ -39,9 +39,14 @@ done
 
 if [[ "$dry" != 1 ]]; then
   systemctl daemon-reload
+  # Only what changed starts again; the rest just has to be up. None is
+  # waited for: one that does not start must not hold back the others.
+  for unit in "${renewed[@]}"; do
+    systemctl restart --no-block "$unit"
+  done
   for file in "${expected[@]}"; do
     [[ "$file" == *.container ]] || continue
-    systemctl restart "${file%.container}.service"
+    systemctl start --no-block "${file%.container}.service"
   done
   # Fetching a service's image can take long, and the next record waits
   # for this script: the deploys go on without it.

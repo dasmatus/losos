@@ -6,15 +6,15 @@ BOX = "192.168.1.1"
 PASSWORD = "Correct-Horse-Battery-9"
 DOCKER = "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock docker"
 
-internet.start()
+boot(internet)
 internet.wait_for_unit("nginx.service")
 internet.wait_for_open_port(443)
-box.start()
+boot(box)
 box.wait_for_unit("lososd.service")
 box.wait_for_open_port(8082)
 box.wait_for_unit("nginx.service")
 box.wait_for_open_port(443)
-laptop.start()
+boot(laptop)
 laptop.wait_for_unit("multi-user.target")
 
 claim = json.dumps({"name": "matus", "password": PASSWORD})

@@ -2,6 +2,9 @@
 import time
 
 
+NOTES = "x-losos:\n  port: 8091\nservices:\n  web:\n    image: losos-notes:latest\n"
+
+
 def row(name):
     found = [entry for entry in api("GET", "/api/services")["services"] if entry["name"] == name]
     return found[0] if found else None
@@ -16,11 +19,13 @@ def becomes(name, state, minutes=20):
     raise AssertionError(f"{name} is not {state}: {entry}")
 
 
-with subtest("the box has one image, and installs two services"):
+with subtest("the box has two images, and installs an app and two services"):
     box.wait_until_succeeds(f"{DOCKER} info >/dev/null", timeout=900)
-    box.succeed(f"{DOCKER} load < /etc/losos-test/films.tar.gz")
+    for image in ["films", "notes"]:
+        box.succeed(f"{DOCKER} load < /etc/losos-test/{image}.tar.gz")
     while api("GET", "/api/store/services")["refreshing"]:
         time.sleep(2)
+    api("POST", "/api/apps/compose", {"release": "notes", "title": "Notes", "compose": NOTES})
     install("service:dockerhub:jellyfin:jellyfin")
     install("service:dockerhub:grafana:grafana")
 
@@ -37,14 +42,14 @@ if AFTER:
         assert grafana["frontPort"] != films["frontPort"], (grafana, films)
 
     with subtest("an app is in the same list, and stopping it is seen"):
-        notes = becomes("notes", "running")
+        notes = becomes("Notes", "running")
         assert notes["kind"] == "app", notes
         assert len({films["frontPort"], grafana["frontPort"], notes["frontPort"]}) == 3
         service = box.succeed(f"{DOCKER} service ls --format '{{{{.Name}}}}' | grep ^app-notes").strip()
         box.succeed(f"{DOCKER} service scale --detach {service}=0")
-        becomes("notes", "stopped")
+        becomes("Notes", "stopped")
         box.succeed(f"{DOCKER} service scale --detach {service}=1")
-        becomes("notes", "running")
+        becomes("Notes", "running")
 
     with subtest("nothing of a service's settings is in the answer"):
         for entry in api("GET", "/api/services")["services"]:
@@ -60,6 +65,8 @@ if AFTER:
         )
         assert drawn.count(f":{films['frontPort']}/") >= 2, "the row and the pin"
 else:
+    # An older box read a new record at its next boot only.
+    box.succeed("systemctl restart losos-store-sync")
     held = "/var/lib/losos-stacks/held"
     box.wait_until_succeeds(f"ls {held} | grep -q ^store-", timeout=600)
     box.wait_until_succeeds(f"{DOCKER} ps | grep -q store-", timeout=1200)

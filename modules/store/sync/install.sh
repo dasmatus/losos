@@ -1,6 +1,6 @@
 # losos-store-sync, part three (modules/store/sync.nix): every record as a
 # Podman quadlet (an MCP server) or a stack (a service).
-expected=() changed=() waiting=()
+expected=() changed=() waiting=() renewed=()
 # The account's data root; only an account open on this box has one.
 root_of() {
   jq -e --arg account "$1" 'index($account) != null' <<< "$accounts" > /dev/null || return 1
@@ -64,7 +64,9 @@ for id in $ids; do
     rm -rf "$state/credentials/$id"
   else
     unit="losos-store-mcp-$id" file="losos-store-mcp-$id.container" manifestDir="$state/mcp"
+    said=$(mcp_sum)
     mcp_unit
+    [[ $(mcp_sum) == "$said" ]] || renewed+=("$unit.service")
   fi
   expected+=("$file")
 
