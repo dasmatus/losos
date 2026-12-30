@@ -122,7 +122,7 @@ Ersatzschlüssel.
 Beim ersten Mal öffnet sich über der Übersicht eine kurze Tour. Jeder
 Schritt zeigt ein kleines bewegtes Bild der Seite mit dem Eintrag in der
 Seitenleiste, unter dem die jeweilige Funktion liegt. Jede Box hat sechs
-Schritte: die Apps von LosOS Cloud, weitere Apps hinzufügen, den Speicher,
+Schritte: die Übersicht, weitere Apps hinzufügen, den Speicher,
 das Verleihen der Box in der Nacht, das nächtliche Update und wo du die Tour
 wiederfindest. Die Tour prüft, was die Box sonst noch hat, und fügt für
 jedes einen Schritt hinzu: Office, LosOS Repos, Arbeitsspeicher für
@@ -142,4 +142,4 @@ Person einzeln, wer sie überspringt, überspringt sie also nicht für die
 nächste. Ohne JavaScript öffnet **Tour starten** im Menü unter deinem
 Namen dieselben Schritte als Liste von Links.
 
-![Der erste Schritt der Tour über der Übersicht: ein Bild der Seite mit den sechs Apps von LosOS Cloud, „1 von 6“ sowie Tour überspringen und Weiter.](@site/docs/img/tour-de.png)
+![Der erste Schritt der Tour über der Übersicht: ein Bild der Seite mit der Begrüßung, den letzten Dateien, einer schnellen Nachricht, den offenen Pull-Requests und den zugewiesenen Aufgaben, „1 von 8“ sowie Tour überspringen und Weiter.](@site/docs/img/tour-de.png)

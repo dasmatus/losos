@@ -200,8 +200,6 @@
     "admin-ui/app/src/statistics/view.tsx": 344,
     "admin-ui/app/src/styles/basic.css": 241,
     "admin-ui/app/src/styles/index.css": 873,
-    "admin-ui/app/src/tour/more-scenes.tsx": 531,
-    "admin-ui/app/src/tour/scenes.tsx": 637,
     "admin-ui/app/src/tv/apps-model.ts": 306,
     "admin-ui/app/src/tv/apps-view.tsx": 388,
     "admin-ui/app/src/tv/view.tsx": 649,

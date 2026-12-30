@@ -4,20 +4,21 @@
  * The menu rises out of the sidebar's foot, where the real one does
  * (components/person-menu.tsx), so it is drawn to the left of the content
  * box, over the miniature's sidebar. Same rules as the other scenes
- * (scenes.tsx). */
+ * (overview-scene.tsx). */
 
 import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { CircleUser, LogOut, Route } from "@keyline-icons/react";
 import { Glyph } from "./glyph";
 import { BEAT, E, clamp, hitPulse, hold, mix, prog } from "./motion";
-import { Heading, W, type SceneProps } from "./parts";
+import { AssignedCard, Greeting, MessageCard, PullsCard, RecentFilesCard } from "./overview-cards";
+import { W, type SceneProps } from "./parts";
 
 /** The menu's place, in content units: its left edge is over the sidebar. */
 enum Menu {
   X = -158,
   Width = 150,
-  Bottom = 292,
+  Bottom = 286,
   Item = 22,
 }
 
@@ -45,8 +46,13 @@ export function AgainScene({ frame: f }: SceneProps) {
 
   return (
     <>
-      <Heading mono>mattbox</Heading>
-      <rect x="0.5" y="28.5" width={W - 1} height="150" rx="8" className="fill-surface stroke-line" opacity="0.6" />
+      <g opacity="0.6">
+        <Greeting name="Eva" />
+        <RecentFilesCard focus={0} press={0} />
+        <MessageCard to="Matus" />
+        <PullsCard />
+        <AssignedCard />
+      </g>
 
       {open > 0.01 && (
         <g opacity={open}>
