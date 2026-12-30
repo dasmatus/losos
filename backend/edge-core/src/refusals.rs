@@ -1,6 +1,8 @@
 //! The refusals of the sharing gates, each a 409 whose message is the
 //! sentence the owner reads.
 
+use alloc::string::String;
+
 /// Refused: a network-dependent sharing setting was being turned on with no
 /// edge in reach.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
@@ -26,4 +28,19 @@ pub struct EdgeRequired {
 pub struct EdgelessRefusal {
     /// The setting that was refused, in its `losos.*` spelling.
     setting: &'static str,
+}
+
+/// Refused: the box joined a local edge gateway, which sets this option the
+/// same on all its boxes. The HTTP layer adds `managedByEdge: true`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(get, new)]
+#[error(
+    "{setting} is set on the edge gateway this box is joined to ({gateway}). Change it \
+     there, or leave the gateway on the Mesh page."
+)]
+pub struct ManagedByEdge {
+    /// The first setting that was refused, in its `losos.*` spelling.
+    setting: String,
+    /// The gateway's address.
+    gateway: String,
 }

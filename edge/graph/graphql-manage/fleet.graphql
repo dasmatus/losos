@@ -1,0 +1,83 @@
+extend type Query {
+  "Every setting of the boxes joined to this gateway, with the value it keeps on all of them, and how far each box is."
+  fleet: Fleet! @route(is: "GET /manage/api/fleet")
+  "The settings as one box has them, with the values set for it alone."
+  fleetBox(id: String!): FleetBoxSettings! @route(is: "GET /manage/api/fleet/boxes/{id}")
+}
+
+extend type Mutation {
+  """
+  Set options on every box, now and when one joins later. An option's name has a dot in it,
+  which GraphQL takes only in a variable: `mutation($input: FleetSetInput!)`.
+  """
+  fleetSet(input: FleetSetInput!): Fleet! @route(is: "POST /manage/api/fleet")
+  "Set options on one box alone, over the shared value."
+  fleetBoxSet(id: String!, input: FleetSetInput!): FleetBoxSettings! @route(is: "POST /manage/api/fleet/boxes/{id}")
+}
+
+type Fleet {
+  options: [FleetOption!]!
+  boxes: [FleetBox!]!
+}
+
+type FleetBox {
+  id: String!
+  "inStep, waiting (it has a change to take or is rebuilding), failed or offline."
+  state: String!
+  "Why it failed, in the box's own words."
+  message: String
+  "Whether it has values of its own."
+  own: Boolean!
+}
+
+type FleetBoxSettings {
+  options: [FleetOption!]!
+}
+
+type FleetOption {
+  "`losos.` is implied: 'cloud.trashDays'."
+  name: String!
+  "The first segment of the name, or 'general' for a top-level option."
+  group: String!
+  editor: FleetEditor!
+  "The Nix type's own description."
+  nixType: String!
+  description: String!
+  default: JSON
+  defaultText: String
+  "What a box runs with."
+  current: JSON
+  "A wrong value leaves a box unreachable or locked out: ask first."
+  danger: Boolean!
+  fixed: String
+  readOnly: Boolean!
+  hidden: Boolean
+  "The Nix literal, or null for the default."
+  set: String
+  "The bool option this one takes effect under."
+  needs: String
+  "Set on each box by itself."
+  perBox: Boolean
+  "Whether the gateway set it here. If not, each box keeps the value it has."
+  decided: Boolean!
+  "Not decided, and the boxes have different values."
+  mixed: Boolean!
+}
+
+type FleetEditor {
+  kind: String!
+  pattern: String
+  form: String
+  min: Float
+  max: Float
+  values: [String!]
+  inner: FleetEditor
+  reason: String
+}
+
+input FleetSetInput {
+  "Each name, such as cloud.trashDays, with a Nix literal in a string ('30', 'true'), or null for the default."
+  set: JSON
+  "Names the gateway no longer decides; each box keeps the value it has."
+  clear: [String!]
+}

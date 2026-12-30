@@ -1,4 +1,4 @@
-# nixos-test-vms config for a company edge managing the box behind it.
+# nixos-test-vms config for a local edge gateway managing the box joined to it.
 #
 # Boots three VMs on two virtual networks:
 #   * `edge` — losos.edgeGateway.enable with losos.edgeGateway.lan.advertise and
@@ -12,33 +12,39 @@
 #              edge path (modules/proxy.nix): tunnel client, announce, and
 #              the loopback-only nginx server the edge's calls land on.
 #
-# Asserts what backend/src/edge.rs and backend/sections.json promise (the
-# rebuild a change queues has no flake here and fails; overrides.nix is read):
-#   1. the box finds the company edge on the LAN, uses it, and says the
-#      owner may let it manage the box; the edge makes its key at 0600;
-#   2. before the owner's switch the edge lists the box but relays nothing,
-#      and a call forged straight through the tunnel with the box's token is
-#      refused by lososd;
+# Asserts what backend/edge-core/src/manage.rs, backend/sections.json and
+# edge/registrar/src/server/manage/fleet.rs promise (the rebuild a change
+# queues has no flake here and fails; overrides.nix is read):
+#   1. the box finds the gateway its configuration names on the LAN and
+#      joins it, with no switch; the edge makes its key at 0600;
+#   2. left, the edge lists the box but relays nothing, a call forged
+#      as the tunnel delivers it, with the box's token, is refused by
+#      lososd, the box's own administrators set its options again, and it
+#      does not go back by itself;
 #   3. the manage server on the box takes loopback only: the same call from
 #      the LAN is turned away by nginx, and lososd ignores the edge header
 #      without the token;
-#   4. the owner switches it on: the marker appears, the next heartbeat
-#      tells the edge, and the edge's calls reach lososd as the edge;
-#   5. through the edge, the LosOS Cloud, LosOS Repos and AI switches and the
-#      apps answer; the owner's routes (options, apply, people, …) are 403;
-#   6. a settings change rewrites only the line it names and queues a rebuild;
-#      any other, lending included, is refused and writes nothing;
-#   7. switched off, the edge loses access at once; 8. the page has its policy;
+#   4. connected again, the box says so on its next heartbeat;
+#   5. through the edge, every option the document marks managed and the
+#      apps answer, and nothing else; the owner's routes (options, apply,
+#      people, …) are 403;
+#   6. a value set on the gateway for all boxes reaches the box, and one set
+#      for this box alone wins over it; the box refuses the same options from
+#      its own administrator (409); options that stay the box's own are
+#      refused from the edge and write nothing;
+#   7. a value set while the box was away reaches it once it is back;
+#   8. the page has its policy;
 #   9. an edge outside the box's network may not manage it, even one the box
-#      found through an advert on its own LAN and tunnels through: `far`
-#      sits on a second network behind `edge` (which routes), something on
-#      the LAN advertises it, the box picks it and dials its tunnel, and
-#      still the switch is refused ("outsideNetwork") and every call `far`
-#      relays is turned away.
-{ pkgs }:
+#      found through an advert on its own LAN, was connected to by its
+#      administrator and tunnels through: `far` sits on a second network
+#      behind `edge` (which routes), and every call it relays is refused.
+{
+  pkgs,
+  lososPkgs ? import ../packages.nix { inherit pkgs; },
+}:
 
 let
-  lososPkgs = import ../packages.nix { inherit pkgs; };
+  inherit (pkgs) lib;
   proxyTokenValue = "test-proxy-token-0123456789abcdef";
   proxyToken = "/var/secrets/losos-proxy-token";
   secretFiles = {
@@ -206,206 +212,15 @@ pkgs.testers.nixosTest {
       };
   };
 
-  testScript = ''
-    import json
-    import shlex
-
-    TOKEN = "${proxyTokenValue}"
-
-    edge.start()
-    far.start()
-    box.start()
-
-    edge.wait_for_unit("losos-registrar.service")
-    edge.wait_until_succeeds("curl -fsS http://localhost:8443/health")
-    key = edge.succeed("cat /var/lib/losos-registrar/manage-key").strip()
-    assert len(key) == 64, f"manage key looks wrong: {key!r}"
-    assert edge.succeed("stat -c %a /var/lib/losos-registrar/manage-key").strip() == "600"
-
-    box.wait_for_unit("lososd.service")
-    box.wait_until_succeeds("curl -fsS 127.0.0.1:8082/api/health")
-    admin = box.succeed("systemd-creds decrypt --name=admin-token /etc/credstore.encrypted/admin-token -").strip()
-
-    def call(machine, url, method="GET", data=None, headers=()):
-        hs = " ".join(f"-H {shlex.quote(h)}" for h in headers)
-        body = ""
-        if data is not None:
-            body = f"-H 'Content-Type: application/json' --data-binary {shlex.quote(json.dumps(data))}"
-        code = machine.succeed(
-            f"curl -s -o /tmp/body -w '%{{http_code}}' -X {method} {hs} {body} {shlex.quote(url)}"
-        ).strip()
-        return code, machine.succeed("cat /tmp/body")
-
-    def owner(method, path, data=None):
-        return call(box, f"http://127.0.0.1:8082{path}", method, data, [f"Authorization: Bearer {admin}"])
-
-    def manage(method, path, data=None, k=None):
-        return call(edge, f"http://127.0.0.1:8443{path}", method, data, [f"Authorization: Bearer {k or key}"])
-
-    def overrides():
-        return box.succeed("cat /etc/nixos/modules/overrides.nix 2>/dev/null || true")
-
-    # 1. The company edge is found on the LAN and used; the box may let it manage.
-    box.wait_until_succeeds(
-      f"curl -fsS -H 'Authorization: Bearer {admin}' 127.0.0.1:8082/api/edge"
-      " | jq -e '.path.source == \"lan\" and .manage.candidate != null"
-      " and .manage.refused == null and .manage.managedBy == null and .manage.active == false"
-      " and ([.edges[] | select(.url == \"${edgeUrl}\") | .onNetwork] == [true])'",
-      timeout=600,
-    )
-    box.wait_for_unit("losos-tunnel-client.service")
-    box.wait_for_unit("losos-registrar-announce.service")
-    edge.wait_until_succeeds("jq -e '.services[\"office-box\"]' /etc/losos-tunnel/server.json", timeout=300)
-    port = edge.succeed(
-      "jq -r '.services[\"office-box\"].bind' /etc/losos-tunnel/server.json | sed 's/.*://'"
-    ).strip()
-    assert port, "no tunnel port for the box"
-    # The tunnel carries the box's own port 80.
-    edge.wait_until_succeeds(f"curl -s -o /dev/null -w '%{{http_code}}' -H 'Host: losos-manage.invalid' 127.0.0.1:{port}/ | grep -q 404")
-
-    # 2. Listed, not managed, nothing relayed; a forged call through the
-    #    tunnel with the box's own token is refused by lososd.
-    code, body = manage("GET", "/manage/api/boxes")
-    assert code == "200", (code, body)
-    boxes = json.loads(body)["boxes"]
-    assert [b["id"] for b in boxes] == ["office-box"], boxes
-    assert boxes[0]["managed"] is False, boxes
-    code, _ = manage("GET", "/manage/api/boxes/office-box/api/site")
-    assert code == "403", code
-    code, _ = manage("GET", "/manage/api/boxes", k="0" * 64)
-    assert code == "401", code
-    code, body = call(edge, f"http://127.0.0.1:{port}/api/site", headers=["Host: losos-manage.invalid", f"X-Losos-Edge: {TOKEN}"])
-    assert code == "401", (code, body)
-
-    # 3. Loopback only (its listener is IPv4), and the header alone is nothing.
-    code, _ = call(edge, "http://192.168.1.1/api/site", headers=["Host: losos-manage.invalid", f"X-Losos-Edge: {TOKEN}"])
-    assert code == "403", code
-    code, _ = call(box, "http://127.0.0.1:8082/api/site", headers=["X-Losos-Via-Edge: 1", "X-Losos-Edge: wrong"])
-    assert code == "401", code
-
-    # 4. The owner switches it on, for the edge in use.
-    code, body = owner("POST", "/api/edge/manage", {"enabled": True})
-    assert code == "200", (code, body)
-    m = json.loads(body)["manage"]
-    assert m["active"] is True and m["managedBy"] == "${edgeUrl}", m
-    box.succeed("test -e /run/losos/edge-managed")
-    edge.wait_until_succeeds(
-      f"curl -fsS -H 'Authorization: Bearer {key}' 127.0.0.1:8443/manage/api/boxes"
-      " | jq -e '.boxes[0].managed == true'",
-      timeout=60,
-    )
-
-    # 5. What the edge may reach, and what it may not.
-    code, body = manage("GET", "/manage/api/boxes/office-box/api/me")
-    assert code == "200", (code, body)
-    me = json.loads(body)
-    assert me.get("edge") is True and me["admin"] is False, me
-    assert "apps" in me["sections"] and "backup" not in me["sections"], me
-    code, body = manage("GET", "/manage/api/boxes/office-box/api/site")
-    assert code == "200", (code, body)
-    names = [o["name"] for o in json.loads(body)["options"]]
-    assert "cloud.trashDays" in names and "repos.site.defaultPrivate" in names, names
-    rest = {n for n in names if n != "cloud.trashDays" and not n.startswith("repos.site.")}
-    # The rows of the page's AI pane, and neither lending nor the model.
-    assert rest == {
-        "ai.disable", "ai.office.enable", "ai.thinking", "ai.review.enable", "ai.issues.enable",
-        "assistant.enable", "builder.enable", "tag.enable", "calls.agent.enable", "cloud.photos.faces",
-    }, rest
-    code, body = manage("GET", "/manage/api/boxes/office-box/api/apps")
-    assert code == "200", (code, body)
-    for method, path, data in [
-        ("GET", "/api/options", None),
-        ("POST", "/api/apply", {"x": 1}),
-        ("GET", "/api/backup", None),
-        ("GET", "/api/people", None),
-        ("POST", "/api/edge/manage", {"enabled": False}),
-        ("POST", "/api/set-password", {"password": "x"}),
-        ("POST", "/api/change", {"mode": "local"}),
-    ]:
-        code, body = manage(method, f"/manage/api/boxes/office-box{path}", data)
-        assert code == "403", (method, path, code, body)
-
-    # 6. A change of a site setting writes only its line; anything else is
-    #    refused and writes nothing.
-    before = overrides()
-    for name, value in [("hostName", "\"evil\""), ("inference.lend.enable", "true"), ("ai.lend.enable", "true")]:
-        code, body = manage("POST", "/manage/api/boxes/office-box/api/site", {"set": {name: value}})
-        assert code == "400", (name, code, body)
-    assert overrides() == before
-    code, body = manage("POST", "/manage/api/boxes/office-box/api/site", {"set": {"cloud.trashDays": "45"}})
-    assert code == "200", (code, body)
-    assert json.loads(body)["job"], body
-    after = overrides()
-    assert "losos.cloud.trashDays = 45;" in after, after
-    assert 'losos.hostName = "losos";' in after, after
-    assert "evil" not in after, after
-
-    # 7. Switched off: the edge loses access at once, before it hears.
-    code, body = owner("POST", "/api/edge/manage", {"enabled": False})
-    assert code == "200", (code, body)
-    box.fail("test -e /run/losos/edge-managed")
-    code, _ = manage("GET", "/manage/api/boxes/office-box/api/site")
-    assert code == "403", code
-    edge.wait_until_succeeds(
-      f"curl -fsS -H 'Authorization: Bearer {key}' 127.0.0.1:8443/manage/api/boxes"
-      " | jq -e '.boxes[0].managed == false'",
-      timeout=60,
-    )
-
-    # 8. The page, under its own policy; a deep link is the page too.
-    headers = edge.succeed("curl -fsS -D - -o /tmp/page http://127.0.0.1:8443/manage/")
-    assert "frame-ancestors 'none'" in headers, headers
-    assert "LosOS edge" in edge.succeed("cat /tmp/page")
-    assert "LosOS edge" in edge.succeed("curl -fsS http://127.0.0.1:8443/manage/boxes/office-box")
-    # From the LAN too: the edge's operators open it from their own machines.
-    assert "LosOS edge" in box.succeed("curl -fsS ${edgeUrl}/manage/")
-
-    # 9. An edge outside the box's network. Something on the LAN advertises
-    #    far (a reflector would do the same), and edge goes quiet, so the
-    #    box's next scan finds far "on the LAN" and picks it.
-    far.wait_for_unit("losos-registrar.service")
-    far.wait_until_succeeds("curl -fsS http://localhost:8443/health")
-    far_key = far.succeed("cat /var/lib/losos-registrar/manage-key").strip()
-    box.succeed("curl -fsS ${farUrl}/health")
-    box.succeed("ip route get 192.168.2.3 | grep -q 'via 192.168.1.2'")
-    edge.succeed(
-      "printf '%s\n' '[Service]' 'Name=losos edge far away' 'Type=_losos-edge._tcp' 'Port=8443'"
-      " 'TxtText=url=${farUrl} tunnel=far:2333 enrol=closed txtvers=1'"
-      " > /etc/systemd/dnssd/far.dnssd"
-    )
-    edge.succeed("systemctl stop losos-registrar.service")
-    edge.succeed("systemctl restart systemd-resolved.service")
-    box.wait_until_succeeds(
-      f"curl -fsS -H 'Authorization: Bearer {admin}' 127.0.0.1:8082/api/edge"
-      " | jq -e '.path.url == \"${farUrl}\" and .path.source == \"lan\""
-      " and .manage.candidate == null and .manage.refused == \"outsideNetwork\""
-      " and ([.edges[] | select(.url == \"${farUrl}\") | .onNetwork] == [false])'",
-      timeout=600,
-    )
-    code, body = owner("POST", "/api/edge/manage", {"enabled": True})
-    assert code == "409", (code, body)
-    assert json.loads(body).get("notManageable") is True, body
-    box.fail("test -e /run/losos/edge-managed")
-    # The box tunnels through far all the same: far proxies its traffic.
-    far.wait_until_succeeds("jq -e '.services[\"office-box\"]' /etc/losos-tunnel/server.json", timeout=300)
-    far_port = far.succeed(
-      "jq -r '.services[\"office-box\"].bind' /etc/losos-tunnel/server.json | sed 's/.*://'"
-    ).strip()
-    assert far_port, "no tunnel port for the box on far"
-    far.wait_until_succeeds(
-      f"curl -s -o /dev/null -w '%{{http_code}}' -H 'Host: losos-manage.invalid' 127.0.0.1:{far_port}/ | grep -q 404",
-      timeout=300,
-    )
-    far.wait_until_succeeds(
-      f"curl -fsS -H 'Authorization: Bearer {far_key}' 127.0.0.1:8443/manage/api/boxes"
-      " | jq -e '[.boxes[] | select(.id == \"office-box\") | .managed] == [false]'",
-      timeout=120,
-    )
-    # And may not manage it: its relay is refused, and so is a call it
-    # forges straight through the tunnel with the box's own token.
-    code, _ = call(far, "http://127.0.0.1:8443/manage/api/boxes/office-box/api/site", headers=[f"Authorization: Bearer {far_key}"])
-    assert code == "403", code
-    code, body = call(far, f"http://127.0.0.1:{far_port}/api/site", headers=["Host: losos-manage.invalid", f"X-Losos-Edge: {TOKEN}"])
-    assert code == "401", (code, body)
-  '';
+  testScript =
+    ''
+      TOKEN = "${proxyTokenValue}"
+      edge_url = "${edgeUrl}"
+      far_url = "${farUrl}"
+    ''
+    + lib.concatMapStrings builtins.readFile [
+      ./edge-manage/join.py
+      ./edge-manage/settings.py
+      ./edge-manage/outside.py
+    ];
 }

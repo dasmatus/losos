@@ -303,7 +303,7 @@ function SharingSection({ form }: { form: SettingsForm }) {
               : undefined
           }
           checked={sharing}
-          disabled={form.locked || !form.ready || refused}
+          disabled={form.locked || !form.ready || form.fixed || refused}
           onCheckedChange={(next) => form.set("sharingMyStorage", next)}
         />
         <Row last>

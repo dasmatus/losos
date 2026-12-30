@@ -3,7 +3,9 @@
 use crate::http::guard::Guard;
 use crate::http::reply::Reply;
 use crate::http::Api;
+use crate::http::Principal;
 use crate::losos::{cmd_config, cmd_options};
+use crate::site::Scope;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
@@ -25,12 +27,21 @@ impl ConfigRoutes {
         .await
     }
 
-    /// `GET /api/site`: the settings of LosOS Cloud and LosOS Repos and the AI
-    /// switches (`crate::site`), for the apps section and a managing edge, which may not
-    /// read every option.
+    /// What the caller may set there: the gateway this box joined, every
+    /// managed option; anyone else, the apps' own.
+    fn scope(who: &Principal) -> Scope {
+        match who {
+            Principal::Edge => Scope::Gateway,
+            _ => Scope::Apps,
+        }
+    }
+
+    /// `GET /api/site`: the settings the apps section, or the gateway this box
+    /// joined, may change (`crate::site`). Neither may read every option.
     pub(in crate::http) async fn get_site(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        Guard::guarded(&api, &req, "/api/site", false, || {
-            Reply::run(&api, crate::losos::cmd_site)
+        Guard::guarded_as(&api, &req, "/api/site", false, |who| {
+            let scope = Self::scope(who);
+            Reply::run(&api, |l| crate::losos::cmd_site(l, scope))
         })
         .await
     }
@@ -44,7 +55,7 @@ impl ConfigRoutes {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
-        Guard::guarded(&api, &req, "/api/site", true, || {
+        Guard::guarded_as(&api, &req, "/api/site", true, |who| {
             let set = serde_json::from_slice::<serde_json::Value>(&body)
                 .ok()
                 .and_then(|v| v.get("set").and_then(|s| s.as_object()).cloned());
@@ -67,7 +78,9 @@ impl ConfigRoutes {
                     }
                 }
             }
-            Reply::run(&api, |l| crate::losos::cmd_site_set(l, &changes))
+            Reply::run(&api, |l| {
+                crate::losos::cmd_site_set(l, &changes, Self::scope(who))
+            })
         })
         .await
     }

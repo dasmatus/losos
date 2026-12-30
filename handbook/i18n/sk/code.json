@@ -560,7 +560,7 @@
     "message": "Kľúče tunela, token klastra a zoznam povolených boxov sú na vašom edge serveri. Nič z vašej prevádzky sa nedotkne projektu LosOS."
   },
   "losos.companies.edge.optin": {
-    "message": "Boxy si cez váš edge server môžu požičiavať voľný disk a procesor. Predvolene je to vypnuté, zapína to vlastník každého boxu a beží to len v hodinách, ktoré si zvolí, a len keď box nemá čo robiť."
+    "message": "Boxy si cez váš edge server môžu požičiavať voľný disk a procesor. Predvolene je to vypnuté, zapína to správca a beží to len v hodinách, ktoré si zvolí, a len keď box nemá čo robiť."
   },
   "losos.companies.edge.link": {
     "message": "Firma s vlastným edge serverom"

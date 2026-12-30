@@ -21,7 +21,7 @@ pub(super) struct HeartbeatReq {
     /// As on `RegisterReq`.
     #[serde(default)]
     relay_pass: Option<String>,
-    /// The box's owner lets this edge manage it (`manage`). Absent is no.
+    /// The box joined this edge, which manages it (`manage`). Absent is no.
     #[serde(default)]
     managed: bool,
     /// The names the box ends TLS for itself (`crate::passthrough`); absent

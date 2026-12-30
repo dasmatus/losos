@@ -29,7 +29,7 @@ export interface Edge {
   held: string | null;
   /** The banned edge this box moved off on the last choice, or null. */
   leftBanned: string | null;
-  /** Whether a company edge may manage this box. */
+  /** Which local edge gateway manages this box. */
   manage: EdgeManage;
   /** Unix seconds when the box turned sharing off by itself because no edge answered; it turns it back on a minute after one does. Null when not paused. */
   sharingPausedAt: number | null;
@@ -49,7 +49,7 @@ export interface EdgeProxy {
   /** Base URL of its registrar API. */
   url: string;
   source: string;
-  /** Found on the LAN with its registrar and tunnel on this box's own networks: the only kind of edge that may manage the box. */
+  /** Found on the LAN with its registrar and tunnel on this box's own networks. Only a local edge gateway there may manage the box. */
   onNetwork: boolean;
   /** Secondary for a local edge gateway, tertiary for an official edge. */
   tier: string;
@@ -105,9 +105,9 @@ export interface EdgeCluster {
 export interface EdgeManage {
   /** The edge in use that could manage the box, or null. */
   candidate: EdgeManageCandidate | null;
-  /** Why none can: the box uses no edge on this network. */
+  /** Why none can: `noLocalEdge`, `outsideNetwork` or `officialEdge`. */
   refused: string | null;
-  /** The registrar URL the owner switched management on for, or null. */
+  /** The registrar URL of the gateway this box joined, or null. */
   managedBy: string | null;
   /** That edge is the one in use, so it manages the box now. */
   active: boolean;
@@ -125,14 +125,6 @@ export interface PublicTls {
   checkedAt: string | null;
   /** What that look found, by name: ok, unreachable or foreign. */
   seen: unknown;
-}
-
-export interface EdgeManaged {
-  manage: EdgeManage;
-}
-
-export interface EdgeManageInput {
-  enabled: boolean;
 }
 
 export interface EdgeClustered {

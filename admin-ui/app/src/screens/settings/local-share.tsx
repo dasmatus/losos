@@ -43,7 +43,7 @@ export function LocalShareGroup({ view, form }: { view: EdgeView; form: Settings
           title={t("panes.mesh.local.switch")}
           description={unnamed && !form.locked && form.ready ? t("localShare.needsName") : undefined}
           checked={on}
-          disabled={form.locked || !form.ready || unnamed}
+          disabled={form.locked || !form.ready || form.fixed || unnamed}
           onCheckedChange={flip}
         />
         <Row data-local-gateways={gateways.length}>

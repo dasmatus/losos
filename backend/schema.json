@@ -948,7 +948,7 @@
             "managedBy",
             "active"
           ],
-          "description": "Whether a company edge may manage LosOS Cloud, LosOS Repos and the apps on this box (POST /api/edge/manage). Only the edge on the LAN the box uses can.",
+          "description": "The local edge gateway that manages this box: the one an administrator connected it to (POST /api/edge/path), or the configured one. There is no switch; leaving the gateway ends it. An official edge and an edge outside the box's own networks never manage a box, and a gateway the box only found by itself does not until someone connects the box to it.",
           "properties": {
             "candidate": {
               "oneOf": [
@@ -971,22 +971,23 @@
                   "type": "null"
                 }
               ],
-              "description": "The edge in use that the owner could let manage the box, or null."
+              "description": "The edge in use that could manage the box, or null."
             },
             "refused": {
               "enum": [
                 "noLocalEdge",
                 "outsideNetwork",
+                "officialEdge",
                 null
               ],
-              "description": "Why no edge can: noLocalEdge when the box uses no edge found on the LAN, outsideNetwork when the edge in use resolves to addresses outside the box's own networks."
+              "description": "Why no edge can: noLocalEdge when the box uses no edge found on the LAN, outsideNetwork when the edge in use resolves to addresses outside the box's own networks, officialEdge when it is an official edge and not a local edge gateway."
             },
             "managedBy": {
               "type": [
                 "string",
                 "null"
               ],
-              "description": "The registrar URL management was switched on for, or null."
+              "description": "The registrar URL of the gateway this box joined, or null."
             },
             "active": {
               "type": "boolean",
@@ -1755,8 +1756,8 @@
       },
       "GET /api/me": {
         "auth": true,
-        "out": "{\"name\": \"...\"|null, \"displayName\": \"...\"|null, \"picture\": \"...\"|null, \"banner\": \"...\"|null, \"accent\": \"teal\"|\"blue\"|\"violet\"|\"rose\"|\"amber\"|\"green\", \"accentChosen\": bool, \"groups\": [\"...\"], \"admin\": bool, \"spareKey\": bool, \"sections\": [\"...\"], \"standalone\": bool, \"edge\": bool, \"locked\": [\"twoFactor\"|\"password\"], \"shared\": [\"mail\", \"chat\", \"contacts\"], \"role\": \"owner\"|\"admin\"|\"moderator\"|\"member\"|\"guest\", \"roleName\": \"...\"|null, \"reports\": n (moderators only)}",
-        "note": "Who is calling (backend/src/http/me.rs, get_me). A person signed in at the box's sign-in page (LosOS Login at /auth/) arrives as the Remote-User nginx sets from LosOS Login's answer; lososd looks them up in the people file it writes (backend/src/people.rs) and answers with their name, groups and the sections of backend/sections.json those groups open. `standalone` is true when this box signs people in itself (LOSOS_IDENTITY=losos-login), which is when the Users pane is shown. The spare key answers with name null, admin true and spareKey true. The admin pages show the panes `sections` names and hide the rest. 401 signed out; 403 with noAccount:true for a Remote-User the people file does not hold (removed since they signed in). A company edge the owner lets manage the box (POST /api/edge/manage) answers with edge true, name null, admin false and the sections it may use. `locked` lists what a rule of LosOS Login holds the person to their own account for (backend/src/login.rs); while it is not empty, `sections` is [\"account\"], `admin` is false, and every other route but the signed-in ones answers 403 with locked:true. `shared` (a person's only) names the apps that run as the `shared` user and are live on this box now, which is only while it shares its storage: the page draws their entries only when they are named here. `role` is the caller's role, a layer over their groups (backend/src/roles.rs), and `roleName` the name of a role of the box's own when they hold one. `reports` counts the open reports for anyone who can open the Moderation pane."
+        "out": "{\"name\": \"...\"|null, \"displayName\": \"...\"|null, \"picture\": \"...\"|null, \"banner\": \"...\"|null, \"accent\": \"teal\"|\"blue\"|\"violet\"|\"rose\"|\"amber\"|\"green\", \"accentChosen\": bool, \"groups\": [\"...\"], \"admin\": bool, \"spareKey\": bool, \"sections\": [\"...\"], \"standalone\": bool, \"edge\": bool, \"managedBy\": {\"url\": \"...\", \"name\": \"...\"}|null, \"locked\": [\"twoFactor\"|\"password\"], \"shared\": [\"mail\", \"chat\", \"contacts\"], \"role\": \"owner\"|\"admin\"|\"moderator\"|\"member\"|\"guest\", \"roleName\": \"...\"|null, \"reports\": n (moderators only)}",
+        "note": "Who is calling (backend/src/http/me.rs, get_me). A person signed in at the box's sign-in page (LosOS Login at /auth/) arrives as the Remote-User nginx sets from LosOS Login's answer; lososd looks them up in the people file it writes (backend/src/people.rs) and answers with their name, groups and the sections of backend/sections.json those groups open. `standalone` is true when this box signs people in itself (LOSOS_IDENTITY=losos-login), which is when the Users pane is shown. The spare key answers with name null, admin true and spareKey true. The admin pages show the panes `sections` names and hide the rest. 401 signed out; 403 with noAccount:true for a Remote-User the people file does not hold (removed since they signed in). The local edge gateway that manages the box answers with edge true, name null, admin false and the sections it may use. `managedBy` is the gateway the box joined, which sets the managed options from then on (backend/edge-core/src/manage.rs); null when no gateway does. `locked` lists what a rule of LosOS Login holds the person to their own account for (backend/src/login.rs); while it is not empty, `sections` is [\"account\"], `admin` is false, and every other route but the signed-in ones answers 403 with locked:true. `shared` (a person's only) names the apps that run as the `shared` user and are live on this box now, which is only while it shares its storage: the page draws their entries only when they are named here. `role` is the caller's role, a layer over their groups (backend/src/roles.rs), and `roleName` the name of a role of the box's own when they hold one. `reports` counts the open reports for anyone who can open the Moderation pane."
       },
       "GET /api/chat": {
         "auth": true,
@@ -2424,19 +2425,13 @@
       "GET /api/site": {
         "auth": true,
         "out": "optionsResponse",
-        "note": "The settings of LosOS Cloud and LosOS Repos and the AI switches (backend/src/site.rs): GET /api/options cut down to losos.cloud.trashDays, losos.repos.site.* and the switches of the AI pane, with `stray` empty. Section apps, so a company edge the owner lets manage the box reaches it too."
+        "note": "GET /api/options cut down, with `stray` empty (backend/src/site.rs): for the apps section to losos.cloud.trashDays, losos.repos.site.* and the switches of the AI pane, for the local edge gateway this box joined to every option marked `managed`."
       },
       "POST /api/site": {
         "auth": true,
         "in": "{\"set\": {\"<option>\": \"<Nix literal>\" | null}}",
         "out": "changeResponse",
-        "note": "Set each named option to its literal, or back to its default with null. Each name must be one of GET /api/site's options and each literal must fit its editor kind on one line; anything else is 400 with a sentence naming the key, and nothing is written. Only those lines of overrides.nix change, then the body goes through the same gates, commit and rebuild as POST /api/apply. Section apps. Audited."
-      },
-      "POST /api/edge/manage": {
-        "auth": true,
-        "in": "{\"enabled\": bool}",
-        "out": "{\"manage\": <GET /api/edge's manage>}",
-        "note": "The owner's switch that lets a company edge manage LosOS Cloud, LosOS Repos and the apps (backend/edge-core/src/manage.rs). On binds it to the edge the box uses now, which must be on the LAN and not official (409 with notManageable:true otherwise); off forgets it. lososd publishes /run/losos/edge-managed for the announce unit's heartbeat. The edge's calls arrive through the box's own tunnel at nginx's losos-manage.invalid server, with X-Losos-Via-Edge and the box's proxy token in X-Losos-Edge, and lososd lets them through only while that edge is the one in use; they reach the sections backend/sections.json lists under `edge` and GETs of signed-in routes, never an admin route. Admin. Audited."
+        "note": "Set each named option to its literal, or back to its default with null. Each name must be one of GET /api/site's options for the caller and each literal must fit its editor kind on one line; anything else is 400 with a sentence naming the key, and nothing is written. On a box that joined a local edge gateway an option marked `managed` is 409 `{\"error\":\"...\",\"managedByEdge\":true,\"setting\":\"...\"}` for anyone but that gateway, here and on POST /api/apply and POST /api/change. Only those lines of overrides.nix change, then the body goes through the same gates, commit and rebuild as POST /api/apply. Section apps. Audited."
       },
       "POST /api/edge/cluster": {
         "auth": true,
@@ -2453,7 +2448,7 @@
         "auth": true,
         "in": "{\"url\": \"<http(s) url>\"|null}",
         "out": "{\"cluster\": \"<name>\"|null, \"path\": <GET /api/edge's path>, \"preferredUrl\": \"<url>\"|null}",
-        "note": "Connect to a discovered edge gateway, or with null forget that preference and let the path rule choose again. A local gateway also becomes this box's cluster. 400 for a URL that is not plain http(s), 409 PathNotInReach when it did not answer the last scan, 409 PathNotUsable when it has no tunnel or is disabled, and 409 heldByDomain while a custom domain holds the box elsewhere. Admin."
+        "note": "Connect to a discovered edge gateway, or with null leave it. A local gateway also becomes this box's cluster and manages the box from then on (`manage`); one that was left is out of the automatic choice until the box is connected to it again. 400 for a URL that is not plain http(s), 409 PathNotInReach when it did not answer the last scan, 409 PathNotUsable when it has no tunnel or is disabled, and 409 heldByDomain while a custom domain holds the box elsewhere. Admin."
       },
       "GET /api/options": {
         "auth": true,

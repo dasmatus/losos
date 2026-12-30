@@ -26,8 +26,7 @@ pub(super) struct HeartbeatReq<'a> {
     idle: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     relay_pass: Option<&'a str>,
-    /// The owner lets this edge manage the box's `LosOS` Cloud, `LosOS` Repos and
-    /// apps (`crate::server::manage`). Only lets the edge's page list it:
+    /// The box joined this edge, which manages it (`crate::server::manage`). Only lets the edge's page list it:
     /// the box decides what the edge may do on every call it makes.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     managed: bool,
