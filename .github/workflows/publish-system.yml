@@ -81,8 +81,40 @@ jobs:
           nix build .#nixosConfigurations.install.config.system.build.toplevel -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
       - uses: ./.github/actions/proxy-push
         with:
-          # The second one is what losos-ctl is built with: the vendored
-          # crates and the Rust toolchain. No package refers to them once it
-          # is built, and every change to a Rust file needs them again.
-          installables: ".#nixosConfigurations.install.config.system.build.toplevel .#losos-ctl.inputDerivation"
+          installables: ".#nixosConfigurations.install.config.system.build.toplevel"
+          signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+
+  # What CI builds with: the vendored crates, the Rust toolchains, the
+  # shell of `nix develop .#ci`, the browsers and models of the page
+  # tests. No package refers to them once it is built, so no closure
+  # above holds them, and each job of a pull request asks for all of
+  # them again. An `inputDerivation` refers to everything its package
+  # is built from.
+  inputs:
+    name: "nixos: publish what CI builds with (${{ matrix.id }})"
+    runs-on: ubuntu-latest
+    environment: rust-binaries
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: rust
+            installables: >-
+              .#losos-registrar-static .#losos-static
+              .#losos-ctl.inputDerivation
+              .#losos-registrar-static.inputDerivation
+              .#losos-static.inputDerivation
+              .#devShells.x86_64-linux.ci.inputDerivation
+          - id: pages
+            installables: ".#checks.x86_64-linux.losos-admin-ui.inputDerivation"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/stamp-release
+      - uses: ./.github/actions/proxy-push
+        with:
+          installables: ${{ matrix.installables }}
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}

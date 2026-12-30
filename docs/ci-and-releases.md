@@ -402,10 +402,13 @@ the eight `publish-cache` packages are a subset of it, while the paths only
 the system has (the hardening-config kernel and its modules, the initrd,
 the generated unit and config derivations) are in no other cache, so
 without this workflow a fresh install compiles them on the target machine.
-It also publishes `losos-ctl.inputDerivation`, which refers to everything
-`losos-ctl` is built with: the vendored crates, the Rust toolchain and the
-compiler wrappers. No built package refers to them, so without it every
-change to a Rust file looks up and downloads about 700 crates one by one.
+Its `inputs` jobs publish what CI builds with, through each package's
+`inputDerivation`, which refers to everything the package is built from: the
+vendored crates and Rust toolchains of `losos-ctl` and the two static
+binaries, the shell of `nix develop .#ci`, and the browsers and models of the
+page tests. No built package refers to those, so without the jobs one pull
+request looks up about 700 crates several times and is told each time that
+the cache does not have them.
 A weekly scheduled run backfills the closure if a push run was cancelled
 before it published. What still builds on the box is only what depends on
 the box: the derivations carrying its `install-target.nix` and
