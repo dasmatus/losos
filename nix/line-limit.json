@@ -205,7 +205,7 @@
     "admin-ui/app/src/screens/settings/values-form.tsx": 421,
     "admin-ui/app/src/screens/wizard/api.ts": 237,
     "admin-ui/app/src/screens/wizard/passkey.ts": 410,
-    "admin-ui/app/src/statistics/view.tsx": 387,
+    "admin-ui/app/src/statistics/view.tsx": 352,
     "admin-ui/app/src/styles/basic.css": 241,
     "admin-ui/app/src/styles/index.css": 873,
     "admin-ui/app/src/tour/more-scenes.tsx": 531,

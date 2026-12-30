@@ -5,7 +5,8 @@
 pub enum Route<'path> {
     CacheInfo,
     Index,
-    Stats,
+    /// A file of the stats page, by its path in the built folder.
+    Page(&'path str),
     StatsJson,
     NarInfo(&'path str),
     Nar {
@@ -23,9 +24,13 @@ impl<'path> Route<'path> {
         match path {
             "" => Route::Index,
             "nix-cache-info" => Route::CacheInfo,
-            "stats" => Route::Stats,
+            "stats" | "stats/" => Route::Page("index.html"),
             "stats.json" => Route::StatsJson,
-            _ => Self::artifact(path).unwrap_or(Route::NotFound),
+            _ => path
+                .strip_prefix("stats/")
+                .map(Route::Page)
+                .or_else(|| Self::artifact(path))
+                .unwrap_or(Route::NotFound),
         }
     }
 
