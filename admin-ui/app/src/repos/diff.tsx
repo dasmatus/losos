@@ -227,18 +227,15 @@ function DiffRow({ row, canComment, onComment }: { row: Row; canComment: boolean
       <td className="w-0 px-2 text-right align-top text-faint select-none">{row.new ?? ""}</td>
       <td className="relative pr-4 pl-6 whitespace-pre text-ink">
         {canComment && (
-          <button
-            type="button"
+          <Button
+            size="icon-xs"
+            className="absolute top-0.5 left-0.5 size-[18px] rounded-sm opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
             aria-label={t("git.review.commentLine", { line: row.new ?? row.old ?? 0 })}
             onClick={onComment}
-            className={cn(
-              "absolute top-0.5 left-0.5 inline-flex size-[18px] items-center justify-center rounded-sm bg-accent text-surface",
-              "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
-            )}
             data-comment-line
           >
             <KeylineIcon icon={Plus} size={12} strokeWidth={2} color="currentColor" aria-hidden="true" />
-          </button>
+          </Button>
         )}
         {row.kind === "hunk" || row.kind === "note" ? (
           row.text

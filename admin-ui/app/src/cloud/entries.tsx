@@ -65,8 +65,10 @@ function FavoriteButton({ entry }: { entry: Entry }) {
   const t = useT();
   const label = t(entry.favorite ? "cloud.favorite.remove" : "cloud.favorite.add");
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className={cn("size-7", entry.favorite ? "text-warn hover:text-warn" : "text-faint opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100")}
       aria-pressed={entry.favorite}
       aria-label={label}
       title={label}
@@ -74,10 +76,6 @@ function FavoriteButton({ entry }: { entry: Entry }) {
         event.stopPropagation();
         cloud.favorite(entry.path, !entry.favorite).then(bump, (err: unknown) => failed(label, err));
       }}
-      className={cn(
-        "grid size-7 place-items-center rounded-control transition-colors hover:bg-sunk",
-        entry.favorite ? "text-warn" : "text-faint opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
-      )}
     >
       <KeylineIcon
         icon={Star}
@@ -87,7 +85,7 @@ function FavoriteButton({ entry }: { entry: Entry }) {
         fill={entry.favorite ? "currentColor" : "none"}
         aria-hidden="true"
       />
-    </button>
+    </Button>
   );
 }
 
@@ -134,10 +132,10 @@ export function EntryTable({
   const head = (key: SortKey, label: string, className?: string) => (
     <TableHead className={className} aria-sort={sort?.key === key ? (sort.up ? "ascending" : "descending") : undefined}>
       {onSort !== undefined ? (
-        <button type="button" className="inline-flex items-center gap-1 hover:text-ink" onClick={() => onSort(key)}>
+        <Button variant="ghost" size="inline" onClick={() => onSort(key)}>
           {label}
           {sort?.key === key && <span aria-hidden="true">{sort.up ? "↑" : "↓"}</span>}
-        </button>
+        </Button>
       ) : (
         label
       )}

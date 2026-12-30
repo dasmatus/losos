@@ -21,6 +21,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/toast";
+import { FieldError } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
 import { boxes } from "@/graph/manage/boxes";
 import type { ManagedBox } from "@/graph/manage/boxes-types";
 import {
@@ -207,9 +209,7 @@ function KeyForm() {
       <PaneHeader title={t("manage.key.title")} summary={t("manage.key.summary")} />
       <Group>
         <StackRow last>
-          <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium">
-            {t("manage.key.label")}
-          </label>
+          <Label htmlFor={id} className="mb-1.5 block">{t("manage.key.label")}</Label>
           <div className="flex flex-wrap gap-2">
             <MonoInput
               id={id}
@@ -229,9 +229,7 @@ function KeyForm() {
             </Button>
           </div>
           {problem !== null && (
-            <p role="alert" className="mt-2 text-[12.5px] leading-snug text-crit">
-              {problem}
-            </p>
+            <FieldError className="mt-2">{problem}</FieldError>
           )}
         </StackRow>
       </Group>

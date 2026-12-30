@@ -324,8 +324,8 @@ export async function paintOwnLook(): Promise<void> {
 export async function paintOwnAccent(): Promise<void> {
   try {
     const me = await whoami<{ name?: unknown; accent?: unknown; accentChosen?: unknown }>({ anonymous: true });
-    if (typeof me.name !== "string") return;
-    applyPersonAccent(me.accentChosen === true && typeof me.accent === "string" ? me.accent : null);
+    const colour = typeof me.accent === "string" ? me.accent : null;
+    if (typeof me.name === "string") applyPersonAccent(me.accentChosen === true ? colour : null, colour);
   } catch {
     /* the colour is not worth a word either */
   }

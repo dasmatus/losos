@@ -10,6 +10,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
+import { FailedAlert } from "@/components/failed-alert";
 import { MESSAGES } from "@/i18n";
 import {
   downloadLogs,
@@ -255,9 +256,9 @@ export function LogsPane({ locked }: { locked: boolean }) {
         </div>
       </form>
 
-      {downloadFailed && <ErrorAlert text={t("logs.downloadFailed")} />}
+      {downloadFailed && <FailedAlert className="mb-4" text={t("logs.downloadFailed")} />}
       {view.kind === "ready" && view.error !== null && (
-        <ErrorAlert text={t("logs.error", { message: view.error })} />
+        <FailedAlert className="mb-4" text={t("logs.error", { message: view.error })} />
       )}
 
       {view.kind === "failed" && (
@@ -267,7 +268,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
             <p className="text-ink">{t("logs.error", { message: view.message })}</p>
             <p>
               <Button size="sm" variant="secondary" onClick={refresh}>
-                {t("logs.retry")}
+                {t("together.tryAgain")}
               </Button>
             </p>
           </AlertDescription>
@@ -367,17 +368,6 @@ function LineList({ lines }: { lines: LogLine[] }) {
     <ol data-slot="log-lines" aria-label={t("settings.panes.logs.label")} className="font-mono text-[12.5px] leading-relaxed">
       {rows}
     </ol>
-  );
-}
-
-function ErrorAlert({ text }: { text: string }) {
-  return (
-    <Alert variant="crit" className="mb-4">
-      <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-      <AlertDescription>
-        <p className="text-ink">{text}</p>
-      </AlertDescription>
-    </Alert>
   );
 }
 

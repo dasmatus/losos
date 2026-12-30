@@ -5,6 +5,7 @@ import { KeylineIcon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { RowButton } from "@/components/ui/row-button";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -92,11 +93,11 @@ export function InboxScreen() {
             <ul {...ahead}>
               {items.map((item) => (
                 <li key={item.id}>
-                  <button
-                    type="button"
+                  <RowButton
+                    current={lit === item.issue.key}
+                    className="items-start gap-3 rounded-none border-b border-hair px-3 py-2.5"
                     onClick={() => openItem(item)}
                     aria-current={lit === item.issue.key ? "true" : undefined}
-                    className={cn("flex w-full items-start gap-3 border-b border-hair px-3 py-2.5 text-left", lit === item.issue.key ? "bg-accent-wash" : "hover:bg-sunk")}
                     data-inbox-item={item.kind}
                     data-issue-key={item.issue.key}
                   >
@@ -115,7 +116,7 @@ export function InboxScreen() {
                         </span>
                       </span>
                     </span>
-                  </button>
+                  </RowButton>
                 </li>
               ))}
             </ul>

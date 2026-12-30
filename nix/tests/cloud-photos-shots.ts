@@ -123,9 +123,9 @@ async function film() {
   await page.locator("[data-photo-details]").waitFor();
   await frame("05-details.png", "/cloud/photos?by=place", "what the camera wrote: when, which camera, where", { kind: "click", target: "tags" }, {
     panel: page.locator("[data-photo-details]"),
-    tags: page.locator("[data-photo-tags] summary"),
+    tags: page.locator("[data-photo-tags] [data-slot=collapsible-trigger]"),
   });
-  await page.locator("[data-photo-tags] summary").click();
+  await page.locator("[data-photo-tags] [data-slot=collapsible-trigger]").click();
   await frame("06-tags.png", "/cloud/photos?by=place", "every tag the camera saved", { kind: "none" }, {
     panel: page.locator("[data-photo-details]"),
   });
@@ -183,7 +183,7 @@ async function walk() {
     await page.locator("[data-photo-info]").click();
     await page.locator("[data-photo-details]").waitFor();
     await page.locator("[data-face-box]").first().waitFor();
-    await page.locator("[data-photo-tags] summary").click();
+    await page.locator("[data-photo-tags] [data-slot=collapsible-trigger]").click();
   }
   await take("viewer.png");
 }

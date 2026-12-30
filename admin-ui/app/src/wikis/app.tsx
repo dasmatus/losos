@@ -27,10 +27,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { toast } from "@/components/ui/toast";
+import { SearchInput } from "@/components/ui/search-input";
+import { RowButton } from "@/components/ui/row-button";
 import { PaneHeader } from "@/screens/settings/rows";
 import { git, GitError, type Visibility, type Wiki, type WikiHit, type WikiPage } from "@/repos/api";
 import { VisibilityField } from "@/repos/parts";
@@ -43,7 +44,7 @@ import { useRead } from "@/repos/use-read";
 import { hrefOf, openAt, spaceBase, type Open } from "./places";
 import { basesRead, hitsRead, notesRead, pageRead, spaceRead, spacesRead, type KbSite } from "./reading";
 import { DeletePageDialog, PageTree, WikiArticle, WikiEditor } from "@/wiki/parts";
-import { ArrowLeft, BookOpen, Delete, Globe, LibraryBig, Lock, Notebook, Pen, Plus, Search, SquareArrowOutUpRight, Users } from "@keyline-icons/react";
+import { ArrowLeft, BookOpen, Delete, Globe, LibraryBig, Lock, Notebook, Pen, Plus, SquareArrowOutUpRight, Users } from "@keyline-icons/react";
 
 // ── What the other apps answer ─────────────────────────────────────────────
 
@@ -122,23 +123,19 @@ export default function WikisScreen() {
 
   const item = (key: string, current: boolean, icon: IconComponent, title: string, sub: React.ReactNode, onClick: () => void) => (
     <li key={key}>
-      <button
-        type="button"
+      <RowButton
+        current={current}
+        className={cn("items-start", !current && "text-muted hover:text-ink")}
         aria-current={current ? "page" : undefined}
         onClick={onClick}
         data-wiki-entry={key}
-        className={cn(
-          "flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-left outline-none transition-colors duration-150",
-          "focus-visible:ring-2 focus-visible:ring-accent/40",
-          current ? "bg-accent-wash text-ink" : "text-muted hover:bg-sunk hover:text-ink",
-        )}
       >
         <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="mt-0.5 shrink-0" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={cn("truncate text-[13px]", current && "font-medium")}>{title}</span>
           <span className="truncate">{sub}</span>
         </span>
-      </button>
+      </RowButton>
     </li>
   );
 
@@ -178,22 +175,16 @@ export default function WikisScreen() {
           });
         }}
       >
-        <InputGroup>
-          <InputGroupAddon>
-            <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              if (event.target.value === "") setSearch("");
-            }}
-            placeholder={t("wiki.search")}
-            aria-label={t("wiki.searchLabel")}
-            data-wiki-search
-          />
-        </InputGroup>
+        <SearchInput
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            if (event.target.value === "") setSearch("");
+          }}
+          placeholder={t("wiki.search")}
+          aria-label={t("wiki.searchLabel")}
+          data-wiki-search
+        />
       </form>
 
       <Card className="flex h-[min(46rem,calc(100dvh-15rem))] min-h-[26rem] overflow-hidden">
@@ -349,16 +340,15 @@ function Results({
         <ul className="flex flex-col gap-px">
           {(found.data?.git ?? []).map((h, i) => (
             <li key={`g${i}`}>
-              <button
-                type="button"
+              <RowButton
+                className="block"
                 onClick={() => onOpen(h)}
-                className="block w-full rounded-control px-2 py-1.5 text-left hover:bg-sunk focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
                 data-hit={`${h.repo}/${h.page}`}
               >
                 <span className="block truncate text-[13px] font-medium text-ink">{h.title}</span>
                 <span className="block truncate text-[12px] text-muted">{h.repo}</span>
                 {h.text !== null && <span className="line-clamp-2 text-[12px] text-muted">{h.text}</span>}
-              </button>
+              </RowButton>
             </li>
           ))}
           {(found.data?.kb ?? []).map((h, i) => (
@@ -769,9 +759,7 @@ function NewSpace({ onClose, onMade }: { onClose: () => void; onMade: (owner: st
           </Field>
           <VisibilityField value={visibility} onChange={setVisibility} />
           {error !== null && (
-            <p role="alert" className="text-[13px] text-crit">
-              {error}
-            </p>
+            <FieldError>{error}</FieldError>
           )}
         </DialogBody>
         <DialogFooter>
