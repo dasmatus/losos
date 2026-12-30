@@ -7,6 +7,7 @@ import { sharesRead } from "@/store/sharing/sharing-page";
 import { assistantsRead, installedRead, storeAdmin } from "@/store/shop";
 import { readSkillSources } from "@/store/skill-repos";
 import { mcpsRead, servicesRead, skillsRead, templatesRead } from "@/store/use-catalogue";
+import { deployedRead } from "@/store/use-store-deployed";
 import { parseStoreView, storeViewsFor } from "@/store/views";
 import { grantsRead } from "./agents-section";
 import { start, type BoxRead } from "./box-read";
@@ -33,7 +34,6 @@ import { backupRead } from "./use-backup";
 import { credentialsRead } from "./use-credentials";
 import { domainsRead } from "./use-domains";
 import { edgeRead } from "./use-edge";
-import { appsRead } from "./use-installed-apps";
 import { moderationRead } from "./use-moderation";
 import { peopleRead } from "./use-people";
 import { problemsRead } from "./use-problems";
@@ -64,7 +64,7 @@ function storeReads(search: string): Send[] {
   const shared = [ask(installedRead), ask(assistantsRead)];
   switch (storeViewsFor(admin).find((view) => view.id === asked)?.id) {
     case "installed":
-      return shared;
+      return [...shared, ask(deployedRead)];
     case "mcp":
       return [...shared, ask(mcpsRead)];
     case "services":
@@ -79,7 +79,7 @@ function storeReads(search: string): Send[] {
     case "sharing":
       return [...shared, ask(sharesRead)];
     default:
-      return [...shared, ask(userAppsRead), ask(appsRead()), ask(admin ? servicesRead : mcpsRead)];
+      return [...shared, ask(userAppsRead), ask(deployedRead), ask(admin ? servicesRead : mcpsRead)];
   }
 }
 

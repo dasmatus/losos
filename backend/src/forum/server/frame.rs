@@ -3,6 +3,7 @@ use super::{
     Locale, Me, Prefs, Requests, ShellPerson, StatusCode,
 };
 use losos_forum_core::{outcome::Outcome, request::Origins};
+use losos_page::pin_links::PinLinks;
 
 // ── Page plumbing ─────────────────────────────────────────────────────────
 
@@ -76,7 +77,7 @@ impl Frames {
                     Ok((Answer::Json(v), pins)) => (
                         Some(Me::from_json(&v)),
                         pins.and_then(|p| match p {
-                            Answer::Json(p) => Some(nav::pins(&p, c.m())),
+                            Answer::Json(p) => Some(PinLinks::new(c.m()).of(&p)),
                             _ => None,
                         }),
                     ),

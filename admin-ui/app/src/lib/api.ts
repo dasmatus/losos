@@ -1972,9 +1972,8 @@ export type AppPhase = "installing" | "running" | "failed" | "removing";
 
 export interface InstalledApp {
   release: string;
-  /** An app in the LosOS app format (a Compose file, from the AI builder or
-   *  sent by the owner), or a chart an older box installed, which can only
-   *  be removed. */
+  /** An app from a Compose file, or a chart an older box installed, which
+   *  can only be removed. */
   kind: "chart" | "compose";
   /** What the app is called on the page, when it says. */
   title: string | null;
@@ -3549,8 +3548,9 @@ export function postConfigUpdate(options: RequestOptions = {}): Promise<ConfigUp
 export type Pin =
   /** An app tile of the Overview, by its id in lib/apps.ts's catalogue. */
   | { kind: "tile"; app: string }
-  /** An app installed from the Apps search, by release name. */
+  /** An app the box runs, by release name; a Store service, by install. */
   | { kind: "app"; release: string }
+  | { kind: "service"; install: string }
   /** A file or folder in LosOS Cloud. */
   | { kind: "file"; id: number; path: string; folder: boolean }
   /** A repository on LosOS Repos. */

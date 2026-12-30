@@ -443,7 +443,7 @@ function BoxParts() {
 
       {form.failed === null && (
         <React.Suspense fallback={null}>
-          <BoxApps disabled={form.applying} onBox={false} />
+          <BoxApps disabled={form.applying} />
         </React.Suspense>
       )}
 

@@ -215,7 +215,9 @@ anmeldest, dieselben Einträge zeigt.
 
 - Zeige auf der Übersicht auf eine App-Kachel und klicke auf die Pinnnadel
   in ihrer Ecke. Eine angeheftete Kachel behält die Nadel, in Farbe.
-- Auf der Seite Store steht **Anheften** neben jeder installierten App.
+- Auf der Seite Store steht die Nadel neben jeder App und jedem Dienst auf der
+  Box. So ein Eintrag öffnet die Seite. Solange nichts läuft, hat er einen
+  Punkt, nennt beim Zeigen den Zustand und führt zum Store.
 - Der Stift neben **Angeheftet** öffnet die ganze Liste. Dort schiebst du
   einen Eintrag nach oben oder unten, löst ihn und heftest aus vier Tabs an:
   **Apps**, **Dateien**, das die Ordner von LosOS Cloud zeigt, **Repositorys**

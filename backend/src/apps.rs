@@ -9,6 +9,7 @@ pub use losos_apps_core::apps::{
 };
 
 use crate::losos::Losos;
+use crate::store::StoreInstalled;
 use serde_json::{json, Value};
 
 /// `GET /api/apps`: what is installed, and whether anything can be.
@@ -41,7 +42,15 @@ pub(crate) fn cmd_app_compose<L: Losos>(l: &mut L, req: &ComposeRequest) -> anyh
     if req.replaces(&records)?.is_some() && l.app_job_active(req.release()) {
         return Err(Conflict::still_changing(req.release()).into());
     }
-    let record = config.installing(req, &records, l.now())?;
+    let record = {
+        let store = l.load_store()?;
+        let held: Vec<u16> = store
+            .installed()
+            .iter()
+            .flat_map(StoreInstalled::ports)
+            .collect();
+        config.installing(req, &records, &held, l.now())?
+    };
     l.save_app_source(req.release(), req.compose(), req.files())?;
     l.save_app_record(&record)?;
     l.start_app_job(record.release(), Action::Install)?;

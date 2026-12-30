@@ -86,6 +86,11 @@ impl Record {
         records.iter().find(|record| record.release == release)
     }
 
+    /// The ports the app has: the one on the LAN, and the one it listens on.
+    pub fn ports(&self) -> impl Iterator<Item = u16> {
+        [Some(self.front_port), self.app_port].into_iter().flatten()
+    }
+
     /// The record of an app whose job is gone although it was busy: the job
     /// stopped before it could say how it ended.
     #[must_use]

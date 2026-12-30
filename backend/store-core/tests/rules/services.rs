@@ -5,6 +5,7 @@ use losos_store_core::ServiceQuery;
 #[test]
 fn a_search_is_worth_the_most_used_image_of_that_name() {
     let body = r#"{"count":5,"results":[
+        {"repo_name":"linuxserver/syncthing","short_description":"Theirs","pull_count":950},
         {"repo_name":"bitnamicharts/syncthing","short_description":"A chart","pull_count":900},
         {"repo_name":"syncthing/relaysrv","short_description":"The relay","pull_count":800},
         {"repo_name":"someone/syncthing","short_description":"","pull_count":1},

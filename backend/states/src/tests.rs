@@ -45,7 +45,7 @@ fn no_word_that_is_already_saved_may_change() {
         worker manager ready down disconnected new allocated assigned \
         preparing starting complete shutdown rejected remove orphaned live \
         seen underpaid confirming paid late repricing \
-        sign-in sent cancelling";
+        sign-in sent cancelling removing";
     let now: Vec<&str> = State::every().map(State::as_str).collect();
     assert_eq!(now, words.split_whitespace().collect::<Vec<_>>());
 }

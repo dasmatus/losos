@@ -7,10 +7,12 @@ export interface Pins {
 }
 
 export interface Pin {
-  /** tile, app, file, repo, issue or project. The keys of the other kinds are null. */
+  /** tile, app, service, file, repo, issue or project. The keys of the other kinds are null. */
   kind: string;
   app: string | null;
   release: string | null;
+  /** A store service, as storeInstalled names it. */
+  install: string | null;
   id: number | null;
   path: string | null;
   folder: boolean | null;
@@ -24,10 +26,11 @@ export interface PinsSetInput {
 }
 
 export interface PinInput {
-  /** tile (app), app (release), file (id, path, folder), repo (owner, name), issue (key) or project (key). */
+  /** tile (app), app (release), service (install), file (id, path, folder), repo (owner, name), issue (key) or project (key). */
   kind: string;
   app?: string | null;
   release?: string | null;
+  install?: string | null;
   id?: number | null;
   path?: string | null;
   folder?: boolean | null;

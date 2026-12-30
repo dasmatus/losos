@@ -81,13 +81,7 @@ import report from "./report";
 import settings from "./settings";
 import sheets from "./sheets";
 import statistics from "./statistics-all";
-import store from "./store";
-import storeMcps from "./store-mcps";
-import storeServices from "./store-services";
-import storeRunAs from "./store-run-as";
-import storeSkills from "./store-skills";
-import storeTemplates from "./store-templates";
-import storeSharing from "./store-sharing";
+import store from "./store-all";
 import tag from "./tag";
 import shell from "./shell";
 import tv from "./tv";
@@ -187,12 +181,6 @@ export const MESSAGES = {
   ...wiki,
   ...statistics,
   ...store,
-  ...storeMcps,
-  ...storeServices,
-  ...storeRunAs,
-  ...storeSkills,
-  ...storeTemplates,
-  ...storeSharing,
   ...tag,
   ...native,
   ...basic,
