@@ -61,7 +61,7 @@ export const sync = {
   rooms: {
     join: {
       [Id.Budget]: room("Budget", [...roots, ...replies]),
-      [Id.Holiday]: room("Holiday", [said("$h", "Somewhere with a lake.")]),
+      [Id.Holiday]: room("Holiday", [said("$h", `Somewhere with a lake: https://map.example/#${"lake".repeat(60)}`)]),
       [Id.Direct]: room(null, [said("$d", "Hi Eva")]),
       [Id.Space]: space,
     },

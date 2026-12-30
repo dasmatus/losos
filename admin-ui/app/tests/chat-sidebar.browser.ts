@@ -73,6 +73,16 @@ await check("rows of one level are equally high and none is cut at the side", as
   assert.ok(boxes.every(({ inside }) => inside), "a row sticks out of the sidebar");
 });
 
+await check("the last message in a row's tooltip keeps inside it, a long link too", async () => {
+  await rows(chat, "Holiday").hover();
+  const tip = chat.locator("[data-slot=hint-popup]");
+  await tip.waitFor();
+  const size = await tip.evaluate((box) => ({ drawn: box.clientWidth, text: box.scrollWidth, height: box.clientHeight }));
+  assert.ok(size.text <= size.drawn, `the text is ${size.text} wide, the tooltip ${size.drawn}`);
+  assert.ok(size.height < 100, `the tooltip is ${size.height} high`);
+  await chat.mouse.move(900, 400);
+});
+
 await check("a room switched to SDSMM has no message box, reply or edit; its threads neither", async () => {
   await other.close();
   const page = await open("/chat/", true);
@@ -99,6 +109,17 @@ await check("a room switched to SDSMM has no message box, reply or edit; its thr
   // Another room is not affected.
   await rows(page, "Holiday").click();
   await page.getByRole("textbox", { name: "Message Holiday" }).waitFor();
+});
+
+await check("a direct chat switched to SDSMM has none either, whether or not the other side has joined", async () => {
+  for (const place of [{ kind: "contact", id: 4 }, { kind: "invitation", link: "simplex:/invitation" }]) {
+    const page = await open("/chat/", true);
+    await page.evaluate(([key, value]) => localStorage.setItem(key ?? "", value ?? ""), [`losos.sdsmm.switched.${Id.Me}|${Id.Direct}`, JSON.stringify(place)]);
+    await rows(page, "Eva").click();
+    await page.locator("[data-super-duper-secure-suggestion]").waitFor({ timeout: 30_000 });
+    assert.equal(await page.getByRole("main").getByRole("textbox").count(), 0, `a message box is left (${place.kind})`);
+    await page.close();
+  }
 });
 
 await browser.close();

@@ -66,11 +66,13 @@ with subtest("after: the mode in LosOS Chat"):
             {"click": {"role": "button", "name": "Create"}}, {"waitFor": COMPOSER}, {"click": COMPOSER},
             {"type": "**Hello**, how are you?"}, {"press": "Enter"}, {"waitFor": {"selector": "[role=log] strong"}, "timeout": 60000},
             {"sleep": 1500}]},
-        # Switched to SDSMM, the room keeps its messages and has no composer.
+        # Switched to SDSMM, the group's room keeps its messages and has no composer.
         {"live": True, "name": "room-switched", "path": "/chat/", "waitFor": ROOMS, "steps": [*NOTICE,
             {"waitFor": {"selector": "[data-law-notice]"}, "timeout": 300000},
             {"click": {"role": "button", "name": "Switch to SDSMM"}},
-            {"waitFor": {"role": "button", "name": "Copy invitation"}}, {"absent": {"selector": "[role=main] [data-slot=mention-field], main [data-slot=mention-field]"}}, {"sleep": 1000}]},
+            {"gone": {"selector": "[data-law-notice]"}},
+            {"click": {"selector": "section:has-text('Rooms') button:has-text('Accounts')"}},
+            {"hover": {"selector": "[role=log]"}}, {"waitFor": {"selector": "[data-super-duper-secure-suggestion]"}}, {"absent": {"selector": "[role=main] [data-slot=mention-field], main [data-slot=mention-field]"}}, {"sleep": 1000}]},
         # The conversations on another page: the same rows as on Chat's.
         {"live": True, "name": "sidebar-elsewhere", "path": "/chat/", "waitFor": ROOMS, "steps": [{"sleep": 3000}, {"goto": "/"},
             {"click": {"selector": "[data-slot=sidebar-menu-item]:has(a[href='/chat/']) [data-slot=sidebar-menu-action]"}},

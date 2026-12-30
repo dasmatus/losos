@@ -85,7 +85,7 @@ export function RoomRow({ client, room, current, thread, onOpen, invite }: RoomR
     );
     return (
       <SidebarMenuSubItem>
-        {shown === "" ? button : <Hint text={typers.length > 0 ? shown : <PreviewLine text={shown} />} focusable={false} forward>{button}</Hint>}
+        {shown === "" ? button : <Hint text={typers.length > 0 ? shown : <span className="line-clamp-4"><PreviewLine text={shown} /></span>} focusable={false} forward>{button}</Hint>}
         {threads}
       </SidebarMenuSubItem>
     );
