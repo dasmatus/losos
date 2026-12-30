@@ -23,6 +23,8 @@
 //! …      /manage/api/gateway…           Bearer <key>: the gateway's own settings
 //!                                       (`gateway`)
 //! GET|POST|DELETE /manage/api/admins…   Bearer <key>: the admins (`admins`)
+//! …      /manage/api/{people,roles,rules}… Bearer <key>: who uses the boxes, and the
+//!                                       sign-in rules (`people`)
 //! GET|POST /manage/api/sign-in…         an admin's way in (`sign_in`)
 //! POST /manage/api/graphql              Bearer <key>: all but the relay, as GraphQL (`graph`)
 //! ```
@@ -56,12 +58,15 @@ mod fleet;
 mod gateway;
 mod graph;
 mod page;
+mod people;
+mod relayed;
 mod sign_in;
 mod staff;
 use crate::action::Action;
 use crate::opts::ManageOpts;
 use crate::stats::{self, Reading, Ring};
 use box_call::{Answer, ManagedBox};
+use relayed::Relayed;
 use staff::{Staff, Who};
 
 /// The name a box's nginx serves the edge on (`modules/proxy.nix`,
@@ -97,6 +102,8 @@ pub(crate) struct Manage {
     stats: std::sync::Mutex<Ring>,
     /// The settings this edge keeps the same on its boxes.
     fleet: fleet::Fleet,
+    /// The people this edge keeps the same on its boxes.
+    people: people::Crew,
     /// The admins with a name, and who is signed in.
     staff: Staff,
 }
@@ -133,6 +140,7 @@ impl Manage {
             metrics: opts.traefik_metrics().clone(),
             stats: std::sync::Mutex::new(Ring::default()),
             fleet: fleet::Fleet::load(&Path::new(opts.key_file()).with_file_name("fleet.json"))?,
+            people: people::Crew::load(&Path::new(opts.key_file()).with_file_name("people.json"))?,
             staff: Staff::load(&Path::new(opts.key_file()).with_file_name("admins.json"))?,
         })
     }
@@ -375,45 +383,6 @@ async fn statistics(State(st): State<AppState>, headers: HeaderMap) -> Response 
     Json(doc).into_response()
 }
 
-/// A path under the box's `/api/` this relay will ask for: plain segments
-/// only, so the box's nginx and lososd see exactly the route the page named.
-fn plain_route(rest: &str) -> bool {
-    !rest.is_empty()
-        && rest.len() <= 200
-        && rest.split('/').all(|seg| {
-            !seg.is_empty()
-                && seg != "."
-                && seg != ".."
-                && seg
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
-        })
-}
-
-/// A query string this relay passes on: the URL-safe characters a page's
-/// search or filter needs, and nothing that could end the URL early.
-fn plain_query(query: &str) -> bool {
-    query.len() <= 512
-        && query.bytes().all(|b| {
-            b.is_ascii_alphanumeric()
-                || matches!(
-                    b,
-                    b'-' | b'_'
-                        | b'.'
-                        | b'~'
-                        | b'%'
-                        | b'='
-                        | b'&'
-                        | b'+'
-                        | b'!'
-                        | b'*'
-                        | b'('
-                        | b')'
-                        | b'\''
-                )
-        })
-}
-
 /// One call to a managed box's lososd, through the box's tunnel.
 async fn relay(
     State(st): State<AppState>,
@@ -429,7 +398,7 @@ async fn relay(
     let Some(who) = manage.who(&headers) else {
         return unauthorized();
     };
-    if !plain_route(&rest) || !query.as_deref().is_none_or(plain_query) {
+    if !Relayed::route(&rest) || !query.as_deref().is_none_or(Relayed::query) {
         return plain(StatusCode::BAD_REQUEST, "not a route on the box");
     }
     let path = match query.filter(|query| !query.is_empty()) {

@@ -7,6 +7,7 @@ import type { SettingsPaneId } from "@/screens/settings/panes";
 
 const managedPanes: ReadonlySet<SettingsPaneId> = new Set<SettingsPaneId>([
   "mesh",
+  "users",
   "market",
   "network",
   "hardware",
@@ -26,8 +27,10 @@ export interface Gateway {
   url: string;
   /** Its name, or its address while the box has not heard one. */
   name: string;
-  /** Its own page for the boxes. */
+  /** Its page for the boxes' settings. */
   page: string;
+  /** Its page for their people. */
+  people: string;
 }
 
 /** The gateway this box joined, or null. */
@@ -35,7 +38,7 @@ export function useGateway(): Gateway | null {
   const joined = useMe()?.managedBy;
   if (joined == null) return null;
   const url = joined.url.replace(/\/+$/, "");
-  return { url: joined.url, name: joined.name ?? hostOf(url), page: `${url}/manage/settings` };
+  return { url: joined.url, name: joined.name ?? hostOf(url), page: `${url}/manage/settings`, people: `${url}/manage/people` };
 }
 
 /** Whether the gateway holds this one option on this box. */

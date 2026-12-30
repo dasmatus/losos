@@ -273,7 +273,7 @@ fn pem_block(label: &str, der: &[u8]) -> String {
         out.push_str(std::str::from_utf8(chunk).unwrap_or_default());
         out.push('\n');
     }
-    out + &format!("-----END {label}-----\n")
+    out + format!("-----END {label}-----\n").as_str()
 }
 
 fn pem_body(text: &str, label: &str) -> Option<Vec<u8>> {

@@ -11,7 +11,7 @@ use crate::refused::{BadDetails, Refused};
 use crate::role_groups::Preset;
 
 /// Every custom role, by id.
-#[derive(Debug, Default, Serialize, Deserialize, losos_fields::Fields)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
 #[fields(get)]
 pub struct SavedRoles {
     #[serde(default)]
@@ -45,6 +45,13 @@ impl SavedRoles {
         }
         self.roles.insert(id.clone(), preset);
         Ok(id)
+    }
+
+    /// Put the edge gateway's roles in place of the ones it sent `before`.
+    /// A role only this box has stays.
+    pub fn take_shared(&mut self, before: &[String], shared: &SavedRoles) {
+        self.roles.retain(|id, _| !before.contains(id));
+        self.roles.extend(shared.roles.clone());
     }
 
     /// Forget a custom role.

@@ -7586,6 +7586,7 @@ dependencies = [
  "losos-gateway-core",
  "losos-graph",
  "losos-jobs",
+ "losos-password-rules-core",
  "losos-people-core",
  "losos-sign-in-core",
  "losos-states",

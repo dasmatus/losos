@@ -21,77 +21,74 @@ impl PeopleRemoval {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
-        Guard::guarded_as(
-            &api,
-            &req,
-            "/api/people/remove",
-            true,
-            |who| {
-                if !api.people.headers() {
-                    return Reply::not_standalone();
-                }
-                let Some((name, _)) = Field::named(&body) else {
-                    return Reply::err(
-                        StatusCode::BAD_REQUEST,
-                        r#"body must be JSON: {"name": "..."}"#,
+        Guard::guarded_as(&api, &req, "/api/people/remove", true, |who| {
+            if !api.people.headers() {
+                return Reply::not_standalone();
+            }
+            let Some((name, _)) = Field::named(&body) else {
+                return Reply::err(
+                    StatusCode::BAD_REQUEST,
+                    r#"body must be JSON: {"name": "..."}"#,
+                );
+            };
+            let by = who.person().map(|p| p.name().as_str());
+            match api.people.remove(&name, by) {
+                Ok(()) => {
+                    Self::forget(&api, &name);
+                    api.moderation.note(
+                        crate::login::now(),
+                        who.audit_name(),
+                        "remove",
+                        Some(&name),
+                        "",
                     );
-                };
-                let by = who.person().map(|p| p.name().as_str());
-                match api.people.remove(&name, by) {
-                    Ok(()) => {
-                        if let Err(e) = api.login.forget(&name) {
-                            tracing::warn!(error = ?e, "a removed person's password date stayed");
-                        }
-                        if let Err(e) = api.profiles.forget(&name) {
-                            tracing::warn!(error = ?e, "a removed person's profile stayed");
-                        }
-                        if let Some(secure) = &api.super_duper_secure {
-                            if let Err(e) = secure.forget(&name) {
-                                tracing::warn!(error = %e, "a removed person's SimpleX profile stayed");
-                            }
-                        }
-                        // Every chat device they had, signed out (`crate::chat`).
-                        match api.chat.close(&name) {
-                            Ok(()) | Err(crate::chat::ChatError::Off) => {}
-                            Err(e) => {
-                                tracing::warn!(error = %e, person = %name, "a removed person's chat devices stayed signed in");
-                            }
-                        }
-                        // Their access to shared documents is gone too, so they
-                        // lose the document rooms that mirrored it (`office_rooms`).
-                        if let Err((status, message)) = OfficeSync::office_sync_all(&api) {
-                            tracing::warn!(status = %status, error = %message, person = %name, "a removed person's document rooms stayed as they were");
-                        }
-                        // A stale mesh share may still name them; their chat access
-                        // ends with the account, whether or not that share is kept.
-                        if let Err((status, message)) =
-                            OfficeSync::office_remove_person(&api, &name)
-                        {
-                            tracing::warn!(status = %status, error = %message, person = %name, "a removed person stayed in a document room");
-                        }
-                        if let Err(e) = api.moderation.forget(&name) {
-                            tracing::warn!(error = ?e, "a removed person's mutes stayed");
-                        }
-                        if let Err(e) = api.pictures.forget(&name) {
-                            tracing::warn!(error = ?e, "a removed person's picture settings stayed");
-                        }
-                        if let Err(e) = ProfileRoutes::forget_look(&name) {
-                            tracing::warn!(error = ?e, "a removed person's background stayed");
-                        }
-                        api.moderation.note(
-                            crate::login::now(),
-                            who.audit_name(),
-                            "remove",
-                            Some(&name),
-                            "",
-                        );
-                        HttpResponse::Ok()
-                            .json(serde_json::json!({ "name": name, "removed": true }))
-                    }
-                    Err(e) => Reply::error_response(&e),
+                    HttpResponse::Ok().json(serde_json::json!({ "name": name, "removed": true }))
                 }
-            },
-        ).await
+                Err(e) => Reply::error_response(&e),
+            }
+        })
+        .await
+    }
+
+    /// What `name` had outside the people file, once their account is gone.
+    pub(super) fn forget(api: &Api, name: &str) {
+        if let Err(e) = api.login.forget(name) {
+            tracing::warn!(error = ?e, "a removed person's password date stayed");
+        }
+        if let Err(e) = api.profiles.forget(name) {
+            tracing::warn!(error = ?e, "a removed person's profile stayed");
+        }
+        if let Some(secure) = &api.super_duper_secure {
+            if let Err(e) = secure.forget(name) {
+                tracing::warn!(error = %e, "a removed person's SimpleX profile stayed");
+            }
+        }
+        // Every chat device they had, signed out (`crate::chat`).
+        match api.chat.close(name) {
+            Ok(()) | Err(crate::chat::ChatError::Off) => {}
+            Err(e) => {
+                tracing::warn!(error = %e, person = %name, "a removed person's chat devices stayed signed in");
+            }
+        }
+        // Their access to shared documents is gone too, so they
+        // lose the document rooms that mirrored it (`office_rooms`).
+        if let Err((status, message)) = OfficeSync::office_sync_all(api) {
+            tracing::warn!(status = %status, error = %message, person = %name, "a removed person's document rooms stayed as they were");
+        }
+        // A stale mesh share may still name them; their chat access
+        // ends with the account, whether or not that share is kept.
+        if let Err((status, message)) = OfficeSync::office_remove_person(api, name) {
+            tracing::warn!(status = %status, error = %message, person = %name, "a removed person stayed in a document room");
+        }
+        if let Err(e) = api.moderation.forget(name) {
+            tracing::warn!(error = ?e, "a removed person's mutes stayed");
+        }
+        if let Err(e) = api.pictures.forget(name) {
+            tracing::warn!(error = ?e, "a removed person's picture settings stayed");
+        }
+        if let Err(e) = ProfileRoutes::forget_look(name) {
+            tracing::warn!(error = ?e, "a removed person's background stayed");
+        }
     }
 
     /// `POST /api/people/two-factor/reset`: `{"name"}`. Remove the person's

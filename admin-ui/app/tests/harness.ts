@@ -105,7 +105,7 @@ export const MAIL_FRAME_CSP = [
  * edge/registrar/src/server/manage/page.rs). Mirror it here. */
 export const MANAGE_CSP = [
   "default-src 'none'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self'",
   "img-src 'self' data:",
   "font-src 'self'",

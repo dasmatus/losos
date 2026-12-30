@@ -6,6 +6,7 @@
 // and a password runs out on its own, and at once after every change made
 // here.
 
+use crate::http::people::shared::SharedPeopleRoutes;
 use crate::http::Api;
 use actix_web::web;
 
@@ -65,10 +66,7 @@ impl LoginMarks {
     /// timer that lets them back in.
     fn lift_due(api: &Api) {
         let now = crate::login::now();
-        if let Err(e) = api
-            .moderation
-            .lift_due(now, |name| api.people.set_disabled(name, false, None))
-        {
+        if let Err(e) = api.moderation.lift_due(now, |name| api.people.lift(name)) {
             tracing::warn!(error = ?e, "the moderation file could not be read");
         }
     }
@@ -81,6 +79,7 @@ impl LoginMarks {
         std::thread::spawn(move || loop {
             Self::reconcile_login(&api);
             Self::lift_due(&api);
+            SharedPeopleRoutes::release(&api);
             std::thread::sleep(std::time::Duration::from_secs(10));
         });
     }

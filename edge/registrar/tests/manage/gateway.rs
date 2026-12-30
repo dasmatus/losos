@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 
 #[path = "admins.rs"]
 mod admins;
+#[path = "people.rs"]
+mod people;
 
 use super::common::{self, Edge};
 use super::{get, key};

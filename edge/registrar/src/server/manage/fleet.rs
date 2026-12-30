@@ -73,6 +73,11 @@ impl Fleet {
             )
     }
 
+    /// Send the keeper to the boxes now.
+    pub(super) fn wake(&self) {
+        self.changed.notify_one();
+    }
+
     fn with_seen<T>(&self, read: impl FnOnce(&mut BTreeMap<String, Seen>) -> T) -> T {
         read(&mut self.seen.lock().unwrap_or_else(PoisonError::into_inner))
     }

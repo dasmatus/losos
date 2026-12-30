@@ -25,9 +25,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { sharedApp, type CustomRole, type LoginRules, type PeopleResponse, type PersonEntry, type Role, useMe } from "@/lib/api";
-import { paneHref } from "@/lib/routes";
-import { Link } from "react-router-dom";
+import { sharedApp, type CustomRole, type PeopleResponse, type PersonEntry, type Role, useMe } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { PasswordChecklist, passwordReady } from "@/components/password-checklist";
@@ -38,6 +36,9 @@ import { usePartRead } from "./box-read";
 import { FieldRow } from "./field-row";
 import { passwordRulesRead } from "./password-rules-read";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow, SwitchRow } from "./rows";
+import { SignInRulesSection } from "./sign-in-rules-section";
+import { useGateway } from "@/lib/managed";
+import type { PeopleChanges } from "./people-changes";
 import { usePeople, type PeopleData } from "./use-people";
 import { Users } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
@@ -69,6 +70,9 @@ const MARKS = ["losos-two-factor", "losos-locked"];
 
 /** A built-in role, or `custom:<id>` for one saved under a name. */
 type RoleChoice = "admin" | "moderator" | "member" | "guest" | `custom:${string}`;
+
+/** Whose access or password a dialog changes. */
+export type EditedPerson = Pick<PersonEntry, "name" | "displayName" | "groups">;
 
 interface AccessDraft {
   role: RoleChoice;
@@ -146,6 +150,9 @@ export function UsersPane({ locked }: { locked: boolean }) {
   // The fields below judge a new password by these from their first draw.
   usePartRead(passwordRulesRead);
   const { state } = people;
+  // The gateway keeps the people and the rules of the boxes that joined it.
+  const held = useGateway() !== null;
+  const fixed = locked || people.busy || held;
 
   if (state.kind === "unavailable") {
     return (
@@ -190,23 +197,23 @@ export function UsersPane({ locked }: { locked: boolean }) {
 
   return (
     <>
-      <PeopleSection view={state.view} people={people} disabled={locked || people.busy} />
+      <PeopleSection view={state.view} people={people} disabled={locked || people.busy} held={held} />
       <RoleTableSection />
       {state.view.roles != null && (
-        <CustomRolesSection view={state.view} people={people} disabled={locked || people.busy} />
+        <CustomRolesSection view={state.view} people={people} disabled={fixed} />
       )}
       {state.view.rules != null && (
-        <RulesSection rules={state.view.rules} people={people} disabled={locked || people.busy} />
+        <SignInRulesSection rules={state.view.rules} people={people} disabled={fixed} />
       )}
-      <PasswordRulesSection disabled={locked || people.busy} />
-      <NewPersonSection view={state.view} people={people} locked={locked} />
+      <PasswordRulesSection disabled={fixed} />
+      {!held && <NewPersonSection view={state.view} people={people} locked={locked} />}
     </>
   );
 }
 
 // ── The list ────────────────────────────────────────────────────────────
 
-function useSectionName(): (section: string) => string {
+export function useSectionName(): (section: string) => string {
   const t = useT();
   return (section) => {
     const key = SECTION_LABELS[section];
@@ -218,10 +225,13 @@ function PeopleSection({
   view,
   people,
   disabled,
+  held,
 }: {
   view: PeopleResponse;
   people: PeopleData;
   disabled: boolean;
+  /** An edge gateway keeps the accounts, so only it changes them. */
+  held: boolean;
 }) {
   const t = useT();
   useMe(); // what the person may use decides what is drawn
@@ -313,14 +323,14 @@ function PeopleSection({
                   {t(reason === "password" ? "users.held.password" : "users.held.twoFactor")}
                 </p>
               ))}
-              {!you && person.twoFactor === true && owner && (
+              {!held && !you && person.twoFactor === true && owner && (
                 <div className="flex flex-wrap justify-end gap-2 pt-0.5">
                   <Button size="sm" variant="secondary" disabled={disabled} onClick={() => setUnpairing(person)}>
                     {t("users.action.resetFactors")}
                   </Button>
                 </div>
               )}
-              {!owner && !you && (
+              {!held && !owner && !you && (
                 <div className="flex flex-wrap justify-end gap-2 pt-0.5">
                   {person.twoFactor === true && (
                     <Button
@@ -537,7 +547,7 @@ const TABLE: { what: MessageKey; cells: Record<Role, Cell> }[] = [
   },
 ];
 
-function RoleTableSection() {
+export function RoleTableSection() {
   const t = useT();
   return (
     <PaneSection data-testid="users-role-table" title={t("roles.table.title")}>
@@ -575,13 +585,13 @@ function RoleTableSection() {
 
 // ── Roles of the box's own ──────────────────────────────────────────────
 
-function CustomRolesSection({
+export function CustomRolesSection({
   view,
   people,
   disabled,
 }: {
-  view: PeopleResponse;
-  people: PeopleData;
+  view: Pick<PeopleResponse, "sections" | "roles">;
+  people: PeopleChanges;
   disabled: boolean;
 }) {
   const t = useT();
@@ -686,7 +696,7 @@ function RoleDialog({
 }: {
   role: CustomRole | "new" | null;
   sections: string[];
-  people: PeopleData;
+  people: PeopleChanges;
   onClose: () => void;
 }) {
   const t = useT();
@@ -870,17 +880,17 @@ function AccessRows({
   );
 }
 
-function AccessDialog({
+export function AccessDialog({
   person,
   sections,
   roles,
   people,
   onClose,
 }: {
-  person: PersonEntry | null;
+  person: EditedPerson | null;
   sections: string[];
   roles: CustomRole[];
-  people: PeopleData;
+  people: PeopleChanges;
   onClose: () => void;
 }) {
   const t = useT();
@@ -937,13 +947,13 @@ function AccessDialog({
   );
 }
 
-function PasswordDialog({
+export function PasswordDialog({
   person,
   people,
   onClose,
 }: {
-  person: PersonEntry | null;
-  people: PeopleData;
+  person: EditedPerson | null;
+  people: PeopleChanges;
   onClose: () => void;
 }) {
   const t = useT();
@@ -1019,121 +1029,6 @@ function PasswordDialog({
   );
 }
 
-// ── Sign-in rules ───────────────────────────────────────────────────────
-
-/** backend/src/login.rs, `MAX_PASSWORD_DAYS`. */
-export const MAX_PASSWORD_DAYS = 1200;
-/** What the days field starts at when the rule is switched on. */
-const DEFAULT_PASSWORD_DAYS = 90;
-
-function RulesSection({
-  rules,
-  people,
-  disabled,
-}: {
-  rules: LoginRules;
-  people: PeopleData;
-  disabled: boolean;
-}) {
-  const t = useT();
-  const ids = { twoFactor: React.useId(), expire: React.useId(), days: React.useId() };
-  const [twoFactor, setTwoFactor] = React.useState(rules.twoFactor);
-  const [expire, setExpire] = React.useState(rules.passwordDays > 0);
-  const [days, setDays] = React.useState(String(rules.passwordDays > 0 ? rules.passwordDays : DEFAULT_PASSWORD_DAYS));
-  const [error, setError] = React.useState<{ message: string; ownFactor: boolean } | null>(null);
-
-  // The box's answer is the new starting point after every save.
-  React.useEffect(() => {
-    setTwoFactor(rules.twoFactor);
-    setExpire(rules.passwordDays > 0);
-    if (rules.passwordDays > 0) setDays(String(rules.passwordDays));
-  }, [rules.twoFactor, rules.passwordDays]);
-
-  const count = Number(days);
-  const daysValid = Number.isInteger(count) && count >= 1 && count <= MAX_PASSWORD_DAYS;
-  const next: LoginRules = { twoFactor, passwordDays: expire ? count : 0 };
-  const changed = next.twoFactor !== rules.twoFactor || next.passwordDays !== rules.passwordDays;
-  const ready = changed && (!expire || daysValid);
-
-  const save = async () => {
-    if (!ready) return;
-    setError(null);
-    const outcome = await people.setRules(next);
-    if (!outcome.ok && outcome.message.length > 0) {
-      const ownFactor = outcome.status === 409;
-      setError({ message: ownFactor ? t("users.rules.needsOwnFactor") : outcome.message, ownFactor });
-    }
-  };
-
-  return (
-    <PaneSection data-testid="users-rules" title={t("users.rules.title")}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <Group>
-          <SwitchRow
-            id={ids.twoFactor}
-            title={t("users.rules.twoFactor")}
-            description={t("users.rules.twoFactorDetail")}
-            checked={twoFactor}
-            disabled={disabled}
-            onCheckedChange={setTwoFactor}
-          />
-          <SwitchRow
-            id={ids.expire}
-            title={t("users.rules.expire")}
-            description={t("users.rules.expireDetail")}
-            checked={expire}
-            disabled={disabled}
-            last={!expire}
-            onCheckedChange={setExpire}
-          />
-          {expire && (
-            <FieldRow
-              id={ids.days}
-              title={t("users.rules.days")}
-              hint={t("users.rules.daysDetail", { max: String(MAX_PASSWORD_DAYS) })}
-              last
-            >
-              <Input
-                id={ids.days}
-                data-testid="users-rules-days"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={MAX_PASSWORD_DAYS}
-                value={days}
-                disabled={disabled}
-                aria-invalid={!daysValid ? true : undefined}
-                onChange={(event) => setDays(event.target.value)}
-              />
-            </FieldRow>
-          )}
-        </Group>
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-3">
-          {error !== null && (
-            <FieldError className="mr-auto" data-testid="users-rules-error">
-              {error.message}{" "}
-              {error.ownFactor && (
-                <Link to={paneHref("account")} className="underline underline-offset-2">
-                  {t("users.rules.openAccount")}
-                </Link>
-              )}
-            </FieldError>
-          )}
-          <Button type="submit" size="sm" data-testid="users-rules-save" disabled={disabled || !ready}>
-            {t("users.rules.save")}
-          </Button>
-        </div>
-      </form>
-      <GroupCaption>{t("users.rules.caption")}</GroupCaption>
-    </PaneSection>
-  );
-}
-
 // ── Adding someone ──────────────────────────────────────────────────────
 
 interface Draft {
@@ -1156,14 +1051,12 @@ const EMPTY: Draft = {
 /** The shape lososd accepts for a sign-in name (people.rs, validate_name). */
 export const NAME_PATTERN = /^[a-z][a-z0-9._-]{0,31}$/;
 
-function NewPersonSection({
-  view,
-  people,
-  locked,
-}: {
-  view: PeopleResponse;
-  people: PeopleData;
+export function NewPersonSection({ view, people, locked, caption }: {
+  view: Pick<PeopleResponse, "sections" | "roles">;
+  people: PeopleChanges;
   locked: boolean;
+  /** Said below the form instead of what this box does. */
+  caption?: string;
 }) {
   const t = useT();
   const ids = { name: React.useId(), display: React.useId(), password: React.useId() };
@@ -1260,7 +1153,7 @@ function NewPersonSection({
           </Button>
         </div>
       </form>
-      <GroupCaption>{t("users.form.caption")}</GroupCaption>
+      <GroupCaption>{caption ?? t("users.form.caption")}</GroupCaption>
     </PaneSection>
   );
 }

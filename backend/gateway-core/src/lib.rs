@@ -1,5 +1,6 @@
 //! Who administers an edge gateway. Each admin has a name, a password and an
-//! authenticator app; the gateway's manage key stays as the spare way in. No
+//! authenticator app; the gateway's manage key stays as the spare way in. They
+//! look after the people of every box joined to it ([`roster`]). No
 //! files, clock or random source of its own: `edge/registrar` brings them.
 #![no_std]
 
@@ -11,6 +12,7 @@ pub mod admins;
 pub mod door;
 pub mod next;
 pub mod refusal;
+pub mod roster;
 mod session;
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
 import { ShellBody } from "@/components/app-shell";
@@ -19,27 +19,27 @@ import {
 import { Toaster } from "@/components/ui/toast";
 import {
   getToken,
-  routeThrough,
   subscribeAuth,
 } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
-import { BoxApps } from "@/store/box-apps";
 import { PaneHeader } from "@/screens/settings/rows";
 import { useStatistics } from "@/statistics/use-statistics";
 import { StatisticsView } from "@/statistics/view";
 import { AdminsPage } from "./admins";
 import { BoxList } from "./box-list";
-import { BoxSettings, FleetSettings } from "./fleet/pages";
+import { BackToBoxes, BoxView } from "./box-view";
+import { FleetSettings } from "./fleet/pages";
+import { PeoplePage } from "./people/page";
 import { edgeStatistics } from "./edge-statistics";
 import { signOut } from "./session";
 import { SignIn } from "./sign-in";
-import { ArrowLeft, ChartLine, Server, SlidersHorizontal, Users } from "@keyline-icons/react";
+import { ChartLine, Key, Server, SlidersHorizontal, Users } from "@keyline-icons/react";
 
 /* An edge gateway's page for the boxes that joined it (served by the gateway
  * at /manage/, edge/registrar/src/server/manage.rs), opened by one
  * of its admins or with its manage key (sign-in.tsx). Settings holds one value of each option for all the boxes
- * (src/manage/fleet/), Boxes how far each box is, and a box's own page its
+ * (src/manage/fleet/), People everyone who may sign in to them (src/manage/people/), Boxes how far each box is, and a box's own page its
  * apps, whose /api/ calls are relayed into that box, and the values set for it
  * alone (lib/api.ts routeThrough). Statistics is what the gateway's
  * Traefik counted (edge/registrar/src/stats.rs). */
@@ -68,6 +68,7 @@ function Shell() {
             <Route path="/" element={<BoxList />} />
             <Route path="/boxes/:id" element={<BoxView />} />
             <Route path="/settings" element={<FleetSettings />} />
+            <Route path="/people" element={<PeoplePage />} />
             <Route path="/admins" element={<AdminsPage />} />
             <Route path="/statistics" element={<EdgeStatistics />} />
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -112,7 +113,8 @@ function ManageSidebar({ signedIn }: { signedIn: boolean }) {
           <SidebarMenu>
             <NavItem to="/" active={pathname === "/" || pathname.startsWith("/boxes/")} icon={Server} label={t("manage.boxes.title")} />
             <NavItem to="/settings" active={pathname === "/settings"} icon={SlidersHorizontal} label={t("fleet.nav")} />
-            <NavItem to="/admins" active={pathname === "/admins"} icon={Users} label={t("admins.title")} />
+            <NavItem to="/people" active={pathname === "/people"} icon={Users} label={t("gatewayPeople.title")} />
+            <NavItem to="/admins" active={pathname === "/admins"} icon={Key} label={t("admins.title")} />
             <NavItem to="/statistics" active={pathname === "/statistics"} icon={ChartLine} label={t("statistics.title")} />
           </SidebarMenu>
         </SidebarContent>
@@ -156,51 +158,6 @@ function EdgeStatistics() {
       <BackToBoxes />
       <PaneHeader title={t("statistics.title")} summary={t("manage.statistics.summary")} />
       <StatisticsView state={counted} />
-    </>
-  );
-}
-
-function BackToBoxes() {
-  const t = useT();
-  return (
-    <Link
-      to="/"
-      className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline"
-    >
-      <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-      {t("manage.box.back")}
-    </Link>
-  );
-}
-
-// ── One box ───────────────────────────────────────────────────────────────
-
-function BoxView() {
-  const t = useT();
-  const { id = "" } = useParams();
-  /* Every /api/ call below goes into this box through the edge. The route is
-   * set before the parts mount: children run their effects before a
-   * parent's, so they wait for `routed`. */
-  const [routed, setRouted] = React.useState<string | null>(null);
-  React.useLayoutEffect(() => {
-    routeThrough(`/manage/api/boxes/${encodeURIComponent(id)}`);
-    setRouted(id);
-    return () => {
-      routeThrough(null);
-      setRouted(null);
-    };
-  }, [id]);
-
-  return (
-    <>
-      <BackToBoxes />
-      <PaneHeader title={id} summary={t("manage.box.summary")} />
-      {routed === id && (
-        <React.Suspense fallback={null}>
-          <BoxApps disabled={false} />
-        </React.Suspense>
-      )}
-      <BoxSettings id={id} />
     </>
   );
 }
