@@ -107,10 +107,6 @@ serde = { version = "1", default-features = false, features = ["alloc", "derive"
 serde_json = { version = "1", default-features = false, features = ["alloc", "preserve_order"] }
 anyhow = { version = "1", default-features = false }
 thiserror = { version = "2", default-features = false }
-# The GHCR cache proxy pulls images from the registry and listens on a
-# systemd socket; both are OS-facing, so only the std server uses them.
-oci-client = { version = "0.20", default-features = false, features = ["blocking", "rustls-tls"] }
-systemd = { version = "0.10", default-features = false }
 
 # The clean-code lints every crate is held to. A crate takes them with
 # `[lints] workspace = true` once it passes them, and until then forbids

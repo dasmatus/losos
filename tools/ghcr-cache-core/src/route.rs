@@ -1,83 +1,61 @@
 //! Request targets, classified the way Nix asks for them.
 
-use alloc::{
-    string::{String, ToString},
-    vec::Vec,
-};
-
-/// What a request path asks for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Route {
+/// What a request path asks for, borrowed from the path itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Route<'path> {
     CacheInfo,
     Index,
     Stats,
     StatsJson,
-    NarInfo(String),
-    Nar { hash: String, nar_name: String },
+    NarInfo(&'path str),
+    Nar {
+        hash: &'path str,
+        nar_name: &'path str,
+    },
     NotFound,
 }
 
-impl Route {
-    /// Classifies a request target, ignoring any query string.
+impl<'path> Route<'path> {
+    /// Classifies a request path that carries no query string.
     #[must_use]
-    pub fn parse(target: &str) -> Route {
-        let path = target
-            .split('?')
-            .next()
-            .unwrap_or_default()
-            .trim_start_matches('/');
-        if path.is_empty() {
-            return Route::Index;
+    pub fn parse(target: &'path str) -> Route<'path> {
+        let path = target.trim_start_matches('/');
+        match path {
+            "" => Route::Index,
+            "nix-cache-info" => Route::CacheInfo,
+            "stats" => Route::Stats,
+            "stats.json" => Route::StatsJson,
+            _ => Self::artifact(path).unwrap_or(Route::NotFound),
         }
-        if path == "nix-cache-info" {
-            return Route::CacheInfo;
-        }
-        if path == "stats" {
-            return Route::Stats;
-        }
-        if path == "stats.json" {
-            return Route::StatsJson;
-        }
+    }
+
+    fn artifact(path: &'path str) -> Option<Route<'path>> {
         if let Some(hash) = path.strip_suffix(".narinfo") {
-            if Self::is_store_hash(hash) && !path.contains('/') {
-                return Route::NarInfo(hash.to_string());
-            }
-            return Route::NotFound;
+            return Self::is_store_hash(hash).then_some(Route::NarInfo(hash));
         }
-        let parts: Vec<&str> = path.split('/').collect();
-        if parts.len() == 3
-            && parts[0] == "nar"
-            && Self::is_store_hash(parts[1])
-            && Self::is_nar_name(parts[2])
-        {
-            return Route::Nar {
-                hash: parts[1].to_string(),
-                nar_name: parts[2].to_string(),
-            };
-        }
-        Route::NotFound
+        let (hash, nar_name) = path.strip_prefix("nar/")?.split_once('/')?;
+        (Self::is_store_hash(hash) && Self::is_nar_name(nar_name))
+            .then_some(Route::Nar { hash, nar_name })
     }
 
     /// A Nix store hash: 32 chars of Nix's base-32 alphabet.
     #[must_use]
     pub fn is_store_hash(value: &str) -> bool {
-        value.len() == 32
-            && value.chars().all(
-                |digit| matches!(digit, '0'..='9' | 'a'..='d' | 'f'..='n' | 'p'..='s' | 'v'..='z'),
-            )
+        value.len() == 32 && value.bytes().all(Self::is_store_digit)
     }
 
     /// A NAR file name: 1 to 64 store-alphabet chars, then its suffix.
     #[must_use]
     pub fn is_nar_name(value: &str) -> bool {
-        for suffix in [".nar.zst", ".nar.xz", ".nar.bz2", ".nar"] {
-            if let Some(stem) = value.strip_suffix(suffix) {
-                return (1..=64).contains(&stem.len())
-                    && stem
-                        .chars()
-                        .all(|digit| matches!(digit, '0'..='9' | 'a'..='d' | 'f'..='n' | 'p'..='s' | 'v'..='z'));
-            }
-        }
-        false
+        [".nar.zst", ".nar.xz", ".nar.bz2", ".nar"]
+            .into_iter()
+            .find_map(|suffix| value.strip_suffix(suffix))
+            .is_some_and(|stem| {
+                (1..=64).contains(&stem.len()) && stem.bytes().all(Self::is_store_digit)
+            })
+    }
+
+    fn is_store_digit(digit: u8) -> bool {
+        matches!(digit, b'0'..=b'9' | b'a'..=b'd' | b'f'..=b'n' | b'p'..=b's' | b'v'..=b'z')
     }
 }
