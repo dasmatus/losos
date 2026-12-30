@@ -1,4 +1,5 @@
 import * as React from "react";
+import { LayerContext } from "@/components/ui/layer-context";
 import { cn } from "@/lib/utils";
 
 export interface DialogProps extends Omit<React.ComponentPropsWithoutRef<"div">, "onCancel"> {
@@ -37,10 +38,13 @@ export function Dialog({
   ...props
 }: DialogProps) {
   const ref = React.useRef<HTMLDialogElement>(null);
+  const panel = React.useRef<HTMLDivElement>(null);
+  const [layer, setLayer] = React.useState<HTMLElement>();
 
   React.useEffect(() => {
     const dialog = ref.current;
     if (dialog === null) return;
+    setLayer(dialog);
     if (open && !dialog.open) dialog.showModal();
     else if (!open && dialog.open) dialog.close();
   }, [open]);
@@ -51,6 +55,12 @@ export function Dialog({
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       className={cn("w-[min(26rem,calc(100vw-2rem))]", dialogClassName)}
+      // A menu open inside the dialog holds the focus outside of the panel.
+      // Escape there closes the menu alone, so it must not reach the dialog.
+      onKeyDownCapture={(event) => {
+        if (event.key !== "Escape" || !(event.target instanceof Node) || event.target === ref.current) return;
+        if (ref.current?.contains(event.target) === true && panel.current?.contains(event.target) !== true) event.preventDefault();
+      }}
       // Fires for Escape and for form method="dialog". Both are the user
       // asking to leave; a non-dismissible dialog refuses.
       onCancel={(event) => {
@@ -74,6 +84,7 @@ export function Dialog({
       }}
     >
       <div
+        ref={panel}
         className={cn(
           "rounded-card border border-line bg-surface text-ink shadow-pop",
           "max-h-[calc(100dvh-4rem)] overflow-y-auto",
@@ -81,7 +92,7 @@ export function Dialog({
         )}
         {...props}
       >
-        {children}
+        <LayerContext.Provider value={layer}>{children}</LayerContext.Provider>
       </div>
     </dialog>
   );
