@@ -6,11 +6,6 @@ import { defineMessages } from "./define";
  * the other panes'. */
 
 export default defineMessages({
-  "account.loading": {
-    en: "Loading your account…",
-    sk: "Načítavam váš účet…",
-    de: "Lade dein Konto…",
-  },
   "account.failed": {
     en: "Could not load your account.",
     sk: "Váš účet sa nepodarilo načítať.",

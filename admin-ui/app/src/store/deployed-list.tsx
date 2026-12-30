@@ -3,21 +3,21 @@ import { PageSection } from "@/components/page-header";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Pace, refreshDeployed, type Deployed } from "@/lib/deployed";
+import { refreshDeployed, type Deployed } from "@/lib/deployed";
 import { useT } from "@/lib/i18n-react";
-import { useDeployed } from "@/lib/use-deployed";
 import { RemoveAppDialog } from "@/screens/settings/remove-app-dialog";
 import { useRemoveApp } from "@/screens/settings/use-remove-app";
 import { RetryAlert } from "./catalogue-state";
 import { DeployedCells, DeployedOpen, DeployedPin } from "./deployed-actions";
 import { useShop } from "./shop";
+import { useStoreDeployed } from "./use-store-deployed";
 
 /** The apps and the Store's services on the box: how each is doing now, its
  *  page, its pin and Remove. */
 export function DeployedApps() {
   const t = useT();
   const shop = useShop();
-  const { rows, failed } = useDeployed(shop.active ? Pace.Page : null);
+  const { rows, failed } = useStoreDeployed();
   const remove = useRemoveApp(() => void refreshDeployed());
   const [removing, setRemoving] = React.useState<Deployed | null>(null);
   // Fetching an app can take minutes: the wait offers a game.

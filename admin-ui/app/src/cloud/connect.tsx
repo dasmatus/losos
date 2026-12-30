@@ -5,8 +5,10 @@ import { KeylineIcon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/progress";
 import { useT } from "@/lib/i18n-react";
-import { CloudError, cloud, isAbort, type Flow } from "./api";
+import { CloudError, cloud, type Flow } from "./api";
 import { explain } from "./dialogs";
+import { connection } from "./questions";
+import { useAnswer, type Question, type Read } from "./reading";
 import { useMe } from "./store";
 import { Alert, CircleCheck, Laptop } from "@keyline-icons/react";
 
@@ -16,7 +18,18 @@ function phoneName(agent: string): string {
   return m?.[1] ?? "LosOS Cloud client";
 }
 
-type Step = { kind: "loading" } | { kind: "ask"; flow: Flow } | { kind: "granted" } | { kind: "declined" } | { kind: "gone" } | { kind: "error"; message: string };
+type Step = { kind: "ask"; flow: Flow } | { kind: "granted" } | { kind: "declined" } | { kind: "gone" } | { kind: "error"; message: string };
+
+const phone: Question<Flow> = {
+  key: "cloud/connect/v1",
+  ask: () => Promise.resolve({ client: phoneName(navigator.userAgent), created: 0, granted: false }),
+};
+
+function firstStep({ value: flow, error }: Read<Flow>): Step {
+  if (flow !== null) return flow.granted ? { kind: "granted" } : { kind: "ask", flow };
+  if (error instanceof CloudError && error.status === 404) return { kind: "gone" };
+  return { kind: "error", message: explain(error) };
+}
 
 /* Login Flow v2's page: the LosOS Cloud desktop or phone app opened the
  * browser here (by way of /index.php/login/v2/flow/<token>), the person is
@@ -26,29 +39,14 @@ export function ConnectPage() {
   const t = useT();
   const { token = "" } = useParams();
   const me = useMe();
-  const [step, setStep] = React.useState<Step>({ kind: "loading" });
-  const [busy, setBusy] = React.useState(false);
-
   // Login Flow v1: the phone app's web view, which names itself only in
   // its user agent and takes the password from an nc:// address.
   const v1 = token === "v1";
-
-  React.useEffect(() => {
-    if (v1) {
-      setStep({ kind: "ask", flow: { client: phoneName(navigator.userAgent), created: 0, granted: false } });
-      return;
-    }
-    const ctl = new AbortController();
-    cloud.flow(token, ctl.signal).then(
-      (flow) => setStep(flow.granted ? { kind: "granted" } : { kind: "ask", flow }),
-      (err: unknown) => {
-        if (isAbort(err)) return;
-        if (err instanceof CloudError && err.status === 404) setStep({ kind: "gone" });
-        else setStep({ kind: "error", message: explain(err) });
-      },
-    );
-    return () => ctl.abort();
-  }, [token, v1]);
+  const asked = useAnswer(v1 ? phone : connection(token));
+  // What came of the button, over what the box said of the app.
+  const [answered, setStep] = React.useState<Step | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const step = answered ?? firstStep(asked);
 
   const grant = async () => {
     setBusy(true);
@@ -82,9 +80,7 @@ export function ConnectPage() {
 
   return (
     <main className="grid min-h-[70dvh] place-items-center px-4 py-10">
-      {step.kind === "loading" ? (
-        <Spinner />
-      ) : step.kind === "ask" ? (
+      {step.kind === "ask" ? (
         card(
           Laptop,
           "text-accent",

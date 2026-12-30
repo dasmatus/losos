@@ -12,15 +12,12 @@ import { RetryAlert } from "./catalogue-state";
 /** A box's apps with Remove, for the page a company edge has for the box
  *  (src/manage/). The box's own Store lists them in deployed-list.tsx. */
 export function BoxApps({
-  active,
   disabled,
 }: {
-  /** Whether to load anything yet: false while nobody is signed in. */
-  active: boolean;
   disabled: boolean;
 }) {
   const t = useT();
-  const { state, refresh, remove } = useInstalledApps(active);
+  const { state, refresh, remove } = useInstalledApps();
   const [removing, setRemoving] = React.useState<InstalledApp | null>(null);
   const records = state.kind === "ready" ? state.apps : [];
   // Fetching an app can take minutes: the wait offers a game.

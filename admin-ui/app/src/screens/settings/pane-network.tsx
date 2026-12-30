@@ -106,7 +106,7 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
         </PaneSection>
       )}
 
-      {(tor !== null || i2p !== null) && <HiddenSection tor={tor} i2p={i2p} locked={form.locked} />}
+      {(tor !== null || i2p !== null) && <HiddenSection tor={tor} i2p={i2p} />}
 
       <DomainsSection locked={form.locked} />
     </>

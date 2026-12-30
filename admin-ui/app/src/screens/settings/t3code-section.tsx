@@ -17,7 +17,7 @@ import type { SettingsForm } from "./use-settings-form";
  * to say. */
 
 export function T3CodeSection({ form }: { form: SettingsForm }) {
-  const { view, edge, refresh } = useT3Code(!form.locked, form.applying);
+  const { view, edge, refresh } = useT3Code(form.applying);
   return view === null ? null : <Drawn view={view} edge={edge} form={form} refresh={refresh} />;
 }
 

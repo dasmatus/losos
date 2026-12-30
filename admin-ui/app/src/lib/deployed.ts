@@ -32,6 +32,8 @@ export interface DeployedList {
 
 /** How often the list is asked again, in milliseconds. */
 export enum Pace {
+  /** An answer younger than this is not asked for again. */
+  Fresh = 1_000,
   /** While something is installed, started or removed. */
   Settling = 4_000,
   /** A page that lists them is open. */
@@ -57,6 +59,7 @@ const start: DeployedList = { rows: null, failed: null };
 let list = start;
 let asking: Promise<void> | null = null;
 let timer: number | undefined;
+let answered = 0;
 const listeners = new Set<() => void>();
 const watchers = new Map<symbol, Pace>();
 
@@ -85,6 +88,7 @@ export function refreshDeployed(): Promise<void> {
       else show({ rows: list.rows, failed: error instanceof Error ? error.message : "" });
     } finally {
       asking = null;
+      answered = Date.now();
       plan();
     }
   })();
@@ -114,7 +118,8 @@ export function watchDeployed(pace: Pace): () => void {
   const watcher = Symbol("deployed");
   if (watchers.size === 0) document.addEventListener("visibilitychange", onVisible);
   watchers.set(watcher, pace);
-  void refreshDeployed();
+  if (Date.now() - answered < Pace.Fresh) plan();
+  else void refreshDeployed();
   return () => {
     watchers.delete(watcher);
     if (watchers.size > 0) return;

@@ -18,26 +18,17 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { fetchMailAttachment, mailAttachmentUrl, MAIL_ATTACHMENT_BYTES, type MailAttachment } from "@/lib/api";
-import { cloudAvailable, INBOX_FOLDERS, readCloudFile, saveToCloud, type CloudEntry } from "@/lib/cloud-files";
+import { INBOX_FOLDERS, readCloudFile, saveToCloud, type CloudEntry } from "@/lib/cloud-files";
 import { contextMenu } from "@/lib/context-menu";
 import { formatBytes } from "@/lib/apps";
 import { useT } from "@/lib/i18n-react";
+import { useSiteGo } from "@/lib/site";
+import { useCloudAvailable } from "@/lib/use-cloud-available";
 import { cloudFileHref, openFileHref } from "@/lib/intents";
 import { cn } from "@/lib/utils";
 import { Cloud, CloudUpload, Download, FolderOpen, Paperclip, SquareArrowOutUpRight, X } from "@keyline-icons/react";
 
-/** Whether this box has LosOS Cloud for the person, asked once. */
-export function useCloud(): boolean {
-  const [has, setHas] = React.useState(false);
-  React.useEffect(() => {
-    let live = true;
-    void cloudAvailable().then((yes) => live && setHas(yes));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return has;
-}
+export { useCloudAvailable as useCloud } from "@/lib/use-cloud-available";
 
 /** A file on the message being written. */
 export interface Attached {
@@ -93,7 +84,7 @@ export function useAttached(start: { cloud?: readonly string[]; carry?: readonly
 /** The composer's attach buttons and the files on the message. */
 export function ComposeAttachments({ attached }: { attached: ReturnType<typeof useAttached> }) {
   const t = useT();
-  const cloud = useCloud();
+  const cloud = useCloudAvailable();
   const input = React.useRef<HTMLInputElement>(null);
   const [picking, setPicking] = React.useState(false);
   return (
@@ -164,6 +155,7 @@ type Saved = { state: "idle" } | { state: "saving" } | { state: "saved"; entry: 
  *  the app that edits it. */
 export function ReceivedAttachment({ attachment: a, cloud }: { attachment: MailAttachment; cloud: boolean }) {
   const t = useT();
+  const go = useSiteGo();
   const [saved, setSaved] = React.useState<Saved>({ state: "idle" });
 
   const save = async (): Promise<CloudEntry | null> => {
@@ -182,7 +174,7 @@ export function ReceivedAttachment({ attachment: a, cloud }: { attachment: MailA
   };
   const open = async () => {
     const entry = await save();
-    if (entry !== null) window.location.assign(openFileHref(entry.id));
+    if (entry !== null) go(openFileHref(entry.id));
   };
 
   return (
@@ -197,7 +189,7 @@ export function ReceivedAttachment({ attachment: a, cloud }: { attachment: MailA
               ? [
                   { id: "open", label: t("together.open"), icon: SquareArrowOutUpRight, onSelect: () => void open() },
                   saved.state === "saved"
-                    ? { id: "show", label: t("together.show"), icon: FolderOpen, onSelect: () => window.location.assign(cloudFileHref(saved.entry.id)) }
+                    ? { id: "show", label: t("together.show"), icon: FolderOpen, onSelect: () => go(cloudFileHref(saved.entry.id)) }
                     : { id: "save", label: t("together.save.action"), icon: CloudUpload, onSelect: () => void save() },
                 ]
               : []),

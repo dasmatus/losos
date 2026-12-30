@@ -2,9 +2,6 @@
   "admin-ui/app/src/screens/Home.tsx": {
     "em-dash": 8
   },
-  "admin-ui/app/src/screens/Settings.tsx": {
-    "em-dash": 1
-  },
   "admin-ui/app/src/screens/settings/add-disk-dialog.tsx": {
     "em-dash": 1
   },
@@ -60,7 +57,7 @@
     "lint-silencer": 1
   },
   "admin-ui/app/src/screens/settings/use-settings-form.ts": {
-    "em-dash": 10
+    "em-dash": 8
   },
   "admin-ui/app/src/screens/settings/use-storage.ts": {
     "em-dash": 3

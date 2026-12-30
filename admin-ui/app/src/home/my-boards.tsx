@@ -1,13 +1,12 @@
-import { trackerHome } from "@/graph/repos/tracker";
-import { trackerIssues } from "@/graph/repos/tracker-issues";
-import type { Home, Issue, Project } from "@/repos/tracker/api";
+import type { Issue, Project } from "@/repos/tracker/api";
 import { gp } from "@/repos/paths";
 import * as React from "react";
 import { useT } from "@/lib/i18n-react";
 import { setCssVar } from "@/lib/utils";
 import { Columns3 } from "@keyline-icons/react";
-import { DeskCard, DeskEmpty, DeskLoading, DeskRow } from "./desk-card";
-import { useLoaded } from "./load";
+import { DeskCard, DeskEmpty, DeskRow } from "./desk-card";
+import { useCard } from "./load";
+import { Reading, type Assigned } from "./reading";
 
 interface Board {
   project: Project;
@@ -18,8 +17,9 @@ interface Board {
  * board each is on, the most urgent first. */
 export function MyBoards({ count }: { count: number }) {
   const t = useT();
-  const boards = useLoaded(true, (signal) => assigned(signal, count), count);
-  if (boards.state === "absent") return null;
+  const assigned = useCard("boards", true, Reading.boards);
+  if (assigned === null) return null;
+  const boards = byBoard(assigned.slice(0, count));
   return (
     <DeskCard
       id="boards"
@@ -28,13 +28,11 @@ export function MyBoards({ count }: { count: number }) {
       about={t("home.desk.boards.about")}
       more={gp("/issues")}
     >
-      {boards.state === "loading" ? (
-        <DeskLoading />
-      ) : boards.value.length === 0 ? (
+      {boards.length === 0 ? (
         <DeskEmpty text={t("home.desk.boards.none")} action={t("home.desk.boards.new")} href={gp("/issues?new=1")} />
       ) : (
         <div className="flex flex-col gap-1">
-          {boards.value.map(({ project, issues }) => (
+          {boards.map(({ project, issues }) => (
             <section key={project.id} aria-label={project.name}>
               <a
                 href={gp(`/issues/p/${encodeURIComponent(project.key)}`)}
@@ -71,16 +69,10 @@ function Dot({ colour }: { colour: string }) {
   return <span ref={paint} className="size-2 shrink-0 rounded-full bg-[var(--dot,var(--color-accent))]" aria-hidden="true" />;
 }
 
-/** Up to `count` open issues assigned to the person, grouped by board. */
-async function assigned(signal: AbortSignal, count: number): Promise<Board[]> {
-  const [home, { issues }] = await Promise.all([
-    trackerHome<Home>({ signal }),
-    trackerIssues<{ issues: Issue[] }>({ assignee: "me", category: "active", sort: "priority" }, { signal }),
-  ]);
+/** The issues under the board each is on, in the order they came. */
+function byBoard(assigned: Assigned[]): Board[] {
   const boards = new Map<number, Board>();
-  for (const issue of issues.slice(0, count)) {
-    const project = home.projects.find((p) => p.id === issue.projectId);
-    if (project === undefined) continue;
+  for (const { project, issue } of assigned) {
     const board = boards.get(project.id) ?? { project, issues: [] };
     board.issues.push(issue);
     boards.set(project.id, board);

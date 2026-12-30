@@ -2,11 +2,11 @@
  * by the view the edge's manage page shares (src/statistics). No draft and
  * no Apply bar: the pane only reads. */
 
-import { loadBoxStatistics } from "@/statistics/box";
-import { useStatistics } from "@/statistics/use-statistics";
+import { boxStatistics } from "@/statistics/box";
 import { StatisticsView } from "@/statistics/view";
+import { usePageRead } from "./box-read";
 
 export function StatisticsPane() {
-  const state = useStatistics(loadBoxStatistics);
+  const { state } = usePageRead(boxStatistics);
   return <StatisticsView state={state} />;
 }

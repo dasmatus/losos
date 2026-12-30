@@ -11,8 +11,8 @@ function sameMail(contact: Contact, emails: readonly string[]): boolean {
 }
 
 /** Their card in the reader's book, or null. */
-export async function findInBook(met: Met, signal: AbortSignal): Promise<Contact | null> {
-  const { contacts } = await getContacts({ signal });
+export async function findInBook(met: Met): Promise<Contact | null> {
+  const { contacts } = await getContacts();
   const byChat = contacts.find((contact) => met.matrixId !== undefined && contact.matrix === met.matrixId);
   return byChat ?? contacts.find((contact) => sameMail(contact, met.emails)) ?? null;
 }

@@ -42,16 +42,17 @@ import { PinnedSection } from "@/components/sidebar-pins";
 import { NotesEntry } from "@/cloud/notes/sidebar-entry";
 import { usePinViews } from "@/components/use-pin-views";
 import { useOfficeFolderState } from "@/lib/office-folder";
-import { useSiteLink, useSitePath } from "@/lib/site";
+import { useHeadingTo } from "@/lib/heading-to";
+import { useSiteLink } from "@/lib/site";
 import { rememberShell, shellHint, type ShellHint } from "@/lib/shell-hint";
 import { useAppMenus } from "@/lib/app-menus";
 import { menuPlaces, railDestinations } from "@/components/sidebar-places";
 import { AppSyncSlot, AppWindowSpace } from "@/components/app-slots";
 import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, storeViews, type StoreView } from "@/store/views";
-import { GitAccount, useGitChrome } from "@/repos/session";
+import { GitAccount, useGitChrome } from "@/repos/account";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
-import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import type { IconComponent } from "@/lib/icon";
 import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
@@ -416,8 +417,7 @@ function useTree(me: Me | null, office: boolean, hint: ShellHint | null): readon
 export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const t = useT();
   useLocale(); // the tree's text is read during render
-  const pathname = useSitePath();
-  const { search: searchParams } = useLocation();
+  const { path: pathname, search: searchParams } = useHeadingTo();
   const { state, isMobile, setOpenMobile } = useSidebar();
   const webPlatform = useWebPlatform();
   const rail = !isMobile && state === "collapsed";
@@ -430,9 +430,8 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const folder = useOfficeFolderState();
   /* Until GET /api/me and the Office folder have answered, the entries
    * they decide are the ones the last page of this tab drew
-   * (lib/shell-hint.ts): going from the admin page to LosOS Cloud and back
-   * is a page load each way, and without it Cloud, Mail, Chat and
-   * Documents would blink out and back in at every one. */
+   * (lib/shell-hint.ts): without it Cloud, Mail, Chat and Documents would
+   * blink out and back in at every page load. */
   const [hint] = React.useState(shellHint);
   const sharedHint = me === null ? hint : null;
   const officeShown = folder === "unknown" ? (hint?.office ?? false) : folder === "yes";
@@ -445,8 +444,8 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const [openFolds, setOpenFolds] = React.useState<Record<string, boolean>>({});
   const drawnFor = React.useRef<string | null>(null);
   React.useEffect(() => {
-    const moved = drawnFor.current !== `${pathname}?${searchParams.toString()}`;
-    drawnFor.current = `${pathname}?${searchParams.toString()}`;
+    const moved = drawnFor.current !== `${pathname}?${searchParams}`;
+    drawnFor.current = `${pathname}?${searchParams}`;
     setOpenFolds((current) => {
       const next = { ...current };
       for (const entry of tree) {

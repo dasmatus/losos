@@ -2,16 +2,16 @@ import { PageHeader } from "@/components/page-header";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { MessageKey } from "@/lib/i18n";
-import { Pace, type Deployed } from "@/lib/deployed";
+import type { Deployed } from "@/lib/deployed";
 import { useT } from "@/lib/i18n-react";
-import { useDeployed } from "@/lib/use-deployed";
 import { RetryAlert } from "./catalogue-state";
-import { RemoveButton, TableSkeleton } from "./catalogue-table";
+import { RemoveButton } from "./catalogue-table";
 import { DeployedCells, DeployedOpen, DeployedPin } from "./deployed-actions";
 import { formatWhen } from "./sharing/shares";
 import { useShop } from "./shop";
 import type { StoreInstalled, StoreKind } from "./types";
 import { useStoreActions } from "./use-store-actions";
+import { useStoreDeployed } from "./use-store-deployed";
 
 /* Everything that came from the Store: what it is, where it went, when. */
 
@@ -33,15 +33,13 @@ function kindKey(kind: StoreKind): MessageKey {
 export function InstalledPage() {
   const t = useT();
   const shop = useShop();
-  const { rows } = useDeployed(shop.active ? Pace.Page : null);
+  const { rows } = useStoreDeployed();
   useStoreActions(null, null);
   return (
     <>
       <PageHeader title={t("store.view.installed")} />
-      {shop.installedFailed ? (
-        <RetryAlert variant="crit" text={t("store.failed")} onRetry={() => void shop.reload()} testId="store-failed" />
-      ) : shop.installed === null ? (
-        <TableSkeleton />
+      {shop.installedFailed || shop.installed === null ? (
+        <RetryAlert variant="crit" text={t("store.failed")} onRetry={shop.reload} testId="store-failed" />
       ) : shop.installed.length === 0 ? (
         <Empty className="min-h-64" data-testid="store-empty">
           <EmptyHeader>

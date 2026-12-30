@@ -29,51 +29,24 @@ import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, Dial
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { SearchInput } from "@/components/ui/search-input";
 import { RowButton } from "@/components/ui/row-button";
 import { PaneHeader } from "@/screens/settings/rows";
-import { CloudError } from "@/cloud/error";
-import { site, sites } from "@/graph/sites/site";
-import type { Note } from "@/graph/sites/note-types-types";
-import type { SiteHit, SiteListed } from "@/graph/sites/site-types";
-import { git, GitError, type Visibility, type Wiki, type WikiHit, type WikiPage, type WikiSpace } from "@/repos/api";
+import { git, GitError, type Visibility, type Wiki, type WikiHit, type WikiPage } from "@/repos/api";
 import { VisibilityField } from "@/repos/parts";
 import { handbookHome, handbookHref, handbookSearchHref, type HandbookEntry } from "@/lib/handbook";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { pageAt, pageHref, titleOf } from "@/wiki/links";
+import { pageAt, titleOf } from "@/wiki/links";
+import { useRead } from "@/repos/use-read";
+import { hrefOf, openAt, spaceBase, type Open } from "./places";
+import { basesRead, hitsRead, notesRead, pageRead, spaceRead, spacesRead, type KbSite } from "./reading";
 import { DeletePageDialog, PageTree, WikiArticle, WikiEditor } from "@/wiki/parts";
 import { ArrowLeft, BookOpen, Delete, Globe, LibraryBig, Lock, Notebook, Pen, Plus, SquareArrowOutUpRight, Users } from "@keyline-icons/react";
 
 // ── What the other apps answer ─────────────────────────────────────────────
-
-/** A knowledge base as LosOS Cloud lists it (backend/src/cloud/notes/kb.rs). */
-interface KbSite extends SiteListed {
-  audience: "anyone" | "box";
-}
-
-interface Sites {
-  sites: KbSite[];
-  hits: SiteHit[];
-}
-
-/** The sites this person may read, and with `q` the lines that hold it. Off
- *  the mesh there are none and the call answers 404. */
-async function knowledgeBases(q: string, signal?: AbortSignal): Promise<Sites> {
-  try {
-    return await sites<Sites>({ q: q === "" ? null : q }, { signal, quiet: true });
-  } catch (error) {
-    if (error instanceof CloudError) return { sites: [], hits: [] };
-    throw error;
-  }
-}
-
-async function kbNotes(slug: string, signal?: AbortSignal): Promise<Note[]> {
-  return (await site({ slug }, { signal, quiet: true })).vault.notes;
-}
 
 const kbPage = (slug: string, path: string) =>
   `/kb/${encodeURIComponent(slug)}/${path.replace(/\.(note|md|markdown)$/iu, "").split("/").map(encodeURIComponent).join("/")}`;
@@ -109,56 +82,6 @@ function Audience({ who }: { who: keyof typeof AUDIENCE }) {
   );
 }
 
-// ── Where the screen is ────────────────────────────────────────────────────
-
-type Open =
-  | { kind: "none" }
-  | { kind: "handbook" }
-  | { kind: "kb"; slug: string }
-  | { kind: "space"; owner: string; repo: string; page: string };
-
-function openAt(pathname: string, search: string): Open {
-  const q = new URLSearchParams(search);
-  if (q.has("handbook")) return { kind: "handbook" };
-  const kb = q.get("kb");
-  if (kb !== null && kb !== "") return { kind: "kb", slug: kb };
-  const parts = pathname.replace(/^\/wikis\/?/u, "").split("/");
-  const [owner, repo] = parts;
-  if (owner === undefined || owner === "" || repo === undefined || repo === "") return { kind: "none" };
-  return { kind: "space", owner: decodeURIComponent(owner), repo: decodeURIComponent(repo), page: pageAt(spaceBase(owner, repo), pathname) };
-}
-
-const spaceBase = (owner: string, repo: string) => `/wikis/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
-
-function hrefOf(open: Open): string {
-  switch (open.kind) {
-    case "none":
-      return "/wikis";
-    case "handbook":
-      return "/wikis?handbook";
-    case "kb":
-      return `/wikis?kb=${encodeURIComponent(open.slug)}`;
-    case "space":
-      return pageHref(spaceBase(open.owner, open.repo), open.page);
-  }
-}
-
-function useLoaded<T>(load: (signal: AbortSignal) => Promise<T>, deps: React.DependencyList) {
-  const [state, setState] = React.useState<{ data: T | null; error: unknown }>({ data: null, error: null });
-  const [round, setRound] = React.useState(0);
-  React.useEffect(() => {
-    const controller = new AbortController();
-    setState({ data: null, error: null });
-    load(controller.signal).then(
-      (data) => !controller.signal.aborted && setState({ data, error: null }),
-      (error: unknown) => !controller.signal.aborted && setState({ data: null, error }),
-    );
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, round]);
-  return { ...state, reload: () => setRound((r) => r + 1) };
-}
-
 function explain(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -173,8 +96,8 @@ export default function WikisScreen() {
   const open = openAt(location.pathname, location.search);
   const go = React.useCallback((next: Open) => navigate(hrefOf(next)), [navigate]);
 
-  const spaces = useLoaded((signal) => git.wikis("", signal), []);
-  const kbs = useLoaded((signal) => knowledgeBases("", signal), []);
+  const spaces = useRead(spacesRead);
+  const kbs = useRead(basesRead);
   const [query, setQuery] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [making, setMaking] = React.useState(false);
@@ -186,11 +109,17 @@ export default function WikisScreen() {
   const words = query.trim().toLowerCase();
   const matches = (s: string) => words === "" || s.toLowerCase().includes(words);
 
-  const pick = (next: Open) => {
-    setSearch("");
-    go(next);
-    setColumn("pages");
-  };
+  // In a transition: what is open stays until the next can be drawn.
+  const move = (next: Open, to: "pages" | "page") =>
+    React.startTransition(() => {
+      go(next);
+      setColumn(to);
+    });
+  const pick = (next: Open) =>
+    React.startTransition(() => {
+      setSearch("");
+      move(next, "pages");
+    });
 
   const item = (key: string, current: boolean, icon: IconComponent, title: string, sub: React.ReactNode, onClick: () => void) => (
     <li key={key}>
@@ -240,8 +169,10 @@ export default function WikisScreen() {
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          setSearch(query.trim());
-          setColumn("pages");
+          React.startTransition(() => {
+            setSearch(query.trim());
+            setColumn("pages");
+          });
         }}
       >
         <SearchInput
@@ -266,67 +197,59 @@ export default function WikisScreen() {
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{t("wiki.all")}</h2>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-1.5" data-wiki-directory>
-            {spaces.data === null && spaces.error === null ? (
-              <div className="grid place-items-center p-6">
-                <Spinner />
-              </div>
-            ) : (
+            {groupTitle(t("wiki.group.spaces"), shownSpaces.length)}
+            {gitDown && <p className="px-2 py-1 text-[12.5px] text-muted">{t("wiki.gitDown")}</p>}
+            {!gitDown && shownSpaces.length === 0 && (
+              <p className="px-2 py-1 text-[12.5px] text-muted">{words === "" ? t("wiki.noSpaces") : t("wiki.noMatch")}</p>
+            )}
+            <ul className="flex flex-col gap-px">
+              {shownSpaces.map((s) =>
+                item(
+                  `space:${s.full_name}`,
+                  open.kind === "space" && open.owner.toLowerCase() === s.owner.toLowerCase() && open.repo.toLowerCase() === s.repo.toLowerCase(),
+                  LibraryBig,
+                  s.repo,
+                  <span className="flex items-center gap-2">
+                    <span className="text-[12px] text-muted">{t("wiki.pages", { count: s.pages })}</span>
+                    <Audience who={s.visibility} />
+                  </span>,
+                  () => pick({ kind: "space", owner: s.owner, repo: s.repo, page: "" }),
+                ),
+              )}
+            </ul>
+            {kbList.length > 0 && (
               <>
-                {groupTitle(t("wiki.group.spaces"), shownSpaces.length)}
-                {gitDown && <p className="px-2 py-1 text-[12.5px] text-muted">{t("wiki.gitDown")}</p>}
-                {!gitDown && shownSpaces.length === 0 && (
-                  <p className="px-2 py-1 text-[12.5px] text-muted">{words === "" ? t("wiki.noSpaces") : t("wiki.noMatch")}</p>
-                )}
+                {groupTitle(t("wiki.group.kb"), shownKbs.length)}
                 <ul className="flex flex-col gap-px">
-                  {shownSpaces.map((s) =>
+                  {shownKbs.map((k) =>
                     item(
-                      `space:${s.full_name}`,
-                      open.kind === "space" && open.owner.toLowerCase() === s.owner.toLowerCase() && open.repo.toLowerCase() === s.repo.toLowerCase(),
-                      LibraryBig,
-                      s.repo,
+                      `kb:${k.slug}`,
+                      open.kind === "kb" && open.slug === k.slug,
+                      Notebook,
+                      k.title,
                       <span className="flex items-center gap-2">
-                        <span className="text-[12px] text-muted">{t("wiki.pages", { count: s.pages })}</span>
-                        <Audience who={s.visibility} />
+                        <span className="text-[12px] text-muted">{t("wiki.notes", { count: k.notes })}</span>
+                        <Audience who={k.audience} />
                       </span>,
-                      () => pick({ kind: "space", owner: s.owner, repo: s.repo, page: "" }),
+                      () => pick({ kind: "kb", slug: k.slug }),
                     ),
                   )}
                 </ul>
-                {kbList.length > 0 && (
-                  <>
-                    {groupTitle(t("wiki.group.kb"), shownKbs.length)}
-                    <ul className="flex flex-col gap-px">
-                      {shownKbs.map((k) =>
-                        item(
-                          `kb:${k.slug}`,
-                          open.kind === "kb" && open.slug === k.slug,
-                          Notebook,
-                          k.title,
-                          <span className="flex items-center gap-2">
-                            <span className="text-[12px] text-muted">{t("wiki.notes", { count: k.notes })}</span>
-                            <Audience who={k.audience} />
-                          </span>,
-                          () => pick({ kind: "kb", slug: k.slug }),
-                        ),
-                      )}
-                    </ul>
-                  </>
-                )}
-                {handbookShown && (
-                  <>
-                    {groupTitle(t("wiki.group.builtIn"), 1)}
-                    <ul className="flex flex-col gap-px">
-                      {item(
-                        "handbook",
-                        open.kind === "handbook",
-                        BookOpen,
-                        t("wiki.handbook.title"),
-                        <Audience who="lan" />,
-                        () => pick({ kind: "handbook" }),
-                      )}
-                    </ul>
-                  </>
-                )}
+              </>
+            )}
+            {handbookShown && (
+              <>
+                {groupTitle(t("wiki.group.builtIn"), 1)}
+                <ul className="flex flex-col gap-px">
+                  {item(
+                    "handbook",
+                    open.kind === "handbook",
+                    BookOpen,
+                    t("wiki.handbook.title"),
+                    <Audience who="lan" />,
+                    () => pick({ kind: "handbook" }),
+                  )}
+                </ul>
               </>
             )}
           </div>
@@ -339,8 +262,7 @@ export default function WikisScreen() {
             className={cn("md:flex md:w-80 md:flex-none md:border-r md:border-line", column === "pages" ? "flex" : "hidden")}
             onBack={() => setColumn("list")}
             onOpen={(hit) => {
-              go({ kind: "space", owner: hit.owner, repo: hit.repo, page: hit.page });
-              setColumn("page");
+              move({ kind: "space", owner: hit.owner, repo: hit.repo, page: hit.page }, "page");
             }}
           />
         ) : null}
@@ -379,8 +301,7 @@ export default function WikisScreen() {
           onMade={(owner, repo) => {
             setMaking(false);
             spaces.reload();
-            go({ kind: "space", owner, repo, page: "" });
-            setColumn("page");
+            move({ kind: "space", owner, repo, page: "" }, "page");
           }}
         />
       )}
@@ -404,13 +325,7 @@ function Results({
   onOpen: (hit: WikiHit) => void;
 }) {
   const t = useT();
-  const found = useLoaded(
-    async (signal) => {
-      const [g, k] = await Promise.all([git.wikis(q, signal).catch(() => ({ wikis: [], hits: [] })), knowledgeBases(q, signal)]);
-      return { git: g.hits, kb: k.hits };
-    },
-    [q],
-  );
+  const found = useRead(hitsRead(q));
   const total = (found.data?.git.length ?? 0) + (found.data?.kb.length ?? 0);
   return (
     <section aria-label={t("wiki.results", { query: q })} className={cn("min-w-0 flex-1 flex-col", className)} data-wiki-results>
@@ -419,58 +334,52 @@ function Results({
           <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{t("wiki.results", { query: q })}</h2>
-        {found.data !== null && <span className="text-[13px] text-muted tabular-nums">{total}</span>}
+        <span className="text-[13px] text-muted tabular-nums">{total}</span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
-        {found.data === null ? (
-          <div className="grid place-items-center p-6">
-            <Spinner />
-          </div>
-        ) : (
-          <ul className="flex flex-col gap-px">
-            {found.data.git.map((h, i) => (
-              <li key={`g${i}`}>
-                <RowButton
-                  className="block"
-                  onClick={() => onOpen(h)}
-                  data-hit={`${h.repo}/${h.page}`}
-                >
-                  <span className="block truncate text-[13px] font-medium text-ink">{h.title}</span>
-                  <span className="block truncate text-[12px] text-muted">{h.repo}</span>
-                  {h.text !== null && <span className="line-clamp-2 text-[12px] text-muted">{h.text}</span>}
-                </RowButton>
-              </li>
-            ))}
-            {found.data.kb.map((h, i) => (
-              <li key={`k${i}`}>
-                <a
-                  href={kbPage(h.slug, h.path)}
-                  target="_blank"
-                  rel="noopener"
-                  className="block rounded-control px-2 py-1.5 hover:bg-sunk focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
-                  data-hit={`${h.slug}/${h.path}`}
-                >
-                  <span className="block truncate text-[13px] font-medium text-ink">{titleOf(h.path.replace(/\.(note|md|markdown)$/iu, ""))}</span>
-                  <span className="block truncate text-[12px] text-muted">{h.site}</span>
-                  {h.text !== "" && <span className="line-clamp-2 text-[12px] text-muted">{h.text}</span>}
-                </a>
-              </li>
-            ))}
-            {total === 0 && <li className="px-2 py-2 text-[13px] text-muted">{t("wiki.noResults")}</li>}
-            <li className="mt-2 border-t border-hair pt-2">
+        <ul className="flex flex-col gap-px">
+          {(found.data?.git ?? []).map((h, i) => (
+            <li key={`g${i}`}>
+              <RowButton
+                className="block"
+                onClick={() => onOpen(h)}
+                data-hit={`${h.repo}/${h.page}`}
+              >
+                <span className="block truncate text-[13px] font-medium text-ink">{h.title}</span>
+                <span className="block truncate text-[12px] text-muted">{h.repo}</span>
+                {h.text !== null && <span className="line-clamp-2 text-[12px] text-muted">{h.text}</span>}
+              </RowButton>
+            </li>
+          ))}
+          {(found.data?.kb ?? []).map((h, i) => (
+            <li key={`k${i}`}>
               <a
-                href={handbookSearchHref(q, locale)}
+                href={kbPage(h.slug, h.path)}
                 target="_blank"
                 rel="noopener"
-                className="flex items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-accent hover:bg-sunk"
-                data-hit="handbook"
+                className="block rounded-control px-2 py-1.5 hover:bg-sunk focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+                data-hit={`${h.slug}/${h.path}`}
               >
-                <KeylineIcon icon={BookOpen} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                {t("wiki.searchHandbook", { query: q })}
+                <span className="block truncate text-[13px] font-medium text-ink">{titleOf(h.path.replace(/\.(note|md|markdown)$/iu, ""))}</span>
+                <span className="block truncate text-[12px] text-muted">{h.site}</span>
+                {h.text !== "" && <span className="line-clamp-2 text-[12px] text-muted">{h.text}</span>}
               </a>
             </li>
-          </ul>
-        )}
+          ))}
+          {total === 0 && <li className="px-2 py-2 text-[13px] text-muted">{t("wiki.noResults")}</li>}
+          <li className="mt-2 border-t border-hair pt-2">
+            <a
+              href={handbookSearchHref(q, locale)}
+              target="_blank"
+              rel="noopener"
+              className="flex items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-accent hover:bg-sunk"
+              data-hit="handbook"
+            >
+              <KeylineIcon icon={BookOpen} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              {t("wiki.searchHandbook", { query: q })}
+            </a>
+          </li>
+        </ul>
       </div>
     </section>
   );
@@ -501,12 +410,9 @@ function Space({
 }) {
   const t = useT();
   const base = spaceBase(owner, repo);
-  const wiki = useLoaded((signal) => git.wiki(owner, repo, signal), [owner, repo]);
+  const wiki = useRead(spaceRead(owner, repo));
   const name = page !== "" ? page : (wiki.data?.home ?? "");
-  const opened = useLoaded(
-    (signal) => (name === "" ? Promise.resolve(null) : git.wikiPage(owner, repo, name, signal)),
-    [owner, repo, name],
-  );
+  const opened = useRead(pageRead(owner, repo, name));
   const [mode, setMode] = React.useState<Mode>({ kind: "read" });
   const [deleting, setDeleting] = React.useState(false);
   React.useEffect(() => setMode({ kind: "read" }), [name]);
@@ -554,10 +460,6 @@ function Space({
           <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
             {wiki.error !== null ? (
               <p className="p-2 text-[13px] text-crit">{explain(wiki.error)}</p>
-            ) : w === null ? (
-              <div className="grid place-items-center p-6">
-                <Spinner />
-              </div>
             ) : (
               <PageTree
                 names={names}
@@ -616,19 +518,15 @@ function Space({
               <Button onClick={() => setMode({ kind: "new", parent: "", title: "Home" })}>{t("wiki.empty.first")}</Button>
             )}
           </Empty>
-        ) : opened.error !== null ? (
+        ) : opened.data === null ? (
           <Empty className="m-4 border-0">
             <EmptyHeader>
               <EmptyTitle>{t("wiki.page.missing")}</EmptyTitle>
               <EmptyDescription>
-                {opened.error instanceof GitError && opened.error.status === 404 ? t("wiki.page.missingText") : explain(opened.error)}
+                {opened.error === null || (opened.error instanceof GitError && opened.error.status === 404) ? t("wiki.page.missingText") : explain(opened.error)}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
-        ) : opened.data === null ? (
-          <div className="m-auto p-6">
-            <Spinner />
-          </div>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <WikiArticle
@@ -686,7 +584,7 @@ function Space({
 
 function KnowledgeBase({ site, slug, hidden, onBack }: { site: KbSite | null; slug: string; hidden: boolean; onBack: () => void }) {
   const t = useT();
-  const notes = useLoaded((signal) => kbNotes(slug, signal), [slug]);
+  const notes = useRead(notesRead(slug));
   const href = `/kb/${encodeURIComponent(slug)}/`;
   return (
     <section className={cn("min-w-0 flex-1 flex-col md:flex", hidden ? "hidden" : "flex")} aria-label={site?.title ?? slug} data-wiki-kb={slug}>
@@ -700,24 +598,20 @@ function KnowledgeBase({ site, slug, hidden, onBack }: { site: KbSite | null; sl
         open={t("wiki.kb.open")}
         onBack={onBack}
       >
-        {notes.data === null && notes.error === null ? (
-          <Spinner />
-        ) : (
-          <ul className="grid gap-px sm:grid-cols-2">
-            {(notes.data ?? []).map((n) => (
-              <li key={n.path}>
-                <a
-                  href={kbPage(slug, n.path)}
-                  target="_blank"
-                  rel="noopener"
-                  className="block truncate rounded-control px-2 py-1.5 text-[13px] text-muted hover:bg-sunk hover:text-ink"
-                >
-                  {n.title ?? titleOf(n.path.replace(/\.(note|md|markdown)$/iu, ""))}
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul className="grid gap-px sm:grid-cols-2">
+          {(notes.data ?? []).map((n) => (
+            <li key={n.path}>
+              <a
+                href={kbPage(slug, n.path)}
+                target="_blank"
+                rel="noopener"
+                className="block truncate rounded-control px-2 py-1.5 text-[13px] text-muted hover:bg-sunk hover:text-ink"
+              >
+                {n.title ?? titleOf(n.path.replace(/\.(note|md|markdown)$/iu, ""))}
+              </a>
+            </li>
+          ))}
+        </ul>
       </Overview>
     </section>
   );
@@ -881,4 +775,4 @@ function NewSpace({ onClose, onMade }: { onClose: () => void; onMade: (owner: st
   );
 }
 
-export type { WikiSpace };
+export { readAhead } from "./reading";

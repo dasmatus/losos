@@ -23,6 +23,7 @@ import { Masked, useDetailsCheck } from "@/components/details";
 import { openReport } from "@/components/report-dialog";
 import { MailHtml } from "./pictures";
 import * as React from "react";
+import { useKept } from "@/kept/use-kept";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { PersonAvatar, type PersonLike } from "@/components/person";
@@ -44,7 +45,6 @@ import { SearchInput } from "@/components/ui/search-input";
 import { RowButton } from "@/components/ui/row-button";
 import { PaneHeader } from "@/screens/settings/rows";
 import {
-  ApiError,
   changeMailMessage,
   createMailFolder,
   deleteMailFolder,
@@ -56,7 +56,6 @@ import {
   getMailMessages,
   getMailRaw,
   getProfiles,
-  loadMe,
   mailFile,
   sendMail,
   signInUrl,
@@ -79,6 +78,9 @@ import { contextMenu, type MenuBuilder, type MenuItem } from "@/lib/context-menu
 import { PeopleField } from "@/contacts/suggest";
 import { Sender } from "./sender";
 import { useOpenLink } from "./open-link";
+import { firstFolder, folderList, message, readMail } from "./reading";
+
+export { readAhead } from "./reading";
 import { readMailIntent, withoutMailIntent } from "@/lib/intents";
 import { cn } from "@/lib/utils";
 import {
@@ -122,13 +124,6 @@ const ROLE_NAME: Record<MailRole, MessageKey> = {
   trash: "mail.folder.trash",
 };
 
-type Loading =
-  | { kind: "loading" }
-  | { kind: "signIn" }
-  | { kind: "missing" }
-  | { kind: "failed"; message: string }
-  | { kind: "ready"; home: MailHome };
-
 /* Which half of the card a phone shows. */
 type Column = "list" | "message";
 
@@ -139,10 +134,6 @@ type ComposeStart = MailDraft & { cloud?: string[]; carry?: MailAttachment[] };
 /* What a drag carries: a message, or one of the person's own folders. */
 const DRAG_MESSAGE = "text/x-losos-mail-message";
 const DRAG_FOLDER = "text/x-losos-mail-folder";
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /* Whom an address draws as: a person on the box with their picture and
  * colour (GET /api/profiles), anyone else by their initials. */
@@ -228,36 +219,10 @@ function withPrefix(prefix: string, subject: string): string {
 
 export default function MailScreen() {
   const t = useT();
-  const [state, setState] = React.useState<Loading>({ kind: "loading" });
-
-  const load = React.useCallback(async () => {
-    try {
-      const me = await loadMe();
-      if (me === null) {
-        setState({ kind: "signIn" });
-        return;
-      }
-      setState({ kind: "ready", home: await getMail() });
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) setState({ kind: "missing" });
-      else if (error instanceof ApiError && error.status === 409) setState({ kind: "signIn" });
-      else setState({ kind: "failed", message: message(error) });
-    }
-  }, []);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
+  const { value: state, put, again } = useKept("mail", readMail);
 
   if (state.kind === "ready") {
-    return <Mailbox home={state.home} onHome={(home) => setState({ kind: "ready", home })} />;
-  }
-  if (state.kind === "loading") {
-    return (
-      <div className="grid min-h-48 place-items-center text-muted">
-        <Spinner />
-      </div>
-    );
+    return <Mailbox home={state.home} onHome={(home) => put({ kind: "ready", home })} />;
   }
   return (
     <Empty>
@@ -278,7 +243,7 @@ export default function MailScreen() {
         <Button onClick={() => window.location.assign(signInUrl())}>{t("mail.signIn.button")}</Button>
       )}
       {state.kind === "failed" && (
-        <Button variant="secondary" onClick={() => void load()}>
+        <Button variant="secondary" onClick={() => void again()}>
           {t("together.tryAgain")}
         </Button>
       )}
@@ -289,12 +254,14 @@ export default function MailScreen() {
 function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) => void }) {
   const t = useT();
   const locale = useLocale();
-  const inbox = home.mailboxes.find((f) => f.role === "inbox") ?? home.mailboxes[0];
+  const inbox = firstFolder(home);
   const [folderId, setFolderId] = React.useState(inbox?.id ?? "");
   const [query, setQuery] = React.useState("");
   const [search, setSearch] = React.useState("");
-  const [page, setPage] = React.useState<MailPage | null>(null);
-  const [listError, setListError] = React.useState<string | null>(null);
+  const { value: list, put: putList, again: readList } = useKept(...folderList(folderId, search));
+  const { page, error: listError } = list;
+  const setPage = (change: (page: MailPage) => MailPage) =>
+    putList((last) => (last.page === null ? last : { ...last, page: change(last.page) }));
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<MailMessage | null>(null);
   const [openError, setOpenError] = React.useState<string | null>(null);
@@ -325,7 +292,9 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
     window.history.replaceState(window.history.state, "", window.location.pathname + withoutMailIntent(search) + window.location.hash);
   }, []);
 
-  const folder = home.mailboxes.find((f) => f.id === folderId) ?? inbox;
+  // The heading is the shown list's own folder, which on a slow line stays
+  // until the picked one has come.
+  const folder = home.mailboxes.find((f) => f.id === list.folder) ?? inbox;
   const placed = React.useMemo(() => tree(home.mailboxes), [home.mailboxes]);
 
   const refreshHome = React.useCallback(async () => {
@@ -336,60 +305,49 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
     }
   }, [onHome]);
 
-  const refreshList = React.useCallback(
-    async (more = false) => {
-      if (folderId === "") return;
-      try {
-        const next = await getMailMessages(folderId, search, more && page !== null ? page.messages.length : 0);
-        setPage((prev) =>
-          more && prev !== null ? { ...next, messages: [...prev.messages, ...next.messages] } : next,
-        );
-        setListError(null);
-      } catch (error) {
-        setListError(message(error));
-      }
-    },
-    [folderId, search, page],
-  );
-
-  // A new folder or search: the first page, nothing open.
-  React.useEffect(() => {
-    setPage(null);
-    void (async () => {
-      try {
-        setPage(await getMailMessages(folderId, search, 0));
-        setListError(null);
-      } catch (error) {
-        setListError(message(error));
-      }
-    })();
-  }, [folderId, search]);
+  const readMore = async (from: MailPage) => {
+    try {
+      const next = await getMailMessages(folderId, search, from.messages.length);
+      setPage((prev) => ({ ...next, messages: [...prev.messages, ...next.messages] }));
+    } catch (error) {
+      putList((last) => ({ ...last, error: message(error) }));
+    }
+  };
 
   React.useEffect(() => {
     const timer = window.setInterval(() => {
       void refreshHome();
-      void refreshList();
+      void readList();
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [refreshHome, refreshList]);
+  }, [refreshHome, readList]);
 
+  /* The picked row is marked at once; the message before it stays until the
+   * picked one can be read. */
+  const picked = React.useRef<string | null>(null);
   const openMessage = async (id: string) => {
+    picked.current = id;
     setOpenId(id);
-    setOpen(null);
-    setOpenError(null);
-    setColumn("message");
     try {
       const m = await getMailMessage(id);
+      if (picked.current !== id) return;
       setOpen(m);
-      setPage((prev) =>
-        prev === null
-          ? prev
-          : { ...prev, messages: prev.messages.map((s) => (s.id === id ? { ...s, seen: true } : s)) },
-      );
+      setOpenError(null);
+      setPage((prev) => ({ ...prev, messages: prev.messages.map((s) => (s.id === id ? { ...s, seen: true } : s)) }));
       void refreshHome();
     } catch (error) {
+      if (picked.current !== id) return;
+      setOpen(null);
       setOpenError(message(error));
     }
+    setColumn("message");
+  };
+  const closeMessage = () => {
+    picked.current = null;
+    setOpenId(null);
+    setOpen(null);
+    setOpenError(null);
+    setColumn("list");
   };
   useOpenLink((id) => void openMessage(id));
 
@@ -398,11 +356,9 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
       await work();
       toast.done(t(done));
       if (close) {
-        setOpenId(null);
-        setOpen(null);
-        setColumn("list");
+        closeMessage();
       }
-      await Promise.all([refreshHome(), refreshList()]);
+      await Promise.all([refreshHome(), readList()]);
     } catch (error) {
       toast.error(t("mail.actionFailed"), message(error), { help: "mail" });
     }
@@ -412,9 +368,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
 
   const openFolder = (id: string) => {
     setFolderId(id);
-    setOpenId(null);
-    setOpen(null);
-    setColumn("list");
+    closeMessage();
   };
 
   /* A folder change: said in a toast, then the folders read again. */
@@ -824,12 +778,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             {page?.total != null && <span className="text-[13px] text-muted tabular-nums">{page.total}</span>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {listError !== null && <FailedAlert className="m-3" text={listError} onRetry={() => void refreshList()} />}
-            {page === null && listError === null && (
-              <div className="grid place-items-center p-8">
-                <Spinner />
-              </div>
-            )}
+            {listError !== null && <FailedAlert className="m-3" text={listError} onRetry={() => void readList()} />}
             {page !== null && page.messages.length === 0 && (
               <Empty className="m-3 border-0">
                 <EmptyHeader>
@@ -859,7 +808,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             )}
             {page !== null && page.total !== null && page.messages.length < page.total && (
               <div className="p-3">
-                <Button variant="secondary" className="w-full" onClick={() => void refreshList(true)}>
+                <Button variant="secondary" className="w-full" onClick={() => void readMore(page)}>
                   {t("mail.more")}
                 </Button>
               </div>
@@ -872,7 +821,11 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
           className={cn("min-w-0 flex-1 flex-col md:flex", column === "message" ? "flex" : "hidden")}
           aria-label={open?.subject}
         >
-          {openId === null ? (
+          {openId !== null && openError !== null ? (
+            <div className="m-auto p-6">
+              <FailedAlert text={openError} onRetry={() => void openMessage(openId)} />
+            </div>
+          ) : open === null ? (
             <Empty className="m-4 border-0">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -881,10 +834,6 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
                 <EmptyDescription>{t("mail.pick")}</EmptyDescription>
               </EmptyHeader>
             </Empty>
-          ) : open === null ? (
-            <div className="m-auto p-6">
-              {openError !== null ? <FailedAlert text={openError} onRetry={() => void openMessage(openId)} /> : <Spinner />}
-            </div>
           ) : (
             <Reader
               message={open}
@@ -978,7 +927,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             setDraft(null);
             toast.done(t("mail.done.sent"));
             void refreshHome();
-            void refreshList();
+            void readList();
           }}
         />
       )}

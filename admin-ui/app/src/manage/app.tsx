@@ -23,7 +23,7 @@ import {
 import { Toaster } from "@/components/ui/toast";
 import { FieldError } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
-import { boxes, statistics } from "@/graph/manage/boxes";
+import { boxes } from "@/graph/manage/boxes";
 import type { ManagedBox } from "@/graph/manage/boxes-types";
 import {
   ApiError,
@@ -54,6 +54,7 @@ import { SiteSettings } from "@/screens/settings/site-settings";
 import { useStatistics } from "@/statistics/use-statistics";
 import { StatisticsView } from "@/statistics/view";
 import { StatisticsWidget } from "@/statistics/widget";
+import { edgeStatistics } from "./edge-statistics";
 import { GatewaySection } from "./gateway";
 import { useSiteForm } from "./use-site-form";
 import { Alert as AlertIcon, ArrowLeft, ChartLine, Server } from "@keyline-icons/react";
@@ -266,7 +267,7 @@ function BoxList() {
     };
   }, [round]);
 
-  const counted = useStatistics(loadStatistics);
+  const counted = useStatistics(edgeStatistics);
 
   return (
     <>
@@ -313,11 +314,6 @@ function BoxList() {
   );
 }
 
-/** Stable, so `useStatistics` does not start over on every render. */
-function loadStatistics(signal: AbortSignal): Promise<unknown> {
-  return statistics({ signal });
-}
-
 function seenAgo(t: ReturnType<typeof useT>, secs: number): string {
   if (secs < 60) return t("manage.boxes.justNow");
   return t("manage.boxes.minutes", { count: Math.floor(secs / 60) });
@@ -359,7 +355,7 @@ function BoxRow({ box, last }: { box: ManagedBox; last: boolean }) {
 
 function EdgeStatistics() {
   const t = useT();
-  const counted = useStatistics(loadStatistics);
+  const counted = useStatistics(edgeStatistics);
   return (
     <>
       <BackToBoxes />
@@ -445,7 +441,11 @@ function BoxParts() {
         </>
       )}
 
-      <BoxApps active={form.failed === null} disabled={form.applying} />
+      {form.failed === null && (
+        <React.Suspense fallback={null}>
+          <BoxApps disabled={form.applying} />
+        </React.Suspense>
+      )}
 
       <ApplyBar form={form} />
     </>
