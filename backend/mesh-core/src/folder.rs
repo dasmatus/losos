@@ -53,6 +53,19 @@ impl FolderKeys {
         }
     }
 
+    /// `command` about the folder's id alone, as what a box says itself is
+    /// asked for: such a word is in no folder, so it needs no key.
+    #[must_use]
+    pub fn topic_line(&self, command: &str, words: &[&str]) -> String {
+        let mut line = [command, &self.id].join("\t");
+        for word in words {
+            line.push('\t');
+            line.push_str(word);
+        }
+        line.push('\n');
+        line
+    }
+
     /// `command` as hivemind reads it: the command, the folder's id and key,
     /// then `words`, with tabs between and a newline at the end.
     #[must_use]
@@ -118,6 +131,32 @@ impl Answer {
             .split(',')
             .filter(|name| !name.is_empty())
             .map(str::to_string)
+            .collect()
+    }
+}
+
+/// What a paired box says itself: its name in hivemind, and the text.
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
+pub struct Word {
+    peer: String,
+    text: String,
+}
+
+impl Word {
+    /// The words of a `hear` answer: names and hex in turn. One that is no
+    /// text is left out.
+    #[must_use]
+    pub fn all(heard: &str) -> Vec<Self> {
+        let words: Vec<&str> = heard.split('\t').collect();
+        words
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .filter_map(|[peer, hex]| {
+                let text = String::from_utf8(Carried::unpack(hex)?).ok()?;
+                Some(Self::new((*peer).to_string(), text))
+            })
             .collect()
     }
 }

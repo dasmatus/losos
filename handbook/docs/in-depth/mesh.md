@@ -40,11 +40,12 @@ The box reboots every night at 00:07, and a mesh outage must never take your
 own services offline. Keep them separate.
 :::
 
-A box can start or join a Swarm on its LAN without an edge gateway, from
-**Settings → Mesh → Docker Swarm** or [the box's API](../reference/api.md)
-(`swarmStatus`, `swarmStart`, `swarmJoin` and `swarmLeave`). An edge-connected
-box instead fetches its worker join token from the edge registrar and joins the
-manager at `losos.cluster.serverAddr` through `losos-mesh-join`.
+A box is in a Swarm while it shares, and nobody starts or joins one by hand.
+**Share with this network's edge gateways** on the Mesh pane puts it in the
+Swarm of the gateway on its network, or in one the paired boxes manage
+themselves ([The sharing switch](docker.md#sharing-switch)). A box in the mesh of
+an edge further away fetches its worker join token from that edge's registrar
+and joins the manager at `losos.cluster.serverAddr` through `losos-mesh-join`.
 
 ## Sharing compute
 
@@ -93,11 +94,11 @@ LAN](master-proxy.md#edge-on-the-same-lan).
 
 ![The Mesh pane listing a connected edge gateway and others available on this network.](../img/mesh-list.png)
 
-When no edge answers, the box still starts or joins a Docker Swarm on its LAN.
-Only `losos.sharingMyStorage` is answered 409 with the reason, and that switch
-is greyed with the same sentence. Turning sharing off is always allowed, and
-the box can change anything else during an outage. Your own files and apps
-never depend on the edge.
+When no edge answers, the box can still share with its own network, where the
+paired boxes manage the Swarm. Only `losos.sharingMyStorage` is answered 409
+with the reason, and that switch is greyed with the same sentence. Turning
+sharing off is always allowed, and the box can change anything else during an
+outage. Your own files and apps never depend on the edge.
 
 A box that shares its storage and then finds no edge for ten minutes turns
 sharing off by itself, the way its switch would, and the Mesh pane says

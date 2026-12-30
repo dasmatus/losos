@@ -1,7 +1,7 @@
-/* Settings › Mesh › Docker Swarm (src/screens/settings/swarm-section.tsx
- * and its api), over backend/src/http/routes_swarm.rs's four routes: start,
- * join (with a refusal), leave, an unavailable daemon, and a joined edgeless
- * box showing no mesh notice. Same arrangement as hive.browser.ts. */
+/* Settings › Mesh, the switch under This network that runs hivemind and the
+ * Docker Swarm (src/screens/settings/local-share.tsx) and what the Docker
+ * Swarm section shows of it: nothing to press, one shape per state, and a
+ * question before the switch turns off. Arranged as hive.browser.ts. */
 
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
@@ -23,6 +23,12 @@ interface Swarm {
   workerToken: string | null;
   managerToken: string | null;
   nodes: { id: string; hostname: string; role: string; status: string; availability: string; addr: string }[];
+}
+
+interface Box {
+  edgeless?: boolean;
+  local?: boolean;
+  hostName?: string;
 }
 
 class Fixture {
@@ -50,10 +56,21 @@ class Fixture {
     return { available: false, state: 'unavailable', cluster: null, advertiseAddr: null, managers: [], workerToken: null, managerToken: null, nodes: [] };
   }
 
-  static settings(edgeless = false) {
+  static settings({ edgeless = false, local = false, hostName = 'kitchen' }: Box) {
     return {
-      sharingMyStorage: !edgeless, hostName: 'kitchen', proxyEnable: !edgeless, clusterEnable: edgeless,
+      sharingMyStorage: !edgeless && !local, sharingLocally: local, hostName, proxyEnable: false, clusterEnable: edgeless && !local,
       shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00',
+    };
+  }
+
+  /** Three copies of `photos`, all up to date, and one of two of `notes`. */
+  static storage() {
+    const volume = (name: string, boxes: string[]) => ({
+      name, account: 'kindashared', size: 1, boxes, current: boxes, mountedOn: null, state: 'ready',
+    });
+    return {
+      on: true, state: 'ready', thisBox: 'kitchen', total: 1, free: 1, used: 0, copies: 3, room: 1, boxes: [],
+      volumes: [volume('photos', ['kitchen', 'attic', 'garage']), volume('notes', ['kitchen', 'attic']), volume('film', ['attic'])],
     };
   }
 
@@ -62,15 +79,9 @@ class Fixture {
   }
 }
 
-async function open(
-  swarm: Swarm,
-  { path = '/settings/mesh', edgeless = false }: { path?: string; edgeless?: boolean } = {},
-) {
+async function open(swarm: Swarm, { path = '/settings/mesh', ...box }: Box & { path?: string } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 1400 }, locale: 'en-US' });
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
   const page = await context.newPage();
-  let view = swarm;
-  const calls: { path: string; body: unknown }[] = [];
   await page.route('**/api/**', (route) => json(route, 200, {}));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
   await page.route('**/api/me', (route) =>
@@ -78,26 +89,10 @@ async function open(
   );
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'mesh', sharing: true }));
-  await page.route('**/api/settings', (route) => json(route, 200, Fixture.settings(edgeless)));
-  await page.route('**/api/edge', (route) => json(route, 200, Fixture.edge(edgeless)));
-  await page.route('**/api/swarm', (route) => json(route, 200, view));
-  await page.route('**/api/swarm/init', (route) => {
-    calls.push({ path: '/api/swarm/init', body: route.request().postDataJSON() });
-    view = Fixture.manager();
-    return json(route, 200, view);
-  });
-  await page.route('**/api/swarm/join', (route) => {
-    const body = route.request().postDataJSON() as { manager: string; token: string };
-    calls.push({ path: '/api/swarm/join', body });
-    if (body.token !== 'SWMTKN-worker') return json(route, 409, { error: 'not a Swarm token' });
-    view = Fixture.worker();
-    return json(route, 200, view);
-  });
-  await page.route('**/api/swarm/leave', (route) => {
-    calls.push({ path: '/api/swarm/leave', body: route.request().postDataJSON() });
-    view = Fixture.alone();
-    return json(route, 200, view);
-  });
+  await page.route('**/api/settings', (route) => json(route, 200, Fixture.settings(box)));
+  await page.route('**/api/edge', (route) => json(route, 200, Fixture.edge(box.edgeless)));
+  await page.route('**/api/swarm', (route) => json(route, 200, swarm));
+  await page.route('**/api/hive/storage', (route) => json(route, 200, Fixture.storage()));
   await page.addInitScript(() => {
     window.localStorage.setItem('losos-tour', 'seen');
     window.localStorage.setItem('losos-settings-folds', 'open');
@@ -105,73 +100,74 @@ async function open(
   await page.goto(origin + path, { waitUntil: 'networkidle' });
   const section = page.getByTestId('mesh-swarm');
   if (path === '/settings/mesh') await section.waitFor();
-  return { page, context, section, calls };
+  const share = page.getByRole('switch', { name: "Share with this network's edge gateways" });
+  /* The input is visually hidden; the track around it takes the click. */
+  const flip = () => page.locator('[data-slot="switch"]').filter({ has: share }).click();
+  return { page, context, section, share, flip };
 }
 
-await check('an admin starts a Swarm, sees tokens and nodes, and copies a token', async () => {
-  const { page, context, section, calls } = await open(Fixture.alone());
-  await section.locator('[data-testid="swarm-status"][data-state="alone"]').waitFor();
-  await section.getByRole('button', { name: 'Start a Swarm', exact: true }).click();
+await check('a manager shows its nodes, and nothing to press or copy', async () => {
+  const { context, section } = await open(Fixture.manager());
   await section.locator('[data-testid="swarm-status"][data-state="manager"]').waitFor();
-  assert.deepEqual(calls, [{ path: '/api/swarm/init', body: {} }]);
   assert.match(await section.innerText(), /Cluster ID[\s\S]*abc123/);
   assert.equal(await section.getByTestId('swarm-node').count(), 1);
   assert.match(await section.getByTestId('swarm-node').innerText(), /kitchen/);
-  assert.match(await section.innerText(), /SWMTKN-worker/);
-  await section.getByRole('button', { name: 'Copy worker token', exact: true }).click();
-  await page.locator('[data-toast]').filter({ hasText: 'Copied' }).waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'SWMTKN-worker');
+  assert.doesNotMatch(await section.innerText(), /SWMTKN/);
+  assert.equal(await section.getByRole('button', { name: /start|join|leave|copy|token/i }).count(), 0);
   await context.close();
 });
 
-await check('joining sends the manager and token, keeps them on refusal, and joins on a good token', async () => {
-  const { page, context, section, calls } = await open(Fixture.alone());
-  await section.getByRole('button', { name: 'Join a Swarm', exact: true }).click();
+await check('a worker, a box in no Swarm, a locked one and a silent daemon say so', async () => {
+  const views: [Swarm, string, RegExp][] = [
+    [Fixture.worker(), 'worker', /Worker/],
+    [Fixture.alone(), 'alone', /Not in a Swarm/],
+    [Fixture.locked(), 'locked', /Locked/],
+    [Fixture.down(), 'unavailable', /Docker daemon is not answering/],
+  ];
+  for (const [swarm, state, text] of views) {
+    const { context, section } = await open(swarm);
+    const row = section.locator(`[data-testid="swarm-status"][data-state="${state}"]`);
+    await row.waitFor();
+    assert.match(await row.innerText(), text);
+    assert.equal(await section.getByRole('button', { name: /start|join|leave|copy|token/i }).count(), 0);
+    await context.close();
+  }
+});
+
+await check('the switch turns on with no edge gateway in reach, and on an edgeless box', async () => {
+  for (const edgeless of [false, true]) {
+    const { context, share, flip } = await open(Fixture.alone(), { edgeless });
+    assert.equal(await share.isEnabled(), true);
+    await flip();
+    assert.equal(await share.isChecked(), true);
+    await context.close();
+  }
+});
+
+await check('a box with a stock name is asked for a name of its own first', async () => {
+  const { page, context, share } = await open(Fixture.alone(), { hostName: 'losos' });
+  assert.equal(await share.isDisabled(), true);
+  assert.match(await page.locator('[data-section="local-share"]').innerText(), /Give this box a name of its own/);
+  await context.close();
+});
+
+await check('turning it off says what stops here, and keeping it changes nothing', async () => {
+  const { page, context, share, flip } = await open(Fixture.manager(), { local: true });
+  await flip();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
-  const submit = dialog.getByRole('button', { name: 'Join', exact: true });
-  assert.equal(await submit.isDisabled(), true);
-  await dialog.getByLabel('Manager address').fill('192.168.1.10:2377');
-  await dialog.getByLabel('Join token').fill('bad-token');
-  await submit.click();
-  await page.locator('[data-toast]').filter({ hasText: 'not a Swarm token' }).waitFor();
-  assert.equal(await dialog.getByLabel('Manager address').inputValue(), '192.168.1.10:2377');
-  assert.equal(await dialog.getByLabel('Join token').inputValue(), 'bad-token');
-  assert.deepEqual(calls.at(-1), { path: '/api/swarm/join', body: { manager: '192.168.1.10:2377', token: 'bad-token' } });
-  await dialog.getByLabel('Join token').fill('SWMTKN-worker');
-  await submit.click();
-  await section.locator('[data-testid="swarm-status"][data-state="worker"]').waitFor();
+  assert.equal(await dialog.getByTestId('local-share-off-swarm').getAttribute('data-alone'), 'true');
+  const volumes = dialog.getByTestId('local-share-off-volume');
+  await volumes.first().waitFor();
+  assert.equal(await volumes.count(), 2, 'a volume with no copy here was listed');
+  const said = await volumes.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-goes-on')));
+  assert.deepEqual(said, ['true', 'false']);
+  await dialog.getByRole('button', { name: 'Keep sharing' }).click();
   await dialog.waitFor({ state: 'hidden' });
-  assert.deepEqual(calls.at(-1), { path: '/api/swarm/join', body: { manager: '192.168.1.10:2377', token: 'SWMTKN-worker' } });
-  assert.equal(await section.getByTestId('swarm-token').count(), 0, 'a worker showed manager tokens');
-  await context.close();
-});
-
-await check('leaving a Swarm returns the box to alone, and an unavailable daemon says so', async () => {
-  const worker = await open(Fixture.worker());
-  await worker.section.locator('[data-testid="swarm-status"][data-state="worker"]').waitFor();
-  await worker.section.getByRole('button', { name: 'Leave Swarm', exact: true }).click();
-  await worker.section.locator('[data-testid="swarm-status"][data-state="alone"]').waitFor();
-  assert.deepEqual(worker.calls, [{ path: '/api/swarm/leave', body: null }]);
-  await worker.context.close();
-
-  const down = await open(Fixture.down());
-  const row = down.section.getByTestId('swarm-status');
-  await row.waitFor();
-  assert.equal(await row.getAttribute('data-state'), 'unavailable');
-  assert.match(await row.innerText(), /Docker daemon is not answering/);
-  assert.equal(await down.section.getByRole('button', { name: 'Start a Swarm' }).count(), 0);
-  await down.context.close();
-});
-
-await check('a Swarm that stays locked can be left', async () => {
-  const { context, section, calls } = await open(Fixture.locked());
-  const row = section.locator('[data-testid="swarm-status"][data-state="locked"]');
-  await row.waitFor();
-  assert.match(await row.innerText(), /Locked/);
-  await row.getByRole('button', { name: 'Leave Swarm', exact: true }).click();
-  await section.locator('[data-testid="swarm-status"][data-state="alone"]').waitFor();
-  assert.deepEqual(calls, [{ path: '/api/swarm/leave', body: null }]);
+  assert.equal(await share.isChecked(), true);
+  await flip();
+  await dialog.getByRole('button', { name: 'Stop sharing' }).click();
+  assert.equal(await share.isChecked(), false);
   await context.close();
 });
 

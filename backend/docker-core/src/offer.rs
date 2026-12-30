@@ -126,6 +126,22 @@ impl Offer {
         serde_json::from_str(body.trim()).ok()
     }
 
+    /// The offer as this box says it to a paired one: its name, then the text.
+    ///
+    /// # Errors
+    /// Never in practice: the offer is plain data.
+    pub fn word(&self, own: &str) -> Result<String, serde_json::Error> {
+        Ok(format!("{own}\n{}", self.text()?))
+    }
+
+    /// A paired box's word read back: the name it gives
+    /// itself, which the caller checks, and its offer.
+    #[must_use]
+    pub fn heard(word: &str) -> Option<(String, Self)> {
+        let (name, text) = word.split_once('\n')?;
+        Some((name.to_owned(), Self::parse(text)?))
+    }
+
     /// The tokens and managers to join with, when this offer can be joined.
     pub(crate) fn joinable(&self, as_manager: bool) -> Option<(Vec<String>, String)> {
         let token = if as_manager {
