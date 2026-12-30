@@ -30,6 +30,8 @@ interface OpenOptions {
   pins?: Pin[] | null;
   /** A box with no tracker project yet, and so no issues. */
   empty?: boolean;
+  /** Without losos-mdx: text boxes draw plain text and mention chips. */
+  plain?: boolean;
 }
 
 export async function open(
@@ -40,6 +42,7 @@ export async function open(
     viewport = { width: 1280, height: 900 },
     pins = null,
     empty = false,
+    plain = false,
   }: OpenOptions = {},
 ): Promise<{ page: Page; m: Model; settle: () => Promise<void> }> {
   const m = model(permission);
@@ -53,6 +56,7 @@ export async function open(
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__violations.push(e.violatedDirective));
   });
+  if (plain) await page.context().route('**/losos_mdx*.wasm', (route) => route.abort());
   await page.route('**/api/profiles', (route) =>
     json(route, 200, {
       people: [
