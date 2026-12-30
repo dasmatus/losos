@@ -40,10 +40,14 @@ concurrency:
 permissions:
   contents: read
 
+# A container job would run its steps with `sh`.
+defaults: { run: { shell: "bash -e {0}" } }
+
 jobs:
   publish:
     name: "rust: publish binaries and models to GHCR"
     runs-on: ubuntu-latest
+    container: { image: "ghcr.io/losos-project/common:latest", options: --privileged }
     environment: rust-binaries
     permissions:
       contents: read
