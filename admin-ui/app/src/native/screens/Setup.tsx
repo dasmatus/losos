@@ -11,7 +11,7 @@ import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { desk, type Part, type Step, type Tool, type View } from "../desk";
 import { words } from "../glue";
-import { Action, Choice, Note, Panel } from "../kit";
+import { Action, Choice, Note, Panel, Said, Screen } from "../kit";
 
 /** The AI tools here: null until the app has looked. */
 function useTools(view: View): Tool[] | null {
@@ -49,7 +49,7 @@ export function Setup({ view }: { view: View }) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
+    <Screen>
       <Panel title={t("native.setup.title")}>
         <Note>
           {t("native.setup.who", { name: view.name ?? "", host: (view.url ?? "").replace(/^https?:\/\//, "") })}
@@ -58,10 +58,10 @@ export function Setup({ view }: { view: View }) {
           {parts.map((part) => (
             <li key={part} className="flex items-center justify-between gap-4 py-3" data-part={part}>
               <div className="min-w-0">
-                <p className="text-sm font-medium">{names[part][0]}</p>
-                <Note tone={stepOf(part)?.stage === "failed" ? "bad" : "muted"}>
-                  <span className="break-words">{stepOf(part)?.detail ?? names[part][1]}</span>
-                </Note>
+                <Said hint={part === "agents" ? undefined : names[part][1]}>
+                  <p className="w-fit text-sm font-medium">{names[part][0]}</p>
+                </Said>
+                <Standing step={stepOf(part)} tools={part === "agents" ? names[part][1] : null} />
               </div>
               <Control
                 step={stepOf(part)}
@@ -88,13 +88,24 @@ export function Setup({ view }: { view: View }) {
       <Action className="self-center" onClick={() => void desk.terminal().catch(said)}>
         {t("native.setup.terminal")}
       </Action>
-    </div>
+    </Screen>
   );
 }
 
 function toolWords(tools: Tool[] | null, looking: string, none: string): string {
   if (tools === null) return looking;
   return tools.length === 0 ? none : tools.map((tool) => tool.name).join(", ");
+}
+
+/** What a part's command came to; before it ran, the AI tools here. */
+function Standing({ step, tools }: { step: Step | undefined; tools: string | null }) {
+  const said = step?.detail ?? tools;
+  if (said === null) return null;
+  return (
+    <Note tone={step?.stage === "failed" ? "bad" : "plain"}>
+      <span className="break-words">{said}</span>
+    </Note>
+  );
 }
 
 /** A part's switch, or how far its command is. */

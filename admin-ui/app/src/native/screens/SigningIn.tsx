@@ -1,6 +1,6 @@
 import { Spinner } from "@/components/ui/progress";
 import { useT } from "@/lib/i18n-react";
-import { Action, Note, Panel } from "../kit";
+import { Action, Note, Panel, Screen } from "../kit";
 import type { Entering } from "./use-enter";
 
 /** Between the certificate and LosOS Login: what `losos` is doing, or why
@@ -11,7 +11,7 @@ export function SigningIn({ entering }: { entering: Entering }) {
   if (stage === null) return null;
   const host = url.replace(/^https?:\/\//, "");
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
+    <Screen>
       {stage.kind === "stuck" ? (
         <Panel title={t("native.enter.stuck")}>
           <Note tone="bad">{stage.said}</Note>
@@ -31,6 +31,6 @@ export function SigningIn({ entering }: { entering: Entering }) {
           </p>
         </Panel>
       )}
-    </div>
+    </Screen>
   );
 }
