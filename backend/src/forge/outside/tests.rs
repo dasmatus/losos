@@ -1,4 +1,4 @@
-use super::Outside;
+use super::{Outside, Programs};
 use losos_forge_core::outside::{Answer, Ask};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
@@ -26,7 +26,8 @@ fn a_question_goes_over_the_socket_and_back() {
     let listener = UnixListener::bind(&socket).unwrap();
     let fetcher = std::thread::spawn(move || {
         let (stream, _) = listener.accept().unwrap();
-        Outside::serve_one(&curl, &stream, &stream).unwrap();
+        let programs = Programs::new(curl, "git".into());
+        programs.serve_one(&stream, &stream).unwrap();
     });
     let answer = Outside::Socket(socket).ask(&picture());
     fetcher.join().unwrap();
@@ -41,11 +42,13 @@ fn what_goes_wrong_is_said() {
     let tmp = tempfile::tempdir().unwrap();
     let nobody = Outside::Socket(tmp.path().join("nobody")).ask(&picture());
     assert!(nobody.error().contains("did not answer"));
-    let missing = Outside::Curl("/nowhere/curl".into()).ask(&picture());
+    let missing =
+        Outside::Programs(Programs::new("/nowhere/curl".into(), "git".into())).ask(&picture());
     assert!(missing.error().contains("could not run curl"));
 
     let mut out = Vec::new();
-    Outside::serve_one("curl", &b"rm -rf /\n"[..], &mut out).unwrap();
+    let programs = Programs::new("curl".into(), "git".into());
+    programs.serve_one(&b"rm -rf /\n"[..], &mut out).unwrap();
     let answer = Answer::read(&out).unwrap();
     assert!(answer.error().contains("not understood"));
 }

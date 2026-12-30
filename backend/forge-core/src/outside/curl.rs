@@ -44,12 +44,38 @@ impl Curl {
         .into_iter()
         .map(ToOwned::to_owned)
         .collect();
-        let Ask::Picture { url } = ask;
+        let (accept, url) = match ask {
+            Ask::Picture { url } => (
+                "image/avif, image/webp, image/png, image/*;q=0.8",
+                url.clone(),
+            ),
+            Ask::Github { path, .. } => ("application/vnd.github+json", Self::github(path)),
+            Ask::Code { source, .. } => ("*/*", source.clone_url()),
+        };
+        // The token comes on stdin: arguments are for everyone to read.
+        out.push("--config".to_owned());
+        out.push("-".to_owned());
         out.push("--header".to_owned());
-        out.push("Accept: image/avif, image/webp, image/png, image/*;q=0.8".to_owned());
+        out.push(format!("Accept: {accept}"));
         out.push("--".to_owned());
-        out.push(url.clone());
+        out.push(url);
         out
+    }
+
+    fn github(path: &str) -> String {
+        format!("https://api.github.com{path}")
+    }
+
+    /// The settings curl reads from its stdin. It sends the token to
+    /// GitHub alone, not to where GitHub may redirect.
+    #[must_use]
+    pub fn settings(ask: &Ask) -> String {
+        match ask {
+            Ask::Github {
+                token: Some(token), ..
+            } => format!("oauth2-bearer = \"{token}\"\n"),
+            _ => String::new(),
+        }
     }
 
     /// The answer in what curl wrote and how it ended.

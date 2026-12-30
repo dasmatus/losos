@@ -5,6 +5,7 @@ use super::db::Store;
 use super::fail::Challenge;
 pub use super::fail::Fail;
 use super::gitcmd::Git;
+use super::importing::Importing;
 use super::pictures::linked::LinkedPictures;
 use super::Config;
 use actix_web::middleware::from_fn;
@@ -24,7 +25,7 @@ pub const HEADER_AS: &str = "x-losos-as";
 /// What every handler shares.
 #[derive(losos_fields::Fields)]
 #[fields(
-    get(config, store, git, reviewer, linked_pictures),
+    get(config, store, git, reviewer, linked_pictures, importing),
     edit(config, store),
     build
 )]
@@ -37,6 +38,7 @@ pub struct State {
     /// LosOS Reviewer's model and its worker's bell.
     reviewer: super::reviewer::worker::Handle,
     linked_pictures: LinkedPictures,
+    importing: Importing,
 }
 
 /// Which listener a request came in on.
@@ -238,6 +240,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
         git,
         reviewer: super::reviewer::worker::Handle::from_env(),
         linked_pictures: LinkedPictures::default(),
+        importing: Importing::default(),
     });
     super::reviewer::worker::start(state.clone())?;
     if state.config.speedrun.is_some() {
@@ -259,18 +262,18 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
         tracing::info!(adopted, "repositories taken in from disk");
     }
     if super::seed::configured() {
-        // A clone of the upstream can be large and the network slow: the
-        // listeners come up without waiting for it, and the record says
-        // whether it has landed.
+        // It can take long: the listeners come up without waiting for it,
+        // and the record says whether it has landed.
         let seeding = state.clone();
         std::thread::spawn(move || super::seed::ensure(&seeding));
     }
-    // Repository issues from before the tracker.
+    state.store.stop_imports()?;
     super::tracker::adopt::adopt_repo_issues(&state.store)?;
     super::tracker::hooks::start(state.clone())?;
 
     actix_web::rt::System::new().block_on(async move {
         let mut servers = Vec::new();
+        let patience = std::time::Duration::from_secs(60); // for a busy box
         if let Some(path) = listen.socket {
             let _ = std::fs::remove_file(&path);
             let data = state.clone();
@@ -281,9 +284,9 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
                     .configure(routes)
                     .wrap(from_fn(Challenge::for_programs))
             })
+            .client_request_timeout(patience)
             .bind_uds(&path)?;
-            // nginx is in this service's group (modules/repos.nix); nobody
-            // else may open the socket that believes the person header.
+            // Only nginx, in this service's group, may name a person.
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o660))?;
             tracing::info!(socket = %path.display(), "listening for nginx");
             servers.push(server.run());
@@ -297,6 +300,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
                     .configure(routes)
                     .wrap(from_fn(Challenge::for_programs))
             })
+            .client_request_timeout(patience)
             .bind(&addr)?;
             tracing::info!(address = addr.as_str(), "listening for tokens");
             servers.push(server.run());
@@ -310,9 +314,9 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
                     .app_data(web::JsonConfig::default().limit(64 * 1024))
                     .configure(super::internal::routes)
             })
+            .client_request_timeout(patience)
             .bind_uds(&path)?;
-            // Anyone who can enter the directory may connect: modules/repos.nix
-            // makes it 0750 for losos-repos and the losos-repos-peers group.
+            // modules/repos.nix lets only losos-repos-peers into the directory.
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o666))?;
             tracing::info!(socket = %path.display(), "listening for services on the box");
             servers.push(server.run());

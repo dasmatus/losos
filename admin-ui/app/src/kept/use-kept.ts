@@ -90,6 +90,11 @@ export async function askAgain(key: string): Promise<void> {
   await kept.find(key)?.ask();
 }
 
+/** Ask the box again for what is on screen, of the keys `about` takes. */
+export function askShown(about: (key: string) => boolean): void {
+  kept.askShown(about);
+}
+
 /** Keep an answer the page read by itself. */
 export function keep<T>(key: string, value: T): void {
   kept.of<T>(key, () => Promise.resolve(value)).put(value);

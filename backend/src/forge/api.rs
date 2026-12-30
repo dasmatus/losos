@@ -86,8 +86,8 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
     // Pull requests and review, the code, the worktrees: one scope, as a
     // scope that matches the prefix answers 404 for the rest.
     let scope = Tokens::routes(super::pulls::routes(scope));
-    let scope = super::code::routes(scope);
-    let scope = super::wiki::routes(scope);
+    let scope = super::importing::Importing::routes(scope);
+    let scope = super::wiki::routes(super::code::routes(scope));
     let scope = super::reviewer::api::routes(scope);
     let scope = super::tracker::api::routes(scope);
     cfg.service(super::worktrees::routes(scope));
@@ -123,12 +123,12 @@ pub(super) fn clone_url(req: &HttpRequest, state: &State, repo: &Repo) -> String
 
 pub fn repo_json(req: &HttpRequest, state: &State, repo: &Repo, permission: Permission) -> Value {
     let dir = state.config().repo_path(repo.owner(), repo.name());
-    let empty = state.git().refs(&dir).map_or(true, |r| r.is_empty());
     let info = req.connection_info();
     let base = base(state);
     let origin = Origin::new(info.scheme(), info.host(), &base);
     RepoView::new(repo, permission, origin)
-        .with_empty(empty)
+        .with_empty(state.git().refs(&dir).map_or(true, |r| r.is_empty()))
+        .with_importing(state.store().import_of(repo.id()).unwrap_or_default())
         .with_ai_review(state.store().ai_review(repo.id()).unwrap_or(false))
         .with_chat_via(ChatRoom::via(repo, state.config()))
         .json()

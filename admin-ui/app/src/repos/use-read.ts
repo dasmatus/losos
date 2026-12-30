@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Pace, type Load } from "@/kept/answer";
-import { askAgain, keep, readAhead, useKept, useKeptAside, useKeptCard } from "@/kept/use-kept";
+import { askAgain, askShown, keep, readAhead, useKept, useKeptAside, useKeptCard } from "@/kept/use-kept";
 import { GitError } from "./ask";
 
 /* How the pages of LosOS Repos read. Each question has a key that says all
@@ -27,14 +27,14 @@ export interface Read<T> extends Told<T> {
   put: (change: (last: T) => T) => void;
 }
 
-/** A refusal says how things are now; a box out of reach says nothing, and
- *  leaves what it said last. */
+/** A refusal says how things are now; a box out of reach or too busy to
+ *  listen (408) says nothing, and leaves what it said last. */
 function loading<T>({ load }: Question<T>): Load<Told<T>> {
   return async (last) => {
     try {
       return { data: await load(), error: null };
     } catch (error) {
-      const refused = error instanceof GitError && error.status >= 400 && error.status < 500;
+      const refused = error instanceof GitError && error.status >= 400 && error.status < 500 && error.status !== 408;
       return !refused && last !== undefined && last.data !== null ? last : { data: null, error };
     }
   };
@@ -71,6 +71,13 @@ const nobody = () => Promise.resolve({ data: null, error: null });
 /** Ask again for what a change here has moved, wherever it is shown. */
 export function reread(...questions: Question<unknown>[]): void {
   for (const { key } of questions) void askAgain(key);
+}
+
+/** Ask again for all that is on screen about one repository. Such a question's
+ *  key names the owner and the repository first (questions.ts). */
+export function rereadShown(owner: string, repo: string): void {
+  const about = JSON.stringify([owner, repo]).slice(0, -1);
+  askShown((key) => /^git \S+ /u.test(key) && key.slice(key.indexOf(" ", 4) + 1).startsWith(about));
 }
 
 /** Keep an answer that came with another one. */

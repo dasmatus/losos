@@ -15,6 +15,10 @@ mod errand;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]
+mod import_site;
+#[cfg(test)]
+mod import_tests;
+#[cfg(test)]
 mod input_tests;
 mod kept;
 #[cfg(test)]

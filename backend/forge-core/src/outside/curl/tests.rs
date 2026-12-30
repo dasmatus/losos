@@ -32,3 +32,22 @@ fn what_curl_wrote() {
     let long: String = "e".repeat(900);
     assert!(read(1, "", &long).error().len() < 300);
 }
+
+#[test]
+fn the_token_is_no_argument() {
+    let token = "ghp_0123456789abcdefghij";
+    let ask = Ask::Github {
+        path: "/repos/a/b".into(),
+        token: Some(token.into()),
+    };
+    let arguments = Curl::arguments(&ask);
+    assert!(arguments.iter().all(|one| !one.contains(token)));
+    assert_eq!(
+        arguments.last().map(String::as_str),
+        Some("https://api.github.com/repos/a/b")
+    );
+    assert_eq!(
+        Curl::settings(&ask),
+        format!("oauth2-bearer = \"{token}\"\n")
+    );
+}

@@ -14,8 +14,10 @@ import * as repos from "@/graph/repos/repos";
 import * as reviews from "@/graph/repos/reviews";
 import * as wikis from "@/graph/repos/wiki";
 import { dropChatToken, GitError, keepChatToken, known } from "./ask";
+import type { Branch } from "./branch";
 import type { FileDiff } from "./diff/file";
 import type { Reviewer } from "./reviewer";
+import type { RepoImport } from "@/graph/repos/repos-types";
 import type { Edited, NewPull, PullEdit, PullTalk } from "./talk-api";
 export type { FileDiff, Reviewer };
 export { chatToken, dropChatToken, GitError, whenSignedOut } from "./ask";
@@ -55,16 +57,13 @@ export interface Repo {
   created: string;
   updated: string;
   permissions: { admin: boolean; push: boolean; pull: boolean };
+  importing?: RepoImport | null;
   /** The repository's room in LosOS Chat, when its owner made one. */
   chat_room?: string | null;
   chat_via?: string | null;
 }
 
-export interface Branch {
-  name: string;
-  default: boolean;
-  commit: { sha: string; subject: string | null; date: string | null; author: string | null };
-}
+export type { Branch } from "./branch";
 
 export interface Commit {
   sha: string;

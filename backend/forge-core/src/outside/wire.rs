@@ -2,6 +2,7 @@
 //! in, one JSON line and the bytes out.
 
 use super::Linked;
+use crate::github::Source;
 use alloc::string::String;
 use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,14 @@ impl Limit {
 pub enum Ask {
     /// The picture at an address.
     Picture { url: String },
+    /// One page of GitHub's API: `path` below `https://api.github.com`.
+    Github { path: String, token: Option<String> },
+    /// Every branch, tag and pull request of a repository on GitHub, as a
+    /// git bundle.
+    Code {
+        source: Source,
+        token: Option<String>,
+    },
 }
 
 impl Ask {
@@ -41,7 +50,23 @@ impl Ask {
     /// The question in a line, if it is one.
     #[must_use]
     pub fn read(line: &str) -> Option<Ask> {
-        serde_json::from_str(line.trim()).ok()
+        serde_json::from_str(line.trim())
+            .ok()
+            .filter(Self::is_sound)
+    }
+
+    /// Whether nothing in it leads elsewhere than GitHub or ends a line of
+    /// curl's settings.
+    fn is_sound(&self) -> bool {
+        let known = |token: &Option<String>| token.as_deref().is_none_or(Source::takes_token);
+        match self {
+            Ask::Picture { .. } => true,
+            Ask::Github { path, token } => {
+                let plain = |letter: char| letter.is_ascii_graphic();
+                path.starts_with("/repos/") && path.chars().all(plain) && known(token)
+            }
+            Ask::Code { source, token } => source.is_whole() && known(token),
+        }
     }
 
     /// The question as the line the fetcher reads.

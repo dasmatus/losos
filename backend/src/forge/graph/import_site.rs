@@ -1,0 +1,161 @@
+//! A stand-in for GitHub: a git repository on this disk and a curl that
+//! answers from files.
+
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+
+/// GitHub, for one test box.
+pub(super) struct Site {
+    dir: PathBuf,
+}
+
+impl Site {
+    /// `octo/garden`: `main`, a branch `early` ahead of it, a merged pull
+    /// request and an open one from a fork.
+    pub(super) fn at(dir: &Path) -> Site {
+        let site = Site {
+            dir: dir.to_path_buf(),
+        };
+        let there = dir.join("github/octo/garden.git");
+        std::fs::create_dir_all(dir.join("api")).unwrap();
+        site.git(&["init", "-q", "-b", "main", "work"]);
+        for (branch, message) in [
+            ("main", "Dig"),
+            ("early", "Plant earlier"),
+            ("fork", "Water less"),
+        ] {
+            if branch != "main" {
+                site.git(&["-C", "work", "checkout", "-q", "-B", branch, "main"]);
+            }
+            std::fs::write(dir.join("work").join(branch), message).unwrap();
+            site.git(&["-C", "work", "add", "."]);
+            site.git(&["-C", "work", "commit", "-q", "-m", message]);
+        }
+        let to = there.display().to_string();
+        site.git(&["init", "-q", "--bare", &to]);
+        site.git(&[
+            "-C",
+            "work",
+            "push",
+            "-q",
+            &to,
+            "main",
+            "early",
+            "early:refs/pull/2/head",
+            "fork:refs/pull/5/head",
+        ]);
+        let from = dir.join("github").display().to_string();
+        site.program(
+            "git",
+            &format!("exec git -c url.{from}/.insteadOf=https://github.com/ \"$@\""),
+        );
+        // The path below api.github.com names the file, `?` and all.
+        let answers = dir.join("api").display().to_string();
+        site.program(
+            "curl",
+            &format!(
+                "for last; do :; done\ncat >> {answers}.settings\nfile=$(printf %s \"$last\" | sed 's,https://api.github.com/repos/octo/garden,at,; s,[/?&],_,g')\n\
+                 if [ -e \"{answers}/$file\" ]; then cat \"{answers}/$file\"; code=200; else case $file in *page=*) printf '[]'; code=200;; *) code=404;; esac; fi\n\
+                 printf '\\n<<losos-outside>>%s' $code"
+            ),
+        );
+        site
+    }
+
+    fn git(&self, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .current_dir(&self.dir)
+            .args(["-c", "user.name=Octo", "-c", "user.email=o@x.y"])
+            .args(args)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{args:?}: {said}");
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    }
+
+    fn program(&self, name: &str, script: &str) {
+        let path = self.dir.join(name);
+        std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+        let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        std::fs::set_permissions(&path, mode).unwrap();
+    }
+
+    /// What the API answers on `path`.
+    fn says(&self, path: &str, answer: &Value) {
+        let file = format!("at{path}").replace(['/', '?', '&'], "_");
+        std::fs::write(self.dir.join("api").join(file), answer.to_string()).unwrap();
+    }
+
+    pub(super) fn commit(&self, branch: &str) -> String {
+        self.git(&["-C", "work", "rev-parse", branch])
+    }
+
+    /// Everything a repository like that has to say.
+    pub(super) fn fill(&self) {
+        let day = |day: u8| format!("2026-01-{day:02}T00:00:00Z");
+        let octo = json!({ "login": "octocat" });
+        self.says(
+            "",
+            &json!({ "name": "garden", "description": "Beds", "default_branch": "main" }),
+        );
+        let list = "state=all&sort=created&direction=asc&per_page=100&page=1";
+        self.says(&format!("/issues?{list}"), &json!([
+            { "number": 1, "title": "Slugs", "body": "Everywhere.", "user": octo, "labels": [{ "name": "pest", "color": "ff0000" }],
+              "created_at": day(1), "updated_at": day(2), "closed_at": null },
+            { "number": 2, "title": "Plant earlier", "body": "", "user": octo, "pull_request": {},
+              "created_at": day(2), "updated_at": day(2), "closed_at": day(4) },
+        ]));
+        let pull = |number: i64, branch: &str, repo: i64, state: &str, merged: Option<String>| {
+            json!({
+                "number": number, "title": branch, "body": "Closes #1", "user": octo, "state": state, "draft": false,
+                "labels": [{ "name": "pest", "color": "ff0000" }],
+                "created_at": day(2), "updated_at": day(5), "closed_at": merged, "merged_at": merged,
+                "merge_commit_sha": self.commit("early"),
+                "head": { "ref": branch, "sha": self.commit(branch), "repo": { "id": repo } },
+                "base": { "ref": "main", "sha": self.commit("main"), "repo": { "id": 1 } },
+            })
+        };
+        self.says(
+            &format!("/pulls?{list}"),
+            &json!([
+                pull(2, "early", 1, "closed", Some(day(4))),
+                pull(5, "fork", 7, "open", None),
+            ]),
+        );
+        let talk = "sort=created&direction=asc&per_page=100&page=1";
+        let on = |number: i64, body: &str| {
+            json!({ "issue_url": format!("https://api.github.com/x/issues/{number}"), "body": body, "user": octo,
+                    "created_at": day(3), "updated_at": day(3) })
+        };
+        self.says(
+            &format!("/issues/comments?{talk}"),
+            &json!([on(1, "Beer traps."), on(5, "Why less?")]),
+        );
+        let line = |id: i64, to: Option<i64>| {
+            json!({ "id": id, "pull_request_url": "https://api.github.com/x/pulls/5", "in_reply_to_id": to,
+                    "pull_request_review_id": 9, "path": "fork", "body": "Here.", "user": octo, "side": "RIGHT",
+                    "original_line": 1, "original_commit_id": self.commit("fork"), "created_at": day(3) })
+        };
+        self.says(
+            &format!("/pulls/comments?{talk}"),
+            &json!([line(30, None), line(31, Some(30))]),
+        );
+        self.says("/pulls/5/reviews?per_page=100&page=1", &json!([
+            { "id": 9, "state": "APPROVED", "body": "Good.", "user": octo, "submitted_at": day(3), "commit_id": self.commit("fork") },
+        ]));
+        let head = self.commit("fork");
+        self.says(
+            &format!("/commits/{head}/check-runs?per_page=100&page=1"),
+            &json!({
+                "check_runs": [{ "name": "ci / test", "status": "completed", "conclusion": "skipped", "details_url": null }],
+            }),
+        );
+        self.says(
+            &format!("/commits/{head}/status?per_page=100&page=1"),
+            &json!({ "statuses": [
+            { "context": "review", "state": "success", "description": "Fine", "target_url": null },
+        ] }),
+        );
+    }
+}

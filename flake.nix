@@ -1028,9 +1028,9 @@
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
         losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs common; };
         losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs common; };
-        # LosOS Repos: the configuration repository's round trip through
-        # lososd, clone and push through nginx, and who it believes.
+        # LosOS Repos: the configuration's round trip, clone and push.
         losos-repos = import ./nix/tests/repos.nix { inherit pkgs; };
+        losos-repos-outside = import ./nix/tests/repos-outside.nix { inherit pkgs; };
         # Its pages in Chromium: code, a pull request merged, the worktrees.
         losos-repos-pages = import ./nix/tests/repos-pages.nix { inherit pkgs; };
         # LosOS Repos's issue tracker: issues carried over and LosOS Cloud's

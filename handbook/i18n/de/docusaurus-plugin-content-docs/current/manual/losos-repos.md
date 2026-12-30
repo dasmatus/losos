@@ -58,6 +58,23 @@ Repositorys und einen Knopf **Anmelden**.
 
 ![Die Einstellungen eines Repositorys: Name und Beschreibung, Wer es sieht auf Diese Box und der Schalter für das KI-Review.](@site/docs/img/git-settings-de.png)
 
+### Von GitHub importieren \{#import-from-github}
+
+**Von GitHub importieren** auf der ersten Seite kopiert ein Repository auf die
+Box: den Code mit allen Branches und Tags, die Issues, die Pull-Requests, die
+Kommentare und die Labels. Nummern, Daten und Autoren bleiben gleich, `#12`
+meint also weiterhin dasselbe Issue. Die Reviews, die Zeilenkommentare und die
+Checks kommen bei den offenen Pull-Requests mit. Zuständige, das Wiki und
+Releases werden nicht kopiert, und auf GitHub ändert sich nichts.
+
+Gib die Adresse des Repositorys an, zum Beispiel
+`https://github.com/owner/name`. Ein privates Repository braucht zusätzlich
+einen [Token](https://github.com/settings/personal-access-tokens), der seinen
+Inhalt, Issues, Pull-Requests und Checks lesen darf. Ein großes öffentliches
+braucht ihn auch, denn ohne ihn beantwortet GitHub nur 60 Anfragen pro Stunde.
+Die Box speichert den Token nicht. Eine Zeile über dem Repository sagt, wie weit
+der Import ist. Bricht er ab, lösche das Repository und importiere es erneut.
+
 ## Klonen und pushen \{#clone-and-push}
 
 Die Adresse eines Repositorys steht oben auf seinen Seiten, mit einem

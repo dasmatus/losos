@@ -16,14 +16,14 @@ import { useAtOnce } from "./at-once";
 import { explain, failed } from "./failed";
 import { ask } from "./questions";
 import { notFound, useMe } from "./store";
+import { ImportNotice } from "./import-notice";
 import { RepoTitle } from "./repo-title";
 import { useRead } from "./use-read";
 import { Copy, Message } from "@keyline-icons/react";
 
 /* Pieces every page of LosOS Repos draws the same way. */
 
-export { explain, failed };
-export { PageTitle };
+export { explain, failed, PageTitle };
 
 export function ErrorAlert({ error }: { error: unknown }) {
   useLocale(); // the reason is written in it
@@ -32,9 +32,8 @@ export function ErrorAlert({ error }: { error: unknown }) {
 
 export { BotBadge, Person } from "./person";
 
-/* Visibility is shared with LosOS Wiki and LosOS Tag. The components live in
- * components/visibility.tsx; the re-export keeps every Git caller importing
- * from here, so Git keeps drawing the same badge and field as before. */
+/* Visibility is shared with LosOS Wiki and LosOS Tag; every page of Repos
+ * takes it from here. */
 import { VisibilityBadge } from "@/components/visibility";
 import { FailedAlert } from "@/components/failed-alert";
 export { VisibilityBadge, VisibilityField, VISIBILITY, VISIBILITIES, type Visibility } from "@/components/visibility";
@@ -60,6 +59,7 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
           <CloneButton url={repo.clone_url} />
         </div>
       </div>
+      <ImportNotice repo={repo} />
       {me?.matrix_id && <ContributorNote login={me.login} />}
     </div>
   );
