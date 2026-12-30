@@ -2,18 +2,21 @@ import * as React from "react";
 
 import { Rich, useT } from "@/lib/i18n-react";
 import { called, type Known } from "../boxes";
-import { Action, Actions, Name, Pick, Say } from "../kit";
+import { Action, Actions, type Choice, Name, Pick, Say } from "../kit";
 import { Going } from "./Going";
 
 /** The boxes the app knows: the likeliest in the sentence, the rest in the
  *  list its name opens. */
 export function Find({
   boxes,
+  choices,
   asking,
   onOpen,
   onOther,
 }: {
   boxes: Known[];
+  /** The boxes again, and the edge that stands for others. */
+  choices: Choice[];
   asking: string | null;
   onOpen: (url: string) => void;
   onOther: () => void;
@@ -24,16 +27,16 @@ export function Find({
   if (box === undefined) return null;
   const heard = box.version === null ? t("native.connect.foundPlain") : t("native.connect.found", { version: box.version });
   const name =
-    boxes.length === 1 ? (
+    choices.length === 1 ? (
       <Name hint={box.saved ? t("native.connect.saved") : heard}>{called(box.url)}</Name>
     ) : (
       <Pick
         className="first-name"
         label={t("native.connect.which")}
         value={box.url}
-        choices={boxes.map(({ url }) => ({ value: url, label: called(url) }))}
+        choices={choices}
         disabled={asking !== null}
-        onPick={setPicked}
+        onPick={(url) => (boxes.some((known) => known.url === url) ? setPicked(url) : onOpen(url))}
       >
         {called(box.url)}
       </Pick>

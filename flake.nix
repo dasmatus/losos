@@ -848,6 +848,8 @@
         # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-edge-failover = import ./nix/tests/edge-failover.nix { inherit pkgs; };
+        # One address on the edge that leads a person to the box their account is on.
+        losos-edge-sign-in = import ./nix/tests/edge-sign-in.nix { inherit pkgs; };
         losos-hive-pane = import ./nix/tests/hive-pane.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
@@ -871,12 +873,10 @@
         # The admin pages with JavaScript off, from sign-in to a rebuild.
         losos-no-js = import ./nix/tests/no-js.nix { inherit pkgs; };
         # Each person's own look: the theme and the language in the person
-        # menu, a background picture each, with the pull request's pictures
-        # (nix/tests/person-look.nix).
+        # menu, a background picture each, with the pull request's pictures.
         losos-person-look = import ./nix/tests/person-look.nix { inherit pkgs; };
         # The moving pixel field behind the wizard and the shell, in both
-        # themes and a person's own colour, with the pull request's pictures
-        # (nix/tests/pixel-field).
+        # themes and a person's own colour, with the pull request's pictures.
         losos-pixel-field = import ./nix/tests/pixel-field { inherit pkgs; };
         # The pages as MDX: an administrator's page and stylesheet saved as
         # commits, drawn with JavaScript on and off, and the editor beside
