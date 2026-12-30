@@ -75,6 +75,15 @@ in
           settle = 800;
         }
         {
+          name = "group-selected";
+          path = opened;
+          steps = ready ++ [
+            { click.selector = "[data-group-label]"; }
+            { waitFor.selector = "[data-testid=size-tag]"; }
+          ];
+          settle = 800;
+        }
+        {
           name = "saved-to-cloud";
           path = opened;
           steps =

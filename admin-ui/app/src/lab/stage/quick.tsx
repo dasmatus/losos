@@ -1,8 +1,9 @@
 /* The bar over the selection (components/quick-actions.tsx draws it): the
  * colour, typing, an arrow between two cards, grouping, a copy, the bin and
- * the box's AI, right above the cards. Each button is an operation the
- * canvas already has, so one undo takes it back. It hides during a drag
- * and while a card is typed into. Other parts add to "diagram.selection". */
+ * the box's AI, above the cards and clear of their dots. Each button is an
+ * operation the canvas already has, so one undo takes it back. It hides
+ * during a drag and while a card is typed into. Other parts add to
+ * "diagram.selection". */
 
 import type * as React from "react";
 import { QuickActions } from "@/components/quick-actions";
@@ -31,6 +32,22 @@ export function facing(a: Rect, b: Rect): [Side, Side] {
   return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
 }
 
+/** Screen points the bar keeps clear of the cards, past what is drawn round
+ *  them (overlay.tsx): the arrow dots, and under one card its size. A
+ *  group's name stands above its frame and grows with the zoom. */
+enum Clear {
+  Dots = 20,
+  Size = 46,
+  Name = 24,
+}
+
+/** The box with room for the dots, the size and a group's name. */
+function clearOf(rect: DOMRect, nodes: readonly CardNode[], zoom: number): DOMRect {
+  const above = nodes.some((n) => n.type === "group") ? Math.max(Clear.Dots, Clear.Name * zoom) : Clear.Dots;
+  const below = nodes.length === 1 ? Clear.Size : Clear.Dots;
+  return DOMRect.fromRect({ x: rect.x, y: rect.y - above, width: rect.width, height: rect.height + above + below });
+}
+
 /** The selection's box on the screen, or null when it is off the canvas. */
 function anchorOf(s: DiagramStore, el: SVGSVGElement | null, rects: Rect[]): DOMRect | null {
   if (!el || rects.length === 0) return null;
@@ -57,7 +74,8 @@ export function SelectionBar({ svg, busy }: { svg: React.RefObject<SVGSVGElement
   const edges = s.snap.edges.filter((e) => sel.edges.includes(e.id));
   const idle = !busy && s.ui.editing === null && s.ui.arm === null && s.ui.tool === "select";
   const ends = edges.flatMap((e) => [s.node(e.fromNode), s.node(e.toNode)]).filter((n): n is CardNode => n !== undefined);
-  const anchor = idle ? anchorOf(s, svg.current, nodes.length > 0 ? nodes : ends) : null;
+  const drawn = idle ? anchorOf(s, svg.current, nodes.length > 0 ? nodes : ends) : null;
+  const anchor = drawn && clearOf(drawn, nodes, s.cam.k);
   const ids = nodes.map((n) => n.id);
   const colors = new Set([...nodes.map((n) => n.color ?? ""), ...edges.map((e) => e.color ?? "")]);
   const one = nodes.length === 1 && edges.length === 0 ? nodes[0] : undefined;
@@ -76,7 +94,7 @@ export function SelectionBar({ svg, busy }: { svg: React.RefObject<SVGSVGElement
       },
       {
         id: "edit",
-        label: t("quick.dg.edit"),
+        label: t(one?.type === "group" ? "quick.dg.rename" : "quick.dg.edit"),
         icon: Pen,
         keys: ["Enter"],
         hidden: one === undefined || one.type === "file",
