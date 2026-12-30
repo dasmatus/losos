@@ -772,7 +772,7 @@
         losos-store-docker = import ./nix/tests/store-docker.nix { inherit pkgs; };
         # The Store: its gate on add-ons, its pages, and what runs on the box.
         losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
-        losos-store-pages = import ./nix/tests/store-pages.nix { inherit pkgs; };
+        losos-store-pages = import ./nix/tests/store-pages.nix { inherit pkgs; lososPkgs = self.packages.${system}; };
         losos-deployed = import ./nix/tests/deployed.nix { inherit pkgs; lososPkgs = self.packages.${system}; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };

@@ -7,7 +7,7 @@ import type { AppRunAs } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 
-/* The account a Docker Hub service runs as, in the install dialog. The
+/* The account a service runs as, in the install dialog. The
  * owner's (`notshared`) is always open; `shared` while the box shares its
  * storage in a mesh, `kindashared` while it shares with its local
  * gateways. lososd lists the open ones on GET /api/store/services

@@ -19,7 +19,8 @@
 #      password is in nothing the box keeps;
 #   4. a sync with nothing new replaces nothing, a changed record replaces
 #      the service, and a restarted daemon brings it back;
-#   5. removing the record removes the stack, and the data stays.
+#   5. removing the record removes the stack, and the data stays;
+#   6. a service of the list gets its folder and a value of its own.
 { pkgs }:
 
 let
@@ -28,6 +29,7 @@ let
     tag = "1";
     copyToRoot = [ pkgs.busybox ];
   };
+  listed = import ./store-docker/listed.nix { inherit pkgs; };
   # What the box counts on in the postgres image, and nothing else of it.
   postgres = pkgs.dockerTools.buildImage {
     name = "postgres";
@@ -130,6 +132,7 @@ pkgs.testers.runNixOSTest {
     box.wait_until_succeeds(f"{docker} info >/dev/null", timeout=900)
     box.succeed(f"{docker} load < ${image}")
     box.succeed(f"{docker} load < ${postgres}")
+    box.succeed(f"{docker} load < ${listed.image}")
 
     with subtest("a record becomes a stack on the account's Docker"):
         box.succeed("install -m 0644 ${record "hunter2" 18090 "/bin/httpd"} /var/lib/losos/store/installed/svc-web.json")
@@ -186,6 +189,7 @@ pkgs.testers.runNixOSTest {
         box.wait_until_succeeds("curl -fs http://127.0.0.1:18090/hello.txt | grep -qx hello", timeout=900)
         box.wait_until_succeeds("curl -fs http://127.0.0.1:18091/uid | grep -qx 70", timeout=900)
 
+    ${listed.script}
     with subtest("removing the record removes the stack and keeps the data"):
         box.succeed(f"rm {installed}/svc-web.json")
         box.wait_until_fails(f"test -e {held}/store-svc-web", timeout=300)

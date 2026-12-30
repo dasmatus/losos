@@ -296,7 +296,7 @@ in
         # lsblk, wipefs and findmnt: what Add disk on the Storage pane reads
         # before it lets pvcreate near a disk (backend/state-core/src/add_disk.rs).
         pkgs.util-linux
-        # What the store's Docker Hub and registry lookups shell out to
+        # What the store's lookups of add-ons and skills shell out to
         # (io_backend.rs `curl_get_bounded`): the admin pages are served
         # under `connect-src 'self'`, so lososd asks for them. Same failure
         # shape as the grow binaries above if this line goes: ENOENT at the

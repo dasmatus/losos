@@ -33,6 +33,22 @@ export function McpPage({ view }: { view: StoreViewMeta }) {
   );
 }
 
+/** Whose list the services are from, which its licence asks for. */
+function ListFrom() {
+  const t = useT();
+  return (
+    <a
+      href="https://awesome-selfhosted.net"
+      target="_blank"
+      rel="noreferrer"
+      className="self-start text-sm text-ink underline underline-offset-2"
+      data-testid="store-list-from"
+    >
+      {t("storeServices.listFrom")}
+    </a>
+  );
+}
+
 /** Every service, or the ones of the view's category. */
 export function ServicesPage({ view }: { view: StoreViewMeta }) {
   const t = useT();
@@ -48,7 +64,12 @@ export function ServicesPage({ view }: { view: StoreViewMeta }) {
     <>
       <PageHeader title={t(view.labelKey)} hint={t("storeServices.scopeHint")} />
       <CatalogueState catalogue={catalogue} items={items}>
-        {(shown) => <CatalogueTable items={shown} from="publisher" fromLabel={t("store.col.publisher")} installer={installer} />}
+        {(shown) => (
+          <>
+            <CatalogueTable items={shown} from="publisher" fromLabel={t("store.col.publisher")} installer={installer} />
+            <ListFrom />
+          </>
+        )}
       </CatalogueState>
       {installer.dialogs}
     </>

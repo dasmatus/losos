@@ -548,7 +548,7 @@
         "kind": {"$ref": "#/$defs/storeKind"},
         "name": {"type": "string"},
         "summary": {"type": "string", "description": "One or two sentences from the upstream description, or a checked-in sentence when upstream names none."},
-        "source": {"type": "string", "description": "Which catalog it came from, shown verbatim: OpenChamber integrations, Docker Hub, This box, or an owner/repo[subpath]."},
+        "source": {"type": "string", "description": "Which catalog it came from, shown verbatim: OpenChamber integrations, awesome-selfhosted, LosOS, This box, or an owner/repo[subpath]."},
         "publisher": {"type": "string"},
         "verified": {"type": "boolean", "description": "Absent or false when the source has not checked the entry."},
         "category": {"type": "string"},
@@ -1989,9 +1989,9 @@
       },
       "GET /api/store/services": {
         "auth": true,
-        "in": "query string: again=1 (optional) reads the searches that failed once more",
+        "in": "query string: again=1 (optional) is accepted; the list is always whole",
         "out": "storeList",
-        "note": "Services from Docker Hub's documented search API (/v2/search/repositories/?query=…&page_size=25), one bounded request per curated query, read in the background: of its answers, the one most-pulled image that is named after the query, so each service is one row. A checked-in curated list stands in for what did not load, and `runAs`, the accounts a service may run as now. Administrator only: adding a service changes the whole box, the explicit system/user split of the Apps pane's Services section."
+        "note": "Services from a checked-in list (backend/store-core/data/services.json, made from awesome-selfhosted by nix/store-list/update.ts): each one was started once with no capabilities, and one that does the job of a LosOS app is left out. Nothing is asked of the internet, so `unread` stays empty. With `runAs`, the accounts a service may run as now. Administrator only: adding a service changes the whole box, the explicit system/user split of the Apps pane's Services section."
       },
       "GET /api/store/skills": {
         "auth": true,
