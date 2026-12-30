@@ -141,6 +141,10 @@ liest, entscheidet anhand der Signaturen, was sie übernimmt.
 
 ## In den Admin-Seiten
 
+Hivemind läuft, solange die Box etwas teilt: mit diesem Netzwerk, mit dem Mesh
+oder die Konfiguration des Mesh ([Autoprovision](autoprovision.md)). Eine Box, die
+nichts teilt, behält ihre Kopien und gibt keine davon heraus.
+
 **Mesh** hat einen Abschnitt **Schwarm**. Er listet die Boxen, mit denen
 diese gekoppelt ist, und die Adresse, auf der die Verbindung jeder davon
 antwortet, und er markiert die Box, auf die der Edge die Personen dieser
@@ -149,6 +153,9 @@ für andere einspringt, was sie nur tut, solange sie ihren Speicher teilt.
 Unter der Liste zeigt **Code anzeigen** den Kopplungscode dieser Box, und
 das Formular daneben koppelt mit einer Box, die einen zeigt: Geben Sie
 deren Namen ein, etwa `other-box.local`, und ihren Code. Nur
-Administratoren sehen den Abschnitt.
+Administratoren sehen den Abschnitt. In einem Netzwerk ohne Edge-Gateway bilden
+gekoppelte Boxen, die teilen, auch einen gemeinsamen
+[Docker Swarm](docker.md#sharing-switch). Koppeln Sie deshalb nur Boxen, denen
+Sie gegenseitig ihre Dienste anvertrauen.
 
 ![Der Bereich Hive auf der Mesh-Seite mit dem Status dieser Box, den gekoppelten Boxen attic.local und garage.local, der Schaltfläche zum Anzeigen eines Codes und dem Kopplungsformular.](@site/docs/img/mesh-hive-de.png)

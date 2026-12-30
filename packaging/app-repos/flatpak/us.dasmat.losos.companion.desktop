@@ -1,9 +1,10 @@
 [Desktop Entry]
-Categories=Utility;
-Comment=The LosOS app for your Linux desktop
-Exec=losos-app
-StartupWMClass=losos-app
-Icon=us.dasmat.losos.companion
-Name=LosOS
-Terminal=false
 Type=Application
+Name=LosOS
+Comment=Open your home server and sync its files
+Exec=losos-app
+Icon=us.dasmat.losos.companion
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=server;cloud;files;sync;chat;calendar;
+StartupWMClass=losos-app

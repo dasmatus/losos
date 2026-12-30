@@ -12,6 +12,7 @@ import {
   CodeBlockHeader,
 } from "@/components/ui/code-block";
 import { toast } from "@/components/ui/toast";
+import { inLososApp } from "@/lib/desktop-app";
 import { useT } from "@/lib/i18n-react";
 import { cloud, type Device } from "./api";
 import { ConfirmDialog, explain, failed } from "./dialogs";
@@ -20,6 +21,7 @@ import { devices as devicesAsked } from "./questions";
 import { useRead } from "./reading";
 import { bump } from "./store";
 import { Laptop, Smartphone } from "@keyline-icons/react";
+import { GetApp } from "@/components/get-app";
 import { Hint } from "@/components/hint";
 import { SetUpHere } from "@/components/set-up-here";
 import { ViewHeader } from "./view-header";
@@ -67,6 +69,15 @@ export function DevicesView() {
         <Address label={t("cloud.devices.webdav")} value={`${origin}/remote.php/webdav/`} />
         <SetUpHere />
       </section>
+
+      {!inLososApp() && (
+        <section className="mt-2 flex flex-col gap-3" aria-labelledby="cloud-get-app-title">
+          <h2 id="cloud-get-app-title" className="text-sm font-semibold">
+            {t("getApp.title")}
+          </h2>
+          <GetApp />
+        </section>
+      )}
 
       <section className="mt-2 flex flex-col gap-3" aria-labelledby="cloud-devices-title">
         <h2 id="cloud-devices-title" className="text-sm font-semibold">

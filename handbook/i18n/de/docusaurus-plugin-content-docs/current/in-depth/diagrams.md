@@ -67,7 +67,8 @@ Adresse `/lab/` leitet dich zur neuen weiter.
   und holt sie nach vorne oder schickt sie nach hinten.
 - **Gruppen.** Eine Gruppe ist ein beschrifteter Rahmen; Karten darin
   bewegen sich mit ihr. Strg+G gruppiert die Auswahl, Strg+Shift+G löst
-  die Gruppe auf.
+  die Gruppe auf. Zum Umbenennen klick doppelt auf den Namen der Gruppe,
+  oder wähl die Gruppe aus und ändere **Name** rechts im Bereich.
 - **Tasten und Zwischenablage.** Strg+Z und Strg+Shift+Z machen jede
   Änderung rückgängig und wiederholen sie, Strg+A wählt alles, Strg+C,
   Strg+X und Strg+V kopieren, schneiden aus und fügen ein als JSON Canvas

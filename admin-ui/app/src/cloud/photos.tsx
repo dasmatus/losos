@@ -9,6 +9,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
+import { ZoomArea } from "@/components/zoom-area";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { keep, lastKept } from "@/kept/use-kept";
@@ -406,9 +407,7 @@ function Viewer({
         <div className="flex flex-col">
           <div className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
             <div className="min-w-0 flex-1">
-              <h2 id="cloud-viewer-title" className="truncate text-sm font-medium">
-                {photo.name}
-              </h2>
+              <h2 id="cloud-viewer-title" className="truncate text-sm font-medium">{photo.name}</h2>
               <p className="truncate text-[12px] text-muted">
                 {parentOf(photo.path) || t("cloud.nav.files")} · {formatFull(when(photo))}
               </p>
@@ -433,7 +432,7 @@ function Viewer({
           </div>
           <div className={cn("grid", info && "md:grid-cols-[minmax(0,1fr)_20rem]")}>
             <div className="relative grid min-h-[50vh] place-items-center bg-sunk">
-              <div className="relative">
+              <ZoomArea key={photo.id}>
                 <img src={previewUrl(photo, 1024)} alt={photo.name} className="block max-h-[75vh] max-w-full object-contain" />
                 {info &&
                   details?.faces.map((f) => (
@@ -444,7 +443,7 @@ function Viewer({
                       data-face-box
                     />
                   ))}
-              </div>
+              </ZoomArea>
               <Button
                 size="icon"
                 variant="secondary"

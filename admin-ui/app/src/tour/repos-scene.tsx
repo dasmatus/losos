@@ -36,17 +36,18 @@ export function ReposScene({ frame: f }: SceneProps) {
     { message: t("tour.scene.commitStart"), sha: "b07d3f1", who: "M" },
   ];
   const fresh = { message: t("tour.scene.commitHall"), sha: "9f2a6d0", who: "M" };
-  const column = (W - Layout.BoardX - 8) / 2;
+  // Two columns, with a gap of 8 beside and between them.
+  const column = (W - Layout.BoardX - 24) / 2;
   const card = { y: Layout.Top + 52, h: 40 };
   const cardX = mix(Layout.BoardX + 8, Layout.BoardX + column + 16, move);
 
   const row = (c: { message: string; sha: string; who: string }, y: number) => (
     <g key={c.sha}>
       <Face cx={22} cy={y + 15} r={7} initial={c.who} tone={c.who === "M" ? "accent" : "warn"} />
-      <text x="36" y={y + 18} fontSize="9.5" className="fill-ink">
+      <text x="36" y={y + 18} fontSize="9" className="fill-ink">
         {c.message}
       </text>
-      <text x={Layout.RepoWidth - 12} y={y + 18} fontSize="8.5" textAnchor="end" className="fill-muted font-mono">
+      <text x={Layout.RepoWidth - 12} y={y + 18} fontSize="7.5" textAnchor="end" className="fill-muted font-mono">
         {c.sha}
       </text>
     </g>
@@ -85,12 +86,12 @@ export function ReposScene({ frame: f }: SceneProps) {
         </text>
       ))}
       <rect x={Layout.BoardX + 8.5} y={card.y + 50.5} width={column - 1} height={card.h - 1} rx="5" className="fill-surface stroke-line" />
-      <text x={Layout.BoardX + 16} y={card.y + 74} fontSize="9" className="fill-ink">
+      <text x={Layout.BoardX + 16} y={card.y + 74} fontSize="8.5" className="fill-ink">
         {t("tour.scene.todo2")}
       </text>
       <g transform={`translate(${cardX} ${card.y})`}>
         <rect x="0.5" y="0.5" width={column - 1} height={card.h - 1} rx="5" className="fill-surface stroke-line" />
-        <text x="8" y="17" fontSize="9" className="fill-ink">
+        <text x="8" y="17" fontSize="8.5" className="fill-ink">
           {t("tour.scene.todo1")}
         </text>
         <text x="8" y="31" fontSize="8" className="fill-muted font-mono">

@@ -15,10 +15,6 @@ export {styles};
 
 export const SOURCE = 'https://github.com/dasmatus/losos';
 
-/** Every release, newest first. Not /releases/latest: GitHub serves that
- * only for a release that is not marked pre-release. */
-export const RELEASES = 'https://github.com/dasmatus/losos/releases';
-
 export type Action = {label: ReactNode; to?: string; href?: string};
 
 /** `hint` is the small print about the primary action, shown in a tooltip

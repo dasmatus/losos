@@ -58,7 +58,8 @@ export default function Wizard({ onDone, onPreview }: WizardProps) {
   // The desktop behind the wizard: on the last step, once there is someone
   // signed in to show it to.
   const previewing = step === "finish" && answers.signedIn !== null;
-  React.useEffect(() => {
+  // Before the paint, so the page never shows with neither of the two.
+  React.useLayoutEffect(() => {
     onPreview?.(previewing);
   }, [previewing, onPreview]);
 
@@ -96,7 +97,12 @@ export default function Wizard({ onDone, onPreview }: WizardProps) {
       {window.location.protocol === "http:" ? t("wizard.trust.stay") : t("wizard.nav.continue")}
     </Button>
   ) : (
-    <Button size="lg" onClick={run.goForward} disabled={step === "finish" && answers.signedIn === null}>
+    <Button
+      variant={step === "finish" && answers.signedIn === "plainHttp" ? "outline" : "primary"}
+      size="lg"
+      onClick={run.goForward}
+      disabled={step === "finish" && answers.signedIn === null}
+    >
       {step === "finish" ? t("wizard.nav.letsGo") : t("wizard.nav.continue")}
       <KeylineIcon icon={ArrowRight} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
     </Button>

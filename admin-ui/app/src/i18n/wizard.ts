@@ -618,9 +618,9 @@ export default defineMessages({
     de: "Mit dem Ersatzschlüssel angemeldet",
   },
   "wizard.desktop.spare.plainHttp": {
-    en: "This page is not encrypted, and LosOS Login signs people in over https only. This tab stays signed in with the spare key. Next time, open the box at its https address and sign in with your password.",
-    sk: "Táto stránka nie je šifrovaná a LosOS Login prihlasuje iba cez https. Táto karta zostane prihlásená náhradným kľúčom. Nabudúce otvorte zariadenie na jeho adrese https a prihláste sa heslom.",
-    de: "Diese Seite ist nicht verschlüsselt, und LosOS Login meldet nur über https an. Dieser Tab bleibt mit dem Ersatzschlüssel angemeldet. Öffne die Box nächstes Mal unter ihrer https-Adresse und melde dich mit deinem Passwort an.",
+    en: "This page is not encrypted, and LosOS Login signs people in over https only. Sign in opens the encrypted page, where you type your password. Your browser may warn about the certificate first. Let's go stays here with the spare key.",
+    sk: "Táto stránka nie je šifrovaná a LosOS Login prihlasuje iba cez https. Prihlásiť sa otvorí šifrovanú stránku, kde zadáte svoje heslo. Prehliadač môže najprv upozorniť na certifikát. Poďme na to vás nechá tu s náhradným kľúčom.",
+    de: "Diese Seite ist nicht verschlüsselt, und LosOS Login meldet nur über https an. Anmelden öffnet die verschlüsselte Seite, auf der du dein Passwort eingibst. Dein Browser warnt vielleicht zuerst vor dem Zertifikat. Los geht's bleibt hier mit dem Ersatzschlüssel.",
   },
   "wizard.desktop.spare.noLogin": {
     en: "This box has no LosOS Login, so the spare key is how you sign in to it. This tab stays signed in with it.",

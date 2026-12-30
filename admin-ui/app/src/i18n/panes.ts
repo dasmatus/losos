@@ -390,9 +390,9 @@ export default defineMessages({
     de: "Läuft ohne Edge",
   },
   "panes.mesh.edge.edgelessCaption": {
-    en: "The mesh runs on Docker Swarm and works without an edge: join a Swarm or start one on this network. Sharing storage through an edge, the tunnel and edge-routed compute stay off. Sharing files and editing together with people on other boxes of this network still works.",
-    sk: "Mesh beží na Docker Swarm a funguje bez okrajového servera: pripojte sa k Swarmu alebo ho v tejto sieti spustite. Zdieľanie úložiska cez okrajový server, tunel a výpočet cez okrajový server zostávajú vypnuté. Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach tejto siete naďalej funguje.",
-    de: "Das Mesh läuft auf Docker Swarm und funktioniert ohne Edge: Tritt einem Swarm bei oder starte einen in diesem Netzwerk. Speicher über einen Edge teilen, der Tunnel und Edge-geführtes Rechnen bleiben aus. Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen dieses Netzwerks funktioniert weiter.",
+    en: "The mesh runs on Docker Swarm and works without an edge: turn on sharing with this network, and the paired boxes form a Swarm. Sharing storage through an edge, the tunnel and edge-routed compute stay off. Sharing files and editing together with people on other boxes of this network still works.",
+    sk: "Mesh beží na Docker Swarm a funguje bez okrajového servera: zapnite zdieľanie s touto sieťou a spárované zariadenia vytvoria Swarm. Zdieľanie úložiska cez okrajový server, tunel a výpočet cez okrajový server zostávajú vypnuté. Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach tejto siete naďalej funguje.",
+    de: "Das Mesh läuft auf Docker Swarm und funktioniert ohne Edge: Schalte das Teilen mit diesem Netzwerk ein, und die gekoppelten Boxen bilden einen. Speicher über einen Edge teilen, der Tunnel und Edge-geführtes Rechnen bleiben aus. Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen dieses Netzwerks funktioniert weiter.",
   },
   "panes.mesh.edge.edgelessNeeded": {
     en: "This box runs without an edge, so that stays off.",
@@ -678,11 +678,6 @@ export default defineMessages({
     sk: "Zdieľať s bránami tejto siete",
     de: "Mit den Edge-Gateways dieses Netzwerks teilen",
   },
-  "panes.mesh.local.needed": {
-    en: "Needs a local edge gateway in reach. An official edge gateway is not enough.",
-    sk: "Vyžaduje dostupný lokálny edge gateway. Oficiálny edge gateway nestačí.",
-    de: "Braucht ein erreichbares lokales Edge-Gateway. Ein offizielles Edge-Gateway reicht nicht.",
-  },
   "panes.mesh.local.gateways": {
     en: "Local edge gateways",
     sk: "Lokálne brány",
@@ -703,25 +698,10 @@ export default defineMessages({
     sk: "Vypnuté",
     de: "Aus",
   },
-  "panes.mesh.local.paused": {
-    en: "Sharing with this network paused since {date}, {time}",
-    sk: "Zdieľanie s touto sieťou pozastavené od {date}, {time}",
-    de: "Teilen mit diesem Netzwerk pausiert seit {date}, {time}",
-  },
-  "panes.mesh.local.pausedDetail": {
-    en: "No local edge gateway answered for a while, so this box turned it off by itself. It turns it back on a minute after one answers again.",
-    sk: "Dlhší čas sa neozvala žiadna lokálna brána, preto ho toto zariadenie samo vyplo. Znova ho zapne minútu po tom, ako sa niektorá opäť ozve.",
-    de: "Eine Weile hat kein lokales Edge-Gateway geantwortet, also hat diese Box es selbst ausgeschaltet. Sie schaltet es wieder ein, eine Minute nachdem eines wieder antwortet.",
-  },
-  "panes.mesh.local.waiting": {
-    en: "Waiting for an edge gateway",
-    sk: "Čaká sa na bránu",
-    de: "Wartet auf ein Edge-Gateway",
-  },
   "panes.mesh.local.caption": {
-    en: "Kinda shared: the box keeps a third account, kindashared, with its own encrypted folder, for the edge gateways of the network it sits on, a company's or your own. Nothing in it goes to an official edge gateway or the wider mesh, and nothing in it is sold on the market. While it is on, mail and Mesh CI run as kindashared when the box is not in the mesh, and apps can be installed as kindashared. Your own files stay apart either way.",
-    sk: "Tak trochu zdieľané: zariadenie má tretí účet, kindashared, s vlastným šifrovaným priečinkom, pre edge gateway siete, v ktorej je, firemnej alebo vašej. Nič z neho nejde na oficiálny edge gateway ani do širšej siete mesh a nič z neho sa nepredáva na trhu. Kým je zapnuté, pošta a Mesh CI bežia ako kindashared, ak zariadenie nie je v sieti mesh, a aplikácie možno inštalovať ako kindashared. Vaše vlastné súbory zostávajú oddelené tak či tak.",
-    de: "Ein bisschen geteilt: Die Box führt ein drittes Konto, kindashared, mit einem eigenen verschlüsselten Ordner, für die Edge-Gateways des Netzwerks, in dem sie steht, das einer Firma oder dein eigenes. Nichts darin geht an ein offizielles Edge-Gateway oder ins weitere Mesh, und nichts darin wird auf dem Markt verkauft. Solange es an ist, laufen Mail und Mesh CI als kindashared, wenn die Box nicht im Mesh ist, und Apps lassen sich als kindashared installieren. Deine eigenen Dateien bleiben so oder so getrennt.",
+    en: "Kinda shared: the box keeps a third account, kindashared, with its own encrypted folder, for the network it sits on, a company's or your own. This also runs Hive and Docker Swarm: an edge gateway of this network manages the Swarm, and without one the paired boxes do. Nothing in it goes to an official edge gateway or the wider mesh, and nothing in it is sold on the market. While it is on, mail and Mesh CI run as kindashared when the box is not in the mesh, and apps can be installed as kindashared. Your own files stay apart either way.",
+    sk: "Tak trochu zdieľané: zariadenie má tretí účet, kindashared, s vlastným šifrovaným priečinkom, pre sieť, v ktorej je, firemnú alebo vašu. Toto spúšťa aj Úľ a Docker Swarm: Swarm spravuje edge gateway tejto siete a bez neho spárované zariadenia. Nič z neho nejde na oficiálny edge gateway ani do širšej siete mesh a nič z neho sa nepredáva na trhu. Kým je zapnuté, pošta a Mesh CI bežia ako kindashared, ak zariadenie nie je v sieti mesh, a aplikácie možno inštalovať ako kindashared. Vaše vlastné súbory zostávajú oddelené tak či tak.",
+    de: "Ein bisschen geteilt: Die Box führt ein drittes Konto, kindashared, mit einem eigenen verschlüsselten Ordner, für das Netzwerk, in dem sie steht, das einer Firma oder dein eigenes. Das betreibt auch Schwarm und Docker Swarm: Ein Edge-Gateway dieses Netzwerks verwaltet den Swarm, und ohne eines tun es die gekoppelten Boxen. Nichts darin geht an ein offizielles Edge-Gateway oder ins weitere Mesh, und nichts darin wird auf dem Markt verkauft. Solange es an ist, laufen Mail und Mesh CI als kindashared, wenn die Box nicht im Mesh ist, und Apps lassen sich als kindashared installieren. Deine eigenen Dateien bleiben so oder so getrennt.",
   },
   "panes.mesh.manage.title": {
     en: "Managed from the edge gateway",

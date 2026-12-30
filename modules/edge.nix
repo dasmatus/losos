@@ -1105,7 +1105,7 @@ in
         '';
       }
       {
-        assertion = meshEnabled -> cfg.cluster.advertiseAddr != "";
+        assertion = meshEnabled -> cfg.cluster.advertiseAddr != "" || cfg.cluster.openJoin;
         message = ''
           losos.edgeGateway.cluster.enable requires losos.edgeGateway.cluster.advertiseAddr.
           It is what appliances are told to dial; a Swarm manager behind NAT

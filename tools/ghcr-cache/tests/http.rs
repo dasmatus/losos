@@ -1,198 +1,99 @@
-//! End to end: a stub OCI registry, the real client, the real HTTP server.
+//! End to end: a stub registry, the real client, the real server.
 
-use std::{
-    io::{Read as _, Write as _},
-    net::{TcpListener, TcpStream},
-    path::PathBuf,
-    sync::Arc,
-    thread,
-};
+mod stub;
 
-use ghcr_cache_core::Config;
-use losos_ghcr_cache::{Cache, HttpServer, Listener};
+use std::net::TcpListener;
 
-const HASH: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const NAR_NAME: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.nar.zst";
-const NARINFO: &[u8] = b"StorePath: /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-test-1.0\nURL: nar/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.nar.zst\nCompression: zstd\nFileHash: sha256:0mh9945v25wyc74xwa52x70z89svv6fnrdw93bgxrksc2i9rqpmy\nFileSize: 16\nNarHash: sha256:14w0n5610s0x2cw84hp3bhzj7wwy1z8x815mk5d23kqiji5j3zc5\nNarSize: 16\nSig: losos-1:AAAA\n";
-const NARINFO_DIGEST: &str = "bb2def6193c0497c05e47df829d7835c91bd04e87aa7e27e153bf3df571de321";
-const NAR: &[u8] = b"fake-nar-bytes16";
-const NAR_DIGEST: &str = "56cc5b2e4b76d0cfe485d481d940517bfd4ad800eb76d2541ee7b5e13e8b341c";
-const EMPTY_DIGEST: &str = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+use stub::{Proxy, Stub};
 
-fn temp_cache(label: &str) -> PathBuf {
-    let directory = std::env::temp_dir().join(format!("ghcr-cache-{label}-{}", std::process::id()));
-    let _removed = std::fs::remove_dir_all(&directory);
-    std::fs::create_dir_all(&directory).expect("temp cache dir");
-    directory
-}
+#[actix_web::test]
+async fn a_published_path_is_found_and_streamed() {
+    let proxy = Proxy::over_stub("0");
+    let answer = proxy.get(&Stub::narinfo_path()).await;
+    assert_eq!(answer.status(), 200);
+    let narinfo = answer.text().await.expect("a narinfo");
+    let url = format!("URL: nar/{}/{}\n", Stub::hash(), Stub::nar_name());
+    assert!(narinfo.contains(&url), "{narinfo}");
 
-fn respond(stream: &mut TcpStream, status: u16, content_type: &str, extra: &str, body: &[u8]) {
-    let reason = match status {
-        200 => "OK",
-        401 => "Unauthorized",
-        _ => "Not Found",
-    };
-    let head = format!(
-        "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
-    let _written = stream.write_all(head.as_bytes());
-    let _written = stream.write_all(body);
-}
+    let answer = proxy.get(&Stub::nar_path()).await;
+    assert_eq!(answer.status(), 200);
+    assert_eq!(answer.bytes().await.expect("a NAR"), Stub::nar());
 
-fn handle_registry(mut stream: TcpStream, authority: &str) {
-    let mut buffer: Vec<u8> = Vec::new();
-    let mut chunk = [0u8; 1024];
-    loop {
-        match stream.read(&mut chunk) {
-            Ok(0) | Err(_) => return,
-            Ok(count) => {
-                buffer.extend_from_slice(&chunk[..count]);
-                if buffer.windows(4).any(|window| window == b"\r\n\r\n") {
-                    break;
-                }
-            }
-        }
-    }
-    let head = String::from_utf8_lossy(&buffer).into_owned();
-    let lowered = head.to_lowercase();
-    let path = head
-        .split_whitespace()
-        .nth(1)
-        .unwrap_or_default()
-        .to_string();
-    if path.starts_with("/token") {
-        respond(
-            &mut stream,
-            200,
-            "application/json",
-            "",
-            b"{\"token\":\"test-token\",\"expires_in\":300}",
-        );
-        return;
-    }
-    if path.contains("/manifests/") && !lowered.contains("authorization: bearer test-token") {
-        let challenge = format!(
-            "WWW-Authenticate: Bearer realm=\"http://{authority}/token\",service=\"test\",scope=\"repository:dasmatus/losos/nix-cache:pull\"\r\n"
-        );
-        respond(&mut stream, 401, "application/json", &challenge, b"{}");
-        return;
-    }
-    if path.ends_with(&format!("/manifests/{HASH}")) {
-        let manifest = format!(
-            "{{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:{EMPTY_DIGEST}\",\"size\":2}},\"layers\":[{{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar\",\"digest\":\"sha256:{NARINFO_DIGEST}\",\"size\":{},\"annotations\":{{\"org.opencontainers.image.title\":\"{HASH}.narinfo\"}}}},{{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar\",\"digest\":\"sha256:{NAR_DIGEST}\",\"size\":{},\"annotations\":{{\"org.opencontainers.image.title\":\"{NAR_NAME}\"}}}}]}}",
-            NARINFO.len(),
-            NAR.len()
-        );
-        respond(
-            &mut stream,
-            200,
-            "application/vnd.oci.image.manifest.v1+json",
-            "",
-            manifest.as_bytes(),
-        );
-        return;
-    }
-    if path.ends_with(&format!("/blobs/sha256:{NARINFO_DIGEST}")) {
-        respond(&mut stream, 200, "application/octet-stream", "", NARINFO);
-        return;
-    }
-    if path.ends_with(&format!("/blobs/sha256:{NAR_DIGEST}")) {
-        respond(&mut stream, 200, "application/octet-stream", "", NAR);
-        return;
-    }
-    respond(&mut stream, 404, "text/plain", "", b"not found");
-}
-
-fn request(port: u16, method: &str, target: &str) -> (String, Vec<u8>) {
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect proxy");
-    let query =
-        format!("{method} {target} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
-    stream.write_all(query.as_bytes()).expect("send request");
-    let mut raw: Vec<u8> = Vec::new();
-    stream.read_to_end(&mut raw).expect("read response");
-    let split = raw
-        .windows(4)
-        .position(|window| window == b"\r\n\r\n")
-        .expect("header end");
-    (
-        String::from_utf8_lossy(&raw[..split]).into_owned(),
-        raw[split + 4..].to_vec(),
-    )
-}
-
-#[test]
-fn pulls_through_the_registry_and_serves_nix_requests() {
-    let registry = TcpListener::bind("127.0.0.1:0").expect("bind registry");
-    let registry_port = registry.local_addr().expect("registry addr").port();
-    thread::spawn(move || {
-        let authority = registry.local_addr().expect("registry addr").to_string();
-        for stream in registry.incoming().flatten() {
-            let authority = authority.clone();
-            thread::spawn(move || handle_registry(stream, &authority));
-        }
-    });
-
-    let directory = temp_cache("http");
-    let config = Config::from_pairs([
-        (
-            "LOSOS_GHCR_CACHE_DIR".to_string(),
-            directory.to_string_lossy().into_owned(),
-        ),
-        (
-            "LOSOS_GHCR_CACHE_REGISTRY_URL".to_string(),
-            format!("http://127.0.0.1:{registry_port}"),
-        ),
-        (
-            "LOSOS_GHCR_CACHE_PULL_TIMEOUT".to_string(),
-            "15".to_string(),
-        ),
-    ]);
-    let cache = Arc::new(Cache::new(config));
-    let proxy = TcpListener::bind("127.0.0.1:0").expect("bind proxy");
-    let proxy_port = proxy.local_addr().expect("proxy addr").port();
-    let serving_cache = Arc::clone(&cache);
-    thread::spawn(move || HttpServer::serve(&Listener::from_tcp(proxy), &serving_cache));
-
-    let (head, body) = request(proxy_port, "GET", "/nix-cache-info");
-    assert!(head.contains("200"), "{head}");
-    assert!(String::from_utf8_lossy(&body).contains("StoreDir: /nix/store"));
-
-    let (head, body) = request(proxy_port, "GET", "/stats");
-    assert!(head.contains("200"), "{head}");
-    assert!(head.contains("text/html"), "{head}");
-    let page = String::from_utf8_lossy(&body);
-    assert!(page.contains("LosOS GHCR cache"), "{page}");
-    assert!(page.contains("Cached artifacts"), "{page}");
-    assert!(page.contains("<script"), "{page}");
-    assert!(page.contains("/stats.json"), "{page}");
-
-    let (head, body) = request(proxy_port, "GET", "/stats.json");
-    assert!(head.contains("200"), "{head}");
-    assert!(head.contains("application/json"), "{head}");
-    let json = String::from_utf8_lossy(&body);
-    assert!(json.contains(""cached":"), "{json}");
-    assert!(json.contains(""narinfo_hit":"), "{json}");
-
-    let (head, body) = request(proxy_port, "GET", &format!("/{HASH}.narinfo"));
-    assert!(head.contains("200"), "{head}");
-    let text = String::from_utf8_lossy(&body).into_owned();
+    let answer = proxy.head(&Stub::nar_path()).await;
+    assert_eq!(answer.status(), 200);
+    assert_eq!(answer.headers()["content-length"], "16");
+    let totals = proxy.stats().await;
     assert!(
-        text.contains(&format!("URL: nar/{HASH}/{NAR_NAME}")),
-        "{text}"
+        totals.contains(r#""narinfo_hit":1,"narinfo_miss":0"#),
+        "{totals}"
     );
+}
 
-    let (head, body) = request(proxy_port, "GET", &format!("/nar/{HASH}/{NAR_NAME}"));
-    assert!(head.contains("200"), "{head}");
-    assert_eq!(body, NAR);
+#[actix_web::test]
+async fn the_hosted_proxy_sends_downloads_to_the_registrys_storage() {
+    let proxy = Proxy::over_stub("1");
+    let answer = proxy.get(&Stub::nar_path()).await;
+    assert_eq!(answer.status(), 302);
+    assert_eq!(answer.headers()["cache-control"], "no-store");
+    let address = answer.headers()["location"].to_str().expect("an address");
+    assert!(address.ends_with("/storage/nar"), "{address}");
+}
 
-    let (head, body) = request(proxy_port, "HEAD", &format!("/nar/{HASH}/{NAR_NAME}"));
-    assert!(head.contains("200"), "{head}");
-    assert!(head.contains("Content-Length: 16"), "{head}");
-    assert!(body.is_empty(), "HEAD returned a body");
+#[actix_web::test]
+async fn only_an_unpublished_path_is_a_miss() {
+    let proxy = Proxy::over_stub("0");
+    let absent = format!("/{}.narinfo", "d".repeat(32));
+    assert_eq!(proxy.get(&absent).await.status(), 404);
+    let broken = format!("/{}.narinfo", Stub::broken());
+    assert_eq!(proxy.get(&broken).await.status(), 503);
+    let totals = proxy.stats().await;
+    assert!(
+        totals.contains(r#""narinfo_miss":1,"narinfo_error":1"#),
+        "{totals}"
+    );
+}
 
-    let (head, _body) = request(proxy_port, "GET", "/nope");
-    assert!(head.contains("404"), "{head}");
+#[actix_web::test]
+async fn a_nar_under_another_name_is_not_served() {
+    let proxy = Proxy::over_stub("0");
+    let other = format!("/nar/{}/{}.nar.zst", Stub::hash(), "d".repeat(52));
+    assert_eq!(proxy.get(&other).await.status(), 404);
+}
 
-    let _removed = std::fs::remove_dir_all(&directory);
+#[actix_web::test]
+async fn a_registry_that_never_answers_is_a_503_and_blocks_nothing() {
+    let silent = TcpListener::bind("127.0.0.1:0").expect("bind the silent registry");
+    let address = silent.local_addr().expect("its address");
+    let proxy = Proxy::over(&format!("http://{address}"), "1");
+    let narinfo = Stub::narinfo_path();
+    let (stuck, info) = tokio::join!(proxy.get(&narinfo), proxy.get("/nix-cache-info"));
+    assert_eq!(stuck.status(), 503);
+    assert_eq!(info.status(), 200);
+}
+
+#[actix_web::test]
+async fn the_other_addresses_answer() {
+    let proxy = Proxy::over_stub("0");
+    let info = proxy.get("/nix-cache-info").await;
+    assert_eq!(info.headers()["server"], "LosOS-GHCR-Cache/2");
+    assert!(info.text().await.expect("text").contains("Priority: 45"));
+    let page = proxy.get("/stats").await.text().await.expect("a page");
+    assert!(page.contains("LosOS GHCR cache"));
+    assert_eq!(proxy.get("/").await.headers()["location"], "/stats");
+    assert_eq!(proxy.get("/nope").await.status(), 404);
+}
+
+#[actix_web::test]
+async fn clients_asking_for_one_path_share_one_lookup() {
+    let proxy = Proxy::over_stub("1");
+    let path = Stub::nar_path();
+    let ask = || proxy.get(&path);
+    let answers = tokio::join!(ask(), ask(), ask(), ask());
+    for answer in [answers.0, answers.1, answers.2, answers.3] {
+        assert_eq!(answer.status(), 302);
+    }
+    let totals = proxy.stats().await;
+    assert!(totals.contains(r#""nar_hit":4"#), "{totals}");
+    // One for the artifact and one for the NAR's address.
+    assert!(totals.contains(r#""pull_ok":2"#), "{totals}");
 }

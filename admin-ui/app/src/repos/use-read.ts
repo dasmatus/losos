@@ -22,7 +22,7 @@ export interface Told<T> {
 
 export interface Read<T> extends Told<T> {
   /** Ask again; what is on screen stays until the answer comes. */
-  reload: () => void;
+  reload: () => Promise<void>;
   /** What the page itself made of the answer. */
   put: (change: (last: T) => T) => void;
 }
@@ -47,8 +47,7 @@ export function start(...questions: Question<unknown>[]): void {
 
 /** What a page needs before it can draw. */
 export function useRead<T>(question: Question<T>): Read<T> {
-  const { value, put, again } = useKept(question.key, loading(question));
-  const reload = React.useCallback(() => void again(), [again]);
+  const { value, put, again: reload } = useKept(question.key, loading(question));
   const change = React.useCallback(
     (next: (last: T) => T) => put((last) => (last.data === null ? last : { data: next(last.data), error: null })),
     [put],
@@ -62,7 +61,7 @@ export function useReadCard<T>(question: Question<T>): T | null {
 }
 
 /** For a dialog, or a part that may come in later: never holds the page. */
-export function useReadAside<T>(question: Question<T> | null): Told<T> & { reload: () => void } {
+export function useReadAside<T>(question: Question<T> | null): Told<T> & { reload: () => Promise<void> } {
   const { value, again } = useKeptAside(question?.key ?? null, question === null ? nobody : loading(question));
   return { data: value?.data ?? null, error: value?.error ?? null, reload: again };
 }

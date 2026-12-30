@@ -206,13 +206,50 @@ public key on 4790/tcp. A box outside the mesh starts `docker-mesh`, and opens
 these ports, only once it starts or joins a Swarm. The box's firewall
 opens the ports a service publishes ([Published ports](#published-ports)).
 
-A box can start or join a Swarm on its LAN without an edge gateway, from
-**Settings → Mesh → Docker Swarm** or [the box's API](../reference/api.md):
-the query `swarmStatus` reports the status and nodes, and the mutations
-`swarmStart`, `swarmJoin` and `swarmLeave` start, join or leave a Swarm. An
-edge-connected box instead fetches its worker join token from the edge
-registrar and joins the manager named by `losos.cluster.serverAddr` through
-`losos-mesh-join`.
+### The sharing switch {#sharing-switch}
+
+**Share with this network's edge gateways** on the Mesh pane
+(`losos.sharingLocally`) turns [Hivemind](hivemind.md) and the box's part in a
+Swarm on and off together. Which Swarm depends on the network:
+
+| On the box's network | Manager | The box |
+| --- | --- | --- |
+| an edge gateway | the gateway | joins as a worker, within a minute of finding it |
+| no gateway | the boxes, up to three of them | forms one Swarm with the boxes it is [paired](hivemind.md#pairing) with |
+
+A gateway hands its worker token only to boxes of its own network, at
+`POST /cluster/lan`. The box asks again every minute, so it follows a gateway
+that got a new address or a new Swarm. `losos.edgeGateway.cluster.openJoin`
+turns this on, and the [gateway image](edge-federation.md) has it on.
+
+A manager decides what runs, so whoever runs a gateway on your network can
+start containers in `docker-mesh` of every box that shares with it. They run
+apart from the owner's account and data.
+
+When a gateway appears on a network whose boxes already have a Swarm of their
+own, a box that is alone in an empty Swarm moves to the gateway's. A Swarm with
+a second box or a service stays as it is.
+
+Turning the switch off deletes nothing:
+
+- The box is drained, gives up being a manager and leaves. The other boxes go
+  on with the services.
+- If no other manager is left, the Swarm is set aside on the box with its
+  services and secrets. It comes back when the switch is on again.
+- Hivemind stops. Its copies of [volumes](docker-volumes.md) stay on the disk.
+  A volume goes on without this box while a majority of its copies is on the
+  others, and otherwise waits until the box shares again.
+
+A box in the mesh of an edge further away (`losos.cluster.enable` with the
+tunnel) fetches its worker join token from that edge's registrar and joins the
+manager named by `losos.cluster.serverAddr` through `losos-mesh-join`.
+
+The API's query `swarmStatus` reports the status and nodes. The mutations
+`swarmStart`, `swarmJoin` and `swarmLeave` are for a box that shares nothing.
+
+`nix/tests/kindashared.nix` boots a gateway and a box: the switch with no
+gateway, the gateway taking over, its address changing, and the switch off.
+`nix/tests/sharing-toggle.nix` does the same with two boxes and no gateway.
 
 `nix/tests/docker-accounts.nix` boots two boxes. It checks which daemons
 run, who owns them and who can open their sockets. It also forms a Swarm of
@@ -259,25 +296,26 @@ has no encrypted path: overlays reach from box to box, not to the edge itself.
 
 ### Joining over hivemind
 
-A box in the mesh (`losos.cluster.enable`) also forms its Swarm by itself with
-the boxes it is paired with over [Hivemind](hivemind.md), with no edge and no
-token typed. Every 20 seconds lososd writes the box's offer into a hivemind
-folder of its own: the Swarm it is in, its managers and, on a manager, the
-join tokens. The offer is signed with the box's mesh key, the same key that
-signs the mesh configuration, and a box takes only offers signed by a key it
-trusts (`losos.autoprovision.trustedKeys`) and signed in the last three
-minutes. A box in no Swarm joins the lowest-named box's Swarm, as a manager
-until there are three managers that are ready and as a worker after that. When
-no Swarm is offered, the lowest-named box starts one. Boxes that each started
-a Swarm before they received each other's offer end in one: a box alone in a
-Swarm with no services leaves it and joins the bigger Swarm, or the
-lowest-named box's when they are the same size. A box never leaves a Swarm
-that has a second box or a service this way. Managers also remove the unused
-entry a box leaves behind when its join fails half way, so it never counts
-against the managers' quorum. When fewer than three managers are left, their
-leader promotes the lowest-named worker that has offered its node, so the
-Swarm gets back to three. A manager that is only switched off still counts as
-one.
+With no gateway on the network, a box that shares forms its Swarm by itself
+with the boxes it is paired with over [Hivemind](hivemind.md), with no edge and
+no token typed. So does a box in the mesh that keeps the mesh's configuration
+([Autoprovision](autoprovision.md)). Every 20 seconds lososd writes the box's
+offer into a hivemind folder of its own: the Swarm it is in, its managers and,
+on a manager, the join tokens. The offer is signed with the box's mesh key, and
+a box takes only offers signed in the last three minutes, by the key the paired
+box itself said is its own over the paired link, or by one in
+`losos.autoprovision.trustedKeys`. A box in no Swarm joins the lowest-named
+box's Swarm, as a manager until there are three managers that are ready and as
+a worker after that. When no Swarm is offered, the lowest-named box starts one.
+Boxes that each started a Swarm before they received each other's offer end in
+one: a box alone in a Swarm with no services leaves it and joins the bigger
+Swarm, or the lowest-named box's when they are the same size. A box never
+leaves a Swarm that has a second box or a service this way. Managers also
+remove the unused entry a box leaves behind when its join fails half way, so it
+never counts against the managers' quorum. When fewer than three managers are
+left, their leader promotes the lowest-named worker that has offered its node,
+so the Swarm gets back to three. A manager that is only switched off still
+counts as one.
 
 `nix/tests/swarm-hivemind.nix` boots three boxes that pair over hivemind and
 form one Swarm with three managers by themselves. A service then runs on all
@@ -348,9 +386,9 @@ that box's copy again. The same goes for a power cut in the moment between
 Docker making the key and lososd sealing it, the first time a Swarm is locked.
 When a paired box offers a Swarm, the box discards its locked copy and joins
 again as a new node. A box on its own stays locked, and **Settings → Mesh →
-Docker Swarm** says so and lets you leave the Swarm and start another; the
-services of the old one are gone. An edge in that state also needs its
-operator to start a new Swarm.
+Docker Swarm** says so. Turn the sharing switch off, apply, and turn it on
+again to start another Swarm; the services of the old one are gone. An edge in
+that state also needs its operator to start a new Swarm.
 
 The Swarms of one box that run the apps and the store's services
 ([Stacks](#stacks)) are not locked this way. They are on the box's encrypted
