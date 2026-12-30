@@ -1,11 +1,12 @@
 import * as React from "react";
 import {
-  apiPath,
   getApps,
+  through,
   type AppsResponse,
   type InstalledApp,
 } from "@/lib/api";
-import { failed, pageRead, usePageRead, type BoxRead } from "./box-read";
+import { BoxVia } from "@/lib/box-via";
+import { failed, partRead, usePartRead, type BoxRead } from "./box-read";
 import { useRemoveApp } from "./use-remove-app";
 
 /* The apps the owner installed, and what they can do to one: remove it.
@@ -21,7 +22,8 @@ export type InstalledState =
   | { kind: "ready"; apps: InstalledApp[] };
 
 export interface InstalledApps {
-  state: InstalledState;
+  /** Null while the box has not said. */
+  state: InstalledState | null;
   refresh: () => void;
   remove: (release: string) => Promise<boolean>;
 }
@@ -34,9 +36,10 @@ function fromResponse(reply: AppsResponse): InstalledState {
     : { kind: "unavailable" };
 }
 
-/** The box's own apps, or on an edge's page those of the box it is routed to. */
-export const appsRead = (): BoxRead<InstalledState> => pageRead<InstalledState>(`apps ${apiPath("/api/apps")}`, {
-  ask: async () => fromResponse(await getApps()),
+/** The box's own apps, or on an edge's page those of the box behind `via`,
+ *  which may be out of reach: the rest of its page does not wait for them. */
+export const appsRead = (via: string | null = null): BoxRead<InstalledState> => partRead<InstalledState>(`apps ${via ?? ""}`, {
+  ask: async () => fromResponse(await through(via, () => getApps())),
   refused: failed,
   next: (state) =>
     state.kind === "ready" && state.apps.some((app) => app.phase === "installing" || app.phase === "removing")
@@ -45,7 +48,8 @@ export const appsRead = (): BoxRead<InstalledState> => pageRead<InstalledState>(
 });
 
 export function useInstalledApps(): InstalledApps {
-  const { state, refresh } = usePageRead(appsRead());
+  const via = React.useContext(BoxVia);
+  const { state, refresh } = usePartRead(appsRead(via));
   const remove = useRemoveApp(refresh);
   return { state, refresh, remove };
 }

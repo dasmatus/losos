@@ -43,7 +43,6 @@ export default defineMessages({
   },
 
   // ── starting the page ──
-  "chat.boot.loading": { en: "Opening chat…", sk: "Otvára sa chat…", de: "Chat wird geöffnet…" },
   "chat.boot.starting": {
     en: "Chat is starting on the box. This page tries again by itself.",
     sk: "Chat sa na boxe spúšťa. Stránka to skúsi znova sama.",
@@ -101,7 +100,6 @@ export default defineMessages({
   // ── a room ──
   "chat.room.encrypted": { en: "End-to-end encrypted", sk: "Šifrované end-to-end", de: "Ende-zu-Ende-verschlüsselt" },
   "chat.timeline.label": { en: "Messages", sk: "Správy", de: "Nachrichten" },
-  "chat.timeline.loading": { en: "Loading older messages", sk: "Načítavajú sa staršie správy", de: "Ältere Nachrichten werden geladen" },
   "chat.timeline.start": { en: "This is the start of the conversation.", sk: "Tu sa konverzácia začína.", de: "Hier beginnt die Unterhaltung." },
   "chat.typing.one": { en: "{name} is typing…", sk: "{name} píše…", de: "{name} schreibt…" },
   "chat.typing.many": { en: "{names} are typing…", sk: "{names} píšu…", de: "{names} schreiben…" },

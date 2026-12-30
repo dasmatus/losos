@@ -27,12 +27,12 @@ export function KeyForm() {
     setBusy(true);
     try {
       await boxes({ token: candidate });
+      // The button stays busy until the boxes are drawn in this form's place.
       saveToken(candidate);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) setProblem(t("manage.key.wrong"));
       else if (error instanceof ApiError && error.status === 404) setProblem(t("manage.key.off"));
       else setProblem(t("manage.key.failed", { message: error instanceof Error ? error.message : "" }));
-    } finally {
       setBusy(false);
     }
   };
