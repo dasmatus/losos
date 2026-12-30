@@ -123,6 +123,8 @@ jobs:
   # is built from.
   inputs:
     name: "nixos: publish what CI builds with (${{ matrix.id }})"
+    # Listing an old release again needs none of these.
+    if: ${{ !inputs.release }}
     runs-on: ubuntu-latest
     container: { image: "ghcr.io/losos-project/common:latest", options: --privileged }
     environment: rust-binaries
