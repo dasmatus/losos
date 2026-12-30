@@ -7,62 +7,58 @@ use alloc::{
 };
 use core::str::FromStr;
 
+use crate::registry::Repository;
+
 /// Every setting the proxy runs on. Environment access stays with the
 /// caller: this parses pairs, so the rules test without a process.
 #[derive(Clone, Debug)]
 pub struct Config {
     host: String,
     port: u16,
-    listen_fds: u32,
-    listen_pid: u32,
     server_version: String,
     repository: String,
-    pull_timeout_secs: u64,
     registry_url: String,
-    cache_dir: String,
-    keep_seconds: i64,
-    failure_limit: u32,
-    cooldown_secs: u64,
-    max_pulls: usize,
+    registry_timeout_secs: u64,
+    max_lookups: usize,
+    absent_secs: u64,
+    redirect_nars: bool,
     store_dir: String,
     priority: String,
     want_mass_query: String,
 }
 
 impl Config {
-    /// Parses pairs with the proxy's defaults, grouped as the old script
-    /// grouped them: listen, upstream, storage, protection, cache info.
+    /// Parses pairs with the proxy's defaults. The priority is above
+    /// cache.nixos.org's 40, and Nix asks the lowest first: this cache is
+    /// then asked only for paths cache.nixos.org does not have.
     #[must_use]
     pub fn from_pairs(pairs: impl IntoIterator<Item = (String, String)>) -> Self {
         let values: BTreeMap<String, String> = pairs.into_iter().collect();
         Config {
             host: Self::text_from(&values, "LOSOS_GHCR_CACHE_HOST", "127.0.0.1"),
             port: Self::number_from(&values, "LOSOS_GHCR_CACHE_PORT", 8787),
-            listen_fds: Self::number_from(&values, "LISTEN_FDS", 0),
-            listen_pid: Self::number_from(&values, "LISTEN_PID", 0),
             server_version: Self::text_from(
                 &values,
                 "LOSOS_GHCR_CACHE_SERVER_VERSION",
-                "LosOS-GHCR-Cache/1",
+                "LosOS-GHCR-Cache/2",
             ),
             repository: Self::text_from(
                 &values,
                 "LOSOS_GHCR_CACHE",
                 "ghcr.io/dasmatus/losos/nix-cache",
             ),
-            pull_timeout_secs: Self::number_from(&values, "LOSOS_GHCR_CACHE_PULL_TIMEOUT", 600),
             registry_url: Self::text_from(&values, "LOSOS_GHCR_CACHE_REGISTRY_URL", ""),
-            cache_dir: Self::text_from(
+            registry_timeout_secs: Self::number_from(
                 &values,
-                "LOSOS_GHCR_CACHE_DIR",
-                "/var/cache/losos-ghcr-cache",
-            ),
-            keep_seconds: Self::number_from(&values, "LOSOS_GHCR_CACHE_KEEP_SECONDS", 0),
-            failure_limit: Self::number_from(&values, "LOSOS_GHCR_CACHE_FAILURE_LIMIT", 3),
-            cooldown_secs: Self::number_from(&values, "LOSOS_GHCR_CACHE_COOLDOWN", 600),
-            max_pulls: Self::number_from(&values, "LOSOS_GHCR_CACHE_MAX_PULLS", 4usize).max(1),
+                "LOSOS_GHCR_CACHE_REGISTRY_TIMEOUT",
+                10u64,
+            )
+            .max(1),
+            max_lookups: Self::number_from(&values, "LOSOS_GHCR_CACHE_MAX_LOOKUPS", 32usize).max(1),
+            absent_secs: Self::number_from(&values, "LOSOS_GHCR_CACHE_ABSENT_SECONDS", 300),
+            redirect_nars: Self::number_from(&values, "LOSOS_GHCR_CACHE_REDIRECT", 0u8) == 1,
             store_dir: Self::text_from(&values, "LOSOS_GHCR_CACHE_STORE_DIR", "/nix/store"),
-            priority: Self::text_from(&values, "LOSOS_GHCR_CACHE_PRIORITY", "25"),
+            priority: Self::text_from(&values, "LOSOS_GHCR_CACHE_PRIORITY", "45"),
             want_mass_query: Self::text_from(&values, "LOSOS_GHCR_CACHE_WANT_MASS_QUERY", "1"),
         }
     }
@@ -95,46 +91,10 @@ impl Config {
         )
     }
 
-    /// The OCI reference for one hash, and whether it speaks plain HTTP.
-    /// A registry URL override (a local test registry) replaces the
-    /// repository's host; `http://` selects the plain protocol.
+    /// Where the registry keeps this cache.
     #[must_use]
-    pub fn reference(&self, hash: &str) -> (String, bool) {
-        let registry = self.registry_url.trim_end_matches('/');
-        if registry.is_empty() {
-            return (
-                format!("{}:{hash}", Self::bare_repository(&self.repository)),
-                false,
-            );
-        }
-        let plain_http = registry.starts_with("http://");
-        let host = Self::bare_repository(registry);
-        let bare = Self::bare_repository(&self.repository);
-        let name = bare.split_once('/').map_or(bare, |(_host, rest)| rest);
-        (format!("{host}/{name}:{hash}"), plain_http)
-    }
-
-    fn bare_repository(repository: &str) -> &str {
-        let trimmed = repository.trim_end_matches('/');
-        trimmed
-            .strip_prefix("https://")
-            .or_else(|| trimmed.strip_prefix("http://"))
-            .unwrap_or(trimmed)
-    }
-
-    /// Socket activation applies only to the process systemd started.
-    #[must_use]
-    pub fn socket_activation(&self, current_pid: u32) -> bool {
-        self.listen_fds >= 1 && self.listen_pid == current_pid
-    }
-
-    /// Whether an artifact modified at `modified_secs` is past keeping.
-    #[must_use]
-    pub fn is_stale(&self, modified_secs: u64, now_secs: u64) -> bool {
-        let Ok(keep) = u64::try_from(self.keep_seconds) else {
-            return false;
-        };
-        keep > 0 && modified_secs.saturating_add(keep) < now_secs
+    pub fn registry(&self) -> Repository {
+        Repository::new(&self.repository, &self.registry_url)
     }
 
     #[must_use]
@@ -157,43 +117,29 @@ impl Config {
         &self.repository
     }
 
+    /// Seconds one registry request may wait to connect or for bytes.
     #[must_use]
-    pub fn pull_timeout_secs(&self) -> u64 {
-        self.pull_timeout_secs
+    pub fn registry_timeout_secs(&self) -> u64 {
+        self.registry_timeout_secs
     }
 
+    /// Registry lookups running at once.
     #[must_use]
-    pub fn registry_url(&self) -> &str {
-        &self.registry_url
+    pub fn max_lookups(&self) -> usize {
+        self.max_lookups
     }
 
+    /// Seconds a path the registry lacks is answered from memory. Short,
+    /// because CI may publish it at any moment.
     #[must_use]
-    pub fn cache_dir(&self) -> &str {
-        &self.cache_dir
+    pub fn absent_secs(&self) -> u64 {
+        self.absent_secs
     }
 
+    /// Whether NARs are answered with a redirect to the registry's storage
+    /// instead of passing through this process.
     #[must_use]
-    pub fn keep_seconds(&self) -> i64 {
-        self.keep_seconds
-    }
-
-    #[must_use]
-    pub fn failure_limit(&self) -> u32 {
-        self.failure_limit
-    }
-
-    #[must_use]
-    pub fn cooldown_secs(&self) -> u64 {
-        self.cooldown_secs
-    }
-
-    #[must_use]
-    pub fn max_pulls(&self) -> usize {
-        self.max_pulls
-    }
-
-    #[must_use]
-    pub fn store_dir(&self) -> &str {
-        &self.store_dir
+    pub fn redirect_nars(&self) -> bool {
+        self.redirect_nars
     }
 }

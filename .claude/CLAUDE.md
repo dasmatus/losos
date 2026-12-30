@@ -159,12 +159,22 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (uid 1001, mesh storage) and `kindashared` (uid 1004, shared with local
   gateways only), each with its own group, `700` home and fscrypt domain
   (`fscrypt.nix` `mkDomain`), no passwords, `openssh` off. `losos.sharingLocally`
-  opens `kindashared`; lososd refuses it without a Secondary-tier edge
-  (`edge::Gate::local`, 409 `localGatewayRequired`) and pauses it like
-  sharing. `lososInternal.sideUser` (`shared` while in the mesh, else
+  opens `kindashared` and needs no edge, only a name of the box's own.
+  `lososInternal.sideUser` (`shared` while in the mesh, else
   `kindashared`) is the account mail, Mesh CI and the knowledge bases run as;
   `sideLive` gates them. Chat and calls are not among them: they run on
   every box as `notshared` (`lososInternal.chatUser`).
+- `docker/swarm-side.nix` (`lososInternal.swarmSide`) decides, for every
+  module that starts them, whether hivemind and docker-mesh run:
+  `losos.sharingLocally` turns both on. With an edge gateway on the LAN the
+  gateway is the manager: `edge-open-swarm.nix` hands its worker token to
+  boxes of its network (`POST /cluster/lan`), and `docker/gateway-join.sh`
+  joins and follows a new address or Swarm. With none, lososd pairs the boxes
+  up as managers (`docker/hive.rs`), once the join unit has written "none"
+  to `/run/losos/swarm-gateway`. Turned off, `docker/swarm-leave.sh` drains
+  and leaves, and the last manager's Swarm is set aside as `swarm.old`
+  (`docker/swarm-aside.nix`) and comes back. `nix/tests/kindashared.nix` boots
+  it with a gateway, `nix/tests/sharing-toggle.nix` without.
 - Swarm networking (`docker/swarm-{net,link,unit}.nix`,
   `backend/plugins/swarmnet`): overlays, the routing mesh and service VIPs on
   rootless Docker. The daemons run `--firewall-backend=nftables`: Docker's
@@ -400,7 +410,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
 - `volumes.nix` + `backend/volumes` (`losos-volumes`, its rules in
   `backend/volumes-core`): the Docker volume
-  driver `losos` while the box is in the mesh: a volume in 1 to 5 copies on
+  driver `losos` while the box is in a Swarm: a volume in 1 to 5 copies on
   mutually paired boxes, written by one box at a time. `losos-hivemind`
   (`backend/hivemind-server`, its rules in `backend/hivemind-server-core`) holds
   the copies (files on Turso) and answers for them on `/volume` of its LAN port;

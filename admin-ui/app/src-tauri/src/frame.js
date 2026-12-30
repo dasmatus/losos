@@ -119,6 +119,13 @@
   };
   if (app.measures) document.addEventListener("visibilitychange", () => document.hidden || measure());
 
+  // An app's page keeps its size, and an iPhone's web view lets two fingers
+  // or a tap into a small field enlarge it unless the page says otherwise.
+  const lock = () => {
+    const view = document.querySelector("meta[name=viewport]");
+    if (view) view.content += ", maximum-scale=1, user-scalable=no";
+  };
+
   // The Liquid Glass slider, and whether the system's own glass is behind.
   const glass = ({ behind, amount }) => {
     const root = document.documentElement;
@@ -181,6 +188,7 @@
     act("shown");
     if (app.menus && local) send("menus", {});
     if (app.measures) measure();
+    if (app.locks) lock();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();

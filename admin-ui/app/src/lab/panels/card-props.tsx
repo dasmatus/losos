@@ -1,7 +1,8 @@
-/* The picked cards' properties: where one is and how big, what kind of
+/* The picked cards' properties: a group's name, where one is and how big, what kind of
  * device it is, its fill, shape, border and the alignment of its words. A
  * change goes to every card picked. */
 
+import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useT } from "@/lib/i18n-react";
 import { TextAlignCenter, TextAlignEnd, TextAlignStart } from "@keyline-icons/react";
@@ -17,6 +18,25 @@ import { Swatches } from "./swatches";
 function shared(cards: CardNode[], read: (n: CardNode) => string): string {
   const all = new Set(cards.map(read));
   return all.size === 1 ? [...all][0]! : "mixed";
+}
+
+/** A group's name; Enter or leaving the field keeps it. */
+function GroupName({ n }: { n: CardNode }) {
+  const t = useT();
+  const name = n.label ?? "";
+  return (
+    <Section title={t("dg.props.name")} testId="props-group-name">
+      <Input
+        key={n.id + name}
+        aria-label={t("dg.edit.groupLabel")}
+        defaultValue={name}
+        placeholder={t("dg.card.group")}
+        onBlur={(e) => e.target.value.trim() !== name && ops().cards.update(n.id, { label: e.target.value.trim() })}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        data-testid="group-name"
+      />
+    </Section>
+  );
 }
 
 function Geometry({ n }: { n: CardNode }) {
@@ -42,6 +62,7 @@ export function CardProps({ cards, sel }: { cards: CardNode[]; sel: Picked }) {
   const style = (key: string, v: string) => ops().cards.restyle({ nodes: sel.nodes, edges: [] }, { styleAttributes: { [key]: v || null } }, {});
   return (
     <>
+      {one?.type === "group" && <GroupName n={one} />}
       {one && <Geometry n={one} />}
       {one && device && (
         <Section title={t("dg.props.device")}>

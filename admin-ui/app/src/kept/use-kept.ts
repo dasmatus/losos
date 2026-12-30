@@ -98,7 +98,7 @@ export function keep<T>(key: string, value: T): void {
 export interface Aside<T> {
   /** Undefined until the box has answered. */
   value: T | undefined;
-  again: () => void;
+  again: () => Promise<void>;
 }
 
 /** For what must not hold a page back: the sidebar, a dialog, a part drawn
@@ -111,7 +111,7 @@ export function useKeptAside<T>(key: string | null, load: Load<T>): Aside<T> {
   const [last, setLast] = React.useState<Held<T> | null>(null);
   if (held !== null && held !== last) setLast(held);
   React.useEffect(() => answer?.refresh(), [answer]);
-  const again = React.useCallback(() => void answer?.ask(), [answer]);
+  const again = React.useCallback(() => answer?.ask() ?? Promise.resolve(), [answer]);
   return { value: answer === null ? undefined : (held ?? last)?.value, again };
 }
 

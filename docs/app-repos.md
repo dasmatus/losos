@@ -118,6 +118,28 @@ all passwords; a new key changes the app repository identity.
 
 No secrets are needed. The environment exists to record the job's deployments.
 
+## The store description
+
+`packaging/app-repos/flatpak/` holds the desktop file and the metainfo that
+app stores show. Before a tag, add a `<release>` for the version to
+`us.dasmat.losos.companion.metainfo.xml`, and take new screenshots when the
+app looks different. Screenshots are linked by a commit, not a branch, so they
+stay as they were for that version. Then check the file:
+
+```sh
+appstreamcli validate packaging/app-repos/flatpak/us.dasmat.losos.companion.metainfo.xml
+```
+
+A Flatpak may write only to `~/LosOS boxes` and Downloads. The app sees that it
+is in one from `/.flatpak-info` (`admin-ui/app/src-tauri/src/sandbox.rs`), then
+syncs by itself and leaves `losos` alone. `build-flatpak.sh` still gives an
+AppImage from before that file the whole home folder.
+
+The app builds from source without a network once the crates (`cargo vendor`)
+and the packages of `bun.lock` are fetched. `cargo vendor` refuses a lock file
+with one crate at two Git revisions, so keep each Git dependency at one
+revision across the workspace.
+
 ## Without signing secrets
 
 The workflow still completes without the `flatpak` and `fdroid` secrets. The

@@ -283,8 +283,10 @@ zálohu, zákaz edge pre zariadenie aj pre bránu a držanie vlastnej domény.
 
 - **Mesh.** Replikácia Hivemind a výpočty v mesh bežia v jednom Docker Swarm
   mesi na šifrovanej overlay sieti `losos-mesh` a tým meshom je edge, ku
-  ktorému sa zariadenie pripojilo. Spoke s `losos.edgeGateway.cluster.enable`
-  spája zariadenia svojej vlastnej lokality; hub nepremosťuje Swarm meshe dvoch
+  ktorému sa zariadenie pripojilo. Brána spravuje Swarm vlastnej lokality
+  (`losos.edgeGateway.cluster.enable`, v obraze zapnuté) a tamojšie zariadenia
+  [sa k nemu pripoja samy](docker.md#sharing-switch), keď zdieľajú so svojou
+  sieťou. Hub nepremosťuje Swarm meshe dvoch
   lokalít a nič tu nepreposiela porty Swarmu 2377/7946 cez uplink. Spájanie
   naprieč lokalitami je ďalší krok s vlastným návrhom.
 - **Market.** Obchodovanie zariadenie odmietne, pokiaľ nie je v dosahu *oficiálny*

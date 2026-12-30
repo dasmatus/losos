@@ -1,8 +1,7 @@
-/* Settings › Mesh's Docker Swarm section talks to lososd's Swarm routes
- * (backend/src/http/routes_swarm.rs): where this box's Docker daemon stands
- * in a Swarm, and starting, joining or leaving one. */
+/* Settings › Mesh's Docker Swarm section reads lososd's GET /api/swarm
+ * (backend/src/http/routes_swarm.rs): where this box stands in a Swarm. */
 
-import { swarmJoin, swarmLeave, swarmStart, swarmStatus } from "@/graph/box/swarm";
+import { swarmStatus } from "@/graph/box/swarm";
 
 export interface SwarmNode {
   id: string;
@@ -24,26 +23,7 @@ export interface SwarmStatus {
   nodes: SwarmNode[];
 }
 
-function addrBody(advertiseAddr?: string): { advertiseAddr?: string } {
-  return advertiseAddr === undefined ? {} : { advertiseAddr };
-}
-
 /** GET /api/swarm */
 export function getSwarm(signal?: AbortSignal): Promise<SwarmStatus> {
   return swarmStatus<SwarmStatus>({ signal });
-}
-
-/** POST /api/swarm/init */
-export function initSwarm(advertiseAddr?: string): Promise<SwarmStatus> {
-  return swarmStart<SwarmStatus>({ input: addrBody(advertiseAddr) });
-}
-
-/** POST /api/swarm/join */
-export function joinSwarm(manager: string, token: string, advertiseAddr?: string): Promise<SwarmStatus> {
-  return swarmJoin<SwarmStatus>({ input: { manager, token, ...addrBody(advertiseAddr) } });
-}
-
-/** POST /api/swarm/leave */
-export function leaveSwarm(): Promise<SwarmStatus> {
-  return swarmLeave<SwarmStatus>();
 }

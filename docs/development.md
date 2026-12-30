@@ -297,6 +297,12 @@ seconds with no answer the page says that the box is not answering, and opens
 when it does. `tests/no-waiting.browser.ts` walks the pages with a slow box
 and fails on any frame with a spinner, a placeholder or an empty page.
 
+The same build shortens names and spaces but leaves the syntax as written.
+With the React Compiler on, Bun 1.4's syntax minifier loses the end of a text
+with a fixed value in it: `translate(${x} ${30})` becomes `translate(${x} `.
+Bun 1.5.0 keeps it. `tests/minified-text.unit.ts` fails once the Bun here does
+too, and `minify: true` can then come back in `build.ts`.
+
 `nix build .#losos-admin-ui` installs `node_modules` from `bun.lock`
 (`nix/bun-deps.nix`), then runs `bun build.ts`. `bun run test:browser` is the playwright
 check that `.#checks.x86_64-linux.losos-admin-ui` wraps; that check also

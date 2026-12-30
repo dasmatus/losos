@@ -43,11 +43,12 @@ Mesh. Die Box startet jede Nacht um 00:07 neu, und ein Mesh-Ausfall darf deine
 eigenen Dienste niemals offline nehmen. Halte sie getrennt.
 :::
 
-Eine Box kann im LAN ohne Edge-Gateway einen Swarm starten oder ihm beitreten,
-über **Einstellungen → Mesh → Docker Swarm** oder die
-[API der Box](../reference/api.md) (`swarmStatus`, `swarmStart`, `swarmJoin` und
-`swarmLeave`). Eine edge-verbundene Box holt stattdessen ihr
-Worker-Join-Token vom Registrar der Edge und tritt dem Manager unter
+Eine Box ist in einem Swarm, solange sie teilt, und niemand startet einen von
+Hand oder tritt ihm von Hand bei. **Mit den Edge-Gateways dieses Netzwerks
+teilen** im Bereich Mesh bringt sie in den Swarm des Gateways in ihrem Netzwerk
+oder in einen, den die gekoppelten Boxen selbst verwalten ([Der Schalter zum
+Teilen](docker.md#sharing-switch)). Eine Box im Mesh einer weiter entfernten Edge
+holt ihr Worker-Join-Token vom Registrar dieser Edge und tritt dem Manager unter
 `losos.cluster.serverAddr` über `losos-mesh-join` bei.
 
 ## Rechenleistung teilen {#sharing-compute}
@@ -101,8 +102,9 @@ LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
 
 ![Der Bereich Mesh mit einem verbundenen Edge-Gateway und weiteren in diesem Netzwerk.](@site/docs/img/mesh-list-de.png)
 
-Solange nichts antwortet, kann die Box im LAN trotzdem einen Docker Swarm
-starten oder ihm beitreten. Nur `losos.sharingMyStorage` wird mit 409 und dem
+Solange keine Edge antwortet, kann die Box trotzdem mit ihrem eigenen Netzwerk
+teilen, wo die gekoppelten Boxen den Swarm verwalten. Nur
+`losos.sharingMyStorage` wird mit 409 und dem
 Grund beantwortet, und dieser Schalter ist mit demselben Satz ausgegraut.
 Teilen auszuschalten ist immer erlaubt, und alles andere lässt sich auch
 während eines Ausfalls ändern. Deine eigenen Dateien und Apps hängen nie von
