@@ -122,12 +122,19 @@ a box, ktorý ho číta, rozhoduje podľa podpisov, čo prevezme.
 
 ## V administrácii
 
+Hivemind beží, kým box niečo zdieľa: s touto sieťou, s mesh alebo konfiguráciu
+mesh ([Autoprovision](autoprovision.md)). Box, ktorý nič nezdieľa, si ponechá
+kópie, ktoré má, a žiadnu z nich nevydáva.
+
 **Mesh** má sekciu **Úľ**. Vypíše boxy, s ktorými je tento spárovaný, a
 adresu, na ktorej odpovedá spojenie každého z nich, a označí box, na ktorý
 edge presunul ľudí tohto boxu, kým je vyťažený. Povie aj, či tento box
 zaskakuje za iné, čo robí, len kým zdieľa svoje úložisko. Pod zoznamom
 **Zobraziť kód** ukáže párovací kód tohto boxu a formulár vedľa spáruje s
 boxom, ktorý kód ukazuje: napíšte názov toho boxu, napríklad
-`other-box.local`, a jeho kód. Sekciu vidia len administrátori.
+`other-box.local`, a jeho kód. Sekciu vidia len administrátori. V sieti bez edge
+brány spárované boxy, ktoré zdieľajú, vytvoria aj jeden
+[Docker Swarm](docker.md#sharing-switch), preto párujte len boxy, ktorým
+navzájom zveríte ich služby.
 
 ![Sekcia Hive na stránke Mesh so stavom tohto zariadenia, spárovanými zariadeniami attic.local a garage.local, tlačidlom zobrazenia kódu a formulárom na párovanie.](@site/docs/img/mesh-hive-sk.png)

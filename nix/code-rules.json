@@ -633,9 +633,6 @@
     "admin-ui/app/src/screens/settings/pane-market.tsx": {
       "constant": 3
     },
-    "admin-ui/app/src/screens/settings/pane-mesh.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/screens/settings/pane-moderation.tsx": {
       "constant": 3
     },
@@ -1046,7 +1043,7 @@
       "constant": 1
     },
     "handbook/src/components/home/index.tsx": {
-      "constant": 3
+      "constant": 2
     },
     "handbook/src/web-ui/i18n.ts": {
       "constant": 2

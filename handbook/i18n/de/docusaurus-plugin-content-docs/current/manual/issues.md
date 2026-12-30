@@ -24,8 +24,11 @@ Ein Repository bekommt sein eigenes Projekt, sobald jemand zum ersten Mal
 seine **Issues** öffnet. Das Kürzel entsteht aus dem Namen des Repositorys,
 und die Nummern der Issues sind die des Repositorys: `BT-12` und
 `backup-tool#12` sind dasselbe Issue. Ein Projekt kann auch ohne Repository
-bestehen, für Arbeit, die kein Code ist. **Neues Projekt** in der Seitenleiste
-legt eins an. Ein Projekt ist entweder privat, offen nur für die Leute, die du
+bestehen, für Arbeit, die kein Code ist. **Neues Board** unter **Alle Issues**
+und in der Seitenleiste legt eins an und öffnet dann sein Board mit einem neuen
+Issue zum Ausfüllen. Solange die Box kein Projekt hat, zeigen die Listen
+**Neues Board** statt **Neues Issue**, denn jedes Issue gehört zu einem
+Projekt. Ein Projekt ist entweder privat, offen nur für die Leute, die du
 hinzufügst, und für alle, die sein Repository sehen, oder offen für alle mit
 einem Konto auf der Box, die dann auch seine Issues ändern dürfen.
 

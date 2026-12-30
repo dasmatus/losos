@@ -109,6 +109,9 @@ in
       uplink.enable = lib.mkDefault true;
       uplink.configFile = lib.mkDefault uplinkJson;
       secondary.enable = lib.mkDefault true;
+      # It manages its network's Swarm (modules/edge-open-swarm.nix).
+      cluster.enable = lib.mkDefault true;
+      cluster.openJoin = lib.mkDefault true;
       # Traefik's ACME needs a public name this machine does not have; the
       # failure is logged and the LAN routes work regardless, as in the LAN
       # demo. The address is a placeholder for an account that is never made.

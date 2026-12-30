@@ -9,10 +9,12 @@ import type { Home, Issue, Project } from "./api";
 
 export interface TrackerState {
   home: Home | null;
+  /** A home answer is on its way, so the one here may lack what was just made. */
+  loading: boolean;
   reloadHome: () => void;
 }
 
-export const TrackerContext = React.createContext<TrackerState>({ home: null, reloadHome: () => {} });
+export const TrackerContext = React.createContext<TrackerState>({ home: null, loading: false, reloadHome: () => {} });
 
 export function useTracker(): TrackerState {
   return React.useContext(TrackerContext);

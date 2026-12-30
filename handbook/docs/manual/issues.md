@@ -23,7 +23,10 @@ A repository gets its own project the first time someone opens its
 **Issues**. LosOS Repos makes the key from the repository's name, and the project's
 issue numbers are the repository's: `BT-12` and `backup-tool#12` are the same
 issue. A project can also exist without a repository, for work that
-is not code. **New project** in the sidebar makes one. A project is either
+is not code. **New board** on **All issues** and in the sidebar makes one,
+then opens its board with a new issue ready to fill in. While the box has no
+project, the issue lists show **New board** in place of **New issue**, since
+an issue needs a project to be in. A project is either
 private, open only to the people added to it and to whoever may see its
 repository, or open to everyone with an account on the box, who may then
 also change its issues.

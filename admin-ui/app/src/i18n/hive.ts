@@ -14,9 +14,9 @@ export default defineMessages({
   "hive.reading": { en: "Reading the hive…", sk: "Čítam úľ…", de: "Lese den Schwarm…" },
   "hive.off": { en: "hivemind is not running on this box.", sk: "hivemind na tomto zariadení nebeží.", de: "hivemind läuft auf dieser Box nicht." },
   "hive.offHint": {
-    en: "It runs while losos.hivemind.enable is on, which it is unless someone turned it off on the Advanced pane.",
-    sk: "Beží, kým je zapnuté losos.hivemind.enable, čo platí, pokiaľ ho niekto nevypol na paneli Pokročilé.",
-    de: "Es läuft, solange losos.hivemind.enable an ist, und das ist es, außer jemand hat es im Bereich Erweitert ausgeschaltet.",
+    en: "It runs while this box shares with its network, shares its storage, or is in a mesh.",
+    sk: "Beží, kým zariadenie zdieľa so svojou sieťou, zdieľa svoje úložisko alebo je v sieti mesh.",
+    de: "Es läuft, solange die Box mit ihrem Netzwerk oder ihren Speicher teilt oder im Mesh ist.",
   },
   "hive.thisBox": { en: "This box", sk: "Toto zariadenie", de: "Diese Box" },
   "hive.standby": { en: "Can stand in", sk: "Môže zaskočiť", de: "Kann einspringen" },

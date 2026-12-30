@@ -18,6 +18,7 @@ export interface StepBodyProps extends StepNav {
   credentials: () => Credentials | null;
   onPasswordSet: (user: string, adminKey: string | null, login: string | null, password: string) => void;
   onSignedIn: (how: DesktopSignIn) => void;
+  onWaiting: () => void;
   /** Moves on without what the step offers. */
   onSkip: () => void;
 }
@@ -42,6 +43,7 @@ export function StepBody(props: StepBodyProps) {
           credentials={props.credentials}
           signedIn={props.signedIn}
           onSignedIn={props.onSignedIn}
+          onWaiting={props.onWaiting}
           {...nav}
         />
       );
