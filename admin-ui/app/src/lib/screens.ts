@@ -33,6 +33,7 @@ const calendar = () => import("@/calendar/app");
 const chat = () => import("@/chat/app");
 const ci = () => import("@/ci/app");
 const repos = () => import("@/repos/app");
+const cloud = () => import("@/cloud/app");
 const diagrams = () => import("@/lab/app");
 
 export const Wizard = React.lazy(wizard);
@@ -56,6 +57,7 @@ export const Ci = React.lazy(ci);
 /* Public repositories read without an account; the screen keeps its own
  * auth against /repos/api/graphql. */
 export const Git = React.lazy(() => repos().then((m) => ({ default: m.GitApp })));
+export const Cloud = React.lazy(cloud);
 /* LosOS Diagrams, with its Rust core. */
 export const Diagrams = React.lazy(diagrams);
 
@@ -83,6 +85,7 @@ const byPath: readonly [RegExp, Import<ScreenModule>][] = [
   [/^\/chat(\/|\?|$)/, chat],
   [/^\/ci(\/|\?|$)/, ci],
   [/^\/repos(\/|\?|$)/, repos],
+  [/^\/cloud(\/|\?|$)/, cloud],
   [/^\/diagrams(\/|\?|$)/, diagrams],
   [/^\/wikis(\/|\?|$)/, wikis],
 ];
@@ -103,7 +106,7 @@ export async function prepareScreen(path: string): Promise<void> {
  *  Chat and Diagrams are heavy, so theirs waits for a sign of interest. */
 export function fetchScreensWhenIdle(shared: readonly string[]): () => void {
   const wanted: Import<unknown>[] = [home, board, settings, repos];
-  const byApp: [string, Import<unknown>][] = [["mail", mail], ["contacts", contacts], ["calendar", calendar], ["ci", ci]];
+  const byApp: [string, Import<unknown>][] = [["cloud", cloud], ["mail", mail], ["contacts", contacts], ["calendar", calendar], ["ci", ci]];
   for (const [app, screen] of byApp) if (shared.includes(app)) wanted.push(screen);
   let cancel = () => {};
   const next = () => {

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useDocumentTitle } from "@/lib/use-document-title";
-import { useHref, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { EditorView } from "@codemirror/view";
 import { KeylineIcon } from "@/lib/icon";
 
@@ -173,8 +173,6 @@ export function NotesPage() {
   const tag = params.get("tag");
   const { vault, error } = useOpenVault(root);
   const reload = () => reloadVault(root);
-  // LosOS Cloud's own root, for an address that works outside the app.
-  const cloudRoot = useHref("/").replace(/\/$/, "");
   const source = React.useMemo(() => cloudSource(root), [root]);
 
   const path = tag === null && asked !== "graph" ? params.get("note") : null;
@@ -194,7 +192,7 @@ export function NotesPage() {
 
   const href = React.useCallback((p: string, sub = "") => {
     const q = new URLSearchParams({ vault: root, note: p });
-    return `/notes?${q.toString()}${sub === "" ? "" : `#${encodeURIComponent(sub)}`}`;
+    return `/cloud/notes?${q.toString()}${sub === "" ? "" : `#${encodeURIComponent(sub)}`}`;
   }, [root]);
 
   const open = React.useCallback(
@@ -202,7 +200,7 @@ export function NotesPage() {
       const q = new URLSearchParams({ vault: root, note: p });
       const next = as ?? (view === "edit" ? "edit" : "read");
       if (next !== "read") q.set("view", next);
-      navigate(`/notes?${q.toString()}${sub === "" ? "" : `#${encodeURIComponent(sub)}`}`);
+      navigate(`/cloud/notes?${q.toString()}${sub === "" ? "" : `#${encodeURIComponent(sub)}`}`);
     },
     [navigate, root, view],
   );
@@ -211,11 +209,11 @@ export function NotesPage() {
     const q = new URLSearchParams({ vault: root });
     if (next !== "graph" && path !== null) q.set("note", path);
     if (next !== "read") q.set("view", next);
-    navigate(`/notes?${q.toString()}`);
+    navigate(`/cloud/notes?${q.toString()}`);
   };
 
   const showTag = (name: string) => {
-    navigate(`/notes?${new URLSearchParams({ vault: root, tag: name }).toString()}`);
+    navigate(`/cloud/notes?${new URLSearchParams({ vault: root, tag: name }).toString()}`);
   };
 
   const notesReady = useNotesReady();
@@ -338,7 +336,7 @@ export function NotesPage() {
           <EmptyTitle>{t("notes.error.vault")}</EmptyTitle>
           <EmptyDescription>{explain(error)}</EmptyDescription>
         </EmptyHeader>
-        <Button variant="outline" onClick={() => navigate("/files")}>
+        <Button variant="outline" onClick={() => navigate("/cloud/files")}>
           <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("collab.back.files")}
         </Button>
@@ -475,7 +473,7 @@ export function NotesPage() {
                 app="notes"
                 path={joinPath(root, path)}
                 title={displayName(note)}
-                sectionHref={(heading) => cloudRoot + href(path, heading)}
+                sectionHref={(heading) => href(path, heading)}
               />
               <NoteView
                 path={path}
@@ -634,7 +632,7 @@ export function NotesOpen() {
       ({ root }) => {
         const vault = root ?? parentOf(file);
         const rel = vault === "" ? file : file.slice(vault.length + 1);
-        navigate(`/notes?${new URLSearchParams({ vault, note: rel }).toString()}`, { replace: true });
+        navigate(`/cloud/notes?${new URLSearchParams({ vault, note: rel }).toString()}`, { replace: true });
       },
       (err: unknown) => {
         if (!isAbort(err)) setError(err);

@@ -1,5 +1,4 @@
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
 import { toast } from "@/components/ui/toast";
 import {
   copyText,
@@ -10,9 +9,10 @@ import {
   type MenuSection,
 } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
+import { useSiteGo } from "@/lib/site";
 import { cloud, contentUrl, joinPath, parentOf, type Entry } from "./api";
 import { MoveDialog, NameDialog, VersionsDialog, failed } from "./dialogs";
-import { entryHref, follow, openEntry } from "./entry-open";
+import { entryHref, openEntry } from "./entry-open";
 import { MeshShareDialog } from "./mesh/share-dialog";
 import { folderActionsFor, openersFor, type FolderAction } from "./openers";
 import { bump } from "./store";
@@ -49,7 +49,7 @@ export function useEntryMenu({
   onSelectedChange: (next: Set<string>) => void;
 }): { row: (entry: Entry) => MenuBuilder; dialogs: React.ReactNode } {
   const t = useT();
-  const navigate = useNavigate();
+  const go = useSiteGo();
   const [renaming, setRenaming] = React.useState<Entry | null>(null);
   const [moving, setMoving] = React.useState<{ mode: "move" | "copy"; entries: readonly Entry[] } | null>(null);
   const [versions, setVersions] = React.useState<Entry | null>(null);
@@ -112,27 +112,27 @@ export function useEntryMenu({
               id: "open",
               label: t("menu.open"),
               icon: one.dir ? FolderOpen : SquareArrowOutUpRight,
-              onSelect: () => openEntry(one, navigate),
+              onSelect: () => openEntry(one, go),
             },
             ...(file === undefined ? [] : openersFor(file).slice(1)).map((o) => ({
               id: `opener-${o.id}`,
               label: t(o.label),
               icon: o.icon,
-              onSelect: () => follow(o.href(file as Entry), navigate),
+              onSelect: () => go(o.href(file as Entry)),
             })),
             {
               id: "new-tab",
               label: t("menu.newTab"),
               icon: SquareArrowOutUpRight,
               hidden: !one.dir,
-              onSelect: () => window.open(`/cloud${href}`, "_blank", "noopener"),
+              onSelect: () => window.open(href, "_blank", "noopener"),
             },
             ...(folder === undefined ? [] : folderActionsFor(folder)).map((a) => ({
               id: `folder-${a.id}`,
               label: t(a.label(folder as Entry)),
               icon: a.icon,
               onSelect: () => {
-                if (a.href !== undefined) navigate(a.href(folder as Entry));
+                if (a.href !== undefined) go(a.href(folder as Entry));
                 else setFolderDialog({ action: a, folder: folder as Entry });
               },
             })),

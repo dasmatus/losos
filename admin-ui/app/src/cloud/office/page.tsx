@@ -24,9 +24,9 @@ export function OfficePage() {
   const load = React.useCallback(() => openOffice(file), [file]);
   const close = React.useCallback(() => {
     if (window.history.state?.idx > 0) navigate(-1);
-    else navigate("/files");
+    else navigate("/cloud/files");
   }, [navigate]);
-  const onImported = React.useCallback((id: string) => navigate(`/office/${id}`), [navigate]);
+  const onImported = React.useCallback((id: string) => navigate(`/cloud/office/${id}`), [navigate]);
 
   const [entry, setEntry] = React.useState<{ id: string; entry: Entry | null } | null>(null);
   React.useEffect(() => {

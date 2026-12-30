@@ -5,7 +5,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
 /* The frame every screen of the box sits in: the admin pages at /, LosOS
- * Cloud at /cloud/ and the Office editor in both. The same sidebar
+ * Cloud at /cloud/ and the Office editor. The same sidebar
  * (components/app-sidebar.tsx) at the same width on every address, so going
  * from one app to the next, or opening a document, moves nothing but the
  * page itself.

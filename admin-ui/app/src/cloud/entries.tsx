@@ -1,16 +1,17 @@
 import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
+import { useSiteGo, useSiteLink } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { cloud, contentUrl, hasPreview, joinPath, parentOf, previewUrl, type Entry } from "./api";
 import { MoveDialog, NameDialog, VersionsDialog, failed } from "./dialogs";
 import { useEntryMenu } from "./entry-menu";
-import { cloudTo, entryHref, folderHref, follow, openEntry, wayOf } from "./entry-open";
+import { entryHref, folderHref, inTab, openEntry } from "./entry-open";
 
 export { folderHref };
 import { formatBytes, formatFull, formatWhen, iconFor } from "./format";
@@ -113,7 +114,8 @@ export function EntryTable({
   highlight?: number | null;
 }) {
   const t = useT();
-  const navigate = useNavigate();
+  const go = useSiteGo();
+  const link = useSiteLink();
   const all = entries.length > 0 && entries.every((e) => selected.has(e.path));
   const last = React.useRef<number | null>(null);
   const menu = useEntryMenu({ entries, selected, onSelectedChange });
@@ -165,7 +167,6 @@ export function EntryTable({
           {entries.map((entry, index) => {
             const isSel = selected.has(entry.path);
             const href = entryHref(entry);
-            const way = wayOf(entry);
             return (
               <TableRow
                 key={entry.id}
@@ -179,7 +180,7 @@ export function EntryTable({
                   if ((event.target as HTMLElement).closest("a,button,input") === null) pick(index, entry, event.shiftKey);
                 }}
                 onDoubleClick={(event) => {
-                  if ((event.target as HTMLElement).closest("a,button,input") === null) openEntry(entry, navigate);
+                  if ((event.target as HTMLElement).closest("a,button,input") === null) openEntry(entry, go);
                 }}
               >
                 <TableCell>
@@ -192,15 +193,11 @@ export function EntryTable({
                 <TableCell className="max-w-0 w-full">
                   <div className="flex min-w-0 items-center gap-3">
                     <Thumb entry={entry} />
-                    {way === "route" ? (
-                      <Link to={cloudTo(href)} className="min-w-0 truncate font-medium hover:underline">
-                        {entry.name}
-                      </Link>
-                    ) : (
-                      <a href={href} target={way === "tab" ? "_blank" : undefined} rel="noopener" className="min-w-0 truncate font-medium hover:underline">
-                        {entry.name}
-                      </a>
-                    )}
+                    {link(href, {
+                      className: "min-w-0 truncate font-medium hover:underline",
+                      children: entry.name,
+                      ...(inTab(entry) && { target: "_blank", rel: "noopener" }),
+                    })}
                     <FavoriteButton entry={entry} />
                   </div>
                 </TableCell>
@@ -250,7 +247,7 @@ export function SelectionBar({
   const one = entries.length === 1 ? entries[0] : undefined;
   const oneFile = one !== undefined && !one.dir ? one : undefined;
   const oneFolder = one !== undefined && one.dir ? one : undefined;
-  const navigate = useNavigate();
+  const go = useSiteGo();
   const [folderDialog, setFolderDialog] = React.useState<FolderAction | null>(null);
 
   const remove = async () => {
@@ -291,7 +288,7 @@ export function SelectionBar({
             size="sm"
             variant="ghost"
             className="text-ink"
-            onClick={() => follow(o.href(oneFile), navigate)}
+            onClick={() => go(o.href(oneFile))}
           >
             <KeylineIcon icon={o.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t(o.label)}</span>
@@ -306,7 +303,7 @@ export function SelectionBar({
             className="text-ink"
             data-action={a.id}
             onClick={() => {
-              if (a.href !== undefined) navigate(a.href(oneFolder));
+              if (a.href !== undefined) go(a.href(oneFolder));
               else setFolderDialog(a);
             }}
           >

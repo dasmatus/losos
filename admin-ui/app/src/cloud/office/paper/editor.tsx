@@ -597,7 +597,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     try {
       // Quiet, since a reload would lose what is not saved yet.
       const made = await officeConvert({ input: { fileId: String(entry.id) } }, { quiet: true });
-      navigate(`/office/${made.id}`);
+      navigate(`/cloud/office/${made.id}`);
     } catch (err) {
       setPictureError(`${t("paper.packFailed")}: ${explain(err)}`);
     }
@@ -701,7 +701,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             onShortcuts={() => setShortcuts(true)}
             zoom={zoom}
             onZoom={setZoom}
-            onFromTemplate={kind === "tmplt" ? () => navigate(`/office/new?template=${entry.id}`) : null}
+            onFromTemplate={kind === "tmplt" ? () => navigate(`/cloud/office/new?template=${entry.id}`) : null}
             filmstrip={showFilmstrip}
             onFilmstrip={setShowFilmstrip}
             comments={showComments}

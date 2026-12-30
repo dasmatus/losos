@@ -2,6 +2,7 @@ import * as React from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
+import { hrefParts, routeIn, useSiteBase } from "@/lib/site";
 import { cloud, isAbort } from "./api";
 import { openersFor, openersSettled } from "./openers";
 
@@ -13,13 +14,14 @@ import { openersFor, openersSettled } from "./openers";
 export function OpenFile() {
   const t = useT();
   const navigate = useNavigate();
+  const base = useSiteBase();
   const { file } = useParams();
   const [name, setName] = React.useState("");
 
   React.useEffect(() => {
     const id = Number(file);
     if (!Number.isSafeInteger(id) || id <= 0) {
-      navigate("/files", { replace: true });
+      navigate("/cloud/files", { replace: true });
       return;
     }
     const ctl = new AbortController();
@@ -28,20 +30,21 @@ export function OpenFile() {
         setName(entry.name);
         const opener = openersFor(entry)[0];
         if (opener === undefined) {
-          navigate(`/files?fileid=${entry.id}`, { replace: true });
+          navigate(`/cloud/files?fileid=${entry.id}`, { replace: true });
           return;
         }
         const href = opener.href(entry);
-        // This page's own routes stay in the router; another app's page loads.
-        if (href.startsWith("/cloud/")) navigate(href.slice("/cloud".length), { replace: true });
-        else window.location.replace(href);
+        const { path, search, hash } = hrefParts(href);
+        const route = routeIn(base, path);
+        if (route === null) window.location.replace(href);
+        else navigate({ pathname: route, search, hash }, { replace: true });
       },
       (err: unknown) => {
-        if (!isAbort(err)) navigate("/files", { replace: true });
+        if (!isAbort(err)) navigate("/cloud/files", { replace: true });
       },
     );
     return () => ctl.abort();
-  }, [file, navigate]);
+  }, [file, navigate, base]);
 
   return (
     <div className="flex min-h-[40vh] items-center justify-center" data-slot="cloud-open">

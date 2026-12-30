@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -7,6 +7,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
+import { useSiteGo } from "@/lib/site";
 import { CloudError, isAbort } from "../api";
 import { editable, editHref, mesh, type Incoming, type RemoteEntry } from "../collab/api";
 import { sharedDiagramHref } from "../open-diagrams";
@@ -24,7 +25,7 @@ import { ViewHeader } from "../view-header";
 
 export function SharedView() {
   const t = useT();
-  const navigate = useNavigate();
+  const go = useSiteGo();
   const [items, setItems] = React.useState<Incoming[] | null>(null);
   const [me, setMe] = React.useState<string>("");
   const [error, setError] = React.useState<string | null>(null);
@@ -70,8 +71,8 @@ export function SharedView() {
   };
 
   const open = (s: Incoming) => {
-    if (s.folder) navigate(`/shared/${encodeURIComponent(s.id)}`);
-    else window.location.assign(isDiagram(s.name) ? sharedDiagramHref(s.id, s.fileId) : editable(s.name) ? editHref(s.fileId, s.id) : mesh.fileUrl(s.id, s.fileId));
+    if (s.folder) go(`/cloud/shared/${encodeURIComponent(s.id)}`);
+    else go(isDiagram(s.name) ? sharedDiagramHref(s.id, s.fileId) : editable(s.name) ? editHref(s.fileId, s.id) : mesh.fileUrl(s.id, s.fileId));
   };
 
   const shown = (items ?? []).filter((s) => s.state !== "declined");
@@ -113,7 +114,7 @@ function Place({ name, from }: { name: string; from: string }) {
   const t = useT();
   return (
     <nav aria-label={t("cloud.crumbs")} className="flex min-w-0 flex-wrap items-center gap-1 text-[19px] leading-tight font-semibold tracking-tight">
-      <Link to="/shared" className="text-muted hover:text-ink">
+      <Link to="/cloud/shared" className="text-muted hover:text-ink">
         {t("mesh.shared.title")}
       </Link>
       <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />

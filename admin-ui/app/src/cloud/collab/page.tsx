@@ -163,7 +163,7 @@ export function EditPage() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4" data-collab-page>
       <Link
-        to={meta.remote ? "/shared" : "/files"}
+        to={meta.remote ? "/cloud/shared" : "/cloud/files"}
         className="inline-flex w-fit items-center gap-1 rounded-control text-[13px] text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
       >
         <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />

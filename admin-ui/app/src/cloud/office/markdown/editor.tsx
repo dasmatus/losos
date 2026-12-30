@@ -394,7 +394,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
                 resolverFor={resolverFor}
                 load={load}
                 onOpen={(p, sub) => found !== null && navigate(noteHref(found.root, p, sub))}
-                onTag={(tag) => found !== null && navigate(`/notes?${new URLSearchParams({ vault: found.root, tag }).toString()}`)}
+                onTag={(tag) => found !== null && navigate(`/cloud/notes?${new URLSearchParams({ vault: found.root, tag }).toString()}`)}
                 onTask={readOnly ? undefined : tick}
                 labels={labels}
               />

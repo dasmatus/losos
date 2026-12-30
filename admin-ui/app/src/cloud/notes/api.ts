@@ -28,7 +28,7 @@ export const notes = {
 };
 
 export const kb = {
-  list: (signal?: AbortSignal) => graph.knowledgeBases<{ available: boolean; sites: Site[] }>({ signal }),
+  list: (signal?: AbortSignal) => graph.knowledgeBases<{ available: boolean; sites: Site[] }>({ signal, quiet: true }),
   create: (path: string, title: string, audience: Audience) => graph.knowledgeBaseCreate<Site>({ input: { path, title, audience } }),
   update: (id: number, change: { title?: string; audience?: Audience }) => graph.knowledgeBaseUpdate<Site>({ id, input: change }),
   remove: (id: number) => graph.knowledgeBaseRemove({ id }),
@@ -146,7 +146,7 @@ export async function writeText(path: string, text: string, options: { etag?: st
 /** Where a note opens in the web app. */
 export function noteHref(root: string, path: string, sub = ""): string {
   const params = new URLSearchParams({ vault: root, note: path });
-  return `/notes?${params.toString()}${sub === "" ? "" : `#${encodeURIComponent(sub)}`}`;
+  return `/cloud/notes?${params.toString()}${sub === "" ? "" : `#${encodeURIComponent(sub)}`}`;
 }
 
 /** The vault's text and files, from the person's own cloud. */
@@ -154,7 +154,7 @@ export function cloudSource(root: string): Source {
   return {
     text: async (path, signal) => (await readText(joinPath(root, path), signal)).text,
     fileUrl: (path) => contentUrl(joinPath(root, path)),
-    href: (path, sub) => `/cloud${noteHref(root, path, sub)}`,
+    href: (path, sub) => noteHref(root, path, sub),
     search: async (text, signal) => (await notes.search(root, text, signal)).hits,
   };
 }

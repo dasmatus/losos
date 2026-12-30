@@ -8,10 +8,12 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Spinner } from "@/components/ui/progress";
 import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
+import { useSiteGo } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { createWorkbook } from "@/sheets/api";
 import { cloud, isAbort, joinPath, parentOf, type Entry } from "./api";
 import { NameDialog, explain, failed } from "./dialogs";
+import { dropped } from "./dropped";
 import { EntryTable, SelectionBar, folderHref, sortEntries, type SortKey } from "./entries";
 import { createPaper, type Kind } from "./office/paper/new";
 import { NewMenu, UploadButton } from "./files-actions";
@@ -21,34 +23,12 @@ import { ArrowRight, CloudUpload, FolderArrowUp, FolderPlus, Upload } from "@key
 
 type Loaded = { state: "loading" } | { state: "error"; message: string; missing: boolean } | { state: "ready"; entries: Entry[] };
 
-/** Walk what was dropped: files, and folders with everything in them. */
-async function dropped(items: DataTransferItemList): Promise<{ file: File; relative: string }[]> {
-  const out: { file: File; relative: string }[] = [];
-  const walk = async (entry: FileSystemEntry, prefix: string): Promise<void> => {
-    if (entry.isFile) {
-      const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
-      out.push({ file, relative: prefix + entry.name });
-    } else if (entry.isDirectory) {
-      const reader = (entry as FileSystemDirectoryEntry).createReader();
-      // readEntries hands them over in batches until an empty one.
-      for (;;) {
-        const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
-        if (batch.length === 0) break;
-        for (const child of batch) await walk(child, `${prefix}${entry.name}/`);
-      }
-    }
-  };
-  const roots = [...items].map((i) => i.webkitGetAsEntry()).filter((e): e is FileSystemEntry => e !== null);
-  for (const root of roots) await walk(root, "");
-  return out;
-}
-
 export function Crumbs({ path }: { path: string }) {
   const t = useT();
   const parts = path === "" ? [] : path.split("/");
   return (
     <nav aria-label={t("cloud.crumbs")} className="flex min-w-0 flex-wrap items-center gap-1 text-[19px] leading-tight">
-      <Link to="/files" className={cn("font-semibold tracking-tight", parts.length > 0 && "text-muted hover:text-ink")}>
+      <Link to="/cloud/files" className={cn("font-semibold tracking-tight", parts.length > 0 && "text-muted hover:text-ink")}>
         {t("cloud.nav.files")}
       </Link>
       {parts.map((part, i) => (
@@ -72,6 +52,7 @@ export function Crumbs({ path }: { path: string }) {
 export function FilesView() {
   const t = useT();
   const navigate = useNavigate();
+  const go = useSiteGo();
   const params = useParams();
   const [search] = useSearchParams();
   const path = (params["*"] ?? "").replace(/^\/+|\/+$/g, "");
@@ -98,7 +79,7 @@ export function FilesView() {
         navigate(entry.dir ? folderHref(entry.path) : folderHref(parentOf(entry.path)), { replace: true });
       },
       (err: unknown) => {
-        if (!isAbort(err)) navigate("/files", { replace: true });
+        if (!isAbort(err)) navigate("/cloud/files", { replace: true });
       },
     );
     return () => ctl.abort();
@@ -145,7 +126,7 @@ export function FilesView() {
     createPaper(path, kind, starter).then(
       (entry) => {
         bump();
-        navigate(`/office/${entry.id}`);
+        navigate(`/cloud/office/${entry.id}`);
       },
       (err: unknown) => {
         setMaking(false);
@@ -160,7 +141,7 @@ export function FilesView() {
   const newWorkbook = () => {
     setMaking(true);
     createWorkbook(t("sheets.untitled")).then(
-      (book) => window.location.assign(`/sheets?workbook=${encodeURIComponent(book.id)}`),
+      (book) => go(`/sheets?workbook=${encodeURIComponent(book.id)}`),
       (err: unknown) => {
         setMaking(false);
         failed(t("sheets.newFailed"), err);
@@ -241,7 +222,7 @@ export function FilesView() {
         <Alert variant="crit">
           <AlertDescription>
             {loaded.missing ? t("cloud.folder.missing") : loaded.message}{" "}
-            <Link to="/files" className="underline">
+            <Link to="/cloud/files" className="underline">
               {t("cloud.folder.home")}
             </Link>
           </AlertDescription>
