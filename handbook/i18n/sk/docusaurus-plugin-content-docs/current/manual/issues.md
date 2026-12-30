@@ -23,8 +23,11 @@ e-mailu.
 Repozitár dostane vlastný projekt, keď niekto prvýkrát otvorí jeho
 **Úlohy**. Kľúč vznikne z mena repozitára a čísla úloh projektu sú čísla
 repozitára: `BT-12` a `backup-tool#12` sú tá istá úloha. Projekt môže
-existovať aj bez repozitára, pre prácu, ktorá nie je kód. Vytvorí ho **Nový
-projekt** v bočnom paneli. Projekt je buď súkromný, otvorený len ľuďom,
+existovať aj bez repozitára, pre prácu, ktorá nie je kód. Vytvorí ho **Nová
+tabuľa** na stránke **Všetky úlohy** a v bočnom paneli. Potom sa otvorí jeho
+tabuľa s novou úlohou pripravenou na vyplnenie. Kým na zariadení nie je žiadny
+projekt, zoznamy úloh ukazujú **Nová tabuľa** namiesto **Nová úloha**, lebo
+každá úloha patrí do projektu. Projekt je buď súkromný, otvorený len ľuďom,
 ktorých doň pridáte, a tým, ktorí vidia jeho repozitár, alebo otvorený každému
 s účtom na zariadení, ktorý potom môže jeho úlohy aj meniť.
 
