@@ -1384,6 +1384,11 @@ export default defineMessages({
   },
 
   // ── Backup ──────────────────────────────────────────────────────────────
+  "panes.backup.loading": {
+    en: "Reading the backup settings…",
+    sk: "Načítavam nastavenia zálohy…",
+    de: "Lese die Sicherungseinstellungen…",
+  },
   "panes.backup.unreachable": {
     en: "The box did not answer about its backups.",
     sk: "Zariadenie neodpovedalo na otázku o zálohách.",
