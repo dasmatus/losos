@@ -82,7 +82,7 @@
     "admin-ui/app/src/components/context-menu.tsx": 476,
     "admin-ui/app/src/components/live-markdown.ts": 488,
     "admin-ui/app/src/components/markdown-field.tsx": 229,
-    "admin-ui/app/src/components/mention-picker.tsx": 288,
+    "admin-ui/app/src/components/mention-picker.tsx": 267,
     "admin-ui/app/src/components/pins-dialog.tsx": 550,
     "admin-ui/app/src/components/preferences-menu.tsx": 204,
     "admin-ui/app/src/components/quick-actions.tsx": 573,
