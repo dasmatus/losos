@@ -1,15 +1,10 @@
-//! The server half: cache storage, bounded pulls, HTTP and listening.
+//! The server half: HTTP on both sides, the clock and the listening socket.
 
 pub mod cache;
-mod env;
-mod http;
-mod listener;
-mod pull;
-mod slots;
-mod stats;
-mod store;
-mod sweep;
+mod nar;
+mod registry;
+mod server;
+mod turns;
 
 pub use cache::Cache;
-pub use http::HttpServer;
-pub use listener::Listener;
+pub use server::Server;
