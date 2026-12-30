@@ -15,12 +15,6 @@
     "backend/src/office/fixtures/deck.pptx": {
       "file-type": 1
     },
-    "maturita/dokumentacia.paper": {
-      "file-type": 1
-    },
-    "maturita/prezentacia.slides": {
-      "file-type": 1
-    },
     "nix/tests/fixtures/office-import/Trip.docx": {
       "file-type": 1
     },
