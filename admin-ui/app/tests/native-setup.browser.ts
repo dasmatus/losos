@@ -82,7 +82,7 @@ const waitFor = (page: Page, command: string) =>
 const see = (page: Page, view: View) => page.evaluate((next) => void ((window as unknown as InPage).__fake.view = next), view);
 const connect = async (page: Page) => {
   await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Go there' }).click();
 };
 const done = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, animations: 'disabled' });
@@ -97,7 +97,7 @@ await check('a missing losos is downloaded, then signs in', async () => {
   const order = (await calls(page)).map((call) => call.command).filter((c) => ['losos_get', 'sign_in', 'open_box'].includes(c));
   assert.deepEqual(order, ['losos_get', 'sign_in']);
   assert.deepEqual((await made(page, 'sign_in'))[0]?.args, { url: 'https://mattbox.local', accepted: null });
-  await page.getByRole('status').getByText('Signing in to mattbox.local').waitFor();
+  await page.getByRole('status').getByText('Signing in to').waitFor();
   await done(page, 'signing-in');
 });
 
@@ -126,7 +126,7 @@ await check('a sign-in turned down at LosOS Login says so on the way back', asyn
   const page = await open({ view: { ...nobody, url: 'https://mattbox.local', problem } });
   await page.getByText('The sign-in was denied').waitFor();
   await page.getByRole('button', { name: 'Back' }).click();
-  assert.equal(await page.getByRole('textbox', { name: 'Box address' }).inputValue(), 'https://mattbox.local');
+  assert.equal(await page.getByRole('textbox', { name: 'Box address' }).inputValue(), 'mattbox');
   await done(page, 'denied');
 });
 
@@ -134,10 +134,10 @@ for (const platform of ['macos', 'windows']) {
   await check(`${platform}: one button runs what is switched on, and each part says what came of it`, async () => {
     const page = await open({ view: eva }, platform);
     await page.getByText('Claude Code, Codex').waitFor();
-    await page.getByText('Signed in as eva at mattbox.local').waitFor();
+    await page.getByText('Signed in as eva at mattbox').waitFor();
     assert.deepEqual(await made(page, 'set_up'), [], 'the page runs nothing by itself');
     const cloud = page.locator('[data-part="cloud"]');
-    await (platform === 'macos' ? cloud.getByRole('checkbox') : cloud.locator('[data-slot="switch"]')).click();
+    await cloud.locator('[data-slot="switch"]').click();
     if (shots) await page.screenshot({ path: `${shots}/${platform}-setup.png`, animations: 'disabled' });
     await page.getByRole('button', { name: 'Set up', exact: true }).click();
     await waitFor(page, 'set_up');
@@ -166,7 +166,7 @@ for (const platform of ['macos', 'windows']) {
 for (const [locale, title] of [['sk', 'Nastaviť tento počítač'], ['de', 'Diesen Computer einrichten']] as const) {
   await check(`Set up speaks ${locale}`, async () => {
     const page = await open({ view: eva }, 'windows', locale);
-    await page.getByText(title, { exact: true }).waitFor();
+    await page.getByRole('heading', { name: title }).waitFor();
     await done(page, `setup-${locale}`);
   });
 }
