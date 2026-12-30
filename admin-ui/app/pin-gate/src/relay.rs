@@ -60,14 +60,15 @@ impl Relay {
         let carried = match Head::read(&mut client).await {
             Ok(Target::Connect { host, port }) => match self.shared.trust_for(&host) {
                 Some(trust) => self.pinned(&mut client, &host, port, &trust).await,
-                None => Relay::onward(&mut client, &host, port, Opening::Tunnel).await,
+                None => self.onward(&mut client, &host, port, Opening::Tunnel).await,
             },
             // A held box is reached over TLS only.
             Ok(Target::Plain { host, .. }) if self.shared.trust_for(&host).is_some() => {
                 Err(Answer::BadGateway)
             }
             Ok(Target::Plain { host, port, head }) => {
-                Relay::onward(&mut client, &host, port, Opening::Request(head)).await
+                self.onward(&mut client, &host, port, Opening::Request(head))
+                    .await
             }
             Err(_) => Err(Answer::BadRequest),
         };
@@ -86,7 +87,7 @@ impl Relay {
         port: u16,
         trust: &Trust,
     ) -> Result<(), Answer> {
-        let mut upstream = Upstream::open(host, port, trust).await?;
+        let mut upstream = Upstream::open(&self.shared.dial, host, port, trust).await?;
         let server = self.shared.mint.server(host)?;
         client.write_all(Answer::Established.bytes()).await?;
         let Ok(mut inside) = TlsAcceptor::from(server).accept(client).await else {
@@ -99,12 +100,13 @@ impl Relay {
     /// Any other host, or plain HTTP: connect, open the way, then bytes
     /// both ways; the web view's own checks apply.
     async fn onward(
+        &self,
         client: &mut Client,
         host: &str,
         port: u16,
         opening: Opening,
     ) -> Result<(), Answer> {
-        let mut far = TcpStream::connect((host, port)).await?;
+        let mut far = self.shared.dial.fresh(host, port).await?;
         match opening {
             Opening::Tunnel => client.write_all(Answer::Established.bytes()).await?,
             Opening::Request(head) => far.write_all(&head).await?,
