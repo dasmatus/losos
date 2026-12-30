@@ -115,10 +115,10 @@ prepare_box_image() {
   mark="$dest.min-size"
   want="50G"
   min=$((50 * 1024 * 1024 * 1024))
-  virtual="$(qemu-img info --output=json "$dest" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("virtual-size",0))')"
+  virtual="$("$QEMU_IMG" info --output=json "$dest" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("virtual-size",0))')"
   if [ "${virtual:-0}" -lt "$min" ]; then
     log "resizing $name to $want minimum (was $(( ${virtual:-0} / 1073741824 )) GiB virtual)"
-    qemu-img resize "$dest" "$want"
+    "$QEMU_IMG" resize "$dest" "$want"
   fi
   local hash
   hash="$(sha256_file "$dest")"
