@@ -308,7 +308,7 @@ await check('a pull request: reviewers, the AI reviewer at work, checks, worktre
   await page.locator('[data-bot-status="reviewing"]', { hasText: '1 of 2 files' }).waitFor();
   await page.locator('[data-checks]').getByText('mesh-ci/test').waitFor();
   await page.locator('[data-worktree-badge]', { hasText: 'garden on laptop' }).waitFor();
-  await page.locator('[data-merge-box="open"]').getByText('Ready to merge').waitFor();
+  await page.locator('[data-merge-box="open"]').getByText('Checks are running').waitFor();
   const main = page.locator('[data-pull-page]');
   if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pull.png`, fullPage: true });
   assert.equal(await main.locator('.text-muted:not(.sr-only):not(svg)').count(), 0, 'no gray text on the pull request');

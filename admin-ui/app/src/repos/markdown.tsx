@@ -3,7 +3,8 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { renderMdx } from "@/mdx/wasm";
 import { RefsContext } from "./refs-context";
-import { draw, parse, type Ctx } from "./markdown-html";
+import type { Ctx } from "./markdown-ctx";
+import { draw, parse } from "./markdown-html";
 import { ask } from "./questions";
 import { useReadAside } from "./use-read";
 
@@ -23,11 +24,14 @@ export function Markdown({
   source,
   className,
   issueKeys,
+  pictures,
 }: {
   source: string;
   className?: string;
   /** The tracker's project keys, to link `LOS-12` and mark `@eva`. */
   issueKeys?: ReadonlySet<string>;
+  /** The issue it is written on, for pictures of other sites. */
+  pictures?: string;
 }) {
   const t = useT();
   // The page around it has this ready (questions.ts); plain text otherwise.
@@ -43,7 +47,15 @@ export function Markdown({
     }
   }, [source, ready]);
 
-  const ctx = React.useMemo<Ctx>(() => ({ issueKeys: issueKeys ?? around?.issueKeys ?? null, repo: around?.repo ?? null, t: (key) => t(key as never) }), [issueKeys, around, t]);
+  const ctx = React.useMemo<Ctx>(
+    () => ({
+      issueKeys: issueKeys ?? around?.issueKeys ?? null,
+      repo: around?.repo ?? null,
+      pictures: pictures ?? around?.pictures ?? null,
+      t: (key) => t(key as never),
+    }),
+    [issueKeys, pictures, around, t],
+  );
 
   const content = React.useMemo(() => {
     if (html === null) return null;

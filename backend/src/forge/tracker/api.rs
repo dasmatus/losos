@@ -88,7 +88,7 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
 // ── Who is asking ───────────────────────────────────────────────────────────
 
 /// Someone signed in, or the administrator.
-fn caller(req: &HttpRequest, state: &State, write: bool) -> Result<Caller, Fail> {
+pub(crate) fn caller(req: &HttpRequest, state: &State, write: bool) -> Result<Caller, Fail> {
     let c = server::caller(req, state)?;
     if matches!(*c.who(), Who::Nobody) {
         return Err(Fail::unauthorized("Sign in to use the issues."));
@@ -131,7 +131,7 @@ fn find_project(
     Ok((p, perm))
 }
 
-fn find_ticket(
+pub(crate) fn find_ticket(
     state: &State,
     c: &Caller,
     key: &str,

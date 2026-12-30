@@ -7,7 +7,7 @@
 //! Everything it does is described in [`losos_ctl::forge`].
 
 use clap::{Parser, Subcommand};
-use losos_ctl::forge::{db::Store, server, tracker, Config};
+use losos_ctl::forge::{db::Store, server, tracker, Config, Outside};
 use std::path::PathBuf;
 
 #[path = "losos-repos/review_diff.rs"]
@@ -78,6 +78,13 @@ enum Cmd {
         #[arg(long)]
         matrix_server_name: Option<String>,
     },
+    /// Answer one question about another site, asked on stdin.
+    /// `losos-repos-outside@.service` runs it once per connection, with the
+    /// network the server itself does not have and none of its files.
+    ReadOutside {
+        #[arg(long, default_value = "curl")]
+        curl: String,
+    },
     /// Take LosOS Cloud's boards into the issue tracker from a copy of the
     /// cloud's database, and write `<report>`.
     ImportBoards {
@@ -130,6 +137,10 @@ fn main() -> anyhow::Result<()> {
             );
             Ok(())
         }
+        Cmd::ReadOutside { curl } => {
+            Outside::serve_one(&curl, std::io::stdin().lock(), std::io::stdout().lock())?;
+            Ok(())
+        }
         Cmd::ReviewDiff { title, record } => review_diff::Recording::review(&title, record),
         Cmd::Serve {
             state_dir,
@@ -174,6 +185,7 @@ fn main() -> anyhow::Result<()> {
                             .own(matrix_server_name)
                             .done(),
                     )
+                    .outside(Outside::from_env())
                     .done(),
                 server::Listen::build()
                     .socket(socket)

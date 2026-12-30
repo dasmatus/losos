@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { Link } from "react-router-dom";
 import { MentionChip } from "@/components/mention-chip";
-import type { Ctx } from "./markdown-html";
+import type { Ctx } from "./markdown-ctx";
 import { gp } from "./paths";
 
 /* What a text names: an issue by its tracker name (`LOS-12`), an issue or a

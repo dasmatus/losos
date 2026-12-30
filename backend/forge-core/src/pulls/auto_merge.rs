@@ -84,8 +84,9 @@ impl Readiness<'_> {
         !self.checks.iter().copied().all(Self::passed)
     }
 
-    /// Whether a check ended well. One that was cancelled said nothing.
+    /// Whether a check ended well or was not needed. One that was cancelled
+    /// said nothing.
     fn passed(check: State) -> bool {
-        matches!(check, State::Success | State::Warning)
+        matches!(check, State::Success | State::Warning | State::Skipped)
     }
 }

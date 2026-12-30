@@ -12,7 +12,7 @@ type Said = [number, unknown];
 type Call = { method: string; path: string; body: any };
 
 /** How the pull request is when the page opens. */
-export type Start = { permission?: string; check?: string; draft?: boolean; auto?: Record<string, unknown> | null };
+export type Start = { permission?: string; check?: string; checks?: Record<string, string>; draft?: boolean; auto?: Record<string, unknown> | null; body?: string };
 
 /** A picture of the page in $TALK_SHOTS, when that is set. */
 export async function shot(page: Page, name: string): Promise<void> {
@@ -25,12 +25,13 @@ export async function shot(page: Page, name: string): Promise<void> {
 export class TalkBox {
   private readonly calls: Call[] = [];
   private readonly permission: string;
-  private readonly check: string;
+  private readonly checks: Record<string, string>;
   private draft: boolean;
   private auto: Record<string, unknown> | null;
   private title = 'Plant earlier';
   private base = 'main';
-  private body = 'Moves the tomatoes a month earlier.\n\nCloses #4, after `#5` and other/garden#6.';
+  private body: string;
+  private static readonly text = 'Moves the tomatoes a month earlier.\n\nCloses #4, after `#5` and other/garden#6.';
   private labels = [this.label('garden')];
   private assignees = [{ login: 'eva' }];
   private comments = [
@@ -39,9 +40,10 @@ export class TalkBox {
   ];
   private lines = [this.line(11, 'eva', 'Beans need warmer soil.', null), this.line(12, 'notshared', 'They get it.', 11)];
 
-  constructor({ permission = 'admin', check = 'pending', draft = false, auto = null }: Start = {}) {
+  constructor({ permission = 'admin', check = 'pending', checks = { 'CI / test': check }, draft = false, auto = null, body = TalkBox.text }: Start = {}) {
+    this.body = body;
     this.permission = permission;
-    this.check = check;
+    this.checks = checks;
     this.draft = draft;
     this.auto = auto;
   }
@@ -146,8 +148,8 @@ export class TalkBox {
       case '/ai-review':
         return [200, { enabled: false, available: false, model: null, reviewer: { login: 'losos-reviewer', full_name: 'LosOS Reviewer' }, canChange: true }];
       case `/commits/${fixtureHead()}/statuses`: {
-        const one = { context: 'CI / test', state: this.check, description: 'Running', targetUrl: null, creator: 'ci', created: '', updated: '' };
-        return [200, { state: this.check, statuses: [one] }];
+        const statuses = Object.entries(this.checks).map(([context, state]) => ({ context, state, description: 'Running', targetUrl: null, creator: 'ci', created: '', updated: '' }));
+        return [200, { state: 'pending', statuses }];
       }
       default:
         return p.startsWith('/compare/') ? [200, this.compare()] : null;

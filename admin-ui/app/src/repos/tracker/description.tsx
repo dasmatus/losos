@@ -43,7 +43,7 @@ export function Description({ issue, write, keys, onSave }: { issue: IssueDetail
           </Button>
         ) : null
       ) : (
-        <Markdown source={issue.body} issueKeys={keys} />
+        <Markdown source={issue.body} issueKeys={keys} pictures={`tracker/issues/${issue.key}`} />
       )}
       {write && issue.body.trim() !== "" && (
         <Button

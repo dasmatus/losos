@@ -182,6 +182,17 @@ Wenn ein Werkzeug ein Ergebnis zum neuesten Commit eines Branches meldet,
 etwa ein Build oder ein Testlauf, erscheint es auf dem Reiter Unterhaltung
 über dem Kasten zum Mergen.
 
+Die Checks sind nach Ergebnis gruppiert, die fehlgeschlagenen aufgeklappt. Der
+Kasten zum Mergen sagt, wenn ein Check fehlgeschlagen ist, abgebrochen wurde
+oder noch läuft. Mergen kannst du dann trotzdem.
+
+### Bilder von anderen Seiten \{#pictures-from-other-sites}
+
+Ein Bild in einer Beschreibung oder einem Kommentar kann auf einer anderen Seite
+liegen. Deine Box liest es und gibt es weiter, diese Seite sieht also die
+Adresse der Box und nicht die der Lesenden. Aus ihrem eigenen Netz liest die Box
+keine Bilder.
+
 ### Mergen \{#merge}
 
 Der Kasten zum Mergen bietet drei Wege:

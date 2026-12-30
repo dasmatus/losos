@@ -25,8 +25,8 @@ export function notFound(error: unknown): boolean {
 }
 
 /** The person each LosOS Repos account is: their LosOS profile when the box
- *  has one by that name (the owner's account is `notshared`, found by the
- *  name LosOS Login gave it), their initials otherwise. */
+ *  has one by that name (the owner's account is `notshared`, found by their
+ *  role or the name LosOS Login gave it), their initials otherwise. */
 export type Faces = (login: string) => PersonLike;
 
 const FacesContext = React.createContext<Faces>((login) => ({ name: login, displayName: login }));
@@ -45,6 +45,8 @@ export function useFaceBook(me: User | null): Faces {
     (login: string) => {
       const byName = profiles?.find((p) => p.name === login);
       if (byName !== undefined) return byName;
+      const owner = login === "notshared" ? profiles?.find((p) => p.role === "owner") : undefined;
+      if (owner !== undefined) return owner;
       if (me !== null && login === me.login && me.full_name !== "") {
         const byDisplay = profiles?.find((p) => p.displayName === me.full_name);
         if (byDisplay !== undefined) return byDisplay;

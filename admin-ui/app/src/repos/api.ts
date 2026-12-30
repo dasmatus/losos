@@ -204,7 +204,7 @@ export interface Compare {
   template: string | null;
 }
 
-export type CheckState = "pending" | "success" | "failure" | "error";
+export type CheckState = "pending" | "running" | "success" | "warning" | "failure" | "error" | "cancelled" | "skipped";
 
 export interface Checks {
   state: CheckState;

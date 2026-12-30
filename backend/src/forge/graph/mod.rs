@@ -20,6 +20,8 @@ mod kept;
 #[cfg(test)]
 mod kept_tests;
 #[cfg(test)]
+mod picture_tests;
+#[cfg(test)]
 mod talk_tests;
 #[cfg(test)]
 mod test_app;

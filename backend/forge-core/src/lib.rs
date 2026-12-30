@@ -15,6 +15,7 @@ pub mod git;
 pub mod issues;
 pub mod matrix;
 mod names;
+pub mod outside;
 pub mod owners;
 pub mod paths;
 pub mod pulls;

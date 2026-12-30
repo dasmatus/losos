@@ -16,6 +16,17 @@ impl Git {
         Ok((code == 0).then(|| out.trim().to_string()))
     }
 
+    /// The one commit whose id starts with `start`.
+    pub(crate) fn commit_starting(
+        &self,
+        repo: &Path,
+        start: &str,
+    ) -> anyhow::Result<Option<String>> {
+        let (code, out, _) = self.run_status(repo, &Commit::starting_args(start))?;
+        let found = out.trim();
+        Ok((code == 0 && found.starts_with(start)).then(|| found.to_string()))
+    }
+
     pub(crate) fn merge_base(
         &self,
         repo: &Path,
