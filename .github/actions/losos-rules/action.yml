@@ -1,0 +1,20 @@
+name: Clippy without Nix
+description: >
+  Clippy with the lints of cargo-losos-rules, on a runner whose Rust comes
+  from rustup. The tool is built from the commit of losos-project/common that
+  flake.lock pins, as the dev shells have it.
+inputs:
+  args:
+    description: What `cargo clippy` gets, such as --manifest-path and --locked.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ARGS: ${{ inputs.args }}
+      run: |
+        rev=$(jq -r .nodes.common.locked.rev flake.lock | tr -d '\r')
+        cargo install --locked --git https://github.com/losos-project/common --rev "$rev" cargo-losos-rules
+        # shellcheck disable=SC2086 # several arguments
+        cargo losos-rules --clippy $ARGS

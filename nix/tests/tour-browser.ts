@@ -35,13 +35,14 @@ type Words = {
   count: (n: number, total: number) => string;
   next: string;
   done: string;
+  fold: string;
   take: string;
   step: (n: number) => string;
 };
 const WORDS: Record<string, Words> = {
-  'en-US': { count: (n, total) => `${n} of ${total}`, next: 'Next', done: 'Done', take: 'Take the tour', step: (n) => `Go to step ${n}` },
-  'sk-SK': { count: (n, total) => `${n} z ${total}`, next: 'Ďalej', done: 'Hotovo', take: 'Spustiť prehliadku', step: (n) => `Prejsť na krok ${n}` },
-  'de-DE': { count: (n, total) => `${n} von ${total}`, next: 'Weiter', done: 'Fertig', take: 'Tour starten', step: (n) => `Zu Schritt ${n}` },
+  'en-US': { count: (n, total) => `${n} of ${total}`, next: 'Next', done: 'Done', fold: 'Tour', take: 'Take the tour', step: (n) => `Go to step ${n}` },
+  'sk-SK': { count: (n, total) => `${n} z ${total}`, next: 'Ďalej', done: 'Hotovo', fold: 'Prehliadka', take: 'Spustiť prehliadku', step: (n) => `Prejsť na krok ${n}` },
+  'de-DE': { count: (n, total) => `${n} von ${total}`, next: 'Weiter', done: 'Fertig', fold: 'Tour', take: 'Tour starten', step: (n) => `Zu Schritt ${n}` },
 };
 const CHAT: Record<string, string> = { 'en-US': 'Chat', 'sk-SK': 'Chat', 'de-DE': 'Chat' };
 
@@ -84,6 +85,8 @@ for (const locale of plan.locales) {
       await page.goto(`${plan.origin}/settings/about`, { waitUntil: 'load' });
       await page.waitForTimeout(500);
       if ((await tour.count()) !== 0) fail('the tour opened for an owner who had seen it');
+      // About shows its first section open and the rest folded.
+      await page.getByRole('button', { name: words.fold, exact: true }).click();
       await page.getByRole('button', { name: words.take }).click();
     } else {
       await page.goto(`${plan.origin}/`, { waitUntil: 'load' });

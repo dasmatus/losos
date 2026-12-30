@@ -744,8 +744,8 @@
 
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI never builds.
-      # LosOS Office's VM tests are listed in nix/tests/office-checks.nix.
-      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // {
+      # LosOS Office's are listed in nix/tests/office-checks.nix, a rebuild's in rebuild-checks.nix.
+      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // {
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
@@ -843,7 +843,6 @@
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
         # The mesh's configuration mirror, signed: two boxes, one open mirror.
         losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
-        losos-rebuild-output = import ./nix/tests/rebuild-output.nix { inherit pkgs; };
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-problems-stall = import ./nix/tests/problems-stall.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
@@ -888,10 +887,10 @@
         # The Mesh page while the box has paused sharing for want of an edge,
         # with the pull request's pictures (nix/tests/sharing-pause.nix).
         losos-sharing-pause = import ./nix/tests/sharing-pause.nix { inherit pkgs; };
-        # kindashared: sharing with the local gateways only, refused through
-        # an edge reached over the internet, paused and resumed with a real
-        # gateway, with the pull request's pictures (nix/tests/kindashared.nix).
+        # The sharing switch with a real gateway as the Swarm's manager and the
+        # pull request's pictures, then on two boxes with no edge.
         losos-kindashared = import ./nix/tests/kindashared.nix { inherit pkgs; };
+        losos-sharing-toggle = import ./nix/tests/sharing-toggle.nix { inherit pkgs; };
         # LosOS Diagrams on a box with LosOS Cloud: the /lab/ move, a .canvas
         # file opened and saved back, and the pull request's pictures.
         losos-diagrams = import ./nix/tests/diagrams.nix { inherit pkgs; };
@@ -1122,21 +1121,9 @@
           stock = self.nixosConfigurations.install.config;
           iso = self.nixosConfigurations.iso-edgeless.config;
           stockIso = self.nixosConfigurations.iso.config;
-          edgeTang =
-            (self.nixosConfigurations.install-edgeless.extendModules {
-              modules = [
-                {
-                  losos.tpm.enable = nixpkgs.lib.mkForce true;
-                  losos.tpm.tang = [
-                    {
-                      url = "https://register.example/tang/box";
-                      thumbprint = "x3ZDsT7uAzTcJiJ9qZ7f0wJ8Kq0pEJ2O5b5b7l7XyZk";
-                      edge = true;
-                    }
-                  ];
-                }
-              ];
-            }).config;
+          extendEdgeless = self.nixosConfigurations.install-edgeless.extendModules;
+          extendStock = self.nixosConfigurations.install.extendModules;
+          gateway = self.nixosConfigurations.edge-gateway.config;
         };
         losos-demo-edge-eval = import ./nix/demo/official-edge/eval.nix { inherit pkgs self; };
         losos-demo-edge = import ./nix/tests/demo-edge.nix { inherit pkgs; };

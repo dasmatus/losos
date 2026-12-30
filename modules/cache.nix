@@ -12,8 +12,8 @@
 # publish-system.yml, which builds the whole #install toplevel and publishes its
 # full runtime closure (hardening-config kernel and modules, initrd, generated
 # derivations), not only the paths cache.nixos.org cannot serve. `losos-ghcr-cache`
-# (tools/ghcr-cache, 127.0.0.1:8787) speaks the binary-cache protocol and
-# pulls one artifact from GHCR when Nix asks; it can also run on a VPS/edge.
+# (losos-project/common's, 127.0.0.1:8787) speaks the binary-cache protocol, reads
+# one artifact from GHCR when Nix asks and stores nothing.
 #
 # THE LOCAL COPY (losos.cache.local, on the box only). /nix is on /persist, so
 # a path the box has is never fetched again while it stays in the store. But
@@ -51,12 +51,8 @@ let
   cfg = config.losos.cache;
   inherit (cfg) local;
   enabled = cfg.substituters != [ ];
-  # The proxy binary, built from the workspace (self-contained for both systems).
-  rustWorkspace = import ../nix/rust-workspace.nix { inherit pkgs; };
-  ghcrCache = pkgs.rustPlatform.buildRustPackage {
-    pname = "losos-ghcr-cache"; buildAndTestSubdir = "tools/ghcr-cache"; doCheck = false;
-    inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
-    nativeBuildInputs = [ pkgs.pkg-config ]; buildInputs = [ pkgs.systemd ]; };
+  # The proxy, which LosOS Desktop can run too.
+  ghcrCache = (import ../nix/shared-programs.nix { inherit pkgs; }).losos-ghcr-cache;
 in
 {
   imports = [ "${import ../nix/common.nix}/modules/nix-cache" ];
@@ -141,9 +137,8 @@ in
   # Nix speaks its ordinary binary-cache HTTP protocol. On a cache miss this
   # service pulls the matching OCI artifact from GHCR and rewrites only the
   # URL field; Nix still verifies the narinfo signature.
-  # VPS preset: zero-setup ephemeral, on-demand proxy.
+  # VPS preset: started when the first client asks, open to the network.
   losos.cache.ghcr = lib.mkIf cfg.ghcr.vps {
-    ephemeral = lib.mkDefault true;
     socketActivation = lib.mkDefault true;
     host = lib.mkDefault "0.0.0.0";
     openFirewall = lib.mkDefault true;
@@ -157,27 +152,17 @@ in
       LOSOS_GHCR_CACHE = "ghcr.io/dasmatus/losos/nix-cache";
       LOSOS_GHCR_CACHE_HOST = cfg.ghcr.host;
       LOSOS_GHCR_CACHE_PORT = toString cfg.ghcr.port;
-      # Keep staging on the live filesystem: on the installer ISO /mnt/persist
-      # is not mounted yet and disko mounts the target over /mnt mid-install,
-      # which would hide a cache kept there. The lasting copy is losos-nix-cache
-      # on /persist; ephemeral mode uses tmpfs instead.
-      LOSOS_GHCR_CACHE_DIR =
-        if cfg.ghcr.ephemeral then "/run/losos-ghcr-cache" else "/var/cache/losos-ghcr-cache";
-    }
-    # Behind the local copy this only bridges narinfo->NAR, so artifacts are
-    # dropped after an hour; losos-nix-cache keeps the lasting copy.
-    // lib.optionalAttrs local.enable {
-      LOSOS_GHCR_CACHE_KEEP_SECONDS = "3600";
-    };
+    } // lib.optionalAttrs cfg.ghcr.vps { LOSOS_GHCR_CACHE_PAGE = "${import ../nix/cache-stats-page.nix { inherit pkgs; }}"; };
     serviceConfig = {
       ExecStart = "${ghcrCache}/bin/losos-ghcr-cache";
       Restart = "on-failure";
       RestartSec = 3;
-    }
-    // lib.optionalAttrs cfg.ghcr.ephemeral {
-      RuntimeDirectory = "losos-ghcr-cache";
-      RuntimeDirectoryMode = "0755";
-      # Ephemeral: no persistent cache dir needed.
+      # It keeps nothing on disk, so it needs no account and no writable path.
+      DynamicUser = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+      NoNewPrivileges = true;
     }
     // lib.optionalAttrs cfg.ghcr.socketActivation {
       # Socket-activated: systemd holds the listening socket.

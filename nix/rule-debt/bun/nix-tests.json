@@ -59,9 +59,6 @@
   "nix/tests/invariants.nix": {
     "em-dash": 3
   },
-  "nix/tests/kindashared.nix": {
-    "em-dash": 3
-  },
   "nix/tests/mdns-discovery.nix": {
     "em-dash": 2
   },

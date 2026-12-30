@@ -282,14 +282,13 @@ async function open({
     const nix = route.request().postData() ?? '';
     applies.push(nix);
     const share = /losos\.sharingMyStorage = true;/.test(nix);
-    const local = /losos\.sharingLocally = true;/.test(nix);
     const tunnel = /losos\.edgeGateway\.tunnel\.enable = true;/.test(nix);
-    if ((share || local || tunnel) && edge.edgeless === true) {
-      const setting = share ? 'losos.sharingMyStorage' : local ? 'losos.sharingLocally' : 'losos.edgeGateway.tunnel.enable';
+    if ((share || tunnel) && edge.edgeless === true) {
+      const setting = share ? 'losos.sharingMyStorage' : 'losos.edgeGateway.tunnel.enable';
       return json(route, 409, { error: `this box runs without an edge (losos.edgeless), so ${setting} cannot be turned on: it only works through an edge. Boxes on this network still share files and edit together.`, edgeless: true, setting });
     }
-    if ((share || local) && !edge.reachable) {
-      const setting = share ? 'losos.sharingMyStorage' : 'losos.sharingLocally';
+    if (share && !edge.reachable) {
+      const setting = 'losos.sharingMyStorage';
       return json(route, 409, { error: `no edge gateway is reachable from this box, so ${setting} cannot be turned on: storage can only be shared through an edge. Local use keeps working.`, edgeRequired: true, setting });
     }
     return json(route, 200, { job: 'job-1' });
@@ -2532,13 +2531,13 @@ await check('the daemon\'s refusal reaches the owner in the daemon\'s own words'
   await page.route('**/api/apply', (route) => {
     applies.push(route.request().postData() ?? '');
     return json(route, 409, {
-      error: 'joining the mesh needs a name of this box\'s own: every box starts as "losos", and the edge turns away a second box by the same name. Rename it in Network first',
+      error: 'sharing with other boxes needs a name of this box\'s own: every box starts as "losos", and a second box by the same name is turned away. Rename it in Network first',
       meshNotReady: true,
       setting: 'losos.cluster.enable',
     });
   });
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  const toast = page.locator('[data-toast]').filter({ hasText: /joining the mesh needs a name/ });
+  const toast = page.locator('[data-toast]').filter({ hasText: /sharing with other boxes needs a name/ });
   await toast.waitFor({ timeout: 5000 });
   assert.match(await toast.innerText(), /Rename it in Network first/);
   assert.equal(applies.length, 1, 'Apply did not post exactly once');

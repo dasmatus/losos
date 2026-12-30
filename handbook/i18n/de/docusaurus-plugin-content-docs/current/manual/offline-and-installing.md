@@ -6,6 +6,7 @@ slug: /manual/offline-and-installing
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import {AppStores} from '@/components/get-app';
 
 # Offline und die Web-App installieren
 
@@ -81,7 +82,7 @@ auch auf der Release-Seite unter **Assets**.
 <Tabs groupId="computer">
 <TabItem value="flatpak" label="Linux · Flatpak von LosOS" default>
 
-[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/us.dasmat.losos.companion)
+<AppStores device="linux" />
 
 Füge das Remote hinzu und installiere die App:
 
@@ -93,6 +94,12 @@ flatpak install --user losos us.dasmat.losos.companion
 Das Remote bringt die Freedesktop-Laufzeitumgebung mit, die die App braucht,
 also geht die Installation auch ohne ein Flathub-Remote, und
 `flatpak update` holt neue Versionen.
+
+Als Flatpak kann die App in deinen Download-Ordner und in `LosOS boxes` in
+deinem Benutzerordner schreiben und in keinen anderen deiner Ordner. Die
+Dateien jeder Box liegen in `LosOS boxes` in einem eigenen Ordner, und die App
+gleicht sie ab, solange sie offen ist. Sie richtet weder `losos` noch deine
+anderen Programme ein; das macht das AppImage.
 
 Oder lade `losos-app-linux-x86_64-<version>.AppImage` herunter, mach die
 Datei ausführbar (`chmod +x`) und starte sie. Alles, was sie braucht, steckt
@@ -120,7 +127,7 @@ rechten Maustaste darauf, wähle **Öffnen** und dann noch einmal **Öffnen**.
 
 ### Den Computer aus der App einrichten \{#set-up-from-the-app}
 
-Unter 64-Bit-x86-Linux richtet die App auch `losos` ein, den
+Unter 64-Bit-x86-Linux richtet die App, außer als Flatpak, auch `losos` ein, den
 [Terminal-Client](terminal), und benutzt ihn für dich. Wähle deine Box,
 vergleiche ihr Zertifikat und melde dich einmal bei LosOS Login an. Die App
 hat dann:
@@ -156,7 +163,8 @@ dafür gibt es noch kein `losos`.
 den Ordner `LosOS` in deinem Benutzerordner mit deinen Dateien in LosOS Cloud
 gleich, in beide Richtungen. Das geht unter Linux, Windows und auf dem Mac,
 beginnt nach jeder Anmeldung am Computer von selbst und läuft auch bei
-geschlossener App weiter. Die Seitenleiste zeigt den Stand, ein Klick darauf
+geschlossener App weiter. Das Flatpak nimmt stattdessen `LosOS boxes` und
+gleicht ab, solange es offen ist. Die Seitenleiste zeigt den Stand, ein Klick darauf
 öffnet den Ordner, und **Abgleich beenden** hört auf und lässt die Dateien
 liegen.
 
@@ -208,9 +216,12 @@ iPad auch auf der Release-Seite unter **Assets**.
 <Tabs groupId="phone">
 <TabItem value="fdroid" label="Android · F-Droid" default>
 
+<AppStores device="android" />
+
 1. Wenn du F-Droid noch nicht hast, installiere es von
    [fdroid.org](https://f-droid.org).
-2. Öffne in F-Droid **Einstellungen**, dann **Repositories**, dann das **+**
+2. Drücke auf dem Handy oben **Zu F-Droid hinzufügen** und bestätige. Oder
+   öffne in F-Droid **Einstellungen**, dann **Repositories**, dann das **+**
    und gib die Adresse `https://losos.dasmat.us/fdroid/repo` mit dem
    Fingerabdruck
    `C130ED3DB3560E2EEC370655C3C809B309337AD3AA0C656259556D3DE461D9C8`
@@ -226,9 +237,12 @@ Dateimanager erlaubst, und die Updates sind dann manuell.
 </TabItem>
 <TabItem value="altstore" label="iPhone und iPad · AltStore">
 
-Die App ist nicht im App Store. Installiere [AltStore](https://altstore.io)
-oder SideStore, füge die Quelle `https://losos.dasmat.us/altstore.json` hinzu
-und installiere daraus **LosOS**. AltStore signiert die App auf deinem Handy
+<AppStores device="apple" />
+
+Die App ist nicht im App Store. Installiere AltStore Classic 2.2
+oder neuer oder SideStore und drücke auf dem iPhone oder iPad oben den Knopf
+dafür. Oder füge die Quelle `https://losos.dasmat.us/altstore.json` im Store
+selbst hinzu. Installiere daraus dann **LosOS**. AltStore signiert die App auf deinem Handy
 mit deiner eigenen Apple-ID und hält sie aus derselben Quelle aktuell. Mit
 einer kostenlosen Apple-ID muss AltStore die App alle sieben Tage erneuern;
 das macht es selbst, solange dein Computer mit AltServer im selben Netz ist.
@@ -238,7 +252,7 @@ das macht es selbst, solange dein Computer mit AltServer im selben Netz ist.
 
 Wenn sich die App zum ersten Mal mit einer Box verbindet, zeigt sie den
 Fingerabdruck ihres Zertifikats. Vergleiche ihn mit dem unter **Zugriff** in
-der Weboberfläche der Box, bevor du **Sie stimmen überein** wählst.
+der Weboberfläche der Box, bevor du **Ja, denselben** wählst.
 
 **Dateien mit diesem Gerät abgleichen** steht auch auf dem Handy in der
 Seitenleiste.

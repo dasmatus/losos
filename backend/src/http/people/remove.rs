@@ -1,7 +1,6 @@
 //! Taking a person, or their second factors, off the box.
 
 use crate::http::account::profiles::ProfileRoutes;
-use crate::http::asked::Asked;
 use crate::http::chat::office_sync::OfficeSync;
 use crate::http::devices::marks::LoginMarks;
 use crate::http::guard::Guard;
@@ -9,6 +8,7 @@ use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_wire_core::field::Field;
 
 /// Taking a person, or their second factors, off the box.
 pub(in crate::http) struct PeopleRemoval;
@@ -30,7 +30,7 @@ impl PeopleRemoval {
                 if !api.people.headers() {
                     return Reply::not_standalone();
                 }
-                let Some((name, _)) = Asked::named(&body) else {
+                let Some((name, _)) = Field::named(&body) else {
                     return Reply::err(
                         StatusCode::BAD_REQUEST,
                         r#"body must be JSON: {"name": "..."}"#,
@@ -105,7 +105,7 @@ impl PeopleRemoval {
             if !api.people.headers() {
                 return Reply::not_standalone();
             }
-            let Some((name, _)) = Asked::named(&body) else {
+            let Some((name, _)) = Field::named(&body) else {
                 return Reply::err(
                     StatusCode::BAD_REQUEST,
                     r#"body must be JSON: {"name": "..."}"#,

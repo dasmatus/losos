@@ -1,10 +1,11 @@
 import * as React from "react";
-import { KeylineIcon } from "@/lib/icon";
-import { KnownMembership, type MatrixClient } from "matrix-js-sdk";
-import { Button } from "@/components/ui/button";
+import { KnownMembership, type MatrixClient, type Room } from "matrix-js-sdk";
+import { ChatSection } from "@/components/sidebar-chat-row";
+import { useSidebar } from "@/components/ui/sidebar";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { isBot, useBotsAllowed, useShowBots } from "./bot-filter";
+import { ListAction } from "./list-action";
 import { directPartner, directRooms, isSpace, lastActive, ROOM_EVENTS, useEmitted } from "./model";
 import type { OpenPlace } from "./route";
 import { RoomRow } from "./room-row";
@@ -21,26 +22,15 @@ export interface RoomListProps {
   onNewRoom: () => void;
   onNewChat: () => void;
   onJoin: () => void;
-  /** Buttons at the foot of the list: the message keys, notifications. */
+  /** Entries at the foot of the list: the message keys, notifications. */
   tools: React.ReactNode;
-}
-
-function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <section className="mt-3 first:mt-1">
-      <div className="flex items-center justify-between px-2 pb-1">
-        <h2 className="text-[11.5px] font-semibold tracking-wide text-faint uppercase">{title}</h2>
-        {action}
-      </div>
-      <ul className="flex flex-col gap-0.5">{children}</ul>
-    </section>
-  );
 }
 
 /** Invites, people and rooms, newest first, each with its threads under it.
  *  Finding one by name is the sidebar search's job (palette/chats.ts). */
 export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat, onJoin, tools }: RoomListProps) {
   const t = useT();
+  const { isMobile } = useSidebar();
   const tick = useEmitted(client, ROOM_EVENTS);
   const [showBots, setShowBots] = useShowBots();
   const aiOn = useBotsAllowed();
@@ -63,55 +53,47 @@ export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, tick, showBots, aiOn]);
 
-  const plus = (label: string, onClick: () => void, icon = Plus) => (
-    <Button variant="ghost" size="icon-sm" aria-label={label} title={label} onClick={onClick}>
-      <KeylineIcon icon={icon} className="size-4" />
-    </Button>
+  const row = (room: Room, invite = false) => (
+    <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} invite={invite} />
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-        <SuperDuperSecureList />
-        {invites.length > 0 && (
-          <Section title={t("chat.list.invites")}>
-            {invites.map((room) => (
-              <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} invite />
-            ))}
-          </Section>
-        )}
-        <Section
-          title={t("chat.list.people")}
-          action={
-            <span className="flex items-center gap-1">
-              {aiOn && <Button variant="ghost" size="icon-sm" className={cn(showBots && "text-accent")} aria-pressed={showBots} aria-label={t(showBots ? "chat.list.hideBots" : "chat.list.showBots")} title={t(showBots ? "chat.list.hideBots" : "chat.list.showBots")} onClick={() => setShowBots(!showBots)} data-show-bots>
-                <KeylineIcon icon={Bot} className="size-4" />
-              </Button>}
-              {plus(t("chat.list.newChat"), onNewChat, UserPlus)}
-            </span>
-          }
-        >
-          {people.map((room) => (
-            <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} />
-          ))}
-          {people.length === 0 && <li className="px-2 py-1 text-[12.5px] text-faint">{t("chat.list.noPeople")}</li>}
-        </Section>
-        <Section
-          title={t("chat.list.rooms")}
-          action={
-            <span className="flex items-center gap-1">
-              {plus(t("chat.list.join"), onJoin, Users)}
-              {plus(t("chat.list.newRoom"), onNewRoom)}
-            </span>
-          }
-        >
-          {rooms.map((room) => (
-            <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} />
-          ))}
-          {rooms.length === 0 && <li className="px-2 py-1 text-[12.5px] text-faint">{t("chat.list.noRooms")}</li>}
-        </Section>
+    <div className={cn(isMobile && "min-h-0 flex-1 overflow-y-auto px-2 py-2")}>
+      <SuperDuperSecureList />
+      {invites.length > 0 && (
+        <ChatSection title={t("chat.list.invites")}>
+          <Rows>{invites.map((room) => row(room, true))}</Rows>
+        </ChatSection>
+      )}
+      <ChatSection
+        title={t("chat.list.people")}
+        action={
+          <>
+            {aiOn && <ListAction icon={Bot} label={t(showBots ? "chat.list.hideBots" : "chat.list.showBots")} className={cn(showBots && "text-accent")} aria-pressed={showBots} onClick={() => setShowBots(!showBots)} data-show-bots />}
+            <ListAction icon={UserPlus} label={t("chat.list.newChat")} onClick={onNewChat} />
+          </>
+        }
+      >
+        <Rows>{people.map((room) => row(room))}</Rows>
+      </ChatSection>
+      <ChatSection
+        title={t("chat.list.rooms")}
+        action={
+          <>
+            <ListAction icon={Users} label={t("chat.list.join")} onClick={onJoin} />
+            <ListAction icon={Plus} label={t("chat.list.newRoom")} onClick={onNewRoom} />
+          </>
+        }
+      >
+        <Rows>{rooms.map((room) => row(room))}</Rows>
+      </ChatSection>
+      <div className="mt-1.5">
+        <Rows>{tools}</Rows>
       </div>
-      <div className="flex shrink-0 items-center justify-end gap-1 px-4 pb-1">{tools}</div>
     </div>
   );
+}
+
+function Rows({ children }: { children: React.ReactNode }) {
+  return <ul className="flex min-w-0 flex-col gap-0.5">{children}</ul>;
 }
