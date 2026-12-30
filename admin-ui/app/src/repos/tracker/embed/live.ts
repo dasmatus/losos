@@ -5,11 +5,12 @@
 
 import * as React from "react";
 import { GitError } from "../../api";
-import { useLoad, type Loaded } from "../../store";
+import { useReadAside, type Question, type Told } from "../../use-read";
 
 /** How the reading went, for what the embed draws. */
 export enum Reach {
-  Loading = "loading",
+  /** Asked, and not answered yet. */
+  Asked = "asked",
   Shown = "shown",
   /** No such issue, or one this person may not see: nothing is said of it. */
   Hidden = "hidden",
@@ -17,14 +18,14 @@ export enum Reach {
   Down = "down",
 }
 
-export function reachOf<T>(l: Loaded<T>): Reach {
+export function reachOf<T>(l: Told<T>): Reach {
   if (l.error instanceof GitError && [401, 403, 404].includes(l.error.status)) return Reach.Hidden;
   if (l.error !== null) return l.data === null ? Reach.Down : Reach.Shown;
-  return l.data === null ? Reach.Loading : Reach.Shown;
+  return l.data === null ? Reach.Asked : Reach.Shown;
 }
 
-export function useLive<T>(load: (signal: AbortSignal) => Promise<T>, key: string, everyMs = 30_000): Loaded<T> {
-  const loaded = useLoad(load, [key]);
+export function useLive<T>(question: Question<T> | null, everyMs = 30_000): Told<T> {
+  const loaded = useReadAside(question);
   const { reload } = loaded;
   React.useEffect(() => {
     const again = () => {

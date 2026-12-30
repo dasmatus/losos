@@ -1,23 +1,25 @@
 import * as React from "react";
 import { loadMe } from "@/lib/api";
 import { followPins } from "@/lib/pins";
-import { useLoad, useMe, useVisitor } from "../store";
-import { tracker } from "./api";
+import { ask } from "../questions";
+import { useMe } from "../store";
+import { useReadAside } from "../use-read";
 import { TrackerContext } from "./store";
 
-/** The tracker's home answer, shared by the issues screens and the sidebar. */
+/** The projects, people and labels every page of LosOS Repos may name. Only
+ *  the issues wait for them (routes.tsx); elsewhere they come in later. */
 export function TrackerProvider({ children }: { children: React.ReactNode }) {
   const me = useMe();
-  const visitor = useVisitor();
-  const home = useLoad((signal) => (me === null ? Promise.resolve(null) : tracker.home(signal)), [me?.login]);
+  const known = me !== null;
+  const { data, reload } = useReadAside(known ? ask.home() : null);
   // Which of Mail, Chat and Contacts this person has, for the hand-overs,
   // and the sidebar's pins, which an administrator may add issues to.
   React.useEffect(() => {
-    if (me !== null && !visitor)
+    if (known)
       void loadMe()
         .then(() => followPins())
         .catch(() => null);
-  }, [me, visitor]);
-  const value = React.useMemo(() => ({ home: home.data, reloadHome: home.reload }), [home.data, home.reload]);
+  }, [known]);
+  const value = React.useMemo(() => ({ home: data, reloadHome: reload }), [data, reload]);
   return <TrackerContext.Provider value={value}>{children}</TrackerContext.Provider>;
 }

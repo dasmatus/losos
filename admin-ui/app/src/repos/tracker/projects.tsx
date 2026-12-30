@@ -11,14 +11,14 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { ErrorAlert, failed, Loading, PageTitle } from "../parts";
-import { useLoad } from "../store";
+import { ErrorAlert, failed, PageTitle } from "../parts";
+import { ask } from "../questions";
+import { useRead } from "../use-read";
 import { closed, tracker, type Project } from "./api";
 import { addDays, cycleName, shortDay } from "./parts";
+import { plainProject } from "./scope";
 import { useTracker } from "./store";
 import { Repeat } from "@keyline-icons/react";
-
-export { NewProject } from "./new-project";
 
 /* A project's cycles: stretches of time with the
  * issues meant for each and how far along they are. */
@@ -27,7 +27,7 @@ export function CyclesView({ project }: { project: Project }) {
   const t = useT();
   const { home, reloadHome } = useTracker();
   const today = home?.today ?? "";
-  const issues = useLoad((signal) => tracker.issues({ project: [project.key] }, signal), [project.key]);
+  const issues = useRead(ask.issues(plainProject(project.key)));
   const write = project.permission === "write" || project.permission === "admin";
   const last = [...project.cycles].sort((a, b) => b.ends.localeCompare(a.ends))[0];
   const nextStart = last !== undefined && last.ends >= today ? addDays(last.ends, 1) : today;
@@ -90,8 +90,7 @@ export function CyclesView({ project }: { project: Project }) {
           </form>
         </Card>
       )}
-      {issues.error !== null && <ErrorAlert error={issues.error} />}
-      {issues.data === null && issues.error === null && <Loading rows={3} />}
+      {issues.data === null && <ErrorAlert error={issues.error} />}
       {issues.data !== null && cycles.length === 0 && (
         <Empty>
           <EmptyHeader>

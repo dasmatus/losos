@@ -50,7 +50,7 @@ import { menuPlaces, railDestinations } from "@/components/sidebar-places";
 import { AppSyncSlot, AppWindowSpace } from "@/components/app-slots";
 import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, storeViews, type StoreView } from "@/store/views";
-import { GitAccount, useGitChrome } from "@/repos/session";
+import { GitAccount, useGitChrome } from "@/repos/account";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
 import type { IconComponent } from "@/lib/icon";
 import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";

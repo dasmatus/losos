@@ -6,7 +6,8 @@
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { boardFilter, boardHref, type BoardProps } from "@/mdx/tracker-embed";
-import { CATEGORY_ORDER, tracker, type Issue } from "../api";
+import { ask } from "../../questions";
+import { CATEGORY_ORDER, type Issue } from "../api";
 import { CATEGORY_NAME, StateIcon } from "../parts";
 import { Reach, reachOf, useLive } from "./live";
 import { IssueLine } from "./row";
@@ -28,8 +29,7 @@ function IssueLink({ issue, compact, linked }: { issue: Issue; compact?: boolean
 export function BoardView({ props, linked }: { props: Partial<BoardProps>; linked: boolean }) {
   const t = useT();
   const filter = boardFilter(props);
-  const key = JSON.stringify(filter);
-  const live = useLive((signal) => tracker.issues(filter, signal), key);
+  const live = useLive(ask.issues(filter));
   const reach = reachOf(live);
   const issues = reach === Reach.Shown ? (live.data ?? []) : [];
   const title = props.title || [t("office.embed.issues"), ...(filter.project ?? [])].join(" ");
@@ -42,9 +42,9 @@ export function BoardView({ props, linked }: { props: Partial<BoardProps>; linke
         </a>
         {reach === Reach.Shown && <span className="shrink-0 text-[12px] text-muted tabular-nums">{issues.length}</span>}
       </div>
-      {reach !== Reach.Shown || issues.length === 0 ? (
+      {reach === Reach.Asked ? null : reach !== Reach.Shown || issues.length === 0 ? (
         <div className="px-2 py-1.5 text-muted">
-          {t(reach === Reach.Loading ? "office.embed.loading" : reach === Reach.Down ? "office.embed.down" : reach === Reach.Hidden ? "office.embed.hidden" : "office.embed.empty")}
+          {t(reach === Reach.Down ? "office.embed.down" : reach === Reach.Hidden ? "office.embed.hidden" : "office.embed.empty")}
         </div>
       ) : props.layout === "board" ? (
         <div className={cn("grid gap-2", columns.length > 1 && "sm:grid-cols-2", columns.length > 2 && "lg:grid-cols-3")}>

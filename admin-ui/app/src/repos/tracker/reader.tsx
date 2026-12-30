@@ -24,7 +24,8 @@ import { cn } from "@/lib/utils";
 import { when, whenFull } from "../format";
 import { Markdown } from "../markdown";
 import { ErrorAlert, failed, Person } from "../parts";
-import { useLoad } from "../store";
+import { ask } from "../questions";
+import { useRead, useReadCard } from "../use-read";
 import { closed, tracker, type Fields, type IssueDetail, type Priority, type RelationKind } from "./api";
 import {
   Assignee,
@@ -56,7 +57,6 @@ type MenuName = "state" | "priority" | "assignee" | "labels";
 
 export function Reader({
   issueKey,
-  round,
   onBack,
   onChanged,
   onOpen,
@@ -65,7 +65,6 @@ export function Reader({
   onMenu,
 }: {
   issueKey: string;
-  round: number;
   onBack: () => void;
   onChanged: () => void;
   onOpen: (key: string) => void;
@@ -74,17 +73,14 @@ export function Reader({
   onMenu: (m: MenuName | null) => void;
 }) {
   const t = useT();
-  const loaded = useLoad((signal) => tracker.issue(issueKey, signal), [issueKey, round]);
-  const [issue, setIssue] = React.useState<IssueDetail | null>(null);
-  React.useEffect(() => {
-    if (loaded.data !== null) setIssue(loaded.data);
-  }, [loaded.data]);
-
-  if (issue === null || issue.key !== issueKey) {
+  const read = useRead(ask.issue(issueKey));
+  useReadCard(ask.markdown());
+  const issue = read.data;
+  if (issue === null) {
     return (
       <div className="flex flex-1 flex-col">
         <ReaderBar issueKey={issueKey} onBack={onBack} />
-        <div className="m-auto p-6">{loaded.error !== null ? <ErrorAlert error={loaded.error} /> : <Spinner />}</div>
+        <div className="m-auto p-6"><ErrorAlert error={read.error} /></div>
       </div>
     );
   }
@@ -97,11 +93,11 @@ export function Reader({
       menu={menu}
       onMenu={onMenu}
       onSaved={(next) => {
-        setIssue(next);
+        read.put(() => next);
         onChanged();
       }}
       reload={() => {
-        loaded.reload();
+        read.reload();
         onChanged();
       }}
       onDeleted={() => {

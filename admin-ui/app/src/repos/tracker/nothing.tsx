@@ -5,7 +5,7 @@ import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { ListTodo, Plus } from "@keyline-icons/react";
 import { gp } from "../paths";
-import type { Scope } from "./screen";
+import type { Scope } from "./scope";
 import { useTracker } from "./store";
 
 /* An issue list with nothing in it. On a box with no project yet, New
