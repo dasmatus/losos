@@ -15,11 +15,34 @@ impl Attached {
                 .all(|letter| letter.is_ascii_hexdigit() || letter == '-')
     }
 
-    /// The `Content-Disposition` that saves it under its own name.
+    /// The `Content-Disposition` that saves it under its own name. A name
+    /// with letters outside ASCII goes a second time, encoded (RFC 6266).
     #[must_use]
     pub fn disposition(name: &str) -> String {
-        let name = name.replace(['"', '\\', '\r', '\n'], "_");
-        format!("attachment; filename=\"{name}\"")
+        let plain: String = name
+            .chars()
+            .map(|letter| match letter {
+                '"' | '\\' => '_',
+                ' '..='~' => letter,
+                _ => '_',
+            })
+            .collect();
+        if name.is_ascii() {
+            return format!("attachment; filename=\"{plain}\"");
+        }
+        let encoded = Self::encoded(name);
+        format!("attachment; filename=\"{plain}\"; filename*=UTF-8''{encoded}")
+    }
+
+    fn encoded(name: &str) -> String {
+        name.bytes()
+            .map(|byte| match byte {
+                b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z' | b'-' | b'.' | b'_' => {
+                    String::from(char::from(byte))
+                }
+                _ => format!("%{byte:02X}"),
+            })
+            .collect()
     }
 }
 
