@@ -29,6 +29,7 @@ import { formatBytes, formatFull, formatMonth } from "./format";
 import { useRevision } from "./store";
 import { ArrowLeft, ArrowRight, Download, Image, Info, X } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
+import { Disclosure } from "@/components/ui/disclosure";
 import { ViewHeader } from "./view-header";
 
 type By = "date" | "person" | "camera" | "place";
@@ -559,10 +560,7 @@ function DetailsPanel({ photo, details, people }: { photo: Photo; details: Photo
         (fields.length === 0 ? (
           <p className="text-[12.5px] text-faint">{t("cloud.photos.noTags")}</p>
         ) : (
-          <details className="group flex flex-col gap-3" data-photo-tags>
-            <summary className="cursor-pointer text-[12.5px] font-medium text-muted select-none hover:text-ink">
-              {t("cloud.photos.allTags", { count: fields.length })}
-            </summary>
+          <Disclosure title={t("cloud.photos.allTags", { count: fields.length })} data-photo-tags>
             <div className="mt-3 flex flex-col gap-4">
               {GROUPS.map((g) => {
                 const list = fields.filter((f) => f.group === g);
@@ -584,7 +582,7 @@ function DetailsPanel({ photo, details, people }: { photo: Photo; details: Photo
                 );
               })}
             </div>
-          </details>
+          </Disclosure>
         ))}
     </aside>
   );

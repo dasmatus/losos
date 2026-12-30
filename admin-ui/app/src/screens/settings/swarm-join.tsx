@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/progress";
+import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n-react";
 
 /* The dialog that joins this box to another Swarm: the manager's address
@@ -59,9 +60,7 @@ export function JoinDialog({
       <form onSubmit={(event) => void submit(event)}>
         <DialogBody className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={managerId} className="text-[13px] font-medium">
-              {t("swarm.join.manager")}
-            </label>
+            <Label htmlFor={managerId}>{t("swarm.join.manager")}</Label>
             <Input
               id={managerId}
               value={manager}
@@ -72,9 +71,7 @@ export function JoinDialog({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={tokenId} className="text-[13px] font-medium">
-              {t("swarm.join.token")}
-            </label>
+            <Label htmlFor={tokenId}>{t("swarm.join.token")}</Label>
             <Input
               id={tokenId}
               value={token}

@@ -1,4 +1,6 @@
 import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { KeylineIcon } from "@/lib/icon";
 
 import { decode } from "@/lib/blurhash";
@@ -107,16 +109,17 @@ export function NudityGuard({ src, children }: { src: string | null; children: R
                 {settings?.child === true ? t("pictures.nudity.childBody") : t("pictures.nudity.body")}
               </span>
             </span>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
+              className="rounded-full"
               onClick={() => setShown(true)}
-              className="rounded-full bg-surface/90 px-3 py-1 text-[12px] font-medium text-ink transition-colors duration-150 hover:bg-surface"
             >
               {t("pictures.nudity.show")}
-            </button>
+            </Button>
           </>
         ) : (
-          <span className="rounded-full bg-surface/85 px-3 py-1 text-[12px] text-muted">{t("pictures.nudity.checking")}</span>
+          <Badge className="bg-surface/85">{t("pictures.nudity.checking")}</Badge>
         )}
       </div>
     </div>

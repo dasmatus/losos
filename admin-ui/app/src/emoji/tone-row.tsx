@@ -2,8 +2,8 @@
  * The chosen one is pressed, and every emoji that takes a tone is shown
  * and put in that way, here and in every other picker of the box. */
 
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 
 /** The hand in tone `tone`, 0 for the plain yellow. */
 function hand(tone: number): string {
@@ -13,24 +13,27 @@ function hand(tone: number): string {
 export function ToneRow({ tone, onTone }: { tone: number; onTone: (tone: number) => void }) {
   const t = useT();
   return (
-    <div role="radiogroup" aria-label={t("emoji.tone")} className="flex items-center">
+    <ToggleGroup
+      aria-label={t("emoji.tone")}
+      size="sm"
+      value={String(tone)}
+      onValueChange={(next) => onTone(Number(next))}
+      className="gap-0 border-0 bg-transparent p-0"
+    >
       {[0, 1, 2, 3, 4, 5].map((option) => {
         const label = t(`emoji.tone.${option as 0 | 1 | 2 | 3 | 4 | 5}`);
         return (
-          <button
+          <ToggleGroupItem
             key={option}
-            type="button"
-            role="radio"
-            aria-checked={tone === option}
+            value={String(option)}
             aria-label={label}
             title={label}
-            onClick={() => onTone(option)}
-            className={cn("grid size-6 place-items-center rounded-full text-[14px] leading-none hover:bg-sunk", tone === option && "bg-accent-wash ring-1 ring-accent")}
+            className="w-6 rounded-full p-0 text-[14px] leading-none hover:bg-sunk data-[state=on]:bg-accent-wash data-[state=on]:ring-1 data-[state=on]:ring-accent"
           >
             {hand(option)}
-          </button>
+          </ToggleGroupItem>
         );
       })}
-    </div>
+    </ToggleGroup>
   );
 }

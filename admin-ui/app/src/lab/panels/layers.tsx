@@ -2,6 +2,7 @@
  * first, with the cards inside a group under it. A click picks one, Shift
  * or Ctrl adds it, a double click types into it. */
 
+import { RowButton } from "@/components/ui/row-button";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { cn } from "@/lib/utils";
@@ -35,12 +36,9 @@ function Row({ n, depth, picked }: { n: CardNode; depth: number; picked: boolean
   const t = useT();
   return (
     <li>
-      <button
-        type="button"
-        className={cn(
-          "flex h-7 w-full items-center gap-2 rounded-md pr-2 text-left text-[12.5px] text-ink hover:bg-sunk",
-          picked && "bg-accent-wash text-accent hover:bg-accent-wash",
-        )}
+      <RowButton
+        current={picked}
+        className={cn("h-7 py-0 text-[12.5px]", picked && "text-accent")}
         style={{ paddingLeft: `${8 + depth * 14}px` }}
         aria-pressed={picked}
         data-layer={n.id}
@@ -54,7 +52,7 @@ function Row({ n, depth, picked }: { n: CardNode; depth: number; picked: boolean
       >
         <KeylineIcon icon={iconOf(n)} size={14} className="shrink-0" />
         <span className="truncate">{nameOf(n) || t(n.type === "group" ? "dg.card.group" : "dg.card.empty")}</span>
-      </button>
+      </RowButton>
     </li>
   );
 }

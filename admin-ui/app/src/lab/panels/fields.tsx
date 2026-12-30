@@ -5,7 +5,7 @@
 import * as React from "react";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { Hint } from "@/components/hint";
-import { cn } from "@/lib/utils";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 export function Section({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
   return (
@@ -48,36 +48,30 @@ export interface Choice {
   icon?: IconComponent;
 }
 
-/** One of a few, as pressed buttons; with icons, the words are the tooltip. */
+/** One of a few, as a toggle group; with icons, the words are the tooltip. */
 export function Segmented({ label, value, choices, onChange }: { label: string; value: string; choices: Choice[]; onChange: (v: string) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-md border border-line bg-sunk p-0.5">
+    <ToggleGroup
+      aria-label={label}
+      value={choices.some((c) => c.value === value) ? value : ""}
+      onValueChange={onChange}
+      className="w-full"
+    >
       {choices.map((c) => {
-        const button = (
-          <button
-            key={c.value}
-            type="button"
-            role="radio"
-            aria-checked={value === c.value}
-            aria-label={c.label}
-            className={cn(
-              "flex h-6 min-w-0 flex-1 items-center justify-center rounded-[5px] px-1.5 text-[12px] text-ink",
-              value === c.value && "bg-surface shadow-sm",
-            )}
-            onClick={() => onChange(c.value)}
-          >
+        const item = (
+          <ToggleGroupItem key={c.value} value={c.value} size="sm" aria-label={c.label} className="flex-1 px-1.5 text-ink">
             {c.icon ? <KeylineIcon icon={c.icon} size={15} /> : <span className="truncate">{c.label}</span>}
-          </button>
+          </ToggleGroupItem>
         );
         return c.icon ? (
-          <Hint key={c.value} text={c.label} silent>
-            {button}
+          <Hint key={c.value} text={c.label} silent forward focusable={false}>
+            {item}
           </Hint>
         ) : (
-          button
+          item
         );
       })}
-    </div>
+    </ToggleGroup>
   );
 }
 

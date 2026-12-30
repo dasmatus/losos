@@ -29,6 +29,7 @@ import { botsAllowed, botsAllowedNow, isBot, useBotsAllowed } from "./bot-filter
 import { ChatPerson } from "./who";
 import { Bot, Tag } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
+import { RowButton } from "@/components/ui/row-button";
 
 /** The Matrix localpart prefix of every assistant's user id
  *  (backend/ai-core/src/tag): `@tag-<slug>:<server>`. */
@@ -160,11 +161,10 @@ export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, com
           const name = person.display_name ?? localpart(person.user_id);
           return (
             <li key={person.user_id} className="flex items-center gap-1">
-              <button
-                type="button"
+              <RowButton
+                className="flex-1 gap-2.5 p-2"
                 disabled={busy !== null}
                 onClick={() => onPick(person.user_id)}
-                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control p-2 text-left hover:bg-sunk disabled:opacity-45"
               >
                 <Avatar client={client} id={person.user_id} name={name} mxc={person.avatar_url} />
                 <span className="min-w-0 flex-1">
@@ -172,7 +172,7 @@ export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, com
                   <span className="block truncate text-[12px] text-muted">{person.user_id}</span>
                 </span>
                 {busy === person.user_id && <Spinner size={14} />}
-              </button>
+              </RowButton>
               {onTag !== undefined && (
                 <Button
                   type="button"
