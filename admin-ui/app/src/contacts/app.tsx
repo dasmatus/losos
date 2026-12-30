@@ -23,7 +23,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { RowButton } from "@/components/ui/row-button";
+import { SearchInput } from "@/components/ui/search-input";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -48,7 +49,7 @@ import { contextMenu, type MenuBuilder, type MenuItem } from "@/lib/context-menu
 import { PhoneNumber } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { ContactEditor, labelText } from "./editor";
-import { Alert as AlertIcon, ArrowLeft, Building, Calendar, Contacts, Copy, Delete, Download, Globe, Mail, MapPin, Message, Pen, Phone, Search, Share, Smartphone, StickyNote, Upload, UserPlus, Users, Video } from "@keyline-icons/react";
+import { Alert as AlertIcon, ArrowLeft, Building, Calendar, Contacts, Copy, Delete, Download, Globe, Mail, MapPin, Message, Pen, Phone, Share, Smartphone, StickyNote, Upload, UserPlus, Users, Video } from "@keyline-icons/react";
 
 type Loading =
   | { kind: "loading" }
@@ -389,18 +390,12 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
             </ul>
           </nav>
           <form className="w-full sm:ml-auto sm:w-64" role="search" onSubmit={(event) => event.preventDefault()}>
-            <InputGroup>
-              <InputGroupAddon>
-                <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t("contacts.search")}
-                aria-label={t("contacts.search")}
-              />
-            </InputGroup>
+            <SearchInput
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("contacts.search")}
+              aria-label={t("contacts.search")}
+            />
           </form>
         </div>
 
@@ -444,21 +439,18 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
                   <ul>
                     {g.people.map((s) => (
                       <li key={keyOf(s)} ref={contextMenu(rowMenu(s))}>
-                        <button
-                          type="button"
+                        <RowButton
                           onClick={() => pick(s)}
+                          current={keyOf(s) === openKey}
                           aria-current={keyOf(s) === openKey ? "true" : undefined}
-                          className={cn(
-                            "flex w-full items-center gap-3 border-b border-hair px-3 py-2 text-left transition-colors",
-                            keyOf(s) === openKey ? "bg-accent-wash" : "hover:bg-sunk",
-                          )}
+                          className="gap-3 rounded-none border-b border-hair px-3 py-2"
                         >
                           <PersonAvatar person={{ name: keyOf(s), displayName: nameOf(s), picture: pictureOf(s) }} size="sm" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">{nameOf(s)}</span>
                             <span className="block truncate text-[12.5px] text-muted" data-private="">{detailOf(s)}</span>
                           </span>
-                        </button>
+                        </RowButton>
                       </li>
                     ))}
                   </ul>
@@ -564,9 +556,9 @@ function Line({
             {value}
           </a>
         ) : onOpen !== undefined ? (
-          <button type="button" onClick={onOpen} className="text-left text-sm break-words text-accent hover:underline" data-private="">
+          <Button variant="link" size="inline" onClick={onOpen} className="max-w-full justify-start text-left text-sm font-normal break-words whitespace-normal" data-private="">
             {value}
-          </button>
+          </Button>
         ) : (
           <p className="text-sm break-words whitespace-pre-line" data-private="">{value}</p>
         )}
