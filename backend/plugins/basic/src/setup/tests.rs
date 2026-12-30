@@ -4,6 +4,7 @@ use alloc::{string::String, vec};
 
 mod bench;
 mod guard;
+mod over;
 
 use crate::host::Answer;
 use bench::{Bench, Browser};
@@ -61,6 +62,11 @@ fn https_walks_from_the_password_to_the_desktop() {
     let desk = browser.get(&mut fake, "/basic/");
     assert!(desk.contains("data-stage=\"preview\"") && desk.contains(" inert"));
     assert!(desk.contains("wizard-dock") && desk.contains("desktop-ready"));
+    assert!(
+        desk.contains("wizard-cells"),
+        "the desktop comes with the wipe"
+    );
+    assert!(!browser.get(&mut fake, "/basic/").contains("wizard-cells"));
     assert_eq!(
         browser.sent(&mut fake, "POST", "/basic/setup", "do=home"),
         "/basic/"
@@ -98,6 +104,7 @@ fn plain_http_starts_with_the_certificate_and_ends_with_the_spare_key() {
     let desk = browser.get(&mut fake, "/basic/");
     assert!(desk.contains("desktop-spare-key"));
     assert!(desk.contains("wizard.desktop.spare.plainHttp"));
+    assert!(desk.contains("href=\"https://losos.local/basic/setup?step=finish\""));
     assert_eq!(browser.cookie("losos_spare"), Some(Bench::key().as_str()));
 }
 
