@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { useLayer } from "@/components/ui/layer-context";
 import { cn } from "@/lib/utils";
 
 /* shadcn/ui's Dropdown Menu from its base registry, on Base UI and the
@@ -24,7 +25,7 @@ function DropdownMenuContent({
   ...props
 }: MenuPrimitive.Popup.Props & Pick<MenuPrimitive.Positioner.Props, "side" | "sideOffset" | "align">) {
   return (
-    <MenuPrimitive.Portal>
+    <MenuPrimitive.Portal container={useLayer()}>
       <MenuPrimitive.Positioner side={side} sideOffset={sideOffset} align={align} className="isolate z-50 outline-none">
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"

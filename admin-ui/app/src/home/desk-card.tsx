@@ -2,7 +2,6 @@ import * as React from "react";
 import { Card } from "@/components/ui/card";
 import { Hint } from "@/components/hint";
 import { openInNewTab, usePinItems } from "@/components/pin-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { contextMenu } from "@/lib/context-menu";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import type { Pin } from "@/lib/pins";
@@ -56,16 +55,6 @@ export function DeskCard({
 }
 
 /** Three grey bars while a card reads. */
-export function DeskLoading() {
-  return (
-    <div className="flex flex-col gap-2 px-3 py-2" aria-busy="true">
-      <Skeleton className="h-4 w-3/4" />
-      <Skeleton className="h-4 w-2/3" />
-      <Skeleton className="h-4 w-1/2" />
-    </div>
-  );
-}
-
 /** A card with nothing in it: one line, and the way to make something. */
 export function DeskEmpty({ text, action, href }: { text: string; action?: string; href?: string }) {
   return (

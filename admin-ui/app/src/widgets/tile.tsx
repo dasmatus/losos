@@ -24,7 +24,7 @@ import { Link } from "react-router-dom";
 import { Explained } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton, SkeletonLine } from "@/components/ui/skeleton";
+import { keep, lastKept } from "@/kept/use-kept";
 import { t } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn, setCssVar } from "@/lib/utils";
@@ -88,7 +88,8 @@ function resolve(instance: WidgetInstance): Runnable | { error: string } {
 // ── Running it ────────────────────────────────────────────────────────────
 
 type RunState =
-  | { status: "loading" }
+  /** Its first answer in this tab is on its way: the title and no more. */
+  | { status: "waiting" }
   | { status: "ready"; result: WidgetResult }
   | { status: "failed"; message: string };
 
@@ -190,7 +191,10 @@ function RunTile({ instance, index, total, onRemove, onMove }: WidgetTileProps) 
     void locale;
     return resolve(instance);
   }, [instance, locale]);
-  const [state, setState] = React.useState<RunState>({ status: "loading" });
+  const [state, setState] = React.useState<RunState>(() => {
+    const last = lastKept<WidgetResult>(`widget ${instance.id}`);
+    return last === undefined ? { status: "waiting" } : { status: "ready", result: last };
+  });
   const [nonce, setNonce] = React.useState(0);
 
   const runnable = "error" in resolved ? null : resolved;
@@ -216,6 +220,7 @@ function RunTile({ instance, index, total, onRemove, onMove }: WidgetTileProps) 
         /* A refresh redraws the tile, which is never more urgent than a click
          * or a keystroke. As a transition React yields to input between
          * slices of the render instead of holding the thread for all of it. */
+        keep(`widget ${instance.id}`, value);
         React.startTransition(() => setState({ status: "ready", result: value }));
       } catch (error) {
         if (!live) return;
@@ -272,8 +277,6 @@ function RunTile({ instance, index, total, onRemove, onMove }: WidgetTileProps) 
       />
 
       <div className="flex flex-1 flex-col justify-between gap-3 px-4 pb-4">
-        {state.status === "loading" && <TileSkeleton />}
-
         {state.status === "failed" && (
           <FailedBody message={state.message} onRetry={() => setNonce((n) => n + 1)} />
         )}
@@ -370,7 +373,6 @@ function HandTile({ instance, index, total, onRemove, onMove }: WidgetTileProps)
           onMove={onMove}
         />
         <div className="flex flex-1 flex-col justify-between gap-3 px-4 pb-4">
-          {waiting && <TileSkeleton />}
           {failed && (
             <FailedBody message={t("look.frame.gone")} onRetry={() => setNonce((n) => n + 1)} />
           )}
@@ -413,16 +415,6 @@ export function WidgetBody({ result }: { result: WidgetResult }) {
     case "list":
       return <ListView data={result.data} />;
   }
-}
-
-function TileSkeleton() {
-  return (
-    <div aria-busy="true" className="flex flex-col gap-3">
-      <Skeleton className="h-8 w-32" />
-      <SkeletonLine className="w-3/4" />
-      <SkeletonLine className="w-1/2" />
-    </div>
-  );
 }
 
 /* The greyed-out tile.

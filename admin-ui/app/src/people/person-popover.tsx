@@ -1,5 +1,5 @@
 import * as React from "react";
-import { dialogOf, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import type { SharedRoom } from "./activity";
@@ -26,12 +26,10 @@ export function PersonPopover({
   children: React.ReactNode;
 }) {
   const t = useT();
-  const trigger = React.useRef<HTMLButtonElement>(null);
   const [open, setOpen] = React.useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        ref={trigger}
         tabIndex={picture ? -1 : undefined}
         aria-label={picture || label ? t("profile.card.open", { name: who.displayName }) : undefined}
         data-testid={picture ? "person-picture" : "person-name"}
@@ -46,7 +44,6 @@ export function PersonPopover({
       </PopoverTrigger>
       <PopoverContent
         side="bottom"
-        container={dialogOf(trigger.current)}
         aria-label={t("profile.card.open", { name: who.displayName })}
         data-testid="person-card"
         className="max-h-[min(34rem,var(--available-height))] w-80 max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto"

@@ -333,7 +333,7 @@ export function LabelMenu({
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
-              e.stopPropagation();
+              if (e.key !== "Escape") e.stopPropagation();
               if (e.key === "Enter" && fresh) {
                 onToggle(name.trim(), true);
                 setName("");

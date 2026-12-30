@@ -300,6 +300,21 @@ with a fixed value in it: `translate(${x} ${30})` becomes `translate(${x} `.
 Bun 1.5.0 keeps it. `tests/minified-text.unit.ts` fails once the Bun here does
 too, and `minify: true` can then come back in `build.ts`.
 
+A page has no loading screen. `src/kept/` holds what the pages have read, in
+memory, by name. `useKept("mail", readMail)` returns the answer, and while
+there is none React does not draw the page: the one before it stays on screen
+and keeps working. A second visit draws the kept answer at once and asks the
+box again behind it. The read function returns its errors as part of its
+answer, and the name says everything it depends on. A card that may be slow
+uses `useKeptCard`, which holds the page for a second at most and then draws
+without it. Both suspend, so use them in a page the router opens, never in a
+dialog or a menu: there, `lastKept` gives the last answer without waiting. A
+page exports `readAhead` with what it reads first, and `src/lib/screens.ts`
+fetches its code and calls that when a pointer rests on its link. After five
+seconds with no answer the page says that the box is not answering, and opens
+when it does. `tests/no-waiting.browser.ts` walks the pages with a slow box
+and fails on any frame with a spinner, a placeholder or an empty page.
+
 `nix build .#losos-admin-ui` installs `node_modules` from `bun.lock`
 (`nix/bun-deps.nix`), then runs `bun build.ts`. `bun run test:browser` is the playwright
 check that `.#checks.x86_64-linux.losos-admin-ui` wraps; that check also

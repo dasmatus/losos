@@ -1,4 +1,5 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
+import { useLayer } from "@/components/ui/layer-context";
 import { popupMotion } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,7 @@ function TooltipContent({
 }: TooltipPrimitive.Popup.Props &
   Pick<TooltipPrimitive.Positioner.Props, "side" | "sideOffset" | "align" | "alignOffset">) {
   return (
-    <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Portal container={useLayer()}>
       <TooltipPrimitive.Positioner
         side={side}
         sideOffset={sideOffset}
