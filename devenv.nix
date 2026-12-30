@@ -222,7 +222,7 @@ in
   scripts.lint.exec = ''
     set -e
     ${forEachLinted (c: "cargo fmt --manifest-path ${c}/Cargo.toml --check")}
-    ${forEachLinted (c: "cargo clippy --manifest-path ${c}/Cargo.toml --all-targets -- -D warnings")}
+    ${forEachLinted (c: "cargo losos-rules --clippy --manifest-path ${c}/Cargo.toml --all-targets")}
   '';
   scripts.lint.description = "rustfmt --check + clippy -D warnings, every crate.";
 
@@ -231,9 +231,9 @@ in
   scripts.lint-wasm.exec = ''
     set -e
     for m in backend/plugins/*/Cargo.toml; do echo "── $m (wasm32)"
-      cargo clippy --manifest-path "$m" --target wasm32-unknown-unknown --all-targets -- -D warnings; done
+      cargo losos-rules --clippy --manifest-path "$m" --target wasm32-unknown-unknown --all-targets; done
     for m in admin-ui/lab/core backend/password-rules-core backend/code-help-core backend/settings-help-core backend/formula-help-core; do echo "── $m (wasm32)"
-      cargo clippy --manifest-path "$m/Cargo.toml" --all-features --target wasm32-unknown-unknown --lib -- -D warnings; done
+      cargo losos-rules --clippy --manifest-path "$m/Cargo.toml" --all-features --target wasm32-unknown-unknown --lib; done
   '';
   scripts.lint-wasm.description = "clippy -D warnings on lososd's plugins and the browser builds of Diagrams' core, the password rules and the editors' help, all wasm32 (losos-mdx and sheets-core are linted in losos-project/common).";
 
@@ -327,8 +327,8 @@ in
   scripts.check-rules.exec = ''bun "$DEVENV_ROOT/nix/check-rules.ts" "$@"'';
   scripts.check-rules.description = "Assert the code rules for TypeScript and for text (--update after a cleanup).";
 
-  # The code rules clippy cannot check (tools/cargo-losos-rules); check-no-std builds the no_std crates.
-  scripts.check-cargo-rules.exec = ''cd "$DEVENV_ROOT" && cargo run -q -p cargo-losos-rules -- losos-rules "$@"'';
+  # The code rules clippy cannot check (losos-project/common's); check-no-std builds the no_std crates.
+  scripts.check-cargo-rules.exec = ''cd "$DEVENV_ROOT" && cargo losos-rules "$@"'';
   scripts.check-no-std.exec = "check-cargo-rules --bare";
   scripts.check-cargo-rules.description = "Assert the code rules clippy cannot check (--update after a cleanup).";
 
