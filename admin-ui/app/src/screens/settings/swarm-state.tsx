@@ -1,4 +1,3 @@
-import { Spinner } from "@/components/ui/progress";
 import { useT } from "@/lib/i18n-react";
 import { Row, RowText, RowValue } from "./rows";
 import type { SwarmStatus } from "./swarm-api";
