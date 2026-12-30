@@ -26,21 +26,20 @@ import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { Badge } from "@/components/ui/badge";
 import { shownName } from "../paper/new";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { getProfile, type Profile } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { readProperties, renderNote, splitFrontMatter, type Resolver } from "@/notes/markdown";
 import { NoteView, useNotesReady } from "@/notes/note-view";
 import { Vault } from "@/notes/vault";
 import { cloud, contentUrl, joinPath, parentOf, type Entry } from "../../api";
-import { collab, type DocMeta } from "../../collab/api";
-import { CollabEditor, type Connection, type Presence } from "../../collab/editor";
+import type { DocMeta } from "../../collab/api";
+import { CollabEditor, type Presence } from "../../collab/editor";
 import { Faces } from "../../collab/faces";
-import { accentFor, nameOf as loginOf } from "../../collab/people";
-import { NameDialog, explain } from "../../dialogs";
+import { useMyself } from "../../collab/myself";
+import { textOf, useRoom, type Connection } from "../../collab/room";
+import { NameDialog } from "../../dialogs";
 import { cloudSource, noteHref, notes } from "../../notes/api";
 import { blockAssist } from "@/lib/code-help/blocks";
 import { onText, onView } from "../../notes/editing";
@@ -96,16 +95,16 @@ function useVault(path: string) {
   return state;
 }
 
-export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClose: () => void }) {
+export function MarkdownOffice({ entry: first, meta, onClose }: { entry: Entry; meta: DocMeta; onClose: () => void }) {
   const t = useT();
   useLocale();
   const navigate = useNavigate();
   const [entry, setEntry] = React.useState(first);
-  const [meta, setMeta] = React.useState<DocMeta | null>(null);
-  const [error, setError] = React.useState<unknown>(null);
-  const [connection, setConnection] = React.useState<Connection>("connecting");
+  const room = useRoom(entry.id);
+  const me = useMyself(meta.me);
+  const [connection, setConnection] = React.useState<Connection>(room.connection);
   const [people, setPeople] = React.useState<Presence[]>([]);
-  const [text, setText] = React.useState("");
+  const [text, setText] = React.useState(() => textOf(room).toString());
   const [view, setView] = React.useState<EditorView | null>(null);
   const readRef = React.useRef<HTMLDivElement>(null);
   const slideRef = React.useRef<HTMLDivElement>(null);
@@ -117,33 +116,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   const [shortcuts, setShortcuts] = React.useState(false);
   const [menu, setMenu] = React.useState<{ x: number; y: number; href: string | null; wiki: boolean } | null>(null);
 
-  React.useEffect(() => {
-    const ac = new AbortController();
-    collab.doc(entry.id, undefined, ac.signal).then(setMeta, (e: unknown) => {
-      if (!ac.signal.aborted) setError(e);
-    });
-    return () => ac.abort();
-  }, [entry.id]);
-
   useDocumentTitle(`${shownName(entry.name)} · LosOS`);
-
-  // This person's colour and picture from their profile, as the shared
-  // editor shows them to the others.
-  const login = meta === null ? null : loginOf(meta.me.address);
-  const [profile, setProfile] = React.useState<Profile | null>(null);
-  React.useEffect(() => {
-    if (login === null) return;
-    const ac = new AbortController();
-    getProfile(login, { signal: ac.signal }).then(setProfile, () => {});
-    return () => ac.abort();
-  }, [login]);
-  const me = React.useMemo(
-    () =>
-      meta === null
-        ? null
-        : { ...meta.me, accent: profile?.accent ?? accentFor(loginOf(meta.me.address)), picture: profile?.picture ?? null },
-    [meta?.me.name, meta?.me.address, profile?.accent, profile?.picture],
-  );
 
   const found = useVault(entry.path);
   const folder = parentOf(entry.path);
@@ -259,18 +232,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
     };
   }, [printing]);
 
-  if (error !== null) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="max-w-md text-sm text-muted">{explain(error)}</p>
-        <Button variant="secondary" onClick={onClose}>
-          {t("office.back")}
-        </Button>
-      </div>
-    );
-  }
-
-  const readOnly = meta !== null && meta.perm !== "edit";
+  const readOnly = meta.perm !== "edit";
 
   // Attach to the view itself: a right-click on a letter has a Text node as
   // the target, and React's delegated onContextMenu on a parent can miss it.
@@ -292,7 +254,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
 
   // Offline is still a document: the editor keeps the typing and merges
   // it when the box is back, as LosOS Cloud's editor does.
-  const loaded = meta !== null && me !== null && view !== null && connection !== "connecting";
+  const loaded = view !== null && connection !== "connecting";
   const status =
     connection === "live" ? t("office.saved") : connection === "offline" ? t("office.md.offline") : t("collab.status.connecting");
   const showEditor = deck || layout !== "read";
@@ -311,21 +273,21 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
             type="button"
             className="truncate rounded-[4px] text-left text-sm leading-tight font-medium hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:no-underline"
             onClick={() => setRenaming(true)}
-            disabled={readOnly || meta === null}
+            disabled={readOnly}
             title={t("office.md.rename")}
             data-testid="md-name"
           >
             <h1 className="truncate">{shownName(entry.name)}</h1>
           </button>
-          {meta !== null && !readOnly && (
-            <p className="truncate text-[12px] leading-tight text-muted" data-testid="office-saved" data-connection={connection} aria-live="polite">
+          {!readOnly && (
+            <p className="truncate text-[12px] leading-tight text-ink" data-testid="office-saved" data-connection={connection} aria-live="polite">
               {status}
             </p>
           )}
         </div>
         {readOnly && <Badge variant="secondary">{t("office.readOnly")}</Badge>}
         <span className="ml-auto" />
-        {meta !== null && <Faces people={people} me={meta.me.address} />}
+        <Faces people={people} me={meta.me.address} />
         {!deck && (
           <ToggleGroup
             variant="outline"
@@ -366,22 +328,19 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
           </aside>
         )}
         <section className={cn("min-h-0 min-w-0 flex-1 bg-surface", !showEditor && "hidden", showRead && "border-r border-hair")}>
-          {meta !== null && me !== null && (
-            <CollabEditor
-              key={entry.id}
-              file={entry.id}
-              me={me}
-              readOnly={readOnly}
-              label={t("collab.label", { name: entry.name })}
-              // One text for both: the editor starts again when it changes.
-              placeholderText={t("office.md.placeholder")}
-              onConnection={setConnection}
-              onPresence={setPeople}
-              onEdited={() => {}}
-              extensions={extensions}
-              className="h-full min-h-0 rounded-none border-0 shadow-none"
-            />
-          )}
+          <CollabEditor
+            room={room}
+            me={me}
+            readOnly={readOnly}
+            label={t("collab.label", { name: entry.name })}
+            // One text for both: the editor starts again when it changes.
+            placeholderText={t("office.md.placeholder")}
+            onConnection={setConnection}
+            onPresence={setPeople}
+            onEdited={() => {}}
+            extensions={extensions}
+            className="h-full min-h-0 rounded-none border-0 shadow-none"
+          />
         </section>
         {showRead && rendered !== null && (
           <section className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8" data-testid="md-read">
@@ -394,7 +353,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
                 resolverFor={resolverFor}
                 load={load}
                 onOpen={(p, sub) => found !== null && navigate(noteHref(found.root, p, sub))}
-                onTag={(tag) => found !== null && navigate(`/notes?${new URLSearchParams({ vault: found.root, tag }).toString()}`)}
+                onTag={(tag) => found !== null && navigate(`/cloud/notes?${new URLSearchParams({ vault: found.root, tag }).toString()}`)}
                 onTask={readOnly ? undefined : tick}
                 labels={labels}
               />
@@ -409,14 +368,9 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
             )}
           </section>
         )}
-        {!loaded && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-ground/80">
-            <Spinner size={28} label={t("office.opening", { name: entry.name })} />
-          </div>
-        )}
       </div>
 
-      {meta !== null && presenting === null && (
+      {presenting === null && (
         <EditorQuickActions
           view={view}
           app="office"

@@ -1,8 +1,10 @@
 import * as React from "react";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { loadMdx, renderMdx } from "@/mdx/wasm";
+import { renderMdx } from "@/mdx/wasm";
 import { draw, parse, type Ctx } from "./markdown-html";
+import { ask } from "./questions";
+import { useReadAside } from "./use-read";
 
 /* A README, a pull request's description and a comment are Markdown. This
  * renders through the losos-mdx WASM crate ("md" flavour), then turns the
@@ -26,21 +28,8 @@ export function Markdown({
   issueKeys?: ReadonlySet<string>;
 }) {
   const t = useT();
-  const [ready, setReady] = React.useState(false);
-
-  React.useEffect(() => {
-    let ok = true;
-    void loadMdx()
-      .then(() => {
-        if (ok) setReady(true);
-      })
-      .catch(() => {
-        /* keep plain-text fallback */
-      });
-    return () => {
-      ok = false;
-    };
-  }, []);
+  // The page around it has this ready (questions.ts); plain text otherwise.
+  const ready = useReadAside(ask.markdown()).data === true;
 
   const html = React.useMemo(() => {
     if (!ready) return null;

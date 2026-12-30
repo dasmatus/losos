@@ -1,7 +1,6 @@
-import * as React from "react";
-
-import { isAbort, useMe } from "@/lib/api";
+import { useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
+import { partRead, usePartRead } from "./box-read";
 import { JobsSection } from "./jobs-section";
 import { Group, GroupCaption, PaneSection } from "./rows";
 import { getSwarm, type SwarmStatus } from "./swarm-api";
@@ -19,28 +18,17 @@ enum Pace {
   Recheck = 30_000,
 }
 
+export const swarmRead = partRead<SwarmStatus>("swarm", {
+  ask: () => getSwarm(),
+  refused: () => swarmDown(),
+  next: () => Pace.Recheck,
+});
+
 export function SwarmSection({ locked, runs }: { locked: boolean; runs: boolean }) {
   const t = useT();
   const me = useMe();
   const admin = me === null || me.admin === true;
-  const [view, setView] = React.useState<SwarmStatus | null>(null);
-
-  React.useEffect(() => {
-    const ctl = new AbortController();
-    const ask = () => {
-      getSwarm(ctl.signal)
-        .then(setView)
-        .catch((e: unknown) => {
-          if (!isAbort(e)) setView(swarmDown());
-        });
-    };
-    ask();
-    const timer = window.setInterval(ask, Pace.Recheck);
-    return () => {
-      ctl.abort();
-      window.clearInterval(timer);
-    };
-  }, []);
+  const { state: view } = usePartRead(swarmRead);
 
   return (
     <>

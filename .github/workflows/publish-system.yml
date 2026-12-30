@@ -106,8 +106,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Every Rust package builds from one folder of vendored crates,
+          # and any change to Cargo.lock makes that a new folder. The
+          # crates and Git trees it is made of stay the same, so they are
+          # published too: a job then looks up only what the change added.
           - id: rust
             installables: >-
+              .#losos-ctl.cargoDeps.vendorStaging.inputDerivation
               .#losos-ctl.inputDerivation
               .#losos-registrar-static.inputDerivation
               .#losos-static.inputDerivation

@@ -38,12 +38,12 @@ export function Shortcuts({ open, onClose }: { open: boolean; onClose: () => voi
               <dt className="flex gap-1">
                 {keys.map((k, i) => (
                   <React.Fragment key={k}>
-                    {i > 0 && <span className="text-faint">{what === "tracker.shortcuts.priorityKeys" ? "–" : what === "tracker.shortcuts.palette" ? "+" : "/"}</span>}
+                    {i > 0 && <span className="text-ink">{what === "tracker.shortcuts.priorityKeys" ? "–" : what === "tracker.shortcuts.palette" ? "+" : "/"}</span>}
                     <Kbd className="min-w-6 text-[12px]">{k}</Kbd>
                   </React.Fragment>
                 ))}
               </dt>
-              <dd className="text-muted">{t(what)}</dd>
+              <dd className="text-ink">{t(what)}</dd>
             </React.Fragment>
           ))}
         </dl>

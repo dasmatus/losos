@@ -76,7 +76,7 @@
   color: var(--muted);
 }
 .paper-text li.paper-task[data-checked="true"]::before { content: "☑"; color: var(--accent); }
-.paper-text blockquote { border-left: 3px solid var(--line); padding-left: 1em; color: var(--muted); }
+.paper-text blockquote { border-left: 3px solid var(--line); padding-left: 1em; color: var(--ink); }
 .paper-text pre { background: var(--sunk); border-radius: var(--control-radius); padding: 0.75em 1em; font: 13px/1.55 var(--font-code); white-space: pre-wrap; }
 .paper-text pre[data-language]:not([data-language=""])::before {
   content: attr(data-language);
@@ -112,7 +112,7 @@
   font: 500 11px/1.4 var(--font-ui);
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--ink);
   user-select: none;
   margin-bottom: 0.4em;
 }
@@ -141,8 +141,8 @@
 .paper-tab-label { display: inline-block; font-weight: 600; font-size: 0.85em; color: var(--accent); border-bottom: 2px solid var(--accent); margin-bottom: 0.4em; user-select: none; }
 .paper-text .mdx-figure { margin: 1em 0; text-align: center; }
 .paper-text .mdx-figure img { margin: 0 auto; max-height: 120mm; }
-.paper-text figcaption { color: var(--muted); font-size: 0.85em; margin-top: 0.4em; }
-.paper-missing { display: inline-block; padding: 1.5em 2em; border: 1px dashed var(--line); border-radius: var(--control-radius); color: var(--faint); font-size: 0.85em; }
+.paper-text figcaption { color: var(--ink); font-size: 0.85em; margin-top: 0.4em; }
+.paper-missing { display: inline-block; padding: 1.5em 2em; border: 1px dashed var(--line); border-radius: var(--control-radius); color: var(--ink); font-size: 0.85em; }
 .paper-chart { border: 1px solid var(--line); border-radius: var(--control-radius); padding: 1em; }
 .paper-chart-bars { display: flex; align-items: flex-end; justify-content: center; gap: 8px; height: 80px; }
 .paper-chart-bars span { width: 22px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--accent) 70%, transparent); }
@@ -151,17 +151,17 @@
 .paper-chart-bars span:nth-child(3) { height: 55%; }
 .paper-chart-bars span:nth-child(4) { height: 90%; }
 .paper-chart-bars span:nth-child(5) { height: 65%; }
-.paper-chart-source { text-align: center; color: var(--faint); font-size: 0.75em; }
+.paper-chart-source { text-align: center; color: var(--ink); font-size: 0.75em; }
 .paper-equation { text-align: center; padding: 0.4em 0; font-size: 1.1em; }
 .paper-math { padding: 0 0.1em; }
-.paper-placeholder { color: var(--faint); font-style: italic; }
+.paper-placeholder { color: var(--ink); font-style: italic; }
 .paper-text .mdx-mention { color: var(--accent); background: var(--accent-wash); border-radius: 999px; padding: 0 0.45em; font-weight: 500; }
 .paper-text .mdx-date { border-bottom: 1px dashed var(--muted); }
-.paper-text .mdx-page-number { display: inline-block; min-width: 1.4em; text-align: center; border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); font-size: 0.85em; }
+.paper-text .mdx-page-number { display: inline-block; min-width: 1.4em; text-align: center; border: 1px dashed var(--line); border-radius: 4px; color: var(--ink); font-size: 0.85em; }
 .paper-embed { display: inline-flex; flex-direction: column; vertical-align: middle; border: 1px solid var(--line); border-radius: var(--control-radius); padding: 0.3em 0.7em; line-height: 1.3; max-width: 100%; }
 .paper-embed-title { font-weight: 600; }
-.paper-embed-host { font-size: 0.75em; color: var(--muted); }
-.paper-text .page-break { display: flex; align-items: center; gap: 0.75em; color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; user-select: none; }
+.paper-embed-host { font-size: 0.75em; color: var(--ink); }
+.paper-text .page-break { display: flex; align-items: center; gap: 0.75em; color: var(--ink); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; user-select: none; }
 .paper-text .page-break::before, .paper-text .page-break::after { content: ""; flex: 1; border-top: 1px dashed var(--line); }
 .paper-text .mdx-toc { border: 1px solid var(--line); border-radius: var(--control-radius); padding: 0.75em 1em; }
 .paper-text .mdx-toc-title { font-weight: 650; margin-bottom: 0.3em; }
@@ -169,14 +169,14 @@
 .paper-toc-2 { padding-left: 1em; }
 .paper-toc-3 { padding-left: 2em; }
 .paper-toc-4 { padding-left: 3em; }
-.paper-text .mdx-page-header, .paper-text .mdx-page-footer { color: var(--muted); font-size: 0.85em; border: 1px dashed var(--line); border-radius: 4px; padding: 0.2em 0.6em; }
+.paper-text .mdx-page-header, .paper-text .mdx-page-footer { color: var(--ink); font-size: 0.85em; border: 1px dashed var(--line); border-radius: 4px; padding: 0.2em 0.6em; }
 .paper-text .mdx-page-header { margin-bottom: 1.5em; }
 .paper-text .mdx-page-footer { margin-top: 2em; }
 .paper-text .mdx-comment { background: color-mix(in srgb, var(--person-amber) 22%, transparent); border-bottom: 2px solid var(--person-amber); }
 .paper-text .paper-comment-target { background: color-mix(in srgb, var(--person-amber) 48%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--person-amber) 60%, transparent); }
-.paper-raw { font: 12px/1.5 var(--font-code); color: var(--muted); background: var(--sunk); border: 1px dashed var(--line); border-radius: var(--control-radius); padding: 0.4em 0.7em; }
+.paper-raw { font: 12px/1.5 var(--font-code); color: var(--ink); background: var(--sunk); border: 1px dashed var(--line); border-radius: var(--control-radius); padding: 0.4em 0.7em; }
 .paper-raw pre { background: none; padding: 0; margin: 0; }
-.paper-text .mdx-speaker-notes { border-top: 1px dashed var(--line); padding-top: 0.5em; color: var(--muted); font-size: 0.9em; }
+.paper-text .mdx-speaker-notes { border-top: 1px dashed var(--line); padding-top: 0.5em; color: var(--ink); font-size: 0.9em; }
 
 /* A presentation's slides while they are edited. */
 .paper-text .paper-slide {
@@ -292,7 +292,7 @@
 .paper-find-icon { flex: none; color: var(--muted); }
 .paper-find-bar .paper-find-input { width: 190px; height: 26px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: 400 13px/20px var(--font-ui); }
 .paper-find-bar .paper-find-input:focus-visible { outline: none; }
-.paper-find-count { min-width: 44px; color: var(--muted); font: 400 12px/20px var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; }
+.paper-find-count { min-width: 44px; color: var(--ink); font: 400 12px/20px var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; }
 .paper-find-button { height: 26px; min-width: 26px; padding: 0 6px; }
 .paper-find-on { background: var(--accent-wash); color: var(--accent); }
 

@@ -1,3 +1,4 @@
+import { Explained } from "@/components/hint";
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -40,21 +41,9 @@ import { useCredentials, type CredentialsData } from "./use-credentials";
 
 export function CredentialsPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const data = useCredentials(!locked);
+  const data = useCredentials();
   const { state } = data;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("credentials.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "unavailable" || (state.kind === "ready" && state.view.key === null)) {
     return (
       <PaneSection data-testid="credentials-unavailable">
@@ -113,10 +102,7 @@ function SealSection({ sealedWith, count }: { sealedWith: CredentialKey; count: 
         <Row last>
           <RowText
             title={t(sealedWith === "tpm2" ? "credentials.seal.tpm" : "credentials.seal.host")}
-            detail={t(
-              sealedWith === "tpm2" ? "credentials.seal.tpmDetail" : "credentials.seal.hostDetail",
-              { count },
-            )}
+            hint={t(sealedWith === "tpm2" ? "credentials.seal.tpmDetail" : "credentials.seal.hostDetail", { count })}
           />
           <Badge variant={sealedWith === "tpm2" ? "ok" : "warn"} className="shrink-0">
             {t(sealedWith === "tpm2" ? "credentials.badge.tpm" : "credentials.badge.host")}
@@ -170,12 +156,13 @@ function AppSection({
           >
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm leading-snug text-ink">{credentialTitle(c)}</p>
-                <p className="text-[12.5px] leading-snug text-muted">{credentialDetail(c)}</p>
+                <Explained text={credentialDetail(c)}>
+                  <p className="w-fit text-sm leading-snug text-ink">{credentialTitle(c)}</p>
+                </Explained>
               </div>
               <Action credential={c} data={data} locked={locked} onAsk={setAsking} />
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-muted">
+            <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-ink">
               {c.set ? (
                 <Badge variant={madeHere(c) ? "local" : "neutral"}>
                   {t(madeHere(c) ? "credentials.badge.box" : "credentials.badge.owner")}

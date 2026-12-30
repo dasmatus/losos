@@ -1,6 +1,6 @@
 import * as React from "react";
 import { getMe, subscribeAuth } from "@/lib/api";
-import { Pace, type Answer, type Load } from "./answer";
+import { Pace, type Answer, type Held, type Load } from "./answer";
 import { Kept } from "./kept";
 
 const kept = new Kept();
@@ -85,10 +85,38 @@ export function lastKept<T>(key: string): T | undefined {
   return kept.find<T>(key)?.held()?.value;
 }
 
+/** Ask the box again for `key`, for a part of a page that draws without it. */
+export async function askAgain(key: string): Promise<void> {
+  await kept.find(key)?.ask();
+}
+
 /** Keep an answer the page read by itself. */
 export function keep<T>(key: string, value: T): void {
-  kept.of<T>(key, () => Promise.resolve(value)).put(() => value);
+  kept.of<T>(key, () => Promise.resolve(value)).put(value);
 }
+
+export interface Aside<T> {
+  /** Undefined until the box has answered. */
+  value: T | undefined;
+  again: () => Promise<void>;
+}
+
+/** For what must not hold a page back: the sidebar, a dialog, a part drawn
+ *  into a document. It is drawn without the answer until it comes, and keeps
+ *  the last one while the next is on its way. A null `key` asks nothing. */
+export function useKeptAside<T>(key: string | null, load: Load<T>): Aside<T> {
+  React.useSyncExternalStore(kept.subscribe, kept.cleared);
+  const answer = key === null ? null : kept.of(key, load);
+  const held = React.useSyncExternalStore(answer?.subscribe ?? neverTold, answer?.held ?? nothingHeld);
+  const [last, setLast] = React.useState<Held<T> | null>(null);
+  if (held !== null && held !== last) setLast(held);
+  React.useEffect(() => answer?.refresh(), [answer]);
+  const again = React.useCallback(() => answer?.ask() ?? Promise.resolve(), [answer]);
+  return { value: answer === null ? undefined : (held ?? last)?.value, again };
+}
+
+const neverTold = () => () => {};
+const nothingHeld = () => null;
 
 /** Forget the questions the box refused, so the next visit asks again. */
 export function forgetRefused(): void {

@@ -12,8 +12,8 @@ import { SearchInput } from "@/components/ui/search-input";
 import { RowButton } from "@/components/ui/row-button";
 import { useT } from "@/lib/i18n-react";
 import { boardFilter, boardProps, type BoardChoice, type BoardProps } from "@/mdx/tracker-embed";
-import { tracker } from "../api";
-import { useLoad } from "../../store";
+import { ask } from "../../questions";
+import { useReadAside } from "../../use-read";
 import { Filters } from "./filters";
 import { IssueLine } from "./row";
 
@@ -28,9 +28,9 @@ export function Picker({ kind, start, onPick, onClose }: { kind: "issue" | "boar
     const timer = window.setTimeout(() => setChoice((c) => (c.q === q ? c : { ...c, q })), 200);
     return () => window.clearTimeout(timer);
   }, [q]);
-  const home = useLoad((signal) => tracker.home(signal), []);
+  const home = useReadAside(ask.home());
   const filter = { ...boardFilter(boardProps(choice)), limit: kind === "issue" ? 20 : 200 };
-  const found = useLoad((signal) => (home.data === null ? Promise.resolve(null) : tracker.issues(filter, signal)), [JSON.stringify(filter), home.data !== null]);
+  const found = useReadAside(home.error === null ? ask.issues(filter) : null);
   const issues = found.data ?? [];
   const addBoard = () => onPick({ kind: "board", props: boardProps({ ...choice, q }) });
   return (
@@ -67,7 +67,7 @@ export function Picker({ kind, start, onPick, onClose }: { kind: "issue" | "boar
                 <Input className="h-8" value={choice.title} placeholder={t("office.picker.title")} aria-label={t("office.picker.title")} data-filter="title" onChange={(e) => setChoice({ ...choice, title: e.target.value })} />
               </div>
             )}
-            <div className="flex items-center justify-between pt-1 text-[12px] text-muted" aria-live="polite" data-testid="tracker-picker-count">
+            <div className="flex items-center justify-between pt-1 text-[12px] text-ink" aria-live="polite" data-testid="tracker-picker-count">
               {found.data !== null && (issues.length === 0 ? t("office.picker.none") : t("office.picker.matches", { count: issues.length }))}
             </div>
             <div role="listbox" aria-label={t("office.picker.search")} className="max-h-72 overflow-y-auto rounded-control border border-hair">

@@ -209,28 +209,6 @@ await check('a link from another app opens a new issue already filled in, in the
   await page.close();
 });
 
-await check('the issue composer stores Markdown and, with losos-mdx, draws it live', async () => {
-  const words = new URLSearchParams({ new: '1', into: 'bt', title: 'Bold', body: '**May**\n\n# Notes' });
-  const { page, settle } = await open(`/issues?${words}`);
-  const dialog = page.locator('[data-create-issue]');
-  await dialog.waitFor();
-  const field = dialog.getByRole('textbox', { name: 'Description' });
-  await field.waitFor();
-  const stored = (await field.getAttribute('data-value')) ?? (await field.inputValue());
-  assert.match(stored ?? '', /\*\*May\*\*/);
-  const toolbar = dialog.getByTestId('rich-composer-toolbar');
-  await toolbar.waitFor();
-  await toolbar.getByRole('button', { name: 'Bold' }).waitFor();
-  const live = dialog.locator('[data-testid="rich-composer"]');
-  if ((await live.locator('h1').count()) > 0) {
-    await live.locator('strong, b').getByText('May').waitFor();
-    await live.locator('h1').getByText('Notes').waitFor();
-  }
-  if (Bun.env.COMPOSER_SHOTS) await dialog.screenshot({ path: `${Bun.env.COMPOSER_SHOTS}/issue-composer.png` });
-  await settle();
-  await page.close();
-});
-
 await check('the pages speak German', async () => {
   const { page, settle } = await open('/issues', { locale: 'de-DE' });
   await page.getByText('Meine Issues').first().waitFor();

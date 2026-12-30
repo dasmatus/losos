@@ -1,46 +1,26 @@
-import * as React from "react";
-import { isAbort } from "@/lib/api";
+import { failed, pageRead, useLooseRead, type BoxRead, type Failed } from "@/screens/settings/box-read";
 import { readStatistics, type Statistics } from "./types";
 
-export type StatisticsState =
-  | { kind: "loading" }
-  | { kind: "failed"; message: string }
-  | { kind: "ready"; stats: Statistics };
+export type StatisticsState = Failed | { kind: "ready"; stats: Statistics };
 
-/** How often the page and the widget ask again. Traefik's counters move every
- * request; the per-minute ring moves once a minute. */
-export const STATISTICS_REFRESH_MS = 15_000;
+enum Pace {
+  /** Traefik's counters move every request; the per-minute ring moves once a
+   *  minute. */
+  Refresh = 15_000,
+}
 
-/** Load the statistics now and every 15 s while mounted. `load` is the place's
- * own fetch (the box's /api/statistics, the edge's /manage/api/statistics);
- * keep it stable, a new function starts over. */
-export function useStatistics(
-  load: (signal: AbortSignal) => Promise<unknown>,
-  everyMs: number = STATISTICS_REFRESH_MS,
-): StatisticsState {
-  const [state, setState] = React.useState<StatisticsState>({ kind: "loading" });
+/** `load` is the place's own fetch (the box's /api/statistics, the edge's
+ *  /manage/api/statistics). */
+export function statisticsRead(key: string, load: () => Promise<unknown>): BoxRead<StatisticsState> {
+  return pageRead<StatisticsState>(key, {
+    ask: async () => ({ kind: "ready", stats: readStatistics(await load()) }),
+    // Keep the last good figures on screen through one failed poll.
+    refused: (error, last) => (last?.kind === "ready" ? { ...last } : failed(error)),
+    next: () => Pace.Refresh,
+  });
+}
 
-  React.useEffect(() => {
-    const controller = new AbortController();
-    const once = () =>
-      load(controller.signal)
-        .then((json) => setState({ kind: "ready", stats: readStatistics(json) }))
-        .catch((error: unknown) => {
-          if (isAbort(error)) return;
-          // Keep the last good figures on screen through one failed poll.
-          setState((previous) =>
-            previous.kind === "ready"
-              ? previous
-              : { kind: "failed", message: error instanceof Error ? error.message : "" },
-          );
-        });
-    void once();
-    const timer = window.setInterval(() => void once(), everyMs);
-    return () => {
-      window.clearInterval(timer);
-      controller.abort();
-    };
-  }, [load, everyMs]);
-
-  return state;
+/** For a tile or another page's card; null until the first answer. */
+export function useStatistics(read: BoxRead<StatisticsState>): StatisticsState | null {
+  return useLooseRead(read).state;
 }

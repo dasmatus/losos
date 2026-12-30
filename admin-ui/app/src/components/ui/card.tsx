@@ -32,7 +32,7 @@ export function CardDescription({ className, ...props }: React.ComponentPropsWit
   return (
     <p
       data-slot="card-description"
-      className={cn("text-[13px] leading-snug text-muted", className)}
+      className={cn("text-[13px] leading-snug text-ink", className)}
       {...props}
     />
   );

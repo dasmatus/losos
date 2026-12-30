@@ -48,12 +48,10 @@ impl Views {
                                             .class("text-sm font-medium text-ink hover:text-accent")
                                             .text(label),
                                     )
-                                    .child(el("p").class("text-[12.5px] text-muted").text(
-                                        &format!(
-                                            "{} · {when}",
-                                            Words::count(m, "blog.count.posts", *n)
-                                        ),
-                                    )),
+                                    .child(el("p").class("text-[12.5px] text-ink").text(&format!(
+                                        "{} · {when}",
+                                        Words::count(m, "blog.count.posts", *n)
+                                    ))),
                             )
                             .child(ui::row_value(&format!("@{name}")))
                     })),
@@ -83,7 +81,7 @@ impl Views {
             &m.tv("blog.of", &[("name", label.into())]),
         ));
         let mut meta =
-            el("p").class("-mt-2 mb-4 flex flex-wrap items-center gap-2 text-[12.5px] text-muted");
+            el("p").class("-mt-2 mb-4 flex flex-wrap items-center gap-2 text-[12.5px] text-ink");
         if let Some(handle) = handle {
             meta = meta
                 .child(ui::badge(ui::Tone::Outline, &Words::t(m, "blog.follow")))
@@ -134,7 +132,7 @@ impl Views {
                     )
                     .child(
                         el("p")
-                            .class("mt-1 text-[12.5px] text-muted")
+                            .class("mt-1 text-[12.5px] text-ink")
                             .child(el("time").text(&a.when)),
                     )
                     .child((!a.summary.is_empty()).then(|| {

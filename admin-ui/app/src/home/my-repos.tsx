@@ -32,7 +32,7 @@ export function MyRepos({ count }: { count: number }) {
               title={
                 <>
                   <span className="font-medium">{repo.name}</span>
-                  <span className="text-muted"> · {pulls[0]?.title}</span>
+                  <span> · {pulls[0]?.title}</span>
                 </>
               }
               side={t("home.desk.repos.open", { count: pulls.length })}

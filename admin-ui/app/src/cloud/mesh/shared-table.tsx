@@ -102,7 +102,7 @@ export function IncomingTable({
                   <RowIcon name={s.name} folder={s.folder} />
                   <span className="flex min-w-0 flex-col">
                     <ShareName share={s} onOpen={onOpen} />
-                    <span className="truncate text-[12px] text-muted md:hidden">{s.ownerRemote}</span>
+                    <span className="truncate text-[12px] text-ink md:hidden">{s.ownerRemote}</span>
                   </span>
                   {s.state === "pending" && <Badge variant="local" className="max-sm:hidden">{t("mesh.shared.new")}</Badge>}
                   <Badge variant="outline" className="max-sm:hidden">
@@ -111,11 +111,11 @@ export function IncomingTable({
                   {s.unsynced && <Badge variant="warn">{t("mesh.shared.unsynced", { box: s.remote })}</Badge>}
                 </span>
               </TableCell>
-              <TableCell className="max-w-64 text-muted max-md:hidden">
+              <TableCell className="max-w-64 text-ink max-md:hidden">
                 <Owner share={s} />
               </TableCell>
-              <TableCell className="numeric text-right text-muted max-lg:hidden">{s.folder ? "" : formatBytes(s.size)}</TableCell>
-              <TableCell className="text-muted max-lg:hidden">{formatWhen(s.created)}</TableCell>
+              <TableCell className="numeric text-right text-ink max-lg:hidden">{s.folder ? "" : formatBytes(s.size)}</TableCell>
+              <TableCell className="text-ink max-lg:hidden">{formatWhen(s.created)}</TableCell>
               <TableCell>
                 {s.state === "pending" ? (
                   <span className="flex justify-end gap-2">
@@ -162,7 +162,7 @@ export function RemoteTable({ share, entries }: { share: string; entries: readon
               <span className="flex min-w-0 items-center gap-3">
                 <RowIcon name={e.name} folder={e.folder} />
                 {e.folder ? (
-                  <Link to={`/shared/${encodeURIComponent(share)}?folder=${e.id}`} className="truncate font-medium hover:underline">
+                  <Link to={`/cloud/shared/${encodeURIComponent(share)}?folder=${e.id}`} className="truncate font-medium hover:underline">
                     {e.name}
                   </Link>
                 ) : (
@@ -172,7 +172,7 @@ export function RemoteTable({ share, entries }: { share: string; entries: readon
                 )}
               </span>
             </TableCell>
-            <TableCell className="numeric text-right text-muted max-sm:hidden">{e.folder ? "" : formatBytes(e.size)}</TableCell>
+            <TableCell className="numeric text-right text-ink max-sm:hidden">{e.folder ? "" : formatBytes(e.size)}</TableCell>
             <TableCell>
               {!e.folder && (
                 <Button

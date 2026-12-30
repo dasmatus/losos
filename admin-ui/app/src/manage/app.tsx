@@ -23,7 +23,7 @@ import {
 import { Toaster } from "@/components/ui/toast";
 import { FieldError } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
-import { boxes, statistics } from "@/graph/manage/boxes";
+import { boxes } from "@/graph/manage/boxes";
 import type { ManagedBox } from "@/graph/manage/boxes-types";
 import {
   ApiError,
@@ -54,6 +54,7 @@ import { SiteSettings } from "@/screens/settings/site-settings";
 import { useStatistics } from "@/statistics/use-statistics";
 import { StatisticsView } from "@/statistics/view";
 import { StatisticsWidget } from "@/statistics/widget";
+import { edgeStatistics } from "./edge-statistics";
 import { GatewaySection } from "./gateway";
 import { useSiteForm } from "./use-site-form";
 import { Alert as AlertIcon, ArrowLeft, ChartLine, Server } from "@keyline-icons/react";
@@ -266,7 +267,7 @@ function BoxList() {
     };
   }, [round]);
 
-  const counted = useStatistics(loadStatistics);
+  const counted = useStatistics(edgeStatistics);
 
   return (
     <>
@@ -279,7 +280,7 @@ function BoxList() {
         <Group>
           {state.kind === "loading" && (
             <StackRow last>
-              <div className="flex items-center gap-2.5 text-[13px] text-muted">
+              <div className="flex items-center gap-2.5 text-[13px] text-ink">
                 <Spinner size={16} label={t("manage.boxes.loading")} />
                 {t("manage.boxes.loading")}
               </div>
@@ -300,7 +301,7 @@ function BoxList() {
           )}
           {state.kind === "ready" && state.boxes.length === 0 && (
             <StackRow last>
-              <p className="text-[13px] text-muted">{t("manage.boxes.empty")}</p>
+              <p className="text-[13px] text-ink">{t("manage.boxes.empty")}</p>
             </StackRow>
           )}
           {state.kind === "ready" &&
@@ -311,11 +312,6 @@ function BoxList() {
       </PaneSection>
     </>
   );
-}
-
-/** Stable, so `useStatistics` does not start over on every render. */
-function loadStatistics(signal: AbortSignal): Promise<unknown> {
-  return statistics({ signal });
 }
 
 function seenAgo(t: ReturnType<typeof useT>, secs: number): string {
@@ -359,7 +355,7 @@ function BoxRow({ box, last }: { box: ManagedBox; last: boolean }) {
 
 function EdgeStatistics() {
   const t = useT();
-  const counted = useStatistics(loadStatistics);
+  const counted = useStatistics(edgeStatistics);
   return (
     <>
       <BackToBoxes />
@@ -428,7 +424,7 @@ function BoxParts() {
         </PaneSection>
       ) : form.options === null ? (
         <PaneSection>
-          <div className="flex items-center gap-2.5 text-[13px] text-muted">
+          <div className="flex items-center gap-2.5 text-[13px] text-ink">
             <Spinner size={16} label={t("manage.site.loading")} />
             {t("manage.site.loading")}
           </div>
@@ -445,7 +441,11 @@ function BoxParts() {
         </>
       )}
 
-      <BoxApps active={form.failed === null} disabled={form.applying} onBox={false} />
+      {form.failed === null && (
+        <React.Suspense fallback={null}>
+          <BoxApps disabled={form.applying} onBox={false} />
+        </React.Suspense>
+      )}
 
       <ApplyBar form={form} />
     </>

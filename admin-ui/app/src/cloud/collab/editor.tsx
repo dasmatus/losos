@@ -3,12 +3,12 @@ import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
-import { WebsocketProvider } from "y-websocket";
+import type { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
 import { cn } from "@/lib/utils";
-import { collab } from "./api";
 import { remoteCursors, type PresenceUser } from "./cursors";
 import { proseSurface } from "./prose-surface";
+import { textOf, type Connection, type Room } from "./room";
 
 /* The editor itself: CodeMirror on one Yjs text, kept in step with the box
  * over y-websocket (backend/src/cloud/collab/routes.rs).
@@ -18,11 +18,6 @@ import { proseSurface } from "./prose-surface";
  * the page's `style-src 'self'` allows, where a <style> element is refused.
  * The text is the file: what is typed here is written back to the file on
  * the box that holds it a moment after the typing stops. */
-
-/** The name of the shared text; the box uses the same (room.rs, TEXT). */
-const TEXT = "content";
-
-export type Connection = "connecting" | "live" | "offline";
 
 export interface Edited {
   name: string;
@@ -36,8 +31,8 @@ export interface Presence {
 }
 
 export interface CollabEditorProps {
-  file: number;
-  share?: string;
+  /** The file's shared text (room.ts), which the page holds. */
+  room: Room;
   me: PresenceUser;
   readOnly: boolean;
   label: string;
@@ -56,8 +51,7 @@ export interface CollabEditorProps {
 }
 
 export function CollabEditor({
-  file,
-  share,
+  room,
   me,
   readOnly,
   label,
@@ -85,29 +79,13 @@ export function CollabEditor({
   React.useEffect(() => {
     const host = hostRef.current;
     if (host === null) return;
-    const doc = new Y.Doc();
-    const ytext = doc.getText(TEXT);
+    const { doc, provider } = room;
+    const ytext = textOf(room);
     const meta = doc.getMap<Edited>("meta");
-    const provider = new WebsocketProvider(collab.server(), "ws", doc, {
-      params: collab.params(file, share),
-      // One room name for every file: the file is in the parameters, so
-      // tabs must not pass updates to each other by the room's name.
-      disableBc: true,
-    });
     const awareness = provider.awareness;
     awareness.setLocalStateField("user", meRef.current);
     awarenessRef.current = awareness;
-
-    const status = ({ status }: { status: string }) => {
-      if (status === "connected") return;
-      callbacks.current.onConnection(status === "connecting" ? "connecting" : "offline");
-    };
-    const synced = (isSynced: boolean) => {
-      if (isSynced) callbacks.current.onConnection("live");
-    };
-    provider.on("status", status);
-    provider.on("sync", synced);
-    provider.on("connection-close", () => callbacks.current.onConnection("offline"));
+    const unfollow = room.follow((now) => callbacks.current.onConnection(now));
 
     const people = () => {
       const out: Presence[] = [];
@@ -122,6 +100,7 @@ export function CollabEditor({
 
     const edited = () => callbacks.current.onEdited(meta.get("edited") ?? null);
     meta.observe(edited);
+    edited();
 
     // Say who typed last, at most every few seconds.
     let stamped = 0;
@@ -160,15 +139,13 @@ export function CollabEditor({
       ytext.unobserve(stamp);
       meta.unobserve(edited);
       awareness.off("change", people);
-      provider.destroy();
+      unfollow();
       view.destroy();
-      doc.destroy();
       viewRef.current = null;
       awarenessRef.current = null;
       delete host.dataset["ready"];
     };
-    // The editor is for one file; the page keys it by file and share.
-  }, [file, share, label, placeholderText]);
+  }, [room, label, placeholderText]);
 
   // A profile read after the editor opened: the others see the new colour
   // and picture at once.

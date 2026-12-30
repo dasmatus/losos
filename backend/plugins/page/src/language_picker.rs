@@ -38,7 +38,7 @@ impl LanguagePicker<'_> {
                     .attr("title", &label)
                     .attr("data-testid", "language-picker")
                     .class(SUMMARY)
-                    .class("inline-flex h-full cursor-pointer items-center gap-1.5 rounded-control border border-line pr-2 pl-2 text-[15px] text-faint hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none max-sm:min-w-11 max-sm:justify-center")
+                    .class("inline-flex h-full cursor-pointer items-center gap-1.5 rounded-control border border-line pr-2 pl-2 text-[15px] text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none max-sm:min-w-11 max-sm:justify-center")
                     .child(icon(icons::LANGUAGE_CIRCLE, 16, ""))
                     .child(el("span").class("sr-only").text(&label))
                     .child(el("span").class("text-ink max-sm:sr-only").text(&now)),

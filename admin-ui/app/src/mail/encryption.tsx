@@ -248,7 +248,7 @@ export function KeyDialog({
               <TabsTrigger value="import">{t("mail.pgp.tab.import")}</TabsTrigger>
             </TabsList>
             <TabsContent value="make" className="flex flex-col gap-3">
-              <p className="text-[13px] text-muted">{t("mail.pgp.make.text", { address })}</p>
+              <p className="text-[13px] text-ink">{t("mail.pgp.make.text", { address })}</p>
               <NewPassphrase id="mail-key-make" value={pass} again={again} onValue={setPass} onAgain={setAgain} />
             </TabsContent>
             <TabsContent value="import" className="flex flex-col gap-3">
@@ -300,18 +300,18 @@ export function KeyDialog({
         {own.state === "set" && (
           <>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted">{t("mail.pgp.fingerprint")}</dt>
+              <dt className="text-ink">{t("mail.pgp.fingerprint")}</dt>
               <dd className="font-mono text-[13px] break-all" data-testid="mail-key-fingerprint">
                 {grouped(own.key.fingerprint)}
               </dd>
-              <dt className="text-muted">{t("mail.pgp.address")}</dt>
+              <dt className="text-ink">{t("mail.pgp.address")}</dt>
               <dd className="break-all">{own.key.userIds.join(", ")}</dd>
-              <dt className="text-muted">{t("mail.pgp.made")}</dt>
+              <dt className="text-ink">{t("mail.pgp.made")}</dt>
               <dd>
                 {new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(own.key.created * 1000))}
               </dd>
             </dl>
-            <ul className="flex flex-col gap-1.5 text-[13px] text-muted">
+            <ul className="flex flex-col gap-1.5 text-[13px] text-ink">
               <li className="flex gap-2">
                 <KeylineIcon icon={Lock} size={16} strokeWidth={1.5} className="mt-px shrink-0 text-ok" aria-hidden="true" />
                 {own.key.sealed !== null ? t(SEALED[own.key.sealed]) : t("mail.pgp.sealedNone")}
@@ -592,7 +592,7 @@ export function SecurityNote({
   const t = useT();
   if (reading.state === "opening") {
     return (
-      <p className="flex items-center gap-2 text-[13px] text-muted" role="status">
+      <p className="flex items-center gap-2 text-[13px] text-ink" role="status">
         <Spinner className="size-4" />
         {t("mail.pgp.read.opening")}
       </p>
@@ -660,9 +660,9 @@ export function SecurityNote({
       <span className="min-w-0">
         <span className="block">{line}</span>
         {signature.state === "good" && (
-          <span className="block font-mono text-[11.5px] text-muted">{grouped(signature.fingerprint)}</span>
+          <span className="block font-mono text-[11.5px] text-ink">{grouped(signature.fingerprint)}</span>
         )}
-        {reading.inline && <span className="block text-[12px] text-muted">{t("mail.pgp.read.inline")}</span>}
+        {reading.inline && <span className="block text-[12px] text-ink">{t("mail.pgp.read.inline")}</span>}
       </span>
     </div>
   );

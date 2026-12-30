@@ -9,7 +9,7 @@ The widget:
 - Is complete and works. Never a placeholder, a TODO or "...".
 - Runs in a sandboxed iframe: localStorage, cookies, alert, confirm, prompt and forms do not work.
 - Is 280 to 900 px wide and as tall as what it draws. Never set a height on html or body.
-- Uses only these colours, which follow the light and dark theme by themselves: var(--ink) text, var(--muted) secondary text, var(--surface) and var(--sunk) backgrounds, var(--line) borders, var(--accent) highlights, var(--ok) green, var(--warn) amber, var(--crit) red. Fonts: var(--font-ui), var(--font-code).
+- Uses only these colours, which follow the light and dark theme by themselves: var(--ink) all text, var(--muted) icons and chart lines only, var(--surface) and var(--sunk) backgrounds, var(--line) borders, var(--accent) highlights, var(--ok) green, var(--warn) amber, var(--crit) red. Fonts: var(--font-ui), var(--font-code).
 - Is calm and small: font-size 13px, font-variant-numeric: tabular-nums for numbers, no big heading (the board shows a title above the tile).
 
 The script can use a global object called losos, which has exactly these members:
@@ -45,7 +45,7 @@ Write the summary in English.
 <style>
   .disk { font-family: var(--font-ui); font-size: 13px; color: var(--ink); padding: 4px 2px; }
   .row { display: flex; justify-content: space-between; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
-  #pct { color: var(--muted); }
+  #pct { color: var(--ink); }
   .bar { height: 8px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
   .fill { height: 100%; width: 0; background: var(--accent); }
 </style>
@@ -78,7 +78,7 @@ Write the summary in English.
   .apps li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
   .apps li:last-child { border-bottom: 0; }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-  .note { color: var(--muted); }
+  .note { color: var(--ink); }
 </style>
 <script>
   var list = document.getElementById("apps");
@@ -115,7 +115,7 @@ Write the summary in English.
 <style>
   .clock { font-family: var(--font-ui); color: var(--ink); padding: 4px 2px; }
   .time { font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .date { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .date { font-size: 13px; color: var(--ink); margin-top: 2px; }
 </style>
 <script>
   function tick() {

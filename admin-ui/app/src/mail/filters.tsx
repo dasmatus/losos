@@ -330,7 +330,7 @@ function FilterEditor({
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
-                <span className="text-sm text-muted">{t("mail.filters.contains")}</span>
+                <span className="text-sm text-ink">{t("mail.filters.contains")}</span>
                 <Input
                   aria-label={t("mail.filters.value")}
                   value={c.value}
@@ -386,7 +386,7 @@ function FilterEditor({
             <CheckboxLabel checked={f.flag} onChange={(e) => set({ flag: e.target.checked })}>
               {t("mail.filters.flag")}
             </CheckboxLabel>
-            {nothing && <p className="text-[12.5px] text-muted">{t("mail.filters.nothing")}</p>}
+            {nothing && <p className="text-[12.5px] text-ink">{t("mail.filters.nothing")}</p>}
           </fieldset>
           {problem !== null && (
             <FieldError>{problem}</FieldError>

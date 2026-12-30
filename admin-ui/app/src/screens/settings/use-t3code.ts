@@ -1,6 +1,7 @@
 import * as React from "react";
-import { ApiError, isAbort, isUnauthorized } from "@/lib/api";
+import { ApiError, isUnauthorized } from "@/lib/api";
 import { getT3Code, getT3CodeEdge, T3CodeState, type T3Code, type T3CodeEdge } from "@/lib/t3code";
+import { partRead, usePartRead } from "./box-read";
 import { notPresent } from "./http";
 
 /* The T3 Code machine and the T3 Code on the edge, asked for again every few
@@ -20,15 +21,11 @@ export interface T3CodeData {
   refresh: () => void;
 }
 
-type Seen = Omit<T3CodeData, "refresh">;
-
-class Nothing {
-  private static readonly none: Seen = { view: null, edge: null };
-
-  /** The same object every time, so setting it again draws nothing. */
-  static seen(): Seen {
-    return Nothing.none;
-  }
+interface Seen {
+  view: T3Code | null;
+  edge: T3CodeEdge | null;
+  /** The last question went unanswered: the box is busy or restarting. */
+  unanswered: boolean;
 }
 
 /** Whether a machine may change by itself: the box starts a failed one again,
@@ -42,62 +39,49 @@ function moving({ view, edge }: Seen): boolean {
 
 /** When to ask again, or null for not by itself. */
 function wait(seen: Seen): number | null {
-  if (moving(seen)) return Poll.Every;
+  if (seen.unanswered || moving(seen)) return Poll.Every;
   return seen.edge === null ? null : Poll.Agents;
 }
 
-async function ask(signal: AbortSignal): Promise<Seen> {
-  const view = await getT3Code({ signal });
+async function ask(last: Seen | undefined): Promise<Seen> {
+  // Nobody is looking: the answer on screen will do until somebody is.
+  if (document.hidden && last !== undefined) return { ...last };
+  const view = await getT3Code();
   const runs = view !== null && view.machine !== null;
-  return { view, edge: runs ? await getT3CodeEdge({ signal }) : null };
+  return { view, edge: runs ? await getT3CodeEdge() : null, unanswered: false };
 }
 
-function refused(error: unknown): boolean {
+function closed(error: unknown): boolean {
   return isUnauthorized(error) || notPresent(error) || (error instanceof ApiError && error.status === 403);
 }
 
+export const t3codeRead = partRead<Seen>("t3code", {
+  ask,
+  refused: (error, last) =>
+    closed(error)
+      ? { view: null, edge: null, unanswered: false }
+      : { view: last?.view ?? null, edge: last?.edge ?? null, unanswered: true },
+  next: wait,
+});
+
 /** `applying` is true during a rebuild, after which the answer is another. */
-export function useT3Code(enabled: boolean, applying: boolean): T3CodeData {
-  const [seen, setSeen] = React.useState<Seen>(Nothing.seen());
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
+export function useT3Code(applying: boolean): T3CodeData {
+  const { state, refresh } = usePartRead(t3codeRead);
+
+  const during = React.useRef(applying);
+  React.useEffect(() => {
+    if (during.current === applying) return;
+    during.current = applying;
+    refresh();
+  }, [applying, refresh]);
 
   React.useEffect(() => {
-    if (!enabled) {
-      setSeen(Nothing.seen());
-      return;
-    }
-    if (document.hidden) return;
-    const controller = new AbortController();
-    let timer: number | undefined;
-    const again = (after: number) => {
-      timer = window.setTimeout(refresh, after);
+    const look = () => {
+      if (!document.hidden) refresh();
     };
-    void (async () => {
-      try {
-        const now = await ask(controller.signal);
-        if (controller.signal.aborted) return;
-        setSeen(now);
-        const after = wait(now);
-        if (after !== null) again(after);
-      } catch (error) {
-        if (isAbort(error) || controller.signal.aborted) return;
-        if (refused(error)) setSeen(Nothing.seen());
-        // The box is busy or restarting: what was last seen stays.
-        else again(Poll.Every);
-      }
-    })();
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [enabled, applying, tick, refresh]);
-
-  /* Both ways: hiding the page ends the waiting question, showing it asks. */
-  React.useEffect(() => {
-    document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
   }, [refresh]);
 
-  return { ...seen, refresh };
+  return { view: state?.view ?? null, edge: state?.edge ?? null, refresh };
 }

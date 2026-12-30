@@ -4,7 +4,7 @@ import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { ListTodo } from "@keyline-icons/react";
 import { NewBoardLink } from "./new-board";
-import type { Scope } from "./screen";
+import type { Scope } from "./scope";
 import { useTracker } from "./store";
 
 /* An issue list with nothing in it. On a box with no project yet, New

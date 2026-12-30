@@ -9,12 +9,11 @@ import type { Home, Issue, Project } from "./api";
 
 export interface TrackerState {
   home: Home | null;
-  /** A home answer is on its way, so the one here may lack what was just made. */
-  loading: boolean;
-  reloadHome: () => void;
+  /** Settles once the new answer is in, with what was just made in it. */
+  reloadHome: () => Promise<void>;
 }
 
-export const TrackerContext = React.createContext<TrackerState>({ home: null, loading: false, reloadHome: () => {} });
+export const TrackerContext = React.createContext<TrackerState>({ home: null, reloadHome: () => Promise.resolve() });
 
 export function useTracker(): TrackerState {
   return React.useContext(TrackerContext);
@@ -47,8 +46,10 @@ export function useIssueKeys(): ReadonlySet<string> {
 }
 
 /** Typing in a text box, a menu or a dialog: the page's shortcuts stay out
- *  of the way. */
-export function typingIn(target: EventTarget | null): boolean {
+ *  of the way. The Markdown field is in a shadow root, which hides from
+ *  `event.target` where the key went; its path has it. */
+export function typingIn(event: KeyboardEvent): boolean {
+  const target = event.composedPath()[0] ?? event.target;
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   const tag = target.tagName;

@@ -30,7 +30,7 @@ export function SuperDuperMessageRow({ message, grouped, partner }: { message: S
         {!grouped && (
           <p className="flex items-baseline gap-2">
             <span className="text-[13.5px] font-semibold">{sender}</span>
-            <time className="text-[11.5px] text-faint tabular-nums" dateTime={message.at}>
+            <time className="text-[11.5px] text-ink tabular-nums" dateTime={message.at}>
               {clock(message.at)}
             </time>
           </p>

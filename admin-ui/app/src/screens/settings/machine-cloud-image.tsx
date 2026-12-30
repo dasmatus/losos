@@ -11,7 +11,7 @@ import { CheckboxLabel } from "@/components/ui/checkbox-label";
 import type { CloudEntry } from "@/lib/cloud-files";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
-import { useCloudAvailable } from "@/lib/use-cloud-available";
+import { useCloudHere } from "./cloud-here";
 import { formatBytes } from "./format-bytes";
 import { StackRow } from "./rows";
 import type { CopyPlace, ImageCopies } from "./use-image-copies";
@@ -56,7 +56,7 @@ export function EfiField({
  *  person signed in. */
 export function CloudImageButton({ copies, limit, place, disabled }: CloudImages & { place: CopyPlace; disabled: boolean }) {
   const t = useT();
-  const available = useCloudAvailable();
+  const available = useCloudHere();
   const [picking, setPicking] = React.useState(false);
   const [entry, setEntry] = React.useState<CloudEntry | null>(null);
   const accept = React.useCallback(

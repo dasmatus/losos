@@ -33,7 +33,6 @@ export function ShellPersonMenu({ className, mark }: { className?: string; mark?
     label: name,
     tip,
     mark,
-    subtitle: me.spareKey ? undefined : (me.name ?? undefined),
     // Only a colour they picked becomes their accent; the spare key keeps the teal.
     accent: !me.spareKey && me.accentChosen === true ? (me.accent ?? null) : null,
     banner: me.spareKey ? null : (me.banner ?? null),

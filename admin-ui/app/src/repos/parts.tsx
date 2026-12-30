@@ -6,48 +6,27 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { t as translate } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { PageTitle } from "@/components/page-header";
 import { cn } from "@/lib/utils";
-import { chatToken, GitError, roomLink, type Branch, type Repo } from "./api";
-import { notFound, useMe, useRepo } from "./store";
+import { chatToken, roomLink, type Branch, type Repo } from "./api";
+import { useAtOnce } from "./at-once";
+import { explain, failed } from "./failed";
+import { ask } from "./questions";
+import { notFound, useMe } from "./store";
+import { useRead } from "./use-read";
 import { Copy, Message } from "@keyline-icons/react";
 
 /* Pieces every page of LosOS Repos draws the same way. */
 
-/** What went wrong, in the person's words. */
-export function explain(err: unknown): string {
-  if (err instanceof GitError) {
-    if (err.status === 0) return translate("git.error.network");
-    if (err.status === 404) return translate("git.error.notFound");
-    return err.message;
-  }
-  return err instanceof Error ? err.message : String(err);
-}
-
-export function failed(title: string, err: unknown): void {
-  toast.error(title, explain(err), { help: "git" });
-}
-
+export { explain, failed };
 export { PageTitle };
 
 export function ErrorAlert({ error }: { error: unknown }) {
   useLocale(); // the reason is written in it
   return <FailedAlert text={explain(error)} />;
-}
-
-export function Loading({ rows = 4 }: { rows?: number }) {
-  return (
-    <div className="flex flex-col gap-2" data-skeleton>
-      {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-10 w-full" />
-      ))}
-    </div>
-  );
 }
 
 export { BotBadge, Person } from "./person";
@@ -69,7 +48,7 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
     <div className="flex flex-col gap-2">
       <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
         <PageTitle className="flex min-w-0 items-center gap-1.5">
-          <Link to={gp("/")} className="truncate font-normal text-muted hover:text-ink">
+          <Link to={gp("/")} className="truncate font-normal text-ink">
             {repo.owner.login}
           </Link>
           <span className="text-faint">/</span>
@@ -107,7 +86,7 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
 function ContributorNote({ login }: { login: string }) {
   const t = useT();
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted" data-contributor-note>
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink" data-contributor-note>
       <span>
         {t("git.remote.branches", { prefix: `${login}/` })}
       </span>
@@ -133,7 +112,7 @@ export function CloneButton({ url }: { url: string }) {
   const t = useT();
   return (
     <div className="flex items-center rounded-control border border-line bg-surface max-sm:hidden">
-      <code className="max-w-72 truncate px-3 font-mono text-[12px] text-muted" title={url}>
+      <code className="max-w-72 truncate px-3 font-mono text-[12px] text-ink" title={url}>
         {url}
       </code>
       <Button
@@ -166,10 +145,11 @@ export function BranchPicker({
   label: string;
   className?: string;
 }) {
+  const [shown, pick] = useAtOnce(value, onChange);
   const names = branches.map((b) => b.name);
   if (!names.includes(value) && value !== "") names.unshift(value);
   return (
-    <NativeSelect aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={className}>
+    <NativeSelect aria-label={label} value={shown} onChange={(e) => pick(e.target.value)} className={className}>
       {names.map((n) => (
         <NativeSelectOption key={n} value={n}>
           {n}
@@ -181,7 +161,7 @@ export function BranchPicker({
 
 export function Sha({ sha, className }: { sha: string; className?: string }) {
   return (
-    <code className={cn("rounded-sm bg-sunk px-1.5 py-0.5 font-mono text-[12px] text-muted", className)} title={sha}>
+    <code className={cn("rounded-sm bg-sunk px-1.5 py-0.5 font-mono text-[12px] text-ink", className)} title={sha}>
       {sha.slice(0, 7)}
     </code>
   );
@@ -205,13 +185,12 @@ export function NotFound() {
   );
 }
 
-/** The repository the route names, once it is loaded. */
+/** The repository the route names. */
 export function WithRepo({ children }: { children: (repo: Repo, reload: () => void) => React.ReactNode }) {
   const { owner = "", repo: name = "" } = useParams();
-  const repo = useRepo(owner, name);
+  const repo = useRead(ask.repo(owner, name));
   if (notFound(repo.error)) return <NotFound />;
-  if (repo.error !== null) return <ErrorAlert error={repo.error} />;
-  if (repo.data === null) return <Loading />;
+  if (repo.data === null) return <ErrorAlert error={repo.error} />;
   return <>{children(repo.data, repo.reload)}</>;
 }
 

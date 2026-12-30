@@ -34,13 +34,12 @@ class AddressBar {
 /** The address the person has asked for, as the sidebar shows it. */
 export function useHeadingTo(): { path: string; search: string } {
   const here = useLocation();
-  const base = useSiteBase();
   const followed = React.useSyncExternalStore(AddressBar.follow, AddressBar.read);
   if ((window as unknown as WithNavigation).navigation !== undefined) {
     const { path, search } = hrefParts(followed);
     return { path, search };
   }
-  return { path: base === "" ? here.pathname : `${base}${here.pathname}`, search: here.search };
+  return { path: here.pathname, search: here.search };
 }
 
 /** Prepare the screen behind any link of the page that is about to be used. */

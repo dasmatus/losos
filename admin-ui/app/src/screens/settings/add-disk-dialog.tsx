@@ -10,9 +10,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { MonoInput } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/progress";
-import { getStorageDisks, isAbort, isUnauthorized, type DiskRow } from "@/lib/api";
+import { getStorageDisks, isUnauthorized, type DiskRow } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
+import { failed, partRead, useLooseRead, type Failed } from "./box-read";
 import { formatBytes } from "./format";
 
 /* Add disk (Settings → Storage). The box lists every whole disk and says which
@@ -22,10 +22,12 @@ import { formatBytes } from "./format";
  * disk's name is typed back exactly, and the box checks that again and
  * re-reads the disk before it writes anything. */
 
-type Load =
-  | { kind: "loading" }
-  | { kind: "failed"; message: string }
-  | { kind: "ready"; disks: DiskRow[] };
+type Disks = Failed | { kind: "ready"; disks: DiskRow[] };
+
+export const disksRead = partRead<Disks>("storage disks", {
+  ask: async () => ({ kind: "ready", disks: (await getStorageDisks()).disks }),
+  refused: failed,
+});
 
 export function AddDiskDialog({
   open,
@@ -41,31 +43,19 @@ export function AddDiskDialog({
   const t = useT();
   const titleId = React.useId();
   const bodyId = React.useId();
-  const [load, setLoad] = React.useState<Load>({ kind: "loading" });
+  const { state: load } = useLooseRead(disksRead, open);
   const [picked, setPicked] = React.useState<string | null>(null);
   const [typed, setTyped] = React.useState("");
   const [refusal, setRefusal] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!open) return;
-    setLoad({ kind: "loading" });
     setPicked(null);
     setTyped("");
     setRefusal(null);
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const answer = await getStorageDisks({ signal: controller.signal });
-        setLoad({ kind: "ready", disks: answer.disks });
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setLoad({ kind: "failed", message: error instanceof Error ? error.message : "" });
-      }
-    })();
-    return () => controller.abort();
   }, [open]);
 
-  const disks = load.kind === "ready" ? load.disks : [];
+  const disks = load?.kind === "ready" ? load.disks : [];
   const blank = disks.filter((d) => d.blank);
   const others = disks.filter((d) => !d.blank);
   const chosen = blank.find((d) => d.path === picked) ?? null;
@@ -99,21 +89,20 @@ export function AddDiskDialog({
         <AlertDescription>{t("panes.storage.addDisk.warning.body")}</AlertDescription>
       </Alert>
 
-      {load.kind === "loading" && <Spinner size={16} label={t("panes.storage.addDisk.loading")} />}
-      {load.kind === "failed" && (
+      {load?.kind === "failed" && (
         <Alert variant="crit">
           <AlertDescription>{load.message.length > 0 ? load.message : t("settings.form.noAnswer")}</AlertDescription>
         </Alert>
       )}
-      {load.kind === "ready" && blank.length === 0 && (
-        <p className="text-[13.5px] text-muted" data-testid="add-disk-none">
+      {load?.kind === "ready" && blank.length === 0 && (
+        <p className="text-[13.5px] text-ink" data-testid="add-disk-none">
           {t("panes.storage.addDisk.none")}
         </p>
       )}
 
       {blank.length > 0 && (
         <fieldset className="flex flex-col gap-1.5" data-testid="add-disk-blank">
-          <legend className="mb-1 text-[13px] text-muted">{t("panes.storage.addDisk.pick")}</legend>
+          <legend className="mb-1 text-[13px] text-ink">{t("panes.storage.addDisk.pick")}</legend>
           {blank.map((d) => (
             <label key={d.path} className="flex items-center gap-2 text-[14px]">
               <input
@@ -134,7 +123,7 @@ export function AddDiskDialog({
       )}
 
       {others.length > 0 && (
-        <ul className="flex flex-col gap-1 text-[12.5px] text-muted" data-testid="add-disk-others">
+        <ul className="flex flex-col gap-1 text-[12.5px] text-ink" data-testid="add-disk-others">
           {others.map((d) => (
             <li key={d.path}>
               <span className="numeric">{label(d)}</span> — {d.reason ?? t("panes.storage.addDisk.notBlank")}

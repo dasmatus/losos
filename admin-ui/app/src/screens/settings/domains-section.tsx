@@ -2,7 +2,6 @@ import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/progress";
 import type { BoundWallet, CustomDomain, DomainProblem, DomainWalletSeen } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -44,18 +43,17 @@ const PROBLEM: Record<DomainProblem, MessageKey> = {
 
 export function DomainsSection({ locked }: { locked: boolean }) {
   const t = useT();
-  const domains = useDomains(!locked);
+  const domains = useDomains();
   const { state } = domains;
   const inputId = React.useId();
   const [draft, setDraft] = React.useState("");
 
   let body: React.ReactNode;
-  if (state.kind === "loading") {
+  if (state === null) {
     body = (
       <Group>
         <Row last>
           <RowText title={t("panes.network.domains.loading")} />
-          <Spinner size={16} />
         </Row>
       </Group>
     );
@@ -165,7 +163,7 @@ export function DomainsSection({ locked }: { locked: boolean }) {
         {body}
         <GroupCaption>{t("panes.network.domains.caption")}</GroupCaption>
       </PaneSection>
-      {state.kind === "ready" && state.zone !== "" && (
+      {state?.kind === "ready" && state.zone !== "" && (
         <DomainWallet
           box={state.box}
           zone={state.zone}
@@ -209,7 +207,7 @@ function DomainRow({
         </Button>
       </div>
       {domain.problem !== null && (
-        <p className="text-[12.5px] leading-snug text-muted">{t(PROBLEM[domain.problem])}</p>
+        <p className="text-[12.5px] leading-snug text-ink">{t(PROBLEM[domain.problem])}</p>
       )}
       {!live && (
         <dl className="numeric grid grid-cols-[auto_auto_1fr] gap-x-3 gap-y-1 text-[12.5px] leading-snug">
@@ -223,7 +221,7 @@ function DomainRow({
         </dl>
       )}
       {!live && addresses.length > 0 && (
-        <p className="text-[12.5px] leading-snug text-muted">
+        <p className="text-[12.5px] leading-snug text-ink">
           {t("panes.network.domains.apex", { addresses: addresses.join(", ") })}
         </p>
       )}
@@ -243,13 +241,13 @@ function DomainRow({
               />
             </dl>
           )}
-          <p className="text-[12.5px] leading-snug text-muted">
+          <p className="text-[12.5px] leading-snug text-ink">
             {t(domain.wallet == null ? "panes.network.wallet.seen.pending" : WALLET_SEEN[domain.wallet])}
           </p>
         </>
       )}
       {wallet !== null && domain.wallet === "found" && (
-        <p className="text-[12.5px] leading-snug text-muted">
+        <p className="text-[12.5px] leading-snug text-ink">
           {t("panes.network.wallet.seen.found", { domain: domain.domain })}
         </p>
       )}
@@ -261,11 +259,11 @@ function Record({ mark, name, type, value }: { mark: boolean; name: string; type
   const t = useT();
   return (
     <>
-      <dt className="text-muted">{type}</dt>
+      <dt className="text-ink">{type}</dt>
       <dd className="break-all text-ink select-all">{name}</dd>
       <dd className="break-all text-ink select-all">
         {value}{" "}
-        <span className={mark ? "text-ok" : "text-muted"}>
+        <span className={mark ? "text-ok" : "text-ink"}>
           {t(mark ? "panes.network.domains.seen" : "panes.network.domains.notSeen")}
         </span>
       </dd>

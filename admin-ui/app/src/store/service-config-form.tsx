@@ -75,7 +75,7 @@ export function ServiceConfigForm({
         <div key={row.id} data-testid="store-service-config-row">
           <div className="flex items-end gap-2">
             <label className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-[12px] text-muted">
+              <span className="text-[12px] text-ink">
                 {t("storeServices.install.key")}
               </span>
               <Input
@@ -89,7 +89,7 @@ export function ServiceConfigForm({
               />
             </label>
             <label className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-[12px] text-muted">
+              <span className="text-[12px] text-ink">
                 {t("storeServices.install.value")}
               </span>
               <Input

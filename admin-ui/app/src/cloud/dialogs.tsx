@@ -13,6 +13,8 @@ import { t } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { CloudError, cloud, isAbort, joinPath, nameOf, versionUrl, type Entry, type Version } from "./api";
 import { formatBytes, formatFull } from "./format";
+import { folder as folderAsked } from "./questions";
+import { known } from "./reading";
 import { bump } from "./store";
 import { ArrowRight, Download, Folder, History } from "@keyline-icons/react";
 
@@ -164,9 +166,12 @@ export function MoveDialog({
   React.useEffect(() => {
     if (!open) return;
     const ctl = new AbortController();
-    setFolders(null);
+    const show = (all: Entry[]) => setFolders(all.filter((e) => e.dir));
+    // The folder before stays listed until this one is.
+    const seen = known(folderAsked(folder));
+    if (seen !== null) show(seen);
     cloud.list(folder, ctl.signal).then(
-      (r) => setFolders(r.entries.filter((e) => e.dir)),
+      (r) => show(r.entries),
       (err: unknown) => {
         if (!isAbort(err)) setFolders([]);
       },
@@ -214,10 +219,8 @@ export function MoveDialog({
         <FolderPath label={t("cloud.crumbs")} home={t("cloud.nav.files")} up={t("together.picker.up")} path={folder} onOpen={setFolder} />
       </DialogHeader>
       <DialogBody className="max-h-80 min-h-40 overflow-y-auto">
-        {folders === null ? (
-          <Spinner />
-        ) : folders.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted">{t("cloud.move.noFolders")}</p>
+        {folders === null ? null : folders.length === 0 ? (
+          <p className="py-6 text-center text-[13px] text-ink">{t("cloud.move.noFolders")}</p>
         ) : (
           <ul className="flex flex-col">
             {folders.map((f) => {
@@ -295,25 +298,21 @@ export function VersionsDialog({ entry, onOpenChange }: { entry: Entry | null; o
             <KeylineIcon icon={History} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{t("cloud.versions.current")}</p>
-              <p className="text-[12.5px] text-muted">
+              <p className="text-[12.5px] text-ink">
                 {formatFull(entry.mtime)} · {formatBytes(entry.size)}
               </p>
             </div>
           </div>
         )}
-        {versions === null ? (
-          <div className="py-4">
-            <Spinner />
-          </div>
-        ) : versions.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted">{t("cloud.versions.none")}</p>
+        {versions === null ? null : versions.length === 0 ? (
+          <p className="py-6 text-center text-[13px] text-ink">{t("cloud.versions.none")}</p>
         ) : (
           <ul>
             {versions.map((v) => (
               <li key={v.mtime} className="flex items-center gap-3 border-b border-hair py-2.5 last:border-b-0">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">{formatFull(v.mtime)}</p>
-                  <p className="text-[12.5px] text-muted">{formatBytes(v.size)}</p>
+                  <p className="text-[12.5px] text-ink">{formatBytes(v.size)}</p>
                 </div>
                 <Button
                   size="icon-sm"

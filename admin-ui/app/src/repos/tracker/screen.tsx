@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { gp } from "../paths";
 import { KeylineIcon } from "@/lib/icon";
 
@@ -14,7 +14,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SwitchRow } from "@/screens/settings/rows";
@@ -25,23 +24,24 @@ import { Badge, BadgeRemove } from "@/components/ui/badge";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { ErrorAlert, failed, Loading, PageTitle } from "../parts";
-import { useLoad, useVisitor } from "../store";
+import { ErrorAlert, failed, PageTitle } from "../parts";
+import { ask } from "../questions";
+import { reread, useRead } from "../use-read";
 import { tracker, type Category, type Filter, type GroupBy, type Issue, type Layout, type Priority, type Project, type View } from "./api";
 import { Board } from "./board";
 import { CreateIssue, type Draft } from "./create";
-import { InboxScreen } from "./inbox";
+import { useIssueAhead } from "./issue-ahead";
 import { IssueList, grouped } from "./list";
 import { useTrackerActions } from "./actions";
 import { NewButtons, newBoardPath } from "./new-board";
 import { Nothing } from "./nothing";
 import { AssigneeMenu, CATEGORY_NAME, LabelMenu, PRIORITIES, PRIORITY_NAME, PriorityIcon, StateIcon, StateMenu, currentCycle } from "./parts";
 import { PinButton } from "./pin";
-import { CyclesView, NewProject, ProjectTabs } from "./projects";
+import { ProjectTabs } from "./projects";
 import { Reader } from "./reader";
+import { listing, type Scope } from "./scope";
 import { Shortcuts } from "./shortcuts";
 import { typingIn, useTracker } from "./store";
-export { TrackerProvider } from "./provider";
 import { BookmarkPlus, Delete, Filter as FilterIcon, Grid2x2, Keyboard, Menu, X } from "@keyline-icons/react";
 
 /* LosOS Repos's issues at /git/issues: one tracker for every repository and
@@ -55,138 +55,23 @@ import { BookmarkPlus, Delete, Filter as FilterIcon, Grid2x2, Keyboard, Menu, X 
  * What a page shows lives in its address (?layout=board&assignee=me&open=
  * LOS-12), so a reload, Back and a shared link land on the same thing. */
 
-export function IssuesRoot() {
-  const t = useT();
-  const visitor = useVisitor();
-  if (visitor) {
-    return (
-      <Empty className="mt-10">
-        <EmptyHeader>
-          <EmptyTitle>{t("tracker.visitor.title")}</EmptyTitle>
-          <EmptyDescription>{t("tracker.visitor.body")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
-  }
-  return (
-    <Routes>
-      <Route index element={<ScopeScreen scope={{ kind: "mine" }} />} />
-      <Route path="inbox" element={<InboxScreen />} />
-      <Route path="all" element={<ScopeScreen scope={{ kind: "all" }} />} />
-      <Route path="views/:id" element={<ViewRoute />} />
-      <Route path="p/:key" element={<ProjectRoute tab="issues" />} />
-      <Route path="p/:key/backlog" element={<ProjectRoute tab="backlog" />} />
-      <Route path="p/:key/cycles" element={<ProjectRoute tab="cycles" />} />
-      <Route path="new-project" element={<NewProject />} />
-      <Route path=":key" element={<IssueRoute />} />
-    </Routes>
-  );
-}
-
-/** What a screen lists before the person narrows it. */
-export type Scope =
-  | { kind: "mine" }
-  | { kind: "all" }
-  | { kind: "project"; project: Project; backlog: boolean }
-  | { kind: "view"; view: View };
-
-function scopeFilter(scope: Scope): Filter {
-  switch (scope.kind) {
-    case "mine":
-      return { assignee: ["me"], category: ["active"] };
-    case "all":
-      return { category: ["active"] };
-    case "project":
-      return scope.backlog ? { project: [scope.project.key], category: ["backlog"] } : { project: [scope.project.key] };
-    case "view":
-      return scope.view.query;
-  }
-}
-
-function ProjectRoute({ tab }: { tab: "issues" | "backlog" | "cycles" }) {
-  const t = useT();
-  const { key = "" } = useParams();
-  const { home, loading } = useTracker();
-  const project = home?.projects.find((p) => p.key === key.toUpperCase());
-  if (home === null || (project === undefined && loading)) return <Loading rows={6} />;
-  if (project === undefined) {
-    return (
-      <Empty className="mt-10">
-        <EmptyHeader>
-          <EmptyTitle>{t("tracker.project.missing")}</EmptyTitle>
-        </EmptyHeader>
-      </Empty>
-    );
-  }
-  if (tab === "cycles") return <CyclesView project={project} />;
-  return <ScopeScreen key={`${project.key}-${tab}`} scope={{ kind: "project", project, backlog: tab === "backlog" }} />;
-}
-
-function ViewRoute() {
-  const { id = "" } = useParams();
-  const { home } = useTracker();
-  const view = home?.views.find((v) => String(v.id) === id);
-  if (home === null) return <Loading rows={6} />;
-  if (view === undefined) return <Navigate to={gp("/issues")} replace />;
-  return <ScopeScreen key={view.id} scope={{ kind: "view", view }} />;
-}
-
-/** /issues/LOS-12: its project's list with it open. */
-function IssueRoute() {
-  const { key = "" } = useParams();
-  const { home } = useTracker();
-  const prefix = key.split("-")[0]?.toUpperCase() ?? "";
-  if (home === null) return <Loading rows={6} />;
-  const project = home.projects.find((p) => p.key === prefix);
-  if (project === undefined) return <Navigate to={gp("/issues")} replace />;
-  return <Navigate to={gp(`/issues/p/${project.key}?open=${encodeURIComponent(key.toUpperCase())}`)} replace />;
-}
-
-// ── The list or board of one scope ──────────────────────────────────────────
-
-/** The filter the address adds to the scope's. */
-function fromParams(params: URLSearchParams): Filter {
-  const list = (k: string) => (params.get(k) ?? "").split(",").filter((v) => v !== "");
-  const f: Filter = {};
-  for (const k of ["category", "assignee", "label", "cycle", "project"] as const) {
-    const v = list(k);
-    if (v.length > 0) f[k] = v;
-  }
-  const prio = list("priority").map(Number).filter((n) => Number.isInteger(n));
-  if (prio.length > 0) f.priority = prio;
-  const q = params.get("q");
-  if (q !== null && q !== "") f.q = q;
-  const sort = params.get("sort");
-  if (sort === "priority" || sort === "updated" || sort === "created" || sort === "due") f.sort = sort;
-  return f;
-}
-
-function merge(base: Filter, extra: Filter): Filter {
-  return { ...base, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined)) };
-}
-
-function ScopeScreen({ scope }: { scope: Scope }) {
+/** `asked` is the issue to open where the address does not say. */
+export function ScopeScreen({ scope, asked = null }: { scope: Scope; asked?: string | null }) {
   const t = useT();
   const navigate = useNavigate();
   const { home, reloadHome } = useTracker();
   const [params, setParams] = useSearchParams();
-  const extra = fromParams(params);
-  const filter = merge(scopeFilter(scope), extra);
-  const project = scope.kind === "project" ? scope.project : undefined;
-  const viewLayout = scope.kind === "view" ? scope.view.layout : undefined;
-  const viewGroup = scope.kind === "view" ? scope.view.groupBy : undefined;
-  const layout: Layout = (params.get("layout") as Layout | null) ?? viewLayout ?? "list";
-  const groupBy: GroupBy = (params.get("group") as GroupBy | null) ?? viewGroup ?? (project === undefined ? "project" : "state");
-  // A board shows every state; a list of a project hides what is over
-  // unless asked.
-  const listed = layout === "board" && project !== undefined && extra.category === undefined ? { ...filter, category: undefined } : filter;
-  const key = JSON.stringify(listed);
-  const issues = useLoad((signal) => tracker.issues(listed, signal), [key]);
-  const [shown, setShown] = React.useState<Issue[]>([]);
-  React.useEffect(() => {
-    if (issues.data !== null) setShown(issues.data);
-  }, [issues.data]);
-  const open = params.get("open");
+  // The filters and the row picked answer a click at once; the list and the
+  // open issue follow, once the box has sent them.
+  const [heading, head] = React.useOptimistic(params);
+  const { extra, filter, ...picked } = listing(scope, heading);
+  const { layout, groupBy, asked: listed } = listing(scope, params);
+  const project = scope.kind === "project" ? home?.projects.find((p) => p.key === scope.project.key) : undefined;
+  const issues = useRead(ask.issues(listed));
+  const shown = issues.data ?? [];
+  const setShown = issues.put;
+  const open = params.get("open") ?? asked;
+  const lit = heading.get("open") ?? asked;
   const [focus, setFocus] = React.useState<string | null>(open);
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set());
   const [creating, setCreating] = React.useState<Draft | null>(null);
@@ -194,45 +79,43 @@ function ScopeScreen({ scope }: { scope: Scope }) {
   const [menu, setMenu] = React.useState<"state" | "priority" | "assignee" | "labels" | null>(null);
   const [saving, setSaving] = React.useState(false);
   const search = React.useRef<HTMLInputElement>(null);
+  const ahead = useIssueAhead();
   const [query, setQuery] = React.useState(params.get("q") ?? "");
 
   const set = React.useCallback(
-    (changes: Record<string, string | null>) => {
-      setParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          for (const [k, v] of Object.entries(changes)) {
-            if (v === null || v === "") next.delete(k);
-            else next.set(k, v);
-          }
-          return next;
-        },
-        { replace: !("open" in changes) },
-      );
-    },
-    [setParams],
+    (changes: Record<string, string | null>) =>
+      React.startTransition(() => {
+        const next = new URLSearchParams(heading);
+        for (const [k, v] of Object.entries(changes)) {
+          if (v === null || v === "") next.delete(k);
+          else next.set(k, v);
+        }
+        head(() => next);
+        setParams(next, { replace: !("open" in changes) });
+      }),
+    [heading, head, setParams],
   );
 
   // Another app's "Make an issue" (newIssueHref in lib/intents.ts): the new
   // issue, filled in, once; the address then forgets it, so a reload does
   // not start a second one.
   React.useEffect(() => {
-    if (params.get("new") === null || home === null) return;
-    const into = (params.get("into") ?? "").toUpperCase();
+    if (heading.get("new") === null || home === null) return;
+    const into = (heading.get("into") ?? "").toUpperCase();
     const target = home.projects.find((p) => p.key === into && !p.archived)?.key ?? project?.key ?? home.projects.find((p) => !p.archived)?.key ?? "";
-    setCreating({ project: target, title: params.get("title") ?? "", body: params.get("body") ?? "" });
+    setCreating({ project: target, title: heading.get("title") ?? "", body: heading.get("body") ?? "" });
     set({ new: null, into: null, title: null, body: null });
-  }, [params, home, project, set]);
+  }, [heading, home, project, set]);
 
   const order = React.useMemo(() => grouped(shown, groupBy, home).flatMap((g) => g.issues.map((i) => i.key)), [shown, groupBy, home]);
   const openIssue = (k: string | null) => {
     set({ open: k });
     if (k !== null) setFocus(k);
   };
-  const changed = React.useCallback(() => {
+  const changed = () => {
     issues.reload();
     reloadHome();
-  }, [issues, reloadHome]);
+  };
 
   /** Apply one change to the open issue, or to every selected one. */
   const targets = (): string[] => (selected.size > 0 ? [...selected] : open !== null ? [open] : focus !== null ? [focus] : []);
@@ -251,10 +134,8 @@ function ScopeScreen({ scope }: { scope: Scope }) {
       failed(t("tracker.error.change"), e);
     }
     changed();
-    setRound((r) => r + 1);
+    reread(...keys.map(ask.issue));
   };
-  // Tells the reader to read its issue again after a change from here.
-  const [round, setRound] = React.useState(0);
   // With no board to put an issue on, C starts at the board.
   const create = () =>
     home?.projects.length === 0 ? void navigate(newBoardPath()) : setCreating({ project: project?.key ?? home?.projects[0]?.key ?? "" });
@@ -270,7 +151,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
 
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || typingIn(event.target)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || typingIn(event)) return;
       const at = focus === null ? -1 : order.indexOf(focus);
       const move = (by: number) => {
         event.preventDefault();
@@ -349,8 +230,8 @@ function ScopeScreen({ scope }: { scope: Scope }) {
         : scope.kind === "view"
           ? scope.view.name
           : scope.backlog
-            ? t("tracker.project.backlogOf", { name: scope.project.name })
-            : scope.project.name;
+            ? t("tracker.project.backlogOf", { name: project?.name ?? scope.project.key })
+            : (project?.name ?? scope.project.key);
   const cycle = project !== undefined && home !== null ? currentCycle(project, home.today) : undefined;
   const selectedProject = (() => {
     const keys = targets();
@@ -365,7 +246,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <PageTitle className="flex items-center gap-2">
             {project !== undefined && (
-              <span className="rounded-control bg-sunk px-1.5 py-0.5 font-mono text-[12px] font-medium text-muted">{project.key}</span>
+              <span className="rounded-control bg-sunk px-1.5 py-0.5 font-mono text-[12px] font-medium text-ink">{project.key}</span>
             )}
             <span className="truncate">{title}</span>
           </PageTitle>
@@ -384,8 +265,8 @@ function ScopeScreen({ scope }: { scope: Scope }) {
         filter={filter}
         extra={extra}
         project={project}
-        layout={layout}
-        groupBy={groupBy}
+        layout={picked.layout}
+        groupBy={picked.groupBy}
         query={query}
         searchRef={search}
         onQuery={(q) => {
@@ -413,6 +294,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
 
       <Card className="flex h-[min(52rem,calc(100dvh-14rem))] min-h-[28rem] overflow-hidden">
         <section
+          {...ahead}
           aria-label={title}
           className={cn(
             "min-w-0 flex-1 flex-col",
@@ -421,16 +303,12 @@ function ScopeScreen({ scope }: { scope: Scope }) {
             open !== null && layout === "board" && "md:border-r md:border-line",
           )}
         >
-          {issues.error !== null && issues.data === null ? (
+          {issues.data === null ? (
             <div className="m-3 flex flex-col gap-2">
               <ErrorAlert error={issues.error} />
               <Button variant="secondary" size="sm" className="self-start" onClick={issues.reload}>
                 {t("tracker.retry")}
               </Button>
-            </div>
-          ) : issues.data === null ? (
-            <div className="p-3">
-              <Loading rows={8} />
             </div>
           ) : shown.length === 0 && layout === "list" ? (
             <Nothing scope={scope} filtered={Object.keys(extra).length > 0} onCreate={create} />
@@ -439,9 +317,9 @@ function ScopeScreen({ scope }: { scope: Scope }) {
               issues={shown}
               project={project}
               focus={focus}
-              open={open}
+              open={lit}
               onOpen={openIssue}
-              onMoved={(next) => setShown(next)}
+              onMoved={(next) => setShown(() => next)}
               onChanged={changed}
               onCreate={(state) => setCreating({ project: project?.key ?? "", state })}
             />
@@ -450,7 +328,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
               issues={shown}
               groupBy={groupBy}
               focus={focus}
-              open={open}
+              open={lit}
               selected={selected}
               onOpen={openIssue}
               onSelect={(k) => setSelected((s) => toggle(s, k))}
@@ -463,7 +341,6 @@ function ScopeScreen({ scope }: { scope: Scope }) {
             <Reader
               key={open}
               issueKey={open}
-              round={round}
               onBack={() => set({ open: null })}
               onChanged={changed}
               onOpen={(k) => openIssue(k)}
@@ -513,9 +390,10 @@ function ScopeScreen({ scope }: { scope: Scope }) {
           groupBy={groupBy}
           onClose={() => setSaving(false)}
           onSaved={(v) => {
-            setSaving(false);
-            reloadHome();
-            navigate(gp(`/issues/views/${v.id}`));
+            void reloadHome().then(() => {
+              setSaving(false);
+              navigate(gp(`/issues/views/${v.id}`));
+            });
           }}
         />
       )}
@@ -657,7 +535,7 @@ function Toolbar({
                 <DropdownMenuLabel>{t("tracker.field.project")}</DropdownMenuLabel>
                 {(home?.projects ?? []).map((p) => (
                   <DropdownMenuItem key={p.key} closeOnClick={false} onClick={() => togglesIn("project", p.key)}>
-                    <span className="font-mono text-[12px] text-muted">{p.key}</span>
+                    <span className="font-mono text-[12px] text-ink">{p.key}</span>
                     {p.name}
                     <On on={(extra.project ?? []).includes(p.key)} />
                   </DropdownMenuItem>
