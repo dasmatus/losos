@@ -32,7 +32,8 @@ import { cn } from "@/lib/utils";
 import { useLoopFrame, useOneShot } from "./clock";
 import { audienceOf, useBoxFeatures } from "./features";
 import { MiniPage, View } from "./mini-page";
-import { TourLength } from "./scenes";
+import { TourLength } from "./about-scene";
+import { Person } from "./overview-scene";
 import { entriesFor, sceneAt, stepsFor, type SceneDef, type SceneId } from "./steps";
 import { closeTour } from "./store";
 
@@ -62,7 +63,9 @@ export function TourScene({ scenes, person, index, from, frame, arrival, classNa
       focusable="false"
     >
       <MiniPage entries={entries} person={person} entry={scene.entry} from={previous.entry} arrival={arrival}>
-        <Scene frame={frame} />
+        <Person.Provider value={person}>
+          <Scene frame={frame} />
+        </Person.Provider>
       </MiniPage>
     </svg>
   );

@@ -4,7 +4,7 @@
  * with the left edge, and its teal pill travelling down it from step to
  * step, so each step says where its feature lives as well as what it does.
  * The sidebar is mini-sidebar.tsx; the area on the right is the scene's own
- * (scenes.tsx and the files beside it).
+ * (the *-scene.tsx files).
  *
  * All of it is SVG with presentation attributes and Tailwind classes. No
  * style attribute anywhere: the admin CSP (`style-src 'self'`) refuses
