@@ -16,8 +16,9 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { DisplayMenu } from "@/components/preferences-menu";
 import { ReaderFrame } from "@/components/reader-frame";
-import { Spinner } from "@/components/ui/spinner";
-import { git, GitError, type Wiki, type WikiHit, type WikiPage, type WikiSpace } from "@/repos/api";
+import { GitError, type Wiki, type WikiHit, type WikiPage, type WikiSpace } from "@/repos/api";
+import { start, useRead } from "@/repos/use-read";
+import { pageRead, readerRead, spaceHitsRead, spaceRead, spacesRead } from "@/wikis/reading";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { cn } from "@/lib/utils";
@@ -45,13 +46,13 @@ function spaceAt(pathname: string): { owner: string; repo: string; base: string 
 function useAddress(): [string, (url: string) => void] {
   const [path, setPath] = React.useState(() => window.location.pathname);
   React.useEffect(() => {
-    const pop = () => setPath(window.location.pathname);
+    const pop = () => React.startTransition(() => setPath(window.location.pathname));
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
   const go = React.useCallback((url: string) => {
     window.history.pushState(null, "", url);
-    setPath(window.location.pathname);
+    React.startTransition(() => setPath(window.location.pathname));
     if (window.location.hash === "") window.scrollTo({ top: 0 });
   }, []);
   return [path, go];
@@ -61,27 +62,19 @@ function signIn() {
   window.location.assign(`${window.location.origin}/auth/?rd=${encodeURIComponent(window.location.href)}`);
 }
 
-function useLoaded<T>(load: (signal: AbortSignal) => Promise<T>, deps: React.DependencyList) {
-  const [state, setState] = React.useState<{ data: T | null; error: unknown }>({ data: null, error: null });
-  React.useEffect(() => {
-    const controller = new AbortController();
-    setState({ data: null, error: null });
-    load(controller.signal).then(
-      (data) => !controller.signal.aborted && setState({ data, error: null }),
-      (error: unknown) => !controller.signal.aborted && setState({ data: null, error }),
-    );
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return state;
+/** Ask for all the page at `pathname` needs, at once. */
+export function readAhead(pathname: string): void {
+  const space = spaceAt(pathname);
+  start(readerRead);
+  if (space === null) start(spacesRead);
+  else start(spaceRead(space.owner, space.repo));
 }
 
 export function WikiSite() {
   useLocale();
   const [path, go] = useAddress();
   const space = spaceAt(path);
-  const wiki = useLoaded((signal) => (space === null ? Promise.resolve(null) : git.wiki(space.owner, space.repo, signal)), [space?.base]);
-  const me = useLoaded((signal) => git.me(signal).catch(() => null), []);
+  const signedIn = useRead(readerRead).data !== null;
 
   React.useEffect(() => {
     document.title = space === null ? "LosOS Wiki" : `${space.repo} · LosOS Wiki`;
@@ -89,16 +82,8 @@ export function WikiSite() {
 
   return (
     <ReaderFrame data-wiki-site-root>
-      <Header title={space?.repo ?? ""} home={space?.base ?? ROOT} go={go} signedIn={me.data !== null} />
-      {space === null ? (
-        <Directory go={go} />
-      ) : wiki.error !== null ? (
-        <Missing error={wiki.error} signedIn={me.data !== null} />
-      ) : wiki.data === null ? (
-        <Loading />
-      ) : (
-        <Space owner={space.owner} repo={space.repo} base={space.base} wiki={wiki.data} path={path} go={go} />
-      )}
+      <Header title={space?.repo ?? ""} home={space?.base ?? ROOT} go={go} signedIn={signedIn} />
+      {space === null ? <Directory go={go} /> : <Space key={space.base} {...space} path={path} go={go} signedIn={signedIn} />}
     </ReaderFrame>
   );
 }
@@ -135,16 +120,6 @@ function Header({ title, home, go, signedIn }: { title: string; home: string; go
   );
 }
 
-function Loading() {
-  const t = useT();
-  return (
-    <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-muted" role="status">
-      <Spinner size={16} />
-      {t("wiki.site.loading")}
-    </div>
-  );
-}
-
 function Missing({ error, signedIn }: { error: unknown; signedIn: boolean }) {
   const t = useT();
   const gone = error instanceof GitError && (error.status === 404 || error.status === 401 || error.status === 403);
@@ -165,7 +140,7 @@ function Missing({ error, signedIn }: { error: unknown; signedIn: boolean }) {
 
 function Directory({ go }: { go: (url: string) => void }) {
   const t = useT();
-  const list = useLoaded((signal) => git.wikis("", signal), []);
+  const list = useRead(spacesRead);
   const spaces: WikiSpace[] = (list.data?.wikis ?? []).filter((s) => s.pages > 0);
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-8 sm:px-6" data-wiki-directory>
@@ -174,8 +149,6 @@ function Directory({ go }: { go: (url: string) => void }) {
       </Hint>
       {list.error !== null ? (
         <Missing error={list.error} signedIn />
-      ) : list.data === null ? (
-        <Loading />
       ) : spaces.length === 0 ? (
         <p className="text-[13.5px] text-muted">{t("wiki.site.none")}</p>
       ) : (
@@ -216,20 +189,35 @@ function Directory({ go }: { go: (url: string) => void }) {
 
 // ── /wiki/<owner>/<space>/: one space ──────────────────────────────────────
 
-function Space({ owner, repo, base, wiki, path, go }: { owner: string; repo: string; base: string; wiki: Wiki; path: string; go: (url: string) => void }) {
+interface SpaceProps {
+  owner: string;
+  repo: string;
+  base: string;
+  path: string;
+  go: (url: string) => void;
+  signedIn: boolean;
+}
+
+function Space({ signedIn, ...at }: SpaceProps) {
+  const wiki = useRead(spaceRead(at.owner, at.repo));
+  return wiki.data === null ? <Missing error={wiki.error} signedIn={signedIn} /> : <Pages {...at} wiki={wiki.data} />;
+}
+
+function Pages({ owner, repo, base, wiki, path, go }: Omit<SpaceProps, "signedIn"> & { wiki: Wiki }) {
   const t = useT();
   const asked = pageAt(base, path);
   const name = asked !== "" ? asked : (wiki.home ?? "");
-  const page = useLoaded((signal) => (name === "" ? Promise.resolve(null) : git.wikiPage(owner, repo, name, signal)), [owner, repo, name]);
+  const page = useRead(pageRead(owner, repo, name));
   const [tree, setTree] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [search, setSearch] = React.useState("");
   const names = React.useMemo(() => wiki.pages.map((p) => p.name), [wiki]);
-  const open = (n: string) => {
-    setTree(false);
-    setSearch("");
-    go(pageHref(base, n));
-  };
+  const open = (n: string) =>
+    React.startTransition(() => {
+      setTree(false);
+      setSearch("");
+      go(pageHref(base, n));
+    });
 
   return (
     <div className="mx-auto flex w-full max-w-[96rem] gap-6 px-4 py-6 sm:px-6">
@@ -244,8 +232,10 @@ function Space({ owner, repo, base, wiki, path, go }: { owner: string; repo: str
           role="search"
           onSubmit={(event) => {
             event.preventDefault();
-            setSearch(query.trim());
-            setTree(false);
+            React.startTransition(() => {
+              setSearch(query.trim());
+              setTree(false);
+            });
           }}
         >
           <InputGroup>
@@ -299,15 +289,13 @@ function Space({ owner, repo, base, wiki, path, go }: { owner: string; repo: str
                 </a>
               )}
             </Empty>
-          ) : page.error !== null ? (
+          ) : page.data === null ? (
             <Empty className="m-4 border-0">
               <EmptyHeader>
                 <EmptyTitle>{t("wiki.page.missing")}</EmptyTitle>
                 <EmptyDescription>{t("wiki.page.missingText")}</EmptyDescription>
               </EmptyHeader>
             </Empty>
-          ) : page.data === null ? (
-            <Loading />
           ) : (
             <WikiArticle
               owner={owner}
@@ -355,14 +343,12 @@ function Results({
 }) {
   const t = useT();
   const links = useInPageLinks(base, go);
-  const hits = useLoaded((signal) => git.wikiSearch(owner, repo, q, signal), [owner, repo, q]);
+  const hits = useRead(spaceHitsRead(owner, repo, q));
   const list: WikiHit[] = hits.data ?? [];
   return (
     <section ref={links} className="flex flex-col" aria-label={t("wiki.results", { query: q })} data-wiki-site-results>
       <h1 className="border-b border-hair px-5 py-3 text-[17px] font-semibold tracking-tight">{t("wiki.results", { query: q })}</h1>
-      {hits.data === null ? (
-        <Loading />
-      ) : list.length === 0 ? (
+      {list.length === 0 ? (
         <p className="px-5 py-4 text-[13.5px] text-muted">{t("wiki.noResults")}</p>
       ) : (
         <ul className="flex flex-col p-2">

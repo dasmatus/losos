@@ -47,7 +47,6 @@ export default defineMessages({
     de: "Du kannst dieses Diagramm ansehen, aber nicht ändern.",
   },
   "dg.live.viewOnlyShort": { en: "View only", sk: "Iba na čítanie", de: "Nur ansehen" },
-  "dg.loading": { en: "Loading the diagram…", sk: "Načítava sa diagram…", de: "Das Diagramm wird geladen…" },
   "dg.redo": { en: "Redo", sk: "Znova", de: "Wiederholen" },
   "dg.stack.back": { en: "Send to back", sk: "Presunúť dozadu", de: "Nach hinten schicken" },
   "dg.stack.front": { en: "Bring to front", sk: "Presunúť dopredu", de: "Nach vorne holen" },

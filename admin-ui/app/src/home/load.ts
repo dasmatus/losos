@@ -1,6 +1,5 @@
-import * as React from "react";
 import { Pace, type Load } from "@/kept/answer";
-import { readAhead, useKeptCard } from "@/kept/use-kept";
+import { readAhead, useKeptAside, useKeptCard } from "@/kept/use-kept";
 import { Reading, readings } from "./reading";
 
 /* What one card of the Overview has read: still reading, nothing to show
@@ -9,32 +8,12 @@ import { Reading, readings } from "./reading";
  * without LosOS Cloud or Chat shows no dead card. */
 export type Loaded<T> = { state: "loading" } | { state: "absent" } | { state: "ready"; value: T };
 
-/** Read once when `ask` turns true; read again when `again` changes. */
-export function useLoaded<T>(
-  ask: boolean,
-  load: (signal: AbortSignal) => Promise<T>,
-  again: unknown = null,
-): Loaded<T> {
-  const [loaded, setLoaded] = React.useState<Loaded<T>>({ state: "loading" });
-  const read = React.useRef(load);
-  read.current = load;
-  React.useEffect(() => {
-    if (!ask) {
-      setLoaded({ state: "absent" });
-      return;
-    }
-    const controller = new AbortController();
-    read
-      .current(controller.signal)
-      .then((value) => {
-        if (!controller.signal.aborted) setLoaded({ state: "ready", value });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setLoaded({ state: "absent" });
-      });
-    return () => controller.abort();
-  }, [ask, again]);
-  return loaded;
+/** For a part that comes in when it has its answer and holds nothing back: a
+ *  card over the page, a list beside it. `key` says all that `load` reads. */
+export function useLoaded<T>(key: string, ask: boolean, load: () => Promise<T>): Loaded<T> {
+  const { value } = useKeptAside<{ value: T } | null>(ask ? key : null, card(load));
+  if (!ask || value === null) return { state: "absent" };
+  return value === undefined ? { state: "loading" } : { state: "ready", value: value.value };
 }
 
 /** What a card of the Overview reads. The page is drawn once with it in
