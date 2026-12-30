@@ -1004,8 +1004,8 @@
       "long-doc-comment": 1
     },
     "backend/src/forge/tracker/api.rs": {
-      "free-function": 62,
-      "short-name": 22
+      "free-function": 61,
+      "short-name": 21
     },
     "backend/src/forge/tracker/boards.rs": {
       "free-function": 4,
@@ -1133,7 +1133,7 @@
     "backend/src/losos.rs": {
       "constant": 5,
       "free-function": 58,
-      "long-doc-comment": 27,
+      "long-doc-comment": 26,
       "short-name": 55
     },
     "backend/src/losos/mesh.rs": {

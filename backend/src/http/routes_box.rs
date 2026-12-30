@@ -23,10 +23,6 @@ impl Routes {
             .route("/api/edge", web::get().to(EdgeRoutes::get_edge))
             .route("/api/edge/watch", web::get().to(EdgeRoutes::get_edge_watch))
             .route(
-                "/api/edge/manage",
-                web::post().to(EdgeRoutes::post_edge_manage),
-            )
-            .route(
                 "/api/edge/cluster",
                 web::post().to(EdgeRoutes::post_edge_cluster),
             )

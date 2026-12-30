@@ -34,6 +34,12 @@ export interface OptionDoc {
   set: string | null;
   /** The bool option this one takes effect under; while that is off the pane shows this row as unavailable. */
   needs: string | null;
+  /** The local edge gateway the box joined sets it for all its boxes. */
+  managed: boolean;
+  /** Managed, but with a value of its own on each box. */
+  perBox: boolean | null;
+  /** Why the gateway may not set it: updates, secrets, link, access, outside, folders or fixed. */
+  ownerOnly: string | null;
 }
 
 export interface OptionEditor {

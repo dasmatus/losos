@@ -13,6 +13,8 @@ const KEY = "losos.shellHint";
 export interface ShellHint {
   shared: readonly string[];
   office: boolean;
+  /** The box joined an edge gateway, and this person is an administrator. */
+  managed: boolean;
 }
 
 let cached: ShellHint | null | undefined;
@@ -25,7 +27,7 @@ export function shellHint(): ShellHint | null {
     if (raw !== null) {
       const parsed = JSON.parse(raw) as Partial<ShellHint>;
       if (Array.isArray(parsed.shared) && typeof parsed.office === "boolean") {
-        cached = { shared: parsed.shared.filter((s): s is string => typeof s === "string"), office: parsed.office };
+        cached = { shared: parsed.shared.filter((s): s is string => typeof s === "string"), office: parsed.office, managed: parsed.managed === true };
       }
     }
   } catch {
@@ -38,10 +40,11 @@ export function rememberShell(hint: ShellHint): void {
   const same =
     cached != null &&
     cached.office === hint.office &&
+    cached.managed === hint.managed &&
     cached.shared.length === hint.shared.length &&
     cached.shared.every((s, i) => s === hint.shared[i]);
   if (same) return;
-  cached = { shared: [...hint.shared], office: hint.office };
+  cached = { shared: [...hint.shared], office: hint.office, managed: hint.managed };
   try {
     window.sessionStorage.setItem(KEY, JSON.stringify(cached));
   } catch {

@@ -3,10 +3,8 @@
 # The Advanced pane (admin-ui/app/src/screens/settings/pane-advanced.tsx)
 # shows every option this appliance declares, with a typed editor for the
 # ones a running box can take through modules/overrides.nix. It is generated
-# from the declarations, not written by hand, so an option added to
-# modules/options.nix appears on the pane without anyone remembering to list
-# it — and so the pane cannot describe an option differently from the module
-# that declares it.
+# from the declarations, not written by hand, so the pane shows every new
+# option, and describes it as the module that declares it does.
 #
 # Two consumers, one function:
 #   * modules/config-repo.nix evaluates it against the box's own
@@ -20,17 +18,15 @@
 #     (nix/tests/admin-ui.nix), which renders the real document and fails on any
 #     row the pane cannot draw.
 #
-# `classify` is the gate the second consumer exists for: an option whose type
-# it does not know is a `throw`, so a declaration with a new type turns the
-# eval job red instead of landing on the pane as an empty row. Add the type
+# `classify` is the gate the second consumer exists for: an option of a type
+# it does not know is a `throw`, which turns the eval job red. Add the type
 # here AND an editor in the pane (lib/option-value.ts) to let it through.
 #
 # What is left out, and why:
 #   * losos.edgeGateway.* except the box's tunnel and trust settings — the
 #     VPS / LAN-appliance side (modules/edge.nix, modules/edge-gateway.nix)
 #     is imported by the `nixosModules.edge` output, never by `install`.
-#     Nothing on the appliance reads those, so a switch for one on this pane
-#     would flip nothing and say it had. The box's own names
+#     Nothing on the appliance reads those. The box's own names
 #     (tunnel.enable, registrarUrl, trust.*, …) stay.
 #   * the installer's three (targetDrives, tpm.enable, bios) are *shown* but
 #     not editable: losos-install writes them into modules/install-target.nix
@@ -45,8 +41,7 @@
 }:
 
 let
-  # Prefixes left out of the document entirely, with the reason (kept here so
-  # the omission is a decision rather than an accident of the walk).
+  # Prefixes left out of the document entirely, with the reason.
   excluded = {
     # Former names of losos.edgeGateway.*: the box tunnel (proxy) and the
     # server (edge). They still evaluate, with a warning. Walking them
@@ -87,6 +82,9 @@ let
     name == "edgeGateway"
     || name == "edgeGateway.registrar"
     || lib.any (p: name == p || lib.hasPrefix "${p}." name) edgeGatewayBox;
+
+  # Who sets each option: the gateway a box joined, or the box itself.
+  managed = import ./options-managed.nix { inherit lib; };
 
   # Retired options below the top level, left out the same way.
   retired = import ./options-retired.nix;
@@ -289,6 +287,7 @@ let
       name = lib.concatStringsSep "." path;
       editor = classify name opt.type;
       group = if builtins.length path > 1 then builtins.head path else "general";
+      readOnly = editor.kind == "opaque" || (fixed.${name} or null) != null;
     in
     {
       inherit name group editor;
@@ -299,11 +298,12 @@ let
       current = plain (lib.getAttrFromPath path config.losos);
       danger = isDangerous name;
       fixed = fixed.${name} or null;
-      readOnly = editor.kind == "opaque" || (fixed.${name} or null) != null;
+      inherit readOnly;
       # `visible = false`: still in the document, so /api/apply and a push to
       # LosOS Repos accept it, but the pane does not draw a row for it.
       hidden = (opt.visible or true) == false;
     }
+    // managed.row { inherit name editor readOnly; }
     // lib.optionalAttrs (needs ? ${name}) { needs = needs.${name}; };
 
   walk =

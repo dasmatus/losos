@@ -1,26 +1,30 @@
-//! The settings of LosOS Cloud, LosOS Repos and the AI switches, on a route
-//! of their own.
+//! The settings of the apps, and of a managed box, on a route of their own.
 //!
 //! `GET /api/site` and `POST /api/site` are the apps section's way to change
 //! what LosOS Cloud keeps (`losos.cloud.trashDays`), LosOS Repos's site
-//! settings and the switches of the AI pane, without `POST /api/apply`,
-//! which writes any option and is admin only. A company edge the owner lets manage the box
-//! (`crate::edge::Manager::candidate`) reaches these two routes and nothing that
-//! writes the rest of `overrides.nix`.
+//! settings and the switches of the AI pane, without `POST /api/apply`, which
+//! writes any option and is admin only. The local edge gateway this box
+//! joined (`crate::edge::Manager`) uses the same two routes for every option
+//! the document marks as managed, and has no other way to write
+//! `overrides.nix`.
 //!
 //! The change is still an apply: [`patch`] rewrites only the named lines,
 //! and `cmd_site_set` hands the whole file to `cmd_apply`, so the typed gate,
 //! the commit in the box's history and the rebuild are the same ones.
+
+mod scope;
+
+pub(crate) use scope::Scope;
 
 use serde_json::Value;
 
 use crate::options::{OptionsDoc, Rejected};
 use crate::overrides::{Line, Overrides};
 
-/// The options this route may read and write, by name or by prefix (a name
-/// ending in `.`), without the `losos.` prefix. The AI ones are the rows of
-/// `pane-ai.tsx`, named one by one so a new `ai.*` option stays with the
-/// owner. So does lending memory, which sells the box's memory.
+/// The options the apps section may read and write, by name or by prefix (a
+/// name ending in `.`), without the `losos.` prefix. The AI ones are the rows
+/// of `pane-ai.tsx`, named one by one so a new `ai.*` option stays with the
+/// administrators. So does lending memory, which sells the box's memory.
 pub const OPTIONS: &[&str] = &[
     "cloud.trashDays",
     "repos.site.",
@@ -53,13 +57,17 @@ pub fn is_site(name: &str) -> bool {
     })
 }
 
-/// `GET /api/site`: [`OptionsDoc::join`] cut down to the site options. `stray` is left
-/// empty, because the lines it lists are none of this route's business.
-pub(crate) fn view(doc: &OptionsDoc, overrides: &str) -> Value {
+/// `GET /api/site`: [`OptionsDoc::join`] cut down to the options `scope`
+/// covers. `stray` is left empty, because the lines it lists are none of this
+/// route's business.
+pub(crate) fn view(doc: &OptionsDoc, overrides: &str, scope: Scope) -> Value {
     let mut v = doc.join(overrides);
     if let Some(obj) = v.as_object_mut() {
         if let Some(Value::Array(options)) = obj.get_mut("options") {
-            options.retain(|o| o["name"].as_str().is_some_and(is_site));
+            options.retain(|o| {
+                let named = o["name"].as_str().and_then(|name| doc.find(name));
+                named.is_some_and(|option| scope.covers(option))
+            });
         }
         obj.insert("stray".to_string(), Value::Array(Vec::new()));
         obj.insert(
@@ -70,21 +78,25 @@ pub(crate) fn view(doc: &OptionsDoc, overrides: &str) -> Value {
     v
 }
 
-/// Check one change against the document: a site option the box declares,
-/// not fixed by someone else, and a literal of its kind on one line.
-pub(crate) fn check(doc: &OptionsDoc, name: &str, raw: Option<&str>) -> Result<(), Rejected> {
+/// Check one change against the document: an option the box declares and
+/// `scope` covers, not fixed by someone else, and a literal of its kind on
+/// one line.
+pub(crate) fn check(
+    doc: &OptionsDoc,
+    name: &str,
+    raw: Option<&str>,
+    scope: Scope,
+) -> Result<(), Rejected> {
     let owned = canonical_name(name);
     let name = &owned;
-    if !is_site(name) {
-        return Err(Rejected::new(format!(
-            "losos.{name} is not a setting of LosOS Cloud or LosOS Repos, or an AI switch"
-        )));
-    }
     let Some(opt) = doc.find(name) else {
         return Err(Rejected::new(format!(
             "losos.{name} is not an option this box declares"
         )));
     };
+    if !scope.covers(opt) {
+        return Err(scope.refusal(name));
+    }
     if let Some(owner) = opt.fixed() {
         return Err(Rejected::new(format!(
             "losos.{name} is set by the {owner} and cannot be changed from here"
@@ -98,6 +110,11 @@ pub(crate) fn check(doc: &OptionsDoc, name: &str, raw: Option<&str>) -> Result<(
     }
     if raw.contains(['\n', '\r']) {
         return Err(Rejected::new(format!("losos.{name} must be one line")));
+    }
+    if !scope.plain(raw) {
+        return Err(Rejected::new(format!(
+            "losos.{name} must not contain any of \\ ; {{ }} ` $"
+        )));
     }
     opt.editor()
         .fits(raw)

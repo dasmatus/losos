@@ -18,6 +18,7 @@ use alloc::{format, vec, vec::Vec};
 
 mod choose;
 mod described;
+mod tier;
 
 use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -27,6 +28,7 @@ use sha2::{Digest, Sha256};
 
 mod bans;
 pub use bans::Bans;
+pub use tier::Tier;
 
 /// The tunnel port an edge binds unless its advert says otherwise
 /// (`losos.edgeGateway.tunnelBindPort`'s default). Used for a LAN edge whose
@@ -46,7 +48,17 @@ pub enum Source {
 /// One edge gateway that answered.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
 #[fields(
-    get(name, url, official, gateway, tunnel, on_network, cluster),
+    get(
+        name,
+        url,
+        official,
+        gateway,
+        tunnel,
+        on_network,
+        cluster,
+        member,
+        official_cluster
+    ),
     copy(source, tier),
     set(
         url,
@@ -124,35 +136,6 @@ pub struct Edge {
     /// registrar's usual answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     version: Option<String>,
-}
-
-/// The tier of a connection (handbook/docs/in-depth/edge-federation.md,
-/// "Three tiers"). A box's own link is secondary or tertiary; primary links
-/// join edges to edges, and a box only ever sees them reported.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Tier {
-    /// Edge to edge: the main cluster.
-    Primary,
-    /// Box to a local edge gateway: a secondary cluster.
-    Secondary,
-    /// Box straight to an official edge.
-    Tertiary,
-}
-
-impl Tier {
-    fn secondary() -> Self {
-        Tier::Secondary
-    }
-
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Tier::Primary => "primary",
-            Tier::Secondary => "secondary",
-            Tier::Tertiary => "tertiary",
-        }
-    }
 }
 
 /// What an edge says about itself at `GET /cluster/secondary`

@@ -3,6 +3,6 @@
     "em-dash": 4
   },
   ".github/actions/setup-nix/action.yml": {
-    "em-dash": 4
+    "em-dash": 3
   }
 }

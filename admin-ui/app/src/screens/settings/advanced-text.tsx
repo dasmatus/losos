@@ -3,8 +3,10 @@ import * as React from "react";
 import { CodeEditor } from "@/components/code-editor";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { buildOverridesNix, type OptionsResponse, type SettingsResponse } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
+import { heldByGateway } from "@/lib/managed";
 import { NixSettings } from "@/lib/settings-help/language";
 import { SettingsText } from "./settings-text";
 import type { SettingsForm } from "./use-settings-form";
@@ -38,6 +40,12 @@ export function AdvancedText({
 
   const take = (): void => {
     const change = SettingsText.change(form, options, NixSettings.assignments(text));
+    const held = options.options.filter((one) => heldByGateway(form, one) && change.names.includes(one.name));
+    if (held.length > 0) {
+      const names = held.map((one) => one.name).join(", ");
+      toast.error(t("managed.text.refused", { names }), t("managed.strip.hint"), { help: "edge-manages-box" });
+      return;
+    }
     ask(change.names, () => {
       change.commit();
       onDone();

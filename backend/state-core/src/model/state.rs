@@ -74,8 +74,8 @@ pub struct State {
     /// that account's too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     owner: Option<String>,
-    /// The registrar URL of the company edge the owner let manage this box's
-    /// LosOS Cloud, LosOS Repos and app settings (lososd's `edge::Manager::active`).
+    /// The registrar URL of the local edge gateway this box joined, which
+    /// manages it while it is in use (lososd's `edge::Manager::active`).
     /// `None`, the default, is nobody.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     managed_by: Option<String>,

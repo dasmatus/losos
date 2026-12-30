@@ -1,10 +1,10 @@
 //! The manage page's routes end to end (`server::manage`): the key, the box
-//! list, and a call relayed into a box that said its owner lets the edge
-//! manage it, with the box's own token and the name its nginx serves the
-//! edge on. The box is a stand-in on a port the OS picked, made the edge's
-//! whole range.
+//! list, and a call relayed into a joined box, with the box's own token. The
+//! box is a stand-in on a port the OS picked, made the edge's whole range.
 
 pub mod common;
+#[path = "manage/fleet.rs"]
+mod fleet;
 #[path = "manage/gateway.rs"]
 mod gateway;
 #[path = "manage/graph.rs"]
@@ -131,7 +131,7 @@ async fn a_managed_box_is_listed_and_its_calls_reach_it_with_its_token() {
         401
     );
 
-    // Listed, not managed: the owner has not switched it on.
+    // Listed, not managed: it has not joined.
     let (status, body) = get(&edge, "/manage/api/boxes", Some(&key)).await;
     assert_eq!(status, 200, "{body}");
     let list: serde_json::Value = serde_json::from_str(&body).unwrap();
@@ -141,7 +141,7 @@ async fn a_managed_box_is_listed_and_its_calls_reach_it_with_its_token() {
     assert_eq!(status, 403);
     assert!(seen.lock().unwrap().is_empty(), "nothing reached the box");
 
-    // The owner switched it on: the next heartbeat says so.
+    // It joined: the next heartbeat says so.
     let (status, _) = edge
         .post(
             "/heartbeat",
@@ -204,7 +204,7 @@ async fn a_managed_box_is_listed_and_its_calls_reach_it_with_its_token() {
     let (status, _) = get(&edge, "/manage/api/boxes/nobody/api/apps", Some(&key)).await;
     assert_eq!(status, 403);
 
-    // Switched off again: the edge stops relaying at once.
+    // It left: the edge stops relaying at once.
     edge.heartbeat("office-box", TOKEN).await;
     let (status, _) = get(&edge, "/manage/api/boxes/office-box/api/apps", Some(&key)).await;
     assert_eq!(status, 403);

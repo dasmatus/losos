@@ -21,6 +21,7 @@ import type { HandbookEntry } from "@/lib/handbook";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n-react";
 import { askAgain, lastKept } from "@/kept/use-kept";
+import { useGateway } from "@/lib/managed";
 import { fits, OWNED, type Misfit } from "@/lib/option-value";
 import { usePageRead } from "./box-read";
 import { Default, describe, settingsRead, type BoxSettings, type Msg } from "./settings-read";
@@ -38,11 +39,6 @@ const REBUILD_STATUS = "rebuild";
  * a key nobody touched still round-trips through buildOverridesNix unchanged.
  * A pane that posted only its own slice would silently reset the other
  * eleven to their defaults — on a box with no shell to fix it from.
- *
- * This mirrors admin-ui/settings/app.js, which is the contract of record: the
- * same substitution of defaults for unusable values at generate time, the
- * same "dirty AND valid" arming of Apply, the same resume-if-building on
- * load, and the same stale-terminal guard on the status poll.
  */
 
 /* How long a freshly started rebuild may go without ever reporting
@@ -78,6 +74,8 @@ export interface SettingsForm {
   locked: boolean;
   /** The draft holds real values rather than placeholders. */
   ready: boolean;
+  /** The edge gateway this box joined sets its options (lib/managed.ts). */
+  fixed: boolean;
   loadError: string | null;
   saved: SettingsResponse | null;
   draft: SettingsResponse | null;
@@ -258,6 +256,7 @@ function sanitize(draft: SettingsResponse): SettingsResponse {
 
 export function useSettingsForm(): SettingsForm {
   const signedIn = useSignedIn();
+  const gateway = useGateway();
   const { state: held } = usePageRead(settingsRead);
   const { saved, options, error: heldLoadError } = held;
   const savedExtra = React.useMemo(() => extrasOf(options), [options]);
@@ -578,6 +577,7 @@ export function useSettingsForm(): SettingsForm {
   return {
     locked: !signedIn,
     ready: draft !== null,
+    fixed: gateway !== null,
     loadError,
     saved,
     draft,

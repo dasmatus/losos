@@ -4623,16 +4623,15 @@ in
 
     edgeGateway.manage.enable = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = with config.losos.edgeGateway; lan.openEnrolment && official.cluster == null;
+      defaultText = lib.literalExpression "on where boxes enrol by themselves";
       description = ''
-        Serve the page a company's admins look after their boxes from, at
-        `/manage/` on the registrar: every box this edge routes, and for each
-        box whose owner let this edge manage it (the switch on the box's Mesh
-        page), its LosOS Cloud, LosOS Repos and app settings. The page signs in
-        with a key the registrar makes on its first start, in
-        /var/lib/losos-registrar/manage-key; a gateway's tty1 shows it with
-        the page's address. Boxes refuse to be managed by an
-        official LosOS edge, so leave this off on one.
+        Manage the boxes joined to this edge gateway: keep one set of
+        settings the same on all of them, set at `/manage/` on the registrar.
+        The page signs in with a key the registrar makes on its first start,
+        in /var/lib/losos-registrar/manage-key; a gateway's tty1 shows it with
+        the page's address. An official edge never manages a box: the
+        build, the registrar and every box refuse it.
       '';
     };
 

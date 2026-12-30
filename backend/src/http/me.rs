@@ -72,6 +72,7 @@ impl Me {
                     "spareKey": true,
                     "sections": all(),
                     "standalone": api.people.headers(),
+                    "managedBy": api.backend.joined_gateway(),
                 })),
                 Principal::Person(p) | Principal::Companion(p) | Principal::Backups(p) => {
                     // What holds them now, not at their last request: a page
@@ -123,6 +124,7 @@ impl Me {
                     "companion": matches!(who, Principal::Companion(_)),
                     "sections": sections,
                     "standalone": api.people.headers(),
+                    "managedBy": api.backend.joined_gateway(),
                     "locked": locked,
                     "shared": if locked.is_empty() { Self::shared_apps(&api) } else { Vec::new() },
                 }))

@@ -560,7 +560,7 @@
     "message": "Die Tunnelschlüssel, das Cluster-Token und die Liste der erlaubten Boxen liegen auf Ihrem Edge. Nichts von Ihrem Verkehr berührt das LosOS-Projekt."
   },
   "losos.companies.edge.optin": {
-    "message": "Boxen können einander über Ihren Edge freien Speicher und Rechenzeit leihen. Das ist standardmäßig aus, der Eigentümer jeder Box schaltet es ein, und es läuft nur in den Stunden, die er wählt, und nur, solange die Box nichts zu tun hat."
+    "message": "Boxen können einander über Ihren Edge freien Speicher und Rechenzeit leihen. Das ist standardmäßig aus, ein Administrator schaltet es ein, und es läuft nur in den Stunden, die er wählt, und nur, solange die Box nichts zu tun hat."
   },
   "losos.companies.edge.link": {
     "message": "Ein Unternehmen mit eigenem Edge"

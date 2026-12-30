@@ -1,5 +1,13 @@
 import type { Accent, LoginReason, Role } from "@/lib/api";
 
+/** The local edge gateway the box joined. */
+export interface JoinedGateway {
+  /** Its registrar URL. */
+  url: string;
+  /** The name it gave when it last answered. */
+  name?: string | null;
+}
+
 /* People sign in at /auth/, LosOS Login's page on this box (modules/identity.nix),
  * and its session cookie rides on every /api/ request after that; nginx asks
  * LosOS Login about each one and lososd knows the person by name. The page holds
@@ -31,6 +39,9 @@ export interface Me {
    *  pane: a box whose sign-in runs elsewhere has nobody to add here.
    *  Missing on a box whose lososd predates the field. */
   standalone?: boolean | null;
+  /** The local edge gateway this box joined, which sets its options
+   *  (lib/managed.ts); null or missing while it joined none. */
+  managedBy?: JoinedGateway | null;
   /** What LosOS Login's rules hold this person to their own account for
    *  (backend/src/login.rs). Empty or missing: nothing. */
   locked?: LoginReason[] | null;
