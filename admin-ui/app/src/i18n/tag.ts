@@ -5,11 +5,6 @@ import { defineMessages } from "./define";
  * that decides what an assistant may read. Visibility words come from git.ts.
  * Message keys stay tag.* / tag.bots.* so callers need not change. */
 export default defineMessages({
-  "tag.loading": {
-    en: "Reading assistants",
-    sk: "Načítavajú sa asistenti",
-    de: "Assistenten werden gelesen",
-  },
   "tag.failed": {
     en: "The assistants could not be read just now",
     sk: "Asistentov sa teraz nepodarilo prečítať",

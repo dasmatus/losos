@@ -2,11 +2,11 @@
  * lososd's GET /api/statistics. The tile around it (widgets/tile.tsx) makes
  * it open Settings › Statistics. */
 
-import { loadBoxStatistics } from "./box";
+import { boxStatistics } from "./box";
 import { useStatistics } from "./use-statistics";
 import { StatisticsSummary } from "./widget";
 
 export function BoxStatisticsSummary() {
-  const state = useStatistics(loadBoxStatistics);
+  const state = useStatistics(boxStatistics);
   return <StatisticsSummary state={state} />;
 }

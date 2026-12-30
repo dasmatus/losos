@@ -9,13 +9,14 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/progress";
 import { useT } from "@/lib/i18n-react";
-import { AddDiskDialog } from "./add-disk-dialog";
+import { AddDiskDialog, disksRead } from "./add-disk-dialog";
 import { CapacityMeter } from "./capacity-meter";
 import { formatBytes } from "./format";
 import { MeshStorage } from "./mesh-storage";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
-import type { Storage } from "./use-storage";
+import { usePageRead, warm } from "./box-read";
+import { storageRead, type Grow } from "./use-storage";
 import { Page, type BlockMap } from "@/pages/page";
 
 /* The disk: how big it is, what it holds, and the reserve; below it the
@@ -26,7 +27,7 @@ import { Page, type BlockMap } from "@/pages/page";
  * `form` stays in the props: Apply still writes every pane's slice at once. */
 export interface StoragePaneProps {
   form: SettingsForm;
-  storage: Storage;
+  storage: Grow;
 }
 
 /* The pane is src/pages/settings.storage.mdx, which places its one block;
@@ -51,6 +52,7 @@ const STORAGE_BLOCKS: BlockMap<"settings.storage"> = {
 
 function Disk({ form, storage }: StoragePaneProps) {
   const t = useT();
+  const { state } = usePageRead(storageRead);
   const [confirming, setConfirming] = React.useState(false);
   const [adding, setAdding] = React.useState(false);
   const titleId = React.useId();
@@ -59,7 +61,7 @@ function Disk({ form, storage }: StoragePaneProps) {
   /* The reserve comes from the box (GET /api/storage), so once it has been
    * claimed the button says so in every tab, after a reload too. Unknown is
    * not "available": the button stays off until the box reports space. */
-  const reserve = storage.facts.reserveBytes;
+  const reserve = state.facts.reserveBytes;
   const hasReserve = reserve !== null && reserve > 0;
   const spent = reserve === 0 && !storage.growing;
 
@@ -68,7 +70,7 @@ function Disk({ form, storage }: StoragePaneProps) {
       <PaneSection title={t("panes.storage.disk")}>
         <Group>
           <StackRow>
-            <CapacityMeter facts={storage.facts} source={storage.source} />
+            <CapacityMeter facts={state.facts} source={state.source} />
           </StackRow>
 
           <Row>
@@ -103,6 +105,8 @@ function Disk({ form, storage }: StoragePaneProps) {
               variant="secondary"
               size="sm"
               disabled={form.locked || storage.growing}
+              onPointerEnter={() => warm(disksRead)}
+              onFocus={() => warm(disksRead)}
               onClick={() => setAdding(true)}
               data-task="add-disk"
             >
@@ -120,7 +124,7 @@ function Disk({ form, storage }: StoragePaneProps) {
         onAdd={storage.addDisk}
       />
 
-      <MeshStorage locked={form.locked} />
+      <MeshStorage />
 
       <Dialog
         open={confirming}

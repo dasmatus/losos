@@ -529,13 +529,7 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
   let discovery: EdgeDiscoveryState | undefined;
   let caption: "panes.mesh.edge.caption" | "panes.mesh.edge.edgelessCaption" =
     "panes.mesh.edge.caption";
-  if (state.kind === "loading") {
-    title = t("panes.mesh.edge.looking");
-    detail = t("panes.mesh.edge.searchingDetail");
-    value = <Spinner size={16} label={t("panes.mesh.edge.looking")} />;
-    mark = "searching";
-    discovery = "searching";
-  } else if (state.kind === "failed") {
+  if (state.kind === "failed") {
     title = t("panes.mesh.edge.unknown");
     detail = state.message;
   } else if (state.edge.edgeless) {

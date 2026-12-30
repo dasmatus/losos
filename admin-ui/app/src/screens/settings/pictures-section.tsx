@@ -5,7 +5,8 @@ import { FieldError } from "@/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ApiError, type AgeMark, type PictureBlur } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
-import { savePictureSettings, trustSender, usePictureSettings } from "@/lib/pictures";
+import { savePictureSettings, trustSender, readPictures, usePictureSettings } from "@/lib/pictures";
+import { partRead, usePartRead } from "./box-read";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
 import { X } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
@@ -24,8 +25,18 @@ export function ageText(t: ReturnType<typeof useT>, mark: AgeMark | null | undef
   return mark.by === "binance" ? t("pictures.age.adultBinance") : t("pictures.age.adultAdmin");
 }
 
+/** Only that they are here: lib/pictures.ts holds them for every picture. */
+export const picturesRead = partRead<true>("pictures", {
+  ask: async () => {
+    await readPictures();
+    return true;
+  },
+  refused: () => true,
+});
+
 export function PicturesSection({ disabled }: { disabled: boolean }) {
   const t = useT();
+  usePartRead(picturesRead);
   const settings = usePictureSettings();
   const warningId = React.useId();
   const detailsId = React.useId();

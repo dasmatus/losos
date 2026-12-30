@@ -75,6 +75,9 @@ await check('a slow answer ends the wait without one, and still arrives', async 
   const answer = new Answer(box.load, Pace.CardMs);
   await answer.ready;
   assert.equal(answer.late(), true);
+  await Bun.sleep(Pace.FreshMs);
+  answer.refresh();
+  assert.equal(box.asked().length, 1, 'asked again before the first answer had come');
   let told = 0;
   answer.subscribe(() => (told += 1));
   box.asked()[0]!.resolve('late');

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { HelpLink } from "@/components/ui/help-link";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CodeEditor } from "@/components/code-editor";
 import { toast } from "@/components/ui/toast";
 import { ApiError, isUnauthorized, useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
@@ -14,10 +14,6 @@ import { postPasswordRules, sharePasswordRules, useDraftRules, usePasswordRules 
 import { FieldRow } from "./field-row";
 import { PasswordRuleExamples } from "./password-rule-examples";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "./rows";
-
-const CodeEditor = React.lazy(() =>
-  import("@/components/code-editor").then((editor) => ({ default: editor.CodeEditor })),
-);
 
 /* Users › Password rules: the administrator's own rules for new passwords,
  * written in the box's language for them. The text is a draft until it is
@@ -134,18 +130,16 @@ function RulesForm({ script, saved, disabled, busy, onBusy, onChange, onUndo }: 
         void save();
       }}
     >
-      <React.Suspense fallback={<Skeleton className="h-64 w-full rounded-control" />}>
-        <CodeEditor
-          value={script}
-          onChange={onChange}
-          language="password-rules"
-          label={t("passwordRules.editor")}
-          disabled={locked}
-          invalid={flaw !== null}
-          flaw={mark}
-          className="h-64"
-        />
-      </React.Suspense>
+      <CodeEditor
+        value={script}
+        onChange={onChange}
+        language="password-rules"
+        label={t("passwordRules.editor")}
+        disabled={locked}
+        invalid={flaw !== null}
+        flaw={mark}
+        className="h-64"
+      />
       {flaw !== null && (
         <FieldError className="pt-2" data-testid="password-rules-flaw">
           <FlawText flaw={flaw} />

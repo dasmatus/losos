@@ -77,8 +77,10 @@ export class Answer<T> {
     }
   }
 
-  /** Ask again, unless the answer has only just come. */
+  /** Ask again, unless the answer has only just come or the first question
+   *  is still out: the box would do the work twice and be heard later. */
   refresh(): void {
+    if (this.#held === null && this.#failed === null) return;
     if (Date.now() - this.#at >= Pace.FreshMs) void this.ask();
   }
 

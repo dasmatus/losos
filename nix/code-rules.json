@@ -625,7 +625,7 @@
       "constant": 3
     },
     "admin-ui/app/src/screens/settings/pane-logs.tsx": {
-      "constant": 5
+      "constant": 1
     },
     "admin-ui/app/src/screens/settings/pane-look.tsx": {
       "constant": 1
@@ -677,7 +677,7 @@
       "constant": 1
     },
     "admin-ui/app/src/screens/settings/use-settings-form.ts": {
-      "constant": 4
+      "constant": 3
     },
     "admin-ui/app/src/screens/settings/use-storage.ts": {
       "constant": 1
@@ -711,9 +711,6 @@
     },
     "admin-ui/app/src/statistics/types.ts": {
       "constant": 2
-    },
-    "admin-ui/app/src/statistics/use-statistics.ts": {
-      "constant": 1
     },
     "admin-ui/app/src/statistics/view.tsx": {
       "constant": 5

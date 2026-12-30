@@ -38,21 +38,9 @@ import { useProblems, type ProblemsData } from "./use-problems";
 
 export function ProblemsPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const data = useProblems(!locked);
+  const data = useProblems();
   const { state } = data;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("problems.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "unavailable") {
     return (
       <PaneSection data-testid="problems-unavailable">

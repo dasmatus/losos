@@ -85,6 +85,11 @@ export function lastKept<T>(key: string): T | undefined {
   return kept.find<T>(key)?.held()?.value;
 }
 
+/** Ask the box again for `key`, for a part of a page that draws without it. */
+export async function askAgain(key: string): Promise<void> {
+  await kept.find(key)?.ask();
+}
+
 /** Keep an answer the page read by itself. */
 export function keep<T>(key: string, value: T): void {
   kept.of<T>(key, () => Promise.resolve(value)).put(() => value);

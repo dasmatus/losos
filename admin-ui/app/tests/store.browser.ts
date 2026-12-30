@@ -63,7 +63,7 @@ await check('the box still reading its sources shows the rows it has, and names 
   });
   await rowOf(page, 'code-review').waitFor();
   await rowOf(page, 'typescript-errors').waitFor();
-  assert.equal(await page.getByTestId('store-loading').count(), 0, 'no placeholder beside rows');
+  assert.equal(await page.getByTestId('store-reading').count(), 0, 'no waiting line beside rows');
   const unread = page.getByTestId('store-unread');
   assert.match(await unread.innerText(), /openai\/plugins/);
   await unread.getByTestId('store-retry').click();

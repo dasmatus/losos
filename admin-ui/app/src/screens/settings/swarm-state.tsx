@@ -61,7 +61,6 @@ export function SwarmStates({
     return (
       <Row last>
         <RowText title={t("swarm.reading")} />
-        <Spinner size={16} label={t("swarm.reading")} />
       </Row>
     );
   }

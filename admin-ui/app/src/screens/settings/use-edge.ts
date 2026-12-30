@@ -1,10 +1,6 @@
 import * as React from "react";
-import {
-  hasToken,
-  subscribeAuth,
-  watchEdge,
-  type EdgeResponse,
-} from "@/lib/api";
+import { getEdge, watchEdge, type EdgeResponse } from "@/lib/api";
+import { failed, pageRead, usePageRead } from "./box-read";
 
 /* The edge gateways, as the box last saw them.
  *
@@ -23,44 +19,37 @@ import {
  * say so before it is touched, in the same words the refusal would use. */
 
 export type EdgeState =
-  | { kind: "loading" }
   | { kind: "known"; edge: EdgeResponse }
   | { kind: "failed"; message: string };
 
 export interface EdgeView {
   state: EdgeState;
-  /** `null` until the first answer; then the box's reading. */
+  /** `null` when the box did not answer. */
   edge: EdgeResponse | null;
-  /** False only when the box has answered and found nothing. Before the
-   *  first answer the switches stay usable: the daemon is the gate, and a
-   *  pane that greys everything while loading reads as broken. */
+  /** True only when the box has answered and found nothing. Without an
+   *  answer the switches stay usable: the daemon is the gate. */
   blocked: boolean;
   refresh: () => void;
 }
 
-function describe(error: unknown): string {
-  if (error instanceof Error && error.message.length > 0) return error.message;
-  return "HTTP";
-}
+export const edgeRead = pageRead<EdgeState>("edge", {
+  ask: async () => ({ kind: "known", edge: await getEdge() }),
+  refused: failed,
+});
 
 export function useEdge(): EdgeView {
-  const signedIn = React.useSyncExternalStore(subscribeAuth, hasToken, () => false);
-  const [state, setState] = React.useState<EdgeState>({ kind: "loading" });
+  const { state, put } = usePageRead(edgeRead);
   const [tick, setTick] = React.useState(0);
 
   React.useEffect(() => {
-    if (!signedIn) {
-      setState({ kind: "loading" });
-      return;
-    }
     const controller = new AbortController();
     watchEdge(
-      (edge) => setState({ kind: "known", edge }),
-      (error) => setState({ kind: "failed", message: describe(error) }),
+      (edge) => put({ kind: "known", edge }),
+      (error) => put(failed(error)),
       controller.signal,
     );
     return () => controller.abort();
-  }, [signedIn, tick]);
+  }, [put, tick]);
 
   const refresh = React.useCallback(() => setTick((n) => n + 1), []);
   const edge = state.kind === "known" ? state.edge : null;

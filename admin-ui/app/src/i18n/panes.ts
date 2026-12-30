@@ -1384,11 +1384,6 @@ export default defineMessages({
   },
 
   // ── Backup ──────────────────────────────────────────────────────────────
-  "panes.backup.loading": {
-    en: "Reading the backup settings…",
-    sk: "Načítavam nastavenia zálohy…",
-    de: "Lese die Sicherungseinstellungen…",
-  },
   "panes.backup.unreachable": {
     en: "The box did not answer about its backups.",
     sk: "Zariadenie neodpovedalo na otázku o zálohách.",
@@ -3477,11 +3472,6 @@ export default defineMessages({
     en: "The disk becomes part of this box's storage and cannot be taken out again without losing data. Do not remove it or unplug it afterwards: the box needs it to start. Only blank, fixed disks are offered.",
     sk: "Disk sa stane súčasťou úložiska tohto zariadenia a nedá sa z neho vybrať bez straty údajov. Potom ho neodpájajte ani nevyberajte: zariadenie ho potrebuje na štart. Ponúkajú sa iba prázdne, pevné disky.",
     de: "Die Festplatte wird Teil des Speichers dieser Box und lässt sich nicht ohne Datenverlust wieder entfernen. Entferne oder trenne sie danach nicht: Die Box braucht sie zum Starten. Angeboten werden nur leere, fest verbaute Festplatten.",
-  },
-  "panes.storage.addDisk.loading": {
-    en: "Looking at the disks…",
-    sk: "Pozerám disky…",
-    de: "Die Festplatten werden angesehen…",
   },
   "panes.storage.addDisk.none": {
     en: "No blank disk was found. Connect an empty internal disk and open this again.",

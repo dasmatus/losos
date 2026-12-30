@@ -2,17 +2,21 @@ import * as React from "react";
 
 import { FieldError } from "@/components/ui/field";
 import { useMe } from "@/lib/api";
-import { useAgentGrants, type AgentGrant } from "@/lib/agent-grants";
+import { getAgentGrants, postAgentGrants, type AgentGrant, type AgentGrants } from "@/lib/agent-grants";
+import { partRead, usePartRead } from "./box-read";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, GroupTitle, PaneSection, SwitchRow } from "./rows";
 
 /* Account › AI tools: what the person's AI tools may do through the LosOS
  * companion (`losos agents install`). Reads are always on; each switch
  * opens one more kind of call (lib/agent-grants.ts). */
+/** Null where the box keeps none for this sign-in. */
+export const grantsRead = partRead<AgentGrants | null>("agent grants", { ask: () => getAgentGrants(), refused: () => null });
+
 export function AgentsSection({ disabled }: { disabled: boolean }) {
   const t = useT();
   const me = useMe();
-  const { grants, save } = useAgentGrants();
+  const { state: grants, put } = usePartRead(grantsRead);
   const [busy, setBusy] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const ids = { write: React.useId(), admin: React.useId(), secure: React.useId() };
@@ -23,7 +27,7 @@ export function AgentsSection({ disabled }: { disabled: boolean }) {
     setBusy(true);
     setFailed(false);
     try {
-      await save({ [grant]: on });
+      put(await postAgentGrants({ [grant]: on }));
     } catch {
       setFailed(true);
     } finally {
