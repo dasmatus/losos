@@ -52,6 +52,7 @@ oddiele `/persist`.
   otvorenia portu.
 - [Federácia edge](/in-depth/edge-federation.md). Vlastný edge v LAN, preposielaný cez oficiálne.
 - [Webová stránka edge](/in-depth/edge-web-ui.md). Stránka na `/manage/`, z ktorej firemný edge spravuje svoje zariadenia.
+- [Jedna adresa na prihlásenie pre všetky zariadenia](/in-depth/edge-sign-in.md). Stránka `/sign-in` na edge, ktorá človeka presmeruje na zariadenie s jeho účtom.
 - [Diagramy](/in-depth/diagrams.md). Editor diagramov na `/diagrams/`: nekonečné
   plátno kariet a šípok v súboroch JSON Canvas, upravované spolu, s LosOS
   Cloud a kartami strojov.

@@ -40,7 +40,7 @@ import { RailFlyout, RailFlyoutOpen } from "@/components/rail-flyout";
 import { useChatRows } from "@/components/sidebar-chat";
 import { PinnedSection } from "@/components/sidebar-pins";
 import { NotesEntry } from "@/cloud/notes/sidebar-entry";
-import { viewPin, type PinView } from "@/lib/pins";
+import { usePinViews } from "@/components/use-pin-views";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useHeadingTo } from "@/lib/heading-to";
 import { useSiteLink } from "@/lib/site";
@@ -449,10 +449,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
   const pins = usePins();
   const [editing, setEditing] = React.useState(false);
-  const views = React.useMemo(
-    () => pins.pins.map((pin) => viewPin(pin, pins.installed, pins.names)).filter((view): view is PinView => view !== null),
-    [pins],
-  );
+  const views = usePinViews();
   const openEditor = (): void => {
     // A phone's panel is a modal sheet of its own; it steps aside first.
     setOpenMobile(false);

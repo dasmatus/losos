@@ -16,7 +16,7 @@ import { entryHref, folderHref, inTab, openEntry } from "./entry-open";
 export { folderHref };
 import { formatBytes, formatFull, formatWhen, iconFor } from "./format";
 import { MeshShareDialog } from "./mesh/share-dialog";
-import { folderActionsFor, openersFor, type FolderAction } from "./openers";
+import { folderActionsFor, openersFor, useOpeners, type FolderAction } from "./openers";
 import { bump } from "./store";
 import { KeylineIcon } from "@/lib/icon";
 import { Copy, Delete, Download, FolderArrowUp, History, Pen, Share, Star, X } from "@keyline-icons/react";
@@ -114,6 +114,7 @@ export function EntryTable({
   const t = useT();
   const go = useSiteGo();
   const link = useSiteLink();
+  const openers = useOpeners();
   const all = entries.length > 0 && entries.every((e) => selected.has(e.path));
   const last = React.useRef<number | null>(null);
   const menu = useEntryMenu({ entries, selected, onSelectedChange });
@@ -164,7 +165,7 @@ export function EntryTable({
         <TableBody>
           {entries.map((entry, index) => {
             const isSel = selected.has(entry.path);
-            const href = entryHref(entry);
+            const href = entryHref(entry, openers);
             return (
               <TableRow
                 key={entry.id}
@@ -194,7 +195,7 @@ export function EntryTable({
                     {link(href, {
                       className: "min-w-0 truncate font-medium hover:underline",
                       children: entry.name,
-                      ...(inTab(entry) && { target: "_blank", rel: "noopener" }),
+                      ...(inTab(entry, openers) && { target: "_blank", rel: "noopener" }),
                     })}
                     <FavoriteButton entry={entry} />
                   </div>
@@ -246,6 +247,7 @@ export function SelectionBar({
   const oneFile = one !== undefined && !one.dir ? one : undefined;
   const oneFolder = one !== undefined && one.dir ? one : undefined;
   const go = useSiteGo();
+  const openers = useOpeners();
   const [folderDialog, setFolderDialog] = React.useState<FolderAction | null>(null);
 
   const remove = async () => {
@@ -280,14 +282,8 @@ export function SelectionBar({
       </Button>
       <span className="mr-2 text-[13px] font-medium">{t("cloud.selection.count", { count: entries.length })}</span>
       {oneFile !== undefined &&
-        openersFor(oneFile).map((o) => (
-          <Button
-            key={o.id}
-            size="sm"
-            variant="ghost"
-            className="text-ink"
-            onClick={() => go(o.href(oneFile))}
-          >
+        openersFor(oneFile, openers).map((o) => (
+          <Button key={o.id} size="sm" variant="ghost" className="text-ink" onClick={() => go(o.href(oneFile))}>
             <KeylineIcon icon={o.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t(o.label)}</span>
           </Button>

@@ -1,6 +1,6 @@
 # losos-store-sync, part three (modules/store/sync.nix): every record as a
 # Podman quadlet (an MCP server) or a stack (a service).
-expected=() changed=() waiting=()
+expected=() changed=() waiting=() renewed=()
 # The account's data root; only an account open on this box has one.
 root_of() {
   jq -e --arg account "$1" 'index($account) != null' <<< "$accounts" > /dev/null || return 1
@@ -23,20 +23,20 @@ for id in $ids; do
     --argjson appsFrom "$appsFrom" --argjson appsTo "$appsTo" --argjson accounts "$accounts" \
     --arg npm "$npmImage" --arg pip "$pipImage" --arg cargo "$cargoImage" \
     -f "$recordJq" "$record" > "$tmp/$id.json" 2> "$tmp/$id.err"; then
-    log "refusing $id: $(tail -n 1 "$tmp/$id.err")"
+    refuse "$id" "$(tail -n 1 "$tmp/$id.err" | sed -E 's/^jq: error[^:]*: //')"
     continue
   fi
 
   kind=$(jq -r .kind "$tmp/$id.json")
   runAs=$(jq -r .runAs "$tmp/$id.json")
   data=$(root_of "$runAs") || {
-    log "refusing $id: $runAs is not open"
+    refuse "$id" "$runAs is not open"
     continue
   }
   # The data volume is this install's own folder under the unprivileged
   # account's persisted data domain; no record can name a host path.
   if [[ -L "$data/$id" ]]; then
-    log "refusing $id: its data folder is a link"
+    refuse "$id" "its data folder is a link"
     continue
   fi
   if [[ "$dry" == 1 ]]; then
@@ -64,7 +64,9 @@ for id in $ids; do
     rm -rf "$state/credentials/$id"
   else
     unit="losos-store-mcp-$id" file="losos-store-mcp-$id.container" manifestDir="$state/mcp"
+    said=$(mcp_sum)
     mcp_unit
+    [[ $(mcp_sum) == "$said" ]] || renewed+=("$unit.service")
   fi
   expected+=("$file")
 

@@ -3,7 +3,19 @@ use alloc::string::ToString;
 use alloc::vec;
 
 fn r(t: Target, closes: bool) -> Reference {
-    Reference { target: t, closes }
+    Reference {
+        target: t,
+        closes,
+        replaces: false,
+    }
+}
+
+fn replaces(target: Target) -> Reference {
+    Reference {
+        target,
+        closes: true,
+        replaces: true,
+    }
 }
 
 #[test]
@@ -24,6 +36,47 @@ fn closing_words_close_what_follows() {
     assert_eq!(
         Reference::all_in("Resolved: LOS-2"),
         vec![r(Target::Key("LOS".into(), 2), true)]
+    );
+}
+
+#[test]
+fn replaces_closes_what_follows_too() {
+    assert_eq!(
+        Reference::all_in("Replaces #12, #13 and LOS-4.\n\nSee #14."),
+        vec![
+            replaces(Target::Local(12)),
+            replaces(Target::Local(13)),
+            replaces(Target::Key("LOS".into(), 4)),
+            r(Target::Local(14), false),
+        ]
+    );
+    assert_eq!(
+        Reference::all_in("Replaced: matus/site#5"),
+        vec![replaces(Target::Repo("matus".into(), "site".into(), 5))]
+    );
+    assert_eq!(
+        Reference::all_in("Fixes #3\n\nReplaces #3"),
+        vec![replaces(Target::Local(3))],
+        "named both ways it is replaced"
+    );
+}
+
+#[test]
+fn a_replaced_thing_does_not_close_its_replacement() {
+    for text in [
+        "Replaced by #20",
+        "Replaces the parser from #20",
+        "This replaces it, see #20",
+    ] {
+        assert_eq!(
+            Reference::all_in(text),
+            vec![r(Target::Local(20), false)],
+            "{text}"
+        );
+    }
+    assert_eq!(
+        Reference::all_in("Replace #12 with #20"),
+        vec![replaces(Target::Local(12)), r(Target::Local(20), false)]
     );
 }
 

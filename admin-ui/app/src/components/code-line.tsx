@@ -4,7 +4,7 @@
  * input's value: a test reads it as text and fills it as ever. */
 
 import * as React from "react";
-import { closeBrackets, closeBracketsKeymap, closeCompletion, selectedCompletion } from "@codemirror/autocomplete";
+import { closeBrackets, closeBracketsKeymap, closeCompletion, currentCompletions, selectedCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { bracketMatching } from "@codemirror/language";
 import { Compartment, EditorState, Prec, Transaction, type ChangeSpec, type Extension } from "@codemirror/state";
@@ -44,6 +44,13 @@ function written({ state }: EditorView): boolean {
   if (chosen === null || chosen.apply !== undefined) return false;
   const { head } = state.selection.main;
   return state.sliceDoc(Math.max(0, head - chosen.label.length), head) === chosen.label;
+}
+
+/** A list still being looked for is on nobody's screen: Escape gives it up
+ *  and is the line's own. */
+function unlisted(view: EditorView): boolean {
+  if (currentCompletions(view.state).length === 0) closeCompletion(view);
+  return false;
 }
 
 export interface CodeLineProps {
@@ -115,7 +122,7 @@ export function CodeLine(props: CodeLineProps) {
           bracketMatching(),
           closeBrackets(),
           // Before the list, which would take the word once more.
-          Prec.highest(keymap.of([{ key: "Enter", run: enter }])),
+          Prec.highest(keymap.of([{ key: "Enter", run: enter }, { key: "Escape", run: unlisted }])),
           suggestions(),
           flawMark(),
           assist(helper),

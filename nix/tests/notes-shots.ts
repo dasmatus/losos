@@ -369,8 +369,6 @@ let collecting = false;
 for (const p of [page, anon]) {
   p.on("console", (m) => {
     if (m.type() !== "error") return;
-    // A site's page asks the box who reads it: nobody signed in is a 401.
-    if (p === anon && /status of 401/.test(m.text()) && m.location().url === `${base}/api/graphql`) return;
     if (collecting) {
       if (!baseline.has(m.text())) problems.push(`${m.text()} ${m.location().url}`);
     } else baseline.add(m.text());

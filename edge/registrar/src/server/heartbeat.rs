@@ -2,6 +2,8 @@
 
 use serde::Deserialize;
 
+use super::AppState;
+
 /// As on `RegisterReq` where the fields are the same.
 #[derive(Debug, Deserialize, losos_fields::Fields)]
 #[fields(get)]
@@ -32,4 +34,31 @@ pub(super) struct HeartbeatReq {
     /// The box's hivemind, for failover to a paired standby; absent is none.
     #[serde(default)]
     hive: Option<crate::failover::Hive>,
+    /// The box's accounts, for the sign-in address (`crate::sign_in`).
+    #[serde(default)]
+    sign_in: Option<crate::sign_in::Report>,
+}
+
+impl AppState {
+    /// Keep (or forget) the relay pass a box of this edge just sent, for the
+    /// uplink. Only a pass-shaped string is kept, so a heartbeat cannot park
+    /// anything else in memory; this edge cannot check the pass itself, only
+    /// the hub that issued it can.
+    pub(super) fn remember_pass(&self, id: &str, pass: Option<&str>) {
+        let mut passes = self
+            .passes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match pass
+            .map(str::trim)
+            .filter(|p| crate::routes::well_formed_pass(p))
+        {
+            Some(p) => {
+                passes.insert(id.to_string(), p.to_string());
+            }
+            None => {
+                passes.remove(id);
+            }
+        }
+    }
 }

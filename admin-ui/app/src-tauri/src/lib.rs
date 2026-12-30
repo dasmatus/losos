@@ -92,10 +92,7 @@ async fn discover(state: State<'_, Shared>) -> Result<Vec<Found>, Failure> {
     let client = state.client.clone();
     let boxes = state.boxes.clone();
     blocking(move || {
-        let saved_urls: Vec<String> = saved::load(&boxes)
-            .into_iter()
-            .map(Saved::into_url)
-            .collect();
+        let saved_urls = Saved::urls(&boxes);
         let found = client.discover(3_000)?;
         Ok(found
             .into_iter()

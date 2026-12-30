@@ -93,6 +93,10 @@ impl AppState {
             discovery: Discovery::default(),
             ech,
             t3code: t3code.map(Arc::new),
+            sign_in: opts
+                .sign_in()
+                .clone()
+                .map(|sign_in| Arc::new(crate::sign_in::SignIn::new(sign_in))),
             opts: Arc::new(opts),
         })
     }

@@ -196,7 +196,9 @@ browser you sign in from shows the same pins.
 
 - On the Overview, point at an app tile and click the pin at its corner. A
   pinned tile keeps the pin, in colour.
-- On the Store page, **Pin** is beside each installed app.
+- On the Store page, the pin is beside each app and service on the box.
+  Such a pin opens its page. While it does not run, the pin has a dot, says
+  the state when you point at it, and leads to the Store.
 - The pencil beside **Pinned** opens the full list. There you move a pin up or
   down, unpin it, and pin from four tabs: **Apps**, **Files**, which lists the
   folders of LosOS Cloud, **Repositories**, and **Issues**, which finds an

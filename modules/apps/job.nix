@@ -101,6 +101,11 @@ pkgs.writeShellApplication {
           jq -r --arg me "$release" \
             'select(.release != $me and .appPort != null) | "\(.appPort)=\(.release)"' "$other"
         done
+        # A store service's page (backend/store-core/src/page.rs).
+        services="''${LOSOS_STORE_DIR:-/var/lib/losos/store}/store.json"
+        [[ ! -e "$services" ]] || jq -r '(.installed // [])[]
+          | select(.kind == "service" and (.values.port | type) == "number")
+          | "\(.values.port)=\(.name | gsub("[,=]"; " "))"' "$services"
         ${lib.concatMapStrings (p: "echo ${lib.escapeShellArg p}\n") builtinTaken}
       } | paste -sd, -
     )

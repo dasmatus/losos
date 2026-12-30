@@ -1,5 +1,5 @@
 import { contentUrl, type Entry } from "./api";
-import { openersFor } from "./openers";
+import { openersFor, type Opener } from "./openers";
 
 /* Where a row of LosOS Cloud leads. A folder, a document and a diagram are
  * pages of the web app, which lib/site.tsx reaches. A file nothing opens
@@ -12,15 +12,15 @@ export function folderHref(path: string): string {
 }
 
 /** Where a row's name goes: a folder opens here, a file in its app or tab. */
-export function entryHref(entry: Entry): string {
+export function entryHref(entry: Entry, among?: readonly Opener[]): string {
   if (entry.dir) return folderHref(entry.path);
-  const opener = openersFor(entry)[0];
+  const opener = openersFor(entry, among)[0];
   return opener !== undefined ? opener.href(entry) : contentUrl(entry.path);
 }
 
 /** Whether a row opens in a tab: a file nothing of LosOS opens. */
-export function inTab(entry: Entry): boolean {
-  return !entry.dir && openersFor(entry).length === 0;
+export function inTab(entry: Entry, among?: readonly Opener[]): boolean {
+  return !entry.dir && openersFor(entry, among).length === 0;
 }
 
 /** Open a row the way the link on its name does. */

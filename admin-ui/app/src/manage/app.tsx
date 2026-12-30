@@ -263,7 +263,7 @@ function BoxView() {
       <PaneHeader title={id} summary={t("manage.box.summary")} />
       {routed === id && (
         <React.Suspense fallback={null}>
-          <BoxApps disabled={false} onBox={false} />
+          <BoxApps disabled={false} />
         </React.Suspense>
       )}
       <BoxSettings id={id} />

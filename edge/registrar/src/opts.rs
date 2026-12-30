@@ -14,6 +14,7 @@ use crate::provision::{ProvisionGithub, GITHUB_API_URL, GITHUB_OAUTH_URL};
 mod coins;
 mod join;
 mod machines;
+mod manage;
 mod ranges;
 mod serve;
 mod serve_links;
@@ -23,6 +24,7 @@ mod t3code;
 mod usdc;
 mod usdc_chain;
 
+pub use manage::ManageOpts;
 pub use serve_links::EchOpts;
 pub use t3code::T3SecretOpts;
 
@@ -137,7 +139,8 @@ pub struct RoutesOpts {
         exit,
         tang,
         ech,
-        t3code
+        t3code,
+        sign_in
     ),
     copy(port_range, reconcile_interval, heartbeat_ttl),
     set(
@@ -165,7 +168,8 @@ pub struct RoutesOpts {
         ci_dir,
         hidden,
         exit,
-        t3code
+        t3code,
+        sign_in
     ),
     edit(market),
     take(market, onramp),
@@ -280,22 +284,8 @@ pub struct ServeOpts {
     ech: Option<EchOpts>,
     /// T3 Code (`crate::t3code`). `None` unless `--t3code-socket` was given.
     t3code: Option<crate::t3code::T3Opts>,
-}
-
-/// `serve --manage-key-file FILE [--manage-ui DIR] [--manage-traefik-metrics URL]`.
-#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
-#[fields(get, build)]
-pub struct ManageOpts {
-    /// The key the page signs in with: 64 hex characters, 0600, made on the
-    /// first start if missing and shown on the gateway's console.
-    key_file: String,
-    /// The built admin UI, whose `manage/index.html` is the page. `None`
-    /// serves only the JSON routes.
-    ui_dir: Option<String>,
-    /// Traefik's Prometheus endpoint (`losos.edgeGateway.traefikMetricsPort`), read
-    /// every minute for the Statistics page (`crate::stats`). `None` leaves
-    /// the page empty.
-    traefik_metrics: Option<String>,
+    /// Which box an account is on (`crate::sign_in`). `None` without `--sign-in-boxes`.
+    sign_in: Option<crate::sign_in::SignInOpts>,
 }
 
 /// `passport` options: what a gateway's owner runs on their own machine
@@ -361,7 +351,9 @@ pub enum PassportOpts {
         tls_names_file,
         hive_file,
         candidates_file,
-        refused_file
+        refused_file,
+        people_file,
+        lan_name
     ),
     copy(heartbeat_interval),
     set(
@@ -369,7 +361,9 @@ pub enum PassportOpts {
         managed_file,
         llm_lend_file,
         tls_ready_file,
-        hive_file
+        hive_file,
+        people_file,
+        lan_name
     ),
     build
 )]
@@ -414,6 +408,10 @@ pub struct AnnounceOpts {
     /// `--refused-file`: the hostname `/register` refused (409), for lososd to draw
     /// another (`backend/src/host_name/clash.rs`).
     refused_file: Option<String>,
+    /// `--people-file`, `--lan-name`: this box's accounts and its `.local`
+    /// name, for the edge's sign-in address (`crate::sign_in`).
+    people_file: Option<String>,
+    lan_name: Option<String>,
 }
 
 /// `join` options. Runs once per boot on the appliance, from
@@ -592,6 +590,8 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
             hive_file: arg(&rest, "--hive-file").map(str::to_string),
             candidates_file: arg(&rest, "--candidates-file").map(str::to_string),
             refused_file: arg(&rest, "--refused-file").map(str::to_string),
+            people_file: arg(&rest, "--people-file").map(str::to_string),
+            lan_name: arg(&rest, "--lan-name").map(str::to_string),
         })),
         "ech-key" => Ok(Mode::EchKey(EchOpts::new(
             req(&rest, "--key-file")?.to_string(),

@@ -9,6 +9,7 @@ import type { Entering } from "./use-enter";
 export type Step =
   | { kind: "start" }
   | { kind: "type" }
+  | { kind: "person" }
   | { kind: "certificate"; probe: Probe }
   | { kind: "changed"; url: string }
   | { kind: "refused"; url: string; said: string; silent: boolean };

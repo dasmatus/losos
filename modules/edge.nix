@@ -791,8 +791,7 @@ let
       from = lib.toInt (lib.elemAt parts 0);
       to = lib.toInt (lib.elemAt parts 1);
     };
-  # Mesh CI's job queue (edge/registrar/src/ci.rs): the jobs boxes hand
-  # over, kept in the registrar's StateDirectory across restarts.
+  # Mesh CI's job queue (edge/registrar/src/ci.rs), kept across restarts.
   ciArgs = lib.optionals cfg.ci.enable [
     "--ci-dir"
     "/var/lib/losos-registrar/ci"
@@ -882,6 +881,7 @@ in
     ./edge-passport.nix
     ./edge-mesh.nix
     ./edge-ports.nix
+    ./edge-sign-in.nix
   ];
 
   config = lib.mkIf enabled {

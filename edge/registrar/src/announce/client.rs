@@ -30,6 +30,7 @@ pub(super) struct Announcer<'a> {
     token: String,
     base: String,
     owner: idle::OwnerMeter,
+    people: crate::sign_in::People,
 }
 
 impl<'a> Announcer<'a> {
@@ -56,6 +57,7 @@ impl<'a> Announcer<'a> {
             token,
             base: base.to_string(),
             owner: idle::OwnerMeter::new(),
+            people: crate::sign_in::People::default(),
         })
     }
 
@@ -118,10 +120,20 @@ impl<'a> Announcer<'a> {
             .tls(crate::passthrough::read_ready(self.opts.tls_ready_file().as_deref()).await)
             .load(crate::hive_beat::HiveBeat::load())
             .hive(crate::hive_beat::HiveBeat::hive(self.opts.hive_file().as_deref()).await)
+            .sign_in(
+                self.people
+                    .report(
+                        self.opts.people_file().as_deref(),
+                        self.opts.lan_name().as_deref(),
+                        &self.token,
+                    )
+                    .await,
+            )
             .done();
         match self.post("/heartbeat", &req).await {
             Ok(r) if r.status().is_success() => {
                 let body = (r.status() == reqwest::StatusCode::OK).then_some(r.body());
+                self.people.heard(body);
                 self.keep_answer(body).await;
                 Beat::Taken
             }

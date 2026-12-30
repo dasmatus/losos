@@ -29,6 +29,14 @@ impl Rights<'_> {
         ))
     }
 
+    /// Close it in favour of another. Pushing is not enough: it takes its
+    /// author, or a code owner of what it changes (`owns`) who may push.
+    #[must_use]
+    pub fn replace(&self, pull: &Issue, owns: bool) -> bool {
+        let author = self.login == *pull.poster() && self.permission >= Permission::Read;
+        author || (owns && self.permission >= Permission::Write)
+    }
+
     /// Ask someone to review it.
     ///
     /// # Errors

@@ -437,7 +437,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   comments, labels and attachments are in the same file. Pull requests
   are writable: compare, open, line comments in threads, reviews with a
   verdict, requested reviewers, merge (merge, squash, fast-forward) in a
-  temporary worktree (`forge/pulls.rs`). Worktrees are marked by push
+  temporary worktree (`forge/pulls.rs`). The base branch's `CODEOWNERS`
+  (`forge-core`'s `owners.rs`) names who is asked to review, and `Replaces
+  #12` closes pull request 12 on merge only when its author or the code owner
+  of every file in it wrote the words (`forge/pulls/replacing.rs`). Worktrees are marked by push
   options `worktree=` and `computer=` (`forge/worktrees.rs`). The pages
   are a fifth page of the admin UI (`admin-ui/app/git/`, `src/repos/`)
   at `/repos/`: nginx serves them, strips `/git` from `/repos/api/` and the

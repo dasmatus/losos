@@ -18,9 +18,9 @@ export default defineMessages({
     de: "Deine Apps, auf deiner Box",
   },
   "tour.overview.body": {
-    en: "LosOS Cloud brings Files, Calendar, Contacts, Tasks, Notes and a Board, all on the Overview.",
-    sk: "LosOS Cloud prináša Súbory, Kalendár, Kontakty, Úlohy, Poznámky a Tabuľu, všetko v Prehľade.",
-    de: "LosOS Cloud bringt Dateien, Kalender, Kontakte, Aufgaben, Notizen und ein Board mit, alle in der Übersicht.",
+    en: "The Overview opens with your recent files, a message to send, the open pull requests and what is assigned to you. Add widgets under it.",
+    sk: "Prehľad začína nedávnymi súbormi, rýchlou správou, otvorenými pull requestmi a tým, čo máte pridelené. Pod ne si pridáte widgety.",
+    de: "Die Übersicht beginnt mit deinen letzten Dateien, einer schnellen Nachricht, den offenen Pull-Requests und dem, was dir zugewiesen ist. Darunter kommen deine Widgets.",
   },
   "tour.together.title": {
     en: "Write together",

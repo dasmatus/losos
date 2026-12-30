@@ -161,7 +161,9 @@ impl Found {
             && safe(publisher)
             && !self.repo_name.starts_with('/')
             && !publisher.ends_with("charts")
-            && publisher != "mcp"
+            // LinuxServer's images start as root and change user, which
+            // nothing on this box may.
+            && !matches!(publisher, "mcp" | "linuxserver")
     }
 
     fn item(&self, query: ServiceQuery) -> StoreItem {

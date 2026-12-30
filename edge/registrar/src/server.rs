@@ -110,6 +110,7 @@ mod provider;
 mod publish;
 mod relayed;
 mod router;
+mod sign_in;
 mod storage;
 mod stores;
 mod t3code;
@@ -297,6 +298,8 @@ struct AppState {
     ech: Option<Arc<crate::ech::EchKey>>,
     /// T3 Code's door (`crate::t3code`); `None` without `--t3code-socket`.
     t3code: Option<Arc<crate::t3code::T3Code>>,
+    /// The sign-in address (`crate::sign_in`); `None` without `--sign-in-boxes`.
+    sign_in: Option<Arc<crate::sign_in::SignIn>>,
 }
 
 /// A gateway of this edge gateway's secondary cluster, and the ids it was warned
@@ -869,7 +872,7 @@ async fn register(
         }
     }
     let port = st.reg.register(&req.appliance_id, &req.hostname).await?;
-    remember_pass(&st, &req.appliance_id, req.relay_pass.as_deref());
+    st.remember_pass(&req.appliance_id, req.relay_pass.as_deref());
     tracing::info!(
         target: Action::Register.target(),
         "registered {} -> {} on port {port}",
@@ -987,25 +990,6 @@ async fn enrol_on_first_contact(
     Ok(())
 }
 
-/// Keep (or forget) the relay pass a box of this edge just sent, for the
-/// uplink. Only a pass-shaped string is kept, so a heartbeat cannot park
-/// anything else in memory; this edge cannot check the pass itself, only the
-/// hub that issued it can.
-fn remember_pass(st: &AppState, id: &str, pass: Option<&str>) {
-    let mut passes = st
-        .passes
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    match pass.map(str::trim).filter(|p| routes::well_formed_pass(p)) {
-        Some(p) => {
-            passes.insert(id.to_string(), p.to_string());
-        }
-        None => {
-            passes.remove(id);
-        }
-    }
-}
-
 async fn heartbeat(
     State(st): State<AppState>,
     Json(req): Json<HeartbeatReq>,
@@ -1021,7 +1005,7 @@ async fn heartbeat(
         .await;
     st.note_load(&req).await;
     if st.reg.heartbeat(req.appliance_id()).await {
-        remember_pass(&st, req.appliance_id(), req.relay_pass().as_deref());
+        st.remember_pass(req.appliance_id(), req.relay_pass().as_deref());
         if let Some(manage) = &st.manage {
             manage.record(req.appliance_id(), req.managed());
         }
@@ -1062,6 +1046,9 @@ async fn heartbeat(
             if !names.is_empty() {
                 answer.insert("names".into(), serde_json::json!(names));
             }
+        }
+        if st.asks_people(req.appliance_id()) {
+            answer.insert("signIn".into(), true.into());
         }
         if answer.is_empty() {
             return Ok(StatusCode::NO_CONTENT.into_response());

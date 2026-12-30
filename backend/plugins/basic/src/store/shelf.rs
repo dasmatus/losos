@@ -14,8 +14,8 @@ pub(super) struct Shelf {
     /// The catalogue of this page; `None` when the box did not answer.
     list: Option<Value>,
     installed: Vec<Value>,
-    /// The apps that run on the box (`GET /api/apps`).
-    apps: Vec<Value>,
+    /// The apps and the store's services on the box, with how each is doing.
+    running: Vec<Value>,
     /// The box's Tag settings: its assistants and what can be shared.
     tag: Value,
     /// The configs this box shares; `None` when it did not answer.
@@ -39,8 +39,8 @@ impl Shelf {
             } else {
                 rows(host.get("/api/store/installed"), "items").unwrap_or_default()
             },
-            apps: if asked.view() == StoreView::All {
-                rows(host.get("/api/apps"), "apps").unwrap_or_default()
+            running: if matches!(asked.view(), StoreView::All | StoreView::Installed) {
+                rows(host.get("/api/services"), "services").unwrap_or_default()
             } else {
                 Vec::new()
             },
@@ -89,11 +89,19 @@ impl Shelf {
             .is_some_and(|list| list["refreshing"] == true)
     }
 
-    /// An app that is being installed or removed.
+    /// Something that is being installed, started or removed.
     pub(super) fn working(&self) -> bool {
-        self.apps
+        self.running.iter().any(|row| {
+            let state = row["state"].as_str();
+            matches!(state, Some("preparing" | "starting" | "removing"))
+        })
+    }
+
+    /// How the service of this install record is doing.
+    pub(super) fn of_record(&self, record: &Value) -> Option<&Value> {
+        self.running
             .iter()
-            .any(|app| matches!(app["phase"].as_str(), Some("installing" | "removing")))
+            .find(|row| row["kind"] == "service" && row["id"] == record["id"])
     }
 
     /// The sources that did not load.

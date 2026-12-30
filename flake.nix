@@ -764,16 +764,16 @@
         losos-admin-daemon = import ./nix/tests/admin-vm.nix { inherit pkgs; };
         # LosOS Login and the admin web UI as Podman quadlets
         # (modules/quadlets.nix): both containers up and answering, and
-        # each unit's start timed apart, which is what the conversion is
-        # for.
+        # each unit's start timed apart.
         losos-quadlets = import ./nix/tests/quadlets.nix { inherit pkgs; };
         # The store's sync worker (modules/quadlets.nix), no VM, then a service
         # on docker-notshared in a VM (nix/tests/store-docker.nix).
         losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
         losos-store-docker = import ./nix/tests/store-docker.nix { inherit pkgs; };
-        # The Store: the gate on add-ons, and every page while a source hangs.
+        # The Store: its gate on add-ons, its pages, and what runs on the box.
         losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
         losos-store-pages = import ./nix/tests/store-pages.nix { inherit pkgs; };
+        losos-deployed = import ./nix/tests/deployed.nix { inherit pkgs; lososPkgs = self.packages.${system}; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
@@ -848,6 +848,8 @@
         # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-edge-failover = import ./nix/tests/edge-failover.nix { inherit pkgs; };
+        # One address on the edge that leads a person to the box their account is on.
+        losos-edge-sign-in = import ./nix/tests/edge-sign-in.nix { inherit pkgs; };
         losos-hive-pane = import ./nix/tests/hive-pane.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
@@ -871,12 +873,10 @@
         # The admin pages with JavaScript off, from sign-in to a rebuild.
         losos-no-js = import ./nix/tests/no-js.nix { inherit pkgs; };
         # Each person's own look: the theme and the language in the person
-        # menu, a background picture each, with the pull request's pictures
-        # (nix/tests/person-look.nix).
+        # menu, a background picture each, with the pull request's pictures.
         losos-person-look = import ./nix/tests/person-look.nix { inherit pkgs; };
         # The moving pixel field behind the wizard and the shell, in both
-        # themes and a person's own colour, with the pull request's pictures
-        # (nix/tests/pixel-field).
+        # themes and a person's own colour, with the pull request's pictures.
         losos-pixel-field = import ./nix/tests/pixel-field { inherit pkgs; };
         # The pages as MDX: an administrator's page and stylesheet saved as
         # commits, drawn with JavaScript on and off, and the editor beside
