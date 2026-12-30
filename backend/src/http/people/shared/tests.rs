@@ -70,7 +70,7 @@ async fn nobody_else_sends_a_set() {
     }
     let (status, _) = take(&here, &TestBox::edge_with("another-token"), &set).await;
     assert_eq!(status, 401);
-    assert!(here.api().people.shared_names().unwrap().is_empty());
+    assert_eq!(here.api().people.shared_names().unwrap(), [] as [String; 0]);
 }
 
 #[actix_web::test]
@@ -84,6 +84,6 @@ async fn a_box_that_left_keeps_the_people_as_its_own() {
     let state = json!({ "mode": "local", "sharing": false }).to_string();
     std::fs::write(here.dir().join("state.json"), state).unwrap();
     super::SharedPeopleRoutes::release(here.api());
-    assert!(here.api().people.shared_names().unwrap().is_empty());
+    assert_eq!(here.api().people.shared_names().unwrap(), [] as [String; 0]);
     assert_eq!(here.api().people.list().unwrap().len(), 2);
 }

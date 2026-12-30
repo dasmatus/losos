@@ -3,6 +3,8 @@
 //! page sends as it would the manage key. Nobody is signed in yet here, so
 //! none of it is GraphQL.
 
+use std::future::{ready, Ready};
+
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -110,13 +112,13 @@ impl SignIn {
     }
 
     /// `DELETE /manage/api/session`: sign out.
-    async fn leave(State(st): State<AppState>, headers: HeaderMap) -> Response {
+    fn leave((State(st), headers): (State<AppState>, HeaderMap)) -> Ready<Response> {
         let Some(manage) = st.manage.clone() else {
-            return off();
+            return ready(off());
         };
         if let Some(token) = Staff::bearer(&headers) {
             manage.staff.door().leave(token);
         }
-        StatusCode::NO_CONTENT.into_response()
+        ready(StatusCode::NO_CONTENT.into_response())
     }
 }

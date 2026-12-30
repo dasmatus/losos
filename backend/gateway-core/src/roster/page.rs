@@ -32,14 +32,14 @@ impl Roster {
             .collect();
         let roles = self.set().roles().roles().iter();
         let role = |(id, role): (&String, &losos_people_core::role_groups::Preset)| json!({ "id": id, "name": role.name(), "sections": role.sections() });
-        let rules = self.set().rules();
+        let sign_in = self.set().rules();
         json!({
             "sections": Self::sections(docs),
             "roles": roles.map(role).collect::<Vec<Value>>(),
             "rules": {
-                "twoFactor": rules.two_factor(),
-                "passwordDays": rules.password_days(),
-                "passwords": rules.passwords(),
+                "twoFactor": sign_in.two_factor(),
+                "passwordDays": sign_in.password_days(),
+                "passwords": sign_in.passwords(),
             },
             "people": people,
             "elsewhere": self.elsewhere(docs),
