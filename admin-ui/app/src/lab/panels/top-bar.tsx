@@ -6,6 +6,7 @@
 import * as React from "react";
 import { Hint } from "@/components/hint";
 import { StatusDot } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Faces } from "@/cloud/collab/faces";
 import { useT } from "@/lib/i18n-react";
 import { Minus, PanelLeft, PanelRight, Plus, Redo, ShoppingCart, Undo } from "@keyline-icons/react";
@@ -40,10 +41,10 @@ function Zoom() {
   return (
     <div className="flex items-center" role="group" aria-label={t("dg.zoom.label")}>
       <ToolButton icon={Minus} label={t("dg.zoom.out")} onClick={() => s.camera.zoomBy(1 / 1.25)} testId="zoom-out" />
-      <Hint text={t("dg.zoom.fit")} silent>
-        <button type="button" className="h-8 min-w-12 rounded-md px-1 text-[12px] text-ink tabular-nums hover:bg-sunk" onClick={() => store().fit()} data-testid="zoom-fit">
+      <Hint text={t("dg.zoom.fit")} silent forward>
+        <Button variant="ghost" size="sm" className="min-w-12 px-1 text-[12px] text-ink tabular-nums" onClick={() => store().fit()} data-testid="zoom-fit">
           {Math.round(s.cam.k * 100)}%
-        </button>
+        </Button>
       </Hint>
       <ToolButton icon={Plus} label={t("dg.zoom.in")} onClick={() => s.camera.zoomBy(1.25)} testId="zoom-in" />
     </div>

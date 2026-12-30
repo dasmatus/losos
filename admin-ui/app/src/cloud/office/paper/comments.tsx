@@ -7,6 +7,7 @@ import type { Mark, Node as PMNode } from "prosemirror-model";
 import { TextSelection, type EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { Button } from "@/components/ui/button";
+import { RowButton } from "@/components/ui/row-button";
 import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { schema } from "@/mdx/schema";
@@ -105,14 +106,14 @@ export function CommentsPane({ view, comments, readOnly }: { view: EditorView | 
       <ul className="flex flex-col gap-2">
         {comments.map((c, i) => (
           <li key={c.id ?? `${c.from}-${i}`} className="rounded-control border border-line text-[13px]" data-comment={c.id ?? undefined}>
-            <button type="button" className="w-full rounded-control p-2 text-left hover:bg-sunk" onClick={() => go(c)}>
+            <RowButton className="block p-2" onClick={() => go(c)}>
               <span className="block text-[11px] text-muted">
                 {c.author ?? ""}
                 {c.date !== null ? ` · ${when.format(new Date(c.date))}` : ""}
               </span>
               <span className="block break-words">{c.text}</span>
               <span className="mt-1 block truncate text-[12px] text-faint">“{c.quote}”</span>
-            </button>
+            </RowButton>
             {!readOnly && (
               <div className="flex justify-end px-1 pb-1">
                 <Button variant="ghost" size="xs" data-action="resolveComment" onClick={() => resolve(c)}>

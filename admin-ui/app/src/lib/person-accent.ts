@@ -9,6 +9,9 @@
  * picked a colour (the one their name gives them is for telling people
  * apart, not for their pages).
  *
+ * The background's pixels (components/pixel-field) take their colour either
+ * way, picked or from their name: `data-person-pixels` names it.
+ *
  * The pages without JavaScript put the same attribute on <html> themselves
  * (backend/plugins/page, `shell::document`).
  *
@@ -21,6 +24,15 @@
 
 export const PERSON_ACCENT_KEY = "losos-accent";
 
+enum Stored {
+  Pixels = "losos-pixels",
+}
+
+enum Stamp {
+  Accent = "data-person-accent",
+  Pixels = "data-person-pixels",
+}
+
 /* The names styles/index.css has a rule for: lib/api.ts's ACCENTS, written
  * out so that theme-boot does not pull in the whole API module. Teal is
  * the box's own accent, so it needs no attribute. */
@@ -30,20 +42,27 @@ function wanted(accent: string | null): string | null {
   return accent !== null && NAMES.includes(accent) ? accent : null;
 }
 
-function stamp(accent: string | null): void {
+function stamp(name: Stamp, colour: string | null): void {
   const root = document.documentElement;
-  if (accent === null) root.removeAttribute("data-person-accent");
-  else root.setAttribute("data-person-accent", accent);
+  if (colour === null) root.removeAttribute(name);
+  else root.setAttribute(name, colour);
 }
 
-/** Show `accent` (a picked colour, or null for the box's teal) and keep it
- *  for the next page load. */
-export function applyPersonAccent(accent: string | null): void {
-  const shown = wanted(accent);
-  stamp(shown);
+function keep(key: string, colour: string | null): void {
+  if (colour === null) window.localStorage.removeItem(key);
+  else window.localStorage.setItem(key, colour);
+}
+
+/** Show `accent` (a picked colour, or null for the box's teal), draw the
+ *  background's pixels in `pixels` (the person's colour, picked or not),
+ *  and keep both for the next page load. */
+export function applyPersonAccent(accent: string | null, pixels: string | null = accent): void {
+  const [shown, drawn] = [wanted(accent), wanted(pixels)];
+  stamp(Stamp.Accent, shown);
+  stamp(Stamp.Pixels, drawn);
   try {
-    if (shown === null) window.localStorage.removeItem(PERSON_ACCENT_KEY);
-    else window.localStorage.setItem(PERSON_ACCENT_KEY, shown);
+    keep(PERSON_ACCENT_KEY, shown);
+    keep(Stored.Pixels, drawn);
   } catch {
     /* not fatal; the colour is just found again on the next load */
   }
@@ -52,7 +71,8 @@ export function applyPersonAccent(accent: string | null): void {
 /** For theme-boot: the last signed-in person's colour, before anything paints. */
 export function applyStoredPersonAccent(): void {
   try {
-    stamp(wanted(window.localStorage.getItem(PERSON_ACCENT_KEY)));
+    stamp(Stamp.Accent, wanted(window.localStorage.getItem(PERSON_ACCENT_KEY)));
+    stamp(Stamp.Pixels, wanted(window.localStorage.getItem(Stored.Pixels)));
   } catch {
     /* the box's teal, then */
   }

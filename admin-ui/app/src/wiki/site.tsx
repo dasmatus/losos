@@ -13,7 +13,6 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { DisplayMenu } from "@/components/preferences-menu";
 import { ReaderFrame } from "@/components/reader-frame";
 import { Spinner } from "@/components/ui/spinner";
@@ -23,8 +22,10 @@ import { logoFor } from "@/lib/logo";
 import { cn } from "@/lib/utils";
 import { pageAt, pageHref } from "./links";
 import { PageTree, useInPageLinks, WikiArticle } from "./parts";
-import { LibraryBig, PanelLeft, Pen, Search } from "@keyline-icons/react";
+import { LibraryBig, PanelLeft, Pen } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
+import { SearchInput } from "@/components/ui/search-input";
+import { RowButton } from "@/components/ui/row-button";
 
 const ROOT = "/wiki";
 
@@ -248,22 +249,16 @@ function Space({ owner, repo, base, wiki, path, go }: { owner: string; repo: str
             setTree(false);
           }}
         >
-          <InputGroup>
-            <InputGroupAddon>
-              <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                if (event.target.value === "") setSearch("");
-              }}
-              placeholder={t("wiki.site.search")}
-              aria-label={t("wiki.site.search")}
-              data-wiki-site-search
-            />
-          </InputGroup>
+          <SearchInput
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              if (event.target.value === "") setSearch("");
+            }}
+            placeholder={t("wiki.site.search")}
+            aria-label={t("wiki.site.search")}
+            data-wiki-site-search
+          />
         </form>
         <PageTree names={names} current={page.data?.name ?? name} base={base} onOpen={open} label={t("wiki.pagesOf", { space: repo })} />
         <p className="mt-auto pt-3 text-[12px] text-faint">{owner}</p>
@@ -368,15 +363,14 @@ function Results({
         <ul className="flex flex-col p-2">
           {list.map((h, i) => (
             <li key={`${h.page}-${i}`}>
-              <button
-                type="button"
+              <RowButton
+                className="block px-3 py-2"
                 onClick={() => onOpen(h.page)}
-                className="block w-full rounded-control px-3 py-2 text-left hover:bg-sunk focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
                 data-hit={h.page}
               >
                 <span className="block text-[14px] font-medium text-ink">{h.title}</span>
                 {h.text !== null && <span className="line-clamp-2 text-[13px] text-muted">{h.text}</span>}
-              </button>
+              </RowButton>
             </li>
           ))}
         </ul>

@@ -7,7 +7,6 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/progress";
 import {
-  ACCENTS,
   ApiError,
   MAX_ABOUT_CHARS,
   MAX_PRONOUNS_CHARS,
@@ -24,8 +23,8 @@ import { CloudError } from "@/cloud/api";
 import { cloudAvailable, isCloudImage, readCloudFile, type CloudEntry } from "@/lib/cloud-files";
 import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { PasswordChecklist, passwordReady } from "@/components/password-checklist";
+import { AccentPicker } from "@/components/accent-picker";
 import { usePasswordRules } from "@/lib/password-rules/use-password-rules";
 import { MIN_PASSWORD_CHARS } from "@/screens/wizard/api";
 import { FieldRow } from "./field-row";
@@ -284,28 +283,15 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
           {imageRow("banner")}
           <Row>
             <RowText id={ids.colour} title={t("profile.colour.title")} />
-            <div role="radiogroup" aria-labelledby={ids.colour} className="flex flex-wrap justify-end gap-1.5">
-              {ACCENTS.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  role="radio"
-                  aria-checked={accent === a}
-                  aria-label={t(`profile.colour.${a}`)}
-                  title={t(`profile.colour.${a}`)}
-                  data-accent={a}
-                  data-testid="profile-accent"
-                  disabled={disabled}
-                  onClick={() => setAccent(a)}
-                  className={cn(
-                    "size-6 rounded-full bg-person ring-offset-2 ring-offset-surface transition-shadow",
-                    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-                    "disabled:opacity-50",
-                    accent === a ? "ring-2 ring-person" : "hover:ring-2 hover:ring-line",
-                  )}
-                />
-              ))}
-            </div>
+            <AccentPicker
+              aria-labelledby={ids.colour}
+              value={accent}
+              onChange={setAccent}
+              nameOf={(a) => t(`profile.colour.${a}`)}
+              disabled={disabled}
+              className="justify-end"
+              testId="profile-accent"
+            />
           </Row>
           <FieldRow id={ids.pronouns} title={t("profile.pronouns.title")}>
             <Input
@@ -343,9 +329,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
         </Group>
         <div className="flex flex-wrap items-center justify-end gap-3 pt-3">
           {error !== null && (
-            <FieldError className="mr-auto" data-testid="profile-error">
-              {error}
-            </FieldError>
+            <FieldError className="mr-auto" data-testid="profile-error">{error}</FieldError>
           )}
           <Button type="submit" size="sm" data-testid="profile-save" disabled={disabled || !changed}>
             {t("profile.save")}
