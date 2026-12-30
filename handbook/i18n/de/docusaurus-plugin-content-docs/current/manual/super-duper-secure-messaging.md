@@ -89,6 +89,10 @@ sich nicht schließen, nur wechseln. Abschalten lässt er sich nur mit
 `losos.superDuperSecureMessaging.suggestions.enable` unter **Einstellungen** >
 **Funktionen** oder **Einstellungen** > **Erweitert**.
 
+Nach dem Wechsel hat die Matrix-Unterhaltung in diesem Browser kein
+Nachrichtenfeld mehr. Ihre Nachrichten bleiben lesbar, und eine Schaltfläche
+darunter führt zur Unterhaltung in SDSMM.
+
 Wessen Recht er nennt, hängt von der Zeitzone des Browsers ab. In der Slowakei
 nennt er die slowakischen Gesetze unten. Im übrigen EWR (die EU, Island,
 Liechtenstein und Norwegen) nennt er nur EU-Recht wie die DSGVO. Überall

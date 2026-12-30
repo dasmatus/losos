@@ -1,6 +1,5 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
 import { PersonAvatar } from "@/components/person";
 import {
   DropdownMenu,
@@ -10,6 +9,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
+import { Kbd } from "@/components/ui/kbd";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -143,10 +144,10 @@ export function LabelDot({ color, className }: { color: string; className?: stri
 
 export function LabelChip({ label }: { label: Label }) {
   return (
-    <span className="inline-flex max-w-32 items-center gap-1.5 rounded-full border border-line px-2 py-px text-[12px] text-muted" title={label.description || label.name}>
+    <Badge variant="outline" className="max-w-32 px-2 py-px" title={label.description || label.name}>
       <LabelDot color={label.color} />
       <span className="truncate">{label.name}</span>
-    </span>
+    </Badge>
   );
 }
 
@@ -227,7 +228,6 @@ function Check({ on }: { on: boolean }) {
       icon={CheckIcon}
       size={14}
       strokeWidth={1.8}
-      color="currentColor"
       className={cn("ml-auto shrink-0 text-accent", !on && "invisible")}
       aria-hidden="true"
     />
@@ -250,7 +250,7 @@ export function StateMenu({
           <DropdownMenuItem key={s.id} onClick={() => onPick(s)} data-state-id={s.id}>
             <StateIcon category={s.category} />
             <span className="min-w-0 flex-1 truncate">{s.name}</span>
-            {i < 9 && <kbd className="text-[11px] text-faint">{i + 1}</kbd>}
+            {i < 9 && <Kbd>{i + 1}</Kbd>}
             <Check on={s.id === current} />
           </DropdownMenuItem>
         ))}
@@ -270,7 +270,7 @@ export function PriorityMenu({ current, onPick, ...menu }: MenuProps & { current
           <DropdownMenuItem key={p} onClick={() => onPick(p)} data-priority={p}>
             <PriorityIcon priority={p} />
             <span className="flex-1">{t(PRIORITY_NAME[p])}</span>
-            <kbd className="text-[11px] text-faint">{p}</kbd>
+            <Kbd>{p}</Kbd>
             <Check on={p === current} />
           </DropdownMenuItem>
         ))}
@@ -333,7 +333,7 @@ export function LabelMenu({
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
-              e.stopPropagation();
+              if (e.key !== "Escape") e.stopPropagation();
               if (e.key === "Enter" && fresh) {
                 onToggle(name.trim(), true);
                 setName("");

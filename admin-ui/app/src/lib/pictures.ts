@@ -48,9 +48,10 @@ function subscribe(listener: () => void): () => void {
 
 const snapshot = (): number => version;
 
-function load(): void {
-  if (settings !== null || loading !== null) return;
-  loading = getPictures()
+/** Have the person's settings here. They are asked for once. */
+export function readPictures(): Promise<void> {
+  if (settings !== null) return Promise.resolve();
+  loading ??= getPictures()
     .then((s) => {
       // An older lososd leaves out what it does not know yet.
       settings = { ...FALLBACK, ...s };
@@ -62,6 +63,7 @@ function load(): void {
       loading = null;
       changed();
     });
+  return loading;
 }
 
 function forgetAnswers(next: PictureSettings): void {
@@ -73,7 +75,7 @@ function forgetAnswers(next: PictureSettings): void {
 /** The person's settings, null until they arrive. */
 export function usePictureSettings(): PictureSettings | null {
   React.useSyncExternalStore(subscribe, snapshot, snapshot);
-  React.useEffect(load, []);
+  React.useEffect(() => void readPictures(), []);
   return settings;
 }
 

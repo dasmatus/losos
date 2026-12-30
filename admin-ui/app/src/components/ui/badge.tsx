@@ -1,6 +1,8 @@
 import type * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { KeylineIcon } from "@/lib/icon";
 import { cn } from "@/lib/utils";
+import { X } from "@keyline-icons/react";
 
 /* One accent in the whole app. The local/mesh distinction is FILLED versus
  * HATCHED, never a second hue — `local` and `mesh` below are the same colour
@@ -41,6 +43,25 @@ export interface BadgeProps
 export function Badge({ className, variant, ...props }: BadgeProps) {
   return (
     <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />
+  );
+}
+
+/** The cross that takes a badge away: a tag, a filter, a picked colour. Name
+ *  what goes with `aria-label`. */
+export function BadgeRemove({ className, ...props }: React.ComponentPropsWithoutRef<"button">) {
+  return (
+    <button
+      type="button"
+      data-slot="badge-remove"
+      className={cn(
+        "-mr-1 grid size-4 shrink-0 cursor-pointer place-items-center rounded-full outline-none transition-colors duration-150",
+        "hover:bg-ink/10 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-45",
+        className,
+      )}
+      {...props}
+    >
+      <KeylineIcon icon={X} size={11} strokeWidth={2} color="currentColor" aria-hidden="true" />
+    </button>
   );
 }
 

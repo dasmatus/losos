@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { RetryAlert } from "./catalogue-state";
-import { RemoveButton, TableSkeleton } from "./catalogue-table";
+import { RemoveButton } from "./catalogue-table";
 import { formatWhen } from "./sharing/shares";
 import { useShop } from "./shop";
 import type { StoreInstalled, StoreKind } from "./types";
@@ -34,10 +34,8 @@ export function InstalledPage() {
   return (
     <>
       <PageHeader title={t("store.view.installed")} />
-      {shop.installedFailed ? (
-        <RetryAlert variant="crit" text={t("store.failed")} onRetry={() => void shop.reload()} testId="store-failed" />
-      ) : shop.installed === null ? (
-        <TableSkeleton />
+      {shop.installedFailed || shop.installed === null ? (
+        <RetryAlert variant="crit" text={t("store.failed")} onRetry={shop.reload} testId="store-failed" />
       ) : shop.installed.length === 0 ? (
         <Empty className="min-h-64" data-testid="store-empty">
           <EmptyHeader>

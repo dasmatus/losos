@@ -3,7 +3,6 @@ import {
   ApiError,
   deleteAccountImage,
   getProfile,
-  isAbort,
   isUnauthorized,
   loadMe,
   postAccountProfile,
@@ -14,6 +13,7 @@ import {
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
+import { partRead, usePartRead, type BoxRead } from "./box-read";
 import type { Outcome } from "./use-account";
 
 /* The signed-in person's own profile (`GET /api/profiles/<name>`), for the
@@ -33,30 +33,19 @@ function messageOf(error: unknown): string {
   return error instanceof ApiError || error instanceof Error ? error.message : "";
 }
 
-export function useProfile(name: string | null): ProfileData {
-  const [profile, setProfile] = React.useState<Profile | null>(null);
-  const [busy, setBusy] = React.useState(false);
+/** Null where the box has no profiles, or has not said. */
+export const profileRead = (name: string): BoxRead<Profile | null> =>
+  partRead<Profile | null>(`profile ${name}`, { ask: () => getProfile(name), refused: () => null });
 
-  React.useEffect(() => {
-    if (name === null) return;
-    const controller = new AbortController();
-    getProfile(name, { signal: controller.signal })
-      .then((p) => {
-        if (!controller.signal.aborted) setProfile(p);
-      })
-      .catch((error: unknown) => {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        // An older lososd has no profiles: the section stays away.
-        setProfile(null);
-      });
-    return () => controller.abort();
-  }, [name]);
+export function useProfile(name: string): ProfileData {
+  const { state: profile, put } = usePartRead(profileRead(name));
+  const [busy, setBusy] = React.useState(false);
 
   const attempt = React.useCallback(
     async (send: () => Promise<Profile>, done: string): Promise<Outcome> => {
       setBusy(true);
       try {
-        setProfile(await send());
+        put(await send());
         toast.done(done);
         void loadMe().catch(() => null);
         return { ok: true };
@@ -68,7 +57,7 @@ export function useProfile(name: string | null): ProfileData {
         setBusy(false);
       }
     },
-    [],
+    [put],
   );
 
   const saveDetails = React.useCallback(

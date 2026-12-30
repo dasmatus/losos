@@ -30,7 +30,6 @@ import { FieldError } from "@/components/ui/field";
 import { HelpLink } from "@/components/ui/help-link";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
 import type { AccessExpiry, AccessKey, AccessResponse, AccessScope, AccessToken } from "@/lib/api";
 import { intlTag, type MessageKey } from "@/lib/i18n";
@@ -83,21 +82,9 @@ const EXPIRIES: { id: string; days: AccessExpiry; label: MessageKey }[] = [
 
 export function AccessPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const access = useAccess(!locked);
+  const access = useAccess();
   const { state } = access;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("access.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "unavailable") {
     return (
       <PaneSection data-testid="access-unavailable">

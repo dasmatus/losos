@@ -26,6 +26,8 @@ import { saveToCloud } from "@/lib/cloud-files";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { Copy, StickyNotePlus, WandSparkles } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
+import { FieldError } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
 
 /** Where an ask was made from, for the help link and the tests. */
 export type AskContext = "mail" | "cloud" | "notes" | "chat" | "git" | "office" | "diagrams";
@@ -256,9 +258,7 @@ export function AskAiDialog({
               if (question.trim() !== "") void go(question.trim());
             }}
           >
-            <label htmlFor={`${id}-q`} className="text-[13px] font-medium">
-              {t("together.ai.question")}
-            </label>
+            <Label htmlFor={`${id}-q`}>{t("together.ai.question")}</Label>
             <Textarea
               id={`${id}-q`}
               rows={3}
@@ -273,10 +273,10 @@ export function AskAiDialog({
             />
           </form>
         ) : run.state === "error" ? (
-          <p className="text-[13px] text-crit" role="alert">
+          <FieldError>
             {t("together.ai.failed")}
             {run.message !== "" && `: ${run.message}`}
-          </p>
+          </FieldError>
         ) : (
           <div className="flex flex-col gap-2" aria-live="polite" aria-busy={working}>
             {answer !== "" && (
@@ -291,10 +291,10 @@ export function AskAiDialog({
               </p>
             )}
             {run.state === "answering" && run.ask.state === "failed" && (
-              <p className="text-[13px] text-crit" role="alert">
+              <FieldError>
                 {t("together.ai.failed")}
                 {run.ask.error != null && `: ${run.ask.error}`}
-              </p>
+              </FieldError>
             )}
             {run.state === "answering" && run.ask.cut && <p className="text-[12px] text-faint">{t("together.ai.cut")}</p>}
             {run.state === "answering" && run.ask.repeated === true && (

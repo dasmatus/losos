@@ -13,6 +13,8 @@
  * buttons follow the apps, which run only where the box shares. */
 
 import * as React from "react";
+import type { Load } from "@/kept/answer";
+import { readAhead as keepAhead, useKept } from "@/kept/use-kept";
 import { KeylineIcon } from "@/lib/icon";
 
 import { CloudError } from "@/cloud/error";
@@ -20,11 +22,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/spinner";
+import { RowButton } from "@/components/ui/row-button";
 import { PaneHeader } from "@/screens/settings/rows";
 import {
   getCalendarEvents,
   getCalendars,
+  getMe,
   loadMe,
   signInUrl,
   type CalendarEvent,
@@ -39,8 +42,7 @@ import { CalendarSettings, ImportDialog, NewCalendarDialog, SubscribeDialog } fr
 import { DAY_MS, addDays, addMonths, dayDate, dayOf, daysCovered, monthStart, span, weekStart } from "./time";
 import { ArrowLeft, ArrowRight, Calendar, CalendarPlus, Eye, EyeOff, Link, MoreHorizontal, Plus, Rss, Upload, Video } from "@keyline-icons/react";
 
-type Loading =
-  | { kind: "loading" }
+type CalendarPage =
   | { kind: "signIn" }
   | { kind: "missing" }
   | { kind: "failed"; message: string }
@@ -70,38 +72,46 @@ function writeHidden(hidden: Set<string>): void {
   }
 }
 
+/** The events from one day to another, as the page last read them. */
+interface Span {
+  events: CalendarEvent[];
+  problem: string | null;
+}
+
+/** What a span's events are kept as, and how they are read. */
+function eventsOf(from: string, to: string): [string, Load<Span>] {
+  return [
+    `calendar ${from} ${to}`,
+    async (last) => {
+      try {
+        return { events: await getCalendarEvents(from, to), problem: null };
+      } catch (error) {
+        return { events: last?.events ?? [], problem: message(error) };
+      }
+    },
+  ];
+}
+
+async function readCalendars(last?: CalendarPage): Promise<CalendarPage> {
+  try {
+    if ((getMe() ?? (await loadMe())) === null) return { kind: "signIn" };
+    return { kind: "ready", calendars: await getCalendars() };
+  } catch (error) {
+    if (error instanceof CloudError && error.status === 404) return { kind: "missing" };
+    if (error instanceof CloudError && (error.status === 401 || error.status === 403)) return { kind: "signIn" };
+    return last?.kind === "ready" ? last : { kind: "failed", message: message(error) };
+  }
+}
+
+/** What the page needs before it can draw (lib/screens.ts). */
+export const readAhead = () => keepAhead("calendar", readCalendars);
+
 export default function CalendarScreen() {
   const t = useT();
-  const [state, setState] = React.useState<Loading>({ kind: "loading" });
-
-  const load = React.useCallback(async () => {
-    try {
-      const me = await loadMe();
-      if (me === null) {
-        setState({ kind: "signIn" });
-        return;
-      }
-      setState({ kind: "ready", calendars: await getCalendars() });
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 404) setState({ kind: "missing" });
-      else if (error instanceof CloudError && (error.status === 401 || error.status === 403)) setState({ kind: "signIn" });
-      else setState({ kind: "failed", message: message(error) });
-    }
-  }, []);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
+  const { value: state, put, again } = useKept("calendar", readCalendars);
 
   if (state.kind === "ready") {
-    return <Planner calendars={state.calendars} onCalendars={(calendars) => setState({ kind: "ready", calendars })} />;
-  }
-  if (state.kind === "loading") {
-    return (
-      <div className="grid min-h-48 place-items-center text-muted">
-        <Spinner label={t("calendar.loading")} />
-      </div>
-    );
+    return <Planner calendars={state.calendars} onCalendars={(calendars) => put({ kind: "ready", calendars })} />;
   }
   return (
     <Empty>
@@ -120,8 +130,8 @@ export default function CalendarScreen() {
       </EmptyHeader>
       {state.kind === "signIn" && <Button onClick={() => window.location.assign(signInUrl())}>{t("calendar.signIn.button")}</Button>}
       {state.kind === "failed" && (
-        <Button variant="secondary" onClick={() => void load()}>
-          {t("calendar.retry")}
+        <Button variant="secondary" onClick={() => void again()}>
+          {t("together.tryAgain")}
         </Button>
       )}
     </Empty>
@@ -145,39 +155,30 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
   const t = useT();
   const locale = useLocale();
   const today = dayOf(new Date());
-  const [view, setView] = React.useState<View>(() => (window.matchMedia?.("(max-width: 767px)").matches ? "agenda" : "week"));
-  const [focus, setFocus] = React.useState(today);
+  const [view, showView] = React.useState<View>(() => (window.matchMedia?.("(max-width: 767px)").matches ? "agenda" : "week"));
+  const [focus, showFocus] = React.useState(today);
   const [hidden, setHidden] = React.useState<Set<string>>(readHidden);
-  const [events, setEvents] = React.useState<CalendarEvent[] | null>(null);
-  const [problem, setProblem] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<CalendarEvent | null>(null);
   const [editing, setEditing] = React.useState<Draft | null>(null);
   const [dialog, setDialog] = React.useState<"subscribe" | "import" | "new" | null>(null);
   const [settingsOf, setSettingsOf] = React.useState<CalendarInfo | null>(null);
   const [column, setColumn] = React.useState<"list" | "view">("view");
-  const [stamp, setStamp] = React.useState(0);
 
   const [from, to] = windowOf(view, focus);
 
-  React.useEffect(() => {
-    const controller = new AbortController();
-    setProblem(null);
-    getCalendarEvents(from, to, { signal: controller.signal })
-      .then(setEvents)
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) setProblem(message(error));
-      });
-    return () => controller.abort();
-  }, [from, to, stamp]);
+  const { value: { events, problem }, again: readEvents } = useKept(...eventsOf(from, to));
+  // The days on screen stay until the ones asked for have their events.
+  const setView = (next: View) => React.startTransition(() => showView(next));
+  const setFocus = React.useCallback((day: string) => React.startTransition(() => showFocus(day)), []);
 
   const reload = React.useCallback(async () => {
-    setStamp((s) => s + 1);
+    void readEvents();
     try {
       onCalendars(await getCalendars());
     } catch {
       /* the list stays as it was; the events say what failed */
     }
-  }, [onCalendars]);
+  }, [onCalendars, readEvents]);
 
   // /calendar?event=<id> opens that event (a link from a reminder or Mail).
   React.useEffect(() => {
@@ -200,7 +201,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
   }, []);
 
   const byUri = new Map(calendars.map((c) => [c.uri, c]));
-  const shown = (events ?? []).filter((e) => !hidden.has(e.calendar) && byUri.has(e.calendar));
+  const shown = events.filter((e) => !hidden.has(e.calendar) && byUri.has(e.calendar));
   const own = calendars.filter((c) => !c.readOnly);
   const subs = calendars.filter((c) => c.readOnly);
 
@@ -260,12 +261,11 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
     const failing = c.feed !== undefined && c.feed.error !== "";
     return (
       <li key={c.uri} ref={contextMenu(calendarMenu(c))} className="group flex items-center gap-1 pr-1">
-        <button
-          type="button"
+        <RowButton
+          className="flex-1 gap-2.5 px-3 text-sm"
           onClick={() => toggle(c.uri)}
           aria-pressed={!off}
           aria-label={off ? t("calendar.act.showNamed", { name: c.name }) : t("calendar.act.hideNamed", { name: c.name })}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control px-3 py-1.5 text-left text-sm transition-[background-color,scale] hover:bg-sunk active:scale-[0.97]"
         >
           <span
             {...colorProps(c.color)}
@@ -275,7 +275,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
           <span className={cn("min-w-0 flex-1 truncate", off && "text-muted")}>{c.name}</span>
           {failing && <span className="size-1.5 shrink-0 rounded-full bg-crit" title={c.feed?.error} />}
           {c.published !== undefined && <KeylineIcon icon={Rss} size={13} strokeWidth={1.5} className="shrink-0 text-muted" aria-label={t("calendar.published")} />}
-        </button>
+        </RowButton>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -393,13 +393,9 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
                   <EmptyDescription>{t("calendar.failed", { detail: problem })}</EmptyDescription>
                 </EmptyHeader>
                 <Button variant="secondary" onClick={() => void reload()}>
-                  {t("calendar.retry")}
+                  {t("together.tryAgain")}
                 </Button>
               </Empty>
-            ) : events === null ? (
-              <div className="grid flex-1 place-items-center">
-                <Spinner label={t("calendar.loading")} />
-              </div>
             ) : view === "week" ? (
               <Week from={from} today={today} events={shown} calendars={byUri} onOpen={setOpen} onNew={newAt} />
             ) : view === "month" ? (
@@ -779,9 +775,9 @@ function Month({
                 </Chip>
               ))}
               {more > 0 && (
-                <button type="button" onClick={() => onDay(d)} className="px-1.5 text-left text-[12px] text-muted hover:text-ink">
+                <Button variant="ghost" size="inline" className="justify-start px-1.5 text-[12px]" onClick={() => onDay(d)}>
                   {t("calendar.more", { count: more })}
-                </button>
+                </Button>
               )}
             </div>
           );

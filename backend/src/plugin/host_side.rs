@@ -2,6 +2,8 @@
 //! check a plugin's `dispatch.call` goes through, and this daemon's own
 //! routes, replayed on the loopback API, for a call no plugin answers.
 
+use losos_admission_core::plugin::Caller;
+
 /// What the plugin host asks of this daemon: the section check a
 /// dispatched call goes through, and this daemon's own routes for one no
 /// plugin answers.
@@ -36,31 +38,19 @@ impl PluginHost {
         route: &str,
     ) -> Result<(), String> {
         use crate::plugin::wit::Principal as P;
-        let section = crate::sections::section(method, route);
-        match &caller.principal {
-            P::Spare | P::Host => Ok(()),
-            P::Anonymous if section == "public" => Ok(()),
-            P::Anonymous => Err("unauthorized".to_string()),
-            P::Edge if crate::sections::edge_allows(method, section) => Ok(()),
-            P::Edge => Err("the edge may not use this part of the box".to_string()),
-            P::Person(p) => {
-                let person = crate::people::Person::build()
-                    .name(p.name.clone())
-                    .display_name(p.display_name.clone())
-                    .groups(p.groups.clone())
-                    .done();
-                let locked = person.groups().iter().any(|g| g == crate::people::LOCKED);
-                if locked && !matches!(section, "account" | "signed-in" | "public") {
-                    return Err("finish what LosOS Login asks of your account first".to_string());
-                }
-                if (!locked || section != "account")
-                    && !crate::sections::allows(&person, method, section)
-                {
-                    return Err("your account cannot use this part of the box".to_string());
-                }
-                Ok(())
-            }
-        }
+        let asking = match &caller.principal {
+            P::Spare | P::Host => Caller::Box,
+            P::Anonymous => Caller::Anonymous,
+            P::Edge => Caller::Edge,
+            P::Person(person) => Caller::Person(
+                crate::people::Person::build()
+                    .name(person.name.clone())
+                    .display_name(person.display_name.clone())
+                    .groups(person.groups.clone())
+                    .done(),
+            ),
+        };
+        asking.check(crate::sections::table(), method, route)
     }
 
     /// A plugin's `dispatch.call` to one of this daemon's own routes, replayed

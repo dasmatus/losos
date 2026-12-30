@@ -48,9 +48,11 @@ weiter. Ein Rebuild ändert deine Dateien nie.
    das Internet.
 6. **Der Strom fiel beim Speichern aus.** Dann kann der Änderungsverlauf der
    Box beschädigt sein, und ein Anwenden scheiterte sofort mit "corrupted
-   loose reference" oder "reference broken". Die Box erkennt das jetzt beim
-   nächsten Anwenden, repariert den Verlauf und macht weiter. Deine
-   Einstellungen bleiben. Der Verlauf kann an diesem Tag neu beginnen.
+   loose reference" oder "reference broken". Auch eine Datei ihrer
+   Beschreibung kann leer zurückbleiben, und der Fehler lautete dann "syntax
+   error, unexpected end of file". Die Box erkennt jetzt beides beim nächsten
+   Anwenden, repariert es und macht weiter. Deine Einstellungen bleiben. Der
+   Verlauf kann an diesem Tag neu beginnen.
 
 ## Was tun, wenn es immer wieder fehlschlägt \{#what-to-do-when-it-keeps-failing}
 

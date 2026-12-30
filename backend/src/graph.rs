@@ -8,7 +8,7 @@ pub(crate) mod body;
 use std::io::ErrorKind;
 
 use losos_graph::{Answer, Call, Carried, Carrier, Payload, Schema};
-use serde_json::json;
+use losos_wire_core::loopback::Loopback as Rules;
 
 use crate::access::{Hop, RawAnswer, RawCall};
 use crate::graph_text::GraphText;
@@ -53,18 +53,14 @@ impl Carrier for Loopback {
 }
 
 impl Loopback {
-    /// What the terminal's own call and a GET of the route would be refused:
-    /// the inner call no longer shows either.
+    /// What the terminal's own call and a GET of the route would be refused.
     fn refusal(&self, call: &Call) -> Option<Answer> {
-        let (status, why) = if self.terminal && Hop::kept_from_terminal(call.target()) {
-            (403, "a terminal token does not reach this")
-        } else if self.reads && call.method() != "GET" {
-            (405, "a GET reaches only what reads: ask for this with POST")
-        } else {
-            return None;
-        };
-        let body = json!({ "error": why });
-        Some(Answer::new(status, body))
+        let kept = self.terminal && Hop::kept_from_terminal(call.target());
+        Rules::refusal(kept, self.reads, call.method()).map(Self::said)
+    }
+
+    fn said(answer: losos_wire_core::answer::Answer) -> Answer {
+        Answer::new(answer.status(), answer.into_body())
     }
 
     /// Makes the call and reads the answer.
@@ -93,34 +89,18 @@ impl Loopback {
             Ok(raw) => Loopback::read(&raw),
             Err(error) => {
                 tracing::error!(%error, route = %call.pattern(), "a GraphQL field's call failed");
-                Loopback::failed(call.method(), error.kind())
+                Self::said(Rules::failed(
+                    call.method(),
+                    error.kind() == ErrorKind::TimedOut,
+                ))
             }
         }
     }
 
     /// A document or a download is one string, whatever it happens to say.
     fn read(raw: &RawAnswer) -> Answer {
-        let document = raw.content_type().as_deref().is_some_and(|kind| {
-            kind.starts_with("text/html") || kind == "application/octet-stream"
-        });
-        let body = if document && raw.status() == 200 {
-            String::from_utf8_lossy(raw.body()).into()
-        } else {
-            raw.json_or_text()
-        };
-        Answer::new(raw.status(), body)
-    }
-
-    /// No answer. A write nobody waited out may still have been made.
-    fn failed(method: &str, kind: ErrorKind) -> Answer {
-        let why = if method != "GET" && kind == ErrorKind::TimedOut {
-            "the call took too long on the box and its outcome is unknown: \
-             check before trying again"
-        } else {
-            "the call failed on the box"
-        };
-        let body = json!({ "error": why });
-        Answer::new(502, body)
+        let body = Rules::document(raw.status(), raw.content_type().as_deref(), raw.body());
+        Answer::new(raw.status(), body.unwrap_or_else(|| raw.json_or_text()))
     }
 }
 

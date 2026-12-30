@@ -150,11 +150,6 @@ export default defineMessages({
   "roles.custom.keep": { en: "Keep it", sk: "Ponechať", de: "Behalten" },
 
   // ── The Moderation pane ───────────────────────────────────────────────
-  "moderation.loading": {
-    en: "Loading reports…",
-    sk: "Načítavam nahlásenia…",
-    de: "Lade Meldungen…",
-  },
   "moderation.failed": {
     en: "Could not load the reports.",
     sk: "Nahlásenia sa nepodarilo načítať.",

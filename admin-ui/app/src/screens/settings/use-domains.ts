@@ -2,7 +2,6 @@ import * as React from "react";
 import {
   ApiError,
   getDomains,
-  isAbort,
   isUnauthorized,
   postDomainAdd,
   postDomainRemove,
@@ -12,6 +11,7 @@ import {
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
+import { failed, partRead, usePartRead } from "./box-read";
 
 /* The owner's own domains, as the official edge sees them.
  *
@@ -29,7 +29,6 @@ import { t } from "@/lib/i18n";
 export const DOMAINS_RECHECK_MS = 30000;
 
 export type DomainsState =
-  | { kind: "loading" }
   | { kind: "unavailable"; reason?: "noOfficialEdge" | null }
   | { kind: "failed"; message: string }
   | {
@@ -46,7 +45,8 @@ export type DomainsState =
     };
 
 export interface DomainsData {
-  state: DomainsState;
+  /** Null while the edge has not answered. */
+  state: DomainsState | null;
   busy: boolean;
   refresh: () => void;
   add: (domain: string) => Promise<boolean>;
@@ -73,40 +73,28 @@ function stateOf(reply: Awaited<ReturnType<typeof getDomains>>): DomainsState {
   };
 }
 
-export function useDomains(enabled: boolean): DomainsData {
-  const [state, setState] = React.useState<DomainsState>({ kind: "loading" });
+/* Whether to ask again: a domain waits to go live, the edge has yet to look
+ * for a bound wallet's record at one (a bind clears what it saw), or a
+ * wallet could not yet find one of the box's own names. */
+function waiting(state: DomainsState): boolean {
+  if (state.kind !== "ready") return false;
+  const { domains, names, wallet } = state;
+  const published = wallet?.published;
+  return (
+    domains.some((d) => d.status === "waiting" || (wallet !== null && d.wallet === null)) ||
+    (published != null && names.some((name) => published[name] !== "found"))
+  );
+}
+
+export const domainsRead = partRead<DomainsState>("domains", {
+  ask: async () => stateOf(await getDomains()),
+  refused: failed,
+  next: (state) => (waiting(state) ? DOMAINS_RECHECK_MS : null),
+});
+
+export function useDomains(): DomainsData {
+  const { state, refresh, put } = usePartRead(domainsRead);
   const [busy, setBusy] = React.useState(false);
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
-
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const reply = await getDomains({ signal: controller.signal });
-        if (!controller.signal.aborted) setState(stateOf(reply));
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState({ kind: "failed", message: error instanceof Error ? error.message : "" });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
-
-  // Ask again while a domain waits to go live, while the edge has yet to
-  // look for a bound wallet's record at one (a bind clears what it saw), and
-  // while a wallet could not yet find one of the box's own names.
-  const waiting =
-    state.kind === "ready" &&
-    (state.domains.some((d) => d.status === "waiting" || (state.wallet !== null && d.wallet === null)) ||
-      (state.wallet?.published != null &&
-        state.names.some((name) => state.wallet?.published?.[name] !== "found")));
-  React.useEffect(() => {
-    if (!enabled || !waiting) return;
-    const timer = window.setTimeout(refresh, DOMAINS_RECHECK_MS);
-    return () => window.clearTimeout(timer);
-  }, [enabled, waiting, tick, refresh]);
 
   /* One change at a time; the reply is the whole view, so it replaces the
    * state directly rather than asking again. A refusal is a toast with the
@@ -115,7 +103,7 @@ export function useDomains(enabled: boolean): DomainsData {
     async (fn: () => ReturnType<typeof getDomains>, done: () => void): Promise<boolean> => {
       setBusy(true);
       try {
-        setState(stateOf(await fn()));
+        put(stateOf(await fn()));
         done();
         return true;
       } catch (error) {
@@ -132,7 +120,7 @@ export function useDomains(enabled: boolean): DomainsData {
         setBusy(false);
       }
     },
-    [],
+    [put],
   );
 
   return {

@@ -1,12 +1,13 @@
 //! One request to a rented model.
 
-use crate::http::asked::Asked;
 use crate::http::guard::Guard;
 use crate::http::identity::Identity;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::audit::Line;
+use losos_wire_core::field::Field;
 
 /// One request to a rented model.
 pub(in crate::http) struct ModelChat;
@@ -19,12 +20,7 @@ impl ModelChat {
             .get("messages")?
             .as_array()?
             .iter()
-            .map(|m| {
-                Some((
-                    Asked::field_str(m, "role")?,
-                    Asked::field_str(m, "content")?,
-                ))
-            })
+            .map(|m| Some((Field::text(m, "role")?, Field::text(m, "content")?)))
             .collect::<Option<Vec<_>>>()?;
         let number = |key: &str| match doc.get(key) {
             None | Some(serde_json::Value::Null) => Some(None),
@@ -45,7 +41,7 @@ impl ModelChat {
         };
         Some(
             crate::market::ChatAsk::build()
-                .meter(Asked::field_str(doc, "meter")?)
+                .meter(Field::text(doc, "meter")?)
                 .messages(messages)
                 .max_tokens(max_tokens)
                 .temperature(number("temperature")?)
@@ -110,14 +106,7 @@ impl ModelChat {
                 }
             }
         };
-        let status = resp.status();
-        let outcome = if status.is_success() {
-            "ok"
-        } else if status.is_client_error() {
-            "rejected"
-        } else {
-            "error"
-        };
+        let outcome = Line::outcome_of(resp.status().as_u16());
         api.audit.record_as(route, outcome, &remote, Some(&who));
         resp
     }

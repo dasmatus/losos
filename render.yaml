@@ -3,7 +3,7 @@
 # this repository. Developers and CI substitute from it (flake.nix's
 # nixConfig); the appliance and installer keep their own local copy
 # (modules/cache.nix). It stores nothing: it looks a path up in GHCR
-# and sends the download itself to GHCR's storage, because this plan's 0.15
+# and sends the download itself to GHCR's storage, because this plan's 0.1
 # of a CPU cannot carry it.
 services:
   - type: web
@@ -23,6 +23,12 @@ services:
         - Cargo.toml
         - Cargo.lock
         - render.yaml
+        # The stats page, built by the Dockerfile.
+        - admin-ui/app/cache-stats/**
+        - admin-ui/app/src/cache-stats/**
+        - admin-ui/app/src/i18n/cache-stats.ts
+        - admin-ui/app/src/statistics/**
+        - admin-ui/app/scripts/build-cache-stats.ts
     envVars:
       - key: LOSOS_GHCR_CACHE
         value: ghcr.io/dasmatus/losos/nix-cache

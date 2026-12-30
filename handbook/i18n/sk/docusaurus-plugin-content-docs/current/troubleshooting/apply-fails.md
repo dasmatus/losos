@@ -43,9 +43,11 @@ súbory.
    Vlastný popis zariadenia internet nikdy nepotrebuje.
 6. **Zariadeniu počas ukladania vypadol prúd.** Záznam zmien sa vtedy môže
    poškodiť a použitie zmien hneď zlyhalo s chybou "corrupted loose
-   reference" alebo "reference broken". Zariadenie to teraz pri ďalšom
-   použití zmien zistí, záznam opraví a pokračuje. Vaše nastavenia zostanú.
-   História zmien sa môže od toho dňa začať odznova.
+   reference" alebo "reference broken". Prázdny môže zostať aj niektorý súbor
+   popisu zariadenia a chyba potom znela "syntax error, unexpected end of
+   file". Zariadenie teraz oboje pri ďalšom použití zmien zistí, opraví a
+   pokračuje. Vaše nastavenia zostanú. História zmien sa môže od toho dňa
+   začať odznova.
 
 ## Čo robiť, keď to stále zlyháva \{#what-to-do-when-it-keeps-failing}
 

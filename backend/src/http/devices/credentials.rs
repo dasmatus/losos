@@ -2,11 +2,11 @@
 
 use crate::http::guard::Guard;
 use crate::http::identity::Identity;
-use crate::http::principal::Principal;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::principal::Principal;
 
 /// A credential of one computer's own, for LosOS Cloud, Repos or its backups.
 pub(in crate::http) struct DeviceCredentials;

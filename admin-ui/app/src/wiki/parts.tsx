@@ -7,7 +7,7 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n-react";
@@ -88,12 +88,13 @@ function TreeNode({
     <li>
       <div className="flex items-center">
         {node.children.length > 0 ? (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="text-faint"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
             aria-label={node.title}
-            className="grid size-6 shrink-0 place-items-center rounded-control text-faint hover:text-ink"
             // A CSSOM write, which the admin CSP allows.
             style={{ marginInlineStart: `${depth * 0.875}rem` }}
           >
@@ -105,7 +106,7 @@ function TreeNode({
               aria-hidden="true"
               className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")}
             />
-          </button>
+          </Button>
         ) : null}
         {node.page ? (
           <a
@@ -301,9 +302,7 @@ export function WikiEditor({
         <Input id={`${id}-message`} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t("wiki.edit.messageHint")} />
       </Field>
       {error !== null && (
-        <p role="alert" className="text-[13px] text-crit">
-          {error}
-        </p>
+        <FieldError>{error}</FieldError>
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>
@@ -329,9 +328,7 @@ export function DeletePageDialog({ title, onClose, onDelete }: { title: string; 
         <DialogDescription>{t("wiki.delete.body")}</DialogDescription>
       </DialogHeader>
       {error !== null && (
-        <p role="alert" className="px-6 text-[13px] text-crit">
-          {error}
-        </p>
+        <FieldError className="px-6">{error}</FieldError>
       )}
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>

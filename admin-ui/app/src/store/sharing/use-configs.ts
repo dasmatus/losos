@@ -1,5 +1,5 @@
-import * as React from "react";
 import { getTag } from "@/lib/api";
+import { partRead, useLooseRead } from "@/screens/settings/box-read";
 import { configsFromTag, type ConfigOption } from "./configs";
 
 export interface Configs {
@@ -9,19 +9,15 @@ export interface Configs {
   retry: () => void;
 }
 
+type Read = Pick<Configs, "options" | "failed">;
+
+export const configsRead = partRead<Read>("store configs", {
+  ask: async () => ({ options: configsFromTag(await getTag()), failed: false }),
+  refused: (_error, last) => ({ options: last?.options ?? null, failed: true }),
+});
+
 /** The configs of this box (GET /api/tag), read whenever `active` turns on. */
 export function useConfigs(active: boolean): Configs {
-  const [options, setOptions] = React.useState<readonly ConfigOption[] | null>(null);
-  const [failed, setFailed] = React.useState(false);
-  const retry = React.useCallback(() => {
-    setFailed(false);
-    getTag().then(
-      (view) => setOptions(configsFromTag(view)),
-      () => setFailed(true),
-    );
-  }, []);
-  React.useEffect(() => {
-    if (active) retry();
-  }, [active, retry]);
-  return { options, failed, retry };
+  const { state, refresh } = useLooseRead(configsRead, active);
+  return { options: state?.options ?? null, failed: state?.failed ?? false, retry: refresh };
 }

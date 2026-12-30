@@ -16,15 +16,18 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { FolderPath } from "@/components/folder-path";
+import { SearchInput } from "@/components/ui/search-input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RowButton } from "@/components/ui/row-button";
 import { formatBytes, iconFor } from "@/cloud/format";
 import { cloud, hasPreview, previewUrl } from "@/cloud/api";
 import { isCloudImage, listCloudFolder, type CloudEntry } from "@/lib/cloud-files";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { KeylineIcon } from "@/lib/icon";
-import { ArrowLeft, ArrowRight, Search } from "@keyline-icons/react";
+import { ArrowRight } from "@keyline-icons/react";
 
 export interface CloudPickerProps {
   open: boolean;
@@ -125,7 +128,6 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
   };
 
   const searching = query !== "";
-  const parts = folder === "" || searching || tab === "recent" ? [] : folder.split("/");
   const files = listing.state === "ready" ? listing.entries.filter((e) => !e.dir) : [];
   const folders = listing.state === "ready" && !searching && tab === "browse" ? listing.entries.filter((e) => e.dir) : [];
   const shownFiles = files.filter((e) => (images ? isCloudImage(e) || takes(e) : true));
@@ -152,69 +154,34 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
       <DialogHeader>
         <DialogTitle id={`${id}-title`}>{title ?? t("together.picker.title")}</DialogTitle>
         <DialogDescription id={`${id}-where`} className="flex min-w-0 flex-col gap-2">
-          <div className="relative">
-            <KeylineIcon
-              icon={Search}
-              size={14}
-              strokeWidth={1.5}
-              color="currentColor"
-              className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-faint"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              placeholder={t(images ? "together.picker.searchImages" : "together.picker.search")}
-              aria-label={t(images ? "together.picker.searchImages" : "together.picker.search")}
-              className="h-8 pl-8"
-              data-testid="cloud-picker-search"
-            />
-          </div>
+          <SearchInput
+            className="h-8"
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            placeholder={t(images ? "together.picker.searchImages" : "together.picker.search")}
+            aria-label={t(images ? "together.picker.searchImages" : "together.picker.search")}
+            data-testid="cloud-picker-search"
+          />
           {!searching && (
-            <div role="tablist" className="flex gap-1" aria-label={t("together.picker.views")}>
-              {(["browse", "recent"] as const).map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === name}
-                  data-testid={`cloud-picker-tab-${name}`}
-                  className={cn(
-                    "rounded-control px-2.5 py-1 text-[12.5px] font-medium",
-                    tab === name ? "bg-accent-wash text-ink" : "text-muted hover:bg-sunk hover:text-ink",
-                  )}
-                  onClick={() => setTab(name)}
-                >
-                  {t(name === "browse" ? "together.picker.home" : "together.picker.recent")}
-                </button>
-              ))}
-            </div>
+            <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
+              <TabsList aria-label={t("together.picker.views")}>
+                <TabsTrigger value="browse" data-testid="cloud-picker-tab-browse">
+                  {t("together.picker.home")}
+                </TabsTrigger>
+                <TabsTrigger value="recent" data-testid="cloud-picker-tab-recent">
+                  {t("together.picker.recent")}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           )}
           {tab === "browse" && !searching && (
-            <div className="flex min-w-0 flex-wrap items-center gap-1 text-[13px]">
-              {parts.length > 0 && (
-                <button
-                  type="button"
-                  className="-ml-1 inline-flex size-6 items-center justify-center rounded-control text-muted hover:bg-sunk hover:text-ink"
-                  aria-label={t("together.picker.up")}
-                  onClick={() => setFolder(parts.slice(0, -1).join("/"))}
-                >
-                  <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" />
-                </button>
-              )}
-              <button type="button" className="hover:text-ink" onClick={() => setFolder("")}>
-                {t("together.picker.home")}
-              </button>
-              {parts.map((part, i) => (
-                <React.Fragment key={i}>
-                  <KeylineIcon icon={ArrowRight} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                  <button type="button" className="truncate hover:text-ink" onClick={() => setFolder(parts.slice(0, i + 1).join("/"))}>
-                    {part}
-                  </button>
-                </React.Fragment>
-              ))}
-            </div>
+            <FolderPath
+              label={t("together.picker.where")}
+              home={t("together.picker.home")}
+              up={t("together.picker.up")}
+              path={folder}
+              onOpen={setFolder}
+            />
           )}
         </DialogDescription>
       </DialogHeader>
@@ -235,16 +202,11 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
                 <ul role="listbox" aria-label={t("together.picker.home")}>
                   {folders.map((e) => (
                     <li key={e.path}>
-                      <button
-                        type="button"
-                        data-entry={e.name}
-                        className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-[13px] transition-colors hover:bg-sunk"
-                        onClick={() => setFolder(e.path)}
-                      >
+                      <RowButton data-entry={e.name} className="gap-3 px-3 py-2" onClick={() => setFolder(e.path)}>
                         <KeylineIcon icon={iconFor(e)} size={18} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" />
                         <span className="min-w-0 flex-1 truncate">{e.name}</span>
                         <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" />
-                      </button>
+                      </RowButton>
                     </li>
                   ))}
                 </ul>
@@ -292,15 +254,11 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
                     const can = takes(e);
                     return (
                       <li key={e.path} role="option" aria-selected={on} aria-disabled={!can}>
-                        <button
-                          type="button"
+                        <RowButton
+                          current={on}
                           data-entry={e.name}
                           disabled={!can}
-                          className={cn(
-                            "flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-[13px] transition-colors",
-                            "hover:bg-sunk disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent",
-                            on && "bg-accent-wash text-ink hover:bg-accent-wash",
-                          )}
+                          className="gap-3 px-3 py-2"
                           onClick={() => can && toggle(e)}
                           onDoubleClick={() => {
                             if (can) pickOne(e);
@@ -309,7 +267,7 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
                           <KeylineIcon icon={iconFor(e)} size={18} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" />
                           <span className="min-w-0 flex-1 truncate">{e.name}</span>
                           <span className="shrink-0 text-faint tabular-nums">{formatBytes(e.size)}</span>
-                        </button>
+                        </RowButton>
                       </li>
                     );
                   })}

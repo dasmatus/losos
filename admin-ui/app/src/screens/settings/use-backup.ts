@@ -3,7 +3,6 @@ import {
   ApiError,
   deleteBackupTarget,
   getBackup,
-  isAbort,
   isUnauthorized,
   postBackupRestore,
   postBackupRun,
@@ -17,6 +16,7 @@ import {
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n";
+import { failed, pageRead, usePageRead } from "./box-read";
 
 /* Backups and the full erase, as lososd sees them (`GET /api/backup`).
  *
@@ -34,9 +34,9 @@ import type { MessageKey } from "@/lib/i18n";
 export const BACKUP_POLL_MS = 2000;
 
 export type BackupState =
-  | { kind: "loading" }
   | { kind: "failed"; message: string }
-  | { kind: "ready"; view: BackupResponse; at: number };
+  /** `gone`: the box stopped answering after an erase reached its restart. */
+  | { kind: "ready"; view: BackupResponse; at: number; gone: boolean };
 
 export interface BackupData {
   state: BackupState;
@@ -71,45 +71,20 @@ function active(view: BackupResponse): boolean {
   return view.erase !== null || view.job?.state === "running";
 }
 
-export function useBackup(enabled: boolean): BackupData {
-  const [state, setState] = React.useState<BackupState>({ kind: "loading" });
-  const [gone, setGone] = React.useState(false);
+function restarting(state: BackupState | undefined): boolean {
+  const phase = state?.kind === "ready" ? state.view.erase?.phase : undefined;
+  return phase === "restarting" || phase === "resetting";
+}
+
+export const backupRead = pageRead<BackupState>("backup", {
+  ask: async () => ({ kind: "ready", view: viewOf(await getBackup()), at: Date.now(), gone: false }),
+  refused: (error, last) => (last?.kind === "ready" && restarting(last) ? { ...last, gone: true } : failed(error)),
+  next: (state) => (state.kind === "ready" && (state.gone || active(state.view)) ? BACKUP_POLL_MS : null),
+});
+
+export function useBackup(): BackupData {
+  const { state, refresh } = usePageRead(backupRead);
   const [busy, setBusy] = React.useState(false);
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
-  const restarting =
-    state.kind === "ready" &&
-    (state.view.erase?.phase === "restarting" || state.view.erase?.phase === "resetting");
-  const restartingRef = React.useRef(restarting);
-  restartingRef.current = restarting;
-
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const view = viewOf(await getBackup({ signal: controller.signal }));
-        if (controller.signal.aborted) return;
-        setState({ kind: "ready", view, at: Date.now() });
-        setGone(false);
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        if (restartingRef.current) {
-          setGone(true);
-          return;
-        }
-        setState({ kind: "failed", message: error instanceof Error ? error.message : "" });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
-
-  const polling = (state.kind === "ready" && active(state.view)) || gone;
-  React.useEffect(() => {
-    if (!enabled || !polling) return;
-    const timer = window.setTimeout(refresh, BACKUP_POLL_MS);
-    return () => window.clearTimeout(timer);
-  }, [enabled, polling, tick, refresh]);
 
   /* One request at a time. Every action is followed by a fresh read rather
    * than trusting its reply, because the reply of each is only a piece of
@@ -137,7 +112,7 @@ export function useBackup(enabled: boolean): BackupData {
 
   return {
     state,
-    gone,
+    gone: state.kind === "ready" && state.gone,
     busy,
     refresh,
     saveTarget: (target) =>

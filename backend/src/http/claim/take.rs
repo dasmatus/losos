@@ -1,12 +1,12 @@
 //! The first-run claim: who gets to own the box.
 
-use crate::http::claim::origin::ClaimOrigin;
 use crate::http::identity::Identity;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use crate::io_backend::IoLosos;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::origin::ClaimOrigin;
 use std::future::ready;
 
 /// The first-run claim: who gets to own the box.

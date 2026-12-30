@@ -3458,11 +3458,6 @@ export default defineMessages({
     sk: "Disk sa stane súčasťou úložiska tohto zariadenia a nedá sa z neho vybrať bez straty údajov. Potom ho neodpájajte ani nevyberajte: zariadenie ho potrebuje na štart. Ponúkajú sa iba prázdne, pevné disky.",
     de: "Die Festplatte wird Teil des Speichers dieser Box und lässt sich nicht ohne Datenverlust wieder entfernen. Entferne oder trenne sie danach nicht: Die Box braucht sie zum Starten. Angeboten werden nur leere, fest verbaute Festplatten.",
   },
-  "panes.storage.addDisk.loading": {
-    en: "Looking at the disks…",
-    sk: "Pozerám disky…",
-    de: "Die Festplatten werden angesehen…",
-  },
   "panes.storage.addDisk.none": {
     en: "No blank disk was found. Connect an empty internal disk and open this again.",
     sk: "Nenašiel sa žiadny prázdny disk. Pripojte prázdny interný disk a otvorte to znova.",

@@ -1,11 +1,6 @@
-import * as React from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CodeEditor } from "@/components/code-editor";
 import { useT } from "@/lib/i18n-react";
 import { RowText, StackRow } from "./rows";
-
-const CodeEditor = React.lazy(() =>
-  import("@/components/code-editor").then((editor) => ({ default: editor.CodeEditor })),
-);
 
 interface UserDataRowProps {
   value: string;
@@ -21,17 +16,15 @@ export function UserDataRow({ value, disabled, onChange }: UserDataRowProps) {
   return (
     <StackRow>
       <RowText title={t("machines.start.userData")} hint={t("machines.start.userDataDetail")} />
-      <React.Suspense fallback={<Skeleton className="h-44 w-full rounded-control" />}>
-        <CodeEditor
-          value={value}
-          onChange={onChange}
-          language="yaml:user-data"
-          label={t("machines.start.userData")}
-          placeholder="#cloud-config"
-          disabled={disabled}
-          className="h-44"
-        />
-      </React.Suspense>
+      <CodeEditor
+        value={value}
+        onChange={onChange}
+        language="yaml:user-data"
+        label={t("machines.start.userData")}
+        placeholder="#cloud-config"
+        disabled={disabled}
+        className="h-44"
+      />
     </StackRow>
   );
 }

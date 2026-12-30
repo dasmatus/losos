@@ -1,10 +1,11 @@
 import * as React from "react";
 import { passwordRules, passwordRulesSet } from "@/graph/box/sign-in-rules";
+import { keep, lastKept } from "@/kept/use-kept";
 import { ApiError, isUnauthorized, useMe } from "@/lib/api";
 import { BoxRules } from "./language";
 
 /** GET /api/password-rules: the box's own rules for new passwords. */
-async function getPasswordRules(signal: AbortSignal): Promise<BoxRules> {
+export async function getPasswordRules(signal?: AbortSignal): Promise<BoxRules> {
   const { script } = await passwordRules({ signal });
   return BoxRules.of(script ?? "");
 }
@@ -20,8 +21,14 @@ export async function postPasswordRules(script: string, example: string): Promis
  * rule saved on the Users pane shows at once in the form below it. */
 const listeners = new Set<(rules: BoxRules) => void>();
 
+/** Where a page that asks before it draws keeps them. */
+export enum KeptAs {
+  Rules = "password rules",
+}
+
 /** Hand every open form the rules just saved. */
 export function sharePasswordRules(rules: BoxRules): void {
+  keep(KeptAs.Rules, rules);
   for (const listener of listeners) listener(rules);
 }
 
@@ -32,7 +39,7 @@ enum Pause {
 /** The box's rules, null until they are known: a failed read is asked again,
  *  never taken for "no rules". Only a lososd without the route has none. */
 export function usePasswordRules(): BoxRules | null {
-  const [rules, setRules] = React.useState<BoxRules | null>(null);
+  const [rules, setRules] = React.useState<BoxRules | null>(() => lastKept<BoxRules | null>(KeptAs.Rules) ?? null);
   const name = useMe()?.name;
   React.useEffect(() => {
     const controller = new AbortController();

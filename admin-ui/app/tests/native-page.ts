@@ -32,6 +32,9 @@ interface Calls {
 /* What `probe` answers about the box's certificate. */
 type ProbeKind = 'public' | 'self-signed' | 'changed' | 'silent';
 
+/** What the app knows when it opens: boxes, or nothing at all. */
+type Boxes = 'some' | 'none';
+
 /* The fake Tauri: commands answered from `signedIn`, every call recorded. */
 export async function open(
   platform: string,
@@ -39,6 +42,7 @@ export async function open(
   locale = 'en-GB',
   colorScheme: 'light' | 'dark' = 'light',
   probeKind: ProbeKind = 'self-signed',
+  boxes: Boxes = 'some',
 ): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 440, height: 800 }, colorScheme, locale });
   const page = await context.newPage();
@@ -48,7 +52,7 @@ export async function open(
   });
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
   await page.addInitScript(
-    ({ platform, signedIn, pin, box, probeKind }) => {
+    ({ platform, signedIn, pin, box, probeKind, boxes }) => {
       const w = window as unknown as Record<string, unknown> & Calls;
       w.__LOSOS_FORCE_PLATFORM__ = platform;
       w.__calls = [];
@@ -57,10 +61,12 @@ export async function open(
       const answer = (command: string, args: Record<string, unknown>): unknown => {
         switch (command) {
           case 'hosts':
+            if (boxes === 'none') return [];
             return signedIn
               ? [{ url: box, kind: 'box', signedIn: true, pinned: pin }]
               : [{ url: 'https://homebox.local', kind: 'box', signedIn: false, pinned: pin }];
           case 'discover':
+            if (boxes === 'none') return [];
             return [
               { name: 'mattbox', url: box, version: '26.12', addresses: ['192.168.1.20'] },
               { name: 'officebox', url: 'https://officebox.local', version: null, addresses: [] },
@@ -94,7 +100,7 @@ export async function open(
         },
       };
     },
-    { platform, signedIn, pin: Shown.Pin, box: Shown.Box, probeKind },
+    { platform, signedIn, pin: Shown.Pin, box: Shown.Box, probeKind, boxes },
   );
   await page.goto(`${origin}/native.html`);
   return page;
@@ -106,4 +112,23 @@ export const waitForCommand = (page: Page, command: string) =>
   page.waitForFunction((name) => (window as unknown as Calls).__calls.some((c) => c.command === name), command);
 export const shoot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, animations: 'disabled' });
+};
+
+/** From whatever the app offers to the empty field, with `address` in it. */
+export const typeAddress = async (page: Page, address: string) => {
+  await page.getByRole('button', { name: 'It is another one' }).click();
+  await page.getByRole('textbox', { name: 'Box address' }).fill(address);
+};
+
+/** The list of boxes, once the ones on the network have answered. */
+export const boxList = async (page: Page) => {
+  const list = page.getByRole('combobox', { name: /Boxes found here|Zariadenia nájdené tu|Hier gefundene Boxen/ });
+  await list.waitFor();
+  return list;
+};
+
+/** Another box than the one the app offers, chosen from the list. */
+export const pickBox = async (page: Page, name: string) => {
+  await (await boxList(page)).selectOption({ label: name });
+  await page.getByRole('button', { name: 'Go there' }).click();
 };

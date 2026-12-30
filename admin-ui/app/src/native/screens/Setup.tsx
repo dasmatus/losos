@@ -6,12 +6,15 @@
 import * as React from "react";
 import { CircleCheck } from "@keyline-icons/react";
 
+import { Hint } from "@/components/hint";
 import { Spinner } from "@/components/ui/progress";
+import { Switch } from "@/components/ui/switch";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { desk, type Part, type Step, type Tool, type View } from "../desk";
 import { words } from "../glue";
-import { Action, Choice, Note, Panel, Said, Screen } from "../kit";
+import { called } from "../boxes";
+import { Action, Actions, Note, Say } from "../kit";
 
 /** The AI tools here: null until the app has looked. */
 function useTools(view: View): Tool[] | null {
@@ -49,46 +52,45 @@ export function Setup({ view }: { view: View }) {
   };
 
   return (
-    <Screen>
-      <Panel title={t("native.setup.title")}>
-        <Note>
-          {t("native.setup.who", { name: view.name ?? "", host: (view.url ?? "").replace(/^https?:\/\//, "") })}
-        </Note>
-        <ul className="flex flex-col divide-y divide-hair">
-          {parts.map((part) => (
-            <li key={part} className="flex items-center justify-between gap-4 py-3" data-part={part}>
-              <div className="min-w-0">
-                <Said hint={part === "agents" ? undefined : names[part][1]}>
-                  <p className="w-fit text-sm font-medium">{names[part][0]}</p>
-                </Said>
-                <Standing step={stepOf(part)} tools={part === "agents" ? names[part][1] : null} />
-              </div>
-              <Control
-                step={stepOf(part)}
-                label={names[part][0]}
-                checked={open(part) && !off.includes(part)}
-                disabled={!open(part) || view.running}
-                onChange={(on) => setOff((held) => (on ? held.filter((p) => p !== part) : [...held, part]))}
-              />
-            </li>
-          ))}
-        </ul>
-        {problem !== null && <Note tone="bad">{problem}</Note>}
-        <div className="flex flex-wrap gap-2">
-          {!finished && (
-            <Action primary disabled={view.running || tools === null} onClick={start}>
-              {view.running ? t("native.setup.working") : t("native.setup.go")}
-            </Action>
-          )}
-          <Action primary={finished} disabled={view.running} onClick={() => void desk.enter().catch(said)}>
-            {t("native.setup.open")}
+    <section aria-label={t("native.setup.title")}>
+      <Say>{t("native.setup.title")}</Say>
+      <Note>{t("native.setup.who", { name: view.name ?? "", host: called(view.url ?? "") })}</Note>
+      <ul className="first-parts">
+        {parts.map((part) => (
+          <li key={part} data-part={part}>
+            <div className="min-w-0">
+              {part === "agents" ? (
+                <p className="font-semibold">{names[part][0]}</p>
+              ) : (
+                <Hint text={names[part][1]}>
+                  <p className="w-fit font-semibold">{names[part][0]}</p>
+                </Hint>
+              )}
+              <Standing step={stepOf(part)} tools={part === "agents" ? names[part][1] : null} />
+            </div>
+            <Control
+              step={stepOf(part)}
+              label={names[part][0]}
+              checked={open(part) && !off.includes(part)}
+              disabled={!open(part) || view.running}
+              onChange={(on) => setOff((held) => (on ? held.filter((p) => p !== part) : [...held, part]))}
+            />
+          </li>
+        ))}
+      </ul>
+      {problem !== null && <Note tone="bad">{problem}</Note>}
+      <Actions>
+        {!finished && (
+          <Action primary disabled={view.running || tools === null} onClick={start}>
+            {view.running ? t("native.setup.working") : t("native.setup.go")}
           </Action>
-        </div>
-      </Panel>
-      <Action className="self-center" onClick={() => void desk.terminal().catch(said)}>
-        {t("native.setup.terminal")}
-      </Action>
-    </Screen>
+        )}
+        <Action primary={finished} disabled={view.running} onClick={() => void desk.enter().catch(said)}>
+          {t("native.setup.open")}
+        </Action>
+        <Action onClick={() => void desk.terminal().catch(said)}>{t("native.setup.terminal")}</Action>
+      </Actions>
+    </section>
   );
 }
 
@@ -101,17 +103,16 @@ function toolWords(tools: Tool[] | null, looking: string, none: string): string 
 function Standing({ step, tools }: { step: Step | undefined; tools: string | null }) {
   const said = step?.detail ?? tools;
   if (said === null) return null;
-  return (
-    <Note tone={step?.stage === "failed" ? "bad" : "plain"}>
-      <span className="break-words">{said}</span>
-    </Note>
-  );
+  return <p className={step?.stage === "failed" ? "first-bad" : "text-[16px] break-words"}>{said}</p>;
 }
 
 /** A part's switch, or how far its command is. */
 function Control({
   step,
-  ...choice
+  label,
+  checked,
+  disabled,
+  onChange,
 }: {
   step: Step | undefined;
   label: string;
@@ -128,5 +129,5 @@ function Control({
       </span>
     );
   }
-  return <Choice {...choice} />;
+  return <Switch isSelected={checked} onChange={onChange} isDisabled={disabled} aria-label={label} />;
 }
