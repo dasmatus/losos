@@ -15,12 +15,14 @@ import { useT } from "@/lib/i18n-react";
 /* Asks before an app is taken away; its files stay in its user's data
  * folder, and the dialog names it. */
 
+type RemovableApp = Pick<InstalledApp, "release" | "runAs">;
+
 export function RemoveAppDialog({
   record,
   onClose,
   onRemove,
 }: {
-  record: InstalledApp | null;
+  record: RemovableApp | null;
   onClose: () => void;
   onRemove: (release: string) => Promise<boolean>;
 }) {
@@ -29,7 +31,7 @@ export function RemoveAppDialog({
   const bodyId = React.useId();
   const [sending, setSending] = React.useState(false);
   // Kept while the dialog closes, so its text does not blank mid-animation.
-  const [shown, setShown] = React.useState<InstalledApp | null>(record);
+  const [shown, setShown] = React.useState<RemovableApp | null>(record);
   React.useEffect(() => {
     if (record !== null) setShown(record);
   }, [record]);

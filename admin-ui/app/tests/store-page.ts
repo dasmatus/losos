@@ -3,7 +3,9 @@
 
 import type { Browser, Page, Route } from 'playwright';
 import assert from './assert.ts';
+import type { Deployed } from './deployed-fixtures.ts';
 import { shellRoutes, type ShellMe } from './harness.ts';
+import type { Pin } from './pins-fixtures.ts';
 import { stubStoreApi, type StoreStub, type StubOptions } from './store-stub.ts';
 import { toursSeen } from './tours-seen.ts';
 
@@ -52,7 +54,7 @@ export interface OpenOptions extends StubOptions {
   view?: string;
   rail?: boolean;
   tag?: unknown;
-  apps?: unknown[];
+  deployed?: Deployed[];
   width?: number;
 }
 
@@ -64,6 +66,10 @@ export interface Ground {
 
 export interface OpenedStore extends StoreStub {
   page: Page;
+  /** What /api/services answers; a check changes it in place. */
+  deployed: Deployed[];
+  /** The pins the box keeps. */
+  pins: Pin[];
   /** No page error and no refused request; then closes the page. */
   clean: () => Promise<void>;
 }
@@ -89,7 +95,14 @@ export async function openStore({ browser, origin }: Ground, options: OpenOption
   await page.route('**/api/state', (route) => json(route, { mode: 'local', sharing: false }));
   await page.route('**/api/settings', (route) => json(route, settings));
   await page.route('**/api/status', (route) => json(route, { state: 'idle', progress: 0, message: '' }));
-  await page.route('**/api/apps', (route) => json(route, { available: true, apps: options.apps ?? [] }));
+  const deployed = [...(options.deployed ?? [])];
+  const pins: Pin[] = [];
+  await page.route('**/api/apps', (route) => json(route, { available: true, apps: [] }));
+  await page.route('**/api/services', (route) => json(route, { services: deployed }));
+  await page.route('**/api/pins', (route) => {
+    if (route.request().method() === 'PUT') pins.splice(0, pins.length, ...(route.request().postDataJSON() as { pins: Pin[] }).pins);
+    return json(route, { pins, limit: 24 });
+  });
   await page.route('**/api/tag', (route) => json(route, options.tag ?? tagView()));
   await page.route('**/api/user-apps', (route) =>
     json(route, { apps: [], limits: { apps: 100, nameChars: 64, sourceBytes: 1, dataBytes: 1 } }),
@@ -108,7 +121,7 @@ export async function openStore({ browser, origin }: Ground, options: OpenOption
     assert.deepEqual(await page.evaluate(() => window.__violations), [], 'CSP violations');
     await page.close();
   };
-  return { ...stub, page, clean };
+  return { ...stub, page, deployed, pins, clean };
 }
 
 /** The rows of the catalogue on screen, by name. */

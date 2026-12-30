@@ -20,7 +20,6 @@ let
   ]
   ++ lib.optional config.lososInternal.sharedSide "shared"
   ++ lib.optional config.lososInternal.kindasharedSide "kindashared";
-  storeUserManagers = [ "user@${toString config.users.users.notshared.uid}.service" ];
   storeSync = import ./sync.nix {
     inherit
       pkgs
@@ -35,7 +34,11 @@ let
   '';
 in
 {
-  imports = [ ../stacks.nix ];
+  imports = [
+    ../stacks.nix
+    ./deploy.nix
+    ./watch.nix
+  ];
 
   # A configuration that imports modules/quadlets.nix on its own
   # (nix/tests/quadlets.nix) has no route folder and simply runs no store.
@@ -82,66 +85,10 @@ in
       wantedBy = [ "multi-user.target" ];
     };
 
-    # The deploy of one store service (losos-stack). Swarm runs it from
-    # then on, so there is nothing left of the unit but how it went. An
-    # image that could not be fetched is tried again; a service that does
-    # not work (3) is not.
-    systemd.services."losos-store-stack@" = {
-      description = "Deploy the store service %i";
-      wants = [ "network-online.target" ];
-      after = [
-        "network-online.target"
-        "losos-stacks-tidy.service"
-      ];
-      serviceConfig = {
-        Type = "oneshot";
-        Restart = "on-failure";
-        RestartSec = 60;
-        RestartPreventExitStatus = 3;
-        TimeoutStartSec = "infinity";
-      };
-      scriptArgs = "%i";
-      script = ''
-        account=$(< "/var/lib/losos-stacks/held/store-$1/account")
-        exec ${lib.getExe config.lososInternal.stacks.deploy} up "$account" "store-$1"
-      '';
-    };
-
-    # A triggered path (lososd calls the script; the path unit catches a
-    # record written some other way). Both run the same validation.
-    systemd.services.losos-store-sync = {
-      description = "Make the store's units and stacks from the records lososd wrote";
-      wantedBy = [ "losos-store-quadlets.target" ];
-      wants = storeUserManagers;
-      after = [
-        "network-online.target"
-        "losos-stacks-tidy.service"
-      ]
-      ++ storeUserManagers;
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = lib.getExe storeSync;
-      };
-    };
-    systemd.paths.losos-store-watch = {
-      description = "Watch the store's installed records";
-      wantedBy = [ "multi-user.target" ];
-      pathConfig = {
-        PathChanged = [
-          "${storeCfg.stateDir}/installed"
-          "${storeCfg.stateDir}/installed.json"
-          "${storeCfg.stateDir}/store.json"
-        ];
-        Unit = "losos-store-sync.service";
-      };
-    };
-
-    # The script lososd runs from its install/remove flow, and the paths
-    # it passes to the MCP registry worker. No secret is ever an env var
-    # here: values live in credential files and Swarm's secrets.
+    # The paths lososd writes its records to and passes to the MCP registry
+    # worker. No secret is ever an env var here: values live in credential
+    # files and Swarm's secrets.
     systemd.services.lososd.environment = {
-      LOSOS_STORE_SYNC_JOB = lib.getExe storeSync;
       LOSOS_STORE_STATE_DIR = storeCfg.stateDir;
       LOSOS_STORE_QUADLET_DIR = storeCfg.quadletDir;
       # lososd's own aggregate: `installed` is what an assistant's

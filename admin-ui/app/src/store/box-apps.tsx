@@ -9,14 +9,12 @@ import { useInstalledApps } from "@/screens/settings/use-installed-apps";
 import { BoxAppRow } from "./box-app-row";
 import { RetryAlert } from "./catalogue-state";
 
-/** The apps that run on the box, with Remove. Also the apps half of a
- *  company edge's page for a box (src/manage/), where `onBox` is false. */
+/** A box's apps with Remove, for the page a company edge has for the box
+ *  (src/manage/). The box's own Store lists them in deployed-list.tsx. */
 export function BoxApps({
   disabled,
-  onBox = true,
 }: {
   disabled: boolean;
-  onBox?: boolean;
 }) {
   const t = useT();
   const { state, refresh, remove } = useInstalledApps();
@@ -53,7 +51,6 @@ export function BoxApps({
                 key={record.release}
                 record={record}
                 disabled={disabled}
-                onBox={onBox}
                 onRemove={() => setRemoving(record)}
               />
             ))}

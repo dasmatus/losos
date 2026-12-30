@@ -9,6 +9,7 @@ mod catalogue;
 mod closed;
 mod connection;
 mod on_box;
+mod pages;
 mod shelves;
 pub mod templates;
 mod wire;
@@ -17,6 +18,7 @@ pub use closed::Closed;
 pub use connection::GateFile;
 pub use losos_store_core::*;
 pub use on_box::OnBox;
+pub use pages::Pages;
 pub use shelves::Shelves;
 pub use wire::Curl;
 
@@ -82,7 +84,7 @@ pub(crate) fn cmd_install_for<L: Losos + ?Sized>(
             break id;
         }
     };
-    let record = NewInstall::build()
+    let mut record = NewInstall::build()
         .id(id)
         .item(item)
         .request(request)
@@ -92,6 +94,7 @@ pub(crate) fn cmd_install_for<L: Losos + ?Sized>(
         .installed_at(OnBox::iso_time(losos.now()))
         .done()
         .record();
+    Pages::open(losos, state.installed(), &mut record)?;
     state.installed_mut().push(record.clone());
     losos.save_store(&state)?;
     losos.save_installed(&record)?;

@@ -7,9 +7,10 @@
 # into docker-notshared's daemon, and records ask for them as lososd would
 # write them. The test checks:
 #
-#   1. the sync turns a record into the stack store-<id>, whose service runs
-#      on docker-notshared's daemon and answers on the box's loopback, so
-#      the Traefik route the sync writes reaches it;
+#   1. a record is noticed by itself, and the sync turns it into the stack
+#      store-<id>, whose service runs on docker-notshared's daemon and
+#      answers on the box's loopback, so the Traefik route the sync writes
+#      reaches it;
 #   2. its /data is the install's folder: a file the owner put there is
 #      served, a file the container writes there is readable by the
 #      owner, and the owner's home opens to docker-notshared for search alone;
@@ -132,7 +133,6 @@ pkgs.testers.runNixOSTest {
 
     with subtest("a record becomes a stack on the account's Docker"):
         box.succeed("install -m 0644 ${record "hunter2" 18090 "/bin/httpd"} /var/lib/losos/store/installed/svc-web.json")
-        box.succeed("systemctl restart losos-store-sync")
         deployed("store-svc-web")
         box.succeed("pgrep -u docker-notshared -x httpd")
         box.succeed(f"{docker} exec {one('store-svc-web')} sh -c 'test \"$GREETING\" = hunter2'")
@@ -157,7 +157,6 @@ pkgs.testers.runNixOSTest {
     with subtest("a database runs as its own user, with its password a secret"):
         box.succeed(f"install -m 0644 ${database} {installed}/svc-db.json")
         web = one("store-svc-web")
-        box.succeed("systemctl restart losos-store-sync")
         deployed("store-svc-db")
         db = one("store-svc-db")
         assert box.succeed(f"{docker} inspect --format '{{{{.State.Health.Status}}}}' {db}").strip() == "healthy"
@@ -170,7 +169,6 @@ pkgs.testers.runNixOSTest {
 
     with subtest("a changed record replaces its service"):
         box.succeed(f"install -m 0644 ${record "swordfish" 18090 "/bin/httpd"} {installed}/svc-web.json")
-        box.succeed("systemctl restart losos-store-sync")
         box.wait_until_succeeds(f"grep -q swordfish {held}/store-svc-web/current/stack.json", timeout=900)
         assert one("store-svc-web") != web
         box.succeed("curl -fs http://127.0.0.1:18090/hello.txt | grep -qx hello")
@@ -179,7 +177,6 @@ pkgs.testers.runNixOSTest {
         # As a save cut short left it: the route is not the working version's.
         box.succeed("sed -i s/18090/18099/ /var/lib/losos-apps/traefik/losos-store-svc-web.yml")
         box.succeed(f"install -m 0644 ${record "swordfish" 18099 "/bin/false"} {installed}/svc-web.json")
-        box.succeed("systemctl restart losos-store-sync")
         box.wait_until_succeeds("journalctl -u losos-store-stack@svc-web | grep -q 'went back to the one before'", timeout=1200)
         box.succeed("grep -q 18090 /var/lib/losos-apps/traefik/losos-store-svc-web.yml")
         box.wait_until_succeeds("curl -fs http://127.0.0.1:18090/hello.txt | grep -qx hello", timeout=300)
@@ -191,7 +188,6 @@ pkgs.testers.runNixOSTest {
 
     with subtest("removing the record removes the stack and keeps the data"):
         box.succeed(f"rm {installed}/svc-web.json")
-        box.succeed("systemctl restart losos-store-sync")
         box.wait_until_fails(f"test -e {held}/store-svc-web", timeout=300)
         assert "svc-web" not in box.succeed(f"{docker} service ls")
         box.fail("test -e /var/lib/losos-apps/traefik/losos-store-svc-web.yml")

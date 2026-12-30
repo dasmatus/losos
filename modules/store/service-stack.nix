@@ -27,7 +27,7 @@ pkgs.writeShellApplication {
     pkgs.jq
     pkgs.util-linux
   ];
-  text = ''
+  text = builtins.readFile ./first-files.sh + ''
     record="$1" account="$2" data="$3" held="$4" route="$5"
     homeRoot="''${LOSOS_STORE_HOME_ROOT:-/home}"
     daemon="docker-$account"
@@ -43,6 +43,7 @@ pkgs.writeShellApplication {
       done
       [[ "$(jq -r .user <<< "$traits")" == null ]] || chmod 0777 "$data"
       setfacl -m "u:$daemon:rwx,d:u:$daemon:rwx,d:u:$account:rwx" "$data"
+      first_files "$record" "$data" ${./home-assistant.yaml}
     fi
 
     umask 077
