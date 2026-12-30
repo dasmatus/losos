@@ -36,12 +36,18 @@ enum Pause {
   Retry = 5000,
 }
 
+/** The rules a page brings itself: an edge gateway's, for all its boxes. */
+export const PageRules = React.createContext<BoxRules | null | undefined>(undefined);
+
 /** The box's rules, null until they are known: a failed read is asked again,
  *  never taken for "no rules". Only a lososd without the route has none. */
 export function usePasswordRules(): BoxRules | null {
   const [rules, setRules] = React.useState<BoxRules | null>(() => lastKept<BoxRules | null>(KeptAs.Rules) ?? null);
   const name = useMe()?.name;
+  const brought = React.useContext(PageRules);
+  const asks = brought === undefined;
   React.useEffect(() => {
+    if (!asks) return;
     const controller = new AbortController();
     let retry: number | undefined;
     const ask = () =>
@@ -61,8 +67,8 @@ export function usePasswordRules(): BoxRules | null {
       window.clearTimeout(retry);
       controller.abort();
     };
-  }, [name]);
-  return rules;
+  }, [name, asks]);
+  return asks ? rules : brought;
 }
 
 /** The rules of a script somebody is writing: the last text that was read,

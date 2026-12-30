@@ -43,7 +43,9 @@ together in `losos.edgeGateway.signIn.boxes`.
   names exist.
 
 Boxes do not copy accounts to each other. A person whose account is on one box
-only has nowhere to go while that box is off.
+only has nowhere to go while that box is off. People added on the
+[People page of the edge gateway](./edge-web-ui.md#people) have an account on
+every box that joined it.
 
 ## What the edge learns
 

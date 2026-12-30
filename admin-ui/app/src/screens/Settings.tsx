@@ -72,7 +72,7 @@ export default function Settings({ pane = DEFAULT_PANE }: SettingsProps) {
     <div className="flex gap-4 max-md:flex-col md:gap-5">
       <div className={cn("min-w-0 flex-1", page)}>
         {pane !== "apps" && <PaneHeader title={t(meta.labelKey)} summary={t(meta.summaryKey)} />}
-        {(paneManaged(pane) || pane === "apps") && <ManagedStrip />}
+        {(paneManaged(pane) || pane === "apps") && <ManagedStrip pane={pane} />}
         {signedIn ? <OpenPane pane={pane} /> : <LockedNotice />}
       </div>
     </div>

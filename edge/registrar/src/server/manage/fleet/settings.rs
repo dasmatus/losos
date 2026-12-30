@@ -25,6 +25,9 @@ pub(super) struct Settings {
     /// For one box each, over the shared value.
     #[serde(default)]
     boxes: BTreeMap<String, Values>,
+    /// Who decided each value, by box, the shared ones under "".
+    #[serde(default)]
+    by: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 /// One change from the page: values to set, and options to stop deciding.
@@ -47,6 +50,7 @@ impl Settings {
         only: Option<&str>,
         change: Change,
         known: &[Value],
+        who: &str,
     ) -> Result<(), String> {
         if change.set.is_empty() && change.clear.is_empty() {
             return Err("nothing to change".to_string());
@@ -58,11 +62,21 @@ impl Settings {
             Some(id) => self.boxes.entry(id.to_string()).or_default(),
             None => &mut self.set,
         };
+        let by = self.by.entry(only.unwrap_or_default().to_string());
+        let by = by.or_default();
         for name in &change.clear {
             values.remove(name);
+            by.remove(name);
         }
+        by.extend(
+            change
+                .set
+                .keys()
+                .map(|name| (name.clone(), who.to_string())),
+        );
         values.extend(change.set);
         self.boxes.retain(|_, values| !values.is_empty());
+        self.by.retain(|_, names| !names.is_empty());
         Ok(())
     }
 
@@ -92,6 +106,16 @@ impl Settings {
     pub(super) fn wanted(&self, id: &str, name: &str) -> Option<&Option<String>> {
         let own = self.boxes.get(id).and_then(|values| values.get(name));
         own.or_else(|| self.set.get(name))
+    }
+
+    /// Who decided the value [`Self::wanted`] gives for each of `names`.
+    pub(super) fn deciders(&self, id: &str, names: &Map<String, Value>) -> Map<String, Value> {
+        let decider = |name: &String| {
+            let own = self.boxes.get(id).is_some_and(|set| set.contains_key(name));
+            let who = self.by.get(if own { id } else { "" })?.get(name)?;
+            Some((name.clone(), Value::from(who.as_str())))
+        };
+        names.keys().filter_map(decider).collect()
     }
 
     /// The changes that bring the box `id` in step, from the options it

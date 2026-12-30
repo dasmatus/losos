@@ -243,7 +243,7 @@ async fn the_page_is_served_with_its_own_policy_and_deep_links_reload() {
         .to_str()
         .unwrap()
         .to_string();
-    assert!(csp.contains("default-src 'none'") && csp.contains("frame-ancestors 'none'"));
+    assert!(csp.starts_with("default-src 'none'; script-src 'self' 'wasm-unsafe-eval';"));
     assert!(resp.text().await.unwrap().contains("LosOS edge"));
 
     let resp = edge

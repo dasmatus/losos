@@ -20,6 +20,8 @@ pub enum Refused {
     Yourself,
     /// The change would leave nobody who can sign in as an administrator.
     LastAdmin,
+    /// The edge gateway keeps the person out of all its boxes.
+    ByGateway(String),
 }
 
 impl Refused {
@@ -45,6 +47,10 @@ impl fmt::Display for Refused {
             Refused::Yourself => {
                 f.write_str("you cannot remove yourself or change your own access")
             }
+            Refused::ByGateway(name) => write!(
+                f,
+                "{name} is suspended on the edge gateway, which has to let them in again"
+            ),
             Refused::LastAdmin => f.write_str("the box needs at least one administrator"),
         }
     }

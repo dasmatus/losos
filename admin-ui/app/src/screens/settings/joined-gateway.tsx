@@ -5,11 +5,23 @@ import { toast } from "@/components/ui/toast";
 import { loadMe, postEdgePath, useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { useGateway } from "@/lib/managed";
+import { GatewayChanges } from "./gateway-changes";
 import { Group, PaneSection, Row, RowText, RowValue } from "./rows";
 import type { EdgeView } from "./use-edge";
 
-/** The edge gateway this box joined, in reach or not, and the way out. */
+/** The gateway this box joined, and what one has changed here, also after
+ *  the box left it. */
 export function JoinedGateway({ view }: { view: EdgeView }) {
+  return (
+    <>
+      <Joined view={view} />
+      <GatewayChanges />
+    </>
+  );
+}
+
+/** The edge gateway, in reach or not, and the way out. */
+function Joined({ view }: { view: EdgeView }) {
   const t = useT();
   const admin = useMe()?.admin === true;
   const gateway = useGateway();

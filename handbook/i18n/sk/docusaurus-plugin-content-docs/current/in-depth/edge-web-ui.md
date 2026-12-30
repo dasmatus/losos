@@ -8,7 +8,7 @@ mdx:
 # Webová stránka edge
 
 Lokálny edge gateway má pre ľudí, ktorí ho spravujú, webovú stránku na
-`/manage/`. Drží jednu sadu nastavení pre všetky zariadenia, ktoré sa k nemu
+`/manage/`. Drží jednu sadu nastavení a jeden zoznam ľudí pre všetky zariadenia, ktoré sa k nemu
 pripojili, ukazuje, ako ďaleko je s nimi každé zariadenie, a na zariadení
 inštaluje či odstraňuje aplikácie. Oficiálne edge LosOS túto stránku nemajú a
 zariadenie odmietne, aby ho niektorý z nich spravoval.
@@ -38,19 +38,44 @@ Stránka odpovedá na adrese edge v lokálnej sieti, na tej, podľa ktorej ho
 zariadenia nachádzajú, napríklad `http://<edge>.local:8443/manage/`.
 
 Skripty môžu to isté cez GraphQL na `POST /manage/api/graphql`, s kľúčom na
-správu ako tokenom Bearer: čítať zariadenia, štatistiky a nastavenia, meniť
+správu alebo s reláciou ako tokenom Bearer: čítať zariadenia, štatistiky a nastavenia, meniť
 nastavenia všetkých zariadení (`fleetSet`) alebo jedného (`fleetBoxSet`),
+čítať a meniť ľudí a pravidlá prihlásenia (`people`, `personAdd`),
 nastaviť uplink a klaster a zabudnúť zariadenie. Aplikácie na zariadení a
 podpísaný súbor s nastaveniami idú cez trasy s JSON, ktoré volá aj stránka.
 
 ## Prihlásenie
 
-Stránka si vypýta kľúč na správu a overí ho na edge, až potom pokračuje.
-Kľúč drží len v danej karte prehliadača, takže zatvorením karty sa
-odhlásite. **Odhlásiť sa** v bočnom paneli urobí to isté hneď.
+Administrátor edge gateway sa prihlasuje menom, heslom a šesťmiestnym kódom z
+overovacej aplikácie. Pri prvom prihlásení stránka ukáže QR kód pre aplikáciu.
+Prihlásenie skončí po dvoch hodinách bez používania, najneskôr po dvanástich
+hodinách, pri reštarte edge gateway a tlačidlom **Odhlásiť sa** v bočnom paneli.
+Stránka ho drží len v danej karte prehliadača, takže vás odhlási aj zatvorenie
+karty.
+
+Po tridsiatich nesprávnych heslách alebo kódoch v priebehu dvoch minút edge
+gateway dané meno na päť minút odmieta.
+
+**Použiť kľúč na správu** otvorí stránku bez mena. Nový edge gateway nemá
+žiadnych administrátorov, preto si jeho stránka pýta kľúč.
 
 Ak edge odpovie, že kľúč nepozná, kľúč je preklepnutý alebo zmenený. Ak
 odpovie, že nespravuje zariadenia, je `losos.edgeGateway.manage.enable` vypnuté.
+
+## Administrátori \{#administrators}
+
+**Administrátori** ukazujú, kto sa môže prihlásiť pod svojím menom.
+
+- **Pridať administrátora** si pýta meno a heslo. Oboje dajte danej osobe;
+  aplikáciu si nastaví sama pri prvom prihlásení.
+- **Nové heslo** danú osobu aj odhlási. Ak stratila telefón s aplikáciou, označte
+  **Nastaviť overovaciu aplikáciu znova**.
+- **Odobrať** danú osobu odhlási a jej meno zo zoznamu odstráni.
+
+Druh administrátora je len jeden. Každý môže zmeniť každé nastavenie aj každého
+ďalšieho administrátora. Zoznam je na edge gateway v
+`/var/lib/losos-registrar/admins.json`, heslá v ňom sú ako haše argon2id. Patrí
+len tomuto edge gateway: [ľudia zariadení](#people) sú v samostatnom zozname.
 
 ## Nastavenia pre všetky zariadenia
 
@@ -82,6 +107,47 @@ Niektoré voľby zostávajú zariadeniu a stránka ich neukazuje: odkiaľ prich�
 aktualizácie, šifrovanie a súbory jeho kľúčov, jeho prihlasovacia služba, jeho
 vlastné spojenie s edge gateway, adresy vonkajších služieb a priečinky na jeho
 disku.
+
+## Ľudia \{#people}
+
+**Ľudia** ukazujú, kto sa môže prihlásiť do zariadení a aké pravidlá platia pre
+prihlásenie. Každá zmena ide hneď na všetky zariadenia, aj na to, ktoré je teraz
+vypnuté alebo sa pripojí neskôr.
+
+- Pridanie človeka si pýta meno, heslo a rolu, rovnako ako na zariadení.
+- Zmena prístupu, zmena hesla a odstránenie fungujú ako na zariadení, len na
+  všetkých naraz.
+- **Pozastaviť** človeku zabráni prihlásiť sa kamkoľvek, kým to nezrušíte.
+- Po zrušení druhých faktorov si človek nastaví overovaciu aplikáciu a prístupové
+  kľúče znova na každom zariadení.
+- Vlastné roly, pravidlo druhého faktora, platnosť hesla a pravidlá pre nové heslá
+  sú na všetkých zariadeniach rovnaké. Kým ich tu neuložíte, má každé zariadenie
+  svoje.
+
+Zariadenie, ktoré sa pripojí, si svoje účty nechá. Sú v časti **Iba na jednom
+zariadení**. **Dať na všetky zariadenia** z takého účtu urobí účet edge gateway:
+človek sa všade prihlási svojím terajším heslom. Ak má iné zariadenie účet s
+rovnakým menom, stane sa tým istým účtom a prevezme to isté heslo, preto najprv
+overte, že oba patria tomu istému človeku. Účet, ktorý má iba jedno zariadenie,
+odstránite tak, že ho dáte na všetky a potom odstránite.
+
+Štyri veci zostávajú na každom zariadení:
+
+- Kto si zariadenie prevzal, tomu tam účet zostane, nech sa na edge gateway zmení
+  čokoľvek.
+- Meno, obrázok a profilovú stránku si človek nastaví na každom zariadení.
+- Overovacie aplikácie a prístupové kľúče sa nastavujú na každom zariadení.
+- Moderátor zariadenia tam môže niekoho naďalej stíšiť alebo pozastaviť.
+
+Heslo si človek môže zmeniť na ktoromkoľvek zariadení. Zariadenie dá edge gateway
+haš argon2id nového hesla a edge gateway ho pošle ostatným. Zariadenia jedného
+edge gateway si teda pri prihlasovaní navzájom dôverujú: správca, ktorý ovláda
+jedno zariadenie, môže nastaviť heslo platné na všetkých. K jednému edge gateway
+pripájajte len zariadenia jednej domácnosti alebo jednej firmy.
+
+Zoznam je na edge gateway v `/var/lib/losos-registrar/people.json` a číta ho len
+registrátor. Administrátori edge gateway sú v samostatnom zozname a týmto účtom sa
+do zariadenia neprihlásia.
 
 ## Zoznam zariadení
 
@@ -167,7 +233,7 @@ zariadenia. **Použiť spoločnú hodnotu** ju vráti.
 ## Na pripojenom zariadení
 
 Správca zariadenia nájde stránky, ktorých voľby nastavuje edge gateway, v bočnom
-paneli pod **Spravuje edge gateway**. Ukazujú aktuálne hodnoty a meniť ich
+paneli pod **Spravuje edge gateway**, aj stránku Používatelia. Ukazujú aktuálne hodnoty a meniť ich
 nemôžu. Riadok nad každou menuje edge gateway a vedie na jeho stránku. Zmenu
 poslanú mimo stránky zariadenie odmietne so stavom 409.
 
@@ -195,10 +261,23 @@ kontroluje:
 Edge gateway nemôže:
 
 - otvoriť ničie súbory, v LosOS Cloud, LosOS Repos ani nikde inde;
-- prečítať heslo, druhý faktor ani obnovovací kľúč;
-- pridávať, meniť ani odstraňovať ľudí;
+- prečítať druhý faktor, obnovovací kľúč ani heslo: od ľudí, ktorých spravuje,
+  dostane haš argon2id hesla, nikdy nie heslo;
+- zmeniť ani odstrániť účet toho, kto si zariadenie prevzal;
 - vymazať zariadenie ani zmeniť jeho zálohy;
 - udržať zariadenie, ktoré sa odpája.
 
 Upravená stránka na edge nezíska širší prístup, lebo zariadenie kontroluje každé
 volanie samo. Každú zmenu od edge gateway si zapíše do svojho záznamu auditu.
+
+## Kto čo zmenil \{#who-changed-what}
+
+Stránka Mesh na zariadení ukazuje pod **Zmenené cez edge gateway** posledných 500
+zmien od jeho edge gateway: každú voľbu s novou hodnotou, každé volanie, ktoré
+nainštaluje alebo odstráni aplikáciu, čas a meno administrátora edge gateway,
+ktorý to urobil. Pri zmene urobenej kľúčom na správu je to uvedené. Zoznam
+zostane aj po odpojení od edge gateway.
+
+Zoznam drží samo zariadenie v `/var/lib/losos/gateway-log.json` a edge gateway ho
+nemá ako čítať ani upraviť. Meno v zázname je to, ktoré poslal edge gateway,
+takže zoznam je taký spoľahlivý ako on.

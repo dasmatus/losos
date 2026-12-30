@@ -82,7 +82,9 @@ async fn a_box_that_joins_keeps_its_values_until_the_gateway_sets_one() {
     let fleet = office.until("waiting").await;
     assert_eq!(fleet["options"][0]["decided"], true);
     assert_eq!(fleet["options"][0]["set"], "false");
-    assert_eq!(office.standin.posts(), [set]);
+    let by = json!({ "chat.enable": "manage-key" });
+    let sent = json!({ "set": set["set"], "by": by });
+    assert_eq!(office.standin.posts(), [sent]);
     assert_eq!(office.standin.token(), TOKEN);
 
     let kept = std::fs::read_to_string(office.edge.dir().join("fleet.json")).unwrap();
@@ -109,7 +111,9 @@ async fn a_box_that_left_is_offline_and_is_sent_nothing() {
     let (status, body) = office.change(path, own).await;
     assert_eq!(status, 200, "{body}");
     office.until("waiting").await;
-    let both = json!({ "set": { "chat.enable": "false", "hostName": "\"desk\"" } });
+    let by = json!({ "chat.enable": "manage-key", "hostName": "manage-key" });
+    let both = json!({ "chat.enable": "false", "hostName": "\"desk\"" });
+    let both = json!({ "set": both, "by": by });
     assert_eq!(office.standin.posts(), [both]);
     office.edge.shutdown().await;
 }
@@ -178,7 +182,8 @@ async fn the_settings_are_the_same_through_graphql() {
     assert_eq!(row["decided"], true, "{said}");
     assert_eq!(row["set"], Value::Null);
     office.until("waiting").await;
-    let sent = json!({ "set": { "chat.enable": null } });
+    let by = json!({ "chat.enable": "manage-key" });
+    let sent = json!({ "set": { "chat.enable": null }, "by": by });
     assert_eq!(office.standin.posts(), [sent]);
     office.edge.shutdown().await;
 }

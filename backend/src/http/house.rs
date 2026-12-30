@@ -88,6 +88,10 @@ impl House for Here<'_> {
             .map(|refusal| refusal.sentence())
     }
 
+    fn gateway(&self) -> Option<String> {
+        self.api.backend.managed_by()
+    }
+
     fn muted(&self, person: &str) -> Option<serde_json::Value> {
         let hold = self.api.moderation.muted(person, crate::login::now())?;
         Some(serde_json::json!(hold))
