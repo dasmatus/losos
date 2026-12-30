@@ -102,9 +102,11 @@ stránkou [Admin stránky](../manual/admin-pages).
 ![Krok 5: prihlásená plocha za kartou s textom „Vitajte doma“ a „Ste prihlásení ako matus“ a tlačidlami Späť a Poďme na to.](@site/docs/img/wizard-step5-desktop-sk.png)
 
 Ak stránku na tomto kroku znova načítate, opýta sa na heslo ešte raz,
-pretože ho nikde neukladá. Na stránke otvorenej cez obyčajné http alebo na
-zariadení bez LosOS Login to sprievodca povie a prehliadač zostane namiesto
-toho prihlásený náhradným kľúčom.
+pretože ho nikde neukladá. LosOS Login prihlasuje iba cez https. Na stránke
+otvorenej cez obyčajné http je na karte tlačidlo **Prihlásiť sa**, ktoré otvorí
+šifrovanú stránku, kde zadáte svoje heslo. Prehliadač môže najprv upozorniť na
+certifikát. **Poďme na to** zostane na stránke http, prihlásenej náhradným
+kľúčom. Náhradným kľúčom sa otvorí aj zariadenie bez LosOS Login.
 
 Pri prvom otvorení sa nad prehľadom spustí krátka prehliadka. Každý krok
 ukazuje malý pohyblivý obrázok stránky s položkou bočného panela, kde daná
