@@ -28,6 +28,9 @@ in
       LOSOS_SWARM_GATEWAY_FILE = answer;
     };
 
+    # lososd writes the note and does not make the folder.
+    systemd.tmpfiles.rules = [ "d /run/losos 0755 root root -" ];
+
     systemd.paths.losos-swarm-gateway = {
       description = "Follow the edge gateway lososd found";
       wantedBy = [ "multi-user.target" ];
