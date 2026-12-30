@@ -99,15 +99,15 @@ permissions:
   actions: read
 
 concurrency:
-  group: handbook-${{ github.ref }}
+  # A run after a ci run that did not pass has nothing to do: its own group
+  # keeps it from cancelling the run that publishes the site.
+  group: handbook-${{ github.ref }}${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && '-idle' || '' }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: "docusaurus: build"
-    # A workflow_run from a cancelled or failed CI run has no fresh cache
-    # copy to publish; the next successful run, or a push to the handbook
-    # paths, deploys it.
+    # A cancelled or failed ci run has no fresh cache copy to publish.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     # Handbook lane: advisory, never blocks.
