@@ -27,14 +27,3 @@ pub struct EdgelessRefusal {
     /// The setting that was refused, in its `losos.*` spelling.
     setting: &'static str,
 }
-
-/// Refused: `losos.sharingLocally` was being turned on with no local edge
-/// gateway in reach. Sharing as `kindashared` goes to the gateways of the
-/// box's own network and nowhere else, so an official edge does not open it.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error(
-    "no local edge gateway is reachable from this box, so losos.sharingLocally cannot be \
-     turned on: sharing with this network goes only through a gateway on it, never \
-     through an official edge. Local use keeps working."
-)]
-pub struct LocalGatewayRequired;

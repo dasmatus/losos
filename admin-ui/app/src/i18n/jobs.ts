@@ -11,9 +11,9 @@ export default defineMessages({
     de: "Ein Job ist ein Container, der einmal auf einer Box läuft und danach entfernt wird. Er hat kein Netzwerk. LosOS behält die letzten 64 KB seiner Ausgabe.",
   },
   "jobs.nowhere": {
-    en: "Start a Swarm here, or run jobs from the box that manages it",
-    sk: "Spustite Swarm tu, alebo spúšťajte úlohy z boxu, ktorý ho spravuje",
-    de: "Starte hier einen Swarm oder starte Jobs auf der Box, die ihn verwaltet",
+    en: "Jobs run from a box that manages a Swarm",
+    sk: "Úlohy sa spúšťajú zo zariadenia, ktoré spravuje Swarm",
+    de: "Jobs startet eine Box, die einen Swarm verwaltet",
   },
   "jobs.empty": { en: "No jobs yet", sk: "Zatiaľ žiadne úlohy", de: "Noch keine Jobs" },
   "jobs.count": { en: "Newest first", sk: "Od najnovšej", de: "Neueste zuerst" },

@@ -42,12 +42,12 @@ nie v sieti mesh. Zariadenie sa každú noc o 00:07 reštartuje a výpadok siete
 mesh nesmie nikdy odstaviť vaše vlastné služby. Držte ich oddelene.
 :::
 
-Zariadenie môže v LAN spustiť alebo sa pripojiť k Swarmu bez edge brány, cez
-**Nastavenia → Mesh → Docker Swarm** alebo cez
-[API zariadenia](../reference/api.md) (`swarmStatus`, `swarmStart`, `swarmJoin`
-a `swarmLeave`). Zariadenie pripojené k edge si namiesto toho stiahne join
-token pracovníka z registra edge a pripojí sa k správcovi na
-`losos.cluster.serverAddr` cez `losos-mesh-join`.
+Zariadenie je v Swarme, kým zdieľa, a nikto ho nespúšťa ani sa k nemu
+nepripája ručne. **Zdieľať s bránami tejto siete** na paneli Mesh ho zaradí do
+Swarmu brány v jeho sieti alebo do Swarmu, ktorý si spárované zariadenia
+spravujú samy ([Prepínač zdieľania](docker.md#sharing-switch)). Zariadenie v
+mesh vzdialenejšieho edge si stiahne join token pracovníka z registra toho edge
+a pripojí sa k správcovi na `losos.cluster.serverAddr` cez `losos-mesh-join`.
 
 ## Zdieľanie výpočtového výkonu {#sharing-compute}
 
@@ -97,11 +97,11 @@ LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
 
 ![Panel Mesh so zoznamom pripojenej okrajovej brány a ďalších dostupných v tejto sieti.](@site/docs/img/mesh-list-sk.png)
 
-Kým nič neodpovedá, zariadenie môže stále v LAN spustiť alebo sa pripojiť k
-Docker Swarmu. Iba `losos.sharingMyStorage` dostane odpoveď 409 s dôvodom a
-tento prepínač je sivý s tou istou vetou. Vypnúť zdieľanie sa dá vždy a počas
-výpadku môže zariadenie zmeniť čokoľvek iné. Vaše vlastné súbory a aplikácie
-od edge nikdy nezávisia.
+Keď žiadny edge neodpovedá, zariadenie môže stále zdieľať s vlastnou sieťou,
+kde Swarm spravujú spárované zariadenia. Iba `losos.sharingMyStorage` dostane
+odpoveď 409 s dôvodom a ten prepínač je sivý s tou istou vetou. Vypnúť
+zdieľanie sa dá vždy a počas výpadku môže zariadenie zmeniť čokoľvek iné. Vaše
+vlastné súbory a aplikácie od edge nikdy nezávisia.
 
 Zariadenie, ktoré zdieľa úložisko a potom desať minút nenájde žiadny edge,
 samo vypne zdieľanie, rovnako ako by to urobil jeho prepínač, a panel Mesh

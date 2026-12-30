@@ -172,7 +172,7 @@ await check('an edge slower than the refresh holds up nothing and is heard out',
 
 await check('a box with no Swarm and no edge says where jobs run', async () => {
   const { context, section } = await open({ boxes: null, jobs: [] }, { available: false });
-  assert.match(await section.innerText(), /Start a Swarm here/);
+  assert.match(await section.innerText(), /from a box that manages a Swarm/);
   assert.equal(await section.getByRole('button', { name: 'Run a job', exact: true }).isDisabled(), true);
   await context.close();
 });

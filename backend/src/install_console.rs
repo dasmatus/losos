@@ -4,6 +4,7 @@
 
 mod waiting;
 
+use crate::install_models::Predownload;
 use crate::install_screen::Progress;
 use crate::installer::{Extra, Options};
 use crate::installer_io::{self, Splash};
@@ -75,9 +76,9 @@ impl Console {
         match activity {
             Activity::Fetch => self.clone_flake(argv),
             Activity::Format if argv.first().is_some_and(|exe| exe == "disko") => {
-                let pre = crate::install_models::begin();
+                let models = Predownload::begin();
                 let done = self.live("Partitioning, encrypting and mounting disks", argv);
-                crate::install_models::finish(pre);
+                Predownload::finish(models);
                 done
             }
             Activity::Format => self.live("Partitioning and formatting disks", argv),

@@ -10,6 +10,7 @@ use losos_hivemind_server::ask::Ask;
 use losos_hivemind_server::index::Index;
 use losos_hivemind_server::pair_link::Pairing;
 use losos_hivemind_server::service::Service;
+use losos_hivemind_server::words::Words;
 use losos_volumes::shelf::Shelf;
 use tokio::net::UnixListener;
 
@@ -105,6 +106,7 @@ async fn main() -> ExitCode {
             .pairing(Pairing::default())
             .standby(Config::var("LOSOS_HIVEMIND_STANDBY", "0") == "1")
             .shelf(shelf)
+            .words(Words::default())
             .done(),
     );
     if let Some(shelf) = service.shelf().clone() {

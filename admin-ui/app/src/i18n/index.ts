@@ -34,6 +34,7 @@ import contacts from "./contacts";
 import folds from "./folds";
 import forum from "./forum";
 import games from "./games";
+import getApp from "./get-app";
 import git from "./repos";
 import tracker from "./tracker";
 import trackerForm from "./tracker-form";
@@ -102,7 +103,7 @@ export const MESSAGES = {
   ...shell,
   ...tv,
   ...home, ...homeDesk,
-  ...offline,
+  ...offline, ...getApp,
   ...wizard, ...wizardPage,
   ...settings,
   ...sheets,
@@ -149,8 +150,7 @@ export const MESSAGES = {
   ...pages,
   ...pagesDesk,
   ...palette,
-  ...pins,
-  ...calls, ...incomingCalls,
+  ...pins, ...calls, ...incomingCalls,
   ...manage,
   ...chat,
   ...emoji,

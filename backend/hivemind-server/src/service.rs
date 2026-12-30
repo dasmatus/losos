@@ -20,6 +20,7 @@ use crate::link::{Me, Session};
 use crate::pair_link::{Card, Pairing};
 use crate::public::PublicBytes;
 use crate::serve::Boxes;
+use crate::words::Words;
 
 /// How long an incoming connection may take before it is dropped.
 #[derive(Debug, Clone, Copy)]
@@ -53,6 +54,8 @@ pub struct Service {
     standby: bool,
     /// The volume copies this box holds, where it is in the mesh's Swarm.
     shelf: Option<Arc<Shelf>>,
+    /// What lososd has this box say to the paired ones.
+    words: Words,
 }
 
 impl Service {
@@ -146,6 +149,7 @@ impl Service {
             .root(self.objects.clone())
             .index(&self.index)
             .standby(self.standby)
+            .words(&self.words)
             .done();
         while let Ok(frame) = session.recv().await {
             let replies = match boxes.handle(session.peer(), frame).await {

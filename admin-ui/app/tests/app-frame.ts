@@ -48,7 +48,8 @@ const path = (name: string) => {
 };
 const button = (name: string, label: string) => ({ name, label });
 const named = (name: string, label: string) => ({ ...button(name, label), path: path(name) });
-const look = (controls: string, style = 'gnome') => ({
+const look = (controls: string, style = 'gnome', locks = false) => ({
+  locks,
   bar: bar(controls),
   look: style,
   setUp: true,
@@ -67,10 +68,13 @@ interface Asked {
   script?: boolean;
   path?: string;
   agent?: string;
+  /** A phone's screen, which fingers can enlarge the page on. */
+  phone?: boolean;
+  locks?: boolean;
 }
 
-export async function open({ controls, style, width = 1180, script = true, path = '/', agent }: Asked) {
-  const context = await toursSeen(await browser.newContext({ viewport: { width, height: 800 }, ...(agent && { userAgent: agent }) }));
+export async function open({ controls, style, width = 1180, script = true, path = '/', agent, phone = false, locks }: Asked) {
+  const context = await toursSeen(await browser.newContext({ viewport: { width, height: 800 }, ...(agent && { userAgent: agent }), hasTouch: phone, isMobile: phone }));
   const page = await context.newPage();
   if (controls) await context.addCookies([{ name: 'losos_app', value: controls, url: origin }]);
   await page.addInitScript(() => {
@@ -86,7 +90,7 @@ export async function open({ controls, style, width = 1180, script = true, path 
       },
     };
   });
-  if (controls && script) await page.addInitScript(frame.replace('__LOSOS_FRAME__', JSON.stringify(look(controls, style))));
+  if (controls && script) await page.addInitScript(frame.replace('__LOSOS_FRAME__', JSON.stringify(look(controls, style, locks))));
   await page.route('**/api/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   await shellRoutes(page);
   await page.goto(`${origin}${path}`);

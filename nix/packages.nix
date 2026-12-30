@@ -502,7 +502,7 @@ images
     doCheck = false;
     meta.mainProgram = "speedrun";
   };
-  losos-ghcr-cache = buildRustPackage { pname = "losos-ghcr-cache"; inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs; buildAndTestSubdir = "tools/ghcr-cache"; nativeBuildInputs = [ pkgs.pkg-config ]; buildInputs = [ pkgs.systemd ]; doCheck = false; meta.mainProgram = "losos-ghcr-cache"; };
+  losos-ghcr-cache = buildRustPackage { pname = "losos-ghcr-cache"; inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs; buildAndTestSubdir = "tools/ghcr-cache"; doCheck = false; meta.mainProgram = "losos-ghcr-cache"; };
   # Paired boxes, Docker's volumes on them, and copies of services' tables.
   inherit (import ./hivemind-packages.nix { inherit pkgs buildRustPackage rustWorkspace; })
     losos-hivemind losos-volumes losos-db losos-copy-db;

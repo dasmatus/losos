@@ -13,6 +13,9 @@
     ./docker/storage.nix
     ./docker/swarm-net.nix
     ./docker/ports.nix
+    ./docker/swarm-off.nix
+    ./docker/swarm-side.nix
+    ./docker/gateway-join.nix
   ];
 
   options.losos.docker = {
@@ -32,7 +35,8 @@
       description = ''
         Run docker-mesh, the daemon that holds the mesh Swarm and nothing
         else, so whoever manages that Swarm reaches none of the accounts'
-        data. On by itself while losos.cluster.enable; an edge sets it.
+        data. On by itself while losos.cluster.enable or losos.sharingLocally; an
+        edge sets it.
       '';
     };
     kvm = lib.mkOption {
@@ -50,7 +54,7 @@
       description = ''
         The losos-volumes service: Docker's volume driver `losos`, whose
         volumes have copies on several paired boxes. It runs while the box
-        is in the mesh. Null leaves it off.
+        takes part in a Swarm. Null leaves it off.
       '';
     };
   };

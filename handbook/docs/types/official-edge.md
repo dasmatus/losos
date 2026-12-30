@@ -190,7 +190,7 @@ works. The pane says which of these the edge found.
 | Network  | Reachable from outside your home       | opens the tunnel to the edge                                            |
 | Network  | Your own domain                        | adds a domain you own; needs an official edge and a payout address on the Market pane |
 | Advanced | `losos.edgeGateway.registrarUrl`             | opt-in edge address, besides mDNS on the local network; unset by default |
-| Mesh     | Join the mesh                          | enrols this box in the edge's Docker Swarm mesh; needs an edge in reach, the tunnel on and a name of its own (a LAN Swarm can also start or join without an edge via Settings → Mesh → Docker Swarm) |
+| Mesh     | Join the mesh                          | enrols this box in the edge's Docker Swarm mesh; needs an edge in reach, the tunnel on and a name of its own (sharing with this network only needs no edge) |
 | Mesh     | Lend this box while I sleep            | lends CPU inside the hours below, while idle; needs the mesh joined     |
 | Mesh     | Hours                                  | the daily window, in this box's own time zone                           |
 | Market   | Share this box's disk with the mesh    | lends spare room to the pool; needs an edge in reach                    |

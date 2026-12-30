@@ -74,9 +74,9 @@ export interface StateResponse {
 
 export interface SettingsResponse {
   sharingMyStorage: boolean;
-  /** losos.sharingLocally: share as `kindashared` with the local edge gateways of
-   *  this box's own network only. Missing from an older lososd, which reads
-   *  as off. */
+  /** losos.sharingLocally: share as `kindashared` with this box's own network
+   *  only, and run hivemind and the Docker Swarm there. Missing from an older
+   *  lososd, which reads as off. */
   sharingLocally: boolean;
   hostName: string;
   gpuEnable: boolean;
@@ -849,8 +849,8 @@ export interface EdgeDiscovery {
 export interface EdgeResponse {
   /** At least one edge answered. The one bit the gate reads. */
   reachable: boolean;
-  /** At least one edge is a local edge gateway (its link is secondary): the bit
-   *  the kindashared gate reads. Missing from an older lososd. */
+  /** At least one edge is a local edge gateway (its link is secondary).
+   *  Missing from an older lososd. */
   localGateway?: boolean | null;
   /** At least one edge is official: the bit the market gate reads. */
   official: boolean;
@@ -888,9 +888,6 @@ export interface EdgeResponse {
    *  answered; it turns it back on a minute after one does. Null when not
    *  paused, missing from an older lososd. */
   sharingPausedAt?: number | null;
-  /** The same for sharing with this network (`sharingLocally`): when the box
-   *  turned it off because no local edge gateway answered. */
-  localSharingPausedAt?: number | null;
   /** Whether this box ends TLS for its public names itself, so the edge only
    *  passes encrypted bytes through (modules/public-tls.nix). Missing from an
    *  older lososd. */
