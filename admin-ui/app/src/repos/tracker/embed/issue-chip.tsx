@@ -5,7 +5,7 @@
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { issueKey } from "@/mdx/tracker-embed";
-import { tracker } from "../api";
+import { ask } from "../../questions";
 import { Assignee, CATEGORY_NAME, LabelChip, StateIcon } from "../parts";
 import { Reach, reachOf, useLive } from "./live";
 
@@ -13,7 +13,7 @@ import { Reach, reachOf, useLive } from "./live";
 export function IssueChip({ id, linked }: { id: string; linked: boolean }) {
   const t = useT();
   const key = issueKey(id);
-  const live = useLive((signal) => (key === null ? Promise.reject(new Error("key")) : tracker.issue(key, signal)), key ?? "");
+  const live = useLive(key === null ? null : ask.issue(key));
   const reach = key === null ? Reach.Hidden : reachOf(live);
   const issue = reach === Reach.Shown ? live.data : null;
   return (
@@ -41,7 +41,7 @@ export function IssueChip({ id, linked }: { id: string; linked: boolean }) {
           {issue.assignee !== null && <Assignee login={issue.assignee} />}
         </>
       ) : (
-        <span>{t(reach === Reach.Loading ? "office.embed.loading" : reach === Reach.Down ? "office.embed.down" : "office.embed.hidden")}</span>
+        reach !== Reach.Asked && <span>{t(reach === Reach.Down ? "office.embed.down" : "office.embed.hidden")}</span>
       )}
     </a>
   );

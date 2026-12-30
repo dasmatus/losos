@@ -125,8 +125,6 @@ export function CapacityMeter({ facts, source }: CapacityMeterProps) {
  * to a sentence that happens to be wrong about it. */
 function unmeasuredReason(source: StorageSource): string {
   switch (source) {
-    case "loading":
-      return t("settings.capacity.loading");
     case "error":
       return t("settings.capacity.error");
     case "absent":

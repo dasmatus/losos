@@ -1,5 +1,4 @@
 import * as React from "react";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ago, type Loaded } from "@/home/load";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { useLocale } from "@/lib/i18n-react";
@@ -53,22 +52,18 @@ export function ActivityList({
   items: Loaded<Happening[]>;
 }) {
   const heading = React.useId();
-  if (items.state === "absent" || (items.state === "ready" && items.value.length === 0)) return null;
+  if (items.state !== "ready" || items.value.length === 0) return null;
   return (
     <section aria-labelledby={heading} data-testid={`person-card-${id}`}>
       <h3 id={heading} className="flex items-center gap-1.5 px-2 pb-0.5 text-[12px] font-medium text-ink">
         <KeylineIcon icon={icon} size={13} aria-hidden="true" />
         {title}
       </h3>
-      {items.state === "loading" ? (
-        <Skeleton className="mx-2 my-1.5 h-4 w-2/3" />
-      ) : (
-        <ul>
-          {items.value.slice(0, shown).map((item) => (
-            <Line key={item.key} item={item} />
-          ))}
-        </ul>
-      )}
+      <ul>
+        {items.value.slice(0, shown).map((item) => (
+          <Line key={item.key} item={item} />
+        ))}
+      </ul>
     </section>
   );
 }

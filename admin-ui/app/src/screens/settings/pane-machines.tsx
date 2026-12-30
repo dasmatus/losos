@@ -8,7 +8,6 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { FieldError, Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
 import { Disclosure } from "@/components/ui/disclosure";
 import type { MarketAccount, MarketOrder, MarketShelfListing, VmCatalogue, VmMachine } from "@/lib/api";
@@ -63,16 +62,15 @@ function replicaWord(status: string, t: ReturnType<typeof useT>): string {
 
 export function MachinesPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const machines = useMachines(!locked);
+  const machines = useMachines();
   const { state } = machines;
 
-  if (state.kind === "loading") {
+  if (state === null) {
     return (
       <PaneSection>
         <Group>
           <Row last>
             <RowText title={t("machines.loading")} />
-            <Spinner size={16} />
           </Row>
         </Group>
       </PaneSection>

@@ -34,7 +34,7 @@ export function FromTemplate() {
     }
     const ac = new AbortController();
     make(id, ac.signal).then(
-      (made) => navigate(`/office/${made}`, { replace: true }),
+      (made) => navigate(`/cloud/office/${made}`, { replace: true }),
       (err: unknown) => {
         if (!isAbort(err)) setFailed(true);
       },

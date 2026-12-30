@@ -14,8 +14,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n-react";
 import { git, type Visibility } from "./api";
 import { when, whenFull } from "./format";
-import { ErrorAlert, explain, Loading, VisibilityBadge, VisibilityField } from "./parts";
-import { useLoad, useMe, useVisitor } from "./store";
+import { ErrorAlert, explain, VisibilityBadge, VisibilityField } from "./parts";
+import { ask } from "./questions";
+import { useMe, useVisitor } from "./store";
+import { useRead } from "./use-read";
 import { gp } from "./paths";
 import { Plus } from "@keyline-icons/react";
 
@@ -26,10 +28,7 @@ export function RepoList() {
   const t = useT();
   const me = useMe();
   const visitor = useVisitor();
-  const repos = useLoad(
-    (signal) => (visitor ? git.publicRepos(signal) : me === null ? new Promise<never>(() => {}) : git.repos(signal)),
-    [visitor, me],
-  );
+  const repos = useRead(visitor ? ask.open() : ask.mine());
   const [creating, setCreating] = React.useState(false);
   const list = [...(repos.data ?? [])].sort((a, b) => b.updated.localeCompare(a.updated));
 
@@ -43,10 +42,8 @@ export function RepoList() {
           </Button>
         )}
       </PageHeader>
-      {repos.error !== null ? (
+      {repos.data === null ? (
         <ErrorAlert error={repos.error} />
-      ) : repos.data === null ? (
-        <Loading />
       ) : list.length === 0 ? (
         <Empty className="min-h-64">
           <EmptyHeader>

@@ -6,20 +6,20 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { DisplayMenu } from "@/components/preferences-menu";
 import { ReaderFrame } from "@/components/reader-frame";
-import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchInput } from "@/components/ui/search-input";
 import { site as readSite, siteSearch } from "@/graph/sites/site";
 import type { Site } from "@/graph/sites/site-types";
+import { useKept } from "@/kept/use-kept";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { cn } from "@/lib/utils";
 import { CanvasView } from "@/notes/canvas-view";
 import { GraphView } from "@/notes/graph";
 import { folderOf } from "@/notes/links";
-import { anchorFor, flavourOf, renderNote } from "@/notes/markdown";
+import { anchorFor, flavourOf, loadNotes, renderNote } from "@/notes/markdown";
 import { MindMap, outline } from "@/notes/mindmap";
-import { NoteView, useNotesReady } from "@/notes/note-view";
+import { NoteView } from "@/notes/note-view";
 import { NoteSide } from "@/notes/side";
 import { VaultTree } from "@/notes/tree";
 import { DEFAULT_GRAPH, displayName, Vault, type Hit, type Source } from "@/notes/vault";
@@ -32,7 +32,9 @@ import { PanelLeft } from "@keyline-icons/react";
  * people on the box answers 401 until its reader signs in; the page sends
  * them to LosOS Login and back. */
 
-type Failure = "notFound" | "offline";
+/** What the box said of the site; someone who has to sign in is on their way
+ *  to LosOS Login. */
+type Base = { kind: "ready"; site: Site; vault: Vault } | { kind: "notFound" | "offline" | "signIn" };
 
 const slug = window.location.pathname.split("/")[2] ?? "";
 const API = `/kb/api/${encodeURIComponent(slug)}`;
@@ -44,6 +46,26 @@ async function noteText(path: string, signal?: AbortSignal): Promise<string> {
   if (res.status === 401) window.location.assign(`/auth/?rd=${encodeURIComponent(window.location.href)}`);
   if (!res.ok) throw new CloudError(res.status, "internal", res.statusText);
   return res.text();
+}
+
+async function readBase(): Promise<Base> {
+  try {
+    const site = await readSite({ slug });
+    return { kind: "ready", site, vault: new Vault(site.vault) };
+  } catch (error) {
+    const status = error instanceof CloudError ? error.status : 0;
+    if (status === 401) return { kind: "signIn" };
+    return { kind: status === 404 ? "notFound" : "offline" };
+  }
+}
+
+/** A note's text once it can be drawn, or null when it cannot be read. With
+ *  the box out of reach, what was read last stays. */
+async function readNote(path: string | null, last: string | null): Promise<string | null> {
+  if (path === null) return null;
+  const read = noteText(path).catch((error: unknown) => (error instanceof CloudError ? null : last));
+  const [text] = await Promise.all([read, loadNotes()]);
+  return text;
 }
 
 /** A note's page address. */
@@ -82,13 +104,13 @@ const source: Source = {
 function useAddress(): [string, string, (url: string) => void] {
   const [where, setWhere] = React.useState(() => ({ path: window.location.pathname, hash: window.location.hash }));
   React.useEffect(() => {
-    const pop = () => setWhere({ path: window.location.pathname, hash: window.location.hash });
+    const pop = () => React.startTransition(() => setWhere({ path: window.location.pathname, hash: window.location.hash }));
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
   const go = React.useCallback((url: string) => {
     window.history.pushState(null, "", url);
-    setWhere({ path: window.location.pathname, hash: window.location.hash });
+    React.startTransition(() => setWhere({ path: window.location.pathname, hash: window.location.hash }));
     if (window.location.hash === "") window.scrollTo({ top: 0 });
   }, []);
   return [where.path, where.hash, go];
@@ -97,39 +119,21 @@ function useAddress(): [string, string, (url: string) => void] {
 export function KbRoot() {
   const t = useT();
   useLocale();
-  const [site, setSite] = React.useState<Site | null>(null);
-  const [failure, setFailure] = React.useState<Failure | null>(null);
   const [pathname, hash, go] = useAddress();
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    readSite({ slug }, { signal: controller.signal }).then(setSite, (err: unknown) => {
-      if (controller.signal.aborted) return;
-      const status = err instanceof CloudError ? err.status : 0;
-      if (status !== 401) setFailure(status === 404 ? "notFound" : "offline");
-    });
-    return () => controller.abort();
-  }, []);
-
-  const vault = React.useMemo(() => (site === null ? null : new Vault(site.vault)), [site]);
+  const { value: read } = useKept("kb site", readBase);
+  const base = read.kind === "ready" ? read : null;
 
   return (
     <ReaderFrame data-kb={slug}>
-      <Header title={site?.title ?? ""} go={go} />
-      {failure !== null ? (
+      <Header title={base?.site.title ?? ""} go={go} />
+      {base !== null && <Reader site={base.site} vault={base.vault} pathname={pathname} hash={hash} go={go} />}
+      {(read.kind === "notFound" || read.kind === "offline") && (
         <Empty className="mx-auto mt-10 min-h-72 max-w-xl" data-kb-missing>
           <EmptyHeader>
-            <EmptyTitle>{t(failure === "notFound" ? "kb.notFound.title" : "kb.offline.title")}</EmptyTitle>
-            <EmptyDescription>{t(failure === "notFound" ? "kb.notFound.text" : "kb.offline.text")}</EmptyDescription>
+            <EmptyTitle>{t(read.kind === "notFound" ? "kb.notFound.title" : "kb.offline.title")}</EmptyTitle>
+            <EmptyDescription>{t(read.kind === "notFound" ? "kb.notFound.text" : "kb.offline.text")}</EmptyDescription>
           </EmptyHeader>
         </Empty>
-      ) : site === null || vault === null ? (
-        <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-ink" role="status">
-          <Spinner size={16} />
-          {t("notes.loading")}
-        </div>
-      ) : (
-        <Reader site={site} vault={vault} pathname={pathname} hash={hash} go={go} />
       )}
     </ReaderFrame>
   );
@@ -170,23 +174,10 @@ function Reader({ site, vault, pathname, hash, go }: { site: Site; vault: Vault;
   const note = path === null ? undefined : vault.note(path);
   const canvas = path !== null && /\.canvas$/i.test(path);
   const [view, setView] = React.useState<View>("read");
-  const [text, setText] = React.useState<{ path: string; text: string } | null>(null);
-  const [missing, setMissing] = React.useState(false);
+  const wanted = note === undefined ? null : path;
+  const { value: body } = useKept(`kb note ${wanted ?? ""}`, (last?: string | null) => readNote(wanted, last ?? null));
   const [tree, setTree] = React.useState(false);
   const bodyRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (path === null || note === undefined) return;
-    const controller = new AbortController();
-    setMissing(false);
-    source.text(path, controller.signal).then(
-      (body) => setText({ path, text: body }),
-      () => {
-        if (!controller.signal.aborted) setMissing(true);
-      },
-    );
-    return () => controller.abort();
-  }, [path, note]);
 
   React.useEffect(() => setTree(false), [path]);
 
@@ -194,11 +185,9 @@ function Reader({ site, vault, pathname, hash, go }: { site: Site; vault: Vault;
     document.title = `${note !== undefined ? `${displayName(note)} · ` : ""}${site.title}`;
   }, [note, site.title]);
 
-  const body = text !== null && text.path === path ? text.text : null;
-  const notesReady = useNotesReady();
   const rendered = React.useMemo(
-    () => (!notesReady || body === null || path === null || canvas ? null : renderNote(body, vault.resolver(path, source), flavourOf(path))),
-    [notesReady, body, path, canvas, vault],
+    () => (body === null || path === null || canvas ? null : renderNote(body, vault.resolver(path, source), flavourOf(path))),
+    [body, path, canvas, vault],
   );
   const resolverFor = React.useCallback((p: string) => vault.resolver(p, source), [vault]);
   const load = React.useCallback((p: string) => source.text(p), []);
@@ -222,8 +211,10 @@ function Reader({ site, vault, pathname, hash, go }: { site: Site; vault: Vault;
   }, [hash, rendered?.html, view]);
 
   const open = (p: string, sub = "") => {
-    setView("read");
-    go(pageOf(p, sub));
+    React.startTransition(() => {
+      setView("read");
+      go(pageOf(p, sub));
+    });
   };
 
   const graph = React.useMemo(() => (view === "graph" ? vault.graph(DEFAULT_GRAPH) : null), [vault, view]);
@@ -245,7 +236,7 @@ function Reader({ site, vault, pathname, hash, go }: { site: Site; vault: Vault;
         />
       </div>
     );
-  } else if (path === null || note === undefined || missing) {
+  } else if (path === null || note === undefined || body === null) {
     middle = (
       <Empty className="min-h-72" data-kb-note-missing>
         <EmptyHeader>
@@ -264,12 +255,7 @@ function Reader({ site, vault, pathname, hash, go }: { site: Site; vault: Vault;
             {displayName(note)}
           </h1>
         </header>
-        {body === null ? (
-          <div className="flex min-h-40 items-center gap-2 text-[13px] text-ink" role="status">
-            <Spinner size={16} />
-            {t("notes.loading")}
-          </div>
-        ) : canvas ? (
+        {canvas ? (
           <CanvasView text={body} resolver={vault.resolver(path, source)} onOpen={open} labels={{ unreadable: t("notes.canvas.unreadable") }} />
         ) : rendered === null ? null : view === "map" ? (
           <MindMap

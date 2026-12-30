@@ -4,8 +4,7 @@ import { openReport } from "@/components/report-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/spinner";
-import { useLoaded } from "@/home/load";
+import { useCard } from "@/home/load";
 import { getMe, useMe } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
@@ -22,17 +21,12 @@ import { usePage, type PageData } from "./use-page";
  * they share with the reader. On their own page a person writes accolades
  * and arranges the parts right there. */
 
+export { readAhead } from "./use-page";
+
 export default function PersonScreen() {
   const { name = "" } = useParams();
   const data = usePage(name);
   const t = useT();
-  if (data.state.kind === "loading") {
-    return (
-      <div className="grid min-h-48 place-items-center text-muted">
-        <Spinner />
-      </div>
-    );
-  }
   if (data.state.kind !== "ready") {
     return (
       <Empty>
@@ -69,8 +63,8 @@ function Page({ profile, page, data }: { profile: PagedProfile; page: ProfilePag
   const [asked, setAsked] = useSearchParams();
   const own = getMe()?.name === profile.name;
   const arranging = own && asked.get("edit") !== null;
-  const met = useLoaded(true, () => meet({ name: profile.name, displayName: profile.displayName }), profile.name);
-  const theirs = !own && met.state === "ready" ? met.value : null;
+  const met = useCard(`${profile.name} met`, true, () => meet({ name: profile.name, displayName: profile.displayName }));
+  const theirs = own ? null : met;
   const said = page.accolades.length > 0 || page.words.body !== "";
   return (
     <div data-accent={profile.accent} data-testid="profile-page" className="flex flex-col gap-4">

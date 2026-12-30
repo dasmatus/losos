@@ -24,7 +24,6 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Spinner } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { sharedApp, type CustomRole, type LoginRules, type PeopleResponse, type PersonEntry, type Role, useMe } from "@/lib/api";
 import { paneHref } from "@/lib/routes";
@@ -35,7 +34,9 @@ import { PasswordChecklist, passwordReady } from "@/components/password-checklis
 import { usePasswordRules } from "@/lib/password-rules/use-password-rules";
 import { MIN_PASSWORD_CHARS } from "@/screens/wizard/api";
 import { PasswordRulesSection } from "./password-rules-section";
+import { usePartRead } from "./box-read";
 import { FieldRow } from "./field-row";
+import { passwordRulesRead } from "./password-rules-read";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow, SwitchRow } from "./rows";
 import { usePeople, type PeopleData } from "./use-people";
 import { Users } from "@keyline-icons/react";
@@ -141,21 +142,11 @@ export function roleOf(groups: readonly string[]): Role {
 
 export function UsersPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const people = usePeople(!locked);
+  const people = usePeople();
+  // The fields below judge a new password by these from their first draw.
+  usePartRead(passwordRulesRead);
   const { state } = people;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("users.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "unavailable") {
     return (
       <PaneSection data-testid="users-unavailable">

@@ -1,6 +1,5 @@
 import { Explained } from "@/components/hint";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
@@ -132,17 +131,5 @@ export function RemoveButton({ record }: { record: StoreInstalled }) {
     >
       {t(shop.removing === record.id ? "store.removing" : "store.remove")}
     </Button>
-  );
-}
-
-/** The rows to come, while there is nothing to show yet. */
-export function TableSkeleton({ rows = 6 }: { rows?: number }) {
-  const t = useT();
-  return (
-    <div className="flex flex-col gap-2" role="status" aria-label={t("store.loading")} data-testid="store-loading">
-      {Array.from({ length: rows }, (_, row) => (
-        <Skeleton key={row} className="h-10 w-full" />
-      ))}
-    </div>
   );
 }

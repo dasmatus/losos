@@ -2,7 +2,6 @@ import * as React from "react";
 import {
   ApiError,
   getAccess,
-  isAbort,
   isUnauthorized,
   postAccessRevoke,
   postAccessToken,
@@ -11,7 +10,7 @@ import {
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
-import { notPresent } from "./http";
+import { absentOrFailed, pageRead, usePageRead } from "./box-read";
 
 /* Terminal access as lososd sees it (`GET /api/access`): the box's own key,
  * the GPG keys seeded at install, and the tokens bound to them.
@@ -26,7 +25,6 @@ import { notPresent } from "./http";
  * painted red. */
 
 export type AccessState =
-  | { kind: "loading" }
   | { kind: "unavailable" }
   | { kind: "failed"; message: string }
   | { kind: "ready"; view: AccessResponse };
@@ -56,26 +54,14 @@ function messageOf(error: unknown): string {
   return error instanceof ApiError || error instanceof Error ? error.message : "";
 }
 
-export function useAccess(enabled: boolean): AccessData {
-  const [state, setState] = React.useState<AccessState>({ kind: "loading" });
-  const [busy, setBusy] = React.useState(false);
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
+export const accessRead = pageRead<AccessState>("access", {
+  ask: async () => ({ kind: "ready", view: viewOf(await getAccess()) }),
+  refused: absentOrFailed,
+});
 
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const view = viewOf(await getAccess({ signal: controller.signal }));
-        if (!controller.signal.aborted) setState({ kind: "ready", view });
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState(notPresent(error) ? { kind: "unavailable" } : { kind: "failed", message: messageOf(error) });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
+export function useAccess(): AccessData {
+  const { state, refresh } = usePageRead(accessRead);
+  const [busy, setBusy] = React.useState(false);
 
   /* The refusal is returned, not toasted: the form shows it beside itself,
    * where the field it is about still is. */

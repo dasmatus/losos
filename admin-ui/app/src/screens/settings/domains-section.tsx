@@ -2,7 +2,6 @@ import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/progress";
 import type { BoundWallet, CustomDomain, DomainProblem, DomainWalletSeen } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -44,18 +43,17 @@ const PROBLEM: Record<DomainProblem, MessageKey> = {
 
 export function DomainsSection({ locked }: { locked: boolean }) {
   const t = useT();
-  const domains = useDomains(!locked);
+  const domains = useDomains();
   const { state } = domains;
   const inputId = React.useId();
   const [draft, setDraft] = React.useState("");
 
   let body: React.ReactNode;
-  if (state.kind === "loading") {
+  if (state === null) {
     body = (
       <Group>
         <Row last>
           <RowText title={t("panes.network.domains.loading")} />
-          <Spinner size={16} />
         </Row>
       </Group>
     );
@@ -165,7 +163,7 @@ export function DomainsSection({ locked }: { locked: boolean }) {
         {body}
         <GroupCaption>{t("panes.network.domains.caption")}</GroupCaption>
       </PaneSection>
-      {state.kind === "ready" && state.zone !== "" && (
+      {state?.kind === "ready" && state.zone !== "" && (
         <DomainWallet
           box={state.box}
           zone={state.zone}

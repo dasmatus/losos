@@ -2,8 +2,9 @@ import { Hint } from "@/components/hint";
 import { StatusDot, type DotState } from "@/components/ui/badge";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { git, type Checks, type Pull, type Repo } from "../api";
-import { useLoad } from "../store";
+import { type Checks, type Pull, type Repo } from "../api";
+import { ask } from "../questions";
+import { useReadCard } from "../use-read";
 
 /* A check state's dot and its words. */
 function checkLook(state: Checks["state"]): { dot: DotState; key: MessageKey } {
@@ -15,13 +16,12 @@ function checkLook(state: Checks["state"]): { dot: DotState; key: MessageKey } {
 /* The commit statuses on the head commit; each one's description is the
  * tooltip of its name. */
 export function ChecksBox({ repo, pr }: { repo: Repo; pr: Pull }) {
+  return pr.head.sha === null ? null : <ChecksOf repo={repo} sha={pr.head.sha} />;
+}
+
+function ChecksOf({ repo, sha }: { repo: Repo; sha: string }) {
   const t = useT();
-  const sha = pr.head.sha;
-  const checks = useLoad(
-    (signal) => (sha === null ? Promise.resolve(null) : git.checks(repo.owner.login, repo.name, sha, signal).catch(() => null)),
-    [repo.owner.login, repo.name, sha],
-  );
-  const c = checks.data;
+  const c = useReadCard(ask.checks(repo.owner.login, repo.name, sha));
   if (c === null || c.statuses.length === 0) return null;
   return (
     <section className="flex flex-col gap-2 rounded-card border border-line bg-surface px-4 py-3" data-checks>

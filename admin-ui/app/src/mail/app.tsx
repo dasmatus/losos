@@ -135,25 +135,6 @@ type ComposeStart = MailDraft & { cloud?: string[]; carry?: MailAttachment[] };
 const DRAG_MESSAGE = "text/x-losos-mail-message";
 const DRAG_FOLDER = "text/x-losos-mail-folder";
 
-/* A request that failed, said in the page's alert, with the one button that
- * tries it again. */
-function Failed({ text, onRetry, className }: { text: string; onRetry?: () => void; className?: string }) {
-  const t = useT();
-  return (
-    <Alert variant="crit" role="alert" className={className}>
-      <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-      <AlertDescription>
-        <p>{text}</p>
-        {onRetry !== undefined && (
-          <Button size="sm" variant="secondary" className="mt-2" onClick={onRetry}>
-            {t("together.tryAgain")}
-          </Button>
-        )}
-      </AlertDescription>
-    </Alert>
-  );
-}
-
 /* Whom an address draws as: a person on the box with their picture and
  * colour (GET /api/profiles), anyone else by their initials. */
 export type Faces = (address: MailAddress) => PersonLike;
@@ -842,7 +823,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
         >
           {openId !== null && openError !== null ? (
             <div className="m-auto p-6">
-              <Failed text={openError} onRetry={() => void openMessage(openId)} />
+              <FailedAlert text={openError} onRetry={() => void openMessage(openId)} />
             </div>
           ) : open === null ? (
             <Empty className="m-4 border-0">

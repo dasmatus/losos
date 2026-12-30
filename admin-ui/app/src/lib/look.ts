@@ -300,8 +300,8 @@ export function followAuth(): void {
   void loadLook();
 }
 
-/* LosOS Cloud is a page of its own, outside the shell that runs
- * `followAuth`, with no token: the person is signed in by their LosOS
+/* A page load of /cloud/ gets LosOS Cloud in a document of its own, outside
+ * the shell that runs `followAuth`, with no token: the person is signed in by their LosOS
  * Login cookie alone. It paints that person's background too, from one
  * read, with no store and nothing that changes it. LosOS Repos used to be
  * such a page; folded into the admin shell it runs under `followAuth`,

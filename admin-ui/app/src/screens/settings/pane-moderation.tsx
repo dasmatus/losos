@@ -17,7 +17,6 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { HelpLink } from "@/components/ui/help-link";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ModerationLogEntry, ModerationPerson, ModerationView, Report } from "@/lib/api";
 import { intlTag, type MessageKey } from "@/lib/i18n";
@@ -39,21 +38,9 @@ import { Hint } from "@/components/hint";
 
 export function ModerationPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const data = useModeration(!locked);
+  const data = useModeration();
   const { state } = data;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("moderation.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "unavailable") {
     return (
       <PaneSection data-testid="moderation-unavailable">

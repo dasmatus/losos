@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError, Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -128,20 +127,8 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
     setPending(null);
   };
 
-  if (options === null) {
-    return (
-      <PaneSection>
-        <Group>
-          {[0, 1, 2, 3, 4].map((row) => (
-            <Row key={row} last={row === 4}>
-              <Skeleton className="h-4 w-56" />
-              <Skeleton className="h-6 w-20" />
-            </Row>
-          ))}
-        </Group>
-      </PaneSection>
-    );
-  }
+  // The notice above the pane says why the box gave none.
+  if (options === null) return null;
 
   if (!options.available) {
     return (

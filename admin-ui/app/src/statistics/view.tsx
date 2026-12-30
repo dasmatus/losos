@@ -4,7 +4,6 @@
 
 import * as React from "react";
 import { Card } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/progress";
 import {
   Table,
   TableBody,
@@ -108,18 +107,11 @@ function routeAddress(
   return DASH;
 }
 
-export function StatisticsView({ state }: { state: StatisticsState }) {
+export function StatisticsView({ state }: { state: StatisticsState | null }) {
   const t = useT();
   useLocale();
 
-  if (state.kind === "loading") {
-    return (
-      <div className="flex items-center gap-2.5 text-[13px] text-ink">
-        <Spinner size={16} label={t("statistics.loading")} />
-        {t("statistics.loading")}
-      </div>
-    );
-  }
+  if (state === null) return null;
   if (state.kind === "failed") {
     return (
       <Group>

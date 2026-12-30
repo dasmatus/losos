@@ -95,7 +95,7 @@ export function NewMenu({
             <DropdownMenuSeparator />
             <DropdownMenuLabel>{t("paper.pickTemplate")}</DropdownMenuLabel>
             {templates.map((e) => (
-              <DropdownMenuItem key={e.id} onClick={() => navigate(`/office/new?template=${e.id}`)} data-template={e.path}>
+              <DropdownMenuItem key={e.id} onClick={() => navigate(`/cloud/office/new?template=${e.id}`)} data-template={e.path}>
                 <span className="truncate">{shownName(e.name)}</span>
               </DropdownMenuItem>
             ))}

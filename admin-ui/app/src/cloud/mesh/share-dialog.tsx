@@ -206,9 +206,7 @@ export function MeshShareDialog({
             <h3 id={`${id}-with`} className="text-[13px] font-medium text-ink">
               {t("mesh.share.with")}
             </h3>
-            {shares === null ? (
-              <Spinner size={16} />
-            ) : shares.length === 0 ? (
+            {shares === null ? null : shares.length === 0 ? (
               <p className="text-[13px] text-ink">{t("mesh.share.none")}</p>
             ) : (
               <ul className="flex flex-col divide-y divide-hair rounded-control border border-line" data-mesh-shares>

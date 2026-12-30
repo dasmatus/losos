@@ -20,7 +20,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
 import type { MarketKind, MarketOrder, MarketShelfListing, UsdcPublic } from "@/lib/api";
 import { t as translate, type MessageKey } from "@/lib/i18n";
@@ -40,7 +39,8 @@ import { explorerTx, listNames } from "@/wallet/chains";
 import { invoicePayDetail, rememberInvoice, UsdcWallet } from "./usdc-wallet";
 import { COIN_NAMES } from "./coin-pay";
 import { EarningsSection, HoldNote, lockedSuffix, StopSelling } from "./holds";
-import { AiModelsSection, LendSection, useLlm } from "./ai-models";
+import { AiModelsSection, LendSection } from "./ai-models";
+import { useLlm } from "./llm-read";
 import { ShoppingBag } from "@keyline-icons/react";
 
 /* Sharing this box's disk, and buying and selling what the mesh shares.
@@ -93,11 +93,11 @@ function quantityOf(count: number, unit: string): string {
 
 export function MarketPane({ form }: { form: SettingsForm }) {
   const t = useT();
-  const market = useMarket(!form.locked);
+  const market = useMarket();
   const { state } = market;
   // AI models are paid in USDC through the escrow, so only an edge that
   // settles in USDC is asked for them.
-  const llm = useLlm(!form.locked && state.kind === "ready" && state.account.usdc != null);
+  const llm = useLlm(state?.kind === "ready" && state.account.usdc != null);
   const sharing = (
     <>
       <SharingSection form={form} />
@@ -109,7 +109,7 @@ export function MarketPane({ form }: { form: SettingsForm }) {
     </>
   );
 
-  if (state.kind === "loading") {
+  if (state === null) {
     return (
       <>
         {sharing}
@@ -117,7 +117,6 @@ export function MarketPane({ form }: { form: SettingsForm }) {
           <Group>
             <Row last>
               <RowText title={t("panes.market.loading")} />
-              <Spinner size={16} />
             </Row>
           </Group>
         </PaneSection>
@@ -486,7 +485,7 @@ function SellSection({ market, disabled }: { market: MarketData; disabled: boole
   const priceErrorId = React.useId();
   const capErrorId = React.useId();
   const state = market.state;
-  const account = state.kind === "ready" ? state.account : null;
+  const account = state?.kind === "ready" ? state.account : null;
   const canStorage = account?.can_sell_storage ?? false;
   const canCompute = account?.can_sell_compute ?? false;
   const [kind, setKind] = React.useState<MarketKind>("storage");

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useMatch, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useMatch, useNavigate, useSearchParams } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,13 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/lib/apps";
-import { git, type Dir, type File, type Repo, type TreeEntry } from "./api";
+import type { Dir, File, Repo, TreeEntry } from "./api";
 import { EmptyRepo } from "./empty-repo";
 import { Markdown } from "./markdown";
-import { BranchPicker, ErrorAlert, Loading, NotFound, RepoHeader } from "./parts";
-import { notFound, useLoad, useRepo } from "./store";
+import { BranchPicker, ErrorAlert, NotFound, RepoHeader, WithRepo } from "./parts";
+import { ask } from "./questions";
+import { notFound } from "./store";
+import { useRead, useReadCard } from "./use-read";
 import { gp, REPOS_BASE } from "./paths";
 import { ArrowRight, File as FileIcon, Folder, GitPullRequest, Link as LinkIcon } from "@keyline-icons/react";
 
@@ -25,36 +27,25 @@ import { ArrowRight, File as FileIcon, Folder, GitPullRequest, Link as LinkIcon 
  * name with slashes in it never mixes with the path. */
 
 export function CodeView({ file = false }: { file?: boolean }) {
-  const { owner = "", repo: name = "" } = useParams();
   /* The path inside the tree/blob. A parent `/repos/*` route also exposes a
    * `*` param, so match this route explicitly instead of reading `*`. */
   const treeMatch = useMatch(`${REPOS_BASE}/:owner/:repo/tree/*`);
   const blobMatch = useMatch(`${REPOS_BASE}/:owner/:repo/blob/*`);
   const rest = ((file ? blobMatch : treeMatch)?.params["*"] ?? "").replace(/^\/+|\/+$/gu, "");
-  const repo = useRepo(owner, name);
-  if (notFound(repo.error)) return <NotFound />;
-  if (repo.error !== null) return <ErrorAlert error={repo.error} />;
-  if (repo.data === null) return <Loading />;
-  return <Code repo={repo.data} path={rest} file={file} />;
+  return <WithRepo>{(repo) => <Code repo={repo} path={rest} file={file} />}</WithRepo>;
 }
 
 function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean }) {
   const t = useT();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const ref = params.get("ref") ?? repo.default_branch;
+  const asked = params.get("ref") ?? "";
+  const ref = asked === "" ? repo.default_branch : asked;
   const o = repo.owner.login;
   const base = `/${o}/${repo.name}`;
-  const branches = useLoad((signal) => git.branches(o, repo.name, signal), [o, repo.name]);
-  const entry = useLoad(
-    (signal) => (repo.empty ? Promise.resolve(null) : git.contents(o, repo.name, path, ref, signal)),
-    [o, repo.name, path, ref, repo.empty],
-  );
-  const isRoot = path === "";
-  const readme = useLoad(
-    (signal) => (repo.empty || !isRoot ? Promise.resolve(null) : git.readme(o, repo.name, ref, signal).catch(() => null)),
-    [o, repo.name, ref, isRoot, repo.empty],
-  );
+  const branches = useRead(ask.branches(o, repo.name));
+  const entry = useRead(ask.contents(o, repo.name, path, asked));
+  useReadCard(ask.markdown());
   const refQuery = ref === repo.default_branch ? "" : `?ref=${encodeURIComponent(ref)}`;
   const link = (p: string, dir: boolean) => gp(`${base}/${dir ? "tree" : "blob"}/${p}${refQuery}`);
   const parts = path === "" ? [] : path.split("/");
@@ -104,19 +95,12 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
           </div>
           {notFound(entry.error) ? (
             <NotFound />
-          ) : entry.error !== null ? (
-            <ErrorAlert error={entry.error} />
           ) : entry.data === null ? (
-            <Loading rows={6} />
+            <ErrorAlert error={entry.error} />
           ) : entry.data.type === "dir" ? (
             <>
               <Entries dir={entry.data} link={link} />
-              {readme.data !== null && typeof readme.data.text === "string" && (
-                <section className="rounded-card border border-line bg-surface" data-readme>
-                  <header className="border-b border-line px-4 py-2.5 text-[13px] font-medium">{readme.data.name}</header>
-                  <Markdown source={readme.data.text} className="px-5 py-4" />
-                </section>
-              )}
+              {path === "" && <Readme repo={repo} at={asked} />}
             </>
           ) : (
             <FileView file={entry.data} />
@@ -124,6 +108,17 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
         </>
       )}
     </div>
+  );
+}
+
+function Readme({ repo, at }: { repo: Repo; at: string }) {
+  const readme = useRead(ask.readme(repo.owner.login, repo.name, at)).data;
+  if (typeof readme?.text !== "string") return null;
+  return (
+    <section className="rounded-card border border-line bg-surface" data-readme>
+      <header className="border-b border-line px-4 py-2.5 text-[13px] font-medium">{readme.name}</header>
+      <Markdown source={readme.text} className="px-5 py-4" />
+    </section>
   );
 }
 

@@ -9,10 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import {
   ApiError,
-  isAbort,
   isUnauthorized,
   postLlmChat,
-  postLlmModels,
   postTapConfirm,
   postTapQuote,
   postTapStop,
@@ -21,12 +19,12 @@ import {
   type LlmLending,
   type LlmMeter,
   type LlmModel,
-  type LlmResponse,
   type LlmWallet,
   type OptionDoc,
   type UsdcChain,
   type UsdcPublic,
 } from "@/lib/api";
+import type { LlmData, LlmState } from "./llm-read";
 import { intlTag, t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { toLiteral } from "@/lib/option-value";
@@ -123,64 +121,6 @@ function usdcText(units: bigint): string {
   const whole = units / 1_000_000n;
   const frac = (units % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "");
   return frac === "" ? whole.toString() : `${whole}.${frac}`;
-}
-
-// ── The data ──────────────────────────────────────────────────────────────
-
-export type LlmState =
-  | { kind: "off" }
-  | { kind: "loading" }
-  | { kind: "unavailable" }
-  | { kind: "failed"; message: string }
-  | ({ kind: "ready" } & Extract<LlmResponse, { available: true }>);
-
-export interface LlmData {
-  state: LlmState;
-  /** The network asked for; null lets the edge pick its first. */
-  network: string | null;
-  setNetwork: (network: string) => void;
-  refresh: () => void;
-}
-
-/** The edge's models and this box's meters, balances and lending, while
- *  `enabled`. Read again every half minute while something is changing: a
- *  model loading, a meter waiting or stopping. */
-export function useLlm(enabled: boolean): LlmData {
-  const [state, setState] = React.useState<LlmState>({ kind: enabled ? "loading" : "off" });
-  const [network, setNetwork] = React.useState<string | null>(null);
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
-
-  React.useEffect(() => {
-    if (!enabled) {
-      setState({ kind: "off" });
-      return;
-    }
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const reply = await postLlmModels(network, { signal: controller.signal });
-        if (controller.signal.aborted) return;
-        setState(reply.available ? { kind: "ready", ...reply } : { kind: "unavailable" });
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState({ kind: "failed", message: error instanceof Error ? error.message : "" });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, network, tick]);
-
-  const changing =
-    state.kind === "ready" &&
-    (state.models.some((m) => m.group === "loading" || m.group === "down") ||
-      state.meters.some((m) => m.state === "quoted" || m.state === "ending"));
-  React.useEffect(() => {
-    if (!changing) return;
-    const timer = setInterval(refresh, 30_000);
-    return () => clearInterval(timer);
-  }, [changing, refresh]);
-
-  return { state, network, setNetwork, refresh };
 }
 
 function said(error: unknown): string {
@@ -330,12 +270,11 @@ export function AiModelsSection({
   };
 
   let body: React.ReactNode;
-  if (state.kind === "loading" || state.kind === "off") {
+  if (state.kind === "waiting" || state.kind === "off") {
     body = (
       <Group>
         <Row last>
           <RowText title={t("panes.market.ai.loading")} />
-          <Spinner size={16} />
         </Row>
       </Group>
     );

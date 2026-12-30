@@ -71,15 +71,11 @@ export function EraseSection({
           <Row last>
             <RowText
               title={t("panes.erase.row")}
-              detail={backup.state.kind === "failed" ? backup.state.message : undefined}
+              detail={backup.state.message}
             />
-            {backup.state.kind === "loading" ? (
-              <Spinner size={16} />
-            ) : (
-              <Button size="sm" variant="secondary" disabled={locked} onClick={backup.refresh}>
-                {t("panes.market.refresh")}
-              </Button>
-            )}
+                        <Button size="sm" variant="secondary" disabled={locked} onClick={backup.refresh}>
+              {t("panes.market.refresh")}
+            </Button>
           </Row>
         </Group>
       </PaneSection>

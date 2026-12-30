@@ -12,10 +12,8 @@ import {
   CodeBlockCopyButton,
   CodeBlockHeader,
 } from "@/components/ui/code-block";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   getConfig,
-  isAbort,
   isUnauthorized,
   postConfigSync,
   type ConfigResponse,
@@ -26,6 +24,7 @@ import { intlTag } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/i18n";
 import { nixUnquote } from "@/lib/option-value";
+import { pageRead, usePageRead } from "./box-read";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { SelectRow, slotFor } from "./site-settings";
 import type { SettingsForm } from "./use-settings-form";
@@ -58,6 +57,21 @@ const CHANNELS: readonly (readonly [string, MessageKey, MessageKey])[] = [
   ["main", "history.update.channel.main", "history.update.channel.mainDetail"],
 ];
 
+interface History {
+  config: ConfigResponse | null;
+  error: string | null;
+}
+
+function refusedConfig(error: unknown, last: History | undefined): History {
+  const said = error instanceof Error ? error.message : "";
+  return { config: last?.config ?? null, error: said.length > 0 ? said : "?" };
+}
+
+export const historyRead = pageRead<History>("configuration", {
+  ask: async () => ({ config: normalize(await getConfig()), error: null }),
+  refused: refusedConfig,
+});
+
 export function HistoryPane({ form }: { form: SettingsForm }) {
   const locked = form.locked;
   const t = useT();
@@ -65,41 +79,20 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
   const channel = slotFor(form, "updates.channel");
   const picked = channel === null ? null : CHANNELS.find(([value]) => value === nixUnquote(channel.raw ?? ""));
   const locale = useLocale();
-  const [config, setConfig] = React.useState<ConfigResponse | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const { state: { config, error }, put, refresh } = usePageRead(historyRead);
   const [syncing, setSyncing] = React.useState(false);
   const [updating, setUpdating] = React.useState(false);
 
-  const load = React.useCallback(async (signal?: AbortSignal) => {
-    try {
-      setConfig(normalize(await getConfig(signal === undefined ? {} : { signal })));
-      setError(null);
-    } catch (fault) {
-      if (isAbort(fault) || isUnauthorized(fault)) return;
-      setError(fault instanceof Error && fault.message.length > 0 ? fault.message : "?");
-    }
-  }, []);
-
-  React.useEffect(() => {
-    if (locked) {
-      setConfig(null);
-      setError(null);
-      return;
-    }
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
-  }, [locked, load]);
+  const refused = (fault: unknown) => {
+    if (!isUnauthorized(fault)) put(refusedConfig(fault, { config, error }));
+  };
 
   const syncNow = async () => {
     setSyncing(true);
     try {
-      setConfig(normalize(await postConfigSync()));
-      setError(null);
+      put({ config: normalize(await postConfigSync()), error: null });
     } catch (fault) {
-      if (!isUnauthorized(fault)) {
-        setError(fault instanceof Error && fault.message.length > 0 ? fault.message : "?");
-      }
+      refused(fault);
     } finally {
       setSyncing(false);
     }
@@ -112,46 +105,28 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
     setUpdating(true);
     try {
       const answer = await form.updateNow();
-      setConfig(normalize(answer));
-      setError(null);
+      put({ config: normalize(answer), error: null });
       if (answer.job === null || answer.job === undefined) toast.done(t("history.update.nothing"));
     } catch (fault) {
-      if (!isUnauthorized(fault)) {
-        setError(fault instanceof Error && fault.message.length > 0 ? fault.message : "?");
-      }
+      refused(fault);
     } finally {
       setUpdating(false);
     }
   };
 
-  if (error !== null) {
+  if (error !== null || config === null) {
     return (
       <>
         <Alert variant="crit">
           <KeylineIcon icon={AlertIcon} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          <AlertDescription>{t("history.loadError", { message: error })}</AlertDescription>
+          <AlertDescription>{t("history.loadError", { message: error ?? "?" })}</AlertDescription>
         </Alert>
         <div className="mt-3">
-          <Button variant="secondary" size="sm" onClick={() => void load()}>
+          <Button variant="secondary" size="sm" onClick={refresh}>
             {t("history.refresh")}
           </Button>
         </div>
       </>
-    );
-  }
-
-  if (config === null) {
-    return (
-      <PaneSection>
-        <Group>
-          {[0, 1, 2, 3].map((row) => (
-            <Row key={row} last={row === 3}>
-              <Skeleton className="h-4 w-48" />
-              <Skeleton className="h-4 w-28" />
-            </Row>
-          ))}
-        </Group>
-      </PaneSection>
     );
   }
 

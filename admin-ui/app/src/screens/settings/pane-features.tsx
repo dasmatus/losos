@@ -1,7 +1,6 @@
 import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
 import { MESSAGES } from "@/i18n";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -50,23 +49,8 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
   const options = form.options;
   const disabled = form.locked || !form.ready;
 
-  if (options === null) {
-    return (
-      <PaneSection>
-        <Group>
-          {[0, 1, 2, 3].map((row) => (
-            <div key={row} className="flex items-center justify-between gap-4 py-3.5">
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-3 w-80 max-w-full" />
-              </div>
-              <Skeleton className="h-6 w-11 shrink-0 rounded-full" />
-            </div>
-          ))}
-        </Group>
-      </PaneSection>
-    );
-  }
+  // The notice above the pane says why the box gave none.
+  if (options === null) return null;
 
   if (!options.available) {
     return (

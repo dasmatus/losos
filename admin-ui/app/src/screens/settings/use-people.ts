@@ -2,7 +2,6 @@ import * as React from "react";
 import {
   ApiError,
   getPeople,
-  isAbort,
   isUnauthorized,
   postPerson,
   postPersonAccess,
@@ -22,14 +21,13 @@ import {
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
-import { notPresent } from "./http";
+import { absentOrFailed, pageRead, usePageRead } from "./box-read";
 
 /* The people who may sign in to this box (`GET /api/people`), for the Users
  * pane. Like Access tokens, nothing here is part of the box's configuration:
  * no Apply bar, every button is its own request, and nothing polls. */
 
 export type PeopleState =
-  | { kind: "loading" }
   | { kind: "unavailable" }
   | { kind: "failed"; message: string }
   | { kind: "ready"; view: PeopleResponse };
@@ -72,26 +70,14 @@ function messageOf(error: unknown): string {
   return error instanceof ApiError || error instanceof Error ? error.message : "";
 }
 
-export function usePeople(enabled: boolean): PeopleData {
-  const [state, setState] = React.useState<PeopleState>({ kind: "loading" });
-  const [busy, setBusy] = React.useState(false);
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
+export const peopleRead = pageRead<PeopleState>("people", {
+  ask: async () => ({ kind: "ready", view: viewOf(await getPeople()) }),
+  refused: absentOrFailed,
+});
 
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const view = viewOf(await getPeople({ signal: controller.signal }));
-        if (!controller.signal.aborted) setState({ kind: "ready", view });
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState(notPresent(error) ? { kind: "unavailable" } : { kind: "failed", message: messageOf(error) });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
+export function usePeople(): PeopleData {
+  const { state, refresh } = usePageRead(peopleRead);
+  const [busy, setBusy] = React.useState(false);
 
   /* One request, then a fresh list. A refusal comes back for the caller to
    * show beside the field or in the dialog it is about. */

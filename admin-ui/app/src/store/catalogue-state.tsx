@@ -5,12 +5,11 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { Alert as AlertIcon } from "@keyline-icons/react";
-import { TableSkeleton } from "./catalogue-table";
 import type { StoreItem } from "./types";
 import type { Catalogue } from "./use-catalogue";
 
-/* What a catalogue shows around its rows: placeholders until the first ones
- * are in, a line naming the sources that did not load, and a way to ask
+/* What a catalogue shows around its rows: a sentence while the box has read
+ * none of the sources yet, a line naming the sources that did not load, and a way to ask
  * them again. The rows that did load are never held back for the rest. */
 
 export function CatalogueState({
@@ -38,12 +37,14 @@ export function CatalogueState({
           testId="store-unread"
         />
       )}
-      {items === null ? (
-        <TableSkeleton />
-      ) : items.length > 0 ? (
+      {items !== null && items.length > 0 ? (
         children(items)
-      ) : catalogue.refreshing ? (
-        <TableSkeleton rows={3} />
+      ) : items === null || catalogue.refreshing ? (
+        <Empty className="min-h-64" role="status" data-testid="store-reading">
+          <EmptyHeader>
+            <EmptyTitle>{t("store.reading")}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <Empty className="min-h-64" data-testid="store-empty">
           <EmptyHeader>

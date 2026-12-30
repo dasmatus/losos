@@ -15,7 +15,7 @@ import {
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
-import { notPresent } from "./http";
+import { absentOrFailed, pageRead, usePageRead } from "./box-read";
 
 /* What the box noticed going wrong (`GET /api/problems`), and one report
  * being read and sent.
@@ -30,7 +30,6 @@ import { notPresent } from "./http";
  * A 404 is a box whose lososd has no problems plugin yet, said plainly. */
 
 export type ProblemsState =
-  | { kind: "loading" }
   | { kind: "unavailable" }
   | { kind: "failed"; message: string }
   | { kind: "ready"; view: ProblemsResponse };
@@ -62,31 +61,17 @@ function waiting(sending: ProblemSending): boolean {
   return sending.state === "starting" || sending.state === "sign-in";
 }
 
-export function useProblems(enabled: boolean): ProblemsData {
-  const [state, setState] = React.useState<ProblemsState>({ kind: "loading" });
-  const [report, setReport] = React.useState<ReportState>({ kind: "closed" });
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
+export const problemsRead = pageRead<ProblemsState>("problems", {
+  ask: async () => {
+    const view = await getProblems();
+    return { kind: "ready", view: { reporting: view.reporting ?? null, problems: view.problems ?? [] } };
+  },
+  refused: absentOrFailed,
+});
 
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const view = await getProblems({ signal: controller.signal });
-        if (!controller.signal.aborted) {
-          setState({
-            kind: "ready",
-            view: { reporting: view.reporting ?? null, problems: view.problems ?? [] },
-          });
-        }
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState(notPresent(error) ? { kind: "unavailable" } : { kind: "failed", message: messageOf(error) });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
+export function useProblems(): ProblemsData {
+  const { state, refresh } = usePageRead(problemsRead);
+  const [report, setReport] = React.useState<ReportState>({ kind: "closed" });
 
   const open = React.useCallback((id: string) => {
     setReport({ kind: "loading", id });

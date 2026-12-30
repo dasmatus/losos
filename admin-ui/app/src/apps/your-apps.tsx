@@ -15,7 +15,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { UserAppSummary } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { RetryAlert } from "@/store/catalogue-state";
-import { TableSkeleton } from "@/store/catalogue-table";
 import { DeleteAppDialog } from "./delete-app-dialog";
 import type { UserApps } from "./use-user-apps";
 
@@ -25,9 +24,7 @@ export function YourApps({ mine, disabled }: { mine: UserApps; disabled: boolean
   const { listed } = mine;
   return (
     <PageSection title={t("userApps.title")} hint={t("userApps.caption")} data-testid="your-apps">
-      {listed.state === "loading" ? (
-        <TableSkeleton rows={2} />
-      ) : listed.state === "failed" ? (
+      {listed.state === "failed" ? (
         <RetryAlert variant="crit" text={t("userApps.listFailed")} onRetry={mine.reload} testId="your-apps-failed" />
       ) : listed.list.apps.length === 0 ? (
         <Empty data-testid="your-apps-empty">

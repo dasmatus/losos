@@ -67,7 +67,6 @@ export default defineMessages({
 
   // ── An app's own page ───────────────────────────────────────────────────
   "userApps.back": { en: "Your apps", sk: "Vaše aplikácie", de: "Deine Apps" },
-  "userApps.loading": { en: "Opening the app…", sk: "Otváram aplikáciu…", de: "App wird geöffnet …" },
   "userApps.notFound": {
     en: "There is no such app on this box. It may have been deleted.",
     sk: "Takáto aplikácia na tomto zariadení nie je. Možno ju niekto odstránil.",
