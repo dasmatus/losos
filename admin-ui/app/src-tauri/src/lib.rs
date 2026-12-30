@@ -1,10 +1,8 @@
 //! The `LosOS` app's commands: find a box (saved, or announced over mDNS),
 //! check its certificate with `losos::app::Client` and open the box's own
 //! web UI in the window, behind the pinning gate (`guard`). Where there is
-//! a `losos` for this computer, the app signs in with `losos auth login`
-//! (`setup`); the keychain has the token and the web view its session.
-//!
-//! The losos client blocks, so box commands run on Tauri's blocking pool.
+//! a `losos` here, the app signs in with `losos auth login` (`setup`).
+//! The client blocks, so box commands run on Tauri's blocking pool.
 
 use losos::app::{Client, Host, Probe};
 use losos::discover::Found;
@@ -24,6 +22,8 @@ mod frame;
 mod guard;
 #[cfg(target_os = "macos")]
 mod keychain;
+#[cfg(desktop)]
+mod lan;
 mod menu;
 mod open;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
