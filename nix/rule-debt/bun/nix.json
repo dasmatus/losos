@@ -17,9 +17,6 @@
   "nix/packages.nix": {
     "em-dash": 19
   },
-  "nix/sign-iso.ts": {
-    "em-dash": 1
-  },
   "nix/traefik-ech.nix": {
     "em-dash": 3
   }
