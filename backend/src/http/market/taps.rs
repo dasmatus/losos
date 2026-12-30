@@ -4,11 +4,11 @@
 // pane quotes a meter, the owner's wallet opens its taps in the escrow, and
 // each answer is billed per token. Field names are the edge's own.
 
-use crate::http::asked::Asked;
 use crate::http::guard::Guard;
 use crate::http::market::relay::MarketRelay;
 use crate::http::Api;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_wire_core::field::Field;
 
 /// Models on lent memory: their price and the taps that pay for them.
 pub(in crate::http) struct ModelTaps;
@@ -22,7 +22,7 @@ impl ModelTaps {
         body: web::Bytes,
     ) -> HttpResponse {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let network = Asked::field_str(&doc, "network");
+        let network = Field::text(&doc, "network");
         if crate::ai::disable() {
             return Guard::guarded(&api, &req, "/api/market/llm/models", false, || {
                 HttpResponse::Ok().json(serde_json::json!({ "available": false }))
@@ -43,9 +43,9 @@ impl ModelTaps {
     ) -> HttpResponse {
         MarketRelay::post_market(api, req, body, "/api/market/taps", |d| {
             Some(crate::market::Op::TapQuote {
-                model: Asked::field_str(d, "model")?,
-                network: Asked::field_str(d, "network"),
-                spend_per_hour: Asked::field_units(d, "spendPerHour")?,
+                model: Field::text(d, "model")?,
+                network: Field::text(d, "network"),
+                spend_per_hour: Field::units(d, "spendPerHour")?,
             })
         })
         .await
@@ -60,8 +60,8 @@ impl ModelTaps {
     ) -> HttpResponse {
         MarketRelay::post_market(api, req, body, "/api/market/taps/confirm", |d| {
             Some(crate::market::Op::TapConfirm {
-                meter: Asked::field_str(d, "meter")?,
-                wallet: Asked::field_str(d, "wallet")?,
+                meter: Field::text(d, "meter")?,
+                wallet: Field::text(d, "wallet")?,
             })
         })
         .await
@@ -79,7 +79,7 @@ impl ModelTaps {
                 Some(w) => Some(w.as_str()?.to_string()),
             };
             Some(crate::market::Op::TapStop {
-                meter: Asked::field_str(d, "meter")?,
+                meter: Field::text(d, "meter")?,
                 wallet,
             })
         })

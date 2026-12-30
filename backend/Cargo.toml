@@ -49,6 +49,9 @@ futures-core = { version = "0.3", default-features = false }
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
 losos-state-core = { path = "state-core" }
+losos-wire-core = { path = "wire-core" } # fields, answers and refusals of the web API
+losos-admission-core = { path = "admission-core" } # who may call which route
+losos-host-core = { path = "host-core" } # git, curl and disk commands
 losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box asks it
 losos-graph = { path = "graph" } # over a service's own routes (src/graph.rs, src/{cloud,forge}/graph/)
 losos-jobs = { path = "jobs" }
@@ -225,8 +228,5 @@ workspace = true
 name = "losos-forum"
 path = "src/bin/losos-forum.rs"
 
-# Test builds carry line tables alone: backtraces keep their file:line for
-# the daemon tests' panics, but full debug info was making every
-# `cargo test` pay for a link of the whole debug world — visible nowhere
-# more than on a small CI or VPS box, where the tag_http daemon test's
-# lososd build dominates the run.
+# Test builds carry line tables alone: backtraces keep their file:line, and
+# full debug info made every `cargo test` link far more than it reads.

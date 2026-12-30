@@ -7,7 +7,7 @@
  *
  * Checks: a typed address with a public certificate opens with accepted
  * null; a self-signed box asks for its fingerprint before the web UI
- * loads, "They match" opens with that certificate; a changed certificate
+ * loads, "Yes, the same" opens with that certificate; a changed certificate
  * shows the error and opens nothing; found and saved boxes go through
  * probe before open_box; Connect renders in en, sk and de.
  *
@@ -15,7 +15,7 @@
 
 import assert from './assert.ts';
 import { runner } from './harness.ts';
-import { calls, open, shoot, Shown, shut, violations, waitForCommand } from './native-page.ts';
+import { boxList, pickBox, Shown, calls, open, shoot, shut, typeAddress, violations, waitForCommand } from './native-page.ts';
 
 const { check, finish } = runner();
 
@@ -24,9 +24,8 @@ const KNOWN_COMMANDS = ['hosts', 'discover', 'probe', 'open_box', 'set_title', '
 for (const platform of ['macos', 'windows']) {
   await check(`${platform}: a typed address with a public certificate opens with accepted null`, async () => {
     const page = await open(platform, false, 'en-GB', 'light', 'public');
-    await page.getByRole('button', { name: /mattbox\.local/ }).waitFor();
-    await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await typeAddress(page, 'mattbox.local');
+    await page.getByRole('button', { name: 'Go there' }).click();
     await waitForCommand(page, 'open_box');
     const made = await calls(page);
     const probeAt = made.findIndex((c) => c.command === 'probe');
@@ -35,22 +34,21 @@ for (const platform of ['macos', 'windows']) {
     assert.ok(openAt > probeAt, 'probe before open_box');
     assert.equal(made[probeAt]?.args.url, 'mattbox.local');
     assert.deepEqual(made[openAt]?.args, { url: Shown.Box, accepted: null }, 'open_box called with accepted null');
-    assert.equal(await page.getByText('Check the certificate').count(), 0, 'no certificate step');
+    assert.equal(await page.getByRole('region', { name: 'Check the certificate' }).count(), 0, 'no certificate step');
     assert.deepEqual(await violations(page), []);
     await page.context().close();
   });
 
   await check(`${platform}: a self-signed box shows its fingerprint before the web UI loads`, async () => {
     const page = await open(platform, false);
-    await page.getByRole('button', { name: /mattbox\.local/ }).waitFor();
-    await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
+    await typeAddress(page, 'mattbox.local');
     await shoot(page, `${platform}-connect`);
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await page.getByText('Check the certificate').waitFor();
-    await page.getByText('A1B2 C3D4 E5F6').waitFor();
+    await page.getByRole('button', { name: 'Go there' }).click();
+    await page.getByRole('region', { name: 'Check the certificate' }).waitFor();
+    await page.locator('code').getByText('A1B2').first().waitFor();
     assert.ok(!(await calls(page)).some((c) => c.command === 'open_box'), 'no web UI before the fingerprint is confirmed');
     await shoot(page, `${platform}-certificate`);
-    await page.getByRole('button', { name: 'They match' }).click();
+    await page.getByRole('button', { name: 'Yes, the same' }).click();
     await waitForCommand(page, 'open_box');
     const made = await calls(page);
     const opened = made.find((c) => c.command === 'open_box');
@@ -63,8 +61,8 @@ for (const platform of ['macos', 'windows']) {
 
   await check(`${platform}: a changed certificate shows the error and opens nothing`, async () => {
     const page = await open(platform, false, 'en-GB', 'light', 'changed');
-    await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await typeAddress(page, 'mattbox.local');
+    await page.getByRole('button', { name: 'Go there' }).click();
     await page.getByText('The certificate has changed. Check it before connecting.').waitFor();
     const made = await calls(page);
     assert.ok(made.some((c) => c.command === 'probe'), 'probe ran');
@@ -75,15 +73,15 @@ for (const platform of ['macos', 'windows']) {
 
   await check(`${platform}: a box found on the network still needs its certificate confirmed before the web UI`, async () => {
     const page = await open(platform, false);
-    await page.getByRole('button', { name: /officebox\.local/ }).click();
-    await page.getByText('Check the certificate').waitFor();
+    await pickBox(page, 'officebox');
+    await page.getByRole('region', { name: 'Check the certificate' }).waitFor();
     const made = await calls(page);
     const probeAt = made.findIndex((c) => c.command === 'probe' && c.args.url === 'https://officebox.local');
     assert.ok(made.some((c) => c.command === 'discover'), 'the Connect screen looks on the network');
     assert.ok(probeAt >= 0, 'a found box goes through probe');
     assert.equal(made.find((c) => c.command === 'probe')?.args.url, 'https://officebox.local');
     assert.ok(!made.some((c) => c.command === 'open_box'), 'being found trusts nothing');
-    await page.getByRole('button', { name: 'They match' }).click();
+    await page.getByRole('button', { name: 'Yes, the same' }).click();
     await waitForCommand(page, 'open_box');
     const after = await calls(page);
     const openAt = after.findIndex((c) => c.command === 'open_box');
@@ -96,8 +94,8 @@ for (const platform of ['macos', 'windows']) {
 
   await check(`${platform}: a saved box tap goes through probe`, async () => {
     const page = await open(platform, false, 'en-GB', 'light', 'public');
-    await page.getByRole('button', { name: /homebox\.local/ }).waitFor();
-    await page.getByRole('button', { name: /homebox\.local/ }).click();
+    await page.getByRole('heading', { name: 'Take me to my box, homebox' }).waitFor();
+    await page.getByRole('button', { name: 'Go there' }).click();
     await waitForCommand(page, 'open_box');
     const made = await calls(page);
     const probeAt = made.findIndex((c) => c.command === 'probe' && c.args.url === 'https://homebox.local');
@@ -109,31 +107,25 @@ for (const platform of ['macos', 'windows']) {
     await page.context().close();
   });
 
-  for (const [locale, nearby] of [['en-GB', 'On this network'], ['sk', 'V tejto sieti'], ['de', 'In diesem Netzwerk']]) {
+  for (const [locale, sentence] of [['en-GB', 'Take me to my box, homebox'], ['sk', 'Chcem na svoje zariadenie homebox'], ['de', 'Bring mich zu meiner Box homebox']]) {
     await check(`${platform}: the Connect screen lists saved and found boxes in ${locale}`, async () => {
       const page = await open(platform, false, locale);
-      await page.getByText(nearby, { exact: true }).waitFor();
-      await page.getByText('officebox.local').waitFor();
-      await page.getByText('homebox.local').waitFor();
-      await page.waitForTimeout(800); // let the SPA set's rise-in settle before the picture
+      await page.getByRole('heading', { name: sentence }).waitFor();
+      assert.deepEqual(await (await boxList(page)).locator('option').allTextContents(), ['homebox', 'mattbox', 'officebox']);
       await shoot(page, `${platform}-connect-${locale.slice(0, 2)}`);
       await page.context().close();
     });
   }
 }
 
-await check('macos: primary buttons are tinted, not white on white', async () => {
+await check('macos: the first button is filled and readable', async () => {
   const page = await open('macos', false);
-  await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByText('Check the certificate').waitFor();
-  const reading = await page.getByRole('button', { name: 'They match' }).evaluate((button) => {
-    const tint = button.querySelector('[data-slot="liquid-glass-tint"]') ?? button;
-    const tintStyle = getComputedStyle(tint);
-    return {
-      background: tintStyle.backgroundColor,
-      color: getComputedStyle(button).color,
-    };
+  await typeAddress(page, 'mattbox.local');
+  await page.getByRole('button', { name: 'Go there' }).click();
+  await page.getByRole('region', { name: 'Check the certificate' }).waitFor();
+  const reading = await page.getByRole('button', { name: 'Yes, the same' }).evaluate((button) => {
+    const { backgroundColor: background, color } = getComputedStyle(button);
+    return { background, color };
   });
   const transparent = reading.background === 'transparent' || reading.background === 'rgba(0, 0, 0, 0)';
   const white = reading.background === 'rgb(255, 255, 255)' || reading.background === 'rgba(255, 255, 255, 1)';

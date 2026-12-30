@@ -1,11 +1,11 @@
 //! `/api/market/jobs`: jobs rented from the mesh, relayed to the edge.
 
 use super::Api;
-use crate::http::asked::Asked;
 use crate::http::market::relay::MarketRelay;
 use crate::market::{Compute, Op};
 use crate::sent::Sent;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_wire_core::field::Field;
 
 impl super::Routes {
     /// The jobs this box rents on the mesh.
@@ -45,7 +45,7 @@ impl super::Routes {
         body: web::Bytes,
     ) -> HttpResponse {
         MarketRelay::post_market(api, req, body, "/api/market/jobs/logs", |doc| {
-            let job = Asked::field_str(doc, "job")?;
+            let job = Field::text(doc, "job")?;
             Some(Op::Compute(Compute::Logs { job }))
         })
         .await
@@ -57,7 +57,7 @@ impl super::Routes {
         body: web::Bytes,
     ) -> HttpResponse {
         MarketRelay::post_market(api, req, body, "/api/market/jobs/stop", |doc| {
-            let job = Asked::field_str(doc, "job")?;
+            let job = Field::text(doc, "job")?;
             Some(Op::Compute(Compute::Stop { job }))
         })
         .await

@@ -28,12 +28,15 @@ struct WhichCopy {
     id: String,
 }
 
-impl Principal {
+/// The LosOS Cloud account an image is copied from.
+struct ImageLogin;
+
+impl ImageLogin {
     /// Whose LosOS Cloud files an image may come from: the caller's own,
     /// and the owner's for the spare key. Nobody else's, and none for a
     /// caller that is not a person at this box.
-    fn image_login(&self) -> Option<String> {
-        matches!(self, Principal::Person(_) | Principal::Spare).then(|| self.cloud_user())
+    fn of(who: &Principal) -> Option<String> {
+        matches!(who, Principal::Person(_) | Principal::Spare).then(|| who.cloud_user())
     }
 }
 
@@ -89,7 +92,7 @@ impl super::Routes {
     }
 
     async fn begin_copy(api: &web::Data<Api>, who: &Principal, wanted: FromCloud) -> HttpResponse {
-        let Some(login) = who.image_login() else {
+        let Some(login) = ImageLogin::of(who) else {
             return Reply::err(
                 StatusCode::FORBIDDEN,
                 "only a person can send one of their own files",

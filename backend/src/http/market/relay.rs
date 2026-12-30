@@ -2,12 +2,12 @@
 
 use crate::http::gate::Gate;
 use crate::http::guard::Guard;
-use crate::http::principal::Principal;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use crate::io_backend::IoLosos;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::principal::Principal;
 
 /// Passing a market call on to the edge.
 pub(in crate::http) struct MarketRelay;
