@@ -1,52 +1,87 @@
-/* The LosOS app's Connect screen: in the middle of the window, no gray
- * text, and a box that does not answer said in plain words. */
+/* The LosOS app's first screens: one sentence, no gray text, nothing
+ * outside the window at any size, and a box that does not answer said in
+ * plain words. */
 
+import type { Page } from 'playwright';
 import assert from './assert.ts';
 import { runner } from './harness.ts';
-import { open, shoot, shut, violations } from './native-page.ts';
+import { open, shoot, shut, typeAddress, violations, waitForCommand } from './native-page.ts';
 
 const { check, finish } = runner();
 
-for (const platform of ['macos', 'windows']) {
-  await check(`${platform}: the screen is in the middle, and what explains it is in tooltips`, async () => {
-    const page = await open(platform, false, 'en-GB', 'dark');
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.getByRole('button', { name: /officebox\.local/ }).waitFor();
-    await page.waitForTimeout(800);
-    const off = await page.evaluate(() => {
-      const box = document.querySelector('main > .m-auto')?.getBoundingClientRect();
-      if (box === undefined) return null;
-      return [Math.abs(box.left + box.right - innerWidth) / 2, Math.abs(box.top + box.bottom - innerHeight) / 2];
-    });
-    assert.ok(off !== null && off[0] < 2 && off[1] < 30, `off the middle by ${off}`);
-    const gray = await page.evaluate(() => {
-      const probe = document.createElement('i');
-      probe.className = 'text-muted';
-      document.body.append(probe);
-      const muted = getComputedStyle(probe).color;
-      probe.remove();
-      return [...document.querySelectorAll('main *')]
-        .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()) && !e.closest('.sr-only') && getComputedStyle(e).color === muted)
-        .map((e) => e.textContent);
-    });
-    assert.deepEqual(gray, [], 'no gray text');
-    await shoot(page, `${platform}-wide`);
-    await page.getByRole('button', { name: /mattbox\.local/ }).hover();
-    await page.locator('[data-slot="hint-popup"]').getByText('Found on this network · 26.12').waitFor();
-    assert.deepEqual(await violations(page), []);
-    await page.context().close();
+const settled = (page: Page) => page.waitForFunction(() => document.querySelector<HTMLCanvasElement>('.wizard-wipe')?.hidden !== false);
+
+/* Words cut off, or in the muted gray. */
+const faults = (page: Page) =>
+  page.evaluate(() => {
+    const step = document.querySelector('.wizard-step')?.getBoundingClientRect();
+    const found = [];
+    if (step === undefined || Math.abs(step.top + step.bottom - innerHeight) / innerHeight > 0.5) found.push('not in the middle');
+    if (document.documentElement.scrollWidth > innerWidth) found.push('wider than the window');
+    const ink = getComputedStyle(document.querySelector('main') ?? document.body).color;
+    for (const e of document.querySelectorAll<HTMLElement>('main h1, main p, main button, main code span')) {
+      if (e.closest('.sr-only') !== null) continue;
+      const at = e.getBoundingClientRect();
+      if (at.left < 0 || at.right > innerWidth + 1) found.push(`outside: ${e.textContent}`);
+      if (e.matches('h1, p:not(.first-bad), code span') && getComputedStyle(e).color !== ink) found.push(`gray: ${e.textContent}`);
+    }
+    return found;
   });
 
-  await check(`${platform}: a box that does not answer is named, and the connection's words are in a tooltip`, async () => {
-    const page = await open(platform, false, 'en-GB', 'light', 'silent');
-    await page.getByRole('button', { name: /officebox\.local/ }).click();
-    await page.getByText('officebox.local does not answer. Check that it is on').waitFor();
-    await page.locator('[data-slot="hint-mark"]').hover();
-    await page.locator('[data-slot="hint-popup"]').getByText('Dns Failed').waitFor();
-    await shoot(page, `${platform}-silent`);
-    await page.context().close();
-  });
+const sizes = { desktop: { width: 1280, height: 800 }, small: { width: 900, height: 620 }, phone: { width: 390, height: 844 } };
+
+for (const [size, viewport] of Object.entries(sizes)) {
+  for (const scheme of ['light', 'dark'] as const) {
+    await check(`${size}, ${scheme}: every screen fits, and says itself in one sentence`, async () => {
+      const page = await open('windows', false, 'en-GB', scheme);
+      await page.setViewportSize(viewport);
+      const seen = async (name: string) => {
+        await settled(page);
+        assert.deepEqual(await faults(page), [], name);
+        await shoot(page, `${size}-${scheme}-${name}`);
+      };
+      await page.getByRole('button', { name: 'officebox' }).waitFor();
+      await page.waitForFunction(() => {
+        const fish = document.querySelector<HTMLCanvasElement>('.wizard-salmon');
+        return fish?.getContext('2d')?.getImageData(300, 150, 1, 1).data[3] === 255;
+      });
+      await seen('find');
+      await typeAddress(page, 'mattbox');
+      await seen('type');
+      await page.getByRole('button', { name: 'Go there' }).click();
+      await page.getByRole('heading', { name: 'Does mattbox show the same code?' }).waitFor();
+      await seen('code');
+      assert.deepEqual(await violations(page), []);
+      await page.context().close();
+    });
+
+    await check(`${size}, ${scheme}: a box that does not answer is named, and why is in a tooltip`, async () => {
+      const page = await open('windows', false, 'en-GB', scheme, 'silent');
+      await page.setViewportSize(viewport);
+      await page.getByRole('button', { name: 'officebox' }).click();
+      await page.getByRole('heading', { name: 'officebox does not answer' }).waitFor();
+      await settled(page);
+      assert.deepEqual(await faults(page), []);
+      await shoot(page, `${size}-${scheme}-silent`);
+      await page.locator('[data-slot="hint-mark"]').hover();
+      await page.locator('[data-slot="hint-popup"]').getByText('Dns Failed').waitFor();
+      await page.getByRole('button', { name: 'Look for others' }).click();
+      await page.getByRole('button', { name: 'officebox' }).waitFor();
+      await page.context().close();
+    });
+  }
 }
+
+await check('with no box in sight the app asks for the name, and a bare name is one on this network', async () => {
+  const page = await open('windows', false, 'en-GB', 'light', 'public', 'none');
+  await page.getByRole('textbox', { name: 'Box address' }).fill('tidy-losos');
+  await page.getByRole('button', { name: 'Look again' }).waitFor();
+  await page.getByRole('button', { name: 'Go there' }).click();
+  await waitForCommand(page, 'probe');
+  const asked = await page.evaluate(() => (window as unknown as { __calls: { command: string; args: { url?: string } }[] }).__calls.find((c) => c.command === 'probe')?.args.url);
+  assert.equal(asked, 'tidy-losos.local');
+  await page.context().close();
+});
 
 await shut();
 finish();

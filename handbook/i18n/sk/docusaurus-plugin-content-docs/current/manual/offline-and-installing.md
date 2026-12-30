@@ -230,7 +230,7 @@ s AltServerom v tej istej sieti.
 </Tabs>
 
 Keď sa aplikácia prvýkrát pripojí k zariadeniu, ukáže odtlačok jeho
-certifikátu. Skôr než zvolíte **Zhodujú sa**, porovnajte ho s tým v časti
+certifikátu. Skôr než zvolíte **Áno, rovnaký**, porovnajte ho s tým v časti
 **Prístup** vo webovom rozhraní zariadenia.
 
 **Synchronizovať súbory do tohto zariadenia** je v bočnom paneli aj v telefóne.
