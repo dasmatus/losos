@@ -603,8 +603,8 @@ fn check_num_case(e: &NumExpr) {
     let expected = ref_num(e);
     let json: Value = serde_json::from_str(&got).expect("numeric evaluate output is JSON");
     match json {
-        Value::Number(n) => {
-            let actual = n.as_f64().expect("numeric evaluate output is an f64");
+        Value::Number(_) => {
+            let actual: f64 = got.parse().expect("std reads the output exactly");
             prop_assert!(
                 actual.is_finite(),
                 "numeric expression output has no inf or NaN leak"
