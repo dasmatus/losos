@@ -10,9 +10,13 @@
 # stop waits for that, at most two minutes, then lets the box go down
 # anyway. Both files are on /run, so the box comes back offering "active".
 #
-# Only a Swarm the boxes form over hivemind (losos.autoprovision) has a box
-# manager to drain the node; in the edge's Swarm the box is a worker and
-# cannot, so the unit is not there and a shutdown does not wait.
+# A rebuild that takes the box out of its Swarm (the owner turned sharing
+# off) stops the unit first of all (docker/swarm-off.nix). Then the box also gives up its place in the Swarm
+# (docker/swarm-leave.sh), so the others do not count on it.
+#
+# Only a Swarm the boxes form over hivemind has a box manager to drain the
+# node. In an edge's Swarm the box is a worker and cannot, so there a
+# shutdown does not wait.
 {
   config,
   lib,
@@ -20,25 +24,37 @@
   ...
 }:
 let
-  on =
-    config.losos.cluster.enable
-    && config.losos.autoprovision.enable
-    && config.losos.backend.package != null;
+  side = config.lososInternal.swarmSide;
+  leave = pkgs.writeShellApplication {
+    name = "losos-swarm-leave";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.docker-client
+      pkgs.gnugrep
+    ];
+    text = builtins.readFile ./docker/swarm-leave.sh;
+  };
   wait = pkgs.writeShellScript "losos-swarm-drain" ''
+    export DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock
+    if [ "$(${pkgs.coreutils}/bin/timeout 20 ${pkgs.docker-client}/bin/docker info \
+      --format '{{.Swarm.NodeID}}')" = "$(${pkgs.coreutils}/bin/cat /var/lib/losos-edge-node 2>/dev/null)" ]; then
+      exec ${lib.getExe leave}
+    fi
     ${pkgs.coreutils}/bin/install -d -m 0755 /run/losos
     ${pkgs.coreutils}/bin/touch /run/losos/swarm-drain
     for _ in $(${pkgs.coreutils}/bin/seq 110); do
       if [ -e /run/losos/swarm-drained ]; then
         echo "drained: the mesh moved this box's tasks"
-        exit 0
+        exec ${lib.getExe leave}
       fi
       ${pkgs.coreutils}/bin/sleep 1
     done
     echo "the drain did not finish in time; going down anyway"
+    exec ${lib.getExe leave}
   '';
 in
 {
-  config = lib.mkIf on {
+  config = lib.mkIf side.paired {
     systemd.services.losos-swarm-drain = {
       description = "Drain this box's Swarm node before it goes down";
       wantedBy = [ "multi-user.target" ];
@@ -53,7 +69,7 @@ in
         RemainAfterExit = true;
         ExecStart = "${pkgs.coreutils}/bin/rm -f /run/losos/swarm-drain /run/losos/swarm-drained";
         ExecStop = wait;
-        TimeoutStopSec = 120;
+        TimeoutStopSec = 180;
       };
     };
   };

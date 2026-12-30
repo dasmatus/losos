@@ -60,7 +60,9 @@ to the new one.
   and dark themes, or pick any colour. It also aligns and spreads several
   cards and brings them to the front or sends them to the back.
 - **Groups.** A group is a labelled frame; cards inside it move with it.
-  Ctrl+G groups what is picked and Ctrl+Shift+G takes the group away.
+  Ctrl+G groups what is picked and Ctrl+Shift+G takes the group away. To
+  rename a group, double-click its name, or pick the group and change
+  **Name** in the right panel.
 - **Keys and the clipboard.** Ctrl+Z and Ctrl+Shift+Z undo and redo every
   change, Ctrl+A picks everything, Ctrl+C, Ctrl+X and Ctrl+V copy, cut and
   paste as JSON Canvas (so cards paste into Obsidian too), Ctrl+D

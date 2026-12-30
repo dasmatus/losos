@@ -90,7 +90,7 @@
         },
         "sharingLocally": {
           "type": "boolean",
-          "description": "losos.sharingLocally: share as `kindashared` (uid 1004) with the local edge gateways of this box's own network only. Turning it on while no local edge gateway answers (`localGateway` false in `GET /api/edge`) is refused (HTTP 409, `{\"error\":\"...\",\"localGatewayRequired\":true,\"setting\":\"losos.sharingLocally\"}`)."
+          "description": "losos.sharingLocally: share as `kindashared` (uid 1004) with this box's own network, and run hivemind and the Docker Swarm there: as a worker of an edge gateway on the network, or as a manager with the paired boxes when there is none. Turning it on under a stock host name is refused (HTTP 409, `meshNotReady`)."
         },
         "hostName": {
           "type": "string",
@@ -1011,14 +1011,7 @@
         },
         "localGateway": {
           "type": "boolean",
-          "description": "At least one of `edges` is a local edge gateway: its link from this box is secondary. The bit the kindashared gate reads: while false, an `apply` that turns losos.sharingLocally on is refused (HTTP 409, `localGatewayRequired`), and after losos.edgeGateway.pauseSharingAfter seconds a box sharing locally pauses it (`localSharingPausedAt`)."
-        },
-        "localSharingPausedAt": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "description": "Unix seconds when the box turned losos.sharingLocally off by itself because no local edge gateway answered; null when it did not, or once it turned it back on or the owner switched it."
+          "description": "At least one of `edges` is a local edge gateway: its link from this box is secondary. A box with losos.sharingLocally on joins the Docker Swarm such a gateway manages; with none in reach, the paired boxes form one themselves."
         },
         "edgeless": {
           "type": "boolean",

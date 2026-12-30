@@ -96,6 +96,7 @@ mod hardware;
 mod heartbeat;
 mod hosts;
 mod jobs;
+mod lan_swarm;
 mod passport;
 use heartbeat::HeartbeatReq;
 mod llm;
@@ -843,7 +844,7 @@ async fn register(
     State(st): State<AppState>,
     Json(req): Json<RegisterReq>,
 ) -> Result<Json<RegisterResp>, ApiError> {
-    enrol_on_first_contact(&st, &req).await?;
+    enrol_on_first_contact(&st, &req.appliance_id, &req.hostname, &req.token).await?;
     let tenant = authenticate(&st, &req.appliance_id, &req.token).await?;
     // The registered hostname must match the whitelisted one — a tenant can't
     // claim an arbitrary public hostname, only its own. A box this edge
@@ -936,27 +937,28 @@ async fn exit_leave(
 /// nobody listed, on an edge that enrols on first contact, creates the
 /// tenant with the token it presented. Validated like a whitelist row would
 /// be — a DNS-label id, a DNS hostname, a token that [`token_fault`] would
-/// accept — and never more than proxy membership. A known id, whitelisted or
-/// already enrolled, falls through to the ordinary check, so a second box
+/// accept. A known id falls through to the ordinary check, so a second box
 /// claiming an enrolled id is simply unauthorized.
-async fn enrol_on_first_contact(st: &AppState, req: &RegisterReq) -> Result<(), ApiError> {
+async fn enrol_on_first_contact(
+    st: &AppState,
+    id: &str,
+    hostname: &str,
+    token: &str,
+) -> Result<(), ApiError> {
     let Some(enrolment) = &st.enrolment else {
         return Ok(());
     };
     let tenants = st.tenants.load(st.opts.tenants_file()).await?;
-    if lookup_tenant(st, &tenants, &req.appliance_id)
-        .await?
-        .is_some()
-    {
+    if lookup_tenant(st, &tenants, id).await?.is_some() {
         return Ok(());
     }
-    let token = req.token.trim();
-    if !relay::dns_label(&req.appliance_id) || !relay::dns_name(&req.hostname) {
+    let token = token.trim();
+    if !relay::dns_label(id) || !relay::dns_name(hostname) {
         tracing::warn!(
             target: Action::Enrol.target(),
             "refusing to enrol {:?} as {:?}: not a DNS label and a DNS name",
-            req.appliance_id,
-            req.hostname,
+            id,
+            hostname,
         );
         return Err(ApiError::Unauthorized);
     }
@@ -964,26 +966,24 @@ async fn enrol_on_first_contact(st: &AppState, req: &RegisterReq) -> Result<(), 
         tracing::warn!(
             target: Action::Enrol.target(),
             "refusing to enrol {:?}: its token is {fault}",
-            req.appliance_id,
+            id,
         );
         return Err(ApiError::Unauthorized);
     }
-    if let Some(holder) = names::holder_besides(st, &req.appliance_id, &req.hostname).await? {
+    if let Some(holder) = names::holder_besides(st, id, hostname).await? {
         tracing::warn!(
             target: Action::Enrol.target(),
             "refusing to enrol {:?} as {:?}: {holder} holds that name",
-            req.appliance_id,
-            req.hostname,
+            id,
+            hostname,
         );
         return Err(crate::error::RegistryError::HostnameTaken {
-            hostname: req.hostname.clone(),
+            hostname: hostname.to_string(),
             holder,
         }
         .into());
     }
-    enrolment
-        .enrol(&req.appliance_id, &req.hostname, token)
-        .await?;
+    enrolment.enrol(id, hostname, token).await?;
     Ok(())
 }
 
@@ -1190,10 +1190,8 @@ async fn cluster_join(
 }
 
 /// Whether `tenant` is a box of this edge gateway's secondary cluster: enrolled
-/// here (or at a peer and synced here) on a gateway that belongs to one.
-/// Such a box may join the cluster's mesh, which is what a secondary cluster
-/// is for. An enrolled box on a gateway in no cluster stays proxy-only, as
-/// open enrolment always was, and a whitelist row keeps its own `cluster` bit.
+/// here (or at a peer and synced here) on a gateway that belongs to one. An
+/// enrolled box on a gateway in no cluster stays proxy-only here.
 async fn secondary_member(st: &AppState, tenant: &TenantEntry) -> bool {
     let (Some(sec), Some(enrolment)) = (&st.secondary, &st.enrolment) else {
         return false;
