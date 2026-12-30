@@ -140,7 +140,7 @@
     "admin-ui/app/src/mail/folders.tsx": 218,
     "admin-ui/app/src/mail/pgp.ts": 571,
     "admin-ui/app/src/manage/app.tsx": 453,
-    "admin-ui/app/src/manage/gateway.tsx": 877,
+    "admin-ui/app/src/manage/gateway.tsx": 876,
     "admin-ui/app/src/mdx/from-mdast.ts": 385,
     "admin-ui/app/src/mdx/schema.ts": 270,
     "admin-ui/app/src/mdx/to-mdx.ts": 357,
