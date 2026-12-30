@@ -33,6 +33,8 @@ type RepoIssue {
   assets: [Asset!]!
   "Set when it is a pull request."
   pull_request: PullSummary
+  "Set by the list of pull requests alone."
+  overview: PullOverview
 }
 
 type PullSummary {

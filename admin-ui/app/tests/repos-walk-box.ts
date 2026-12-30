@@ -26,6 +26,8 @@ const pull = {
   head: { ref: 'plant-earlier', sha: fixtureHead() }, base: { ref: 'main', sha: fixtureBase() },
   ahead_by: 1, behind_by: 0, mergeable: true, conflicts: [], fast_forward: true, reviewers: [], worktree: null,
   comments: 0, review_comments: 0, can_merge: true, permission: 'admin',
+  labels: [], assignees: [], closes: [], auto_merge: null, changed_files: 1,
+  overview: { checks: null, comments: 1, review: null, linked_issues: 0, stack: null },
 };
 const commit = { sha: fixtureHead(), author: { name: 'Eva', email: 'eva@box' }, date: '2026-10-21T08:00:00Z', subject: 'Plant earlier', body: '' };
 const change = {
@@ -49,7 +51,9 @@ const answers: Record<string, unknown> = {
   '/repos/notshared/notes/readme': file,
   '/repos/notshared/notes/commits': [commit],
   '/repos/notshared/notes/pulls': [pull],
+  '/repos/notshared/notes/pulls/counts': { open: 1, closed: 0 },
   '/repos/notshared/notes/pulls/3': pull,
+  '/repos/notshared/notes/pulls/3/stack': [],
   '/repos/notshared/notes/pulls/3/commits': [commit],
   '/repos/notshared/notes/pulls/3/files': [change],
   '/repos/notshared/notes/pulls/3/reviews': [],

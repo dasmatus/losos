@@ -59,7 +59,6 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
             web::delete().to(delete_collaborator),
         )
         .route("/repos/{owner}/{repo}/issues", web::get().to(list_issues))
-        .route("/repos/{owner}/{repo}/pulls", web::get().to(list_pulls))
         .route(
             "/repos/{owner}/{repo}/issues/{number}",
             web::get().to(get_issue),
@@ -568,44 +567,24 @@ pub(super) fn base(state: &State) -> String {
     state.config().base_path.trim_end_matches('/').to_string()
 }
 
-fn issues_of(
-    req: &HttpRequest,
-    path: &(String, String),
-    query: &IssueQuery,
-    state: &State,
-    pulls: Option<bool>,
-) -> Answer {
-    let c = server::caller(req, state)?;
-    seen_by_nobody(state, &c)?;
-    need_scope(&c, "issue", false)?;
-    let (repo, _) = find_repo(state, &c, &path.0, &path.1)?;
-    let filter = query.filter(pulls)?;
-    let base = base(state);
-    let list: Vec<Value> = state
-        .store()
-        .issues(repo.id(), filter)?
-        .iter()
-        .map(|i| IssueViews::issue(&base, &repo, i, &[]))
-        .collect();
-    Ok(HttpResponse::Ok().json(list))
-}
-
 async fn list_issues(
     req: HttpRequest,
     path: web::Path<(String, String)>,
     query: web::Query<IssueQuery>,
     state: web::Data<State>,
 ) -> Answer {
-    issues_of(&req, &path, &query, &state, None)
-}
-
-async fn list_pulls(
-    req: HttpRequest,
-    path: web::Path<(String, String)>,
-    query: web::Query<IssueQuery>,
-    state: web::Data<State>,
-) -> Answer {
-    issues_of(&req, &path, &query, &state, Some(true))
+    let c = server::caller(&req, &state)?;
+    seen_by_nobody(&state, &c)?;
+    need_scope(&c, "issue", false)?;
+    let (repo, _) = find_repo(&state, &c, &path.0, &path.1)?;
+    let base = base(&state);
+    let list: Vec<Value> = state
+        .store()
+        .issues(repo.id(), query.filter(None)?)?
+        .iter()
+        .map(|i| IssueViews::issue(&base, &repo, i, &[]))
+        .collect();
+    Ok(HttpResponse::Ok().json(list))
 }
 
 fn find_issue(

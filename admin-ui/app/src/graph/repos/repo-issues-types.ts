@@ -1,6 +1,7 @@
 /* Made by scripts/graph.ts from backend/src/forge/graph/schema/repo-issues.graphql: change that. */
 
 import type { Login } from "./accounts-types";
+import type { PullOverview } from "./pull-lists-types";
 
 export interface RepoIssue {
   number: number;
@@ -18,6 +19,8 @@ export interface RepoIssue {
   assets: Asset[];
   /** Set when it is a pull request. */
   pull_request: PullSummary | null;
+  /** Set by the list of pull requests alone. */
+  overview: PullOverview | null;
 }
 
 export interface PullSummary {

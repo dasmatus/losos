@@ -97,6 +97,18 @@ Code oder **Vergleichen** auf der Seite Branches. Wähl den Branch, in den
 gemergt werden soll, gib einen Titel und eine Beschreibung ein und drück
 **Pull-Request öffnen**.
 
+**Pull-Requests** listet die offenen und die geschlossenen auf. Jede Zeile
+zeigt die Nummer, den Autor, das Alter, die Labels, wie viele Prüfungen
+bestanden sind, den Stand des Reviews, die Kommentare, die verknüpften Issues
+und wem er zugewiesen ist. Eine abgebrochene Prüfung zählt nicht als
+fehlgeschlagen. Such nach Titel, Branch, Label oder Nummer, grenz die Liste
+mit den Menüs darüber ein und sortier sie. Die Adresse der Seite behält deine
+Auswahl, du kannst sie also als Link verschicken.
+
+Ein Pull-Request, der in den Branch eines anderen offenen gemergt wird, liegt
+auf ihm. Die Liste zeigt seinen Platz, zum Beispiel 2/5, und seine Seite
+listet alle unter **Stack** in der Reihenfolge auf, in der du sie mergst.
+
 Ein Pull-Request hat drei Reiter:
 
 - **Unterhaltung** enthält die Beschreibung, die Kommentare und die Reviews
