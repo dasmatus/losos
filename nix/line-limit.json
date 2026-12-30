@@ -613,7 +613,7 @@
     "nix/tests/office-markdown-shots.ts": 325,
     "nix/tests/office-markdown.nix": 201,
     "nix/tests/office-paper-shots.ts": 475,
-    "nix/tests/office-paper.nix": 256,
+    "nix/tests/office-paper.nix": 254,
     "nix/tests/pages.nix": 462,
     "nix/tests/person-look.nix": 411,
     "nix/tests/plugins.nix": 335,
