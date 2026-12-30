@@ -6,6 +6,7 @@ slug: /manual/offline-and-installing
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import {AppStores} from '@/components/get-app';
 
 # Offline und die Web-App installieren
 
@@ -81,7 +82,7 @@ auch auf der Release-Seite unter **Assets**.
 <Tabs groupId="computer">
 <TabItem value="flatpak" label="Linux · Flatpak von LosOS" default>
 
-[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/us.dasmat.losos.companion)
+<AppStores device="linux" />
 
 Füge das Remote hinzu und installiere die App:
 
@@ -215,9 +216,12 @@ iPad auch auf der Release-Seite unter **Assets**.
 <Tabs groupId="phone">
 <TabItem value="fdroid" label="Android · F-Droid" default>
 
+<AppStores device="android" />
+
 1. Wenn du F-Droid noch nicht hast, installiere es von
    [fdroid.org](https://f-droid.org).
-2. Öffne in F-Droid **Einstellungen**, dann **Repositories**, dann das **+**
+2. Drücke auf dem Handy oben **Zu F-Droid hinzufügen** und bestätige. Oder
+   öffne in F-Droid **Einstellungen**, dann **Repositories**, dann das **+**
    und gib die Adresse `https://losos.dasmat.us/fdroid/repo` mit dem
    Fingerabdruck
    `C130ED3DB3560E2EEC370655C3C809B309337AD3AA0C656259556D3DE461D9C8`
@@ -233,9 +237,12 @@ Dateimanager erlaubst, und die Updates sind dann manuell.
 </TabItem>
 <TabItem value="altstore" label="iPhone und iPad · AltStore">
 
-Die App ist nicht im App Store. Installiere [AltStore](https://altstore.io)
-oder SideStore, füge die Quelle `https://losos.dasmat.us/altstore.json` hinzu
-und installiere daraus **LosOS**. AltStore signiert die App auf deinem Handy
+<AppStores device="apple" />
+
+Die App ist nicht im App Store. Installiere AltStore Classic 2.2
+oder neuer oder SideStore und drücke auf dem iPhone oder iPad oben den Knopf
+dafür. Oder füge die Quelle `https://losos.dasmat.us/altstore.json` im Store
+selbst hinzu. Installiere daraus dann **LosOS**. AltStore signiert die App auf deinem Handy
 mit deiner eigenen Apple-ID und hält sie aus derselben Quelle aktuell. Mit
 einer kostenlosen Apple-ID muss AltStore die App alle sieben Tage erneuern;
 das macht es selbst, solange dein Computer mit AltServer im selben Netz ist.
