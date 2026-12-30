@@ -11,7 +11,7 @@ use losos_people_core::sections::SectionTable;
 
 use crate::people::Person;
 
-fn table() -> &'static SectionTable {
+pub(crate) fn table() -> &'static SectionTable {
     static TABLE: OnceLock<SectionTable> = OnceLock::new();
     TABLE.get_or_init(|| {
         SectionTable::parse(include_str!("../sections.json")).expect("backend/sections.json parses")
@@ -32,11 +32,6 @@ pub(crate) fn allows(person: &Person, method: &str, section: &str) -> bool {
 /// [`SectionTable::guest_allows`].
 pub(crate) fn guest_allows(method: &str, pattern: &str, section: &str) -> bool {
     table().guest_allows(method, pattern, section)
-}
-
-/// [`SectionTable::is_speech`].
-pub(crate) fn speech(method: &str, pattern: &str) -> bool {
-    table().is_speech(method, pattern)
 }
 
 /// [`SectionTable::edge_allows`].

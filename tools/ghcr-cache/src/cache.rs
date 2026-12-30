@@ -5,12 +5,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ghcr_cache_core::{Artifact, Config, Counter, Counters, Index, StatsPage};
+use ghcr_cache_core::{Artifact, Config, Counter, Counters, Index, Minutes};
 use tokio::sync::Semaphore;
 
 use crate::{
     registry::{NarSource, Registry, Unavailable},
     turns::Turns,
+    upstream::Upstream,
 };
 
 /// What the registry holds for a hash: an artifact, or nothing.
@@ -23,11 +24,13 @@ pub(crate) struct AskAgain;
 pub struct Cache {
     config: Config,
     registry: Registry,
+    upstream: Upstream,
     index: Mutex<Index<Published>>,
     addresses: Mutex<Index<String>>,
     turns: Turns,
     lookups: Semaphore,
     counters: Counters,
+    minutes: Mutex<Minutes>,
     started: Instant,
 }
 
@@ -39,11 +42,13 @@ impl Cache {
     pub fn new(config: Config) -> reqwest::Result<Cache> {
         Ok(Cache {
             registry: Registry::new(&config)?,
+            upstream: Upstream::new(&config)?,
             index: Mutex::new(Index::new(20_000)),
             addresses: Mutex::new(Index::new(2_000)),
             turns: Turns::new(1024),
             lookups: Semaphore::new(config.max_lookups()),
             counters: Counters::new(),
+            minutes: Mutex::new(Minutes::new()),
             started: Instant::now(),
             config,
         })
@@ -56,15 +61,32 @@ impl Cache {
 
     pub(crate) fn count(&self, counter: Counter) {
         self.counters.add(counter);
+        if counter.is_about_a_path() {
+            self.minutes().add(self.now(), counter.is_failure());
+        }
+    }
+
+    /// Counts a path that is not published here: a miss, unless
+    /// cache.nixos.org has it.
+    pub(crate) async fn count_absent(&self, hash: &str) {
+        let held = self.upstream.holds(&self.config, hash, self.now()).await;
+        self.count(if held {
+            Counter::NarInfoUpstream
+        } else {
+            Counter::NarInfoMiss
+        });
     }
 
     pub(crate) fn stats_json(&self) -> String {
+        let now = self.now();
+        let published = self.index().count(Option::is_some);
+        let minutes = self.minutes().json(now);
         self.counters
-            .json(self.now(), self.index().count(Option::is_some))
+            .json(now, published, self.config.repository(), &minutes)
     }
 
-    pub(crate) fn stats_page(&self) -> String {
-        StatsPage::render(self.config.repository(), &self.stats_json())
+    fn minutes(&self) -> MutexGuard<'_, Minutes> {
+        self.minutes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The artifact for `hash`, or None when it is not published.

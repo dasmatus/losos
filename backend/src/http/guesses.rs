@@ -6,11 +6,9 @@
 use crate::http::reply::Reply;
 use std::time::Instant;
 
-use actix_web::http::{header, StatusCode};
 use actix_web::HttpResponse;
 
 use super::Api;
-use crate::guard::retry_after_secs;
 
 /// Whose secret is tried.
 pub(super) enum Guesses<'a> {
@@ -36,14 +34,7 @@ impl Guesses<'_> {
             api.guesses.record_failure(&key, now);
             return Ok(());
         };
-        let mut answer = Reply::err(
-            StatusCode::TOO_MANY_REQUESTS,
-            "too many failed attempts; slow down",
-        );
-        answer
-            .headers_mut()
-            .insert(header::RETRY_AFTER, retry_after_secs(wait).into());
-        Err(Box::new(answer))
+        Err(Box::new(Reply::slow_down(wait)))
     }
 
     /// The secret was right: the count starts over.

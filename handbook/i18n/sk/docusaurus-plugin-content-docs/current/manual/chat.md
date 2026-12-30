@@ -133,8 +133,10 @@ kopírovanie textu, ponúka kliknutie pravým tlačidlom na správu. Vlákna
 miestnosti sú uvedené pod ňou na bočnom paneli, najnovšie prvé; kliknutím vlákno
 otvoríte a šípkou hore sa vrátite.
 
-Keď niekto píše, nad správami a pod názvom konverzácie v zozname sa
-ukáže **Eva píše…**; zmizne, keď správu pošle alebo prestane písať.
+Keď niekto píše, nad správami sa ukáže **Eva píše…** a vedľa názvu
+konverzácie na bočnom paneli tri bodky; oboje zmizne, keď správu pošle
+alebo prestane písať. Ukážte na konverzáciu na bočnom paneli a prečítate si
+jej poslednú správu.
 
 Obrázky, videá a súbory priložíte kancelárskou sponkou, vložením zo
 schránky alebo pretiahnutím. V šifrovanej miestnosti sa zašifrujú skôr, ako
