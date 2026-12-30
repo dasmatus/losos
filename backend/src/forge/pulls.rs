@@ -29,6 +29,7 @@ mod asking;
 mod contents;
 mod conversation;
 mod line_comments;
+mod listing;
 mod merge;
 mod owners;
 mod pushes;
@@ -44,6 +45,7 @@ use asking::Asking;
 use contents::Contents;
 use conversation::Conversation;
 use line_comments::LineComments;
+use listing::Listing;
 use merge::Merging;
 pub(crate) use replacing::Replaced;
 use repository::Pulls;
@@ -64,7 +66,7 @@ impl From<Refusal> for Fail {
 }
 
 pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
-    scope
+    Listing::routes(scope)
         .route(
             "/repos/{owner}/{repo}/pulls",
             web::post().to(Routing::write(Asking::create)),

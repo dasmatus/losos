@@ -3,6 +3,7 @@
 //! and keeping the records is the caller's.
 
 mod branches;
+mod check_tally;
 mod comparison;
 mod editing;
 mod ends;
@@ -10,6 +11,7 @@ mod field;
 mod merge_ask;
 mod merge_message;
 mod opening;
+mod overview;
 mod page;
 mod pushed;
 mod refusal;
@@ -18,10 +20,12 @@ mod review_ask;
 mod reviewer_refusal;
 mod rights;
 mod shown_lines;
+mod stack;
 mod verdicts;
 mod views;
 
 pub use branches::Branches;
+pub use check_tally::{CheckTally, TallyState};
 pub use comparison::Comparison;
 pub use editing::{EditPull, Turn};
 pub use ends::{Ends, Standing};
@@ -29,6 +33,7 @@ pub use field::Field;
 pub use merge_ask::{MergeAsk, MergeStyle};
 pub use merge_message::MergeMessage;
 pub use opening::NewPull;
+pub use overview::{PullOverview, ReviewStanding};
 pub use page::PullPage;
 pub use pushed::Pushed;
 pub use refusal::{Refusal, Why};
@@ -37,6 +42,7 @@ pub use review_ask::{NewLine, NewReview};
 pub use reviewer_refusal::ReviewerRefusal;
 pub use rights::Rights;
 pub use shown_lines::ShownLines;
+pub use stack::{StackPlace, Stacks};
 pub use verdicts::{Verdict, Verdicts};
 pub use views::Views;
 

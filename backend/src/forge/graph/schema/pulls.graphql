@@ -3,6 +3,10 @@
 extend type Query {
   "The pull requests, `open` (when left out), `closed` or `all`."
   pulls(owner: String!, repo: String!, state: String): [RepoIssue!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls")
+  "How many pull requests are open, and how many closed."
+  pullCounts(owner: String!, repo: String!): PullCounts! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/counts")
+  "The open pull requests stacked under and on this one, itself among them, from the lowest up. Empty for one in no stack."
+  pullStack(owner: String!, repo: String!, number: Int!): [StackedPull!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/{number}/stack")
   "One pull request."
   pull(owner: String!, repo: String!, number: Int!): Pull! @route(is: "GET /api/v1/repos/{owner}/{repo}/pulls/{number}")
   "The commits it brings."

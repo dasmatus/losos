@@ -93,6 +93,17 @@ Push a branch, then press **Open a pull request** on the Code page or
 **Compare** on the Branches page. Pick the branch to merge into, give it a
 title and a description, and press **Open pull request**.
 
+**Pull requests** lists the open and the closed ones. Each row shows the
+number, the author, the age, the labels, how many checks passed, the state of
+the review, the comments, the linked issues and who it is assigned to. A
+cancelled check does not count as failed. Search by title, branch, label or
+number, narrow the list with the menus above it and sort it. The page's address
+keeps what you picked, so you can send it as a link.
+
+A pull request that merges into the branch of another open one is stacked on
+it. The list shows its place, such as 2/5, and its page lists the whole stack
+under **Stack**, in the order to merge it.
+
 A pull request has three tabs:
 
 - **Conversation** holds the description, the comments and the reviews in
