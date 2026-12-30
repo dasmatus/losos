@@ -1,8 +1,7 @@
-# losos-ghcr-cache: the GHCR-backed Nix cache proxy server. It speaks the
-# binary-cache HTTP protocol and pulls signed narinfo/NAR pairs from GHCR
-# with the `oci-client` crate (the ORAS project's Rust OCI client, blocking
-# API), in-process: no subprocesses. All rules live in ghcr-cache-core;
-# sockets, files, threads and systemd activation live here.
+# losos-ghcr-cache: the GHCR-backed Nix cache proxy server. It answers Nix's
+# binary-cache requests with actix-web and asks the OCI registry with
+# reqwest. Every rule lives in ghcr-cache-core, which has no std; only the
+# sockets, the clock and the environment are here.
 [package]
 name = "losos-ghcr-cache"
 version.workspace = true
@@ -22,15 +21,14 @@ path = "src/main.rs"
 
 [dependencies]
 ghcr-cache-core = { path = "../ghcr-cache-core" }
-# The ORAS project's Rust OCI client: anonymous manifest + blob pulls over
-# rustls. The blocking API runs each call on one background thread.
-oci-client = { version = "0.20", default-features = false, features = ["blocking", "rustls-tls"] }
-# Socket activation (`sd_listen_fds` via libsystemd), the safe wrapper the
-# workspace's no-unsafe rule needs to adopt systemd's listening socket.
-systemd = "0.10"
+actix-web = { version = "4", default-features = false, features = ["macros"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
+tokio = { version = "1", features = ["sync", "time"] }
+# Takes the listening socket systemd passes, without unsafe or libsystemd.
+listenfd = "1"
 
 [package.metadata.losos]
-std = "sockets, files, threads and the OCI client: it is the server"
+std = "actix-web, reqwest, sockets and the clock: it is the server"
 
 [lints]
 workspace = true

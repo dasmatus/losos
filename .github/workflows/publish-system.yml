@@ -81,5 +81,8 @@ jobs:
           nix build .#nixosConfigurations.install.config.system.build.toplevel -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
       - uses: ./.github/actions/proxy-push
         with:
-          installables: ".#nixosConfigurations.install.config.system.build.toplevel"
+          # The second one is what losos-ctl is built with: the vendored
+          # crates and the Rust toolchain. No package refers to them once it
+          # is built, and every change to a Rust file needs them again.
+          installables: ".#nixosConfigurations.install.config.system.build.toplevel .#losos-ctl.inputDerivation"
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
