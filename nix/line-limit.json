@@ -391,7 +391,7 @@
     "backend/src/install_report.rs": 414,
     "backend/src/installer.rs": 425,
     "backend/src/installer_io.rs": 760,
-    "backend/src/io_backend.rs": 3340,
+    "backend/src/io_backend.rs": 3166,
     "backend/src/losos.rs": 2226,
     "backend/src/mail_pgp.rs": 545,
     "backend/src/moderation.rs": 248,

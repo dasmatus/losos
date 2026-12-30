@@ -38,11 +38,6 @@ pub const PEOPLE_ROUTE: &str = DirectoryRoute::People.path();
 pub const JOBS_CLAIM_ROUTE: &str = DirectoryRoute::JobsClaim.path();
 pub const JOBS_REPORT_ROUTE: &str = DirectoryRoute::JobsReport.path();
 
-/// [`DirectoryRoute::allows`].
-pub(crate) fn route_allowed(method: &str, path: &str) -> bool {
-    DirectoryRoute::allows(method, path)
-}
-
 /// [`DirectoryToken::is_one`].
 pub(crate) fn is_directory_token(token: &str) -> bool {
     DirectoryToken::is_one(token)

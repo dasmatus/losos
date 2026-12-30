@@ -4,6 +4,7 @@ use super::{Api, Principal};
 use crate::http::gate::Gate;
 use crate::http::identity::Identity;
 use actix_web::{HttpRequest, HttpResponse};
+use losos_admission_core::audit::Line;
 use std::future::{ready, Ready};
 
 /// Who may call a route, and how the audit log names it.
@@ -70,14 +71,7 @@ impl Guard {
         resp: &HttpResponse,
         who: &Principal,
     ) {
-        let status = resp.status();
-        let outcome = if status.is_success() {
-            "ok"
-        } else if status.is_client_error() {
-            "rejected"
-        } else {
-            "error"
-        };
+        let outcome = Line::outcome_of(resp.status().as_u16());
         api.audit.record_as(
             route,
             outcome,

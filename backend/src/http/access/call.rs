@@ -1,6 +1,5 @@
 //! A call from the terminal, opened and sealed again.
 
-use crate::guard::retry_after_secs;
 use crate::http::access::view::AccessView;
 use crate::http::identity::Identity;
 use crate::http::reply::Reply;
@@ -44,15 +43,7 @@ impl TerminalCall {
         let remote = Identity::remote_addr(&req);
         if let Err(wait) = api.throttle.check(&remote, Instant::now()) {
             api.audit.record(route, "throttled", &remote);
-            let mut resp = Reply::err(
-                StatusCode::TOO_MANY_REQUESTS,
-                "too many failed attempts; slow down",
-            );
-            resp.headers_mut().insert(
-                actix_web::http::header::RETRY_AFTER,
-                retry_after_secs(wait).to_string().parse().expect("digits"),
-            );
-            return resp;
+            return Reply::slow_down(wait);
         }
         if body.len() > crate::access::MAX_ENVELOPE_BYTES {
             return Reply::err(

@@ -6,11 +6,11 @@
 use crate::http::asked::Asked;
 use crate::http::chat::contacts::ContactPicker;
 use crate::http::guard::Guard;
-use crate::http::principal::Principal;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::principal::Principal;
 
 /// Which pictures a person sees blurred.
 pub(in crate::http) struct PictureRoutes;
