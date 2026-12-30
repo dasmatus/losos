@@ -1,0 +1,50 @@
+name: pinch-probe
+on:
+  push:
+    branches: [claude/project-thread-8l39sk]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        tree: [before, after]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: admin-ui/app/package.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - name: the app as it is on main
+        if: matrix.tree == 'before'
+        run: git checkout origin/main -- admin-ui/app/src-tauri
+      - name: build
+        working-directory: admin-ui/app
+        run: |
+          bun install --frozen-lockfile
+          bunx @tauri-apps/cli@2.13.0 ios init --ci
+          scripts/tauri-mobile.sh ios
+          bunx @tauri-apps/cli@2.13.0 ios build --debug --target aarch64-sim
+      - name: pinch it
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          app=$(find admin-ui/app/src-tauri/gen/apple/build -maxdepth 2 -name '*.app' -print -quit)
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")][-1])')
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id"
+          xcrun simctl install "$id" "$app"
+          export APP_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          cd .github/probe && sed -i '' "s/APP_ID/$APP_ID/" Pinch.swift && xcodegen
+          xcodebuild test -project Probe.xcodeproj -scheme Probe -destination "id=$id" -resultBundlePath out.xcresult CODE_SIGNING_ALLOWED=NO | tail -60
+          mkdir -p shots && xcrun xcresulttool export attachments --path out.xcresult --output-path shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pinch-${{ matrix.tree }}
+          path: .github/probe/shots
