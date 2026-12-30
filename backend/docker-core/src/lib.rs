@@ -7,6 +7,7 @@ extern crate alloc;
 extern crate std;
 
 mod account;
+mod gateway;
 mod lock_state;
 mod node;
 mod offer;
@@ -23,6 +24,7 @@ mod tend;
 mod tries;
 
 pub use account::Account;
+pub use gateway::Gateway;
 pub use lock_state::{LockState, Unlocking};
 pub use node::{NodeFacts, SwarmNode};
 pub use offer::Offer;

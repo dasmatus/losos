@@ -5,6 +5,7 @@ use losos_hivemind::ObjectId;
 use losos_hivemind_server::frames::Frame;
 use losos_hivemind_server::index::{Index, Role};
 use losos_hivemind_server::serve::Boxes;
+use losos_hivemind_server::words::Words;
 
 #[tokio::test]
 async fn another_box_cannot_take_over_a_person() {
@@ -12,10 +13,12 @@ async fn another_box_cannot_take_over_a_person() {
     let index = Index::open(&dir.path().join("index.db"))
         .await
         .expect("index");
+    let words = Words::default();
     let boxes = Boxes::build()
         .root(dir.path().join("objects"))
         .index(&index)
         .standby(true)
+        .words(&words)
         .done();
     let person = "ab12".to_string();
     let head = |bytes: Vec<u8>| Frame::Head {

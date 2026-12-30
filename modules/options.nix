@@ -849,11 +849,12 @@ in
         other on their own network: each answers other boxes
         at `<name>.local/mesh/v1/link` (mDNS), with its own key, so sharing
         files and editing together across boxes keeps working
-        (losos.cloud.mesh.enable is on by default here). The Docker Swarm
-        mesh still works on the LAN, but settings that only an edge can serve
+        (losos.cloud.mesh.enable is on by default here). Boxes that share
+        with their own network (losos.sharingLocally) still form a Docker
+        Swarm. Settings that only an edge can serve
         (losos.edgeGateway.tunnel.enable, losos.sharingMyStorage,
-        losos.sharingLocally, losos.inference.lend.enable) are held off, and
-        the disk key may not be sealed to an edge's Tang server.
+        losos.inference.lend.enable) are held off, and the disk key may not
+        be sealed to an edge's Tang server.
       '';
     };
 
@@ -1878,8 +1879,9 @@ in
         the edge suggests, and the one they sign in on fetches the rest as
         they open it. The other boxes delete their copy at once, and that
         one at the end of the session. Everything is sealed before it
-        leaves: a paired box holds only what it cannot read. Only a box
-        that shares its storage takes in other people's files.
+        leaves: a paired box holds only what it cannot read. It runs while
+        the box shares something (losos.sharingLocally foremost) or is in a
+        mesh. Only a box that shares its storage takes in others' files.
       '';
     };
 
@@ -2307,13 +2309,11 @@ in
         (modules/fscrypt.nix), exactly as losos.sharingMyStorage opens the
         shared one.
 
-        lososd turns it on only while a local gateway answers (an edge whose
-        link from this box is secondary, backend/src/edge.rs): an official
-        edge alone is refused with 409 `localGatewayRequired`. With no local
-        gateway for losos.edgeGateway.pauseSharingAfter seconds the box turns it
-        off by itself, and back on a minute after one answers again. It is
-        independent of losos.sharingMyStorage: a box can share with its
-        local gateway and keep everything from the official edges.
+        It also runs hivemind and a Docker Swarm on the box
+        (modules/docker/swarm-side.nix). A gateway that answers manages the
+        Swarm and the box is its worker; without one the paired boxes manage
+        a Swarm of their own. It needs no edge, only a name of the box's
+        own, and leaves losos.sharingMyStorage alone.
       '';
     };
 
