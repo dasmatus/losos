@@ -3,6 +3,7 @@
  * and a refusal does not sign the tab out. */
 
 import { ApiError } from "@/lib/api";
+import { mayBeSomeone } from "@/lib/session";
 import { Graph, type GraphAnswer } from "./client";
 import { readingAddress } from "./reading";
 
@@ -16,6 +17,7 @@ enum Address {
 
 async function send(body: string, { signal }: AskOptions): Promise<GraphAnswer> {
   const reading = readingAddress(Address.Graph, body);
+  if (reading !== null && !(await mayBeSomeone())) throw new ApiError(401, "signed out");
   const response = await fetch(reading ?? Address.Graph, {
     ...(reading === null ? { method: "POST", headers: { "Content-Type": "application/json" }, body } : {}),
     credentials: "same-origin",

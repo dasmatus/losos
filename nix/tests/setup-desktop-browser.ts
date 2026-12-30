@@ -10,9 +10,8 @@
  * growth on "Let's go" are taken frame by frame: every animation frozen
  * through the DevTools protocol, then each moved to the times below and
  * photographed, so a slow emulated machine misses none. Then the same last
- * step in more windows and languages, each a fresh browser whose tab holds
- * the spare key and is on that step, as a tab reloaded there is: it asks for
- * the password once more and goes on the same way.
+ * step in more windows and languages, each in a tab reloaded on it: it asks
+ * for the password again and goes on. A 401 from GraphQL is an error.
  *
  * `map` sends the box's name to the forwarded port, so the page is at the
  * name LosOS Login keeps a cookie for. Prints one JSON line last, what the
@@ -74,6 +73,7 @@ async function open({ locale = 'en-US', colorScheme = 'light', width = 1280, hei
   page.setDefaultTimeout(120000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('response', (r) => void (r.status() === 401 && new URL(r.url()).pathname.endsWith('/graphql') && errors.push(`401: ${r.request().postData()}`)));
   return { context, page, errors };
 }
 

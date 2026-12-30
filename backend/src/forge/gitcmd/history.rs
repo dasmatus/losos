@@ -78,6 +78,25 @@ impl Git {
         Ok(FileDiff::from_git(&names, &counts, &patch))
     }
 
+    /// The files that differ between two commits; a renamed one is there
+    /// under both of its names.
+    pub(crate) fn changed_paths(
+        &self,
+        repo: &Path,
+        from: &str,
+        to: &str,
+    ) -> anyhow::Result<Vec<String>> {
+        let names = self.run(repo, &DiffPart::Names.args(from, to))?;
+        let mut paths = Vec::new();
+        for file in FileDiff::from_git(&names, "", "") {
+            if file.status() == "renamed" {
+                paths.extend(file.old_path().clone());
+            }
+            paths.push(file.path().clone());
+        }
+        Ok(paths)
+    }
+
     /// Lines of `commit` holding `needle`, any case, as plain text (no
     /// pattern), in the files `pathspec` names: `(path, line, text)`, at
     /// most `per_file` from each file.

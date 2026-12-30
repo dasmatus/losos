@@ -47,5 +47,6 @@ impl AppState {
         if let Some(t3code) = &self.t3code {
             t3code.note(beat.appliance_id(), beat.load());
         }
+        self.note_people(beat);
     }
 }

@@ -17,6 +17,7 @@
 
 import assert from './assert.ts';
 import { bridgeFetch } from './graph-bridge.ts';
+import { noteSession, Session } from '../src/lib/session.ts';
 
 const chains = await import('../src/wallet/chains.ts');
 
@@ -58,6 +59,8 @@ await bridgeFetch((async (path: string, init: RequestInit) => {
   assert.ok(answer, `no recorded answer for ${key.slice(0, 160)}`);
   return new Response(JSON.stringify(answer));
 }) as unknown as typeof fetch);
+// The box is only asked for someone LosOS Login knows.
+noteSession(Session.Someone);
 
 // A DNS name with the edge's record: an eth_call that asks for an offchain
 // answer, the gateway's DNSSEC proof through the relay, then the address.

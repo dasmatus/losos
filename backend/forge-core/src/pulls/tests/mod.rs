@@ -3,6 +3,7 @@
 mod asking;
 mod merging;
 mod pages;
+mod replacing;
 mod reviewing;
 
 use super::Rights;

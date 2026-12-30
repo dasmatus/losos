@@ -4,8 +4,7 @@
   ],
   "baseline": {
     "admin-ui/app/src-tauri/src/lib.rs": {
-      "free-function": 8,
-      "long-doc-comment": 1
+      "free-function": 8
     },
     "admin-ui/app/src-tauri/src/saved.rs": {
       "free-function": 3
@@ -107,8 +106,8 @@
       "short-name": 1
     },
     "admin-ui/tui/src/discover.rs": {
-      "constant": 6,
-      "free-function": 5,
+      "constant": 1,
+      "free-function": 3,
       "long-doc-comment": 1
     },
     "admin-ui/tui/src/envelope.rs": {
@@ -373,8 +372,8 @@
     },
     "backend/plugins/basic/src/view.rs": {
       "constant": 3,
-      "free-function": 6,
-      "short-name": 4
+      "free-function": 5,
+      "short-name": 2
     },
     "backend/plugins/basic/src/web.rs": {
       "free-function": 15,
@@ -472,8 +471,8 @@
     },
     "backend/plugins/page/src/nav.rs": {
       "constant": 3,
-      "free-function": 5,
-      "short-name": 3
+      "free-function": 4,
+      "short-name": 1
     },
     "backend/plugins/page/src/shell.rs": {
       "constant": 13,
@@ -1635,7 +1634,7 @@
     },
     "edge/registrar/src/server.rs": {
       "constant": 21,
-      "free-function": 91,
+      "free-function": 90,
       "long-doc-comment": 18,
       "short-name": 3
     },

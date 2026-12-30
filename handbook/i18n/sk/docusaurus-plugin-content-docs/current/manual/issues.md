@@ -137,7 +137,18 @@ Review, ak ju nikto nezačal, a keď sa pull request zlúči, úlohy, ktoré
 podľa neho uzatvára, prejdú do Done. Úlohu spomenie aj vetva pomenovaná po
 nej, napríklad `bt-12-free-space`.
 
-Takto môže úlohu uzavrieť len ten, kto ju smie meniť.
+Uzatváracie slová sú aj `replace`, `replaces` a `replaced` a tie zatvoria aj
+pull request. Keď sa zlúči pull request s textom `Replaces #12` alebo niekto
+pošle commit s týmto textom do hlavnej vetvy, pull request 12 sa zatvorí bez
+zlúčenia a pribudne v ňom komentár s odkazom na to, čo ho nahradilo. Ak LosOS
+Repos pre pull request 12 vytvoril úlohu, prevezme ju nový pull request.
+
+Takto môže úlohu uzavrieť len ten, kto ju smie meniť. Pull request môže
+nahradiť len ten, kto ho otvoril, alebo
+[vlastník kódu](./losos-repos.md#code-owners) všetkých súborov, ktoré mení.
+`Replaces` od kohokoľvek iného ho nechá otvorený. Rozhoduje, kto slovo
+napísal, nie kto pull request zlúči. Pri commite poslanom do hlavnej vetvy
+rozhoduje, kto ho poslal.
 
 ## S ostatnými aplikáciami \{#with-the-other-apps}
 

@@ -67,6 +67,7 @@ impl ServeOpts {
             calls_relay: parse_calls_relay(rest)?,
             ech: Self::read_ech(rest)?,
             t3code,
+            sign_in: arg(rest, "--sign-in-boxes").map(crate::sign_in::SignInOpts::new),
             secondary: Self::read_secondary(rest)?,
             official_cluster: Self::read_official_cluster(rest)?,
             official_peers: Self::read_official_peers(rest)?,

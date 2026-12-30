@@ -116,6 +116,28 @@ A thread whose line has changed since is shown as outdated.
 **Reviewers** on the right asks people for a review and shows the state of
 each review.
 
+### Code owners
+
+A file named `CODEOWNERS` says who answers for which files. Put it in
+`.github/`, at the top of the repository or in `docs/`, on the branch that pull
+requests go into. LosOS Repos reads the format GitHub uses:
+
+```
+# Everything, unless a later line says otherwise
+*           @matus
+/website/   @eva @jana
+*.md        @jana
+```
+
+The last line that matches a file counts. When a pull request changes files
+with owners, LosOS Repos asks those owners for a review, and asks new ones when
+a push adds more files. A shield beside a reviewer's name marks a code owner.
+Files that no line names belong to the repository's owner, who is not asked.
+
+A code owner needs the right to push to the repository. Teams (`@org/team`) and
+email addresses in the file are skipped. A pull request can be merged without
+its code owners' approval.
+
 ### Checks
 
 When a tool reports on a branch's newest commit, for example a build or a
@@ -133,7 +155,9 @@ The merge box offers three ways:
 **Delete `<branch>` afterwards** removes the branch once it is merged. The box
 refuses a merge that has conflicts; merge the base branch into yours, push,
 and try again. **Close without merging** closes a pull request and leaves its
-branch unmerged, and **Reopen** opens it again.
+branch unmerged, and **Reopen** opens it again. To close an older pull request
+when yours is merged, write [`Replaces #12`](./issues.md#commits-and-pull-requests)
+in the description.
 
 ![A merged pull request on the Conversation tab: the description, an approving review with one line comment, the passed checks and the merge, with the reviewer on the right.](../img/git-pull.png)
 

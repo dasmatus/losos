@@ -13,7 +13,9 @@ import * as issues from "@/graph/repos/repo-issues";
 import * as repos from "@/graph/repos/repos";
 import * as reviews from "@/graph/repos/reviews";
 import * as wikis from "@/graph/repos/wiki";
-import { dropChatToken, GitError, keepChatToken } from "./ask";
+import { dropChatToken, GitError, keepChatToken, known } from "./ask";
+import type { Reviewer } from "./reviewer";
+export type { Reviewer };
 export { chatToken, dropChatToken, GitError, whenSignedOut } from "./ask";
 
 export interface User {
@@ -119,16 +121,6 @@ export interface Issue {
 }
 
 export type ReviewState = "approved" | "changes_requested" | "commented";
-
-export interface Reviewer {
-  login: string;
-  /** `requested` while they have been asked and not answered since. */
-  state: ReviewState | "requested";
-  requested: boolean;
-  is_bot?: boolean;
-  commit_id?: string | null;
-  previous?: ReviewState | null;
-}
 
 export interface Worktree {
   id: number;
@@ -384,7 +376,7 @@ export const git = {
   /** Every space the caller may read, and with `q` the pages that hold it. */
   wikis: (q: string, signal?: AbortSignal) =>
     wikis.wikis<{ wikis: WikiSpace[]; hits: WikiHit[] }>(q === "" ? {} : { q }, { signal }),
-  me: (signal?: AbortSignal) => accounts.me<User>({ signal }),
+  me: async (signal?: AbortSignal) => ((await known()) ? accounts.me<User>({ signal }) : Promise.reject(new GitError(401, "signed out"))),
   repos: (signal?: AbortSignal) => repos.myRepos<Repo[]>({ signal }),
   /** What a visitor may read: the public repositories. */
   publicRepos: (signal?: AbortSignal) =>

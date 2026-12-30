@@ -26,6 +26,23 @@ pub fn release(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// Something installed from the store.
+#[derive(Debug, Clone, Copy)]
+pub struct StoreInstall;
+
+impl StoreInstall {
+    /// Whether `id` is one lososd makes for an install.
+    #[must_use]
+    pub fn is_id(id: &str) -> bool {
+        id.strip_prefix("ins-").is_some_and(|rest| {
+            rest.len() == 16
+                && rest
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'))
+        })
+    }
+}
+
 /// An owner or a repository name on LosOS Repos: letters, digits, `-`, `_`
 /// and `.`, never `.` or `..` alone.
 #[must_use]

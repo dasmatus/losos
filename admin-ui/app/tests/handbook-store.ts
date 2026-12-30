@@ -3,27 +3,15 @@
 
 import type { Page, Route } from 'playwright';
 import type { StoreItem, StoreList } from '../src/store/types.ts';
+import { deployedApp, deployedService } from './deployed-fixtures.ts';
 import { stubStoreApi } from './store-stub.ts';
 
 const json = (route: Route, body: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
-/** GET /api/apps: one app that runs. */
-const boxApps = () => ({
-  available: true,
-  apps: [
-    {
-      release: 'vaultwarden',
-      kind: 'compose',
-      title: 'Vaultwarden',
-      runAs: 'notshared',
-      frontPort: 30000,
-      appPort: 8080,
-      phase: 'running',
-      message: null,
-      updatedAt: 1791451800,
-    },
-  ],
+/** GET /api/services: an app and a service that run. */
+const deployed = () => ({
+  services: [deployedApp('vaultwarden', { name: 'Vaultwarden', frontPort: 30000 }), deployedService('installed-2', 'Jellyfin')],
 });
 
 /** GET /api/user-apps: one app the owner made. */
@@ -82,7 +70,7 @@ const list = (path: string, answer: StoreList): StoreList => {
 
 /** Answers every request the Store's pages make. */
 export async function stubStorePages(page: Page): Promise<void> {
-  await page.route('**/api/apps', (route) => json(route, boxApps()));
+  await page.route('**/api/services', (route) => json(route, deployed()));
   await page.route('**/api/user-apps', (route) => json(route, madeApps()));
   await stubStoreApi(page, { list });
 }

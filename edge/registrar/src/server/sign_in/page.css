@@ -1,0 +1,13 @@
+/* The app's first screens (admin-ui/app/src/native/first.css), by hand. */
+:root { color-scheme: light dark; --ground: #48b3c0; --surface: #fff; --ink: #0a0e12; --accent: #0a0e12; }
+@media (prefers-color-scheme: dark) { :root { --ground: #0d2a2f; --surface: #0a171b; --ink: #e2e8ee; --accent: #48b3c0; } }
+* { box-sizing: border-box; }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; margin: 0; background: var(--ground); color: var(--ink); font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { width: min(1180px, 100% - 2 * clamp(20px, 5vw, 72px)); margin: auto; padding-block: 28px 12px; }
+h1 { max-width: 14.4em; margin: 0; font-size: clamp(34px, min(6.6vw, 11.5vh), 84px); font-weight: 700; line-height: 1.28; letter-spacing: -0.035em; }
+input { width: min(8.6em, 100%); padding: 0 0.2em 0.05em; border: 0; border-radius: 0.13em; background: var(--accent); color: var(--surface); caret-color: var(--surface); font: inherit; line-height: 1.18; letter-spacing: inherit; }
+input::placeholder { color: var(--surface); opacity: 0.62; }
+button, a { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; margin-top: clamp(20px, 4vh, 34px); padding: 0 24px; border: 2px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--surface); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+img { align-self: flex-end; margin: 0 clamp(12px, 4vw, 48px) 12px; }
+@media (max-width: 760px) { button, a { width: 100%; } }

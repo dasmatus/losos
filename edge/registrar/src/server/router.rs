@@ -60,6 +60,8 @@ impl AppState {
         Router::new()
             // The edge as its boxes' Tang server (`tang`).
             .merge(super::tang::routes())
+            // The address that opens the box an account is on (`sign_in`).
+            .merge(super::sign_in::Routes::router())
             .route("/health", get(super::health))
             .route("/tunnel-pin", get(super::tunnel_pin))
             .route("/calls/relay", get(super::calls_relay_info))

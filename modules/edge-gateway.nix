@@ -10,11 +10,10 @@
 # uplink is read from a runtime file, which is what lets one disk image serve
 # every site: the image carries no secret and no site name.
 #
-# Like the appliance, the gateway has no shell: no console login on any
-# terminal, no SSH, no root password. Its screen shows where its web UI is
-# (`<lan.url>/manage/`) and the key that signs in there; whoever can read the
-# screen is standing at the machine. Everything its owner does happens on
-# that page (edge/registrar/src/server/manage/gateway.rs): the owner's signed
+# Like the appliance, the gateway has no shell: no console login, no SSH, no
+# root password. Its screen shows where its web UI is (`<lan.url>/manage/`)
+# and the key that signs in there. Everything its owner does happens on that
+# page (edge/registrar/src/server/manage/gateway.rs): the owner's signed
 # settings, the hub, the secondary cluster, forgetting a box that left.
 #
 # `flake.nix` builds it two ways: `nixosConfigurations.edge-gateway` plus the
@@ -105,6 +104,7 @@ in
       lan.advertise = lib.mkDefault true;
       lan.openEnrolment = lib.mkDefault true;
       manage.enable = lib.mkDefault true;
+      signIn.enable = lib.mkDefault true;
       passport.enable = lib.mkDefault true;
       uplink.enable = lib.mkDefault true;
       uplink.configFile = lib.mkDefault uplinkJson;

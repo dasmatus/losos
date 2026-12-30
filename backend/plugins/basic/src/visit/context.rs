@@ -5,9 +5,13 @@
 use super::Visit;
 use crate::host::Host;
 use crate::view::{self, Ctx, Me};
-use crate::{custom, locale_of, Cookies};
+use crate::{custom, locale_of, web, Cookies};
 use alloc::format;
 use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use losos_page::i18n::Messages;
+use losos_page::pin_links::PinLinks;
+use losos_page::shell::NavEntry;
 use losos_plugin::Request;
 use serde_json::Value;
 
@@ -44,7 +48,8 @@ impl Visit<'_> {
         let pins = if me.locked() {
             None
         } else {
-            host.get("/api/pins").map(|v| view::pins(&v, &m))
+            host.get("/api/pins")
+                .map(|pins| Self::pins(host, req, &pins, &m))
         };
         // The person's own background, under every page as on the script page.
         let look = host.get("/api/look");
@@ -76,5 +81,24 @@ impl Visit<'_> {
             .page(None)
             .done();
         (ctx, changed, look)
+    }
+
+    /// The pins as links. What runs on the box is asked only for a pin
+    /// that opens one of them.
+    fn pins(
+        host: &mut dyn Host,
+        req: &Request,
+        pins: &Value,
+        messages: &Messages,
+    ) -> Vec<NavEntry> {
+        let running = if PinLinks::open_a_port(pins) {
+            host.get("/api/services")
+        } else {
+            None
+        };
+        PinLinks::new(messages)
+            .with_running(running.unwrap_or_default())
+            .with_origin(web::forwarded(req).origin())
+            .of(pins)
     }
 }

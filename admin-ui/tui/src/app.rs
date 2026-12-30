@@ -22,6 +22,7 @@ use crate::tr;
 use crate::vault::{normalize_url, HostKind, Vault};
 
 mod check;
+mod edges;
 mod pin;
 mod program;
 mod running;
@@ -29,6 +30,7 @@ mod session;
 mod syncing;
 #[cfg(test)]
 mod tests;
+pub use edges::EdgeBoxes;
 pub use pin::Pin;
 pub use program::Program;
 pub use running::{Running, Stop};

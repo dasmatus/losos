@@ -15,10 +15,12 @@ type Pins {
 }
 
 type Pin {
-  "tile, app, file, repo, issue or project. The keys of the other kinds are null."
+  "tile, app, service, file, repo, issue or project. The keys of the other kinds are null."
   kind: String!
   app: String
   release: String
+  "A store service, as storeInstalled names it."
+  install: String
   id: Int
   path: String
   folder: Boolean
@@ -32,10 +34,11 @@ input PinsSetInput {
 }
 
 input PinInput {
-  "tile (app), app (release), file (id, path, folder), repo (owner, name), issue (key) or project (key)."
+  "tile (app), app (release), service (install), file (id, path, folder), repo (owner, name), issue (key) or project (key)."
   kind: String!
   app: String
   release: String
+  install: String
   id: Int
   path: String
   folder: Boolean

@@ -1,8 +1,7 @@
 import type * as React from "react";
 
 import { Rich, useT } from "@/lib/i18n-react";
-import { called, type Known } from "../boxes";
-import { Action, Actions, NameField, Pick, Say } from "../kit";
+import { Action, Actions, type Choice, NameField, Pick, Say } from "../kit";
 import { Going } from "./Going";
 
 /** The box's name, typed into the sentence. Boxes that answer meanwhile
@@ -10,7 +9,7 @@ import { Going } from "./Going";
 export function Type({
   address,
   onAddress,
-  boxes,
+  choices,
   looking,
   asking,
   onOpen,
@@ -18,7 +17,7 @@ export function Type({
 }: {
   address: string;
   onAddress: (address: string) => void;
-  boxes: Known[];
+  choices: Choice[];
   looking: boolean;
   asking: string | null;
   onOpen: (url: string) => void;
@@ -37,7 +36,7 @@ export function Type({
       onChange={(event) => onAddress(event.currentTarget.value)}
     />
   );
-  const none = !looking && boxes.length === 0;
+  const none = !looking && choices.length === 0;
   return (
     <form aria-label={t("native.connect.title")} onSubmit={start}>
       <Say more={none ? t("native.connect.none") : t("native.connect.detail")}>
@@ -47,11 +46,11 @@ export function Type({
         <Action primary type="submit" disabled={address.trim() === "" || asking !== null}>
           <Going on={asking !== null}>{t("native.connect.go")}</Going>
         </Action>
-        {boxes.length > 0 && (
+        {choices.length > 0 && (
           <Pick
             className="first-choose"
             label={t("native.connect.which")}
-            choices={boxes.map(({ url }) => ({ value: url, label: called(url) }))}
+            choices={choices}
             disabled={asking !== null}
             onPick={onOpen}
           >
