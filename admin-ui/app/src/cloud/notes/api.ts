@@ -3,6 +3,7 @@
  * and written through the files API. */
 
 import { cacheDoc, docKeyFor, getPendingForKey, isNetworkError, queueOfflineEdit, readDoc, remotePut } from "@/offline/db";
+import type { AskOptions } from "@/graph/cookie";
 import * as graph from "@/graph/cloud/notes";
 import type { Hit, Source, VaultIndex } from "@/notes/vault";
 import { CloudError, contentUrl, isAbort, joinPath } from "../api";
@@ -28,7 +29,7 @@ export const notes = {
 };
 
 export const kb = {
-  list: (signal?: AbortSignal) => graph.knowledgeBases<{ available: boolean; sites: Site[] }>({ signal }),
+  list: (signal?: AbortSignal) => graph.knowledgeBases<{ available: boolean; sites: Site[] }>({ signal, quiet: true }),
   create: (path: string, title: string, audience: Audience) => graph.knowledgeBaseCreate<Site>({ input: { path, title, audience } }),
   update: (id: number, change: { title?: string; audience?: Audience }) => graph.knowledgeBaseUpdate<Site>({ id, input: change }),
   remove: (id: number) => graph.knowledgeBaseRemove({ id }),
@@ -41,7 +42,7 @@ export function siteUrl(slug: string): string {
 
 /** Read a note's text. Opened documents are kept in IndexedDB; when the
  * box cannot be reached, the saved copy opens instead. */
-export async function readText(path: string, signal?: AbortSignal): Promise<{ text: string; etag: string }> {
+export async function readText(path: string, { signal, quiet = false }: AskOptions = {}): Promise<{ text: string; etag: string }> {
   const key = docKeyFor(path);
   const serveCached = async (originalErr?: unknown): Promise<{ text: string; etag: string }> => {
     let saved = null;
@@ -77,7 +78,7 @@ export async function readText(path: string, signal?: AbortSignal): Promise<{ te
     return serveCached(err);
   }
   if (res.status === 401) {
-    window.location.reload();
+    if (!quiet) window.location.reload();
     throw new CloudError(401, "signIn", "signed out");
   }
   if (!res.ok) throw new CloudError(res.status, res.status === 404 ? "notFound" : "internal", res.statusText);
@@ -146,15 +147,15 @@ export async function writeText(path: string, text: string, options: { etag?: st
 /** Where a note opens in the web app. */
 export function noteHref(root: string, path: string, sub = ""): string {
   const params = new URLSearchParams({ vault: root, note: path });
-  return `/notes?${params.toString()}${sub === "" ? "" : `#${encodeURIComponent(sub)}`}`;
+  return `/cloud/notes?${params.toString()}${sub === "" ? "" : `#${encodeURIComponent(sub)}`}`;
 }
 
 /** The vault's text and files, from the person's own cloud. */
 export function cloudSource(root: string): Source {
   return {
-    text: async (path, signal) => (await readText(joinPath(root, path), signal)).text,
+    text: async (path, signal) => (await readText(joinPath(root, path), { signal })).text,
     fileUrl: (path) => contentUrl(joinPath(root, path)),
-    href: (path, sub) => `/cloud${noteHref(root, path, sub)}`,
+    href: (path, sub) => noteHref(root, path, sub),
     search: async (text, signal) => (await notes.search(root, text, signal)).hits,
   };
 }

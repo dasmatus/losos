@@ -6,14 +6,13 @@ import { hrefParts, routeIn } from "@/lib/site";
 import { startTask } from "./handoff";
 import type { Target } from "./items";
 
-/* A LosOS Repos address on this document (`/git`, `/repos/…`). */
-function isGitAddress(href: string): boolean {
-  return href === "/repos" || href.startsWith("/repos/");
+/* The apps of the shell that take a new address without a page load. */
+function followsRouter(path: string): boolean {
+  return /^\/(repos|cloud)(\/|$)/.test(path);
 }
 
-/* `base` is the router's basename (lib/site.tsx): a route is the admin
- * page's, so from LosOS Cloud it is a page load; an address in LosOS Cloud
- * is a router move there and a page load from anywhere else. */
+/* `base` is what this document holds (lib/site.tsx): LosOS Cloud's own
+ * document reaches the shell's pages by a page load. */
 export function go(target: Target, newTab: boolean, navigate: ReturnType<typeof useNavigate>, base: string): void {
   switch (target.kind) {
     case "route":
@@ -25,12 +24,9 @@ export function go(target: Target, newTab: boolean, navigate: ReturnType<typeof 
         window.open(target.href, "_blank", "noopener");
         return;
       }
-      // `/git` is folded into this document (lib/site.tsx routeIn): a
-      // LosOS Repos address navigates in-app; anything else still loads.
       const { path, search, hash } = hrefParts(target.href);
       const route = routeIn(base, path);
-      if (route === null) window.location.assign(target.href);
-      else if (base === "" && route === path && !isGitAddress(path)) window.location.assign(target.href);
+      if (route === null || !followsRouter(route)) window.location.assign(target.href);
       else navigate({ pathname: route, search, hash });
       return;
     }

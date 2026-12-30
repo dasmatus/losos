@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/progress";
 import {
   ApiError,
   MAX_ABOUT_CHARS,
@@ -20,14 +19,17 @@ import {
   type WindowsShare,
 } from "@/lib/api";
 import { CloudError } from "@/cloud/api";
-import { cloudAvailable, isCloudImage, readCloudFile, type CloudEntry } from "@/lib/cloud-files";
+import { isCloudImage, readCloudFile, type CloudEntry } from "@/lib/cloud-files";
 import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { PasswordChecklist, passwordReady } from "@/components/password-checklist";
 import { AccentPicker } from "@/components/accent-picker";
 import { usePasswordRules } from "@/lib/password-rules/use-password-rules";
 import { MIN_PASSWORD_CHARS } from "@/screens/wizard/api";
+import { partRead, usePartRead } from "./box-read";
+import { useCloudHere } from "./cloud-here";
 import { FieldRow } from "./field-row";
+import { passwordRulesRead } from "./password-rules-read";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { useAccount, type AccountData } from "./use-account";
 import { OwnFactorsSection } from "./own-factors";
@@ -48,21 +50,11 @@ function when(seconds: number): string {
 
 export function AccountPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const account = useAccount(!locked);
+  const account = useAccount();
+  // The fields below judge a new password by these from their first draw.
+  usePartRead(passwordRulesRead);
   const { state } = account;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("account.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "noAccount") {
     return (
       <PaneSection data-testid="account-none">
@@ -161,20 +153,10 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
   const [accent, setAccent] = React.useState<Accent>(profile.accent);
   const [error, setError] = React.useState<string | null>(null);
   const [cropping, setCropping] = React.useState<{ kind: ProfileImage; file: File } | null>(null);
-  const [cloudOn, setCloudOn] = React.useState(false);
+  const cloudOn = useCloudHere();
   const [cloudKind, setCloudKind] = React.useState<ProfileImage | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const picking = React.useRef<ProfileImage>("picture");
-
-  React.useEffect(() => {
-    let live = true;
-    void cloudAvailable().then((yes) => {
-      if (live) setCloudOn(yes);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
 
   // A saved answer is the new starting point unless the field was edited.
   const saved = React.useRef(profile);
@@ -532,21 +514,25 @@ function shareGate(account: Account): string {
   return [account.factors.app, account.factors.passkeys.length, ...account.locked].join("|");
 }
 
+export const windowsRead = partRead<WindowsShare | null>("windows share", {
+  ask: () => getWindowsShare(),
+  refused: () => null,
+});
+
 function WindowsSection({ disabled, gate }: { disabled: boolean; gate: string }) {
   const t = useT();
   const id = React.useId();
-  const [share, setShare] = React.useState<WindowsShare | null>(null);
+  const { state: share, refresh, put: setShare } = usePartRead(windowsRead);
   const [password, setPassword] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  const asked = React.useRef(gate);
   React.useEffect(() => {
-    const controller = new AbortController();
-    getWindowsShare({ signal: controller.signal })
-      .then(setShare)
-      .catch(() => setShare(null));
-    return () => controller.abort();
-  }, [gate]);
+    if (asked.current === gate) return;
+    asked.current = gate;
+    refresh();
+  }, [gate, refresh]);
 
   if (share === null || !share.on) return null;
   const address = `\\\\${share.host}\\${share.share}`;

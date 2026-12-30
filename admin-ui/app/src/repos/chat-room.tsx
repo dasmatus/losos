@@ -2,9 +2,11 @@ import * as React from "react";
 import { toast } from "@/components/ui/toast";
 import { PaneSection } from "@/screens/settings/rows";
 import { useT } from "@/lib/i18n-react";
-import { chatRunsHere, git, makeChatRoom, roomLink, type Repo } from "./api";
+import { git, makeChatRoom, roomLink, type Repo } from "./api";
 import { failed, SwitchField } from "./parts";
-import { useLoad, useMe } from "./store";
+import { ask } from "./questions";
+import { useMe } from "./store";
+import { useReadCard } from "./use-read";
 
 /* The repository's room in LosOS Chat, for its administrators on a box
  * that runs chat. Turned on, the box makes the room as this person and
@@ -16,9 +18,9 @@ import { useLoad, useMe } from "./store";
 export function ChatRoomSetting({ repo, reload }: { repo: Repo; reload: () => void }) {
   const t = useT();
   const me = useMe();
-  const runs = useLoad((signal) => chatRunsHere(signal), []);
+  const runs = useReadCard(ask.chat());
   const [busy, setBusy] = React.useState(false);
-  if (runs.data !== true || me === null || me.matrix_id) return null;
+  if (runs !== true || me === null || me.matrix_id) return null;
   const room = repo.chat_room ?? null;
   const on = room !== null;
 

@@ -10,7 +10,8 @@ import { short, whenFull } from "../format";
 import { Markdown } from "../markdown";
 import { Person } from "../parts";
 import { gp } from "../paths";
-import { useLoad } from "../store";
+import { ask } from "../questions";
+import { useRead } from "../use-read";
 import { ChecksBox } from "./checks";
 import { CommentCard, CommentComposer } from "./comment";
 import { MergeBox } from "./merge";
@@ -28,8 +29,8 @@ type Props = { repo: Repo; pr: Pull; reload: () => void; lines: readonly LineCom
 export function Conversation({ repo, pr, reload, lines, hooks }: Props) {
   const t = useT();
   const o = repo.owner.login;
-  const comments = useLoad((signal) => git.comments(o, repo.name, pr.number, signal), [o, repo.name, pr.number, pr.comments]);
-  const reviews = useLoad((signal) => git.reviews(o, repo.name, pr.number, signal), [o, repo.name, pr.number, pr.reviewers]);
+  const comments = useRead(ask.comments(o, repo.name, pr.number));
+  const reviews = useRead(ask.reviews(o, repo.name, pr.number));
   const events: Event[] = [
     ...(comments.data ?? []).map((c): Event => ({ kind: "comment", at: c.created_at, comment: c })),
     ...(reviews.data ?? []).map((r): Event => ({ kind: "review", at: r.submitted_at, review: r, lines: lines.filter((l) => l.review_id === r.id).length })),
@@ -38,7 +39,6 @@ export function Conversation({ repo, pr, reload, lines, hooks }: Props) {
   const open = hooks.threads.filter((th) => !th.root.resolved).length;
   const send = async (body: string) => {
     await git.comment(o, repo.name, pr.number, body);
-    comments.reload();
     reload();
   };
   return (

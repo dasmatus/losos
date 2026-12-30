@@ -12,17 +12,14 @@ import { RetryAlert } from "./catalogue-state";
 /** The apps that run on the box, with Remove. Also the apps half of a
  *  company edge's page for a box (src/manage/), where `onBox` is false. */
 export function BoxApps({
-  active,
   disabled,
   onBox = true,
 }: {
-  /** Whether to load anything yet: false while nobody is signed in. */
-  active: boolean;
   disabled: boolean;
   onBox?: boolean;
 }) {
   const t = useT();
-  const { state, refresh, remove } = useInstalledApps(active);
+  const { state, refresh, remove } = useInstalledApps();
   const [removing, setRemoving] = React.useState<InstalledApp | null>(null);
   const records = state.kind === "ready" ? state.apps : [];
   // Fetching an app can take minutes: the wait offers a game.

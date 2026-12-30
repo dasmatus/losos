@@ -3,7 +3,6 @@ import { defineMessages } from "./define";
 /* Office documents: the editor (src/cloud/office/) and Documents (src/screens/Office.tsx). */
 export default defineMessages({
   "office.back": { en: "Back to files", sk: "Späť na súbory", de: "Zurück zu den Dateien" },
-  "office.opening": { en: "Opening {name}", sk: "Otvára sa {name}", de: "{name} wird geöffnet" },
   "office.openingPlain": { en: "Opening the document", sk: "Otvára sa dokument", de: "Das Dokument wird geöffnet" },
   "office.readOnly": { en: "Read only", sk: "Len na čítanie", de: "Nur lesen" },
   "office.saved": { en: "Saved to the box", sk: "Uložené v zariadení", de: "Auf der Box gespeichert" },

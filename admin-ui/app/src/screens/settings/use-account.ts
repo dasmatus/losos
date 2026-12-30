@@ -3,7 +3,6 @@ import {
   ApiError,
   getAccount,
   heldBy,
-  isAbort,
   isUnauthorized,
   loadMe,
   postAccount,
@@ -11,6 +10,7 @@ import {
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
+import { failed, pageRead, usePageRead } from "./box-read";
 import { postSetPassword } from "@/screens/wizard/api";
 
 /* The signed-in person's own account (`GET /api/account`), for Your
@@ -23,7 +23,6 @@ import { postSetPassword } from "@/screens/wizard/api";
  * and the shell opens the rest of the box. */
 
 export type AccountState =
-  | { kind: "loading" }
   | { kind: "noAccount" }
   | { kind: "failed"; message: string }
   | { kind: "ready"; account: Account };
@@ -43,39 +42,23 @@ function messageOf(error: unknown): string {
   return error instanceof ApiError || error instanceof Error ? error.message : "";
 }
 
-export function useAccount(enabled: boolean): AccountData {
-  const [state, setState] = React.useState<AccountState>({ kind: "loading" });
+export const accountRead = pageRead<AccountState>("account", {
+  ask: async () => {
+    const account = await getAccount();
+    // Let go: the shell learns it from /api/me.
+    if (heldBy().length > 0 && account.locked.length === 0) await loadMe().catch(() => null);
+    return { kind: "ready", account };
+  },
+  refused: (error) =>
+    // 409: the spare key, which has no account of its own.
+    error instanceof ApiError && error.status === 409 ? { kind: "noAccount" } : failed(error),
+});
+
+export function useAccount(): AccountData {
+  const { state, refresh } = usePageRead(accountRead);
   const [busy, setBusy] = React.useState(false);
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
 
   React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const account = await getAccount({ signal: controller.signal });
-        if (controller.signal.aborted) return;
-        setState({ kind: "ready", account });
-        // Let go: the shell learns it from /api/me.
-        if (heldBy().length > 0 && account.locked.length === 0) {
-          await loadMe({ signal: controller.signal }).catch(() => null);
-        }
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        // 409: the spare key, which has no account of its own.
-        setState(
-          error instanceof ApiError && error.status === 409
-            ? { kind: "noAccount" }
-            : { kind: "failed", message: messageOf(error) },
-        );
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
-
-  React.useEffect(() => {
-    if (!enabled) return;
     const again = () => {
       if (document.visibilityState === "visible") refresh();
     };
@@ -85,7 +68,7 @@ export function useAccount(enabled: boolean): AccountData {
       window.removeEventListener("focus", again);
       document.removeEventListener("visibilitychange", again);
     };
-  }, [enabled, refresh]);
+  }, [refresh]);
 
   const attempt = React.useCallback(
     async (send: () => Promise<unknown>, fallback: string): Promise<Outcome> => {

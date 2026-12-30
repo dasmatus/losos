@@ -1,9 +1,8 @@
-import * as React from "react";
-
 import { Badge } from "@/components/ui/badge";
 import { useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { formatBytes } from "./format";
+import { partRead, usePartRead } from "./box-read";
 import { StorageBar } from "./mesh-storage-bar";
 import { getMeshStorage, type CombinedStorage } from "./mesh-storage-api";
 import { BoxRow, VolumeRow } from "./mesh-storage-rows";
@@ -19,51 +18,41 @@ enum Pace {
   Recheck = 15_000,
 }
 
-/** The last picture the box gave, and whether a later question went
- *  unanswered since. */
-function useMeshStorage(locked: boolean): { view: CombinedStorage | null; old: boolean } {
-  const [view, setView] = React.useState<CombinedStorage | null>(null);
-  const [old, setOld] = React.useState(false);
-  React.useEffect(() => {
-    if (locked) return;
-    const ctl = new AbortController();
-    let timer = 0;
-    // The next question waits for the answer: a box that is off takes seconds.
-    const ask = async () => {
-      try {
-        const next = await getMeshStorage(ctl.signal);
-        if (ctl.signal.aborted) return;
-        setView(next.on === true ? next : null);
-        setOld(false);
-      } catch {
-        if (ctl.signal.aborted) return;
-        setOld(true);
-      }
-      timer = window.setTimeout(() => void ask(), Pace.Recheck);
-    };
-    void ask();
-    return () => {
-      ctl.abort();
-      window.clearTimeout(timer);
-    };
-  }, [locked]);
-  return { view, old };
+interface Picture {
+  view: CombinedStorage | null;
+  /** The last question went unanswered. */
+  old: boolean;
 }
 
-export function MeshStorage({ locked }: { locked: boolean }) {
-  const t = useT();
+/** The last picture the box gave. A box that is off takes seconds, so the
+ *  next question waits for the answer. */
+export const meshStorageRead = partRead<Picture>("mesh storage", {
+  ask: async () => {
+    const view = await getMeshStorage();
+    return { view: view.on === true ? view : null, old: false };
+  },
+  refused: (_error, last) => ({ view: last?.view ?? null, old: true }),
+  next: () => Pace.Recheck,
+});
+
+/** The figures are for administrators; the Storage page has other readers. */
+export function MeshStorage() {
   const me = useMe();
-  // The figures are for administrators; the Storage page has other readers.
-  const closed = locked || (me !== null && !me.admin);
-  const { view, old } = useMeshStorage(closed);
-  if (closed || view === null || view.boxes.length < 2) return null;
+  return me !== null && !me.admin ? null : <Combined />;
+}
+
+function Combined() {
+  const t = useT();
+  const { state } = usePartRead(meshStorageRead);
+  const view = state?.view ?? null;
+  if (view === null || view.boxes.length < 2) return null;
   const full = view.room === 0;
   const sameName = (name: string) => view.volumes.filter((volume) => volume.name === name).length > 1;
   return (
     <PaneSection
       data-testid="mesh-storage"
       data-mesh-storage={view.state}
-      data-storage-old={old ? "yes" : undefined}
+      data-storage-old={state?.old ? "yes" : undefined}
       title={t("meshStorage.title")}
       hint={t("meshStorage.caption")}
     >
@@ -73,7 +62,7 @@ export function MeshStorage({ locked }: { locked: boolean }) {
             <p className="numeric text-[22px] leading-tight font-semibold" data-storage="total">
               {formatBytes(view.total)}
             </p>
-            {old ? (
+            {state?.old ? (
               <Badge variant="warn">{t("meshStorage.old")}</Badge>
             ) : (
               <RowValue className="text-ink">

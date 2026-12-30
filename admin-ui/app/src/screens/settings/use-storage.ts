@@ -1,16 +1,10 @@
 import * as React from "react";
-import {
-  hasToken,
-  isAbort,
-  isUnauthorized,
-  postGrow,
-  postStorageDisk,
-  subscribeAuth,
-  type GrowResponse,
-} from "@/lib/api";
+import { isUnauthorized, postGrow, postStorageDisk, type GrowResponse } from "@/lib/api";
+import { askAgain, keep, lastKept } from "@/kept/use-kept";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
 import { storage as storageReading } from "@/graph/box/box";
+import { pageRead } from "./box-read";
 import { byteCount, isRecord, notPresent } from "./http";
 import { formatBytes } from "./format";
 
@@ -59,11 +53,14 @@ const NOTHING_KNOWN: StorageFacts = {
 
 /** Whether the box can measure its own disk. `absent` is the normal answer
  *  today and is a fact to state, not a failure to report. */
-export type StorageSource = "loading" | "box" | "absent" | "error";
+export type StorageSource = "box" | "absent" | "error";
 
-export interface Storage {
+export interface StorageReading {
   facts: StorageFacts;
   source: StorageSource;
+}
+
+export interface Grow {
   /** A grow is in flight. It is slow and it cannot be cancelled. */
   growing: boolean;
   grow: () => void;
@@ -87,44 +84,16 @@ function describe(error: unknown): string {
   return t("settings.form.noAnswer");
 }
 
-export function useStorage(): Storage {
-  const signedIn = React.useSyncExternalStore(subscribeAuth, hasToken, () => false);
+export const storageRead = pageRead<StorageReading>("storage", {
+  ask: async () => ({ facts: parseFacts(await storageReading<unknown>()), source: "box" }),
+  // A box that does not serve the route is not a box that is broken.
+  refused: (error) => ({ facts: NOTHING_KNOWN, source: notPresent(error) ? "absent" : "error" }),
+});
 
-  const [facts, setFacts] = React.useState<StorageFacts>(NOTHING_KNOWN);
-  const [source, setSource] = React.useState<StorageSource>("loading");
+/** Claiming the reserve. It outlives the Storage pane: a grow goes on while
+ *  its owner looks at another one. */
+export function useGrow(): Grow {
   const [growing, setGrowing] = React.useState(false);
-  /* Bumped after a grow so the effect below reads the box again. */
-  const [generation, setGeneration] = React.useState(0);
-
-  React.useEffect(() => {
-    if (!signedIn) {
-      setFacts(NOTHING_KNOWN);
-      setSource("loading");
-      return;
-    }
-
-    const controller = new AbortController();
-    let cancelled = false;
-
-    void (async () => {
-      try {
-        const body = await storageReading<unknown>({ signal: controller.signal });
-        if (cancelled) return;
-        setFacts(parseFacts(body));
-        setSource("box");
-      } catch (error) {
-        if (cancelled || isAbort(error) || isUnauthorized(error)) return;
-        setFacts(NOTHING_KNOWN);
-        // A box that does not serve the route is not a box that is broken.
-        setSource(notPresent(error) ? "absent" : "error");
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [signedIn, generation]);
 
   /* A grow does not start a rebuild, so there is no job to poll: the response
    * IS the outcome, and it arrives when three tools have finished running
@@ -158,7 +127,12 @@ export function useStorage(): Storage {
     );
     /* Fold the measured size in at once, so the meter and the button change
      * without waiting for the read-back below. */
-    setFacts((current) => ({ ...current, totalBytes: result.afterBytes, reserveBytes: 0 }));
+    const last = lastKept<StorageReading>(storageRead.key);
+    if (last === undefined) return;
+    keep<StorageReading>(storageRead.key, {
+      ...last,
+      facts: { ...last.facts, totalBytes: result.afterBytes, reserveBytes: 0 },
+    });
   }, []);
 
   const grow = React.useCallback(() => {
@@ -173,7 +147,7 @@ export function useStorage(): Storage {
       } finally {
         setGrowing(false);
         // The box's own reading wins over anything folded in above.
-        setGeneration((n) => n + 1);
+        void askAgain(storageRead.key);
       }
     })();
   }, [growing, record]);
@@ -188,9 +162,9 @@ export function useStorage(): Storage {
       record(done.grow);
     } finally {
       setGrowing(false);
-      setGeneration((n) => n + 1);
+      void askAgain(storageRead.key);
     }
   }, [record]);
 
-  return { facts, source, growing, grow, addDisk };
+  return { growing, grow, addDisk };
 }

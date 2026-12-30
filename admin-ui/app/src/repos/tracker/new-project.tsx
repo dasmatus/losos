@@ -10,10 +10,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useT } from "@/lib/i18n-react";
-import { git } from "../api";
 import { failed, PageTitle } from "../parts";
 import { gp } from "../paths";
-import { useLoad } from "../store";
+import { ask } from "../questions";
+import { useReadAside } from "../use-read";
 import { tracker } from "./api";
 import { useTracker } from "./store";
 
@@ -35,7 +35,7 @@ export function NewProject() {
   const board = useSearchParams()[0].get("board") !== null;
   const navigate = useNavigate();
   const { reloadHome } = useTracker();
-  const repos = useLoad((signal) => git.repos(signal), []);
+  const repos = useReadAside(ask.mine());
   const [name, setName] = React.useState("");
   const [key, setKey] = React.useState("");
   const [description, setDescription] = React.useState("");
@@ -50,7 +50,8 @@ export function NewProject() {
     try {
       const p = await tracker.createProject({ name: name.trim(), key: key.trim() || undefined, description, visibility, repo: repo || undefined });
       toast.done(t("tracker.project.made", { name: p.name, key: p.key }));
-      reloadHome();
+      // The project's page is drawn from the projects the box lists.
+      await reloadHome();
       navigate(gp(board ? `/issues/p/${p.key}?layout=board&new=1` : `/issues/p/${p.key}`));
     } catch (e) {
       failed(t("tracker.error.project"), e);
