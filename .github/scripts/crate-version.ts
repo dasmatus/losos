@@ -38,11 +38,25 @@ export class CrateVersion {
     return new Map(own.map((entry) => [entry[2] ?? "", entry[3] ?? ""]));
   }
 
-  /** The lock with the version of the crates `names` replaced. */
+  /** The lock with the version of the crates `names` replaced, also where a
+   *  dependency list spells it out because another crate shares the name. */
   static inLock(lock: string, names: Set<string>, version: string): string {
-    return lock.replace(CrateVersion.lockEntry(), (entry, head: string, name: string, _old, source?: string) =>
-      source === undefined && names.has(name) ? `${head}"${version}"` : entry,
-    );
+    const own = CrateVersion.ofLock(lock);
+    return lock
+      .replace(CrateVersion.lockEntry(), (entry, head: string, name: string, _old, source?: string) =>
+        source === undefined && names.has(name) ? `${head}"${version}"` : entry,
+      )
+      .replace(CrateVersion.lockMention(), (line, name: string, old: string) =>
+        names.has(name) && own.get(name) === old ? ` "${name} ${version}"` : line,
+      );
+  }
+
+  /** The dependencies, as "name version", that the lock has no crate for.
+   *  Cargo refuses such a lock under `--locked`. */
+  static missingInLock(lock: string): string[] {
+    const crates = new Set([...lock.matchAll(CrateVersion.lockEntry())].map((entry) => `${entry[2]} ${entry[3]}`));
+    const mentions = [...lock.matchAll(CrateVersion.lockMention())].map((line) => `${line[1]} ${line[2]}`);
+    return [...new Set(mentions)].filter((mention) => !crates.has(mention));
   }
 
   /** The version tauri.conf.json gives the LosOS app, or "". */
@@ -60,6 +74,10 @@ export class CrateVersion {
 
   private static workspaceLine(): RegExp {
     return /^(\[workspace\.package\]\r?\n(?:(?!\[)[^\n]*\n)*?version = )"([^"]*)"/m;
+  }
+
+  private static lockMention(): RegExp {
+    return /^ "([^" ]+) ([^" ]+)"/gm;
   }
 
   private static lockEntry(): RegExp {
