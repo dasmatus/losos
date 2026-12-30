@@ -85,8 +85,7 @@ from one you already use by comparing the emoji both show. Once you
 type the recovery key, chat seals the keys with a passkey for that
 address too, so you type it only once.
 
-The key button below the list of conversations opens **Message keys** at
-any time. It lists your devices, lets you verify each one, and shows your
+**Message keys** below the list of conversations opens at any time. It lists your devices, lets you verify each one, and shows your
 recovery key on a device that has unlocked your messages. Keep a copy of
 it somewhere safe apart from this computer: you need it to read your messages if
 you lose your passkey. Without the passkey, the recovery key or another
@@ -131,9 +130,10 @@ remove it. Right-click a message for the same and to copy its text
 threads are listed under it in the sidebar, the latest first; click one
 to open it, and the arrow at its top to go back.
 
-While someone writes, **Eva is typing…** shows above the messages and under
-the conversation's name in the list; it goes away when they send or stop
-typing.
+While someone writes, **Eva is typing…** shows above the messages, and three
+dots beside the conversation's name in the sidebar; both go away when they
+send or stop typing. Point at a conversation in the sidebar to read its last
+message.
 
 Attach pictures, videos and files with the paper clip, by pasting or by
 dragging them in. In an encrypted room they are encrypted before they leave

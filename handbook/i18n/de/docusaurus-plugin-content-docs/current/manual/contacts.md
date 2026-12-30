@@ -49,6 +49,14 @@ der Karte, und die Seite zeigt sie als kleines quadratisches Bild.
 - Ein Klick auf eine Person öffnet ihre Seite: E-Mail-Adressen,
   Telefonnummern, Chat-Adresse, Mesh-Adresse, Postanschriften, Geburtstag,
   Websites und Notizen. Jede Zeile hat einen Knopf **Kopieren**.
+- Alle Telefonnummern sind gleich geschrieben, etwa `+421 905 123 456`, egal
+  wie sie gespeichert oder importiert wurden. Bei einer Nummer ohne
+  Landesvorwahl liest ein kleiner Klassifikator in deinem Browser den Namen
+  des Kontakts: Sieht der Name slowakisch aus, erscheint die Nummer mit +421.
+  In der Slowakei, nach der Sprache der Seite oder der Zeitzone des Browsers,
+  bleibt nur bei einem eindeutig ausländischen Namen die Nummer so, wie sie
+  eingegeben wurde. Kurze Nummern wie 112 bleiben, wie sie sind, und die
+  gespeicherte Karte ändert sich erst, wenn du die Nummer bearbeitest.
 - Mit einem Rechtsklick auf eine Person in der Liste bekommst du dieselben
   Aktionen, ohne die Seite zu öffnen; siehe
   [das Rechtsklick-Menü](admin-pages#the-right-click-menu).

@@ -156,7 +156,7 @@ let
       "VERSION:2.1"
       "N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=C5=BDihlavn=C3=ADk;Ondrej;;;"
       "FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Ondrej =C5=BDihlavn=C3=ADk"
-      "TEL;CELL;PREF:+421903777888"
+      "TEL;CELL;PREF:0903-777-888"
       "EMAIL;INTERNET:ondrej@hlbina.example"
       "NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Kolega z labu"
       "END:VCARD"
@@ -497,7 +497,7 @@ pkgs.testers.nixosTest {
             assert zuzana["matrix"] == "@zuzana:teambox.local", zuzana
             assert zuzana["phones"][0]["value"] == "+421-911-222-333", zuzana
             assert ondrej["note"] == "Kolega z labu", ondrej
-            assert ondrej["phones"][0]["value"] == "+421903777888", ondrej
+            assert ondrej["phones"][0]["value"] == "0903-777-888", ondrej
             # The 2.1 card is in the browser's import later; take it out again.
             cards.remove(juraj, ondrej["id"])
             assert "Ondrej Žihlavník" not in names(cards.all(juraj))
