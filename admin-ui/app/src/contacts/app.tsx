@@ -12,6 +12,7 @@
  * Files come and go as .vcf (vCard 4.0, 3.0, 2.1). */
 
 import * as React from "react";
+import { readAhead as keepAhead, useKept } from "@/kept/use-kept";
 import { useNavigate } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
@@ -34,6 +35,7 @@ import {
   deleteContact,
   getContacts,
   importContacts,
+  getMe,
   loadMe,
   sharedApp,
   signInUrl,
@@ -51,8 +53,7 @@ import { cn } from "@/lib/utils";
 import { ContactEditor, labelText } from "./editor";
 import { Alert as AlertIcon, ArrowLeft, Building, Calendar, Contacts, Copy, Delete, Download, Globe, Mail, MapPin, Message, Pen, Phone, Share, Smartphone, StickyNote, Upload, UserPlus, Users, Video } from "@keyline-icons/react";
 
-type Loading =
-  | { kind: "loading" }
+type ContactsPage =
   | { kind: "signIn" }
   | { kind: "missing" }
   | { kind: "failed"; message: string }
@@ -148,38 +149,32 @@ function Failed({ text, onRetry, className }: { text: string; onRetry?: () => vo
   );
 }
 
+/** The people on this box: everyone the box's own suggestions name. */
+async function readBox(last?: ContactSuggestion[]): Promise<ContactSuggestion[]> {
+  return suggestContacts("", "box", { limit: 50 }).catch(() => last ?? []);
+}
+
+async function readContacts(last?: ContactsPage): Promise<ContactsPage> {
+  try {
+    if ((getMe() ?? (await loadMe())) === null) return { kind: "signIn" };
+    keepAhead("contacts box", readBox);
+    return { kind: "ready", contacts: (await getContacts()).contacts };
+  } catch (error) {
+    if (error instanceof CloudError && error.status === 404) return { kind: "missing" };
+    if (error instanceof CloudError && error.status === 403) return { kind: "signIn" };
+    return last?.kind === "ready" ? last : { kind: "failed", message: message(error) };
+  }
+}
+
+/** What the page needs before it can draw (lib/screens.ts). */
+export const readAhead = () => keepAhead("contacts", readContacts);
+
 export default function ContactsScreen() {
   const t = useT();
-  const [state, setState] = React.useState<Loading>({ kind: "loading" });
-
-  const load = React.useCallback(async () => {
-    try {
-      const me = await loadMe();
-      if (me === null) {
-        setState({ kind: "signIn" });
-        return;
-      }
-      setState({ kind: "ready", contacts: (await getContacts()).contacts });
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 404) setState({ kind: "missing" });
-      else if (error instanceof CloudError && error.status === 403) setState({ kind: "signIn" });
-      else setState({ kind: "failed", message: message(error) });
-    }
-  }, []);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
+  const { value: state, put, again } = useKept("contacts", readContacts);
 
   if (state.kind === "ready") {
-    return <Book contacts={state.contacts} onContacts={(contacts) => setState({ kind: "ready", contacts })} />;
-  }
-  if (state.kind === "loading") {
-    return (
-      <div className="grid min-h-48 place-items-center text-muted">
-        <Spinner />
-      </div>
-    );
+    return <Book contacts={state.contacts} onContacts={(contacts) => put({ kind: "ready", contacts })} />;
   }
   return (
     <Empty>
@@ -200,7 +195,7 @@ export default function ContactsScreen() {
         <Button onClick={() => window.location.assign(signInUrl())}>{t("contacts.signIn.button")}</Button>
       )}
       {state.kind === "failed" && (
-        <Button variant="secondary" onClick={() => void load()}>
+        <Button variant="secondary" onClick={() => void again()}>
           {t("contacts.retry")}
         </Button>
       )}
@@ -213,7 +208,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
   const navigate = useNavigate();
   const [view, setView] = React.useState<View>("all");
   const [query, setQuery] = React.useState("");
-  const [box, setBox] = React.useState<ContactSuggestion[] | null>(null);
+  const { value: box } = useKept("contacts box", readBox);
   const [openKey, setOpenKey] = React.useState<string | null>(null);
   const [column, setColumn] = React.useState<"list" | "person">("list");
   const [editing, setEditing] = React.useState<{ contact?: Contact; initial?: ContactFields } | null>(null);
@@ -249,23 +244,14 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
     setColumn("person");
   }, []);
 
-  // The people on this box: everyone the box's own suggestions name.
-  React.useEffect(() => {
-    const controller = new AbortController();
-    suggestContacts("", "box", { signal: controller.signal, limit: 50 })
-      .then(setBox)
-      .catch(() => setBox([]));
-    return () => controller.abort();
-  }, []);
-
   const everyone: Someone[] =
     view === "all"
       ? contacts.map((contact) => ({ kind: "contact", contact }))
-      : (box ?? []).map((person) => ({ kind: "box", person }));
+      : box.map((person) => ({ kind: "box", person }));
   const q = folded(query.trim());
   const shown = everyone.filter((s) => matches(s, q));
   const open =
-    [...contacts.map((contact): Someone => ({ kind: "contact", contact })), ...(box ?? []).map((person): Someone => ({ kind: "box", person }))].find(
+    [...contacts.map((contact): Someone => ({ kind: "contact", contact })), ...box.map((person): Someone => ({ kind: "box", person }))].find(
       (s) => keyOf(s) === openKey,
     ) ?? null;
 
@@ -333,7 +319,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
 
   const views: { id: View; label: string; icon: IconComponent; count: number | null }[] = [
     { id: "all", label: t("contacts.view.all"), icon: Contacts, count: contacts.length },
-    { id: "box", label: t("contacts.view.box"), icon: Users, count: box?.length ?? null },
+    { id: "box", label: t("contacts.view.box"), icon: Users, count: box.length },
   ];
 
   return (
@@ -409,12 +395,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
           >
             <div className="min-h-0 flex-1 overflow-y-auto">
               {listError !== null && <Failed className="m-3" text={listError} onRetry={() => void refresh()} />}
-              {view === "box" && box === null && (
-                <div className="grid place-items-center p-8">
-                  <Spinner />
-                </div>
-              )}
-              {shown.length === 0 && (view === "all" || box !== null) && (
+              {shown.length === 0 && (
                 <Empty className="m-3 border-0">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
