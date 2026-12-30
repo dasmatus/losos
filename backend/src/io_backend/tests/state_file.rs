@@ -43,7 +43,7 @@ fn state_round_trips_through_the_file() {
         .owner(Some("matus".into()))
         .managed_by(Some("http://office.local:8443".into()))
         .sharing_paused_at(Some(1_700_000_000))
-        .edge_seen(crate::model::EdgeSeen::new(true, true))
+        .edge_seen(crate::model::EdgeSeen::new(true))
         .local_sharing_paused_at(Some(1_700_000_100))
         .host_name_chosen(true)
         .host_name_redrawn_at(Some(1_700_000_200))

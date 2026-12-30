@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, type ReactNode} from 'react';
 import Translate from '@docusaurus/Translate';
-import {Actions, RELEASES, SOURCE} from '@site/src/components/home';
+import {Actions, SOURCE} from '@site/src/components/home';
+import {useIsoDownload} from '@site/src/components/home/iso';
 import coho from './coho.webp';
 import {bandLight} from './lights';
 import {Mosaic} from './mosaic';
@@ -12,6 +13,7 @@ import styles from './closing.module.css';
 export function Closing(): ReactNode {
   const section = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const download = useIsoDownload();
   useEffect(() => {
     const root = section.current!;
     const band = new Mosaic(canvas.current!, bandLight);
@@ -46,10 +48,7 @@ export function Closing(): ReactNode {
           </Translate>
         </p>
         <Actions
-          primary={{
-            href: RELEASES,
-            label: <Translate id="losos.home.closing.download">Download the latest release</Translate>,
-          }}
+          primary={download}
           secondary={{
             href: SOURCE,
             label: <Translate id="losos.home.closing.source">Source on GitHub</Translate>,

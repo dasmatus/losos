@@ -56,6 +56,8 @@ impl Service {
             Command::End { person } => self.end(&person).await.map(|()| String::new()),
             Command::Share { session } => Ok(Hex::encode(&self.gather(&session).await?)),
             Command::List { session } => Ok(self.list(&session).await?.join(",")),
+            Command::Say { topic, body } => self.words().say(topic, body).map(|()| String::new()),
+            Command::Hear { topic } => self.hear(&topic).await,
             Command::Peers => self.roster().await,
         }
     }

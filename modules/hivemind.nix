@@ -12,7 +12,9 @@
 #   - its objects (sealed, never readable here without a session's key) and
 #     its Turso index in /var/lib/losos-hivemind, under persisted /var.
 # The signing key comes from one sealed seed credential, `hivemind-seed`.
-# A box takes in other people's files only while it shares its storage.
+# A box takes in other people's files only while it shares its storage, and
+# the service runs only while the box shares something or is in a mesh
+# (docker/swarm-side.nix). Turned off, everything it kept stays on disk.
 {
   config,
   lib,
@@ -25,7 +27,7 @@ let
 in
 {
   imports = [ ./hivemind-tls.nix ];
-  config = lib.mkIf (cfg.enable && cfg.package != null) {
+  config = lib.mkIf config.lososInternal.swarmSide.hivemind {
     users.users.losos-hivemind = {
       isSystemUser = true;
       group = "losos-hivemind";

@@ -76,9 +76,16 @@ for pair in 32x32:32x32 128x128:128x128 512x512:256x256@2; do
   install -m 644 "$build/files/appimage/usr/share/icons/hicolor/$source_size/apps/losos-app.png" \
     "$build/files/share/icons/hicolor/$size/apps/us.dasmat.losos.companion.png"
 done
+# An app older than sandbox.rs keeps its files all over the home folder.
+sandbox="https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-dasmatus/losos}/$tag/admin-ui/app/src-tauri/src/sandbox.rs"
+case $(curl -sSL --retry 3 -o /dev/null -w '%{http_code}' "$sandbox") in
+  200) folders=("--filesystem=~/LosOS boxes:create" --filesystem=xdg-download) ;;
+  404) folders=(--filesystem=home) ;;
+  *) echo "::error::cannot tell which folders the app of ${tag} needs" >&2; exit 1 ;;
+esac
 flatpak build-finish "$build" --command=losos-app --share=network --share=ipc \
   --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=dri \
-  --talk-name=org.freedesktop.secrets --filesystem=home
+  --talk-name=org.freedesktop.secrets "${folders[@]}"
 mkdir -p "$build/files/share/app-info/xmls" "$build/files/share/app-info/icons/flatpak"
 appstreamcli compose --no-net --prefix=/ --result-root="$build/files" \
   --data-dir="$build/files/share/app-info/xmls" \

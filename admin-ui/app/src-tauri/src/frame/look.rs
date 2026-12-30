@@ -41,6 +41,8 @@ impl Frame {
             "menus": cfg!(target_os = "macos"),
             // Whether the page measures the system's text size.
             "measures": cfg!(target_os = "ios"),
+            // Whether the page is what keeps itself from being pinched larger.
+            "locks": cfg!(target_os = "ios"),
             // As tall as the space the web UI keeps: styles/app-window.css.
             "grip": 40,
             "actions": actions,
