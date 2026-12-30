@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
+import { RowButton } from "@/components/ui/row-button";
 import { PaneHeader } from "@/screens/settings/rows";
 import {
   getCalendarEvents,
@@ -121,7 +122,7 @@ export default function CalendarScreen() {
       {state.kind === "signIn" && <Button onClick={() => window.location.assign(signInUrl())}>{t("calendar.signIn.button")}</Button>}
       {state.kind === "failed" && (
         <Button variant="secondary" onClick={() => void load()}>
-          {t("calendar.retry")}
+          {t("together.tryAgain")}
         </Button>
       )}
     </Empty>
@@ -260,12 +261,11 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
     const failing = c.feed !== undefined && c.feed.error !== "";
     return (
       <li key={c.uri} ref={contextMenu(calendarMenu(c))} className="group flex items-center gap-1 pr-1">
-        <button
-          type="button"
+        <RowButton
+          className="flex-1 gap-2.5 px-3 text-sm"
           onClick={() => toggle(c.uri)}
           aria-pressed={!off}
           aria-label={off ? t("calendar.act.showNamed", { name: c.name }) : t("calendar.act.hideNamed", { name: c.name })}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control px-3 py-1.5 text-left text-sm transition-[background-color,scale] hover:bg-sunk active:scale-[0.97]"
         >
           <span
             {...colorProps(c.color)}
@@ -275,7 +275,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
           <span className={cn("min-w-0 flex-1 truncate", off && "text-muted")}>{c.name}</span>
           {failing && <span className="size-1.5 shrink-0 rounded-full bg-crit" title={c.feed?.error} />}
           {c.published !== undefined && <KeylineIcon icon={Rss} size={13} strokeWidth={1.5} className="shrink-0 text-muted" aria-label={t("calendar.published")} />}
-        </button>
+        </RowButton>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -393,7 +393,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
                   <EmptyDescription>{t("calendar.failed", { detail: problem })}</EmptyDescription>
                 </EmptyHeader>
                 <Button variant="secondary" onClick={() => void reload()}>
-                  {t("calendar.retry")}
+                  {t("together.tryAgain")}
                 </Button>
               </Empty>
             ) : events === null ? (
@@ -779,9 +779,9 @@ function Month({
                 </Chip>
               ))}
               {more > 0 && (
-                <button type="button" onClick={() => onDay(d)} className="px-1.5 text-left text-[12px] text-muted hover:text-ink">
+                <Button variant="ghost" size="inline" className="justify-start px-1.5 text-[12px]" onClick={() => onDay(d)}>
                   {t("calendar.more", { count: more })}
-                </button>
+                </Button>
               )}
             </div>
           );

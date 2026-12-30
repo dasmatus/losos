@@ -10,6 +10,7 @@ import { FieldError, Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
+import { Disclosure } from "@/components/ui/disclosure";
 import type { MarketAccount, MarketOrder, MarketShelfListing, VmCatalogue, VmMachine } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -398,17 +399,13 @@ function StartSection({
 }
 
 /* The systems Quickemu knows that the edge does not offer, folded away: the
- * installer-only list runs to dozens of names. A native <details>, which
- * needs no script and no style the CSP would refuse. */
+ * installer-only list runs to dozens of names. */
 function NotOffered({ catalogue }: { catalogue: VmCatalogue }) {
   const t = useT();
   const count = catalogue.installer_only.length + catalogue.not_offered.length;
   if (count === 0) return null;
   return (
-    <details className="group px-1.5 pt-1 text-[12.5px] leading-snug text-ink" data-testid="machines-not-offered">
-      <summary className="cursor-pointer select-none text-accent hover:underline">
-        {t("machines.start.notOfferedSummary", { count })}
-      </summary>
+    <Disclosure title={t("machines.start.notOfferedSummary", { count })} data-testid="machines-not-offered" className="px-1.5 pt-1 text-[12.5px] leading-snug text-ink">
       <div className="mt-1.5 space-y-1.5">
         {catalogue.installer_only.length > 0 && (
           <p>{t("machines.start.installerOnly", { systems: catalogue.installer_only.join(", ") })}</p>
@@ -423,7 +420,7 @@ function NotOffered({ catalogue }: { catalogue: VmCatalogue }) {
           </ul>
         )}
       </div>
-    </details>
+    </Disclosure>
   );
 }
 

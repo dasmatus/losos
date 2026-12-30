@@ -34,6 +34,8 @@ src/styles/basic-classes.db
 # The LosOS app's frontend (scripts/build-native.ts); ignored for the same
 # Tailwind reason as dist/. src-tauri builds into its own target/.
 dist-native/
+# The binary cache's stats page (scripts/build-cache-stats.ts); the same reason.
+dist-cache-stats/
 src-tauri/target/
 src-tauri/gen/
 src-tauri/gen/schemas/

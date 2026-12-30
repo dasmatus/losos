@@ -4,11 +4,11 @@ use crate::http::devices::marks::LoginMarks;
 use crate::http::guard::Guard;
 use crate::http::people::groups::Groups;
 use crate::http::people::moderation::ModerationView;
-use crate::http::principal::Principal;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::principal::Principal;
 
 /// `/api/me`: who is calling, and what their pages show.
 pub(in crate::http) struct Me;

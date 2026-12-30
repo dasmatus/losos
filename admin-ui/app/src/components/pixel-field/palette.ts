@@ -1,8 +1,8 @@
-/* The field's colours, read from the page itself: `--ground` and `--accent`
- * on <html>, which the theme (lib/theme.ts) and the person's own colour
- * (lib/person-accent.ts) already set. So a light theme gives a light ground,
- * and a person who picked violet sees violet cells, with nothing here
- * knowing either list. */
+/* The field's colours, read from the page itself: `--ground` from
+ * the theme (lib/theme.ts), and the signed-in person's colour, which
+ * lib/person-accent.ts names in `data-person-pixels` on <html>. That is the
+ * colour ticked under Your account, picked or not. With nobody signed in
+ * the cells take `--accent`, the box's teal. */
 
 import type { Palette } from "./field";
 
@@ -34,7 +34,9 @@ function luminance([r, g, b]: Rgb): number {
 export function readPalette(context: CanvasRenderingContext2D, strength: number): Palette {
   const style = getComputedStyle(document.documentElement);
   const ground = toRgb(context, style.getPropertyValue("--ground").trim(), [10, 14, 18]);
-  const accent = toRgb(context, style.getPropertyValue("--accent").trim(), [72, 179, 192]);
+  const person = document.documentElement.dataset["personPixels"];
+  const colour = style.getPropertyValue(person === undefined ? "--accent" : `--person-${person}`);
+  const accent = toRgb(context, colour.trim(), [72, 179, 192]);
   const light = luminance(ground) > 0.5;
   // On dark the brighter cells lean to white, as the film's stripe does; on
   // light they lean to black, and every cell is quieter.

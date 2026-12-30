@@ -1,11 +1,11 @@
 //! Jobs a joined computer hands to Mesh CI.
 
 use crate::http::gate::Gate;
-use crate::http::principal::Principal;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::principal::Principal;
 
 /// Jobs a joined computer hands to Mesh CI.
 pub(in crate::http) struct ComputerJobs;

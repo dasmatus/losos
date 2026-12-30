@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // check-rules: the code rules Bun cannot check on its own, for TypeScript
 // and for the text of every file. Rust's syntax has its own gate, cargo
-// losos-rules (tools/cargo-losos-rules).
+// losos-rules (losos-project/common's).
 //
 //   bun nix/check-rules.ts              check every tracked file
 //   bun nix/check-rules.ts FILE...      check only these (the pre-commit hook)

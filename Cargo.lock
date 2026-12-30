@@ -1976,17 +1976,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cargo-losos-rules"
-version = "0.9.0"
-dependencies = [
- "anyhow",
- "losos-fields",
- "serde",
- "serde_json",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "cargo-platform"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4629,14 +4618,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ghcr-cache-core"
-version = "0.9.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "gif"
 version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6361,17 +6342,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
-name = "listenfd"
-version = "1.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b87bc54a4629b4294d0b3ef041b64c40c611097a677d9dc07b2c67739fe39dba"
-dependencies = [
- "libc",
- "uuid",
- "winapi",
-]
-
-[[package]]
 name = "litemap"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6596,6 +6566,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-admission-core"
+version = "0.9.0"
+dependencies = [
+ "losos-access-core",
+ "losos-chat-core",
+ "losos-fields",
+ "losos-people-core",
+ "losos-wire-core",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-agents-core"
 version = "0.9.0"
 dependencies = [
@@ -6772,6 +6754,7 @@ dependencies = [
  "image",
  "kamadak-exif",
  "losos-access",
+ "losos-admission-core",
  "losos-agents-core",
  "losos-ai-core",
  "losos-ai-guard",
@@ -6795,6 +6778,7 @@ dependencies = [
  "losos-gate",
  "losos-graph",
  "losos-grow",
+ "losos-host-core",
  "losos-install-core",
  "losos-installer-core",
  "losos-jobs",
@@ -6825,6 +6809,7 @@ dependencies = [
  "losos-unit-watch",
  "losos-visibility",
  "losos-windows-core",
+ "losos-wire-core",
  "losos-workbook-core",
  "mime",
  "oxc",
@@ -7055,17 +7040,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "losos-ghcr-cache"
-version = "0.9.0"
-dependencies = [
- "actix-web",
- "ghcr-cache-core",
- "listenfd",
- "reqwest",
- "tokio",
-]
-
-[[package]]
 name = "losos-graph"
 version = "0.9.0"
 dependencies = [
@@ -7119,6 +7093,16 @@ dependencies = [
  "blake3",
  "losos-fields",
  "losos-hivemind",
+]
+
+[[package]]
+name = "losos-host-core"
+version = "0.9.0"
+dependencies = [
+ "anyhow",
+ "losos-apps-core",
+ "losos-fields",
+ "losos-state-core",
 ]
 
 [[package]]
@@ -7836,6 +7820,25 @@ dependencies = [
  "losos-fields",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "losos-wire-core"
+version = "0.9.0"
+dependencies = [
+ "anyhow",
+ "losos-apps-core",
+ "losos-chat-core",
+ "losos-documents-core",
+ "losos-edge-core",
+ "losos-fields",
+ "losos-market-core",
+ "losos-owner-core",
+ "losos-people-core",
+ "losos-state-core",
+ "losos-store-core",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -10839,7 +10842,6 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-util",
- "h2",
  "http 1.6.0",
  "http-body",
  "http-body-util",

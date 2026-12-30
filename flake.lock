@@ -13,10 +13,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1798165788,
-        "narHash": "sha256-7C3FI1zEZnf4GX15oROzeMgqKtJrmJiai9jtQ0Q9/lQ=",
+        "lastModified": 1798636266,
+        "narHash": "sha256-CRA/zd3OQ04N2Xc3VDYV9YGr4JK8XDt69djiIUym0cE=",
         "ref": "refs/heads/main",
-        "rev": "d5448c258469e595719a6d8dd10d40a5e120f255",
+        "rev": "4e869c304551c742fc5f7673eb09088f91427a60",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/common"
@@ -124,6 +124,16 @@
         "url": "https://github.com/losos-project/pm"
       }
     },
+    "root": {
+      "inputs": {
+        "common": "common",
+        "disko": "disko",
+        "impermanence": "impermanence",
+        "nixpkgs": "nixpkgs",
+        "pm": "pm",
+        "rust-overlay": "rust-overlay"
+      }
+    },
     "rust-overlay": {
       "inputs": {
         "nixpkgs": [
@@ -142,16 +152,6 @@
         "owner": "oxalica",
         "repo": "rust-overlay",
         "type": "github"
-      }
-    },
-    "root": {
-      "inputs": {
-        "common": "common",
-        "disko": "disko",
-        "impermanence": "impermanence",
-        "nixpkgs": "nixpkgs",
-        "pm": "pm",
-        "rust-overlay": "rust-overlay"
       }
     }
   },

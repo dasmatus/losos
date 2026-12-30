@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Kbd } from "@/components/ui/kbd";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 
@@ -38,7 +39,7 @@ export function Shortcuts({ open, onClose }: { open: boolean; onClose: () => voi
                 {keys.map((k, i) => (
                   <React.Fragment key={k}>
                     {i > 0 && <span className="text-faint">{what === "tracker.shortcuts.priorityKeys" ? "–" : what === "tracker.shortcuts.palette" ? "+" : "/"}</span>}
-                    <kbd className="min-w-6 rounded-control border border-line bg-sunk px-1.5 text-center font-mono text-[12px]">{k}</kbd>
+                    <Kbd className="min-w-6 text-[12px]">{k}</Kbd>
                   </React.Fragment>
                 ))}
               </dt>

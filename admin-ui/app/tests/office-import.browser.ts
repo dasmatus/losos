@@ -212,9 +212,9 @@ for (const lang of ['en', 'sk', 'de'] as const) {
     const title = { en: 'too big to import', sk: 'príliš veľký', de: 'zu groß' }[lang];
     assert.ok((await dialog.innerText()).includes(title), await dialog.innerText());
     assert.ok(!(await dialog.locator('[data-import-detail]').isVisible()), 'details start closed');
-    await dialog.locator('summary').click();
+    await dialog.locator('[data-slot=collapsible-trigger]').click();
     assert.ok((await dialog.locator('[data-import-detail]').innerText()).includes('64 MiB'));
-    await dialog.locator('summary').click();
+    await dialog.locator('[data-slot=collapsible-trigger]').click();
     await page.waitForTimeout(2500);
     if (process.env['LB12_SHOT']) await page.screenshot({ path: `${process.env['LB12_SHOT']}/${process.env['LB12_TAG'] ?? 'after'}-${lang}.png` });
     await context.close();

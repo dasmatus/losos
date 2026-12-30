@@ -12,7 +12,7 @@
 # publish-system.yml, which builds the whole #install toplevel and publishes its
 # full runtime closure (hardening-config kernel and modules, initrd, generated
 # derivations), not only the paths cache.nixos.org cannot serve. `losos-ghcr-cache`
-# (tools/ghcr-cache, 127.0.0.1:8787) speaks the binary-cache protocol, reads
+# (losos-project/common's, 127.0.0.1:8787) speaks the binary-cache protocol, reads
 # one artifact from GHCR when Nix asks and stores nothing.
 #
 # THE LOCAL COPY (losos.cache.local, on the box only). /nix is on /persist, so
@@ -51,11 +51,8 @@ let
   cfg = config.losos.cache;
   inherit (cfg) local;
   enabled = cfg.substituters != [ ];
-  # The proxy binary, built from the workspace (self-contained for both systems).
-  rustWorkspace = import ../nix/rust-workspace.nix { inherit pkgs; };
-  ghcrCache = pkgs.rustPlatform.buildRustPackage {
-    pname = "losos-ghcr-cache"; buildAndTestSubdir = "tools/ghcr-cache"; doCheck = false;
-    inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs; };
+  # The proxy, which LosOS Desktop can run too.
+  ghcrCache = (import ../nix/shared-programs.nix { inherit pkgs; }).losos-ghcr-cache;
 in
 {
   imports = [ "${import ../nix/common.nix}/modules/nix-cache" ];
@@ -155,7 +152,7 @@ in
       LOSOS_GHCR_CACHE = "ghcr.io/dasmatus/losos/nix-cache";
       LOSOS_GHCR_CACHE_HOST = cfg.ghcr.host;
       LOSOS_GHCR_CACHE_PORT = toString cfg.ghcr.port;
-    };
+    } // lib.optionalAttrs cfg.ghcr.vps { LOSOS_GHCR_CACHE_PAGE = "${import ../nix/cache-stats-page.nix { inherit pkgs; }}"; };
     serviceConfig = {
       ExecStart = "${ghcrCache}/bin/losos-ghcr-cache";
       Restart = "on-failure";
