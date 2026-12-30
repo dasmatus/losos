@@ -2,6 +2,7 @@ import { getProfiles } from "@/lib/api";
 import { lastKept } from "@/kept/use-kept";
 import { loadMdx } from "@/mdx/wasm";
 import { chatRunsHere, git, type Pull } from "./api";
+import { countPulls, listPulls, stackOf } from "./pull-list/api";
 import { tracker, type Filter, type Home } from "./tracker/api";
 import { plainProject } from "./tracker/scope";
 import { start, tell, type Question, type Told } from "./use-read";
@@ -61,7 +62,9 @@ export const ask = {
   compare: (o: string, r: string, base: string, head: string) => question("compare", [o, r, base, head], () => git.compare(o, r, base, head)),
   checks: (o: string, r: string, sha: string) => card("checks", [o, r, sha], () => git.checks(o, r, sha)),
 
-  pulls: (o: string, r: string, state: "open" | "closed") => question("pulls", [o, r, state], () => git.pulls(o, r, state)),
+  pulls: (o: string, r: string, state: "open" | "closed") => question("pulls", [o, r, state], () => listPulls(o, r, state)),
+  pullCounts: (o: string, r: string) => card("pull counts", [o, r], () => countPulls(o, r)),
+  stack: (o: string, r: string, n: number) => card("stack", [o, r, n], () => stackOf(o, r, n)),
   pull: (o: string, r: string, n: number) => question("pull", [o, r, n], () => pull(o, r, n)),
   pullCommits: (o: string, r: string, n: number) => question("pull commits", [o, r, n], () => git.pullCommits(o, r, n)),
   pullFiles: (o: string, r: string, n: number) => question("pull files", [o, r, n], () => git.pullFiles(o, r, n)),

@@ -101,6 +101,7 @@ impl Tour {
             .await;
         let singles = [
             "pull",
+            "pullStack",
             "pullCommits",
             "pullFiles",
             "repoIssue",
@@ -110,7 +111,13 @@ impl Tour {
         for field in singles {
             self.notes(field, one.clone()).await;
         }
-        for field in ["pulls", "repoIssues", "repoLabels", "aiReviewSetting"] {
+        for field in [
+            "pulls",
+            "pullCounts",
+            "repoIssues",
+            "repoLabels",
+            "aiReviewSetting",
+        ] {
             self.notes(field, json!({})).await;
         }
         let off = json!({ "input": { "enabled": false } });

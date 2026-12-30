@@ -15,6 +15,8 @@ use std::sync::{Mutex, PoisonError};
 mod accounts;
 mod attachments;
 mod issue_files;
+mod issue_lists;
+mod pull_lists;
 mod replacements;
 mod replies;
 mod review_requests;
@@ -733,23 +735,6 @@ impl Store {
                 .collect::<Result<_, _>>()?,
         );
         Ok(issue)
-    }
-
-    /// A repository's issues, newest first.
-    pub(crate) fn issues(&self, repo_id: i64, filter: IssueFilter) -> anyhow::Result<Vec<Issue>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(&format!(
-            "SELECT {ISSUE_COLS} FROM issues i LEFT JOIN users u ON u.id = i.poster_id
-             WHERE i.repo_id = ?1 AND (?2 IS NULL OR i.closed = ?2)
-               AND (?3 IS NULL OR i.is_pull = ?3)
-             ORDER BY i.number DESC"
-        ))?;
-        let rows: Vec<Issue> = stmt
-            .query_map(params![repo_id, filter.closed(), filter.pulls()], issue_row)?
-            .collect::<Result<_, _>>()?;
-        rows.into_iter()
-            .map(|i| Store::fill_issue(&conn, i))
-            .collect()
     }
 
     pub(crate) fn issue(&self, repo_id: i64, number: i64) -> anyhow::Result<Option<Issue>> {

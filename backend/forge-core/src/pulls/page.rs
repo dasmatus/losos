@@ -15,6 +15,7 @@ pub struct PullPage<'a> {
     worktree: Value,
     comments: usize,
     review_comments: usize,
+    changed_files: usize,
     /// What the reader may do in the repository.
     permission: Permission,
 }
@@ -44,6 +45,7 @@ impl PullPage<'_> {
         doc["worktree"] = self.worktree;
         doc["comments"] = json!(self.comments);
         doc["review_comments"] = json!(self.review_comments);
+        doc["changed_files"] = json!(self.changed_files);
         doc["can_merge"] = json!(self.permission >= Permission::Write && !pull.closed());
         doc["permission"] = json!(self.permission);
         doc

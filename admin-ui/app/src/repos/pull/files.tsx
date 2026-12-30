@@ -27,10 +27,11 @@ type PanelProps = { repo: Repo; pr: Pull; pending: readonly NewLine[]; clearPend
 export function FilesTab(props: PanelProps & { hooks: ReviewHooks }) {
   const { repo, pr, hooks } = props;
   const files = useRead(ask.pullFiles(repo.owner.login, repo.name, pr.number));
+  const ends = { owner: repo.owner.login, repo: repo.name, base: pr.merge_base ?? pr.base.sha, head: pr.head.sha };
   return (
     <div className="flex flex-col gap-4">
       {hooks.canComment && pr.state === "open" && <ReviewPanel {...props} />}
-      {files.data === null ? <ErrorAlert error={files.error} /> : <DiffFiles files={files.data} review={hooks} />}
+      {files.data === null ? <ErrorAlert error={files.error} /> : <DiffFiles files={files.data} ends={ends} review={hooks} />}
     </div>
   );
 }

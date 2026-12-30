@@ -62,11 +62,11 @@ export const readAhead = startReading;
 
 function GitShell() {
   const signedOut = useGitSignedOut();
-  // The issues lay a list and an issue side by side, as Mail does: they
-  // take the width of the screen. `pathname` names the address on the box;
+  // The issues lay a list and an issue side by side, as Mail does, and the
+  // changed files have their tree: they take the width of the screen. `pathname` names the address on the box;
   // Git's own paths drop the `/git` base.
   const local = reposPathname(useLocation().pathname);
-  const wide = local.startsWith("/issues");
+  const wide = local.startsWith("/issues") || /\/pulls\/\d+\/files$/u.test(local);
   if (signedOut) return <SignedOut />;
   return (
     <PageColumn wide={wide}>

@@ -190,7 +190,7 @@ async function browse(s, base: string) {
   await p.locator("[data-pull-title]").waitFor();
   await p.locator("[data-checks]").getByText("All checks passed").waitFor();
   await p.locator("[data-worktree-badge]").waitFor();
-  const files = p.getByRole("link", { name: "Files changed", exact: true });
+  const files = p.getByRole("link", { name: "Files changed" });
   await s.take("pull", "a pull request from a named worktree", { kind: "click", target: "files" }, {
     files,
     checks: p.locator("[data-checks]"),

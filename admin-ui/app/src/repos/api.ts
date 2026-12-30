@@ -14,8 +14,9 @@ import * as repos from "@/graph/repos/repos";
 import * as reviews from "@/graph/repos/reviews";
 import * as wikis from "@/graph/repos/wiki";
 import { dropChatToken, GitError, keepChatToken, known } from "./ask";
+import type { FileDiff } from "./diff/file";
 import type { Reviewer } from "./reviewer";
-export type { Reviewer };
+export type { FileDiff, Reviewer };
 export { chatToken, dropChatToken, GitError, whenSignedOut } from "./ask";
 
 export interface User {
@@ -151,6 +152,7 @@ export interface Pull extends Issue {
   worktree: Worktree | null;
   comments: number;
   review_comments: number;
+  changed_files: number;
   can_merge: boolean;
   permission: Permission;
 }
@@ -187,17 +189,6 @@ export interface LineComment {
   resolved: boolean;
   resolved_by: Login | null;
   created_at: string;
-}
-
-export interface FileDiff {
-  filename: string;
-  previous_filename: string | null;
-  status: "added" | "modified" | "deleted" | "renamed" | "copied" | "changed";
-  additions: number;
-  deletions: number;
-  binary: boolean;
-  patch: string | null;
-  too_large: boolean;
 }
 
 export interface Compare {

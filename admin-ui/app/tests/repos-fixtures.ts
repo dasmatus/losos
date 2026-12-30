@@ -23,6 +23,11 @@ export function fixtureReviewers() {
   ];
 }
 
+/** A pull request as the list has it. */
+export function fixtureListed(pull: object) {
+  return { ...pull, labels: [], assignees: [], overview: null };
+}
+
 export function fixtureRepo() {
   return {
     id: 7,
