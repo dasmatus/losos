@@ -23,10 +23,21 @@ function folderOf(url: URL): object {
   return { folder: file(1, path, { dir: true }), entries: folders[path] ?? [] };
 }
 
+const byId = (url: URL) => Object.values(folders).flat().find((f) => (f as { id: number }).id === Number(url.pathname.split('/').pop())) ?? {};
+const text = {
+  name: 'Letter.md', owner: 'matus', ownerAddress: null, box: 'mattbox', perm: 'edit', remote: false, linked: null,
+  me: { name: 'Matus', address: 'matus@mattbox.home.arpa' },
+};
+
 /* The later of two that match wins, as with page.route. */
 const answers: [string, object | ((url: URL) => object)][] = [
   ['**/cloud/api/me', { login: 'matus', name: 'Matus', email: '', used: 10, free: 90, product: 'LosOS Cloud' }],
   ['**/cloud/api/files?**', folderOf],
+  ['**/cloud/api/files/by-id/*', byId],
+  ['**/cloud/api/collab/doc?**', text],
+  ['**/cloud/api/office/types', { extensions: [] }],
+  ['**/cloud/api/mesh/incoming', []],
+  ['**/cloud/api/mesh/box', { name: 'mattbox', me: 'matus@mattbox.home.arpa' }],
   ['**/cloud/api/files/favorites', { entries: [file(23, 'Letter.md', { favorite: true })] }],
   ['**/cloud/api/files/search?**', { entries: [file(24, 'Holiday/Alps/Hut.txt')] }],
   ['**/cloud/api/photos', { photos: [photo], people: [], index: { total: 1, done: 1, faces: false, last: 1 } }],

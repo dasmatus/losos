@@ -12,6 +12,8 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { CloudError, cloud, isAbort, joinPath, nameOf, versionUrl, type Entry, type Version } from "./api";
 import { formatBytes, formatFull } from "./format";
+import { folder as folderAsked } from "./questions";
+import { known } from "./reading";
 import { bump } from "./store";
 import { ArrowRight, Download, Folder, History } from "@keyline-icons/react";
 
@@ -163,9 +165,12 @@ export function MoveDialog({
   React.useEffect(() => {
     if (!open) return;
     const ctl = new AbortController();
-    setFolders(null);
+    const show = (all: Entry[]) => setFolders(all.filter((e) => e.dir));
+    // The folder before stays listed until this one is.
+    const seen = known(folderAsked(folder));
+    if (seen !== null) show(seen);
     cloud.list(folder, ctl.signal).then(
-      (r) => setFolders(r.entries.filter((e) => e.dir)),
+      (r) => show(r.entries),
       (err: unknown) => {
         if (!isAbort(err)) setFolders([]);
       },
@@ -230,9 +235,7 @@ export function MoveDialog({
         </nav>
       </DialogHeader>
       <DialogBody className="max-h-80 min-h-40 overflow-y-auto">
-        {folders === null ? (
-          <Spinner />
-        ) : folders.length === 0 ? (
+        {folders === null ? null : folders.length === 0 ? (
           <p className="py-6 text-center text-[13px] text-muted">{t("cloud.move.noFolders")}</p>
         ) : (
           <ul className="flex flex-col">
@@ -322,11 +325,7 @@ export function VersionsDialog({ entry, onOpenChange }: { entry: Entry | null; o
             </div>
           </div>
         )}
-        {versions === null ? (
-          <div className="py-4">
-            <Spinner />
-          </div>
-        ) : versions.length === 0 ? (
+        {versions === null ? null : versions.length === 0 ? (
           <p className="py-6 text-center text-[13px] text-muted">{t("cloud.versions.none")}</p>
         ) : (
           <ul>

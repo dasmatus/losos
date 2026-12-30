@@ -25,25 +25,23 @@ import { keymap } from "prosemirror-keymap";
 import { EditorState, Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { goToNextCell, tableEditing } from "prosemirror-tables";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
-import { WebsocketProvider } from "y-websocket";
-import * as Y from "yjs";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { getProfile, type Profile } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { intlTag } from "@/lib/i18n";
 import { cn, setCssVar } from "@/lib/utils";
 import { schema } from "@/mdx/schema";
-import { loadMdx, type Resolver } from "@/mdx/wasm";
+import type { Resolver } from "@/mdx/wasm";
 import { officeConvert } from "@/graph/cloud/office";
 import { cloud, CloudError, contentUrl, joinPath, parentOf, upload, type Entry } from "../../api";
-import { collab, type DocMeta } from "../../collab/api";
-import type { Connection, Presence } from "../../collab/editor";
+import type { DocMeta } from "../../collab/api";
+import type { Presence } from "../../collab/editor";
 import { Faces } from "../../collab/faces";
-import { accentFor, nameOf as loginOf } from "../../collab/people";
+import { useMyself } from "../../collab/myself";
+import { nameOf as loginOf } from "../../collab/people";
+import { textOf, useRoom, type Connection } from "../../collab/room";
 import { NameDialog, explain } from "../../dialogs";
 import { postOfficeComment } from "./chat";
 import { commentRange, commentsOf, CommentsPane, quoteRange } from "./comments";
@@ -100,9 +98,6 @@ import "./setup.css";
 import "./letter.css";
 import { ArrowLeft, Play } from "@keyline-icons/react";
 
-/** The shared text's name; the box uses the same (room.rs, TEXT). */
-const TEXT = "content";
-
 const commentTargetKey = new PluginKey<DecorationSet>("paper-comment-target");
 
 /** A short-lived highlight on the sentence a chat link opened. */
@@ -140,7 +135,8 @@ function pictureUrl(folder: string, src: string, packed?: string): string | null
   return contentUrl(out.join("/"));
 }
 
-export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: () => void }) {
+/** The page of a document. losos-mdx is loaded by now (../question.ts). */
+export function PaperOffice({ entry: first, meta, onClose }: { entry: Entry; meta: DocMeta; onClose: () => void }) {
   const t = useT();
   const locale = useLocale();
   const [entry, setEntry] = React.useState(first);
@@ -148,10 +144,9 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const kind = kindOf(entry.name);
   const folder = parentOf(entry.path);
   const packedId = isPacked(entry.name) ? String(entry.id) : undefined;
-  const [meta, setMeta] = React.useState<DocMeta | null>(null);
-  const [error, setError] = React.useState<unknown>(null);
-  const [ready, setReady] = React.useState(false);
-  const [connection, setConnection] = React.useState<Connection>("connecting");
+  const room = useRoom(entry.id);
+  const me = useMyself(meta.me);
+  const [connection, setConnection] = React.useState<Connection>(room.connection);
   const [people, setPeople] = React.useState<Presence[]>([]);
   const [view, setView] = React.useState<EditorView | null>(null);
   const [state, setState] = React.useState<EditorState | null>(null);
@@ -189,42 +184,13 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     setCssVar(deskRef.current, "--paper-zoom", String(zoom));
   }, [zoom]);
 
-  React.useEffect(() => {
-    loadMdx().then(
-      () => setReady(true),
-      (e: unknown) => setError(e),
-    );
-  }, []);
-
-  React.useEffect(() => {
-    const ac = new AbortController();
-    collab.doc(entry.id, undefined, ac.signal).then(setMeta, (e: unknown) => {
-      if (!ac.signal.aborted) setError(e);
-    });
-    return () => ac.abort();
-  }, [entry.id]);
-
   useDocumentTitle(`${shownName(entry.name)} · LosOS`);
 
-  const login = meta === null ? null : loginOf(meta.me.address);
-  const [profile, setProfile] = React.useState<Profile | null>(null);
-  React.useEffect(() => {
-    if (login === null) return;
-    const ac = new AbortController();
-    getProfile(login, { signal: ac.signal }).then(setProfile, () => {});
-    return () => ac.abort();
-  }, [login]);
-  const me = React.useMemo(
-    () =>
-      meta === null
-        ? null
-        : { ...meta.me, accent: profile?.accent ?? accentFor(loginOf(meta.me.address)), picture: profile?.picture ?? null },
-    [meta?.me.name, meta?.me.address, profile?.accent, profile?.picture],
-  );
+  const login = loginOf(meta.me.address);
   const meRef = React.useRef(me);
   meRef.current = me;
 
-  const readOnly = meta !== null && meta.perm !== "edit";
+  const readOnly = meta.perm !== "edit";
   const readOnlyRef = React.useRef(readOnly);
   readOnlyRef.current = readOnly;
 
@@ -270,7 +236,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             {
               id: "comment",
               label: t("paper.insert.comment"),
-              onSelect: () => run(applyMark(M["comment"]!.create({ text: t("paper.comment.new"), author: login ?? "", date: today() }), t("paper.comment.new"))),
+              onSelect: () => run(applyMark(M["comment"]!.create({ text: t("paper.comment.new"), author: login, date: today() }), t("paper.comment.new"))),
             },
             { id: "clear", label: t("paper.format.clear"), keys: ["Ctrl Shift \\"], hidden: empty, onSelect: () => run(clearFormatting) },
           ],
@@ -312,22 +278,11 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   // The page: ProseMirror over the shared text, for this file.
   React.useEffect(() => {
     const host = mountRef.current;
-    if (!ready || meta === null || host === null) return;
-    const doc = new Y.Doc();
-    const ytext = doc.getText(TEXT);
-    const provider = new WebsocketProvider(collab.server(), "ws", doc, {
-      params: collab.params(entry.id),
-      disableBc: true,
-    });
-    const awareness = provider.awareness;
-    if (meRef.current !== null) awareness.setLocalStateField("user", meRef.current);
-    provider.on("status", ({ status }: { status: string }) => {
-      if (status !== "connected") setConnection(status === "connecting" ? "connecting" : "offline");
-    });
-    provider.on("sync", (synced: boolean) => {
-      if (synced) setConnection("live");
-    });
-    provider.on("connection-close", () => setConnection("offline"));
+    if (host === null) return;
+    const ytext = textOf(room);
+    const { awareness } = room.provider;
+    awareness.setLocalStateField("user", meRef.current);
+    const unfollow = room.follow(setConnection);
     const presence = () => {
       const out: Presence[] = [];
       awareness.getStates().forEach((s, client) => {
@@ -439,9 +394,8 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     host.dataset["ready"] = "";
     return () => {
       awareness.off("change", presence);
-      provider.destroy();
+      unfollow();
       pm.destroy();
-      doc.destroy();
       history.current = null;
       setView(null);
       setState(null);
@@ -449,10 +403,10 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     };
     // One page per file; the page is keyed by the file.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, meta === null, entry.id]);
+  }, [room]);
 
   React.useEffect(() => {
-    if (view !== null && me !== null) {
+    if (view !== null) {
       // A profile read after the page opened: the others see it at once.
       view.dispatch(view.state.tr);
     }
@@ -464,7 +418,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
 
   // A letter template's blocks and marks (letter.ts).
   const yaml = yamlOf(state);
-  const letter = React.useMemo(() => (ready ? letterOf(properties(yaml)) : null), [yaml, ready]);
+  const letter = React.useMemo(() => letterOf(properties(yaml)), [yaml]);
   useLetterSheet(letter);
   React.useEffect(() => {
     const sheet = mountRef.current?.parentElement;
@@ -492,7 +446,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   };
 
   const deferred = React.useDeferredValue(state);
-  const slides = React.useMemo(() => (deferred !== null && kind === "slides" && ready ? slidesOf(deferred.doc, resolver) : []), [deferred?.doc, kind, ready, resolver]);
+  const slides = React.useMemo(() => (deferred !== null && kind === "slides" ? slidesOf(deferred.doc, resolver) : []), [deferred?.doc, kind, resolver]);
   const current = React.useMemo(() => {
     if (state === null || kind !== "slides") return 0;
     const head = state.selection.from;
@@ -564,7 +518,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const commentOnSelection = async (text: string) => {
     if (view === null || selected === null || commentBusy) return;
     const { from, quote } = selected;
-    const author = me?.name ?? login ?? "";
+    const author = me.name;
     const anchor = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     setCommentError(null);
     setCommentBusy(true);
@@ -628,17 +582,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     }
   };
 
-  if (error !== null) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="max-w-md text-sm text-muted">{explain(error)}</p>
-        <Button variant="secondary" onClick={onClose}>
-          {t("office.back")}
-        </Button>
-      </div>
-    );
-  }
-
   const loaded = view !== null && connection !== "connecting";
   const status = connection === "live" ? t("office.saved") : connection === "offline" ? t("office.md.offline") : t("collab.status.connecting");
   const ext = extensionOf(entry.name);
@@ -656,13 +599,13 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             type="button"
             className="truncate rounded-[4px] text-left text-sm leading-tight font-medium hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:no-underline"
             onClick={() => setRenaming(true)}
-            disabled={readOnly || meta === null}
+            disabled={readOnly}
             title={t("office.md.rename")}
             data-testid="paper-name"
           >
             <h1 className="truncate">{shownName(entry.name)}</h1>
           </button>
-          {meta !== null && !readOnly && (
+          {!readOnly && (
             <p className="truncate text-[12px] leading-tight text-muted" data-testid="office-saved" data-connection={connection} aria-live="polite">
               {status}
             </p>
@@ -670,7 +613,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         </div>
         {readOnly && <Badge variant="secondary">{t("office.readOnly")}</Badge>}
         <span className="ml-auto" />
-        {meta !== null && <Faces people={people} me={meta.me.address} />}
+        <Faces people={people} me={meta.me.address} />
         <PrintButtons onPrint={printPage} pdf={kind === "slides" ? null : { id: entry.id, name: entry.name, view }} />
         {kind === "paper" && <PublishMenu view={view} name={shownName(entry.name)} disabled={!loaded} />}
         {kind === "slides" && (
@@ -687,7 +630,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             state={state}
             kind={kind}
             disabled={!loaded || (sync?.broken ?? null) !== null}
-            me={login ?? ""}
+            me={login}
             undo={() => {
               history.current?.undo();
               view?.focus();
@@ -754,7 +697,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         <SelectionBar
           view={view}
           state={state}
-          me={login ?? ""}
+          me={login}
           name={entry.name}
           path={entry.path}
           readOnly={readOnly}
@@ -790,11 +733,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           )}
         </div>
         {comments.length > 0 && showComments && <CommentsPane view={view} comments={comments} readOnly={readOnly} />}
-        {!loaded && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-ground/80">
-            <Spinner size={28} label={t("office.opening", { name: entry.name })} />
-          </div>
-        )}
       </main>
 
       <footer className="paper-chrome-bar flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-hair bg-surface px-3 py-1 text-[12px] text-muted" data-testid="paper-status">

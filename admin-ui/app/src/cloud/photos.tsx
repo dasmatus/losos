@@ -11,34 +11,28 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Spinner } from "@/components/ui/progress";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { keep, lastKept } from "@/kept/use-kept";
 import {
   cloud,
   contentUrl,
   faceUrl,
-  isAbort,
   parentOf,
   previewUrl,
   type Person,
   type Photo,
   type PhotoDetails,
   type PhotoField,
-  type PhotoIndex,
 } from "./api";
 import { explain } from "./dialogs";
 import { formatBytes, formatFull, formatMonth } from "./format";
-import { useRevision } from "./store";
+import { photos as photosAsked } from "./questions";
+import { useRead } from "./reading";
 import { ArrowLeft, ArrowRight, Download, Image, Info, X } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
 import { ViewHeader } from "./view-header";
 
 type By = "date" | "person" | "camera" | "place";
 const BY: readonly By[] = ["date", "person", "camera", "place"];
-
-interface Data {
-  photos: Photo[];
-  people: Person[];
-  index: PhotoIndex;
-}
 
 /** When a photo was taken, by the camera's clock, else when its file last
  * changed. Seconds, for sorting and the month headings. */
@@ -70,39 +64,22 @@ interface Section {
  * the camera or where; and the people the box has told apart. */
 export function PhotosView() {
   const t = useT();
-  const revision = useRevision();
   const [search, setSearch] = useSearchParams();
-  const [data, setData] = React.useState<Data | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const { value: data, error, again } = useRead(photosAsked);
   const [open, setOpen] = React.useState<number | null>(null);
-  const [tick, setTick] = React.useState(0);
 
   const by: By = BY.find((b) => b === search.get("by")) ?? "date";
   const personParam = Number(search.get("person"));
   const personId = Number.isInteger(personParam) && personParam > 0 ? personParam : null;
-
-  React.useEffect(() => {
-    const ctl = new AbortController();
-    cloud.photos(ctl.signal).then(
-      (r) => {
-        setData(r);
-        setError(null);
-      },
-      (err: unknown) => {
-        if (!isAbort(err)) setError(explain(err));
-      },
-    );
-    return () => ctl.abort();
-  }, [revision, tick]);
 
   // While the box is still reading pictures, look again now and then so
   // the dates, cameras and people fill in.
   const reading = data !== null && data.index.done < data.index.total;
   React.useEffect(() => {
     if (!reading) return;
-    const timer = window.setTimeout(() => setTick((n) => n + 1), 10_000);
+    const timer = window.setTimeout(() => void again(), 10_000);
     return () => window.clearTimeout(timer);
-  }, [reading, data]);
+  }, [reading, data, again]);
 
   const set = (key: string, value: string | null) => {
     const next = new URLSearchParams(search);
@@ -163,14 +140,10 @@ export function PhotosView() {
   return (
     <div className="flex flex-col gap-4">
       {header}
-      {error !== null ? (
+      {data === null ? (
         <Alert variant="crit">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{explain(error)}</AlertDescription>
         </Alert>
-      ) : data === null ? (
-        <div className="grid min-h-60 place-items-center">
-          <Spinner />
-        </div>
       ) : data.photos.length === 0 ? (
         <Empty className="min-h-72">
           <EmptyHeader>
@@ -189,7 +162,7 @@ export function PhotosView() {
               person={person}
               onNamed={(id) => {
                 if (id !== person.id) set("person", String(id));
-                setTick((n) => n + 1);
+                void again();
               }}
             />
           ) : (
@@ -408,10 +381,14 @@ function Viewer({
   const id = photo?.id;
   const etag = photo?.etag;
   React.useEffect(() => {
-    setDetails(null);
+    const key = `cloud/photo/${id} ${etag}`;
+    setDetails(lastKept<PhotoDetails>(key) ?? null);
     if (id === undefined || !info) return;
     const ctl = new AbortController();
-    cloud.photo(id, ctl.signal).then(setDetails, () => undefined);
+    cloud.photo(id, ctl.signal).then((read) => {
+      keep(key, read);
+      setDetails(read);
+    }, () => undefined);
     return () => ctl.abort();
   }, [id, etag, info]);
 
@@ -502,15 +479,10 @@ const GROUPS: readonly PhotoField["group"][] = ["picture", "camera", "place", "o
 /** Everything the camera wrote, the useful parts first. */
 function DetailsPanel({ photo, details, people }: { photo: Photo; details: PhotoDetails | null; people: Map<number, Person> }) {
   const t = useT();
-  if (details === null) {
-    return (
-      <aside className="grid min-h-40 place-items-center border-t border-hair md:border-t-0 md:border-l">
-        <Spinner />
-      </aside>
-    );
-  }
-  const s = details.summary;
-  const settings = s === null ? [] : [s.aperture, s.exposure, s.iso !== null ? `ISO ${s.iso}` : null, s.focal].filter((v): v is string => v !== null);
+  // What the list said of the picture stands until the box has said it all.
+  const full = details?.summary ?? null;
+  const s = full ?? (photo.width !== null && photo.height !== null ? { ...photo, width: photo.width, height: photo.height, altitude: null } : null);
+  const settings = full === null ? [] : [full.aperture, full.exposure, full.iso !== null ? `ISO ${full.iso}` : null, full.focal].filter((v): v is string => v !== null);
   const rows: [string, React.ReactNode][] = [];
   rows.push(s?.taken != null ? [t("cloud.photos.taken"), formatFull(when(photo))] : [t("cloud.photos.changed"), formatFull(photo.mtime)]);
   if (s?.camera != null) rows.push([t("cloud.photos.camera"), s.camera]);
@@ -525,12 +497,12 @@ function DetailsPanel({ photo, details, people }: { photo: Photo; details: Photo
         {s.altitude !== null && <span className="block text-muted">{t("cloud.photos.altitude", { m: Math.round(s.altitude) })}</span>}
       </>,
     ]);
-  const fields = details.fields ?? [];
-  const inPhoto = details.faces.filter((f) => f.person !== null);
+  const fields = details?.fields ?? [];
+  const inPhoto = (details?.faces ?? []).filter((f) => f.person !== null);
 
   return (
     <aside className="flex max-h-[75vh] flex-col gap-5 overflow-y-auto border-t border-hair px-4 py-4 md:border-t-0 md:border-l" data-photo-details>
-      {!details.indexed && <p className="text-[12.5px] text-muted">{t("cloud.photos.notRead")}</p>}
+      {details?.indexed === false && <p className="text-[12.5px] text-muted">{t("cloud.photos.notRead")}</p>}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-[13px]">
         {rows.map(([label, value]) => (
           <React.Fragment key={label}>
@@ -555,7 +527,7 @@ function DetailsPanel({ photo, details, people }: { photo: Photo; details: Photo
           </ul>
         </section>
       )}
-      {details.indexed &&
+      {details?.indexed === true &&
         (fields.length === 0 ? (
           <p className="text-[12.5px] text-faint">{t("cloud.photos.noTags")}</p>
         ) : (

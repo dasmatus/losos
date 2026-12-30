@@ -1,15 +1,12 @@
 import * as React from "react";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import type { EditorView } from "@codemirror/view";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge, StatusDot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useLocale, useT } from "@/lib/i18n-react";
@@ -19,26 +16,21 @@ import { anchorFor, flavourOf, renderNote, toNote, type Rendered } from "@/notes
 import { MindMap, outline } from "@/notes/mindmap";
 import { NoteView, useNotesReady } from "@/notes/note-view";
 import { NoteSide } from "@/notes/side";
-import { displayName, type Vault } from "@/notes/vault";
+import { displayName } from "@/notes/vault";
 import { useAppActions } from "@/palette/app-actions";
-import { cloud, isAbort, joinPath, parentOf } from "../api";
-import { collab } from "../collab/api";
-import { CollabEditor, type Connection, type Presence } from "../collab/editor";
-import type { PresenceUser } from "../collab/cursors";
-import { Faces } from "../collab/faces";
-import { accentFor } from "../collab/people";
+import { cloud, joinPath } from "../api";
 import { explain } from "../dialogs";
-import { getReach, subscribeReach } from "@/offline/reachability";
-import { cloudSource, notes, readText, writeText } from "./api";
+import { useAnswer } from "../reading";
+import { cloudSource, readText, writeText } from "./api";
 import { createNote, pathForLink } from "./create";
-import { noteWords, onText, onView } from "./editing";
+import { NoteEditor } from "./editor";
 import { NotesHeader } from "./header";
 import { NoteTable } from "./note-table";
+import { noteText, useRenderer } from "./questions";
 import { VaultGraph } from "./vault-graph";
 import { isDefaultVault, openVault, reloadVault, useOpenVault } from "./vault-store";
-import { EditorQuickActions, ReaderQuickActions } from "../quick-text";
+import { ReaderQuickActions } from "../quick-text";
 import { ArrowLeft, BookOpen, Pen, Plus, Share, StickyNote, Workflow } from "@keyline-icons/react";
-import { HintMark } from "@/components/hint";
 
 /* /cloud/notes: a folder of Markdown as Obsidian opens it, a vault.
  *
@@ -57,109 +49,19 @@ const VIEWS: readonly View[] = ["read", "edit", "map", "graph"];
 
 /** The open note's text, read again when the vault says it changed. */
 function useText(root: string, path: string | null, etag: string | undefined, paused: boolean) {
-  const [doc, setDoc] = React.useState<{ path: string; text: string } | null>(null);
-  const [error, setError] = React.useState<unknown>(null);
-  const [nonce, setNonce] = React.useState(0);
-
+  const { value, error, again } = useAnswer(noteText(root, path));
+  const seen = React.useRef({ path, etag, paused });
   React.useEffect(() => {
-    if (path === null || paused) return;
-    const controller = new AbortController();
-    readText(joinPath(root, path), controller.signal).then(
-      (r) => {
-        setDoc({ path, text: r.text });
-        setError(null);
-      },
-      (err: unknown) => {
-        if (!isAbort(err)) setError(err);
-      },
-    );
-    return () => controller.abort();
-  }, [root, path, etag, paused, nonce]);
-
-  const text = doc !== null && doc.path === path ? doc.text : null;
-  return { text, error, refresh: () => setNonce((n) => n + 1) };
+    const was = seen.current;
+    seen.current = { path, etag, paused };
+    if (!paused && was.path === path && (was.etag !== etag || was.paused)) void again();
+  }, [path, etag, paused, again]);
+  return { text: value, error, refresh: () => void again() };
 }
 
 /** Whether a task line's box is ticked, written into its line. */
 function tick(line: string, done: boolean): string {
   return line.replace(/^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)(.)(\])/, (_m, a: string, _c: string, b: string) => `${a}${done ? "x" : " "}${b}`);
-}
-
-function OfflineNoteEditor({
-  file,
-  name,
-  path,
-  onLive,
-  preview,
-}: {
-  file: number;
-  name: string;
-  path: string;
-  onLive: (text: string) => void;
-  preview: React.ReactNode;
-}) {
-  const t = useT();
-  const [value, setValue] = React.useState<string | null>(null);
-  const [etag, setEtag] = React.useState("");
-  const [error, setError] = React.useState<unknown>(null);
-  const etagRef = React.useRef(etag);
-  etagRef.current = etag;
-
-  React.useEffect(() => {
-    let live = true;
-    readText(path).then(
-      (r) => {
-        if (!live) return;
-        setValue(r.text);
-        setEtag(r.etag);
-        onLive(r.text);
-      },
-      (err: unknown) => {
-        if (live && !isAbort(err)) setError(err);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [file, path, onLive]);
-
-  const change = (next: string) => {
-    setValue(next);
-    onLive(next);
-    const options = etagRef.current !== "" ? { etag: etagRef.current } : {};
-    void writeText(path, next, options).catch((err: unknown) => {
-      if (!isAbort(err)) toast.error(t("notes.error.save"), explain(err), { help: "index" });
-    });
-  };
-
-  return (
-    <div className="flex flex-col gap-3" data-note-editor data-note-editor-offline>
-      <p className="text-[12.5px] text-muted">{t("offline.sync.offline")}</p>
-      {error !== null ? (
-        <Alert variant="crit">
-          <AlertDescription>{explain(error)}</AlertDescription>
-        </Alert>
-      ) : value === null ? (
-        <div className="flex min-h-40 items-center gap-2 text-[13px] text-muted" role="status">
-          <Spinner size={16} />
-          {t("notes.loading")}
-        </div>
-      ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Textarea
-            value={value}
-            onChange={(event) => change(event.target.value)}
-            aria-label={t("collab.label", { name })}
-            placeholder={t("notes.edit.placeholder")}
-            className="min-h-[55dvh]"
-          />
-          <div className="hidden rounded-card border border-hair bg-surface px-7 py-5 xl:block" aria-label={t("notes.edit.preview")}>
-            {preview}
-          </div>
-        </div>
-      )}
-    </div>
-  );
 }
 
 export function NotesPage() {
@@ -180,6 +82,7 @@ export function NotesPage() {
   const canvas = path !== null && /\.canvas$/i.test(path);
   const view: View = tag !== null ? "read" : asked !== null && VIEWS.includes(asked) && !(canvas && asked !== "graph") ? asked : "read";
   const editing = view === "edit" && note !== undefined;
+  useRenderer();
   const { text, error: textError, refresh } = useText(root, note === undefined ? null : path, note?.etag, editing);
 
   const [live, setLive] = React.useState<string | null>(null);
@@ -344,14 +247,8 @@ export function NotesPage() {
     );
   }
 
-  if (vault === null) {
-    return (
-      <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-muted" role="status">
-        <Spinner size={16} />
-        {t("notes.loading")}
-      </div>
-    );
-  }
+  // Listed by now, or the refusal is said above.
+  if (vault === null) return null;
 
   let middle: React.ReactNode;
   if (tag !== null) {
@@ -452,12 +349,7 @@ export function NotesPage() {
               )
             }
           />
-        ) : shown === null ? (
-          <div className="flex min-h-40 items-center gap-2 text-[13px] text-muted" role="status">
-            <Spinner size={16} />
-            {t("notes.loading")}
-          </div>
-        ) : canvas ? (
+        ) : shown === null ? null : canvas ? (
           <CanvasView text={shown} resolver={vault.resolver(path, source)} onOpen={(p, sub) => open(p, sub)} labels={{ unreadable: t("notes.canvas.unreadable") }} />
         ) : view === "map" && rendered !== null ? (
           <MindMap
@@ -517,138 +409,3 @@ export function NotesPage() {
 }
 
 const NO_RESOLVER = { note: () => null, file: () => null, href: () => "#" };
-
-function NoteEditor({
-  file,
-  name,
-  path,
-  vault,
-  onLive,
-  preview,
-}: {
-  file: number;
-  name: string;
-  /** The note, a path in LosOS Cloud. */
-  path: string;
-  vault: React.RefObject<Vault | null>;
-  onLive: (text: string) => void;
-  preview: React.ReactNode;
-}) {
-  const t = useT();
-  const reach = React.useSyncExternalStore(subscribeReach, getReach, () => "unknown" as const);
-  const offline = reach === "offline";
-  const [me, setMe] = React.useState<PresenceUser | null>(null);
-  const [connection, setConnection] = React.useState<Connection>("connecting");
-  const [people, setPeople] = React.useState<Presence[]>([]);
-  const [error, setError] = React.useState<unknown>(null);
-  const liveRef = React.useRef(onLive);
-  liveRef.current = onLive;
-  const [view, setView] = React.useState<EditorView | null>(null);
-  const extensions = React.useMemo(
-    () => [
-      noteWords(() => vault.current, path),
-      onText((text) => liveRef.current(text)),
-      onView(setView),
-    ],
-    [vault, path],
-  );
-
-  React.useEffect(() => {
-    if (offline) return;
-    const controller = new AbortController();
-    collab.doc(file, undefined, controller.signal).then(
-      (meta) => setMe({ ...meta.me, accent: accentFor(meta.me.name) }),
-      (err: unknown) => {
-        if (!isAbort(err)) setError(err);
-      },
-    );
-    return () => controller.abort();
-  }, [file, offline]);
-
-  if (offline) {
-    return <OfflineNoteEditor file={file} name={name} path={path} onLive={onLive} preview={preview} />;
-  }
-
-  if (error !== null) {
-    return (
-      <Alert variant="crit">
-        <AlertDescription>{explain(error)}</AlertDescription>
-      </Alert>
-    );
-  }
-  if (me === null) {
-    return (
-      <div className="flex min-h-40 items-center gap-2 text-[13px] text-muted" role="status">
-        <Spinner size={16} />
-        {t("notes.loading")}
-      </div>
-    );
-  }
-  const dot = connection === "live" ? "ok" : connection === "offline" ? "warn" : "pending";
-  return (
-    <div className="flex flex-col gap-3" data-note-editor>
-      <div className="flex flex-wrap items-center gap-3">
-        <Faces people={people} me={me.address} />
-        <Badge variant={dot === "ok" ? "ok" : dot === "warn" ? "warn" : "neutral"} data-connection={connection}>
-          <StatusDot state={dot} />
-          <span role="status">{t(connection === "live" ? "collab.status.live" : connection === "offline" ? "collab.status.offline" : "collab.status.connecting")}</span>
-        </Badge>
-        <HintMark text={t("notes.edit.hint")} />
-      </div>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <CollabEditor
-          file={file}
-          me={me}
-          readOnly={false}
-          label={t("collab.label", { name })}
-          placeholderText={t("notes.edit.placeholder")}
-          onConnection={setConnection}
-          onPresence={setPeople}
-          onEdited={() => {}}
-          extensions={extensions}
-          className="min-h-[55dvh]"
-        />
-        <div className="hidden rounded-card border border-hair bg-surface px-7 py-5 xl:block" aria-label={t("notes.edit.preview")} data-note-preview>
-          {preview}
-        </div>
-      </div>
-      <EditorQuickActions view={view} app="notes" path={path} title={name} vault={() => vault.current} />
-    </div>
-  );
-}
-
-/** /cloud/notes/open?file=<path>: a Markdown file from the file list, in
- * its vault (the folder holding `.obsidian` above it, else its folder). */
-export function NotesOpen() {
-  const t = useT();
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const file = params.get("file") ?? "";
-  const [error, setError] = React.useState<unknown>(null);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    notes.root(file, controller.signal).then(
-      ({ root }) => {
-        const vault = root ?? parentOf(file);
-        const rel = vault === "" ? file : file.slice(vault.length + 1);
-        navigate(`/cloud/notes?${new URLSearchParams({ vault, note: rel }).toString()}`, { replace: true });
-      },
-      (err: unknown) => {
-        if (!isAbort(err)) setError(err);
-      },
-    );
-    return () => controller.abort();
-  }, [file, navigate]);
-
-  return error !== null ? (
-    <Alert variant="crit" className="mx-auto max-w-xl">
-      <AlertDescription>{explain(error)}</AlertDescription>
-    </Alert>
-  ) : (
-    <div className="flex min-h-72 items-center justify-center gap-2 text-[13px] text-muted" role="status">
-      <Spinner size={16} />
-      {t("notes.loading")}
-    </div>
-  );
-}

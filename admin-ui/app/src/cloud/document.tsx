@@ -7,6 +7,8 @@ import { Toaster } from "@/components/ui/toast";
 import { Ground } from "@/kept/no-page";
 import { PageBoundary } from "@/kept/page-boundary";
 import { loadMe } from "@/lib/api";
+import { useCloudLinks } from "@/lib/cloud-links";
+import { usePreparedLinks } from "@/lib/heading-to";
 import { followAuth } from "@/lib/look";
 import { followPins } from "@/lib/pins";
 import { SiteBaseProvider } from "@/lib/site";
@@ -45,6 +47,8 @@ function Frame() {
   const { pathname } = useLocation();
   const filling = fillsWindow(pathname);
   const pageMenu = usePageMenu();
+  usePreparedLinks(true);
+  useCloudLinks();
 
   /* Who is here, as the shell asks it (GET /api/me): the sidebar's entries
    * and the person's menu are the same as there. The pins and the look
@@ -59,9 +63,13 @@ function Frame() {
     // The page an app opens to sign in: no sidebar, no palette, just the card.
     return (
       <ShellFrame>
-        <Routes>
-          <Route path="/cloud/connect/:token" element={<ConnectPage />} />
-        </Routes>
+        <PageBoundary at={pathname}>
+          <React.Suspense fallback={<Ground />}>
+            <Routes>
+              <Route path="/cloud/connect/:token" element={<ConnectPage />} />
+            </Routes>
+          </React.Suspense>
+        </PageBoundary>
       </ShellFrame>
     );
   }

@@ -1,112 +1,66 @@
 import * as React from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/progress";
 import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
 import { useSiteGo } from "@/lib/site";
-import { cn } from "@/lib/utils";
 import { createWorkbook } from "@/sheets/api";
-import { cloud, isAbort, joinPath, parentOf, type Entry } from "./api";
+import { cloud, CloudError, joinPath, parentOf } from "./api";
+import { Crumbs } from "./crumbs";
 import { NameDialog, explain, failed } from "./dialogs";
 import { dropped } from "./dropped";
 import { EntryTable, SelectionBar, folderHref, sortEntries, type SortKey } from "./entries";
 import { createPaper, type Kind } from "./office/paper/new";
 import { NewMenu, UploadButton } from "./files-actions";
-import { bump, enqueue, useRevision } from "./store";
+import { file, folder } from "./questions";
+import { useRead } from "./reading";
+import { bump, enqueue } from "./store";
 import { ViewHeader } from "./view-header";
-import { ArrowRight, CloudUpload, FolderArrowUp, FolderPlus, Upload } from "@keyline-icons/react";
+import { CloudUpload, FolderArrowUp, FolderPlus, Upload } from "@keyline-icons/react";
 
-type Loaded = { state: "loading" } | { state: "error"; message: string; missing: boolean } | { state: "ready"; entries: Entry[] };
-
-export function Crumbs({ path }: { path: string }) {
-  const t = useT();
-  const parts = path === "" ? [] : path.split("/");
-  return (
-    <nav aria-label={t("cloud.crumbs")} className="flex min-w-0 flex-wrap items-center gap-1 text-[19px] leading-tight">
-      <Link to="/cloud/files" className={cn("font-semibold tracking-tight", parts.length > 0 && "text-muted hover:text-ink")}>
-        {t("cloud.nav.files")}
-      </Link>
-      {parts.map((part, i) => (
-        <React.Fragment key={i}>
-          <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
-          {i === parts.length - 1 ? (
-            <span className="truncate font-semibold tracking-tight" aria-current="page">
-              {part}
-            </span>
-          ) : (
-            <Link to={folderHref(parts.slice(0, i + 1).join("/"))} className="truncate text-muted hover:text-ink">
-              {part}
-            </Link>
-          )}
-        </React.Fragment>
-      ))}
-    </nav>
-  );
+/* /cloud/files/<folder>, and /cloud/files?fileid=N, the address the apps and
+ * the palette link: the file's folder, with the file marked. */
+export function FilesView() {
+  const params = useParams();
+  const [search] = useSearchParams();
+  const { state } = useLocation() as { state: { mark?: number } | null };
+  const fileId = search.get("fileid");
+  if (fileId !== null) return <FileInFolder id={Number(fileId)} />;
+  return <Folder path={(params["*"] ?? "").replace(/^\/+|\/+$/g, "")} mark={state?.mark ?? null} />;
 }
 
-export function FilesView() {
+function FileInFolder({ id }: { id: number }) {
+  const navigate = useNavigate();
+  const { value: entry } = useRead(file(id));
+  const path = entry === null ? "" : entry.dir ? entry.path : parentOf(entry.path);
+  const mark = entry?.id ?? null;
+  React.useEffect(() => {
+    navigate(folderHref(path), { replace: true, state: { mark } });
+  }, [path, mark, navigate]);
+  return <Folder path={path} mark={mark} />;
+}
+
+function Folder({ path, mark }: { path: string; mark: number | null }) {
   const t = useT();
   const navigate = useNavigate();
   const go = useSiteGo();
-  const params = useParams();
-  const [search] = useSearchParams();
-  const path = (params["*"] ?? "").replace(/^\/+|\/+$/g, "");
-  const revision = useRevision();
-  const [loaded, setLoaded] = React.useState<Loaded>({ state: "loading" });
+  const { value: found, error } = useRead(folder(path));
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [sort, setSort] = React.useState<{ key: SortKey; up: boolean }>({ key: "name", up: true });
   const [creating, setCreating] = React.useState(false);
   const [over, setOver] = React.useState(false);
-  const [highlight, setHighlight] = React.useState<number | null>(null);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const folderInput = React.useRef<HTMLInputElement>(null);
-
-  // /cloud/files?fileid=N, the address the apps and the palette link: the
-  // file's folder, with the file marked.
-  const fileId = search.get("fileid");
-  React.useEffect(() => {
-    if (fileId === null) return;
-    const id = Number(fileId);
-    const ctl = new AbortController();
-    cloud.byId(id, ctl.signal).then(
-      (entry) => {
-        setHighlight(entry.id);
-        navigate(entry.dir ? folderHref(entry.path) : folderHref(parentOf(entry.path)), { replace: true });
-      },
-      (err: unknown) => {
-        if (!isAbort(err)) navigate("/cloud/files", { replace: true });
-      },
-    );
-    return () => ctl.abort();
-  }, [fileId, navigate]);
 
   React.useEffect(() => {
     setSelected(new Set());
   }, [path]);
 
-  React.useEffect(() => {
-    if (fileId !== null) return;
-    const ctl = new AbortController();
-    setLoaded((current) => (current.state === "ready" ? current : { state: "loading" }));
-    cloud.list(path, ctl.signal).then(
-      (r) => setLoaded({ state: "ready", entries: r.entries }),
-      (err: unknown) => {
-        if (isAbort(err)) return;
-        setLoaded({ state: "error", message: explain(err), missing: (err as { code?: string }).code === "notFound" });
-      },
-    );
-    return () => ctl.abort();
-  }, [path, revision, fileId]);
-
-  // A path change shows the spinner rather than the last folder's rows.
-  React.useEffect(() => setLoaded({ state: "loading" }), [path]);
-
-  const entries = loaded.state === "ready" ? sortEntries(loaded.entries, sort.key, sort.up) : [];
+  const entries = found === null ? [] : sortEntries(found, sort.key, sort.up);
   const picked = entries.filter((e) => selected.has(e.path));
 
   // A new document, presentation or template opens in LosOS Office at once; a
@@ -214,14 +168,10 @@ export function FilesView() {
 
       {picked.length > 0 && <SelectionBar entries={picked} folder={path} onClear={() => setSelected(new Set())} />}
 
-      {loaded.state === "loading" ? (
-        <div className="grid min-h-60 place-items-center">
-          <Spinner />
-        </div>
-      ) : loaded.state === "error" ? (
+      {found === null ? (
         <Alert variant="crit">
           <AlertDescription>
-            {loaded.missing ? t("cloud.folder.missing") : loaded.message}{" "}
+            {error instanceof CloudError && error.code === "notFound" ? t("cloud.folder.missing") : explain(error)}{" "}
             <Link to="/cloud/files" className="underline">
               {t("cloud.folder.home")}
             </Link>
@@ -249,7 +199,7 @@ export function FilesView() {
           onSelectedChange={setSelected}
           sort={sort}
           onSort={onSort}
-          highlight={highlight}
+          highlight={mark}
         />
       )}
 

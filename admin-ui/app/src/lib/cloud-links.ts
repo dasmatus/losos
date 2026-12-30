@@ -1,4 +1,4 @@
-/* Links to LosOS Cloud from anywhere in the shell: a card of the Overview, a
+/* Links to LosOS Cloud from anywhere on a page: a card of the Overview, a
  * pin, a message. Many are written as plain addresses, in text the box drew
  * among others, so a click is caught here once and goes to the router. */
 import * as React from "react";
