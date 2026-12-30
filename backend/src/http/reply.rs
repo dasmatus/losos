@@ -2,8 +2,13 @@
 
 use crate::http::Api;
 use crate::io_backend::IoLosos;
+use actix_web::http::{header, StatusCode};
 use actix_web::HttpResponse;
 use anyhow::Context;
+use losos_admission_core::throttle::Wait;
+use losos_admission_core::turned::Turned;
+use losos_wire_core::answer::Answer;
+use losos_wire_core::refusal::Refusal;
 
 /// The answers every route shares: a command's result, or why not.
 pub(in crate::http) struct Reply;
@@ -32,7 +37,36 @@ impl Reply {
     /// The answer to a command that failed: a typed refusal keeps its words and
     /// its status, anything else is a 500 whose detail goes to the journal.
     pub(in crate::http) fn error_response(error: &anyhow::Error) -> HttpResponse {
-        crate::http::refusal::Refusal::new(error).response()
+        // An agent add-on with no accountable edge: 409 with the gate's
+        // reason, which the store pages and the Forum read alike.
+        if let Some(closed) = error.downcast_ref::<crate::store::Closed>() {
+            return HttpResponse::Conflict().json(serde_json::json!({
+                "error": closed.to_string(),
+                "reason": closed.reason(),
+            }));
+        }
+        // A bucket or recovery code that is not one. The type is common's,
+        // which has the standard library.
+        if let Some(why) = error.downcast_ref::<crate::backup::Invalid>() {
+            return Self::err(StatusCode::BAD_REQUEST, &why.to_string());
+        }
+        Self::said(Refusal::new(error).answer())
+    }
+
+    /// An answer worked out without the web server, as its response.
+    pub(in crate::http) fn said(answer: Answer) -> HttpResponse {
+        let status =
+            StatusCode::from_u16(answer.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        let mut response = HttpResponse::build(status);
+        if let Some(secs) = answer.retry_after() {
+            response.insert_header((header::RETRY_AFTER, secs));
+        }
+        response.json(answer.into_body())
+    }
+
+    /// A caller sent too many wrong secrets has `wait` to go.
+    pub(in crate::http) fn slow_down(wait: std::time::Duration) -> HttpResponse {
+        Self::said(Turned::Throttled(Wait::secs(wait)).answer())
     }
 
     pub(in crate::http) fn not_standalone() -> HttpResponse {

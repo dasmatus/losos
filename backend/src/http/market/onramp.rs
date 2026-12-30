@@ -1,9 +1,9 @@
 //! Buying USDC for an order with a card.
 
-use crate::http::asked::Asked;
 use crate::http::market::relay::MarketRelay;
 use crate::http::Api;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_wire_core::field::Field;
 
 /// Buying USDC for an order with a card.
 pub(in crate::http) struct Onramp;
@@ -19,10 +19,9 @@ impl Onramp {
         body: web::Bytes,
     ) -> HttpResponse {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let (Some(address), Some(euros)) = (
-            Asked::field_str(&doc, "address"),
-            Asked::field_str(&doc, "euros"),
-        ) else {
+        let (Some(address), Some(euros)) =
+            (Field::text(&doc, "address"), Field::text(&doc, "euros"))
+        else {
             return MarketRelay::post_market(api, req, body, "/api/market/onramp", |_| None).await;
         };
         let op = crate::market::Op::Onramp { address, euros };
@@ -33,7 +32,7 @@ impl Onramp {
             true,
             move |b| crate::losos::cmd_market_op(b, &op),
             |api, who, order| {
-                let (Some(person), Some(id)) = (who.person(), Asked::order_id_of(order)) else {
+                let (Some(person), Some(id)) = (who.person(), Field::order_id(order)) else {
                     return;
                 };
                 if let Err(e) = api.pictures.order_started(person.name(), id) {
@@ -52,7 +51,7 @@ impl Onramp {
         body: web::Bytes,
     ) -> HttpResponse {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let Some(order_id) = Asked::field_str(&doc, "order_id") else {
+        let Some(order_id) = Field::text(&doc, "order_id") else {
             return MarketRelay::post_market(api, req, body, "/api/market/onramp/status", |_| None)
                 .await;
         };
@@ -65,7 +64,7 @@ impl Onramp {
         move |b| crate::losos::cmd_market_op(b, &op),
         |api, _, order| {
             let (Some(id), Some(stage)) = (
-                Asked::order_id_of(order),
+                Field::order_id(order),
                 order.get("stage").and_then(serde_json::Value::as_str),
             ) else {
                 return;

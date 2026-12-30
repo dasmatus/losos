@@ -1,12 +1,14 @@
 //! Whether a caller may use a route at all.
 
-use crate::guard::retry_after_secs;
+use crate::http::house::Here;
 use crate::http::identity::Identity;
-use crate::http::principal::Principal;
 use crate::http::reply::Reply;
 use crate::http::Api;
-use actix_web::http::StatusCode;
 use actix_web::{HttpRequest, HttpResponse};
+use losos_admission_core::principal::Principal;
+use losos_admission_core::reach::{Asked, Refused};
+use losos_admission_core::throttle::Wait;
+use losos_admission_core::turned::Turned;
 use std::time::Instant;
 
 /// Whether a caller may use a route at all.
@@ -28,85 +30,61 @@ impl Gate {
                 api.audit.record_as(route, outcome, &remote, who);
             }
         };
-        if let Err(wait) = api.throttle.check(&remote, Instant::now()) {
-            audit("throttled", None);
-            let mut resp = Reply::err(
-                StatusCode::TOO_MANY_REQUESTS,
-                "too many failed attempts; slow down",
-            );
-            resp.headers_mut().insert(
-                actix_web::http::header::RETRY_AFTER,
-                retry_after_secs(wait).to_string().parse().expect("digits"),
-            );
-            return Err(Box::new(resp));
-        }
-        let Some(who) = Identity::identify(api, req) else {
-            // LosOS Login let someone through whom the people file no longer
-            // lists (removed or disabled since they signed in). A 401 would
-            // send the page back to LosOS Login, which would send it straight
-            // back here; a 403 stops that loop.
-            let named = req
-                .headers()
-                .get("remote-user")
-                .and_then(|v| v.to_str().ok())
-                .filter(|v| !v.is_empty());
-            if let (true, Some(name)) = (api.people.headers(), named) {
-                audit("no account", None);
-                if let Some(hold) = api.moderation.suspended(name, crate::login::now()) {
-                    return Err(Box::new(HttpResponse::Forbidden().json(
-                        serde_json::json!({
-                            "error": "a moderator has suspended your account",
-                            "noAccount": true,
-                            "suspended": hold,
-                        }),
-                    )));
-                }
-                return Err(Box::new(HttpResponse::Forbidden().json(
-                    serde_json::json!({
-                        "error": "your account is not on this box any more",
-                        "noAccount": true,
-                    }),
-                )));
-            }
-            api.throttle.record_failure(&remote, Instant::now());
-            audit("unauthorized", None);
-            return Err(Box::new(Reply::err(
-                StatusCode::UNAUTHORIZED,
-                "unauthorized",
-            )));
-        };
-        api.throttle.record_success(&remote);
+        let who = Self::caller(api, req, &remote).map_err(|turned| {
+            audit(turned.outcome(), None);
+            Box::new(Reply::said(turned.answer()))
+        })?;
         let method = req.method().as_str();
-        // Schizo mode takes the owner off the market (`crate::schizo`). A read
-        // is the market's own "not offered here", which every pane already
-        // shows; anything else is refused.
+        // Schizo mode takes the owner off the market (`crate::schizo`).
         if crate::schizo::MarketRoute::covers(req.path()) && api.schizo.on() {
-            audit("schizo", Some(who.audit_name()));
-            return Err(Box::new(if method == "GET" {
-                HttpResponse::Ok().json(serde_json::json!({ "available": false, "schizo": true }))
-            } else {
-                HttpResponse::Forbidden().json(serde_json::json!({
-                    "error": "schizo mode is on: nothing is bought or sold with this box",
-                    "schizo": true,
-                }))
-            }));
+            let turned = Turned::Schizo {
+                reads: method == "GET",
+            };
+            audit(turned.outcome(), Some(who.audit_name()));
+            return Err(Box::new(Reply::said(turned.answer())));
         }
         let pattern = pattern
             .map(str::to_string)
             .or_else(|| req.match_pattern())
             .unwrap_or_else(|| req.path().to_string());
-        let section = crate::sections::section(method, &pattern);
-        let asked = crate::http::reach::Asked::build()
-            .api(api)
-            .req(req)
+        let confirm = req.headers().get("x-losos-confirm");
+        let asked = Asked::build()
             .method(method)
+            .path(req.path())
             .pattern(&pattern)
-            .section(section)
+            .section(crate::sections::section(method, &pattern))
+            .confirm(confirm.and_then(|value| value.to_str().ok()))
             .done();
-        if let Some(refused) = who.refusal(&asked) {
+        if let Some(refused) = Refused::of(&who, &asked, &Here::new(api)) {
             audit(refused.outcome(), Some(refused.name()));
-            return Err(Box::new(refused.into_answer()));
+            return Err(Box::new(Reply::said(refused.into_answer())));
         }
         Ok(who)
+    }
+
+    /// The caller, unless this address has to wait or nobody is named.
+    fn caller(api: &Api, req: &HttpRequest, remote: &str) -> Result<Principal, Turned> {
+        api.throttle
+            .check(remote, Instant::now())
+            .map_err(|wait| Turned::Throttled(Wait::secs(wait)))?;
+        if let Some(who) = Identity::identify(api, req) {
+            api.throttle.record_success(remote);
+            return Ok(who);
+        }
+        // LosOS Login let someone through whom the people file no longer
+        // lists (removed or disabled since they signed in).
+        let named = req
+            .headers()
+            .get("remote-user")
+            .and_then(|value| value.to_str().ok())
+            .filter(|name| !name.is_empty() && api.people.headers());
+        let Some(name) = named else {
+            api.throttle.record_failure(remote, Instant::now());
+            return Err(Turned::Unknown);
+        };
+        let hold = api.moderation.suspended(name, crate::login::now());
+        Err(hold.map_or(Turned::NoAccount, |hold| {
+            Turned::Suspended(serde_json::json!(hold))
+        }))
     }
 }

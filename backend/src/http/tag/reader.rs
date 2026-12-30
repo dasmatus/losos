@@ -1,9 +1,9 @@
 //! Who reads through LosOS Tag, and at which clearance.
 
 use crate::http::guard::Guard;
-use crate::http::principal::Principal;
 use crate::http::Api;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_admission_core::principal::Principal;
 
 /// Who reads through LosOS Tag, and at which clearance.
 pub(in crate::http) struct TagReader;
