@@ -217,7 +217,7 @@ await check('the picture moves, and holds still under prefers-reduced-motion', a
 await check('the Overview step never shows the Files window as an empty box, growing or folding back', async () => {
   const { page, context } = await openApp({ clock: true });
   await tour(page).waitFor({ timeout: 5000 });
-  await neverEmpty(page, 'files-window', 'Files', 'width', 200);
+  await neverEmpty(page, 'files-window', 'Files', 'width', 260);
   await context.close();
 });
 

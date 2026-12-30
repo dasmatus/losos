@@ -107,7 +107,7 @@ spare key. A box without LosOS Login opens with the spare key too.
 
 The first time, a short tour opens over the overview. Each step shows a
 small moving picture of the page, with the sidebar entry where that feature is.
-Every box has six steps: LosOS Cloud's apps, adding more, storage,
+Every box has six steps: the overview, adding apps, storage,
 lending the box at night, the nightly update and where to find the tour
 again. The tour checks what else the box has and adds a step for each:
 Office, LosOS Repos, lending memory to AI models, a name to be paid at,
@@ -125,7 +125,7 @@ the tour again. It is kept per person, so one person skipping it does not
 skip it for the next. Without JavaScript, **Take the tour** in the menu
 under your name opens the same steps as a list of links.
 
-![The tour's first step over the overview: a picture of the page with LosOS Cloud's six apps, "1 of 6", and Skip the tour and Next.](../img/tour-1.png)
+![The tour's first step over the overview: a picture of the page with its greeting, recent files, quick message, open pull requests and what is assigned to you, "1 of 8", and Skip the tour and Next.](../img/tour-1.png)
 
 ![The tour's second step.](../img/tour-2.png)
 

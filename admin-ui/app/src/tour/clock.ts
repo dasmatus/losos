@@ -1,6 +1,6 @@
 /* The frame clock the scenes are drawn from.
  *
- * Every scene is a pure function of one integer, its frame (scenes.tsx).
+ * Every scene is a pure function of one integer, its frame (the *-scene.tsx files).
  * This is what turns wall time into that integer: requestAnimationFrame,
  * 60 frames to the second whatever the display's own rate, looped over the
  * scene's length. Nothing in a scene runs a CSS transition or keyframes of
