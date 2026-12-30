@@ -37,6 +37,8 @@ impl FileDiff {
                 binary: false,
                 patch: None,
                 too_large: false,
+                same_content: false,
+                mode_change: None,
             });
         }
         files

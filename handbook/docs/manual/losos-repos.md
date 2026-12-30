@@ -98,7 +98,10 @@ A pull request has three tabs:
 - **Conversation** holds the description, the comments and the reviews in
   order, and the box to merge it.
 - **Commits** lists the commits on the branch.
-- **Files changed** shows the changes, file by file.
+- **Files changed** shows the changes, file by file. The list of files finds
+  one by name and takes you to it. **Unified** shows old and new lines under
+  each other, **Split** next to each other. A changed picture is shown before
+  and after.
 
 ### Review
 

@@ -15,6 +15,8 @@ fn only_lines_the_diff_shows_take_comments() {
             "@@ -3,3 +3,4 @@ fn\n one\n-two\n+zwei\n+drei\n three\n".into(),
         ))
         .too_large(false)
+        .same_content(false)
+        .mode_change(None)
         .done()];
     let shown = ShownLines(&files);
     // Context: old 3 / new 3.

@@ -96,7 +96,9 @@ Pull request má tri karty:
 - **Rozhovor** drží popis, komentáre a review v poradí, v akom prišli, a
   pole na zlúčenie.
 - **Commity** zobrazujú commity vo vetve.
-- **Zmenené súbory** ukazujú zmeny, súbor po súbore.
+- **Zmenené súbory** ukazujú zmeny, súbor po súbore. V zozname súborov nájdete
+  súbor podľa mena a prejdete naň. **Pod sebou** ukáže staré a nové riadky pod
+  sebou, **Vedľa seba** vedľa seba. Zmenený obrázok vidíte predtým a potom.
 
 ### Review \{#review}
 

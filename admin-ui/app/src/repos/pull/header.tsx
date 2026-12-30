@@ -23,7 +23,7 @@ export function PullHeader({ pr, base, tab }: { pr: Pull; base: string; tab: Pul
   const tabs: { id: PullTab; to: string; label: MessageKey; count: number | null }[] = [
     { id: "conversation", to: base, label: "git.pull.tab.conversation", count: pr.comments },
     { id: "commits", to: `${base}/commits`, label: "git.pull.tab.commits", count: pr.ahead_by },
-    { id: "files", to: `${base}/files`, label: "git.pull.tab.files", count: null },
+    { id: "files", to: `${base}/files`, label: "git.pull.tab.files", count: pr.changed_files ?? null },
   ];
   return (
     <>
@@ -46,7 +46,7 @@ export function PullHeader({ pr, base, tab }: { pr: Pull; base: string; tab: Pul
             to={gp(x.to)}
             aria-current={tab === x.id ? "page" : undefined}
             className={cn(
-              "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] text-ink",
+              "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] text-ink max-sm:px-1.5",
               tab === x.id ? "border-accent font-semibold" : "border-transparent font-medium hover:border-line",
             )}
           >

@@ -83,7 +83,10 @@ function Compared({ repo, base, head }: { repo: Repo; base: string; head: string
       {repo.permissions.push && <NewPull repo={repo} base={base} head={head} commits={compare.data.commits} />}
       <h3 className="text-[14px] font-semibold">{t("git.compare.commits", { count: compare.data.commits.length })}</h3>
       <CommitTable commits={compare.data.commits} />
-      <DiffFiles files={compare.data.files} />
+      <DiffFiles
+        files={compare.data.files}
+        ends={{ owner: repo.owner.login, repo: repo.name, base: compare.data.merge_base ?? compare.data.base.sha, head: compare.data.head.sha }}
+      />
     </>
   );
 }

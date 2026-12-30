@@ -16,11 +16,11 @@
 use super::api::{find_repo, need_person, need_scope, seen_by_nobody, visible, Answer};
 use super::db::{Permission, Repo};
 use super::gitcmd::FileChange;
+use super::pictures::Pictures;
 use super::server::{self, Fail, State};
 use actix_web::{web, HttpRequest, HttpResponse};
 use losos_forge_core::wiki::{
-    Frame, Overview, Page, PageName, PageText, PageView, Pages, Picture, Planned, Save, Search,
-    Site,
+    Frame, Overview, Page, PageName, PageText, PageView, Pages, Planned, Save, Search, Site,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -188,28 +188,12 @@ pub(super) async fn raw(
     state: web::Data<State>,
 ) -> Answer {
     let (repo, _) = readable(&req, &state, &path.0, &path.1)?;
-    let file = path.2.trim_matches('/');
-    let mime = Picture::content_type(file).ok_or_else(|| Fail::not_found("picture"))?;
     let wiki = open(&state, &repo)?;
     let Some(commit) = &wiki.commit else {
         return Err(Fail::not_found("picture"));
     };
-    let (_, oid, _) = state
-        .git()
-        .files(&wiki.dir, commit)?
-        .into_iter()
-        .find(|(p, _, _)| p == file)
-        .ok_or_else(|| Fail::not_found("picture"))?;
-    let (bytes, size) = state.git().blob(&wiki.dir, &oid, Picture::most_bytes())?;
-    if size > bytes.len() {
-        return Err(Fail::not_found("picture"));
-    }
-    Ok(HttpResponse::Ok()
-        .content_type(mime)
-        .insert_header(("X-Content-Type-Options", "nosniff"))
-        .insert_header(("Cache-Control", "private, no-cache"))
-        .insert_header(("ETag", format!("\"{oid}\"")))
-        .body(bytes))
+    let file = path.2.trim_matches('/');
+    Pictures::answer(Pictures::read(&state, &wiki.dir, commit, file)?)
 }
 
 // ── Writing ─────────────────────────────────────────────────────────────────
