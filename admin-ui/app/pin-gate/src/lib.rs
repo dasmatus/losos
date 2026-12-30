@@ -13,12 +13,16 @@ use std::sync::{Arc, Mutex, PoisonError};
 use base64::Engine as _;
 use tokio::net::TcpListener;
 
+mod dial;
 mod head;
 mod mint;
+mod names;
 mod relay;
 mod upstream;
 
+use dial::Dial;
 use mint::Mint;
+pub use names::{Names, SystemNames};
 
 /// What a box's connections must show.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,20 +43,22 @@ pub struct Gate {
 
 struct Shared {
     mint: Mint,
+    dial: Dial,
     boxes: Mutex<HashMap<String, Trust>>,
 }
 
 impl Gate {
     /// Listen on a free loopback port and serve there until the process
-    /// ends; `store` keeps the key and certificates across runs. Must run
-    /// inside a Tokio runtime.
+    /// ends; `store` keeps the key and certificates across runs, and `names`
+    /// finds the hosts. Must run inside a Tokio runtime.
     /// # Errors
     /// When no loopback port can be bound or the gate's key cannot be made.
-    pub async fn start(store: Option<PathBuf>) -> io::Result<Gate> {
+    pub async fn start(store: Option<PathBuf>, names: Arc<dyn Names>) -> io::Result<Gate> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
         let address = listener.local_addr()?;
         let shared = Arc::new(Shared {
             mint: Mint::new(store)?,
+            dial: Dial::new(names, Mutex::new(HashMap::new())),
             boxes: Mutex::new(HashMap::new()),
         });
         let serving = shared.clone();

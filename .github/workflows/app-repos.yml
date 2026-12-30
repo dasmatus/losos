@@ -65,7 +65,7 @@ jobs:
           set -euo pipefail
           sudo DEBIAN_FRONTEND=noninteractive apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            flatpak ostree gnupg appstream appstream-compose jq
+            flatpak ostree gnupg appstream appstream-compose jq libsecret-tools
           sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           runtime=$(cat packaging/app-repos/flatpak/runtime-version)
           sudo flatpak install -y --noninteractive flathub org.freedesktop.Platform/x86_64/"$runtime" org.freedesktop.Sdk/x86_64/"$runtime"

@@ -932,7 +932,7 @@
       "constant": 6
     },
     "admin-ui/app/tests/native.browser.ts": {
-      "constant": 4
+      "constant": 1
     },
     "admin-ui/app/tests/notes.browser.ts": {
       "constant": 3

@@ -48,8 +48,9 @@ propose an EOL branch. The publish workflow has four build/test jobs and one
 publish job:
 
 - `test` runs `bun test packaging/app-repos/scripts`.
-- `flatpak` builds a Flatpak from the AppImage, mirrors the Flathub runtime
-  into its repository, signs its commits and summary when the signing key
+- `flatpak` builds a Flatpak from the AppImage and the runner's `secret-tool`
+  (the runtime has none, and the app keeps its tokens through it), mirrors the
+  Flathub runtime into its repository, signs its commits and summary when the signing key
   exists, and writes `flatpak/repo/` and `flatpak/losos.flatpakrepo`.
 - `fdroid` runs `fdroid update` over the APKs and writes `fdroid/repo/`. When
   the signing secrets are absent it still downloads, verifies and builds the
