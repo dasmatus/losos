@@ -121,7 +121,7 @@ export function CyclesView({ project }: { project: Project }) {
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex items-center gap-2 text-[14px] font-medium">
                       {cycleName(c, t)}
-                      {now && <span className="rounded-full bg-accent-wash px-2 text-[11.5px] text-accent">{t("tracker.cycle.now")}</span>}
+                      {now && <Badge variant="local">{t("tracker.cycle.now")}</Badge>}
                     </span>
                     <span className="text-[12.5px] text-muted tabular-nums">
                       {shortDay(c.starts)} – {shortDay(c.ends)}

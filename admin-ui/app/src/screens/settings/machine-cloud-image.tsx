@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldError, Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Label } from "@/components/ui/label";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
 import type { CloudEntry } from "@/lib/cloud-files";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
@@ -40,16 +42,13 @@ export function EfiField({
 }) {
   const t = useT();
   return (
-    <label className="flex items-center gap-2 text-[13px] text-ink">
-      <input
-        type="checkbox"
-        className="size-4 accent-accent"
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-      />
+    <CheckboxLabel
+      checked={checked}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.checked)}
+    >
       {t("machines.images.efi")}
-    </label>
+    </CheckboxLabel>
   );
 }
 
@@ -131,9 +130,7 @@ function SendDialog({
         </DialogHeader>
         <DialogBody className="space-y-3">
           <div className="space-y-1.5">
-            <label htmlFor={`${id}-name`} className="text-[13px] font-medium text-ink">
-              {t("machines.images.name")}
-            </label>
+            <Label htmlFor={`${id}-name`}>{t("machines.images.name")}</Label>
             <Input
               id={`${id}-name`}
               value={name}

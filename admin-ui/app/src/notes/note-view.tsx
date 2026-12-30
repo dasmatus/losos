@@ -1,5 +1,6 @@
 import * as React from "react";
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import "@/mdx/document.css";
 import { flavourOf, loadNotes, notesReady, renderNote, section, type Rendered, type Resolver } from "./markdown";
@@ -79,11 +80,10 @@ async function fillEmbeds(
       }
       if (cancelled()) return;
       const part = section(text, sub);
-      const html = renderNote(part, props.resolverFor(path), flavourOf(path)).html;
       const box = document.createElement("div");
       box.className = "embed-body";
       // Sanitised by renderNote, like the page's own HTML.
-      box.innerHTML = html;
+      box.innerHTML = renderNote(part, props.resolverFor(path), flavourOf(path)).html;
       spot.replaceChildren(box);
       spot.dataset["embedOf"] = path;
       await fillEmbeds(box, props, [...chain, path], labels, cancelled);
@@ -103,7 +103,7 @@ function Value({ value }: { value: unknown }) {
       </span>
     );
   }
-  if (typeof value === "boolean") return <input type="checkbox" checked={value} readOnly disabled className="size-4 accent-accent" />;
+  if (typeof value === "boolean") return <Checkbox checked={value} readOnly disabled />;
   if (value === null || value === undefined) return <span className="text-faint">—</span>;
   if (value instanceof Date) return <span>{value.toLocaleDateString()}</span>;
   if (typeof value === "object") return <code>{JSON.stringify(value)}</code>;

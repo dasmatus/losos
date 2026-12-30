@@ -34,13 +34,15 @@ import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/c
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { FailedAlert } from "@/components/failed-alert";
+import { SearchInput } from "@/components/ui/search-input";
+import { RowButton } from "@/components/ui/row-button";
 import { PaneHeader } from "@/screens/settings/rows";
 import {
   changeMailMessage,
@@ -99,7 +101,7 @@ import { ComposeAttachments, ReceivedAttachment, useAttached, useCloud } from ".
 import { DeleteFolderDialog, FolderDialog, explainFolder, tree, within, type Placed } from "./folders";
 import { FiltersDialog, blankFilter } from "./filters";
 import { PersonLinks } from "./together";
-import { Alert as AlertIcon, Archive, ArrowLeft, BadgeCheck, CornerDownRight, Delete, Filter, Flag, Folder, FolderPlus, Heart, Inbox, Key, Lock, Mail, MailOpen, MailX, Paperclip, Pen, Reply, ReplyAll, Search, Send, SquarePen } from "@keyline-icons/react";
+import { Alert as AlertIcon, Archive, ArrowLeft, BadgeCheck, CornerDownRight, Delete, Filter, Flag, Folder, FolderPlus, Heart, Inbox, Key, Lock, Mail, MailOpen, MailX, Paperclip, Pen, Reply, ReplyAll, Send, SquarePen } from "@keyline-icons/react";
 
 /* How often the open folder and the counts are read again. */
 const REFRESH_MS = 30_000;
@@ -144,7 +146,7 @@ function Failed({ text, onRetry, className }: { text: string; onRetry?: () => vo
         <p>{text}</p>
         {onRetry !== undefined && (
           <Button size="sm" variant="secondary" className="mt-2" onClick={onRetry}>
-            {t("mail.retry")}
+            {t("together.tryAgain")}
           </Button>
         )}
       </AlertDescription>
@@ -261,7 +263,7 @@ export default function MailScreen() {
       )}
       {state.kind === "failed" && (
         <Button variant="secondary" onClick={() => void again()}>
-          {t("mail.retry")}
+          {t("together.tryAgain")}
         </Button>
       )}
     </Empty>
@@ -526,8 +528,9 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
     const icon = f.role !== null ? ROLE_ICON[f.role] : Folder;
     return (
       <li key={f.id} ref={contextMenu(folderMenu(f))} className={layout === "row" ? "shrink-0" : undefined}>
-        <button
-          type="button"
+        <RowButton
+          current={current}
+          className={cn("text-muted hover:text-ink", layout === "row" && "h-8 w-auto px-2.5", current && "font-medium text-ink", dropAt === f.id && "bg-accent-wash text-ink ring-2 ring-accent/50")}
           aria-current={current ? "page" : undefined}
           data-folder={f.name}
           onClick={() => openFolder(f.id)}
@@ -535,13 +538,6 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
           {...dropProps(f)}
           // A CSSOM write, which the admin CSP allows.
           style={layout === "tree" ? { paddingInlineStart: `${0.5 + depth * 0.875}rem` } : undefined}
-          className={cn(
-            "flex items-center gap-2 rounded-control text-left text-[13px] outline-none transition-colors duration-150",
-            "focus-visible:ring-2 focus-visible:ring-accent/40",
-            layout === "tree" ? "w-full py-1.5 pr-2" : "h-8 px-2.5",
-            current ? "bg-accent-wash font-medium text-ink" : "text-muted hover:bg-sunk hover:text-ink",
-            dropAt === f.id && "bg-accent-wash text-ink ring-2 ring-accent/50",
-          )}
         >
           <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
           <span className="min-w-0 flex-1 truncate">{folderName(f, t)}</span>
@@ -550,7 +546,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
               {f.unread}
             </Badge>
           )}
-        </button>
+        </RowButton>
       </li>
     );
   };
@@ -744,21 +740,15 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             setColumn("list");
           }}
         >
-          <InputGroup>
-            <InputGroupAddon>
-              <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                if (event.target.value === "") setSearch("");
-              }}
-              placeholder={t("mail.search", { folder: folder !== undefined ? folderName(folder, t) : "" })}
-              aria-label={t("mail.searchLabel")}
-            />
-          </InputGroup>
+          <SearchInput
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              if (event.target.value === "") setSearch("");
+            }}
+            placeholder={t("mail.search", { folder: folder !== undefined ? folderName(folder, t) : "" })}
+            aria-label={t("mail.searchLabel")}
+          />
         </form>
       </div>
 
@@ -807,7 +797,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             {page?.total != null && <span className="text-[13px] text-muted tabular-nums">{page.total}</span>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {listError !== null && <Failed className="m-3" text={listError} onRetry={() => void readList()} />}
+            {listError !== null && <FailedAlert className="m-3" text={listError} onRetry={() => void readList()} />}
             {page !== null && page.messages.length === 0 && (
               <Empty className="m-3 border-0">
                 <EmptyHeader>
@@ -996,8 +986,9 @@ function MessageRow({
   const people = sent ? m.to : m.from;
   return (
     <li ref={contextMenu(menu)}>
-      <button
-        type="button"
+      <RowButton
+        current={current}
+        className="items-start gap-3 rounded-none border-b border-hair px-3 py-2.5"
         onClick={onOpen}
         draggable
         onDragStart={(event) => {
@@ -1006,10 +997,6 @@ function MessageRow({
         }}
         onDragEnd={onDragEnd}
         aria-current={current ? "true" : undefined}
-        className={cn(
-          "flex w-full items-start gap-3 border-b border-hair px-3 py-2.5 text-left",
-          current ? "bg-accent-wash" : "hover:bg-sunk",
-        )}
       >
         {people[0] !== undefined ? (
           <PersonAvatar person={faces(people[0])} size="sm" className="mt-0.5" />
@@ -1049,7 +1036,7 @@ function MessageRow({
           {m.pgp === "encrypted" ? t("mail.pgp.list.encrypted") : <Masked text={m.preview} still />}
         </span>
         </span>
-      </button>
+      </RowButton>
     </li>
   );
 }
@@ -1606,7 +1593,7 @@ function Composer({
             {t("mail.compose.local")}
             {encrypt && ` ${t("mail.pgp.compose.subjectOpen")}`}
           </p>
-          {problem !== null && <Failed text={problem} />}
+          {problem !== null && <FailedAlert text={problem} />}
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose} disabled={sending}>

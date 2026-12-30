@@ -191,9 +191,7 @@ export function DeleteFolderDialog({
       </DialogHeader>
       {error !== null && (
         <DialogBody>
-          <p role="alert" className="text-sm text-crit">
-            {error}
-          </p>
+          <FieldError>{error}</FieldError>
         </DialogBody>
       )}
       <DialogFooter>

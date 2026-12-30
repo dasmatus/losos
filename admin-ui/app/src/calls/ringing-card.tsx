@@ -6,6 +6,7 @@ import * as React from "react";
 import { KeyRound, Phone, PhoneOff, Video } from "@keyline-icons/react";
 
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { isPresenting } from "@/lib/presenting";
@@ -55,10 +56,10 @@ export function RingingCard(p: RingingProps) {
             {where}
           </p>
         ) : null}
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line bg-sunk px-2.5 py-0.5 text-[12px] text-muted">
+        <Badge variant="outline" className="mt-3 bg-sunk">
           <KeylineIcon icon={KeyRound} size={13} className="text-accent" />
           {t("calls.encrypted")}
-        </p>
+        </Badge>
         <div className="mt-6 flex items-center justify-center gap-4">
           <CallControl label={t("calls.decline")} icon={PhoneOff} variant="destructive" size="lg" onClick={p.onDecline} />
           {p.video ? (

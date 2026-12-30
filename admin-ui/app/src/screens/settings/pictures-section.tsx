@@ -1,5 +1,4 @@
 import * as React from "react";
-import { KeylineIcon } from "@/lib/icon";
 
 import { FieldError } from "@/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -7,8 +6,8 @@ import { ApiError, type AgeMark, type PictureBlur } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { savePictureSettings, trustSender, usePictureSettings } from "@/lib/pictures";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
-import { X } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
+import { Badge, BadgeRemove } from "@/components/ui/badge";
 
 /* Pictures and private details in Chat and Mail (lib/pictures.ts,
  * backend/src/pictures.rs): which pictures arrive blurred, the senders
@@ -117,17 +116,11 @@ export function PicturesSection({ disabled }: { disabled: boolean }) {
             <RowText title={t("pictures.settings.trusted")} />
             <ul className="flex flex-wrap gap-1.5" data-testid="pictures-trusted">
               {settings.trusted.map((id) => (
-                <li key={id} className="flex items-center gap-1 rounded-full border border-line py-0.5 pr-1 pl-2.5 text-[12.5px]">
-                  <span className="max-w-56 truncate">{id}</span>
-                  <button
-                    type="button"
-                    disabled={off}
-                    onClick={() => void untrust(id)}
-                    aria-label={t("pictures.settings.untrust", { name: id })}
-                    className="rounded-full p-0.5 text-muted transition-colors hover:bg-sunk hover:text-ink disabled:opacity-45"
-                  >
-                    <KeylineIcon icon={X} className="size-3" />
-                  </button>
+                <li key={id}>
+                  <Badge variant="outline">
+                    <span className="max-w-56 truncate">{id}</span>
+                    <BadgeRemove disabled={off} onClick={() => void untrust(id)} aria-label={t("pictures.settings.untrust", { name: id })} />
+                  </Badge>
                 </li>
               ))}
             </ul>

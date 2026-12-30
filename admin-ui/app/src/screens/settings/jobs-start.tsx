@@ -7,6 +7,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Spinner } from "@/components/ui/progress";
 import { CodeEditor } from "@/components/code-editor";
 import { Hint } from "@/components/hint";
+import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n-react";
 import type { JobAsk, JobPlace, JobsView } from "./jobs-api";
 import { imageName } from "./jobs-parts";
@@ -25,13 +26,11 @@ function places(view: JobsView): [string, JobPlace][] {
 function Labelled({ label, hint, children }: { label: string; hint?: string; children: (id: string) => React.ReactNode }) {
   const id = React.useId();
   const text = (
-    <label htmlFor={id} className="w-fit text-[13px] font-medium">
-      {label}
-    </label>
+    <Label htmlFor={id} className="w-fit">{label}</Label>
   );
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-      {hint === undefined ? text : <Hint text={hint}>{text}</Hint>}
+      {hint === undefined ? text : <Hint text={hint} forward>{text}</Hint>}
       {children(id)}
     </div>
   );

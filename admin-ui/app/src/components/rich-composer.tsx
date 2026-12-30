@@ -4,6 +4,7 @@ import { keymap } from "prosemirror-keymap";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
 import { fromMdast } from "@/mdx/from-mdast";
 import { schema } from "@/mdx/schema";
 import { toMdx } from "@/mdx/to-mdx";
@@ -384,21 +385,17 @@ function Tool({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className={cn("size-7", pressed === true && "bg-sunk text-ink")}
       aria-label={label}
       aria-pressed={pressed === true}
       disabled={disabled === true}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={cn(
-        "inline-flex size-7 items-center justify-center rounded-control text-muted",
-        "hover:bg-sunk hover:text-ink",
-        pressed === true && "bg-sunk text-ink",
-        disabled === true && "pointer-events-none opacity-45",
-      )}
     >
       {children}
-    </button>
+    </Button>
   );
 }
