@@ -85,6 +85,7 @@ const steps = async (): Promise<void> => {
   await text.hover();
   await text.getByRole("button").last().click();
   await page.getByRole("textbox", { name: "Description" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).scrollIntoViewIfNeeded();
   await take("description");
 
   await page.goto(`${base}/repos/issues?new=1&into=sl&title=Write%20the%20release%20notes`);
