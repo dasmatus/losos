@@ -50,7 +50,10 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, deps: Reac
       });
     return () => controller.abort();
   }, [...deps, round]);
-  const reload = React.useCallback(() => setRound((r) => r + 1), []);
+  const reload = React.useCallback(() => {
+    setLoading(true);
+    setRound((r) => r + 1);
+  }, []);
   return { data, error, loading, reload };
 }
 

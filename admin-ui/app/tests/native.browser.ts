@@ -15,7 +15,7 @@
 
 import assert from './assert.ts';
 import { runner } from './harness.ts';
-import { boxList, pickBox, Box, calls, open, shoot, shut, typeAddress, violations, waitForCommand } from './native-page.ts';
+import { boxList, pickBox, Shown, calls, open, shoot, shut, typeAddress, violations, waitForCommand } from './native-page.ts';
 
 const { check, finish } = runner();
 
@@ -33,7 +33,7 @@ for (const platform of ['macos', 'windows']) {
     assert.ok(probeAt >= 0, 'probe ran first');
     assert.ok(openAt > probeAt, 'probe before open_box');
     assert.equal(made[probeAt]?.args.url, 'mattbox.local');
-    assert.deepEqual(made[openAt]?.args, { url: Box.Url, accepted: null }, 'open_box called with accepted null');
+    assert.deepEqual(made[openAt]?.args, { url: Shown.Box, accepted: null }, 'open_box called with accepted null');
     assert.equal(await page.getByRole('region', { name: 'Check the certificate' }).count(), 0, 'no certificate step');
     assert.deepEqual(await violations(page), []);
     await page.context().close();
@@ -52,8 +52,8 @@ for (const platform of ['macos', 'windows']) {
     await waitForCommand(page, 'open_box');
     const made = await calls(page);
     const opened = made.find((c) => c.command === 'open_box');
-    assert.equal(opened?.args.url, Box.Url, 'the box URL loads in this window');
-    assert.equal(opened?.args.accepted, Box.Pin, 'open_box called with that certificate');
+    assert.equal(opened?.args.url, Shown.Box, 'the box URL loads in this window');
+    assert.equal(opened?.args.accepted, Shown.Pin, 'open_box called with that certificate');
     assert.ok(!made.some((c) => !KNOWN_COMMANDS.includes(c.command)), 'no other commands');
     assert.deepEqual(await violations(page), []);
     await page.context().close();
@@ -87,7 +87,7 @@ for (const platform of ['macos', 'windows']) {
     const openAt = after.findIndex((c) => c.command === 'open_box');
     assert.ok(openAt > probeAt, 'probe before open_box');
     assert.equal(after[openAt]?.args.url, 'https://officebox.local');
-    assert.equal(after[openAt]?.args.accepted, Box.Pin);
+    assert.equal(after[openAt]?.args.accepted, Shown.Pin);
     assert.deepEqual(await violations(page), []);
     await page.context().close();
   });

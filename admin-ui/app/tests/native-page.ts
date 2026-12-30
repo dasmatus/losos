@@ -8,13 +8,11 @@
 import type { Page } from 'playwright';
 import { launch, serve } from './harness.ts';
 
-const appCsp =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
-
-/** The box the fake app knows. */
-export enum Box {
-  Url = 'https://mattbox.local',
+/* The policy the app is served under, and the box its screens show. */
+export enum Shown {
+  Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
   Pin = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
+  Box = 'https://mattbox.local',
 }
 
 const { origin, close } = await serve({ dist: 'dist-native' });
@@ -50,7 +48,7 @@ export async function open(
   const page = await context.newPage();
   await page.route('**/native.html', async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': appCsp } });
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': Shown.Policy } });
   });
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
   await page.addInitScript(
@@ -102,7 +100,7 @@ export async function open(
         },
       };
     },
-    { platform, signedIn, pin: Box.Pin, box: Box.Url, probeKind, boxes },
+    { platform, signedIn, pin: Shown.Pin, box: Shown.Box, probeKind, boxes },
   );
   await page.goto(`${origin}/native.html`);
   return page;

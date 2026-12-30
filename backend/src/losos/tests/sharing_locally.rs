@@ -1,11 +1,19 @@
 use super::*;
+use crate::losos::local_sharing::LocalSharing;
 
-// ── Sharing with the local edge gateways (kindashared) ───────────────────
+// ── Sharing with the box's own network (kindashared) ─────────────────────
 
 fn locally_body(fake: &FakeLosos, on: bool) -> String {
     Patch::new("sharingLocally", on)
         .into_lines(fake.config())
         .join("\n")
+}
+
+fn name_box(fake: &mut FakeLosos, name: &str) {
+    let mut lines: Vec<String> = fake.config().clone();
+    lines.retain(|line| !line.contains("losos.hostName"));
+    lines.insert(lines.len() - 1, format!("  losos.hostName = \"{name}\";"));
+    fake.set_config(lines);
 }
 
 fn local_line(fake: &FakeLosos) -> bool {
@@ -16,83 +24,38 @@ fn local_line(fake: &FakeLosos) -> bool {
 }
 
 #[test]
-fn sharing_locally_is_refused_through_an_official_edge_alone() {
-    // The default fake's edge is official and tertiary: any edge, but
-    // not a local edge gateway.
+fn sharing_locally_needs_no_edge_and_a_name() {
     let mut fake = FakeLosos::new();
-    let before = fake.config().clone();
-    let body = locally_body(&fake, true);
-    let err = cmd_apply(&mut fake, &body).unwrap_err();
-    assert!(
-        err.downcast_ref::<crate::edge::LocalGatewayRequired>()
-            .is_some(),
-        "{err:?}"
-    );
-    assert_eq!(*fake.config(), before, "overrides.nix must be untouched");
-    assert!(!fake.spawned());
-
-    let mut fake = FakeLosos::new().with_local_gateway();
+    fake.set_edge(crate::edge::EdgeStatus::found(Vec::new(), true, None));
+    name_box(&mut fake, "kitchen");
     let body = locally_body(&fake, true);
     cmd_apply(&mut fake, &body).unwrap();
     assert!(local_line(&fake));
-    assert!(fake.state().edge_seen().local());
     // Sharing through the official edges is a separate switch, untouched.
     assert_eq!(fake.state().mode(), Mode::Local);
+
+    let mut stock = FakeLosos::new();
+    name_box(&mut stock, "losos");
+    let body = locally_body(&stock, true);
+    let err = cmd_apply(&mut stock, &body).unwrap_err();
+    assert!(
+        err.downcast_ref::<crate::edge::MeshNotReady>().is_some(),
+        "{err:?}"
+    );
+    assert!(!stock.spawned());
 }
 
 #[test]
-fn no_local_gateway_pauses_local_sharing_and_one_brings_it_back() {
-    use crate::edge::{OutageClock, SharingStep};
-    let mut fake = FakeLosos::new().with_local_gateway();
+fn a_pause_of_an_older_build_ends_with_sharing_back_on() {
+    let mut fake = FakeLosos::new();
     fake.state_mut().set_claimed(true);
-    let body = locally_body(&fake, true);
-    cmd_apply(&mut fake, &body).unwrap();
-    fake.state_mut()
-        .rebuild_mut()
-        .as_mut()
-        .unwrap()
-        .set_state(RebuildState::Done);
-    fake.set_spawned(false);
-    let mesh_before = sharing_line(&fake);
-
-    let mut clock = OutageClock::default();
-    clock.observe(false, 1000);
-    clock.observe(false, 1599);
-    assert_eq!(
-        local_sharing_tick(&mut fake, &clock, 1599, 600).unwrap(),
-        SharingStep::Nothing
-    );
-    clock.observe(false, 1600);
-    assert_eq!(
-        local_sharing_tick(&mut fake, &clock, 1600, 600).unwrap(),
-        SharingStep::Pause
-    );
-    assert!(!local_line(&fake));
-    assert_eq!(fake.state().local_sharing_paused_at(), Some(1600));
-    assert_eq!(
-        sharing_line(&fake),
-        mesh_before,
-        "the pause leaves sharing through the mesh alone"
-    );
-    assert!(fake.spawned());
-    assert_eq!(
-        cmd_edge(&mut fake).unwrap()["localSharingPausedAt"],
-        json!(1600)
-    );
-
-    fake.state_mut()
-        .rebuild_mut()
-        .as_mut()
-        .unwrap()
-        .set_state(RebuildState::Done);
-    clock.observe(true, 2000);
-    clock.observe(true, 2060);
-    assert_eq!(
-        local_sharing_tick(&mut fake, &clock, 2060, 600).unwrap(),
-        SharingStep::Resume
-    );
-    assert!(local_line(&fake));
+    fake.set_config(Patch::new("sharingLocally", false).into_lines(fake.config()));
+    assert!(!LocalSharing::resume(&mut fake).unwrap(), "never paused");
+    fake.state_mut().set_local_sharing_paused_at(Some(1600));
+    assert!(LocalSharing::resume(&mut fake).unwrap());
+    assert!(local_line(&fake) && fake.spawned());
     assert_eq!(fake.state().local_sharing_paused_at(), None);
+    assert!(!LocalSharing::resume(&mut fake).unwrap(), "once");
 }
 
 #[test]

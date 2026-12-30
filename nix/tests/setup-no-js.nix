@@ -183,6 +183,7 @@ pkgs.testers.nixosTest {
         assert "BEGIN CERTIFICATE" in certificate, certificate[:80]
         assert seen["cookies"]["losos_spare"] == seen["key"], seen["cookies"]
         assert "spare key" in seen["card"], seen["card"]
+        assert "Sign in" in seen["card"].splitlines(), seen["card"]
         assert seen["stranger"].startswith("https://"), seen["stranger"]
   '';
 }

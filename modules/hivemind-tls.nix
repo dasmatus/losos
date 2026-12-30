@@ -22,12 +22,10 @@
 }:
 
 let
-  hive = config.losos.hivemind;
   tls = config.losos.edgeGateway.tlsPassthrough;
   proxy = config.losos.edgeGateway;
   on =
-    hive.enable
-    && hive.package != null
+    config.lososInternal.swarmSide.hivemind
     && proxy.tunnel.enable
     && tls.enable
     && config.services.nginx.enable;

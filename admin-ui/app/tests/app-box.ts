@@ -97,8 +97,8 @@ Bun.serve({
     if (path.startsWith(files)) return dav(req, path.slice(files.length));
     if (path === '/api/me') return Response.json(SHELL_ME);
     if (path === '/api/setup/claim') return Response.json({ claimed: true });
-    if (path === '/api/devices/backups') {
-      return Response.json({ cloud: { user: 'matus', appPassword: 'demo', path: files } });
+    if (path === '/api/graphql' && (await req.clone().text()).includes('deviceBackups')) {
+      return Response.json({ data: { deviceBackups: { cloud: { user: 'matus', appPassword: 'demo', path: files } } } });
     }
     if (path.startsWith('/api/') || path.startsWith('/cloud/api')) return Response.json({});
     return page(path);

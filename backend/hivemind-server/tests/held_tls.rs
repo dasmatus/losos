@@ -4,6 +4,7 @@
 use losos_hivemind_server::frames::Frame;
 use losos_hivemind_server::index::Index;
 use losos_hivemind_server::serve::Boxes;
+use losos_hivemind_server::words::Words;
 
 fn cert(chain: usize) -> Frame {
     Frame::Cert {
@@ -20,10 +21,12 @@ async fn only_a_standby_holds_a_certificate() {
         let index = Index::open(&dir.path().join("index.db"))
             .await
             .expect("index");
+        let words = Words::default();
         let boxes = Boxes::build()
             .root(dir.path().join("objects"))
             .index(&index)
             .standby(standby)
+            .words(&words)
             .done();
         boxes.handle("home.local", cert(10)).await.expect("cert");
         let held = dir.path().join("tls-held/home.losos.cfd");

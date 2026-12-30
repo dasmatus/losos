@@ -99,9 +99,11 @@ window. From here on, see [The admin pages](../manual/admin-pages).
 ![Step 5: the signed-in desktop behind the card, which says "Welcome home" and "You are signed in as matus", with Back and Let's go.](../img/wizard-step5-desktop.png)
 
 If you reload the page on this step, it asks for the password once more,
-because it never stores it. On a page opened over plain http, or on a box
-without LosOS Login, the wizard says so and the browser stays signed in
-with the spare key instead.
+because it never stores it. LosOS Login signs people in over https only. On a
+page opened over plain http, the card has a **Sign in** button that opens the
+encrypted page, where you type your password. The browser may warn about the
+certificate first. **Let's go** stays on the http page, signed in with the
+spare key. A box without LosOS Login opens with the spare key too.
 
 The first time, a short tour opens over the overview. Each step shows a
 small moving picture of the page, with the sidebar entry where that feature is.

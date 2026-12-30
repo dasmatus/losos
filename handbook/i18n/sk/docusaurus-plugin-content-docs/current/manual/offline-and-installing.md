@@ -6,6 +6,7 @@ slug: /manual/offline-and-installing
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import {AppStores} from '@/components/get-app';
 
 # Offline a inštalácia webovej aplikácie
 
@@ -78,7 +79,7 @@ stránke vydania v časti **Assets**.
 <Tabs groupId="computer">
 <TabItem value="flatpak" label="Linux · Flatpak LosOS" default>
 
-[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/us.dasmat.losos.companion)
+<AppStores device="linux" />
 
 Pridaj vzdialené úložisko a nainštaluj aplikáciu:
 
@@ -90,6 +91,12 @@ flatpak install --user losos us.dasmat.losos.companion
 Vzdialené úložisko obsahuje runtime Freedesktop, ktorý aplikácia potrebuje,
 takže inštalácia funguje aj bez vzdialeného úložiska Flathub a nové verzie
 prinesie `flatpak update`.
+
+Ako Flatpak môže aplikácia zapisovať do priečinka so stiahnutými súbormi a do
+priečinka `LosOS boxes` vo vašom domovskom priečinku, do žiadneho iného. Súbory
+každého zariadenia má v `LosOS boxes` vo vlastnom priečinku a synchronizuje ich,
+kým je otvorená. Nenastavuje `losos` ani vaše ostatné programy, to robí
+AppImage.
 
 Alebo stiahni `losos-app-linux-x86_64-<version>.AppImage`, nastav mu
 spustiteľnosť (`chmod +x`) a spusti ho. Všetko, čo potrebuje, je
@@ -117,7 +124,7 @@ vyber **Otvoriť** a potom znova **Otvoriť**.
 
 ### Nastavenie počítača z aplikácie \{#set-up-from-the-app}
 
-Na 64-bitovom x86 Linuxe aplikácia nastaví aj `losos`,
+Na 64-bitovom x86 Linuxe aplikácia, ak nie je z Flatpaku, nastaví aj `losos`,
 [terminálového klienta](terminal), a použije ho za vás. Vyberte svoje
 zariadenie, porovnajte jeho certifikát a raz sa prihláste v LosOS Login.
 Aplikácia medzitým:
@@ -153,7 +160,8 @@ pre ne zatiaľ nie je.
 udržiava priečinok `LosOS` vo vašom domovskom priečinku rovnaký ako vaše
 súbory v LosOS Cloud, oboma smermi. Funguje v Linuxe, vo Windowse aj na Macu,
 spustí sa znova po prihlásení do počítača a pokračuje aj so zatvorenou
-aplikáciou. Bočný panel ukazuje stav synchronizácie, kliknutie naň otvorí
+aplikáciou. Flatpak namiesto neho používa `LosOS boxes` a synchronizuje, kým je
+otvorený. Bočný panel ukazuje stav synchronizácie, kliknutie naň otvorí
 priečinok a **Zastaviť synchronizáciu** ju ukončí a súbory nechá na mieste.
 
 Súbor zmenený na oboch stranách zostane dvakrát: ten zo zariadenia pod svojím
@@ -201,9 +209,12 @@ stránke vydania v časti **Assets**.
 <Tabs groupId="phone">
 <TabItem value="fdroid" label="Android · F-Droid" default>
 
+<AppStores device="android" />
+
 1. Ak ešte nemáte F-Droid, nainštalujte si ho z
    [f-droid.org](https://f-droid.org).
-2. Vo F-Droid otvorte **Nastavenia**, potom **Repozitáre** a **+** a zadajte
+2. V telefóne stlačte vyššie **Pridať do F-Droid** a potvrďte. Alebo vo
+   F-Droid otvorte **Nastavenia**, potom **Repozitáre** a **+** a zadajte
    adresu `https://losos.dasmat.us/fdroid/repo` s odtlačkom
    `C130ED3DB3560E2EEC370655C3C809B309337AD3AA0C656259556D3DE461D9C8`
    (zverejnený na
@@ -218,9 +229,12 @@ aktualizácie potom budú ručné.
 </TabItem>
 <TabItem value="altstore" label="iPhone a iPad · AltStore">
 
-Aplikácia nie je v App Store. Nainštalujte si
-[AltStore](https://altstore.io) alebo SideStore, pridajte zdroj
-`https://losos.dasmat.us/altstore.json` a nainštalujte z neho **LosOS**.
+<AppStores device="apple" />
+
+Aplikácia nie je v App Store. Nainštalujte si AltStore Classic 2.2
+alebo novší, prípadne SideStore, a na iPhone alebo iPade stlačte jeho tlačidlo
+vyššie. Alebo zdroj `https://losos.dasmat.us/altstore.json` pridajte v obchode
+sami. Potom z neho nainštalujte **LosOS**.
 AltStore aplikáciu podpíše vo vašom telefóne vaším vlastným Apple ID a z toho
 istého zdroja ju aj aktualizuje. S bezplatným Apple ID musí AltStore
 aplikáciu obnoviť každých sedem dní; urobí to sám, kým je váš počítač

@@ -19,6 +19,8 @@ enum Tag {
     Drop = 4,
     Ask = 5,
     Cert = 6,
+    Hear = 7,
+    Word = 8,
 }
 
 /// One message on a link. `person` is the hex id of a person's hive,
@@ -47,6 +49,10 @@ pub enum Frame {
         chain: Vec<u8>,
         key: Vec<u8>,
     },
+    /// "What do you yourself say about this topic?" A topic is a hex id.
+    Hear { topic: String },
+    /// The answer to a `Hear`, empty when the box says nothing.
+    Word { topic: String, body: Vec<u8> },
 }
 
 impl Frame {
@@ -89,6 +95,15 @@ impl Frame {
                 w.bytes(name.as_bytes());
                 w.bytes(chain);
                 w.bytes(key);
+            }
+            Self::Hear { topic } => {
+                w.byte(Tag::Hear as u8);
+                w.bytes(topic.as_bytes());
+            }
+            Self::Word { topic, body } => {
+                w.byte(Tag::Word as u8);
+                w.bytes(topic.as_bytes());
+                w.bytes(body);
             }
         }
         w.into_value()
@@ -142,6 +157,11 @@ impl Frame {
             }
             t if t == Tag::Drop as u8 => Self::Drop { person },
             t if t == Tag::Ask as u8 => Self::Ask { person },
+            t if t == Tag::Hear as u8 => Self::Hear { topic: person },
+            t if t == Tag::Word as u8 => Self::Word {
+                topic: person,
+                body: r.bytes()?.to_vec(),
+            },
             _ => return Err(Error::Malformed),
         };
         r.end()?;

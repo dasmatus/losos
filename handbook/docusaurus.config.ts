@@ -50,6 +50,9 @@ const config: Config = {
 
   url,
   baseUrl,
+  // The newest release with an installer ISO (scripts/iso-release.ts), for
+  // the front page's download buttons.
+  customFields: {isoRelease: Bun.env.LOSOS_ISO_RELEASE},
 
   organizationName: 'dasmatus',
   projectName: 'losos',
