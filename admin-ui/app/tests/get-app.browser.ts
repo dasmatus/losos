@@ -25,7 +25,7 @@ async function open(userAgent: Phone, path: string): Promise<Page> {
 const addresses = (page: Page, scope: string): Promise<(string | null)[]> =>
   page.locator(`${scope} a`).evaluateAll((links) => links.map((link) => link.getAttribute('href')));
 
-await check('an iPhone is offered AltStore and SideStore, with the AltStore PAL warning', async () => {
+await check('an iPhone is offered AltStore, SideStore and GitHub, and only their badges', async () => {
   const page = await open(Phone.Apple, '/');
   const offer = page.locator('[data-testid="install-offer"]');
   await offer.waitFor();
@@ -33,17 +33,19 @@ await check('an iPhone is offered AltStore and SideStore, with the AltStore PAL 
   const links = await addresses(page, '[data-testid="install-offer"]');
   assert.ok(links.includes('altstore-classic://source?url=https%3A%2F%2Flosos.dasmat.us%2Faltstore.json'), links.join(' '));
   assert.ok(links.includes('sidestore://source?url=https%3A%2F%2Flosos.dasmat.us%2Faltstore.json'), links.join(' '));
-  assert.match((await offer.locator('[data-testid="altstore-pal"]').textContent()) ?? '', /AltStore PAL is not supported/);
+  assert.ok(links.includes('https://losos.dasmat.us/get/apple/'), links.join(' '));
+  assert.equal(await offer.locator('[data-app-stores] > :not([data-store-badge])').count(), 0);
   await page.context().close();
 });
 
-await check('an Android phone is offered F-Droid and no AltStore', async () => {
+await check('an Android phone is offered F-Droid and GitHub, and no AltStore', async () => {
   const page = await open(Phone.Android, '/');
   await page.locator('[data-testid="desktop"]').waitFor();
   await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt')));
   await page.locator('[data-testid="install-offer"]').waitFor();
   const links = await addresses(page, '[data-testid="install-offer"]');
-  assert.equal(links.length, 1);
+  assert.equal(links.length, 2);
+  assert.equal(links[1], 'https://losos.dasmat.us/get/android/');
   assert.match(links[0] ?? '', /^https:\/\/fdroid\.link\/#https:\/\/losos\.dasmat\.us\/fdroid\/repo\?fingerprint=[0-9A-F]{64}$/);
   await page.context().close();
 });
@@ -52,7 +54,7 @@ await check('the Devices page of LosOS Cloud has every store and fits a phone', 
   const page = await open(Phone.Android, '/cloud/devices');
   await page.locator('[data-testid="get-app"]').waitFor();
   const devices = await page.locator('[data-app-stores]').evaluateAll((all) => all.map((one) => one.getAttribute('data-app-stores')));
-  assert.deepEqual([...new Set(devices)].sort(), ['android', 'apple', 'computer', 'linux']);
+  assert.deepEqual([...new Set(devices)].sort(), ['android', 'apple', 'linux', 'mac', 'windows']);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling');
   await page.context().close();
 });
