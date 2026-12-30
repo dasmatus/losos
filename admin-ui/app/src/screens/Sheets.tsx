@@ -460,17 +460,15 @@ export default function Sheets() {
       return;
     }
     let live = true;
-    void loadSheets(selected).catch((e: unknown) => {
-      if (live) setError(String(e));
-    });
+    void loadSheets(selected).catch((e: unknown) => { if (live) setError(String(e)); });
     return () => {
       live = false;
     };
   }, [selected, loadSheets]);
 
-  const loadRows = React.useCallback(async (id: string, name: string) => {
-    // Charts are read with the grid: their definitions point at field ids
-    // and rows, and their values are taken from the rows already in state.
+  const opened = React.useRef("");
+  const loadRows = React.useCallback(async (id: string, name: string, keep = false) => {
+    // Charts are read with the grid: they take their values from its rows.
     const [list, chartList] = await Promise.all([
       listRows(id, name),
       // An older box has no chart route; the grid still opens without one.
@@ -478,6 +476,7 @@ export default function Sheets() {
     ]);
     setRows(list);
     setCharts(chartList);
+    if (keep) return;
     setDrafts({});
     setCell(null);
     setAnchor(null);
@@ -487,9 +486,10 @@ export default function Sheets() {
   React.useEffect(() => {
     if (selected !== null && activeSheet !== null) {
       let live = true;
-      void loadRows(selected, activeSheet).catch((e: unknown) => {
-        if (live) setError(String(e));
-      });
+      // The same sheet read again, after a save: somebody may be typing in it.
+      const keep = opened.current === `${selected}/${activeSheet}`;
+      opened.current = `${selected}/${activeSheet}`;
+      void loadRows(selected, activeSheet, keep).catch((e: unknown) => { if (live) setError(String(e)); });
       return () => {
         live = false;
       };
