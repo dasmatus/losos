@@ -102,7 +102,10 @@ Ein Pull-Request hat drei Reiter:
 - **Unterhaltung** enthält die Beschreibung, die Kommentare und die Reviews
   der Reihe nach und den Kasten zum Mergen.
 - **Commits** zeigt die Commits des Branches.
-- **Geänderte Dateien** zeigt die Änderungen, Datei für Datei.
+- **Geänderte Dateien** zeigt die Änderungen, Datei für Datei. Die Dateiliste
+  findet eine Datei nach ihrem Namen und bringt dich zu ihr. **Untereinander**
+  zeigt alte und neue Zeilen untereinander, **Nebeneinander** nebeneinander.
+  Ein geändertes Bild siehst du vorher und nachher.
 
 ### Review \{#review}
 

@@ -71,6 +71,15 @@ impl Pulls<'_> {
         Ok(standing)
     }
 
+    /// How many files [`Pulls::diff`] would list.
+    fn changed_files(&self, standing: &Standing) -> anyhow::Result<usize> {
+        let Some((head, base)) = standing.ends().both() else {
+            return Ok(0);
+        };
+        let left = standing.merge_base().as_deref().unwrap_or(base);
+        self.state.git().changed_count(&self.dir(), left, head)
+    }
+
     /// The diff a pull request shows: its head against where it left the base.
     pub(super) fn diff(&self, pull: &Issue) -> anyhow::Result<Vec<FileDiff>> {
         let (git, dir) = (self.state.git(), self.dir());
@@ -125,6 +134,7 @@ impl Pulls<'_> {
     pub(super) fn json(&self, pull: &Issue, permission: Permission) -> anyhow::Result<Value> {
         let store = self.state.store();
         let standing = self.standing(pull)?;
+        let changed_files = self.changed_files(&standing)?;
         let reviewers = self.reviewers(pull)?;
         let worktree = match pull.head_branch().as_deref() {
             Some(branch) => Views::worktree(&store.worktrees(self.repo.id())?, Some(branch)),
@@ -137,6 +147,7 @@ impl Pulls<'_> {
             .worktree(worktree)
             .comments(store.comments(pull.id())?.len())
             .review_comments(store.review_comments(pull.id())?.len())
+            .changed_files(changed_files)
             .permission(permission)
             .done();
         let base = api::base(self.state);

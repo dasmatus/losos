@@ -1,12 +1,49 @@
 //! A whole `git diff` cut into one piece per file.
 
-use super::{FileDiff, PatchLimit};
+use super::{FileDiff, ModeChange, PatchLimit};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-/// Each file's patch from its first `@@`; `None` for a file with no hunks:
-/// a rename without changes, a mode change, a binary file.
-pub(super) struct Patches(Vec<Option<String>>);
+/// What git printed about one file.
+struct Piece {
+    /// From the first `@@`; `None` for a file with no hunks: a rename
+    /// without changes, a mode change, a binary file.
+    hunks: Option<String>,
+    mode_change: Option<ModeChange>,
+    same_content: bool,
+}
+
+impl Piece {
+    fn read(text: &str) -> Piece {
+        let at = text.find("\n@@ ");
+        let header = at.map_or(text, |at| &text[..at]);
+        let hunks = at.map(|at| {
+            let mut hunks = text[at + 1..].to_string();
+            if !hunks.ends_with('\n') {
+                hunks.push('\n');
+            }
+            hunks
+        });
+        Piece {
+            hunks,
+            mode_change: ModeChange::parse(header),
+            // git names the two blobs of every file whose content differs.
+            same_content: !header.lines().any(|line| line.starts_with("index ")),
+        }
+    }
+
+    /// A file that became another kind of file (a link, say) is printed
+    /// as two: the old one deleted, then the new one added.
+    fn followed_by(mut self, next: Piece) -> Piece {
+        self.hunks = match (self.hunks, next.hunks) {
+            (Some(old), Some(new)) => Some(old + &new),
+            (old, new) => old.or(new),
+        };
+        self
+    }
+}
+
+pub(super) struct Patches(Vec<Piece>);
 
 impl Patches {
     pub(super) fn split(patch: &str) -> Patches {
@@ -21,21 +58,15 @@ impl Patches {
             } else {
                 part
             };
-            let hunks = part.find("\n@@ ").map(|at| {
-                let mut hunks = part[at + 1..].to_string();
-                if !hunks.ends_with('\n') {
-                    hunks.push('\n');
-                }
-                hunks
-            });
-            out.push(hunks);
+            out.push(Piece::read(part));
         }
         Patches(out)
     }
 
     /// Give each file its patch, within [`PatchLimit`].
     pub(super) fn put(self, files: &mut [FileDiff]) {
-        if self.0.len() != files.len() {
+        let printed: usize = files.iter().map(Self::printed).sum();
+        if self.0.len() != printed {
             // The two lists did not line up; better no patch than the wrong one.
             for file in files {
                 file.too_large = !file.binary;
@@ -43,11 +74,22 @@ impl Patches {
             return;
         }
         let mut total = 0usize;
-        for (file, patch) in files.iter_mut().zip(self.0) {
+        let mut pieces = self.0.into_iter();
+        for file in files {
+            let Some(mut piece) = pieces.next() else {
+                return;
+            };
+            if Self::printed(file) == 2 {
+                if let Some(next) = pieces.next() {
+                    piece = piece.followed_by(next);
+                }
+            }
+            file.mode_change = piece.mode_change;
+            file.same_content = piece.same_content;
             if file.binary {
                 continue;
             }
-            let Some(patch) = patch else { continue };
+            let Some(patch) = piece.hunks else { continue };
             if patch.len() > PatchLimit::File.bytes()
                 || total + patch.len() > PatchLimit::Total.bytes()
             {
@@ -56,6 +98,15 @@ impl Patches {
             }
             total += patch.len();
             file.patch = Some(patch);
+        }
+    }
+
+    /// How many pieces git prints for a file.
+    fn printed(file: &FileDiff) -> usize {
+        if file.status == "changed" {
+            2
+        } else {
+            1
         }
     }
 }

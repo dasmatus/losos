@@ -78,6 +78,12 @@ impl Git {
         Ok(FileDiff::from_git(&names, &counts, &patch))
     }
 
+    /// How many files differ between two commits; a renamed one is one.
+    pub(crate) fn changed_count(&self, repo: &Path, from: &str, to: &str) -> anyhow::Result<usize> {
+        let names = self.run(repo, &DiffPart::Names.args(from, to))?;
+        Ok(FileDiff::from_git(&names, "", "").len())
+    }
+
     /// The files that differ between two commits; a renamed one is there
     /// under both of its names.
     pub(crate) fn changed_paths(

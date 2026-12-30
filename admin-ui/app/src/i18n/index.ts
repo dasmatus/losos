@@ -38,6 +38,7 @@ import getApp from "./get-app";
 import git from "./repos";
 import tracker from "./tracker";
 import trackerForm from "./tracker-form";
+import gitFiles from "./repos-files";
 import gitReview from "./repos-review";
 import home from "./home";
 import homeDesk from "./home-desk";
@@ -119,7 +120,7 @@ export const MESSAGES = {
   ...privacy,
   ...git,
   ...tracker, ...trackerForm,
-  ...gitReview,
+  ...gitFiles, ...gitReview,
   ...install,
   ...installWatch,
   ...look,
@@ -145,8 +146,7 @@ export const MESSAGES = {
   ...diagramsErrors,
   ...diagramsOrder,
   ...diagramsProps,
-  ...tour,
-  ...tourPeople,
+  ...tour, ...tourPeople,
   ...pages,
   ...pagesDesk,
   ...palette,

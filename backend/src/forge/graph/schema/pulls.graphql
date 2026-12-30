@@ -54,6 +54,8 @@ type Pull {
   worktree: PullWorktree
   comments: Int!
   review_comments: Int!
+  "How many files it changes."
+  changed_files: Int!
   can_merge: Boolean!
   permission: String!
   "The commit a merge made, in the merge's own answer."
@@ -84,6 +86,10 @@ type FileDiff {
   binary: Boolean!
   patch: String
   too_large: Boolean!
+  "Whether its bytes changed, not only its name or its mode."
+  content_changed: Boolean!
+  "`executable` or `not_executable`, when its mode changed."
+  mode_change: String
 }
 
 type Compare {
