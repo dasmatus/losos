@@ -4,7 +4,6 @@ import { defineMessages } from "./define";
  * (src/repos/tracker/embed/, src/cloud/office/paper/tracker-views.ts). */
 export default defineMessages({
   "office.embed.issues": { en: "Issues", sk: "Úlohy", de: "Issues" },
-  "office.embed.loading": { en: "Loading…", sk: "Načítava sa…", de: "Wird geladen…" },
   "office.embed.hidden": { en: "Not available", sk: "Nedostupné", de: "Nicht verfügbar" },
   "office.embed.down": { en: "Repos is not answering", sk: "Repos neodpovedá", de: "Repos antwortet nicht" },
   "office.embed.empty": { en: "No issues", sk: "Žiadne úlohy", de: "Keine Issues" },

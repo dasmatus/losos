@@ -131,7 +131,7 @@ function useGate(): Gate {
     void (async () => {
       try {
         const person = await loadMe({ signal: controller.signal });
-        if (live && person !== null) void prepareScreen(window.location.pathname);
+        if (live && person !== null) void prepareScreen(window.location.pathname + window.location.search);
       } catch {
         /* no answer: the claim state below decides what to show, unless
          * someone was signed in here before (offline mode). */
@@ -394,14 +394,12 @@ function Shell() {
   ) : null;
 
   if (!gitScreen && inSetup && !preview) {
-    // The same three places as below, so the wizard stays mounted when the
-    // desktop arrives in the first.
+    // The same session and three places as below, so the wizard stays mounted
+    // when the desktop arrives in the first.
     return (
-      <>
-        {null}
-        {wizard}
-        <Toaster />
-      </>
+      <GitSession on={false}>
+        <>{null}{wizard}<Toaster /></>
+      </GitSession>
     );
   }
 
@@ -498,9 +496,9 @@ function Shell() {
     <Toaster />
     </>
   );
-  // LosOS Repos's places and sign-in live in the shell sidebar, so its session
-  // has to wrap the sidebar as well as the screen.
-  return gitScreen ? <GitSession>{shell}</GitSession> : shell;
+  // LosOS Repos's sign-in is in the shell's sidebar, so its session wraps the
+  // whole shell, on every screen: coming and going would draw the shell anew.
+  return <GitSession on={gitScreen}>{shell}</GitSession>;
 }
 
 function SettingsRoute({ pane }: { pane?: SettingsPaneId }) {
