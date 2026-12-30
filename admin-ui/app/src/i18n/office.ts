@@ -126,7 +126,6 @@ export default defineMessages({
     sk: "Dokumenty v priečinku LosOS Office na tomto zariadení. Otvorte dokument a upravujte ho tu, sami alebo s ďalšími.",
     de: "Die Dokumente im LosOS-Office-Ordner dieser Box. Öffne eines, um es hier zu bearbeiten, allein oder mit anderen.",
   },
-  "office.files.loading": { en: "Loading the documents", sk: "Načítavajú sa dokumenty", de: "Die Dokumente werden geladen" },
   "office.files.name": { en: "Name", sk: "Názov", de: "Name" },
   "office.files.modified": { en: "Changed", sk: "Zmenené", de: "Geändert" },
   "office.files.size": { en: "Size", sk: "Veľkosť", de: "Größe" },

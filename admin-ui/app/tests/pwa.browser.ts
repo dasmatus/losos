@@ -122,14 +122,14 @@ await check('offline mode: someone signed in before gets the shell, not the sign
   await context.close();
 });
 
-await check('offline without anyone remembered shows no offline mode', async () => {
+await check('offline without anyone remembered asks for a sign-in and names nobody', async () => {
   const { context, page } = await open();
   await page.evaluate(() => window.localStorage.removeItem('losos.offline.who'));
   await page.unroute('**/api/me');
   await context.setOffline(true);
   await page.reload().catch(() => undefined);
-  await page.waitForTimeout(1500);
-  assert.equal(await page.locator('[data-testid="desktop"]').count(), 0);
+  await page.locator('dialog[open]').waitFor();
+  assert.equal(await page.getByText('Matus').count(), 0);
   await context.close();
 });
 

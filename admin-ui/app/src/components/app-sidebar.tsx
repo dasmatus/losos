@@ -42,7 +42,8 @@ import { PinnedSection } from "@/components/sidebar-pins";
 import { NotesEntry } from "@/cloud/notes/sidebar-entry";
 import { viewPin, type PinView } from "@/lib/pins";
 import { useOfficeFolderState } from "@/lib/office-folder";
-import { useSiteLink, useSitePath } from "@/lib/site";
+import { useHeadingTo } from "@/lib/heading-to";
+import { useSiteLink } from "@/lib/site";
 import { rememberShell, shellHint, type ShellHint } from "@/lib/shell-hint";
 import { useAppMenus } from "@/lib/app-menus";
 import { menuPlaces, railDestinations } from "@/components/sidebar-places";
@@ -51,7 +52,7 @@ import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, storeViews, type StoreView } from "@/store/views";
 import { GitAccount, useGitChrome } from "@/repos/session";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
-import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import type { IconComponent } from "@/lib/icon";
 import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
@@ -416,8 +417,7 @@ function useTree(me: Me | null, office: boolean, hint: ShellHint | null): readon
 export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const t = useT();
   useLocale(); // the tree's text is read during render
-  const pathname = useSitePath();
-  const { search: searchParams } = useLocation();
+  const { path: pathname, search: searchParams } = useHeadingTo();
   const { state, isMobile, setOpenMobile } = useSidebar();
   const webPlatform = useWebPlatform();
   const rail = !isMobile && state === "collapsed";
@@ -445,8 +445,8 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const [openFolds, setOpenFolds] = React.useState<Record<string, boolean>>({});
   const drawnFor = React.useRef<string | null>(null);
   React.useEffect(() => {
-    const moved = drawnFor.current !== `${pathname}?${searchParams.toString()}`;
-    drawnFor.current = `${pathname}?${searchParams.toString()}`;
+    const moved = drawnFor.current !== `${pathname}?${searchParams}`;
+    drawnFor.current = `${pathname}?${searchParams}`;
     setOpenFolds((current) => {
       const next = { ...current };
       for (const entry of tree) {
