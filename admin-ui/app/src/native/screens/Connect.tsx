@@ -6,7 +6,8 @@ import * as React from "react";
 import { useT } from "@/lib/i18n-react";
 import type { View } from "../desk";
 import { glue, groupPin, GlueError, words, type Found, type Host, type Probe } from "../glue";
-import { Action, Field, Note, Panel } from "../kit";
+import { HintMark } from "@/components/hint";
+import { Action, Field, Note, Panel, Screen } from "../kit";
 import { Row } from "./Row";
 import { SigningIn } from "./SigningIn";
 import { useEnter } from "./use-enter";
@@ -16,12 +17,29 @@ type Step =
   | { kind: "asking" }
   | { kind: "certificate"; probe: Probe };
 
+/** Why the box did not open. */
+interface Refusal {
+  said: string;
+  /** It never answered: the connection's own words go in a tooltip. */
+  silent: boolean;
+}
+
+function Refused({ problem, address }: { problem: Refusal; address: string }) {
+  const t = useT();
+  if (!problem.silent) return <Note tone="bad">{problem.said}</Note>;
+  return (
+    <Note tone="bad">
+      {t("native.connect.silent", { host: address.replace(/^https?:\/\//, "") })} <HintMark text={problem.said} />
+    </Note>
+  );
+}
+
 export function Connect({ last }: { last: View }) {
   const t = useT();
   const entering = useEnter(last);
   const [address, setAddress] = React.useState(last.url ?? "");
   const [step, setStep] = React.useState<Step>({ kind: "address" });
-  const [problem, setProblem] = React.useState<string | null>(null);
+  const [problem, setProblem] = React.useState<Refusal | null>(null);
 
   const [saved, setSaved] = React.useState<Host[]>([]);
   const [nearby, setNearby] = React.useState<Found[] | null>(null);
@@ -37,7 +55,7 @@ export function Connect({ last }: { last: View }) {
   }, [look]);
 
   const fail = (e: unknown) => {
-    setProblem(words(e));
+    setProblem({ said: words(e), silent: e instanceof GlueError && e.code === "losos::unreachable" });
     setStep({ kind: "address" });
   };
 
@@ -86,10 +104,9 @@ export function Connect({ last }: { last: View }) {
   if (entering.stage !== null) return <SigningIn entering={entering} />;
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
+    <Screen>
       {(step.kind === "address" || step.kind === "asking") && (
-        <Panel title={t("native.connect.title")}>
-          <Note>{t("native.connect.detail")}</Note>
+        <Panel title={t("native.connect.title")} hint={t("native.connect.detail")}>
           <form className="flex flex-col gap-3" onSubmit={start}>
             <Field
               aria-label={t("native.connect.address")}
@@ -104,7 +121,7 @@ export function Connect({ last }: { last: View }) {
               {step.kind === "asking" ? t("native.connect.asking") : t("native.connect.go")}
             </Action>
           </form>
-          {problem !== null && <Note tone="bad">{problem}</Note>}
+          {problem !== null && <Refused problem={problem} address={address} />}
         </Panel>
       )}
       {(step.kind === "address" || step.kind === "asking") && (
@@ -118,7 +135,7 @@ export function Connect({ last }: { last: View }) {
               onClick={() => pick(host)}
             />
           ))}
-          <p className="text-xs font-medium tracking-wide text-muted uppercase">{t("native.connect.nearby")}</p>
+          <h3 className="text-sm font-medium">{t("native.connect.nearby")}</h3>
           {nearby === null && <Note>{t("native.connect.looking")}</Note>}
           {nearby?.length === 0 && <Note>{t("native.connect.none")}</Note>}
           {nearby?.map((found) => (
@@ -158,6 +175,6 @@ export function Connect({ last }: { last: View }) {
           </div>
         </Panel>
       )}
-    </div>
+    </Screen>
   );
 }

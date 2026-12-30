@@ -13,110 +13,18 @@
  *
  * LOSOS_SHOTS=<dir> also writes a screenshot of each screen there. */
 
-import type { Page } from 'playwright';
 import assert from './assert.ts';
-import { launch, runner, serve } from './harness.ts';
+import { runner } from './harness.ts';
+import { BOX, calls, open, PIN, shoot, shut, violations, waitForCommand } from './native-page.ts';
 
-const APP_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
-
-const PIN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
-const BOX = 'https://mattbox.local';
-
-const { origin, close } = await serve({ dist: 'dist-native' });
-const browser = await launch();
 const { check, finish } = runner();
-const shots = Bun.env.LOSOS_SHOTS;
-
-interface Calls {
-  __calls: { command: string; args: Record<string, unknown> }[];
-  __violations: string[];
-}
-
-/* What `probe` answers about the box's certificate. */
-type ProbeKind = 'public' | 'self-signed' | 'changed';
-
-/* The fake Tauri: commands answered from `signedIn`, every call recorded. */
-async function open(
-  platform: string,
-  signedIn: boolean,
-  locale = 'en-GB',
-  colorScheme: 'light' | 'dark' = 'light',
-  probeKind: ProbeKind = 'self-signed',
-): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width: 440, height: 800 }, colorScheme, locale });
-  const page = await context.newPage();
-  await page.route('**/native.html', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': APP_CSP } });
-  });
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
-  await page.addInitScript(
-    ({ platform, signedIn, pin, box, probeKind }) => {
-      const w = window as unknown as Record<string, unknown> & Calls;
-      w.__LOSOS_FORCE_PLATFORM__ = platform;
-      w.__calls = [];
-      w.__violations = [];
-      document.addEventListener('securitypolicyviolation', (e) => w.__violations.push(`${e.violatedDirective} ${e.blockedURI}`));
-      const answer = (command: string, args: Record<string, unknown>): unknown => {
-        switch (command) {
-          case 'hosts':
-            return signedIn
-              ? [{ url: box, kind: 'box', signedIn: true, pinned: pin }]
-              : [{ url: 'https://homebox.local', kind: 'box', signedIn: false, pinned: pin }];
-          case 'discover':
-            return [
-              { name: 'mattbox', url: box, version: '26.12', addresses: ['192.168.1.20'] },
-              { name: 'officebox', url: 'https://officebox.local', version: null, addresses: [] },
-            ];
-          case 'probe': {
-            const requested = String(args.url);
-            const url = requested.startsWith('https://') ? requested : box;
-            if (probeKind === 'changed') return { url, certificate: pin, pinned: '0'.repeat(64), changed: true };
-            if (probeKind === 'public') return { url, certificate: null, pinned: null, changed: false };
-            return { url, certificate: pin, pinned: null, changed: false };
-          }
-          case 'desk':
-            return { url: null, name: null, running: false, steps: [], tools: [], problem: null };
-          case 'losos_state':
-            return { published: false, found: false };
-          case 'open_box':
-          case 'set_title':
-          case 'set_glass':
-            return null;
-          default:
-            throw new Error(`unknown command ${command}`);
-        }
-      };
-      w.__TAURI__ = {
-        core: {
-          invoke: async (command: string, args: Record<string, unknown> = {}) => {
-            w.__calls.push({ command, args });
-            return answer(command, args);
-          },
-        },
-      };
-    },
-    { platform, signedIn, pin: PIN, box: BOX, probeKind },
-  );
-  await page.goto(`${origin}/native.html`);
-  return page;
-}
-
-const calls = (page: Page) => page.evaluate(() => (window as unknown as Calls).__calls);
-const violations = (page: Page) => page.evaluate(() => (window as unknown as Calls).__violations);
-const waitForCommand = (page: Page, command: string) =>
-  page.waitForFunction((name) => (window as unknown as Calls).__calls.some((c) => c.command === name), command);
-const shoot = async (page: Page, name: string) => {
-  if (shots) await page.screenshot({ path: `${shots}/${name}.png`, animations: 'disabled' });
-};
 
 const KNOWN_COMMANDS = ['hosts', 'discover', 'probe', 'open_box', 'set_title', 'set_glass', 'desk', 'losos_state'];
 
 for (const platform of ['macos', 'windows']) {
   await check(`${platform}: a typed address with a public certificate opens with accepted null`, async () => {
     const page = await open(platform, false, 'en-GB', 'light', 'public');
-    await page.getByText('Found on this network · 26.12').waitFor();
+    await page.getByRole('button', { name: /mattbox\.local/ }).waitFor();
     await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
     await page.getByRole('button', { name: 'Continue' }).click();
     await waitForCommand(page, 'open_box');
@@ -134,7 +42,7 @@ for (const platform of ['macos', 'windows']) {
 
   await check(`${platform}: a self-signed box shows its fingerprint before the web UI loads`, async () => {
     const page = await open(platform, false);
-    await page.getByText('Found on this network · 26.12').waitFor();
+    await page.getByRole('button', { name: /mattbox\.local/ }).waitFor();
     await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
     await shoot(page, `${platform}-connect`);
     await page.getByRole('button', { name: 'Continue' }).click();
@@ -235,6 +143,5 @@ await check('macos: primary buttons are tinted, not white on white', async () =>
   await page.context().close();
 });
 
-await browser.close();
-await close();
+await shut();
 finish();

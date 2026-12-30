@@ -6,6 +6,7 @@
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/hint";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { GlassButton } from "@/components/ui/opaline/glass-button";
@@ -16,26 +17,42 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useApple } from "./platform";
 
-export function Panel({ title, children }: { title?: string; children: React.ReactNode }) {
+/** The middle of the window, whatever its size; a taller screen scrolls. */
+export function Screen({ children }: { children: React.ReactNode }) {
+  return <div className="m-auto flex w-full max-w-md flex-col gap-4 p-6">{children}</div>;
+}
+
+/** A title, or anything that spreads its props, with what explains it in a
+ *  tooltip when there is more to say. */
+export function Said({ hint, children }: { hint: string | undefined; children: React.ComponentProps<typeof Hint>["children"] }) {
+  if (hint === undefined) return children;
+  return (
+    <Hint text={hint} forward>
+      {children}
+    </Hint>
+  );
+}
+
+export function Panel({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   if (useApple()) {
     return (
       <GlassCard className="w-full">
-        {title !== undefined && (
-          <GlassCardHeader>
+        <GlassCardHeader>
+          <Said hint={hint}>
             <GlassCardTitle>{title}</GlassCardTitle>
-          </GlassCardHeader>
-        )}
+          </Said>
+        </GlassCardHeader>
         <GlassCardContent className="flex flex-col gap-3">{children}</GlassCardContent>
       </GlassCard>
     );
   }
   return (
     <Card className="w-full">
-      {title !== undefined && (
-        <CardHeader>
+      <CardHeader>
+        <Said hint={hint}>
           <CardTitle>{title}</CardTitle>
-        </CardHeader>
-      )}
+        </Said>
+      </CardHeader>
       <CardContent className="flex flex-col gap-3">{children}</CardContent>
     </Card>
   );
@@ -110,6 +127,6 @@ export function Choice({
   );
 }
 
-export function Note({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "bad" }) {
-  return <p className={cn("text-sm", tone === "bad" ? "text-crit" : "text-muted")}>{children}</p>;
+export function Note({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "bad" }) {
+  return <p className={cn("text-sm", tone === "bad" && "text-crit")}>{children}</p>;
 }

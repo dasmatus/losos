@@ -1,6 +1,7 @@
+import { Hint } from "@/components/hint";
 import { Action } from "../kit";
 
-/** One box in Connect's list. */
+/** One box in Connect's list; a tooltip says where it comes from. */
 export function Row({
   name,
   detail,
@@ -13,9 +14,10 @@ export function Row({
   onClick: () => void;
 }) {
   return (
-    <Action className="h-auto w-full flex-col items-start gap-0.5 py-2 text-left" disabled={disabled} onClick={onClick}>
-      <span className="font-medium">{name}</span>
-      <span className="text-xs text-muted">{detail}</span>
-    </Action>
+    <Hint text={detail} forward>
+      <Action className="h-auto w-full justify-start py-2.5 text-left font-medium" disabled={disabled} onClick={onClick}>
+        {name}
+      </Action>
+    </Hint>
   );
 }
