@@ -421,6 +421,20 @@ starts. It reads its numbers from `/stats.json`. The separate `LOSOS_PROXY_URL` 
 non-cache features such as update downloads, but it is not part of the
 binary-cache path.
 
+The proxy keeps its totals in Render's Key Value and copies them once an hour
+to a Neon database, because the free Key Value is in memory only. A second
+Neon database lists what each release installs, with the narinfo of every
+path GHCR holds. The proxy reads the three newest releases when it starts, so
+it finds their paths without asking GHCR, and looks up every other path as
+before. The files stay on GHCR. `publish-system.yml` writes the list on a tag.
+To list a release again, run that workflow on `main` with `release` set to its
+tag. The addresses hold passwords, so they are entered by hand:
+
+| Address of | On Render | In GitHub |
+| ---------- | --------- | --------- |
+| `losos-cache-stats` | `LOSOS_GHCR_CACHE_POSTGRES_URL` | not needed |
+| `losos-release-list` | `LOSOS_GHCR_CACHE_LIST_URL` | secret `NIX_CACHE_LIST_URL` |
+
 `publish-system.yml` (the `rust-binaries` environment) builds the whole
 `#install` toplevel on every push to `main` and tag, and publishes its full
 runtime closure the same way. That is the cache an install substitutes from:

@@ -50,3 +50,11 @@ services:
           type: keyvalue
           name: karticky-cache-imbv
           property: connectionString
+      # Two Neon databases, entered in the dashboard so that no password is in
+      # the repository. The first has a copy of the totals, because the free
+      # Key Value is in memory only. The second lists what each release
+      # installs (publish-system.yml writes it). The proxy runs without either.
+      - key: LOSOS_GHCR_CACHE_POSTGRES_URL
+        sync: false
+      - key: LOSOS_GHCR_CACHE_LIST_URL
+        sync: false
