@@ -14,9 +14,7 @@ skôr, než bude edge hotový. Všetko, čo zariadenie robí samo, funguje ďale
 zariadenia v tej istej sieti sa stále nájdu a komunikujú spolu a zariadenia,
 ktoré zdieľajú s touto sieťou, spolu spravujú Docker Swarm.
 
-![Stránka Mesh na zariadení bez edge brány s hlásením, že zariadenie beží bez okrajovej brány, bez tunela a mesh klastra, so sivými prepínačmi siete a meshu.](@site/docs/img/mesh-edgeless-sk.png)
-
-![Panel Mesh na teamboxe bez edgeu: žiadny edge a vypnuté prepínače mesh, ktoré ho potrebujú.](@site/docs/img/mesh-edgeless-sk.png)
+![Stránka Mesh na teamboxe, zariadení bez edge brány: beží bez nej a prepínač zdieľania s touto sieťou sa dá zapnúť.](@site/docs/img/mesh-edgeless-sk.png)
 
 ## Čo funguje a čo nie
 

@@ -14,9 +14,7 @@ die Edge fertig ist. Alles, was die Box selbst erledigt, funktioniert weiter,
 Boxen im selben Netz finden und erreichen einander weiterhin, und Boxen, die
 mit diesem Netzwerk teilen, verwalten zusammen einen Docker Swarm.
 
-![Die Mesh-Seite auf einer Box ohne Edge-Gateway mit dem Hinweis, dass die Box ohne Edge-Gateway, Tunnel und Mesh-Cluster läuft, und ausgegrauten Netzwerk- und Mesh-Schaltern.](@site/docs/img/mesh-edgeless-de.png)
-
-![Der Bereich Mesh auf teambox, einer Box ohne Edge: kein Edge, die Mesh-Schalter, die einen brauchen, sind aus.](@site/docs/img/mesh-edgeless-de.png)
+![Die Mesh-Seite auf teambox, einer Box ohne Edge-Gateway: Sie läuft ohne eines, und der Schalter zum Teilen mit diesem Netzwerk lässt sich einschalten.](@site/docs/img/mesh-edgeless-de.png)
 
 ## Was funktioniert und was nicht
 

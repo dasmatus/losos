@@ -14,9 +14,7 @@ does on its own keeps working, boxes on the same network still find and connect
 to each other, and boxes that share with this network manage a Docker Swarm
 together.
 
-![The Mesh page on an edgeless box: This box runs without an edge gateway, no tunnel or mesh cluster, and the network and mesh switches greyed out.](../img/mesh-edgeless.png)
-
-![The Mesh pane on teambox, an edgeless box: no edge, and the mesh switches that need one turned off.](../img/mesh-edgeless.png)
+![The Mesh page on teambox, an edgeless box: it runs without an edge gateway, and the switch that shares with this network can be turned on.](../img/mesh-edgeless.png)
 
 ## What works, and what does not
 
