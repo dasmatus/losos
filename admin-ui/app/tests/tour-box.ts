@@ -96,6 +96,16 @@ export const violations = (page: Page) => page.evaluate(() => window.__violation
 /* The picture's markup: what the frame clock changes from one frame to the next. */
 export const picture = (page: Page) => tour(page).locator('svg').first().evaluate((svg) => svg.innerHTML);
 
+/* The picture's transforms the browser could not read. It ignores such a one,
+ * and the part it moves is drawn over the sidebar instead of beside it. */
+export const unreadable = (page: Page) =>
+  tour(page).locator('svg').first().evaluate((svg) =>
+    [...svg.querySelectorAll<SVGGraphicsElement>('[transform]')]
+      .map((el) => ({ written: el.getAttribute('transform')!, read: el.transform.baseVal.numberOfItems }))
+      .filter(({ written, read }) => read !== (written.match(/[a-z]+\(/gi) ?? []).length)
+      .map(({ written }) => written),
+  );
+
 /* Walk every step with Next, checking each title and the count. */
 export async function walk(page: Page, titles: string[]) {
   for (const [i, title] of titles.entries()) {
@@ -103,6 +113,7 @@ export async function walk(page: Page, titles: string[]) {
     assert.ok(await tour(page).getByText(`${i + 1} of ${titles.length}`).isVisible(), `no "${i + 1} of ${titles.length}" on ${title}`);
     // Let the scene play a little, so every scene's drawing runs under the policy.
     await page.waitForTimeout(400);
+    assert.deepEqual(await unreadable(page), [], `positions the browser cannot read on ${title}`);
     if (i < titles.length - 1) await tour(page).getByRole('button', { name: 'Next' }).click();
   }
 }
