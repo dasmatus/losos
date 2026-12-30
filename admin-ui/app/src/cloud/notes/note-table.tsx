@@ -28,9 +28,9 @@ export function NoteTable({ root, notes }: { root: string; notes: readonly Vault
                 {displayName(note)}
               </Link>
             </TableCell>
-            <TableCell className="max-w-60 truncate text-muted max-sm:hidden">{folderOf(note.path)}</TableCell>
-            <TableCell className="max-w-80 truncate text-muted max-md:hidden">{note.tags.map((tag) => `#${tag}`).join(" ")}</TableCell>
-            <TableCell className="whitespace-nowrap text-muted max-sm:hidden" title={formatFull(note.mtime)}>
+            <TableCell className="max-w-60 truncate text-ink max-sm:hidden">{folderOf(note.path)}</TableCell>
+            <TableCell className="max-w-80 truncate text-ink max-md:hidden">{note.tags.map((tag) => `#${tag}`).join(" ")}</TableCell>
+            <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={formatFull(note.mtime)}>
               {formatWhen(note.mtime)}
             </TableCell>
           </TableRow>

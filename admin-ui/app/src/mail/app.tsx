@@ -511,7 +511,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
       <li key={f.id} ref={contextMenu(folderMenu(f))} className={layout === "row" ? "shrink-0" : undefined}>
         <RowButton
           current={current}
-          className={cn("text-muted hover:text-ink", layout === "row" && "h-8 w-auto px-2.5", current && "font-medium text-ink", dropAt === f.id && "bg-accent-wash text-ink ring-2 ring-accent/50")}
+          className={cn(layout === "row" && "h-8 w-auto px-2.5", current && "font-medium text-ink", dropAt === f.id && "bg-accent-wash text-ink ring-2 ring-accent/50")}
           aria-current={current ? "page" : undefined}
           data-folder={f.name}
           onClick={() => openFolder(f.id)}
@@ -775,7 +775,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">
               {search !== "" ? t("mail.results", { query: search }) : folder !== undefined ? folderName(folder, t) : ""}
             </h2>
-            {page?.total != null && <span className="text-[13px] text-muted tabular-nums">{page.total}</span>}
+            {page?.total != null && <span className="text-[13px] text-ink tabular-nums">{page.total}</span>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {listError !== null && <FailedAlert className="m-3" text={listError} onRetry={() => void readList()} />}
@@ -1006,14 +1006,14 @@ function MessageRow({
           {m.flagged && (
             <KeylineIcon icon={Heart} className="size-3.5 shrink-0 text-warn" aria-label={t("mail.flagged")} />
           )}
-          <time dateTime={m.receivedAt} className="shrink-0 text-[12px] text-muted tabular-nums">
+          <time dateTime={m.receivedAt} className="shrink-0 text-[12px] text-ink tabular-nums">
             {when(m.receivedAt, locale)}
           </time>
         </span>
         <span className={cn("truncate pl-4 text-sm", !m.seen && "font-medium")}>
           {m.subject || t("mail.noSubject")}
         </span>
-        <span className="line-clamp-1 pl-4 text-[13px] text-muted">
+        <span className="line-clamp-1 pl-4 text-[13px] text-ink">
           {m.pgp === "encrypted" ? t("mail.pgp.list.encrypted") : <Masked text={m.preview} still />}
         </span>
         </span>
@@ -1217,17 +1217,17 @@ function Reader({
           <Sender from={m.from} faces={faces} full={full} own={home.address} />
           {m.to.length > 0 && (
             <p className="text-sm break-words">
-              <span className="text-muted">{t("mail.to")} </span>
+              <span className="text-ink">{t("mail.to")} </span>
               {m.to.map(full).join(", ")}
             </p>
           )}
           {m.cc.length > 0 && (
             <p className="text-sm break-words">
-              <span className="text-muted">{t("mail.cc")} </span>
+              <span className="text-ink">{t("mail.cc")} </span>
               {m.cc.map(full).join(", ")}
             </p>
           )}
-          <p className="text-[13px] text-muted">
+          <p className="text-[13px] text-ink">
             {new Intl.DateTimeFormat(locale, { dateStyle: "full", timeStyle: "short" }).format(new Date(m.receivedAt))}
           </p>
           {!pgp && m.hasHtml && m.text.trim() !== "" && (
@@ -1272,7 +1272,7 @@ function Reader({
                 >
                   <KeylineIcon icon={Paperclip} className="size-3.5 text-muted" />
                   <span className="max-w-48 truncate">{a.name}</span>
-                  <span className="text-muted tabular-nums">{formatBytes(a.bytes.length)}</span>
+                  <span className="text-ink tabular-nums">{formatBytes(a.bytes.length)}</span>
                 </a>
               </li>
             ))}
@@ -1436,7 +1436,7 @@ function Composer({
           </DialogTitle>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3">
-          <p className="text-[13px] text-muted">{t("mail.compose.from", { address: from })}</p>
+          <p className="text-[13px] text-ink">{t("mail.compose.from", { address: from })}</p>
           <Field>
             <span className="flex items-center justify-between">
               <FieldLabel htmlFor="mail-to">{t("mail.to")}</FieldLabel>
@@ -1477,7 +1477,7 @@ function Composer({
                     data-state={state}
                     className={cn(
                       "flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px]",
-                      state === "found" ? "border-ok/25 bg-ok/10" : "border-line bg-sunk text-muted",
+                      state === "found" ? "border-ok/25 bg-ok/10" : "border-line bg-sunk text-ink",
                     )}
                   >
                     {state === "looking" ? (
@@ -1492,7 +1492,7 @@ function Composer({
                       />
                     )}
                     <span className="truncate">{a}</span>
-                    <span className="shrink-0 text-muted">
+                    <span className="shrink-0 text-ink">
                       {r?.state === "found"
                         ? t("mail.pgp.compose.found", { where: sourceName(r.key.source, t) })
                         : state === "none"
@@ -1551,14 +1551,14 @@ function Composer({
                 </label>
               </span>
               {(encrypt || sign) && attached.files.length === 0 && (
-                <span className="flex items-center gap-2 text-muted">
+                <span className="flex items-center gap-2 text-ink">
                   <Switch id="mail-inline" size="sm" isSelected={inline} onChange={setInline} />
                   <label htmlFor="mail-inline">{t("mail.pgp.compose.inline")}</label>
                 </span>
               )}
             </div>
           ) : (
-            <p className="text-[12px] text-muted">
+            <p className="text-[12px] text-ink">
               <Button type="button" variant="link" size="xs" className="px-0" onClick={onSetUp}>
                 {t("mail.pgp.compose.noKeyYet")}
               </Button>
@@ -1570,7 +1570,7 @@ function Composer({
               <AlertDescription>{t("mail.pgp.compose.missing", { who: missing.join(", ") })}</AlertDescription>
             </Alert>
           )}
-          <p className="text-[12px] text-muted">
+          <p className="text-[12px] text-ink">
             {t("mail.compose.local")}
             {encrypt && ` ${t("mail.pgp.compose.subjectOpen")}`}
           </p>

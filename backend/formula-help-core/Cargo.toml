@@ -24,7 +24,7 @@ web = ["dep:wasm-bindgen"]
 losos-editor-core = { path = "../editor-core" }
 losos-fields = { path = "../fields" }
 losos-mdx = { workspace = true }
-losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 # The parser losos-mdx draws a paper's equations with, for where a mistake is.
 math-core = "0.9.0"
 serde_json = { workspace = true }

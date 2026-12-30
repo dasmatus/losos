@@ -14,7 +14,7 @@ export function ReaderBar({ issueKey, onBack, children }: { issueKey: string; on
         <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" className="md:hidden" aria-hidden="true" />
         <KeylineIcon icon={PanelRight} size={16} strokeWidth={1.5} color="currentColor" className="max-md:hidden" aria-hidden="true" />
       </Button>
-      <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted">{issueKey}</span>
+      <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-ink">{issueKey}</span>
       {children}
     </div>
   );

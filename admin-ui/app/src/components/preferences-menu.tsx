@@ -80,7 +80,7 @@ function ChoiceRow<V extends string>({
       <Menu.SubmenuTrigger className={menuItemClass} label={label} data-slot={slot}>
         <Glyph icon={icon} />
         <span className="flex-1">{label}</span>
-        <span className="max-w-[8rem] truncate text-[12px] text-muted">{current}</span>
+        <span className="max-w-[8rem] truncate text-[12px] text-ink">{current}</span>
         <Glyph icon={ArrowRight} className="text-faint rtl:rotate-180" />
       </Menu.SubmenuTrigger>
       <Menu.Portal>

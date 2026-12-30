@@ -53,7 +53,7 @@ export function Faces({ people, me }: { people: readonly Presence[]; me: string 
           );
         })}
       </ul>
-      {more > 0 && <span className="ml-2 text-[12px] text-muted">+{more}</span>}
+      {more > 0 && <span className="ml-2 text-[12px] text-ink">+{more}</span>}
     </div>
   );
 }

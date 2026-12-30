@@ -9,6 +9,7 @@
  * comma-separated list and the suggestions answer the part being typed. */
 
 import * as React from "react";
+import { Hint } from "@/components/hint";
 import { PersonAvatar } from "@/components/person";
 import { Input } from "@/components/ui/input";
 import { suggestContacts, type ContactSuggestion } from "@/lib/api";
@@ -176,11 +177,10 @@ export function PeopleField({
           >
             <PersonAvatar person={{ name: s.key, displayName: s.name, picture: s.picture ?? null }} size="xs" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13.5px]">{s.name}</span>
-              <span className="block truncate text-[12px] text-muted">{valueFor(s, want)}</span>
-            </span>
-            <span className="shrink-0 text-[11.5px] text-muted">
-              {s.source === "box" ? t("contacts.suggest.box") : t("contacts.suggest.contact")}
+              <Hint text={t(s.source === "box" ? "contacts.suggest.box" : "contacts.suggest.contact")} focusable={false}>
+                <span className="block truncate text-[13.5px]">{s.name}</span>
+              </Hint>
+              <span className="block truncate text-[12px] text-ink">{valueFor(s, want)}</span>
             </span>
           </li>
         ))}

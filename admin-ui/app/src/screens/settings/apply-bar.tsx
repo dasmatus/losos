@@ -1,3 +1,4 @@
+import { Explained } from "@/components/hint";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { Button } from "@/components/ui/button";
 import { Progress, Spinner } from "@/components/ui/progress";
@@ -66,14 +67,14 @@ export function ApplyBar({ form }: { form: ApplyBarForm }) {
   return (
     <div className={cn(BAR, "animate-rise items-center gap-3")}>
       <div className="min-w-0 flex-1">
-        <p className="text-[13.5px] leading-snug font-medium">
-          {t("settings.applyBar.pending", { count })}
-        </p>
-        <p className="mt-0.5 text-[12.5px] leading-snug text-muted">
-          {form.valid
-            ? t("settings.applyBar.valid")
-            : t("settings.applyBar.invalid")}
-        </p>
+        <Explained text={form.valid ? t("settings.applyBar.valid") : null}>
+          <p className="w-fit text-[13.5px] leading-snug font-medium">
+            {t("settings.applyBar.pending", { count })}
+          </p>
+        </Explained>
+        {!form.valid && (
+          <p className="mt-0.5 text-[12.5px] leading-snug text-ink">{t("settings.applyBar.invalid")}</p>
+        )}
       </div>
       <Button variant="ghost" size="sm" onClick={form.discard} disabled={form.applying}>
         {t("settings.applyBar.discard")}

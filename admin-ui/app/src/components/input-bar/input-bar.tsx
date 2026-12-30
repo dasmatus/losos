@@ -89,14 +89,14 @@ export function InputBar({ area, value, onChange, placeholder, label, onSend, on
       }}
     >
       {banner !== undefined && banner !== null && (
-        <div className="mb-2 flex items-center gap-2 rounded-control bg-sunk px-3 py-1.5 text-[12.5px] text-muted">
+        <div className="mb-2 flex items-center gap-2 rounded-control bg-sunk px-3 py-1.5 text-[12.5px] text-ink">
           <span className="min-w-0 flex-1 truncate">{banner}</span>
           <Button variant="ghost" size="icon-xs" className="-my-1 hover:bg-surface" aria-label={t("chat.composer.cancel")} onClick={onCancel}>
             <KeylineIcon icon={X} className="size-3.5" />
           </Button>
         </div>
       )}
-      {uploads.count > 0 && <p className={cn("mb-1 text-[12px] text-muted", tall && "px-3 pt-2")}>{t("chat.composer.uploading", { count: uploads.count })}</p>}
+      {uploads.count > 0 && <p className={cn("mb-1 text-[12px] text-ink", tall && "px-3 pt-2")}>{t("chat.composer.uploading", { count: uploads.count })}</p>}
       <div className={cn("flex gap-1", tall ? "flex-wrap items-center px-1 pb-1" : "items-end")}>
         {!tall && attachButtons}
         <MarkdownField

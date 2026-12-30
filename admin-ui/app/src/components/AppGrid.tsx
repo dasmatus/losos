@@ -58,7 +58,7 @@ export function AppGrid({ model, setupRoute = SETUP_ROUTE, className }: AppGridP
       </ul>
 
       {measuring && (
-        <p className="animate-fade-in text-[12.5px] text-faint" role="status">
+        <p className="animate-fade-in text-[12.5px] text-ink" role="status">
           {t("home.grid.measuring")}
         </p>
       )}

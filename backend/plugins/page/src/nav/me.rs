@@ -150,7 +150,6 @@ impl Me {
             .picture(self.picture.clone())
             .banner(self.banner.clone())
             .account(self.name.is_some())
-            .subtitle(self.name.clone())
             .done()
     }
 }

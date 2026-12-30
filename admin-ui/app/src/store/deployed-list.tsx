@@ -65,7 +65,7 @@ function DeployedRow({ row, onRemoveApp }: { row: Deployed; onRemoveApp: () => v
   return (
     <TableRow data-testid="box-app" data-key={row.key}>
       <DeployedCells name={row.name} row={row} />
-      <TableCell className="text-muted max-md:hidden">{row.runAs}</TableCell>
+      <TableCell className="max-md:hidden">{row.runAs}</TableCell>
       <TableCell className="py-1.5 text-right">
         <span className="inline-flex items-center gap-1.5">
           <DeployedOpen row={row} />

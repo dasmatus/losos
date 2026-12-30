@@ -207,7 +207,7 @@ function DomainRow({
         </Button>
       </div>
       {domain.problem !== null && (
-        <p className="text-[12.5px] leading-snug text-muted">{t(PROBLEM[domain.problem])}</p>
+        <p className="text-[12.5px] leading-snug text-ink">{t(PROBLEM[domain.problem])}</p>
       )}
       {!live && (
         <dl className="numeric grid grid-cols-[auto_auto_1fr] gap-x-3 gap-y-1 text-[12.5px] leading-snug">
@@ -221,7 +221,7 @@ function DomainRow({
         </dl>
       )}
       {!live && addresses.length > 0 && (
-        <p className="text-[12.5px] leading-snug text-muted">
+        <p className="text-[12.5px] leading-snug text-ink">
           {t("panes.network.domains.apex", { addresses: addresses.join(", ") })}
         </p>
       )}
@@ -241,13 +241,13 @@ function DomainRow({
               />
             </dl>
           )}
-          <p className="text-[12.5px] leading-snug text-muted">
+          <p className="text-[12.5px] leading-snug text-ink">
             {t(domain.wallet == null ? "panes.network.wallet.seen.pending" : WALLET_SEEN[domain.wallet])}
           </p>
         </>
       )}
       {wallet !== null && domain.wallet === "found" && (
-        <p className="text-[12.5px] leading-snug text-muted">
+        <p className="text-[12.5px] leading-snug text-ink">
           {t("panes.network.wallet.seen.found", { domain: domain.domain })}
         </p>
       )}
@@ -259,11 +259,11 @@ function Record({ mark, name, type, value }: { mark: boolean; name: string; type
   const t = useT();
   return (
     <>
-      <dt className="text-muted">{type}</dt>
+      <dt className="text-ink">{type}</dt>
       <dd className="break-all text-ink select-all">{name}</dd>
       <dd className="break-all text-ink select-all">
         {value}{" "}
-        <span className={mark ? "text-ok" : "text-muted"}>
+        <span className={mark ? "text-ok" : "text-ink"}>
           {t(mark ? "panes.network.domains.seen" : "panes.network.domains.notSeen")}
         </span>
       </dd>

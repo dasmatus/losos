@@ -217,8 +217,7 @@
  * keyboard focus, with the salmon cursor, as the script pages' hint does at
  * the pointer (components/hint.tsx). */
 :root[data-basic] [data-basic-hint-wrap] > [role="tooltip"] {
-  /* Fixed with no offsets stays where it would sit in the flow, under the
-   * trigger, but no card's overflow clips it. */
+  /* Fixed with no offsets: under the trigger, but clipped by no card. */
   display: none;
   position: fixed;
   margin-top: 6px;
@@ -227,6 +226,7 @@
   max-width: min(22rem, 80vw);
   pointer-events: none;
 }
+:root[data-basic] [data-basic-apply] [role="tooltip"] { transform: translateY(calc(-100% - 2.25rem)); }
 :root[data-basic] [data-basic-hint]:hover + [role="tooltip"],
 :root[data-basic] [data-basic-hint]:focus-visible + [role="tooltip"] {
   display: block;

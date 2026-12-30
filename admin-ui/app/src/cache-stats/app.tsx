@@ -1,4 +1,4 @@
-/* The binary cache's page: what Nix asked the proxy since it started. */
+/* The binary cache's page: what Nix asked the proxy since it began to count. */
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -20,7 +20,7 @@ const lookups: readonly CountRow[] = [
 
 const downloads: readonly CountRow[] = [
   { label: "cacheStats.served", counts: [Count.Served], tone: Tone.Good },
-  { label: "cacheStats.miss", counts: [Count.NoDownload], tone: Tone.Pale },
+  { label: "cacheStats.missing", counts: [Count.NoDownload], tone: Tone.Warn },
   { label: "cacheStats.error", counts: [Count.FailedDownload], tone: Tone.Bad },
 ];
 
@@ -60,11 +60,12 @@ export function CacheStats() {
         <div className="min-w-0">
           <h1 className="text-[22px] leading-tight font-semibold tracking-tight">{t("cacheStats.title")}</h1>
           <code className="block text-[13px] [overflow-wrap:anywhere]">{totals?.repository}</code>
+          {totals?.since && <p className="text-[13px]">{t("cacheStats.since", { time: `${fmt.date(totals.since)}, ${fmt.time(totals.since)}` })}</p>}
         </div>
       </header>
 
       {silent && (
-        <Alert variant="destructive">
+        <Alert variant="crit">
           <AlertDescription className="text-ink">
             {totals === null ? t("cacheStats.never") : t("cacheStats.silent", { time: fmt.time(totals.at) })}
           </AlertDescription>

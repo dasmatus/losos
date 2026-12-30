@@ -40,7 +40,7 @@ export interface BottomNavTab {
 }
 
 const TAB = cn(
-  "group/tab flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-control text-muted",
+  "group/tab flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-control text-ink",
   "transition-[color,scale] duration-150 ease-snap active:scale-[0.97] data-active:text-ink",
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
 );

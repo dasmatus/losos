@@ -32,7 +32,7 @@ export function BoxAppRow({
       <TableCell>
         <AppState record={record} />
       </TableCell>
-      <TableCell className="text-muted max-md:hidden">{record.runAs}</TableCell>
+      <TableCell className="max-md:hidden">{record.runAs}</TableCell>
       <TableCell className="py-1.5 text-right">
         <span className="inline-flex items-center gap-1.5">
           <Button size="sm" variant="ghost" disabled={disabled || busy} onClick={onRemove}>

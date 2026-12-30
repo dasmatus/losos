@@ -3,6 +3,7 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
+import { Hint } from "@/components/hint";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, StatusDot, type DotState } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -136,7 +137,7 @@ function Together({ file, share, meta }: { file: number; share: string | undefin
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4" data-collab-page>
       <Link
         to={meta.remote ? "/cloud/shared" : "/cloud/files"}
-        className="inline-flex w-fit items-center gap-1 rounded-control text-[13px] text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+        className="inline-flex w-fit items-center gap-1 rounded-control text-[13px] text-ink focus-visible:outline-2 focus-visible:outline-accent"
       >
         <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {meta.remote ? t("collab.back.shared") : t("collab.back.files")}
@@ -144,12 +145,11 @@ function Together({ file, share, meta }: { file: number; share: string | undefin
 
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="truncate text-xl font-semibold tracking-tight" data-doc-name>
-            {meta.name}
-          </h1>
-          <p className="text-[13px] text-muted">
-            {meta.remote ? t("collab.where.remote", { owner, box: meta.box }) : t("collab.where.here", { box: meta.box })}
-          </p>
+          <Hint text={meta.remote ? t("collab.where.remote", { owner, box: meta.box }) : t("collab.where.here", { box: meta.box })}>
+            <h1 className="truncate text-xl font-semibold tracking-tight" data-doc-name>
+              {meta.name}
+            </h1>
+          </Hint>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Faces people={people} me={meta.me.address} />
@@ -198,7 +198,7 @@ function Together({ file, share, meta }: { file: number; share: string | undefin
         extensions={fileAssist(meta.name)}
       />
 
-      <p className="min-h-5 text-[12.5px] text-muted" data-edited>
+      <p className="min-h-5 text-[12.5px] text-ink" data-edited>
         {edited !== null && t("collab.edited", { name: edited.name, box: boxOf(edited.address), when: ago })}
       </p>
 

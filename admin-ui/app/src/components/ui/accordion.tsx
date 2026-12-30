@@ -47,7 +47,7 @@ interface AccordionTriggerProps extends AccordionPrimitive.Trigger.Props {
 
 enum TriggerLook {
   Card = "rounded-card border border-line bg-surface px-3.5 py-3 text-ink shadow-card hover:bg-sunk/60",
-  Heading = "rounded-control px-1.5 py-1 text-muted hover:bg-sunk/60 hover:text-ink",
+  Heading = "rounded-control px-1.5 py-1 text-ink hover:bg-sunk/60",
 }
 
 enum TitleLook {

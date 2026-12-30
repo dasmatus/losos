@@ -221,7 +221,7 @@ export const MarkdownField = React.forwardRef<MentionFieldHandle, MarkdownFieldP
         "w-full min-w-0 overflow-hidden rounded-control border border-line bg-surface",
         "transition-[border-color,box-shadow] duration-150",
         "hover:border-muted/60 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/35",
-        disabled && "cursor-not-allowed bg-sunk text-faint",
+        disabled && "cursor-not-allowed bg-sunk opacity-60",
         props.className,
       )}
     />

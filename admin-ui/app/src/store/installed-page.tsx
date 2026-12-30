@@ -87,9 +87,9 @@ function InstalledRow({ record, row }: { record: StoreInstalled; row: Deployed |
   return (
     <TableRow data-testid="store-installed-item" data-item-id={record.itemId} data-kind={record.kind}>
       <DeployedCells name={record.name} row={row} />
-      <TableCell className="text-muted max-sm:hidden">{t(kindKey(record.kind))}</TableCell>
-      <TableCell className="text-muted max-md:hidden">{place}</TableCell>
-      <TableCell className="text-muted max-md:hidden">{formatWhen(record.installedAt)}</TableCell>
+      <TableCell className="max-sm:hidden">{t(kindKey(record.kind))}</TableCell>
+      <TableCell className="max-md:hidden">{place}</TableCell>
+      <TableCell className="max-md:hidden">{formatWhen(record.installedAt)}</TableCell>
       <TableCell className="py-1.5 text-right">
         <span className="inline-flex items-center gap-1.5">
           {row !== undefined && <DeployedOpen row={row} />}

@@ -1,28 +1,39 @@
 import * as React from "react";
+import { Hint } from "@/components/hint";
 import { KbdGroup } from "@/components/ui/kbd";
 import { KeylineIcon } from "@/lib/icon";
 import { cn } from "@/lib/utils";
 import type { PaletteRow } from "./row";
 
-/** The one line under a row's title: its snippet, else its detail. */
-function Under({ row }: { row: PaletteRow }) {
-  if (row.snippet !== undefined) {
-    return (
-      <span className="block truncate text-[12px] leading-tight text-muted">
-        {row.snippet.map((run, index) =>
-          index % 2 === 1 ? (
-            <mark key={index} className="bg-transparent font-semibold text-ink">
-              {run}
-            </mark>
-          ) : (
-            <React.Fragment key={index}>{run}</React.Fragment>
-          ),
-        )}
-      </span>
-    );
-  }
-  if (row.detail === undefined || row.detail === null || row.detail.length === 0) return null;
-  return <span className="block truncate text-[12px] leading-tight text-muted">{row.detail}</span>;
+/** The line under a row's title: the text that matched. */
+function Snippet({ runs }: { runs: readonly string[] }) {
+  return (
+    <span className="block truncate text-[12px] leading-tight text-ink">
+      {runs.map((run, index) =>
+        index % 2 === 1 ? (
+          <mark key={index} className="bg-transparent font-semibold text-ink">
+            {run}
+          </mark>
+        ) : (
+          <React.Fragment key={index}>{run}</React.Fragment>
+        ),
+      )}
+    </span>
+  );
+}
+
+/** The row's name, its detail in a tooltip and read out after it. */
+function Title({ row }: { row: PaletteRow }) {
+  const name = <span className="truncate text-[13.5px] leading-tight font-medium">{row.title}</span>;
+  if (row.detail === undefined || row.detail === null || row.detail === "") return name;
+  return (
+    <>
+      <Hint text={row.detail} focusable={false} silent>
+        {name}
+      </Hint>
+      <span className="sr-only">{row.detail}</span>
+    </>
+  );
 }
 
 /** A row of the palette. */
@@ -55,7 +66,8 @@ export function PaletteOption({
       onClick={(event) => onChoose(event.ctrlKey || event.metaKey)}
       className={cn(
         "flex cursor-default items-center gap-3 rounded-control px-2.5 py-2",
-        selected ? "bg-accent-wash text-ink" : "text-ink",
+        "text-ink",
+        selected && "bg-accent-wash",
       )}
     >
       <span
@@ -68,12 +80,12 @@ export function PaletteOption({
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-[13.5px] leading-tight font-medium">{row.title}</span>
-          {row.location !== undefined && (
-            <span className="min-w-0 shrink truncate text-[12px] leading-tight text-faint">{row.location}</span>
+          <Title row={row} />
+          {row.location !== undefined && row.location !== "" && (
+            <span className="min-w-0 shrink truncate text-[12px] leading-tight text-ink">{row.location}</span>
           )}
         </span>
-        <Under row={row} />
+        {row.snippet !== undefined && <Snippet runs={row.snippet} />}
       </span>
       {row.keys !== undefined && <KbdGroup keys={row.keys} className="shrink-0" />}
     </div>

@@ -68,11 +68,11 @@ impl Store<'_> {
             .attr("data-testid", "box-app")
             .attr("data-key", text("key"))
             .child(
-                Table::cell("w-full max-w-56 truncate font-medium text-ink max-sm:max-w-32")
+                Table::cell("w-full max-w-56 truncate font-medium max-sm:max-w-32")
                     .text(text("name")),
             )
             .child(Table::cell("").child(self.state(app)))
-            .child(Table::cell("text-muted max-md:hidden").text(text("runAs")))
+            .child(Table::cell("max-md:hidden").text(text("runAs")))
             .child(Table::actions(buttons))
     }
 

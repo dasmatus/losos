@@ -89,7 +89,7 @@ export function RailFlyout({
           >
             {children ?? (
               <>
-                <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.07em] text-muted uppercase">
+                <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.07em] text-ink uppercase">
                   {t("shell.nav.subEntries", { name: label })}
                 </div>
                 {destinations.map((destination) => (

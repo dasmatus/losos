@@ -65,7 +65,7 @@
 :where(.mdx-page-text) blockquote {
   padding-left: 1em;
   border-left: 3px solid var(--hair);
-  color: var(--muted);
+  color: var(--ink);
 }
 :where(.mdx-page-text) hr {
   margin: 1em 0;

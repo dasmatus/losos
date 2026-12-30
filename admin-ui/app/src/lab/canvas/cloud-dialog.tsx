@@ -13,7 +13,6 @@ import { RowButton } from "@/components/ui/row-button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { ops } from "../ops";
 import { useDiagram } from "../store";
 import { CloudFail, type CloudEntry, DiagramFiles, joinPath, listFolder, parentOf } from "./cloud";
@@ -94,17 +93,17 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
         <FolderPath label={t("dg.cloud.where")} home={t("dg.cloud.home")} up={t("dg.cloud.up")} path={folder} onOpen={setFolder} />
         <ul className="max-h-[300px] min-h-[120px] overflow-y-auto rounded-card border border-line" data-testid="cloud-list">
           {entries === null ? (
-            <li className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-muted">
+            <li className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-ink">
               <Spinner size={14} /> {t("dg.cloud.loading")}
             </li>
           ) : entries.length === 0 ? (
-            <li className="px-3 py-2.5 text-[13px] text-muted">{problem ?? t("dg.cloud.emptyFolder")}</li>
+            <li className="px-3 py-2.5 text-[13px] text-ink">{problem ?? t("dg.cloud.emptyFolder")}</li>
           ) : (
             entries.map((e) => (
               <li key={e.path} className="border-b border-hair last:border-b-0">
                 <RowButton
                   disabled={busy}
-                  className={cn("gap-2.5 rounded-none px-3 py-2", !e.dir && mode === "save" && "text-muted")}
+                  className="gap-2.5 rounded-none px-3 py-2"
                   onClick={() => (e.dir ? setFolder(e.path) : mode === "open" ? void open(e) : setName(e.name))}
                 >
                   <KeylineIcon icon={e.dir ? Folder : File} size={16} strokeWidth={1.6} color="currentColor" className="shrink-0 text-muted" />

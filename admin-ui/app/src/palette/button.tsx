@@ -27,7 +27,7 @@ export function PaletteButton({
         "aria-haspopup": "dialog",
         title: label,
         className: cn(
-          "ml-auto flex size-8 shrink-0 items-center justify-center rounded-control text-muted",
+          "ml-auto flex size-8 shrink-0 items-center justify-center rounded-control text-glyph",
           "transition-colors duration-150 hover:bg-surface hover:text-ink",
           "focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
           "group-data-[collapsible=icon]/sidebar:ml-0",

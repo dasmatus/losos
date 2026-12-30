@@ -46,7 +46,7 @@ function Compare({ repo }: { repo: Repo }) {
         </Button>
       </div>
       <h2 className="text-[15px] font-semibold tracking-tight">{t("git.compare.title")}</h2>
-      <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+      <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink">
         <span>{t("git.compare.into")}</span>
         <BranchPicker branches={branches.data ?? []} value={base} label={t("git.compare.base")} onChange={(b) => set({ base: b })} />
         <KeylineIcon icon={ArrowLeft} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
@@ -54,7 +54,7 @@ function Compare({ repo }: { repo: Repo }) {
         <BranchPicker branches={branches.data ?? []} value={head} label={t("git.compare.head")} onChange={(b) => set({ head: b })} />
       </div>
       {head === "" || head === base ? (
-        <p className="text-[13px] text-muted">{t("git.compare.pick")}</p>
+        <p className="text-[13px] text-ink">{t("git.compare.pick")}</p>
       ) : (
         <Compared repo={repo} base={base} head={head} />
       )}

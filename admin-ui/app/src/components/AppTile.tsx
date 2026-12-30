@@ -110,7 +110,7 @@ export function AppTile({ tile, index = 0 }: AppTileProps) {
         <span
           className={cn(
             "block w-full truncate text-center text-[11px] leading-tight",
-            attention === null ? "numeric text-faint" : toneClass(attention.level),
+            attention === null ? "numeric text-ink" : toneClass(attention.level),
           )}
         >
           {second}
@@ -181,7 +181,7 @@ function TilePin({ pin, name }: { pin: Pin; name: string }) {
 function toneClass(level: "warn" | "crit" | "pending"): string {
   if (level === "warn") return "text-warn";
   if (level === "crit") return "text-crit";
-  return "text-muted";
+  return "text-ink";
 }
 
 /** A tile-shaped placeholder, for the moment before anything has answered. */
