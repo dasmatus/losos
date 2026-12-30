@@ -1,4 +1,4 @@
-//! The account a Docker Hub service runs as, and whether this box lets it
+//! The account a service runs as, and whether this box lets it
 //! run as that account now. `notshared` is the owner's and always open;
 //! `shared` and `kindashared` open with their side. The sync worker in
 //! modules/store/ checks the same again against the built system.

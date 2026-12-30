@@ -33,9 +33,9 @@ fn find_item<L: Losos + ?Sized>(losos: &mut L, id: &str) -> Result<StoreItem, In
     let named = Named::of(id)?;
     let listed = match named {
         Named::Mcp => Catalogue::mcps(losos, Look::Wait).into_items(),
-        Named::Service => Catalogue::services(losos, Look::Wait).into_items(),
         Named::Skill => Catalogue::skills(losos, "", Look::Wait).into_items(),
-        Named::Template | Named::Config => Vec::new(),
+        // Checked in with the box, below.
+        Named::Service | Named::Template | Named::Config => Vec::new(),
     };
     listed
         .into_iter()

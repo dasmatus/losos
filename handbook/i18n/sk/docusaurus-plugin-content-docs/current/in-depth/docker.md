@@ -89,15 +89,20 @@ zatvorený pre jeho skupinu aj ostatných: zoznam prístupov pustí
 nechá to, čo kontajner zapíše, čitateľné pre účet. Doplnky stále bežia na
 Podmane ako `notshared`.
 
-PostgreSQL, Redis, MariaDB a MySQL z Docker Hubu bežia ako databázový
+PostgreSQL, Redis, MariaDB a MySQL bežia ako databázový
 používateľ z vlastného obrazu. Zariadenie overí, že odpovedajú, skôr než ich
 označí za spustené, a heslo im odovzdá ako tajomstvo Swarmu. Pri každom inom
 obraze použije vlastnú kontrolu stavu obrazu, ak ju obraz má, a hodnoty, ktoré
 ste zadali, sú nastavenia služby. Obraz, ktorý musí štartovať ako root s
-právami navyše, napríklad `nginx`, tu nebeží. `nix/tests/store-docker.nix`
+právami navyše, napríklad `nginx`, tu nebeží. `backend/store-core/data/services.json` uvádza
+služby s obrazom, portom, dátovým priečinkom, používateľom a nastaveniami.
+Súbor zapisuje `nix/store-list/update.ts` zo zoznamu awesome-selfhosted, z
+receptov vedľa neho a z pravidiel, ktoré vynechajú to, čo už robí aplikácia
+LosOS. Služba, ktorá podpisuje svoje relácie, dostane náhodnú hodnotu
+vytvorenú pre túto inštaláciu. `nix/tests/store-docker.nix`
 takto spustí službu a databázu.
 
-![Obchod so zobrazením systémových služieb: nainštalovaný Jellyfin spolu s Home Assistant, Paperless-ngx a Immich pripravenými na inštaláciu.](@site/docs/img/store-services-sk.png)
+![Obchod so zobrazením systémových služieb: nainštalovaný Jellyfin spolu s Home Assistant, Audiobookshelf a FreshRSS pripravenými na inštaláciu.](@site/docs/img/store-services-sk.png)
 
 ## Stacky
 

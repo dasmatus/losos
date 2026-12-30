@@ -57,6 +57,24 @@ impl Store<'_> {
         self.gate()
             .with(self.unread())
             .with(self.rows(&items, from))
+            .with(self.list_from())
+    }
+
+    /// Whose list the services are from, which its licence asks for.
+    fn list_from(&self) -> Html {
+        if !self.asked.view().whole_box() {
+            return Html::new();
+        }
+        el("a")
+            .attr("href", "https://awesome-selfhosted.net")
+            .attr("rel", "noreferrer")
+            .attr(
+                "class",
+                "self-start text-sm text-ink underline underline-offset-2",
+            )
+            .attr("data-testid", "store-list-from")
+            .text(&self.messages().t("storeServices.listFrom"))
+            .into()
     }
 
     /// The rows, or that there are none yet.

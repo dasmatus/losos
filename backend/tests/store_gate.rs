@@ -72,12 +72,12 @@ fn every_curated_entry_resolves_to_something_the_sync_worker_runs() {
             item.id()
         );
     }
-    let services = store::Catalogue::services(&mut fake, store::Look::Now);
+    let services = store::Catalogue::services();
     for item in services.items() {
         let launch = store::Launch::of(item).expect("a listed service has an image");
         assert_eq!(launch.runtime().as_str(), "dockerhub");
         assert!(
-            launch.package().starts_with("docker.io/"),
+            launch.package().starts_with("docker.io/") || launch.package().starts_with("ghcr.io/"),
             "{}",
             launch.package()
         );

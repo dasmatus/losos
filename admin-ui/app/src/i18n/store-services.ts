@@ -11,6 +11,11 @@ export default defineMessages({
     sk: "Iba pre správcov. Inštalácie sa vzťahujú na celý systém.",
     de: "Nur für Administratoren. Installationen gelten für das gesamte System.",
   },
+  "storeServices.listFrom": {
+    en: "Names and descriptions from awesome-selfhosted, CC BY-SA 3.0",
+    sk: "Názvy a popisy z awesome-selfhosted, CC BY-SA 3.0",
+    de: "Namen und Beschreibungen von awesome-selfhosted, CC BY-SA 3.0",
+  },
 
   /* Two-step install dialog (style of screens/settings/install-dialog.tsx). */
   "storeServices.install.name": {

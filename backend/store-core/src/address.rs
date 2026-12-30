@@ -14,12 +14,8 @@ pub struct CatalogueUrl;
 impl CatalogueUrl {
     /// The hosts the catalogues live on, all of them https.
     #[must_use]
-    pub fn hosts() -> [&'static str; 3] {
-        [
-            "hub.docker.com",
-            "api.github.com",
-            "raw.githubusercontent.com",
-        ]
+    pub fn hosts() -> [&'static str; 2] {
+        ["api.github.com", "raw.githubusercontent.com"]
     }
 
     /// # Errors
