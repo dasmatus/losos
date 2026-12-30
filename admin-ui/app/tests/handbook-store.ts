@@ -27,7 +27,7 @@ const service = (name: string, category: string, summary: string): StoreItem => 
     kind: 'service',
     name,
     summary,
-    source: 'Docker Hub',
+    source: 'awesome-selfhosted',
     publisher: slug,
     category,
     installRef: `${slug}/${slug}:latest`,
@@ -35,10 +35,10 @@ const service = (name: string, category: string, summary: string): StoreItem => 
 };
 
 const more = (): StoreItem[] => [
-  service('Immich', 'media', 'Back up and browse photos and videos.'),
-  service('Paperless-ngx', 'files', 'Scan, index and search paper documents.'),
+  service('Audiobookshelf', 'media', 'Stream your own audiobooks and podcasts.'),
+  service('FreshRSS', 'web', 'Read the feeds of the sites you follow.'),
   service('Navidrome', 'media', 'Stream your own music collection.'),
-  service('Uptime Kuma', 'automation', 'Watch your sites and tell you when one is down.'),
+  service('changedetection.io', 'automation', 'Watch web pages and tell you what changed.'),
 ];
 
 const template = (slug: string, category: string, name: string, summary: string, country: string): StoreItem => ({

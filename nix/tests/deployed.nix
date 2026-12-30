@@ -1,7 +1,7 @@
 # nixos-test-vms config for what runs on the box, as its owner sees it: the
 # state of each app and each service of the Store, its page, its pin.
 #
-# A box, a machine that stands in for Docker Hub's search, and a laptop with
+# A box, a machine that stands in for the Store's sources, and a laptop with
 # a browser. The box already has the image of one service and of one app;
 # the image of a second service can be found in the list and fetched from
 # nowhere. Installed through the API, as the Store does it:

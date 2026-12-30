@@ -3,7 +3,9 @@
 
 use alloc::vec::Vec;
 
-use crate::{templates::Template, CuratedMcp, CuratedSkill, Invalid, StoreItem, Taken};
+use crate::{
+    templates::Template, CuratedMcp, CuratedSkill, Invalid, ListedService, StoreItem, Taken,
+};
 
 /// Where an item's id says it comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,8 +49,9 @@ impl Named {
                 .map(Template::item)
                 .into_iter()
                 .collect(),
+            Self::Service => ListedService::items(),
             Self::Config => return Ok(StoreItem::config(id)),
-            Self::Mcp | Self::Service | Self::Skill => Vec::new(),
+            Self::Mcp | Self::Skill => Vec::new(),
         };
         rows.into_iter()
             .find(|item| *item.id() == id)

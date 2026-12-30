@@ -1,5 +1,5 @@
 //! One catalogue source the store reads over the network: the MCP registry,
-//! one Docker Hub search, or one repository of skills. A shelf only knows
+//! or one repository of skills. A shelf only knows
 //! how to read itself; [`crate::Kept`] decides when.
 
 use alloc::{
@@ -8,10 +8,7 @@ use alloc::{
     vec::Vec,
 };
 
-use crate::{
-    Frontmatter, Registry, RegistryFile, ServiceQuery, SkillSource, StoreItem, StoreKind, Taken,
-    Text,
-};
+use crate::{Frontmatter, Registry, RegistryFile, SkillSource, StoreItem, StoreKind, Taken, Text};
 
 /// One bounded GET. A box runs `curl`; tests hand back recorded bodies.
 pub trait Wire {
@@ -36,8 +33,6 @@ pub struct SkillRules {
 pub enum Shelf {
     /// `OpenChamber`'s registry of integrations.
     Mcps,
-    /// One Docker Hub search.
-    Services(ServiceQuery),
     /// One repository of skills, `owner/repo[/subpath][#ref]`.
     Skills(String),
 }
@@ -76,7 +71,6 @@ impl Shelf {
     pub fn source(&self) -> &str {
         match self {
             Self::Mcps => "OpenChamber",
-            Self::Services(_) => "Docker Hub",
             Self::Skills(source) => source,
         }
     }
@@ -87,7 +81,6 @@ impl Shelf {
     pub fn read(&self, wire: &mut dyn Wire, rules: &SkillRules) -> Result<Vec<StoreItem>, String> {
         match self {
             Self::Mcps => Self::read_mcps(wire),
-            Self::Services(query) => Self::read_services(*query, wire),
             Self::Skills(source) => Self::read_skills(source, wire, rules),
         }
     }
@@ -98,11 +91,6 @@ impl Shelf {
             .get(RegistryFile::Messages.url(), 2 * 1024 * 1024, 15)
             .map_or_else(|_| BTreeMap::new(), |body| Registry::descriptions(&body));
         Ok(Registry::items(&registry, &words))
-    }
-
-    fn read_services(query: ServiceQuery, wire: &mut dyn Wire) -> Result<Vec<StoreItem>, String> {
-        let body = wire.get(&query.url(), 512 * 1024, 15)?;
-        Ok(query.best(&body).into_iter().collect())
     }
 
     /// One request for the repository's tree, then the head of each skill's

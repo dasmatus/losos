@@ -89,15 +89,20 @@ account's home stays closed to its group and to others: an access list lets
 `docker-<account>` pass through it to that folder, but not list it, and
 leaves what the container writes readable by the account. Add-ons still run on Podman as `notshared`.
 
-PostgreSQL, Redis, MariaDB and MySQL from Docker Hub run as the database user
+PostgreSQL, Redis, MariaDB and MySQL run as the database user
 of their own image. The box checks that they answer before it calls them
 running, and gives them their password as a Swarm secret. For any other image
 the box uses the image's own health check, if it has one, and the values you
 typed are settings of the service. An image that must start as root with extra
-rights, such as `nginx`, does not run here. `nix/tests/store-docker.nix` runs
+rights, such as `nginx`, does not run here.
+`backend/store-core/data/services.json` lists the services with their image,
+port, data folder, user and settings. `nix/store-list/update.ts` writes it from
+the awesome-selfhosted list, the recipes beside it and the rules that leave out
+what a LosOS app already does. A service that signs its sessions gets a random
+value made for that install. `nix/tests/store-docker.nix` runs
 a service and a database this way.
 
-![Store showing System services with Jellyfin installed alongside Home Assistant, Paperless-ngx and Immich ready to install.](../img/store-services.png)
+![Store showing System services with Jellyfin installed alongside Home Assistant, Audiobookshelf and FreshRSS ready to install.](../img/store-services.png)
 
 ## Stacks
 

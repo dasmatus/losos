@@ -3,7 +3,7 @@
 use alloc::{collections::BTreeSet, format, string::String};
 use serde_json::{Map, Value};
 
-use crate::{Invalid, StoreInstalled};
+use crate::{Invalid, ListedService, Start, StoreInstalled};
 
 /// Where the page of a service listens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +32,17 @@ impl Page {
             "prometheus" => Self::Usually(9090),
             "syncthing" => Self::Usually(8384),
             "postgres" | "redis" | "mariadb" | "mysql" => Self::None,
-            _ => Self::Asked,
+            _ => ListedService::of(image)
+                .and_then(|service| service.start().as_ref().map(Self::started))
+                .unwrap_or(Self::Asked),
+        }
+    }
+
+    fn started(start: &Start) -> Self {
+        if start.fixed() {
+            Self::Only(start.port())
+        } else {
+            Self::Usually(start.port())
         }
     }
 }

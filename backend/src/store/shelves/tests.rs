@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
 
-use super::super::{Catalogue, StoreKind, StoreList};
+use super::super::{Catalogue, RegistryFile, StoreKind, StoreList};
 use super::*;
 
 /// A wire that counts its calls and answers when the test lets it.
@@ -19,19 +19,31 @@ impl HeldWire {
 }
 
 impl Wire for HeldWire {
-    fn get(&mut self, _url: &str, _max: usize, _secs: u32) -> Result<String, String> {
+    fn get(&mut self, url: &str, _max: usize, _secs: u32) -> Result<String, String> {
+        // The descriptions, which a list does without.
+        if url == RegistryFile::Messages.url() {
+            return Err("offline".into());
+        }
         self.calls.fetch_add(1, Ordering::SeqCst);
         self.answers.recv().unwrap_or_else(|_| Err("gone".into()))
     }
 }
 
-/// A Docker Hub search with one result.
-fn postgres() -> String {
-    r#"{"results":[{"repo_name":"postgres","is_official":true}]}"#.into()
+/// The registry with one add-on.
+fn notes() -> String {
+    r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
+  {
+    id: 'own-notes',
+    name: 'Own Notes',
+    publisher: 'Local',
+    components: [{ kind: 'mcp', auth: 'none', local: { command: ['npx', 'own-notes'] } }],
+  },
+];"
+    .into()
 }
 
 fn shelf() -> Shelf {
-    Shelf::Services(super::super::ServiceQuery::Postgres)
+    Shelf::Mcps
 }
 
 #[test]
@@ -46,15 +58,15 @@ fn a_look_answers_at_once_and_only_one_read_runs() {
     let (_unused, second_wire) = HeldWire::new(&calls);
     assert!(shelves.look(&shelf(), Look::Again, second_wire).reading());
 
-    send.send(Ok(postgres())).unwrap();
+    send.send(Ok(notes())).unwrap();
     let (_unused, third_wire) = HeldWire::new(&calls);
     let shown = shelves.look(&shelf(), Look::Wait, third_wire);
     let items = shown.items().clone().unwrap();
-    assert_eq!(items[0].category().as_deref(), Some("databases"));
+    assert_eq!(*items[0].name(), "Own Notes");
     assert!(!shown.reading());
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     assert!(shelves.find(items[0].id()).is_some());
-    assert!(shelves.find("service:dockerhub:else").is_none());
+    assert!(shelves.find("mcp:openchamber:else").is_none());
 }
 
 #[test]
@@ -70,7 +82,7 @@ fn a_failed_read_is_named_and_read_again_only_when_asked() {
     assert!(!shelves.look(&shelf(), Look::Now, idle).reading());
     let (send, wire) = HeldWire::new(&calls);
     assert!(shelves.look(&shelf(), Look::Again, wire).reading());
-    send.send(Ok(postgres())).unwrap();
+    send.send(Ok(notes())).unwrap();
     let (_unused, idle) = HeldWire::new(&calls);
     assert!(shelves.look(&shelf(), Look::Wait, idle).items().is_some());
 }
@@ -80,7 +92,7 @@ fn old_rows_stay_when_the_next_read_fails() {
     let shelves = Arc::new(Shelves::default());
     let calls = Arc::new(AtomicUsize::new(0));
     let (send, wire) = HeldWire::new(&calls);
-    send.send(Ok(postgres())).unwrap();
+    send.send(Ok(notes())).unwrap();
     shelves.look(&shelf(), Look::Wait, wire);
     shelves.lock().get_mut(&shelf()).unwrap().set_ended(None);
 
@@ -118,7 +130,7 @@ fn a_list_shows_what_loaded_and_names_what_did_not() {
     assert_eq!(list.unread().len(), 5);
     assert!(!list.unread().iter().any(|name| name == "openai/plugins"));
 
-    let services = Catalogue::services(&mut fake, Look::Now);
-    assert_eq!(*services.unread(), ["Docker Hub"]);
-    assert!(services.total() >= 5, "the checked-in services stand in");
+    let mcps = Catalogue::mcps(&mut fake, Look::Now);
+    assert_eq!(*mcps.unread(), ["OpenChamber"]);
+    assert!(mcps.total() >= 5, "the checked-in add-ons stand in");
 }

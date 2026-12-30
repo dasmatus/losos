@@ -81,6 +81,7 @@ fn a_category_shows_its_services_and_names_what_did_not_load() {
     assert!(!page.contains("data-item-id=\"svc:n8n\""));
     assert!(page.contains("data-testid=\"store-unread\""));
     assert!(page.contains("href=\"/basic/apps?view=media&amp;again=1\""));
+    assert!(page.contains("href=\"https://awesome-selfhosted.net\""));
 }
 
 #[test]

@@ -31,8 +31,8 @@ fn an_installed_service_has_an_address_nothing_else_has() {
     let values = json!({ "release": "media" });
     let first = install(&mut fake, "service:dockerhub:jellyfin:jellyfin", &values).unwrap();
     let second = {
-        let asked = json!({ "port": 8080 });
-        install(&mut fake, "service:dockerhub:nginx", &asked).unwrap()
+        let asked = json!({ "port": 13_150 });
+        install(&mut fake, "service:ghcr.io:advplyr:audiobookshelf", &asked).unwrap()
     };
     assert_eq!(port(&first, "port"), Some(8096));
     let (one, two) = (port(&first, "frontPort"), port(&second, "frontPort"));

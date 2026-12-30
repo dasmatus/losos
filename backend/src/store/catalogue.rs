@@ -14,23 +14,19 @@ impl Catalogue {
         Self::of(losos, &[Shelf::Mcps], look).mcps()
     }
 
-    /// `GET /api/store/services`: Docker Hub, or the checked-in services
-    /// while it does not answer.
-    pub fn services<L: Losos + ?Sized>(losos: &mut L, look: Look) -> StoreList {
-        Self::of(losos, &Gathered::service_shelves(), look).services()
+    /// `GET /api/store/services`: the list checked in with the box.
+    #[must_use]
+    pub fn services() -> StoreList {
+        Gathered::services()
     }
 
     /// [`Self::services`] with the accounts a service may run as now.
     ///
     /// # Errors
     /// The box's settings cannot be read.
-    pub fn services_with_accounts<L: Losos + ?Sized>(
-        losos: &mut L,
-        look: Look,
-    ) -> anyhow::Result<ServiceList> {
+    pub fn services_with_accounts<L: Losos + ?Sized>(losos: &mut L) -> anyhow::Result<ServiceList> {
         let run_as = OnBox::accounts(losos)?.open();
-        let list = Self::services(losos, look);
-        Ok(ServiceList::new(list, run_as))
+        Ok(ServiceList::new(Self::services(), run_as))
     }
 
     /// `GET /api/store/skills`: the default repositories and those in
