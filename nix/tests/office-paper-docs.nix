@@ -117,4 +117,27 @@
 
     Write here.
   '';
+
+  # A template with no front matter: a title page of blanks to fill in.
+  cover = pkgs.writeText "Cover.tmplt" ''
+    [Názov spolku]
+
+    [Oddelenie] · [Skupina]
+
+    # [Téma]
+
+    Výročná správa
+
+    Vypracoval: [Meno autora]
+
+    Schválil: [Meno predsedu]
+
+    [Rok]
+
+    <PageBreak />
+
+    ## [Názov prvej kapitoly]
+
+    [Text prvej kapitoly]
+  '';
 }
