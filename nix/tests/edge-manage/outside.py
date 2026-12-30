@@ -1,4 +1,4 @@
-# 8. The page, under its own policy; a deep link is the page too.
+# 9. The page, under its own policy; a deep link is the page too.
 headers = edge.succeed("curl -fsS -D - -o /tmp/page http://127.0.0.1:8443/manage/")
 assert "frame-ancestors 'none'" in headers, headers
 assert "LosOS edge" in edge.succeed("cat /tmp/page")
@@ -6,7 +6,7 @@ assert "LosOS edge" in edge.succeed("curl -fsS http://127.0.0.1:8443/manage/boxe
 # From the LAN too: the edge's operators open it from their own machines.
 assert "LosOS edge" in box.succeed(f"curl -fsS {edge_url}/manage/")
 
-# 9. An edge outside the box's network. Something on the LAN advertises
+# 10. An edge outside the box's network. Something on the LAN advertises
 #    far (a reflector would do the same), and edge goes quiet, so the
 #    box's next scan finds far "on the LAN" and picks it.
 far.start()

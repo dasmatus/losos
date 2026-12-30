@@ -43,6 +43,7 @@ mod addresses;
 mod changes;
 mod file;
 mod safe_path;
+mod shared;
 mod windows_shares;
 
 /// Where `modules/identity.nix` points LosOS Login.
@@ -58,11 +59,10 @@ pub const OWNER: &str = Group::Owner.name();
 /// The group that may read every section and change none.
 pub const VIEWERS: &str = Group::Viewers.name();
 /// The person has an authenticator app or a passkey, so LosOS Login asks
-/// for it at every sign-in (`crate::login`, `modules/identity.nix`).
+/// for it at every sign-in (`crate::login`).
 pub const TWO_FACTOR: &str = Group::TwoFactor.name();
-/// A rule of LosOS Login holds the person to their own account
-/// (`crate::login`): LosOS Login keeps them out of LosOS Cloud and LosOS
-/// Git, and this daemon out of everything but their account.
+/// A rule of LosOS Login (`crate::login`) holds the person to their own
+/// account: LosOS Cloud, LosOS Repos and the rest of this daemon refuse them.
 pub const LOCKED: &str = Group::Locked.name();
 /// The marks this daemon keeps in step itself ([`Group::marks`]).
 pub const MARKS: [&str; 2] = [TWO_FACTOR, LOCKED];

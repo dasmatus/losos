@@ -11,6 +11,7 @@ extern crate std;
 
 mod advert;
 mod browse;
+mod changes;
 mod discovery;
 mod domain;
 mod drive;
@@ -34,6 +35,7 @@ mod varlink;
 
 pub use advert::Resolved;
 pub use browse::{Instance, Lan, Present};
+pub use changes::{Change, Changes, GatewayAdmin, What};
 pub use discovery::Discovery;
 pub use domain::DomainCheck;
 pub use drive::Drive;

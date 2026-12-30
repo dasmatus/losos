@@ -33,6 +33,8 @@ pub mod role;
 pub mod role_groups;
 pub mod saved_roles;
 pub mod sections;
+pub mod shared;
+pub mod shared_take;
 pub mod vouch;
 
 #[cfg(test)]

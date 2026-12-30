@@ -18,8 +18,10 @@ impl ManageGraph {
     #[must_use]
     pub fn text() -> &'static str {
         concat!(
+            include_str!("../graphql-manage/admins.graphql"),
             include_str!("../graphql-manage/boxes.graphql"),
             include_str!("../graphql-manage/fleet.graphql"),
+            include_str!("../graphql-manage/people.graphql"),
             include_str!("../graphql-manage/gateway.graphql"),
             include_str!("../graphql-manage/cluster.graphql"),
             include_str!("../graphql-manage/settings.graphql"),

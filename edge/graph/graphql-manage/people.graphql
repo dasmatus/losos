@@ -1,0 +1,116 @@
+extend type Query {
+  "The people of every box joined to this gateway, their roles and the sign-in rules."
+  people: GatewayPeople! @route(is: "GET /manage/api/people")
+}
+
+extend type Mutation {
+  "Add someone to every box. On a box that has an account by that name, that account becomes this one."
+  personAdd(input: PersonAddInput!): GatewayPeople! @route(is: "POST /manage/api/people")
+  "Change someone on every box: their access, their password, whether they are suspended, their second factors."
+  personChange(name: String!, input: PersonChangeInput!): GatewayPeople! @route(is: "POST /manage/api/people/{name}")
+  "Take someone off every box but one they own. Their files stay."
+  personRemove(name: String!): GatewayPeople! @route(is: "DELETE /manage/api/people/{name}")
+  "Put an account that one box has on every box, with its password."
+  personAdopt(name: String!, input: PersonAdoptInput!): GatewayPeople! @route(is: "POST /manage/api/people/{name}/adopt")
+  "Save a custom role. Everyone who has it moves with it."
+  roleSave(input: RoleSaveInput!): GatewayPeople! @route(is: "POST /manage/api/roles")
+  "Remove a custom role. Whoever had it keeps only their own account."
+  roleRemove(id: String!): GatewayPeople! @route(is: "DELETE /manage/api/roles/{id}")
+  "The sign-in rules of every box."
+  signInRulesSet(input: SignInRulesInput!): GatewayPeople! @route(is: "POST /manage/api/rules")
+  "The rules for new passwords on every box, with a made-up password that keeps them all."
+  passwordRulesSet(input: PasswordRulesInput!): GatewayPeople! @route(is: "POST /manage/api/password-rules")
+}
+
+type GatewayPeople {
+  people: [GatewayPerson!]!
+  "Accounts that only one box has."
+  elsewhere: [BoxAccount!]!
+  roles: [GatewayRole!]!
+  rules: GatewayRules!
+  "The parts of the boxes a person can be given."
+  sections: [String!]!
+  boxes: [PeopleBox!]!
+}
+
+type GatewayPerson {
+  name: String!
+  "The name a new account starts with. A person changes theirs on each box."
+  displayName: String!
+  groups: [String!]!
+  suspended: Boolean!
+  "Whether they have a second factor on one of the boxes."
+  twoFactor: Boolean!
+  "The boxes they claimed. Their account there stays as it is."
+  owns: [String!]!
+}
+
+type BoxAccount {
+  box: String!
+  name: String!
+  displayName: String!
+  "Whether they claimed that box."
+  owner: Boolean!
+}
+
+type GatewayRole {
+  id: String!
+  name: String!
+  sections: [String!]!
+}
+
+"A rule nobody set here is null, and each box keeps its own."
+type GatewayRules {
+  twoFactor: Boolean
+  "Days a password lasts; 0 for ever."
+  passwordDays: Int
+  "The rules for new passwords, in their language."
+  passwords: String
+}
+
+type PeopleBox {
+  id: String!
+  "inStep, waiting, failed or offline."
+  state: String!
+  "Why it failed, in the box's own words."
+  message: String
+}
+
+input PersonAddInput {
+  name: String!
+  displayName: String
+  password: String!
+  groups: [String!]
+}
+
+"What is left out stays."
+input PersonChangeInput {
+  groups: [String!]
+  password: String
+  suspended: Boolean
+  "They set up their authenticator app and passkeys again on every box."
+  forgetFactors: Boolean
+}
+
+input PersonAdoptInput {
+  "The box whose account it is."
+  box: String!
+}
+
+input RoleSaveInput {
+  "The role to change; none for a new one."
+  id: String
+  name: String!
+  sections: [String!]
+}
+
+input SignInRulesInput {
+  twoFactor: Boolean!
+  passwordDays: Int!
+}
+
+input PasswordRulesInput {
+  "Empty for no rules."
+  script: String!
+  example: String
+}

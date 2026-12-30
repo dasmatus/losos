@@ -4,3 +4,4 @@ mod computers;
 mod directory;
 mod roles;
 mod sections;
+mod shared;

@@ -21,6 +21,17 @@ impl EdgeRoutes {
         .await
     }
 
+    /// `GET /api/edge/changes`: what the gateway this box joined changed.
+    pub(in crate::http) async fn get_edge_changes(
+        api: web::Data<Api>,
+        req: HttpRequest,
+    ) -> HttpResponse {
+        Guard::guarded(&api, &req, "/api/edge/changes", false, || {
+            Reply::run(&api, |l| crate::gateway_log::GatewayLog::document(l))
+        })
+        .await
+    }
+
     /// Live list of edge gateways: Server-Sent Events, one `edge` event whenever
     /// the scan cache or the in-flight browse flag changes. The Mesh pane
     /// follows this so a gateway appearing or vanishing does not need a reload.

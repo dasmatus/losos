@@ -54,6 +54,7 @@ list in `ci.yml`.
 | `backend/mesh-core` | what boxes sign for each other, `no_std`: the mesh's configuration, vouched people | `backend` |
 | `backend/agents-core` | the API as MCP tools, `no_std`: the catalogue and the grants | `backend` |
 | `backend/wire-core` | what the web API reads out of a request and says when it refuses, `no_std` | `backend`, `backend/admission-core` |
+| `backend/gateway-core` | the edge gateway's administrators and the people it keeps for its boxes, `no_std` | `edge/registrar` |
 | `backend/admission-core` | who may call which route, wrong tries, the audit line, `no_std` | `backend` |
 | `backend/host-core` | arguments and output of git, curl, disk and systemd-run commands, `no_std` | `backend` |
 | `backend/owner-core` | schizo mode's wipe orders and the claim's receipt, `no_std` | `backend` |

@@ -82,6 +82,7 @@ impl Routes {
                 "/api/people/two-factor/reset",
                 web::post().to(PeopleRemoval::post_person_factors_reset),
             )
+            .configure(crate::http::people::shared::SharedPeopleRoutes::routes)
             .configure(Self::accounts);
     }
 

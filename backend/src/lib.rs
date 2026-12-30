@@ -57,6 +57,7 @@ pub mod facade;
 pub mod fake;
 pub mod forge;
 pub mod forum;
+mod gateway_log;
 pub mod graph;
 pub mod graph_http;
 pub mod graph_text;

@@ -88,6 +88,7 @@ impl Keeper {
         let Ok(found) = ManagedBox::find(&self.state, &self.manage, &self.id).await else {
             return;
         };
+        self.manage.people.visit(&self.id, &found).await;
         let Some(options) = Self::read(&found, "site").await else {
             return;
         };
@@ -114,7 +115,8 @@ impl Keeper {
             };
             seen.sent = earlier.sent;
         } else if !behind.is_empty() {
-            (seen.step, seen.sent) = self.send(&found, behind).await;
+            let by = settings.deciders(&self.id, &behind);
+            (seen.step, seen.sent) = self.send(&found, behind, by).await;
         } else if status["state"] == "failed" {
             seen.step = Step::Failed(Self::sentence(&status["message"]));
         }
@@ -123,7 +125,7 @@ impl Keeper {
 
     async fn read(found: &ManagedBox<'_>, path: &str) -> Option<Value> {
         let answer = found
-            .ask(Method::GET, path, None, Bytes::new())
+            .ask(Method::GET, path, None, Bytes::new(), None)
             .await
             .ok()?;
         (answer.status() == StatusCode::OK).then(|| answer.json())
@@ -135,10 +137,14 @@ impl Keeper {
         &self,
         found: &ManagedBox<'_>,
         behind: Map<String, Value>,
+        by: Map<String, Value>,
     ) -> (Step, Option<Map<String, Value>>) {
-        let body = Bytes::from(json!({ "set": behind }).to_string());
+        let body = Bytes::from(json!({ "set": behind, "by": by }).to_string());
         let kind = HeaderValue::from_static("application/json");
-        let Ok(answer) = found.ask(Method::POST, "site", Some(&kind), body).await else {
+        let Ok(answer) = found
+            .ask(Method::POST, "site", Some(&kind), body, None)
+            .await
+        else {
             return (Step::Waiting, None);
         };
         if answer.status().is_success() {

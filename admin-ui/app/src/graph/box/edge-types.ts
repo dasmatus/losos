@@ -147,3 +147,26 @@ export interface EdgePathInput {
   /** Send null to forget the edge; leaving it out is refused. */
   url?: string | null;
 }
+
+export interface EdgeChanges {
+  changes: EdgeChange[];
+}
+
+export interface EdgeChange {
+  /** Seconds since 1970. */
+  at: number;
+  /** The gateway's address. */
+  gateway: string;
+  /** The gateway's admin, `manage-key`, or nothing when the gateway did not say. */
+  by: string | null;
+  /** `option` or `call`. */
+  kind: string;
+  /** The option, without `losos.`. */
+  name: string | null;
+  /** Its Nix literal; nothing for the default. */
+  value: string | null;
+  /** The route that was called. */
+  route: string | null;
+  /** ok, rejected or error. */
+  outcome: string | null;
+}
