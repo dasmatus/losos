@@ -408,7 +408,8 @@ vendored crates and Rust toolchains of `losos-ctl` and the two static
 binaries, the shell of `nix develop .#ci`, and the browsers and models of the
 page tests. No built package refers to those, so without the jobs one pull
 request looks up about 700 crates several times and is told each time that
-the cache does not have them.
+the cache does not have them. They publish the installer medium's system and
+initrd the same way.
 A weekly scheduled run backfills the closure if a push run was cancelled
 before it published. What still builds on the box is only what depends on
 the box: the derivations carrying its `install-target.nix` and

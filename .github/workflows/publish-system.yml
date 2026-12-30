@@ -103,13 +103,19 @@ jobs:
         include:
           - id: rust
             installables: >-
-              .#losos-registrar-static .#losos-static
               .#losos-ctl.inputDerivation
               .#losos-registrar-static.inputDerivation
               .#losos-static.inputDerivation
               .#devShells.x86_64-linux.ci.inputDerivation
           - id: pages
             installables: ".#checks.x86_64-linux.losos-admin-ui.inputDerivation"
+          # The installer's own units, splash and initrd. The install
+          # system has none of them, and CI builds the medium often.
+          - id: installer
+            installables: >-
+              .#nixosConfigurations.iso.config.system.build.toplevel
+              .#nixosConfigurations.iso.config.system.build.toplevel.inputDerivation
+              .#nixosConfigurations.iso.config.system.build.initialRamdisk.inputDerivation
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix

@@ -10,7 +10,9 @@
 #     their bytes, not their store paths;
 #   * losos-plugins, referenced only by lososd's unit environment;
 #   * the runtime models (face-models, sensitive-model), referenced
-#     only by the services that serve them.
+#     only by the services that serve them;
+#   * the static binaries (losos-registrar-static, losos-static), which
+#     run outside NixOS, so no system refers to them.
 #
 # An install that could not substitute losos-admin-ui then had to fetch
 # the segmenter model inside its builder, from a network that could
@@ -76,6 +78,7 @@ jobs:
         with:
           installables: >-
             .#losos-ctl .#losos-registrar .#losos-plugins
+            .#losos-registrar-static .#losos-static
             .#losos-admin-ui .#losos-admin-ui.nodeModules .#losos-basic-classes
             .#losos-segmenter-model .#losos-nudity-model .#losos-ringtone .#losos-slop-sans
             .#losos-lab-core .#losos-mdx-wasm .#losos-sheets-wasm .#losos-tui-wasm
