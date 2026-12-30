@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 mod history;
+mod hooks;
 mod setup;
 mod tree;
 mod write;

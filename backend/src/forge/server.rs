@@ -5,6 +5,7 @@ use super::db::Store;
 use super::fail::Challenge;
 pub use super::fail::Fail;
 use super::gitcmd::Git;
+use super::pictures::linked::LinkedPictures;
 use super::Config;
 use actix_web::middleware::from_fn;
 use actix_web::{web, App, HttpRequest, HttpServer};
@@ -22,7 +23,11 @@ pub const HEADER_AS: &str = "x-losos-as";
 
 /// What every handler shares.
 #[derive(losos_fields::Fields)]
-#[fields(get(config, store, git, reviewer), edit(config, store), build)]
+#[fields(
+    get(config, store, git, reviewer, linked_pictures),
+    edit(config, store),
+    build
+)]
 pub struct State {
     config: Config,
     store: Store,
@@ -31,6 +36,7 @@ pub struct State {
     admin_hash: String,
     /// LosOS Reviewer's model and its worker's bell.
     reviewer: super::reviewer::worker::Handle,
+    linked_pictures: LinkedPictures,
 }
 
 /// Which listener a request came in on.
@@ -169,7 +175,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
             // needs old hooks out before anyone pushes to it.
             if Names::wiki_of(name).is_some() {
                 if repo_dir.path().join("HEAD").exists() {
-                    if let Err(e) = clear_hooks(&repo_dir.path()) {
+                    if let Err(e) = Git::clear_hooks(&repo_dir.path()) {
                         tracing::warn!(wiki = %repo_dir.path().display(), error = ?e, "could not clear hooks");
                     }
                 }
@@ -194,7 +200,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
                 &branch,
                 None,
             )?;
-            if let Err(e) = clear_hooks(&repo_dir.path()) {
+            if let Err(e) = Git::clear_hooks(&repo_dir.path()) {
                 tracing::warn!(repo = %repo_dir.path().display(), error = ?e, "could not clear hooks");
             }
             if let Err(e) = state.git.configure(&repo_dir.path()) {
@@ -209,26 +215,6 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
         }
     }
     Ok(adopted)
-}
-
-/// Take out every hook a repository came with but git's own `*.sample`
-/// files. Hooks that call a binary that is not here would refuse every push.
-pub(crate) fn clear_hooks(repo: &std::path::Path) -> std::io::Result<()> {
-    let Ok(entries) = std::fs::read_dir(repo.join("hooks")) else {
-        return Ok(());
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().is_some_and(|e| e == "sample") {
-            continue;
-        }
-        if entry.file_type()?.is_dir() {
-            std::fs::remove_dir_all(&path)?;
-        } else {
-            std::fs::remove_file(&path)?;
-        }
-    }
-    Ok(())
 }
 
 /// Every route, for one listener.
@@ -251,6 +237,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
         store,
         git,
         reviewer: super::reviewer::worker::Handle::from_env(),
+        linked_pictures: LinkedPictures::default(),
     });
     super::reviewer::worker::start(state.clone())?;
     if state.config.speedrun.is_some() {

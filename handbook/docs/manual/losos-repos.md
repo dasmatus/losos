@@ -172,6 +172,16 @@ its code owners' approval.
 When a tool reports on a branch's newest commit, for example a build or a
 test run, its result shows on the Conversation tab, above the merge box.
 
+The checks are grouped by result, the failed ones open. The merge box says
+when a check failed, was cancelled or is still running. You can still merge
+then.
+
+### Pictures from other sites
+
+A picture in a description or a comment may be on another site. Your box reads
+it and passes it on, so that site sees the box's address and not the reader's.
+The box reads no picture from its own network.
+
 ### Merge
 
 The merge box offers three ways:

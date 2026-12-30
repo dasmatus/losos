@@ -63,7 +63,11 @@ impl Table {
         let (method, pattern) = route.split_once(' ').unwrap();
         let path: Vec<_> = pattern
             .split('/')
-            .map(|part| if part.starts_with('{') { "1.png" } else { part })
+            .map(|part| match part {
+                "{number}" => "1",
+                part if part.starts_with('{') => "1.png",
+                part => part,
+            })
             .collect();
         TestRequest::default()
             .method(Method::from_bytes(method.as_bytes()).unwrap())

@@ -1,8 +1,21 @@
+/* Git Markdown HTML (from losos-mdx renderMdx, "md" flavour) to React.
+ *
+ * The HTML comes from the crate's allowlist; it is read with DOMParser,
+ * which runs nothing, and turned into React elements through an explicit
+ * element/attribute allowlist. No markup reaches the page as markup.
+ *
+ * Interceptions preserve Git behaviour: suggestion fences, issue refs,
+ * @mentions, in-app links, table alignment as classes (CSP), and
+ * javascript: links unwrapped. */
+
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { gp } from "./paths";
 import { isRecording } from "./tracker/files";
+import type { Ctx } from "./markdown-ctx";
+import { MarkdownPicture, type PictureProps } from "./markdown-picture";
 import { refs } from "./markdown-refs";
+import { drawnTags } from "./markdown-tags";
 import { MentionChip } from "@/components/mention-chip";
 import { isMentionHref, type Mention } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
@@ -15,100 +28,6 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
 } from "@/components/ui/code-block";
-
-/* Git Markdown HTML (from losos-mdx renderMdx, "md" flavour) to React.
- *
- * The HTML comes from the crate's allowlist; it is read with DOMParser,
- * which runs nothing, and turned into React elements through an explicit
- * element/attribute allowlist. No markup reaches the page as markup.
- *
- * Interceptions preserve Git behaviour: suggestion fences, issue refs,
- * @mentions, in-app links, table alignment as classes (CSP), and
- * javascript: links unwrapped. */
-
-export interface Ctx {
-  issueKeys: ReadonlySet<string> | null;
-  /** The repository `#12` is a number of, `owner/name`. */
-  repo: string | null;
-  t: (key: string) => string;
-}
-
-const TAGS = new Set([
-  "a",
-  "abbr",
-  "aside",
-  "blockquote",
-  "br",
-  "caption",
-  "code",
-  "del",
-  "details",
-  "div",
-  "em",
-  "figcaption",
-  "figure",
-  "footer",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "header",
-  "hr",
-  "img",
-  "input",
-  "kbd",
-  "li",
-  "mark",
-  "math",
-  "mrow",
-  "mi",
-  "mn",
-  "mo",
-  "ms",
-  "mtext",
-  "mspace",
-  "msup",
-  "msub",
-  "msubsup",
-  "mfrac",
-  "msqrt",
-  "mroot",
-  "mtable",
-  "mtr",
-  "mtd",
-  "munderover",
-  "munder",
-  "mover",
-  "mpadded",
-  "mphantom",
-  "mstyle",
-  "merror",
-  "semantics",
-  "annotation",
-  "nav",
-  "ol",
-  "p",
-  "pre",
-  "s",
-  "section",
-  "small",
-  "span",
-  "strong",
-  "sub",
-  "summary",
-  "sup",
-  "table",
-  "tbody",
-  "td",
-  "th",
-  "thead",
-  "time",
-  "tr",
-  "u",
-  "ul",
-]);
 
 const VOID = new Set(["br", "hr", "img", "input"]);
 
@@ -249,7 +168,7 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     }
 
     const children = (): React.ReactNode[] => draw([...el.childNodes], ctx, false);
-    if (!TAGS.has(tag)) {
+    if (!drawnTags.has(tag)) {
       out.push(<React.Fragment key={key}>{children()}</React.Fragment>);
       return;
     }
@@ -341,8 +260,9 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     }
 
     if (tag === "img") {
-      props.loading = "lazy";
-      props.className = cn("inline-block max-w-full rounded-control align-middle", props.className as string | undefined);
+      const { src = "", alt = "", title, className } = props as Partial<PictureProps>;
+      out.push(<MarkdownPicture key={key} src={src} alt={alt} title={title} className={className} page={ctx.pictures} linked={el.closest("a") !== null} />);
+      return;
     }
 
     out.push(VOID.has(tag) ? React.createElement(tag, props) : React.createElement(tag, props, ...children()));

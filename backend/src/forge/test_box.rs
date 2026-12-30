@@ -5,9 +5,10 @@ use std::path::Path;
 
 use super::db::Store;
 use super::gitcmd::Git;
+use super::pictures::linked::LinkedPictures;
 use super::reviewer::worker::Handle;
 use super::server::State;
-use super::{matrix, Config};
+use super::{matrix, Config, Outside};
 
 /// The admin token of every test box.
 pub(crate) fn admin_token() -> String {
@@ -26,6 +27,8 @@ pub(crate) fn state_at(dir: &Path) -> State {
         push_create: true,
         base_path: "/repos".into(),
         matrix: matrix::MatrixConfig::default(),
+        // A test that wants another site puts a program of its own there.
+        outside: Outside::Curl(dir.join("curl").display().to_string()),
     };
     config.make_folders().unwrap();
     State::build()
@@ -34,5 +37,6 @@ pub(crate) fn state_at(dir: &Path) -> State {
         .git(Git::new("git", dir))
         .admin_hash(super::db::token_hash(&admin_token()))
         .reviewer(Handle::from_env())
+        .linked_pictures(LinkedPictures::default())
         .done()
 }

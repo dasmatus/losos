@@ -16,6 +16,7 @@ import { useAtOnce } from "./at-once";
 import { explain, failed } from "./failed";
 import { ask } from "./questions";
 import { notFound, useMe } from "./store";
+import { RepoTitle } from "./repo-title";
 import { useRead } from "./use-read";
 import { Copy, Message } from "@keyline-icons/react";
 
@@ -35,7 +36,6 @@ export { BotBadge, Person } from "./person";
  * components/visibility.tsx; the re-export keeps every Git caller importing
  * from here, so Git keeps drawing the same badge and field as before. */
 import { VisibilityBadge } from "@/components/visibility";
-import { Hint } from "@/components/hint";
 import { FailedAlert } from "@/components/failed-alert";
 export { VisibilityBadge, VisibilityField, VISIBILITY, VISIBILITIES, type Visibility } from "@/components/visibility";
 
@@ -47,23 +47,7 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
   return (
     <div className="flex flex-col gap-2">
       <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
-        <PageTitle className="flex min-w-0 items-center gap-1.5">
-          <Link to={gp("/")} className="truncate font-normal text-ink">
-            {repo.owner.login}
-          </Link>
-          <span className="text-faint">/</span>
-          {repo.description !== "" ? (
-            <Hint text={repo.description} focusable={false} forward>
-              <Link to={gp(`/${repo.owner.login}/${repo.name}`)} className="truncate hover:underline">
-                {repo.name}
-              </Link>
-            </Hint>
-          ) : (
-            <Link to={gp(`/${repo.owner.login}/${repo.name}`)} className="truncate hover:underline">
-              {repo.name}
-            </Link>
-          )}
-        </PageTitle>
+        <RepoTitle repo={repo} />
         <VisibilityBadge visibility={repo.visibility} />
         <div className="ml-auto flex items-center gap-2">
           {children}

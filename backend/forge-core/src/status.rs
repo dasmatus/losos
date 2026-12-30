@@ -21,10 +21,10 @@ pub struct NewStatus {
 }
 
 impl NewStatus {
-    /// The states a status may be in. `running` and `cancelled` are LosOS's
+    /// The states a status may be in. `running`, `cancelled` and `skipped` are LosOS's
     /// own; `warning` is Gitea's.
     #[must_use]
-    pub fn states() -> [State; 7] {
+    pub fn states() -> [State; 8] {
         [
             State::Pending,
             State::Running,
@@ -32,6 +32,7 @@ impl NewStatus {
             State::Failure,
             State::Error,
             State::Cancelled,
+            State::Skipped,
             State::Warning,
         ]
     }
@@ -40,7 +41,7 @@ impl NewStatus {
     #[must_use]
     pub fn fault(&self) -> Option<&'static str> {
         if !Self::states().contains(&self.state) {
-            Some("The state is pending, running, success, failure, error, cancelled or warning.")
+            Some("The state is pending, running, success, failure, error, cancelled, skipped or warning.")
         } else if self.context.len() > 255 || self.context.contains('\n') {
             Some("The context is one line of at most 255 characters.")
         } else if self.description.len() > 1000 {

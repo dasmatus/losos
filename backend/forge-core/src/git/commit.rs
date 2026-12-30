@@ -40,6 +40,14 @@ impl Commit {
         Words::of(&["rev-parse", "--verify", "--quiet", &commit])
     }
 
+    /// Asks for the one commit whose id starts with `start`
+    /// ([`CommitId::is_start`]).
+    #[must_use]
+    pub fn starting_args(start: &str) -> Vec<String> {
+        let commit = format!("{start}^{{commit}}");
+        Words::of(&["rev-parse", "--verify", "--quiet", &commit])
+    }
+
     /// Commits newest first: those of `to` that `from` lacks, or with no
     /// `from` all of `to`'s, at most `limit`.
     #[must_use]

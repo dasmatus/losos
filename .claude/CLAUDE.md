@@ -450,6 +450,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   a schema of its own in `backend/src/forge/graph/schema/`: a new route needs
   a field there or a reason in `forge/graph/kept.json`
   (`forge/graph/kept_tests.rs`). `nix/tests/repos.nix` boots it with a laptop.
+  The service reaches no other site itself. A picture linked from one
+  is read by the socket-activated `losos-repos-outside@`
+  (`modules/repos-outside.nix`, `forge/outside.rs`), which reaches no address
+  of the box or its networks.
 - LosOS Wiki (`backend/src/forge/wiki.rs`, `admin-ui/app/src/{wikis,wiki}/`):
   a repository's wiki is `<name>.wiki.git` beside it (`names::repo` refuses
   `.wiki` names, adoption skips them). The repository's people read and write it;

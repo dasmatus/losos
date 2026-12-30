@@ -90,7 +90,7 @@ let
   '';
 in
 {
-  imports = [ ./repos-boards-import.nix ];
+  imports = [ ./repos-boards-import.nix ./repos-outside.nix ];
 
   config = lib.mkIf on {
     users.groups.losos-repos.gid = id;

@@ -169,6 +169,16 @@ Keď nástroj ohlási výsledok pre najnovší commit vetvy, napríklad build
 alebo beh testov, výsledok sa ukáže na karte Rozhovor nad poľom na
 zlúčenie.
 
+Kontroly sú zoskupené podľa výsledku a neúspešné sú rozbalené. Pole na zlúčenie
+povie, keď kontrola neprešla, bola zrušená alebo ešte beží. Zlúčiť môžete aj
+vtedy.
+
+### Obrázky z iných stránok \{#pictures-from-other-sites}
+
+Obrázok v popise alebo komentári môže byť na inej stránke. Váš box ho načíta a
+pošle ďalej, takže tá stránka vidí adresu boxu a nie čitateľa. Zo svojej vlastnej
+siete box žiadne obrázky nečíta.
+
 ### Zlúčenie \{#merge}
 
 Pole na zlúčenie ponúka tri spôsoby:

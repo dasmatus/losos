@@ -517,11 +517,8 @@
     "admin-ui/app/src/repos/api.ts": {
       "constant": 1
     },
-    "admin-ui/app/src/repos/diff.tsx": {
-      "constant": 2
-    },
     "admin-ui/app/src/repos/markdown-html.tsx": {
-      "constant": 4
+      "constant": 3
     },
     "admin-ui/app/src/repos/paths.ts": {
       "long-doc-comment": 1,

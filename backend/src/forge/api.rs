@@ -588,7 +588,7 @@ async fn list_issues(
     Ok(HttpResponse::Ok().json(list))
 }
 
-fn find_issue(
+pub(super) fn find_issue(
     req: &HttpRequest,
     state: &State,
     owner: &str,

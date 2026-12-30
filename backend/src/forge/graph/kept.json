@@ -5,6 +5,8 @@
     "GET /api/v1/attachments/{uuid}": "file bytes",
     "GET /api/v1/repos/{owner}/{repo}/wiki/raw/{file:.*}": "picture bytes",
     "GET /api/v1/repos/{owner}/{repo}/raw/{commit}/{file:.*}": "picture bytes",
+    "GET /api/v1/repos/{owner}/{repo}/issues/{number}/picture": "picture bytes",
+    "GET /api/v1/tracker/issues/{key}/picture": "picture bytes",
     "GET /api/v1/tracker/calendar.ics": "iCalendar, which calendar apps subscribe to",
     "GET /api/v1/tracker/issues/{key}/calendar.ics": "iCalendar, which calendar apps open",
     "POST /api/v1/tracker/projects/{key}/files": "file bytes, sent",

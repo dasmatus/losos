@@ -39,7 +39,7 @@ function OnePull({ repo, number, tab }: { repo: Repo; number: number; tab: PullT
   // A review, a comment and a push move more than the pull request itself.
   const reload = () => reread(ask.pull(...at), ask.comments(...at), ask.reviews(...at), ask.pullCommits(...at), ask.pullFiles(...at));
   return (
-    <PullRefs repo={`${repo.owner.login}/${repo.name}`}>
+    <PullRefs repo={`${repo.owner.login}/${repo.name}`} number={number}>
       <PullBody repo={repo} pr={pull.data} reload={reload} lines={lines.data ?? []} reloadLines={lines.reload} tab={tab} />
     </PullRefs>
   );

@@ -25,6 +25,13 @@ impl CommitId {
     pub fn is_full(text: &str) -> bool {
         (text.len() == 40 || text.len() == 64) && Self::is_hex(text)
     }
+
+    /// Whether `text` can be the start of an id, as git shortens one, or a
+    /// whole one.
+    #[must_use]
+    pub fn is_start(text: &str) -> bool {
+        (7..=64).contains(&text.len()) && Self::is_hex(text)
+    }
 }
 
 #[cfg(test)]
