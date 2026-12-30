@@ -71,14 +71,15 @@ if AFTER:
         assert "openai/plugins" in sources, f"a tree over 2 MiB is read: {sources}"
         assert "openai/skills/skills/.curated" in sources, f"a folder with a dot is read: {sources}"
 
-    with subtest("each service is the image people mean, in its category"):
-        while (services := api("GET", "/api/store/services"))["refreshing"]:
-            time.sleep(2)
+    with subtest("the services are there at once, without the ones a LosOS app replaces"):
+        services = api("GET", "/api/store/services")
+        assert not services["refreshing"] and services["unread"] == [], services
         rows = {item["name"]: item for item in services["items"]}
-        assert services["unread"] == [], services["unread"]
+        assert len(rows) > 40, f"only {len(rows)} services"
         assert rows["Home Assistant"]["installRef"] == "homeassistant/home-assistant:latest", rows
-        assert rows["MinIO"]["publisher"] == "rook", "a chart is not a service"
-        assert rows["Syncthing"]["category"] == "files", rows["Syncthing"]
+        assert rows["Audiobookshelf"]["category"] == "media", rows["Audiobookshelf"]
+        for ours in ["Syncthing", "MinIO", "Nextcloud", "Gitea", "Immich", "Mattermost"]:
+            assert ours not in rows, f"{ours} does the job of a LosOS app"
 
 with subtest("a box that is in use"):
     # Add-ons need an edge connection (nix/tests/store-gate.nix).

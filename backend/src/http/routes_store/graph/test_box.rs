@@ -9,6 +9,8 @@ use serde_json::{json, Value};
 use super::super::super::{plugin_route, Api, Audit, Routes, Throttle};
 use crate::io_backend::{IoLosos, Paths};
 
+pub(in crate::http) mod joined;
+
 /// A running one.
 #[derive(losos_fields::Fields)]
 #[fields(get)]

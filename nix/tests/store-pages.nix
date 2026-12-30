@@ -6,16 +6,17 @@
 # the laptop photographs every page of the Store and its dialogs.
 #
 # `tree` is the source the box is built from; an earlier one is the "before"
-# of a pull request and only takes pictures.
+# of a pull request and only takes pictures. `lososPkgs` are that tree's
+# programs, handed in by the flake so that its cache has them.
 {
   pkgs,
   tree ? ../..,
   after ? true,
+  lososPkgs ? import (tree + "/nix/packages.nix") { inherit pkgs; },
 }:
 
 let
   inherit (pkgs) lib;
-  lososPkgs = import (tree + "/nix/packages.nix") { inherit pkgs; };
   screens = import ./screens { inherit pkgs; };
   internet = import ./store-pages/internet.nix { inherit pkgs; };
   plans = import ./store-pages/plans.nix { inherit pkgs after; };

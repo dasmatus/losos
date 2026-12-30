@@ -973,7 +973,7 @@ export function LendSection({
   if (enable === null || memory === null) return null;
 
   const on = enable.raw === "true";
-  const disabled = form.locked || !form.ready;
+  const disabled = form.locked || !form.ready || form.fixed;
   // Lending goes through the edge's tunnel: with the proxy off nothing could
   // reach the box. Turning it off stays possible.
   const needsProxy = !on && !(form.draft?.proxyEnable ?? false);

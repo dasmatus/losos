@@ -12,6 +12,7 @@ import { parseStoreView, storeViewsFor } from "@/store/views";
 import { grantsRead } from "./agents-section";
 import { start, type BoxRead } from "./box-read";
 import { cloudHereRead } from "./cloud-here";
+import { changesRead } from "./gateway-changes";
 import { hiddenRead } from "./hidden-section";
 import { hiveRead } from "./hive-section";
 import { ownJobsRead, rentedJobsRead } from "./jobs-section";
@@ -90,7 +91,7 @@ function readsOf(pane: SettingsPaneId, search: string): Send[] {
     case "storage":
       return [ask(storageRead), ...(admin ? [ask(meshStorageRead)] : [])];
     case "mesh":
-      return [ask(edgeRead), ask(hiveRead), ask(swarmRead), ...(admin ? [ask(ownJobsRead), ask(rentedJobsRead)] : [])];
+      return [ask(edgeRead), ask(hiveRead), ask(swarmRead), ...(admin ? [ask(changesRead), ask(ownJobsRead), ask(rentedJobsRead)] : [])];
     case "market":
       return [ask(edgeRead), ask(marketRead)];
     case "machines":

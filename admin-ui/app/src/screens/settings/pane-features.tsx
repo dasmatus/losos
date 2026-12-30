@@ -47,7 +47,6 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
   const t = useT();
   const edge = useEdge();
   const options = form.options;
-  const disabled = form.locked || !form.ready;
 
   // The notice above the pane says why the box gave none.
   if (options === null) return null;
@@ -93,7 +92,7 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
                       : (featureText(id, "detail") ?? option.description.trim())
                 }
                 checked={on}
-                disabled={disabled || off !== null || noEdge !== null}
+                disabled={slot.disabled || off !== null || noEdge !== null}
                 onCheckedChange={(next) => slot.set(next ? "true" : "false")}
                 last={index === rows.length - 1}
               />

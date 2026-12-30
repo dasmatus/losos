@@ -1307,14 +1307,14 @@ in
 
     # The app store: lososd writes one record per install under `stateDir`,
     # modules/store/ turns each MCP into a rootless Podman quadlet and each
-    # Docker Hub service into a Swarm stack. The records are untrusted input: the
+    # service into a Swarm stack. The records are untrusted input: the
     # sync script revalidates every field and refuses one that could give a
     # container a capability, a root uid, a host path or a cluster token.
     store.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
-        Let the owner install MCP servers and Docker Hub services from the
+        Let the owner install MCP servers and services from the
         LosOS store. An MCP server is a rootless Podman quadlet of
         `notshared`'s, a service a stack on the Docker of the account the
         owner picks, hardened like an app.
@@ -4623,16 +4623,15 @@ in
 
     edgeGateway.manage.enable = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = with config.losos.edgeGateway; lan.openEnrolment && official.cluster == null;
+      defaultText = lib.literalExpression "on where boxes enrol by themselves";
       description = ''
-        Serve the page a company's admins look after their boxes from, at
-        `/manage/` on the registrar: every box this edge routes, and for each
-        box whose owner let this edge manage it (the switch on the box's Mesh
-        page), its LosOS Cloud, LosOS Repos and app settings. The page signs in
-        with a key the registrar makes on its first start, in
-        /var/lib/losos-registrar/manage-key; a gateway's tty1 shows it with
-        the page's address. Boxes refuse to be managed by an
-        official LosOS edge, so leave this off on one.
+        Manage the boxes joined to this edge gateway: keep one set of
+        settings the same on all of them, set at `/manage/` on the registrar.
+        The page signs in with a key the registrar makes on its first start,
+        in /var/lib/losos-registrar/manage-key; a gateway's tty1 shows it with
+        the page's address. An official edge never manages a box: the
+        build, the registrar and every box refuse it.
       '';
     };
 

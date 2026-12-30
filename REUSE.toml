@@ -22,3 +22,11 @@ path = "admin-ui/design-system/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Matus Mastena"
 SPDX-License-Identifier = "AGPL-3.0-or-later OR GPL-3.0-only"
+
+# The services the Store offers: names and descriptions from
+# awesome-selfhosted, shortened of their markup by nix/store-list/update.ts.
+[[annotations]]
+path = "backend/store-core/data/services.json"
+precedence = "override"
+SPDX-FileCopyrightText = "awesome-selfhosted contributors, https://github.com/awesome-selfhosted/awesome-selfhosted-data"
+SPDX-License-Identifier = "CC-BY-SA-3.0"

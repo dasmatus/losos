@@ -14,7 +14,7 @@ use crate::person::Person;
 
 /// `backend/sections.json`.
 #[derive(Debug, Deserialize, losos_fields::Fields)]
-#[fields(get(sections, private, guests, speech, edge, routes))]
+#[fields(get(sections, private, guests, speech, edge, managed, routes))]
 pub struct SectionTable {
     /// The group that reads every section and changes none.
     viewers: String,
@@ -28,6 +28,9 @@ pub struct SectionTable {
     speech: Vec<String>,
     /// The sections a managing company edge reaches.
     edge: Vec<String>,
+    /// The routes that wait while an edge gateway keeps the people and the
+    /// sign-in rules of this box.
+    managed: Vec<String>,
     routes: BTreeMap<String, String>,
 }
 
@@ -55,9 +58,13 @@ impl SectionTable {
 
     /// Whether `person` may call `method` on a route in `section`. `public`
     /// takes no sign-in, `signed-in` any account, `admin` an administrator;
-    /// `internal` is asked by nginx alone, for its own decisions.
+    /// `internal` is asked by nginx alone, for its own decisions, and `edge` by
+    /// the gateway this box joined.
     #[must_use]
     pub fn allows(&self, person: &Person, method: &str, section: &str) -> bool {
+        if section == "edge" {
+            return false;
+        }
         if person.is_admin() {
             return true;
         }
@@ -90,13 +97,20 @@ impl SectionTable {
         self.speech.contains(&Self::route(method, pattern))
     }
 
-    /// Whether a company edge the owner let manage this box may call
+    /// Whether the gateway of this box decides what `method` on `pattern`
+    /// changes, so nobody does it here.
+    #[must_use]
+    pub fn is_managed(&self, method: &str, pattern: &str) -> bool {
+        self.managed.contains(&Self::route(method, pattern))
+    }
+
+    /// Whether the local edge gateway that manages this box may call
     /// `method` on a route in `section`. Never an `admin` route, so the edge
-    /// cannot let itself in further, read the recovery code or add people.
+    /// cannot let itself in further or read the recovery code.
     #[must_use]
     pub fn edge_allows(&self, method: &str, section: &str) -> bool {
         match section {
-            "public" => true,
+            "public" | "edge" => true,
             "signed-in" => method.eq_ignore_ascii_case("GET"),
             "admin" => false,
             named => self.edge.iter().any(|open| open == named),

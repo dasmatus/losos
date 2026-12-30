@@ -23,7 +23,7 @@ fn person(groups: &[&str]) -> Person {
 fn every_section_named_by_a_route_is_declared() {
     for (route, s) in table().routes() {
         assert!(
-            ["public", "internal", "signed-in", "admin"].contains(&s.as_str())
+            ["public", "internal", "signed-in", "admin", "edge"].contains(&s.as_str())
                 || table().sections().contains(s),
             "{route} is in an undeclared section {s}"
         );
@@ -65,13 +65,17 @@ fn a_managing_edge_reaches_the_apps_and_nothing_admin() {
     assert!(table().edge_allows("POST", table().section("POST", "/api/apps/compose")));
     assert!(table().edge_allows("GET", table().section("GET", "/api/status")));
     assert!(!table().edge_allows("POST", table().section("POST", "/api/set-password")));
-    assert!(!table().edge_allows("POST", table().section("POST", "/api/edge/manage")));
+    assert!(!table().edge_allows("POST", table().section("POST", "/api/edge/path")));
     assert!(!table().edge_allows("GET", table().section("GET", "/api/recovery")));
     assert!(!table().edge_allows("POST", table().section("POST", "/api/people")));
     assert!(!table().edge_allows("POST", table().section("POST", "/api/backup/run")));
-    for s in table().edge() {
+    let table = table();
+    let managed = table.section("POST", "/api/people/managed");
+    assert!(table.edge_allows("POST", managed));
+    assert!(!table.allows(&person(&["losos-admins"]), "POST", managed));
+    for s in table.edge() {
         assert!(
-            table().sections().contains(s),
+            table.sections().contains(s),
             "edge section {s} is not declared"
         );
     }

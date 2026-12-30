@@ -2,28 +2,29 @@ use super::*;
 
 #[test]
 fn only_plain_routes_are_relayed() {
-    assert!(plain_route("apps"));
-    assert!(plain_route("apps/install"));
-    assert!(plain_route("cloud/apps.json"));
-    assert!(!plain_route(""));
-    assert!(!plain_route("../setup/claim"));
-    assert!(!plain_route("apps/../people"));
-    assert!(!plain_route("apps//install"));
-    assert!(!plain_route("apps/%2e%2e"));
-    assert!(!plain_route("apps?x=1"));
+    assert!(Relayed::route("apps"));
+    assert!(Relayed::route("apps/install"));
+    assert!(Relayed::route("cloud/apps.json"));
+    assert!(!Relayed::route(""));
+    assert!(!Relayed::route("../setup/claim"));
+    assert!(!Relayed::route("apps/../people"));
+    assert!(!Relayed::route("apps//install"));
+    assert!(!Relayed::route("apps/%2e%2e"));
+    assert!(!Relayed::route("apps?x=1"));
+    assert!(!Relayed::route("people/managed/eva"));
 }
 
 #[test]
 fn only_plain_queries_are_relayed() {
-    assert!(plain_query("q=losos%20news&page=2"));
-    assert!(plain_query(""));
+    assert!(Relayed::query("q=losos%20news&page=2"));
+    assert!(Relayed::query(""));
     // What encodeURIComponent leaves as it is.
-    assert!(plain_query("q=it%27s(a)*!"));
-    assert!(plain_query("q=it's(a)*!"));
-    assert!(!plain_query("q=a#frag"));
-    assert!(!plain_query("q=a b"));
-    assert!(!plain_query("q=@evil.example/"));
-    assert!(!plain_query(&"a".repeat(513)));
+    assert!(Relayed::query("q=it%27s(a)*!"));
+    assert!(Relayed::query("q=it's(a)*!"));
+    assert!(!Relayed::query("q=a#frag"));
+    assert!(!Relayed::query("q=a b"));
+    assert!(!Relayed::query("q=@evil.example/"));
+    assert!(!Relayed::query(&"a".repeat(513)));
 }
 
 #[test]

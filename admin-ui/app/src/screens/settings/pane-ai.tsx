@@ -34,7 +34,6 @@ const EXPERIMENTAL: { name: string; title: MessageKey; detail: MessageKey }[] = 
 
 export function AiPane({ form }: { form: SiteForm }) {
   const t = useT();
-  const disabled = form.locked || !form.ready;
   const master = slotFor(form, MASTER);
   const office = slotFor(form, OFFICE.name);
   const thinking = slotFor(form, "ai.thinking");
@@ -57,7 +56,7 @@ export function AiPane({ form }: { form: SiteForm }) {
               title={t("settings.ai.master.title")}
               description={t("settings.ai.master.detail")}
               checked={masterOn}
-              disabled={disabled}
+              disabled={master.disabled}
               onCheckedChange={(on) => master.set(on ? "true" : "false")}
               last
             />
@@ -75,7 +74,7 @@ export function AiPane({ form }: { form: SiteForm }) {
               title={t(OFFICE.title)}
               description={masterOn ? t("settings.ai.needsMaster") : t(OFFICE.detail)}
               checked={office.raw === "true"}
-              disabled={disabled || masterOn}
+              disabled={office.disabled || masterOn}
               onCheckedChange={(on) => office.set(on ? "true" : "false")}
               last={thinking === null}
             />
@@ -86,7 +85,7 @@ export function AiPane({ form }: { form: SiteForm }) {
                 title={t("settings.ai.thinking.title")}
                 description={masterOn ? t("settings.ai.needsMaster") : t("settings.ai.thinking.detail")}
                 checked={thinking.raw === "true"}
-                disabled={disabled || masterOn}
+                disabled={thinking.disabled || masterOn}
                 onCheckedChange={(on) => thinking.set(on ? "true" : "false")}
                 last
               />
@@ -106,7 +105,7 @@ export function AiPane({ form }: { form: SiteForm }) {
                 title={t(row.title)}
                 description={masterOn ? t("settings.ai.needsMaster") : t(row.detail)}
                 checked={slot.raw === "true"}
-                disabled={disabled || masterOn}
+                disabled={slot.disabled || masterOn}
                 onCheckedChange={(on) => slot.set(on ? "true" : "false")}
                 last={index === experimental.length - 1}
               />

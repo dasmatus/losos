@@ -119,6 +119,14 @@ impl Login {
         now
     }
 
+    /// When `name` last set a password, as far as this box knows; 0 before
+    /// the first look at them.
+    pub(crate) fn password_at(&self, name: &str) -> u64 {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let dates: BTreeMap<String, u64> = self.read_json("passwords.json");
+        dates.get(name).copied().unwrap_or(0)
+    }
+
     /// `name` set a password at `at`.
     pub(crate) fn record_password(&self, name: &str, at: u64) -> anyhow::Result<()> {
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);

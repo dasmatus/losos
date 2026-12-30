@@ -110,7 +110,7 @@ impl Job {
                     Some(crate::i18n::t(if url.is_some() {
                         "panes.mesh.edge.connected"
                     } else {
-                        "panes.mesh.edge.forget"
+                        "managed.joined.leave"
                     })),
                     vec![Read::Box(Ask::EdgeStatus)],
                 )

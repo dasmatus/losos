@@ -23,13 +23,14 @@ import type { SettingsForm } from "./use-settings-form";
  */
 
 /** What the bar reads: the box's own settings form, or the edge's form
- *  over GET /api/site (src/manage/). */
+ *  for all its boxes (src/manage/fleet/). */
 export type ApplyBarForm = Pick<
   SettingsForm,
   "rebuild" | "dirty" | "changeCount" | "valid" | "discard" | "apply" | "applying"
 >;
 
-export function ApplyBar({ form }: { form: ApplyBarForm }) {
+/** `note` says what an Apply does where it is not a rebuild of this box. */
+export function ApplyBar({ form, note }: { form: ApplyBarForm; note?: string }) {
   const t = useT();
   const { rebuild } = form;
   // The game outlives the rebuild by the line that says it is over, so the
@@ -67,7 +68,7 @@ export function ApplyBar({ form }: { form: ApplyBarForm }) {
   return (
     <div className={cn(BAR, "animate-rise items-center gap-3")}>
       <div className="min-w-0 flex-1">
-        <Explained text={form.valid ? t("settings.applyBar.valid") : null}>
+        <Explained text={form.valid ? (note ?? t("settings.applyBar.valid")) : null}>
           <p className="w-fit text-[13.5px] leading-snug font-medium">
             {t("settings.applyBar.pending", { count })}
           </p>

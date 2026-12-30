@@ -73,6 +73,30 @@ fn a_program_reaches_its_few_routes() {
 }
 
 #[test]
+fn a_joined_box_leaves_its_people_to_the_gateway() {
+    let refused = |who: &Principal, home: &Home, method: &str, pattern: &str| {
+        let asked = Asked::build()
+            .method(method)
+            .path(pattern)
+            .pattern(pattern)
+            .section(home.sections().section(method, pattern))
+            .confirm(None)
+            .done();
+        Refused::of(who, &asked, home)
+    };
+    let anna = Principal::Person(Home::someone("anna", &["losos-admins"]));
+    for who in [&anna, &Principal::Spare] {
+        let refusal = refused(who, &Home::joined(), "POST", "/api/people/remove").unwrap();
+        assert_eq!(refusal.answer().body()["managedByEdge"], true);
+        assert!(refused(who, &Home::new(), "POST", "/api/people/remove").is_none());
+        assert!(refused(who, &Home::joined(), "GET", "/api/people").is_none());
+    }
+    let managed = "/api/people/managed";
+    assert!(refused(&Principal::Edge, &Home::joined(), "POST", managed).is_none());
+    assert!(refused(&anna, &Home::joined(), "GET", managed).is_some());
+}
+
+#[test]
 fn a_plugins_own_call_is_held_to_the_same_sections() {
     let home = Home::new();
     let check = |caller: &Caller| caller.check(home.sections(), "POST", "/api/apply");

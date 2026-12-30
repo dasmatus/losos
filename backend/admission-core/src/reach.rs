@@ -2,6 +2,7 @@
 //! companion, a computer's backups and a joined computer a few routes each,
 //! a person their sections, the edge its own.
 
+use alloc::format;
 use alloc::string::{String, ToString};
 
 use losos_access_core::tokens::BackupsRoute;
@@ -40,6 +41,9 @@ pub trait House {
         pattern: &str,
         confirm: Option<&str>,
     ) -> Option<String>;
+    /// The gateway that keeps this box's people and sign-in rules, if one
+    /// does.
+    fn gateway(&self) -> Option<String>;
     /// The mute on `person` now, as the page reads it.
     fn muted(&self, person: &str) -> Option<Value>;
 }
@@ -66,10 +70,27 @@ impl Refused {
     /// The refusal of `who` for `asked`, if any.
     #[must_use]
     pub fn of(who: &Principal, asked: &Asked<'_>, house: &impl House) -> Option<Self> {
-        Self::kind(who, asked, house).or_else(|| {
-            who.person()
-                .and_then(|person| Self::person(person, asked, house))
-        })
+        Self::kind(who, asked, house)
+            .or_else(|| {
+                who.person()
+                    .and_then(|person| Self::person(person, asked, house))
+            })
+            .or_else(|| Self::managed(who, asked, house))
+    }
+
+    /// What the gateway decides for all its boxes is not changed here, by
+    /// nobody and with no key.
+    fn managed(who: &Principal, asked: &Asked<'_>, house: &impl House) -> Option<Self> {
+        if !house.sections().is_managed(asked.method, asked.pattern) {
+            return None;
+        }
+        let gateway = house.gateway()?;
+        let why = format!(
+            "The people and the sign-in rules of this box are kept on the edge gateway it is \
+             joined to ({gateway}). Change them there, or leave the gateway on the Mesh page."
+        );
+        let answer = Answer::said(409, why).with("managedByEdge", true);
+        Some(Self::new("refused", who.audit_name(), answer))
     }
 
     /// The callers held to a few routes: the companion, backups, a joined
@@ -92,7 +113,7 @@ impl Refused {
                 "a joined computer only reads the people list"
             }
             Principal::Edge if !house.sections().edge_allows(method, section) => {
-                "the edge may manage only LosOS Cloud, LosOS Repos, AI and the apps on this box"
+                "the edge gateway may manage only the apps and the settings on this box"
             }
             _ => return None,
         };

@@ -442,9 +442,6 @@
     "admin-ui/app/src/manage/gateway.tsx": {
       "constant": 1
     },
-    "admin-ui/app/src/manage/use-site-form.ts": {
-      "constant": 2
-    },
     "admin-ui/app/src/mdx/from-mdast.ts": {
       "constant": 2
     },
@@ -631,7 +628,7 @@
       "constant": 1
     },
     "admin-ui/app/src/screens/settings/pane-users.tsx": {
-      "constant": 17
+      "constant": 15
     },
     "admin-ui/app/src/screens/settings/panes.ts": {
       "constant": 3
@@ -884,7 +881,7 @@
       "constant": 2
     },
     "admin-ui/app/tests/handbook-screens.ts": {
-      "constant": 92
+      "constant": 89
     },
     "admin-ui/app/tests/harness.ts": {
       "constant": 14
@@ -902,7 +899,7 @@
       "constant": 12
     },
     "admin-ui/app/tests/manage.browser.ts": {
-      "constant": 10
+      "constant": 5
     },
     "admin-ui/app/tests/mdx-editor.unit.ts": {
       "constant": 1

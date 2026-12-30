@@ -138,7 +138,7 @@ await check('the command of a job offers the programs of a shell and marks an op
 
 await check('a Store service suggests its own settings and says which it cannot take', async () => {
   const { page, clean } = await openStore({ browser, origin }, { view: 'services' });
-  await rowOf(page, 'Syncthing').getByTestId('store-install').click();
+  await rowOf(page, 'DocuSeal').getByTestId('store-install').click();
   await page.getByTestId('store-service-config-add').click();
   const key = page.getByTestId('store-service-config-key');
   const known = page.locator(`datalist[id="${await key.getAttribute('list')}"] option`);

@@ -1,4 +1,5 @@
 import { useT } from "@/lib/i18n-react";
+import { paneManaged } from "@/lib/managed";
 import { cn } from "@/lib/utils";
 import { ApplyBar } from "./settings/apply-bar";
 import { AboutPane } from "./settings/pane-about";
@@ -30,6 +31,7 @@ import { DEFAULT_PANE, paneById, type SettingsPaneId } from "./settings/panes";
 import { LoadErrorNotice, LockedNotice } from "./settings/notices";
 import { PaneHeader } from "./settings/rows";
 import { PaneFolds } from "./settings/folds";
+import { ManagedStrip } from "./settings/managed-strip";
 import { useSettingsForm, type SettingsForm } from "./settings/use-settings-form";
 import { readPane } from "./settings/reads";
 import { useSignedIn } from "./settings/signed-in";
@@ -39,14 +41,11 @@ import { useGrow, type Grow } from "./settings/use-storage";
  * sidebar's business (components/app-sidebar.tsx), which lists every pane
  * among the page's other destinations; this screen shows the one chosen.
  *
- * ONE FORM, SEVEN PANES (and the Look pane, which is the exception below).
- * /api/apply takes the whole of modules/overrides.nix,
- * not a patch, so every pane edits a slice of a single draft and Apply writes
+ * One form, seven panes. /api/apply takes the whole of overrides.nix, so every pane edits a slice of a single draft and Apply writes
  * all thirteen keys at once. A pane that owned its own save would reset the
  * other eleven to their defaults on a box with no shell to fix it from. The
  * draft, the validation and the rebuild watch all live in useSettingsForm;
- * the panes below are views onto it and nothing more. The Look pane is the
- * one that does not: a background picture and the hand-written widgets live
+ * the panes below are views onto it. The Look pane is the exception: a background picture and the hand-written widgets live
  * in lososd's look document (lib/look.ts), saved the moment they are picked
  * and never rebuilt, so it draws no Apply bar and touches no draft.
  *
@@ -73,6 +72,7 @@ export default function Settings({ pane = DEFAULT_PANE }: SettingsProps) {
     <div className="flex gap-4 max-md:flex-col md:gap-5">
       <div className={cn("min-w-0 flex-1", page)}>
         {pane !== "apps" && <PaneHeader title={t(meta.labelKey)} summary={t(meta.summaryKey)} />}
+        {(paneManaged(pane) || pane === "apps") && <ManagedStrip pane={pane} />}
         {signedIn ? <OpenPane pane={pane} /> : <LockedNotice />}
       </div>
     </div>

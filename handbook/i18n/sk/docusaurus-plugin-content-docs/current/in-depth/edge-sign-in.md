@@ -43,7 +43,9 @@ k sebe, v `losos.edgeGateway.signIn.boxes`.
   stránka neprezradí, ktoré mená existujú.
 
 Zariadenia si účty navzájom nekopírujú. Kto má účet len na jednom zariadení,
-nemá sa kam prihlásiť, kým je vypnuté.
+nemá sa kam prihlásiť, kým je vypnuté. Ľudia pridaní na
+[stránke Ľudia na edge gateway](./edge-web-ui.md#people) majú účet na každom
+zariadení, ktoré sa k nemu pripojilo.
 
 ## Čo sa edge dozvie
 

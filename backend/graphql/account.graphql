@@ -46,6 +46,8 @@ type Me {
   sections: [String!]!
   "Whether this box signs people in itself. Only then is there a Users pane."
   standalone: Boolean!
+  "The local edge gateway this box joined, which sets its options; null while it joined none."
+  managedBy: BoxGateway
   "What LosOS Login's rules hold this person to their own account for: twoFactor, password. Null for the spare key."
   locked: [String!]
   "The apps live on this box now, such as mail, chat, ci or cloud. Null for the spare key."
@@ -56,6 +58,13 @@ type Me {
   roleName: String
   "Reports waiting for a moderator, for someone who can act on them."
   reports: Int
+}
+
+type BoxGateway {
+  "Its registrar URL."
+  url: String!
+  "The name it gave when it last answered."
+  name: String
 }
 
 type SetPassword {

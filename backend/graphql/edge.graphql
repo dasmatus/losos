@@ -1,14 +1,14 @@
 extend type Query {
   "The edges in reach, the one in use and whether sharing is paused."
   edgeStatus: Edge! @route(is: "GET /api/edge")
+  "What the local edge gateway changed on this box, newest first."
+  edgeChanges: EdgeChanges! @route(is: "GET /api/edge/changes")
 }
 
 extend type Mutation {
-  "Let the company edge in use manage LosOS Cloud, LosOS Repos and the apps, or stop it."
-  edgeManage(input: EdgeManageInput!): EdgeManaged! @route(is: "POST /api/edge/manage")
   "Move the box to another cluster in reach, or let it settle anew."
   edgeCluster(input: EdgeClusterInput!): EdgeClustered! @route(is: "POST /api/edge/cluster")
-  "Connect the box to an edge by its registrar URL, or forget it."
+  "Connect the box to an edge by its registrar URL, or leave the one in use. A local edge gateway manages the boxes connected to it."
   edgePath(input: EdgePathInput!): EdgePathChosen! @route(is: "POST /api/edge/path")
 }
 
@@ -41,7 +41,7 @@ type Edge {
   held: String
   "The banned edge this box moved off on the last choice, or null."
   leftBanned: String
-  "Whether a company edge may manage this box."
+  "Which local edge gateway manages this box."
   manage: EdgeManage!
   "Unix seconds when the box turned sharing off by itself because no edge answered; it turns it back on a minute after one does. Null when not paused."
   sharingPausedAt: Float
@@ -61,7 +61,7 @@ type EdgeProxy {
   "Base URL of its registrar API."
   url: String!
   source: String!
-  "Found on the LAN with its registrar and tunnel on this box's own networks: the only kind of edge that may manage the box."
+  "Found on the LAN with its registrar and tunnel on this box's own networks. Only a local edge gateway there may manage the box."
   onNetwork: Boolean!
   "Secondary for a local edge gateway, tertiary for an official edge."
   tier: String!
@@ -117,9 +117,9 @@ type EdgeCluster {
 type EdgeManage {
   "The edge in use that could manage the box, or null."
   candidate: EdgeManageCandidate
-  "Why none can: the box uses no edge on this network."
+  "Why none can: `noLocalEdge`, `outsideNetwork` or `officialEdge`."
   refused: String
-  "The registrar URL the owner switched management on for, or null."
+  "The registrar URL of the gateway this box joined, or null."
   managedBy: String
   "That edge is the one in use, so it manages the box now."
   active: Boolean!
@@ -137,14 +137,6 @@ type PublicTls {
   checkedAt: String
   "What that look found, by name: ok, unreachable or foreign."
   seen: JSON!
-}
-
-type EdgeManaged {
-  manage: EdgeManage!
-}
-
-input EdgeManageInput {
-  enabled: Boolean!
 }
 
 type EdgeClustered {
@@ -166,4 +158,27 @@ type EdgePathChosen {
 input EdgePathInput {
   "Send null to forget the edge; leaving it out is refused."
   url: String
+}
+
+type EdgeChanges {
+  changes: [EdgeChange!]!
+}
+
+type EdgeChange {
+  "Seconds since 1970."
+  at: Float!
+  "The gateway's address."
+  gateway: String!
+  "The gateway's admin, `manage-key`, or nothing when the gateway did not say."
+  by: String
+  "`option` or `call`."
+  kind: String!
+  "The option, without `losos.`."
+  name: String
+  "Its Nix literal; nothing for the default."
+  value: String
+  "The route that was called."
+  route: String
+  "ok, rejected or error."
+  outcome: String
 }

@@ -2,6 +2,7 @@
  * over the grid. Both suggest the sheet's columns and the functions. */
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { CodeLineSoon, expectCodeLine } from "@/components/code-line-soon";
 import type { Helper } from "@/components/editor/helper";
 import { sheetHelp } from "@/lib/formula-help/language";
@@ -71,6 +72,9 @@ function OpenCell({ helper, label, value, onDraft, onSave, onMove, onCancel, onC
     onSave(text.current);
     move?.();
   });
+  /** Drawn before the next key: React takes its time over an event from a
+   *  shadow root, and the grid would take that key for the closed cell's. */
+  const now = (leave: () => void) => flushSync(leave);
   // The grid puts what is pasted into its cells, and this text is not one.
   const keep = (event: React.ClipboardEvent) => event.stopPropagation();
   return (
@@ -85,9 +89,9 @@ function OpenCell({ helper, label, value, onDraft, onSave, onMove, onCancel, onC
           text.current = next;
           onDraft(next);
         }}
-        onEnter={() => save(() => onMove(1, 0))}
-        onTab={(back) => save(() => onMove(0, back ? -1 : 1))}
-        onEscape={() => end(onCancel)}
+        onEnter={() => now(() => save(() => onMove(1, 0)))}
+        onTab={(back) => now(() => save(() => onMove(0, back ? -1 : 1)))}
+        onEscape={() => now(() => end(onCancel))}
         onBlur={() => save()}
       />
     </div>
