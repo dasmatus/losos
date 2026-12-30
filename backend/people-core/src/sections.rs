@@ -90,7 +90,7 @@ impl SectionTable {
         self.speech.contains(&Self::route(method, pattern))
     }
 
-    /// Whether a company edge the owner let manage this box may call
+    /// Whether the local edge gateway that manages this box may call
     /// `method` on a route in `section`. Never an `admin` route, so the edge
     /// cannot let itself in further, read the recovery code or add people.
     #[must_use]

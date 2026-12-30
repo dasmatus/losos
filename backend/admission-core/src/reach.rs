@@ -92,7 +92,7 @@ impl Refused {
                 "a joined computer only reads the people list"
             }
             Principal::Edge if !house.sections().edge_allows(method, section) => {
-                "the edge may manage only LosOS Cloud, LosOS Repos, AI and the apps on this box"
+                "the edge gateway may manage only the apps and the settings on this box"
             }
             _ => return None,
         };

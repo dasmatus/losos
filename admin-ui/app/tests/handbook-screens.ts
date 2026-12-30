@@ -17,6 +17,7 @@
 
 import type { Page, Route } from "playwright";
 import { launch, serve } from "./harness.ts";
+import { edgeShots, stubEdgePages } from "./handbook-edge.ts";
 import { storeShots, stubStorePages } from "./handbook-store.ts";
 import { wizardSetPassword, wizardToPasskey, wizardToPassword } from "./wizard-walk.ts";
 import { initSync as initMdx, Mdx } from "../src/mdx/pkg/losos_mdx.js";
@@ -135,22 +136,6 @@ const EDGE_BOTH = {
   ...EDGE_OFFICIAL,
   edges: [EDGE_COMPANY.edges[0], EDGE_OFFICIAL.edges[0]],
 };
-/* The company edge in use, and the owner has let it manage the box. */
-const EDGE_MANAGED = {
-  ...EDGE_COMPANY,
-  path: {
-    name: "office edge",
-    url: "http://edge.local:8443",
-    source: "lan",
-    tunnel: "edge.local:2333",
-  },
-  manage: {
-    candidate: { name: "office edge", url: "http://edge.local:8443" },
-    refused: null,
-    managedBy: "http://edge.local:8443",
-    active: true,
-  },
-};
 /* Two LAN gateways: the connected one with a checkmark, and another
  * under Available on this network. No baked-in public host. */
 const EDGE_LIST = {
@@ -199,20 +184,6 @@ const EDGE_LIST_GONE = {
   ...EDGE_LIST,
   edges: [EDGE_LIST.edges[0]],
 };
-/* What the company edge's manage page lists (src/manage/). */
-const MANAGED_BOXES = {
-  boxes: [
-    { id: "design-box", hostname: "design-box", seenAgoSecs: 4, managed: true },
-    { id: "mattbox", hostname: "mattbox", seenAgoSecs: 9, managed: true },
-    {
-      id: "reception",
-      hostname: "reception",
-      seenAgoSecs: 420,
-      managed: false,
-    },
-  ],
-};
-
 const STORAGE = {
   totalBytes: 480 * 1024 ** 3,
   usedBytes: 131 * 1024 ** 3,
@@ -676,14 +647,12 @@ const options = (overrides: Record<string, string | null> = {}) => ({
   stray: [],
   excluded: DOC.excluded,
 });
-/* GET /api/site: Cloud, Repos, and the AI switches an edge may set. */
-const SITE_OPTION =
-  /^(cloud\.trashDays|repos\.site\..+|ai\.(disable|thinking|(office|review|issues)\.enable)|assistant\.enable|builder\.enable|tag\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
+/* GET /api/site: the options a joined gateway may set. */
 const site = (overrides: Record<string, string | null> = {}) => {
   const doc = options(overrides);
   return {
     ...doc,
-    options: doc.options.filter((o) => SITE_OPTION.test(o.name)),
+    options: doc.options.filter((o) => o.managed === true),
     excluded: {},
   };
 };
@@ -1406,15 +1375,7 @@ async function open({
     json(route, 200, options(overrides)),
   );
   await page.route("**/api/site", (route) => json(route, 200, site(overrides)));
-  await page.route("**/manage/api/boxes", (route) =>
-    json(route, 200, MANAGED_BOXES),
-  );
-  await page.route("**/manage/api/gateway**", (route) =>
-    json(route, 404, { error: "no such route" }),
-  );
-  await page.route("**/manage/api/statistics", (route) =>
-    json(route, 200, { available: false }),
-  );
+  await stubEdgePages(page, DOC.options);
   let pinned = pins;
   await page.route("**/api/pins", (route) => {
     if (route.request().method() === "PUT")
@@ -2325,21 +2286,7 @@ const SHOTS: Shot[] = [
     },
   },
   { name: "market-soon", path: "/mesh", edge: EDGE_OFFICIAL },
-  {
-    name: "mesh-manage",
-    path: "/mesh",
-    edge: EDGE_MANAGED,
-    crop: { selector: 'section:has([data-option="edge-manage"])', pad: 16 },
-    langs: true,
-  },
-  // ── A company edge's manage page ─────────────────────────────────────
-  { name: "edge-manage-boxes", path: "/manage/", full: true, langs: true },
-  {
-    name: "edge-manage-box",
-    path: "/manage/boxes/mattbox",
-    full: true,
-    langs: true,
-  },
+  ...edgeShots(EDGE_COMPANY, ME_OWNER),
   {
     name: "settings-network",
     path: "/settings/network",

@@ -7,20 +7,24 @@ mdx:
 
 # Webová stránka edge
 
-Firemný edge má pre ľudí, ktorí ho spravujú, webovú stránku na `/manage/`.
-Ukazuje zariadenia, ktoré edge smeruje, a na každom zariadení, ktorého
-vlastník to dovolí, mení nastavenia LosOS Cloud a LosOS Repos a prepínače AI a inštaluje či
-odstraňuje aplikácie. Oficiálne edge LosOS túto stránku nemajú a zariadenie
-odmietne, aby ho niektorý z nich spravoval.
+Lokálny edge gateway má pre ľudí, ktorí ho spravujú, webovú stránku na
+`/manage/`. Drží jednu sadu nastavení pre všetky zariadenia, ktoré sa k nemu
+pripojili, ukazuje, ako ďaleko je s nimi každé zariadenie, a na zariadení
+inštaluje či odstraňuje aplikácie. Oficiálne edge LosOS túto stránku nemajú a
+zariadenie odmietne, aby ho niektorý z nich spravoval.
 
-Stránka je nástroj firmy, nie vlastníka. Vlastník má na všetko ostatné
-naďalej administračné stránky svojho zariadenia a na zariadení rozhoduje, či
-ho edge smie spravovať.
+Zariadenie sa pripojí, keď ho jeho správca na stránke Mesh spojí s edge gateway.
+Odvtedy ho edge gateway spravuje. Samostatný prepínač na to nie je: zariadenie,
+ktoré nemá byť spravované, sa od edge gateway odpojí.
 
 ## Zapnutie
 
-Na edge nastavte `losos.edgeGateway.manage.enable`. Počítač s
-[edge bránou](edge-federation.md) ho má zapnuté.
+Na edge nastavte `losos.edgeGateway.manage.enable`. Samo je zapnuté na edge
+gateway, ktorý prijíma zariadenia vlastnej siete
+(`losos.edgeGateway.lan.openEnrolment`), teda aj na počítači s
+[edge bránou](edge-federation.md). Oficiálny edge LosOS
+(`losos.edgeGateway.official.cluster`) ho zapnúť nemôže: konfigurácia sa
+nezostaví.
 
 Edge si pri prvom spustení vytvorí kľúč na správu: 64 znakov, `0` až `9` a
 `a` až `f`, uložený v `/var/lib/losos-registrar/manage-key`. Stránku môže
@@ -33,11 +37,11 @@ starý prestane platiť.
 Stránka odpovedá na adrese edge v lokálnej sieti, na tej, podľa ktorej ho
 zariadenia nachádzajú, napríklad `http://<edge>.local:8443/manage/`.
 
-Skripty môžu cez GraphQL na `POST /manage/api/graphql` čítať zoznam zariadení,
-štatistiky a vlastné nastavenia edge, s kľúčom na správu ako tokenom Bearer.
-Môžu tam aj nastaviť uplink a klaster, zabudnúť zariadenie a pripraviť návrh
-nastavení. Zmeny v samotnom zariadení a podpísaný súbor s nastaveniami idú
-naďalej cez trasy s JSON, ktoré volá aj stránka.
+Skripty môžu to isté cez GraphQL na `POST /manage/api/graphql`, s kľúčom na
+správu ako tokenom Bearer: čítať zariadenia, štatistiky a nastavenia, meniť
+nastavenia všetkých zariadení (`fleetSet`) alebo jedného (`fleetBoxSet`),
+nastaviť uplink a klaster a zabudnúť zariadenie. Aplikácie na zariadení a
+podpísaný súbor s nastaveniami idú cez trasy s JSON, ktoré volá aj stránka.
 
 ## Prihlásenie
 
@@ -48,22 +52,54 @@ odhlásite. **Odhlásiť sa** v bočnom paneli urobí to isté hneď.
 Ak edge odpovie, že kľúč nepozná, kľúč je preklepnutý alebo zmenený. Ak
 odpovie, že nespravuje zariadenia, je `losos.edgeGateway.manage.enable` vypnuté.
 
+## Nastavenia pre všetky zariadenia
+
+![Nastavenia, ktoré edge gateway drží pre svoje zariadenia, v skupinách podľa stránok zariadenia.](@site/docs/img/edge-manage-settings-sk.png)
+
+**Nastavenia** držia jednu hodnotu každej voľby pre všetky zariadenia. Voľby sú v
+skupinách pomenovaných podľa stránok, ktoré ich ukazujú na zariadení: Sieť,
+Zabezpečenie, Mesh, Trh, Obchod, AI, Funkcie, Hardvér, História a Pokročilé.
+
+- **Tu nenastavené** znamená, že o voľbe edge gateway nerozhoduje. Každé
+  zariadenie si necháva svoju hodnotu a riadok ju ukazuje.
+- **Zariadenia sa líšia** znamená to isté a zariadenia majú rôzne hodnoty.
+- Keď voľbu zmeníte a stlačíte **Použiť**, rozhoduje o nej edge gateway. Hodnotu
+  prevezme každé zariadenie, aj to, ktoré je teraz vypnuté alebo sa pripojí
+  neskôr.
+- **Prestať nastavovať** voľbu vráti. Každé zariadenie si nechá hodnotu, ktorú má.
+- **Nastaviť pre zariadenie** označuje voľbu, ktorá musí byť na každom zariadení
+  iná, napríklad jeho meno alebo koľko zo svojho disku používa. Tlačidlo vedie k
+  zariadeniam.
+
+Voľba označená **Opatrne** môže zariadenie zneprístupniť, preto sa **Použiť**
+opýta ešte raz. Edge gateway každú hodnotu pred uložením skontroluje a
+zariadenie ju skontroluje znova.
+
+Edge gateway pošle zariadeniu len voľby, ktorých hodnoty má iné. Zariadenie si
+ich uloží do histórie konfigurácie a prebuduje sa, ako po zmene priamo na ňom.
+
+Niektoré voľby zostávajú zariadeniu a stránka ich neukazuje: odkiaľ prichádzajú
+aktualizácie, šifrovanie a súbory jeho kľúčov, jeho prihlasovacia služba, jeho
+vlastné spojenie s edge gateway, adresy vonkajších služieb a priečinky na jeho
+disku.
+
 ## Zoznam zariadení
 
-![Zoznam zariadení na edge: dve spravované tu, jedno, ktorého vlastník správu nezapol.](@site/docs/img/edge-manage-boxes-sk.png)
+![Zoznam zariadení na edge gateway: jedno aktuálne, jedno nedostupné a jedno nepripojené.](@site/docs/img/edge-manage-boxes-sk.png)
 
-**Zariadenia** ukazuje každé zariadenie, ktoré edge smeruje, podľa mena a s
-časom jeho posledného heartbeatu. Zoznam sa obnovuje každých 10 sekúnd.
+**Zariadenia** ukazujú každé zariadenie, ktoré edge smeruje, a každé, pre ktoré
+drží nastavenia. Zoznam sa obnovuje každých 10 sekúnd.
 
-- **Spravované tu** znamená, že vlastník zariadenia zapol na stránke Mesh
-  zariadenia **Nechať firemný edge gateway spravovať toto zariadenie**.
-  **Spravovať** zariadenie otvorí.
-- **Nezapnuté** znamená, že vlastník to nezapol. Edge zariadenie smeruje,
-  ale meniť ho nemôže. Ak to firma potrebuje, opýtajte sa vlastníka.
+- **Aktuálne**: zariadenie má nastavenia edge gateway.
+- **Preberá nastavenia**: zariadenie sa prebudúva alebo ho edge gateway ešte
+  nezastihol.
+- **Nastavenia neprevzalo**: zariadenie hodnotu odmietlo alebo jeho prebudovanie
+  zlyhalo. Jeho správa je v riadku. Edge gateway to neskôr skúsi znova.
+- **Nedostupné, nastavenia prevezme po návrate**: zariadenie neodpovedá.
+- **Nepripojené**: edge zariadenie smeruje, ale žiadny správca ho s týmto edge
+  gateway nespojil. Edge gateway ho nemôže meniť.
 
-Zariadenie pri každom heartbeate povie, či to vlastník dovoľuje, takže zmena
-na zariadení sa tu ukáže do jedného heartbeatu. Zariadenie, ktoré heartbeaty
-prestane posielať, sa zo zoznamu odstráni.
+**Iba toto zariadenie** zariadenie otvorí.
 
 ## Nastavenia edge
 
@@ -119,49 +155,50 @@ ako stránka uvádza pod nimi, a čas odpovede berú z poslednej hodiny.
 
 ## Stránka zariadenia
 
-![Stránka zariadenia: nastavenia LosOS Cloud a LosOS Repos, nainštalované aplikácie a hľadanie aplikácií.](@site/docs/img/edge-manage-box-sk.png)
+![Stránka zariadenia: jeho nainštalované aplikácie a hodnoty nastavené iba preň.](@site/docs/img/edge-manage-box-sk.png)
 
-Stránka zariadenia má štyri časti, tie isté ako panely Obchod a AI na samotnom
-zariadení:
+Stránka zariadenia sa začína jeho aplikáciami s tlačidlom na odstránenie každej
+a hľadaním aplikácií s tlačidlom na inštaláciu pri každom výsledku.
 
-- **Nastavenia LosOS Cloud a LosOS Repos.** Predvolený jazyk, oblasť
-  telefónnych čísel, ako dlho sa držia zmazané súbory a staré verzie,
-  predvolená kvóta, verejné odkazy s heslom a platnosťou, a v LosOS Repos
-  prihlásenie, súkromie a nastavenia pushu. Je tu aj federácia LosOS
-  cloud s inými zariadeniami. Nastavenie, ktoré zariadenie pevne určilo
-  vo vlastnej konfigurácii, sa neukáže.
-- **AI.** Prepínače z [panela AI](/manual/ai.md) na zariadení: ten, ktorý
-  vypne celú AI, a jeden pre každú funkciu. Model, ktorý zariadenie používa,
-  medzi nimi nie je.
-- **Nainštalované aplikácie.** Čo na zariadení beží, s tlačidlom na
-  odstránenie každej.
-- **Hľadanie aplikácií.** Hľadanie v obchode s aplikáciami, s tlačidlom na
-  inštaláciu pri každom výsledku.
+Pod nimi sú tie isté voľby ako **Nastavenia**, s hodnotami, ktoré
+má toto zariadenie. Zmena tu platí iba preň, namiesto hodnoty pre všetky
+zariadenia. **Použiť spoločnú hodnotu** ju vráti.
 
-Zmenené nastavenia sa zbierajú v lište dole. **Použiť** ich pošle
-zariadeniu, ktoré ich skontroluje, uloží do histórie svojej konfigurácie a
-prebuduje sa, presne ako keď zmenu použije vlastník na zariadení. Lišta
-ukazuje prebudovanie, kým neskončí.
+## Na pripojenom zariadení
+
+Správca zariadenia nájde stránky, ktorých voľby nastavuje edge gateway, v bočnom
+paneli pod **Spravuje edge gateway**. Ukazujú aktuálne hodnoty a meniť ich
+nemôžu. Riadok nad každou menuje edge gateway a vedie na jeho stránku. Zmenu
+poslanú mimo stránky zariadenie odmietne so stavom 409.
+
+Pripojenie nezávisí od toho, či je edge gateway dostupný. Kým je vypnutý,
+zariadenie si hodnoty necháva a zostávajú zamknuté.
+
+Ak chcete zariadenie odpojiť, otvorte Nastavenia, potom Mesh, a pri mene edge
+gateway stlačte **Odpojiť**. Zariadenie si nechá hodnoty, ktoré má, a jeho
+správcovia ich môžu znova meniť. K inému edge gateway toho istého klastra sa samo
+nepripojí.
 
 ## Čo edge nemôže
 
-Každé volanie zo stránky ide do zariadenia jeho vlastným tunelom a
-rozhoduje zariadenie. Odpovie len vtedy, keď volanie obsahuje token tunela
-zariadenia a prepínač vlastníka menuje práve tento edge. Potom edge pustí k
-nastaveniam aplikácií, k prepínačom AI a k čítaniu toho, čo číta každá stránka po prihlásení,
-k ničomu inému.
+Každé volanie zo stránky ide do zariadenia jeho vlastným tunelom a rozhoduje
+zariadenie. Odpovie len vtedy, keď volanie obsahuje token tunela zariadenia a
+prichádza od edge gateway, ku ktorému sa zariadenie pripojilo.
 
-Edge preto nemôže:
+Edge gateway spravuje zariadenie, len ak platí všetko toto, a zariadenie to
+kontroluje:
+
+- správca zariadenia ho s edge gateway spojil;
+- edge gateway je vo vlastnej sieti zariadenia;
+- edge gateway nie je oficiálny edge LosOS.
+
+Edge gateway nemôže:
 
 - otvoriť ničie súbory, v LosOS Cloud, LosOS Repos ani nikde inde;
-- pridávať, meniť ani odstraňovať ľudí, ani obnovovať heslá;
-- meniť úložisko, zálohy, sieť, zdieľanie ani aktualizácie;
-- požičiavať pamäť zariadenia modelom AI ani vybrať model, ktorý používa;
-- zapnúť prepínač, ani ho držať zapnutý, keď ho vlastník vypne.
+- prečítať heslo, druhý faktor ani obnovovací kľúč;
+- pridávať, meniť ani odstraňovať ľudí;
+- vymazať zariadenie ani zmeniť jeho zálohy;
+- udržať zariadenie, ktoré sa odpája.
 
-Upravená stránka na edge nezíska širší prístup, lebo zariadenie kontroluje
-každé volanie samo. Prepínač patrí edge, ktorý zariadenie používalo, keď ho
-vlastník zapol. Ak zariadenie neskôr prejde na iný edge, prepínač preň
-neplatí. Keď vlastník prepínač vypne, ďalšie volanie edge zariadenie odmietne
-a po najbližšom heartbeate sa tu ukáže ako **Nezapnuté**. Otvorená stránka
-zariadenia v tej chvíli oznámi, že zariadenie edge odmietlo.
+Upravená stránka na edge nezíska širší prístup, lebo zariadenie kontroluje každé
+volanie samo. Každú zmenu od edge gateway si zapíše do svojho záznamu auditu.

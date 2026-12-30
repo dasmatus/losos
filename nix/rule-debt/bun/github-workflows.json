@@ -1,6 +1,6 @@
 {
   ".github/workflows/ci.yml": {
-    "em-dash": 26
+    "em-dash": 21
   },
   ".github/workflows/history-scrub.yml": {
     "em-dash": 2

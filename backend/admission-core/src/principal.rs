@@ -15,8 +15,8 @@ pub enum Principal {
     Spare,
     /// Someone LosOS Login signed in, or a terminal call made with their token.
     Person(Person),
-    /// The company edge the owner let manage this box, through the box's
-    /// own tunnel. It may use the sections `sections.json` lists under
+    /// The local edge gateway this box joined, through the box's own
+    /// tunnel. It may use the sections `sections.json` lists under
     /// `edge`, and nothing admin.
     Edge,
     /// The LosOS companion in someone's AI tools, as the person who signed

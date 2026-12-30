@@ -269,11 +269,6 @@ export default defineMessages({
     sk: "Pripojiť",
     de: "Verbinden",
   },
-  "panes.mesh.edge.forget": {
-    en: "Forget",
-    sk: "Zabudnúť",
-    de: "Vergessen",
-  },
   "panes.mesh.edge.info": {
     en: "About this edge gateway",
     sk: "O tejto okrajovej bráne",
@@ -329,20 +324,10 @@ export default defineMessages({
     sk: "Pripojené k {name}",
     de: "Verbunden mit {name}",
   },
-  "panes.mesh.edge.forgottenToast": {
-    en: "Stopped preferring {name}",
-    sk: "Prestalo sa preferovať {name}",
-    de: "Bevorzugung von {name} beendet",
-  },
   "panes.mesh.edge.connectFailed": {
     en: "Could not connect to that edge gateway",
     sk: "K tej okrajovej bráne sa nepodarilo pripojiť",
     de: "Konnte zu diesem Edge-Gateway nicht verbinden",
-  },
-  "panes.mesh.edge.forgetFailed": {
-    en: "Could not forget that edge gateway",
-    sk: "Tu okrajovú bránu sa nepodarilo zabudnúť",
-    de: "Konnte dieses Edge-Gateway nicht vergessen",
   },
   "panes.mesh.edge.looking": {
     en: "Searching for edge gateways…",
@@ -702,66 +687,6 @@ export default defineMessages({
     en: "Kinda shared: the box keeps a third account, kindashared, with its own encrypted folder, for the network it sits on, a company's or your own. This also runs Hive and Docker Swarm: an edge gateway of this network manages the Swarm, and without one the paired boxes do. Nothing in it goes to an official edge gateway or the wider mesh, and nothing in it is sold on the market. While it is on, mail and Mesh CI run as kindashared when the box is not in the mesh, and apps can be installed as kindashared. Your own files stay apart either way.",
     sk: "Tak trochu zdieľané: zariadenie má tretí účet, kindashared, s vlastným šifrovaným priečinkom, pre sieť, v ktorej je, firemnú alebo vašu. Toto spúšťa aj Úľ a Docker Swarm: Swarm spravuje edge gateway tejto siete a bez neho spárované zariadenia. Nič z neho nejde na oficiálny edge gateway ani do širšej siete mesh a nič z neho sa nepredáva na trhu. Kým je zapnuté, pošta a Mesh CI bežia ako kindashared, ak zariadenie nie je v sieti mesh, a aplikácie možno inštalovať ako kindashared. Vaše vlastné súbory zostávajú oddelené tak či tak.",
     de: "Ein bisschen geteilt: Die Box führt ein drittes Konto, kindashared, mit einem eigenen verschlüsselten Ordner, für das Netzwerk, in dem sie steht, das einer Firma oder dein eigenes. Das betreibt auch Schwarm und Docker Swarm: Ein Edge-Gateway dieses Netzwerks verwaltet den Swarm, und ohne eines tun es die gekoppelten Boxen. Nichts darin geht an ein offizielles Edge-Gateway oder ins weitere Mesh, und nichts darin wird auf dem Markt verkauft. Solange es an ist, laufen Mail und Mesh CI als kindashared, wenn die Box nicht im Mesh ist, und Apps lassen sich als kindashared installieren. Deine eigenen Dateien bleiben so oder so getrennt.",
-  },
-  "panes.mesh.manage.title": {
-    en: "Managed from the edge gateway",
-    sk: "Správa z edge gateway",
-    de: "Verwaltung durch das Edge-Gateway",
-  },
-  "panes.mesh.manage.switch": {
-    en: "Let the company edge gateway manage this box",
-    sk: "Nechať firemný edge gateway spravovať toto zariadenie",
-    de: "Das Firmen-Edge-Gateway diese Box verwalten lassen",
-  },
-  "panes.mesh.manage.switchNamed": {
-    en: "Let {name} manage this box",
-    sk: "Nechať {name} spravovať toto zariadenie",
-    de: "{name} diese Box verwalten lassen",
-  },
-  "panes.mesh.manage.offDetail": {
-    en: "Its admins could then change LosOS Cloud, LosOS Repos, the AI switches and the apps here from the edge gateway's page.",
-    sk: "Jeho správcovia by potom mohli meniť LosOS Cloud, LosOS Repos, prepínače AI a aplikácie tu zo stránky edge gateway.",
-    de: "Seine Admins könnten dann LosOS Cloud, LosOS Repos, die KI-Schalter und die Apps hier von der Seite des Edge-Gateways aus ändern.",
-  },
-  "panes.mesh.manage.active": {
-    en: "{name} can change LosOS Cloud, LosOS Repos, the AI switches and the apps here. It cannot see your files, add people, lend this box's memory or change anything else.",
-    sk: "{name} môže meniť LosOS Cloud, LosOS Repos, prepínače AI a aplikácie tu. Nevidí vaše súbory, nepridáva ľudí, nepožičiava pamäť zariadenia a nič iné nemení.",
-    de: "{name} kann LosOS Cloud, LosOS Repos, die KI-Schalter und die Apps hier ändern. Er sieht deine Dateien nicht, fügt keine Personen hinzu, verleiht keinen Speicher der Box und ändert sonst nichts.",
-  },
-  "panes.mesh.manage.elsewhere": {
-    en: "On for {url}, which this box does not use right now, so nothing manages it.",
-    sk: "Zapnuté pre {url}, ktorý toto zariadenie práve nepoužíva, takže ho nikto nespravuje.",
-    de: "An für {url}, den diese Box gerade nicht nutzt, also verwaltet sie niemand.",
-  },
-  "panes.mesh.manage.noLocalEdge": {
-    en: "Only an edge gateway on this network can manage the box, and this box uses none right now.",
-    sk: "Zariadenie môže spravovať iba edge gateway v tejto sieti a toto zariadenie teraz žiadny nepoužíva.",
-    de: "Nur ein Edge-Gateway in diesem Netz kann die Box verwalten, und diese Box nutzt gerade keines.",
-  },
-  "panes.mesh.manage.outsideNetwork": {
-    en: "The edge gateway this box uses is not on its own network, so it may not manage the box. Only an edge gateway on the same local network can.",
-    sk: "Edge gateway, ktorý toto zariadenie používa, nie je v jeho vlastnej sieti, takže ho nesmie spravovať. Môže to iba edge gateway v tej istej lokálnej sieti.",
-    de: "Das Edge-Gateway, das diese Box nutzt, ist nicht in ihrem eigenen Netz und darf sie daher nicht verwalten. Das kann nur ein Edge-Gateway im selben lokalen Netz.",
-  },
-  "panes.mesh.manage.caption": {
-    en: "For a company's own edge gateway. The switch is tied to the edge gateway it was turned on for, so a different edge gateway never inherits it. Turn it off and the edge gateway loses access at once.",
-    sk: "Pre vlastný edge gateway firmy. Prepínač patrí k edge gateway, pre ktorý bol zapnutý, takže iný ho nikdy nezdedí. Po vypnutí edge gateway stratí prístup okamžite.",
-    de: "Für das eigene Edge-Gateway einer Firma. Der Schalter gilt nur für das Edge-Gateway, für das er eingeschaltet wurde, ein anderes erbt ihn nie. Ausgeschaltet verliert das Edge-Gateway den Zugriff sofort.",
-  },
-  "panes.mesh.manage.turnedOn": {
-    en: "{name} can manage this box now",
-    sk: "{name} teraz môže spravovať toto zariadenie",
-    de: "{name} kann diese Box jetzt verwalten",
-  },
-  "panes.mesh.manage.turnedOff": {
-    en: "No edge gateway manages this box now",
-    sk: "Toto zariadenie teraz nespravuje žiadny edge gateway",
-    de: "Kein Edge-Gateway verwaltet diese Box mehr",
-  },
-  "panes.mesh.manage.failed": {
-    en: "Could not change who manages this box",
-    sk: "Nepodarilo sa zmeniť, kto spravuje toto zariadenie",
-    de: "Konnte nicht ändern, wer diese Box verwaltet",
   },
   "panes.mesh.edge.needed": {
     en: "Needs an edge gateway in reach.",
