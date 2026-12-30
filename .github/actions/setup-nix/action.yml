@@ -53,7 +53,9 @@ runs:
           extra-substituters = https://proxy.losos.dasmat.us
           extra-trusted-public-keys = losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg= losos-2:Vg+zsRtKEueQbbcncDv1QcO7gOsGm7APjnkSfNz37lI=
           connect-timeout = 5
-          fallback = false
+          # A cache that is down must slow a job, not fail it: without this
+          # Nix ends the build when a download it was promised does not come.
+          fallback = true
           always-allow-substitutes = true
           # The runner user is not a trusted user, and flake.nix carries the
           # same substituter in its `nixConfig` (both read the values from
@@ -70,32 +72,6 @@ runs:
           # consumes: a derivation that spawns `nproc` threads eats all of them
           # unless this tells nix it may hand it only four.
           cores = 4
-    # Not a substituter any more (jobs substitute from the hosted proxy
-    # above): publish-cache materialises the Pages cache copy from this
-    # server's cache directory, on 127.0.0.1:8787.
-    - name: Start the local GHCR cache (publish materialisation)
-      shell: bash
-      run: |
-        set -euo pipefail
-        root=.
-        for candidate in . .ci "$GITHUB_ACTION_PATH/../../.."; do
-          [ -f "$candidate/flake.nix" ] && root="$candidate" && break
-        done
-        cache_bin=$(nix build "$root#losos-ghcr-cache" --no-link --print-out-paths)/bin/losos-ghcr-cache
-        nohup env \
-          LOSOS_GHCR_CACHE_DIR="$RUNNER_TEMP/losos-ghcr-cache" \
-          "$cache_bin" \
-          > "$RUNNER_TEMP/losos-ghcr-cache.log" 2>&1 &
-        echo "$!" > "$RUNNER_TEMP/losos-ghcr-cache.pid"
-        for _ in $(seq 1 30); do
-          if curl -fsS http://127.0.0.1:8787/nix-cache-info >/dev/null; then
-            echo "Local GHCR cache is ready"
-            exit 0
-          fi
-          sleep 1
-        done
-        cat "$RUNNER_TEMP/losos-ghcr-cache.log" >&2
-        exit 1
     # Answer "was the cache used, and for how much?" per nix invocation.
     # Nix prints `copying path '…' from '<substituter>'…` and
     # `building '…drv'…` once per path on a non-tty stderr, and nothing else

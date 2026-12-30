@@ -415,13 +415,13 @@
       "path": "tools/ghcr-cache-core",
       "fmt": true,
       "test": true,
-      "why": "The GHCR Nix cache proxy's no_std rules: config, route parsing, narinfo rewrite and pull-failure cooldown. losos-ghcr-cache reads it by path."
+      "why": "The GHCR Nix cache proxy's no_std rules: settings, request routing, the registry's sign-in and manifests, narinfo rewriting, what is remembered and the totals. losos-ghcr-cache reads it by path."
     },
     {
       "path": "tools/ghcr-cache",
       "fmt": true,
       "test": true,
-      "why": "The GHCR-backed Nix binary cache proxy, served on Render and on a box: pulls store artifacts from the OCI registry and answers the binary-cache protocol. Depends on ghcr-cache-core by path."
+      "why": "The GHCR-backed Nix binary cache proxy, served on Render and on a box: actix-web answers the binary-cache protocol, reqwest asks the OCI registry. Depends on ghcr-cache-core by path."
     },
     {
       "path": "tools/speedrun/speedrun-core",
