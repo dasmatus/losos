@@ -36,7 +36,7 @@ const service = (name: string, category: string, summary: string): StoreItem => 
 
 const more = (): StoreItem[] => [
   service('Audiobookshelf', 'media', 'Stream your own audiobooks and podcasts.'),
-  service('FreshRSS', 'web', 'Read the feeds of the sites you follow.'),
+  service('FreshRSS', 'reading', 'Read the feeds of the sites you follow.'),
   service('Navidrome', 'media', 'Stream your own music collection.'),
   service('changedetection.io', 'automation', 'Watch web pages and tell you what changed.'),
 ];
