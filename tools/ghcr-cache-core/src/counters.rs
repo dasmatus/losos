@@ -14,6 +14,8 @@ pub enum Counter {
     NarInfoHit,
     NarInfoMiss,
     NarInfoError,
+    /// Not here, and cache.nixos.org has it: Nix takes it from there.
+    NarInfoUpstream,
     NarHit,
     NarMiss,
     NarError,
@@ -26,12 +28,13 @@ pub enum Counter {
 impl Counter {
     /// The counters in the order of their slots, with their JSON names.
     /// The lookup names are the ones `/stats.json` has always used.
-    fn all() -> [(Counter, &'static str); 11] {
+    fn all() -> [(Counter, &'static str); 12] {
         [
             (Counter::CacheInfo, "cache_info"),
             (Counter::NarInfoHit, "narinfo_hit"),
             (Counter::NarInfoMiss, "narinfo_miss"),
             (Counter::NarInfoError, "narinfo_error"),
+            (Counter::NarInfoUpstream, "narinfo_upstream"),
             (Counter::NarHit, "nar_hit"),
             (Counter::NarMiss, "nar_miss"),
             (Counter::NarError, "nar_error"),
@@ -67,7 +70,7 @@ impl Counter {
 /// The running totals.
 #[derive(Debug, Default)]
 pub struct Counters {
-    slots: [AtomicU64; 11],
+    slots: [AtomicU64; 12],
 }
 
 impl Counters {

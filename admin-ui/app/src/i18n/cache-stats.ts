@@ -23,6 +23,8 @@ export default defineMessages({
   "cacheStats.hit": { en: "Found", sk: "Nájdené", de: "Gefunden" },
   "cacheStats.served": { en: "Served", sk: "Vydané", de: "Ausgeliefert" },
   "cacheStats.miss": { en: "Not published", sk: "Nezverejnené", de: "Nicht veröffentlicht" },
+  "cacheStats.upstream": { en: "On cache.nixos.org", sk: "Na cache.nixos.org", de: "Auf cache.nixos.org" },
+  "cacheStats.missing": { en: "Missing", sk: "Chýba", de: "Fehlt" },
   "cacheStats.error": { en: "GHCR did not answer", sk: "GHCR neodpovedal", de: "GHCR antwortete nicht" },
   "cacheStats.answered": { en: "Answered", sk: "Zodpovedané", de: "Beantwortet" },
   "cacheStats.failed": { en: "Failed", sk: "Zlyhané", de: "Fehlgeschlagen" },

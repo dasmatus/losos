@@ -390,8 +390,11 @@ runs, it stores nothing:
 `nix-cache-info` says `Priority: 45`. `cache.nixos.org` says 40, and Nix
 asks the lowest number first, so the proxy is asked only for what
 `cache.nixos.org` does not have. `/stats` shows how many of those paths it
-had. A path that was never published counts as missing; a registry that did
-not answer is counted apart. The page is React with the web UI's components
+had. For a path it does not hold, the proxy asks `cache.nixos.org` once in the
+background: a path that is there gets a count of its own, and only a path that
+neither cache has counts as missing. When `cache.nixos.org` does not answer,
+the path counts as missing. A registry that did not answer is counted apart.
+The page is React with the web UI's components
 (`admin-ui/app/src/cache-stats/`). `bun run build:cache-stats` builds it into a
 folder, and the proxy reads that folder (`LOSOS_GHCR_CACHE_PAGE`) once when it
 starts. It reads its numbers from `/stats.json`. The separate `LOSOS_PROXY_URL` deployment is still used by

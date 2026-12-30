@@ -6,6 +6,7 @@ mod page;
 mod registry;
 mod server;
 mod turns;
+mod upstream;
 
 pub use cache::Cache;
 pub use page::Page;

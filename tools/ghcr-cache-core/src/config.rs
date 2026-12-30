@@ -26,6 +26,7 @@ pub struct Config {
     priority: String,
     want_mass_query: String,
     page_dir: String,
+    upstream_url: String,
 }
 
 impl Config {
@@ -62,6 +63,11 @@ impl Config {
             priority: Self::text_from(&values, "LOSOS_GHCR_CACHE_PRIORITY", "45"),
             want_mass_query: Self::text_from(&values, "LOSOS_GHCR_CACHE_WANT_MASS_QUERY", "1"),
             page_dir: Self::text_from(&values, "LOSOS_GHCR_CACHE_PAGE", ""),
+            upstream_url: Self::text_from(
+                &values,
+                "LOSOS_GHCR_CACHE_UPSTREAM_URL",
+                "https://cache.nixos.org",
+            ),
         }
     }
 
@@ -123,6 +129,12 @@ impl Config {
     #[must_use]
     pub fn page_dir(&self) -> Option<&str> {
         Some(self.page_dir.as_str()).filter(|folder| !folder.is_empty())
+    }
+
+    /// Where the public cache would describe the path of `hash`.
+    #[must_use]
+    pub fn upstream_narinfo(&self, hash: &str) -> String {
+        format!("{}/{hash}.narinfo", self.upstream_url.trim_end_matches('/'))
     }
 
     /// Seconds one registry request may wait to connect or for bytes.

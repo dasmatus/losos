@@ -7,6 +7,7 @@ export enum Count {
   Hit = "narinfo_hit",
   Miss = "narinfo_miss",
   Error = "narinfo_error",
+  Upstream = "narinfo_upstream",
   Served = "nar_hit",
   NoDownload = "nar_miss",
   FailedDownload = "nar_error",
@@ -56,7 +57,8 @@ export function readTotals(json: Record<string, unknown>, now: number): Totals {
   };
 }
 
-/** The share of lookups the cache could answer, null before the first. */
+/** The share found of the paths only this cache could have, null before the
+ * first. What cache.nixos.org has is neither found here nor missing. */
 export function shareFound(totals: Totals): number | null {
   const found = totals.counts[Count.Hit];
   const asked = found + totals.counts[Count.Miss];

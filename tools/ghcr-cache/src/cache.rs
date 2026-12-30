@@ -11,6 +11,7 @@ use tokio::sync::Semaphore;
 use crate::{
     registry::{NarSource, Registry, Unavailable},
     turns::Turns,
+    upstream::Upstream,
 };
 
 /// What the registry holds for a hash: an artifact, or nothing.
@@ -23,6 +24,7 @@ pub(crate) struct AskAgain;
 pub struct Cache {
     config: Config,
     registry: Registry,
+    upstream: Upstream,
     index: Mutex<Index<Published>>,
     addresses: Mutex<Index<String>>,
     turns: Turns,
@@ -40,6 +42,7 @@ impl Cache {
     pub fn new(config: Config) -> reqwest::Result<Cache> {
         Ok(Cache {
             registry: Registry::new(&config)?,
+            upstream: Upstream::new(&config)?,
             index: Mutex::new(Index::new(20_000)),
             addresses: Mutex::new(Index::new(2_000)),
             turns: Turns::new(1024),
@@ -61,6 +64,17 @@ impl Cache {
         if counter.is_about_a_path() {
             self.minutes().add(self.now(), counter.is_failure());
         }
+    }
+
+    /// Counts a path that is not published here: a miss, unless
+    /// cache.nixos.org has it.
+    pub(crate) async fn count_absent(&self, hash: &str) {
+        let held = self.upstream.holds(&self.config, hash, self.now()).await;
+        self.count(if held {
+            Counter::NarInfoUpstream
+        } else {
+            Counter::NarInfoMiss
+        });
     }
 
     pub(crate) fn stats_json(&self) -> String {

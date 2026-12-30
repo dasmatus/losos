@@ -46,11 +46,19 @@ async fn only_an_unpublished_path_is_a_miss() {
     assert_eq!(proxy.get(&absent).await.status(), 404);
     let broken = format!("/{}.narinfo", Stub::broken());
     assert_eq!(proxy.get(&broken).await.status(), 503);
-    let totals = proxy.stats().await;
-    assert!(
-        totals.contains(r#""narinfo_miss":1,"narinfo_error":1"#),
-        "{totals}"
-    );
+    let counted = r#""narinfo_miss":1,"narinfo_error":1,"narinfo_upstream":0"#;
+    proxy.stats_with(counted).await;
+}
+
+#[actix_web::test]
+async fn a_path_cache_nixos_org_has_is_no_miss() {
+    let proxy = Proxy::over_stub("0");
+    let elsewhere = format!("/{}.narinfo", Stub::upstream());
+    for _time in 0..3 {
+        assert_eq!(proxy.get(&elsewhere).await.status(), 404);
+    }
+    let counted = r#""narinfo_miss":0,"narinfo_error":0,"narinfo_upstream":3"#;
+    proxy.stats_with(counted).await;
 }
 
 #[actix_web::test]

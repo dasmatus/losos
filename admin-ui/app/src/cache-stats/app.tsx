@@ -13,7 +13,8 @@ import { useTotals } from "./use-totals";
 
 const lookups: readonly CountRow[] = [
   { label: "cacheStats.hit", counts: [Count.Hit], tone: Tone.Good },
-  { label: "cacheStats.miss", counts: [Count.Miss], tone: Tone.Pale },
+  { label: "cacheStats.upstream", counts: [Count.Upstream], tone: Tone.Pale },
+  { label: "cacheStats.missing", counts: [Count.Miss], tone: Tone.Warn },
   { label: "cacheStats.error", counts: [Count.Error], tone: Tone.Bad },
 ];
 
@@ -30,7 +31,7 @@ const registry: readonly CountRow[] = [
 ];
 
 const mix: readonly CountRow[] = [
-  { label: "cacheStats.lookups", counts: [Count.Hit, Count.Miss, Count.Error], tone: Tone.Plain },
+  { label: "cacheStats.lookups", counts: [Count.Hit, Count.Upstream, Count.Miss, Count.Error], tone: Tone.Plain },
   { label: "cacheStats.downloads", counts: [Count.Served, Count.NoDownload, Count.FailedDownload], tone: Tone.Good },
   { label: "cacheStats.info", counts: [Count.Info], tone: Tone.Pale },
   { label: "cacheStats.other", counts: [Count.Other], tone: Tone.Warn },

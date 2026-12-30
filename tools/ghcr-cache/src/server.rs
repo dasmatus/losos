@@ -6,6 +6,7 @@ use actix_web::{
     dev,
     http::{header, Method},
     middleware::DefaultHeaders,
+    rt,
     web::{self, Data},
     App, HttpRequest, HttpResponse, HttpServer,
 };
@@ -119,7 +120,7 @@ impl Server {
         }
     }
 
-    async fn narinfo(cache: &Cache, hash: &str) -> HttpResponse {
+    async fn narinfo(cache: &Data<Cache>, hash: &str) -> HttpResponse {
         let (counter, response) = match cache.artifact(hash).await {
             Ok(Some(artifact)) => (
                 Counter::NarInfoHit,
@@ -127,7 +128,11 @@ impl Server {
                     .content_type("text/x-nix-narinfo")
                     .body(artifact.narinfo().to_string()),
             ),
-            Ok(None) => (Counter::NarInfoMiss, Self::missing()),
+            Ok(None) => {
+                let (cache, hash) = (cache.clone(), hash.to_string());
+                rt::spawn(async move { cache.count_absent(&hash).await });
+                return Self::missing();
+            }
             Err(AskAgain) => (Counter::NarInfoError, Self::ask_again()),
         };
         cache.count(counter);
