@@ -11,7 +11,7 @@ type Artwork = { image: string; alt: string };
 type Drawn = { icon: IconComponent; lead: string; name: string };
 
 function Face(badge: Artwork | Drawn): ReactNode {
-  if ("image" in badge) return <img src={badge.image} alt={badge.alt} className="m-0! block h-12 w-auto max-w-none!" />;
+  if ("image" in badge) return <img src={badge.image} alt={badge.alt} className="m-0! block h-12! w-auto! max-w-none! rounded-none! border-0! p-0!" />;
   return (
     <span className="flex h-12 items-center gap-2 rounded-lg border border-[#a6a6a6] bg-black pr-3 pl-1.5 text-white">
       <span className="flex size-9 items-center justify-center rounded-lg bg-[#0f6e7c]">
