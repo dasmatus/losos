@@ -885,16 +885,16 @@ in
   ];
 
   config = lib.mkIf enabled {
-    # The edge module is only imported by the edge system, so wiring the
-    # registrar package here (gated on `enabled`, which is always true for the
-    # edge system) keeps edge.nix self-contained — mirrors defaults.nix wiring
-    # losos.backend.package on the appliance.
     losos.edgeGateway.registrar.package = self.packages.x86_64-linux.losos-registrar;
     losos.edgeGateway.manage.ui = lib.mkIf cfg.manage.enable (
       lib.mkDefault self.packages.x86_64-linux.losos-admin-ui
     );
 
     assertions = [
+      {
+        assertion = cfg.manage.enable -> cfg.official.cluster == null;
+        message = "losos.edgeGateway.manage.enable: an official edge never manages boxes.";
+      }
       {
         # A lending box's second tunnel service is `<id>:llm`
         # (edge/registrar/src/config.rs); a colon in an id could take it.

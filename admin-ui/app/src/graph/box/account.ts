@@ -5,7 +5,7 @@ import type { Account, AccountUpdate, AccountUpdateInput, Me, PostSetPasswordInp
 
 /** The LosOS account these tools act as, its role, and the sections it may use. */
 export function whoami<T = Me>(options: AskOptions = {}): Promise<T> {
-  return box.ask("whoami", "query whoami { whoami { name displayName picture banner accent accentChosen groups admin spareKey companion edge sections standalone locked shared role roleName reports } }", {}, options);
+  return box.ask("whoami", "query whoami { whoami { name displayName picture banner accent accentChosen groups admin spareKey companion edge sections standalone managedBy { url name } locked shared role roleName reports } }", {}, options);
 }
 
 /** Whether the box's Windows shares are on, and whether Windows takes the person's LosOS password yet. */

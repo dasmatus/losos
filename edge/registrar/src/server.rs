@@ -457,12 +457,12 @@ where
         None => None,
     };
     let recon = tokio::spawn(reconciler(app.state.clone()));
-    // The Statistics page's readings of Traefik (`crate::stats`).
+    // The Statistics page's readings of Traefik, and the boxes' settings.
     let scrape = app
         .state
         .manage
         .clone()
-        .map(|m| tokio::spawn(manage::scrape_loop(m)));
+        .map(|m| tokio::spawn(m.background(app.state.clone())));
     // The uplink is a loop of its own: it talks to another machine and must
     // never hold up the local reconcile.
     let uplink = app
@@ -3044,7 +3044,7 @@ async fn secondary_info(State(st): State<AppState>) -> Json<secondary::Info> {
         Some(sec) => read_cluster_file(sec.opts.file()).await,
         None => None,
     };
-    let role = if st.enrolment.is_some() || file.is_some() {
+    let role = if st.enrolment.is_some() || file.is_some() || st.manage.is_some() {
         secondary::Role::Gateway
     } else {
         secondary::Role::Hub

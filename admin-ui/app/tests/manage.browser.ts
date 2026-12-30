@@ -1,19 +1,14 @@
-/* A company edge managing the boxes behind it: the edge's page at /manage/
- * (src/manage/) and the owner's switch on the box's Mesh page
- * (src/screens/settings/pane-mesh.tsx, ManageGroup).
+/* The edge gateway's page at /manage/ (src/manage/): its key, its boxes and
+ * the gateway itself. Its settings for the boxes are in fleet.browser.ts and
+ * a joined box's own pages in managed-box.browser.ts.
  *
  * What is checked: the page asks for the edge's manage key and says what is
- * wrong with a bad one; it lists the boxes and opens only one whose owner
- * switched management on; every call for that box goes through the edge's
- * relay with the key; the box's LosOS Cloud and LosOS Repos rows change only
- * the options named, through POST /api/site, and the bar follows the rebuild
- * to its end; the apps it lists have no link to their port and no pin; a
- * box that refuses the edge says so; a deep link reloads; the claim takes a
- * pasted statement signature and a whole uploaded file as well; and the page
- * logs no Content-Security-Policy violation under the edge's own policy beyond
- * what the admin page itself logs. On the
- * box, the switch sends POST /api/edge/manage, for a checked edge gateway on the
- * LAN as for any other edge there.
+ * wrong with a bad one; it lists the boxes and opens only one that joined;
+ * every call for that box goes through the edge's relay with the key; the
+ * apps it lists have no link to their port and no pin; a deep link reloads;
+ * the claim takes a pasted statement signature and a whole uploaded file as
+ * well; and the page logs no Content-Security-Policy violation under the
+ * edge's own policy beyond what the admin page itself logs.
  *
  * Same arrangement as the other files: the real dist/ bundle under the real
  * policies, the routes stubbed with page.route(). */
@@ -37,15 +32,7 @@ const BOXES = [
   { id: 'office-box', hostname: 'office-box', seenAgoSecs: 12, managed: true },
   { id: 'reception', hostname: 'reception', seenAgoSecs: 300, managed: false },
 ];
-const DOC = await Bun.file(Bun.env.LOSOS_OPTIONS_JSON ?? 'tests/fixtures/options.json').json();
-const SITE_NAMES = /^(cloud\.trashDays|repos\.site\..+|ai\.(disable|thinking|(office|review|issues)\.enable)|assistant\.enable|builder\.enable|tag\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
-const SITE = {
-  available: true,
-  version: DOC.version,
-  options: DOC.options.filter((o: { name: string }) => SITE_NAMES.test(o.name)).map((o: { name: string }) => ({ ...o, set: null })),
-  stray: [],
-  excluded: {},
-};
+const FLEET = { options: [], boxes: [{ id: 'office-box', state: 'inStep', message: null, own: false }] };
 const APPS = {
   available: true,
  
@@ -86,22 +73,17 @@ interface GatewayDoc {
 interface EdgeOptions {
   path?: string;
   signedIn?: boolean;
-  refuse?: boolean;
   gateway?: GatewayDoc | null;
 }
 
-/* The edge's page. `signedIn` puts the key in the tab first; `refuse`
- * makes the box answer 403, as the edge does once the owner switched off. */
-async function openEdge({ path = '/manage/', signedIn = true, refuse = false, gateway = null }: EdgeOptions = {}) {
+/* The edge's page. `signedIn` puts the key in the tab first. */
+async function openEdge({ path = '/manage/', signedIn = true, gateway = null }: EdgeOptions = {}) {
   const context = await browser.newContext({ viewport: { width: 1100, height: 900 }, locale: 'en-US' });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   const calls: { method: string; path: string; auth: string | null }[] = [];
-  const posts: unknown[] = [];
   const writes: { method: string; path: string; auth?: string | null; body: any }[] = [];
-  let job = 0;
-  let polls = 0;
 
   await page.route('**/manage/api/**', (route) => {
     const request = route.request();
@@ -109,6 +91,8 @@ async function openEdge({ path = '/manage/', signedIn = true, refuse = false, ga
     calls.push({ method: request.method(), path: url.pathname + url.search, auth: request.headers()['authorization'] ?? null });
     if (request.headers()['authorization'] !== `Bearer ${KEY}`) return json(route, 401, { error: 'sign in with the manage key' });
     if (url.pathname === '/manage/api/boxes') return json(route, 200, { boxes: BOXES });
+    if (url.pathname === '/manage/api/fleet') return json(route, 200, FLEET);
+    if (url.pathname.startsWith('/manage/api/fleet/boxes/')) return json(route, 200, { options: [] });
     if (url.pathname.startsWith('/manage/api/gateway')) {
       if (gateway === null) return json(route, 404, { error: 'no such route' });
       if (request.method() === 'GET') return json(route, 200, gateway);
@@ -152,21 +136,8 @@ async function openEdge({ path = '/manage/', signedIn = true, refuse = false, ga
     const box = url.pathname.match(/^\/manage\/api\/boxes\/([^/]+)(\/api\/.*)$/);
     if (box === null) return json(route, 404, { error: 'no such route' });
     const [, id, rest] = box;
-    if (id !== 'office-box' || refuse) return json(route, 403, { error: 'the box does not let this edge manage it' });
-    if (rest === '/api/site' && request.method() === 'POST') {
-      posts.push({ path: rest, body: JSON.parse(request.postData() ?? '{}') });
-      job += 1;
-      polls = 0;
-      return json(route, 200, { job: `job-${job}`, commit: null });
-    }
-    if (rest === '/api/site') return json(route, 200, SITE);
+    if (id !== 'office-box') return json(route, 403, { error: 'the box has not joined this gateway' });
     if (rest === '/api/apps') return json(route, 200, APPS);
-    if (rest === '/api/status') {
-      polls += 1;
-      return json(route, 200, polls < 2
-        ? { state: 'building', progress: 0, message: 'building the new system', job: `job-${job}` }
-        : { state: 'done', progress: 100, message: '', job: `job-${job}` });
-    }
     return json(route, 200, {});
   });
 
@@ -189,7 +160,7 @@ async function openEdge({ path = '/manage/', signedIn = true, refuse = false, ga
     [KEY, signedIn] as [string, boolean],
   );
   await page.goto(origin + path, { waitUntil: 'networkidle' });
-  return { page, context, errors, calls, posts, writes };
+  return { page, context, errors, calls, writes };
 }
 
 /* What GET /manage/api/gateway says about an unclaimed gateway with no hub
@@ -224,46 +195,20 @@ await check('the page asks for the key and says what is wrong with a bad one', a
   await context.close();
 });
 
-await check('only a box whose owner switched management on can be opened', async () => {
+await check('only a box that joined the gateway can be opened', async () => {
   const { page, context, calls } = await openEdge();
   const office = page.getByTestId('box-office-box');
   await office.waitFor();
-  assert.match(await office.innerText(), /Managed here/);
+  assert.match(await office.innerText(), /Up to date/);
   assert.match(await office.innerText(), /just now/);
   const reception = page.getByTestId('box-reception');
-  assert.match(await reception.innerText(), /Not switched on/);
+  assert.match(await reception.innerText(), /Not joined/);
   assert.match(await reception.innerText(), /5 minutes ago/);
-  assert.match(await reception.innerText(), /has not let this edge gateway manage it/);
   assert.equal(await reception.getByRole('link').count(), 0);
   assert.ok(calls.every((c) => c.auth === `Bearer ${KEY}`), JSON.stringify(calls));
-  await office.getByRole('link', { name: 'Manage' }).click();
+  await office.getByRole('link', { name: 'This box only' }).click();
   await page.waitForURL(origin + '/manage/boxes/office-box');
   await page.getByRole('heading', { name: 'office-box', level: 1 }).waitFor();
-  await context.close();
-});
-
-await check("a box's settings change through the edge's relay, only the lines named", async () => {
-  const { page, context, calls, posts, errors } = await openEdge({ path: '/manage/boxes/office-box' });
-  await page.getByTestId('site-cloud').waitFor();
-  // Everything for the box went through the relay with the key.
-  const boxCalls = calls.filter((c) => c.path.startsWith('/manage/api/boxes/office-box/'));
-  assert.ok(boxCalls.some((c) => c.path === '/manage/api/boxes/office-box/api/site'), JSON.stringify(calls));
-  assert.ok(boxCalls.some((c) => c.path === '/manage/api/boxes/office-box/api/apps'), JSON.stringify(calls));
-  assert.ok(calls.every((c) => c.path.startsWith('/manage/api/')), JSON.stringify(calls));
-
-  const trash = page.getByLabel('Empty the trash after');
-  await trash.fill('14');
-  await trash.blur();
-  await page.getByLabel('A new repository starts out').selectOption('public');
-  await page.getByRole('button', { name: 'Apply' }).click();
-  await page.getByText('The box runs its new settings', { exact: true }).waitFor({ timeout: 15000 });
-  assert.deepEqual(posts, [
-    {
-      path: '/api/site',
-      body: { set: { 'repos.site.defaultPrivate': '"public"', 'cloud.trashDays': '14' } },
-    },
-  ]);
-  assert.deepEqual(errors, []);
   await context.close();
 });
 
@@ -273,12 +218,6 @@ await check('the apps listed from the edge have no port link and no pin', async 
   assert.equal(await page.getByRole('link', { name: 'Open' }).count(), 0);
   assert.equal(await page.getByRole('button', { name: /^Pin/ }).count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Change', exact: true }).count(), 0, 'a chart change is offered');
-  await context.close();
-});
-
-await check('a box that refuses the edge says so', async () => {
-  const { page, context } = await openEdge({ path: '/manage/boxes/office-box', refuse: true });
-  await page.getByText('The box refused this edge').waitFor();
   await context.close();
 });
 
@@ -511,122 +450,14 @@ const BASELINE = await baseline();
 
 await check('a deep link reloads, and the page adds no policy violation', async () => {
   const { page, context, errors } = await openEdge({ path: '/manage/boxes/office-box' });
-  await page.getByTestId('site-cloud').waitFor();
+  await page.getByText('pihole', { exact: true }).waitFor();
   await page.reload({ waitUntil: 'networkidle' });
-  await page.getByTestId('site-cloud').waitFor();
+  await page.getByText('pihole', { exact: true }).waitFor();
   await page.getByRole('link', { name: 'All boxes' }).click();
   await page.getByTestId('box-office-box').waitFor();
   const extra = (await violations(page)).filter((v) => !BASELINE.includes(v));
   assert.deepEqual(extra, [], `baseline ${JSON.stringify(BASELINE)}`);
   assert.deepEqual(errors, []);
-  await context.close();
-});
-
-// ── The owner's switch, on the box ──────────────────────────────────────
-
-const SECTIONS = ['storage', 'backup', 'apps', 'market', 'network', 'look', 'lab', 'access'];
-const SETTINGS = {
-  sharingMyStorage: false,
-  hostName: 'office-box',
-  gpuEnable: false,
-  proxyEnable: true,
-  clusterEnable: false,
-  shareCompute: false,
-  computeWindowStart: '23:00',
-  computeWindowEnd: '07:00',
-  hardeningMalloc: false,
-  hardeningNosmt: false,
-  hardeningUsbguard: false,
-};
-const EDGE_URL = 'http://192.168.1.2:8080';
-
-async function openBox({ official = false, outside = false }: { official?: boolean; outside?: boolean } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
-  const page = await context.newPage();
-  const posts: unknown[] = [];
-  let managedBy: string | null = null;
-  const edge = () => ({
-    reachable: true,
-    official,
-    edges: [
-      {
-        name: 'Office edge',
-        url: EDGE_URL,
-        source: 'lan',
-        official,
-        onNetwork: !outside,
-        ...(official ? { gateway: { state: 'trusted', owner: 'Office IT <it@office.example>', fingerprint: 'AB', image: 'gw' } } : {}),
-      },
-    ],
-    lanSearched: true,
-    configuredUrl: null,
-    checkedAt: 1,
-    path: { url: EDGE_URL, source: 'lan' },
-    manage: {
-      candidate: outside ? null : { name: 'Office edge', url: EDGE_URL },
-      refused: outside ? 'outsideNetwork' : null,
-      managedBy,
-      active: managedBy !== null,
-    },
-  });
-  await page.route('**/api/**', (route) => json(route, 200, {}));
-  await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
-  await page.route('**/api/me', (route) =>
-    json(route, 200, { name: 'eva', displayName: 'Eva', groups: ['losos-admins'], admin: true, spareKey: false, sections: SECTIONS, standalone: true }),
-  );
-  await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
-  await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
-  await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
-  await page.route('**/api/edge', (route) => json(route, 200, edge()));
-  await page.route('**/api/edge/manage', (route) => {
-    const body = JSON.parse(route.request().postData() ?? '{}');
-    posts.push(body);
-    managedBy = body.enabled ? EDGE_URL : null;
-    return json(route, 200, { manage: edge().manage });
-  });
-  await page.addInitScript(() => window.localStorage.setItem('losos-tour', 'seen'));
-  await page.goto(origin + '/settings/mesh', { waitUntil: 'networkidle' });
-  return { page, context, posts };
-}
-
-/* The switch's input is hidden under its track; a person clicks the track. */
-const toggle = (page: Page, name: string) =>
-  page.locator('[data-slot="switch"]').filter({ has: page.getByRole('switch', { name, exact: true }) }).click();
-
-await check("the owner's switch lets the company edge in use manage the box, and takes it back", async () => {
-  const { page, context, posts } = await openBox();
-  const name = 'Let Office edge manage this box';
-  await page.getByRole('switch', { name, exact: true }).waitFor();
-  assert.equal(await page.getByRole('switch', { name, exact: true }).isChecked(), false);
-  await toggle(page, name);
-  // The toast's live region repeats the line, prefixed; the row's own text is exact.
-  await page.getByText('Office edge can manage this box now', { exact: true }).first().waitFor();
-  await page.getByText(/can change LosOS Cloud, LosOS Repos, the AI switches and the apps here/).waitFor();
-  assert.equal(await page.getByRole('switch', { name, exact: true }).isChecked(), true);
-  await toggle(page, name);
-  await page.getByText('No edge gateway manages this box now', { exact: true }).first().waitFor();
-  assert.deepEqual(posts, [{ enabled: true }, { enabled: false }]);
-  await context.close();
-});
-
-await check('a checked edge gateway on the LAN may manage the box like any other edge there', async () => {
-  const { page, context, posts } = await openBox({ official: true });
-  const name = 'Let Office edge manage this box';
-  await page.getByRole('switch', { name, exact: true }).waitFor();
-  assert.equal(await page.getByRole('switch', { name, exact: true }).isDisabled(), false);
-  await toggle(page, name);
-  await page.getByText('Office edge can manage this box now', { exact: true }).first().waitFor();
-  assert.deepEqual(posts, [{ enabled: true }]);
-  await context.close();
-});
-
-await check('an edge outside the box\'s own network is never offered the switch', async () => {
-  const { page, context, posts } = await openBox({ outside: true });
-  await page.getByText(/is not on its own network, so it may not manage the box/).waitFor();
-  const sw = page.getByRole('switch', { name: 'Let the company edge gateway manage this box', exact: true });
-  assert.equal(await sw.isDisabled(), true);
-  assert.equal(await sw.isChecked(), false);
-  assert.deepEqual(posts, []);
   await context.close();
 });
 

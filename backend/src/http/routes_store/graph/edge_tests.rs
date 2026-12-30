@@ -53,13 +53,13 @@ async fn a_managing_edge_reaches_its_sections_by_field_and_no_others() {
     // Its POST gets in, and each write is still its route's to refuse.
     let write = r#"mutation { appRemove(input: { release: "../x" }) { release }
         picturesSettingsSet(input: { blur: "never" }) { blur }
-        edgeManage(input: { enabled: true }) { __typename } }"#;
+        edgePath(input: { url: null }) { __typename } }"#;
     let (status, answer) = here.ask(&edge("the-boxs-own-token"), write).await;
     assert_eq!(status, 200, "{answer}");
     let found = refused(&answer);
     assert_ne!(found["appRemove"], 403, "{answer}");
     assert_eq!(found["picturesSettingsSet"], 403, "{answer}");
-    assert_eq!(found["edgeManage"], 403, "{answer}");
+    assert_eq!(found["edgePath"], 403, "{answer}");
 
     let (status, _) = here.ask(&edge("another-token"), read).await;
     assert_eq!(status, 401);

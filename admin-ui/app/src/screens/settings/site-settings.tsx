@@ -3,6 +3,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { nixString, type OptionDoc } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { heldByGateway } from "@/lib/managed";
 import { nixUnquote, toLiteral } from "@/lib/option-value";
 import { NumberRow } from "./number-row";
 import { Group, GroupCaption, PaneSection, Row, RowText, SwitchRow } from "./rows";
@@ -20,8 +21,7 @@ import type { SettingsForm } from "./use-settings-form";
  * here (lib/option-value.ts, ON_PANE) rather than a second editor.
  *
  * A row is drawn only when the box's option document declares its option:
- * an older box would refuse the line at Apply, so it gets no row to write
- * one with.
+ * an older box would refuse the line at Apply.
  *
  * Unset is the default. Choosing the default value, or clearing a number
  * field, removes the option's line, so the file never carries a line that
@@ -48,7 +48,7 @@ export interface Slot {
  *  edge's form over GET /api/site (src/manage/), whose draft is null. */
 export type SiteForm = Pick<
   SettingsForm,
-  "draft" | "options" | "extra" | "extraProblems" | "locked" | "ready" | "setExtra"
+  "draft" | "options" | "extra" | "extraProblems" | "locked" | "ready" | "fixed" | "setExtra"
 >;
 
 export function slotFor(form: SiteForm, name: string): Slot | null {
@@ -58,7 +58,7 @@ export function slotFor(form: SiteForm, name: string): Slot | null {
   return {
     option,
     raw: form.extra[name] ?? defaultRaw,
-    disabled: form.locked || !form.ready,
+    disabled: form.locked || !form.ready || heldByGateway(form, option),
     problem: form.extraProblems[name] ?? null,
     // The default is no line at all, so a default that changes with an
     // update is followed.

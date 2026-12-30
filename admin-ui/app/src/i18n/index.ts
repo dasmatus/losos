@@ -69,6 +69,7 @@ import officeEmbeds from "./office-embeds";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
 import palette from "./palette";
+import managed from "./managed";
 import panes from "./panes";
 import pictures from "./pictures";
 import agents from "./agents";
@@ -113,6 +114,7 @@ export const MESSAGES = {
   ...wizard, ...wizardPage,
   ...settings,
   ...sheets,
+  ...managed,
   ...panes,
   ...inference,
   ...widgets,
@@ -167,9 +169,7 @@ export const MESSAGES = {
   ...secureChatLawElsewhere,
   ...chatTags,
   ...office,
-  ...paper,
-  ...paperComments,
-  ...paperFigures,
+  ...paper, ...paperComments, ...paperFigures,
   ...paperPublish,
   ...paperTemplates,
   ...officeEmbeds,

@@ -24,6 +24,8 @@ export interface Me {
   sections: string[];
   /** Whether this box signs people in itself. Only then is there a Users pane. */
   standalone: boolean;
+  /** The local edge gateway this box joined, which sets its options; null while it joined none. */
+  managedBy: BoxGateway | null;
   /** What LosOS Login's rules hold this person to their own account for: twoFactor, password. Null for the spare key. */
   locked: string[] | null;
   /** The apps live on this box now, such as mail, chat, ci or cloud. Null for the spare key. */
@@ -34,6 +36,13 @@ export interface Me {
   roleName: string | null;
   /** Reports waiting for a moderator, for someone who can act on them. */
   reports: number | null;
+}
+
+export interface BoxGateway {
+  /** Its registrar URL. */
+  url: string;
+  /** The name it gave when it last answered. */
+  name: string | null;
 }
 
 export interface SetPassword {

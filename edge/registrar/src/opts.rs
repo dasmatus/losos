@@ -388,8 +388,8 @@ pub struct AnnounceOpts {
     /// heartbeat and sent along so a local edge can forward it. Missing or
     /// empty sends none.
     relay_pass_file: Option<String>,
-    /// `--managed-file`: lososd's marker that the owner lets this edge
-    /// manage the box (present means yes), re-read on every heartbeat.
+    /// `--managed-file`: lososd's marker that the box joined this
+    /// edge, which manages it (present means yes), re-read on every heartbeat.
     managed_file: Option<String>,
     /// `--llm-lend-file`: the MiB this box lends to AI models, as decimal
     /// text, present only while its llama.cpp RPC server runs

@@ -15,7 +15,7 @@ import type { SettingsForm } from "./use-settings-form";
 export function HardwarePane({ form }: { form: SettingsForm }) {
   const t = useT();
   const gpuId = React.useId();
-  const disabled = form.locked || !form.ready;
+  const disabled = form.locked || !form.ready || form.fixed;
 
   return (
     <PaneSection title={t("panes.hardware.graphics")}>

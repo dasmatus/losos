@@ -4,8 +4,8 @@
 use alloc::string::ToString;
 
 use losos_edge_core::{
-    ClusterNotInReach, EdgeOnlyRefused, EdgeRequired, EdgelessRefusal, HeldByDomain, MeshNotReady,
-    NotManageable, OfficialEdgeRequired, PathNotInReach, PathNotUsable,
+    ClusterNotInReach, EdgeOnlyRefused, EdgeRequired, EdgelessRefusal, HeldByDomain, ManagedByEdge,
+    MeshNotReady, OfficialEdgeRequired, PathNotInReach, PathNotUsable,
 };
 
 use super::Refusal;
@@ -58,8 +58,8 @@ impl Refusal<'_> {
         Some(Answer::said(409, why).with("officialEdgeRequired", true))
     }
 
-    /// A move to an edge or a cluster that cannot be made, or an edge that
-    /// may not manage the box.
+    /// A move to an edge or a cluster that cannot be made, or an option
+    /// the gateway this box joined sets for all its boxes.
     fn moving(&self) -> Option<Answer> {
         self.sentence::<ClusterNotInReach>()
             .or_else(|| self.sentence::<PathNotInReach>())
@@ -70,8 +70,11 @@ impl Refusal<'_> {
                     .map(|why| Answer::said(409, why).with("heldByDomain", true))
             })
             .or_else(|| {
-                self.sentence::<NotManageable>()
-                    .map(|why| Answer::said(409, why).with("notManageable", true))
+                self.known::<ManagedByEdge>().map(|why| {
+                    Answer::said(409, why.to_string())
+                        .with("managedByEdge", true)
+                        .with("setting", why.setting().as_str())
+                })
             })
     }
 }

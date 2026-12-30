@@ -40,8 +40,10 @@ impl FakeLosos {
     pub fn with_company_edge(mut self) -> Self {
         for e in self.edge.edges_mut() {
             e.set_official(false);
+            e.set_tier(crate::edge::Tier::Secondary);
         }
         self.edge.set_official(false);
+        self.state_mut().set_claimed(true);
         self
     }
 

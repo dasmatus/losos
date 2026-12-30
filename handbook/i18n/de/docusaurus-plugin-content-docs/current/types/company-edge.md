@@ -86,38 +86,37 @@ Kurz gesagt:
 
 ## Die Boxen von der Edge aus verwalten \{#managing-the-boxes-from-the-edge}
 
-Wer die Edge der Firma betreut, kann LosOS Cloud, LosOS Repos und die Apps
-ihrer Boxen auf einer Seite der Edge ändern. Ob diese Edge das darf,
-entscheidet der Besitzer jeder Box.
+Das Edge-Gateway der Firma verwaltet jede Box, die ihm beigetreten ist. Wer es
+betreut, ändert die Optionen aller Boxen einmal, auf einer Seite des Gateways, und
+jede Box übernimmt sie, auch eine, die aus war oder später beitritt.
 
-1. Öffne auf der Box Einstellungen, dann Mesh, und schalte **Den
-   Firmen-Edge diese Box verwalten lassen** ein. Kennt die Box den Namen der
-   Edge, zeigt der Schalter ihn. Er ist aus, bis der Besitzer ihn
-   einschaltet, und gehört zu der Edge, die die Box in dem Moment nutzt.
-   Für eine andere Edge gilt er nie.
-
-   ![Der Bereich Mesh mit eingeschaltetem Schalter, der die Firmen-Edge die Box verwalten lässt.](@site/docs/img/mesh-manage-de.png)
-
-2. Setze auf der Edge `losos.edgeGateway.manage.enable` (ein Edge-Gateway-Rechner
+1. Setze auf der Edge `losos.edgeGateway.manage.enable` (ein Edge-Gateway-Rechner
    hat es an). Die Edge erzeugt beim ersten Start einen Verwaltungsschlüssel
    und legt ihn in `/var/lib/losos-registrar/manage-key` ab. Ein
    Edge-Gateway-Rechner zeigt ihn mit der Adresse der Seite auf seinem
    Bildschirm.
+2. Öffne auf jeder Box Einstellungen, dann Mesh, und verbinde sie mit dem Gateway.
+   Ab dann stehen die Seiten mit ihren Optionen in der Seitenleiste unter **Vom
+   Edge verwaltet** und zeigen die Werte nur an.
+
+   ![Die Mesh-Seite einer Box, die dem Edge-Gateway des Büros beigetreten ist, mit der Schaltfläche zum Verlassen.](@site/docs/img/mesh-manage-de.png)
+
 3. Öffne `/manage/` unter der Adresse der Edge, zum Beispiel
-   `http://<edge>.local:8443/manage/`, und melde dich mit dem Schlüssel
-   an. Die Seite listet die Boxen, die die Edge weiterleitet, und öffnet die,
-   deren Besitzer den Schalter eingeschaltet hat.
-4. Die Seite einer Box hat die Einstellungen von LosOS Cloud und LosOS Repos
-   aus dem Bereich Store der Box, die Schalter aus ihrem Bereich KI, ihre
-   installierten Apps und die App-Suche.
-   Eine Änderung baut die Box neu, wie eine Änderung auf der Box selbst.
+   `http://<edge>.local:8443/manage/`, und melde dich mit dem Schlüssel an.
+   **Einstellungen** hält die Werte für alle Boxen. **Boxen** zeigt, wie weit jede
+   Box ist, und führt zu den Werten und Apps einer einzelnen Box.
 
-![Die Seite einer Box auf der Firmen-Edge: Einstellungen von LosOS Cloud und LosOS Repos, die installierten Apps und die App-Suche.](@site/docs/img/edge-manage-box-de.png)
+![Die Einstellungen, die ein Edge-Gateway für seine Boxen hält, in Gruppen nach den Seiten der Box.](@site/docs/img/edge-manage-settings-de.png)
 
-Die Edge sieht keine Dateien, legt keine Personen an, ändert keine
-Passwörter, verleiht den Arbeitsspeicher der Box nicht und ändert Speicher, Sicherungen, Netzwerk und den Schalter selbst nicht. Die Box prüft jeden Aufruf selbst, also kann auch eine veränderte Seite auf der Edge nicht mehr tun. Nur eine Edge im eigenen Netz der Box kann
-sie verwalten, nie die LosOS-Edge: LosOS verwaltet keine fremde Box. Schaltet
-der Besitzer den Schalter aus, lehnt die Box den nächsten Aufruf der Edge ab.
+Einen Schalter, der eine beigetretene Box davon ausnimmt, gibt es nicht. Eine Box,
+die nicht verwaltet werden soll, verlässt das Gateway auf ihrer Mesh-Seite und
+behält die Werte, die sie hat.
+
+Die Edge kann keine Dateien öffnen, kein Passwort, keinen zweiten Faktor und
+keinen Wiederherstellungsschlüssel lesen und keine Box löschen. Die Box prüft jeden
+Aufruf selbst, also kann auch eine veränderte Seite auf der Edge nicht mehr tun.
+Nur ein Edge-Gateway im eigenen Netz der Box kann sie verwalten, nie eine
+offizielle LosOS-Edge.
 
 [Webseite der Edge](/in-depth/edge-web-ui.md) beschreibt die Seite vollständig.
 

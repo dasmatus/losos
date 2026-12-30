@@ -22,9 +22,11 @@ pub mod device_backups;
 mod heal;
 mod local_sharing;
 pub use local_sharing::LocalSharing;
+mod manage;
 mod mesh;
 mod pull;
 pub(crate) mod sync;
+pub(crate) use manage::Managed;
 pub(crate) use mesh::cmd_mesh_sync;
 
 /// Anything the commands need from the outside world.
@@ -630,11 +632,23 @@ pub(crate) fn cmd_change<L: Losos>(l: &mut L, mode: Mode) -> anyhow::Result<Valu
     }
     // The owner chose: a pause the box made is theirs to keep or undo now,
     // and turning sharing on just passed the gate, so an edge answered.
+    let before = l.read_overrides()?;
+    Managed::guard(l, &before, &sharing_body(&before, sharing))?;
     let (job, commit) = set_sharing(l, sharing, "Change", |s| {
         s.set_sharing_paused_at(None);
         s.edge_seen_mut().set_sharing(sharing);
     })?;
     Ok(json!({ "job": job, "commit": commit }))
+}
+
+/// `overrides.nix` with `losos.sharingMyStorage` set.
+fn sharing_body(before: &str, sharing: bool) -> String {
+    let lines: Vec<String> = before.lines().map(str::to_string).collect();
+    let mut body = Patch::sharing_my_storage(sharing)
+        .into_lines(&lines)
+        .join("\n");
+    body.push('\n');
+    body
 }
 
 /// Write `losos.sharingMyStorage`, record the mode, and rebuild: the one
@@ -647,11 +661,7 @@ fn set_sharing<L: Losos>(
     mark: impl FnOnce(&mut State),
 ) -> anyhow::Result<(String, Value)> {
     let before = l.read_overrides()?;
-    let lines: Vec<String> = before.lines().map(str::to_string).collect();
-    let mut body = Patch::sharing_my_storage(sharing)
-        .into_lines(&lines)
-        .join("\n");
-    body.push('\n');
+    let body = sharing_body(&before, sharing);
     l.write_overrides(&body)?;
     let commit = commit_settings(l, title, &before, &body);
     let job = l.next_job_id()?;
@@ -810,7 +820,16 @@ pub(crate) fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<Strin
 /// first gate only.
 ///
 /// The body it replaces is read first, so the commit can say what changed.
+/// A box joined to a gateway takes the options that gateway sets only from
+/// it ([`Managed::guard`]).
 pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
+    let before = l.read_overrides()?;
+    Managed::guard(l, &before, nix_code)?;
+    apply_body(l, nix_code)
+}
+
+/// [`cmd_apply`], for a body the gateway may have changed.
+fn apply_body<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
     if let Some(doc) = l.read_options_doc()? {
         doc.check_body(nix_code)?;
     }
@@ -1706,7 +1725,7 @@ pub(crate) fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let status = l.edge_status()?;
     let state = l.load_state()?;
     let mut out = status.to_json();
-    out["manage"] = manage_json(state.managed_by().as_deref(), &status);
+    out["manage"] = Managed::json(state.managed_by().as_deref(), &status);
     // Sharing the box turned off itself while no edge answered, and turns
     // back on once one does (`sharing_tick`).
     out["sharingPausedAt"] = json!(state.sharing_paused_at());
@@ -1724,8 +1743,8 @@ pub(crate) fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     Ok(out)
 }
 
-/// The owner connects to a discovered edge gateway, or forgets that
-/// preference (`POST /api/edge/path`, `{"url": "http://office.local:8443"}`
+/// The owner connects to a discovered edge gateway, which then manages the
+/// box, or leaves the one in use (`POST /api/edge/path`, `{"url": "http://office.local:8443"}`
 /// or `{"url": null}`). Connecting to a local gateway also moves the box
 /// into that gateway's cluster. The path is chosen again from the last
 /// scan and the tunnel units follow at once.
@@ -1742,6 +1761,10 @@ pub fn cmd_edge_path<L: Losos>(l: &mut L, url: Option<&str>) -> anyhow::Result<V
         return Err(crate::edge::HeldByDomain::new(held.clone()).into());
     }
     let status = l.set_edge_path(url)?;
+    match url {
+        Some(picked) => Managed::join(l, &status, &[picked.to_string()])?,
+        None => Managed::leave(l)?,
+    }
     Ok(json!({
         "cluster": status.cluster(),
         "path": status.path(),
@@ -1768,51 +1791,10 @@ pub fn cmd_edge_cluster<L: Losos>(l: &mut L, cluster: Option<&str>) -> anyhow::R
         }
     }
     let status = l.set_edge_cluster(cluster)?;
+    if let (Some(_), Some(path)) = (cluster, status.path()) {
+        Managed::join(l, &status, &[path.url().clone()])?;
+    }
     Ok(json!({ "cluster": status.cluster(), "path": status.path() }))
-}
-
-/// The management switch as `GET /api/edge` shows it: which edge could
-/// manage the box now (or why none can), which one the owner switched it on
-/// for, and whether that one is the edge in use.
-fn manage_json(managed_by: Option<&str>, status: &crate::edge::EdgeStatus) -> Value {
-    let (candidate, refused) = match crate::edge::Manager::candidate(status) {
-        Ok(path) => (
-            json!({ "name": path.name(), "url": path.url() }),
-            Value::Null,
-        ),
-        Err(e) => (
-            Value::Null,
-            json!(match e {
-                crate::edge::NotManageable::NoLocalEdge => "noLocalEdge",
-                crate::edge::NotManageable::OutsideNetwork => "outsideNetwork",
-            }),
-        ),
-    };
-    json!({
-        "candidate": candidate,
-        "refused": refused,
-        "managedBy": managed_by,
-        "active": crate::edge::Manager::active(managed_by, status),
-    })
-}
-
-/// Let the company edge this box uses manage its LosOS Cloud, LosOS Repos and
-/// app settings, or stop it (`POST /api/edge/manage`). Switching on names the
-/// edge in use, so a box that later moves to another edge is not managed by
-/// that one. Switching off always works.
-///
-/// # Errors
-/// [`crate::edge::NotManageable`] when switching on with no company edge in use.
-pub fn cmd_edge_manage<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Result<Value> {
-    let status = l.edge_status()?;
-    let mut s = l.load_state()?;
-    s.set_managed_by(if enabled {
-        Some(crate::edge::Manager::candidate(&status)?.url().clone())
-    } else {
-        None
-    });
-    l.save_state(&s)?;
-    Ok(json!({ "manage": manage_json(s.managed_by().as_deref(), &status) }))
 }
 
 /// Every `losos.*` option the box declares, with what `overrides.nix` sets
@@ -1837,12 +1819,12 @@ pub(crate) fn cmd_options<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     }
 }
 
-/// The settings of LosOS Cloud and LosOS Repos (`GET /api/site`; see
-/// `crate::site`), in the shape of `GET /api/options`.
-pub(crate) fn cmd_site<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+/// The settings `scope` covers (`GET /api/site`; see `crate::site`), in the
+/// shape of `GET /api/options`.
+pub(crate) fn cmd_site<L: Losos>(l: &mut L, scope: crate::site::Scope) -> anyhow::Result<Value> {
     match l.read_options_doc()? {
         None => cmd_options(l),
-        Some(doc) => Ok(crate::site::view(&doc, &l.read_overrides()?)),
+        Some(doc) => Ok(crate::site::view(&doc, &l.read_overrides()?, scope)),
     }
 }
 
@@ -1851,6 +1833,7 @@ pub(crate) fn cmd_site<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 pub(crate) fn cmd_site_set<L: Losos>(
     l: &mut L,
     changes: &[(String, Option<String>)],
+    scope: crate::site::Scope,
 ) -> anyhow::Result<Value> {
     let Some(doc) = l.read_options_doc()? else {
         return Err(crate::options::Rejected::new(
@@ -1863,10 +1846,13 @@ pub(crate) fn cmd_site_set<L: Losos>(
         return Err(crate::options::Rejected::new("nothing to change".to_string()).into());
     }
     for (name, raw) in changes {
-        crate::site::check(&doc, name, raw.as_deref())?;
+        crate::site::check(&doc, name, raw.as_deref(), scope)?;
     }
     let body = crate::site::patch(&l.read_overrides()?, changes)?;
-    cmd_apply(l, &body)
+    match scope {
+        crate::site::Scope::Gateway => apply_body(l, &body),
+        crate::site::Scope::Apps => cmd_apply(l, &body),
+    }
 }
 
 /// The configuration repository as the History pane shows it: where it is
@@ -1948,6 +1934,7 @@ fn gate_overrides<L: Losos>(l: &mut L, body: &str) -> Result<(), String> {
         Err(e) => return Err(format!("the option document could not be read ({e})")),
     }
     let before = l.read_overrides().map_err(|e| e.to_string())?;
+    Managed::guard(l, &before, body).map_err(|e| e.to_string())?;
     let (now, want) = (
         Overrides::new(&before).settings(),
         Overrides::new(body).settings(),

@@ -47,7 +47,6 @@
     "GET /api/status": "signed-in",
     "GET /api/edge": "signed-in",
     "GET /api/edge/watch": "signed-in",
-    "POST /api/edge/manage": "admin",
     "POST /api/edge/cluster": "admin",
     "POST /api/edge/path": "admin",
     "GET /api/hive": "admin",

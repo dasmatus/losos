@@ -9,7 +9,7 @@ export interface ManagedBox {
   hostname: string;
   /** Seconds since the box's last heartbeat. */
   seenAgoSecs: number;
-  /** Whether its owner lets this edge manage it. */
+  /** Whether this gateway manages it: the box is joined to it and on its network. */
   managed: boolean;
 }
 

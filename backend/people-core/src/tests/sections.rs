@@ -65,7 +65,7 @@ fn a_managing_edge_reaches_the_apps_and_nothing_admin() {
     assert!(table().edge_allows("POST", table().section("POST", "/api/apps/compose")));
     assert!(table().edge_allows("GET", table().section("GET", "/api/status")));
     assert!(!table().edge_allows("POST", table().section("POST", "/api/set-password")));
-    assert!(!table().edge_allows("POST", table().section("POST", "/api/edge/manage")));
+    assert!(!table().edge_allows("POST", table().section("POST", "/api/edge/path")));
     assert!(!table().edge_allows("GET", table().section("GET", "/api/recovery")));
     assert!(!table().edge_allows("POST", table().section("POST", "/api/people")));
     assert!(!table().edge_allows("POST", table().section("POST", "/api/backup/run")));

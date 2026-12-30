@@ -73,8 +73,8 @@ impl EdgeRoutes {
         .await
     }
 
-    /// The owner connects to a discovered edge gateway, or forgets that
-    /// preference: `{"url": "http://office.local:8443"}` or `{"url": null}`.
+    /// The owner connects to a discovered edge gateway, which then manages
+    /// the box, or leaves the one in use: `{"url": "http://office.local:8443"}` or `{"url": null}`.
     pub(in crate::http) async fn post_edge_path(
         api: web::Data<Api>,
         req: HttpRequest,
@@ -94,31 +94,9 @@ impl EdgeRoutes {
                     )
                 }
             };
-            Reply::run(&api, |l| cmd_edge_path(l, url.as_deref()))
-        })
-        .await
-    }
-
-    /// The owner lets the company edge in use manage LosOS Cloud, LosOS Repos and
-    /// the apps, or stops it: `{"enabled": bool}`.
-    pub(in crate::http) async fn post_edge_manage(
-        api: web::Data<Api>,
-        req: HttpRequest,
-        body: web::Bytes,
-    ) -> HttpResponse {
-        Guard::guarded(&api, &req, "/api/edge/manage", true, || {
-            let Some(enabled) = serde_json::from_slice::<serde_json::Value>(&body)
-                .ok()
-                .and_then(|v| v.get("enabled").and_then(serde_json::Value::as_bool))
-            else {
-                return Reply::err(
-                    StatusCode::BAD_REQUEST,
-                    r#"body must be JSON: {"enabled": true|false}"#,
-                );
-            };
-            let resp = Reply::run(&api, |l| crate::losos::cmd_edge_manage(l, enabled));
+            let reply = Reply::run(&api, |l| cmd_edge_path(l, url.as_deref()));
             api.backend.publish_managed();
-            resp
+            reply
         })
         .await
     }
@@ -144,9 +122,11 @@ impl EdgeRoutes {
                     )
                 }
             };
-            Reply::run(&api, |l| {
+            let reply = Reply::run(&api, |l| {
                 crate::losos::cmd_edge_cluster(l, cluster.as_deref())
-            })
+            });
+            api.backend.publish_managed();
+            reply
         })
         .await
     }
