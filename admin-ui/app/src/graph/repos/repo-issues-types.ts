@@ -17,6 +17,8 @@ export interface RepoIssue {
   closed_at: string | null;
   html_url: string;
   assets: Asset[];
+  /** Its name in the issue tracker, when one issue is asked for. */
+  key: string | null;
   /** Set when it is a pull request. */
   pull_request: PullSummary | null;
   /** Set by the list of pull requests alone. */
@@ -27,6 +29,8 @@ export interface PullSummary {
   head: string | null;
   base: string | null;
   merged: boolean;
+  /** Not ready to merge yet. */
+  draft: boolean;
   merge_commit_sha: string | null;
 }
 
@@ -51,6 +55,8 @@ export interface RepoComment {
   body: string;
   created_at: string;
   updated_at: string;
+  /** When its words were last changed. */
+  edited_at: string | null;
 }
 
 export interface RepoCommentInput {

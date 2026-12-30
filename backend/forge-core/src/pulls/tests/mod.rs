@@ -1,15 +1,19 @@
 //! Pull requests, with one sample each test changes.
 
 mod asking;
+mod auto_merging;
+mod labelling;
 mod listing;
 mod merging;
 mod pages;
 mod replacing;
 mod reviewing;
 mod stacking;
+mod template;
+mod words;
 
 use super::Rights;
-use crate::records::{Issue, Permission};
+use crate::records::{Issue, Permission, Stage};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -39,6 +43,7 @@ impl Sample {
             .base_sha(None)
             .merged_by(None)
             .merged_at(None)
+            .stage(Stage::Ready)
             .labels(Vec::new())
             .assignees(Vec::new())
             .done()

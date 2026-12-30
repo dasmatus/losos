@@ -15,6 +15,7 @@ use super::auth::Caller;
 use super::chat_room::ChatRoom;
 use super::db::{Exists, Issue, Permission, Repo, User, Visibility};
 use super::server::{self, Fail, State};
+use super::tracker::hooks::Resolve;
 use actix_web::{web, HttpRequest, HttpResponse};
 use losos_forge_core::accounts::AccountViews;
 use losos_forge_core::issues::{Attached, IssueQuery, IssueViews};
@@ -612,12 +613,9 @@ async fn get_issue(
 ) -> Answer {
     let (repo, issue) = find_issue(&req, &state, &path.0, &path.1, path.2)?;
     let attachments = state.store().attachments(issue.id())?;
-    Ok(HttpResponse::Ok().json(IssueViews::issue(
-        &base(&state),
-        &repo,
-        &issue,
-        &attachments,
-    )))
+    let mut doc = IssueViews::issue(&base(&state), &repo, &issue, &attachments);
+    doc["key"] = Resolve::key(&state, &issue, &server::caller(&req, &state)?)?;
+    Ok(HttpResponse::Ok().json(doc))
 }
 
 async fn issue_comments(
@@ -720,13 +718,7 @@ async fn create_status(
     need_scope(&c, "repository", true)?;
     let (repo, p) = find_repo(&state, &c, &path.0, &path.1)?;
     Checks::settable(p, &path.2, &body)?;
-    super::statuses::set(
-        state.store(),
-        repo.id(),
-        &path.2,
-        &body,
-        Checks::creator(&c),
-    )?;
+    state.report_status(repo.id(), &path.2, &body, Checks::creator(&c))?;
     super::events::status(
         &repo,
         &path.2,

@@ -30,7 +30,7 @@ use losos_forge_core::pulls::Replacement;
 use losos_forge_core::tracker::records::WorkflowState;
 use losos_forge_core::tracker::refs::Reference;
 use merged::Merged;
-use resolve::Resolve;
+pub(crate) use resolve::Resolve;
 use std::sync::mpsc;
 
 /// How many commits of one push are read for references.

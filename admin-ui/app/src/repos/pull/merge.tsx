@@ -11,6 +11,9 @@ import { Alert as AlertIcon, CircleCheck, GitMerge } from "@keyline-icons/react"
 import { git, GitError, type MergeStyle, type Pull, type Repo } from "../api";
 import { failed, SwitchField } from "../parts";
 import { useMe } from "../store";
+import { isDraft } from "../talk-api";
+import { AutoMergeRow } from "./auto-merge";
+import { DraftButton, DraftNotice } from "./draft";
 
 type Props = { repo: Repo; pr: Pull; reload: () => void };
 
@@ -63,10 +66,12 @@ export function MergeBox({ repo, pr, reload }: Props) {
   }
   return (
     <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4" data-merge-box="open">
-      <MergeVerdict pr={pr} author={author} />
+      {isDraft(pr) ? <DraftNotice /> : <MergeVerdict pr={pr} author={author} />}
       {pr.can_merge && pr.mergeable && <MergeControls repo={repo} pr={pr} reload={reload} busy={busy} setBusy={setBusy} />}
+      <AutoMergeRow repo={repo} pr={pr} reload={reload} />
       {(writer || author) && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          <DraftButton repo={repo} pr={pr} reload={reload} />
           <Button size="sm" variant="ghost" className="text-ink" disabled={busy} onClick={() => setState("closed")}>
             {t("git.merge.close")}
           </Button>

@@ -3,6 +3,7 @@ import { lastKept } from "@/kept/use-kept";
 import { loadMdx } from "@/mdx/wasm";
 import { chatRunsHere, git, type Pull } from "./api";
 import { countPulls, listPulls, stackOf } from "./pull-list/api";
+import { talk } from "./talk-api";
 import { tracker, type Filter, type Home } from "./tracker/api";
 import { plainProject } from "./tracker/scope";
 import { start, tell, type Question, type Told } from "./use-read";
@@ -74,6 +75,9 @@ export const ask = {
   /** Whom a writer may ask; nobody else is told who works on it. */
   reviewers: (o: string, r: string, writer: boolean) =>
     card("reviewers", [o, r, writer], () => (writer ? git.collaborators(o, r) : Promise.resolve([]))),
+  labels: (o: string, r: string) => card("labels", [o, r], () => talk.labels(o, r)),
+  /** What `#12` of a repository is. */
+  byNumber: (o: string, r: string, n: number) => question("by number", [o, r, n], () => talk.byNumber(o, r, n)),
   aiReview: (o: string, r: string, n: number) => question("ai review", [o, r, n], () => git.aiReview(o, r, n)),
   aiReviewer: (o: string, r: string) => card("ai reviewer", [o, r], () => git.aiReviewSetting(o, r)),
 

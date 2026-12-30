@@ -95,7 +95,13 @@ Die **Issues** eines Repositorys öffnen dort sein Projekt. Siehe
 Pushe einen Branch und drück dann **Pull-Request öffnen** auf der Seite
 Code oder **Vergleichen** auf der Seite Branches. Wähl den Branch, in den
 gemergt werden soll, gib einen Titel und eine Beschreibung ein und drück
-**Pull-Request öffnen**.
+**Pull-Request öffnen**. Als Titel steht die erste Zeile des ältesten Commits
+schon da, als Beschreibung die `pull_request_template.md` des Repositorys, wenn
+der Ziel-Branch eine in `.github/`, in `docs/` oder auf der obersten Ebene hat.
+
+**Als Entwurf öffnen** öffnet einen, an dem du noch arbeitest. Ein Entwurf lässt
+sich nicht mergen, und Code-Owner werden erst gefragt, wenn du **Bereit zum
+Review** drückst. **Wieder zum Entwurf machen** macht das rückgängig.
 
 **Pull-Requests** listet die offenen und die geschlossenen auf. Jede Zeile
 zeigt die Nummer, den Autor, das Alter, die Labels, wie viele Prüfungen
@@ -118,6 +124,15 @@ Ein Pull-Request hat drei Reiter:
   findet eine Datei nach ihrem Namen und bringt dich zu ihr. **Untereinander**
   zeigt alte und neue Zeilen untereinander, **Nebeneinander** nebeneinander.
   Ein geändertes Bild siehst du vorher und nachher.
+
+Wer ihn geöffnet hat und alle, die pushen dürfen, können Titel, Ziel-Branch und
+Beschreibung ändern. Das Menü an einem Kommentar ändert oder löscht deinen
+eigenen; wer das Repository verwaltet, kann jeden löschen. An einem geänderten
+Kommentar steht **bearbeitet**. `#12` in einem Text verweist auf diesen
+Pull-Request oder dieses Issue.
+
+**Zugewiesen** und **Labels** stehen rechts, darunter die Issues, die das Mergen
+schließt.
 
 ### Review \{#review}
 
@@ -179,7 +194,15 @@ Der Kasten zum Mergen bietet drei Wege:
 
 **`<branch>` danach löschen** entfernt den Branch nach dem Mergen. Einen Merge
 mit Konflikten lehnt die Box ab; merge den Basis-Branch in deinen, pushe und
-versuch es noch einmal. **Ohne Mergen schließen** schließt einen Pull-Request,
+versuch es noch einmal.
+
+Solange noch etwas im Weg steht, lässt **Mergen, sobald bereit** die Box in
+deinem Namen mergen, wenn alle Checks bestanden sind, niemand Änderungen verlangt
+und es keinen Konflikt gibt. Ein abgebrochener Check ist nicht bestanden. Pusht
+jemand, der nicht direkt in das Repository pushen darf, oder ändert sich der
+Ziel-Branch, schaltet es sich aus, ebenso mit **Ausschalten**.
+
+**Ohne Mergen schließen** schließt einen Pull-Request,
 ohne seinen Branch zu mergen, und **Wieder öffnen** öffnet ihn erneut. Soll
 beim Mergen deines Pull-Requests ein älterer geschlossen werden, schreib
 [`Replaces #12`](./issues.md#commits-and-pull-requests) in die Beschreibung.

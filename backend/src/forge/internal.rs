@@ -8,7 +8,7 @@
 
 use super::auth::Caller;
 use super::server::{Fail, State};
-use super::statuses::{self, NewStatus};
+use super::statuses::NewStatus;
 use actix_web::{web, HttpResponse};
 use losos_forge_core::paths::{CommitId, RefName};
 use serde::Deserialize;
@@ -77,7 +77,7 @@ async fn post_status(
     if let Some(why) = body.fault() {
         return Err(Fail::bad(why));
     }
-    statuses::set(state.store(), repo.id(), &sha, &body, "LosOS CI")?;
+    state.report_status(repo.id(), &sha, &body, "LosOS CI")?;
     super::events::status(
         &repo,
         &sha,

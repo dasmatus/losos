@@ -7,6 +7,8 @@
 #[cfg(test)]
 mod answer_tests;
 #[cfg(test)]
+mod auto_merge_tests;
+#[cfg(test)]
 mod document;
 mod door;
 mod errand;
@@ -18,11 +20,15 @@ mod kept;
 #[cfg(test)]
 mod kept_tests;
 #[cfg(test)]
+mod talk_tests;
+#[cfg(test)]
 mod test_app;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tour;
+#[cfg(test)]
+mod tour_talk;
 #[cfg(test)]
 mod tour_tracker;
 

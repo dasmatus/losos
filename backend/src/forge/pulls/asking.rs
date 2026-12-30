@@ -34,17 +34,21 @@ impl Asking {
             return Err(body.nothing_new().into());
         }
         body.is_first(&pulls.open()?)?;
-        let pull = state.store().create_issue(
+        let mut pull = state.store().create_issue(
             repo.id(),
             user.id(),
             title,
             body.body(),
             Some((body.head(), body.base())),
         )?;
+        if body.draft() {
+            state.store().set_draft(pull.id(), true)?;
+            pull = pull.with_draft(true);
+        }
         pulls.keep_replacements(&pull, user)?;
         pulls.ask_owners(&pull, Some(user));
         pulls.notify("opened", &pull, user.login());
-        Ok(HttpResponse::Created().json(pulls.json(&pull, permission)?))
+        Ok(HttpResponse::Created().json(pulls.json(&pull, permission, &caller)?))
     }
 
     pub(super) fn show(req: &HttpRequest, path: &(String, String, i64), state: &State) -> Answer {
@@ -67,6 +71,9 @@ impl Asking {
                 return Err(Refusal::no_branch(base).into());
             }
             EditPull::goes_into(pull, base)?;
+            if pull.base_branch().as_deref() != Some(base) {
+                state.store().stop_auto_merge(pull.id())?;
+            }
         }
         state.store().edit_issue(
             pull.id(),
@@ -74,10 +81,23 @@ impl Asking {
             body.body().as_deref(),
             body.base().as_deref(),
         )?;
+        let turned = body.new_draft(pull);
+        if let Some(draft) = turned {
+            state.store().set_draft(pull.id(), draft)?;
+        }
         let now = asked.again()?;
         pulls.keep_replacements(&now, user)?;
-        if body.base().is_some() {
+        if body.base().is_some() || turned.is_some() {
             pulls.ask_owners(&now, Some(user));
+        }
+        if body.rewrites() {
+            pulls.forget_closes(&now)?;
+        }
+        if body.rewrites() || turned.is_some() {
+            pulls.notify("edited", &now, user.login());
+        }
+        if turned.is_some() {
+            pulls.try_auto_merge(&now);
         }
         match body.turn(pull)? {
             Some(Turn::Close) => {
@@ -92,7 +112,7 @@ impl Asking {
                     return Err(Refusal::head_gone().into());
                 }
                 state.store().set_closed(pull.id(), false, None)?;
-                pulls.ask_owners(pull, Some(user));
+                pulls.ask_owners(&now, Some(user));
                 pulls.notify("reopened", pull, user.login());
             }
             None => {}

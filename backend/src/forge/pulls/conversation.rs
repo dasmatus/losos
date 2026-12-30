@@ -2,13 +2,15 @@
 
 use super::{Asked, Pulls};
 use crate::forge::api::{need_person, Answer};
+use crate::forge::db::{Issue, Repo, User};
 use crate::forge::fail::Fail;
 use crate::forge::server::State;
 use actix_web::{HttpRequest, HttpResponse};
 use losos_forge_core::pulls::{Field, Views};
 use serde::Deserialize;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub(super) struct NewComment {
     body: String,
 }
@@ -33,19 +35,17 @@ impl Conversation {
         let comment = state
             .store()
             .add_comment(issue.id(), user.id(), &body.body)?;
-        if issue.is_pull() {
-            let pulls = Pulls::new(state, &repo);
-            pulls.notify("commented", &issue, user.login());
-        } else {
-            crate::forge::events::issue(
-                "commented",
-                &repo,
-                issue.number(),
-                None,
-                issue.title(),
-                user.login(),
-            );
-        }
+        Self::tell(state, &repo, "commented", (&issue, user));
         Ok(HttpResponse::Created().json(Views::comment(&comment)))
+    }
+
+    /// Say what `user` did to a comment under `issue`.
+    pub(super) fn tell(state: &State, repo: &Repo, action: &str, (issue, user): (&Issue, &User)) {
+        if issue.is_pull() {
+            Pulls::new(state, repo).notify(action, issue, user.login());
+            return;
+        }
+        let (number, title) = (issue.number(), issue.title());
+        crate::forge::events::issue(action, repo, number, None, title, user.login());
     }
 }

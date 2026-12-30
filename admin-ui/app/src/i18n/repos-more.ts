@@ -3,5 +3,6 @@
 import files from "./repos-files";
 import pulls from "./repos-pulls";
 import review from "./repos-review";
+import talk from "./repos-talk";
 
-export default { ...files, ...review, ...pulls };
+export default { ...files, ...review, ...pulls, ...talk };
