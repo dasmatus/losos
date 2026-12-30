@@ -1,6 +1,5 @@
 //! What a person may open, and a new password for them.
 
-use crate::http::asked::Asked;
 use crate::http::devices::marks::LoginMarks;
 use crate::http::guard::Guard;
 use crate::http::people::groups::Groups;
@@ -8,6 +7,7 @@ use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_wire_core::field::Field;
 
 /// What a person may open, and a new password for them.
 pub(in crate::http) struct PeopleAccess;
@@ -24,7 +24,7 @@ impl PeopleAccess {
             if !api.people.headers() {
                 return Reply::not_standalone();
             }
-            let Some((name, doc)) = Asked::named(&body) else {
+            let Some((name, doc)) = Field::named(&body) else {
                 return Reply::err(
                     StatusCode::BAD_REQUEST,
                     r#"body must be JSON: {"name": "...", "groups": [...]}"#,
@@ -73,7 +73,7 @@ impl PeopleAccess {
             if !api.people.headers() {
                 return Reply::not_standalone();
             }
-            let Some((name, doc)) = Asked::named(&body) else {
+            let Some((name, doc)) = Field::named(&body) else {
                 return Reply::err(
                     StatusCode::BAD_REQUEST,
                     r#"body must be JSON: {"name": "...", "password": "..."}"#,

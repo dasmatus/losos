@@ -25,6 +25,12 @@ use anyhow::Context;
 use config_health::ConfigHealth;
 pub(crate) use confined::Confined;
 use losos_edge_path::EdgePath;
+use losos_host_core::curl::Curl;
+use losos_host_core::disk::{Disks, Space};
+use losos_host_core::git::Git;
+use losos_host_core::output::Output;
+use losos_host_core::tree::Listing;
+use losos_host_core::unit::{AppUnit, BackupUnit};
 use std::fmt::Write as _;
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -564,10 +570,10 @@ struct EdgeProbe {
 fn edge_probe(url: &str) -> Option<EdgeProbe> {
     let start = std::time::Instant::now();
     let out = std::process::Command::new("curl")
-        .args(["--silent", "--show-error", "--fail"])
-        .args(["--max-time", &crate::edge::Wait::Probe.secs().to_string()])
-        .args(["--max-redirs", "0"])
-        .arg(format!("{url}/health"))
+        .args(Curl::probe(
+            &format!("{url}/health"),
+            crate::edge::Wait::Probe.secs(),
+        ))
         .stdin(std::process::Stdio::null())
         .output();
     match out {
@@ -595,10 +601,8 @@ impl CurlWire {
     fn run(args: &[&str], body: Option<&str>) -> Result<(u16, String), String> {
         use std::io::Write;
         let mut cmd = std::process::Command::new("curl");
-        cmd.args(["--silent", "--show-error"])
+        cmd.args(Curl::common(Limit::GatewayBody.bytes()))
             .args(["--max-redirs", "0"])
-            .args(["--max-filesize", &Limit::GatewayBody.bytes().to_string()])
-            .args(["--write-out", "\n%{http_code}"])
             .args(args)
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
@@ -615,11 +619,9 @@ impl CurlWire {
         }
         let out = child.wait_with_output().map_err(|e| format!("curl: {e}"))?;
         if !out.status.success() {
-            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+            return Err(Output::text(&out.stderr));
         }
-        let text = String::from_utf8_lossy(&out.stdout);
-        let (body, code) = text.rsplit_once('\n').unwrap_or(("", &text));
-        Ok((code.trim().parse().unwrap_or(0), body.to_string()))
+        Ok(Curl::any_answer(&String::from_utf8_lossy(&out.stdout)))
     }
 }
 
@@ -718,11 +720,11 @@ fn vetter() -> &'static Mutex<crate::edge::Vetter> {
 /// curl discipline as the health probe.
 fn edge_describe(url: &str) -> Option<crate::edge::Described> {
     let out = std::process::Command::new("curl")
-        .args(["--silent", "--show-error", "--fail"])
-        .args(["--max-time", &crate::edge::Wait::Probe.secs().to_string()])
-        .args(["--max-redirs", "0"])
         .args(["--max-filesize", "65536"])
-        .arg(format!("{url}/cluster/secondary"))
+        .args(Curl::probe(
+            &format!("{url}/cluster/secondary"),
+            crate::edge::Wait::Probe.secs(),
+        ))
         .stdin(std::process::Stdio::null())
         .output()
         .ok()?;
@@ -1185,16 +1187,6 @@ pub fn start_erase_driver(backend: &IoLosos) {
     }
 }
 
-/// The first non-empty line of a subprocess's stderr, for a sentence.
-fn first_line(stderr: &[u8]) -> String {
-    String::from_utf8_lossy(stderr)
-        .lines()
-        .map(str::trim)
-        .find(|l| !l.is_empty())
-        .unwrap_or("")
-        .to_string()
-}
-
 /// One request to LosOS Repos's API as its administrator, by `curl`.
 ///
 /// The token goes into a 0600 file as a ready-made `Authorization` header
@@ -1211,7 +1203,7 @@ fn curl_git(
     op: &crate::config_repo::GitOp,
 ) -> anyhow::Result<(u16, String)> {
     use crate::config_repo::NotUp;
-    const MAX_BYTES: usize = 1024 * 1024;
+    const MAX_BYTES: u64 = 1024 * 1024;
 
     let token = read_bot_token(repo)?;
     let mut header = format!("Authorization: token {token}\n");
@@ -1222,16 +1214,8 @@ fn curl_git(
         .context("writing the LosOS Repos header file")?;
 
     let mut cmd = std::process::Command::new("curl");
-    cmd.args(["--silent", "--show-error"])
-        .args(["--max-time", "20"])
-        .args(["--max-filesize", &MAX_BYTES.to_string()])
-        .args(["--header", "Accept: application/json"])
-        .arg("--header")
-        .arg(format!("@{}", paths.git_header_file().display()))
-        .args(["--write-out", "\n%{http_code}"])
-        .args(["--header", "Content-Type: application/json"])
-        .args(["--data-binary", "@-"])
-        .arg(format!("{}/api/graphql", repo.git_url()))
+    let header_file = paths.git_header_file().display().to_string();
+    cmd.args(Curl::repos(repo.git_url(), &header_file, MAX_BYTES))
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
@@ -1247,18 +1231,12 @@ fn curl_git(
     if !out.status.success() {
         return Err(NotUp::new(format!(
             "LosOS Repos is not answering yet ({})",
-            first_line(&out.stderr)
+            Output::first_line(&out.stderr)
         ))
         .into());
     }
     let text = String::from_utf8(out.stdout).context("LosOS Repos returned non-UTF-8")?;
-    let (body, code) = text
-        .rsplit_once('\n')
-        .context("curl returned no status line")?;
-    let status = code
-        .trim()
-        .parse::<u16>()
-        .context("curl returned a status that is not a number")?;
+    let (status, body) = Curl::answer(&text)?;
     Ok(crate::config_repo::GitReply::read(op.field(), status, body))
 }
 
@@ -1318,19 +1296,8 @@ fn credential_args(paths: &Paths) -> anyhow::Result<Vec<String>> {
         return Ok(Vec::new());
     };
     let token = read_bot_token(&repo)?;
-    let host = repo
-        .git_url()
-        .split_once("://")
-        .map_or(repo.git_url().as_str(), |(_, rest)| rest)
-        .trim_end_matches('/');
-    let scheme = repo
-        .git_url()
-        .split_once("://")
-        .map_or("http", |(scheme, _)| scheme);
-    let line = format!(
-        "{scheme}://{}:{token}@{host}\n",
-        crate::config_repo::Identity::PushUser.as_str()
-    );
+    let user = crate::config_repo::Identity::PushUser.as_str();
+    let line = Git::credential(repo.git_url(), user, &token);
     let store = paths.git_credentials_file();
     atomic_write_secret(&store, line.as_bytes())
         .context("writing the LosOS Repos credential store")?;
@@ -1389,9 +1356,13 @@ fn app_git_ok(
 ) -> anyhow::Result<String> {
     let out = app_git(paths, id, with_auth, args, input)?;
     if !out.status.success() {
-        anyhow::bail!("git {}: {}", args.join(" "), first_line(&out.stderr));
+        anyhow::bail!(
+            "git {}: {}",
+            args.join(" "),
+            Output::first_line(&out.stderr)
+        );
     }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    Ok(Output::text(&out.stdout))
 }
 
 /// The ref a fetch of an app's repository leaves the remote branch in.
@@ -1412,9 +1383,13 @@ fn git_scratch(paths: &Paths, index: &Path, args: &[&str]) -> anyhow::Result<Str
         .output()
         .context("running git (is it on lososd's unit path? see modules/daemon.nix)")?;
     if !out.status.success() {
-        anyhow::bail!("git {}: {}", args.join(" "), first_line(&out.stderr));
+        anyhow::bail!(
+            "git {}: {}",
+            args.join(" "),
+            Output::first_line(&out.stderr)
+        );
     }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    Ok(Output::text(&out.stdout))
 }
 
 /// Where a follow keeps the published commit it fetched, took, and the box
@@ -1430,18 +1405,20 @@ fn git_ref(paths: &Paths, name: &str) -> anyhow::Result<Option<String>> {
     if !out.status.success() {
         return Ok(None);
     }
-    Ok(Some(
-        String::from_utf8_lossy(&out.stdout).trim().to_string(),
-    ))
+    Ok(Some(Output::text(&out.stdout)))
 }
 
 /// `git` that must succeed; the first stderr line is the error.
 fn git_ok(paths: &Paths, with_auth: bool, args: &[&str]) -> anyhow::Result<String> {
     let out = git(paths, with_auth, args)?;
     if !out.status.success() {
-        anyhow::bail!("git {}: {}", args.join(" "), first_line(&out.stderr));
+        anyhow::bail!(
+            "git {}: {}",
+            args.join(" "),
+            Output::first_line(&out.stderr)
+        );
     }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    Ok(Output::text(&out.stdout))
 }
 
 impl crate::recovery::CodeStore for FileCodeStore {
@@ -1639,24 +1616,20 @@ pub fn backup_launch_args(
     job: &str,
     script: &str,
 ) -> Vec<String> {
-    let log = files.log().to_string_lossy().into_owned();
     let password = match kind {
         crate::backup::Kind::Backup => &files.recovery_code,
         crate::backup::Kind::Restore => &files.restore_code,
     };
-    vec![
-        format!("--unit={}", crate::backup::Job::unit(kind, job)),
-        format!("--description=losos {} {job}", kind.as_str()),
-        format!(
-            "--property=LoadCredentialEncrypted={}",
-            crate::backup::CREDENTIAL
-        ),
-        format!("--property=StandardOutput=append:{log}"),
-        format!("--property=StandardError=append:{log}"),
-        format!("--setenv=LOSOS_BACKUP_DIR={}", files.dir.display()),
-        format!("--setenv=RESTIC_PASSWORD_FILE={}", password.display()),
-        script.to_string(),
-    ]
+    BackupUnit::build()
+        .kind(kind)
+        .job(job)
+        .credential(crate::backup::CREDENTIAL)
+        .log(&files.log().to_string_lossy())
+        .dir(&files.dir.to_string_lossy())
+        .password(&password.to_string_lossy())
+        .script(script)
+        .done()
+        .args()
 }
 
 /// `$LOSOS_APPS_DIR`, one directory per installed app.
@@ -1675,17 +1648,14 @@ pub fn app_launch_args(
     log: &str,
     script: &str,
 ) -> Vec<String> {
-    vec![
-        format!("--unit={}", crate::apps::Action::unit(release)),
-        format!("--description=losos app {} {release}", action.as_str()),
-        "--property=CollectMode=inactive-or-failed".to_string(),
-        format!("--property=StandardOutput=append:{log}"),
-        format!("--property=StandardError=append:{log}"),
-        format!("--setenv=LOSOS_APPS_DIR={}", apps_dir().display()),
-        script.to_string(),
-        action.as_str().to_string(),
-        release.to_string(),
-    ]
+    AppUnit::build()
+        .release(release)
+        .action(action)
+        .log(log)
+        .dir(&apps_dir().to_string_lossy())
+        .script(script)
+        .done()
+        .args()
 }
 
 /// Read a file; one that is not there reads as `None`, any other failure is
@@ -2230,9 +2200,7 @@ impl Losos for IoLosos {
         if !out.status.success() {
             return Ok(None);
         }
-        Ok(Some(
-            String::from_utf8_lossy(&out.stdout).trim().to_string(),
-        ))
+        Ok(Some(Output::text(&out.stdout)))
     }
 
     fn app_repo_commit(
@@ -2254,23 +2222,18 @@ impl Losos for IoLosos {
                 .output()
                 .context("running git (is it on lososd's unit path? see modules/daemon.nix)")?;
             if !out.status.success() {
-                anyhow::bail!("git init: {}", first_line(&out.stderr));
+                anyhow::bail!("git init: {}", Output::first_line(&out.stderr));
             }
         }
         // The tree, written straight into the object store: a bare
         // repository has no working tree to stage from. The head's other
         // entries (files and folders the owner added) are kept as they are.
         let head = self.app_repo_head(id)?;
-        let mut listing = String::new();
+        let mut listing = Listing::default();
         if let Some(head) = &head {
             let entries = app_git_ok(&self.paths, id, false, &["ls-tree", "-z", head], None)?;
-            for entry in entries.split('\0').filter(|e| !e.is_empty()) {
-                let name = entry.split_once('\t').map_or("", |(_, n)| n);
-                if !files.iter().any(|(f, _)| *f == name) {
-                    listing.push_str(entry);
-                    listing.push('\0');
-                }
-            }
+            let replaced: Vec<&str> = files.iter().map(|(name, _)| *name).collect();
+            listing = Listing::without(&entries, &replaced);
         }
         for (name, text) in files {
             let blob = app_git_ok(
@@ -2280,7 +2243,7 @@ impl Losos for IoLosos {
                 &["hash-object", "-w", "--stdin"],
                 Some(text.as_bytes()),
             )?;
-            let _ = write!(listing, "100644 blob {blob}\t{name}\0");
+            listing.add(&blob, name);
         }
         let tree = app_git_ok(
             &self.paths,
@@ -2333,7 +2296,7 @@ impl Losos for IoLosos {
         if !out.status.success() {
             return Err(crate::config_repo::NotUp::new(format!(
                 "LosOS Repos could not be reached ({})",
-                first_line(&out.stderr)
+                Output::first_line(&out.stderr)
             ))
             .into());
         }
@@ -2365,14 +2328,8 @@ impl Losos for IoLosos {
             &["merge-base", "--is-ancestor", ancestor, of],
             None,
         )?;
-        match out.status.code() {
-            Some(0) => Ok(true),
-            Some(1) => Ok(false),
-            _ => anyhow::bail!(
-                "git merge-base --is-ancestor {ancestor} {of}: {}",
-                first_line(&out.stderr)
-            ),
-        }
+        let asked = format!("git merge-base --is-ancestor {ancestor} {of}");
+        Git::verdict(out.status.code(), &asked, &out.stderr)
     }
 
     fn app_repo_show(&mut self, id: &str, rev: &str, path: &str) -> anyhow::Result<Option<String>> {
@@ -2383,7 +2340,10 @@ impl Losos for IoLosos {
         }
         let out = app_git(&self.paths, id, false, &["cat-file", "blob", &spec], None)?;
         if !out.status.success() {
-            anyhow::bail!("git cat-file blob {spec}: {}", first_line(&out.stderr));
+            anyhow::bail!(
+                "git cat-file blob {spec}: {}",
+                Output::first_line(&out.stderr)
+            );
         }
         Ok(Some(String::from_utf8_lossy(&out.stdout).into_owned()))
     }
@@ -2410,44 +2370,14 @@ impl Losos for IoLosos {
 
     // ── Online growth of /persist ───────────────────────────────────────
     fn vg_free(&mut self) -> anyhow::Result<crate::grow::VgFree> {
-        // `vgs --units b --nosuffix --noheadings -o vg_free_count,vg_extent_size`
-        // gives the two numbers with no locale formatting to reparse. The
-        // extent count is already a count, so --units only affects the size.
-        let out = std::process::Command::new("vgs")
-            .args([
-                "--noheadings",
-                "--nosuffix",
-                "--units",
-                "b",
-                "-o",
-                "vg_free_count,vg_extent_size",
-                crate::grow::VG,
-            ])
-            .output()
-            .with_context(|| format!("running vgs against {}", crate::grow::VG))?;
-        if !out.status.success() {
-            anyhow::bail!(
-                "vgs failed: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            );
-        }
-        let text = String::from_utf8_lossy(&out.stdout);
-        let mut fields = text.split_whitespace();
-        let free_extents: u64 = fields
-            .next()
-            .and_then(|f| f.parse().ok())
-            .with_context(|| format!("no free-extent count in vgs output: {text:?}"))?;
-        let extent_bytes: u64 = fields
-            .next()
-            .and_then(|f| f.parse().ok())
-            .with_context(|| format!("no extent size in vgs output: {text:?}"))?;
+        let out = command_out("vgs", &Space::vgs_args(crate::grow::VG))?;
+        let (free_extents, extent_bytes) = Space::vgs(&out)?;
         Ok(crate::grow::VgFree {
             free_extents,
             extent_bytes,
         })
     }
 
-    // ── Adding a disk (crate::add_disk) ─────────────────────────────────
     fn block_devices(&mut self) -> anyhow::Result<Vec<crate::add_disk::Probe>> {
         let out = command_out("lsblk", crate::add_disk::Probe::lsblk_args())?;
         crate::add_disk::Probe::parse_all(&out).context("reading lsblk's answer")
@@ -2466,30 +2396,15 @@ impl Losos for IoLosos {
         // The physical volumes of persist-vg, and whatever holds /boot: lsblk
         // names each one's whole disk (PKNAME), or the device itself when it
         // is a whole disk already.
-        let pvs = command_out(
-            "pvs",
-            &[
-                "--noheadings",
-                "-o",
-                "pv_name",
-                "--select",
-                &format!("vg_name={}", crate::grow::VG),
-            ],
-        )?;
+        let args = Disks::pvs_args(crate::grow::VG);
+        let pvs = command_out("pvs", &args.each_ref().map(String::as_str))?;
         let mut parts: Vec<String> = pvs.split_whitespace().map(str::to_string).collect();
         if let Ok(boot) = command_out("findmnt", &["--noheadings", "--output", "SOURCE", "/boot"]) {
             parts.extend(boot.split_whitespace().map(str::to_string));
         }
         let devices = self.block_devices()?;
         let mut system = crate::add_disk::System::probed(command_out)?;
-        for part in parts {
-            if let Some(disk) = devices.iter().find(|d| holds(d, &part)) {
-                if !system.disks().contains(disk.path()) {
-                    system.disks_mut().push(disk.path().clone());
-                    system.transports_mut().push(disk.tran().clone());
-                }
-            }
-        }
+        Disks::add_to(&mut system, &devices, &parts);
         anyhow::ensure!(
             !system.disks().is_empty(),
             "could not find the disk {} lives on",
@@ -2553,15 +2468,8 @@ impl Losos for IoLosos {
     }
 
     fn persist_bytes(&mut self) -> anyhow::Result<u64> {
-        // `df -B1`, not `df -h`: this number is compared before and after to
-        // decide whether the grow did anything, so a value rounded to "1.6T"
-        // would report no change for the first 50 GB of growth.
-        //
-        // A subprocess rather than statvfs(2) because the alternative is a new
-        // crate dependency, and backend/Cargo.toml declares its whole set up
-        // front specifically so Cargo.lock — and the vendor hash pinned in
-        // nix/rust-workspace.nix — settles once. The other three steps here are
-        // subprocesses anyway.
+        // A subprocess rather than statvfs(2), like the other three steps of
+        // a grow.
         df_persist("size")
     }
 
@@ -2744,7 +2652,7 @@ impl Losos for IoLosos {
             // Not a repository, or one with no commit yet: both are "none".
             return Ok(None);
         }
-        let sha = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        let sha = Output::text(&out.stdout);
         let branch = git_ok(
             &self.paths,
             false,
@@ -2783,7 +2691,7 @@ impl Losos for IoLosos {
         if !out.status.success() {
             return Err(crate::config_repo::NotUp::new(format!(
                 "LosOS Repos could not be reached ({})",
-                first_line(&out.stderr)
+                Output::first_line(&out.stderr)
             ))
             .into());
         }
@@ -2804,14 +2712,8 @@ impl Losos for IoLosos {
             false,
             &["merge-base", "--is-ancestor", ancestor, of],
         )?;
-        match out.status.code() {
-            Some(0) => Ok(true),
-            Some(1) => Ok(false),
-            _ => anyhow::bail!(
-                "git merge-base --is-ancestor {ancestor} {of}: {}",
-                first_line(&out.stderr)
-            ),
-        }
+        let asked = format!("git merge-base --is-ancestor {ancestor} {of}");
+        Git::verdict(out.status.code(), &asked, &out.stderr)
     }
 
     fn config_fast_forward(&mut self, to: &str) -> anyhow::Result<()> {
@@ -2833,11 +2735,8 @@ impl Losos for IoLosos {
         if out.status.success() {
             return Ok(Some(String::from_utf8_lossy(&out.stdout).into_owned()));
         }
-        let why = first_line(&out.stderr);
-        if why.contains("does not exist")
-            || why.contains("existiert nicht")
-            || why.contains("exists on disk, but not in")
-        {
+        let why = Output::first_line(&out.stderr);
+        if Git::is_absent(&why) {
             return Ok(None);
         }
         anyhow::bail!("git show {spec}: {why}");
@@ -2862,35 +2761,19 @@ impl Losos for IoLosos {
             ],
         )?;
         if !out.status.success() {
-            anyhow::bail!("git diff {from} {to}: {}", first_line(&out.stderr));
+            anyhow::bail!("git diff {from} {to}: {}", Output::first_line(&out.stderr));
         }
         crate::config_repo::Changes::from_raw_z(&String::from_utf8_lossy(&out.stdout))
     }
 
     fn config_log(&mut self, n: usize) -> anyhow::Result<Vec<crate::config_repo::LogEntry>> {
-        let count = format!("-n{n}");
-        let out = git(
-            &self.paths,
-            false,
-            &["log", &count, "--format=%H%x1f%cI%x1f%s"],
-        )?;
+        let args = Git::log_args(n);
+        let out = git(&self.paths, false, &args.each_ref().map(String::as_str))?;
         if !out.status.success() {
             // No commits yet, or not a repository: an empty history.
             return Ok(Vec::new());
         }
-        Ok(String::from_utf8_lossy(&out.stdout)
-            .lines()
-            .filter_map(|l| {
-                let mut parts = l.splitn(3, '\x1f');
-                Some(
-                    crate::config_repo::LogEntry::build()
-                        .sha(parts.next()?.to_string())
-                        .when(parts.next()?.to_string())
-                        .subject(parts.next().unwrap_or("").to_string())
-                        .done(),
-                )
-            })
-            .collect())
+        Ok(Git::log(&String::from_utf8_lossy(&out.stdout)))
     }
 
     fn git_request(&mut self, op: &crate::config_repo::GitOp) -> anyhow::Result<(u16, String)> {
@@ -2916,34 +2799,16 @@ impl Losos for IoLosos {
     }
 
     fn upstream_fetch(&mut self, up: &crate::config_repo::Upstream) -> anyhow::Result<String> {
-        // Shallow and into a ref of its own: the box needs the newest tree,
-        // never the project's history, and FETCH_HEAD is shared with the
-        // LosOS Repos sync.
-        let refspec = format!("+refs/heads/{}:{FETCHED_REF}", up.branch());
-        let out = git(
-            &self.paths,
-            false,
-            &[
-                // A link that stalls gives up after a minute instead of
-                // holding the nightly update, and the state lock, forever.
-                "-c",
-                "http.lowSpeedLimit=1000",
-                "-c",
-                "http.lowSpeedTime=60",
-                "fetch",
-                "-q",
-                "--depth",
-                "1",
-                "--no-tags",
-                up.url(),
-                &refspec,
-            ],
-        )?;
+        // Into a ref of its own: FETCH_HEAD is shared with the LosOS Repos
+        // sync.
+        let args = Git::newest_args(up.url(), up.branch(), FETCHED_REF);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let out = git(&self.paths, false, &args)?;
         if !out.status.success() {
             return Err(crate::config_repo::NotUp::new(format!(
                 "{} could not be fetched ({})",
                 up.label(),
-                first_line(&out.stderr)
+                Output::first_line(&out.stderr)
             ))
             .into());
         }
@@ -2961,23 +2826,11 @@ impl Losos for IoLosos {
     fn upstream_base(&mut self, sha: &str) -> anyhow::Result<Option<i64>> {
         // A shallow fetch keeps the commit object itself, so its time and
         // message are here even though its parents are not.
-        let out = git(
-            &self.paths,
-            false,
-            &["log", "-1", "--no-walk", "--format=%ct%x00%B", sha, "--"],
-        )?;
+        let out = git(&self.paths, false, &Git::base_args(sha))?;
         if !out.status.success() {
             return Ok(None);
         }
-        let text = String::from_utf8_lossy(&out.stdout);
-        let Some((time, message)) = text.split_once('\0') else {
-            return Ok(None);
-        };
-        Ok(time
-            .trim()
-            .parse()
-            .ok()
-            .map(|t| crate::config_repo::ChannelBase::of(t, message)))
+        Ok(Git::base(&String::from_utf8_lossy(&out.stdout)))
     }
 
     fn config_edited_outside(&mut self, base: Option<&str>) -> anyhow::Result<bool> {
@@ -2991,17 +2844,12 @@ impl Losos for IoLosos {
                 .unwrap_or_default()
                 .to_string(),
         };
-        let excludes: Vec<String> = crate::config_repo::BoxFile::all()
-            .map(|file| format!(":(exclude){}", file.path()))
-            .to_vec();
-        let mut args = vec!["diff", "--quiet", base.as_str(), "HEAD", "--", "."];
-        args.extend(excludes.iter().map(String::as_str));
+        let args = Git::edited_args(&base);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
         let out = git(&self.paths, false, &args)?;
-        match out.status.code() {
-            Some(0) => Ok(false),
-            Some(1) => Ok(true),
-            _ => anyhow::bail!("git diff {base} HEAD: {}", first_line(&out.stderr)),
-        }
+        let asked = format!("git diff {base} HEAD");
+        let same = Git::verdict(out.status.code(), &asked, &out.stderr)?;
+        Ok(!same)
     }
 
     fn config_follow(
@@ -3021,15 +2869,9 @@ impl Losos for IoLosos {
                 // `<mode> blob <sha>\t<path>`, or nothing when the box has
                 // no such file, in which case the published copy stays.
                 let entry = git_ok(&self.paths, false, &["ls-tree", "HEAD", "--", file])?;
-                let Some((meta, _)) = entry.split_once('\t') else {
+                let Some(info) = Listing::cache_info(&entry, file)? else {
                     continue;
                 };
-                let mut meta = meta.split_whitespace();
-                let (Some(mode), Some(_), Some(blob)) = (meta.next(), meta.next(), meta.next())
-                else {
-                    anyhow::bail!("git ls-tree HEAD -- {file}: unexpected output {entry:?}");
-                };
-                let info = format!("{mode},{blob},{file}");
                 git_scratch(
                     &self.paths,
                     &index,
@@ -3306,19 +3148,9 @@ impl Losos for IoLosos {
 
 /// One byte column of `df -B1 --output=<column> /persist`.
 fn df_persist(column: &str) -> anyhow::Result<u64> {
-    let out = std::process::Command::new("df")
-        .args(["-B1", &format!("--output={column}"), "/persist"])
-        .output()
-        .context("running df against /persist")?;
-    if !out.status.success() {
-        anyhow::bail!("df failed: {}", String::from_utf8_lossy(&out.stderr).trim());
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    // Line 1 is the header; line 2 is the number.
-    text.lines()
-        .nth(1)
-        .and_then(|l| l.trim().parse().ok())
-        .with_context(|| format!("no {column} in df output: {text:?}"))
+    let args = Space::df_args(column, "/persist");
+    let text = command_out("df", &args.each_ref().map(String::as_str))?;
+    Space::df(&text, column)
 }
 
 /// Run a read-only tool and return its stdout, failing on a non-zero exit.
@@ -3335,12 +3167,6 @@ fn command_out(cmd: &str, args: &[&str]) -> anyhow::Result<String> {
         );
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-/// Whether `dev` is `device` or holds it somewhere below (a partition, or a
-/// mapping on one).
-fn holds(dev: &crate::add_disk::Probe, device: &str) -> bool {
-    *dev.path() == device || dev.children().iter().any(|c| holds(c, device))
 }
 
 #[cfg(test)]

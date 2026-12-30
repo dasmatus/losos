@@ -3,7 +3,6 @@
 
 use super::vms::bodies::{Bodies, RemoveImage};
 use super::{Api, Guard};
-use crate::http::asked::Asked;
 use crate::http::gate::Gate;
 use crate::http::reply::Reply;
 use crate::losos::Losos;
@@ -13,6 +12,7 @@ use crate::vm_upload::Answer;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use anyhow::Context;
+use losos_wire_core::field::Field;
 use serde_json::Value;
 
 #[derive(serde::Deserialize)]
@@ -52,9 +52,9 @@ impl Ticket {
         Ok(Self {
             tls_key,
             registrar_url: registrar_url.clone(),
-            upload_path: Asked::field_str(&ticket, "upload_path")
+            upload_path: Field::text(&ticket, "upload_path")
                 .context("the edge's upload ticket named no path")?,
-            upload_id: Asked::field_str(&ticket, "upload_id"),
+            upload_id: Field::text(&ticket, "upload_id"),
             max_bytes: ticket.get("max_bytes").and_then(Value::as_u64),
         })
     }

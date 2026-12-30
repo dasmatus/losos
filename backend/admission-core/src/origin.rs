@@ -1,7 +1,8 @@
 //! Whether a claim comes from the box's own page.
 
 /// Whether a claim comes from the box's own page.
-pub(in crate::http) struct ClaimOrigin;
+#[derive(Debug, Clone, Copy)]
+pub struct ClaimOrigin;
 
 impl ClaimOrigin {
     /// Why a claim request must be refused before it is even parsed, if it must.
@@ -25,7 +26,8 @@ impl ClaimOrigin {
     //
     // Requests with no Origin (curl, the VM tests) pass the third check; they
     // cannot come from a page.
-    pub(in crate::http) fn claim_fault(
+    #[must_use]
+    pub fn claim_fault(
         content_type: Option<&str>,
         host: Option<&str>,
         origin: Option<&str>,
@@ -51,7 +53,7 @@ impl ClaimOrigin {
         // it cannot be an attacker's domain under DNS rebinding, and the Origin
         // check below still has to agree with it.
         let is_loopback_name = host.eq_ignore_ascii_case("localhost");
-        if !own_name && !is_loopback_name && host.parse::<std::net::IpAddr>().is_err() {
+        if !own_name && !is_loopback_name && host.parse::<core::net::IpAddr>().is_err() {
             return Some("claim requests must name this box in Host");
         }
         if let Some(origin) = origin {

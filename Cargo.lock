@@ -6701,6 +6701,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-admission-core"
+version = "0.9.0"
+dependencies = [
+ "losos-access-core",
+ "losos-chat-core",
+ "losos-fields",
+ "losos-people-core",
+ "losos-wire-core",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-agents-core"
 version = "0.9.0"
 dependencies = [
@@ -6877,6 +6889,7 @@ dependencies = [
  "image",
  "kamadak-exif",
  "losos-access",
+ "losos-admission-core",
  "losos-agents-core",
  "losos-ai-core",
  "losos-ai-guard",
@@ -6900,6 +6913,7 @@ dependencies = [
  "losos-gate",
  "losos-graph",
  "losos-grow",
+ "losos-host-core",
  "losos-install-core",
  "losos-installer-core",
  "losos-jobs",
@@ -6930,6 +6944,7 @@ dependencies = [
  "losos-unit-watch",
  "losos-visibility",
  "losos-windows-core",
+ "losos-wire-core",
  "losos-workbook-core",
  "mime",
  "oxc",
@@ -7222,6 +7237,16 @@ dependencies = [
  "blake3",
  "losos-fields",
  "losos-hivemind",
+]
+
+[[package]]
+name = "losos-host-core"
+version = "0.9.0"
+dependencies = [
+ "anyhow",
+ "losos-apps-core",
+ "losos-fields",
+ "losos-state-core",
 ]
 
 [[package]]
@@ -7939,6 +7964,25 @@ dependencies = [
  "losos-fields",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "losos-wire-core"
+version = "0.9.0"
+dependencies = [
+ "anyhow",
+ "losos-apps-core",
+ "losos-chat-core",
+ "losos-documents-core",
+ "losos-edge-core",
+ "losos-fields",
+ "losos-market-core",
+ "losos-owner-core",
+ "losos-people-core",
+ "losos-state-core",
+ "losos-store-core",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

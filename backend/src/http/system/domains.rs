@@ -1,11 +1,11 @@
 //! The owner's public names.
 
-use crate::http::asked::Asked;
 use crate::http::guard::Guard;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_wire_core::field::Field;
 
 /// The owner's public names.
 pub(in crate::http) struct DomainRoutes;
@@ -34,7 +34,7 @@ impl DomainRoutes {
         Guard::guarded(api, req, route, true, || {
             let doc = serde_json::from_slice::<serde_json::Value>(body).unwrap_or_default();
             // Lowercased and trimmed here so "Cloud.Example.org " is not a 400.
-            match Asked::field_str(&doc, "domain") {
+            match Field::text(&doc, "domain") {
                 Some(d) => {
                     let d = d.trim().trim_end_matches('.').to_ascii_lowercase();
                     let op = build(d);
