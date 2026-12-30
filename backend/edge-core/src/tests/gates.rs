@@ -14,10 +14,6 @@ fn settings(sharing: bool, cluster: bool) -> Settings {
         .with_cluster_enable(cluster.into())
 }
 
-fn locally(on: bool) -> Settings {
-    Settings::default().with_sharing_locally(on.into())
-}
-
 fn edge_of(tier: Tier) -> Edge {
     Edge::build()
         .name("gw".into())
@@ -56,10 +52,7 @@ fn the_edgeless_gate_refuses_turning_on_and_never_off() {
     );
     assert!(Gate::edgeless(&off, &cluster, true).is_ok());
     assert!(Gate::edgeless(&off, &compute, true).is_ok());
-    assert_eq!(
-        Gate::edgeless(&off, &local, true).unwrap_err().setting(),
-        "losos.sharingLocally"
-    );
+    assert!(Gate::edgeless(&off, &local, true).is_ok());
     assert_eq!(
         Gate::edgeless(&off, &proxy, true).unwrap_err().setting(),
         "losos.edgeGateway.tunnel.enable"
@@ -76,7 +69,7 @@ fn the_edgeless_gate_refuses_turning_on_and_never_off() {
 }
 
 #[test]
-fn sharing_locally_needs_a_local_gateway_not_any_edge() {
+fn an_official_edge_is_no_local_gateway() {
     let none = EdgeStatus::found(Vec::new(), true, None);
     let official = EdgeStatus::found(vec![edge_of(Tier::Tertiary)], true, None);
     let gateway = EdgeStatus::found(vec![edge_of(Tier::Secondary)], true, None);
@@ -85,19 +78,6 @@ fn sharing_locally_needs_a_local_gateway_not_any_edge() {
     assert!(gateway.local_gateway());
     assert_eq!(official.to_json()["localGateway"], false);
     assert_eq!(gateway.to_json()["localGateway"], true);
-
-    let err = Gate::local(&locally(false), &locally(true), &none).unwrap_err();
-    assert!(err
-        .to_string()
-        .contains("no local edge gateway is reachable"));
-    // An official edge answers, and it is not enough.
-    assert!(Gate::local(&locally(false), &locally(true), &official).is_err());
-    assert!(Gate::local(&locally(false), &locally(true), &gateway).is_ok());
-    // Already on, or being turned off, passes whatever answers.
-    assert!(Gate::local(&locally(true), &locally(true), &none).is_ok());
-    assert!(Gate::local(&locally(true), &locally(false), &none).is_ok());
-    // The other kind of sharing is not this gate's business.
-    assert!(Gate::local(&settings(false, false), &settings(true, false), &none).is_ok());
 }
 
 #[test]

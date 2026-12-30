@@ -41,8 +41,8 @@ kann die Box selbst Platz im Pool belegen. Drei Dinge gelten:
   und das Verzeichnis ist selbst für die Box unlesbar. Deine eigenen Dateien
   unter `notshared` und die geteilten Daten können einander nicht lesen.
 - Teilen über den edge-gerouteten Pool braucht eine erreichbare Edge. Ohne
-  eine verweigert die Box den Schalter; ein Docker-Swarm-Mesh im LAN kann
-  trotzdem ohne Edge starten oder beitreten.
+  eine verweigert die Box den Schalter. Nur mit diesem Netzwerk zu teilen,
+  weiter unten beschrieben, geht auch ohne Edge.
 - Der Schalter ist im Bereich **Markt**, weil Festplatte verleihen und
   dafür bezahlt werden eine einzige Entscheidung ist. Er funktioniert
   unabhängig davon, ob die Edge dieser Box den Markt anbietet.
@@ -50,32 +50,41 @@ kann die Box selbst Platz im Pool belegen. Drei Dinge gelten:
 ## Nur mit diesem Netzwerk geteilt \{#shared-with-this-network-only}
 
 Zwischen „nur für sich“ und „mit dem Mesh geteilt“ gibt es eine dritte
-Wahl, für eine Box im Netz einer Firma oder in einem Zuhause mit eigenem
-Gateway: mit den lokalen Gateways dieses Netzwerks teilen und mit nichts
-darüber hinaus.
+Wahl, für eine Box im Netz einer Firma oder in einem Zuhause: mit den anderen
+Boxen dieses Netzwerks teilen und mit nichts darüber hinaus. Der Schalter heißt
+**Mit den Edge-Gateways dieses Netzwerks teilen** und ist im Bereich **Mesh**.
 
 - Die Daten liegen in einem dritten Konto, `kindashared`, in einem eigenen
   Verzeichnis mit eigenem Schlüssel verschlüsselt. Es öffnet sich nur,
   solange diese Art des Teilens an ist. `notshared`, `shared` und
   `kindashared` können einander nicht lesen.
-- Es braucht ein erreichbares **lokales Edge-Gateway**: einen Edge, den die Box
-  in ihrem eigenen Netzwerk erreicht und dessen Verbindung sekundär ist
-  (siehe [Edge-Föderation](../in-depth/edge-federation)). Ein offizieller
-  Edge allein reicht nicht, und die Box lehnt den Schalter ab.
+- Der Schalter schaltet [Hivemind](../in-depth/hivemind) und die Teilnahme der
+  Box an [Docker Swarm](../in-depth/docker#sharing-switch) ein und aus. Sonst
+  muss nichts gestartet und keine Adresse und kein Token eingetippt werden.
+- Gibt es im Netzwerk ein **lokales Edge-Gateway**, verwaltet das Gateway den
+  Swarm, und die Box tritt ihm von selbst als Worker bei. Ein lokales Gateway
+  ist eine Edge, die die Box in ihrem eigenen Netzwerk erreicht und deren
+  Verbindung sekundär ist (siehe
+  [Edge-Föderation](../in-depth/edge-federation)). Eine offizielle Edge zählt
+  nicht.
+- Ohne Gateway sind die Boxen die Manager. [Kopple](../in-depth/hivemind#koppeln)
+  sie einmal, und sie bilden einen Swarm.
+- Die Box braucht zuerst einen eigenen Namen, den du unter **Netzwerk** gibst,
+  denn die Boxen eines Netzwerks unterscheiden sich am Namen.
 - Kein Markt. Nichts, was `kindashared` hält, wird angeboten, verkauft oder
   bezahlt, und eine Box, die nur so teilt, kann weder Platz noch Zeit auf
   den Markt bringen. Kaufen auf dem Markt geht weiter.
-- Antwortet zehn Minuten lang kein lokales Edge-Gateway, schaltet die Box es
-  selbst aus und eine Minute, nachdem wieder eines antwortet, wieder ein.
 - Solange es an ist und die Box nicht im Mesh ist, laufen Mail und Mesh CI
   als `kindashared`, mit ihren Daten in dessen Verzeichnis. Auch Apps
   lassen sich als `kindashared` installieren. Tritt die Box später dem Mesh
   bei, laufen sie als `shared` und fangen dort neu an; was `kindashared`
   hält, bleibt in seinem eigenen Verzeichnis. Chat und Anrufe gehören nicht
   dazu: Sie laufen auf jeder Box als `notshared`.
-- Der Schalter **Mit den Edge-Gateways dieses Netzwerks teilen** ist im Bereich
-  **Mesh**, zusammen mit den erreichbaren Gateways und dem Konto, als das
-  die geteilte Seite läuft.
+- Ausschalten löscht nichts. Die Box fragt vorher nach und listet auf, was
+  aufhört: Die Dienste des Swarm ziehen auf die anderen Boxen um, und ein Volume
+  mit Kopien anderswo läuft ohne diese weiter. Ist diese Box der einzige
+  Manager, hören ihr Swarm und seine Dienste auf und kommen zurück, wenn du den
+  Schalter wieder einschaltest.
 
 ## Freie Zeit verleihen (Rechenleistung) \{#lending-spare-time-compute}
 
