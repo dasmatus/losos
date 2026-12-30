@@ -13,6 +13,7 @@
     ./docker/storage.nix
     ./docker/swarm-net.nix
     ./docker/ports.nix
+    ./docker/swarm-off.nix
     ./docker/swarm-side.nix
     ./docker/gateway-join.nix
   ];

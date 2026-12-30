@@ -36,6 +36,9 @@ assert must (!(off.environment.etc ? "losos/swarm-side")) "a box that shares not
 assert must (
   runs on "losos-hivemind" && runs on "losos-volumes" && on.environment.etc ? "losos/swarm-side"
 ) "losos.sharingLocally does not turn on hivemind and the Swarm";
+assert must (
+  off.system.preSwitchChecks ? losos-swarm-off && !(on.system.preSwitchChecks ? losos-swarm-off)
+) "turning sharing off does not leave the Swarm before the switch";
 assert must (runs on "losos-swarm-gateway") "a sharing box does not look for its gateway's Swarm";
 assert must (runs on "losos-swarm-drain") "a sharing box does not leave its Swarm when it stops";
 assert must (

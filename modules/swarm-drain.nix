@@ -11,7 +11,7 @@
 # anyway. Both files are on /run, so the box comes back offering "active".
 #
 # A rebuild that takes the box out of its Swarm (the owner turned sharing
-# off) stops the unit too. Then the box also gives up its place in the Swarm
+# off) stops the unit first of all (docker/swarm-off.nix). Then the box also gives up its place in the Swarm
 # (docker/swarm-leave.sh), so the others do not count on it.
 #
 # Only a Swarm the boxes form over hivemind has a box manager to drain the
