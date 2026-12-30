@@ -2083,6 +2083,7 @@ impl Losos for IoLosos {
 
     fn read_overrides(&mut self) -> anyhow::Result<String> {
         match std::fs::read_to_string(&self.paths.overrides_file) {
+            Ok(body) if body.is_empty() => ConfigHealth::new(&self.paths).settings_put_back(),
             Ok(body) => Ok(body),
             // Absent means a fresh appliance, and the committed defaults are
             // the honest answer. A read *error* is not the same thing: reporting
@@ -2815,8 +2816,7 @@ impl Losos for IoLosos {
     }
 
     fn config_fast_forward(&mut self, to: &str) -> anyhow::Result<()> {
-        git_ok(&self.paths, false, &["merge", "-q", "--ff-only", to])?;
-        ConfigHealth::new(&self.paths).settle_files();
+        ConfigHealth::new(&self.paths).take(to)?;
         tracing::info!(sha = to, "fast-forwarded the configuration repository");
         Ok(())
     }
@@ -3050,8 +3050,7 @@ impl Losos for IoLosos {
                 false,
                 &["commit-tree", &tree, "-p", &head, "-m", subject, "-m", body],
             )?;
-            git_ok(&self.paths, false, &["merge", "-q", "--ff-only", &commit])?;
-            ConfigHealth::new(&self.paths).settle_files();
+            ConfigHealth::new(&self.paths).take(&commit)?;
             tracing::info!(sha = %commit, upstream, "followed the published tree");
             Some(commit)
         };

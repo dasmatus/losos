@@ -744,8 +744,8 @@
 
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI never builds.
-      # LosOS Office's VM tests are listed in nix/tests/office-checks.nix.
-      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // {
+      # LosOS Office's are listed in nix/tests/office-checks.nix, a rebuild's in rebuild-checks.nix.
+      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // import ./nix/tests/rebuild-checks.nix { inherit pkgs; } // {
         losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
@@ -843,7 +843,6 @@
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
         # The mesh's configuration mirror, signed: two boxes, one open mirror.
         losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
-        losos-rebuild-output = import ./nix/tests/rebuild-output.nix { inherit pkgs; };
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-problems-stall = import ./nix/tests/problems-stall.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
