@@ -1,12 +1,12 @@
 import * as React from "react";
 import { Explained } from "@/components/hint";
-import type { MentionFieldHandle } from "@/components/mention-field";
+import { fieldAria, fieldBox, fieldCaret, fieldValue, queryIn, type MentionTarget } from "@/components/mention-target";
 import { TopLayer } from "@/components/ui/top-layer";
 import { PersonAvatar } from "@/components/person";
 import { mentionIcon } from "@/components/mention-chip";
 import { useT } from "@/lib/i18n-react";
 import { fileTypeIcon } from "@/lib/file-icons";
-import { filterMentions, mentionText, mergeMentions, queryAt, searchMentions, type Mention } from "@/lib/mentions";
+import { filterMentions, mentionText, mergeMentions, searchMentions, type Mention } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { CircleCheck, File, Folder, GitBranch, Mail, Message } from "@keyline-icons/react";
@@ -19,29 +19,6 @@ import { CircleCheck, File, Folder, GitBranch, Mail, Message } from "@keyline-ic
  * `style-src 'self'` allows. The text box keeps focus throughout: arrows
  * move the highlight, Enter or Tab puts the mention in, Escape closes the
  * list and nothing else. */
-
-type NativeField = HTMLTextAreaElement | HTMLInputElement;
-export type MentionTarget = NativeField | MentionFieldHandle;
-
-function isHandle(el: MentionTarget): el is MentionFieldHandle {
-  return "node" in el;
-}
-
-function fieldValue(el: MentionTarget): string {
-  return el.value;
-}
-
-function fieldCaret(el: MentionTarget): number {
-  return el.selectionStart ?? el.value.length;
-}
-
-function fieldBox(el: MentionTarget): DOMRect {
-  return el.getBoundingClientRect();
-}
-
-function fieldAria(el: MentionTarget): NativeField | HTMLDivElement {
-  return isHandle(el) ? el.node : el;
-}
 
 export interface MentionState {
   /** Pass to the text box's onKeyDown first; true when the list used the key. */
@@ -75,14 +52,15 @@ export function useMentions(
   const [box, setBox] = React.useState<DOMRect | null>(null);
   const listId = React.useId();
   const pending = React.useRef<{ text: string; at: number } | null>(null);
+  // Where Escape closed the list: the key's own keyup must not open it again.
+  const closedAt = React.useRef<number | null>(null);
 
   const sync = React.useCallback(() => {
     const el = ref.current;
     if (el === null) return;
-    const caret = fieldCaret(el);
-    const value = fieldValue(el);
-    const end = "selectionEnd" in el ? (el.selectionEnd ?? caret) : caret;
-    const next = end === caret ? queryAt(value, caret) : null;
+    const typed = queryIn(el);
+    if (typed?.start !== closedAt.current) closedAt.current = null;
+    const next = closedAt.current === null ? typed : null;
     setQuery((prev) => (prev?.start === next?.start && prev?.q === next?.q ? prev : next));
     if (next !== null) setBox(fieldBox(el));
   }, [ref]);
@@ -148,6 +126,7 @@ export function useMentions(
     (event: React.KeyboardEvent): boolean => {
       if (!open) return false;
       if (event.key === "Escape") {
+        closedAt.current = query?.start ?? null;
         setQuery(null);
         return true;
       }
@@ -164,7 +143,7 @@ export function useMentions(
       }
       return false;
     },
-    [open, items, active, choose],
+    [open, query, items, active, choose],
   );
 
   React.useEffect(() => {
