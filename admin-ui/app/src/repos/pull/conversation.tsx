@@ -16,6 +16,7 @@ import { ChecksBox } from "./checks";
 import { CommentCard, CommentComposer } from "./comment";
 import { MergeBox } from "./merge";
 import { Reviewers } from "./reviewers";
+import { StackList } from "./stack";
 
 type Event =
   | { kind: "comment"; at: string; comment: Comment }
@@ -59,6 +60,7 @@ export function Conversation({ repo, pr, reload, lines, hooks }: Props) {
       </div>
       <aside className="flex flex-col gap-5">
         <Reviewers repo={repo} pr={pr} reload={reload} />
+        <StackList repo={repo} pr={pr} />
       </aside>
     </div>
   );

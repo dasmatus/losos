@@ -5,12 +5,12 @@ import type { RepoComment, RepoCommentInput, RepoIssue, RepoLabel } from "./repo
 
 /** The issues and pull requests of a repository. `type` is `issues` or `pulls`. */
 export function repoIssues<T = RepoIssue[]>(given: { owner: string; repo: string; state?: string | null; type?: string | null }, options: AskOptions = {}): Promise<T> {
-  return repos.ask("repoIssues", "query repoIssues($owner: String!, $repo: String!, $state: String, $type: String) { repoIssues(owner: $owner, repo: $repo, state: $state, type: $type) { number title body user { login is_bot full_name } state labels { id name color description } assignees { login is_bot full_name } created_at updated_at closed_at html_url assets { uuid name size created_at browser_download_url } pull_request { head base merged merge_commit_sha } } }", given, options);
+  return repos.ask("repoIssues", "query repoIssues($owner: String!, $repo: String!, $state: String, $type: String) { repoIssues(owner: $owner, repo: $repo, state: $state, type: $type) { number title body user { login is_bot full_name } state labels { id name color description } assignees { login is_bot full_name } created_at updated_at closed_at html_url assets { uuid name size created_at browser_download_url } pull_request { head base merged merge_commit_sha } overview { checks { state total success failure pending cancelled skipped } comments review linked_issues stack { place size } } } }", given, options);
 }
 
 /** One issue or pull request, with its files. */
 export function repoIssue<T = RepoIssue>(given: { owner: string; repo: string; number: number }, options: AskOptions = {}): Promise<T> {
-  return repos.ask("repoIssue", "query repoIssue($owner: String!, $repo: String!, $number: Int!) { repoIssue(owner: $owner, repo: $repo, number: $number) { number title body user { login is_bot full_name } state labels { id name color description } assignees { login is_bot full_name } created_at updated_at closed_at html_url assets { uuid name size created_at browser_download_url } pull_request { head base merged merge_commit_sha } } }", given, options);
+  return repos.ask("repoIssue", "query repoIssue($owner: String!, $repo: String!, $number: Int!) { repoIssue(owner: $owner, repo: $repo, number: $number) { number title body user { login is_bot full_name } state labels { id name color description } assignees { login is_bot full_name } created_at updated_at closed_at html_url assets { uuid name size created_at browser_download_url } pull_request { head base merged merge_commit_sha } overview { checks { state total success failure pending cancelled skipped } comments review linked_issues stack { place size } } } }", given, options);
 }
 
 /** What people wrote under it. */

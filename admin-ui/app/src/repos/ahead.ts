@@ -83,7 +83,7 @@ class RepoPages {
     if (page === undefined || page === "tree" || page === "blob") this.#code(rest.join("/"), ref);
     else if (page === "issues") start(ask.repoProject(...at));
     else if (page === "pulls" && rest[0] !== undefined) this.#pull(Number(rest[0]), rest[1]);
-    else if (page === "pulls") start(ask.pulls(...at, this.#params.get("state") === "closed" ? "closed" : "open"));
+    else if (page === "pulls") start(ask.pulls(...at, this.#params.get("state") === "closed" ? "closed" : "open"), ask.pullCounts(...at));
     else if (page === "compare") this.#compare();
     else if (page === "commits") start(ask.branches(...at), ask.commits(...at, ref));
     else if (page === "branches") start(ask.branches(...at));
@@ -110,6 +110,6 @@ class RepoPages {
     start(ask.markdown(), ask.pull(...at), ask.lines(...at));
     if (tab === "files") start(ask.pullFiles(...at));
     else if (tab === "commits") start(ask.pullCommits(...at));
-    else start(ask.comments(...at), ask.reviews(...at), ask.aiReviewer(this.#owner, this.#name));
+    else start(ask.comments(...at), ask.reviews(...at), ask.stack(...at), ask.aiReviewer(this.#owner, this.#name));
   }
 }

@@ -2,12 +2,23 @@
 
 import { repos, type AskOptions } from "../repos";
 import type { Commit } from "./code-types";
+import type { PullCounts, StackedPull } from "./pull-lists-types";
 import type { Compare, FileDiff, MergeInput, NewPullInput, Pull, PullEditInput } from "./pulls-types";
 import type { RepoIssue } from "./repo-issues-types";
 
 /** The pull requests, `open` (when left out), `closed` or `all`. */
 export function pulls<T = RepoIssue[]>(given: { owner: string; repo: string; state?: string | null }, options: AskOptions = {}): Promise<T> {
-  return repos.ask("pulls", "query pulls($owner: String!, $repo: String!, $state: String) { pulls(owner: $owner, repo: $repo, state: $state) { number title body user { login is_bot full_name } state labels { id name color description } assignees { login is_bot full_name } created_at updated_at closed_at html_url assets { uuid name size created_at browser_download_url } pull_request { head base merged merge_commit_sha } } }", given, options);
+  return repos.ask("pulls", "query pulls($owner: String!, $repo: String!, $state: String) { pulls(owner: $owner, repo: $repo, state: $state) { number title body user { login is_bot full_name } state labels { id name color description } assignees { login is_bot full_name } created_at updated_at closed_at html_url assets { uuid name size created_at browser_download_url } pull_request { head base merged merge_commit_sha } overview { checks { state total success failure pending cancelled skipped } comments review linked_issues stack { place size } } } }", given, options);
+}
+
+/** How many pull requests are open, and how many closed. */
+export function pullCounts<T = PullCounts>(given: { owner: string; repo: string }, options: AskOptions = {}): Promise<T> {
+  return repos.ask("pullCounts", "query pullCounts($owner: String!, $repo: String!) { pullCounts(owner: $owner, repo: $repo) { open closed } }", given, options);
+}
+
+/** The open pull requests stacked under and on this one, itself among them, from the lowest up. Empty for one in no stack. */
+export function pullStack<T = StackedPull[]>(given: { owner: string; repo: string; number: number }, options: AskOptions = {}): Promise<T> {
+  return repos.ask("pullStack", "query pullStack($owner: String!, $repo: String!, $number: Int!) { pullStack(owner: $owner, repo: $repo, number: $number) { number title place } }", given, options);
 }
 
 /** One pull request. */

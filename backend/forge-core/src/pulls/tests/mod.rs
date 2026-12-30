@@ -1,10 +1,12 @@
 //! Pull requests, with one sample each test changes.
 
 mod asking;
+mod listing;
 mod merging;
 mod pages;
 mod replacing;
 mod reviewing;
+mod stacking;
 
 use super::Rights;
 use crate::records::{Issue, Permission};

@@ -91,6 +91,17 @@ Pushnite vetvu a stlačte **Otvoriť pull request** na stránke Kód alebo
 **Porovnať** na stránke Vetvy. Vyberte vetvu, do ktorej sa má zlúčiť, dajte
 mu názov a popis a stlačte **Otvoriť pull request**.
 
+**Pull requesty** zobrazujú otvorené a zatvorené. Každý riadok ukazuje číslo,
+autora, vek, štítky, koľko kontrol prešlo, stav review, komentáre, prepojené
+úlohy a komu je pridelený. Zrušená kontrola sa nepočíta ako zlyhaná. Hľadajte
+podľa názvu, vetvy, štítka alebo čísla, zúžte zoznam ponukami nad ním a
+zoraďte ho. Adresa stránky si pamätá, čo ste vybrali, takže ju môžete poslať
+ako odkaz.
+
+Pull request, ktorý sa zlučuje do vetvy iného otvoreného, je naň naukladaný.
+Zoznam ukazuje jeho miesto, napríklad 2/5, a jeho stránka vypíše všetky pod
+**Stack** v poradí, v akom ich treba zlúčiť.
+
 Pull request má tri karty:
 
 - **Rozhovor** drží popis, komentáre a review v poradí, v akom prišli, a

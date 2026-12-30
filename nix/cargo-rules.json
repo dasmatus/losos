@@ -926,7 +926,7 @@
     },
     "backend/src/forge/api.rs": {
       "constant": 1,
-      "free-function": 37,
+      "free-function": 35,
       "long-doc-comment": 1,
       "short-name": 4
     },

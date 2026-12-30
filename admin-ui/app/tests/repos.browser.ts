@@ -22,7 +22,7 @@ declare global {
 
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
-import { fixtureBase, fixtureEva, fixtureHead, fixtureMe, fixturePatch, fixtureRepo, fixtureReviewers, fixtureRoom } from './repos-fixtures.ts';
+import { fixtureBase, fixtureEva, fixtureHead, fixtureListed, fixtureMe, fixturePatch, fixtureRepo, fixtureReviewers, fixtureRoom } from './repos-fixtures.ts';
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
@@ -205,7 +205,7 @@ async function open(path: string, {
         type: 'file', name: 'README.md', path: 'README.md', sha: 'c'.repeat(40), commit: fixtureBase(), size: 52, binary: false, truncated: false,
         text: '# Notes\n\nTomatoes in **May**.\n\n- water\n- weed\n',
       });
-    if (p === `${r}/pulls` && method === 'GET') return json(route, 200, [m.pull]);
+    if (p === `${r}/pulls` && method === 'GET') return json(route, 200, [fixtureListed(m.pull)]);
     if (p === `${r}/pulls/3` && method === 'GET') return json(route, 200, m.pull);
     if (p === `${r}/pulls/3/commits`)
       return json(route, 200, [{ sha: fixtureHead(), author: { name: 'Eva', email: 'eva@box' }, date: '2026-10-21T08:00:00Z', subject: 'Plant earlier', body: '' }]);
@@ -286,14 +286,14 @@ await check('the code shows the folder and the README as Markdown', async () => 
   await page.close();
 });
 
-await check('the pull request list is the title, state and author, with the rest in a tooltip', async () => {
+await check('the pull request list links its titles, with the branches in a tooltip', async () => {
   const { page, settle } = await open('/notshared/notes/pulls');
   const title = page.locator('[data-pulls]').getByRole('link', { name: 'Plant earlier' });
   await title.waitFor();
   if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pulls.png`, fullPage: false });
   assert.equal(await page.locator('[data-pulls] .text-muted').count(), 0, 'no gray text in the list');
   await title.hover();
-  await page.locator('[data-slot="hint-popup"]', { hasText: '#3' }).waitFor();
+  await page.locator('[data-slot="hint-popup"]', { hasText: 'main ← plant-earlier' }).waitFor();
   if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pulls-tooltip.png`, fullPage: false });
   await settle();
   await page.close();
