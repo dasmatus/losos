@@ -72,6 +72,32 @@ for (const [size, viewport] of Object.entries(sizes)) {
   }
 }
 
+/* A phone's screen, down to one with its keyboard up and one on its side. */
+const phones = { small: [320, 568], common: [360, 800], keyboard: [390, 480], sideways: [667, 375] } as const;
+
+for (const [phone, [width, height]] of Object.entries(phones)) {
+  await check(`a phone (${phone}) has the salmon in sight on every screen`, async () => {
+    const page = await open('android', false);
+    await page.setViewportSize({ width, height });
+    const swims = async (name: string) => {
+      await settled(page);
+      const shown = await page.locator('.wizard-salmon').evaluate((fish) => {
+        const at = fish.getBoundingClientRect();
+        return (Math.min(at.bottom, innerHeight) - Math.max(at.top, 0)) / at.height;
+      });
+      assert.ok(shown > 0.7, `${name}: ${Math.round(shown * 100)}% of the salmon`);
+    };
+    await page.getByRole('button', { name: 'officebox' }).waitFor();
+    await swims('find');
+    await typeAddress(page, 'mattbox');
+    await swims('type');
+    await page.getByRole('button', { name: 'Go there' }).click();
+    await page.getByRole('heading', { name: 'Does mattbox show the same code?' }).waitFor();
+    await swims('code');
+    await page.context().close();
+  });
+}
+
 await check('with no box in sight the app asks for the name, and a bare name is one on this network', async () => {
   const page = await open('windows', false, 'en-GB', 'light', 'public', 'none');
   await page.getByRole('textbox', { name: 'Box address' }).fill('tidy-losos');

@@ -108,6 +108,8 @@ input.first-name::placeholder {
   .first-code {
     grid-template-columns: repeat(4, max-content);
   }
+}
+@media (max-width: 760px) and (orientation: portrait) {
   .first-actions > .first-action {
     flex: 1 1 100%;
   }
@@ -141,8 +143,33 @@ input.first-name::placeholder {
     margin-top: -12px;
   }
 }
-@media (max-height: 700px) and (min-width: 761px) {
+/* A phone on its side, or a short window: beside the buttons. */
+@media (max-height: 700px) and (min-width: 761px), (max-height: 520px) and (orientation: landscape) {
   .first-page .wizard-salmon {
+    position: fixed;
     width: 46vh;
+  }
+}
+/* A small phone, or one with its keyboard up: the type and the salmon both
+ * give way, so the salmon stays in sight. */
+@media (max-height: 700px) and (max-width: 760px) and (orientation: portrait) {
+  .first-say {
+    font-size: clamp(28px, 5.4vh, 36px);
+  }
+  .first-page .wizard-step {
+    padding-block: 12px;
+  }
+  .first-actions {
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .first-action {
+    min-height: 46px;
+  }
+  .first-code {
+    margin-top: 12px;
+  }
+  .first-page .wizard-salmon {
+    width: min(94vw, 40vh);
   }
 }
