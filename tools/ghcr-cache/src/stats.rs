@@ -47,36 +47,16 @@ impl Stats {
         }
     }
 
-    pub fn mark_cache_info(&self) {
-        self.cache_info.fetch_add(1, Ordering::Relaxed);
-    }
-    pub fn mark_narinfo_hit(&self) {
-        self.narinfo_hits.fetch_add(1, Ordering::Relaxed);
-    }
-    pub fn mark_narinfo_miss(&self) {
-        self.narinfo_misses.fetch_add(1, Ordering::Relaxed);
-    }
-    pub fn mark_nar_hit(&self) {
-        self.nar_hits.fetch_add(1, Ordering::Relaxed);
-    }
-    pub fn mark_nar_miss(&self) {
-        self.nar_misses.fetch_add(1, Ordering::Relaxed);
-    }
-    pub fn mark_not_found(&self) {
-        self.not_found.fetch_add(1, Ordering::Relaxed);
-    }
-    pub fn mark_stats_page(&self) {
-        self.stats_pages.fetch_add(1, Ordering::Relaxed);
-    }
-    pub fn mark_pull_ok(&self) {
-        self.pull_ok.fetch_add(1, Ordering::Relaxed);
-    }
-    pub fn mark_pull_fail(&self) {
-        self.pull_fail.fetch_add(1, Ordering::Relaxed);
-    }
-    pub fn mark_pull_refused(&self) {
-        self.pull_refused.fetch_add(1, Ordering::Relaxed);
-    }
+    pub fn mark_cache_info(&self) { self.cache_info.fetch_add(1, Ordering::Relaxed); }
+    pub fn mark_narinfo_hit(&self) { self.narinfo_hits.fetch_add(1, Ordering::Relaxed); }
+    pub fn mark_narinfo_miss(&self) { self.narinfo_misses.fetch_add(1, Ordering::Relaxed); }
+    pub fn mark_nar_hit(&self) { self.nar_hits.fetch_add(1, Ordering::Relaxed); }
+    pub fn mark_nar_miss(&self) { self.nar_misses.fetch_add(1, Ordering::Relaxed); }
+    pub fn mark_not_found(&self) { self.not_found.fetch_add(1, Ordering::Relaxed); }
+    pub fn mark_stats_page(&self) { self.stats_pages.fetch_add(1, Ordering::Relaxed); }
+    pub fn mark_pull_ok(&self) { self.pull_ok.fetch_add(1, Ordering::Relaxed); }
+    pub fn mark_pull_fail(&self) { self.pull_fail.fetch_add(1, Ordering::Relaxed); }
+    pub fn mark_pull_refused(&self) { self.pull_refused.fetch_add(1, Ordering::Relaxed); }
 
     /// Renders JSON stats for live updates.
     #[must_use]

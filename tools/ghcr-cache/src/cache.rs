@@ -48,9 +48,7 @@ impl Cache {
         &self.config
     }
 
-    pub(crate) fn stats(&self) -> &Stats {
-        &self.stats
-    }
+    pub(crate) fn stats(&self) -> &Stats { &self.stats }
 
     /// The cache directory for one hash's narinfo.
     pub fn narinfo_file(&self, hash: &str) -> PathBuf {
@@ -152,11 +150,7 @@ impl Cache {
         }
         let stored = self.store_staged(hash, &staging);
         let _removed = fs::remove_dir_all(&staging);
-        if stored {
-            self.stats.mark_pull_ok();
-        } else {
-            self.stats.mark_pull_fail();
-        }
+        if stored { self.stats.mark_pull_ok(); } else { self.stats.mark_pull_fail(); }
         stored
     }
 
