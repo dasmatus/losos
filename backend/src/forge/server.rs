@@ -241,7 +241,7 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
 /// # Errors
 /// When the work it names fails; the error says why.
 pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
-    std::fs::create_dir_all(config.repositories())?;
+    config.make_folders()?;
     let store = Store::open(&config.database())?;
     let admin = ensure_admin_token(&config.admin_token_file())?;
     let git = Git::new(&config.git, &config.state_dir).with_hooks(config.hooks.clone());

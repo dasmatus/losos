@@ -49,24 +49,21 @@ impl Files {
         let (project, _) = find_project(&state, &c, &key, Permission::Read)?;
         let name = SentFile::name(&said.name)?;
         let folder = state.config().issue_files();
-        std::fs::create_dir_all(&folder)?;
         let (temporary, size) = Self::receive(&folder, body).await?;
         let uuid = Store::new_file_id()?;
-        let path = folder.join(&uuid);
-        temporary
-            .persist(&path)
-            .map_err(|failed| Fail::from(failed.error))?;
         let file = ProjectFile::build()
-            .uuid(uuid)
+            .uuid(uuid.clone())
             .project_id(project.id())
             .name(name)
             .size(size.signed())
             .done();
         let sender = c.user().map(crate::forge::db::User::id);
-        if let Err(error) = state.store().add_project_file(&file, sender) {
-            let _ = std::fs::remove_file(&path);
-            return Err(error.into());
-        }
+        // The row first: without its file it answers "not there", while a
+        // file without a row would stay on the disk for good.
+        state.store().add_project_file(&file, sender)?;
+        temporary
+            .persist(folder.join(uuid))
+            .map_err(|failed| Fail::from(failed.error))?;
         Ok(HttpResponse::Created().json(file))
     }
 

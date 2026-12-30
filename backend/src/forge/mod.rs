@@ -99,6 +99,12 @@ impl Config {
         self.state_dir.join("issue-files")
     }
 
+    /// The folders the server writes to, made before it answers anyone.
+    pub(crate) fn make_folders(&self) -> std::io::Result<()> {
+        std::fs::create_dir_all(self.repositories())?;
+        std::fs::create_dir_all(self.issue_files())
+    }
+
     /// The token that makes a caller the site administrator, written on the
     /// first start (`server::ensure_admin_token`). lososd reads it.
     pub(crate) fn admin_token_file(&self) -> PathBuf {
