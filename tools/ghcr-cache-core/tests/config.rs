@@ -18,6 +18,10 @@ fn defaults_suit_a_box() {
     assert_eq!(config.absent_secs(), 300);
     assert!(!config.redirect_nars());
     assert_eq!(
+        config.upstream_narinfo("abc"),
+        "https://cache.nixos.org/abc.narinfo"
+    );
+    assert_eq!(
         config.cache_info_body(),
         "StoreDir: /nix/store\nWantMassQuery: 1\nPriority: 45\n"
     );

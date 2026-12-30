@@ -83,6 +83,9 @@ zavrieť, iba prepnúť. Vypnúť sa dá jedine voľbou
 `losos.superDuperSecureMessaging.suggestions.enable` v **Nastavenia** >
 **Funkcie** alebo **Nastavenia** > **Rozšírené**.
 
+Po prepnutí už konverzácia v Matrixe v tomto prehliadači nemá pole správy.
+Jej správy sa dajú ďalej čítať a tlačidlo pod nimi vedie do konverzácie v SDSMM.
+
 Čí zákon uvádza, určuje časové pásmo prehliadača. Na Slovensku uvádza
 slovenské zákony nižšie. Inde v EHP (EÚ, Island, Lichtenštajnsko a Nórsko)
 uvádza iba právo EÚ, napríklad GDPR. Kdekoľvek inde, vrátane Švajčiarska, z

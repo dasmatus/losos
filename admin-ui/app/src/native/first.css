@@ -1,0 +1,163 @@
+/* The app's first screens, over the setup's page (wizard-page.css): one
+ * sentence as wide as the window allows, a box's name set into it, and the
+ * buttons under it. Colours are the page's own tokens. */
+
+.first-page {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+
+.first-say {
+  max-width: 14.4em;
+  font-size: clamp(36px, min(6.6vw, 11.5vh), 84px);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.035em;
+}
+
+.first-name {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 0.2em 0.05em;
+  border-radius: 0.13em;
+  background: var(--accent);
+  color: var(--surface);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+input.first-name {
+  width: min(8.6em, 100%);
+  caret-color: var(--surface);
+}
+input.first-name::placeholder {
+  color: var(--surface);
+  opacity: 0.62;
+}
+.first-page :is(input.first-name, .first-action):focus-visible,
+.first-pick:has(select:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* The device's own list over what it stands for: pressing the name or the
+ * button opens it. */
+.first-pick {
+  position: relative;
+}
+.first-pick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 18px;
+  letter-spacing: normal;
+}
+.first-arrow {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-left: 0.18em;
+  vertical-align: -0.04em;
+}
+.first-choose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+}
+.first-choose .first-arrow {
+  width: 20px;
+  height: 20px;
+}
+
+.first-more {
+  width: 0.5em;
+  height: 0.5em;
+  color: var(--ink);
+}
+.first-more svg {
+  width: 100%;
+  height: 100%;
+}
+
+.first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: clamp(20px, 4vh, 34px);
+}
+.first-action,
+.first-choose {
+  min-height: 52px;
+  max-width: 100%;
+  padding-inline: 24px;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* The certificate, in the groups `losos` prints it in. */
+.first-code {
+  display: grid;
+  grid-template-columns: repeat(8, max-content);
+  gap: 4px 18px;
+  margin-top: 22px;
+  font-family: var(--font-sans);
+  font-size: clamp(17px, 1.9vw, 24px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.first-bad {
+  width: fit-content;
+  max-width: 36rem;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--refused);
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.first-parts {
+  max-width: 560px;
+  margin-top: 20px;
+}
+.first-parts li {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 2px solid var(--ink);
+  padding-block: 10px;
+  font-size: 18px;
+}
+
+@media (max-width: 760px) {
+  .first-code {
+    grid-template-columns: repeat(4, max-content);
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .first-actions > * {
+    flex: 1 1 100%;
+  }
+}
+
+/* Waiting happens inside the button that was pressed. */
+.first-going .wizard-wait {
+  gap: 3px;
+}
+.first-going .wizard-wait i {
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+}
+.first-going .wizard-wait i:nth-child(n + 5) {
+  display: none;
+}
