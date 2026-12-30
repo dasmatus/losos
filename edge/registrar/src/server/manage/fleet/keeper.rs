@@ -88,6 +88,7 @@ impl Keeper {
         let Ok(found) = ManagedBox::find(&self.state, &self.manage, &self.id).await else {
             return;
         };
+        self.manage.people.visit(&self.id, &found).await;
         let Some(options) = Self::read(&found, "site").await else {
             return;
         };

@@ -100,6 +100,9 @@ box takes them, also one that was off or joins later.
 4. Under **Administrators**, add each person who runs the gateway. They then
    sign in with their own name, password and authenticator app, and each box
    records who changed what.
+5. Under **People**, add the people who use the boxes, or put an account that one
+   box has on every box. Their name, password and access are then the same on all
+   boxes, and so are the sign-in rules you set there.
 
 ![The settings an edge gateway keeps for its boxes, in groups named after the box's own pages.](../img/edge-manage-settings.png)
 
@@ -107,7 +110,8 @@ There is no switch that keeps a joined box out of this. A box that should not be
 managed leaves the gateway on its Mesh page, and keeps the values it has.
 
 The edge cannot open anyone's files, read a password, a second factor or a
-recovery key, or erase a box. The box checks each call on its own, so a changed
+recovery key, or erase a box. It keeps the hashes of the passwords of the people
+you add there. The box checks each call on its own, so a changed
 page on the edge cannot do more than this. Only an edge gateway on the box's own
 network can manage it, and never an official LosOS edge.
 

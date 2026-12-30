@@ -763,8 +763,7 @@
         losos-installer-edge = import ./nix/tests/installer-edge.nix { inherit pkgs self; };
         losos-admin-daemon = import ./nix/tests/admin-vm.nix { inherit pkgs; };
         # LosOS Login and the admin web UI as Podman quadlets
-        # (modules/quadlets.nix): both containers up and answering, and
-        # each unit's start timed apart.
+        # (modules/quadlets.nix): both answer, each unit's start timed apart.
         losos-quadlets = import ./nix/tests/quadlets.nix { inherit pkgs; };
         # The store's sync worker (modules/quadlets.nix), no VM, then a service
         # on docker-notshared in a VM (nix/tests/store-docker.nix).
@@ -783,6 +782,7 @@
         # Two boxes that drew one name on a LAN (nix/tests/host-name.nix).
         losos-host-name = import ./nix/tests/host-name.nix { inherit pkgs; };
         losos-edge-manage = import ./nix/tests/edge-manage.nix { inherit pkgs; };
+        losos-edge-people = import ./nix/tests/edge-people.nix { inherit pkgs; };
         losos-edge-statistics = import ./nix/tests/edge-statistics.nix { inherit pkgs; };
         losos-edge-federation = import ./nix/tests/edge-federation.nix { inherit pkgs; };
         # Primary, secondary and tertiary links: two official edges, two

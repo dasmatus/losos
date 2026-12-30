@@ -72,6 +72,9 @@ losos-t3-core = { path = "../../backend/t3-core" }
 # The gateway's admins and their sign-in (`server/manage/staff.rs`).
 losos-gateway-core = { path = "../../backend/gateway-core" }
 losos-people-core = { path = "../../backend/people-core" }
+# The rules an admin writes for passwords on every box, in the boxes' own
+# language (`server/manage/people/rules.rs`).
+losos-password-rules-core = { path = "../../backend/password-rules-core" }
 # The edge's GraphQL (`server/graph.rs`): its schema, which the boxes read
 # from the same files, and the crate every LosOS service serves GraphQL with.
 losos-edge-graph = { path = "../graph" }

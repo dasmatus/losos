@@ -50,6 +50,8 @@ fn every_manage_route_is_a_field_or_kept() {
         include_str!("../../src/server/manage/fleet.rs"),
         include_str!("../../src/server/manage/gateway.rs"),
         include_str!("../../src/server/manage/graph.rs"),
+        include_str!("../../src/server/manage/people/routes.rs"),
+        include_str!("../../src/server/manage/people/rules.rs"),
         include_str!("../../src/server/manage/sign_in.rs"),
     ]
     .into_iter()

@@ -631,7 +631,7 @@
       "constant": 1
     },
     "admin-ui/app/src/screens/settings/pane-users.tsx": {
-      "constant": 17
+      "constant": 15
     },
     "admin-ui/app/src/screens/settings/panes.ts": {
       "constant": 3

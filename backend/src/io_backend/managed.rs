@@ -13,6 +13,11 @@ impl IoLosos {
         managed_by.is_some() && Manager::active(managed_by.as_deref(), &self.edge_cached())
     }
 
+    /// The address of the gateway this box joined.
+    pub(crate) fn managed_by(&self) -> Option<String> {
+        read_state(&self.paths.state_file()).into_managed_by()
+    }
+
     /// The gateway this box joined, by address and by the name it gave when it
     /// last answered. The pages move under it for as long as the box is
     /// joined, in reach or not.

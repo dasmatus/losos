@@ -14,9 +14,10 @@ pub(super) struct Page;
 
 impl Page {
     /// The admin UI's own policy, with nothing inline and nothing from
-    /// elsewhere: the page talks to this edge only.
+    /// elsewhere: the page talks to this edge only. The language of the
+    /// password rules is WebAssembly.
     fn policy() -> &'static str {
-        "default-src 'none'; script-src 'self'; style-src 'self'; \
+        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; \
 img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; \
 base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     }

@@ -102,6 +102,9 @@ pripojí neskôr.
 4. V časti **Administrátori** pridajte každého, kto sa o edge gateway stará. Potom
    sa každý prihlasuje vlastným menom, heslom a overovacou aplikáciou a každé
    zariadenie zaznamenáva, kto čo zmenil.
+5. V časti **Ľudia** pridajte tých, ktorí zariadenia používajú, alebo dajte účet
+   jedného zariadenia na všetky. Meno, heslo a prístup sú potom na všetkých
+   zariadeniach rovnaké, a rovnako aj pravidlá prihlásenia, ktoré tam nastavíte.
 
 ![Nastavenia, ktoré edge gateway drží pre svoje zariadenia, v skupinách podľa stránok zariadenia.](@site/docs/img/edge-manage-settings-sk.png)
 
@@ -110,7 +113,7 @@ ktoré nemá byť spravované, sa na svojej stránke Mesh od edge gateway odpoj�
 nechá si hodnoty, ktoré má.
 
 Edge nemôže otvoriť ničie súbory, prečítať heslo, druhý faktor ani obnovovací kľúč
-a nemôže zariadenie vymazať. Zariadenie kontroluje každé volanie samo, takže ani
+a nemôže zariadenie vymazať. Uchováva haše hesiel ľudí, ktorých tam pridáte. Zariadenie kontroluje každé volanie samo, takže ani
 upravená stránka na edge nemôže urobiť viac. Spravovať zariadenie môže len edge
 gateway v jeho vlastnej sieti, nikdy oficiálny edge LosOS.
 

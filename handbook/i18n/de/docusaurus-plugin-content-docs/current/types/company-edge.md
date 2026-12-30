@@ -108,6 +108,9 @@ jede Box übernimmt sie, auch eine, die aus war oder später beitritt.
 4. Füge unter **Administratoren** jede Person hinzu, die das Gateway betreut. Sie
    melden sich dann mit eigenem Namen, Passwort und eigener Authenticator-App an,
    und jede Box zeichnet auf, wer was geändert hat.
+5. Füge unter **Personen** die Leute hinzu, die die Boxen nutzen, oder übernimm das
+   Konto einer Box auf jede Box. Name, Passwort und Zugriff sind dann auf allen
+   Boxen gleich, ebenso die Anmelderegeln, die du dort festlegst.
 
 ![Die Einstellungen, die ein Edge-Gateway für seine Boxen hält, in Gruppen nach den Seiten der Box.](@site/docs/img/edge-manage-settings-de.png)
 
@@ -116,7 +119,8 @@ die nicht verwaltet werden soll, verlässt das Gateway auf ihrer Mesh-Seite und
 behält die Werte, die sie hat.
 
 Die Edge kann keine Dateien öffnen, kein Passwort, keinen zweiten Faktor und
-keinen Wiederherstellungsschlüssel lesen und keine Box löschen. Die Box prüft jeden
+keinen Wiederherstellungsschlüssel lesen und keine Box löschen. Sie
+bewahrt die Hashes der Passwörter der Personen auf, die du dort hinzufügst. Die Box prüft jeden
 Aufruf selbst, also kann auch eine veränderte Seite auf der Edge nicht mehr tun.
 Nur ein Edge-Gateway im eigenen Netz der Box kann sie verwalten, nie eine
 offizielle LosOS-Edge.

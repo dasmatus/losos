@@ -12,7 +12,7 @@ use crate::person::{Listed, Person};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
 #[fields(
     get,
-    set(displayname, password, email, groups, vouched_sequence),
+    set(displayname, password, email, groups, vouched_sequence, shared),
     edit(groups),
     build
 )]
@@ -37,6 +37,23 @@ pub struct Record {
         skip_serializing_if = "Option::is_none"
     )]
     sign_ins_from: Option<u64>,
+    /// What the edge gateway this box joined last did to the account.
+    /// `None` for an account of this box alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shared: Option<SharedMark>,
+}
+
+/// An account that comes from the gateway.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, new)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedMark {
+    /// The gateway keeps the person out, whatever this box's moderators say.
+    #[serde(default)]
+    suspended: bool,
+    /// The last time it took their second factors away.
+    #[serde(default)]
+    factors_reset: u64,
 }
 
 impl Record {
@@ -70,6 +87,11 @@ impl Record {
                 self.groups.push(group.clone());
             }
         }
+    }
+
+    /// Whether the gateway keeps the person out.
+    pub(crate) fn held_by_gateway(&self) -> bool {
+        self.shared.as_ref().is_some_and(SharedMark::suspended)
     }
 
     /// The person, signed in as `name`.

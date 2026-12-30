@@ -79,6 +79,7 @@ impl Vouched {
             .groups(self.groups)
             .vouched_sequence(self.sequence)
             .sign_ins_from(sign_ins_from)
+            .shared(None)
             .done())
     }
 }

@@ -134,7 +134,7 @@ impl Staff {
         let status = match refusal {
             Refusal::Wrong | Refusal::Late => StatusCode::FORBIDDEN,
             Refusal::Banned => StatusCode::TOO_MANY_REQUESTS,
-            Refusal::Unknown(_) => StatusCode::NOT_FOUND,
+            Refusal::Unknown(_) | Refusal::NoPerson(_) => StatusCode::NOT_FOUND,
             Refusal::Rule(_) => StatusCode::BAD_REQUEST,
             Refusal::NoRandom => StatusCode::INTERNAL_SERVER_ERROR,
         };
