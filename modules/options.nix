@@ -1307,14 +1307,14 @@ in
 
     # The app store: lososd writes one record per install under `stateDir`,
     # modules/store/ turns each MCP into a rootless Podman quadlet and each
-    # Docker Hub service into a Swarm stack. The records are untrusted input: the
+    # service into a Swarm stack. The records are untrusted input: the
     # sync script revalidates every field and refuses one that could give a
     # container a capability, a root uid, a host path or a cluster token.
     store.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
-        Let the owner install MCP servers and Docker Hub services from the
+        Let the owner install MCP servers and services from the
         LosOS store. An MCP server is a rootless Podman quadlet of
         `notshared`'s, a service a stack on the Docker of the account the
         owner picks, hardened like an app.

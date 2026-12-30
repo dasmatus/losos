@@ -1,7 +1,7 @@
 # losos-store-sync: the store's records as what runs. lososd writes
 # `store.json` and one `installed/<id>.json` per install; this turns each MCP
 # server into a rootless .container file of its own (sync/mcp.sh) and each
-# Docker Hub service into a stack on its account's Docker (service-stack.nix).
+# service into a stack on its account's Docker (service-stack.nix).
 #
 # The records are DATA, not code. Every field that reaches a unit or a stack
 # is revalidated by record.jq; a record an unprivileged account could edit is

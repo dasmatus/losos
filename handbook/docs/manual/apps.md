@@ -50,19 +50,29 @@ under Store in the sidebar:
 - **Sharing** holds the skills and settings people on the box have shared.
 
 To look for something across all of them, use the box's search
-(`Ctrl` + `Shift` + `P`). The lists come from the internet and the box keeps
-them. If one source does not answer, the page shows the rest at once and
-names the one it could not read, with **Try again**.
+(`Ctrl` + `Shift` + `P`). The list of services is part of LosOS and is there
+without the internet. The lists of add-ons and skills come from the internet
+and the box keeps them. If one source does not answer, the page shows the
+rest at once and names the one it could not read, with **Try again**.
 
 ![The Store: your apps, the apps on the box, more to add, and the pages under Store in the sidebar.](../img/apps.png)
 
 ## Add-ons and services
 
 The Store has add-ons for the assistants (MCP servers) and, for an
-administrator, services from Docker Hub. Only entries the box can run
+administrator, services. Only entries the box can run
 itself are listed: a package from npm, PyPI or crates.io, or an image. Each
 one runs in a container of its own, by default as the `notshared` account, with no
 extra privileges and one folder of its own.
+
+The services are taken from the list at
+[awesome-selfhosted.net](https://awesome-selfhosted.net), whose names and
+descriptions are licensed under
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Each one was
+started the way a box starts it, and only those whose page answered are
+offered. A service is left out when a LosOS app does the same job, such as
+file sync, chat, mail, Git hosting, notes, photos or office documents, and
+when it needs a port that LosOS uses.
 
 An add-on installed into one assistant is that assistant's tool. One
 installed on the whole box is a tool of every assistant.

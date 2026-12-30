@@ -16,7 +16,7 @@ await check('a refusal names its reason and keeps the dialog', async () => {
     view: 'services',
     refuse: { status: 409, body: { error: sentence, reason: 'sharedSideOff' } },
   });
-  await rowOf(page, 'Syncthing').getByTestId('store-install').click();
+  await rowOf(page, 'DocuSeal').getByTestId('store-install').click();
   await page.getByTestId('store-service-confirm').click();
   await page.getByText(sentence).first().waitFor();
   assert.ok(await page.getByTestId('store-service-dialog').isVisible(), 'the dialog stays open');

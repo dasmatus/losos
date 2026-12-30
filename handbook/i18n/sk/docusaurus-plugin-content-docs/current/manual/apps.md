@@ -51,7 +51,8 @@ ostatné má vlastnú stránku pod položkou Obchod v bočnom paneli:
 - **Zdieľanie** obsahuje zručnosti a nastavenia, ktoré zdieľali ľudia na boxe.
 
 Naprieč všetkým hľadáte cez vyhľadávanie boxu (`Ctrl` + `Shift` + `P`).
-Zoznamy pochádzajú z internetu a box si ich uchováva. Ak niektorý zdroj
+Zoznam služieb je súčasťou LosOS a je k dispozícii aj bez internetu. Zoznamy
+doplnkov a zručností pochádzajú z internetu a box si ich uchováva. Ak niektorý zdroj
 neodpovie, stránka hneď ukáže zvyšok a pomenuje zdroj, ktorý sa nepodarilo
 prečítať, s tlačidlom **Skúsiť znova**.
 
@@ -59,11 +60,20 @@ prečítať, s tlačidlom **Skúsiť znova**.
 
 ## Doplnky a služby \{#add-ons-and-services}
 
-Obchod má doplnky pre asistentov (servery MCP) a pre správcu aj služby z
-Docker Hubu. Uvádza sa len to, čo box dokáže spustiť
+Obchod má doplnky pre asistentov (servery MCP) a pre správcu aj služby.
+Uvádza sa len to, čo box dokáže spustiť
 sám: balík z npm, PyPI alebo crates.io, alebo obraz. Každý beží vo vlastnom
 kontajneri, predvolene ako účet `notshared`, bez ďalších oprávnení a s jedným vlastným
 priečinkom.
+
+Služby sú zo zoznamu na
+[awesome-selfhosted.net](https://awesome-selfhosted.net), ktorého názvy a
+popisy majú licenciu
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Každá bola
+spustená tak, ako ju spúšťa box, a ponúkajú sa len tie, ktorých stránka
+odpovedala. Služba sa vynechá, keď tú istú prácu robí aplikácia LosOS,
+napríklad synchronizáciu súborov, chat, poštu, hosting Gitu, poznámky, fotky
+alebo kancelárske dokumenty, a keď potrebuje port, ktorý používa LosOS.
 
 Doplnok nainštalovaný do jedného asistenta je nástrojom tohto asistenta.
 Doplnok nainštalovaný na celý box je nástrojom všetkých asistentov.

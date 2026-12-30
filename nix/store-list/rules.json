@@ -1,0 +1,53 @@
+{
+  "hiddenTags": {
+    "Blogging Platforms": "LosOS Forum's blog",
+    "Calendar & Contacts": "LosOS Cloud",
+    "Communication - Email - Complete Solutions": "LosOS Mail",
+    "Communication - Email - Mail Delivery Agents": "LosOS Mail",
+    "Communication - Email - Mail Transfer Agents": "LosOS Mail",
+    "Communication - Email - Webmail Clients": "LosOS Mail",
+    "Communication - IRC": "LosOS Chat",
+    "Communication - SIP": "Calls in LosOS Chat",
+    "Communication - Social Networks and Forums": "LosOS Forum",
+    "Communication - Video Conferencing": "Calls in LosOS Chat",
+    "Communication - XMPP - Servers": "LosOS Chat",
+    "Communication - XMPP - Web Clients": "LosOS Chat",
+    "DNS": "the box's own network settings",
+    "File Transfer & Synchronization": "LosOS Cloud",
+    "File Transfer - Single-click & Drag-n-drop Upload": "LosOS Cloud",
+    "File Transfer - Web-based File Managers": "LosOS Cloud",
+    "Generative Artificial Intelligence (GenAI)": "LosOS Tag",
+    "Groupware": "LosOS Cloud",
+    "Knowledge Management Tools": "LosOS Wiki",
+    "Note-taking & Editors": "LosOS Notes",
+    "Office Suites": "LosOS Office",
+    "Personal Dashboards": "the box's own start page",
+    "Photo Galleries": "LosOS Cloud",
+    "Proxy": "the box's own front door",
+    "Remote Access": "the box's own access through an edge",
+    "Self-hosting Solutions": "LosOS",
+    "Software Development - Project Management": "LosOS Repos",
+    "Task Management & To-do Lists": "LosOS Cloud's boards",
+    "Web Servers": "the box's own front door",
+    "Wikis": "LosOS Wiki"
+  },
+  "hiddenServices": {
+    "minio": "LosOS Cloud",
+    "syncthing": "LosOS Cloud"
+  },
+  "categories": {
+    "Analytics": "monitoring",
+    "Automation": "automation",
+    "Archiving and Digital Preservation (DP)": "files",
+    "Database Management": "databases",
+    "Document Management": "files",
+    "Document Management - E-books": "media",
+    "Internet of Things (IoT)": "automation",
+    "Media Management": "media",
+    "Media Streaming - Audio Streaming": "media",
+    "Media Streaming - Multimedia Streaming": "media",
+    "Media Streaming - Video Streaming": "media",
+    "Network Utilities": "monitoring"
+  },
+  "otherwise": "web"
+}
