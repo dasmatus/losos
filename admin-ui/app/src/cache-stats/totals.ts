@@ -24,6 +24,8 @@ export interface Totals {
   counts: Record<Count, number>;
   repository: string;
   minutes: StatisticsMinute[];
+  /** When the counting began, null from a proxy that does not say. */
+  since: string | null;
   /** When the numbers were read. */
   at: string;
 }
@@ -53,6 +55,7 @@ export function readTotals(json: Record<string, unknown>, now: number): Totals {
     counts: Object.fromEntries(counts) as Record<Count, number>,
     repository: typeof json["repository"] === "string" ? json["repository"] : "",
     minutes: minutes(json["minutes"], now),
+    since: number(json["since"]) > 0 ? new Date(number(json["since"]) * 1000).toISOString() : null,
     at: new Date(now).toISOString(),
   };
 }
