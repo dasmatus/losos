@@ -10,14 +10,13 @@ import { KeylineIcon } from "@/lib/icon";
 import { hasSiteSettings, SiteSettings } from "@/screens/settings/site-settings";
 import type { SettingsForm } from "@/screens/settings/use-settings-form";
 import { Plus } from "@keyline-icons/react";
-import { listStoreMcps, listStoreServices } from "./api";
 import { BoxApps } from "./box-apps";
 import { CatalogueState } from "./catalogue-state";
 import { CatalogueTable } from "./catalogue-table";
 import { GateReading } from "./gate";
 import { useShop } from "./shop";
 import type { StoreItem } from "./types";
-import { useCatalogue } from "./use-catalogue";
+import { mcpsRead, servicesRead, useCatalogue } from "./use-catalogue";
 import { useInstaller } from "./use-installer";
 import { useStoreActions } from "./use-store-actions";
 import { storeHref } from "./views";
@@ -34,7 +33,7 @@ export function LandingPage({ form }: { form: SettingsForm }) {
   const t = useT();
   const navigate = useNavigate();
   const shop = useShop();
-  const mine = useUserApps(shop.active);
+  const mine = useUserApps();
   const make = (): void => void navigate("/apps/new");
   return (
     <>
@@ -46,7 +45,7 @@ export function LandingPage({ form }: { form: SettingsForm }) {
       </PageHeader>
       <div className="flex flex-col gap-8">
         <YourApps mine={mine} disabled={form.locked} />
-        <BoxApps active={shop.active} disabled={shop.disabled} />
+        <BoxApps disabled={shop.disabled} />
         <Recommended make={mine.full ? null : make} />
         <SiteFolds form={form} />
       </div>
@@ -59,21 +58,18 @@ export function LandingPage({ form }: { form: SettingsForm }) {
 function Recommended({ make }: { make: (() => void) | null }) {
   const t = useT();
   const shop = useShop();
-  const catalogue = useCatalogue(!shop.active ? null : shop.admin ? listStoreServices : listStoreMcps);
+  const catalogue = useCatalogue(shop.admin ? servicesRead : mcpsRead);
   const installer = useInstaller(catalogue.answer?.runAs ?? undefined);
-  const [offered, setOffered] = React.useState<readonly StoreItem[] | null>(null);
   const { items } = catalogue;
-  const ready = shop.installed !== null || shop.installedFailed;
+  const pick = (now: readonly StoreItem[] | null): readonly StoreItem[] | null => {
+    if (items === null || (now !== null && now.length >= Preview.Rows)) return now;
+    const kept = now ?? [];
+    const more = items.filter((item) => shop.recordsOf(item).length === 0 && !kept.some((row) => row.id === item.id));
+    return [...kept, ...more].slice(0, Preview.Rows);
+  };
   // Picked once: a row stays put when it is installed, and turns into Remove.
-  React.useEffect(() => {
-    if (items === null || !ready) return;
-    setOffered((now) => {
-      if (now !== null && now.length >= Preview.Rows) return now;
-      const kept = now ?? [];
-      const more = items.filter((item) => shop.recordsOf(item).length === 0 && !kept.some((row) => row.id === item.id));
-      return [...kept, ...more].slice(0, Preview.Rows);
-    });
-  }, [items, ready]);
+  const [offered, setOffered] = React.useState(() => pick(null));
+  React.useEffect(() => setOffered(pick), [items]);
   useStoreActions(items, installer, [
     { id: "store-make", title: t("userApps.make"), icon: Plus, hidden: shop.disabled || make === null, run: () => make?.() },
   ]);

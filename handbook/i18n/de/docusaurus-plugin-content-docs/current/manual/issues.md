@@ -24,8 +24,11 @@ Ein Repository bekommt sein eigenes Projekt, sobald jemand zum ersten Mal
 seine **Issues** öffnet. Das Kürzel entsteht aus dem Namen des Repositorys,
 und die Nummern der Issues sind die des Repositorys: `BT-12` und
 `backup-tool#12` sind dasselbe Issue. Ein Projekt kann auch ohne Repository
-bestehen, für Arbeit, die kein Code ist. **Neues Projekt** in der Seitenleiste
-legt eins an. Ein Projekt ist entweder privat, offen nur für die Leute, die du
+bestehen, für Arbeit, die kein Code ist. **Neues Board** unter **Alle Issues**
+und in der Seitenleiste legt eins an und öffnet dann sein Board mit einem neuen
+Issue zum Ausfüllen. Solange die Box kein Projekt hat, zeigen die Listen
+**Neues Board** statt **Neues Issue**, denn jedes Issue gehört zu einem
+Projekt. Ein Projekt ist entweder privat, offen nur für die Leute, die du
 hinzufügst, und für alle, die sein Repository sehen, oder offen für alle mit
 einem Konto auf der Box, die dann auch seine Issues ändern dürfen.
 
@@ -58,6 +61,20 @@ Status, Priorität, Person, Label oder Zyklus, jeden Kommentar und die
 Commits und Pull-Requests, die es genannt haben.
 
 ![Issue SL-7 neben der Liste geöffnet: Status, Priorität, zuständige Person, Label, Zyklus, Schätzung und Repository, Aufteilen, die Unter-Issues und ein Kommentarfeld.](@site/docs/img/git-issue-de.png)
+
+### Einen Kommentar schreiben
+
+Das Feld unter einem Issue ist das aus [LosOS Chat](./chat.md). Schreib
+etwas und drück `Enter` zum Kommentieren oder `Shift+Enter` für eine neue
+Zeile. Die Knöpfe neben dem Text:
+
+- die Büroklammer fügt Dateien von deinem Computer an, je bis 100 MiB. Du
+  kannst Dateien auch in das Feld ziehen oder einfügen;
+- die Wolke fügt Dateien aus LosOS Cloud an, der Smiley öffnet die Emoji;
+- das Mikrofon nimmt eine Sprachnachricht auf. Noch ein Druck sendet sie.
+
+Die Dateien öffnet, wer das Projekt sehen darf. Ein neues Issue und die
+Beschreibung schreibst du im selben Feld, dort speichert aber `Strg+Enter`.
 
 ## Listen, das Board und Ansichten \{#lists-the-board-and-views}
 

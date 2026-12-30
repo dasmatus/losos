@@ -59,45 +59,52 @@ function asFailure(e: unknown): OfficeFailure {
   return e instanceof OfficeFailure ? e : new OfficeFailure("other");
 }
 
-export function LegacyImportView({
-  load,
-  onClose,
-  onImported,
-  host = cloudOffice,
-}: {
-  load: () => Promise<OpenResponse>;
+type State =
+  | { kind: "failed"; error: OfficeFailure; info?: OpenResponse; raw?: string }
+  | { kind: "ready"; info: OpenResponse }
+  | { kind: "importing"; info: OpenImport }
+  | { kind: "done"; name: string };
+
+function stateOf(info: OpenResponse | OfficeFailure): State {
+  if (info instanceof OfficeFailure) return { kind: "failed", error: info, raw: info.message };
+  if (info.kind === "import" || info.kind === "view" || info.kind === "native") return { kind: "ready", info };
+  return { kind: "failed", error: new OfficeFailure("unsupported") };
+}
+
+interface Around {
   onClose: () => void;
   onImported?: (id: string) => void;
   host?: OfficeHost;
-}) {
-  const t = useT();
-  const [state, setState] = React.useState<
-    | { kind: "loading" }
-    | { kind: "failed"; error: OfficeFailure; info?: OpenResponse; raw?: string }
-    | { kind: "ready"; info: OpenResponse }
-    | { kind: "importing"; info: OpenImport }
-    | { kind: "done"; name: string }
-  >({ kind: "loading" });
+}
 
+/** A legacy document whose first answer is still to be read. */
+export function LegacyImportView({ load, ...around }: Around & { load: () => Promise<OpenResponse> }) {
+  const [info, setInfo] = React.useState<OpenResponse | OfficeFailure | null>(null);
   React.useEffect(() => {
     let live = true;
-    load().then(
-      (r) => {
-        if (!live) return;
-        if (r.kind === "import" || r.kind === "view" || r.kind === "native") {
-          setState({ kind: "ready", info: r });
-        } else {
-          setState({ kind: "failed", error: new OfficeFailure("unsupported") });
-        }
-      },
-      (e) => {
-        if (live) setState({ kind: "failed", error: asFailure(e), raw: e instanceof Error ? e.message : String(e) });
-      },
-    );
+    load().catch(asFailure).then((read) => {
+      if (live) setInfo(read);
+    }, () => {});
     return () => {
       live = false;
     };
   }, [load]);
+  if (info !== null) return <LegacyImport info={info} {...around} />;
+  return (
+    <div className="flex h-full items-center justify-center">
+      <Opening />
+    </div>
+  );
+}
+
+function Opening() {
+  const t = useT();
+  return <Spinner size={28} label={t("office.openingPlain")} />;
+}
+
+export function LegacyImport({ info: first, onClose, onImported, host = cloudOffice }: Around & { info: OpenResponse | OfficeFailure }) {
+  const t = useT();
+  const [state, setState] = React.useState<State>(() => stateOf(first));
 
   async function doImport(info: OpenImport) {
     setState({ kind: "importing", info });
@@ -119,8 +126,7 @@ export function LegacyImportView({
         </Button>
       </header>
       <div className="flex flex-1 items-center justify-center p-6">
-        {state.kind === "loading" && <Spinner size={28} label={t("office.openingPlain")} />}
-        {state.kind === "importing" && <Spinner size={28} label={t("office.openingPlain")} />}
+        {state.kind === "importing" && <Opening />}
         {state.kind === "failed" && (
           <OfficeErrorDialog
             error={state.error}
@@ -159,7 +165,7 @@ export function LegacyImportView({
         {state.kind === "ready" && state.info.kind === "view" && (
           <Card className="max-w-lg p-6">
             <h2 className="font-medium">{state.info.name}</h2>
-            <p className="mt-1 text-sm text-muted">{t("office.import.viewOnly")}</p>
+            <p className="mt-1 text-sm text-ink">{t("office.import.viewOnly")}</p>
             <Button className="mt-4" variant="secondary" onClick={onClose}>
               {t("office.back")}
             </Button>
@@ -168,7 +174,7 @@ export function LegacyImportView({
         {state.kind === "ready" && state.info.kind === "native" && (
           <Card className="max-w-lg p-6">
             <h2 className="font-medium">{state.info.name}</h2>
-            <p className="mt-1 text-sm text-muted">{t("office.import.native")}</p>
+            <p className="mt-1 text-sm text-ink">{t("office.import.native")}</p>
             <Button className="mt-4" variant="secondary" onClick={onClose}>
               {t("office.back")}
             </Button>

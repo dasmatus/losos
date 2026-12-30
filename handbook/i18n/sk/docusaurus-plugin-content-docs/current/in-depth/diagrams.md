@@ -60,7 +60,9 @@ v miestnej sieti. Stará adresa `/lab/` vás pošle na novú.
   tmavou témou, alebo vyberte ľubovoľnú farbu. Panel tiež zarovná a
   rozostúpi viac kariet a presunie ich dopredu alebo dozadu.
 - **Skupiny.** Skupina je pomenovaný rám; karty v nej sa posúvajú s ňou.
-  Ctrl+G zoskupí vybrané a Ctrl+Shift+G skupinu zruší.
+  Ctrl+G zoskupí vybrané a Ctrl+Shift+G skupinu zruší. Skupinu premenujete
+  dvojitým kliknutím na jej názov, alebo ju vyberte a zmeňte **Názov**
+  v pravom paneli.
 - **Klávesy a schránka.** Ctrl+Z a Ctrl+Shift+Z vrátia a zopakujú každú
   zmenu, Ctrl+A vyberie všetko, Ctrl+C, Ctrl+X a Ctrl+V kopírujú,
   vystrihujú a vkladajú ako JSON Canvas (karty sa teda vložia aj do

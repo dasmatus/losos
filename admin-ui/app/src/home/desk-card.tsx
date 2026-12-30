@@ -2,7 +2,6 @@ import * as React from "react";
 import { Card } from "@/components/ui/card";
 import { Hint } from "@/components/hint";
 import { openInNewTab, usePinItems } from "@/components/pin-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { contextMenu } from "@/lib/context-menu";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import type { Pin } from "@/lib/pins";
@@ -56,16 +55,6 @@ export function DeskCard({
 }
 
 /** Three grey bars while a card reads. */
-export function DeskLoading() {
-  return (
-    <div className="flex flex-col gap-2 px-3 py-2" aria-busy="true">
-      <Skeleton className="h-4 w-3/4" />
-      <Skeleton className="h-4 w-2/3" />
-      <Skeleton className="h-4 w-1/2" />
-    </div>
-  );
-}
-
 /** A card with nothing in it: one line, and the way to make something. */
 export function DeskEmpty({ text, action, href }: { text: string; action?: string; href?: string }) {
   return (
@@ -105,9 +94,9 @@ export function DeskRow({
         ref={contextMenu(() => ({ label: name, sections: [[items.newTab(() => openInNewTab(href))], [items.pin(pin, pin.kind === "issue" ? name : undefined)]] }))}
         className="flex min-w-0 items-center gap-3 rounded-control px-3 py-2 text-ink no-underline transition-colors duration-150 hover:bg-sunk focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
       >
-        <span className="flex size-5 shrink-0 items-center justify-center text-muted">{mark}</span>
+        <span className="flex size-5 shrink-0 items-center justify-center text-glyph">{mark}</span>
         <span className="min-w-0 flex-1 truncate text-[13.5px]">{title}</span>
-        {side !== undefined && <span className="numeric shrink-0 text-[12px] text-muted">{side}</span>}
+        {side !== undefined && <span className="numeric shrink-0 text-[12px]">{side}</span>}
       </a>
     </li>
   );

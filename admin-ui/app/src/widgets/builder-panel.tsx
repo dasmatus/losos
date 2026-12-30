@@ -25,6 +25,7 @@ import { Label, LabelHint } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
 import {
   getBuilder,
   getBuilderBuild,
@@ -277,7 +278,7 @@ export function BuilderPanel(props: BuilderPanelProps) {
   }
   if (loaded.state === "failed") {
     return (
-      <div className="flex flex-col items-start gap-3 text-[13px] text-muted">
+      <div className="flex flex-col items-start gap-3 text-[13px] text-ink">
         <p>{t("look.builder.loadFailed")}</p>
         <Button variant="secondary" size="sm" onClick={() => void load()}>
           {t("look.builder.retry")}
@@ -289,7 +290,7 @@ export function BuilderPanel(props: BuilderPanelProps) {
   if (!view.available) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <p data-testid="builder-unavailable" className="text-[13px] leading-relaxed text-muted">
+        <p data-testid="builder-unavailable" className="text-[13px] leading-relaxed text-ink">
           {t(REASON_TEXT[view.reason], { model: view.model ?? "" })}
         </p>
         {view.reason !== "off" && (
@@ -359,8 +360,7 @@ export function BuilderPanel(props: BuilderPanelProps) {
 
   return (
     <div data-testid="builder-panel" className="flex flex-col gap-4">
-      <p className="text-[13px] leading-relaxed text-muted">{t(text.intro)}</p>
-      <p className="rounded-card border border-line bg-sunk p-3.5 text-[13px] leading-relaxed text-muted" data-testid="builder-local">
+      <p className="rounded-card border border-line bg-sunk p-3.5 text-[13px] leading-relaxed text-ink" data-testid="builder-local">
         {t(text.local, { model: view.model })}
       </p>
 
@@ -380,21 +380,18 @@ export function BuilderPanel(props: BuilderPanelProps) {
           }}
         />
         <LabelHint id={promptHintId} className="font-normal">
-          {t(text.hint)}
+          {t(text.intro)} {t(text.hint)}
         </LabelHint>
       </Label>
 
       {hasBase && (
-        <label className="flex items-center gap-2 text-[13px] text-ink">
-          <input
-            type="checkbox"
-            className="size-4 accent-accent"
-            checked={change}
-            disabled={busy || running}
-            onChange={(event) => setChange(event.target.checked)}
-          />
+        <CheckboxLabel
+          checked={change}
+          disabled={busy || running}
+          onChange={(event) => setChange(event.target.checked)}
+        >
           {t(text.change)}
-        </label>
+        </CheckboxLabel>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
@@ -411,7 +408,7 @@ export function BuilderPanel(props: BuilderPanelProps) {
       <FieldError id={problemId}>{problem}</FieldError>
 
       {running && (
-        <div role="status" className="flex items-center gap-2.5 text-[13px] text-muted" data-testid="builder-running">
+        <div role="status" className="flex items-center gap-2.5 text-[13px] text-ink" data-testid="builder-running">
           <Spinner label={t("look.builder.runningShort")} />
           <span>
             {build?.steps.at(-1)?.kind === "try" && build.steps.at(-1)?.running === true
@@ -431,13 +428,13 @@ export function BuilderPanel(props: BuilderPanelProps) {
           <AlertDescription>
             <p>{outcome(build)}</p>
             {build.at_limit && <p>{t(text.atLimit)}</p>}
-            {build.notes !== null && build.notes.length > 0 && <p className="text-muted">{build.notes}</p>}
+            {build.notes !== null && build.notes.length > 0 && <p className="text-ink">{build.notes}</p>}
           </AlertDescription>
         </Alert>
       )}
 
       {(isQwenCoder(view.model) || isQwen35(view.model)) && (
-        <p className="text-[12.5px] leading-relaxed text-muted" data-testid="builder-terms">
+        <p className="text-[12.5px] leading-relaxed text-ink" data-testid="builder-terms">
           {t(isQwen35(view.model) ? "look.builder.terms.qwen35" : "look.builder.terms")}{" "}
           {(isQwen35(view.model) ? QWEN35_TERMS : QWEN_TERMS).map((term, i) => (
             <React.Fragment key={term.href}>
@@ -489,9 +486,9 @@ function BuildSteps({ steps, lines }: { steps: BuildStep[]; lines: number }) {
               )}
             />
             <div className="min-w-0">
-              <p className={step.running ? "text-ink" : "text-muted"}>{stepText(step, lines, t)}</p>
+              <p className="text-ink">{stepText(step, lines, t)}</p>
               {found && (
-                <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 text-[12.5px] text-muted">
+                <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 text-[12.5px] text-ink">
                   {step.problems.map((problem) => (
                     <li key={problem} className="break-words">
                       {problem}

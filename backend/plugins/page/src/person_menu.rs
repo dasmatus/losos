@@ -8,7 +8,7 @@ use crate::icons;
 use crate::shell::{
     href, menu, preference_rows, Frame, Person, BASE, MENU_ITEM, POPUP, POPUP_UP, SUMMARY,
 };
-use crate::ui::icon;
+use crate::ui::{self, icon};
 use alloc::format;
 
 impl Person {
@@ -65,16 +65,13 @@ impl PersonMenu<'_> {
                     .child(
                         el("div")
                             .class("flex flex-col gap-0.5 px-2 pt-1.5 pb-2")
-                            .child(
+                            .child(ui::hint(
                                 el("span")
                                     .class("truncate text-[13.5px] font-medium")
                                     .text(person.label()),
-                            )
-                            .child(
-                                el("span")
-                                    .class("text-[12px] leading-snug text-muted")
-                                    .text(person.tip()),
-                            ),
+                                person.tip(),
+                                "person-tip",
+                            )),
                     )
                     .child(
                         el("div")
@@ -101,7 +98,7 @@ impl PersonMenu<'_> {
     }
 
     /// The `<summary>`: their picture and name; in the sidebar a card with
-    /// the second line and the banner, elsewhere with the arrow.
+    /// the banner, elsewhere with the arrow.
     fn trigger(&self) -> Html {
         let (person, full) = (self.person, self.full);
         el("summary")
@@ -123,9 +120,6 @@ impl PersonMenu<'_> {
                             .class("truncate text-[13px] leading-tight font-medium")
                             .text(person.label()),
                     )
-                    .child(person.subtitle().as_deref().map(|s| {
-                        Html::from(el("span").class("truncate text-[11.5px] leading-tight text-muted").text(s))
-                    }))
             } else {
                 el("span")
                     .attr("data-testid", "signed-in-name")

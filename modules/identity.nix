@@ -128,7 +128,7 @@ let
     main { max-width: 30rem; margin: 1rem; padding: 1.5rem 1.75rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
     h1 { font-size: 1.15rem; font-weight: 600; margin: 0 0 .5rem; }
     p { margin: .5rem 0; }
-    p[lang] { color: var(--muted); font-size: 13.5px; }
+    p[lang] { color: var(--ink); font-size: 13.5px; }
     a { color: var(--accent); }
     </style>
     </head>

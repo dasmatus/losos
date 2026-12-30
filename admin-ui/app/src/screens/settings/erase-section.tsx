@@ -71,15 +71,11 @@ export function EraseSection({
           <Row last>
             <RowText
               title={t("panes.erase.row")}
-              detail={backup.state.kind === "failed" ? backup.state.message : undefined}
+              detail={backup.state.message}
             />
-            {backup.state.kind === "loading" ? (
-              <Spinner size={16} />
-            ) : (
-              <Button size="sm" variant="secondary" disabled={locked} onClick={backup.refresh}>
-                {t("panes.market.refresh")}
-              </Button>
-            )}
+                        <Button size="sm" variant="secondary" disabled={locked} onClick={backup.refresh}>
+              {t("panes.market.refresh")}
+            </Button>
           </Row>
         </Group>
       </PaneSection>
@@ -204,7 +200,7 @@ function Underway({
       </Row>
       {erase.phase === "failed" && erase.message.length > 0 && (
         <StackRow last>
-          <p className="text-[12.5px] leading-snug text-muted">{erase.message}</p>
+          <p className="text-[12.5px] leading-snug text-ink">{erase.message}</p>
         </StackRow>
       )}
     </Group>
@@ -240,7 +236,7 @@ function LastErase({ report }: { report: EraseOutside }) {
             </Row>
             {report.problems.length > 0 && (
               <StackRow last>
-                <p className="text-[12.5px] leading-snug text-muted">
+                <p className="text-[12.5px] leading-snug text-ink">
                   {t("panes.erase.report.problems")}
                 </p>
               </StackRow>
@@ -295,7 +291,7 @@ function EraseDialog({
         <DialogDescription id={bodyId}>{t("panes.erase.dialogBody", { grace })}</DialogDescription>
       </DialogHeader>
       <DialogBody className="flex flex-col gap-3">
-        <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-muted">
+        <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-ink">
           <li className="flex gap-2">
             <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-crit" />
             {t("panes.erase.goes")}

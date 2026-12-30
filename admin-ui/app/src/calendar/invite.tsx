@@ -114,7 +114,7 @@ export function InviteCard({ attachment, address, subject }: { attachment: MailA
   }
   if (invite === null) {
     return (
-      <div className="mx-5 mb-3 flex items-center gap-2 rounded-card border border-line px-4 py-3 text-sm text-muted">
+      <div className="mx-5 mb-3 flex items-center gap-2 rounded-card border border-line px-4 py-3 text-sm text-ink">
         <Spinner size={16} />
         {t("calendar.invite.reading")}
       </div>
@@ -136,7 +136,7 @@ export function InviteCard({ attachment, address, subject }: { attachment: MailA
           <KeylineIcon icon={Calendar} size={20} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] text-muted">
+          <p className="text-[12px] text-ink">
             {invite.method === "CANCEL"
               ? t("calendar.invite.cancelled")
               : invite.method === "REPLY"
@@ -146,9 +146,9 @@ export function InviteCard({ attachment, address, subject }: { attachment: MailA
           <h3 className={cn("text-[15px] font-semibold tracking-tight break-words", invite.method === "CANCEL" && "line-through")}>
             {invite.summary || subject}
           </h3>
-          <p className="text-[13px] text-muted">{whenText(invite, locale, t)}</p>
-          {invite.location !== undefined && <p className="text-[13px] text-muted">{invite.location}</p>}
-          {invite.repeats && <p className="text-[13px] text-muted">{t("calendar.repeat.custom")}</p>}
+          <p className="text-[13px] text-ink">{whenText(invite, locale, t)}</p>
+          {invite.location !== undefined && <p className="text-[13px] text-ink">{invite.location}</p>}
+          {invite.repeats && <p className="text-[13px] text-ink">{t("calendar.repeat.custom")}</p>}
         </div>
       </div>
       {replier !== undefined && (

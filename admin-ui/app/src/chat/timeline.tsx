@@ -14,25 +14,22 @@ import {
   RoomStickyEventsEvent,
 } from "matrix-js-sdk";
 import { Masked } from "@/components/details";
-import { openReport } from "@/components/report-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { toast } from "@/components/ui/toast";
-import { contextMenu, copyText, type MenuBuilder } from "@/lib/context-menu";
+import { contextMenu } from "@/lib/context-menu";
 import { getLocale, INTL_TAG } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { EmojiButton } from "@/emoji/emoji-button";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
+import { MessageToolbar, messageMenu, useMoves } from "./message-moves";
 import { callable, callEnded, callEvent, useCalls } from "./calls";
-import { saveAttachment, useCloud } from "./cloud";
-import { carriesFile, fileNameOf, infoOf, MessageBody, sourceOf } from "./message-body";
+import { MessageBody } from "./message-body";
 import { buildItems, continues, type Item, type Message, memberName, plainBody, shownName, useEmitted } from "./model";
 import { typingLabel, typingMembers } from "./typing";
 import { useTypingTick } from "./use-typing";
 import { ChatPerson } from "./who";
-import { canMakeIssue, issueTitleFrom, newIssueHref, quotedFrom } from "@/lib/intents";
-import { CirclePlus, CloudUpload, Copy, CornerDownLeft, Delete, FaceSmile, FaceSmilePlus, Flag, MessageSquare, Pen } from "@keyline-icons/react";
+import { FaceSmilePlus, MessageSquare } from "@keyline-icons/react";
 
 export const QUICK_REACTIONS = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🙏", "👀"] as const;
 
@@ -49,8 +46,9 @@ export const TIMELINE_EVENTS = [
 ] as const;
 
 export interface RowActions {
-  onReply: (event: MatrixEvent) => void;
-  onEdit: (event: MatrixEvent) => void;
+  /** Null, like the two below, where nothing more can be written. */
+  onReply: ((event: MatrixEvent) => void) | null;
+  onEdit: ((event: MatrixEvent) => void) | null;
   onThread: ((rootId: string) => void) | null;
   onOpenImage: (url: string) => void;
 }
@@ -104,7 +102,7 @@ function ReplyQuote({ client, room, id }: { client: MatrixClient; room: Room; id
           : plainBody(quoted.getContent()) || t("chat.reply.attachment");
   const who = quoted !== null && quoted !== "missing" ? (memberName(room, quoted.getSender() ?? "")) : null;
   return (
-    <div className="mb-1 max-w-md border-l-2 border-accent pl-2 text-[12.5px] leading-snug text-muted">
+    <div className="mb-1 max-w-md border-l-2 border-accent pl-2 text-[12.5px] leading-snug text-ink">
       {who !== null && <span className="font-medium text-ink">{who} </span>}
       <span className="line-clamp-2"><Masked text={text} /></span>
     </div>
@@ -209,161 +207,20 @@ function QuickReactions({ client, room, item, live }: { client: MatrixClient; ro
   );
 }
 
-/** What can be done to one message, shared by its hover toolbar and its
- *  right-click menu, so the two never offer different things. */
-function useMoves(client: MatrixClient, room: Room, item: Message, me: string) {
-  const ev = item.event;
-  const mine = ev.getSender() === me;
-  const canRedact = mine || room.currentState.hasSufficientPowerLevelFor("redact", room.getMember(me)?.powerLevel ?? 0);
-  const isText = typeof item.content["msgtype"] === "string" && ["m.text", "m.emote", "m.notice"].includes(item.content["msgtype"] as string);
-  const live = !ev.isRedacted() && ev.status === null;
-  const react = (key: string): void => {
-    const already = item.reactions.find((r) => r.key === key)?.mine;
-    if (already !== null && already !== undefined) return;
-    void client.sendEvent(room.roomId, EventType.Reaction, {
-      "m.relates_to": { rel_type: RelationType.Annotation, event_id: ev.getId() ?? "", key },
-    });
-  };
-  const remove = (confirmText: string): void => {
-    if (window.confirm(confirmText)) void client.redactEvent(room.roomId, ev.getId() ?? "");
-  };
-  const cloud = useCloud();
-  const file = cloud && carriesFile(item.content);
-  const save = (t: ReturnType<typeof useT>): void =>
-    void saveAttachment(client, t, { eventId: ev.getId() ?? "", source: sourceOf(item.content), mime: infoOf(item.content).mimetype, name: fileNameOf(item.content) });
-  return { ev, me, mine, canRedact, isText, live, react, remove, file, save };
-}
-
-/** The sign-in name behind a chat ID on this box's own server, else null. */
-function boxName(sender: string, me: string): string | null {
-  const server = (id: string) => id.slice(id.indexOf(":") + 1);
-  return sender.startsWith("@") && server(sender) === server(me) ? sender.slice(1, sender.indexOf(":")) : null;
-}
-
-function messageMenu(
-  t: ReturnType<typeof useT>,
-  moves: ReturnType<typeof useMoves>,
-  actions: RowActions,
-  sender: string,
-): MenuBuilder {
-  const { ev, mine, canRedact, isText, live, react, remove, file, save } = moves;
-  return () => {
-    if (!live) return null;
-    const text = isText ? plainBody(ev.getContent()) : "";
-    const copied = async (): Promise<void> => {
-      if (await copyText(text)) toast.done(t("menu.copied"));
-      else toast.error(t("menu.copyFailed"), undefined, { help: "index" });
-    };
-    return {
-      label: t("chat.message.menu", { name: sender }),
-      sections: [
-        [
-          { id: "reply", label: t("chat.message.reply"), icon: CornerDownLeft, onSelect: () => actions.onReply(ev) },
-          {
-            id: "thread",
-            label: t("chat.thread.reply"),
-            icon: MessageSquare,
-            hidden: actions.onThread === null,
-            onSelect: () => actions.onThread?.(ev.getId() ?? ""),
-          },
-          {
-            kind: "submenu",
-            id: "react",
-            label: t("chat.reaction.add"),
-            icon: FaceSmile,
-            items: QUICK_REACTIONS.map((key) => ({ id: `react-${key}`, label: key, onSelect: () => react(key) })),
-          },
-          { id: "copy", label: t("menu.copy"), icon: Copy, hidden: text === "", onSelect: () => void copied() },
-          { id: "save", label: t("together.save.action"), icon: CloudUpload, hidden: !file, onSelect: () => save(t) },
-          {
-            id: "make-issue",
-            label: t("together.issue.make"),
-            icon: CirclePlus,
-            hidden: text === "" || !canMakeIssue(),
-            onSelect: () =>
-              window.open(newIssueHref({ title: issueTitleFrom(text), body: quotedFrom(text, t("together.issue.fromChat", { name: sender })) }), "_blank", "noopener"),
-          },
-        ],
-        [
-          { id: "edit", label: t("chat.message.edit"), icon: Pen, hidden: !(mine && isText), onSelect: () => actions.onEdit(ev) },
-          {
-            id: "delete",
-            label: t("chat.message.delete"),
-            icon: Delete,
-            danger: true,
-            hidden: !canRedact,
-            onSelect: () => remove(t("chat.message.deleteConfirm")),
-          },
-          {
-            id: "report",
-            label: t("report.action"),
-            icon: Flag,
-            hidden: mine,
-            onSelect: () => openReport({ app: "chat", about: boxName(ev.getSender() ?? "", moves.me), ref: `${ev.getRoomId() ?? ""}/${ev.getId() ?? ""}` }),
-          },
-        ],
-      ],
-    };
-  };
-}
-
-function Toolbar({ moves, actions }: { moves: ReturnType<typeof useMoves>; actions: RowActions }) {
-  const t = useT();
-  const { ev, mine, canRedact, isText, live, remove } = moves;
-  if (!live) return null;
-  return (
-    <div
-      className="absolute -top-4 right-3 z-10 hidden items-center gap-0.5 rounded-control border border-line bg-surface p-0.5 shadow-card group-hover:flex group-focus-within:flex"
-    >
-      <Button variant="ghost" size="icon-sm" aria-label={t("chat.message.reply")} title={t("chat.message.reply")} onClick={() => actions.onReply(ev)}>
-        <KeylineIcon icon={CornerDownLeft} className="size-4" />
-      </Button>
-      {actions.onThread !== null && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("chat.thread.reply")}
-          title={t("chat.thread.reply")}
-          onClick={() => actions.onThread?.(ev.getId() ?? "")}
-        >
-          <KeylineIcon icon={MessageSquare} className="size-4" />
-        </Button>
-      )}
-      {mine && isText && (
-        <Button variant="ghost" size="icon-sm" aria-label={t("chat.message.edit")} title={t("chat.message.edit")} onClick={() => actions.onEdit(ev)}>
-          <KeylineIcon icon={Pen} className="size-4" />
-        </Button>
-      )}
-      {canRedact && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="hover:text-crit"
-          aria-label={t("chat.message.delete")}
-          title={t("chat.message.delete")}
-          onClick={() => remove(t("chat.message.deleteConfirm"))}
-        >
-          <KeylineIcon icon={Delete} className="size-4" />
-        </Button>
-      )}
-    </div>
-  );
-}
-
 function SendState({ client, room, event }: { client: MatrixClient; room: Room; event: MatrixEvent }) {
   const t = useT();
   if (event.status === EventStatus.NOT_SENT) {
     return (
       <p className="mt-0.5 text-[12px] text-crit">
         {t("chat.message.notSent")}{" "}
-        <button type="button" className="underline" onClick={() => void client.resendEvent(event, room)}>
+        <Button variant="link" size="inline" className="text-crit underline" onClick={() => void client.resendEvent(event, room)}>
           {t("chat.message.retry")}
-        </button>
+        </Button>
       </p>
     );
   }
   if (event.status !== null && event.status !== EventStatus.SENT) {
-    return <p className="mt-0.5 text-[12px] text-faint">{t("chat.message.sending")}</p>;
+    return <p className="mt-0.5 text-[12px] text-ink">{t("chat.message.sending")}</p>;
   }
   return null;
 }
@@ -398,24 +255,20 @@ export function MessageRow({ client, room, item, grouped, me, actions, seenBy }:
         {!grouped && (
           <p className="flex items-baseline gap-2">
             <ChatPerson client={client} id={sender} name={name}><span className="text-[13.5px] font-semibold">{name}</span></ChatPerson>
-            <time className="text-[11.5px] text-faint tabular-nums" dateTime={new Date(ev.getTs()).toISOString()}>
+            <time className="text-[11.5px] text-ink tabular-nums" dateTime={new Date(ev.getTs()).toISOString()}>
               {clock(ev.getTs())}
             </time>
           </p>
         )}
         {item.replyTo !== null && <ReplyQuote client={client} room={room} id={item.replyTo} />}
         <MessageBody client={client} event={ev} content={item.content} me={me} onOpenImage={actions.onOpenImage} />
-        {item.edited && <span className="text-[11.5px] text-faint">{t("chat.message.edited")}</span>}
+        {item.edited && <span className="text-[11.5px] text-ink">{t("chat.message.edited")}</span>}
         <ReactionBar client={client} room={room} item={item} />
         {item.thread !== null && actions.onThread !== null && (
-          <button
-            type="button"
-            onClick={() => actions.onThread?.(ev.getId() ?? "")}
-            className="mt-1 inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-2 py-1 text-[12.5px] text-accent hover:bg-accent-wash"
-          >
+          <Button variant="secondary" size="xs" className="mt-1 text-accent hover:bg-accent-wash" onClick={() => actions.onThread?.(ev.getId() ?? "")}>
             <KeylineIcon icon={MessageSquare} className="size-3.5" />
             {t("chat.thread.replies", { count: item.thread.count })}
-          </button>
+          </Button>
         )}
         <SendState client={client} room={room} event={ev} />
         {seenBy.length > 0 && (
@@ -426,7 +279,7 @@ export function MessageRow({ client, room, item, grouped, me, actions, seenBy }:
           </div>
         )}
       </div>
-      <Toolbar moves={moves} actions={actions} />
+      <MessageToolbar moves={moves} actions={actions} />
       <QuickReactions client={client} room={room} item={item} live={moves.live} />
     </div>
   );
@@ -438,10 +291,10 @@ function CallNotice({ room, event, who }: { room: Room; event: MatrixEvent; who:
   const calls = useCalls();
   const said = callEvent(room, event);
   if (said === null) return null;
-  if (said.state === "ended") return <p className="px-4 py-1 pl-15 text-[12.5px] text-faint">{t("calls.ended")}</p>;
+  if (said.state === "ended") return <p className="px-4 py-1 pl-15 text-[12.5px] text-ink">{t("calls.ended")}</p>;
   const open = calls.available && callable(room) && calls.active === null && !callEnded(room, said.call);
   return (
-    <p className="flex items-center gap-2 px-4 py-1 pl-15 text-[12.5px] text-faint" data-call-notice={said.call}>
+    <p className="flex items-center gap-2 px-4 py-1 pl-15 text-[12.5px] text-ink" data-call-notice={said.call}>
       {t("chat.notice.called", { who })}
       {open && (
         <Button size="xs" variant="secondary" onClick={() => calls.join(room.roomId, said.call, said.video)}>
@@ -494,7 +347,7 @@ function NoticeRow({ room, event }: { room: Room; event: MatrixEvent }) {
       break;
   }
   if (text === null) return null;
-  return <p className="px-4 py-1 pl-15 text-[12.5px] text-faint">{text}</p>;
+  return <p className="px-4 py-1 pl-15 text-[12.5px] text-ink">{text}</p>;
 }
 
 /** Who has read up to each event, for the last message they read. */
@@ -531,7 +384,7 @@ export function ItemList({ client, room, items, me, actions, showReceipts = true
         return (
           <React.Fragment key={item.event.getId() ?? item.event.getTxnId() ?? index}>
             {newDay && (
-              <div className="my-3 flex items-center gap-3 px-4 text-[12px] font-medium text-faint">
+              <div className="my-3 flex items-center gap-3 px-4 text-[12px] font-medium text-ink">
                 <span className="h-px flex-1 bg-hair" />
                 {day(item.event.getTs())}
                 <span className="h-px flex-1 bg-hair" />
@@ -665,13 +518,13 @@ export function RoomTimeline({ client, room, me, actions }: RoomTimelineProps) {
         aria-label={t("chat.timeline.label")}
       >
         {start ? (
-          <p className="px-4 pt-6 pb-2 text-center text-[12.5px] text-faint">{t("chat.timeline.start")}</p>
+          <p className="px-4 pt-6 pb-2 text-center text-[12.5px] text-ink">{t("chat.timeline.start")}</p>
         ) : (
           <div className="flex justify-center py-3">{loading && <Spinner size={16} label={t("chat.timeline.loading")} />}</div>
         )}
         <ItemList client={client} room={room} items={items} me={me} actions={actions} />
       </div>
-      <p className="h-5 truncate px-4 text-[12px] text-muted" aria-live="polite">
+      <p className="h-5 truncate px-4 text-[12px] text-ink" aria-live="polite">
         {typingLabel(typers, t)}
       </p>
     </div>

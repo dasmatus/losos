@@ -6,6 +6,7 @@ slug: /manual/offline-and-installing
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import {AppStores} from '@/components/get-app';
 
 # Offline and installing the web app
 
@@ -78,7 +79,7 @@ page.
 <Tabs groupId="computer">
 <TabItem value="flatpak" label="Linux · Flatpak remote" default>
 
-[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/us.dasmat.losos.companion)
+<AppStores device="linux" />
 
 Add the remote and install the app:
 
@@ -89,6 +90,11 @@ flatpak install --user losos us.dasmat.losos.companion
 
 The remote carries the Freedesktop runtime the app needs, so the install
 works without a Flathub remote, and `flatpak update` brings new versions.
+
+As a Flatpak the app can write to your Downloads folder and to `LosOS boxes`
+in your home folder, and to no other folder of yours. It keeps the files of
+each box in a folder of its own in `LosOS boxes`, and syncs them while it is
+open. It does not set up `losos` or your other programs; the AppImage does.
 
 Or download `losos-app-linux-x86_64-<version>.AppImage`, make it executable
 (`chmod +x`) and run it. Everything it needs is inside the file, so it starts
@@ -115,7 +121,7 @@ not notarised yet: the first time, right-click it, choose **Open**, then
 
 ### Set up the computer from the app \{#set-up-from-the-app}
 
-On 64-bit x86 Linux the app also sets up `losos`,
+On 64-bit x86 Linux the app, unless it is the Flatpak, also sets up `losos`,
 [the terminal client](terminal), and uses it for you. Pick your box, compare
 its certificate and sign in at LosOS Login once. The app then has:
 
@@ -148,7 +154,8 @@ On Windows and Mac the app always opens the box that way, since there is no
 **Sync files to this device**, at the foot of the sidebar in the app, keeps a
 `LosOS` folder in your home folder the same as your files in LosOS Cloud, both
 ways. It works on Linux, Windows and Mac, starts again when you sign in to the
-computer, and goes on with the app closed. The sidebar shows the sync status,
+computer, and goes on with the app closed. The Flatpak uses `LosOS boxes`
+instead and syncs while it is open. The sidebar shows the sync status,
 a click on that opens the folder, and **Stop syncing** ends it and leaves the
 files where they are.
 
@@ -197,9 +204,12 @@ Each release also carries the app for Android and for iPhone and iPad under
 <Tabs groupId="phone">
 <TabItem value="fdroid" label="Android · F-Droid" default>
 
+<AppStores device="android" />
+
 1. If you do not have F-Droid yet, install it from
    [fdroid.org](https://f-droid.org).
-2. In F-Droid, open **Settings**, then **Repositories**, then the **+**, and
+2. On your phone, press **Add to F-Droid** above and confirm. Or in F-Droid,
+   open **Settings**, then **Repositories**, then the **+**, and
    enter the address `https://losos.dasmat.us/fdroid/repo` with the
    fingerprint
    `C130ED3DB3560E2EEC370655C3C809B309337AD3AA0C656259556D3DE461D9C8`
@@ -214,8 +224,11 @@ updates then are manual.
 </TabItem>
 <TabItem value="altstore" label="iPhone and iPad · AltStore">
 
-The app is not in the App Store. Install [AltStore](https://altstore.io) or
-SideStore, then add the source `https://losos.dasmat.us/altstore.json` and
+<AppStores device="apple" />
+
+The app is not in the App Store. Install AltStore Classic 2.2 or newer, or
+SideStore, then press its button above on your iPhone or iPad. Or add the
+source `https://losos.dasmat.us/altstore.json` in the store yourself. Then
 install **LosOS** from it. AltStore signs the app on your phone with your own
 Apple ID, and keeps it up to date from the same source. With a free Apple ID,
 AltStore has to refresh the app every seven days; it does that by itself
@@ -226,7 +239,7 @@ while your computer running AltServer is on the same network.
 
 The first time the app connects to a box, it shows the fingerprint of the
 box's certificate. Compare it with the one under **Access** in the box's web
-UI before you choose **They match**.
+UI before you choose **Yes, the same**.
 
 **Sync files to this device** is in the sidebar on a phone too.
 

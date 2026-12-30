@@ -1,7 +1,7 @@
 import * as React from "react";
 
-import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SearchInput } from "@/components/ui/search-input";
 import { useT } from "@/lib/i18n-react";
 
 /* What stands above the options: the search, how many it finds, and
@@ -31,9 +31,8 @@ export function AdvancedToolbar({
           <label htmlFor={searchId} className="sr-only">
             {t("advanced.search.label")}
           </label>
-          <Input
+          <SearchInput
             id={searchId}
-            type="search"
             value={search}
             placeholder={t("advanced.search.placeholder")}
             autoComplete="off"
@@ -41,7 +40,7 @@ export function AdvancedToolbar({
             className="max-w-xs"
             onChange={(event) => onSearch(event.target.value)}
           />
-          <span className="text-[12.5px] text-muted tabular-nums" data-testid="advanced-count">
+          <span className="text-[12.5px] text-ink tabular-nums" data-testid="advanced-count">
             {t("advanced.search.count", { count })}
           </span>
         </>

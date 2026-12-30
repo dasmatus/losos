@@ -83,3 +83,49 @@ jobs:
         with:
           installables: ".#nixosConfigurations.install.config.system.build.toplevel"
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+
+  # What CI builds with: the vendored crates, the Rust toolchains, the
+  # shell of `nix develop .#ci`, the browsers and models of the page
+  # tests. No package refers to them once it is built, so no closure
+  # above holds them, and each job of a pull request asks for all of
+  # them again. An `inputDerivation` refers to everything its package
+  # is built from.
+  inputs:
+    name: "nixos: publish what CI builds with (${{ matrix.id }})"
+    runs-on: ubuntu-latest
+    environment: rust-binaries
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Every Rust package builds from one folder of vendored crates,
+          # and any change to Cargo.lock makes that a new folder. The
+          # crates and Git trees it is made of stay the same, so they are
+          # published too: a job then looks up only what the change added.
+          - id: rust
+            installables: >-
+              .#losos-ctl.cargoDeps.vendorStaging.inputDerivation
+              .#losos-ctl.inputDerivation
+              .#losos-registrar-static.inputDerivation
+              .#losos-static.inputDerivation
+              .#devShells.x86_64-linux.ci.inputDerivation
+          - id: pages
+            installables: ".#checks.x86_64-linux.losos-admin-ui.inputDerivation"
+          # The installer's own units, splash and initrd. The install
+          # system has none of them, and CI builds the medium often.
+          - id: installer
+            installables: >-
+              .#nixosConfigurations.iso.config.system.build.toplevel
+              .#nixosConfigurations.iso.config.system.build.toplevel.inputDerivation
+              .#nixosConfigurations.iso.config.system.build.initialRamdisk.inputDerivation
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/stamp-release
+      - uses: ./.github/actions/proxy-push
+        with:
+          installables: ${{ matrix.installables }}
+          signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}

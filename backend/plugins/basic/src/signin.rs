@@ -115,7 +115,7 @@ fn starting_box(m: &Messages) -> Html {
         .class("flex flex-col gap-3 rounded-card border border-line bg-sunk p-3")
         .child(
             el("div")
-                .class("flex items-center gap-2 text-[13px] text-muted")
+                .class("flex items-center gap-2 text-[13px] text-ink")
                 .child(ui::Spinner::spinner(18, &m.t("ui.working"), ""))
                 .child(
                     el("p")

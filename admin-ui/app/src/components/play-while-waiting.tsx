@@ -75,7 +75,7 @@ export function useWaitGame(waiting: boolean): WaitGame {
   const panel = open ? (
     <React.Suspense
       fallback={
-        <div className="flex items-center gap-2 rounded-control border border-line bg-sunk p-3 text-[13px] text-muted">
+        <div className="flex items-center gap-2 rounded-control border border-line bg-sunk p-3 text-[13px] text-ink">
           <Spinner size={16} label={t("games.loading")} />
           {t("games.loading")}
         </div>
@@ -111,7 +111,7 @@ class Fallen extends React.Component<
         role="status"
         className="flex items-center gap-3 rounded-control border border-line bg-surface px-3 py-2"
       >
-        <p className="min-w-0 flex-1 text-[13px] text-muted">{this.props.message}</p>
+        <p className="min-w-0 flex-1 text-[13px] text-ink">{this.props.message}</p>
         <Button size="sm" variant="secondary" onClick={this.props.onClose}>
           {this.props.close}
         </Button>

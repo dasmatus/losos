@@ -104,7 +104,7 @@ impl Sidebar<'_, '_> {
                             )
                             .child(
                                 el("p")
-                                    .class("mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[11.5px] leading-tight text-muted")
+                                    .class("mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[11.5px] leading-tight text-ink")
                                     .child(
                                         el("span")
                                             .attr("aria-hidden", "true")

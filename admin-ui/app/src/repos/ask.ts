@@ -67,8 +67,8 @@ export interface AskOptions {
 
 /** Whether LosOS Repos may know who asks. Nobody else gets an answer about
  *  an account, so the page does not ask for them. */
-export async function known(signal?: AbortSignal): Promise<boolean> {
-  return chatToken() !== null || (await mayBeSomeone(signal));
+export async function known(): Promise<boolean> {
+  return chatToken() !== null || (await mayBeSomeone());
 }
 
 /** Sends a GraphQL request. A refusal of the whole of it is thrown here,
@@ -83,7 +83,7 @@ export async function post(body: string, options: AskOptions): Promise<GraphAnsw
   if (signal !== undefined) init.signal = signal;
   let res: Response;
   try {
-    if (sessionOnly && !visitors && !(await mayBeSomeone(signal))) return { errors: [{ message: "signed out", extensions: { status: 401 } }] };
+    if (sessionOnly && !visitors && !(await mayBeSomeone())) return { errors: [{ message: "signed out", extensions: { status: 401 } }] };
     res = await fetch(reading ?? "/repos/api/graphql", init);
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;

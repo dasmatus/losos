@@ -63,6 +63,9 @@ async function isMe(who: Who, me: string): Promise<boolean> {
   return server === null || who.matrixId.endsWith(`:${server}`);
 }
 
+/** What the answer about `who` is kept as. */
+export const metAs = (who: Who): string => `met ${who.self === true ? "self" : ""} ${who.name ?? ""} ${who.matrixId ?? ""} ${who.address ?? ""}`;
+
 /** Everything the box can say about `who`. */
 export async function meet(who: Who): Promise<Met> {
   const me = getMe()?.name ?? null;

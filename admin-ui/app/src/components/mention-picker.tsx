@@ -1,6 +1,7 @@
 import * as React from "react";
-import { createPortal } from "react-dom";
+import { Explained } from "@/components/hint";
 import type { MentionFieldHandle } from "@/components/mention-field";
+import { TopLayer } from "@/components/ui/top-layer";
 import { PersonAvatar } from "@/components/person";
 import { mentionIcon } from "@/components/mention-chip";
 import { useT } from "@/lib/i18n-react";
@@ -12,12 +13,12 @@ import { CircleCheck, File, Folder, GitBranch, Mail, Message } from "@keyline-ic
 
 /* Typing @ in a text box offers people on this box, files in LosOS Cloud,
  * issues, and the rest of the unified search (lib/mentions.ts). A Chat
- * composer feeds the room's members in first. The list is drawn on <body>
- * under the box, so a small card or a scrolled pane does not clip it, and
- * it is placed by style props, which the admin page's `style-src 'self'`
- * allows. The text box keeps focus throughout: arrows move the highlight,
- * Enter or Tab puts the mention in, Escape closes the list and nothing
- * else. */
+ * composer feeds the room's members in first. The list is in the top layer
+ * under the box, so a small card, a scrolled pane or a dialog does not clip
+ * or cover it, and it is placed by style props, which the admin page's
+ * `style-src 'self'` allows. The text box keeps focus throughout: arrows
+ * move the highlight, Enter or Tab puts the mention in, Escape closes the
+ * list and nothing else. */
 
 type NativeField = HTMLTextAreaElement | HTMLInputElement;
 export type MentionTarget = NativeField | MentionFieldHandle;
@@ -231,8 +232,7 @@ export function useMentions(
             </span>
           )}
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] leading-tight font-medium">{m.label}</span>
-            {detail !== "" && <span className="block truncate text-[11.5px] leading-tight text-muted">{detail}</span>}
+            <Explained text={detail} focusable={false}><span className="block truncate text-[13px] leading-tight font-medium">{m.label}</span></Explained>
           </span>
         </div>
       );
@@ -240,14 +240,14 @@ export function useMentions(
     const group = (name: string, list: Mention[]) =>
       list.length > 0 && (
         <div role="group" aria-label={name}>
-          <p role="presentation" className="px-2 pt-1.5 pb-1 text-[11px] font-medium tracking-wide text-faint">
+          <p role="presentation" className="px-2 pt-1.5 pb-1 text-[11px] font-medium tracking-wide text-ink">
             {name}
           </p>
           {list.map(row)}
         </div>
       );
-    picker = createPortal(
-      <div
+    picker = (
+      <TopLayer
         id={listId}
         role="listbox"
         aria-label={t("mention.label")}
@@ -263,11 +263,11 @@ export function useMentions(
         onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
         onWheel={(event) => event.stopPropagation()}
-        className="fixed z-50 max-h-64 w-80 overflow-y-auto rounded-card border border-line bg-surface p-1 shadow-card animate-fade-in"
+        className="max-h-64 w-80 overflow-y-auto rounded-card border border-line bg-surface p-1 shadow-card animate-fade-in"
         style={below ? { left, top: box.bottom + 6 } : { left, bottom: window.innerHeight - box.top + 6 }}
       >
         {items.length === 0 ? (
-          <p className="px-2 py-3 text-center text-[12.5px] text-muted">
+          <p className="px-2 py-3 text-center text-[12.5px] text-ink">
             {query.q === "" ? t("mention.start") : t("mention.none")}
           </p>
         ) : (
@@ -280,8 +280,7 @@ export function useMentions(
             {group(t("mention.chat"), chat)}
           </>
         )}
-      </div>,
-      document.body,
+      </TopLayer>
     );
   }
 

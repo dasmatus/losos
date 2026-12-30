@@ -31,8 +31,10 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError, Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Explained, Hint } from "@/components/hint";
 import { Label, LabelHint } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RowButton } from "@/components/ui/row-button";
 import type { MessageKey } from "@/lib/i18n";
 import { Rich, useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -393,7 +395,7 @@ export function CustomEditor({ open, onOpenChange, onSave }: CustomEditorProps) 
               </div>
 
               <div className="flex flex-col gap-3">
-                <p className="text-[12px] font-medium tracking-wide text-faint uppercase">
+                <p className="text-[12px] font-medium tracking-wide text-ink uppercase">
                   {t("widgets.editor.preview")}
                 </p>
                 <Preview spec={spec} />
@@ -463,7 +465,7 @@ export function CustomEditor({ open, onOpenChange, onSave }: CustomEditorProps) 
           </TabsContent>
 
           <TabsContent value="help">
-            <div className="flex flex-col gap-4 text-[13px] leading-relaxed text-muted">
+            <div className="flex flex-col gap-4 text-[13px] leading-relaxed text-ink">
               <p>{t("widgets.editor.help.intro")}</p>
 
               <dl className="flex flex-col gap-2">
@@ -494,7 +496,7 @@ export function CustomEditor({ open, onOpenChange, onSave }: CustomEditorProps) 
 
               <p>{t("widgets.editor.help.more")}</p>
 
-              <p className="text-faint">{t("widgets.editor.help.kept")}</p>
+              <p className="text-ink">{t("widgets.editor.help.kept")}</p>
             </div>
           </TabsContent>
         </Tabs>
@@ -594,7 +596,7 @@ function Preview({ spec }: { spec: WidgetSpec | null }) {
   return (
     <div className="rounded-card border border-line bg-surface p-4">
       {spec === null && (
-        <p className="text-[12.5px] text-faint">{t("widgets.editor.previewEmpty")}</p>
+        <p className="text-[12.5px] text-ink">{t("widgets.editor.previewEmpty")}</p>
       )}
 
       {spec !== null && problem !== null && (
@@ -602,18 +604,15 @@ function Preview({ spec }: { spec: WidgetSpec | null }) {
       )}
 
       {spec !== null && problem === null && result === null && (
-        <p className="text-[12.5px] text-faint">{t("widgets.editor.working")}</p>
+        <p className="text-[12.5px] text-ink">{t("widgets.editor.working")}</p>
       )}
 
       {result !== null && problem === null && (
         <div className="flex flex-col gap-2">
-          <p className="truncate text-[13px] font-semibold tracking-wide text-muted uppercase">
-            {result.title}
-          </p>
+          <Explained text={result.foot}>
+            <p className="truncate text-[13px] font-semibold tracking-wide text-ink uppercase">{result.title}</p>
+          </Explained>
           <WidgetBody result={result} />
-          {result.foot !== undefined && (
-            <p className="text-[11.5px] leading-snug text-faint">{result.foot}</p>
-          )}
         </div>
       )}
     </div>
@@ -624,25 +623,21 @@ function Examples({ onPick }: { onPick: (example: (typeof EXAMPLES)[number]) => 
   const t = useT();
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[12px] font-medium tracking-wide text-faint uppercase">
+      <p className="text-[12px] font-medium tracking-wide text-ink uppercase">
         {t("widgets.editor.tryOne")}
       </p>
       <ul className="flex flex-col gap-1">
         {EXAMPLES.map((example) => (
           <li key={example.label}>
-            <button
-              type="button"
+            <RowButton
+              className="block"
               onClick={() => onPick(example)}
-              className={cn(
-                "w-full rounded-control px-2 py-1.5 text-left",
-                "transition-colors duration-150 hover:bg-sunk",
-              )}
             >
-              <span className="block text-[12.5px] text-ink">{t(example.label)}</span>
-              <span className="numeric block truncate text-[11.5px] text-faint">
-                {example.expression}
-              </span>
-            </button>
+              <Hint text={example.expression} focusable={false} silent>
+                <span className="block text-[12.5px] text-ink">{t(example.label)}</span>
+              </Hint>
+              <span className="sr-only">{example.expression}</span>
+            </RowButton>
           </li>
         ))}
       </ul>

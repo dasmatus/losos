@@ -63,7 +63,7 @@
 #                imports, so the browser previews a formula with the box's code.
 #   losos-sign-iso — signs the installer ISO's UEFI loader in place with the
 #                Secure Boot db key, after `nix build`, so the key never
-#                enters a store (modules/secure-boot.nix, nix/sign-iso.ts).
+#                enters a store (modules/secure-boot.nix; common's tools/sign-iso).
 #                CI runs it with the SECURE_BOOT_DB_KEY secret;
 #                nix/tests/secure-boot.nix with a throwaway key.
 {
@@ -499,10 +499,10 @@ images
       CARGO_PROFILE_RELEASE_LTO = "fat";
       CARGO_PROFILE_RELEASE_PANIC = "abort";
     };
-    doCheck = false;
-    meta.mainProgram = "speedrun";
+    doCheck = false; meta.mainProgram = "speedrun";
   };
-  losos-ghcr-cache = buildRustPackage { pname = "losos-ghcr-cache"; inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs; buildAndTestSubdir = "tools/ghcr-cache"; nativeBuildInputs = [ pkgs.pkg-config ]; buildInputs = [ pkgs.systemd ]; doCheck = false; meta.mainProgram = "losos-ghcr-cache"; };
+  losos-cache-stats-page = import ./cache-stats-page.nix { inherit pkgs bunDeps; inherit (adminUiAssets) fonts; };
+  inherit (import ./shared-programs.nix { inherit pkgs; }) cargo-losos-rules losos-ghcr-cache;
   # Paired boxes, Docker's volumes on them, and copies of services' tables.
   inherit (import ./hivemind-packages.nix { inherit pkgs buildRustPackage rustWorkspace; })
     losos-hivemind losos-volumes losos-db losos-copy-db;
@@ -554,33 +554,7 @@ images
     wasm = "losos";
   };
 
-  losos-sign-iso = pkgs.stdenvNoCC.mkDerivation {
-    name = "losos-sign-iso";
-    # Bun compiles TypeScript directly to a single executable at build
-    # time (nix/sign-iso.ts spawns xorriso/mtools/sbsigntool paths when
-    # run), so the runtime closure carries the signing tools and a stub
-    # binary but no Bun: an owner who runs this on their own machine
-    # unpacks a NixOS ISO with no dev shell and no Bun.
-    nativeBuildInputs = [
-      pkgs.bun
-      pkgs.makeWrapper
-    ];
-    dontUnpack = true;
-    buildPhase = ''
-      bun build --compile --outfile=losos-sign-iso ${./sign-iso.ts}
-    '';
-    installPhase = ''
-      mkdir -p $out/bin
-      cp losos-sign-iso $out/bin/
-      wrapProgram $out/bin/losos-sign-iso \
-        --prefix PATH : ${
-          pkgs.lib.makeBinPath [
-            pkgs.xorriso
-            pkgs.mtools
-            pkgs.sbsigntool
-            pkgs.coreutils
-          ]
-        }
-    '';
-  };
+  # losos-project/common's, one Bun-compiled binary with the signing tools on
+  # its PATH: an owner who runs it on their own machine needs no dev shell.
+  losos-sign-iso = import "${commonSrc}/tools/sign-iso" { inherit pkgs; };
 }

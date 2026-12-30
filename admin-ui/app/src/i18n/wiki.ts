@@ -209,7 +209,6 @@ export default defineMessages({
     sk: "Žiadny priestor tu nemá stránky, ktoré smiete čítať.",
     de: "Kein Bereich hier hat Seiten, die du lesen darfst.",
   },
-  "wiki.site.loading": { en: "Loading…", sk: "Načítava sa…", de: "Wird geladen…" },
   "wiki.site.signIn": { en: "Sign in", sk: "Prihlásiť sa", de: "Anmelden" },
   "wiki.site.search": { en: "Search this space", sk: "Hľadať v tomto priestore", de: "Diesen Bereich durchsuchen" },
   "wiki.site.pages": { en: "Pages", sk: "Stránky", de: "Seiten" },

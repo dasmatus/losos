@@ -4,6 +4,7 @@
  * (/apps/<id>/edit); "Make an app" above them opens a new one (/apps/new).
  * Deleting one deletes its data with it, so it asks first. */
 
+import { Explained } from "@/components/hint";
 import * as React from "react";
 import { Link } from "react-router-dom";
 
@@ -14,7 +15,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { UserAppSummary } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { RetryAlert } from "@/store/catalogue-state";
-import { TableSkeleton } from "@/store/catalogue-table";
 import { DeleteAppDialog } from "./delete-app-dialog";
 import type { UserApps } from "./use-user-apps";
 
@@ -24,9 +24,7 @@ export function YourApps({ mine, disabled }: { mine: UserApps; disabled: boolean
   const { listed } = mine;
   return (
     <PageSection title={t("userApps.title")} hint={t("userApps.caption")} data-testid="your-apps">
-      {listed.state === "loading" ? (
-        <TableSkeleton rows={2} />
-      ) : listed.state === "failed" ? (
+      {listed.state === "failed" ? (
         <RetryAlert variant="crit" text={t("userApps.listFailed")} onRetry={mine.reload} testId="your-apps-failed" />
       ) : listed.list.apps.length === 0 ? (
         <Empty data-testid="your-apps-empty">
@@ -40,7 +38,6 @@ export function YourApps({ mine, disabled }: { mine: UserApps; disabled: boolean
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>{t("store.col.name")}</TableHead>
-              <TableHead className="max-md:hidden">{t("store.col.description")}</TableHead>
               <TableHead>
                 <span className="sr-only">{t("store.col.actions")}</span>
               </TableHead>
@@ -72,12 +69,15 @@ function AppRow({ app, disabled, onDelete }: { app: UserAppSummary; disabled: bo
   const t = useT();
   return (
     <TableRow data-testid="your-app">
-      <TableCell className="max-w-56 max-sm:max-w-40">
-        <Link to={`/apps/${app.id}`} className="block truncate font-medium text-ink hover:underline">
-          {app.name}
-        </Link>
+      <TableCell className="w-full max-w-0">
+        <Explained text={app.summary} focusable={false}>
+          <span className="block w-fit max-w-full truncate">
+            <Link to={`/apps/${app.id}`} className="font-medium text-ink hover:underline">
+              {app.name}
+            </Link>
+          </span>
+        </Explained>
       </TableCell>
-      <TableCell className="w-full max-w-80 truncate text-muted max-md:hidden">{app.summary}</TableCell>
       <TableCell className="py-1.5 text-right">
         <span className="inline-flex items-center gap-1.5">
           <Link to={`/apps/${app.id}/edit`} className={buttonVariants({ size: "sm", variant: "ghost" })}>

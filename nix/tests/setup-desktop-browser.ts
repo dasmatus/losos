@@ -120,7 +120,7 @@ const result = { variants: [] };
   let cdp = await freeze(context, page);
   await page.getByTestId('desktop-ready').waitFor({ timeout: 600000 });
   await page.getByTestId('signed-in-avatar').waitFor({ timeout: 120000 });
-  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => document.querySelector('canvas.wizard-wipe')?.hidden && document.fonts.status === 'loaded');
   await frames(page, 'arrive', ARRIVE);
   await thaw(cdp, page);
   await page.waitForLoadState('networkidle');

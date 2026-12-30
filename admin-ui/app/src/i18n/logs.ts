@@ -6,8 +6,6 @@ import { defineMessages } from "./define";
  * live under settings.panes.logs.* with the other panes'. */
 
 export default defineMessages({
-  "logs.loading": { en: "Reading the journal…", sk: "Čítam denník…", de: "Lese das Journal…" },
-  "logs.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
   "logs.error": {
     en: "The journal could not be read: {message}",
     sk: "Denník sa nepodarilo prečítať: {message}",

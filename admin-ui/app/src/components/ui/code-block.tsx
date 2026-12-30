@@ -71,7 +71,7 @@ function CodeBlockHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="code-block-header"
       className={cn(
-        "flex min-w-0 shrink-0 items-center gap-2 px-4 pt-4 text-muted group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pt-3 group-data-[variant=destructive]/code-block:text-crit *:has-[>[data-slot=code-block-title]]:min-w-0",
+        "flex min-w-0 shrink-0 items-center gap-2 px-4 pt-4 text-ink group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pt-3 group-data-[variant=destructive]/code-block:text-crit *:has-[>[data-slot=code-block-title]]:min-w-0",
         className,
       )}
       {...props}
@@ -270,7 +270,7 @@ function CodeBlockFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="code-block-footer"
       className={cn(
-        "flex min-w-0 shrink-0 items-center gap-2 px-4 pb-4 text-muted group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pb-3",
+        "flex min-w-0 shrink-0 items-center gap-2 px-4 pb-4 text-ink group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pb-3",
         className,
       )}
       {...props}

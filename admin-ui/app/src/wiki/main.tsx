@@ -6,20 +6,24 @@
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { OwnDocument } from "@/kept/own-document";
 import { applyFavicon } from "@/lib/logo";
 import { applyStoredTheme } from "@/lib/theme";
 import "sonner/dist/styles.css";
 import "@/styles/index.css";
-import { WikiSite } from "./site";
+import { readAhead, WikiSite } from "./site";
 
 applyStoredTheme();
 applyFavicon();
+readAhead(window.location.pathname);
 
 const container = document.getElementById("wiki");
 if (container === null) throw new Error("#wiki is missing from wiki/index.html");
 
 createRoot(container).render(
   <StrictMode>
-    <WikiSite />
+    <OwnDocument>
+      <WikiSite />
+    </OwnDocument>
   </StrictMode>,
 );

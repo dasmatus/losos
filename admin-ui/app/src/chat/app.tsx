@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useSidebar } from "@/components/ui/sidebar";
-import { Hint } from "@/components/hint";
+import { Explained, Hint } from "@/components/hint";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
 import { recordNotification } from "@/lib/notification-center";
@@ -26,13 +26,14 @@ import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
 import { chatDocument } from "./document";
-import { Composer } from "./composer";
-import { failed, ImageViewer, JoinDialog, openDirect, StartChatDialog } from "./dialogs";
+import { ImageViewer } from "./image-viewer";
+import { failed, JoinDialog, openDirect, StartChatDialog } from "./dialogs";
 import { NewRoomDialog } from "./new-room";
 import { RoomDialogs } from "./room-dialogs";
+import { RoomFooter } from "./room-footer";
 import { readShare, ShareDialog } from "./cloud";
 import { quickText, useQuickSend } from "./quick-send";
-import { SensitivePopup } from "./secure/popup";
+import { useSwitchedToSdsmm } from "./secure/send-lock";
 import type { SuperDuperRef } from "./secure/api";
 import { SuperDuperConversation } from "./secure/conversation";
 import { useSuperDuperRoute } from "./secure/route";
@@ -51,7 +52,6 @@ import { SecurityDialog, useTrust, VerificationDialog } from "./security";
 import { KeysButton } from "./keys/keys-button";
 import { useChatKeys } from "./keys/use-chat-keys";
 import { ChatRefused, goSignIn, type Refusal, type Signed, session, signedNow, signedOutListeners } from "./session";
-import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
 import { ChatPerson } from "./who";
@@ -149,7 +149,7 @@ export default function ChatScreen() {
   }
   if (boot.state === "loading" || boot.why === "starting") {
     return (
-      <div className="grid min-h-48 place-items-center text-muted">
+      <div className="grid min-h-48 place-items-center text-ink">
         <p className="flex items-center gap-2 text-[13.5px]">
           <Spinner size={16} />
           {boot.state === "loading" ? t("chat.boot.loading") : t("chat.boot.starting")}
@@ -351,7 +351,7 @@ function ChatHome({ signed }: { signed: Signed }) {
               )}
               <KeysButton state={chatKeys} trust={trust} onDialog={() => setDialog("security")} />
               {syncState === SyncState.Error || syncState === SyncState.Reconnecting ? (
-                <p className="border-b border-hair bg-sunk px-4 py-1.5 text-[12.5px] text-warn">{t("chat.offline")}</p>
+                <p className="px-2 py-1 text-[12.5px] text-warn">{t("chat.offline")}</p>
               ) : null}
               <RoomList
                 client={client}
@@ -476,8 +476,7 @@ function RoomView({ signed, room, thread: wanted, onOpen, onBack, onDialog }: { 
   const [replyTo, setReplyTo] = React.useState<MatrixEvent | null>(null);
   const [editing, setEditing] = React.useState<MatrixEvent | null>(null);
   const [image, setImage] = React.useState<string | null>(null);
-  const [seed, setSeed] = React.useState<{ text: string; nonce: number } | null>(null);
-  const [composerDraft, setComposerDraft] = React.useState("");
+  const switched = useSwitchedToSdsmm(client, room);
   const partner = directPartner(client, room, directRooms(client));
   const topic = room.currentState.getStateEvents(EventType.RoomTopic, "")?.getContent()["topic"];
   const encrypted = room.hasEncryptionStateEvent();
@@ -485,11 +484,11 @@ function RoomView({ signed, room, thread: wanted, onOpen, onBack, onDialog }: { 
   const thread = membership === KnownMembership.Join ? wanted : null;
 
   const actions: RowActions = {
-    onReply: (ev) => {
+    onReply: switched ? null : (ev) => {
       setEditing(null);
       setReplyTo(ev);
     },
-    onEdit: (ev) => {
+    onEdit: switched ? null : (ev) => {
       setReplyTo(null);
       setEditing(ev);
     },
@@ -506,15 +505,14 @@ function RoomView({ signed, room, thread: wanted, onOpen, onBack, onDialog }: { 
           </Button>
           <ChatPerson client={client} id={partner} name={roomName(room)} picture><Avatar client={client} id={partner ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={32} /></ChatPerson>
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 truncate text-[14.5px] font-semibold">
+            <Explained text={typeof topic === "string" ? topic : null}><p className="flex items-center gap-1.5 truncate text-[14.5px] font-semibold">
               <ChatPerson client={client} id={partner} name={roomName(room)} className="truncate">{roomName(room)}</ChatPerson>
               {encrypted && (
                 <span title={t("chat.room.encrypted")} aria-label={t("chat.room.encrypted")}>
                   <KeylineIcon icon={Lock} className="size-3.5 text-ok" />
                 </span>
               )}
-            </p>
-            {typeof topic === "string" && topic !== "" && <p className="truncate text-[12px] text-muted">{topic}</p>}
+            </p></Explained>
           </div>
           {membership === KnownMembership.Join && (
             <>
@@ -542,28 +540,21 @@ function RoomView({ signed, room, thread: wanted, onOpen, onBack, onDialog }: { 
         ) : (
           <>
             <RoomTimeline client={client} room={room} me={me} actions={actions} />
-            <SuggestPill room={room} seed={(text) => setSeed({ text, nonce: Date.now() })} />
-            <SensitivePopup client={client} room={room} draft={composerDraft} />
-            <Composer
+            <RoomFooter
               client={client}
               room={room}
+              switched={switched}
               replyTo={replyTo}
               editing={editing}
               onDone={() => {
                 setReplyTo(null);
                 setEditing(null);
               }}
-              placeholder={t("chat.composer.placeholder", { room: roomName(room) })}
-              seed={seed}
-              onSeedApplied={() => setSeed(null)}
-              onDraftChange={setComposerDraft}
             />
           </>
         )}
       </section>
-      {thread !== null && (
-        <ThreadPanel client={client} room={room} root={thread} me={me} actions={actions} onClose={() => onOpen(room.roomId)} />
-      )}
+      {thread !== null && <ThreadPanel client={client} room={room} root={thread} me={me} actions={actions} onClose={() => onOpen(room.roomId)} />}
       <ImageViewer url={image} onClose={() => setImage(null)} />
     </>
   );

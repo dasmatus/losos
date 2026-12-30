@@ -1,9 +1,7 @@
 /* The box's own source for the Statistics widget and page: lososd's
- * GET /api/statistics. One function, defined once, so useStatistics sees the
- * same `load` on every render and does not start over. */
+ * GET /api/statistics. */
 
 import { getStatistics } from "@/lib/api";
+import { statisticsRead } from "./use-statistics";
 
-export function loadBoxStatistics(signal: AbortSignal): Promise<unknown> {
-  return getStatistics({ signal });
-}
+export const boxStatistics = statisticsRead("statistics", () => getStatistics());

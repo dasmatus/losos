@@ -7,39 +7,40 @@ import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { Link as LinkIcon, Plus } from "@keyline-icons/react";
+import { pageRead, usePageRead, warm } from "@/screens/settings/box-read";
 import { deleteStoreShare, listStoreShares } from "../api";
 import { RetryAlert } from "../catalogue-state";
-import { TableSkeleton } from "../catalogue-table";
 import { useShop } from "../shop";
 import type { StoreShare } from "../types";
 import { useStoreActions } from "../use-store-actions";
 import { CopyValue } from "./copy-value";
 import { OpenShareDialog } from "./open-share-dialog";
 import { ShareDialog } from "./share-dialog";
+import { configsRead } from "./use-configs";
 import { formatWhen, messageOf, modeKey, repoName, shareValue } from "./shares";
 
 /* The configs this box shares. An administrator shares one and takes it
  * back; anyone may open a share they were handed. */
 
+interface Shares {
+  /** Null when the box never answered. */
+  shares: readonly StoreShare[] | null;
+  failed: boolean;
+}
+
+export const sharesRead = pageRead<Shares>("store shares", {
+  ask: async () => {
+    const { shares } = await listStoreShares();
+    return { shares: Array.isArray(shares) ? shares : [], failed: false };
+  },
+  refused: (_error, last) => ({ shares: last?.shares ?? null, failed: true }),
+});
+
 export function SharingPage() {
   const t = useT();
   const shop = useShop();
-  const [shares, setShares] = React.useState<readonly StoreShare[] | null>(null);
-  const [failed, setFailed] = React.useState(false);
+  const { state: { shares, failed }, refresh: load } = usePageRead(sharesRead);
   const [dialog, setDialog] = React.useState<"share" | "open" | null>(null);
-
-  const load = React.useCallback(() => {
-    listStoreShares().then(
-      (list) => {
-        setShares(Array.isArray(list.shares) ? list.shares : []);
-        setFailed(false);
-      },
-      () => setFailed(true),
-    );
-  }, []);
-  React.useEffect(() => {
-    if (shop.active) load();
-  }, [shop.active, load]);
 
   const revoke = async (share: StoreShare): Promise<void> => {
     try {
@@ -63,16 +64,14 @@ export function SharingPage() {
           {t("storeSharing.open")}
         </Button>
         {shop.admin && (
-          <Button size="sm" disabled={shop.disabled} onClick={() => setDialog("share")} data-testid="store-share-new">
+          <Button size="sm" disabled={shop.disabled} onPointerEnter={() => warm(configsRead)} onFocus={() => warm(configsRead)} onClick={() => setDialog("share")} data-testid="store-share-new">
             <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("storeSharing.shareTitle")}
           </Button>
         )}
       </PageHeader>
-      {failed ? (
+      {failed || shares === null ? (
         <RetryAlert variant="crit" text={t("storeSharing.list.failed")} onRetry={load} testId="store-failed" />
-      ) : shares === null ? (
-        <TableSkeleton rows={3} />
       ) : shares.length === 0 ? (
         <Empty className="min-h-64" data-testid="store-empty">
           <EmptyHeader>
@@ -108,11 +107,11 @@ function ShareTable({ shares, onRevoke }: { shares: readonly StoreShare[]; onRev
         {shares.map((share) => (
           <TableRow key={share.token} data-testid="store-share" data-mode={share.mode} data-token={share.token}>
             <TableCell className="w-full max-w-56 truncate font-medium">{share.item.name}</TableCell>
-            <TableCell className="max-w-52 truncate text-muted max-sm:hidden">
+            <TableCell className="max-w-52 truncate max-sm:hidden">
               {share.mode === "repos" ? repoName(share.repoUrl ?? "") : t(modeKey(share.mode))}
             </TableCell>
-            <TableCell className="text-muted max-md:hidden">{formatWhen(share.createdAt)}</TableCell>
-            <TableCell className="text-muted max-md:hidden">
+            <TableCell className="max-md:hidden">{formatWhen(share.createdAt)}</TableCell>
+            <TableCell className="max-md:hidden">
               {share.expiresAt === null ? t("storeSharing.expiry.never") : formatWhen(share.expiresAt)}
             </TableCell>
             <TableCell className="py-1.5 text-right">

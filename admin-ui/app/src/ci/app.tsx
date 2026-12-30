@@ -15,6 +15,7 @@
  * when it failed or is running. */
 
 import * as React from "react";
+import { readAhead as keepAhead, useKept } from "@/kept/use-kept";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
@@ -51,6 +52,7 @@ import { Artifacts } from "@/ci/artifacts";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, CircleCheck, CircleMinus, CircleStop, CircleX, Clock, GitBranch, GitCommitHorizontal, LoaderCircle, Play, Repeat, Workflow } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
+import { RowButton } from "@/components/ui/row-button";
 
 /* How often a run that is not over, and its open log, are read again. */
 const RUN_REFRESH_MS = 3_000;
@@ -79,13 +81,13 @@ const STATE_ICON: Record<CiState, IconComponent> = {
 };
 
 const STATE_TONE: Record<CiState, string> = {
-  queued: "text-muted",
+  queued: "text-glyph",
   running: "text-accent",
   success: "text-ok",
   failure: "text-crit",
   error: "text-crit",
-  cancelled: "text-muted",
-  skipped: "text-muted",
+  cancelled: "text-glyph",
+  skipped: "text-glyph",
 };
 
 const STATE_BADGE: Record<CiState, BadgeProps["variant"]> = {
@@ -149,37 +151,31 @@ function repoHref(owner: string, repo: string): string {
 
 // ── the screen ─────────────────────────────────────────────────────────
 
-type Loading =
-  | { kind: "loading" }
+type CiPage =
   | { kind: "ready"; overview: CiOverview }
   | { kind: "missing" }
   | { kind: "failed"; message: string };
 
+async function readCi(last?: CiPage): Promise<CiPage> {
+  try {
+    return { kind: "ready", overview: await getCi() };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { kind: "missing" };
+    return last?.kind === "ready" ? last : { kind: "failed", message: message(error) };
+  }
+}
+
+/** What the page needs before it can draw (lib/screens.ts). */
+export const readAhead = () => {
+  keepAhead("ci", readCi);
+  keepAhead("ci runs", readRuns);
+};
+
 export default function CiScreen() {
   const t = useT();
   const { id } = useParams();
-  const [state, setState] = React.useState<Loading>({ kind: "loading" });
+  const { value: state, put, again } = useKept("ci", readCi);
 
-  const load = React.useCallback(async () => {
-    try {
-      setState({ kind: "ready", overview: await getCi() });
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) setState({ kind: "missing" });
-      else setState({ kind: "failed", message: message(error) });
-    }
-  }, []);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
-
-  if (state.kind === "loading") {
-    return (
-      <div className="grid min-h-48 place-items-center text-muted">
-        <Spinner />
-      </div>
-    );
-  }
   if (state.kind !== "ready") {
     return (
       <Empty>
@@ -192,50 +188,48 @@ export default function CiScreen() {
             {state.kind === "missing" ? t("ci.missing") : t("ci.failed", { detail: state.message })}
           </EmptyDescription>
         </EmptyHeader>
-        {state.kind === "failed" && <Button onClick={() => void load()}>{t("ci.retry")}</Button>}
+        {state.kind === "failed" && <Button onClick={() => void again()}>{t("ci.retry")}</Button>}
       </Empty>
     );
   }
   const runId = id !== undefined ? Number(id) : null;
   if (runId !== null && Number.isSafeInteger(runId)) return <RunPage id={runId} />;
-  return <Overview overview={state.overview} onOverview={(overview) => setState({ kind: "ready", overview })} />;
+  return <Overview overview={state.overview} onOverview={(overview) => put({ kind: "ready", overview })} />;
 }
 
 // ── the list ───────────────────────────────────────────────────────────
 
 type ListedRun = CiRun & { jobs: CiJobSummary[] };
 
+interface ListedRuns {
+  runs: ListedRun[];
+  /** Whether the box has older ones. */
+  more: boolean;
+  error: string | null;
+}
+
+enum Page {
+  Runs = 30,
+}
+
+async function readRuns(last?: ListedRuns): Promise<ListedRuns> {
+  try {
+    const { runs } = await getCiRuns({});
+    // Keep the older pages already shown; the first page is replaced.
+    const oldest = runs.at(-1)?.id ?? Infinity;
+    const older = last?.runs.filter((r) => r.id < oldest) ?? [];
+    return { runs: [...runs, ...older], more: last?.more === true || runs.length >= Page.Runs, error: null };
+  } catch (e) {
+    return { runs: last?.runs ?? [], more: last?.more ?? false, error: message(e) };
+  }
+}
+
 function Overview({ overview, onOverview }: { overview: CiOverview; onOverview: (o: CiOverview) => void }) {
   const t = useT();
-  const [runs, setRuns] = React.useState<ListedRun[] | null>(null);
-  const [more, setMore] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const { value: { runs, more, error }, put, again: refresh } = useKept("ci runs", readRuns);
   const [dispatching, setDispatching] = React.useState(false);
 
-  const refresh = React.useCallback(async (signal?: AbortSignal) => {
-    try {
-      const page = await getCiRuns({}, signal !== undefined ? { signal } : {});
-      setRuns((current) => {
-        // Keep the older pages already shown; the first page is replaced.
-        const fresh = page.runs;
-        if (current === null) return fresh;
-        const oldest = fresh.at(-1)?.id ?? Infinity;
-        return [...fresh, ...current.filter((r) => r.id < oldest)];
-      });
-      setMore((current) => current || page.runs.length >= 30);
-      setError(null);
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) setError(message(e));
-    }
-  }, []);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    void refresh(controller.signal);
-    return () => controller.abort();
-  }, [refresh]);
-
-  const busy = runs?.some((r) => !over(r.state)) === true;
+  const busy = runs.some((r) => !over(r.state));
   React.useEffect(() => {
     if (!busy) return;
     const timer = window.setInterval(() => void refresh(), LIST_REFRESH_MS);
@@ -243,14 +237,13 @@ function Overview({ overview, onOverview }: { overview: CiOverview; onOverview: 
   }, [busy, refresh]);
 
   const loadMore = async () => {
-    const before = runs?.at(-1)?.id;
+    const before = runs.at(-1)?.id;
     if (before === undefined) return;
     try {
       const page = await getCiRuns({ before });
-      setRuns((current) => [...(current ?? []), ...page.runs]);
-      setMore(page.runs.length >= 30);
+      put((last) => ({ runs: [...last.runs, ...page.runs], more: page.runs.length >= Page.Runs, error: null }));
     } catch (e) {
-      setError(message(e));
+      put((last) => ({ ...last, error: message(e) }));
     }
   };
 
@@ -278,12 +271,8 @@ function Overview({ overview, onOverview }: { overview: CiOverview; onOverview: 
               <AlertDescription>{t("ci.failed", { detail: error })}</AlertDescription>
             </Alert>
           )}
-          {runs === null ? (
-            <div className="grid min-h-32 place-items-center text-muted">
-              <Spinner />
-            </div>
-          ) : runs.length === 0 ? (
-            <p className="px-5 pb-5 text-[13px] text-muted">{t("ci.runs.empty")}</p>
+          {runs.length === 0 ? (
+            <p className="px-5 pb-5 text-[13px] text-ink">{t("ci.runs.empty")}</p>
           ) : (
             <ul className="divide-y divide-hair border-t border-hair">
               {runs.map((run) => (
@@ -325,9 +314,9 @@ function RunRow({ run }: { run: ListedRun }) {
             <span className="truncate text-[14px] font-medium text-ink">
               {t("ci.run.number", { workflow: run.workflowName, number: run.number })}
             </span>
-            <span className="truncate text-[13px] text-muted">{run.title}</span>
+            <span className="truncate text-[13px] text-ink">{run.title}</span>
           </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink">
             <span>
               {run.owner}/{run.repo}
             </span>
@@ -342,13 +331,14 @@ function RunRow({ run }: { run: ListedRun }) {
           {run.jobs.length > 0 && (
             <span className="mt-1.5 flex flex-wrap gap-1.5">
               {run.jobs.map((job, i) => (
-                <span
+                <Badge
+                  variant="outline"
+                  className="max-w-full gap-1 px-2"
                   key={`${job.name}-${i}`}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[12px] text-muted"
                 >
                   <StateIcon state={job.state} size={13} />
                   <span className="truncate">{job.name}</span>
-                </span>
+                </Badge>
               ))}
             </span>
           )}
@@ -427,7 +417,7 @@ function RunnerCard({ overview, onOverview }: { overview: CiOverview; onOverview
                 aria-hidden="true"
                 className={cn("mt-1.5 size-2 shrink-0 rounded-full", line.ok ? "bg-ok" : "bg-line")}
               />
-              <span className="text-muted">{line.text}</span>
+              <span className="text-ink">{line.text}</span>
             </li>
           ))}
         </ul>
@@ -438,34 +428,31 @@ function RunnerCard({ overview, onOverview }: { overview: CiOverview; onOverview
 
 // ── one run ────────────────────────────────────────────────────────────
 
+interface OneRun {
+  run: CiRunDetail | null;
+  missing: boolean;
+  error: string | null;
+}
+
+async function readRun(id: number, last?: OneRun): Promise<OneRun> {
+  try {
+    return { run: await getCiRun(id), missing: false, error: null };
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return { run: null, missing: true, error: null };
+    return { run: last?.run ?? null, missing: false, error: message(e) };
+  }
+}
+
 function RunPage({ id }: { id: number }) {
   const t = useT();
   const navigate = useNavigate();
   const { hash } = useLocation();
-  const [run, setRun] = React.useState<CiRunDetail | null>(null);
-  const [missing, setMissing] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const { value: { run, missing, error }, again: refresh } = useKept<OneRun>(`ci run ${id}`, (last) => readRun(id, last));
   const [busy, setBusy] = React.useState(false);
 
   const fromHash = /^#job-(\d+)$/.exec(hash);
   const [jobId, setJobId] = React.useState<number | null>(fromHash !== null ? Number(fromHash[1]) : null);
   const [column, setColumn] = React.useState<"jobs" | "log">(fromHash !== null ? "log" : "jobs");
-
-  const refresh = React.useCallback(async () => {
-    try {
-      setRun(await getCiRun(id));
-      setError(null);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) setMissing(true);
-      else setError(message(e));
-    }
-  }, [id]);
-
-  React.useEffect(() => {
-    setRun(null);
-    setMissing(false);
-    void refresh();
-  }, [refresh]);
 
   const running = run !== null && (!over(run.state) || run.jobs.some((j) => !over(j.state)));
   React.useEffect(() => {
@@ -496,8 +483,8 @@ function RunPage({ id }: { id: number }) {
   }
   if (run === null) {
     return (
-      <div className="grid min-h-48 place-items-center text-muted">
-        {error !== null ? <p className="text-[13px] text-crit">{t("ci.failed", { detail: error })}</p> : <Spinner />}
+      <div className="grid min-h-48 place-items-center">
+        <p className="text-[13px] text-crit">{t("ci.failed", { detail: error ?? "" })}</p>
       </div>
     );
   }
@@ -533,7 +520,7 @@ function RunPage({ id }: { id: number }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/ci" className="inline-flex w-fit items-center gap-1 text-[13px] text-muted hover:text-ink">
+      <Link to="/ci" className="inline-flex w-fit items-center gap-1 text-[13px] text-ink">
         <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {t("ci.run.back")}
       </Link>
@@ -544,7 +531,7 @@ function RunPage({ id }: { id: number }) {
           <h1 className="text-[19px] leading-tight font-semibold tracking-tight">
             {t("ci.run.number", { workflow: run.workflowName, number: run.number })}
           </h1>
-          <p className="mt-1 text-[13px] text-muted">{run.title}</p>
+          <p className="mt-1 text-[13px] text-ink">{run.title}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <StateBadge state={run.state} />
@@ -563,7 +550,7 @@ function RunPage({ id }: { id: number }) {
         </div>
       </div>
 
-      <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-[12.5px] text-muted">
+      <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-[12.5px] text-ink">
         <div className="flex items-center gap-1.5">
           <dt className="sr-only">{t("ci.run.repo")}</dt>
           <dd>
@@ -596,36 +583,33 @@ function RunPage({ id }: { id: number }) {
           aria-label={t("ci.run.jobs")}
           className={cn("border-hair md:block md:border-r", column === "log" && "hidden")}
         >
-          <h2 className="px-4 pt-4 pb-2 text-[12px] font-medium tracking-wide text-muted uppercase">
+          <h2 className="px-4 pt-4 pb-2 text-[12px] font-medium tracking-wide text-ink uppercase">
             {t("ci.run.jobs")}
           </h2>
           <ul className="flex flex-col gap-0.5 px-2 pb-3">
             {run.jobs.map((j) => (
               <li key={j.id}>
-                <button
-                  type="button"
+                <RowButton
+                  current={j.id === jobId}
+                  className="items-start py-2"
                   onClick={() => pick(j)}
                   aria-current={j.id === jobId ? "true" : undefined}
-                  className={cn(
-                    "flex w-full items-start gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-sunk",
-                    j.id === jobId && "bg-sunk",
-                  )}
                 >
                   <StateIcon state={j.state} size={16} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13.5px] text-ink">{j.name}</span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-ink">
                       <JobPlace job={j} />
                     </span>
                   </span>
-                </button>
+                </RowButton>
               </li>
             ))}
           </ul>
         </section>
         <section className={cn("min-w-0 md:block", column === "jobs" && "hidden")}>
           {job === null ? (
-            <p className="p-5 text-[13px] text-muted">{t("ci.job.pick")}</p>
+            <p className="p-5 text-[13px] text-ink">{t("ci.job.pick")}</p>
           ) : (
             <JobLog key={job.id} job={job} onBack={() => setColumn("jobs")} />
           )}
@@ -740,7 +724,7 @@ const LINE_TONE: Record<LineKind, string> = {
   error: "text-crit",
   warning: "text-warn",
   notice: "text-accent",
-  debug: "text-muted",
+  debug: "text-ink",
   group: "text-ink font-medium",
 };
 
@@ -786,15 +770,15 @@ function JobLog({ job, onBack }: { job: CiJob; onBack: () => void }) {
         <StateIcon state={state} size={16} />
         <h2 className="min-w-0 flex-1 truncate text-[14px] font-medium">{job.name}</h2>
         {job.exitCode !== null && job.exitCode !== 0 && (
-          <span className="text-[12px] text-muted">{t("ci.job.exit", { code: job.exitCode })}</span>
+          <span className="text-[12px] text-ink">{t("ci.job.exit", { code: job.exitCode })}</span>
         )}
         {job.started !== null && job.finished !== null && (
-          <span className="text-[12px] text-muted tabular-nums">{duration(job.finished - job.started, t)}</span>
+          <span className="text-[12px] text-ink tabular-nums">{duration(job.finished - job.started, t)}</span>
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-sunk/50 p-2 font-mono text-[12.5px] leading-[1.55]">
         {steps.length === 0 ? (
-          <p className="p-3 font-sans text-[13px] text-muted">{state === "queued" ? t("ci.job.waiting") : t("ci.job.noLog")}</p>
+          <p className="p-3 font-sans text-[13px] text-ink">{state === "queued" ? t("ci.job.waiting") : t("ci.job.noLog")}</p>
         ) : (
           steps.map((step, i) => {
             const last = i === steps.length - 1;
@@ -809,7 +793,7 @@ function JobLog({ job, onBack }: { job: CiJob; onBack: () => void }) {
                   <StateIcon state={s} size={15} />
                   <span className="min-w-0 flex-1 truncate text-ink">{step.title}</span>
                   {step.seconds !== null && (
-                    <span className="shrink-0 text-[12px] text-muted tabular-nums">{duration(step.seconds, t)}</span>
+                    <span className="shrink-0 text-[12px] text-ink tabular-nums">{duration(step.seconds, t)}</span>
                   )}
                 </summary>
                 {step.lines.length > 0 && (
@@ -836,7 +820,7 @@ function JobLog({ job, onBack }: { job: CiJob; onBack: () => void }) {
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
               {outputs.map(([k, v]) => (
                 <React.Fragment key={k}>
-                  <dt className="font-mono text-muted">{k}</dt>
+                  <dt className="font-mono text-ink">{k}</dt>
                   <dd className="truncate font-mono text-ink">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
                 </React.Fragment>
               ))}
@@ -984,7 +968,7 @@ function DispatchDialog({
           </Field>
           {found !== null &&
             (found.workflows.length === 0 ? (
-              <p className="text-[13px] text-muted">{t("ci.dispatch.none")}</p>
+              <p className="text-[13px] text-ink">{t("ci.dispatch.none")}</p>
             ) : (
               <Field>
                 <FieldLabel htmlFor="ci-dispatch-workflow">{t("ci.dispatch.workflow")}</FieldLabel>

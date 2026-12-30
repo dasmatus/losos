@@ -1,5 +1,6 @@
 //! Syncing on a desktop without a `losos`: the app started a second time,
-//! without a window, by the person's session.
+//! without a window, by the person's session. A Flatpak cannot ask the
+//! session for that, so there the open app syncs.
 
 use std::path::Path;
 use std::process::Command;
@@ -10,16 +11,32 @@ use losos::sync::{Background, Folder};
 use tauri::WebviewWindow;
 
 use super::Sync;
+use crate::sandbox::Sandbox;
 use crate::Failure;
 
 impl Sync {
     pub(super) fn keep_going(_window: &WebviewWindow, syncing: &Syncing) {
+        if Sandbox::here() {
+            let own = syncing.clone();
+            std::thread::spawn(move || Sync::until_off(&own));
+            return;
+        }
         if let Err(problem) = Sync::background(syncing.url()).and_then(|own| own.on()) {
             eprintln!("losos: {}", problem.message());
         }
     }
 
+    fn until_off(syncing: &Syncing) {
+        if let Err(problem) = syncing.watch(|| true, |_| {}) {
+            eprintln!("losos: {}", problem.message());
+        }
+    }
+
     pub(super) fn rest(_window: &WebviewWindow, syncing: &Syncing) -> Result<(), Failure> {
+        // Its thread stops by itself once the folder is not wanted.
+        if Sandbox::here() {
+            return Ok(());
+        }
         Ok(Sync::background(syncing.url())?.off()?)
     }
 
@@ -30,7 +47,8 @@ impl Sync {
 
     pub(super) fn device(_window: &WebviewWindow) -> String {
         let named = std::env::var("COMPUTERNAME").ok();
-        named.unwrap_or_else(|| {
+        let kernel = || std::fs::read_to_string("/proc/sys/kernel/hostname").ok();
+        named.or_else(kernel).unwrap_or_else(|| {
             let asked = Command::new("hostname").output();
             asked.map_or_else(
                 |_| std::env::consts::OS.to_string(),

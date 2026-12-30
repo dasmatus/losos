@@ -61,7 +61,7 @@ impl Visit<'_> {
             self.ctx.set_refresh(Some(5));
         }
         self.ctx.set_page(Some("overview"));
-        self.arrival = Arrival::of(host, self.cookies, &mut self.ctx);
+        self.arrival = Arrival::of(host, self.req, self.cookies, &mut self.ctx);
         let custom = self.custom("overview");
         (
             200,

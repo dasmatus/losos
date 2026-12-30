@@ -13,6 +13,8 @@
  * buttons follow the apps, which run only where the box shares. */
 
 import * as React from "react";
+import type { Load } from "@/kept/answer";
+import { readAhead as keepAhead, useKept } from "@/kept/use-kept";
 import { KeylineIcon } from "@/lib/icon";
 
 import { CloudError } from "@/cloud/error";
@@ -20,11 +22,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/spinner";
+import { RowButton } from "@/components/ui/row-button";
 import { PaneHeader } from "@/screens/settings/rows";
 import {
   getCalendarEvents,
   getCalendars,
+  getMe,
   loadMe,
   signInUrl,
   type CalendarEvent,
@@ -35,12 +38,12 @@ import { contextMenu, type MenuBuilder } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
 import { colorProps } from "./colors";
 import { EventDetails, EventEditor, type Draft } from "./event";
+import { EventName } from "./event-name";
 import { CalendarSettings, ImportDialog, NewCalendarDialog, SubscribeDialog } from "./settings";
 import { DAY_MS, addDays, addMonths, dayDate, dayOf, daysCovered, monthStart, span, weekStart } from "./time";
-import { ArrowLeft, ArrowRight, Calendar, CalendarPlus, Eye, EyeOff, Link, MoreHorizontal, Plus, Rss, Upload, Video } from "@keyline-icons/react";
+import { ArrowLeft, ArrowRight, Calendar, CalendarPlus, Eye, EyeOff, Link, MoreHorizontal, Plus, Rss, Upload } from "@keyline-icons/react";
 
-type Loading =
-  | { kind: "loading" }
+type CalendarPage =
   | { kind: "signIn" }
   | { kind: "missing" }
   | { kind: "failed"; message: string }
@@ -70,38 +73,46 @@ function writeHidden(hidden: Set<string>): void {
   }
 }
 
+/** The events from one day to another, as the page last read them. */
+interface Span {
+  events: CalendarEvent[];
+  problem: string | null;
+}
+
+/** What a span's events are kept as, and how they are read. */
+function eventsOf(from: string, to: string): [string, Load<Span>] {
+  return [
+    `calendar ${from} ${to}`,
+    async (last) => {
+      try {
+        return { events: await getCalendarEvents(from, to), problem: null };
+      } catch (error) {
+        return { events: last?.events ?? [], problem: message(error) };
+      }
+    },
+  ];
+}
+
+async function readCalendars(last?: CalendarPage): Promise<CalendarPage> {
+  try {
+    if ((getMe() ?? (await loadMe())) === null) return { kind: "signIn" };
+    return { kind: "ready", calendars: await getCalendars() };
+  } catch (error) {
+    if (error instanceof CloudError && error.status === 404) return { kind: "missing" };
+    if (error instanceof CloudError && (error.status === 401 || error.status === 403)) return { kind: "signIn" };
+    return last?.kind === "ready" ? last : { kind: "failed", message: message(error) };
+  }
+}
+
+/** What the page needs before it can draw (lib/screens.ts). */
+export const readAhead = () => keepAhead("calendar", readCalendars);
+
 export default function CalendarScreen() {
   const t = useT();
-  const [state, setState] = React.useState<Loading>({ kind: "loading" });
-
-  const load = React.useCallback(async () => {
-    try {
-      const me = await loadMe();
-      if (me === null) {
-        setState({ kind: "signIn" });
-        return;
-      }
-      setState({ kind: "ready", calendars: await getCalendars() });
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 404) setState({ kind: "missing" });
-      else if (error instanceof CloudError && (error.status === 401 || error.status === 403)) setState({ kind: "signIn" });
-      else setState({ kind: "failed", message: message(error) });
-    }
-  }, []);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
+  const { value: state, put, again } = useKept("calendar", readCalendars);
 
   if (state.kind === "ready") {
-    return <Planner calendars={state.calendars} onCalendars={(calendars) => setState({ kind: "ready", calendars })} />;
-  }
-  if (state.kind === "loading") {
-    return (
-      <div className="grid min-h-48 place-items-center text-muted">
-        <Spinner label={t("calendar.loading")} />
-      </div>
-    );
+    return <Planner calendars={state.calendars} onCalendars={(calendars) => put({ kind: "ready", calendars })} />;
   }
   return (
     <Empty>
@@ -120,8 +131,8 @@ export default function CalendarScreen() {
       </EmptyHeader>
       {state.kind === "signIn" && <Button onClick={() => window.location.assign(signInUrl())}>{t("calendar.signIn.button")}</Button>}
       {state.kind === "failed" && (
-        <Button variant="secondary" onClick={() => void load()}>
-          {t("calendar.retry")}
+        <Button variant="secondary" onClick={() => void again()}>
+          {t("together.tryAgain")}
         </Button>
       )}
     </Empty>
@@ -145,39 +156,30 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
   const t = useT();
   const locale = useLocale();
   const today = dayOf(new Date());
-  const [view, setView] = React.useState<View>(() => (window.matchMedia?.("(max-width: 767px)").matches ? "agenda" : "week"));
-  const [focus, setFocus] = React.useState(today);
+  const [view, showView] = React.useState<View>(() => (window.matchMedia?.("(max-width: 767px)").matches ? "agenda" : "week"));
+  const [focus, showFocus] = React.useState(today);
   const [hidden, setHidden] = React.useState<Set<string>>(readHidden);
-  const [events, setEvents] = React.useState<CalendarEvent[] | null>(null);
-  const [problem, setProblem] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<CalendarEvent | null>(null);
   const [editing, setEditing] = React.useState<Draft | null>(null);
   const [dialog, setDialog] = React.useState<"subscribe" | "import" | "new" | null>(null);
   const [settingsOf, setSettingsOf] = React.useState<CalendarInfo | null>(null);
   const [column, setColumn] = React.useState<"list" | "view">("view");
-  const [stamp, setStamp] = React.useState(0);
 
   const [from, to] = windowOf(view, focus);
 
-  React.useEffect(() => {
-    const controller = new AbortController();
-    setProblem(null);
-    getCalendarEvents(from, to, { signal: controller.signal })
-      .then(setEvents)
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) setProblem(message(error));
-      });
-    return () => controller.abort();
-  }, [from, to, stamp]);
+  const { value: { events, problem }, again: readEvents } = useKept(...eventsOf(from, to));
+  // The days on screen stay until the ones asked for have their events.
+  const setView = (next: View) => React.startTransition(() => showView(next));
+  const setFocus = React.useCallback((day: string) => React.startTransition(() => showFocus(day)), []);
 
   const reload = React.useCallback(async () => {
-    setStamp((s) => s + 1);
+    void readEvents();
     try {
       onCalendars(await getCalendars());
     } catch {
       /* the list stays as it was; the events say what failed */
     }
-  }, [onCalendars]);
+  }, [onCalendars, readEvents]);
 
   // /calendar?event=<id> opens that event (a link from a reminder or Mail).
   React.useEffect(() => {
@@ -200,7 +202,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
   }, []);
 
   const byUri = new Map(calendars.map((c) => [c.uri, c]));
-  const shown = (events ?? []).filter((e) => !hidden.has(e.calendar) && byUri.has(e.calendar));
+  const shown = events.filter((e) => !hidden.has(e.calendar) && byUri.has(e.calendar));
   const own = calendars.filter((c) => !c.readOnly);
   const subs = calendars.filter((c) => c.readOnly);
 
@@ -260,22 +262,21 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
     const failing = c.feed !== undefined && c.feed.error !== "";
     return (
       <li key={c.uri} ref={contextMenu(calendarMenu(c))} className="group flex items-center gap-1 pr-1">
-        <button
-          type="button"
+        <RowButton
+          className="flex-1 gap-2.5 px-3 text-sm"
           onClick={() => toggle(c.uri)}
           aria-pressed={!off}
           aria-label={off ? t("calendar.act.showNamed", { name: c.name }) : t("calendar.act.hideNamed", { name: c.name })}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control px-3 py-1.5 text-left text-sm transition-[background-color,scale] hover:bg-sunk active:scale-[0.97]"
         >
           <span
             {...colorProps(c.color)}
             aria-hidden="true"
             className={cn("size-3 shrink-0 rounded-full border-2 border-person transition-colors", off ? "bg-transparent" : "bg-person")}
           />
-          <span className={cn("min-w-0 flex-1 truncate", off && "text-muted")}>{c.name}</span>
+          <span className="min-w-0 flex-1 truncate">{c.name}</span>
           {failing && <span className="size-1.5 shrink-0 rounded-full bg-crit" title={c.feed?.error} />}
           {c.published !== undefined && <KeylineIcon icon={Rss} size={13} strokeWidth={1.5} className="shrink-0 text-muted" aria-label={t("calendar.published")} />}
-        </button>
+        </RowButton>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -358,22 +359,22 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
               column === "list" ? "flex" : "hidden",
             )}
           >
-            <h3 className="px-4 pt-1 pb-1 text-[12px] font-semibold text-muted">{t("calendar.mine")}</h3>
+            <h3 className="px-4 pt-1 pb-1 text-[12px] font-semibold text-ink">{t("calendar.mine")}</h3>
             <ul className="px-1">{own.map(calendarRow)}</ul>
             <div className="px-3 pb-2">
-              <Button variant="ghost" size="sm" className="text-muted" onClick={() => setDialog("new")}>
+              <Button variant="ghost" size="sm" className="text-ink" onClick={() => setDialog("new")}>
                 <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("calendar.newCalendar")}
               </Button>
             </div>
-            <h3 className="px-4 pt-2 pb-1 text-[12px] font-semibold text-muted">{t("calendar.subscriptions")}</h3>
+            <h3 className="px-4 pt-2 pb-1 text-[12px] font-semibold text-ink">{t("calendar.subscriptions")}</h3>
             {subs.length === 0 ? (
-              <p className="px-4 pb-2 text-[12.5px] text-muted">{t("calendar.noSubscriptions")}</p>
+              <p className="px-4 pb-2 text-[12.5px] text-ink">{t("calendar.noSubscriptions")}</p>
             ) : (
               <ul className="px-1">{subs.map(calendarRow)}</ul>
             )}
             <div className="px-3">
-              <Button variant="ghost" size="sm" className="text-muted" onClick={() => setDialog("subscribe")}>
+              <Button variant="ghost" size="sm" className="text-ink" onClick={() => setDialog("subscribe")}>
                 <KeylineIcon icon={Link} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("calendar.subscribe")}
               </Button>
@@ -393,13 +394,9 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
                   <EmptyDescription>{t("calendar.failed", { detail: problem })}</EmptyDescription>
                 </EmptyHeader>
                 <Button variant="secondary" onClick={() => void reload()}>
-                  {t("calendar.retry")}
+                  {t("together.tryAgain")}
                 </Button>
               </Empty>
-            ) : events === null ? (
-              <div className="grid flex-1 place-items-center">
-                <Spinner label={t("calendar.loading")} />
-              </div>
             ) : view === "week" ? (
               <Week from={from} today={today} events={shown} calendars={byUri} onOpen={setOpen} onNew={newAt} />
             ) : view === "month" ? (
@@ -520,7 +517,6 @@ function Chip({
         ev.stopPropagation();
         onOpen(event);
       }}
-      title={event.summary}
       aria-label={`${event.summary || t("calendar.untitled")}${event.call !== undefined && event.call !== "" ? `, ${t("calendar.call.video")}` : ""}`}
       className={cn(
         "block w-full min-w-0 overflow-hidden rounded-control border-l-[3px] border-person bg-person-wash text-left text-[12.5px] leading-tight text-ink transition-[filter,scale] hover:brightness-95 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
@@ -531,11 +527,6 @@ function Chip({
       {children}
     </button>
   );
-}
-
-function CallMark({ event }: { event: CalendarEvent }) {
-  if (event.call === undefined || event.call === "") return null;
-  return <KeylineIcon icon={Video} size={12} strokeWidth={1.75} className="mr-1 inline shrink-0 align-[-2px] text-person" aria-hidden="true" />;
 }
 
 /* Lays timed events of one day out side by side where they overlap. */
@@ -606,7 +597,7 @@ function Week({
         <div />
         {days.map((d) => (
           <div key={d} className={cn("px-1 py-2 text-center", d === today && "text-accent")}>
-            <p className="text-[12px] text-muted">{head.format(dayDate(d))}</p>
+            <p className="text-[12px] text-ink">{head.format(dayDate(d))}</p>
             <p
               className={cn(
                 "mx-auto mt-0.5 grid size-7 place-items-center rounded-full text-[15px] font-semibold tabular-nums",
@@ -620,16 +611,15 @@ function Week({
       </div>
       {allDay.length > 0 && (
         <div className="grid grid-cols-[4.25rem_repeat(7,minmax(0,1fr))] border-b border-line py-1">
-          <p className="self-center pr-2 text-right text-[11px] text-muted">{t("calendar.allDay")}</p>
+          <p className="self-center pr-2 text-right text-[11px] text-ink">{t("calendar.allDay")}</p>
           {days.map((d) => (
             <ul key={d} className="flex min-w-0 flex-col gap-0.5 px-0.5">
               {allDay
                 .filter((e) => daysCovered(e).includes(d))
                 .map((e) => (
                   <li key={`${e.id}-${e.occurrence ?? ""}`}>
-                    <Chip event={e} calendar={calendars.get(e.calendar)} onOpen={onOpen} className="truncate px-1.5 py-0.5">
-                      <CallMark event={e} />
-                      {e.summary || t("calendar.untitled")}
+                    <Chip event={e} calendar={calendars.get(e.calendar)} onOpen={onOpen} className="flex px-1.5 py-0.5">
+                      <EventName event={e} className="min-w-0 flex-1" />
                     </Chip>
                   </li>
                 ))}
@@ -641,7 +631,7 @@ function Week({
         <div className="relative grid grid-cols-[4.25rem_repeat(7,minmax(0,1fr))]" style={{ height: HOUR_PX * 24 }}>
           <div className="relative">
             {Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
-              <span key={h} className="absolute right-2 -translate-y-1/2 whitespace-nowrap text-[11px] text-faint tabular-nums" style={{ top: h * HOUR_PX }}>
+              <span key={h} className="absolute right-2 -translate-y-1/2 whitespace-nowrap text-[11px] text-ink tabular-nums" style={{ top: h * HOUR_PX }}>
                 {timeText(new Date(2026, 0, 1, h).getTime(), locale)}
               </span>
             ))}
@@ -688,12 +678,8 @@ function Week({
                       style={{ top, height, left: `${(col / cols) * 100}%`, width: `${100 / cols}%` }}
                     >
                       <Chip event={e} calendar={calendars.get(e.calendar)} onOpen={onOpen} className="h-full px-1.5 py-1">
-                        <span className="block truncate font-medium">
-                          <CallMark event={e} />
-                          {e.summary || t("calendar.untitled")}
-                        </span>
-                        {height > 30 && <span className="block truncate text-muted">{timeText(a, locale)}</span>}
-                        {height > 46 && e.location !== undefined && <span className="block truncate text-muted">{e.location}</span>}
+                        <EventName event={e} className="font-medium" />
+                        {height > 30 && <span className="block truncate text-ink">{timeText(a, locale)}</span>}
                       </Chip>
                     </div>
                   );
@@ -744,7 +730,7 @@ function Month({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="grid grid-cols-7 border-b border-line">
         {days.slice(0, 7).map((d) => (
-          <p key={d} className="px-2 py-1.5 text-[12px] text-muted">
+          <p key={d} className="px-2 py-1.5 text-[12px] text-ink">
             {head.format(dayDate(d))}
           </p>
         ))}
@@ -766,22 +752,20 @@ function Month({
                 className={cn(
                   "grid size-6 shrink-0 place-items-center rounded-full text-[12.5px] tabular-nums transition-colors hover:bg-sunk",
                   d === today && "bg-accent text-surface hover:bg-accent",
-                  d.slice(0, 7) !== month && d !== today && "text-faint",
                 )}
               >
                 {dayDate(d).getDate()}
               </button>
               {list.slice(0, 3).map((e) => (
-                <Chip key={`${e.id}-${e.occurrence ?? ""}`} event={e} calendar={calendars.get(e.calendar)} onOpen={onOpen} className="truncate px-1.5 py-0.5">
-                  {!e.allDay && <span className="mr-1 text-muted tabular-nums">{timeText(span(e)[0], locale)}</span>}
-                  <CallMark event={e} />
-                  {e.summary || t("calendar.untitled")}
+                <Chip key={`${e.id}-${e.occurrence ?? ""}`} event={e} calendar={calendars.get(e.calendar)} onOpen={onOpen} className="flex px-1.5 py-0.5">
+                  {!e.allDay && <span className="mr-1 shrink-0 text-ink tabular-nums">{timeText(span(e)[0], locale)}</span>}
+                  <EventName event={e} className="min-w-0 flex-1" />
                 </Chip>
               ))}
               {more > 0 && (
-                <button type="button" onClick={() => onDay(d)} className="px-1.5 text-left text-[12px] text-muted hover:text-ink">
+                <Button variant="ghost" size="inline" className="justify-start px-1.5 text-[12px]" onClick={() => onDay(d)}>
                   {t("calendar.more", { count: more })}
-                </button>
+                </Button>
               )}
             </div>
           );
@@ -835,7 +819,7 @@ function Agenda({
           <h3
             className={cn(
               "sticky top-0 z-10 border-b border-hair bg-surface/95 px-4 py-1.5 text-[12.5px] font-semibold backdrop-blur-sm",
-              g.day === today ? "text-accent" : "text-muted",
+              g.day === today ? "text-accent" : "text-ink",
             )}
           >
             {g.day === today ? `${t("calendar.today")} · ` : ""}
@@ -845,15 +829,11 @@ function Agenda({
             {g.list.map((e) => (
               <li key={`${e.id}-${e.occurrence ?? ""}`}>
                 <Chip event={e} calendar={calendars.get(e.calendar)} onOpen={onOpen} className="flex items-center gap-3 px-3 py-2 text-sm">
-                  <span className="w-24 shrink-0 text-[12.5px] text-muted tabular-nums">
+                  <span className="w-24 shrink-0 text-[12.5px] text-ink tabular-nums">
                     {e.allDay ? t("calendar.allDay") : `${timeText(span(e)[0], locale)} – ${timeText(span(e)[1], locale)}`}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">
-                      <CallMark event={e} />
-                      {e.summary || t("calendar.untitled")}
-                    </span>
-                    {e.location !== undefined && <span className="block truncate text-[12.5px] text-muted">{e.location}</span>}
+                    <EventName event={e} className="font-medium" />
                   </span>
                   <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex">
                     {calendars.get(e.calendar)?.name}

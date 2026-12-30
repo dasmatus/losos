@@ -85,7 +85,7 @@ export function HivePairing({ locked, onPaired }: { locked: boolean; onPaired: (
             <RowText title={t("hive.pair.address")} hint={t("hive.pair.addressHint")} htmlFor={addressId} />
             <Input
               id={addressId}
-              className="sm:w-[16rem]"
+              className="w-44 shrink-0 sm:w-[16rem]"
               value={address}
               placeholder="other-box.local"
               autoComplete="off"
@@ -98,7 +98,7 @@ export function HivePairing({ locked, onPaired }: { locked: boolean; onPaired: (
             <div className="flex items-center gap-2">
               <Input
                 id={codeId}
-                className="font-mono sm:w-[16rem]"
+                className="w-32 font-mono sm:w-[16rem]"
                 value={code}
                 autoComplete="off"
                 spellCheck={false}

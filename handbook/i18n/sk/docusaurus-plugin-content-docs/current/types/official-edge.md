@@ -192,7 +192,7 @@ funguje. Panel ukazuje, čo z toho edge našiel.
 | Sieť       | Dostupné aj mimo domova                | otvorí tunel k edge                                                     |
 | Sieť       | Vlastná doména                         | pridá doménu, ktorú vlastníte; vyžaduje oficiálny edge a adresu na výplatu na paneli Trh |
 | Rozšírené  | `losos.edgeGateway.registrarUrl`             | voliteľná adresa edge popri mDNS v lokálnej sieti; predvolene nie je nastavená |
-| Mesh       | Pripojiť sa k sieti mesh               | pripojí toto zariadenie k Docker Swarm mesh; vyžaduje vlastný názov a funguje aj bez edge v LAN |
+| Mesh       | Pripojiť sa k sieti mesh               | pripojí toto zariadenie k Docker Swarm mesh; vyžaduje dostupný edge, zapnutý tunel a vlastný názov (zdieľanie iba s touto sieťou edge nepotrebuje) |
 | Mesh       | Požičiavať toto zariadenie, kým spím   | požičiava CPU v hodinách nižšie, keď je nečinné; vyžaduje pripojenie k mesh |
 | Mesh       | Hodiny                                 | denné časové okno, v časovom pásme tohto zariadenia                     |
 | Trh        | Zdieľať disk tohto zariadenia so sieťou mesh | požičiava voľné miesto do spoločného priestoru; vyžaduje dostupný edge |

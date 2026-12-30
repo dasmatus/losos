@@ -10,7 +10,7 @@ import { offerChatList } from "@/lib/chat-list";
 export function ListPlace({ children }: { children: React.ReactNode }) {
   const { isMobile } = useSidebar();
   const [element] = React.useState(() => document.createElement("div"));
-  element.className = isMobile ? "flex min-h-0 flex-1 flex-col" : "flex max-h-[50dvh] min-w-0 flex-col";
+  element.className = isMobile ? "flex min-h-0 flex-1 flex-col" : "max-h-[50dvh] min-w-0 overflow-x-hidden overflow-y-auto";
   React.useEffect(() => {
     if (isMobile) return;
     offerChatList(element);

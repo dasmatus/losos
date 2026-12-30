@@ -71,7 +71,7 @@ let
       subIds = 800000;
     };
   };
-  meshAtBoot = cfg.mesh || config.losos.cluster.enable;
+  meshAtBoot = cfg.mesh || config.lososInternal.swarmSide.live;
   run = account: "/run/losos-docker/${account}";
 
   state = account: "/var/lib/losos-docker/${account}";
@@ -79,7 +79,7 @@ let
   daemon = import ./docker/command.nix {
     inherit lib pkgs run state;
     inherit (config.losos.cluster) nodeName;
-    pairedBox = if config.losos.autoprovision.enable then config.losos.autoprovision.box else null;
+    pairedBox = config.lososInternal.swarmSide.box;
   };
 
   # The default runtime is picked at each start, so a box that gains or

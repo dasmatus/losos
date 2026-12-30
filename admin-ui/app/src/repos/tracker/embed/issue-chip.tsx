@@ -5,7 +5,7 @@
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { issueKey } from "@/mdx/tracker-embed";
-import { tracker } from "../api";
+import { ask } from "../../questions";
 import { Assignee, CATEGORY_NAME, LabelChip, StateIcon } from "../parts";
 import { Reach, reachOf, useLive } from "./live";
 
@@ -13,7 +13,7 @@ import { Reach, reachOf, useLive } from "./live";
 export function IssueChip({ id, linked }: { id: string; linked: boolean }) {
   const t = useT();
   const key = issueKey(id);
-  const live = useLive((signal) => (key === null ? Promise.reject(new Error("key")) : tracker.issue(key, signal)), key ?? "");
+  const live = useLive(key === null ? null : ask.issue(key));
   const reach = key === null ? Reach.Hidden : reachOf(live);
   const issue = reach === Reach.Shown ? live.data : null;
   return (
@@ -23,13 +23,13 @@ export function IssueChip({ id, linked }: { id: string; linked: boolean }) {
       rel="noopener noreferrer"
       className={cn(
         "inline-flex max-w-full items-center gap-1.5 rounded-control border border-line bg-surface px-2 py-0.5 align-middle text-[0.9em] leading-snug text-ink no-underline",
-        reach !== Reach.Shown && "text-muted",
+        reach !== Reach.Shown && "text-ink",
       )}
       data-issue-chip={reach}
       data-issue={key ?? id}
     >
       {issue !== null && <StateIcon category={issue.state.category} label={`${issue.state.name} (${t(CATEGORY_NAME[issue.state.category])})`} />}
-      <span className="shrink-0 font-mono text-[0.85em] text-muted">{key ?? id}</span>
+      <span className="shrink-0 font-mono text-[0.85em] text-ink">{key ?? id}</span>
       {issue !== null ? (
         <>
           <span className={cn("min-w-0 truncate font-medium", (issue.state.category === "done" || issue.state.category === "canceled") && "line-through decoration-faint")}>
@@ -41,7 +41,7 @@ export function IssueChip({ id, linked }: { id: string; linked: boolean }) {
           {issue.assignee !== null && <Assignee login={issue.assignee} />}
         </>
       ) : (
-        <span>{t(reach === Reach.Loading ? "office.embed.loading" : reach === Reach.Down ? "office.embed.down" : "office.embed.hidden")}</span>
+        reach !== Reach.Asked && <span>{t(reach === Reach.Down ? "office.embed.down" : "office.embed.hidden")}</span>
       )}
     </a>
   );

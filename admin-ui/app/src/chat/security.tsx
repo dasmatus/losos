@@ -20,7 +20,7 @@ import { recoveryKeyBytes } from "./session";
 import type { ChatKeys } from "./keys/flow";
 import { ChatPasskey } from "./keys/passkey";
 import { RecoveryKey } from "./keys/recovery";
-import { HintMark } from "@/components/hint";
+import { Hint, HintMark } from "@/components/hint";
 
 /* End-to-end encryption by hand, for where chat cannot do it alone
  * (keys/flow.ts does it with a passkey): the recovery key on a browser
@@ -217,7 +217,7 @@ function Unlock({ chatKeys, onDone, onVerify, client }: { client: MatrixClient; 
             {t("chat.security.useKey")}
           </Button>
         </form>
-        <div className="flex items-center gap-3 text-[12px] text-faint">
+        <div className="flex items-center gap-3 text-[12px] text-ink">
           <span className="h-px flex-1 bg-hair" />
           {t("chat.security.or")}
           <span className="h-px flex-1 bg-hair" />
@@ -277,11 +277,10 @@ function Devices({ client, onVerify }: { client: MatrixClient; onVerify: (reques
       {rows.map((row) => (
         <li key={row.id} className="flex items-center gap-2 px-3 py-2">
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-medium">
+            <Hint text={row.id}><span className="block truncate text-[13px] font-medium">
               {row.name}
               {row.id === client.getDeviceId() ? ` · ${t("chat.security.thisDevice")}` : ""}
-            </span>
-            <span className="block font-mono text-[11.5px] text-muted">{row.id}</span>
+            </span></Hint>
           </span>
           <span className={cn("text-[12px] font-medium", row.verified ? "text-ok" : "text-warn")}>
             {row.verified ? t("chat.security.verified") : t("chat.security.notVerified")}
@@ -454,7 +453,7 @@ export function VerificationDialog({ request, onClose }: { request: Verification
             {emoji.map(([symbol, name]) => (
               <li key={name} className="flex flex-col items-center gap-1 rounded-control bg-sunk p-2">
                 <span className="text-2xl">{symbol}</span>
-                <span className="text-[11px] text-muted">{name}</span>
+                <span className="text-[11px] text-ink">{name}</span>
               </li>
             ))}
           </ul>
@@ -473,7 +472,7 @@ export function VerificationDialog({ request, onClose }: { request: Verification
     body = <p className="text-ok">{t("chat.verify.done")}</p>;
     footer = <Button onClick={onClose}>{t("chat.dialog.close")}</Button>;
   } else {
-    body = <p className="text-muted">{t("chat.verify.cancelled")}</p>;
+    body = <p className="text-ink">{t("chat.verify.cancelled")}</p>;
     footer = <Button onClick={onClose}>{t("chat.dialog.close")}</Button>;
   }
 

@@ -19,6 +19,8 @@ enum Route {
 }
 
 let last: Session | null = null;
+/** The question on its way, which everyone who needs its answer shares. */
+let asking: Promise<Session> | null = null;
 
 /** What LosOS Login has just been seen to say. */
 export function noteSession(session: Session): void {
@@ -51,8 +53,14 @@ export async function sessionHere(signal?: AbortSignal): Promise<Session> {
 
 /** Whether a question only LosOS Login's cookie opens can have an answer.
  *  The last word counts, unless LosOS Login was still starting. */
-export async function mayBeSomeone(signal?: AbortSignal): Promise<boolean> {
-  const session = last === null || last === Session.Starting ? await sessionHere(signal) : last;
+export async function mayBeSomeone(): Promise<boolean> {
+  if (last === null || last === Session.Starting) {
+    asking ??= sessionHere().finally(() => {
+      asking = null;
+    });
+    await asking;
+  }
+  const session = last;
   return session === Session.Someone || session === Session.Unsaid;
 }
 

@@ -32,6 +32,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Badge, BadgeRemove } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HANDBOOK_BASE } from "@/lib/handbook";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -1219,7 +1222,7 @@ export default function Sheets() {
       </TooltipTrigger>
       <TooltipContent side="bottom">
         {label}
-        {keys !== undefined && <span className="ml-2 text-faint">{keys.replaceAll("+", " + ")}</span>}
+        {keys !== undefined && <span className="ml-2">{keys.replaceAll("+", " + ")}</span>}
       </TooltipContent>
     </Tooltip>
   );
@@ -1227,7 +1230,7 @@ export default function Sheets() {
   const rule = <span aria-hidden="true" className="mx-1.5 h-5 w-px shrink-0 bg-line" />;
   const group = (label: string, content: React.ReactNode) => (
     <div role="group" aria-label={label} className="flex items-center gap-0.5">
-      <span aria-hidden="true" className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-faint">{label}</span>
+      <span aria-hidden="true" className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-ink">{label}</span>
       {content}
     </div>
   );
@@ -1389,16 +1392,6 @@ export default function Sheets() {
     </Button>
   );
 
-  const onRibbonKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
-    if (!keys.includes(event.key)) return;
-    event.preventDefault();
-    const next = event.key === "Home" ? 0 : event.key === "End" ? RIBBON_TABS.length - 1 : (index + (event.key === "ArrowRight" ? 1 : RIBBON_TABS.length - 1)) % RIBBON_TABS.length;
-    setRibbonTab(RIBBON_TABS[next]![0]);
-    const strip = event.currentTarget.parentElement;
-    strip?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-  };
-
   return (
     <div aria-busy={busy}>
       <PaneHeader title={t("sheets.title")} summary={t("sheets.summary")} />
@@ -1406,38 +1399,19 @@ export default function Sheets() {
         {/* One ribbon: every command from the old menus is a panel behind a
          * tab here. Home keeps the quick-access groups; the focused tabs
          * group the very same real controls by where they used to live. */}
-        <div className="shrink-0 border-b border-hair bg-surface">
-          <div
-            className="flex items-end gap-1 border-b border-hair px-2 pt-1.5 sm:px-3"
-            role="tablist"
-            aria-label={t("sheets.ribbon.tabs")}
-          >
-            {RIBBON_TABS.map(([id, label], index) => (
-              <button
-                key={id}
-                id={`sheets-tab-${id}`}
-                type="button"
-                role="tab"
-                aria-selected={ribbonTab === id}
-                aria-controls={`sheets-panel-${id}`}
-                tabIndex={ribbonTab === id ? 0 : -1}
-                data-tab={id}
-                onKeyDown={(event) => onRibbonKeyDown(event, index)}
-                className={cn(
-                  "h-8 rounded-t-control px-3 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-                  ribbonTab === id ? "border-b-2 border-accent bg-accent-wash text-accent" : "text-muted hover:bg-sunk hover:text-ink",
-                )}
-                onClick={() => setRibbonTab(id)}
-              >
-                {t(label)}
-              </button>
-            ))}
-            <span className="ml-auto truncate px-2 pb-1 text-[11px] text-faint">{workbook?.name ?? ""}</span>
+        <Tabs value={ribbonTab} onValueChange={(id) => setRibbonTab(id as RibbonTabId)} className="shrink-0 gap-0 border-b border-hair bg-surface">
+          <div className="flex items-center gap-1 border-b border-hair px-2 py-1.5 sm:px-3">
+            <TabsList aria-label={t("sheets.ribbon.tabs")} className="min-w-0 overflow-x-auto p-0.5">
+              {RIBBON_TABS.map(([id, label]) => (
+                <TabsTrigger key={id} value={id} data-tab={id} className="py-1 whitespace-nowrap">
+                  {t(label)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <span className="ml-auto truncate px-2 text-[11px] text-ink">{workbook?.name ?? ""}</span>
           </div>
-          <div
-            role="tabpanel"
-            id={`sheets-panel-${ribbonTab}`}
-            aria-labelledby={`sheets-tab-${ribbonTab}`}
+          <TabsContent
+            value={ribbonTab}
             className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 bg-surface px-2 py-2 sm:px-3"
             data-testid="sheets-toolbar"
           >
@@ -1455,8 +1429,8 @@ export default function Sheets() {
             {ribbonTab === "data" && dataTools()}
             {ribbonTab === "view" && viewTools()}
             {ribbonTab === "help" && helpTools()}
-          </div>
-        </div>
+          </TabsContent>
+        </Tabs>
 
         <div className="relative flex h-9 shrink-0 items-stretch border-b border-hair bg-surface focus-within:z-30">
               <input
@@ -1562,8 +1536,8 @@ export default function Sheets() {
                       >
                         <div className="flex items-center gap-1">
                           <div className="min-w-0 flex-1">
-                            <span className="block text-[11px] leading-tight text-faint">{columnLetter(index)}</span>
-                            <span className="block truncate text-[12px] leading-tight">{field.name} <span className="font-normal text-faint">({field.kind})</span></span>
+                            <span className="block text-[11px] leading-tight">{columnLetter(index)}</span>
+                            <span className="block truncate text-[12px] leading-tight">{field.name} <span className="font-normal">({field.kind})</span></span>
                           </div>
                           <DropdownMenu>
                             <DropdownMenuTrigger
@@ -1589,7 +1563,7 @@ export default function Sheets() {
                     <tr key={row._row}>
                       <th
                         scope="row"
-                        className="sticky left-0 z-10 w-10 min-w-10 border-r border-b border-hair bg-sunk p-0 text-center text-[11px] font-normal text-faint tabular-nums"
+                        className="sticky left-0 z-10 w-10 min-w-10 border-r border-b border-hair bg-sunk p-0 text-center text-[11px] font-normal text-ink tabular-nums"
                       >
                         {row._row}
                       </th>
@@ -1666,13 +1640,14 @@ export default function Sheets() {
                               <div className={cn("px-2 py-1", literal === "" && "py-0.5")} onClick={() => select(ref)}>
                                 {literal !== "" && <MdxCell source={literal} />}
                                 {(literal !== "" || selectedCell) && (
-                                  <button
-                                    type="button"
-                                    className="text-[11px] text-accent hover:underline"
+                                  <Button
+                                    variant="link"
+                                    size="inline"
+                                    className="text-[11px]"
                                     onClick={() => setEditingMdx({ row: row._row, field: field.id, source: raw })}
                                   >
                                     {t("sheets.editMdx")}
-                                  </button>
+                                  </Button>
                                 )}
                               </div>
                             ) : field.kind === "formula" ? (
@@ -1757,17 +1732,17 @@ export default function Sheets() {
                   >
                     <header className="mb-1 flex items-center gap-2">
                       <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{chart.title === "" ? t("sheets.chart") : chart.title}</span>
-                      <span className="shrink-0 text-[10px] uppercase tracking-wider text-faint">{t(CHART_TYPE_KEYS[chart.type])}</span>
-                      <button
-                        type="button"
+                      <span className="shrink-0 text-[10px] uppercase tracking-wider text-ink">{t(CHART_TYPE_KEYS[chart.type])}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
                         aria-label={`${t("sheets.chartRemove")} ${chart.title}`}
                         title={t("sheets.chartRemove")}
-                        className="size-6 shrink-0 rounded-control text-faint hover:bg-accent-wash hover:text-accent"
                         disabled={busy}
                         onClick={() => removeChartNow(chart)}
                       >
                         <KeylineIcon icon={X} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </header>
                     <SheetChart type={chart.type} labels={labels} series={series} title={chart.title} emptyLabel={t("sheets.chartEmpty")} />
                   </article>
@@ -1777,14 +1752,14 @@ export default function Sheets() {
 
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-hair bg-surface px-2 py-1.5">
               {filter !== "" && (
-                <span className="flex items-center gap-1 rounded-control bg-accent-wash px-2 py-1 text-[11px] text-accent">
+                <Badge variant="local">
                   {t("sheets.filterHint")} {filter}
-                  <button type="button" aria-label={t("sheets.showAll")} onClick={() => setFilter("")}><KeylineIcon icon={X} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" /></button>
-                </span>
+                  <BadgeRemove aria-label={t("sheets.showAll")} onClick={() => setFilter("")} />
+                </Badge>
               )}
-              <input
+              <Input
                 ref={columnInput}
-                className="h-8 w-40 rounded-control border border-line bg-surface px-2 text-[12px] outline-none focus:border-accent"
+                className="h-8 w-40 text-[12px]"
                 aria-label={t("sheets.name")}
                 placeholder={t("sheets.name")}
                 value={newField}
@@ -1815,13 +1790,13 @@ export default function Sheets() {
           {error !== "" ? (
             <span role="alert" className="min-w-0 flex-1 truncate text-crit">{error}</span>
           ) : (
-            <span role="status" className="min-w-0 flex-1 truncate text-muted">
+            <span role="status" className="min-w-0 flex-1 truncate text-ink">
               {message}
               {message !== "" && aggregate !== null ? " · " : ""}
               {aggregate !== null && `${t("sheets.sum")}: ${aggregate.sum.toLocaleString("en-US", { maximumFractionDigits: 2 })} · ${t("sheets.average")}: ${aggregate.average.toLocaleString("en-US", { maximumFractionDigits: 2 })} · ${t("sheets.count")}: ${aggregate.count}`}
             </span>
           )}
-          {workbooks !== null && workbooks.length === 0 && <span className="text-faint">{t("sheets.empty")}</span>}
+          {workbooks !== null && workbooks.length === 0 && <span className="text-ink">{t("sheets.empty")}</span>}
         </div>
 
         <div role="tablist" aria-label={t("sheets.sheets")} className="flex h-10 shrink-0 items-center gap-1 border-t border-line bg-surface px-2">
@@ -1833,7 +1808,7 @@ export default function Sheets() {
               aria-selected={item.id === activeSheet}
               className={cn(
                 "h-7 rounded-[4px] border-b-2 px-3 text-[12px] transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-                item.id === activeSheet ? "border-accent bg-accent-wash font-medium text-accent" : "border-transparent text-muted hover:bg-sunk hover:text-ink",
+                item.id === activeSheet ? "border-accent bg-accent-wash font-medium text-accent" : "border-transparent text-ink hover:bg-sunk",
               )}
               onClick={() => {
                 setActiveSheet(item.id);
@@ -1850,7 +1825,7 @@ export default function Sheets() {
                   role="button"
                   tabIndex={0}
                   aria-label={`${t("sheets.delete")} ${item.name}`}
-                  className="ml-1.5 text-faint hover:text-crit"
+                  className="ml-1.5 text-glyph hover:text-crit"
                   onClick={(e) => {
                     e.stopPropagation();
                     setConfirm({ kind: "sheet", id: item.id, name: item.name });
@@ -1940,8 +1915,7 @@ export default function Sheets() {
                 <NativeSelectOption key={type} value={type}>{t(CHART_TYPE_KEYS[type])}</NativeSelectOption>
               ))}
             </NativeSelect>
-            <input
-              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+            <Input
               aria-label={t("sheets.chartRange")}
               data-testid="sheets-chart-range"
               placeholder={t("sheets.chartRangeHint")}
@@ -1949,8 +1923,7 @@ export default function Sheets() {
               disabled={busy}
               onChange={(e) => setChartRange(e.target.value)}
             />
-            <input
-              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+            <Input
               aria-label={t("sheets.chartTitle")}
               data-testid="sheets-chart-title"
               value={chartTitle}
@@ -1977,9 +1950,8 @@ export default function Sheets() {
         >
           <DialogHeader><DialogTitle id={titleId}>{t("sheets.new")}</DialogTitle></DialogHeader>
           <DialogBody>
-            <input
+            <Input
               autoFocus
-              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
               aria-label={t("sheets.name")}
               placeholder={t("sheets.name")}
               value={newName}
@@ -2008,22 +1980,20 @@ export default function Sheets() {
         >
           <DialogHeader><DialogTitle id={`${titleId}-find`}>{t("sheets.findReplace")}</DialogTitle></DialogHeader>
           <DialogBody className="space-y-2">
-            <input
+            <Input
               autoFocus
-              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
               aria-label={t("sheets.find")}
               placeholder={t("sheets.find")}
               value={findText}
               onChange={(e) => { setFindText(e.target.value); setFindIndex(-1); }}
             />
-            <input
-              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+            <Input
               aria-label={t("sheets.replace")}
               placeholder={t("sheets.replace")}
               value={replaceText}
               onChange={(e) => setReplaceText(e.target.value)}
             />
-            <p className="text-[12px] text-muted">{findText.trim() === "" ? "" : matches.length === 0 ? t("sheets.noMatches") : t("sheets.matchCount", { count: matches.length })}</p>
+            <p className="text-[12px] text-ink">{findText.trim() === "" ? "" : matches.length === 0 ? t("sheets.noMatches") : t("sheets.matchCount", { count: matches.length })}</p>
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setFindOpen(false)}>{t("sheets.cancel")}</Button>
@@ -2042,9 +2012,8 @@ export default function Sheets() {
         >
           <DialogHeader><DialogTitle id={`${titleId}-rename`}>{t(rename?.kind === "sheet" ? "sheets.renameSheet" : "sheets.renameColumn")}</DialogTitle></DialogHeader>
           <DialogBody>
-            <input
+            <Input
               autoFocus
-              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
               aria-label={t("sheets.name")}
               value={rename?.value ?? ""}
               onChange={(e) => setRename(rename === null ? null : { ...rename, value: e.target.value })}
@@ -2065,7 +2034,7 @@ export default function Sheets() {
               : t(confirm?.kind === "sheet" ? "sheets.deleteSheet" : confirm?.kind === "rows" ? "sheets.deleteRows" : "sheets.deleteColumn", { name: confirm?.name ?? "" })}
           </DialogTitle>
         </DialogHeader>
-        <DialogBody><p className="text-[13px] text-muted">{t("sheets.confirmDelete")}</p></DialogBody>
+        <DialogBody><p className="text-[13px] text-ink">{t("sheets.confirmDelete")}</p></DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => setConfirm(null)}>{t("sheets.cancel")}</Button>
           <Button type="button" onClick={doDelete}>{t(confirm?.kind === "unmerge" ? "sheets.unmergeCells" : "sheets.delete")}</Button>

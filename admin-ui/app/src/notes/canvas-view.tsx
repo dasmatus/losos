@@ -84,7 +84,7 @@ export interface CanvasViewProps {
 
 export function CanvasView({ text, resolver, onOpen, className, labels }: CanvasViewProps) {
   const nodes = React.useMemo(() => parse(text), [text]);
-  if (nodes === null) return <p className="text-[13px] text-muted">{labels.unreadable}</p>;
+  if (nodes === null) return <p className="text-[13px] text-ink">{labels.unreadable}</p>;
   const cards = order(nodes);
   const groups = new Map(nodes.filter((n) => n.type === "group").map((g) => [g.id, g.label ?? ""]));
   let lastGroup: string | null = null;
@@ -92,7 +92,7 @@ export function CanvasView({ text, resolver, onOpen, className, labels }: Canvas
   for (const { node, group } of cards) {
     if (group !== lastGroup && group !== null && (groups.get(group) ?? "") !== "") {
       out.push(
-        <h2 key={`g:${group}`} className="col-span-full mt-2 text-[13px] font-semibold tracking-wide text-muted uppercase">
+        <h2 key={`g:${group}`} className="col-span-full mt-2 text-[13px] font-semibold tracking-wide text-ink uppercase">
           {groups.get(group)}
         </h2>,
       );
@@ -176,7 +176,7 @@ function CanvasCard({ node, resolver, onOpen }: { node: CanvasNode; resolver: Re
           {url}
         </a>
       ) : (
-        <span className="break-all text-muted">{url}</span>
+        <span className="break-all text-ink">{url}</span>
       )}
     </div>
   );

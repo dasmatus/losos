@@ -1,3 +1,4 @@
+import { HintMark } from "@/components/hint";
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
@@ -10,18 +11,19 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
+import { FailedAlert } from "@/components/failed-alert";
 import { MESSAGES } from "@/i18n";
 import {
   downloadLogs,
   getLogs,
-  isAbort,
   type LogFilter,
   type LogLine,
   type LogSpan,
 } from "@/lib/api";
 import { t as translate, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
+import { usePageRead } from "./box-read";
+import { filterFrom, Lines, logsRead, searchOf, spans } from "./logs-read";
 import { Alert as AlertIcon, ArrowUp, Download, Pause, Play, Search, SquareTerminal } from "@keyline-icons/react";
 
 /* Settings › Logs: what the box's services wrote to the journal, so an owner
@@ -34,32 +36,9 @@ import { Alert as AlertIcon, ArrowUp, Download, Pause, Play, Search, SquareTermi
  * the same markup (backend/plugins/page/src/logs.rs); keep the two alike.
  *
  * Follow asks for what came after the newest line every few seconds and
- * keeps at most MAX_LINES on screen, dropping the oldest. */
+ * keeps at most Lines.Most on screen, dropping the oldest. */
 
 const PRIORITIES = [3, 4, 5, 6, 7] as const;
-const SPANS: readonly LogSpan[] = ["boot", "previous", "hour", "day", "week"];
-const FOLLOW_MS = 3000;
-const MAX_LINES = 2000;
-
-const DEFAULT_FILTER: LogFilter = { unit: "lososd", priority: 6, span: "boot", text: "" };
-
-function filterFrom(search: string): LogFilter {
-  const q = new URLSearchParams(search);
-  const priority = Number(q.get("priority"));
-  const span = q.get("span");
-  return {
-    unit: q.get("unit") || DEFAULT_FILTER.unit,
-    priority: Number.isInteger(priority) && priority >= 0 && priority <= 7 && q.has("priority") ? priority : DEFAULT_FILTER.priority,
-    span: SPANS.includes(span as LogSpan) ? (span as LogSpan) : DEFAULT_FILTER.span,
-    text: q.get("q") ?? "",
-  };
-}
-
-function searchOf(filter: LogFilter): string {
-  const q = new URLSearchParams({ unit: filter.unit, priority: String(filter.priority), span: filter.span });
-  if (filter.text.trim() !== "") q.set("q", filter.text.trim());
-  return `?${q.toString()}`;
-}
 
 /** A source's name on the list, or its id for one this page has no words for. */
 function sourceLabel(id: string): string {
@@ -75,11 +54,6 @@ function levelVariant(priority: number): "crit" | "warn" | "local" | "neutral" |
   return "outline";
 }
 
-type View =
-  | { kind: "loading" }
-  | { kind: "ready"; sources: string[]; lines: LogLine[]; older: string | null; newer: string | null; error: string | null }
-  | { kind: "failed"; message: string };
-
 export function LogsPane({ locked }: { locked: boolean }) {
   const t = useT();
   const location = useLocation();
@@ -87,50 +61,22 @@ export function LogsPane({ locked }: { locked: boolean }) {
   const filter = React.useMemo(() => filterFrom(location.search), [location.search]);
   const [draft, setDraft] = React.useState<LogFilter>(filter);
   const [follow, setFollow] = React.useState(false);
-  const [view, setView] = React.useState<View>({ kind: "loading" });
+  const { state: view, put, refresh } = usePageRead(logsRead(filter));
   const [loadingOlder, setLoadingOlder] = React.useState(false);
   const [downloadFailed, setDownloadFailed] = React.useState(false);
-  const [attempt, setAttempt] = React.useState(0);
   // One more for every answer while following, so the next ask is set up
   // even when nothing new came.
   const [tick, setTick] = React.useState(0);
   const listRef = React.useRef<HTMLDivElement>(null);
   // The newest lines are at the bottom: a fresh answer, and the start of
   // following, open the list there. Older lines brought in above leave it.
-  const openedAt = React.useRef("");
+  const answer = view.kind === "ready" ? view.answer : null;
   React.useLayoutEffect(() => {
-    if (view.kind !== "ready") return;
-    const key = `${location.search}#${attempt}#${follow}`;
-    if (openedAt.current === key) return;
-    openedAt.current = key;
     const el = listRef.current;
     if (el !== null) el.scrollTop = el.scrollHeight;
-  }, [view.kind, location.search, attempt, follow]);
+  }, [answer, follow]);
 
   React.useEffect(() => setDraft(filter), [filter]);
-
-  // The newest lines for the filter on the address.
-  React.useEffect(() => {
-    if (locked) return;
-    const abort = new AbortController();
-    setView({ kind: "loading" });
-    getLogs(filter, {}, { signal: abort.signal })
-      .then((r) =>
-        setView({
-          kind: "ready",
-          sources: Array.isArray(r.sources) ? r.sources : [],
-          lines: Array.isArray(r.lines) ? r.lines : [],
-          older: r.older ?? null,
-          newer: r.newer ?? null,
-          error: r.error ?? null,
-        }),
-      )
-      .catch((e: unknown) => {
-        if (isAbort(e)) return;
-        setView({ kind: "failed", message: e instanceof Error ? e.message : String(e) });
-      });
-    return () => abort.abort();
-  }, [filter, locked, attempt]);
 
   // Following: what came after the newest line, every few seconds.
   const newer = view.kind === "ready" ? view.newer : null;
@@ -142,11 +88,11 @@ export function LogsPane({ locked }: { locked: boolean }) {
         .then((r) => {
           const box = listRef.current;
           const atBottom = box === null || box.scrollHeight - box.scrollTop - box.clientHeight < 48;
-          setView((v) => {
+          put((v) => {
             if (v.kind !== "ready") return v;
             const added = Array.isArray(r.lines) ? r.lines : [];
             const lines = newer === null ? added : [...v.lines, ...added];
-            const cut = Math.max(0, lines.length - MAX_LINES);
+            const cut = Math.max(0, lines.length - Lines.Most);
             return {
               ...v,
               lines: cut > 0 ? lines.slice(cut) : lines,
@@ -168,16 +114,16 @@ export function LogsPane({ locked }: { locked: boolean }) {
         .finally(() => {
           if (!abort.signal.aborted) setTick((n) => n + 1);
         });
-    }, FOLLOW_MS);
+    }, Lines.FollowMs);
     return () => {
       window.clearTimeout(timer);
       abort.abort();
     };
-  }, [follow, locked, filter, newer, view.kind, tick]);
+  }, [follow, locked, filter, newer, view.kind, tick, put]);
 
   const show = (next: LogFilter) => {
     const search = searchOf(next);
-    if (search === location.search) setAttempt((n) => n + 1);
+    if (search === location.search) refresh();
     else navigate(`/settings/logs${search}`, { replace: true });
   };
 
@@ -187,7 +133,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
     try {
       const r = await getLogs(filter, { before: view.older });
       const added = Array.isArray(r.lines) ? r.lines : [];
-      setView((v) => (v.kind === "ready" ? { ...v, lines: [...added, ...v.lines], older: r.older ?? null } : v));
+      put((v) => (v.kind === "ready" ? { ...v, lines: [...added, ...v.lines], older: r.older ?? null } : v));
     } catch {
       /* the button stays for another try */
     } finally {
@@ -212,11 +158,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
     }
   };
 
-  // The list stays whole while another filter loads, so a second choice
-  // made meanwhile still finds its entry.
-  const known = React.useRef<string[]>([]);
-  if (view.kind === "ready" && view.sources.length > 0) known.current = view.sources;
-  const sources = view.kind === "ready" ? view.sources : known.current.length > 0 ? known.current : [filter.unit];
+  const sources = view.kind === "ready" && view.sources.length > 0 ? view.sources : [filter.unit];
   const options = sources.includes(draft.unit) ? sources : [...sources, draft.unit];
 
   return (
@@ -271,7 +213,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
             disabled={locked}
             onChange={(e) => show({ ...draft, span: e.target.value as LogSpan })}
           >
-            {SPANS.map((s) => (
+            {spans().map((s) => (
               <NativeSelectOption key={s} value={s}>
                 {t(`logs.span.${s}`)}
               </NativeSelectOption>
@@ -311,28 +253,23 @@ export function LogsPane({ locked }: { locked: boolean }) {
             <Glyph icon={Download} />
             <span>{t("logs.download")}</span>
           </Button>
+          <HintMark text={t("logs.hidden")} />
         </div>
       </form>
 
-      {downloadFailed && <ErrorAlert text={t("logs.downloadFailed")} />}
+      {downloadFailed && <FailedAlert className="mb-4" text={t("logs.downloadFailed")} />}
       {view.kind === "ready" && view.error !== null && (
-        <ErrorAlert text={t("logs.error", { message: view.error })} />
+        <FailedAlert className="mb-4" text={t("logs.error", { message: view.error })} />
       )}
 
-      {view.kind === "loading" && (
-        <div className="flex items-center gap-2 rounded-card border border-line bg-surface px-3.5 py-3 text-[13px] text-muted shadow-card">
-          <Spinner size={16} />
-          <span>{t("logs.loading")}</span>
-        </div>
-      )}
       {view.kind === "failed" && (
         <Alert variant="crit" className="mb-4">
           <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertDescription>
             <p className="text-ink">{t("logs.error", { message: view.message })}</p>
             <p>
-              <Button size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
-                {t("logs.retry")}
+              <Button size="sm" variant="secondary" onClick={refresh}>
+                {t("together.tryAgain")}
               </Button>
             </p>
           </AlertDescription>
@@ -363,12 +300,12 @@ export function LogsPane({ locked }: { locked: boolean }) {
                 </Button>
               </div>
             )}
-            <Lines lines={view.lines} />
+            <LineList lines={view.lines} />
             {follow && (
               <p
                 role="status"
                 data-slot="log-following"
-                className="flex items-center gap-2 border-t border-hair px-3.5 py-2 text-[12.5px] text-muted"
+                className="flex items-center gap-2 border-t border-hair px-3.5 py-2 text-[12.5px] text-ink"
               >
                 <StatusDot state="pending" />
                 <span>{t("logs.following")}</span>
@@ -376,12 +313,11 @@ export function LogsPane({ locked }: { locked: boolean }) {
             )}
           </div>
         ))}
-      <p className="mt-2 text-[12.5px] leading-snug text-muted">{t("logs.hidden")}</p>
     </div>
   );
 }
 
-function Lines({ lines }: { lines: LogLine[] }) {
+function LineList({ lines }: { lines: LogLine[] }) {
   const t = useT();
   const rows: React.ReactNode[] = [];
   let day = "";
@@ -392,7 +328,7 @@ function Lines({ lines }: { lines: LogLine[] }) {
         <li
           key={`day-${line.cursor}`}
           data-slot="log-day"
-          className="sticky top-0 z-[1] border-b border-hair bg-sunk/90 px-3.5 py-1 font-sans text-[12px] font-medium text-muted backdrop-blur-sm"
+          className="sticky top-0 z-[1] border-b border-hair bg-sunk/90 px-3.5 py-1 font-sans text-[12px] font-medium text-ink backdrop-blur-sm"
         >
           {day}
         </li>,
@@ -406,7 +342,7 @@ function Lines({ lines }: { lines: LogLine[] }) {
         data-priority={line.priority}
         className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-b border-hair px-3.5 py-1.5 last:border-b-0 sm:grid-cols-[4.5rem_5.5rem_minmax(0,10rem)_minmax(0,1fr)]"
       >
-        <time dateTime={line.stamp} title={`${line.date} ${line.time}`} className="text-faint tabular-nums">
+        <time dateTime={line.stamp} title={`${line.date} ${line.time}`} className="text-ink tabular-nums">
           {line.time}
         </time>
         <span className="leading-none">
@@ -414,14 +350,11 @@ function Lines({ lines }: { lines: LogLine[] }) {
             {t(`logs.level.${Math.min(7, Math.max(0, line.priority)) as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7}`)}
           </Badge>
         </span>
-        <span title={who} className="truncate text-muted">
+        <span title={who} className="truncate text-ink">
           {line.unit.replace(/\.service$/, "")}
         </span>
         <span
-          className={cn(
-            "col-span-full min-w-0 break-words whitespace-pre-wrap sm:col-span-1",
-            line.priority >= 7 ? "text-muted" : "text-ink",
-          )}
+          className="col-span-full min-w-0 break-words whitespace-pre-wrap text-ink sm:col-span-1"
         >
           {line.message}
         </span>
@@ -432,17 +365,6 @@ function Lines({ lines }: { lines: LogLine[] }) {
     <ol data-slot="log-lines" aria-label={t("settings.panes.logs.label")} className="font-mono text-[12.5px] leading-relaxed">
       {rows}
     </ol>
-  );
-}
-
-function ErrorAlert({ text }: { text: string }) {
-  return (
-    <Alert variant="crit" className="mb-4">
-      <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-      <AlertDescription>
-        <p className="text-ink">{text}</p>
-      </AlertDescription>
-    </Alert>
   );
 }
 

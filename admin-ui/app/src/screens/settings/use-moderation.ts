@@ -2,7 +2,6 @@ import * as React from "react";
 import {
   ApiError,
   getModeration,
-  isAbort,
   isUnauthorized,
   postHold,
   postReportAction,
@@ -11,14 +10,13 @@ import {
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
-import { notPresent } from "./http";
+import { absentOrFailed, pageRead, usePageRead } from "./box-read";
 
 /* The Moderation pane's data (`GET /api/moderation`): the reports, everyone
  * with what holds them, and the log. Every action is its own request, then
  * a fresh read, so the log line it wrote shows at once. */
 
 export type ModerationState =
-  | { kind: "loading" }
   | { kind: "unavailable" }
   | { kind: "failed"; message: string }
   | { kind: "ready"; view: ModerationView };
@@ -49,26 +47,14 @@ function viewOf(reply: Partial<ModerationView>): ModerationView {
   };
 }
 
-export function useModeration(enabled: boolean): ModerationData {
-  const [state, setState] = React.useState<ModerationState>({ kind: "loading" });
-  const [busy, setBusy] = React.useState(false);
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
+export const moderationRead = pageRead<ModerationState>("moderation", {
+  ask: async () => ({ kind: "ready", view: viewOf(await getModeration()) }),
+  refused: absentOrFailed,
+});
 
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const view = viewOf(await getModeration({ signal: controller.signal }));
-        if (!controller.signal.aborted) setState({ kind: "ready", view });
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState(notPresent(error) ? { kind: "unavailable" } : { kind: "failed", message: messageOf(error) });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
+export function useModeration(): ModerationData {
+  const { state, refresh } = usePageRead(moderationRead);
+  const [busy, setBusy] = React.useState(false);
 
   const run = React.useCallback(
     async (send: () => Promise<unknown>, done: string): Promise<boolean> => {

@@ -12,6 +12,7 @@
  * Files come and go as .vcf (vCard 4.0, 3.0, 2.1). */
 
 import * as React from "react";
+import { readAhead as keepAhead, useKept } from "@/kept/use-kept";
 import { useNavigate } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
@@ -23,7 +24,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { RowButton } from "@/components/ui/row-button";
+import { SearchInput } from "@/components/ui/search-input";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -33,6 +35,7 @@ import {
   deleteContact,
   getContacts,
   importContacts,
+  getMe,
   loadMe,
   sharedApp,
   signInUrl,
@@ -45,12 +48,13 @@ import {
 import { useLocale, useT } from "@/lib/i18n-react";
 import { chatWithHref, composeMailHref } from "@/lib/intents";
 import { contextMenu, type MenuBuilder, type MenuItem } from "@/lib/context-menu";
+import { PhoneNumber } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { PersonName } from "./person-name";
 import { ContactEditor, labelText } from "./editor";
-import { Alert as AlertIcon, ArrowLeft, Building, Calendar, Contacts, Copy, Delete, Download, Globe, Mail, MapPin, Message, Pen, Phone, Search, Share, Smartphone, StickyNote, Upload, UserPlus, Users, Video } from "@keyline-icons/react";
+import { Alert as AlertIcon, ArrowLeft, Building, Calendar, Contacts, Copy, Delete, Download, Globe, Mail, MapPin, Message, Pen, Phone, Share, Smartphone, StickyNote, Upload, UserPlus, Users, Video } from "@keyline-icons/react";
 
-type Loading =
-  | { kind: "loading" }
+type ContactsPage =
   | { kind: "signIn" }
   | { kind: "missing" }
   | { kind: "failed"; message: string }
@@ -91,7 +95,7 @@ function pictureOf(s: Someone): string | null {
 function detailOf(s: Someone): string {
   if (s.kind === "box") return s.person.matrixId ?? s.person.emails[0] ?? "";
   const c = s.contact;
-  return [c.org, c.emails?.[0]?.value, c.phones?.[0]?.value, c.matrix].find((x) => x !== undefined && x !== "") ?? "";
+  return [c.org, c.emails?.[0]?.value, PhoneNumber.of(c.name, c.phones?.[0]?.value ?? "").text(), c.matrix].find((x) => x !== undefined && x !== "") ?? "";
 }
 
 /* Accents off, lower case: "stefan" finds "Štefan", as the box's own
@@ -110,9 +114,8 @@ function matches(s: Someone, q: string): boolean {
     c?.org ?? "",
     c?.nickname ?? "",
     ...(c?.tags ?? []),
-    ...(c?.phones ?? []).map((p) => p.value),
   ];
-  return hay.some((h) => folded(h).includes(q));
+  return hay.some((h) => folded(h).includes(q)) || (c?.phones ?? []).some((p) => PhoneNumber.of(c?.name ?? "", p.value).matches(q));
 }
 
 /* The first letter a list groups by: A to Z after accents, "#" for the rest. */
@@ -147,38 +150,32 @@ function Failed({ text, onRetry, className }: { text: string; onRetry?: () => vo
   );
 }
 
+/** The people on this box: everyone the box's own suggestions name. */
+async function readBox(last?: ContactSuggestion[]): Promise<ContactSuggestion[]> {
+  return suggestContacts("", "box", { limit: 50 }).catch(() => last ?? []);
+}
+
+async function readContacts(last?: ContactsPage): Promise<ContactsPage> {
+  try {
+    if ((getMe() ?? (await loadMe())) === null) return { kind: "signIn" };
+    keepAhead("contacts box", readBox);
+    return { kind: "ready", contacts: (await getContacts()).contacts };
+  } catch (error) {
+    if (error instanceof CloudError && error.status === 404) return { kind: "missing" };
+    if (error instanceof CloudError && error.status === 403) return { kind: "signIn" };
+    return last?.kind === "ready" ? last : { kind: "failed", message: message(error) };
+  }
+}
+
+/** What the page needs before it can draw (lib/screens.ts). */
+export const readAhead = () => keepAhead("contacts", readContacts);
+
 export default function ContactsScreen() {
   const t = useT();
-  const [state, setState] = React.useState<Loading>({ kind: "loading" });
-
-  const load = React.useCallback(async () => {
-    try {
-      const me = await loadMe();
-      if (me === null) {
-        setState({ kind: "signIn" });
-        return;
-      }
-      setState({ kind: "ready", contacts: (await getContacts()).contacts });
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 404) setState({ kind: "missing" });
-      else if (error instanceof CloudError && error.status === 403) setState({ kind: "signIn" });
-      else setState({ kind: "failed", message: message(error) });
-    }
-  }, []);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
+  const { value: state, put, again } = useKept("contacts", readContacts);
 
   if (state.kind === "ready") {
-    return <Book contacts={state.contacts} onContacts={(contacts) => setState({ kind: "ready", contacts })} />;
-  }
-  if (state.kind === "loading") {
-    return (
-      <div className="grid min-h-48 place-items-center text-muted">
-        <Spinner />
-      </div>
-    );
+    return <Book contacts={state.contacts} onContacts={(contacts) => put({ kind: "ready", contacts })} />;
   }
   return (
     <Empty>
@@ -199,7 +196,7 @@ export default function ContactsScreen() {
         <Button onClick={() => window.location.assign(signInUrl())}>{t("contacts.signIn.button")}</Button>
       )}
       {state.kind === "failed" && (
-        <Button variant="secondary" onClick={() => void load()}>
+        <Button variant="secondary" onClick={() => void again()}>
           {t("contacts.retry")}
         </Button>
       )}
@@ -212,7 +209,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
   const navigate = useNavigate();
   const [view, setView] = React.useState<View>("all");
   const [query, setQuery] = React.useState("");
-  const [box, setBox] = React.useState<ContactSuggestion[] | null>(null);
+  const { value: box } = useKept("contacts box", readBox);
   const [openKey, setOpenKey] = React.useState<string | null>(null);
   const [column, setColumn] = React.useState<"list" | "person">("list");
   const [editing, setEditing] = React.useState<{ contact?: Contact; initial?: ContactFields } | null>(null);
@@ -248,23 +245,14 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
     setColumn("person");
   }, []);
 
-  // The people on this box: everyone the box's own suggestions name.
-  React.useEffect(() => {
-    const controller = new AbortController();
-    suggestContacts("", "box", { signal: controller.signal, limit: 50 })
-      .then(setBox)
-      .catch(() => setBox([]));
-    return () => controller.abort();
-  }, []);
-
   const everyone: Someone[] =
     view === "all"
       ? contacts.map((contact) => ({ kind: "contact", contact }))
-      : (box ?? []).map((person) => ({ kind: "box", person }));
+      : box.map((person) => ({ kind: "box", person }));
   const q = folded(query.trim());
   const shown = everyone.filter((s) => matches(s, q));
   const open =
-    [...contacts.map((contact): Someone => ({ kind: "contact", contact })), ...(box ?? []).map((person): Someone => ({ kind: "box", person }))].find(
+    [...contacts.map((contact): Someone => ({ kind: "contact", contact })), ...box.map((person): Someone => ({ kind: "box", person }))].find(
       (s) => keyOf(s) === openKey,
     ) ?? null;
 
@@ -325,14 +313,14 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
   const groups: { letter: string; people: Someone[] }[] = [];
   for (const s of shown) {
     const letter = letterOf(nameOf(s));
-    const last = groups[groups.length - 1];
-    if (last?.letter === letter) last.people.push(s);
+    const same = groups.find((group) => group.letter === letter);
+    if (same !== undefined) same.people.push(s);
     else groups.push({ letter, people: [s] });
   }
 
   const views: { id: View; label: string; icon: IconComponent; count: number | null }[] = [
     { id: "all", label: t("contacts.view.all"), icon: Contacts, count: contacts.length },
-    { id: "box", label: t("contacts.view.box"), icon: Users, count: box?.length ?? null },
+    { id: "box", label: t("contacts.view.box"), icon: Users, count: box.length },
   ];
 
   return (
@@ -389,18 +377,12 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
             </ul>
           </nav>
           <form className="w-full sm:ml-auto sm:w-64" role="search" onSubmit={(event) => event.preventDefault()}>
-            <InputGroup>
-              <InputGroupAddon>
-                <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t("contacts.search")}
-                aria-label={t("contacts.search")}
-              />
-            </InputGroup>
+            <SearchInput
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("contacts.search")}
+              aria-label={t("contacts.search")}
+            />
           </form>
         </div>
 
@@ -414,12 +396,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
           >
             <div className="min-h-0 flex-1 overflow-y-auto">
               {listError !== null && <Failed className="m-3" text={listError} onRetry={() => void refresh()} />}
-              {view === "box" && box === null && (
-                <div className="grid place-items-center p-8">
-                  <Spinner />
-                </div>
-              )}
-              {shown.length === 0 && (view === "all" || box !== null) && (
+              {shown.length === 0 && (
                 <Empty className="m-3 border-0">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
@@ -438,27 +415,23 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
               )}
               {groups.map((g) => (
                 <section key={g.letter} aria-label={g.letter}>
-                  <h2 className="sticky top-0 z-10 border-b border-hair bg-surface/95 px-4 py-1 text-[12px] font-semibold text-muted backdrop-blur-sm">
+                  <h2 className="sticky top-0 z-10 border-b border-hair bg-surface/95 px-4 py-1 text-[12px] font-semibold text-ink backdrop-blur-sm">
                     {g.letter}
                   </h2>
                   <ul>
                     {g.people.map((s) => (
                       <li key={keyOf(s)} ref={contextMenu(rowMenu(s))}>
-                        <button
-                          type="button"
+                        <RowButton
                           onClick={() => pick(s)}
+                          current={keyOf(s) === openKey}
                           aria-current={keyOf(s) === openKey ? "true" : undefined}
-                          className={cn(
-                            "flex w-full items-center gap-3 border-b border-hair px-3 py-2 text-left transition-colors",
-                            keyOf(s) === openKey ? "bg-accent-wash" : "hover:bg-sunk",
-                          )}
+                          className="gap-3 rounded-none border-b border-hair px-3 py-2"
                         >
                           <PersonAvatar person={{ name: keyOf(s), displayName: nameOf(s), picture: pictureOf(s) }} size="sm" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium">{nameOf(s)}</span>
-                            <span className="block truncate text-[12.5px] text-muted" data-private="">{detailOf(s)}</span>
+                            <PersonName name={nameOf(s)} detail={detailOf(s)} />
                           </span>
-                        </button>
+                        </RowButton>
                       </li>
                     ))}
                   </ul>
@@ -558,15 +531,15 @@ function Line({
     <li className="group flex items-start gap-3 py-2">
       <KeylineIcon icon={icon} size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] text-muted">{label}</p>
+        <p className="text-[12px] text-ink">{label}</p>
         {href !== undefined ? (
           <a href={href} className="text-sm break-words text-accent hover:underline" rel="noreferrer" data-private="">
             {value}
           </a>
         ) : onOpen !== undefined ? (
-          <button type="button" onClick={onOpen} className="text-left text-sm break-words text-accent hover:underline" data-private="">
+          <Button variant="link" size="inline" onClick={onOpen} className="max-w-full justify-start text-left text-sm font-normal break-words whitespace-normal" data-private="">
             {value}
-          </button>
+          </Button>
         ) : (
           <p className="text-sm break-words whitespace-pre-line" data-private="">{value}</p>
         )}
@@ -669,8 +642,8 @@ function Person({
             size="xl"
           />
           <h2 className="mt-1 text-[19px] leading-tight font-semibold tracking-tight break-words">{nameOf(someone)}</h2>
-          {c?.nickname !== undefined && c.nickname !== "" && <p className="text-sm text-muted">"{c.nickname}"</p>}
-          {subtitle !== "" && <p className="text-[13px] text-muted">{subtitle}</p>}
+          {c?.nickname !== undefined && c.nickname !== "" && <p className="text-sm text-ink">"{c.nickname}"</p>}
+          {subtitle !== "" && <p className="text-[13px] text-ink">{subtitle}</p>}
           {c?.tags !== undefined && c.tags.length > 0 && (
             <div className="flex flex-wrap justify-center gap-1.5">
               {c.tags.map((tag) => (
@@ -706,8 +679,8 @@ function Person({
               key={`p${i}`}
               icon={Smartphone}
               label={p.label !== "" ? `${t("contacts.field.phones")} · ${labelText(p.label, t)}` : t("contacts.field.phones")}
-              value={p.value}
-              href={`tel:${p.value.replace(/[^\d+]/g, "")}`}
+              value={PhoneNumber.of(c.name, p.value).text()}
+              href={PhoneNumber.of(c.name, p.value).href()}
             />
           ))}
           {matrixOf(someone) !== null && (
@@ -842,14 +815,14 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           )}
         >
           {busy !== null ? (
-            <p className="flex items-center gap-2 text-sm text-muted">
+            <p className="flex items-center gap-2 text-sm text-ink">
               <Spinner size={16} />
               {t("contacts.importing", { file: busy })}
             </p>
           ) : (
             <>
               <KeylineIcon icon={Upload} size={24} strokeWidth={1.5} className="text-muted" aria-hidden="true" />
-              <p className="text-sm text-muted">{t("contacts.importDrop")}</p>
+              <p className="text-sm text-ink">{t("contacts.importDrop")}</p>
               <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
                 {t("contacts.importChoose")}
               </Button>

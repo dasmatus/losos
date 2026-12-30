@@ -164,7 +164,7 @@ export function useHintTip() {
             aria-hidden="true"
             data-slot="hint-popup"
             data-source={open}
-            className="pointer-events-none fixed inset-auto m-0 max-w-[22rem] animate-fade-in overflow-visible rounded-control border-0 bg-ink px-2.5 py-1.5 text-left text-[12.5px] leading-snug text-surface shadow-md motion-reduce:animate-none"
+            className="pointer-events-none fixed inset-auto m-0 max-w-[22rem] animate-fade-in overflow-visible rounded-control border-0 bg-ink px-2.5 py-1.5 text-left text-[12.5px] leading-snug wrap-anywhere text-surface shadow-md motion-reduce:animate-none"
           >
             {text}
           </div>,

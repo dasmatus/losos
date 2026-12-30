@@ -1,10 +1,12 @@
 import * as React from "react";
+import { Explained } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
+import { FolderPath } from "@/components/folder-path";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   getApps,
   getCloudFiles,
@@ -33,7 +35,7 @@ import {
 import { fileTypeIcon } from "@/lib/file-icons";
 import { cn } from "@/lib/utils";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleCheck, GitBranch, Package, Pin as PinIcon, PinOff } from "@keyline-icons/react";
+import { ArrowDown, ArrowRight, ArrowUp, CircleCheck, GitBranch, Package, Pin as PinIcon, PinOff } from "@keyline-icons/react";
 
 /* Where the owner edits the sidebar's pins: the list in order, with up,
  * down and unpin on each, and below it the three places to pin from. The
@@ -100,11 +102,11 @@ export function PinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
       </DialogHeader>
       <DialogBody className="flex flex-col gap-5">
         <section aria-labelledby={listId} className="flex flex-col gap-2">
-          <h3 id={listId} className="text-[12.5px] font-medium text-muted">
+          <h3 id={listId} className="text-[12.5px] font-medium text-ink">
             {t("pins.title")}
           </h3>
           {state.pins.length === 0 ? (
-            <p className="rounded-card border border-dashed border-line px-3 py-3 text-[13px] text-muted">
+            <p className="rounded-card border border-dashed border-line px-3 py-3 text-[13px] text-ink">
               {t("pins.dialog.none")}
             </p>
           ) : (
@@ -153,7 +155,7 @@ export function PinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         </section>
 
         <section aria-labelledby={fromId} className="flex flex-col gap-2">
-          <h3 id={fromId} className="text-[12.5px] font-medium text-muted">
+          <h3 id={fromId} className="text-[12.5px] font-medium text-ink">
             {t("pins.dialog.choose")}
           </h3>
           <Tabs value={tab} onValueChange={setTab} className="gap-3">
@@ -206,9 +208,8 @@ function Glyph({ icon }: { icon: IconComponent }) {
 
 function PinText({ name, detail }: { name: string; detail: string | null }) {
   return (
-    <span className="flex min-w-0 flex-1 flex-col">
-      <span className="truncate text-[13px] text-ink">{name}</span>
-      {detail !== null && <span className="truncate text-[11.5px] text-faint">{detail}</span>}
+    <span className="flex min-w-0 flex-1">
+      <Explained text={detail}><span className="truncate text-[13px] text-ink">{name}</span></Explained>
     </span>
   );
 }
@@ -274,7 +275,7 @@ function Row({ children }: { children: React.ReactNode }) {
 
 function Note({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "warn" }) {
   return (
-    <p className={cn("px-0.5 py-2 text-[13px] leading-snug", tone === "warn" ? "text-warn" : "text-muted")}>
+    <p className={cn("px-0.5 py-2 text-[13px] leading-snug", tone === "warn" ? "text-warn" : "text-ink")}>
       {children}
     </p>
   );
@@ -283,7 +284,7 @@ function Note({ children, tone = "muted" }: { children: React.ReactNode; tone?: 
 function Loading() {
   const t = useT();
   return (
-    <div className="flex items-center gap-2 py-3 text-[13px] text-muted">
+    <div className="flex items-center gap-2 py-3 text-[13px] text-ink">
       <Spinner size={14} label={t("pins.loading")} />
       {t("pins.loading")}
     </div>
@@ -291,7 +292,7 @@ function Loading() {
 }
 
 function GroupLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-0.5 pb-1 text-[11.5px] font-medium tracking-wide text-faint">{children}</p>;
+  return <p className="px-0.5 pb-1 text-[11.5px] font-medium tracking-wide text-ink">{children}</p>;
 }
 
 // ── Apps ──────────────────────────────────────────────────────────────────
@@ -393,45 +394,15 @@ function FilesPicker({ open, pins, busy, full, onToggle }: PickerProps) {
     return () => controller.abort();
   }, [open, path]);
 
-  const parts = path.split("/").filter((part) => part.length > 0);
-  const up = parts.length === 0 ? null : `/${parts.slice(0, -1).join("/")}`;
-
   return (
     <div className="flex flex-col gap-2">
-      <nav aria-label={t("pins.tab.files")} className="flex min-w-0 flex-wrap items-center gap-1 text-[12.5px]">
-        {up !== null && (
-          <Button size="icon-xs" variant="ghost" aria-label={t("pins.files.up")} onClick={() => setPath(up)}>
-            <Icon icon={ArrowLeft} />
-          </Button>
-        )}
-        <button
-          type="button"
-          onClick={() => setPath("/")}
-          className="rounded-control px-1 text-muted hover:text-ink"
-          aria-current={parts.length === 0 ? "location" : undefined}
-        >
-          {t("pins.files.top")}
-        </button>
-        {parts.map((part, index) => {
-          const to = `/${parts.slice(0, index + 1).join("/")}`;
-          const last = index === parts.length - 1;
-          return (
-            <React.Fragment key={to}>
-              <span aria-hidden="true" className="text-faint">
-                /
-              </span>
-              <button
-                type="button"
-                onClick={() => setPath(to)}
-                aria-current={last ? "location" : undefined}
-                className={cn("max-w-40 truncate rounded-control px-1", last ? "font-medium text-ink" : "text-muted hover:text-ink")}
-              >
-                {part}
-              </button>
-            </React.Fragment>
-          );
-        })}
-      </nav>
+      <FolderPath
+        label={t("pins.tab.files")}
+        home={t("pins.files.top")}
+        up={t("pins.files.up")}
+        path={path}
+        onOpen={(to) => setPath(`/${to}`)}
+      />
 
       {load.kind === "loading" && <Loading />}
       {load.kind === "failed" && <Note tone="warn">{t("pins.noAnswer")}</Note>}
@@ -445,7 +416,7 @@ function FilesPicker({ open, pins, busy, full, onToggle }: PickerProps) {
       )}
       {load.kind === "ready" && load.reply.available && load.reply.entries.length > 0 && (
         <>
-          <Rows label={parts.at(-1) ?? t("pins.files.top")}>
+          <Rows label={path.slice(path.lastIndexOf("/") + 1) || t("pins.files.top")}>
             {load.reply.entries.map((entry) => (
               <Row key={entry.id}>
                 <Glyph icon={fileTypeIcon(entry.name, entry.folder)} />
@@ -587,8 +558,7 @@ function IssuesPicker({ open, pins, busy, full, onToggle }: PickerProps) {
     );
   return (
     <div className="flex flex-col gap-2">
-      <Input
-        type="search"
+      <SearchInput
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t("pins.issues.search")}

@@ -12,7 +12,7 @@ use losos_page::ui::{self, Size, Variant};
 use serde_json::Value;
 
 impl Store<'_> {
-    /// A row; `from` is the field its third column shows.
+    /// A row; `from` is the field its second column shows.
     pub(super) fn item(&self, item: &Value, from: &str) -> El {
         let text = |key: &str| item[key].as_str().unwrap_or_default();
         let verified = (item["verified"] == true).then(|| {
@@ -27,16 +27,12 @@ impl Store<'_> {
             .attr("data-testid", "store-item")
             .attr("data-item-id", text("id"))
             .child(
-                Table::cell("max-w-56 truncate font-medium text-ink max-sm:max-w-44")
+                Table::cell("w-full max-w-0 truncate font-medium")
                     .attr("title", text("summary"))
                     .text(text("name")),
             )
             .child(
-                Table::cell("w-full max-w-80 truncate text-muted max-md:hidden")
-                    .text(text("summary")),
-            )
-            .child(
-                Table::cell("max-w-52 text-muted max-sm:hidden").child(
+                Table::cell("max-w-52 max-sm:hidden").child(
                     el("span")
                         .class("flex min-w-0 items-center gap-1.5")
                         .child(el("span").class("truncate").text(text(from)))

@@ -19,6 +19,7 @@ import {
 import { HelpLink } from "@/components/ui/help-link";
 import { Spinner } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
+import { FieldError } from "@/components/ui/field";
 import type { Problem, ProblemSending } from "@/lib/api";
 import { HANDBOOK_BASE } from "@/lib/handbook";
 import { intlTag } from "@/lib/i18n";
@@ -38,21 +39,9 @@ import { useProblems, type ProblemsData } from "./use-problems";
 
 export function ProblemsPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const data = useProblems(!locked);
+  const data = useProblems();
   const { state } = data;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("problems.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "unavailable") {
     return (
       <PaneSection data-testid="problems-unavailable">
@@ -195,7 +184,7 @@ function ProblemRow({
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm leading-snug break-words text-ink">{problemSentence(p, t)}</p>
-          <p className="text-[12.5px] leading-snug text-muted">
+          <p className="text-[12.5px] leading-snug text-ink">
             {p.count > 1
               ? t("problems.times", { count: p.count, first: when(p.first), last: when(p.last) })
               : t("problems.once", { at: when(p.last) })}
@@ -220,7 +209,7 @@ function ProblemRow({
           )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-muted">
+      <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-ink">
         {p.documented === null ? (
           <Badge variant={badgeKey(p) === "failed" ? "warn" : "crit"}>{t(`problems.badge.${badgeKey(p)}`)}</Badge>
         ) : (
@@ -297,16 +286,14 @@ function ReportDialog({
       </DialogHeader>
 
       {report.kind === "loading" && (
-        <DialogBody className="flex items-center gap-2 py-6 text-sm text-muted">
+        <DialogBody className="flex items-center gap-2 py-6 text-sm text-ink">
           <Spinner size={16} />
           {t("problems.report.writing")}
         </DialogBody>
       )}
       {report.kind === "failed" && (
         <DialogBody>
-          <p className="text-sm text-crit" role="alert">
-            {t("problems.report.failed")} {report.message}
-          </p>
+          <FieldError>{t("problems.report.failed")} {report.message}</FieldError>
         </DialogBody>
       )}
       {report.kind === "ready" && (
@@ -364,7 +351,7 @@ function SendingState({ sending }: { sending: ProblemSending }) {
       return null;
     case "starting":
       return (
-        <p className="flex items-center gap-2 text-sm text-muted" role="status">
+        <p className="flex items-center gap-2 text-sm text-ink" role="status">
           <Spinner size={14} />
           {t("problems.send.starting")}
         </p>
@@ -388,7 +375,7 @@ function SendingState({ sending }: { sending: ProblemSending }) {
           >
             {t("problems.send.open", { address: sending.uri.replace(/^https?:\/\//, "") })}
           </a>
-          <p className="flex items-center gap-2 text-[12.5px] text-muted">
+          <p className="flex items-center gap-2 text-[12.5px] text-ink">
             <Spinner size={12} />
             {t("problems.send.waiting")}
           </p>
@@ -404,12 +391,10 @@ function SendingState({ sending }: { sending: ProblemSending }) {
         </p>
       );
     case "cancelled":
-      return <p className="text-sm text-muted">{t("problems.send.cancelled")}</p>;
+      return <p className="text-sm text-ink">{t("problems.send.cancelled")}</p>;
     case "failed":
       return (
-        <p className="text-sm text-crit" role="alert">
-          {sending.message}
-        </p>
+        <FieldError>{sending.message}</FieldError>
       );
   }
 }

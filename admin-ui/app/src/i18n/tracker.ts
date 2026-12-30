@@ -221,8 +221,6 @@ export default defineMessages({
   "tracker.activity.moved": { en: "moved it from {from} to {to}", sk: "presunul(a) z {from} do {to}", de: "hat es von {from} nach {to} verschoben" },
   "tracker.comment.label": { en: "Comment", sk: "Komentár", de: "Kommentar" },
   "tracker.comment.placeholder": { en: "Say something; @ names a person or a file", sk: "Napíšte komentár, @ označí človeka alebo súbor", de: "Schreib etwas, @ nennt eine Person oder Datei" },
-  "tracker.comment.hint": { en: "Ctrl+Enter sends", sk: "Ctrl+Enter odošle", de: "Strg+Enter sendet" },
-  "tracker.comment.send": { en: "Comment", sk: "Komentovať", de: "Kommentieren" },
   "tracker.comment.delete": { en: "Delete the comment", sk: "Vymazať komentár", de: "Kommentar löschen" },
   "tracker.ai.label": { en: "The box's AI", sk: "AI boxu", de: "Die KI der Box" },
   "tracker.ai.breakdown": { en: "Break it down", sk: "Rozdeliť na kroky", de: "In Schritte zerlegen" },

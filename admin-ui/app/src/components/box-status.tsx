@@ -21,7 +21,7 @@ export function BoxStatus({ className }: { className?: string }) {
       <p className="truncate text-[13px] leading-tight font-semibold text-ink" data-testid="sidebar-box-name">
         {name}
       </p>
-      <p className="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[11.5px] leading-tight text-muted">
+      <p className="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[11.5px] leading-tight text-ink">
         <StatusDot state={healthDot(health)} />
         <span data-testid="sidebar-box-health">{word}</span>
       </p>

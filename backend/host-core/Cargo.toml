@@ -1,0 +1,21 @@
+# The programs lososd runs on the box, without running them: the arguments
+# git, curl, the LVM tools and systemd-run get, and how what they print is
+# read. no_std: the processes, the files and the environment stay in lososd
+# (backend/src/io_backend.rs).
+[package]
+name = "losos-host-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+description = "Arguments for the programs lososd runs, and what their output says"
+license.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+losos-apps-core = { path = "../apps-core" }
+losos-fields = { path = "../fields" }
+losos-state-core = { path = "../state-core" }
+
+[lints]
+workspace = true

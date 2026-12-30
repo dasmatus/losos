@@ -9,10 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import {
   ApiError,
-  isAbort,
   isUnauthorized,
   postLlmChat,
-  postLlmModels,
   postTapConfirm,
   postTapQuote,
   postTapStop,
@@ -21,12 +19,12 @@ import {
   type LlmLending,
   type LlmMeter,
   type LlmModel,
-  type LlmResponse,
   type LlmWallet,
   type OptionDoc,
   type UsdcChain,
   type UsdcPublic,
 } from "@/lib/api";
+import type { LlmData, LlmState } from "./llm-read";
 import { intlTag, t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { toLiteral } from "@/lib/option-value";
@@ -123,64 +121,6 @@ function usdcText(units: bigint): string {
   const whole = units / 1_000_000n;
   const frac = (units % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "");
   return frac === "" ? whole.toString() : `${whole}.${frac}`;
-}
-
-// ── The data ──────────────────────────────────────────────────────────────
-
-export type LlmState =
-  | { kind: "off" }
-  | { kind: "loading" }
-  | { kind: "unavailable" }
-  | { kind: "failed"; message: string }
-  | ({ kind: "ready" } & Extract<LlmResponse, { available: true }>);
-
-export interface LlmData {
-  state: LlmState;
-  /** The network asked for; null lets the edge pick its first. */
-  network: string | null;
-  setNetwork: (network: string) => void;
-  refresh: () => void;
-}
-
-/** The edge's models and this box's meters, balances and lending, while
- *  `enabled`. Read again every half minute while something is changing: a
- *  model loading, a meter waiting or stopping. */
-export function useLlm(enabled: boolean): LlmData {
-  const [state, setState] = React.useState<LlmState>({ kind: enabled ? "loading" : "off" });
-  const [network, setNetwork] = React.useState<string | null>(null);
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
-
-  React.useEffect(() => {
-    if (!enabled) {
-      setState({ kind: "off" });
-      return;
-    }
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const reply = await postLlmModels(network, { signal: controller.signal });
-        if (controller.signal.aborted) return;
-        setState(reply.available ? { kind: "ready", ...reply } : { kind: "unavailable" });
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState({ kind: "failed", message: error instanceof Error ? error.message : "" });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, network, tick]);
-
-  const changing =
-    state.kind === "ready" &&
-    (state.models.some((m) => m.group === "loading" || m.group === "down") ||
-      state.meters.some((m) => m.state === "quoted" || m.state === "ending"));
-  React.useEffect(() => {
-    if (!changing) return;
-    const timer = setInterval(refresh, 30_000);
-    return () => clearInterval(timer);
-  }, [changing, refresh]);
-
-  return { state, network, setNetwork, refresh };
 }
 
 function said(error: unknown): string {
@@ -330,12 +270,11 @@ export function AiModelsSection({
   };
 
   let body: React.ReactNode;
-  if (state.kind === "loading" || state.kind === "off") {
+  if (state.kind === "waiting" || state.kind === "off") {
     body = (
       <Group>
         <Row last>
           <RowText title={t("panes.market.ai.loading")} />
-          <Spinner size={16} />
         </Row>
       </Group>
     );
@@ -776,14 +715,14 @@ function ModelRow({
       </div>
       <div className="flex items-center gap-3">
         <Progress value={fill} label={t("panes.market.ai.memoryLabel")} className={cn("max-w-48", !enough && "opacity-70")} />
-        <span className="numeric text-[12px] text-muted">
+        <span className="numeric text-[12px] text-ink">
           {t("panes.market.ai.memory", { need: gib(model.needMib), lent: gib(model.lentMib) })}
         </span>
       </div>
       {open && !running && (
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <div>
-            <label htmlFor={limitId} className="mb-1 block text-[12.5px] text-muted">
+            <label htmlFor={limitId} className="mb-1 block text-[12.5px] text-ink">
               {t("panes.market.ai.limit")}
             </label>
             <Input
@@ -798,7 +737,7 @@ function ModelRow({
             />
           </div>
           <div>
-            <label htmlFor={topUpId} className="mb-1 block text-[12.5px] text-muted">
+            <label htmlFor={topUpId} className="mb-1 block text-[12.5px] text-ink">
               {t("panes.market.ai.topUp")}
             </label>
             <Input
@@ -943,11 +882,11 @@ function ChatBox({
         )}
         {shown.map((turn, i) => (
           <StackRow key={`${turn.meter}-${i}`}>
-            <p className="text-[13px] text-muted">{turn.ask}</p>
+            <p className="text-[13px] text-ink">{turn.ask}</p>
             {turn.answer ? (
               <>
                 <p className="text-sm whitespace-pre-wrap text-ink">{turn.answer.content}</p>
-                <p className="numeric text-[12px] text-faint">
+                <p className="numeric text-[12px] text-ink">
                   {t("panes.market.ai.chat.cost", {
                     cost: formatE6(turn.answer.costE6),
                     in: turn.answer.tokensIn,
@@ -956,7 +895,7 @@ function ChatBox({
                 </p>
               </>
             ) : (
-              <p className="flex items-center gap-2 text-[13px] text-muted">
+              <p className="flex items-center gap-2 text-[13px] text-ink">
                 <Spinner size={14} />
                 {t("panes.market.ai.chat.waiting")}
               </p>
@@ -976,7 +915,7 @@ function ChatBox({
           />
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <label htmlFor={maxId} className="text-[12.5px] text-muted">
+              <label htmlFor={maxId} className="text-[12.5px] text-ink">
                 {t("panes.market.ai.chat.maxTokens")}
               </label>
               <Input
@@ -993,7 +932,7 @@ function ChatBox({
             </Button>
           </div>
           {meter.group != null && meter.group !== "ready" && (
-            <p className="text-[12.5px] text-muted">{t("panes.market.ai.chat.notReady")}</p>
+            <p className="text-[12.5px] text-ink">{t("panes.market.ai.chat.notReady")}</p>
           )}
         </StackRow>
       </Group>

@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { getClaimState, hasToken, loadMe, subscribeAuth } from "@/lib/api";
+import { prepareScreen } from "@/lib/screens";
 import { remembered, subscribeRemembered } from "@/offline/remembered";
 
-/* "unknown" is a real state and not a loading spinner's excuse: until lososd
- * has answered, showing either the wizard or the key prompt would be a guess,
- * and both guesses are bad. A returning owner flashed the setup wizard thinks
- * the box has been wiped. */
+/* "unknown" is only a browser nobody has signed in from: until lososd has
+ * answered, showing either the wizard or the key prompt would be a guess, and
+ * both guesses are bad. Where someone was signed in before, the shell opens
+ * for them at once, and closes again if the box says their session is over. */
 export type Gate = "unknown" | "setup" | "signin" | "open";
 
 let peopleOnBox = true;
@@ -52,11 +53,14 @@ export function useGate(): Gate {
       // Nobody can be signed in on a box with no owner, so it is not asked.
       // Whoever was here before does not wait to hear that it has one.
       if (hasToken() || remembered() !== null || (await owned)) {
-        await loadMe({ signal }).catch(() => {
+        try {
+          const person = await loadMe({ signal });
+          if (!signal.aborted && person !== null) void prepareScreen(window.location.pathname + window.location.search);
+        } catch {
           /* the claim decides what to show, unless someone was signed in
            * here before (offline mode). */
           if (!signal.aborted) setUnreachable(true);
-        });
+        }
       }
       if (!signal.aborted) setAsked(true);
     })();
@@ -64,6 +68,10 @@ export function useGate(): Gate {
   }, []);
 
   if (signedIn) return "open";
+  // The box has not said otherwise yet. Until LosOS Login names someone, no
+  // question of the page's goes to the box (lib/session.ts).
+  if (!asked && claimed !== false && who !== null) return "open";
+  // Setup too waits for that answer: once begun, only the wizard ends it.
   if (claimed === null || !asked) return "unknown";
   // Offline mode: the box cannot be reached, and this browser remembers who
   // was signed in on it. The shell opens for them instead of a sign-in

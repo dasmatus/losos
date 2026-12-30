@@ -14,12 +14,18 @@ interface Box {
   claimed: boolean;
   /** What LosOS Login's state route answers; null while it starts. */
   session: { username: string } | null;
+  /** Someone was signed in here before, and their session has ended. */
+  returning?: boolean;
 }
 
 /** Opens `path` and gives the page and what the box refused with a 401. */
 async function open(path: string, box: Box) {
   const context = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block' });
   const page = await context.newPage();
+  if (box.returning === true) {
+    const who = { box: new URL(origin).host, user: 'matus', displayName: 'Matus', spareKey: false, admin: true, shared: ['chat', 'mail'] };
+    await context.addInitScript((kept) => localStorage.setItem('losos.offline.who', kept), JSON.stringify(who));
+  }
   const refused: string[] = [];
   const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -47,6 +53,15 @@ await check('first-time setup asks nothing that needs a sign-in', async () => {
 for (const path of ['/', '/apps']) {
   await check(`a signed-out browser is offered the sign-in at ${path} without a refusal`, async () => {
     const { page, refused, stop } = await open(path, { claimed: true, session: { username: '' } });
+    await page.getByRole('dialog').waitFor({ timeout: 10_000 });
+    assert.deepEqual(refused, []);
+    await stop();
+  });
+}
+
+for (const path of ['/', '/apps', '/settings/look', '/calendar']) {
+  await check(`a browser whose session has ended is offered the sign-in at ${path} without a refusal`, async () => {
+    const { page, refused, stop } = await open(path, { claimed: true, session: { username: '' }, returning: true });
     await page.getByRole('dialog').waitFor({ timeout: 10_000 });
     assert.deepEqual(refused, []);
     await stop();

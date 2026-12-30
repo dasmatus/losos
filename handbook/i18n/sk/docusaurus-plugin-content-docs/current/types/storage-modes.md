@@ -38,38 +38,46 @@ to môže samo zabrať miesto v spoločnom priestore. Platia tri veci:
   kľúč nenačíta a adresár je nečitateľný aj pre samotné zariadenie. Vaše
   vlastné súbory pod `notshared` a zdieľané dáta sa navzájom čítať nemôžu.
 - Zdieľanie s priestorom smerovaným cez edge potrebuje dostupný edge. Bez
-  neho zariadenie prepínač odmietne; Docker Swarm mesh v LAN sa však stále môže
-  spustiť alebo pripojiť bez edge.
+  neho zariadenie prepínač odmietne. Zdieľanie iba s touto sieťou, opísané
+  nižšie, funguje aj bez edge.
 - Prepínač je na paneli **Trh**, pretože požičať disk a dostať za to
   zaplatené je jedno rozhodnutie. Funguje bez ohľadu na to, či edge tomuto
   zariadeniu trh ponúka.
 
 ## Zdieľané iba s touto sieťou \{#shared-with-this-network-only}
 
-Medzi ponechaním pre seba a zdieľaním so sieťou mesh je tretia možnosť pre
-zariadenie vo firemnej sieti alebo v domácnosti s vlastnou bránou: zdieľať
-s lokálnymi bránami tejto siete a s ničím ďalším.
+Medzi tým, že si zariadenie všetko nechá pre seba, a zdieľaním s mesh je tretia
+možnosť, pre zariadenie v sieti firmy alebo v domácnosti: zdieľať s ostatnými
+zariadeniami tejto siete a s ničím ďalším. Prepínač je **Zdieľať s bránami tejto
+siete** na paneli **Mesh**.
 
 - Dáta sú v treťom účte `kindashared`, vo vlastnom adresári šifrovanom
   vlastným kľúčom. Otvorí sa iba vtedy, keď je toto zdieľanie zapnuté.
   `notshared`, `shared` a `kindashared` sa navzájom čítať nemôžu.
-- Potrebuje dostupnú **lokálnu bránu**: edge, ktorý zariadenie dosiahne vo
-  vlastnej sieti a ktorého spojenie je sekundárne (pozri
-  [federáciu edge](../in-depth/edge-federation)). Samotný oficiálny edge
-  nestačí a zariadenie prepínač odmietne.
+- Prepínač zapína a vypína [Hivemind](../in-depth/hivemind) aj účasť zariadenia
+  v [Docker Swarme](../in-depth/docker#sharing-switch). Nič iné netreba spúšťať
+  a netreba písať žiadnu adresu ani token.
+- Keď je v sieti **lokálna edge brána**, Swarm spravuje brána a zariadenie sa k
+  nemu samo pripojí ako pracovník. Lokálna brána je edge, na ktorý zariadenie
+  dosiahne vo vlastnej sieti a ktorého spojenie je sekundárne (pozrite
+  [federáciu edge](../in-depth/edge-federation)). Oficiálny edge sa nepočíta.
+- Bez brány sú správcami zariadenia. Raz ich
+  [spárujte](../in-depth/hivemind#párovanie) a vytvoria jeden Swarm.
+- Zariadenie najprv potrebuje vlastný názov, nastavený v **Sieti**, pretože
+  zariadenia v sieti sa rozlišujú podľa názvu.
 - Žiadny trh. Nič, čo má `kindashared`, sa neponúka, nepredáva ani neplatí
   a zariadenie, ktoré zdieľa len takto, nemôže dať na trh miesto ani čas.
   Nakupovať na trhu sa dá ďalej.
-- Keď sa desať minút neozve žiadna lokálna brána, zariadenie ho samo vypne
-  a znova zapne minútu po tom, ako sa niektorá opäť ozve.
 - Kým je zapnuté a zariadenie nie je v sieti mesh, pošta a Mesh CI bežia
   ako `kindashared` a ich dáta sú v jeho adresári. Aj aplikácie možno
   inštalovať ako `kindashared`. Zariadenie, ktoré sa neskôr pripojí k sieti
   mesh, ich spúšťa ako `shared` a začína tam odznova; čo má `kindashared`,
   zostáva v jeho vlastnom adresári. Chat a hovory sem nepatria: bežia ako
   `notshared` na každom zariadení.
-- Prepínač **Zdieľať s bránami tejto siete** je na paneli **Mesh** spolu
-  s dostupnými bránami a účtom, pod ktorým beží zdieľaná strana.
+- Vypnutie nič nevymaže. Zariadenie sa najprv opýta a vypíše, čo sa zastaví:
+  služby Swarmu sa presunú na ostatné zariadenia a zväzok s kópiami inde funguje
+  ďalej aj bez tohto. Ak je toto zariadenie jediným správcom, jeho Swarm a služby
+  sa zastavia a vrátia sa, keď prepínač znova zapnete.
 
 ## Požičiavanie voľného času (výpočtový výkon) \{#lending-spare-time-compute}
 

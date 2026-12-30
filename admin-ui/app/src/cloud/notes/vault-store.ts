@@ -5,7 +5,9 @@
 import * as React from "react";
 import { vault as vaultIndex } from "@/graph/cloud/notes";
 import { Vault, type VaultIndex } from "@/notes/vault";
+import { useKept } from "@/kept/use-kept";
 import { cloud, CloudError, isAbort } from "../api";
+import { useSignIn } from "../reading";
 
 enum Place {
   /** The vault that Notes opens by itself, a folder in the person's home. */
@@ -83,7 +85,6 @@ export async function reloadVault(root: string, signal?: AbortSignal): Promise<v
 async function openRoot(root: string, signal: AbortSignal): Promise<void> {
   try {
     await reloadVault(root, signal).catch(async (error: unknown) => {
-      if (error instanceof CloudError && error.status === 401) window.location.reload();
       if (!isDefaultVault(root) || !(error instanceof CloudError) || error.status !== 404) throw error;
       await cloud.mkdir(root);
       await reloadVault(root, signal);
@@ -135,9 +136,14 @@ export function useVaultState(root: string): VaultState {
 /** The Notes page's vault, listed every few seconds while the page is shown,
  *  so links and the graph follow what is typed here and on other devices. */
 export function useOpenVault(root: string): VaultState {
+  // The page before stays until the vault is listed the first time.
+  useKept(`cloud/vault/${root}`, async () => {
+    const opened = openRoot(root, new AbortController().signal);
+    if (shownVault(root) === null) await opened;
+    return true;
+  });
   React.useEffect(() => {
     const controller = new AbortController();
-    void openRoot(root, controller.signal);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") reloadVault(root, controller.signal).catch(() => {});
     }, 5000);
@@ -146,5 +152,7 @@ export function useOpenVault(root: string): VaultState {
       window.clearInterval(timer);
     };
   }, [root]);
-  return useVaultState(root);
+  const state = useVaultState(root);
+  useSignIn(state.vault === null ? state.error : null);
+  return state;
 }

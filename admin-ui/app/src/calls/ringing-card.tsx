@@ -6,6 +6,7 @@ import * as React from "react";
 import { KeyRound, Phone, PhoneOff, Video } from "@keyline-icons/react";
 
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { isPresenting } from "@/lib/presenting";
@@ -49,16 +50,16 @@ export function RingingCard(p: RingingProps) {
         <p id={line} className="mt-5 max-w-full truncate text-xl font-semibold tracking-tight text-ink" data-private="">
           {p.caller}
         </p>
-        <p className="mt-1 text-sm text-muted">{t(p.video ? "calls.incomingVideoStatus" : "calls.incomingVoiceStatus")}</p>
+        <p className="mt-1 text-sm text-ink">{t(p.video ? "calls.incomingVideoStatus" : "calls.incomingVoiceStatus")}</p>
         {where !== undefined ? (
-          <p className="mt-0.5 max-w-full truncate text-[13px] text-muted" data-private="">
+          <p className="mt-0.5 max-w-full truncate text-[13px] text-ink" data-private="">
             {where}
           </p>
         ) : null}
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line bg-sunk px-2.5 py-0.5 text-[12px] text-muted">
+        <Badge variant="outline" className="mt-3 bg-sunk">
           <KeylineIcon icon={KeyRound} size={13} className="text-accent" />
           {t("calls.encrypted")}
-        </p>
+        </Badge>
         <div className="mt-6 flex items-center justify-center gap-4">
           <CallControl label={t("calls.decline")} icon={PhoneOff} variant="destructive" size="lg" onClick={p.onDecline} />
           {p.video ? (

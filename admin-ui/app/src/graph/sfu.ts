@@ -17,7 +17,7 @@ enum Address {
 
 async function send(body: string, { signal }: AskOptions): Promise<GraphAnswer> {
   const reading = readingAddress(Address.Graph, body);
-  if (reading !== null && !(await mayBeSomeone(signal))) throw new ApiError(401, "signed out");
+  if (reading !== null && !(await mayBeSomeone())) throw new ApiError(401, "signed out");
   const response = await fetch(reading ?? Address.Graph, {
     ...(reading === null ? { method: "POST", headers: { "Content-Type": "application/json" }, body } : {}),
     credentials: "same-origin",

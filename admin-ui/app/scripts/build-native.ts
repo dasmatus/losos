@@ -16,6 +16,7 @@ const result = await Bun.build({
   entrypoints: [`${root}/native.html`],
   outdir: out,
   target: "browser",
+  publicPath: "/", // the app serves this folder at its root
   external: ["/assets/slop-sans-*"], // the font, which this build does not carry
   minify: !dev,
   sourcemap: dev ? "linked" : "none",

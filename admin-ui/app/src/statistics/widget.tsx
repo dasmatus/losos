@@ -8,7 +8,6 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { SkeletonLine } from "@/components/ui/skeleton";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { fmt } from "@/widgets/format";
@@ -21,22 +20,15 @@ import { ArrowRight } from "@keyline-icons/react";
 const WARN_RATE = 0.01;
 const CRIT_RATE = 0.05;
 
-export function StatisticsSummary({ state }: { state: StatisticsState }) {
+export function StatisticsSummary({ state }: { state: StatisticsState | null }) {
   const t = useT();
   useLocale();
 
-  if (state.kind === "loading") {
-    return (
-      <div className="flex flex-col gap-2.5" aria-busy="true">
-        <SkeletonLine className="h-8 w-28" />
-        <SkeletonLine className="h-12 w-full" />
-        <SkeletonLine className="w-40" />
-      </div>
-    );
-  }
+  // As tall as the figures, which are about to be here.
+  if (state === null) return <div className="h-30" />;
   if (state.kind === "failed") {
     return (
-      <p className="text-[12.5px] leading-snug text-muted">
+      <p className="text-[12.5px] leading-snug text-ink">
         {t("statistics.failed", { message: state.message })}
       </p>
     );
@@ -44,7 +36,7 @@ export function StatisticsSummary({ state }: { state: StatisticsState }) {
   const { stats } = state;
   if (!stats.available) {
     return (
-      <p className="text-[12.5px] leading-snug text-muted">
+      <p className="text-[12.5px] leading-snug text-ink">
         {stats.reason ?? t("statistics.unavailable")}
       </p>
     );
@@ -63,7 +55,7 @@ export function StatisticsSummary({ state }: { state: StatisticsState }) {
           <Badge variant={tone}>{t("statistics.errorRate", { rate: fmt.percent(rate) })}</Badge>
         )}
       </div>
-      <p className="text-[12.5px] leading-snug text-muted">
+      <p className="text-[12.5px] leading-snug text-ink">
         {t("statistics.lastHour", {
           count: hour.requests,
           bytes: fmt.bytes(hour.bytesOut),
@@ -79,7 +71,7 @@ export function StatisticsWidget({
   to,
   className,
 }: {
-  state: StatisticsState;
+  state: StatisticsState | null;
   /** Where the card opens: the place's own Statistics page. */
   to: string;
   className?: string;
@@ -96,7 +88,7 @@ export function StatisticsWidget({
       >
         <span className="flex items-center justify-between gap-2">
           <span className="text-[13px] font-semibold tracking-tight">{t("statistics.title")}</span>
-          <span className="flex items-center gap-1 text-[12.5px] text-muted group-hover:text-ink">
+          <span className="flex items-center gap-1 text-[12.5px] text-ink group-hover:text-ink">
             {t("statistics.open")}
             <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.8} aria-hidden="true" />
           </span>

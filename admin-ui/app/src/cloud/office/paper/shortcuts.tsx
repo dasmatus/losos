@@ -4,6 +4,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Kbd } from "@/components/ui/kbd";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 
@@ -81,11 +82,11 @@ export function ShortcutsDialog({
       <DialogBody className="flex flex-col gap-4">
         {groups.map(([group, rows]) => (
           <section key={group} className="flex flex-col gap-1">
-            <h3 className="text-[12px] font-semibold text-muted">{t(group)}</h3>
+            <h3 className="text-[12px] font-semibold text-ink">{t(group)}</h3>
             {rows.map(([label, keys]) => (
               <div key={label} className="flex items-center justify-between gap-4 text-[13px]">
                 <span>{t(label)}</span>
-                <kbd className="rounded-control border border-line bg-sunk px-2 py-0.5 font-code text-[12px]">{keys}</kbd>
+                <Kbd className="px-2 text-[12px]">{keys}</Kbd>
               </div>
             ))}
           </section>

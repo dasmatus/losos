@@ -1,4 +1,5 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { useLayer } from "@/components/ui/layer-context";
 import { popupMotion } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 
@@ -20,12 +21,11 @@ function PopoverContent({
   side = "top",
   sideOffset = 6,
   align = "start",
-  container,
   children,
   ...props
-}: PopoverPrimitive.Popup.Props & Pick<PopoverPrimitive.Positioner.Props, "side" | "sideOffset" | "align"> & Pick<PopoverPrimitive.Portal.Props, "container">) {
+}: PopoverPrimitive.Popup.Props & Pick<PopoverPrimitive.Positioner.Props, "side" | "sideOffset" | "align">) {
   return (
-    <PopoverPrimitive.Portal container={container}>
+    <PopoverPrimitive.Portal container={useLayer()}>
       <PopoverPrimitive.Positioner side={side} sideOffset={sideOffset} align={align} className="isolate z-50 outline-none">
         <PopoverPrimitive.Popup
           data-slot="popover-content"
@@ -40,8 +40,3 @@ function PopoverContent({
 }
 
 export { Popover, PopoverTrigger, PopoverContent };
-
-/** A modal dialog is all a press can reach while it is open, so a popover
- *  inside one is drawn in it (`container`); undefined anywhere else. */
-export const dialogOf = (node: Element | null): HTMLElement | undefined =>
-  node?.closest<HTMLElement>("dialog[open]") ?? undefined;

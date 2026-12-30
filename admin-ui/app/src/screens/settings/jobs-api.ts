@@ -62,12 +62,12 @@ export interface JobsView {
   rules: JobRules | null;
 }
 
-export async function getOwnJobs(signal: AbortSignal): Promise<OwnJobs> {
+export async function getOwnJobs(signal?: AbortSignal): Promise<OwnJobs> {
   const own = await jobs<Partial<OwnJobs>>({ signal });
   return { boxes: own.boxes ?? null, jobs: own.jobs ?? [] };
 }
 
-export async function getRentedJobs(signal: AbortSignal): Promise<RentedJobs> {
+export async function getRentedJobs(signal?: AbortSignal): Promise<RentedJobs> {
   const rented = await marketJobs<Partial<RentedJobs>>({ signal });
   return { rules: rented.rules ?? null, jobs: rented.jobs ?? [] };
 }

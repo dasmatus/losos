@@ -3,10 +3,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n-react";
-import { git, type Commit, type Repo } from "./api";
+import { type Commit, type Repo } from "./api";
 import { when, whenFull } from "./format";
-import { BranchPicker, ErrorAlert, Loading, RepoHeader, Sha, WithRepo } from "./parts";
-import { useLoad } from "./store";
+import { BranchPicker, ErrorAlert, RepoHeader, Sha, WithRepo } from "./parts";
+import { ask } from "./questions";
+import { useRead } from "./use-read";
 import { gp } from "./paths";
 
 /* A branch's history, and the list of branches. */
@@ -19,10 +20,11 @@ function Commits({ repo }: { repo: Repo }) {
   const t = useT();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const ref = params.get("ref") ?? repo.default_branch;
+  const asked = params.get("ref") ?? "";
+  const ref = asked === "" ? repo.default_branch : asked;
   const o = repo.owner.login;
-  const branches = useLoad((signal) => git.branches(o, repo.name, signal), [o, repo.name]);
-  const commits = useLoad((signal) => git.commits(o, repo.name, ref, signal), [o, repo.name, ref]);
+  const branches = useRead(ask.branches(o, repo.name));
+  const commits = useRead(ask.commits(o, repo.name, asked));
   return (
     <div className="flex flex-col gap-4">
       <RepoHeader repo={repo} />
@@ -34,12 +36,10 @@ function Commits({ repo }: { repo: Repo }) {
           onChange={(b) => navigate(gp(`/${o}/${repo.name}/commits?ref=${encodeURIComponent(b)}`))}
         />
       </div>
-      {commits.error !== null ? (
+      {commits.data === null ? (
         <ErrorAlert error={commits.error} />
-      ) : commits.data === null ? (
-        <Loading rows={6} />
       ) : commits.data.length === 0 ? (
-        <p className="text-[13px] text-muted">{t("git.commits.none")}</p>
+        <p className="text-[13px] text-ink">{t("git.commits.none")}</p>
       ) : (
         <CommitTable commits={commits.data} />
       )}
@@ -65,10 +65,10 @@ export function CommitTable({ commits }: { commits: readonly Commit[] }) {
             <TableCell className="max-w-96 truncate font-medium text-ink" title={c.body || c.subject}>
               {c.subject}
             </TableCell>
-            <TableCell className="whitespace-nowrap text-muted max-md:hidden" title={c.author.email}>
+            <TableCell className="whitespace-nowrap text-ink max-md:hidden" title={c.author.email}>
               {c.author.name}
             </TableCell>
-            <TableCell className="whitespace-nowrap text-muted max-sm:hidden" title={whenFull(c.date)}>
+            <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={whenFull(c.date)}>
               {when(c.date)}
             </TableCell>
             <TableCell>
@@ -90,16 +90,14 @@ function Branches({ repo }: { repo: Repo }) {
   const navigate = useNavigate();
   const o = repo.owner.login;
   const base = `/${o}/${repo.name}`;
-  const branches = useLoad((signal) => git.branches(o, repo.name, signal), [o, repo.name]);
+  const branches = useRead(ask.branches(o, repo.name));
   return (
     <div className="flex flex-col gap-4">
       <RepoHeader repo={repo} />
-      {branches.error !== null ? (
+      {branches.data === null ? (
         <ErrorAlert error={branches.error} />
-      ) : branches.data === null ? (
-        <Loading />
       ) : branches.data.length === 0 ? (
-        <p className="text-[13px] text-muted">{t("git.branches.none")}</p>
+        <p className="text-[13px] text-ink">{t("git.branches.none")}</p>
       ) : (
         <Table data-branches>
           <TableHeader>
@@ -123,8 +121,8 @@ function Branches({ repo }: { repo: Repo }) {
                     {b.default && <Badge variant="local">{t("git.branches.default")}</Badge>}
                   </span>
                 </TableCell>
-                <TableCell className="max-w-80 truncate text-muted max-md:hidden">{b.commit.subject}</TableCell>
-                <TableCell className="whitespace-nowrap text-muted max-sm:hidden" title={whenFull(b.commit.date)}>
+                <TableCell className="max-w-80 truncate text-ink max-md:hidden">{b.commit.subject}</TableCell>
+                <TableCell className="whitespace-nowrap text-ink max-sm:hidden" title={whenFull(b.commit.date)}>
                   {when(b.commit.date)}
                 </TableCell>
                 <TableCell>

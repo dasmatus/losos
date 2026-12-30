@@ -245,7 +245,7 @@
     },
     "backend/access/src/gateway/check.rs": {
       "constant": 3,
-      "free-function": 8,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "backend/access/src/gateway/ekcert.rs": {
@@ -271,14 +271,13 @@
       "long-doc-comment": 1
     },
     "backend/access/src/gateway/pin.rs": {
-      "free-function": 2,
+      "free-function": 1,
       "long-doc-comment": 1
     },
     "backend/access/src/gateway/tpm.rs": {
       "constant": 17,
-      "free-function": 7,
-      "long-doc-comment": 2,
-      "short-name": 2
+      "free-function": 5,
+      "long-doc-comment": 2
     },
     "backend/access/src/gateway/uki.rs": {
       "constant": 1,
@@ -484,7 +483,7 @@
     },
     "backend/plugins/page/src/ui.rs": {
       "constant": 2,
-      "free-function": 39
+      "free-function": 38
     },
     "backend/plugins/pages/src/lib.rs": {
       "free-function": 5,
@@ -908,7 +907,7 @@
     },
     "backend/src/directory.rs": {
       "constant": 3,
-      "free-function": 3,
+      "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/erase.rs": {
@@ -1088,10 +1087,8 @@
       "short-name": 1
     },
     "backend/src/guard.rs": {
-      "constant": 5,
-      "free-function": 4,
-      "long-doc-comment": 2,
-      "short-name": 1
+      "constant": 1,
+      "long-doc-comment": 1
     },
     "backend/src/host_name/clash.rs": {
       "short-name": 1
@@ -1112,7 +1109,7 @@
     },
     "backend/src/io_backend.rs": {
       "constant": 13,
-      "free-function": 53,
+      "free-function": 51,
       "long-doc-comment": 15,
       "short-name": 2
     },
@@ -1136,9 +1133,9 @@
     },
     "backend/src/losos.rs": {
       "constant": 5,
-      "free-function": 60,
-      "long-doc-comment": 28,
-      "short-name": 57
+      "free-function": 58,
+      "long-doc-comment": 27,
+      "short-name": 55
     },
     "backend/src/losos/mesh.rs": {
       "free-function": 4,
@@ -1229,7 +1226,7 @@
     },
     "backend/src/sections.rs": {
       "constant": 1,
-      "free-function": 8,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "backend/src/setup.rs": {

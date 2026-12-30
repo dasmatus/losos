@@ -44,7 +44,7 @@ export function ResetPane({ form }: { form: SettingsForm }) {
   /* One reading of the box's jobs for both halves of the pane: the erase
    * below draws it, and a reset waits for an erase or a backup to end
    * (lososd refuses a reset during an erase). */
-  const backup = useBackup(!form.locked);
+  const backup = useBackup();
   const view = backup.state.kind === "ready" ? backup.state.view : null;
   const erasing = view?.erase != null;
   const backingUp = view?.job?.state === "running";
@@ -98,7 +98,7 @@ export function ResetPane({ form }: { form: SettingsForm }) {
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-muted">
+          <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-ink">
             <li className="flex gap-2">
               <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-crit" />
               {t("panes.reset.goes")}

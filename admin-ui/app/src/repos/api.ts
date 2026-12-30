@@ -384,7 +384,7 @@ export const git = {
   /** Every space the caller may read, and with `q` the pages that hold it. */
   wikis: (q: string, signal?: AbortSignal) =>
     wikis.wikis<{ wikis: WikiSpace[]; hits: WikiHit[] }>(q === "" ? {} : { q }, { signal }),
-  me: async (signal?: AbortSignal) => ((await known(signal)) ? accounts.me<User>({ signal }) : Promise.reject(new GitError(401, "signed out"))),
+  me: async (signal?: AbortSignal) => ((await known()) ? accounts.me<User>({ signal }) : Promise.reject(new GitError(401, "signed out"))),
   repos: (signal?: AbortSignal) => repos.myRepos<Repo[]>({ signal }),
   /** What a visitor may read: the public repositories. */
   publicRepos: (signal?: AbortSignal) =>
@@ -402,12 +402,12 @@ export const git = {
   branches: (owner: string, repo: string, signal?: AbortSignal) => code.branches<Branch[]>({ owner, repo }, { signal }),
   contents: (owner: string, repo: string, path: string, ref: string, signal?: AbortSignal) =>
     path === ""
-      ? code.rootFolder<Dir | File>({ owner, repo, ref }, { signal })
-      : code.contents<Dir | File>({ owner, repo, path, ref }, { signal }),
+      ? code.rootFolder<Dir | File>({ owner, repo, ref: ref || undefined }, { signal })
+      : code.contents<Dir | File>({ owner, repo, path, ref: ref || undefined }, { signal }),
   readme: (owner: string, repo: string, ref: string, signal?: AbortSignal) =>
-    code.readme<File>({ owner, repo, ref }, { signal }),
-  commits: (owner: string, repo: string, sha: string, signal?: AbortSignal) =>
-    code.commits<Commit[]>({ owner, repo, sha, limit: 50 }, { signal }),
+    code.readme<File>({ owner, repo, ref: ref || undefined }, { signal }),
+  commits: (owner: string, repo: string, ref: string, signal?: AbortSignal) =>
+    code.commits<Commit[]>({ owner, repo, sha: ref || undefined, limit: 50 }, { signal }),
   worktrees: (owner: string, repo: string, signal?: AbortSignal) => code.worktrees<Worktree[]>({ owner, repo }, { signal }),
   forgetWorktree: (owner: string, repo: string, id: number) => code.worktreeForget({ owner, repo, id }),
   pulls: (owner: string, repo: string, state: "open" | "closed" | "all", signal?: AbortSignal) =>

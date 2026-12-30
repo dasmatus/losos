@@ -430,7 +430,7 @@ function Keys({ keys }: { keys: readonly string[] }) {
       {keyCaps(keys).map((cap, i) => (
         <kbd
           key={i}
-          className="inline-flex min-w-5 items-center justify-center rounded-[4px] border border-line bg-sunk px-1 font-sans text-[11px] leading-[18px] text-muted"
+          className="inline-flex min-w-5 items-center justify-center rounded-[4px] border border-line bg-sunk px-1 font-sans text-[11px] leading-[18px] text-ink"
         >
           {cap}
         </kbd>

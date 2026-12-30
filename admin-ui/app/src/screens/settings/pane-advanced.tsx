@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError, Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -128,20 +127,8 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
     setPending(null);
   };
 
-  if (options === null) {
-    return (
-      <PaneSection>
-        <Group>
-          {[0, 1, 2, 3, 4].map((row) => (
-            <Row key={row} last={row === 4}>
-              <Skeleton className="h-4 w-56" />
-              <Skeleton className="h-6 w-20" />
-            </Row>
-          ))}
-        </Group>
-      </PaneSection>
-    );
-  }
+  // The notice above the pane says why the box gave none.
+  if (options === null) return null;
 
   if (!options.available) {
     return (
@@ -167,7 +154,7 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
       )}
 
       {listed && shown.length === 0 && (
-        <p className="px-1.5 py-6 text-center text-[13px] text-muted" role="status">
+        <p className="px-1.5 py-6 text-center text-[13px] text-ink" role="status">
           {t("advanced.search.noMatch", { query: search.trim() })}
         </p>
       )}
@@ -333,8 +320,7 @@ function OptionRow({
 
   const detail = (
     <>
-      <span className="block whitespace-pre-line">{option.description.trim()}</span>
-      <span className="numeric mt-1 block text-[12px] text-faint">
+      <span className="numeric block text-[12px]">
         {option.defaultText === null
           ? t("advanced.row.noDefault")
           : t("advanced.row.default", { text: option.defaultText })}
@@ -362,6 +348,7 @@ function OptionRow({
       <RowText
         htmlFor={editable ? controlId : undefined}
         title={<span className="numeric text-[13px]">losos.{option.name}</span>}
+        hint={option.description.trim() === "" ? undefined : <span className="block whitespace-pre-line">{option.description.trim()}</span>}
         detail={detail}
       />
       <div className="flex shrink-0 flex-col items-end gap-1.5 max-sm:items-stretch">

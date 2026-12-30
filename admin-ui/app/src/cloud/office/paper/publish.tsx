@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import { Label } from "@/components/ui/label";
 import { publishArticle } from "@/graph/forum/blog";
 import { categories as askCategories, startTopic } from "@/graph/forum/forum";
 import type { Category } from "@/graph/forum/forum-types";
@@ -105,19 +106,19 @@ export function PublishMenu({ view, name, disabled }: { view: EditorView | null;
           <DialogTitle id={`${id}-title`}>{t(where === "forum" ? "paper.publish.forum" : "paper.publish.blog")}</DialogTitle>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3 text-[13px]">
-          <label className="flex flex-col gap-1">
-            <span>{t("paper.publish.title")}</span>
+          <Label className="flex flex-col items-stretch gap-1.5">
+            {t("paper.publish.title")}
             <Input value={title} onChange={(e) => setTitle(e.target.value)} data-field="title" />
-          </label>
+          </Label>
           {where === "blog" && (
-            <label className="flex flex-col gap-1">
-              <span>{t("paper.publish.summary")}</span>
+            <Label className="flex flex-col items-stretch gap-1.5">
+              {t("paper.publish.summary")}
               <Textarea rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} data-field="summary" />
-            </label>
+            </Label>
           )}
           {where === "forum" && categories !== null && (
-            <label className="flex flex-col gap-1">
-              <span>{t("paper.publish.category")}</span>
+            <Label className="flex flex-col items-stretch gap-1.5">
+              {t("paper.publish.category")}
               <NativeSelect value={category} onChange={(e) => setCategory(e.target.value)} data-field="category">
                 {categories.map((c) => (
                   <NativeSelectOption key={c.slug} value={c.slug}>
@@ -125,7 +126,7 @@ export function PublishMenu({ view, name, disabled }: { view: EditorView | null;
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
-            </label>
+            </Label>
           )}
           {problem !== null && <Alert variant="crit" role="alert">{problem}</Alert>}
         </DialogBody>

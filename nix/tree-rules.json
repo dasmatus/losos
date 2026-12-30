@@ -8,18 +8,11 @@
     "cargo:nix": "losos-db needs locks that belong to an open file, not to the process; rustix has none.",
     "cargo:libm": "losos-forge-core is no_std, and core has no exp: the reviewer turns a model's log probabilities into probabilities.",
     "cargo:quote": "losos-fields is a derive macro, and quote writes the methods it makes.",
-    "cargo:oci-client": "The GHCR cache proxy pulls Nix-store artifacts from the OCI registry; oci-client speaks the registry protocol so the server does not shell out to oras.",
-    "cargo:systemd": "The GHCR cache proxy takes its listening socket from systemd on a box; this crate reads LISTEN_FDS without unsafe."
+    "cargo:listenfd": "The GHCR cache proxy can take its listening socket from systemd; this crate does it without unsafe or libsystemd."
   },
   "exclude": [],
   "baseline": {
     "backend/src/office/fixtures/deck.pptx": {
-      "file-type": 1
-    },
-    "maturita/dokumentacia.paper": {
-      "file-type": 1
-    },
-    "maturita/prezentacia.slides": {
       "file-type": 1
     },
     "nix/tests/fixtures/office-import/Trip.docx": {

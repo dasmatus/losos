@@ -19,73 +19,23 @@ mod agent_grants;
 mod agent_tools;
 #[path = "companion/backups_token.rs"]
 mod backups_token;
+#[path = "plugins/held_port.rs"]
+mod held_port;
+#[path = "companion/stand_in.rs"]
+mod stand_in;
+
+use held_port::HeldPort;
+use stand_in::login;
 
 const ADA: &str = "authelia_at_ada.companion";
 const BACKUPS: &str = "authelia_at_ada.backups";
 const OTHER_CLIENT: &str = "authelia_at_ada.gitlab";
 const REVOKED: &str = "authelia_at_ada.revoked";
 
-/// A stand-in LosOS Login: answers each introspection from the table and
-/// keeps the questions.
-fn login() -> (String, Arc<Mutex<Vec<String>>>) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = listener.local_addr().unwrap().to_string();
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let seen = asked.clone();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let mut stream = stream.unwrap();
-            let mut reader = BufReader::new(stream.try_clone().unwrap());
-            let (mut head, mut length) = (String::new(), 0);
-            loop {
-                let mut line = String::new();
-                reader.read_line(&mut line).unwrap();
-                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                    length = v.trim().parse().unwrap();
-                }
-                head.push_str(&line);
-                if line == "\r\n" {
-                    break;
-                }
-            }
-            let mut body = vec![0; length];
-            reader.read_exact(&mut body).unwrap();
-            let body = String::from_utf8(body).unwrap();
-            seen.lock().unwrap().push(format!("{head}{body}"));
-            let exp = chrono_now() + 3600;
-            let answer = if body.contains(&format!("token={ADA}&")) {
-                json!({ "active": true, "client_id": "losos-companion", "exp": exp, "username": "ada" })
-            } else if body.contains(&format!("token={BACKUPS}&")) {
-                json!({ "active": true, "client_id": "losos-backups", "exp": exp, "username": "ada" })
-            } else if body.contains(&format!("token={OTHER_CLIENT}&")) {
-                json!({ "active": true, "client_id": "gitlab", "exp": exp, "username": "ada" })
-            } else {
-                json!({ "active": false })
-            }
-            .to_string();
-            let _ = write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{answer}",
-                answer.len()
-            );
-        }
-    });
-    (addr, asked)
-}
-
-fn chrono_now() -> i64 {
-    i64::try_from(
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs(),
-    )
-    .unwrap()
-}
-
 struct Daemon {
     child: Child,
     port: u16,
+    _held: HeldPort,
     dir: TempDir,
 }
 
@@ -108,11 +58,8 @@ impl Daemon {
         )
         .unwrap();
         std::fs::write(dir.path().join("oidc-secret"), "s3cret\n").unwrap();
-        let port = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
+        let held = HeldPort::new();
+        let port = held.number();
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_lososd"));
         cmd.env("LOSOS_NO_DBUS", "1")
             .env("LOSOS_STATE_DIR", dir.path().join("state"))
@@ -133,6 +80,7 @@ impl Daemon {
         let d = Daemon {
             child: cmd.spawn().unwrap(),
             port,
+            _held: held,
             dir,
         };
         let deadline = Instant::now() + Duration::from_secs(30);

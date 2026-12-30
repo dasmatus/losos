@@ -246,11 +246,11 @@ in
     pkgs.lld
     pkgs.ccache
     pkgs.sccache
+    (import ./shared-programs.nix { inherit pkgs; }).cargo-losos-rules
   ];
   env = {
     # cargo runs rustc through this. sccache passes clippy-driver straight
-    # through (it caches rustc, not lints), so `cargo clippy` is unaffected
-    # beyond its dependencies' rlibs, which are rustc's and do get cached.
+    # through: it caches the dependencies' rlibs, which are rustc's.
     RUSTC_WRAPPER = rustcWrapper;
   };
 

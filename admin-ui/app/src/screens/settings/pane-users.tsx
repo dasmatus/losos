@@ -24,11 +24,9 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Spinner } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { sharedApp, type CustomRole, type LoginRules, type PeopleResponse, type PersonEntry, type Role, useMe } from "@/lib/api";
 import { paneHref } from "@/lib/routes";
-import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -36,7 +34,9 @@ import { PasswordChecklist, passwordReady } from "@/components/password-checklis
 import { usePasswordRules } from "@/lib/password-rules/use-password-rules";
 import { MIN_PASSWORD_CHARS } from "@/screens/wizard/api";
 import { PasswordRulesSection } from "./password-rules-section";
+import { usePartRead } from "./box-read";
 import { FieldRow } from "./field-row";
+import { passwordRulesRead } from "./password-rules-read";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow, SwitchRow } from "./rows";
 import { usePeople, type PeopleData } from "./use-people";
 import { Users } from "@keyline-icons/react";
@@ -142,21 +142,11 @@ export function roleOf(groups: readonly string[]): Role {
 
 export function UsersPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const people = usePeople(!locked);
+  const people = usePeople();
+  // The fields below judge a new password by these from their first draw.
+  usePartRead(passwordRulesRead);
   const { state } = people;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("users.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "unavailable") {
     return (
       <PaneSection data-testid="users-unavailable">
@@ -263,7 +253,7 @@ function PeopleSection({
                 <PersonPopover who={person} picture><PersonAvatar person={{ ...person, role }} size="md" showRole data-testid="users-avatar" /></PersonPopover>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm leading-snug text-ink"><PersonPopover who={person}>{person.displayName}</PersonPopover></p>
-                  <p className="truncate text-[12.5px] leading-snug text-muted">
+                  <p className="truncate text-[12.5px] leading-snug text-ink">
                     {person.name}
                     {sharedApp("mail") && person.email.length > 0 && <> · <span data-private="">{person.email}</span></>}
                   </p>
@@ -304,7 +294,7 @@ function PeopleSection({
                 </div>
               </div>
               {role !== "admin" && role !== "owner" && (
-                <p className="text-[12.5px] leading-snug text-muted">
+                <p className="text-[12.5px] leading-snug text-ink">
                   {role === "guest"
                     ? t("roles.guestCannot")
                     : custom !== undefined
@@ -568,7 +558,7 @@ function RoleTableSection() {
                 {TABLE_ROLES.map((role) => (
                   <TableCell
                     key={role}
-                    className={cn("whitespace-normal", row.cells[role] === "roles.cell.no" ? "text-faint" : "text-muted")}
+                    className="whitespace-normal text-ink"
                   >
                     {t(row.cells[role])}
                   </TableCell>
@@ -825,7 +815,7 @@ function AccessRows({
   return (
     <>
       <Row last={!parts}>
-        <RowText htmlFor={id} title={t("roles.label")} detail={detail} />
+        <RowText htmlFor={id} title={t("roles.label")} hint={detail} />
         <div className="w-[16rem] max-sm:w-[11rem]">
           <NativeSelect
             id={id}

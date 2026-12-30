@@ -6,11 +6,6 @@ import { defineMessages } from "./define";
  * with the other panes'. */
 
 export default defineMessages({
-  "access.loading": {
-    en: "Loading access tokens…",
-    sk: "Načítavam prístupové tokeny…",
-    de: "Lade Zugriffstokens…",
-  },
   "access.unavailable": {
     en: "This box does not offer terminal access yet.",
     sk: "Toto zariadenie zatiaľ neponúka prístup z terminálu.",

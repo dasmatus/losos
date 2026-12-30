@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n-react";
 import { Composer } from "./composer";
 import { buildItems, roomName, threadRootOf, useEmitted } from "./model";
 import { ItemList, type RowActions, TIMELINE_EVENTS, useStickToBottom } from "./timeline";
+import { useSwitchedToSdsmm } from "./secure/send-lock";
 import { decrypted } from "./threads";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "@keyline-icons/react";
@@ -55,7 +56,8 @@ function ThreadView({ client, room, root, me, actions }: { client: MatrixClient;
 
   const box = React.useRef<HTMLDivElement>(null);
   useStickToBottom(box, [items.length]);
-  const threadActions: RowActions = { ...actions, onThread: null, onReply: setReplyTo, onEdit: setEditing };
+  const switched = useSwitchedToSdsmm(client, room);
+  const threadActions: RowActions = { ...actions, onThread: null, onReply: switched ? null : setReplyTo, onEdit: switched ? null : setEditing };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -66,19 +68,21 @@ function ThreadView({ client, room, root, me, actions }: { client: MatrixClient;
           <ItemList client={client} room={room} items={items} me={me} actions={threadActions} showReceipts={false} />
         )}
       </div>
-      <Composer
-        client={client}
-        room={room}
-        threadRoot={root}
-        threadLatest={latest}
-        replyTo={replyTo}
-        editing={editing}
-        onDone={() => {
-          setReplyTo(null);
-          setEditing(null);
-        }}
-        placeholder={t("chat.thread.placeholder")}
-      />
+      {!switched && (
+        <Composer
+          client={client}
+          room={room}
+          threadRoot={root}
+          threadLatest={latest}
+          replyTo={replyTo}
+          editing={editing}
+          onDone={() => {
+            setReplyTo(null);
+            setEditing(null);
+          }}
+          placeholder={t("chat.thread.placeholder")}
+        />
+      )}
     </div>
   );
 }
@@ -103,7 +107,7 @@ export function ThreadPanel({ client, room, root, me, actions, onClose }: Thread
         </Button>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[14.5px] font-semibold">{t("chat.thread.one")}</h2>
-          <p className="truncate text-[12px] text-muted">{roomName(room)}</p>
+          <p className="truncate text-[12px] text-ink">{roomName(room)}</p>
         </div>
       </header>
       <ThreadView key={root} client={client} room={room} root={root} me={me} actions={actions} />

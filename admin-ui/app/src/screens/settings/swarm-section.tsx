@@ -1,85 +1,44 @@
-import * as React from "react";
-
-import { toast } from "@/components/ui/toast";
-import { isAbort, useMe } from "@/lib/api";
-import type { MessageKey } from "@/lib/i18n";
+import { useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
+import { partRead, usePartRead } from "./box-read";
 import { JobsSection } from "./jobs-section";
 import { Group, GroupCaption, PaneSection } from "./rows";
-import { getSwarm, initSwarm, joinSwarm, leaveSwarm, type SwarmStatus } from "./swarm-api";
-import { JoinDialog } from "./swarm-join";
-import { said, swarmDown } from "./swarm-parts";
+import { getSwarm, type SwarmStatus } from "./swarm-api";
+import { swarmDown } from "./swarm-parts";
 import { SwarmStates } from "./swarm-state";
 
-/* Settings › Mesh › Docker Swarm: this box's place in the Swarm mesh,
- * its tokens and nodes, and starting, joining or leaving one. Tokens are
- * shown only to administrators; nodes and cluster details come from
- * GET /api/swarm. */
+/* Settings › Mesh › Docker Swarm: this box's place in the Swarm and its
+ * nodes, from GET /api/swarm. There is nothing to press here. The box
+ * starts, joins and leaves the Swarm by itself, by the switch under This
+ * network (local-share.tsx), so the state is read again every half minute.
+ * `runs` is whether the saved settings start its Docker at all: with it off,
+ * a daemon that does not answer is a box in no Swarm, not a fault. */
 
-export function SwarmSection({ locked }: { locked: boolean }) {
+enum Pace {
+  Recheck = 30_000,
+}
+
+export const swarmRead = partRead<SwarmStatus>("swarm", {
+  ask: () => getSwarm(),
+  refused: () => swarmDown(),
+  next: () => Pace.Recheck,
+});
+
+export function SwarmSection({ locked, runs }: { locked: boolean; runs: boolean }) {
   const t = useT();
   const me = useMe();
   const admin = me === null || me.admin === true;
-  const [view, setView] = React.useState<SwarmStatus | null>(null);
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [open, setOpen] = React.useState(false);
-  const canAct = admin && !locked && busy === null;
-
-  React.useEffect(() => {
-    const ctl = new AbortController();
-    getSwarm(ctl.signal)
-      .then(setView)
-      .catch((e: unknown) => {
-        if (!isAbort(e)) setView(swarmDown());
-      });
-    return () => ctl.abort();
-  }, []);
-
-  const act = async (
-    key: string,
-    call: () => Promise<SwarmStatus>,
-    done: MessageKey,
-    failed: MessageKey,
-  ): Promise<boolean> => {
-    setBusy(key);
-    try {
-      setView(await call());
-      toast.done(t(done));
-      return true;
-    } catch (e: unknown) {
-      toast.error(t(failed), said(e), { help: "index" });
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  };
+  const { state: view } = usePartRead(swarmRead);
 
   return (
     <>
-    <PaneSection data-testid="mesh-swarm" title={t("swarm.title")} hint={t("swarm.caption")}>
-      <Group>
-        <SwarmStates
-          view={view}
-          admin={admin}
-          canAct={canAct}
-          busy={busy}
-          onStart={() => void act("start", () => initSwarm(), "swarm.started", "swarm.startFailed")}
-          onJoin={() => setOpen(true)}
-          onLeave={() => void act("leave", leaveSwarm, "swarm.left", "swarm.leaveFailed")}
-        />
-      </Group>
-      <GroupCaption>{t("swarm.caption")}</GroupCaption>
-      <JoinDialog
-        open={open}
-        onOpenChange={setOpen}
-        locked={locked}
-        pending={busy === "join"}
-        onJoin={(manager, token) =>
-          act("join", () => joinSwarm(manager, token), "swarm.joined", "swarm.joinFailed")
-        }
-      />
-    </PaneSection>
-    {admin && <JobsSection locked={locked} />}
+      <PaneSection data-testid="mesh-swarm" title={t("swarm.title")} hint={t("swarm.caption")}>
+        <Group>
+          <SwarmStates view={view} runs={runs} />
+        </Group>
+        <GroupCaption>{t("swarm.caption")}</GroupCaption>
+      </PaneSection>
+      {admin && <JobsSection locked={locked} />}
     </>
   );
 }

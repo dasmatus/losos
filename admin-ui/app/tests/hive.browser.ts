@@ -48,8 +48,9 @@ class Fixture {
   }
 }
 
-async function open(hive: Hive, pair?: (body: unknown) => [number, unknown]) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 1400 }, locale: 'en-US' });
+async function open(hive: Hive, pair?: (body: unknown) => [number, unknown], look: { width?: number; locale?: string } = {}) {
+  const { width = 1280, locale = 'en-US' } = look;
+  const context = await browser.newContext({ viewport: { width, height: 1400 }, locale });
   const page = await context.newPage();
   let view = hive;
   await page.route('**/api/**', (route) => json(route, 200, {}));
@@ -101,6 +102,33 @@ await check('a code shows grouped in fours', async () => {
   assert.equal(await section.getByTestId('hive-code').innerText(), 'abcd efgh ijkm npqr stuv');
   await shoot(page, 'hive-code');
   await context.close();
+});
+
+await check("on a phone nothing covers a paired box's name or a label of the pairing form", async () => {
+  for (const locale of ['en-US', 'sk-SK', 'de-DE']) {
+    const { page, context, section } = await open(Fixture.paired(), undefined, { width: 390, locale });
+    const form = section.getByTestId('hive-pair');
+    const labels = form.locator('label');
+    assert.equal(await labels.count(), 2);
+    for (const label of await labels.all()) {
+      const words = await label.boundingBox();
+      const field = await form.locator(`[id="${await label.getAttribute('for')}"]`).boundingBox();
+      assert.ok(words && field && words.x + words.width <= field.x, `${locale}: ${JSON.stringify([words, field])}`);
+      assert.ok(field.x + field.width <= 390, locale);
+    }
+    const row = section.getByTestId('hive-peer').nth(1);
+    const name = await row.getByText('garage.local', { exact: true }).evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().right;
+    });
+    for (const part of await row.locator('div:last-child > span').all()) {
+      const box = await part.boundingBox();
+      assert.ok(box && name <= box.x && box.x + box.width <= 390, `${locale}: ${name} ${JSON.stringify(box)}`);
+    }
+    await shoot(page, `hive-phone-${locale}`);
+    await context.close();
+  }
 });
 
 await check('pairing sends what was typed and lists the new box', async () => {

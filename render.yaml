@@ -2,9 +2,9 @@
 # (tools/ghcr-cache). Apply in the Render dashboard: New -> Blueprint ->
 # this repository. Developers and CI substitute from it (flake.nix's
 # nixConfig); the appliance and installer keep their own local copy
-# (modules/cache.nix). The filesystem is ephemeral, so the cache
-# directory is a staging area only: artifacts are re-pulled from GHCR on
-# demand and swept after an hour.
+# (modules/cache.nix). It stores nothing: it looks a path up in GHCR
+# and sends the download itself to GHCR's storage, because this plan's 0.1
+# of a CPU cannot carry it.
 services:
   - type: web
     name: losos-ghcr-cache
@@ -23,12 +23,14 @@ services:
         - Cargo.toml
         - Cargo.lock
         - render.yaml
+        # The stats page, built by the Dockerfile.
+        - admin-ui/app/cache-stats/**
+        - admin-ui/app/src/cache-stats/**
+        - admin-ui/app/src/i18n/cache-stats.ts
+        - admin-ui/app/src/statistics/**
+        - admin-ui/app/scripts/build-cache-stats.ts
     envVars:
       - key: LOSOS_GHCR_CACHE
         value: ghcr.io/dasmatus/losos/nix-cache
-      - key: LOSOS_GHCR_CACHE_DIR
-        value: /tmp/losos-ghcr-cache
-      - key: LOSOS_GHCR_CACHE_KEEP_SECONDS
-        value: "900"
-      - key: LOSOS_GHCR_CACHE_MAX_PULLS
-        value: "4"
+      - key: LOSOS_GHCR_CACHE_REDIRECT
+        value: "1"

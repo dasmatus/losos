@@ -41,7 +41,7 @@ export function byCookie(endpoint: string, signIn: () => void, readers = false):
   };
   return new Graph<AskOptions>({
     async send(body, options) {
-      if (options.quiet === true && !readers && !(await mayBeSomeone(options.signal))) throw signedOut(options);
+      if (options.quiet === true && !readers && !(await mayBeSomeone())) throw signedOut(options);
       const [address, init] = askedAs(endpoint, body, options);
       const response = await fetch(address, { ...init, credentials: "same-origin", cache: "no-store", signal: options.signal ?? null });
       if (response.status === 401) throw signedOut(options);

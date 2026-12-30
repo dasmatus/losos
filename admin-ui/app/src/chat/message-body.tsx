@@ -24,6 +24,7 @@ import { download } from "./media";
 import { fileNameOf, formatSize, infoOf, sourceOf } from "./media-content";
 import { OFFICE_COMMENT_EVENT } from "./model";
 import { MentionChip } from "@/components/mention-chip";
+import { Button } from "@/components/ui/button";
 import { mentionSegments } from "@/lib/mentions";
 import { MarkdownText } from "./markdown-body";
 import { GifOrText } from "./gifs/message";
@@ -155,7 +156,7 @@ function ShownPicture({ client, content, onOpen }: { client: MatrixClient; conte
   const info = infoOf(content);
   const { url, failed } = useMedia(client, sourceOf(content), info.mimetype, { thumb: 640 });
   const ratio = info.w !== undefined && info.h !== undefined && info.w > 0 ? Math.min(info.h / info.w, 1.5) : 0.66;
-  if (failed) return <p className="text-[13px] text-muted">{t("chat.media.failed")}</p>;
+  if (failed) return <p className="text-[13px] text-ink">{t("chat.media.failed")}</p>;
   return (
     <NudityGuard src={url}>
       <button
@@ -188,13 +189,13 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
       <KeylineIcon icon={File} className="size-5 text-muted" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13.5px] font-medium">{name}</p>
-        <p className="text-[12px] text-muted">{failed ? t("chat.media.failed") : info.size !== undefined ? formatSize(info.size) : info.mimetype}</p>
+        <p className="text-[12px] text-ink">{failed ? t("chat.media.failed") : info.size !== undefined ? formatSize(info.size) : info.mimetype}</p>
       </div>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-sm"
         disabled={busy}
         aria-label={t("chat.media.download", { name })}
-        className="rounded-control p-1.5 text-muted hover:bg-sunk hover:text-ink disabled:opacity-45"
         onClick={() => {
           setBusy(true);
           setFailed(false);
@@ -204,7 +205,7 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
         }}
       >
         <KeylineIcon icon={Download} className="size-4" />
-      </button>
+      </Button>
       {cloud && kept !== undefined && (
         <a
           href={openFileHref(kept.id)}
@@ -216,15 +217,14 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
         </a>
       )}
       {cloud && kept === undefined && (
-        <button
-          type="button"
+        <Button
+          variant="ghost" size="icon-sm"
           aria-label={t("chat.media.save", { name })}
           title={t("chat.media.save", { name })}
-          className="rounded-control p-1.5 text-muted hover:bg-sunk hover:text-ink"
           onClick={() => void saveAttachment(client, t, { eventId, source: sourceOf(content), mime: info.mimetype, name })}
         >
           <KeylineIcon icon={CloudUpload} className="size-4" />
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -298,17 +298,17 @@ export interface BodyProps {
 /** What a message says or carries. */
 export function MessageBody({ client, event, content, me, onOpenImage }: BodyProps) {
   const t = useT();
-  if (event.isRedacted()) return <p className="text-[13.5px] text-faint italic">{t("chat.message.deleted")}</p>;
+  if (event.isRedacted()) return <p className="text-[13.5px] text-ink italic">{t("chat.message.deleted")}</p>;
   if (event.isDecryptionFailure()) {
     return (
-      <p className="flex items-center gap-1.5 text-[13.5px] text-muted italic">
+      <p className="flex items-center gap-1.5 text-[13.5px] text-ink italic">
         <KeylineIcon icon={Lock} className="size-4" />
         {t("chat.message.undecryptable")}
       </p>
     );
   }
   if (event.getType() === EventType.RoomMessageEncrypted || event.isBeingDecrypted()) {
-    return <p className="text-[13.5px] text-faint italic">{t("chat.message.decrypting")}</p>;
+    return <p className="text-[13.5px] text-ink italic">{t("chat.message.decrypting")}</p>;
   }
   if (event.getType() === EventType.Sticker) return <Picture client={client} event={event} content={content} me={me} onOpen={onOpenImage} />;
   if (event.getType() === OFFICE_COMMENT_EVENT) return <OfficeComment content={content} />;
@@ -344,7 +344,7 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
           </p>
         );
       case "m.notice":
-        return <MarkdownText text={body} me={me} className="text-muted" />;
+        return <MarkdownText text={body} me={me} className="text-ink" />;
       case "m.location": {
         const geo = typeof content["geo_uri"] === "string" ? content["geo_uri"] : "";
         const [lat, lon] = geo.replace(/^geo:/, "").split(/[,;]/);

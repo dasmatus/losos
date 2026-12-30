@@ -3,13 +3,13 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
-import { getOwnJobs, getRentedJobs, startJob, stopJob, type Job, type JobAsk, type JobPlace } from "./jobs-api";
+import { getOwnJobs, getRentedJobs, startJob, stopJob, type Job, type JobAsk, type JobPlace, type OwnJobs, type RentedJobs } from "./jobs-api";
+import { partRead, usePartRead } from "./box-read";
 import { JobRow } from "./jobs-parts";
 import { JobOutput } from "./jobs-output";
 import { StartDialog } from "./jobs-start";
 import { Group, GroupCaption, PaneSection, Row, RowText } from "./rows";
 import { said } from "./swarm-parts";
-import { useRefreshed } from "./use-refreshed";
 
 /* Settings › Mesh › Jobs: containers that run once, on one of this Swarm's
  * boxes or rented from the mesh, with their state, output and a stop. */
@@ -18,10 +18,22 @@ enum Refresh {
   Millis = 5000,
 }
 
+export const ownJobsRead = partRead<OwnJobs>("own jobs", {
+  ask: () => getOwnJobs(),
+  refused: (_error, last) => ({ boxes: null, jobs: [], ...last }),
+  next: () => Refresh.Millis,
+});
+
+export const rentedJobsRead = partRead<RentedJobs>("rented jobs", {
+  ask: () => getRentedJobs(),
+  refused: (_error, last) => ({ rules: null, jobs: [], ...last }),
+  next: () => Refresh.Millis,
+});
+
 export function JobsSection({ locked }: { locked: boolean }) {
   const t = useT();
-  const [own, askOwn] = useRefreshed(getOwnJobs, { boxes: null, jobs: [] }, Refresh.Millis);
-  const [rented, askRented] = useRefreshed(getRentedJobs, { rules: null, jobs: [] }, Refresh.Millis);
+  const { state: own, refresh: askOwn } = usePartRead(ownJobsRead);
+  const { state: rented, refresh: askRented } = usePartRead(rentedJobsRead);
   const [starting, setStarting] = React.useState(false);
   const [read, setRead] = React.useState<Job | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
