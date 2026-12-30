@@ -412,18 +412,6 @@
       "why": "The Vercel host for the registrar (edge/vercel/README.md). Not built by nix — Vercel builds it — but linted and tested with the other crates."
     },
     {
-      "path": "tools/ghcr-cache-core",
-      "fmt": true,
-      "test": true,
-      "why": "The GHCR Nix cache proxy's no_std rules: settings, request routing, the registry's sign-in and manifests, narinfo rewriting, what is remembered and the totals. losos-ghcr-cache reads it by path."
-    },
-    {
-      "path": "tools/ghcr-cache",
-      "fmt": true,
-      "test": true,
-      "why": "The GHCR-backed Nix binary cache proxy, served on Render and on a box: actix-web answers the binary-cache protocol, reqwest asks the OCI registry. Depends on ghcr-cache-core by path."
-    },
-    {
       "path": "tools/speedrun/speedrun-core",
       "fmt": true,
       "test": false,
@@ -440,12 +428,6 @@
       "fmt": true,
       "test": true,
       "why": "speedrun's tests, as tear-pbt properties over speedrun-core's API and the speedrun binary (built from ../speedrun unless SPEEDRUN_BIN names one). A test-only crate, like backend/tear."
-    },
-    {
-      "path": "tools/cargo-losos-rules",
-      "fmt": true,
-      "test": true,
-      "why": "`cargo losos-rules`, the code rules clippy cannot check (methods only, no constants, short docs, no allow, no unsafe, the workspace's lints), ratcheted by nix/cargo-rules.json."
     },
     {
       "path": "edge/contracts/solana",
