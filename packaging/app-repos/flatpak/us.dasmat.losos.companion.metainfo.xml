@@ -29,6 +29,20 @@
   <url type="help">https://losos.dasmat.us/manual/offline-and-installing</url>
   <url type="bugtracker">https://github.com/dasmatus/losos/issues</url>
   <url type="vcs-browser">https://github.com/dasmatus/losos</url>
+  <screenshots>
+    <screenshot type="default">
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/dasmatus/losos/fd95bbb796bc32eb54a8a561e614152624da8f06/.github/screenshots/flathub/store/overview.png</image>
+      <caption>The start page of a box, with syncing on</caption>
+    </screenshot>
+    <screenshot>
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/dasmatus/losos/fd95bbb796bc32eb54a8a561e614152624da8f06/.github/screenshots/flathub/store/files.png</image>
+      <caption>A folder of documents on the box</caption>
+    </screenshot>
+    <screenshot>
+      <image type="source" width="2000" height="1400" scale="2">https://raw.githubusercontent.com/dasmatus/losos/fd95bbb796bc32eb54a8a561e614152624da8f06/.github/screenshots/flathub/store/photos.png</image>
+      <caption>Photos kept on the box, by month</caption>
+    </screenshot>
+  </screenshots>
   <branding>
     <color type="primary" scheme_preference="light">#8fd0d6</color>
     <color type="primary" scheme_preference="dark">#0f4c56</color>
