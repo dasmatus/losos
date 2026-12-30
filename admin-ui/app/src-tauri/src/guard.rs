@@ -4,6 +4,9 @@
 //! exception in `WebKitGTK`, the key's hash in `WebView2`, the keychain on
 //! macOS. The phone web views have no proxy to route, so they refuse.
 
+#[cfg(desktop)]
+use std::sync::Arc;
+
 use losos::app::Probe;
 #[cfg(desktop)]
 use losos_pin_gate::Gate;
@@ -14,6 +17,8 @@ use crate::agent::Agent;
 #[cfg(desktop)]
 use crate::agent::Controls;
 use crate::frame::Frame;
+#[cfg(desktop)]
+use crate::lan::Lan;
 use crate::titlebar::Titlebar;
 use crate::window::scale::Scale;
 use crate::{Failure, Start};
@@ -55,7 +60,7 @@ impl Guard {
             let store = cfg!(target_os = "macos")
                 .then(|| app.path().app_data_dir().map(|dir| dir.join("gate")))
                 .transpose()?;
-            let gate = tauri::async_runtime::block_on(Gate::start(store))?;
+            let gate = tauri::async_runtime::block_on(Gate::start(store, Arc::new(Lan)))?;
             let builder = builder.proxy_url(gate.proxy_url().parse()?);
             // WebView2 takes its proxy from the arguments once they are set, so
             // they carry it, the key the gate signs with and Tauri's own.
