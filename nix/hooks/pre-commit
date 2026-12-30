@@ -90,13 +90,11 @@ if (laneOn("rust")) {
       `clippy:${c}`,
       async (crate: string) =>
         hookCargo([
-          "clippy",
+          "losos-rules",
+          "--clippy",
           "--manifest-path",
           `${crate}/Cargo.toml`,
           "--all-targets",
-          "--",
-          "-D",
-          "warnings",
         ]),
       c,
     );
