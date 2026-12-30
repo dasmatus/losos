@@ -26,14 +26,14 @@ import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
 import { chatDocument } from "./document";
-import { Composer } from "./composer";
 import { ImageViewer } from "./image-viewer";
 import { failed, JoinDialog, openDirect, StartChatDialog } from "./dialogs";
 import { NewRoomDialog } from "./new-room";
 import { RoomDialogs } from "./room-dialogs";
+import { RoomFooter } from "./room-footer";
 import { readShare, ShareDialog } from "./cloud";
 import { quickText, useQuickSend } from "./quick-send";
-import { SensitivePopup } from "./secure/popup";
+import { useSwitchedToSdsmm } from "./secure/send-lock";
 import type { SuperDuperRef } from "./secure/api";
 import { SuperDuperConversation } from "./secure/conversation";
 import { useSuperDuperRoute } from "./secure/route";
@@ -52,7 +52,6 @@ import { SecurityDialog, useTrust, VerificationDialog } from "./security";
 import { KeysButton } from "./keys/keys-button";
 import { useChatKeys } from "./keys/use-chat-keys";
 import { ChatRefused, goSignIn, type Refusal, type Signed, session, signedNow, signedOutListeners } from "./session";
-import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
 import { ChatPerson } from "./who";
@@ -352,7 +351,7 @@ function ChatHome({ signed }: { signed: Signed }) {
               )}
               <KeysButton state={chatKeys} trust={trust} onDialog={() => setDialog("security")} />
               {syncState === SyncState.Error || syncState === SyncState.Reconnecting ? (
-                <p className="border-b border-hair bg-sunk px-4 py-1.5 text-[12.5px] text-warn">{t("chat.offline")}</p>
+                <p className="px-2 py-1 text-[12.5px] text-warn">{t("chat.offline")}</p>
               ) : null}
               <RoomList
                 client={client}
@@ -477,8 +476,7 @@ function RoomView({ signed, room, thread: wanted, onOpen, onBack, onDialog }: { 
   const [replyTo, setReplyTo] = React.useState<MatrixEvent | null>(null);
   const [editing, setEditing] = React.useState<MatrixEvent | null>(null);
   const [image, setImage] = React.useState<string | null>(null);
-  const [seed, setSeed] = React.useState<{ text: string; nonce: number } | null>(null);
-  const [composerDraft, setComposerDraft] = React.useState("");
+  const switched = useSwitchedToSdsmm(client, room);
   const partner = directPartner(client, room, directRooms(client));
   const topic = room.currentState.getStateEvents(EventType.RoomTopic, "")?.getContent()["topic"];
   const encrypted = room.hasEncryptionStateEvent();
@@ -486,11 +484,11 @@ function RoomView({ signed, room, thread: wanted, onOpen, onBack, onDialog }: { 
   const thread = membership === KnownMembership.Join ? wanted : null;
 
   const actions: RowActions = {
-    onReply: (ev) => {
+    onReply: switched ? null : (ev) => {
       setEditing(null);
       setReplyTo(ev);
     },
-    onEdit: (ev) => {
+    onEdit: switched ? null : (ev) => {
       setReplyTo(null);
       setEditing(ev);
     },
@@ -543,21 +541,16 @@ function RoomView({ signed, room, thread: wanted, onOpen, onBack, onDialog }: { 
         ) : (
           <>
             <RoomTimeline client={client} room={room} me={me} actions={actions} />
-            <SuggestPill room={room} seed={(text) => setSeed({ text, nonce: Date.now() })} />
-            <SensitivePopup client={client} room={room} draft={composerDraft} />
-            <Composer
+            <RoomFooter
               client={client}
               room={room}
+              switched={switched}
               replyTo={replyTo}
               editing={editing}
               onDone={() => {
                 setReplyTo(null);
                 setEditing(null);
               }}
-              placeholder={t("chat.composer.placeholder", { room: roomName(room) })}
-              seed={seed}
-              onSeedApplied={() => setSeed(null)}
-              onDraftChange={setComposerDraft}
             />
           </>
         )}

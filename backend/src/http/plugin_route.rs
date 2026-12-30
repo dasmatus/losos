@@ -8,6 +8,7 @@ use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
 use super::{Api, Guard, Principal};
+use losos_admission_core::plugin::Header;
 
 /// The handler every plugin route goes through.
 pub(super) struct PluginRoute;
@@ -41,19 +42,6 @@ impl PluginRoute {
             remote,
             section: section.to_string(),
         }
-    }
-
-    /// Headers a plugin never sees: the credentials this daemon already spent.
-    fn passed_header(name: &str) -> bool {
-        !matches!(name, "authorization" | "cookie" | "x-losos-edge")
-    }
-
-    /// Headers of a plugin's answer that are the transport's business.
-    fn kept_header(name: &str) -> bool {
-        !matches!(
-            name,
-            "content-length" | "transfer-encoding" | "connection" | "keep-alive" | "upgrade"
-        )
     }
 
     /// A plugin's route. The plugin runs on the blocking pool, never on the
@@ -98,7 +86,7 @@ impl PluginRoute {
             headers: req
                 .headers()
                 .iter()
-                .filter(|(k, _)| Self::passed_header(k.as_str()))
+                .filter(|(k, _)| Header::reaches_plugin(k.as_str()))
                 .map(|(k, v)| {
                     (
                         k.as_str().to_string(),
@@ -118,7 +106,7 @@ impl PluginRoute {
             StatusCode::from_u16(answer.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
         );
         for (k, v) in &answer.headers {
-            if Self::kept_header(&k.to_ascii_lowercase()) {
+            if Header::leaves_plugin(&k.to_ascii_lowercase()) {
                 resp.append_header((k.as_str(), v.as_str()));
             }
         }

@@ -1,6 +1,5 @@
 //! Backups, and erasing the box.
 
-use crate::http::asked::Asked;
 use crate::http::guard::Guard;
 use crate::http::market::relay::MarketRelay;
 use crate::http::reply::Reply;
@@ -8,6 +7,7 @@ use crate::http::Api;
 use crate::sent::Sent;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_wire_core::field::Field;
 
 /// Backups, and erasing the box.
 pub(in crate::http) struct BackupRoutes;
@@ -58,7 +58,7 @@ impl BackupRoutes {
         body: web::Bytes,
     ) -> HttpResponse {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match Asked::field_str(&doc, "order") {
+        match Field::text(&doc, "order") {
             Some(order) => {
                 MarketRelay::relayed(&api, &req, "/api/backup/target/bought", true, move |b| {
                     crate::erase::cmd_backup_target_bought(b, &order)

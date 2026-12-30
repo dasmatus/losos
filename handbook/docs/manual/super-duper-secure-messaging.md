@@ -83,6 +83,9 @@ cannot be dismissed, only switched. The only way to turn it off is
 `losos.superDuperSecureMessaging.suggestions.enable`, under **Settings** >
 **Features** or **Settings** > **Advanced**.
 
+After the switch, the Matrix conversation has no message box in that browser.
+Its messages stay readable, and a button below them leads to the SDSMM conversation.
+
 Whose law it names depends on your browser's time zone. In Slovakia it names
 the Slovak acts below. Elsewhere in the EEA (the EU, Iceland, Liechtenstein
 and Norway) it names only EU law, such as GDPR. Anywhere else, Switzerland

@@ -11,8 +11,8 @@ pub mod config;
 pub mod counters;
 pub mod index;
 pub mod manifest;
+pub mod minutes;
 pub mod narinfo;
-pub mod page;
 pub mod registry;
 pub mod route;
 
@@ -21,7 +21,7 @@ pub use config::Config;
 pub use counters::{Counter, Counters};
 pub use index::Index;
 pub use manifest::Manifest;
+pub use minutes::Minutes;
 pub use narinfo::NarInfo;
-pub use page::StatsPage;
 pub use registry::{Challenge, Repository};
 pub use route::Route;
