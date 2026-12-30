@@ -1,31 +1,69 @@
-//! The issues a commit message names.
+//! The issues a commit message or a pull request names.
 
 use crate::forge::auth::Caller;
 use crate::forge::db::Permission;
 use crate::forge::db::Repo;
+use crate::forge::pulls::Replaced;
 use crate::forge::server::State;
-use losos_forge_core::tracker::records::Ticket;
-use losos_forge_core::tracker::refs::Target;
+use losos_forge_core::tracker::records::{NewTicket, Ticket};
+use losos_forge_core::tracker::refs::{Reference, Target};
 
-/// The issues a commit message names.
+/// The issues a commit message or a pull request names.
 pub(super) struct Resolve;
 
 impl Resolve {
-    /// The issue a reference names, if the person may see it.
+    /// The issue a reference names, if the person may see it. For a pull
+    /// request that is replaced, it is the open issue made for it.
     pub(super) fn resolve(
         state: &State,
         repo: &Repo,
-        target: &Target,
+        reference: &Reference,
         caller: &Caller,
     ) -> anyhow::Result<Option<(Ticket, Permission)>> {
-        let ticket = match target {
-            Target::Key(k, n) => state.store().ticket(k, *n)?,
-            Target::Local(n) => state.store().ticket_of_repo(repo.id(), *n)?,
-            Target::Repo(o, name, n) => match state.store().repo(o, name)? {
-                Some(other) => state.store().ticket_of_repo(other.id(), *n)?,
-                None => None,
-            },
+        let (at, number) = match reference.target() {
+            Target::Key(k, n) => {
+                return Self::readable(state, state.store().ticket(k, *n)?, caller)
+            }
+            Target::Local(n) => (Some(repo.clone()), *n),
+            Target::Repo(o, name, n) => (state.store().repo(o, name)?, *n),
         };
+        let Some(at) = at else {
+            return Ok(None);
+        };
+        let mut ticket = state.store().ticket_of_repo(at.id(), number)?;
+        if let (None, Some(user)) = (&ticket, caller.user()) {
+            let old = Replaced::named(state, repo, reference)?;
+            if old.is_some_and(|old| old.may_go(state, user).unwrap_or(false)) {
+                ticket = Self::made_for_pull(state, &at, number)?;
+            }
+        }
+        Self::readable(state, ticket, caller)
+    }
+
+    /// The issue made for pull request `number`, unless it is closed.
+    pub(super) fn made_for_pull(
+        state: &State,
+        repo: &Repo,
+        number: i64,
+    ) -> anyhow::Result<Option<Ticket>> {
+        for id in state.store().closed_by_pull(repo.id(), number)? {
+            let made = state.store().ticket_by_id(id)?.filter(|ticket| {
+                *ticket.body() == NewTicket::pull_words(number)
+                    && !ticket.state().category().closed()
+            });
+            if made.is_some() {
+                return Ok(made);
+            }
+        }
+        Ok(None)
+    }
+
+    /// `ticket` with what the person may do to it, if they may see it.
+    pub(super) fn readable(
+        state: &State,
+        ticket: Option<Ticket>,
+        caller: &Caller,
+    ) -> anyhow::Result<Option<(Ticket, Permission)>> {
         let Some(ticket) = ticket else {
             return Ok(None);
         };

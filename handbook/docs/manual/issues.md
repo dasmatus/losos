@@ -125,7 +125,17 @@ In Review if nobody had started it, and when the pull request is merged, the
 issues it says it closes move to Done. A branch named after an issue, such
 as `bt-12-free-space`, names it too.
 
-Only people who may change an issue can close it this way.
+`replace`, `replaces` and `replaced` are closing words too, and they also
+close pull requests. When a pull request that says `Replaces #12` is merged,
+or a commit that says so reaches the main branch, pull request 12 is closed
+without merging, with a comment that links to what replaced it. If LosOS Repos
+had made an issue for pull request 12, the new pull request takes it over.
+
+Only people who may change an issue can close it this way. A pull request
+can be replaced only by the person who opened it, or by a
+[code owner](./losos-repos.md#code-owners) of every file it changes. Anyone
+else's `Replaces` leaves it open. What counts is who wrote the word, not who
+merges.
 
 ## With the other apps
 

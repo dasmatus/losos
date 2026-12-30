@@ -122,6 +122,30 @@ sich seitdem geändert hat, ist als veraltet markiert.
 **Reviewer** rechts bittet Leute um ein Review und zeigt den Stand jedes
 Reviews.
 
+### Code-Owner \{#code-owners}
+
+Eine Datei namens `CODEOWNERS` legt fest, wer für welche Dateien zuständig ist.
+Leg sie in `.github/`, auf die oberste Ebene des Repositorys oder in `docs/`,
+und zwar in dem Branch, in den die Pull-Requests gehen. LosOS Repos liest das
+Format von GitHub:
+
+```
+# Alles, solange keine spätere Zeile etwas anderes sagt
+*           @matus
+/website/   @eva @jana
+*.md        @jana
+```
+
+Es zählt die letzte Zeile, die auf eine Datei passt. Ändert ein Pull-Request
+Dateien mit Ownern, bittet LosOS Repos sie um ein Review, und weitere, wenn ein
+Push neue Dateien dazunimmt. Ein Schild neben dem Namen eines Reviewers
+kennzeichnet einen Code-Owner. Dateien, die keine Zeile nennt, gehören dem
+Besitzer des Repositorys, der nicht gefragt wird.
+
+Ein Code-Owner muss in das Repository pushen dürfen. Teams (`@org/team`) und
+E-Mail-Adressen in der Datei werden übersprungen. Mergen geht auch ohne die
+Freigabe der Code-Owner.
+
 ### Checks \{#checks}
 
 Wenn ein Werkzeug ein Ergebnis zum neuesten Commit eines Branches meldet,
@@ -141,7 +165,9 @@ Der Kasten zum Mergen bietet drei Wege:
 **`<branch>` danach löschen** entfernt den Branch nach dem Mergen. Einen Merge
 mit Konflikten lehnt die Box ab; merge den Basis-Branch in deinen, pushe und
 versuch es noch einmal. **Ohne Mergen schließen** schließt einen Pull-Request,
-ohne seinen Branch zu mergen, und **Wieder öffnen** öffnet ihn erneut.
+ohne seinen Branch zu mergen, und **Wieder öffnen** öffnet ihn erneut. Soll
+beim Mergen deines Pull-Requests ein älterer geschlossen werden, schreib
+[`Replaces #12`](./issues.md#commits-and-pull-requests) in die Beschreibung.
 
 ![Ein gemergter Pull-Request im Reiter Unterhaltung: die Beschreibung, ein zustimmendes Review mit einem Zeilenkommentar, die bestandenen Checks und der Merge, rechts der Reviewer.](@site/docs/img/git-pull-de.png)
 
