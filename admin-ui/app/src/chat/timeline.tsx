@@ -213,9 +213,9 @@ function SendState({ client, room, event }: { client: MatrixClient; room: Room; 
     return (
       <p className="mt-0.5 text-[12px] text-crit">
         {t("chat.message.notSent")}{" "}
-        <button type="button" className="underline" onClick={() => void client.resendEvent(event, room)}>
+        <Button variant="link" size="inline" className="text-crit underline" onClick={() => void client.resendEvent(event, room)}>
           {t("chat.message.retry")}
-        </button>
+        </Button>
       </p>
     );
   }
@@ -265,14 +265,10 @@ export function MessageRow({ client, room, item, grouped, me, actions, seenBy }:
         {item.edited && <span className="text-[11.5px] text-faint">{t("chat.message.edited")}</span>}
         <ReactionBar client={client} room={room} item={item} />
         {item.thread !== null && actions.onThread !== null && (
-          <button
-            type="button"
-            onClick={() => actions.onThread?.(ev.getId() ?? "")}
-            className="mt-1 inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-2 py-1 text-[12.5px] text-accent hover:bg-accent-wash"
-          >
+          <Button variant="secondary" size="xs" className="mt-1 text-accent hover:bg-accent-wash" onClick={() => actions.onThread?.(ev.getId() ?? "")}>
             <KeylineIcon icon={MessageSquare} className="size-3.5" />
             {t("chat.thread.replies", { count: item.thread.count })}
-          </button>
+          </Button>
         )}
         <SendState client={client} room={room} event={ev} />
         {seenBy.length > 0 && (

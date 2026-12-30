@@ -18,7 +18,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import {
-  ACCENTS,
   changeCalendar,
   createCalendar,
   deleteCalendar,
@@ -32,46 +31,27 @@ import {
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { CALENDAR_COLORS, accentOf, nextColor } from "./colors";
-import { Alert as AlertIcon, Check, Copy, Delete, RefreshCw, Upload } from "@keyline-icons/react";
+import { Copy, Delete, RefreshCw, Upload } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
+import { FailedAlert } from "@/components/failed-alert";
+import { AccentPicker } from "@/components/accent-picker";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function Failed({ text }: { text: string }) {
-  return (
-    <Alert variant="crit" role="alert">
-      <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-      <AlertDescription>{text}</AlertDescription>
-    </Alert>
-  );
-}
-
-/* The six colours as swatches, one of them picked. */
+/* A calendar's colour, on the calendar's own palette. */
 function Colors({ value, onChange, label }: { value: string; onChange: (c: string) => void; label: string }) {
   const t = useT();
-  const picked = accentOf(value);
   return (
-    <fieldset className="flex flex-wrap gap-2">
+    <fieldset>
       <legend className="mb-1.5 text-sm font-medium">{label}</legend>
-      {ACCENTS.map((a) => (
-        <button
-          key={a}
-          type="button"
-          data-accent={a}
-          aria-pressed={picked === a}
-          aria-label={t(`calendar.color.${a}`)}
-          title={t(`calendar.color.${a}`)}
-          onClick={() => onChange(CALENDAR_COLORS[a])}
-          className={cn(
-            "grid size-8 place-items-center rounded-full bg-person text-surface transition-[scale,box-shadow] active:scale-[0.92] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-            picked === a && "ring-2 ring-person ring-offset-2 ring-offset-surface",
-          )}
-        >
-          {picked === a && <KeylineIcon icon={Check} size={16} strokeWidth={2} color="currentColor" aria-hidden="true" />}
-        </button>
-      ))}
+      <AccentPicker
+        aria-label={label}
+        value={accentOf(value)}
+        onChange={(accent) => onChange(CALENDAR_COLORS[accent])}
+        nameOf={(accent) => t(`calendar.color.${accent}`)}
+      />
     </fieldset>
   );
 }
@@ -151,7 +131,7 @@ export function SubscribeDialog({ calendars, onClose, onDone }: { calendars: Cal
             </NativeSelect>
           </Field>
           <Colors value={color} onChange={setColor} label={t("calendar.field.color")} />
-          {problem !== null && <Failed text={problem} />}
+          {problem !== null && <FailedAlert text={problem} />}
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
@@ -199,7 +179,7 @@ export function NewCalendarDialog({ calendars, onClose, onDone }: { calendars: C
             <Input id="calendar-new-name" value={name} onChange={(e) => setName(e.target.value)} required autoFocus maxLength={100} />
           </Field>
           <Colors value={color} onChange={setColor} label={t("calendar.field.color")} />
-          {problem !== null && <Failed text={problem} />}
+          {problem !== null && <FailedAlert text={problem} />}
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
@@ -307,7 +287,7 @@ export function ImportDialog({ calendars, onClose, onImported }: { calendars: Ca
             </AlertDescription>
           </Alert>
         )}
-        {problem !== null && <Failed text={problem} />}
+        {problem !== null && <FailedAlert text={problem} />}
       </DialogBody>
       <DialogFooter>
         <Button variant={done !== null ? "default" : "ghost"} onClick={onClose} disabled={busy !== null}>
@@ -411,7 +391,7 @@ export function CalendarSettings({
                 {feed.ok !== undefined ? t("calendar.settings.lastRead", { when: when(feed.ok) }) : t("calendar.settings.neverRead")}
               </FieldDescription>
             </Field>
-            {feed.error !== "" && <Failed text={t("calendar.settings.readFailed", { detail: feed.error })} />}
+            {feed.error !== "" && <FailedAlert text={t("calendar.settings.readFailed", { detail: feed.error })} />}
             <div>
               <Button
                 variant="secondary"
@@ -487,7 +467,7 @@ export function CalendarSettings({
             </AlertDescription>
           </Alert>
         )}
-        {problem !== null && <Failed text={problem} />}
+        {problem !== null && <FailedAlert text={problem} />}
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" className="mr-auto text-crit" disabled={busy !== null || last} title={last ? t("calendar.settings.lastOne") : undefined} onClick={() => setConfirming(true)}>

@@ -7,8 +7,8 @@
 
 import * as React from "react";
 import { Clock } from "@keyline-icons/react";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { SearchInput } from "@/components/ui/search-input";
 import { KeylineIcon } from "@/lib/icon";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -84,9 +84,8 @@ export function EmojiPicker({ onPick, className }: { onPick: (emoji: string) => 
   return (
     <div ref={body} data-slot="emoji-picker" className={cn("flex w-[19.5rem] flex-col", className)}>
       <div className="p-2">
-        <Input
+        <SearchInput
           ref={field}
-          type="search"
           autoFocus
           value={query}
           aria-label={t("emoji.search")}

@@ -7,8 +7,8 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { SearchInput } from "@/components/ui/search-input";
 import { useLocale, useT } from "@/lib/i18n-react";
 import type { GiphySettings } from "./config";
 import { type GiphyGif, searchGiphy } from "./giphy";
@@ -51,7 +51,7 @@ export function GiphyTab({ settings, onPick }: { settings: GiphySettings; onPick
   return (
     <div className="flex flex-col">
       <div className="p-2">
-        <Input type="search" autoFocus value={query} aria-label={t("gifs.search")} placeholder={t("gifs.search")} onChange={(event) => setAsk({ query: event.currentTarget.value, offset: 0 })} />
+        <SearchInput autoFocus value={query} aria-label={t("gifs.search")} placeholder={t("gifs.search")} onChange={(event) => setAsk({ query: event.currentTarget.value, offset: 0 })} />
       </div>
       <div data-slot="gif-grid" role="list" aria-label={t("gifs.picker")} className="grid h-72 auto-rows-min grid-cols-2 gap-1 overflow-y-auto px-2 pb-2">
         {gifs.map((gif) => (

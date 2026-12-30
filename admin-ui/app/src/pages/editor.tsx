@@ -39,6 +39,7 @@ import type { PageId } from "./page";
 import { closePageEditor, setDraft, setStyleDraft, takePages, type EditorTarget } from "./store";
 import { X } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
+import { Disclosure } from "@/components/ui/disclosure";
 
 const REGISTRY = JSON.stringify(blocks);
 
@@ -270,8 +271,7 @@ function PageSourceEditor({ id }: { id: PageId }) {
         )
       )}
       <Problems problems={problems} />
-      <details className="rounded-md border border-line px-3 py-2" open>
-        <summary className="cursor-pointer text-[13px] font-medium">{t("pages.editor.blocks")}</summary>
+      <Disclosure title={t("pages.editor.blocks")} defaultOpen className="rounded-md border border-line px-3 py-2">
         <ul className="mt-2 list-none space-y-2 p-0 text-[13px]">
           {blockList.map(([block, about]) => (
             <li key={block}>
@@ -288,10 +288,9 @@ function PageSourceEditor({ id }: { id: PageId }) {
           ))}
         </ul>
         <HintMark text={t("pages.editor.blocksCaption")} className="mt-2" />
-      </details>
+      </Disclosure>
       {source !== null && (
-        <details className="rounded-md border border-line px-3 py-2">
-          <summary className="cursor-pointer text-[13px] font-medium">{t("pages.editor.history")}</summary>
+        <Disclosure title={t("pages.editor.history")} className="rounded-md border border-line px-3 py-2">
           {source.history.length === 0 ? (
             <p className="mt-2 text-[13px] text-muted">{t("pages.editor.historyEmpty")}</p>
           ) : (
@@ -306,7 +305,7 @@ function PageSourceEditor({ id }: { id: PageId }) {
               ))}
             </ol>
           )}
-        </details>
+        </Disclosure>
       )}
     </Dock>
   );
