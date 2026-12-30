@@ -2,38 +2,25 @@
 
 #![forbid(unsafe_code)]
 
-use std::sync::Arc;
+use std::{env, io};
 
-use losos_ghcr_cache::{Cache, HttpServer, Listener};
+use actix_web::web::Data;
+use ghcr_cache_core::Config;
+use listenfd::ListenFd;
+use losos_ghcr_cache::{Cache, Server};
 
-fn main() {
-    let cache = Arc::new(Cache::from_env());
-    let config = cache.config().clone();
-    let systemd = config.socket_activation(std::process::id());
-    let listener = if systemd {
-        Listener::systemd()
-    } else {
-        Listener::bind(&config)
-    };
-    let listener = match listener {
-        Ok(bound) => bound,
-        Err(error) => {
-            eprintln!("losos-ghcr-cache: failed to listen: {error}");
-            std::process::exit(1);
-        }
-    };
-    if systemd {
-        eprintln!(
-            "losos-ghcr-cache: serving {} via systemd socket activation",
-            config.repository()
-        );
-    } else {
-        eprintln!(
-            "losos-ghcr-cache: serving {} on http://{}:{}/",
-            config.repository(),
-            config.host(),
-            config.port()
-        );
-    }
-    HttpServer::serve(&listener, &cache);
+#[actix_web::main]
+async fn main() -> io::Result<()> {
+    let config =
+        Config::from_pairs(env::vars_os().filter_map(|(name, value)| {
+            Some((name.into_string().ok()?, value.into_string().ok()?))
+        }));
+    let listener = Server::listener(&config, &mut ListenFd::from_env())?;
+    eprintln!(
+        "losos-ghcr-cache: serving {} on http://{}/",
+        config.repository(),
+        listener.local_addr()?
+    );
+    let cache = Cache::new(config).map_err(io::Error::other)?;
+    Server::run(listener, Data::new(cache))?.await
 }

@@ -213,7 +213,7 @@ zeigt, was davon die Edge gefunden hat.
 | Netzwerk  | Auch von außerhalb erreichbar          | öffnet den Tunnel zur Edge                                              |
 | Netzwerk  | Eigene Domain                          | fügt eine Domain hinzu, die dir gehört; braucht eine offizielle Edge und eine Auszahlungsadresse im Bereich Markt |
 | Erweitert | `losos.edgeGateway.registrarUrl`             | freiwillige Edge-Adresse neben mDNS im lokalen Netz; standardmäßig leer |
-| Mesh      | Dem Mesh beitreten                     | nimmt diese Box in das Docker-Swarm-Mesh auf; braucht einen eigenen Namen und funktioniert auch ohne Edge im LAN |
+| Mesh      | Dem Mesh beitreten                     | nimmt diese Box in das Docker-Swarm-Mesh auf; braucht eine erreichbare Edge, den eingeschalteten Tunnel und einen eigenen Namen (nur mit diesem Netzwerk zu teilen braucht keine Edge) |
 | Mesh      | Diese Box verleihen, während ich schlafe | verleiht CPU innerhalb der Stunden darunter, bei Leerlauf; braucht den Beitritt zum Mesh |
 | Mesh      | Stunden                                | das tägliche Zeitfenster, in der eigenen Zeitzone dieser Box            |
 | Markt     | Die Festplatte dieser Box mit dem Mesh teilen | leiht dem Pool freien Platz; braucht eine erreichbare Edge       |

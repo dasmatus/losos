@@ -3,7 +3,8 @@
 
 import hive from "./hive";
 import jobs from "./jobs";
+import localShare from "./local-share";
 import storage from "./mesh-storage";
 import swarm from "./swarm";
 
-export default { ...hive, ...storage, ...swarm, ...jobs };
+export default { ...hive, ...localShare, ...storage, ...swarm, ...jobs };

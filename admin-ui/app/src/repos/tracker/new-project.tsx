@@ -17,8 +17,8 @@ import { useLoad } from "../store";
 import { tracker } from "./api";
 import { useTracker } from "./store";
 
-/* Making a project. The sidebar's New board opens it with ?board: a project
- * that needs no repository and opens on its board. */
+/* Making a project. New board opens it with ?board: a project that needs no
+ * repository and opens on its board, with the new issue ready to fill in. */
 
 /** The key the box would pick for a name, shown before it is made
  *  (backend/src/forge/tracker/mod.rs `key_for`). */
@@ -51,7 +51,7 @@ export function NewProject() {
       const p = await tracker.createProject({ name: name.trim(), key: key.trim() || undefined, description, visibility, repo: repo || undefined });
       toast.done(t("tracker.project.made", { name: p.name, key: p.key }));
       reloadHome();
-      navigate(gp(board ? `/issues/p/${p.key}?layout=board` : `/issues/p/${p.key}`));
+      navigate(gp(board ? `/issues/p/${p.key}?layout=board&new=1` : `/issues/p/${p.key}`));
     } catch (e) {
       failed(t("tracker.error.project"), e);
       setBusy(false);

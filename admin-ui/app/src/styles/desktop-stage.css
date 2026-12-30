@@ -1,6 +1,8 @@
 /* ── The desktop on the wizard's last step (App.tsx, `stage`) ─────────────
  * `preview`: the signed-in desktop, drawn small at the top of the window
  * with the wizard's card over its foot, rising into place as it arrives.
+ * It is opaque from its first frame: the setup's cells clear off it, and
+ * faded in it would leave them clearing off an empty page.
  * `live`: "Let's go" pressed, and it grows to the whole window. Transform,
  * radius and shadow only, so nothing inside lays out again; the page under
  * it turns from the sunk colour back to the ground. Under reduced motion
@@ -33,7 +35,6 @@
 }
 @keyframes desktop-arrive {
   from {
-    opacity: 0;
     transform: translateY(72px) scale(0.8);
   }
 }

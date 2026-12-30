@@ -1,7 +1,7 @@
-# ghcr-cache-core: the GHCR cache proxy's rules without std, files or
-# processes. Configuration parsing, request routing, narinfo rewriting,
-# failure cooldowns and OCI reference building; the std server crate
-# (tools/ghcr-cache) carries the sockets, threads and registry client.
+# ghcr-cache-core: the GHCR cache proxy's rules without std, sockets or
+# clocks. Settings, request routing, the registry's addresses, sign-in and
+# manifests, narinfo rewriting, what is remembered and the totals; the std
+# server crate (tools/ghcr-cache) adds the HTTP server and client.
 [package]
 name = "ghcr-cache-core"
 version.workspace = true
@@ -13,6 +13,10 @@ description = "ghcr-cache-core: the no_std rules of the GHCR-backed Nix cache pr
 
 [lib]
 path = "src/lib.rs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [lints]
 workspace = true

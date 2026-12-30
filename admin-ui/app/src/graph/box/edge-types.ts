@@ -3,7 +3,7 @@
 export interface Edge {
   /** At least one edge answered. The one bit the gate reads. */
   reachable: boolean;
-  /** At least one edge is a local edge gateway (its link is secondary): the bit the kindashared gate reads. */
+  /** At least one edge is a local edge gateway (its link is secondary): its Swarm is the one a box that shares with this network joins. */
   localGateway: boolean;
   /** At least one edge is official: the bit the market gate reads. */
   official: boolean;
@@ -33,8 +33,6 @@ export interface Edge {
   manage: EdgeManage;
   /** Unix seconds when the box turned sharing off by itself because no edge answered; it turns it back on a minute after one does. Null when not paused. */
   sharingPausedAt: number | null;
-  /** The same for sharing with this network (`sharingLocally`): when the box turned it off because no local edge gateway answered. */
-  localSharingPausedAt: number | null;
   /** Whether this box ends TLS for its public names itself, so the edge only passes encrypted bytes through (modules/public-tls.nix). */
   publicTls: PublicTls;
   /** True on a box built with `losos.edgeless`: it looks for no edge, and settings only an edge can serve stay off. */

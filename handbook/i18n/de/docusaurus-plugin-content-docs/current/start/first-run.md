@@ -111,10 +111,13 @@ es weiter unter [Die Admin-Seiten](../manual/admin-pages).
 ![Schritt 5: der angemeldete Desktop hinter der Karte mit „Willkommen zu Hause“ und „Du bist als matus angemeldet“ sowie Zurück und Los geht's.](@site/docs/img/wizard-step5-desktop-de.png)
 
 Lädst du die Seite in diesem Schritt neu, fragt sie noch einmal nach dem
-Passwort, weil sie es nirgends speichert. Auf einer Seite, die über
-einfaches http geöffnet ist, oder auf einer Box ohne LosOS Login sagt der
-Assistent das, und der Browser bleibt stattdessen mit dem
-Ersatzschlüssel angemeldet.
+Passwort, weil sie es nirgends speichert. LosOS Login meldet nur über https
+an. Auf einer Seite, die über einfaches http geöffnet ist, hat die Karte
+eine Schaltfläche **Anmelden**, die die verschlüsselte Seite öffnet, auf der
+du dein Passwort eingibst. Der Browser warnt vielleicht zuerst vor dem
+Zertifikat. **Los geht's** bleibt auf der http-Seite, angemeldet mit dem
+Ersatzschlüssel. Eine Box ohne LosOS Login öffnet sich ebenfalls mit dem
+Ersatzschlüssel.
 
 Beim ersten Mal öffnet sich über der Übersicht eine kurze Tour. Jeder
 Schritt zeigt ein kleines bewegtes Bild der Seite mit dem Eintrag in der

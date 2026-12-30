@@ -18,7 +18,7 @@ impl HiveSwarm {
         "/run/losos/swarm-drained"
     }
 
-    /// The variable `modules/autoprovision.nix` sets to `1` on a box that
+    /// The variable `modules/docker/swarm-side.nix` sets to `1` on a box that
     /// shares its storage, so shared work is placed only there.
     fn sharing_var() -> &'static str {
         "LOSOS_SWARM_SHARING"

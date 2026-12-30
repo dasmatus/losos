@@ -17,19 +17,17 @@
  * Three boxes cannot sign anyone in this way, and the step says so and lets
  * them on with the spare key, which is a sign-in too: a box without LosOS
  * Login (`standalone` false in GET /api/me), a page on plain http (LosOS
- * Login's cookie is https only), and an address LosOS Login has no cookie
- * domain for, where the sign-in succeeds and the cookie never comes back.
+ * Login's cookie is https only), which offers the encrypted page to sign in
+ * on, and a browser that keeps no cookie for this address.
  */
 
 import * as React from "react";
-import { KeylineIcon } from "@/lib/icon";
-import { Info } from "@keyline-icons/react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { adoptSession, isAbort, loadMe, signInPageReady, signInWithPassword } from "@/lib/api";
-import { Rich, useT } from "@/lib/i18n-react";
+import { useT } from "@/lib/i18n-react";
+import { DesktopHome } from "./DesktopHome";
 import { PasswordAgain } from "./PasswordAgain";
-import { StepActions, StepHead, StepText, WaitCells, type StepNav } from "./parts";
+import { StepActions, StepHead, WaitCells, type StepNav } from "./parts";
 
 /** A name and the password set for it in step 2. */
 export interface Credentials {
@@ -44,13 +42,13 @@ export type DesktopSignIn = "person" | "plainHttp" | "noLogin" | "address";
 /* Asked again this often while LosOS Login starts. */
 enum Retry {
   Ms = 2000,
+  Session = 3,
 }
 
 type Phase =
   | { kind: "asking" }
   | { kind: "starting" }
-  | { kind: "password"; refused: boolean }
-  | { kind: "done"; how: DesktopSignIn };
+  | { kind: "password"; refused: boolean };
 
 export interface StepDesktopProps extends StepNav {
   /** The LosOS Login name step 2 made, or null when this tab does not know it. */
@@ -60,15 +58,18 @@ export interface StepDesktopProps extends StepNav {
   /** How this tab is signed in, once it is. */
   signedIn: DesktopSignIn | null;
   onSignedIn: (how: DesktopSignIn) => void;
+  /** The step has something to show before anyone is signed in. */
+  onWaiting: () => void;
 }
 
-export function StepDesktop({ login, credentials, signedIn, onSignedIn, back, forward }: StepDesktopProps) {
+export function StepDesktop({ login, credentials, signedIn, onSignedIn, onWaiting, back, forward }: StepDesktopProps) {
   const t = useT();
-  const [phase, setPhase] = React.useState<Phase>(() =>
-    signedIn === null ? { kind: "asking" } : { kind: "done", how: signedIn },
-  );
+  const [phase, setPhase] = React.useState<Phase>({ kind: "asking" });
   const [attempt, setAttempt] = React.useState<Credentials | null>(null);
   const game = useWaitGame(phase.kind === "starting");
+  React.useEffect(() => {
+    if (phase.kind !== "asking") onWaiting();
+  }, [phase.kind, onWaiting]);
 
   /* Settles who this tab is: once on arrival with what step 2 set, and again
    * for each password typed here. */
@@ -77,11 +78,6 @@ export function StepDesktop({ login, credentials, signedIn, onSignedIn, back, fo
     const controller = new AbortController();
     const { signal } = controller;
     let timer = 0;
-    const done = (how: DesktopSignIn): void => {
-      setPhase({ kind: "done", how });
-      onSignedIn(how);
-    };
-
     const run = async (given: Credentials | null): Promise<void> => {
       // Whether this box has LosOS Login at all. The spare key answers
       // /api/me too, and says.
@@ -89,8 +85,8 @@ export function StepDesktop({ login, credentials, signedIn, onSignedIn, back, fo
         if (isAbort(error)) throw error;
         return null;
       });
-      if (me !== null && me.standalone === false) return done("noLogin");
-      if (window.location.protocol !== "https:") return done("plainHttp");
+      if (me !== null && me.standalone === false) return onSignedIn("noLogin");
+      if (window.location.protocol !== "https:") return onSignedIn("plainHttp");
       if (given === null) {
         setPhase({ kind: "password", refused: false });
         return;
@@ -111,7 +107,7 @@ export function StepDesktop({ login, credentials, signedIn, onSignedIn, back, fo
           setPhase({ kind: "password", refused: true });
           return;
         }
-        done((await adoptSession(signal)) ? "person" : "address");
+        onSignedIn((await adopted(signal)) ? "person" : "address");
       };
       await tryOnce();
     };
@@ -130,33 +126,7 @@ export function StepDesktop({ login, credentials, signedIn, onSignedIn, back, fo
     </StepActions>
   );
 
-  if (phase.kind === "done") {
-    return (
-      <>
-        <StepHead title={t("wizard.desktop.home")} />
-        <div className="wizard-ask">
-          {phase.how === "person" ? (
-            <StepText data-testid="desktop-ready">
-              {login === null ? (
-                t("wizard.desktop.ready")
-              ) : (
-                <Rich k="wizard.desktop.readyNamed" vars={{ name: <strong>{login}</strong> }} />
-              )}
-            </StepText>
-          ) : (
-            <Alert variant="default" data-testid="desktop-spare-key">
-              <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              <AlertTitle>{t("wizard.desktop.spare.title")}</AlertTitle>
-              <AlertDescription>
-                <p>{t(spareReason[phase.how])}</p>
-              </AlertDescription>
-            </Alert>
-          )}
-          {actions}
-        </div>
-      </>
-    );
-  }
+  if (signedIn !== null) return <DesktopHome login={login} how={signedIn} back={back} forward={forward} />;
 
   return (
     <>
@@ -188,11 +158,16 @@ export function StepDesktop({ login, credentials, signedIn, onSignedIn, back, fo
   );
 }
 
-const spareReason = {
-  plainHttp: "wizard.desktop.spare.plainHttp",
-  noLogin: "wizard.desktop.spare.noLogin",
-  address: "wizard.desktop.spare.address",
-} as const;
+/* The session LosOS Login just made, asked for again when the box answers
+ * nothing useful: it is busy starting, and one lost answer is no refusal. */
+async function adopted(signal: AbortSignal): Promise<boolean> {
+  for (let left: number = Retry.Session; left > 0; left -= 1) {
+    if (await adoptSession(signal)) return true;
+    await new Promise((next) => window.setTimeout(next, Retry.Ms));
+    signal.throwIfAborted();
+  }
+  return false;
+}
 
 function ignoreAbort(error: unknown): void {
   if (!isAbort(error)) throw error;

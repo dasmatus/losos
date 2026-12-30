@@ -23,8 +23,8 @@
 let
   losos = config.losos;
   package = losos.docker.volumes.package;
-  hivemind = losos.hivemind.enable && losos.hivemind.package != null;
-  live = losos.cluster.enable && losos.docker.enable && hivemind && package != null;
+  side = config.lososInternal.swarmSide;
+  live = side.live && losos.docker.enable && side.hivemind && package != null;
 
   # The daemon users of modules/docker.nix, by account.
   daemons = lib.mapAttrs' (user: made: {

@@ -13,6 +13,8 @@
 //   end <person>                       -> ok            (candidate)
 //   share <folder> <key>               -> ok <root>     (every paired box)
 //   list <folder> <key> <path or />    -> ok <name>,... (a shared folder)
+//   say <topic> <hex>                  -> ok            (for paired boxes)
+//   hear <topic>                       -> ok <box> <hex>... (pairs)
 //   peers                              -> ok <box> <url> <key>... (triples)
 //
 // A shared folder (the server's `shared` module) takes `write` and `read` too.
@@ -34,6 +36,8 @@ pub enum Command {
     End { person: String },
     Share { session: Open },
     List { session: Open },
+    Say { topic: String, body: Vec<u8> },
+    Hear { topic: String },
     Peers,
 }
 
@@ -83,6 +87,13 @@ impl Command {
                 at: (*at).into(),
             }),
             ["end", p] => Ok(Self::End { person: person(p)? }),
+            ["say", topic, body] => Ok(Self::Say {
+                topic: person(topic)?,
+                body: Hex::decode(body).ok_or("body")?,
+            }),
+            ["hear", topic] => Ok(Self::Hear {
+                topic: person(topic)?,
+            }),
             ["share", p, key] => Ok(Self::Share {
                 session: Open::whole(person(p)?, key)?,
             }),

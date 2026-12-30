@@ -19,7 +19,8 @@ export function isStill(): boolean {
 }
 
 /* Resolves after `Wipe.Ms`, and on the spot once the tab is hidden, so a
- * step never waits for a frame that is not coming. */
+ * step never waits for a frame that is not coming. Timed by the clock: a
+ * frame's own time stands still while the page's animations are paused. */
 function play(draw: (at: number) => void, signal: AbortSignal): Promise<void> {
   return new Promise((done) => {
     let from = 0;
@@ -28,9 +29,10 @@ function play(draw: (at: number) => void, signal: AbortSignal): Promise<void> {
       if (!signal.aborted) draw(1);
       done();
     };
-    const frame = (now: number): void => {
+    const frame = (): void => {
       if (document.hidden) return;
       if (signal.aborted) return end();
+      const now = performance.now();
       if (from === 0) from = now;
       const at = (now - from) / Wipe.Ms;
       if (at >= 1) return end();
@@ -42,9 +44,13 @@ function play(draw: (at: number) => void, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Covers the window with cells, runs `swap`, and clears them again. A move
- *  made while they clear aborts `signal` and takes the canvas over. */
-export async function wipe(canvas: HTMLCanvasElement | null, swap: () => void, signal: AbortSignal): Promise<void> {
+/** Covers the window with cells, waits for `swap`, and clears them again. A
+ *  move made while they clear aborts `signal` and takes the canvas over. */
+export async function wipe(
+  canvas: HTMLCanvasElement | null,
+  swap: () => Promise<void>,
+  signal: AbortSignal,
+): Promise<void> {
   const pen = canvas?.getContext("2d") ?? null;
   if (canvas === null || pen === null || isStill()) return swap();
   const cols = Math.ceil(window.innerWidth / Wipe.Cell);
@@ -65,7 +71,7 @@ export async function wipe(canvas: HTMLCanvasElement | null, swap: () => void, s
   };
   await play((at) => draw((late) => at === 1 || late < at), signal);
   try {
-    swap();
+    await swap();
     await play((at) => draw((late) => at < 1 && late >= at), signal);
   } finally {
     if (!signal.aborted) canvas.hidden = true;

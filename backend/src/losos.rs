@@ -20,6 +20,8 @@ use serde_json::{json, Value};
 
 pub mod device_backups;
 mod heal;
+mod local_sharing;
+pub use local_sharing::LocalSharing;
 mod mesh;
 mod pull;
 pub(crate) mod sync;
@@ -729,105 +731,6 @@ pub fn sharing_tick<L: Losos>(
     Ok(step)
 }
 
-/// [`sharing_tick`] for `losos.sharingLocally`, the `kindashared` side:
-/// pause when no local edge gateway has answered for `pause_after` seconds, share
-/// again once one is back. `clock` observes [`crate::edge::EdgeStatus::
-/// local_gateway`], not plain reachability: an official edge answering does
-/// not keep this kind of sharing on.
-///
-/// # Errors
-/// Reading the state or the settings, or queueing the rebuild, failed.
-pub fn local_sharing_tick<L: Losos>(
-    l: &mut L,
-    clock: &crate::edge::OutageClock,
-    now: u64,
-    pause_after: u64,
-) -> anyhow::Result<crate::edge::SharingStep> {
-    use crate::edge::SharingStep;
-    let s = l.load_state()?;
-    if s.erase().is_some() || !s.claimed() {
-        return Ok(SharingStep::Nothing);
-    }
-    let settings = Overrides::new(&l.read_overrides()?).settings();
-    let sharing = crate::edge::SharingNow::build()
-        .on(settings.sharing_locally().on())
-        .paused(s.local_sharing_paused_at().is_some())
-        .edge_seen(s.edge_seen().local())
-        .rebuild(
-            if s.rebuild()
-                .as_ref()
-                .is_some_and(|rb| rb.state() == RebuildState::Building)
-            {
-                crate::edge::RebuildNow::Running
-            } else {
-                crate::edge::RebuildNow::Idle
-            },
-        )
-        .done();
-    let step = clock.step(sharing, now, pause_after);
-    match step {
-        SharingStep::Nothing => {}
-        SharingStep::SeenEdge => {
-            let mut s = s;
-            s.edge_seen_mut().set_local(true);
-            l.save_state(&s)?;
-        }
-        SharingStep::Forget => {
-            let mut s = s;
-            s.set_local_sharing_paused_at(None);
-            l.save_state(&s)?;
-        }
-        SharingStep::Pause => {
-            set_local_sharing(
-                l,
-                false,
-                "Pause local sharing: no local edge gateway answers",
-                |s| {
-                    s.set_local_sharing_paused_at(Some(now));
-                },
-            )?;
-        }
-        SharingStep::Resume => {
-            set_local_sharing(
-                l,
-                true,
-                "Resume local sharing: a local edge gateway answers again",
-                |s| {
-                    s.set_local_sharing_paused_at(None);
-                    s.edge_seen_mut().set_local(true);
-                },
-            )?;
-        }
-    }
-    Ok(step)
-}
-
-/// Write `losos.sharingLocally` and rebuild: the box's own pause and resume
-/// of sharing with its local edge gateways. Unlike [`set_sharing`] it leaves
-/// `mode`, which is about the mesh, alone.
-fn set_local_sharing<L: Losos>(
-    l: &mut L,
-    on: bool,
-    title: &str,
-    mark: impl FnOnce(&mut State),
-) -> anyhow::Result<(String, Value)> {
-    let before = l.read_overrides()?;
-    let lines: Vec<String> = before.lines().map(str::to_string).collect();
-    let mut body = Patch::new("sharingLocally", on)
-        .into_lines(&lines)
-        .join("\n");
-    body.push('\n');
-    l.write_overrides(&body)?;
-    let commit = commit_settings(l, title, &before, &body);
-    let job = l.next_job_id()?;
-    let mut s = l.load_state()?;
-    s.set_rebuild(Some(building(&job, MSG_STARTED)));
-    mark(&mut s);
-    l.save_state(&s)?;
-    l.spawn_rebuild(&job)?;
-    Ok((job, commit))
-}
-
 /// Record a change to `overrides.nix` in the configuration repository
 /// (`crate::config_repo`), with a message naming the settings that moved.
 ///
@@ -918,9 +821,7 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
     let edge = l.edge_status()?;
     crate::edge::Gate::sharing(&now, &want, &edge)?;
     crate::edge::EdgeOnly::check(&before, nix_code, &edge)?;
-    // Sharing as `kindashared` needs more than any edge: a local edge gateway.
-    crate::edge::Gate::local(&now, &want, &edge)?;
-    crate::edge::MeshName::check(nix_code)?;
+    crate::edge::MeshName::check(&before, nix_code)?;
     let body = Overrides::new(nix_code).without_retired();
     l.write_overrides(&body)?;
     let commit = commit_settings(l, "Change", &before, &body);
@@ -934,12 +835,7 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
         l.save_state(&s)?;
     }
     if now.sharing_locally() != want.sharing_locally() {
-        // The same for sharing with the local edge gateways: the gate above just
-        // saw one answer if it was turned on.
-        let mut s = l.load_state()?;
-        s.set_local_sharing_paused_at(None);
-        s.edge_seen_mut().set_local(want.sharing_locally().on());
-        l.save_state(&s)?;
+        local_sharing::LocalSharing::forget(l)?;
     }
     note_chosen_name(l, &before, &body)?;
     let job = queue_rebuild(l, MSG_STARTED)?;
@@ -1814,8 +1710,6 @@ pub(crate) fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     // Sharing the box turned off itself while no edge answered, and turns
     // back on once one does (`sharing_tick`).
     out["sharingPausedAt"] = json!(state.sharing_paused_at());
-    // The same for sharing with the local edge gateways (`local_sharing_tick`).
-    out["localSharingPausedAt"] = json!(state.local_sharing_paused_at());
     // Whether the edge can read what passes through it.
     out["publicTls"] = serde_json::to_value(l.public_tls()?)?;
     // Built with no edge at all (modules/edgeless.nix): the Mesh pane says
@@ -2062,7 +1956,7 @@ fn gate_overrides<L: Losos>(l: &mut L, body: &str) -> Result<(), String> {
     let edge = l.edge_status().map_err(|e| e.to_string())?;
     crate::edge::Gate::sharing(&now, &want, &edge).map_err(|e| e.to_string())?;
     crate::edge::EdgeOnly::check(&before, body, &edge).map_err(|e| e.to_string())?;
-    crate::edge::MeshName::check(body).map_err(|e| e.to_string())
+    crate::edge::MeshName::check(&before, body).map_err(|e| e.to_string())
 }
 
 /// Move `/etc/nixos` to the published branch's newest tree, keeping this
