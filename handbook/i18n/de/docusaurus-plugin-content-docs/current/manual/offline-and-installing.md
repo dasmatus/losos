@@ -94,6 +94,12 @@ Das Remote bringt die Freedesktop-Laufzeitumgebung mit, die die App braucht,
 also geht die Installation auch ohne ein Flathub-Remote, und
 `flatpak update` holt neue Versionen.
 
+Als Flatpak kann die App in deinen Download-Ordner und in `LosOS boxes` in
+deinem Benutzerordner schreiben und in keinen anderen deiner Ordner. Die
+Dateien jeder Box liegen in `LosOS boxes` in einem eigenen Ordner, und die App
+gleicht sie ab, solange sie offen ist. Sie richtet weder `losos` noch deine
+anderen Programme ein; das macht das AppImage.
+
 Oder lade `losos-app-linux-x86_64-<version>.AppImage` herunter, mach die
 Datei ausführbar (`chmod +x`) und starte sie. Alles, was sie braucht, steckt
 in der Datei, also startet sie auf jedem 64-Bit-Linux mit glibc 2.35 oder
@@ -120,7 +126,7 @@ rechten Maustaste darauf, wähle **Öffnen** und dann noch einmal **Öffnen**.
 
 ### Den Computer aus der App einrichten \{#set-up-from-the-app}
 
-Unter 64-Bit-x86-Linux richtet die App auch `losos` ein, den
+Unter 64-Bit-x86-Linux richtet die App, außer als Flatpak, auch `losos` ein, den
 [Terminal-Client](terminal), und benutzt ihn für dich. Wähle deine Box,
 vergleiche ihr Zertifikat und melde dich einmal bei LosOS Login an. Die App
 hat dann:
@@ -156,7 +162,8 @@ dafür gibt es noch kein `losos`.
 den Ordner `LosOS` in deinem Benutzerordner mit deinen Dateien in LosOS Cloud
 gleich, in beide Richtungen. Das geht unter Linux, Windows und auf dem Mac,
 beginnt nach jeder Anmeldung am Computer von selbst und läuft auch bei
-geschlossener App weiter. Die Seitenleiste zeigt den Stand, ein Klick darauf
+geschlossener App weiter. Das Flatpak nimmt stattdessen `LosOS boxes` und
+gleicht ab, solange es offen ist. Die Seitenleiste zeigt den Stand, ein Klick darauf
 öffnet den Ordner, und **Abgleich beenden** hört auf und lässt die Dateien
 liegen.
 

@@ -13,6 +13,7 @@ use tauri::{Manager, WebviewWindow, Wry};
 use crate::desk::{Desk, Part, Place, Stage, Step};
 use crate::guard::Guard;
 use crate::open::Open;
+use crate::sandbox::Sandbox;
 use crate::terminal::Terminal;
 use crate::work::Work;
 use crate::{Failure, Shared};
@@ -111,9 +112,9 @@ impl Setup {
         None
     }
 
-    /// Whether releases carry a `losos` for this computer.
+    /// Whether releases carry a `losos` this app can set the computer up with.
     pub(crate) fn published() -> bool {
-        Program::published(std::env::consts::OS, std::env::consts::ARCH)
+        !Sandbox::here() && Program::published(std::env::consts::OS, std::env::consts::ARCH)
     }
 
     /// Where releases are listed; a debug build can be shown others.
