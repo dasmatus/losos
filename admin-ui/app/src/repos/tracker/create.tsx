@@ -97,7 +97,7 @@ export function CreateIssue({ draft, onClose, onCreated }: { draft: Draft; onClo
         data-create-issue
       >
         <DialogHeader className="flex-row items-center gap-2">
-          <NativeSelect value={project?.key ?? ""} onChange={(e) => setProjectKey(e.target.value)} className="h-7 w-auto text-[12.5px]" aria-label={t("tracker.field.project")} disabled={draft.parent !== undefined}>
+          <NativeSelect value={project?.key ?? ""} onChange={(e) => setProjectKey(e.target.value)} className="[&>select]:h-7 [&>select]:text-[12.5px]" aria-label={t("tracker.field.project")} disabled={draft.parent !== undefined}>
             {projects.map((p) => (
               <NativeSelectOption key={p.key} value={p.key}>
                 {p.key} · {p.name}

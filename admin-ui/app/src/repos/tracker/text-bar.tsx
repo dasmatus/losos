@@ -46,8 +46,7 @@ export function TextBar({ project, value, onChange, label, placeholder = "", onS
         onVoice={async (voice) => write(await files.send(voice))}
         onCancel={onCancel}
         autoFocus={autoFocus}
-        className="border-t-0 px-0 pt-0 pb-0"
-        fieldClassName="min-h-32 cursor-text"
+        tall
       />
     </div>
   );

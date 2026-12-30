@@ -46,13 +46,13 @@ export interface InputBarProps {
   autoFocus?: boolean;
   /** The page of the handbook a failure leads to. */
   help?: HandbookEntry;
-  className?: string;
-  fieldClassName?: string;
+  /** A text of many lines: one box, its buttons in a row under the words. */
+  tall?: boolean;
 }
 
 /** The box people write into, in LosOS Chat and in the issues of LosOS
  *  Repos: files, LosOS Cloud, Markdown with @ names, emoji, voice, send. */
-export function InputBar({ area, value, onChange, placeholder, label, onSend, onFile, onVoice, names, mentions: options, banner, onCancel, editing = false, locked = false, onTyping, extra, autoFocus, help = "chat", className, fieldClassName }: InputBarProps) {
+export function InputBar({ area, value, onChange, placeholder, label, onSend, onFile, onVoice, names, mentions: options, banner, onCancel, editing = false, locked = false, onTyping, extra, autoFocus, help = "chat", tall = false }: InputBarProps) {
   const t = useT();
   const mentions = useMentions(area, onChange, options);
   const details = useDetailsCheck();
@@ -71,9 +71,15 @@ export function InputBar({ area, value, onChange, placeholder, label, onSend, on
     if (await details.check(text)) onSend(text);
   };
 
+  const attachButtons = <AttachButtons onFiles={attach} disabled={editing} locked={locked} action={onSend === undefined ? undefined : t("chat.composer.send")} help={help} />;
+
   return (
     <div
-      className={cn("border-t border-line bg-surface px-3 pt-2 pb-3", className)}
+      className={
+        tall
+          ? "rounded-control border border-line bg-surface transition-[border-color,box-shadow] duration-150 hover:border-muted/60 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/35"
+          : "border-t border-line bg-surface px-3 pt-2 pb-3"
+      }
       data-input-bar
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
@@ -89,9 +95,9 @@ export function InputBar({ area, value, onChange, placeholder, label, onSend, on
           </button>
         </div>
       )}
-      {uploads.count > 0 && <p className="mb-1 text-[12px] text-muted">{t("chat.composer.uploading", { count: uploads.count })}</p>}
-      <div className="flex items-end gap-1">
-        <AttachButtons onFiles={attach} disabled={editing} locked={locked} action={onSend === undefined ? undefined : t("chat.composer.send")} help={help} />
+      {uploads.count > 0 && <p className={cn("mb-1 text-[12px] text-muted", tall && "px-3 pt-2")}>{t("chat.composer.uploading", { count: uploads.count })}</p>}
+      <div className={cn("flex gap-1", tall ? "flex-wrap items-center px-1 pb-1" : "items-end")}>
+        {!tall && attachButtons}
         <MarkdownField
           ref={area}
           rows={1}
@@ -101,7 +107,7 @@ export function InputBar({ area, value, onChange, placeholder, label, onSend, on
           placeholder={voice.recording ? t("chat.composer.recording") : placeholder}
           aria-label={label ?? placeholder}
           disabled={voice.recording}
-          className={cn("max-h-[33vh] min-h-9 flex-1 text-[14.5px] leading-snug", fieldClassName)}
+          className={cn("max-h-[33vh] text-[14.5px] leading-snug", tall ? "-mx-1 min-h-28 w-auto basis-full cursor-text border-0 bg-transparent focus-within:ring-0" : "min-h-9 flex-1")}
           onChange={(next) => {
             onChange(next);
             mentions.sync();
@@ -128,6 +134,7 @@ export function InputBar({ area, value, onChange, placeholder, label, onSend, on
           }}
         />
         {mentions.picker}
+        {tall && attachButtons}
         <EmojiButton
           onPick={(emoji) => {
             // It goes in where the caret was, and the caret lands after it.
