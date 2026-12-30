@@ -47,10 +47,14 @@ impl Table {
     }
 
     fn kept() -> Vec<String> {
-        [include_str!("kept.rs"), include_str!("../matrix.rs")]
-            .into_iter()
-            .flat_map(Self::read)
-            .collect()
+        [
+            include_str!("kept.rs"),
+            include_str!("../matrix.rs"),
+            include_str!("../tracker/api/files.rs"),
+        ]
+        .into_iter()
+        .flat_map(Self::read)
+        .collect()
     }
 
     /// A request for the route, with something for each parameter.

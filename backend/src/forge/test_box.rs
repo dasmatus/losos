@@ -16,19 +16,20 @@ pub(crate) fn admin_token() -> String {
 
 /// A box whose state is `dir`, which push-to-create is on for.
 pub(crate) fn state_at(dir: &Path) -> State {
-    std::fs::create_dir_all(dir.join("repositories")).unwrap();
+    let config = Config {
+        state_dir: dir.to_path_buf(),
+        git: "git".into(),
+        speedrun: None,
+        hooks: None,
+        require_sign_in: false,
+        default_private: true,
+        push_create: true,
+        base_path: "/repos".into(),
+        matrix: matrix::MatrixConfig::default(),
+    };
+    config.make_folders().unwrap();
     State::build()
-        .config(Config {
-            state_dir: dir.to_path_buf(),
-            git: "git".into(),
-            speedrun: None,
-            hooks: None,
-            require_sign_in: false,
-            default_private: true,
-            push_create: true,
-            base_path: "/repos".into(),
-            matrix: matrix::MatrixConfig::default(),
-        })
+        .config(config)
         .store(Store::open(&dir.join("git.db")).unwrap())
         .git(Git::new("git", dir))
         .admin_hash(super::db::token_hash(&admin_token()))

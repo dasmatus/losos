@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { gp } from "./paths";
+import { isRecording } from "./tracker/files";
 import { MentionChip } from "@/components/mention-chip";
 import { isMentionHref, type Mention } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
@@ -326,26 +327,27 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
         return;
       }
       props.href = safe;
+      if (isRecording(safe)) {
+        out.push(<audio key={key} src={safe} controls preload="metadata" className="max-w-full" aria-label={el.textContent ?? ""} />);
+        return;
+      }
       if (isMentionHref(safe)) {
         const label = (el.textContent ?? "").replace(/^@/, "").trim() || safe;
         out.push(<MentionChip key={key} mention={mentionFromHref(safe, label)} href={safe} />);
         return;
       }
+      props.className = cn("text-accent underline underline-offset-2", props.className as string | undefined);
       if (/^https?:/iu.test(safe) || /^mailto:/iu.test(safe)) {
-        props.className = cn("text-accent underline underline-offset-2", props.className as string | undefined);
         props.rel = "noreferrer noopener";
         props.target = "_blank";
-      } else {
-        props.className = cn("text-accent underline underline-offset-2", props.className as string | undefined);
-        if (inApp(safe)) {
-          const { key: _k, href: _to, rel: _r, target: _t, ...rest } = props;
-          out.push(
-            <Link key={key} to={safe.startsWith("/") ? (isWikisRoute(safe) ? safe : gp(safe)) : safe} {...rest}>
-              {children()}
-            </Link>,
-          );
-          return;
-        }
+      } else if (inApp(safe)) {
+        const { key: _k, href: _to, rel: _r, target: _t, ...rest } = props;
+        out.push(
+          <Link key={key} to={safe.startsWith("/") ? (isWikisRoute(safe) ? safe : gp(safe)) : safe} {...rest}>
+            {children()}
+          </Link>,
+        );
+        return;
       }
     }
 
@@ -370,8 +372,7 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
       props.className = cn("rounded-sm bg-sunk px-1 py-0.5 font-mono text-[0.9em]", props.className as string | undefined);
     }
     if (/^h[1-6]$/u.test(tag)) {
-      const level = Number(tag[1]);
-      const shifted = Math.min(level + 1, 6);
+      const shifted = Math.min(Number(tag[1]) + 1, 6);
       const cls = ["text-[19px]", "text-[17px]", "text-[15px]", "text-[14px]", "text-[13.5px]", "text-[13px]"][shifted - 2] ?? "text-[13px]";
       props.className = cn("font-semibold tracking-tight", cls, props.className as string | undefined);
       out.push(React.createElement(`h${shifted}`, props, ...children()));
@@ -379,7 +380,6 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
     }
     if (tag === "ul") props.className = cn("flex flex-col gap-1 pl-5 list-disc", props.className as string | undefined);
     if (tag === "ol") props.className = cn("flex flex-col gap-1 pl-5 list-decimal", props.className as string | undefined);
-    if (tag === "p") props.className = cn(props.className as string | undefined);
 
     if (tag === "input" && el.getAttribute("type") === "checkbox") {
       props.className = cn("task-box mr-1.5 align-middle", props.className as string | undefined);

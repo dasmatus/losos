@@ -59,6 +59,19 @@ requesty, ktoré ju spomenuli.
 
 ![Úloha SL-7 otvorená vedľa zoznamu: stav, priorita, riešiteľ, štítok, cyklus, odhad a repozitár, rozdelenie na menšie úlohy, podúlohy a pole na komentár.](@site/docs/img/git-issue-sk.png)
 
+### Písanie komentára
+
+Pole pod úlohou je rovnaké ako v [LosOS Chate](./chat.md). Napíšte text a
+stlačením `Enter` ho odošlite, `Shift+Enter` začne nový riadok. Vedľa textu:
+
+- spinka priloží súbory z vášho počítača, každý do 100 MiB. Súbory môžete do
+  poľa aj presunúť myšou alebo prilepiť;
+- oblak priloží súbory z LosOS Cloud a smajlík otvorí výber emoji;
+- mikrofón nahrá hlasovú správu. Ďalším stlačením ju odošlete.
+
+Súbory otvorí každý, kto vidí projekt. V rovnakom poli sa píše aj nová
+úloha a popis, ukladá však `Ctrl+Enter`.
+
 ## Zoznamy, nástenka a pohľady \{#lists-the-board-and-views}
 
 **Moje úlohy** ukazuje, čo riešite vy, naprieč všetkými projektmi.

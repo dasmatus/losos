@@ -73,7 +73,8 @@ export const server = Bun.serve({
     const rel = pathname === "/" ? "tests/fixtures/chat-composer/index.html" : pathname;
     const path = inside(outdir, rel);
     if (path === null) return csp("not found", 404);
-    const file = Bun.file(path);
+    // The typeface is the site's own (fonts.ts), copied beside dist/'s assets.
+    const file = Bun.file(pathname.startsWith("/assets/slop-sans-") ? `${appRoot}/dist${pathname}` : path);
     if (!(await file.exists())) return csp("not found", 404);
     return csp(file, 200, TYPES[extension(path)] ?? "application/octet-stream");
   },

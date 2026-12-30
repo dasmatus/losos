@@ -1,6 +1,6 @@
 //! An issue's change, checked field by field against its project.
 
-use super::{find_ticket, me};
+use super::find_ticket;
 use crate::forge::auth::Caller;
 use crate::forge::db::Permission;
 use crate::forge::server::{Fail, State};
@@ -66,7 +66,8 @@ impl ChangeOf<'_> {
             let assignee = match asked.assignee().value().map(String::as_str) {
                 None | Some("") => None,
                 Some("me") => Some(
-                    me(self.caller)
+                    self.caller
+                        .user()
                         .ok_or_else(|| Fail::bad("The administrator is nobody to give it to."))?
                         .id(),
                 ),
