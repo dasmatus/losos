@@ -21,7 +21,9 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/toast";
-import { boxes, statistics } from "@/graph/manage/boxes";
+import { FieldError } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
+import { boxes } from "@/graph/manage/boxes";
 import type { ManagedBox } from "@/graph/manage/boxes-types";
 import {
   ApiError,
@@ -52,6 +54,7 @@ import { SiteSettings } from "@/screens/settings/site-settings";
 import { useStatistics } from "@/statistics/use-statistics";
 import { StatisticsView } from "@/statistics/view";
 import { StatisticsWidget } from "@/statistics/widget";
+import { edgeStatistics } from "./edge-statistics";
 import { GatewaySection } from "./gateway";
 import { useSiteForm } from "./use-site-form";
 import { Alert as AlertIcon, ArrowLeft, ChartLine, Server } from "@keyline-icons/react";
@@ -206,9 +209,7 @@ function KeyForm() {
       <PaneHeader title={t("manage.key.title")} summary={t("manage.key.summary")} />
       <Group>
         <StackRow last>
-          <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium">
-            {t("manage.key.label")}
-          </label>
+          <Label htmlFor={id} className="mb-1.5 block">{t("manage.key.label")}</Label>
           <div className="flex flex-wrap gap-2">
             <MonoInput
               id={id}
@@ -228,9 +229,7 @@ function KeyForm() {
             </Button>
           </div>
           {problem !== null && (
-            <p role="alert" className="mt-2 text-[12.5px] leading-snug text-crit">
-              {problem}
-            </p>
+            <FieldError className="mt-2">{problem}</FieldError>
           )}
         </StackRow>
       </Group>
@@ -268,7 +267,7 @@ function BoxList() {
     };
   }, [round]);
 
-  const counted = useStatistics(loadStatistics);
+  const counted = useStatistics(edgeStatistics);
 
   return (
     <>
@@ -315,11 +314,6 @@ function BoxList() {
   );
 }
 
-/** Stable, so `useStatistics` does not start over on every render. */
-function loadStatistics(signal: AbortSignal): Promise<unknown> {
-  return statistics({ signal });
-}
-
 function seenAgo(t: ReturnType<typeof useT>, secs: number): string {
   if (secs < 60) return t("manage.boxes.justNow");
   return t("manage.boxes.minutes", { count: Math.floor(secs / 60) });
@@ -361,7 +355,7 @@ function BoxRow({ box, last }: { box: ManagedBox; last: boolean }) {
 
 function EdgeStatistics() {
   const t = useT();
-  const counted = useStatistics(loadStatistics);
+  const counted = useStatistics(edgeStatistics);
   return (
     <>
       <BackToBoxes />
@@ -447,7 +441,11 @@ function BoxParts() {
         </>
       )}
 
-      <BoxApps active={form.failed === null} disabled={form.applying} onBox={false} />
+      {form.failed === null && (
+        <React.Suspense fallback={null}>
+          <BoxApps disabled={form.applying} onBox={false} />
+        </React.Suspense>
+      )}
 
       <ApplyBar form={form} />
     </>

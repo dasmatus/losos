@@ -20,7 +20,7 @@ import { parseStoreView, storeViewsFor } from "./views";
 
 export function StorePage({ form }: { form: SettingsForm }) {
   return (
-    <ShopProvider active={!form.locked} disabled={form.locked || !form.ready}>
+    <ShopProvider disabled={form.locked || !form.ready}>
       <StoreView form={form} />
     </ShopProvider>
   );

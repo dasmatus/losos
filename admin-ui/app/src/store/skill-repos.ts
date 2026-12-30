@@ -37,7 +37,8 @@ export function readSource(raw: string): { source: string } | { error: MessageKe
   return { source: ref === undefined ? path : `${path}#${ref}` };
 }
 
-function readKept(): string[] {
+/** The ones this browser holds. */
+export function readSkillSources(): string[] {
   try {
     const kept: unknown = JSON.parse(localStorage.getItem(Kept.Key) ?? "[]");
     if (!Array.isArray(kept)) return [];
@@ -55,7 +56,7 @@ export interface SkillRepos {
 }
 
 export function useSkillRepos(): SkillRepos {
-  const [sources, setSources] = React.useState<readonly string[]>(readKept);
+  const [sources, setSources] = React.useState<readonly string[]>(readSkillSources);
   const keep = (next: readonly string[]): void => {
     setSources(next);
     try {

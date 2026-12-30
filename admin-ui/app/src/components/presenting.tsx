@@ -3,6 +3,7 @@ import { Check, EyeOff } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
 import { menuItemClass } from "@/components/preferences-menu";
 import { KbdGroup } from "@/components/ui/kbd";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 import { presentingKeys, setManualPresenting } from "@/lib/presenting";
@@ -47,21 +48,18 @@ export function PresentingMark() {
       ? t("privacy.why.capture")
       : t("privacy.why.manual", { keys: presentingKeys(isMac()).join("+") });
   return (
-    <Hint text={why}>
-      <button
-        type="button"
+    <Hint text={why} forward>
+      <Button
+        variant="ghost"
+        size="icon"
+        className={cn("bg-warn/12 text-warn hover:text-warn", manual ? "hover:bg-warn/20" : "cursor-default hover:bg-warn/12")}
         data-testid="presenting-mark"
         aria-label={manual ? t("privacy.turnOff") : t("privacy.mode")}
         aria-disabled={!manual}
         onClick={() => manual && setManualPresenting(false)}
-        className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-control bg-warn/12 text-warn",
-          manual ? "hover:bg-warn/20" : "cursor-default",
-          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        )}
       >
         <KeylineIcon icon={EyeOff} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-      </button>
+      </Button>
     </Hint>
   );
 }

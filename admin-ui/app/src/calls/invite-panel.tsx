@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
-import { Copy, KeyRound, X } from "@keyline-icons/react";
-import { Hint } from "@/components/hint";
+import { Copy, KeyRound } from "@keyline-icons/react";
+import { CallPanel } from "./call-panel";
 
 export interface InvitePanelProps {
   link: string | null;
@@ -32,23 +32,12 @@ export function InvitePanel(p: InvitePanelProps) {
   };
 
   return (
-    <section
-      role="dialog"
-      aria-label={t("calls.invite")}
+    <CallPanel
+      title={t("calls.invite")}
+      hint={t("calls.inviteIntro")}
+      onClose={p.onClose}
       data-invite-panel=""
-      className="absolute inset-x-3 top-16 z-10 mx-auto flex max-w-xl flex-col gap-4 rounded-card border border-line bg-surface p-4 shadow-pop sm:inset-x-6"
     >
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <Hint text={t("calls.inviteIntro")}>
-            <h3 className="font-medium text-ink">{t("calls.invite")}</h3>
-          </Hint>
-        </div>
-        <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
-          <KeylineIcon icon={X} size={16} />
-        </Button>
-      </header>
-
       <Field>
         <FieldLabel htmlFor="invite-link">{t("calls.inviteLink")}</FieldLabel>
         <div className="flex gap-2">
@@ -78,6 +67,6 @@ export function InvitePanel(p: InvitePanelProps) {
           {t("calls.inviteAnother")}
         </Button>
       </div>
-    </section>
+    </CallPanel>
   );
 }

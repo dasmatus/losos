@@ -2,6 +2,7 @@ import * as React from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { useLoaded } from "@/home/load";
+import { askAgain } from "@/kept/use-kept";
 import { useMe, type Contact } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
@@ -17,7 +18,8 @@ export function BookButton({ met }: { met: Met }) {
   const t = useT();
   useMe(); // what the person may use decides the button
   const link = useSiteLink();
-  const found = useLoaded(canHandTo("contacts"), (signal) => findInBook(met, signal));
+  const key = `person ${met.handle} book`;
+  const found = useLoaded(key, canHandTo("contacts"), () => findInBook(met));
   const [added, setAdded] = React.useState<Contact | null>(null);
   const [busy, setBusy] = React.useState(false);
   if (found.state === "absent") return null;
@@ -39,6 +41,7 @@ export function BookButton({ met }: { met: Met }) {
     setBusy(true);
     try {
       setAdded(await addToBook(met));
+      void askAgain(key);
       toast.done(t("profile.card.added", { name }));
     } catch {
       toast.error(t("profile.card.addFailed", { name }), undefined, { help: "index" });

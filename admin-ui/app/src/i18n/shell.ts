@@ -23,11 +23,6 @@ export default defineMessages({
   "shell.nav.expand": { en: "Expand the sidebar", sk: "Rozbaliť bočný panel", de: "Seitenleiste ausklappen" },
   /* The fold toggle on an entry with sub-entries; aria-expanded says which way. */
   "shell.nav.subEntries": { en: "Entries under {name}", sk: "Položky pod {name}", de: "Einträge unter {name}" },
-  "shell.asking": {
-    en: "Asking this box whether it has been set up.",
-    sk: "Zisťujeme, či je toto zariadenie už nastavené.",
-    de: "Frage die Box, ob sie schon eingerichtet ist.",
-  },
   "shell.thisBox": { en: "this box", sk: "toto zariadenie", de: "diese Box" },
   "shell.logoTip": {
     en: "Losos is Slovak for salmon. The logo is a live coho salmon, photographed underwater.",

@@ -15,6 +15,7 @@
  * when it failed or is running. */
 
 import * as React from "react";
+import { readAhead as keepAhead, useKept } from "@/kept/use-kept";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
@@ -51,6 +52,7 @@ import { Artifacts } from "@/ci/artifacts";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, CircleCheck, CircleMinus, CircleStop, CircleX, Clock, GitBranch, GitCommitHorizontal, LoaderCircle, Play, Repeat, Workflow } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
+import { RowButton } from "@/components/ui/row-button";
 
 /* How often a run that is not over, and its open log, are read again. */
 const RUN_REFRESH_MS = 3_000;
@@ -149,37 +151,31 @@ function repoHref(owner: string, repo: string): string {
 
 // ── the screen ─────────────────────────────────────────────────────────
 
-type Loading =
-  | { kind: "loading" }
+type CiPage =
   | { kind: "ready"; overview: CiOverview }
   | { kind: "missing" }
   | { kind: "failed"; message: string };
 
+async function readCi(last?: CiPage): Promise<CiPage> {
+  try {
+    return { kind: "ready", overview: await getCi() };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { kind: "missing" };
+    return last?.kind === "ready" ? last : { kind: "failed", message: message(error) };
+  }
+}
+
+/** What the page needs before it can draw (lib/screens.ts). */
+export const readAhead = () => {
+  keepAhead("ci", readCi);
+  keepAhead("ci runs", readRuns);
+};
+
 export default function CiScreen() {
   const t = useT();
   const { id } = useParams();
-  const [state, setState] = React.useState<Loading>({ kind: "loading" });
+  const { value: state, put, again } = useKept("ci", readCi);
 
-  const load = React.useCallback(async () => {
-    try {
-      setState({ kind: "ready", overview: await getCi() });
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) setState({ kind: "missing" });
-      else setState({ kind: "failed", message: message(error) });
-    }
-  }, []);
-
-  React.useEffect(() => {
-    void load();
-  }, [load]);
-
-  if (state.kind === "loading") {
-    return (
-      <div className="grid min-h-48 place-items-center text-muted">
-        <Spinner />
-      </div>
-    );
-  }
   if (state.kind !== "ready") {
     return (
       <Empty>
@@ -192,50 +188,48 @@ export default function CiScreen() {
             {state.kind === "missing" ? t("ci.missing") : t("ci.failed", { detail: state.message })}
           </EmptyDescription>
         </EmptyHeader>
-        {state.kind === "failed" && <Button onClick={() => void load()}>{t("ci.retry")}</Button>}
+        {state.kind === "failed" && <Button onClick={() => void again()}>{t("ci.retry")}</Button>}
       </Empty>
     );
   }
   const runId = id !== undefined ? Number(id) : null;
   if (runId !== null && Number.isSafeInteger(runId)) return <RunPage id={runId} />;
-  return <Overview overview={state.overview} onOverview={(overview) => setState({ kind: "ready", overview })} />;
+  return <Overview overview={state.overview} onOverview={(overview) => put({ kind: "ready", overview })} />;
 }
 
 // ── the list ───────────────────────────────────────────────────────────
 
 type ListedRun = CiRun & { jobs: CiJobSummary[] };
 
+interface ListedRuns {
+  runs: ListedRun[];
+  /** Whether the box has older ones. */
+  more: boolean;
+  error: string | null;
+}
+
+enum Page {
+  Runs = 30,
+}
+
+async function readRuns(last?: ListedRuns): Promise<ListedRuns> {
+  try {
+    const { runs } = await getCiRuns({});
+    // Keep the older pages already shown; the first page is replaced.
+    const oldest = runs.at(-1)?.id ?? Infinity;
+    const older = last?.runs.filter((r) => r.id < oldest) ?? [];
+    return { runs: [...runs, ...older], more: last?.more === true || runs.length >= Page.Runs, error: null };
+  } catch (e) {
+    return { runs: last?.runs ?? [], more: last?.more ?? false, error: message(e) };
+  }
+}
+
 function Overview({ overview, onOverview }: { overview: CiOverview; onOverview: (o: CiOverview) => void }) {
   const t = useT();
-  const [runs, setRuns] = React.useState<ListedRun[] | null>(null);
-  const [more, setMore] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const { value: { runs, more, error }, put, again: refresh } = useKept("ci runs", readRuns);
   const [dispatching, setDispatching] = React.useState(false);
 
-  const refresh = React.useCallback(async (signal?: AbortSignal) => {
-    try {
-      const page = await getCiRuns({}, signal !== undefined ? { signal } : {});
-      setRuns((current) => {
-        // Keep the older pages already shown; the first page is replaced.
-        const fresh = page.runs;
-        if (current === null) return fresh;
-        const oldest = fresh.at(-1)?.id ?? Infinity;
-        return [...fresh, ...current.filter((r) => r.id < oldest)];
-      });
-      setMore((current) => current || page.runs.length >= 30);
-      setError(null);
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) setError(message(e));
-    }
-  }, []);
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    void refresh(controller.signal);
-    return () => controller.abort();
-  }, [refresh]);
-
-  const busy = runs?.some((r) => !over(r.state)) === true;
+  const busy = runs.some((r) => !over(r.state));
   React.useEffect(() => {
     if (!busy) return;
     const timer = window.setInterval(() => void refresh(), LIST_REFRESH_MS);
@@ -243,14 +237,13 @@ function Overview({ overview, onOverview }: { overview: CiOverview; onOverview: 
   }, [busy, refresh]);
 
   const loadMore = async () => {
-    const before = runs?.at(-1)?.id;
+    const before = runs.at(-1)?.id;
     if (before === undefined) return;
     try {
       const page = await getCiRuns({ before });
-      setRuns((current) => [...(current ?? []), ...page.runs]);
-      setMore(page.runs.length >= 30);
+      put((last) => ({ runs: [...last.runs, ...page.runs], more: page.runs.length >= Page.Runs, error: null }));
     } catch (e) {
-      setError(message(e));
+      put((last) => ({ ...last, error: message(e) }));
     }
   };
 
@@ -278,11 +271,7 @@ function Overview({ overview, onOverview }: { overview: CiOverview; onOverview: 
               <AlertDescription>{t("ci.failed", { detail: error })}</AlertDescription>
             </Alert>
           )}
-          {runs === null ? (
-            <div className="grid min-h-32 place-items-center text-muted">
-              <Spinner />
-            </div>
-          ) : runs.length === 0 ? (
+          {runs.length === 0 ? (
             <p className="px-5 pb-5 text-[13px] text-muted">{t("ci.runs.empty")}</p>
           ) : (
             <ul className="divide-y divide-hair border-t border-hair">
@@ -342,13 +331,14 @@ function RunRow({ run }: { run: ListedRun }) {
           {run.jobs.length > 0 && (
             <span className="mt-1.5 flex flex-wrap gap-1.5">
               {run.jobs.map((job, i) => (
-                <span
+                <Badge
+                  variant="outline"
+                  className="max-w-full gap-1 px-2"
                   key={`${job.name}-${i}`}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[12px] text-muted"
                 >
                   <StateIcon state={job.state} size={13} />
                   <span className="truncate">{job.name}</span>
-                </span>
+                </Badge>
               ))}
             </span>
           )}
@@ -438,34 +428,31 @@ function RunnerCard({ overview, onOverview }: { overview: CiOverview; onOverview
 
 // ── one run ────────────────────────────────────────────────────────────
 
+interface OneRun {
+  run: CiRunDetail | null;
+  missing: boolean;
+  error: string | null;
+}
+
+async function readRun(id: number, last?: OneRun): Promise<OneRun> {
+  try {
+    return { run: await getCiRun(id), missing: false, error: null };
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return { run: null, missing: true, error: null };
+    return { run: last?.run ?? null, missing: false, error: message(e) };
+  }
+}
+
 function RunPage({ id }: { id: number }) {
   const t = useT();
   const navigate = useNavigate();
   const { hash } = useLocation();
-  const [run, setRun] = React.useState<CiRunDetail | null>(null);
-  const [missing, setMissing] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const { value: { run, missing, error }, again: refresh } = useKept<OneRun>(`ci run ${id}`, (last) => readRun(id, last));
   const [busy, setBusy] = React.useState(false);
 
   const fromHash = /^#job-(\d+)$/.exec(hash);
   const [jobId, setJobId] = React.useState<number | null>(fromHash !== null ? Number(fromHash[1]) : null);
   const [column, setColumn] = React.useState<"jobs" | "log">(fromHash !== null ? "log" : "jobs");
-
-  const refresh = React.useCallback(async () => {
-    try {
-      setRun(await getCiRun(id));
-      setError(null);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) setMissing(true);
-      else setError(message(e));
-    }
-  }, [id]);
-
-  React.useEffect(() => {
-    setRun(null);
-    setMissing(false);
-    void refresh();
-  }, [refresh]);
 
   const running = run !== null && (!over(run.state) || run.jobs.some((j) => !over(j.state)));
   React.useEffect(() => {
@@ -496,8 +483,8 @@ function RunPage({ id }: { id: number }) {
   }
   if (run === null) {
     return (
-      <div className="grid min-h-48 place-items-center text-muted">
-        {error !== null ? <p className="text-[13px] text-crit">{t("ci.failed", { detail: error })}</p> : <Spinner />}
+      <div className="grid min-h-48 place-items-center">
+        <p className="text-[13px] text-crit">{t("ci.failed", { detail: error ?? "" })}</p>
       </div>
     );
   }
@@ -602,14 +589,11 @@ function RunPage({ id }: { id: number }) {
           <ul className="flex flex-col gap-0.5 px-2 pb-3">
             {run.jobs.map((j) => (
               <li key={j.id}>
-                <button
-                  type="button"
+                <RowButton
+                  current={j.id === jobId}
+                  className="items-start py-2"
                   onClick={() => pick(j)}
                   aria-current={j.id === jobId ? "true" : undefined}
-                  className={cn(
-                    "flex w-full items-start gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-sunk",
-                    j.id === jobId && "bg-sunk",
-                  )}
                 >
                   <StateIcon state={j.state} size={16} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
@@ -618,7 +602,7 @@ function RunPage({ id }: { id: number }) {
                       <JobPlace job={j} />
                     </span>
                   </span>
-                </button>
+                </RowButton>
               </li>
             ))}
           </ul>

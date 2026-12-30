@@ -3,13 +3,13 @@
  * other page: the conversations' names, each a link into Chat. */
 
 import * as React from "react";
-import { Message, Users } from "@keyline-icons/react";
 import { placeHash } from "@/chat/route";
 import { HeldElement } from "@/components/held-element";
+import { ChatRowLabel, ChatSection, conversationIcon } from "@/components/sidebar-chat-row";
 import { SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, useSidebar } from "@/components/ui/sidebar";
 import { useChatList } from "@/lib/chat-list";
 import type { Conversation } from "@/lib/conversations";
-import { KeylineIcon } from "@/lib/icon";
+import { useT } from "@/lib/i18n-react";
 import { useSiteLink } from "@/lib/site";
 import { useConversations } from "@/lib/use-conversations";
 
@@ -21,22 +21,40 @@ export function useChatRows(chat: boolean, rail: boolean): React.ReactNode {
   const list = useChatList();
   const names = useConversations();
   if (!chat || isMobile) return null;
-  if (list !== null) return <HeldElement element={list} className={rail ? "w-64" : "ml-[18px] border-l border-line"} />;
+  // The box SidebarMenuSub draws, around a list that brings its own markup.
+  if (list !== null) return <HeldElement element={list} className={rail ? "w-64" : "mt-0.5 ml-[18px] min-w-0 border-l border-line py-0.5 pl-2"} />;
   return rail || names.length === 0 ? null : <NameRows names={names} />;
 }
 
 function NameRows({ names }: { names: readonly Conversation[] }) {
+  const t = useT();
+  const parts = [
+    { title: t("chat.list.invites"), rows: names.filter(({ invite }) => invite) },
+    { title: t("chat.list.people"), rows: names.filter(({ invite, person }) => !invite && person !== null) },
+    { title: t("chat.list.rooms"), rows: names.filter(({ invite, person }) => !invite && person === null) },
+  ].filter(({ rows }) => rows.length > 0);
+  return (
+    <div className="mt-0.5 ml-[18px] max-h-[50dvh] min-w-0 overflow-x-hidden overflow-y-auto border-l border-line py-0.5 pl-2" data-chat-names="">
+      {parts.map(({ title, rows }) => (
+        <ChatSection key={title} title={title}>
+          <SidebarMenuSub className="mt-0 ml-0 border-l-0 py-0 pl-0">
+            {rows.map((row) => (
+              <NameRow key={row.id} row={row} />
+            ))}
+          </SidebarMenuSub>
+        </ChatSection>
+      ))}
+    </div>
+  );
+}
+
+function NameRow({ row: { id, name, person } }: { row: Conversation }) {
   const link = useSiteLink();
   return (
-    <SidebarMenuSub className="max-h-[50dvh] overflow-x-hidden overflow-y-auto" data-chat-names="">
-      {names.map(({ id, name, person }) => (
-        <SidebarMenuSubItem key={id}>
-          <SidebarMenuSubButton render={link(`/chat/${placeHash(id)}`)}>
-            <KeylineIcon icon={person === null ? Users : Message} size={14} strokeWidth={1.5} color="currentColor" className="shrink-0" aria-hidden="true" />
-            <span className="truncate" data-private="">{name}</span>
-          </SidebarMenuSubButton>
-        </SidebarMenuSubItem>
-      ))}
-    </SidebarMenuSub>
+    <SidebarMenuSubItem>
+      <SidebarMenuSubButton render={link(`/chat/${placeHash(id)}`)}>
+        <ChatRowLabel icon={conversationIcon(person)} name={name} />
+      </SidebarMenuSubButton>
+    </SidebarMenuSubItem>
   );
 }

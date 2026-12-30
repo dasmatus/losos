@@ -44,7 +44,7 @@ export function ResetPane({ form }: { form: SettingsForm }) {
   /* One reading of the box's jobs for both halves of the pane: the erase
    * below draws it, and a reset waits for an erase or a backup to end
    * (lososd refuses a reset during an erase). */
-  const backup = useBackup(!form.locked);
+  const backup = useBackup();
   const view = backup.state.kind === "ready" ? backup.state.view : null;
   const erasing = view?.erase != null;
   const backingUp = view?.job?.state === "running";

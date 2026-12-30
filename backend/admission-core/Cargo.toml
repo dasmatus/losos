@@ -1,0 +1,23 @@
+# Who may call which route of lososd, without the web server: who a request
+# comes from, what each kind of caller reaches, how wrong tries are slowed
+# down, and what the audit log says. no_std: the headers, the clock, the
+# people file and the log file stay in lososd (backend/src/http, guard.rs).
+[package]
+name = "losos-admission-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+description = "Who may call which route of lososd, without the web server"
+license.workspace = true
+
+[dependencies]
+losos-access-core = { path = "../access-core" }
+losos-chat-core = { path = "../chat-core" }
+losos-fields = { path = "../fields" }
+losos-people-core = { path = "../people-core" }
+losos-wire-core = { path = "../wire-core" }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

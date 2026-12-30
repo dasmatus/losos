@@ -16,7 +16,6 @@ export default defineMessages({
     de: "Auf dieser Box gibt es keine Mail. Mail läuft nur, solange die Box ihren Speicher mit einem Mesh teilt, dem sie beigetreten ist.",
   },
   "mail.failed": { en: "Mail did not load: {detail}", sk: "Pošta sa nenačítala: {detail}", de: "Mail wurde nicht geladen: {detail}" },
-  "mail.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
   "mail.signIn.text": {
     en: "Sign in with your own account to read your mail. The spare key has no mailbox.",
     sk: "Prihláste sa vlastným účtom, aby ste si prečítali poštu. Náhradný kľúč nemá schránku.",

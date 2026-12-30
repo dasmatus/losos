@@ -4,6 +4,7 @@ import { useDetailsCheck } from "@/components/details";
 import { MarkdownField } from "@/components/markdown-field";
 import type { MentionFieldHandle } from "@/components/mention-field";
 import { useMentions, type MentionOptions } from "@/components/mention-picker";
+import { Button } from "@/components/ui/button";
 import { EmojiButton } from "@/emoji/emoji-button";
 import { insertAtCaret } from "@/emoji/insert";
 import type { HandbookEntry } from "@/lib/handbook";
@@ -90,9 +91,9 @@ export function InputBar({ area, value, onChange, placeholder, label, onSend, on
       {banner !== undefined && banner !== null && (
         <div className="mb-2 flex items-center gap-2 rounded-control bg-sunk px-3 py-1.5 text-[12.5px] text-muted">
           <span className="min-w-0 flex-1 truncate">{banner}</span>
-          <button type="button" aria-label={t("chat.composer.cancel")} className="rounded p-0.5 hover:bg-surface" onClick={onCancel}>
+          <Button variant="ghost" size="icon-xs" className="-my-1 hover:bg-surface" aria-label={t("chat.composer.cancel")} onClick={onCancel}>
             <KeylineIcon icon={X} className="size-3.5" />
-          </button>
+          </Button>
         </div>
       )}
       {uploads.count > 0 && <p className={cn("mb-1 text-[12px] text-muted", tall && "px-3 pt-2")}>{t("chat.composer.uploading", { count: uploads.count })}</p>}

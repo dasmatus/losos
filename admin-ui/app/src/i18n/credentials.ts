@@ -6,11 +6,6 @@ import { defineMessages } from "./define";
  * with the other panes'. */
 
 export default defineMessages({
-  "credentials.loading": {
-    en: "Loading the credentials…",
-    sk: "Načítavam prihlasovacie údaje…",
-    de: "Lade die Zugangsdaten…",
-  },
   "credentials.unavailable": {
     en: "This box does not keep its credentials in a credential store yet.",
     sk: "Toto zariadenie zatiaľ neuchováva prihlasovacie údaje v úložisku údajov.",

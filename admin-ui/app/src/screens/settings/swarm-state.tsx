@@ -1,4 +1,3 @@
-import { Spinner } from "@/components/ui/progress";
 import { useT } from "@/lib/i18n-react";
 import { Row, RowText, RowValue } from "./rows";
 import type { SwarmStatus } from "./swarm-api";
@@ -53,7 +52,6 @@ export function SwarmStates({ view, runs }: { view: SwarmStatus | null; runs: bo
     return (
       <Row last>
         <RowText title={t("swarm.reading")} />
-        <Spinner size={16} label={t("swarm.reading")} />
       </Row>
     );
   }

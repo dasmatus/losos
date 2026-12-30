@@ -170,7 +170,7 @@ under Settings, Rules, Rulesets, New branch ruleset:
   so one required check covers every lane, skipped ones included, and the
   up-to-date rule makes a pull request run against the `main` it is merged into.
   The Rust gates block: a failed or cancelled `test` (cargo test),
-  `clippy` (cargo clippy -D warnings, and cargo fmt --check on pull
+  `clippy` (`cargo losos-rules --clippy`, and cargo fmt --check on pull
   requests) or `clippy-wasm` makes `result` fail. A pull request run that
   GitHub cancelled because a newer push superseded it does not run
   `result` at all (`if: always() && !cancelled()`), so it does not leave a
@@ -349,7 +349,9 @@ this way, with the Stripe gate fix from `main` that makes
 
 CI publishes signed Nix store paths as OCI artifacts at
 `ghcr.io/dasmatus/losos/nix-cache`. The hosted cache proxy,
-`tools/ghcr-cache` (Rust, `losos-ghcr-cache`) deployed on Render from
+`losos-ghcr-cache` from
+[losos-project/common](https://github.com/losos-project/common/tree/main/crates/ghcr-cache),
+deployed on Render from
 `render.yaml` at the repo root (image: `tools/ghcr-cache/Dockerfile`),
 serves them at `https://proxy.losos.dasmat.us`. Developers and CI
 substitute from there, so no proxy has to run on a developer machine;
@@ -384,14 +386,20 @@ runs, it stores nothing:
   says 503 and Nix asks again.
 - For a NAR the hosted proxy (`LOSOS_GHCR_CACHE_REDIRECT=1`) answers with a
   redirect to GHCR's storage, signed for a few minutes. Nix downloads from
-  there, so no download passes through Render's 0.15 of a CPU. On a box the
+  there, so no download passes through Render's 0.1 of a CPU. On a box the
   proxy streams the NAR, because the box's nginx keeps the copy.
 
 `nix-cache-info` says `Priority: 45`. `cache.nixos.org` says 40, and Nix
 asks the lowest number first, so the proxy is asked only for what
 `cache.nixos.org` does not have. `/stats` shows how many of those paths it
-had. A path that was never published counts as missing; a registry that did
-not answer is counted apart. The separate `LOSOS_PROXY_URL` deployment is still used by
+had. For a path it does not hold, the proxy asks `cache.nixos.org` once in the
+background: a path that is there gets a count of its own, and only a path that
+neither cache has counts as missing. When `cache.nixos.org` does not answer,
+the path counts as missing. A registry that did not answer is counted apart.
+The page is React with the web UI's components
+(`admin-ui/app/src/cache-stats/`). `bun run build:cache-stats` builds it into a
+folder, and the proxy reads that folder (`LOSOS_GHCR_CACHE_PAGE`) once when it
+starts. It reads its numbers from `/stats.json`. The separate `LOSOS_PROXY_URL` deployment is still used by
 non-cache features such as update downloads, but it is not part of the
 binary-cache path.
 

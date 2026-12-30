@@ -22,7 +22,7 @@ devenv shell                 # or: direnv allow. Scripts: fmt, lint, lint-wasm,
                              # build-pkgs, build-iso, vm-tests
 devenv test                  # the gate. Everything but the VMs and the ISO
 cargo test   --manifest-path backend/Cargo.toml
-cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
+cargo losos-rules --clippy --manifest-path backend/Cargo.toml --all-targets
 nix build .#losos-ctl .#losos-admin-ui
 nix build .#nixosConfigurations.install.config.system.build.toplevel
 nix build .#nixosConfigurations.iso.config.system.build.isoImage
@@ -60,8 +60,8 @@ path rule, also read by LosOS Desktop's network machine), `backend/documents-cor
 and profiles, `no_std`), `backend/password-rules-core` (the language of an
 administrator's password rules on Rhai, `no_std`, also built for wasm32) with
 `backend/editor-core` (what a code editor asks of a language), `backend/script-check-core` (the mistakes in a mini-app, with oxc), `backend/code-help-core`
-(help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, never in ordinary text; also built for wasm32), `backend/yaml-help-core` (the same for Mesh CI workflows, Compose files and cloud-init), `backend/settings-help-core` (the same for settings in Nix, JSON and `sh`, also built for wasm32), `backend/formula-help-core` (the same for the formulas of Sheets and papers) and `backend/lsp-core` (the language server over them, run by `losos lsp`), `backend/{agents,edge,
-market,mcp,mesh,owner}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
+(help while widgets, mini-apps and pages are written, in the links and tags of notes and wiki pages, and in the code blocks of documents, never in ordinary text; also built for wasm32), `backend/yaml-help-core` (the same for Mesh CI workflows, Compose files and cloud-init), `backend/settings-help-core` (the same for settings in Nix, JSON and `sh`, also built for wasm32), `backend/formula-help-core` (the same for the formulas of Sheets and papers) and `backend/lsp-core` (the language server over them, run by `losos lsp`), `backend/{admission,agents,edge,
+host,market,mcp,mesh,owner,wire}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
 `mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
 search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
@@ -388,8 +388,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `/var/lib/losos-cloud/<login>/files`,
   a Unix socket only nginx opens.
   LosOS Cloud draws the admin SPA's own top bar, sidebar and palette
-  (`components/app-shell.tsx`, `src/lib/site.tsx` for links across the two
-  routers); `nix/tests/cloud-shell.nix` measures that frame on every page
+  (`components/app-shell.tsx`). It is a screen of the shell
+  (`src/cloud/app.tsx`), so a link from another page loads nothing; a page
+  load of `/cloud/` still gets a document of its own
+  (`src/cloud/document.tsx`, `src/lib/site.tsx` for its links), since a
+  tunnel reaches it and not the admin pages; `nix/tests/cloud-shell.nix` measures that frame on every page
   and copies 4.5 GiB in over WebDAV. Every auth_request location keeps
   `client_max_body_size 0`: nginx holds the request's length to the
   asking location's limit, and the server's 10m turned every upload over
@@ -1008,7 +1011,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     `allow` or `expect` attribute. Split by purpose, one job per file with a
     name that says it, then run `bun nix/check-lines.ts --update`. Never
     add to the baseline.
-27. `cargo losos-rules` (`tools/cargo-losos-rules`; pre-commit,
+27. `cargo losos-rules` (losos-project/common's, `nix/shared-programs.nix`; pre-commit,
     `check-cargo-rules`, CI's clippy job) holds the rest: every fn a method
     (`main` and test code aside), no `const` or `static` (an enum instead),
     doc comments of five lines at most, no one-letter names, and with no

@@ -47,9 +47,6 @@
   "backend/src/forge/seed.rs": {
     "em-dash": 2
   },
-  "backend/src/guard.rs": {
-    "em-dash": 2
-  },
   "backend/src/http/admin_token.rs": {
     "em-dash": 1
   },
@@ -60,7 +57,7 @@
     "em-dash": 1
   },
   "backend/src/io_backend.rs": {
-    "em-dash": 11
+    "em-dash": 9
   },
   "backend/src/lib.rs": {
     "em-dash": 2

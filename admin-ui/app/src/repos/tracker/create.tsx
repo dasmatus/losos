@@ -4,6 +4,7 @@ import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/c
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { toast } from "@/components/ui/toast";
+import { CheckboxLabel } from "@/components/ui/checkbox-label";
 import { useT } from "@/lib/i18n-react";
 import { failed } from "../parts";
 import { tracker, type IssueDetail, type Priority } from "./api";
@@ -169,10 +170,9 @@ export function CreateIssue({ draft, onClose, onCreated }: { draft: Draft; onClo
           )}
         </DialogBody>
         <DialogFooter className="items-center">
-          <label className="mr-auto flex items-center gap-2 text-[13px] text-muted">
-            <input type="checkbox" checked={more} onChange={(e) => setMore(e.target.checked)} className="accent-[var(--color-accent)]" />
+          <CheckboxLabel className="mr-auto" checked={more} onChange={(e) => setMore(e.target.checked)}>
             {t("tracker.create.more")}
-          </label>
+          </CheckboxLabel>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t("git.cancel")}
           </Button>

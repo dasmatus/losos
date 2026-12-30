@@ -2,7 +2,6 @@ import * as React from "react";
 import {
   ApiError,
   getCredentials,
-  isAbort,
   isUnauthorized,
   postCredentialRotate,
   type Credential,
@@ -11,7 +10,7 @@ import {
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
 import { credentialTitle } from "./pane-credentials-words";
-import { notPresent } from "./http";
+import { absentOrFailed, pageRead, usePageRead } from "./box-read";
 
 /* The box's credentials as lososd lists them (`GET /api/credentials`).
  *
@@ -24,7 +23,6 @@ import { notPresent } from "./http";
  * painted red. */
 
 export type CredentialsState =
-  | { kind: "loading" }
   | { kind: "unavailable" }
   | { kind: "failed"; message: string }
   | { kind: "ready"; view: CredentialsResponse };
@@ -48,26 +46,14 @@ function messageOf(error: unknown): string {
   return error instanceof ApiError || error instanceof Error ? error.message : "";
 }
 
-export function useCredentials(enabled: boolean): CredentialsData {
-  const [state, setState] = React.useState<CredentialsState>({ kind: "loading" });
-  const [rotating, setRotating] = React.useState<string | null>(null);
-  const [tick, setTick] = React.useState(0);
-  const refresh = React.useCallback(() => setTick((n) => n + 1), []);
+export const credentialsRead = pageRead<CredentialsState>("credentials", {
+  ask: async () => ({ kind: "ready", view: viewOf(await getCredentials()) }),
+  refused: absentOrFailed,
+});
 
-  React.useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const view = viewOf(await getCredentials({ signal: controller.signal }));
-        if (!controller.signal.aborted) setState({ kind: "ready", view });
-      } catch (error) {
-        if (isAbort(error) || isUnauthorized(error)) return;
-        setState(notPresent(error) ? { kind: "unavailable" } : { kind: "failed", message: messageOf(error) });
-      }
-    })();
-    return () => controller.abort();
-  }, [enabled, tick]);
+export function useCredentials(): CredentialsData {
+  const { state, refresh } = usePageRead(credentialsRead);
+  const [rotating, setRotating] = React.useState<string | null>(null);
 
   const rotate = React.useCallback(
     async (credential: Credential): Promise<boolean> => {

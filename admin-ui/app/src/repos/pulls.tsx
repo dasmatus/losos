@@ -8,10 +8,12 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useT } from "@/lib/i18n-react";
-import { git, type Issue, type Repo } from "./api";
+import type { Issue, Repo } from "./api";
+import { useAtOnce } from "./at-once";
 import { when, whenFull } from "./format";
-import { ErrorAlert, Loading, Person, RepoHeader, WithRepo } from "./parts";
-import { useLoad } from "./store";
+import { ErrorAlert, Person, RepoHeader, WithRepo } from "./parts";
+import { ask } from "./questions";
+import { useRead } from "./use-read";
 import { gp } from "./paths";
 import { Plus } from "@keyline-icons/react";
 
@@ -43,15 +45,16 @@ function Pulls({ repo }: { repo: Repo }) {
   const state = params.get("state") === "closed" ? "closed" : "open";
   const o = repo.owner.login;
   const base = `/${o}/${repo.name}`;
-  const pulls = useLoad((signal) => git.pulls(o, repo.name, state, signal), [o, repo.name, state]);
+  const [shown, show] = useAtOnce(state, (next) => setParams(next === "closed" ? { state: "closed" } : {}));
+  const pulls = useRead(ask.pulls(o, repo.name, state));
 
   return (
     <div className="flex flex-col gap-4">
       <RepoHeader repo={repo} />
       <div className="flex flex-wrap items-center gap-3">
         <ToggleGroup
-          value={state}
-          onValueChange={(v) => setParams(v === "closed" ? { state: "closed" } : {})}
+          value={shown}
+          onValueChange={(v) => show(v === "closed" ? "closed" : "open")}
           aria-label={t("git.pulls.which")}
         >
           <ToggleGroupItem value="open">{t("git.pulls.open")}</ToggleGroupItem>
@@ -64,10 +67,8 @@ function Pulls({ repo }: { repo: Repo }) {
           </Button>
         )}
       </div>
-      {pulls.error !== null ? (
+      {pulls.data === null ? (
         <ErrorAlert error={pulls.error} />
-      ) : pulls.data === null ? (
-        <Loading />
       ) : pulls.data.length === 0 ? (
         <Empty className="min-h-56">
           <EmptyHeader>

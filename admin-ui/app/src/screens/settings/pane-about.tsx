@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { openTour } from "@/tour/store";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue } from "./rows";
@@ -25,10 +25,8 @@ export interface AboutPaneProps {
 }
 
 export function AboutPane(props: AboutPaneProps) {
-  /* The saved facts may not have arrived yet. Show the same skeleton the
-   * pane always showed; <Page> needs the page HTML to be ready, but the
-   * placeholder is independent of page customization. */
-  if (props.form.saved === null) return <AboutSkeleton />;
+  // The box gave no settings: the notice above the pane says why.
+  if (props.form.saved === null) return null;
   return (
     <AboutContext.Provider value={props}>
       <Page id="settings.about" blocks={ABOUT_BLOCKS} />
@@ -46,21 +44,6 @@ const ABOUT_BLOCKS: BlockMap<"settings.about"> = {
   },
 };
 
-function AboutSkeleton() {
-  return (
-    <PaneSection>
-      <Group>
-        {[0, 1, 2, 3].map((row) => (
-          <Row key={row} last={row === 3}>
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-4 w-24" />
-          </Row>
-        ))}
-      </Group>
-    </PaneSection>
-  );
-}
-
 function AboutContent({ form }: AboutPaneProps) {
   const t = useT();
   const saved = form.saved;
@@ -74,7 +57,7 @@ function AboutContent({ form }: AboutPaneProps) {
    * who had just reached the box by its IP address to go somewhere that did
    * not load. */
   const here = browserOrigin();
-  if (saved === null) return <AboutSkeleton />;
+  if (saved === null) return null;
   const byName = `${window.location.protocol}//${saved.hostName}.local`;
 
   return (
@@ -144,13 +127,9 @@ function AboutContent({ form }: AboutPaneProps) {
           <Row last>
             <RowText title={t("panes.about.tour")} />
             <RowValue className="text-ink">
-              <button
-                type="button"
-                onClick={openTour}
-                className="text-accent underline-offset-2 hover:underline"
-              >
+              <Button variant="link" size="inline" onClick={openTour}>
                 {t("panes.about.tourLink")}
-              </button>
+              </Button>
             </RowValue>
           </Row>
         </Group>

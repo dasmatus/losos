@@ -38,9 +38,9 @@ export function Description({ issue, write, keys, onSave }: { issue: IssueDetail
     <div className="group relative" data-description>
       {issue.body.trim() === "" ? (
         write ? (
-          <button type="button" onClick={() => setEditing(true)} className="text-[13.5px] text-faint hover:text-muted">
+          <Button variant="ghost" size="inline" className="text-[13.5px]" onClick={() => setEditing(true)}>
             {t("tracker.description.add")}
-          </button>
+          </Button>
         ) : null
       ) : (
         <Markdown source={issue.body} issueKeys={keys} />

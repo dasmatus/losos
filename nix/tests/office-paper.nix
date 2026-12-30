@@ -43,6 +43,7 @@ let
     figures
     report
     letterhead
+    cover
     sources;
 
   # The script and the module of pictures it imports.
@@ -137,7 +138,7 @@ pkgs.testers.nixosTest {
     PASSWORD = "Correct-Horse-Battery-9"
     BEFORE = ${if beforeUi == null then "False" else "True"}
     Q = urllib.parse.quote
-    FIXTURES = [("Figures.paper", "${figures}"), ("Zdroje.paper", "${sources}"), ("Hostile.paper", "${hostile}"), ("Report.paper", "${report}"), ("Letterhead.tmplt", "${letterhead}")]
+    FIXTURES = [("Figures.paper", "${figures}"), ("Zdroje.paper", "${sources}"), ("Hostile.paper", "${hostile}"), ("Report.paper", "${report}"), ("Letterhead.tmplt", "${letterhead}"), ("Cover.tmplt", "${cover}")]
 
     box.succeed("true")
     laptop.succeed("true")
@@ -176,7 +177,7 @@ pkgs.testers.nixosTest {
         box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
 
-    with subtest("a document full of script and a template arrive over WebDAV"):
+    with subtest("a document full of script and templates arrive over WebDAV"):
         laptop.wait_until_succeeds(
             f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -X PROPFIND -H 'Depth: 0' {BASE}/remote.php/webdav/ -o /dev/null",
             timeout=120,
@@ -186,9 +187,6 @@ pkgs.testers.nixosTest {
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${picture} {BASE}/remote.php/webdav/bed.png")
         for name, src in FIXTURES:
             laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T {src} {BASE}/remote.php/webdav/{name}")
-        laptop.succeed(
-            f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${../../maturita/sablona-titulny-list.tmplt} {BASE}/remote.php/webdav/sablona-titulny-list.tmplt"
-        )
         # The cloud calls them its own kinds of text.
         listing = curl(f"-f -u 'matus:{PASSWORD}' -X PROPFIND -H 'Depth: 1' {BASE}/remote.php/webdav/")
         assert "text/vnd.losos.paper" in listing, listing
@@ -243,9 +241,9 @@ pkgs.testers.nixosTest {
         assert dav("Figures.paper") == box.succeed("cat ${figures}")
         assert dav("Zdroje.paper") == box.succeed("cat ${sources}")
 
-    with subtest("the document full of script and the template are as they were"):
+    with subtest("the document full of script and the templates are as they were"):
         assert dav("Hostile.paper") == box.succeed("cat ${hostile}")
-        assert dav("sablona-titulny-list.tmplt") == box.succeed("cat ${../../maturita/sablona-titulny-list.tmplt}")
+        assert dav("Cover.tmplt") == box.succeed("cat ${cover}")
 
     if BEFORE:
         with subtest("the pictures: the same places before"):

@@ -598,11 +598,6 @@ export default defineMessages({
     sk: "Zariadenie nenahlásilo, aký plný je jeho disk.",
     de: "Die Box hat nicht gemeldet, wie voll ihre Festplatte ist.",
   },
-  "settings.capacity.loading": {
-    en: "Asking this box how full its disk is…",
-    sk: "Zisťuje sa, aký plný je disk zariadenia…",
-    de: "Die Box wird gefragt, wie voll ihre Festplatte ist…",
-  },
   "settings.capacity.error": {
     en: "This box did not answer when asked how full its disk is.",
     sk: "Zariadenie neodpovedalo na otázku, aký plný je jeho disk.",

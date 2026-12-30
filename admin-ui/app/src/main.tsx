@@ -6,6 +6,8 @@ import { registerServiceWorker } from "@/offline/register";
 import { watchInstallPrompt } from "@/offline/install";
 import { warmOfflineCache } from "@/offline/warm";
 import { startOfflineSync } from "@/offline/db";
+import { remembered } from "@/offline/remembered";
+import { fetchScreen, prepareScreen } from "@/lib/screens";
 import { applyStoredTheme } from "@/lib/theme";
 import { applyStoredTvLayout } from "@/lib/tv";
 import { forgetDeviceModel } from "@/ai/forget-device-model";
@@ -30,6 +32,10 @@ watchInstallPrompt();
 warmOfflineCache();
 startOfflineSync();
 forgetDeviceModel();
+
+// The page's code comes beside the question of who is here, not after it; and
+// where someone was signed in before, so do its answers.
+void (remembered() === null ? fetchScreen : prepareScreen)(window.location.pathname);
 
 const container = document.getElementById("root");
 if (container === null) throw new Error("#root is missing from index.html");

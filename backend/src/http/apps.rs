@@ -3,12 +3,12 @@
 // `crate::apps` holds the rules. HTTP-only, like the market: the page is the
 // only caller.
 
-use crate::http::asked::Asked;
 use crate::http::guard::Guard;
 use crate::http::reply::Reply;
 use crate::http::Api;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_wire_core::field::Field;
 
 /// Installing an app from a Compose file.
 pub(in crate::http) struct AppRoutes;
@@ -48,7 +48,7 @@ impl AppRoutes {
     ) -> HttpResponse {
         Guard::guarded(&api, &req, "/api/apps/remove", true, || {
             let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-            match Asked::field_str(&doc, "release") {
+            match Field::text(&doc, "release") {
                 Some(release) => Reply::run(&api, |b| crate::apps::cmd_app_remove(b, &release)),
                 None => Reply::err(
                     StatusCode::BAD_REQUEST,

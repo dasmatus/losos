@@ -1,10 +1,10 @@
 //! A message as a file, and its attachments.
 
-use crate::http::asked::Asked;
 use crate::http::guard::Guard;
 use crate::http::mail::person::MailPerson;
 use crate::http::Api;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_wire_core::field::Field;
 
 /// A message as a file, and its attachments.
 pub(in crate::http) struct MailFiles;
@@ -69,7 +69,7 @@ impl MailFiles {
                         format!(
                             "attachment; filename=\"{}\"; filename*=UTF-8''{}",
                             name.replace(|c: char| !c.is_ascii(), "_"),
-                            Asked::percent(&name)
+                            Field::percent(&name)
                         ),
                     ))
                     .insert_header(("X-Content-Type-Options", "nosniff"))

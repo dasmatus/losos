@@ -40,21 +40,9 @@ import { useCredentials, type CredentialsData } from "./use-credentials";
 
 export function CredentialsPane({ locked }: { locked: boolean }) {
   const t = useT();
-  const data = useCredentials(!locked);
+  const data = useCredentials();
   const { state } = data;
 
-  if (state.kind === "loading") {
-    return (
-      <PaneSection>
-        <Group>
-          <Row last>
-            <RowText title={t("credentials.loading")} />
-            <Spinner size={16} />
-          </Row>
-        </Group>
-      </PaneSection>
-    );
-  }
   if (state.kind === "unavailable" || (state.kind === "ready" && state.view.key === null)) {
     return (
       <PaneSection data-testid="credentials-unavailable">

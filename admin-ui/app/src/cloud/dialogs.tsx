@@ -7,11 +7,14 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
+import { FolderPath } from "@/components/folder-path";
+import { RowButton } from "@/components/ui/row-button";
 import { t } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { CloudError, cloud, isAbort, joinPath, nameOf, versionUrl, type Entry, type Version } from "./api";
 import { formatBytes, formatFull } from "./format";
+import { folder as folderAsked } from "./questions";
+import { known } from "./reading";
 import { bump } from "./store";
 import { ArrowRight, Download, Folder, History } from "@keyline-icons/react";
 
@@ -163,9 +166,12 @@ export function MoveDialog({
   React.useEffect(() => {
     if (!open) return;
     const ctl = new AbortController();
-    setFolders(null);
+    const show = (all: Entry[]) => setFolders(all.filter((e) => e.dir));
+    // The folder before stays listed until this one is.
+    const seen = known(folderAsked(folder));
+    if (seen !== null) show(seen);
     cloud.list(folder, ctl.signal).then(
-      (r) => setFolders(r.entries.filter((e) => e.dir)),
+      (r) => show(r.entries),
       (err: unknown) => {
         if (!isAbort(err)) setFolders([]);
       },
@@ -176,7 +182,6 @@ export function MoveDialog({
   // A folder cannot go into itself or below itself.
   const inside = (path: string) => entries.some((e) => e.dir && (path === e.path || path.startsWith(`${e.path}/`)));
   const here = entries.every((e) => (e.path.includes("/") ? e.path.slice(0, e.path.lastIndexOf("/")) : "") === folder);
-  const crumbs = folder === "" ? [] : folder.split("/");
 
   const run = async () => {
     if (mode === null) return;
@@ -211,28 +216,10 @@ export function MoveDialog({
         <DialogTitle id={`${id}-title`}>
           {t(mode === "copy" ? "cloud.copy.title" : "cloud.move.title", { count: entries.length })}
         </DialogTitle>
-        <nav aria-label={t("cloud.crumbs")} className="flex flex-wrap items-center gap-1 text-[13px] text-muted">
-          <button type="button" className="hover:text-ink" onClick={() => setFolder("")}>
-            {t("cloud.nav.files")}
-          </button>
-          {crumbs.map((part, i) => (
-            <React.Fragment key={i}>
-              <KeylineIcon icon={ArrowRight} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              <button
-                type="button"
-                className={cn("hover:text-ink", i === crumbs.length - 1 && "font-medium text-ink")}
-                onClick={() => setFolder(crumbs.slice(0, i + 1).join("/"))}
-              >
-                {part}
-              </button>
-            </React.Fragment>
-          ))}
-        </nav>
+        <FolderPath label={t("cloud.crumbs")} home={t("cloud.nav.files")} up={t("together.picker.up")} path={folder} onOpen={setFolder} />
       </DialogHeader>
       <DialogBody className="max-h-80 min-h-40 overflow-y-auto">
-        {folders === null ? (
-          <Spinner />
-        ) : folders.length === 0 ? (
+        {folders === null ? null : folders.length === 0 ? (
           <p className="py-6 text-center text-[13px] text-muted">{t("cloud.move.noFolders")}</p>
         ) : (
           <ul className="flex flex-col">
@@ -240,16 +227,11 @@ export function MoveDialog({
               const blocked = inside(f.path);
               return (
                 <li key={f.id}>
-                  <button
-                    type="button"
-                    disabled={blocked}
-                    onClick={() => setFolder(f.path)}
-                    className="flex w-full items-center gap-2.5 rounded-control px-2 py-2 text-left text-sm hover:bg-sunk disabled:opacity-45"
-                  >
+                  <RowButton disabled={blocked} onClick={() => setFolder(f.path)} className="gap-2.5 py-2 text-sm">
                     <KeylineIcon icon={Folder} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate">{f.name}</span>
                     <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
-                  </button>
+                  </RowButton>
                 </li>
               );
             })}
@@ -322,11 +304,7 @@ export function VersionsDialog({ entry, onOpenChange }: { entry: Entry | null; o
             </div>
           </div>
         )}
-        {versions === null ? (
-          <div className="py-4">
-            <Spinner />
-          </div>
-        ) : versions.length === 0 ? (
+        {versions === null ? null : versions.length === 0 ? (
           <p className="py-6 text-center text-[13px] text-muted">{t("cloud.versions.none")}</p>
         ) : (
           <ul>
